@@ -12,7 +12,10 @@ use stunt_core::island::PlayerIsland;
 use stunt_core::island_palette::IslandPalette;
 
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
-use stunt_core::scene::{FilmScene, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::scene::{
+    DetailSource, DetailWindow, DetailWorld, FilmScene, SceneInputs, SceneReport, ShapeNames,
+    ShapeSource,
+};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree};
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
@@ -309,16 +312,64 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
     ) -> Result<FilmScene, PlayerError> {
+        let (scene, _source) = self.build_scene(flm, shapes, look, false)?;
+        Ok(scene)
+    }
+
+    /// [`Self::scene`] by detail windows: the scene's own world is at classic detail, and the
+    /// [`DetailSource`] builds each window's at `look`'s ([`Self::window_world`]). A look with
+    /// no finer detail loads as [`Self::scene`] does, with `None`.
+    ///
+    /// # Errors
+    /// As [`Self::scene`].
+    pub fn detail_scene(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+        look: PlayerLook,
+    ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
+        self.build_scene(flm, shapes, look, look.scenery_detail() > 1)
+    }
+
+    /// The world of `window` at the modern look's scenery detail, from `source`, which
+    /// [`Self::detail_scene`] gave; `None` as [`DetailSource::build`] says.
+    #[must_use]
+    pub fn window_world(
+        &self,
+        source: &DetailSource,
+        window: &DetailWindow,
+    ) -> Option<DetailWorld> {
+        let scenery = SceneryTree::Image(&self.island.tree);
+        source.build(scenery, None, window, MODERN_SCENERY_DETAIL)
+    }
+
+    fn build_scene(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+        look: PlayerLook,
+        windowed: bool,
+    ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
+        let source_detail = windowed.then(|| look.scenery_detail());
+        let scenery_detail = if windowed { 1 } else { look.scenery_detail() };
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
-        let scene = match shapes {
+        let load = |timeline, inputs: &SceneInputs<'_>| match source_detail {
+            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, None)
+                .map(|(scene, _report, source)| (scene, Some(source))),
+            None => FilmScene::load_with_timeline(timeline, inputs)
+                .map(|(scene, _report)| (scene, None)),
+        };
+        let (scene, source) = match shapes {
             FilmShapes::Archive(all) => {
                 let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
                     .and_then(FilmTimeline::within_limit)
                     .map_err(|e| film_error(&e))?;
-                let inputs = self.inputs(look, ShapeSource::Archive(all), None);
-                let (scene, _report) =
-                    FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
-                scene.drawn_only()
+                let inputs = SceneInputs {
+                    scenery_detail,
+                    ..self.inputs(look, ShapeSource::Archive(all), None)
+                };
+                let (scene, source) = load(timeline, &inputs).map_err(|e| film_error(&e))?;
+                (scene.drawn_only(), source)
             }
             FilmShapes::Game { game, models } => {
                 let regions = game.regions()?;
@@ -334,12 +385,15 @@ impl Kit {
                     .map(|actor| actor.shape_id)
                     .collect();
                 let actors = models.actors_among(|id| in_film.contains(&id));
-                let inputs = self.inputs(look, ShapeSource::Res(&regions), Some(&actors));
-                let (scene, _report) =
-                    FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
-                scene
+                let inputs = SceneInputs {
+                    scenery_detail,
+                    ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
+                };
+                let (scene, source) = load(timeline, &inputs).map_err(|e| film_error(&e))?;
+                let scene = scene
                     .drawn_only()
-                    .with_shape_names(ShapeNames::from_regions(&regions))
+                    .with_shape_names(ShapeNames::from_regions(&regions));
+                (scene, source)
             }
             FilmShapes::Open(models) => {
                 let timeline = parse_film_within(
@@ -361,21 +415,21 @@ impl Kit {
                     },
                     open_models: Some(models),
                     kit: true,
-                    scenery_detail: look.scenery_detail(),
+                    scenery_detail,
                     paint_actors: look == PlayerLook::Classic,
-                    source_detail: None,
+                    source_detail,
                 };
-                assemble(files, &mut QuietLog)
-                    .map_err(|e| film_error(&e))?
-                    .scene
+                let assembled = assemble(files, &mut QuietLog).map_err(|e| film_error(&e))?;
+                (assembled.scene, assembled.detail)
             }
         };
         let scene = scene.with_font(self.font.clone());
-        Ok(if look == PlayerLook::Modern {
+        let scene = if look == PlayerLook::Modern {
             scene.with_blasts().with_smoke().with_impacts()
         } else {
             scene
-        })
+        };
+        Ok((scene, source))
     }
 }
 
@@ -843,6 +897,24 @@ mod tests {
                 scene.island_palette().is_some(),
                 "open models draw in their own palette"
             );
+        }
+    }
+
+    #[test]
+    fn only_a_look_with_finer_detail_keeps_a_detail_source() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        for (look, keeps) in [
+            (PlayerLook::Classic, false),
+            (PlayerLook::Modern, true),
+            (PlayerLook::Diagnostic, false),
+        ] {
+            let shapes = film.shapes(Some(&models), &game).unwrap();
+            let (scene, source) = kit.detail_scene(&film.flm, shapes, look).unwrap();
+            assert_eq!(source.is_some(), keeps, "{look}");
+            assert!(scene.font().is_some());
         }
     }
 

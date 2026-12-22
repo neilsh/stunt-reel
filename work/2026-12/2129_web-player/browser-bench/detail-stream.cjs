@@ -1,0 +1,364 @@
+// The #2494 P0 browser baseline and its `?detail=dev` prototype, in headless Chromium on
+// lavapipe. One film per run, its script alone in a fresh folder given to "Your files", so it
+// plays on the open models. Uses the cloud container's preinstalled Playwright:
+//   NODE_PATH=$(npm root -g) node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]
+// baseline  three fresh contexts, cold then warm: classic load, switch to Modern, 10 s of play
+// dev       the same with ?detail=dev, where Modern loads at classic detail
+// windows   ?detail=dev: builds, plans and installs every window on the page's thread
+// worker    ?detail=dev: builds the windows in <arg> (indices, comma-separated) in a worker
+// clip      ?detail=dev: frames across one cut boundary, window <arg> (else the one that
+//           changes the most pixels of the first 16), without and with the swap
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execSync } = require("node:child_process");
+
+const [mode, url, flm, outDir, arg] = process.argv.slice(2);
+if (!outDir) throw new Error("usage: node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]");
+// The flags that give headless Chromium WebGPU on lavapipe in this container (journal, #2176).
+const args = ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
+const PLAY_MS = 10000;
+const name = path.basename(flm).replace(/\.flm$/i, "");
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), `detail-${name}-`));
+fs.copyFileSync(flm, path.join(folder, path.basename(flm)));
+fs.mkdirSync(outDir, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const round = (x) => Math.round(x * 10) / 10;
+
+// Runs before the page's scripts: long tasks, 10 ms timer gaps, the page's wasm memory (its
+// size is its high-water mark), and each animation frame's time and JavaScript time.
+function instrument() {
+  window.__long = [];
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]);
+  }).observe({ type: "longtask", buffered: true });
+  window.__gaps = [];
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    if (now - last > 100) window.__gaps.push([Math.round(last), Math.round(now - last)]);
+    last = now;
+  }, 10);
+  const instantiate = WebAssembly.instantiate;
+  WebAssembly.instantiate = async (...a) => {
+    const made = await instantiate(...a);
+    const memory = (made.instance ?? made).exports.memory;
+    if (memory) window.__memory = memory;
+    return made;
+  };
+  const raf = window.requestAnimationFrame.bind(window);
+  window.__frames = [];
+  window.__want = null;
+  window.requestAnimationFrame = (cb) => raf((t) => {
+    const started = performance.now();
+    cb(t);
+    window.__frames.push([t, started, performance.now()]);
+    if (window.__want) {
+      const done = window.__want;
+      window.__want = null;
+      done(document.getElementById("view").toDataURL("image/png"));
+    }
+  });
+}
+
+const stats = (page) => page.evaluate(() => ({ ...window.playerStats }));
+const heap = (page) => page.evaluate(() => window.__memory?.buffer.byteLength ?? 0);
+const waitFor = (page, fn, arg_, timeout = 300000) => page.waitForFunction(fn, arg_, { timeout, polling: 100 });
+const frames = (page, n) => page.evaluate((n) => new Promise((done) => {
+  const goal = window.__frames.length + n;
+  const poll = () => (window.__frames.length >= goal ? done() : setTimeout(poll, 5));
+  poll();
+}), n);
+
+async function rss(browser) {
+  const cdp = await browser.newBrowserCDPSession();
+  const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+  await cdp.detach();
+  const by = {};
+  for (const { id, type } of processInfo) {
+    let status;
+    try {
+      status = fs.readFileSync(`/proc/${id}/status`, "utf8");
+    } catch {
+      continue;
+    }
+    const mib = (key) => Math.round(Number(new RegExp(`${key}:\\s+(\\d+)`).exec(status)?.[1] ?? 0) / 1024);
+    const held = (by[type] ??= { rssMiB: 0, peakMiB: 0 });
+    held.rssMiB += mib("VmRSS");
+    held.peakMiB += mib("VmHWM");
+  }
+  return by;
+}
+
+async function open(page, dev) {
+  await page.goto(dev ? `${url}?detail=dev` : url);
+  await ready(page);
+}
+
+/** Waits for the kit film the page opens on and for the open models. */
+async function ready(page) {
+  await waitFor(page, () => window.playerStats?.openOnPageAt && window.playerStats?.filmLoadedAt);
+  await sleep(2000);
+}
+
+/** Gives the film's folder to "Your files" and waits for it to play, in the classic look. */
+async function loadFilm(page) {
+  const given = await page.evaluate(() => {
+    delete window.playerStats.filmLoadedAt;
+    delete window.playerStats.firstMovingFrameAt;
+    window.__long.length = 0;
+    window.__gaps.length = 0;
+    return performance.now();
+  });
+  await page.locator("#own-folder").setInputFiles(folder);
+  await waitFor(page, () => document.body.dataset.loadedFilm?.startsWith("own:") && window.playerStats.firstMovingFrameAt);
+  const s = await stats(page);
+  return {
+    filmLoadMs: round(s.filmLoadMs),
+    // From the load call to the first moving frame, and from the files being given to it.
+    movingMs: round(s.firstMovingFrameAt - (s.filmLoadedAt - s.filmLoadMs)),
+    movingFromFilesMs: round(s.firstMovingFrameAt - given),
+    lazyReadyMs: s.lazyReadyMs ? round(s.lazyReadyMs) : null,
+  };
+}
+
+/** Switches to Modern, waits for a moving picture, then plays `PLAY_MS`. */
+async function switchModern(page) {
+  const changed = await page.evaluate(() => {
+    window.__long.length = 0;
+    window.__gaps.length = 0;
+    delete window.playerStats.firstMovingFrameAt;
+    const at = performance.now();
+    window.__frames.length = 0;
+    const select = document.getElementById("look");
+    select.value = "modern";
+    select.dispatchEvent(new Event("change"));
+    return at;
+  });
+  await waitFor(page, () => window.playerStats.firstMovingFrameAt);
+  await frames(page, 2);
+  const s = await stats(page);
+  const next = await page.evaluate((at) => window.__frames.find((f) => f[1] > at)?.[2], s.firstMovingFrameAt);
+  const switched = await page.evaluate(() => ({ long: [...window.__long], gaps: [...window.__gaps] }));
+  const from = await page.evaluate(() => {
+    window.__long.length = 0;
+    window.__gaps.length = 0;
+    window.__frames.length = 0;
+    return performance.now();
+  });
+  await sleep(PLAY_MS);
+  const play = await page.evaluate(() => ({ long: [...window.__long], gaps: [...window.__gaps], frames: window.__frames.map((f) => f[0]) }));
+  const gaps = play.frames.slice(1).map((t, i) => t - play.frames[i]).sort((a, b) => a - b);
+  const at = (q) => round(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] ?? 0);
+  return {
+    lookSwitchMs: round(s.lookSwitchMs),
+    movingMs: round(s.firstMovingFrameAt - changed),
+    nextFrameMs: next ? round(next - changed) : null,
+    untilMoving: switched,
+    play: {
+      fromMs: round(from),
+      frames: play.frames.length,
+      frameP50Ms: at(0.5),
+      frameP95Ms: at(0.95),
+      frameMaxMs: round(gaps.at(-1) ?? 0),
+      longTasks: play.long,
+      longOver100: play.long.filter((t) => t[1] > 100).length,
+      longestMs: Math.max(0, ...play.long.map((t) => t[1])),
+      gapMaxMs: Math.max(0, ...play.gaps.map((t) => t[1])),
+    },
+  };
+}
+
+async function run(browser, page, label, dev) {
+  const classic = await loadFilm(page);
+  await sleep(3000);
+  classic.pageHeapBytes = await heap(page);
+  const modern = await switchModern(page);
+  modern.pageHeapBytes = await heap(page);
+  const s = await stats(page);
+  modern.fitWorkerHeapBytes = s.workerHeapBytes;
+  modern.rss = await rss(browser);
+  if (dev) modern.detail = await page.evaluate(() => window.playerDetail.stats());
+  return { label, classic, modern };
+}
+
+async function bench(browser, result, dev) {
+  result.runs = [];
+  for (let i = 0; i < 3; i++) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error("pageerror:", error.message));
+    await page.addInitScript(instrument);
+    await open(page, dev);
+    result.runs.push(await run(browser, page, "cold", dev));
+    console.error(name, i, "cold", JSON.stringify([result.runs.at(-1).classic.movingMs, result.runs.at(-1).modern.movingMs]));
+    await page.reload();
+    await ready(page);
+    result.runs.push(await run(browser, page, "warm", dev));
+    console.error(name, i, "warm", JSON.stringify([result.runs.at(-1).classic.movingMs, result.runs.at(-1).modern.movingMs]));
+    await context.close();
+  }
+}
+
+/** A `?detail=dev` page with the film playing in Modern, then paused. */
+async function devPage(browser, viewport = mode === "clip" ? { width: 800, height: 600 } : { width: 1280, height: 800 }) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error("pageerror:", error.message));
+  await page.addInitScript(instrument);
+  await open(page, true);
+  await loadFilm(page);
+  await sleep(2000);
+  await switchModern(page);
+  // By script: in a small window the footer lies over the button.
+  await page.evaluate(() => document.getElementById("play").click());
+  return page;
+}
+
+const seek = (page, tick) => page.evaluate((tick) => {
+  const bar = document.getElementById("seek");
+  bar.value = String(tick);
+  bar.dispatchEvent(new Event("input"));
+}, tick);
+
+async function windows(browser, result) {
+  const page = await devPage(browser);
+  result.before = await page.evaluate(() => window.playerDetail.stats());
+  result.heapBeforeBytes = await heap(page);
+  result.windows = [];
+  for (const [index, [start, end]] of result.before.windows.entries()) {
+    await seek(page, Math.min(start + 1, end));
+    await frames(page, 2);
+    const one = await page.evaluate((index) => new Promise((done, failed) => setTimeout(() => {
+      try {
+        window.__long.length = 0;
+        const figures = window.playerDetail.install(index);
+        const installed = performance.now();
+        const next = () => {
+          const frame = window.__frames.find((f) => f[1] >= installed);
+          if (!frame) return setTimeout(next, 5);
+          // The first frame of the new world, and the tasks of this install and that frame.
+          setTimeout(() => done({ ...figures, firstFrameJsMs: frame[2] - frame[1], longTasks: window.__long.map((t) => t[1]) }), 200);
+        };
+        next();
+      } catch (error) {
+        failed(error);
+      }
+    }, 0)), index);
+    result.windows.push({ index, ticks: [start, end], ...one, heapBytes: await heap(page) });
+    if (index % 10 === 0) console.error(name, "window", index, Math.round(one.buildMs + one.planMs), "ms");
+  }
+  result.after = await page.evaluate(() => window.playerDetail.stats());
+  result.rss = await rss(browser);
+}
+
+async function worker(browser, result) {
+  const page = await devPage(browser);
+  result.measured = [];
+  for (const index of arg.split(",").map(Number)) {
+    const one = await page.evaluate((index) => window.playerDetail.measure(index), index);
+    result.measured.push({ index, ...one });
+    console.error(name, "worker", index, JSON.stringify(one));
+  }
+  result.pageHeapBytes = await heap(page);
+}
+
+const grab = async (page, tick) => {
+  await seek(page, tick);
+  await frames(page, 2);
+  return page.evaluate(() => new Promise((done) => (window.__want = done)));
+};
+const differing = (page, a, b) => page.evaluate(async ([a, b]) => {
+  const read = async (url) => {
+    const image = await createImageBitmap(await (await fetch(url)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    return canvas.getContext("2d").getImageData(0, 0, image.width, image.height).data;
+  };
+  const [p, q] = [await read(a), await read(b)];
+  let n = 0;
+  for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) n++;
+  return n;
+}, [a, b]);
+const save = (file, data) => fs.writeFileSync(path.join(outDir, file), Buffer.from(data.split(",")[1], "base64"));
+
+async function clip(browser, result) {
+  return clipOne(browser, result, arg ? Number(arg) : await survey(browser, result));
+}
+
+/** The window, of the film's second to seventeenth, whose world changes the most pixels 25
+ *  ticks past its cut: every classic frame is read first, as an install stays on the page. */
+async function survey(browser, result) {
+  const page = await devPage(browser);
+  const list = (await page.evaluate(() => window.playerDetail.stats())).windows;
+  const candidates = list.map((w, i) => i).slice(1, 17).filter((i) => list[i][1] - list[i][0] > 100);
+  const classic = [];
+  for (const i of candidates) classic.push(await grab(page, list[i][0] + 25));
+  result.survey = [];
+  for (const [n, i] of candidates.entries()) {
+    await page.evaluate((i) => window.playerDetail.install(i), i);
+    result.survey.push([i, await differing(page, classic[n], await grab(page, list[i][0] + 25))]);
+  }
+  await page.context().close();
+  const [index] = [...result.survey].sort((a, b) => b[1] - a[1])[0];
+  console.error(name, "survey", JSON.stringify(result.survey), "chose", index);
+  return index;
+}
+
+/** Frames from 2 s before window `index`'s cut to 4 s after it, every fourth tick (12.5 a
+ *  second): `before` stays on the classic world, `after` swaps the window's world in at the
+ *  cut. */
+async function clipOne(browser, result, index) {
+  const page = await devPage(browser);
+  const list = (await page.evaluate(() => window.playerDetail.stats())).windows;
+  const [start, end] = list[index];
+  const ticks = [];
+  for (let t = Math.max(0, start - 100); t < Math.min(end, start + 200); t += 4) ticks.push(t);
+  const classic = [];
+  for (const t of ticks) classic.push(await grab(page, t));
+  // The control: the same tick on the same world draws the same pixels.
+  result.controlPixels = await differing(page, classic[0], await grab(page, ticks[0]));
+  console.error(name, "classic frames done; control", result.controlPixels);
+  await seek(page, start);
+  await frames(page, 2);
+  result.install = await page.evaluate((index) => window.playerDetail.install(index), index);
+  let changed = 0;
+  result.pixels = [];
+  for (const [n, t] of ticks.entries()) {
+    const swapped = t < start ? classic[n] : await grab(page, t);
+    const file = String(n).padStart(4, "0");
+    save(`before-${file}.png`, classic[n]);
+    save(`after-${file}.png`, swapped);
+    if (swapped !== classic[n]) changed++;
+    if (t >= start && (t - start) % 40 === 0) result.pixels.push([t, await differing(page, classic[n], swapped)]);
+  }
+  Object.assign(result, { index, ticks: [ticks[0], ticks.at(-1)], cutTick: start, framesChanged: changed, frames: ticks.length });
+}
+
+(async () => {
+  const browser = await chromium.launch({ args });
+  const result = {
+    mode,
+    film: name,
+    commit: execSync("git rev-parse --short HEAD", { cwd: __dirname }).toString().trim(),
+    chromium: browser.version(),
+  };
+  const probe = await browser.newPage();
+  await probe.goto(url);
+  result.adapter = await probe.evaluate(async () => {
+    const a = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+    if (!a) return null;
+    const { vendor, architecture, device, description, isFallbackAdapter } = a.info;
+    return { vendor, architecture, device, description, isFallbackAdapter };
+  });
+  await probe.context().close();
+  try {
+    if (mode === "baseline" || mode === "dev") await bench(browser, result, mode === "dev");
+    else await { windows, worker, clip }[mode](browser, result);
+  } finally {
+    fs.writeFileSync(path.join(outDir, `${name}-${mode}.json`), JSON.stringify(result, null, 1));
+    await browser.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+})();

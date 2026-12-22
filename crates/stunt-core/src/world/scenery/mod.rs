@@ -403,7 +403,9 @@ pub(crate) fn place_props_within(
 ) -> Placements {
     let (words, link_bias) = scenery.words();
     let chunks = SpanChunks::new(spans);
-    let film = SpanChunks::new(film);
+    // A load's walk has one path for both, whose chunks are built once.
+    let whole = (!std::ptr::eq(spans, film)).then(|| SpanChunks::new(film));
+    let film_chunks = whole.as_ref().unwrap_or(&chunks);
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if spans.is_empty() {
             return LodChoice::Near;
@@ -412,8 +414,8 @@ pub(crate) fn place_props_within(
             // Past the fog's end a node's finer models would draw only in the fog colour.
             chunks.any_within(pos, ext, splitdist)
                 || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
-                    && (film.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)
-                        || film.any_within(pos, ext, splitdist)))
+                    && (film_chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)
+                        || film_chunks.any_within(pos, ext, splitdist)))
         } else {
             chunks.any_within(pos, ext, splitdist)
         };

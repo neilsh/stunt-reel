@@ -178,6 +178,20 @@ impl PlannedWorld {
         .into_iter()
         .fold(0, usize::saturating_add)
     }
+
+    /// Copies of the plan's vertex and index arrays as raw bytes, the un-baked meshes' after
+    /// the model's own: what a worker handing this world to a page would have to carry at least.
+    #[must_use]
+    pub fn geometry_bytes(&self) -> [Vec<u8>; 2] {
+        let meshes = &self.source.unbaked.meshes;
+        let mut vertices = bytemuck::cast_slice::<_, u8>(&self.source.vertices).to_vec();
+        let mut indices = bytemuck::cast_slice::<_, u8>(&self.source.indices).to_vec();
+        for mesh in meshes {
+            vertices.extend_from_slice(bytemuck::cast_slice(&mesh.vertices));
+            indices.extend_from_slice(bytemuck::cast_slice(&mesh.indices));
+        }
+        [vertices, indices]
+    }
 }
 
 /// Uploads `ir`, a shape, as a model with its outline and Gouraud corners.

@@ -685,3 +685,97 @@ Valgrind 3.22 read no symbols from the branch binary as linked, so the Callgrind
 Against the long-task cap of 100 ms, build plus plan is far over it on the long films, so the build belongs in a worker, and install plus impacts is over it too, so P1 must keep the ground impacts across a swap or compute them off the page's thread.
 
 **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+
+## 2026-12-22: Detail windows in the browser: baseline and one prototype swap (#2494)
+
+**Question**: what does a Modern switch cost in the browser today on two long films, what does the classic-detail-first prototype change, and which of the approved bars do they meet?
+
+**Bars** (approved on #2494, 2026-12-20): Modern moving within the classic load plus 10%; no task over 100 ms after that; page wasm heap high-water at most twice the classic load's; the build in a dedicated worker unless the page's thread holds its 95th percentile of build plus plan under the cap.
+
+**Method**: [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) on the site built from 2e34d1e plus this change, served by `astro preview`, 4-core cloud container, headless Chromium 159.0.8154.112.
+The adapter reported `swiftshader` (a fallback adapter), not lavapipe, under the same flags as the earlier runs, so the GPU-side figures are a software GPU's.
+`ACCIDENT` and `BACKSTAB`, each alone in a folder given to "Your files", play as scripts on the open models; both fetch the people zip before their classic load, which the load figures leave out.
+"Moving" is the first drawn frame whose tick advanced, timed from the load call for classic and from the Look change for Modern.
+Three fresh contexts a film, each a cold load then a warm reload.
+"Today" is the page as it is; "prototype" is `?detail=dev`, where Modern loads its world at classic detail, keeps what builds each window's, and installs a window when the bench asks.
+Raw results: [`images/2494-detail-stream/`](images/2494-detail-stream/); their `commit` is the parent of this change.
+
+**Time to a moving picture**, ms, median (min to max) of three, with the range of the per-run ratios:
+
+| Film, run | Today: classic | Today: Modern | Ratio | Prototype: classic | Prototype: Modern | Ratio |
+|---|---|---|---|---|---|---|
+| `ACCIDENT`, cold | 2,451 (2,409-2,780) | 12,730 (12,111-13,275) | 4.4-5.5 | 2,303 (2,293-2,703) | 8,187 (7,269-8,208) | 3.0-3.6 |
+| `ACCIDENT`, warm | 2,279 (2,255-2,416) | 13,523 (11,945-13,913) | 5.3-5.9 | 2,292 (2,271-2,610) | 8,651 (7,827-9,522) | 3.4-3.8 |
+| `BACKSTAB`, cold | 2,223 (2,125-2,268) | 14,045 (13,123-14,876) | 5.9-7.0 | 2,187 (2,055-2,291) | 8,047 (7,496-9,107) | 3.5-4.2 |
+| `BACKSTAB`, warm | 2,090 (2,040-2,108) | 14,967 (14,634-16,122) | 7.0-7.7 | 3,092 (2,049-3,306) | 8,422 (8,283-9,108) | 2.5-4.4 |
+
+The switch is one task on the page's thread in both.
+
+**Where the prototype's switch goes**: temporary `console.log` probes in `Player::load`, not committed, one run a film.
+The scene, world included, took 2.0-2.9 s against the classic load's 1.8 s, and opening the Modern renderer 5.7-6.4 s against classic's 0.3-0.5 s.
+A CDP CPU profile of one `ACCIDENT` switch (8.8 s under the profiler) put 6.4 s in `writeBuffer`, under `GpuModel::upload` of the scene's shapes in `SceneRenderer::new`, and 1.75 s in `Kit`'s scene build.
+The likely reading is that the page's thread waits there while the software GPU compiles the Modern pipelines just created, as #2445's trace showed on lavapipe `[Hypothesis]`: the GPU process was not traced, and no hardware GPU was available.
+The kit's `CTRY` opened its Modern renderer in 12 ms in the same build, so the wait is not a fixed cost of the look's open.
+
+**Page wasm heap high-water**, MiB, six runs a film:
+
+| Film | Classic | Today: Modern | Ratio | Prototype: Modern, no window installed | Ratio | Prototype after installing each window on the page |
+|---|---|---|---|---|---|---|
+| `ACCIDENT` | 389-403 | 1,784-1,794 | 4.4-4.6 | 627-637 | 1.55-1.64 | 2,811 (about 7 times classic) |
+| `BACKSTAB` | 415-428 | 1,581 | 3.7-3.8 | 642 | 1.5 | 3,062 (about 7 times classic) |
+
+The fit worker's heap was 249 MiB in each run.
+Renderer / GPU process RSS after 10 s of Modern, MiB: `ACCIDENT` 1,830-1,839 / 546-553 today and 831-840 / 496-504 in the prototype; `BACKSTAB` 1,586-1,588 / 313-315 and 792-796 / 313-316.
+A warm reload's renderer peaked at 2,511 MiB (`ACCIDENT`) and 2,285 MiB (`BACKSTAB`) today.
+Detail bytes held in the prototype: the retained source 48.3 and 37.4 MiB, the classic world's plan 91.0 and 96.9 MiB, and a window's plan at the median 99 and 81 MiB and at most 393 and 200 MiB.
+
+**10 s of Modern play**, frame interval p50 / p95 in ms: `ACCIDENT` 133-150 / 183-200 today and 133-150 / 167-233 in the prototype; `BACKSTAB` 300-333 / 333-450 and 300-367 / 350-450.
+Long tasks: today `ACCIDENT`'s longest were 62-102 ms, one run of six over 100 ms, and `BACKSTAB` had none; the prototype had none on either film.
+Five of `ACCIDENT`'s six runs today also had a 101-143 ms gap in a 10 ms timer, the page's thread held across tasks; no gap over 100 ms was recorded in `BACKSTAB`'s runs or the prototype's.
+
+**Each window on the page's thread** (`Player::dev_install_window`, one run a film, paused, ms as p50 / p95 / max, nearest rank):
+
+| | `ACCIDENT`, 32 windows | `BACKSTAB`, 73 windows |
+|---|---|---|
+| Build | 2,252 / 4,126 / 5,301 | 3,331 / 5,782 / 7,171 |
+| Plan | 355 / 788 / 931 | 304 / 540 / 898 |
+| Build plus plan | 2,597 / 4,825 / 6,232 | 3,666 / 6,325 / 8,005 |
+| Install plus ground impacts | 94 / 141 / 150 | 149 / 218 / 275 |
+| The next frame's JavaScript | 109 / 388 / 543 | 127 / 518 / 624 |
+
+The page keeps drawing while paused, so these builds shared the 4 cores with the software GPU.
+
+**The worker estimate** (`measure_window_build` in a fresh worker; the windows of median, 95th-percentile and largest build plus plan above):
+
+| Film, window | Load, ms | Build + plan, ms | Worker heap, MiB | Plan, MiB | Vertex and index arrays, MiB (share) | Copy into the page, ms |
+|---|---|---|---|---|---|---|
+| `ACCIDENT` 3 | 2,769 | 2,462 | 645 | 105 | 75 (71%) | 39 |
+| `ACCIDENT` 26 | 2,019 | 4,506 | 1,043 | 196 | 141 (72%) | 87 |
+| `ACCIDENT` 6 | 2,588 | 6,612 | 1,846 | 393 | 299 (76%) | 186 |
+| `BACKSTAB` 34 | 2,476 | 4,415 | 453 | 82 | 50 (62%) | 14 |
+| `BACKSTAB` 4 | 2,190 | 6,221 | 674 | 149 | 96 (64%) | 36 |
+| `BACKSTAB` 71 | 2,917 | 6,993 | 932 | 200 | 140 (70%) | 96 |
+
+The worker loads its own copy of the inputs, classic-detail world included, and drops the scene before the build; its heap is the high-water mark.
+The transfer of the two buffers read 0 to 5 ms between the two threads' clocks, at the limit of what those resolve.
+The arrays are a lower bound on the hand-over: no wire format for the rest of the world exists yet.
+
+**Bars**:
+
+| Bar | Today | Prototype, or a worker design |
+|---|---|---|
+| Modern moving at most classic load + 10% | Not met: 4.4 to 7.7 times | Not met on this software GPU: 2.5 to 4.4 times, the renderer's open being most of the excess |
+| No task over 100 ms after that | 11 of 12 runs of 10 s play had no long task over 100 ms (one had a 102 ms task; `ACCIDENT`'s runs had timer gaps to 143 ms); no window is installed | Not met: on the page's thread a window's build and plan is seconds; a worker still leaves the page a copy (up to 186 ms measured), the ground impacts and the new world's first frame |
+| Page heap at most twice classic | Not met: 3.7 to 4.6 times | Met before any window (1.5 to 1.6 times); not met after building windows on the page (about 7 times). With a worker: not measured; adding `ACCIDENT`'s largest arrays (299 MiB) to the prototype's 630 MiB would pass twice classic, an estimate |
+
+**Verdict**: build in a dedicated worker; the page-thread 95th percentile of build plus plan is 4.8 s and 6.3 s against the 100 ms cap.
+P1 has three more costs to remove before the bars can hold: the Modern renderer's open on a look switch, the ground impacts after a swap, and the new world's first frame; a hardware GPU run of this bench would say how much of the first and last is the software GPU's.
+
+**One cut-boundary swap, before and after**: `ACCIDENT` window 10 (from tick 6691), our render, 320x240, 67 frames 4 ticks apart from tick 6591 to 6855, the classic world kept on the left and the window swapped in at the cut on the right.
+The same tick read twice on the same world differed by 0 pixels, and after the cut the two sides differ by 3,542 to 15,864 of 76,800 pixels: the far forest and town appear.
+The run that wrote the frames hit its 25-minute limit at 67 of 75 pairs; software-GPU frames of a window world took the bench many seconds each.
+The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before-after.mp4`, not in the repository.
+
+**Deviations from the plan**: `PlannedWorld::geometry_bytes` in `stunt-render` gives the worker its arrays; `Kit::detail_scene` and `Kit::window_world` hold the windowed load, so `stunt-scene`'s callers are unchanged; the bench also has `windows`, `worker` and `clip` modes.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.

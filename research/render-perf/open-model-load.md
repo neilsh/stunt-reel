@@ -88,6 +88,14 @@ So on long films the build belongs off the page's thread, and the impacts must s
 `[Bounded Observation]`, one 4-core cloud container, sampled stills.
 _Source: [2026-12-22: Detail windows proved natively (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)._
 
+In headless Chromium 159 on a software GPU (SwiftShader), `ACCIDENT` and `BACKSTAB` as scripts on the open models show a moving classic picture 2.0 to 2.8 s after the load call, and a moving Modern one 11.9 to 16.1 s after the Look change, in one task on the page's thread; the page's wasm heap goes from 389-428 MiB to 1.5-1.8 GiB.
+Loading Modern's world at classic detail first (`?detail=dev`) brings that to 7.3 to 9.5 s and 627-642 MiB.
+The scene then builds in 2.0 to 2.9 s, and most of the rest is opening the Modern renderer (5.7 to 6.4 s, one probed run a film), where a profile of one `ACCIDENT` switch shows the page waiting in the `writeBuffer` calls that upload the shapes; that the software GPU is compiling the pipelines meanwhile is a `[Hypothesis]`.
+On the page's thread a window takes 2.6 and 3.7 s to build and plan at the median (4.8 and 6.3 s at the 95th percentile) and building one after another takes the heap to about 3 GiB, so the build belongs in a worker.
+A worker hands the page at least the window's vertex and index arrays, 62 to 76% of its plan in the six windows measured, up to 299 MiB and 186 ms to copy in.
+`[Bounded Observation]`, one 4-core cloud container, headless Chromium 159; no hardware GPU.
+_Source: [2026-12-22: Detail windows in the browser (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-in-the-browser-baseline-and-one-prototype-swap-2494)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:

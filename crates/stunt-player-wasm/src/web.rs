@@ -25,6 +25,9 @@ use stunt_scene::island_features::OpenModels;
 
 use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits_rgba};
 
+pub mod detail;
+use detail::DetailDev;
+
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
 }
@@ -93,6 +96,8 @@ pub struct Player {
     playback: Playback,
     /// The preview strip's canvases and their insets, while the strip is open.
     previews: Previews,
+    /// The `?detail=dev` hooks' state; `None` without them.
+    detail: Option<DetailDev>,
 }
 
 /// The preview canvases the page handed over, the film-camera slots they pair with, and each
@@ -170,6 +175,7 @@ impl Player {
             song_set: 0,
             playback: Playback::default(),
             previews: Previews::default(),
+            detail: None,
         })
     }
 
@@ -803,13 +809,19 @@ impl Player {
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
     /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
     fn load(&mut self, film: FilmBytes, look: PlayerLook) -> Result<(), JsValue> {
+        self.restore_base();
+        let windowed = self.detail.is_some();
         let built = film
             .shapes(self.open_models.as_ref(), &self.game)
             .and_then(|shapes| {
-                let scene = self.kit.scene(&film.flm, shapes, look)?;
-                Ok((shapes.boxed(scene.timeline())?, scene))
+                let (scene, source) = if windowed {
+                    self.kit.detail_scene(&film.flm, shapes, look)?
+                } else {
+                    (self.kit.scene(&film.flm, shapes, look)?, None)
+                };
+                Ok((shapes.boxed(scene.timeline())?, scene, source))
             });
-        let (boxed, scene) = match built {
+        let (boxed, scene, source) = match built {
             Ok(built) => built,
             Err(error) => {
                 self.film = self.film.take().or(Some(film));
@@ -840,6 +852,9 @@ impl Player {
                     self.songs = songs;
                 }
                 self.stop_sound();
+                if let Some(detail) = self.detail.as_mut() {
+                    detail.loaded(&scene, source);
+                }
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);
                 self.film = Some(film);
