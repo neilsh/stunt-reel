@@ -5,10 +5,10 @@
 //! Every value is chosen by eye from the prop's box shape; nothing is read from the game
 //! faces. The two hills are a half turn of each other, so a hill is laid out once in corner
 //! shares `(a, b)`: in from its own `x` edge and in from its own `z` edge. Each hill slopes
-//! on every side, each face its own green, up to a level shoulder the road starts on, with
-//! a knoll near its outer corner reaching the top of the box and two onramps forking from
-//! the road's end, each on its own bank: one running down beside the box's `z` edge and a
-//! shorter one beside its `x` edge.
+//! on every side up to a level shoulder the road starts on; the outer pair of faces, the
+//! flank pair and the gap face each have their own green. A knoll near the outer corner
+//! reaches the top of the box, and two onramps fork from the road's end, each on its own
+//! bank: one running down beside the box's `z` edge and a shorter one beside its `x` edge.
 
 use super::{Frame, Kind, mitred_road};
 use crate::parts::cable::{cable, strut};
@@ -20,7 +20,8 @@ use crate::solid::SideShading;
 
 /// The knolls' darker grass.
 const KNOLL: Colour = Colour::rgb(46, 92, 44);
-/// The hill's faces turned to the box's edges, to the `z` sides and to the gap, and its top.
+/// The hill's outer faces on the box's edges, the inward flanks beside the gap face, the gap
+/// face and the top.
 const OUTER: Colour = Colour::rgb(52, 104, 50);
 const FLANK: Colour = Colour::rgb(78, 136, 62);
 const INNER: Colour = swatch::GRASS;
@@ -333,7 +334,7 @@ fn slung(frame: &Frame, budget: u32) -> Model {
     model
 }
 
-/// Lane marks along the raised road, as far as `max_tris` allows.
+/// The raised road's two edge lines, or nothing when `max_tris` cannot pay for both.
 fn marks(frame: &Frame, max_tris: u32) -> Model {
     let s = frame.short;
     let marks = Marks {

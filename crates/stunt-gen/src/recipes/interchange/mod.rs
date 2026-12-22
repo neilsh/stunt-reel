@@ -5,16 +5,17 @@
 //! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap.
 //!
 //! Every value is chosen by eye from the prop's box shape; nothing is read from the game
-//! faces. In the slip quadrant, the short side `S` of the box sets every width in metres. A z-long box is the
-//! x-long design reflected across its box's anti-diagonal, done by mapping the input
-//! points (in the conceptual x-long frame) before any piece is built, so winding stays
-//! right and rails and road offsets are built after the mapping.
+//! faces. In the slip quadrant, the short side `S` of the box sets every width in metres.
+//! A z-long box is the x-long design reflected across its box's anti-diagonal, done by
+//! mapping the input points (in the conceptual x-long frame) before any piece is built, so
+//! winding stays right and rails and road offsets are built after the mapping.
 //!
-//! Piece order for the budget (`try_add` drops later pieces first): banks and the slip
-//! and branch roads (the outline), then the bridge parapets (the fullest railing that
-//! still leaves room for the flat roads), then the flat roads, then the marks, which
-//! the shipped rows' budgets leave no room for. Between the two plateau stations the
-//! slip road has no bank under it: that span is a bridge over the local road.
+//! The slip quadrant's piece order for the budget (`try_add` drops later pieces first):
+//! banks and the slip and branch roads (the outline), then the bridge parapets (the fullest
+//! railing that still leaves room for the flat roads), then the flat roads, then the marks,
+//! which the shipped rows' budgets leave no room for. Between the two plateau stations the
+//! slip road has no bank under it: that span is a bridge over the local road. The diagonal
+//! kinds' order is `diagonal::draw`'s.
 
 use serde::Deserialize;
 
