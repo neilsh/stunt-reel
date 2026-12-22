@@ -1,10 +1,11 @@
-//! The windmill recipe (#2362): a smock windmill whose sails and door face `+z`, long along `x`.
+//! The windmill recipe (#2362): a tower windmill whose sails and door face `+z`, long along `x`.
 //!
-//! The pieces are shares of the box chosen by eye: an eight-sided base, a gallery, a tapering
-//! tower, a small cap, four cloth sails widening toward their tips and a tail vane.
+//! The pieces are shares of the box chosen by eye: an eight-sided brick base, a timber gallery, a
+//! white tower, a dark gabled cap, four red lattice sails and a fantail.
 
 use serde::Deserialize;
 
+use crate::parts::railing::{Railing, railing};
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
 
@@ -16,8 +17,8 @@ pub struct Windmill;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A smock mill: an eight-sided timber tower with four broad sails.
-    Smock,
+    /// A white tower mill on a brick base, with four lattice sails.
+    Tower,
 }
 
 /// What a windmill row says.
@@ -32,17 +33,19 @@ pub struct Params {
 const TOWER_Z: f32 = -0.08;
 /// The sail hub's height.
 const HUB: f32 = 0.62;
-/// The first sail's angle above `+x`, in degrees; the others follow at quarter turns.
-const FIRST_SAIL: f32 = 25.0;
-/// Where a sail's cloth starts along its stock.
-const CLOTH_FROM: f32 = 0.2;
-/// The cloth's width at its root and at its tip, as shares of the stock.
-const CLOTH_WIDTH: [f32; 2] = [0.07, 0.38];
+/// How far each sail stock rises or falls from level, in degrees.
+const SAIL_ANGLE: f32 = 30.0;
+/// The lattice's width beside its stock, as a share of the box's height.
+const LATTICE_WIDTH: f32 = 0.12;
+/// Where each rung of a lattice crosses its stock, as shares of the stock.
+const RUNGS: [f32; 6] = [0.22, 0.375, 0.53, 0.685, 0.84, 0.99];
+/// The gallery deck's bottom and top.
+const DECK: [f32; 2] = [0.22, 0.25];
 
 impl Recipe for Windmill {
     const NAME: &'static str = "windmill";
-    /// The base, the tower, the cap and the four cloths.
-    const FLOOR: u32 = 134;
+    /// The base, the tower, the cap and the four lattices.
+    const FLOOR: u32 = 450;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -51,13 +54,13 @@ impl Recipe for Windmill {
         };
         let mut budget = site.budget();
         match p.kind {
-            Kind::Smock => smock(bounds, &mut budget, m),
+            Kind::Tower => tower(bounds, &mut budget, m),
         }
     }
 }
 
-/// Builds the smock mill into `m`, spending from `budget` in piece order.
-fn smock(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+/// Builds the tower mill into `m`, spending from `budget` in piece order.
+fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
     let at = |x: f32, y: f32, z: f32| [x * size[0], y * size[1], z * size[2]];
     let block = |lo: [f32; 3], hi: [f32; 3], colour: Colour| {
@@ -91,150 +94,166 @@ fn smock(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(
         budget,
         stage(
-            [0.0, 0.19],
-            [0.175, 0.34],
+            [0.0, DECK[0]],
+            [0.18, 0.40],
             0.94,
             BottomCap::Capped,
-            swatch::DARK_WOOD,
+            swatch::BRICK,
         ),
     );
     m.try_add(
         budget,
         stage(
-            [0.19, 0.56],
-            [0.15, 0.30],
-            0.66,
+            [DECK[1], 0.60],
+            [0.15, 0.32],
+            0.70,
             BottomCap::Open,
-            swatch::OLIVE_DRAB,
+            swatch::WHITE,
         ),
     );
-    let mut cap = stage(
-        [0.56, 0.64],
-        [0.115, 0.23],
-        0.6,
-        BottomCap::Capped,
-        swatch::OCHRE,
-    );
-    cap.push(stage(
-        [0.64, 0.69],
-        [0.069, 0.138],
-        0.0,
-        BottomCap::Open,
-        swatch::OCHRE,
-    ));
-    m.try_add(budget, cap);
+    // The gabled cap, its ridge running front to back.
+    let cap: Vec<[f32; 2]> = [
+        [-0.135, 0.595],
+        [0.135, 0.595],
+        [0.135, 0.635],
+        [0.0, 0.76],
+        [-0.135, 0.635],
+    ]
+    .iter()
+    .map(|&[x, y]| [x * size[0], y * size[1]])
+    .collect();
+    let mut roof = Model::new();
+    if let Ok(profile) = Profile::poly(&cap)
+        && let Ok(solid) = Solid::extrude(
+            &profile,
+            Axis::Z,
+            (TOWER_Z - 0.30) * size[2]..(TOWER_Z + 0.31) * size[2],
+            Caps::Both,
+        )
+    {
+        roof.add(solid, swatch::ASPHALT, Look::Flat);
+    }
+    m.try_add(budget, roof);
 
-    // The sails: each point is `along` its stock and `across` it, on an ellipse wider than tall.
-    let reach = FIRST_SAIL.to_radians().cos();
-    let scale = [0.5 * size[0] / reach, (1.0 - HUB) * size[1] / reach];
+    // The sails: two stocks crossing at the hub, each arm carrying an open lattice on the side it
+    // turns away from. The arms' length fills the box's width and the height above the hub.
+    let (sin, cos) = SAIL_ANGLE.to_radians().sin_cos();
+    let width = LATTICE_WIDTH * size[1];
+    let length = (0.5 * size[0] - width * sin) / cos;
     let hub_y = HUB * size[1];
-    let point = |quarter: f32, along: f32, across: f32| {
-        let (sin, cos) = (FIRST_SAIL + 90.0 * quarter).to_radians().sin_cos();
-        [
-            scale[0] * (along * cos - across * sin),
-            hub_y + scale[1] * (along * sin + across * cos),
-        ]
+    let z = 0.455 * size[2];
+    let bar = |a: [f32; 2], b: [f32; 2], half: f32, colour: Colour| {
+        let mut model = Model::new();
+        model.add(
+            Solid::beam([a[0], a[1], z], [b[0], b[1], z], [0.0, 0.0, 1.0], half),
+            colour,
+            Look::Flat,
+        );
+        model
     };
-    let width = |along: f32| {
-        CLOTH_WIDTH[0]
-            + (CLOTH_WIDTH[1] - CLOTH_WIDTH[0]) * (along - CLOTH_FROM) / (1.0 - CLOTH_FROM)
-    };
-    let quarters = [0.0f32, 1.0, 2.0, 3.0];
-
-    let mut cloths = Model::new();
-    for q in quarters {
-        let outline = [
-            point(q, CLOTH_FROM, 0.0),
-            point(q, 1.0, 0.0),
-            point(q, 1.0, width(1.0)),
-            point(q, CLOTH_FROM, width(CLOTH_FROM)),
-        ];
-        if let Ok(profile) = Profile::poly(&outline)
-            && let Ok(solid) = Solid::extrude(
-                &profile,
-                Axis::Z,
-                0.43 * size[2]..0.46 * size[2],
-                Caps::Both,
-            )
-        {
-            cloths.add(solid, swatch::FOLIAGE_OLIVE, Look::Flat);
+    let mut sails = Model::new();
+    for [dx, dy] in [[cos, sin], [-cos, sin], [-cos, -sin], [cos, -sin]] {
+        let point = |along: f32, across: f32| {
+            [
+                dx * along * length - dy * across * width,
+                hub_y + dy * along * length + dx * across * width,
+            ]
+        };
+        sails.push(bar(
+            point(0.0, 0.0),
+            point(1.0, 0.0),
+            0.011 * size[1],
+            swatch::DARK_RED,
+        ));
+        sails.push(bar(
+            point(RUNGS[0], 1.0),
+            point(1.0, 1.0),
+            0.009 * size[1],
+            swatch::RED,
+        ));
+        for along in RUNGS {
+            sails.push(bar(
+                point(along, 0.0),
+                point(along, 1.0),
+                0.008 * size[1],
+                swatch::RED,
+            ));
         }
     }
-    m.try_add(budget, cloths);
+    m.try_add(budget, sails);
 
-    // The windshaft, its hub and the stocks the cloths hang from.
-    let z = 0.465 * size[2];
+    // The windshaft and its hub.
     let mut shaft = block(
         [-0.012, HUB - 0.015, TOWER_Z],
         [0.012, HUB + 0.015, 0.45],
         swatch::TRUNK,
     );
     shaft.push(block(
-        [-0.028, HUB - 0.03, 0.42],
-        [0.028, HUB + 0.03, 0.5],
-        swatch::TRUNK,
+        [-0.028, HUB - 0.032, 0.42],
+        [0.028, HUB + 0.032, 0.5],
+        swatch::BLACK,
     ));
     m.try_add(budget, shaft);
-    let mut stocks = Model::new();
-    for q in quarters {
-        let [x, y] = point(q, 1.0, 0.0);
-        stocks.add(
-            Solid::beam([0.0, hub_y, z], [x, y, z], [0.0, 0.0, 1.0], 0.012 * size[1]),
-            swatch::TRUNK,
-            Look::Flat,
-        );
-    }
-    m.try_add(budget, stocks);
 
+    // The timber gallery: a deck round the tower and a rail at its edge.
     m.try_add(
         budget,
-        stage(
-            [0.19, 0.22],
-            [0.195, 0.39],
-            1.0,
-            BottomCap::Capped,
-            swatch::TRUNK,
-        ),
+        stage(DECK, [0.215, 0.41], 1.0, BottomCap::Capped, swatch::WOOD),
     );
-    // The pale laths across each cloth.
-    for along in [0.45f32, 0.7, 0.95] {
-        let mut laths = Model::new();
-        for q in quarters {
-            let [ax, ay] = point(q, along, 0.0);
-            let [bx, by] = point(q, along, width(along));
-            laths.add(
-                Solid::beam([ax, ay, z], [bx, by, z], [0.0, 0.0, 1.0], 0.008 * size[1]),
-                swatch::WALL,
-                Look::Flat,
-            );
-        }
-        m.try_add(budget, laths);
-    }
-    // The door under its lintel, and a window on each face the sails turn through.
-    let mut door = block([-0.035, 0.0, 0.22], [0.035, 0.13, 0.275], swatch::NAVY_GREY);
+    let corners: Vec<[f32; 3]> = [1.0f32, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0, 15.0, 1.0]
+        .iter()
+        .map(|k| {
+            let (s, c) = (k * std::f32::consts::PI / 8.0).sin_cos();
+            let reach = (std::f32::consts::PI / 8.0).cos();
+            at(0.205 * c / reach, DECK[1], TOWER_Z + 0.39 * s / reach)
+        })
+        .collect();
+    let spec = Railing {
+        post_spacing: 0.0,
+        rails: 1,
+        post_half: 0.007 * size[1],
+        rail_half: 0.006 * size[1],
+        ..Railing::new(0.085 * size[1])
+    };
+    m.try_add(
+        budget,
+        railing(Path::new(&corners), spec, swatch::DARK_WOOD),
+    );
+
+    // The door under its lintel, and a window on the tower's front and back.
+    let mut door = block(
+        [-0.038, 0.0, 0.26],
+        [0.038, 0.14, 0.335],
+        swatch::FOLIAGE_DARK,
+    );
     door.push(block(
-        [-0.048, 0.13, 0.22],
-        [0.048, 0.15, 0.28],
+        [-0.052, 0.14, 0.26],
+        [0.052, 0.165, 0.34],
         swatch::WALL,
     ));
     m.try_add(budget, door);
-    let mut windows = block([-0.022, 0.30, 0.16], [0.022, 0.36, 0.205], swatch::GLASS);
+    let mut windows = block([-0.024, 0.37, 0.16], [0.024, 0.45, 0.225], swatch::GLASS);
     windows.push(block(
-        [-0.022, 0.30, -0.365],
-        [0.022, 0.36, -0.32],
+        [-0.024, 0.37, -0.385],
+        [0.024, 0.45, -0.32],
         swatch::GLASS,
     ));
     m.try_add(budget, windows);
-    // The tail vane that turns the cap into the wind.
+    // The fantail that turns the cap into the wind.
     let mut tail = block(
         [-0.007, HUB - 0.012, -0.47],
         [0.007, HUB + 0.012, TOWER_Z],
         swatch::TRUNK,
     );
     tail.push(block(
-        [-0.007, 0.55, -0.5],
-        [0.007, 0.72, -0.38],
-        swatch::WALL,
+        [-0.007, 0.52, -0.49],
+        [0.007, 0.73, -0.455],
+        swatch::RED,
+    ));
+    tail.push(block(
+        [-0.036, 0.61, -0.5],
+        [0.036, 0.64, -0.47],
+        swatch::RED,
     ));
     m.try_add(budget, tail);
 }
@@ -246,7 +265,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// The row of `0x408F`, and its box.
-    const ROW: &str = r#"{ kind = "smock" }"#;
+    const ROW: &str = r#"{ kind = "tower" }"#;
     const SIZE: [f32; 3] = [7.27, 6.72, 2.42];
 
     fn mesh() -> OpenModelMesh {
@@ -272,7 +291,7 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         check_recipe::<Windmill>(
-            &[recipe_case("smock", ROW)],
+            &[recipe_case("tower", ROW)],
             &[(88, 0)],
             CheckOpts {
                 fit: Windmill::FIT,
@@ -285,13 +304,13 @@ mod tests {
     #[test]
     fn the_sails_and_the_door_face_plus_z_and_the_mill_is_x_long() {
         let mesh = mesh();
-        let cloths = painted(&mesh, swatch::FOLIAGE_OLIVE);
-        assert!(!cloths.is_empty());
+        let sails = painted(&mesh, swatch::DARK_RED);
+        assert!(!sails.is_empty());
         assert!(
-            cloths.iter().all(|p| p[2] > 0.35 * SIZE[2]),
-            "a sail cloth off the front"
+            sails.iter().all(|p| p[2] > 0.35 * SIZE[2]),
+            "a sail off the front"
         );
-        let door = painted(&mesh, swatch::NAVY_GREY);
+        let door = painted(&mesh, swatch::FOLIAGE_DARK);
         assert!(!door.is_empty());
         assert!(door.iter().all(|p| p[2] > 0.0), "the door off the front");
         let spread = |axis: usize| {
@@ -302,32 +321,21 @@ mod tests {
     }
 
     #[test]
-    fn the_cloths_widen_toward_their_tips() {
-        // The first sail's cloth, measured square to its stock in the sails' own plane.
+    fn the_whole_row_is_drawn_and_the_lattices_clear_the_ground() {
         let mesh = mesh();
-        let reach = FIRST_SAIL.to_radians().cos();
-        let (sin, cos) = FIRST_SAIL.to_radians().sin_cos();
-        let local: Vec<[f32; 2]> = painted(&mesh, swatch::FOLIAGE_OLIVE)
-            .into_iter()
-            .map(|p| {
-                let x = p[0] * reach / (0.5 * SIZE[0]);
-                let y = (p[1] - HUB * SIZE[1]) * reach / ((1.0 - HUB) * SIZE[1]);
-                [x * cos + y * sin, y * cos - x * sin]
-            })
-            .filter(|[along, across]| *along > 0.0 && *across > -0.02 && *across < *along * 0.5)
-            .collect();
-        let widest = |near: f32| {
-            local
-                .iter()
-                .filter(|[along, _]| (along - near).abs() < 0.05)
-                .map(|[_, across]| *across)
-                .fold(0.0f32, f32::max)
-        };
+        assert!(mesh.triangles.len() <= budget(88, 0) as usize);
+        // The fantail is the last piece spent, so its presence shows none was left out.
         assert!(
-            widest(1.0) > 3.0 * widest(CLOTH_FROM),
-            "root {} tip {}",
-            widest(CLOTH_FROM),
-            widest(1.0)
+            painted(&mesh, swatch::RED)
+                .iter()
+                .any(|p| p[2] < -0.4 * SIZE[2]),
+            "no fantail"
+        );
+        assert!(
+            painted(&mesh, swatch::DARK_RED)
+                .iter()
+                .all(|p| p[1] > 0.15 * SIZE[1]),
+            "a sail at the ground"
         );
     }
 }
