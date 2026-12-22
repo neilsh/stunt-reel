@@ -139,7 +139,7 @@ def test_a_reader_refuses_a_missing_corpus_before_it_starts(
     """Each of these once stopped at the link check; without it they failed deep in a run."""
     del data_root
     module = _load(script)
-    monkeypatch.setattr(module, "parse_args", argparse.Namespace)
+    monkeypatch.setattr(module, "parse_args", lambda *_: argparse.Namespace())
 
     def never(_args: argparse.Namespace) -> int:
         raise AssertionError("ran without game files")

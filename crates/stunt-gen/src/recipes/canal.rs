@@ -392,6 +392,7 @@ impl Recipe for Canal {
                 piles(b, stations, &[1.0 / 6.0, 0.5, 5.0 / 6.0]),
             );
         }
+        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

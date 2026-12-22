@@ -1628,7 +1628,8 @@ struct ModernUniform {
 // The scene's face materials (camera.rs `gpu_materials`, contracts/shape/material.rs
 // `MaterialTable`), a face naming its own by slot (`with_material`): `light.rgb` the linear light
 // it adds, strength included; `mode.x` 1 when it glows by day too, `mode.y` the windows drawn on
-// it, 0 none, 1 a grid and 2 a pane (`modern_windows`).
+// it, 0 none, 1 a grid and 2 a pane (`modern_windows`), and `mode.z` what a level face is drawn
+// as, a `GROUND_*` (`modern_detail`).
 struct FaceMaterial {
     light: vec4<f32>,
     mode: vec4<f32>,
@@ -2115,9 +2116,9 @@ const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
     vec4<f32>(1.5, 0.35, -0.25, 0.2),
 );
 // Water besides the ocean (#1760): a terrain or prop facet within `acos(WATER_LEVEL_COS)` of
-// level drawn in a water entry (`water_index`) ripples, glints and reflects the sky as the ocean
-// does. `WATER_REFLECT` is the most of the sky colour the
-// reflection mixes in, at grazing angles.
+// level ripples, glints and reflects the sky as the ocean does when its ground kind is water, or
+// when it names none and is drawn in a water entry (`water_index`). `WATER_REFLECT` is the most of
+// the sky colour the reflection mixes in, at grazing angles.
 const WATER_LEVEL_COS: f32 = 0.95;
 const WATER_REFLECT: f32 = 0.8;
 
@@ -2222,13 +2223,21 @@ fn ground_fbm(p: vec2<f32>, cell: f32, n: i32, fp: f32) -> f32 {
     return sum / norm;
 }
 
+// `FaceMaterial::mode.z`: what a level face is drawn as; 0, by its palette colour.
+const GROUND_BY_COLOUR: f32 = 0.0;
+const GROUND_PLAIN: f32 = 1.0;
+const GROUND_GRASS: f32 = 2.0;
+const GROUND_SAND: f32 = 3.0;
+const GROUND_TARMAC: f32 = 4.0;
+const GROUND_WATER: f32 = 5.0;
+
 // `colour` with the surface material of level ground or a hill whose lit colour is `base`, at
-// `world`, footprint `fp`, `strength` the detail scale times the fog's clear share. The family
-// follows `base`: green takes hue patches, clumps and speckle (grass); warm takes warped wind
-// ripples and dune shading (sand, dirt); grey takes fine aggregate and stains (tarmac, concrete,
-// rock); blue takes nothing. A terrain slope adds warped strata and mottling. Patterns key on
-// world position alone, so they hold still as the camera moves, and change brightness, not
-// lighting (no relief).
+// `world`, footprint `fp`, `strength` the detail scale times the fog's clear share. The family is
+// `kind`'s when it names one (`GROUND_GRASS`, `GROUND_SAND`, `GROUND_TARMAC`), else it follows
+// `base`: green takes hue patches, clumps and speckle (grass); warm takes warped wind ripples and
+// dune shading (sand, dirt); grey takes fine aggregate and stains (tarmac, concrete, rock); blue
+// takes nothing. A terrain slope adds warped strata and mottling. Patterns key on world position
+// alone, so they hold still as the camera moves, and change brightness, not lighting (no relief).
 fn ground_material(
     colour: vec3<f32>,
     base: vec3<f32>,
@@ -2236,18 +2245,25 @@ fn ground_material(
     world: vec3<f32>,
     fp: f32,
     strength: f32,
+    kind: f32,
 ) -> vec3<f32> {
-    if (base.b > base.r + 0.08 && base.b >= base.g) {
+    let by_colour = kind == GROUND_BY_COLOUR;
+    if (by_colour && base.b > base.r + 0.08 && base.b >= base.g) {
         return colour;
     }
     let xz = world.xz;
     let mx = max(base.r, max(base.g, base.b));
     let mn = min(base.r, min(base.g, base.b));
     let sat = (mx - mn) / max(mx, 1e-3);
-    let green = smoothstep(0.03, 0.10, base.g - max(base.r, base.b));
-    let warm = select(0.0, 1.0, base.r >= base.g && base.g >= base.b)
-        * smoothstep(0.2, 0.35, sat) * (1.0 - green);
-    let grey = (1.0 - smoothstep(0.08, 0.2, sat)) * (1.0 - green);
+    var green = select(0.0, 1.0, kind == GROUND_GRASS);
+    var warm = select(0.0, 1.0, kind == GROUND_SAND);
+    var grey = select(0.0, 1.0, kind == GROUND_TARMAC);
+    if (by_colour) {
+        green = smoothstep(0.03, 0.10, base.g - max(base.r, base.b));
+        warm = select(0.0, 1.0, base.r >= base.g && base.g >= base.b)
+            * smoothstep(0.2, 0.35, sat) * (1.0 - green);
+        grey = (1.0 - smoothstep(0.08, 0.2, sat)) * (1.0 - green);
+    }
     var f = in.facet;
     if (dot(f, f) == 0.0) {
         f = in.normal;
@@ -2293,11 +2309,13 @@ fn ground_material(
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point
 // `surface`, `fw` that point's change over a pixel, `clear` the share of the colour the fog leaves
 // (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
-// level ground and hills take a material by colour family (`ground_material`). The ocean (seen from
+// level ground and hills take a material, by colour family or the face's ground kind
+// (`ground_material`, `ground_kind`). The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
 // off them (`glint_sun`), Blinn-Phong on a calmer rippled normal (`GLINT_SLOPE`) mixed toward the sun colour; the glint
-// fades only by the fog mix the caller applies after. Level water facets (`water_index`) take
-// the same, and all water mixes toward the reflected sky by Fresnel (`WATER_REFLECT`).
+// fades only by the fog mix the caller applies after. Level water facets, of ground kind water or
+// by colour in the water ramp (`water_index`), take the same, and all water mixes toward the
+// reflected sky by Fresnel (`WATER_REFLECT`). A plain face takes neither.
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
@@ -2312,8 +2330,10 @@ fn modern_detail(
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
+    let kind = ground_kind(in);
     let lake = (in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && has_normal
-        && abs(in.normal.y) > WATER_LEVEL_COS && water_index(in.palette_index);
+        && abs(in.normal.y) > WATER_LEVEL_COS
+        && (kind == GROUND_WATER || (kind == GROUND_BY_COLOUR && water_index(in.palette_index)));
     if ((in.layer == LAYER_OCEAN || lake) && has_normal && surface.y < 0.0) {
         let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
@@ -2334,8 +2354,10 @@ fn modern_detail(
         let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
         colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * clear);
     }
-    if (flat_ground && !lake && in.layer != LAYER_OCEAN) {
-        colour = ground_material(colour, base, in, world, ground_fp, clear * scale);
+    // A face marked water that is not level or not below the eye takes no pattern either.
+    if (flat_ground && !lake && in.layer != LAYER_OCEAN && kind != GROUND_PLAIN
+        && kind != GROUND_WATER) {
+        colour = ground_material(colour, base, in, world, ground_fp, clear * scale, kind);
     }
     return colour;
 }
@@ -2358,6 +2380,11 @@ const WINDOW_PANE: f32 = 2.0;
 const WINDOW_GLASS: vec3<f32> = vec3<f32>(0.10, 0.13, 0.17);
 // A lit pane's warm colour (`ModernUniform::tod`), before its emissive share.
 const WINDOW_LIT: vec3<f32> = vec3<f32>(1.0, 0.72, 0.38);
+
+// What the face of the fragment `in` is drawn as when level: its material's `GROUND_*`.
+fn ground_kind(in: ModernVertexOutput) -> f32 {
+    return face_materials[in.light_level >> MATERIAL_SHIFT].mode.z;
+}
 
 // The windows the fragment `in` takes: its material's, on an upright prop face.
 fn window_mode(in: ModernVertexOutput) -> f32 {

@@ -193,7 +193,7 @@ def test_the_stored_archive_for_the_film_hash_is_used(tmp_path: Path) -> None:
 def test_an_archive_of_another_film_is_missing(tmp_path: Path) -> None:
     film = _film(tmp_path)
     _store(tmp_path, b"another film", build_all([b"other"]))
-    with pytest.raises(ArchiveMissing, match=r"another \.FLM.*make-all"):
+    with pytest.raises(ArchiveMissing, match=r"another \.FLM.*film:archive -- make"):
         resolve_all(film, tmp_path)
 
 
@@ -201,7 +201,7 @@ def test_a_changed_stored_archive_says_how_to_recover(tmp_path: Path) -> None:
     film = _film(tmp_path)
     stored = _store(tmp_path, FLM_BYTES, build_all([b"new"]))
     (stored / "BALLOON.ALL").write_bytes(b"tampered")
-    with pytest.raises(ArchiveError, match=r"archives no longer matches.*rerun make-all"):
+    with pytest.raises(ArchiveError, match=r"archives no longer matches.*rerun film:archive make"):
         resolve_all(film, tmp_path)
 
 
@@ -218,7 +218,7 @@ def test_a_malformed_meta_is_an_archive_error_naming_the_directory(
 
 def test_nothing_found_names_make_all(tmp_path: Path) -> None:
     film = _film(tmp_path)
-    with pytest.raises(ArchiveMissing, match=r"mise run make-all -- --film"):
+    with pytest.raises(ArchiveMissing, match=r"mise run film:archive -- make --film"):
         resolve_all(film, tmp_path)
 
 
@@ -356,7 +356,7 @@ def test_a_missing_absolute_game_tree_says_it_is_machine_local(tmp_path: Path) -
         resolve_all(film, tmp_path, link_build=FakeLinkBuild())
     message = str(caught.value)
     assert "mise run init" not in message
-    assert "mise run make-all" in message
+    assert "mise run film:archive -- make" in message
 
 
 def test_a_current_linked_archive_is_reused_without_linking(tmp_path: Path) -> None:

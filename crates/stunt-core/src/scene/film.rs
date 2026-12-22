@@ -1931,7 +1931,7 @@ mod tests {
         assert_eq!(adopt_materials(&mut table, &mut shapes), 0);
         let mut world = shape(99);
         assert_eq!(table.adopt(&mut world), 0);
-        let order: Vec<_> = table.slots().skip(3).copied().collect();
+        let order: Vec<_> = table.slots().skip(8).copied().collect();
         assert_eq!(order, [1, 4, 9, 12, 17, 30, 99].map(glow));
         for ir in shapes.values().chain([&world]) {
             let v = &ir.vertices[0];

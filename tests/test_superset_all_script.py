@@ -1,4 +1,4 @@
-"""The superset-all command: which files it takes, the archive it predicts, the build it runs."""
+"""The film:archive superset command: which files it takes, the archive it predicts, the build it runs."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import struct
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,10 @@ lazy from collections.abc import Sequence
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "python" / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import film_archive  # noqa: E402
 
 
 def _load() -> Any:
@@ -222,7 +227,7 @@ def test_main_reports_a_failure_and_exits_1(
 ) -> None:
     (tmp_path / "game").mkdir()
     argv = ["--game", str(tmp_path / "game"), "-o", str(tmp_path / "out" / "X.ALL")]
-    assert superset_all.main(argv) == 1
+    assert film_archive.main(["superset", *argv]) == 1
     assert "superset-all: no RES folder" in capsys.readouterr().err
 
 
