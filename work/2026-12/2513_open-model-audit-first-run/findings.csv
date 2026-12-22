@@ -1,0 +1,90 @@
+id,verdict,game,ours,model,issue
+0x02C7,wrong-look,dense low city block of many roofs,three shops on open lot,recipe:building,2970
+0x02D4,wrong-look,slim tower on wide low city block,broad stepped building,recipe:building,2970
+0x035C,too-close,"grey pillar, olive pyramid cap, oval ball","grey pillar, olive cap, ball",recipe:monument,2970
+0x0380,wrong-kind,"brown bleacher rows, back wall with door",houses beside a paved deck,recipe:building,2970
+0x0381,wrong-kind,brown stepped bleacher rows,brown building with blue windows,recipe:building,2970
+0x0383,wrong-look,"brown trapezoid stadium end stand, angled sides",straight rectangular brown stand,recipe:channel,2970
+0x0384,wrong-look,"tiered brown trapezoid end stand, angled sides",straight rectangular brown stand,recipe:channel,2970
+0x0385,wrong-look,"brown trapezoid stadium end stand, angled sides",rectangular brown stand,recipe:channel,2970
+0x03CD,unsure,"colourful stalls, canopy and shop; larger angled view would settle",striped shop with canopy,recipe:building,2970
+0x03D3,wrong-look,"narrow road deck, parapets along its long sides",deck walled at both ends,recipe:bridge,2970
+0x04D4,too-close,road ramp with sloping grass sides,road ramp with grass sides,recipe:ramp,2970
+0x04D6,too-close,road ramp with sloping grass sides,road ramp with grass sides,recipe:ramp,2970
+0x0577,unsure,stepped pinkish-brown pier or tower; needs a complete front view,brown stepped arched pier,recipe:bridge,2970
+0x05AB,unsure,flat red canopy over pale and orange pyramids; needs a perspective view,red gas station canopy,recipe:building,2970
+0x063D,wrong-look,tan barrel-roofed studio building with big picture sign,two-storey house with windows,kenney/City Kit - Commercial/Models/GLB format/building-e.glb,2970
+0x0665,wrong-look,"red winged building, cut corners, green roofs, lawn",plain brown gabled hall,recipe:building,2970
+0x0674,wrong-look,open-ended gabled shed with triangular green opening,round-roofed cottage with shrubs,kenney/City Kit - Industrial/Models/GLB format/building-j.glb,2970
+0x06B8,wrong-look,"squat pink wedge, sloped green base, yellow wires","white tower, red spire, on lawn",recipe:building,2970
+0x06BA,wrong-look,"large grey flat-roofed block, fills its tile",small tan building on large pad,recipe:building,2970
+0x06BB,wrong-look,"H-plan pale building, yellow-red arrow sign","H-plan grey building, no sign",recipe:building,2970
+0x06BC,wrong-look,"low building, pinched roof, orange triangle sign","H-plan grey building, no sign",recipe:building,2970
+0x06C1,wrong-look,"grey building, large hipped centre, symmetrical wings","long white slab, two separate blocks",recipe:building,2970
+0x06C2,wrong-look,"low grey building, square centre, two flared wings","long brown block, lumpy rounded roof",recipe:building,2970
+0x06C6,wrong-look,"white building, notched brown pitched roof",L-shaped grey flat-roofed building,recipe:building,2970
+0x06CB,wrong-look,grey diamond tower beside separate low block,"stepped tower, blue window bands",recipe:building,2970
+0x06CC,wrong-look,grey diamond tower beside separate low block,single stepped blue-grey tower,recipe:building,2970
+0x06D2,wrong-look,"octagonal tower, low block, linking frames","striped slab tower, small columned temple",recipe:building,2970
+0x06E3,wrong-look,"fast-food restaurant, red hipped roof, yellow arches","white box, red sign slab",recipe:building,2970
+0x06E4,wrong-look,red box restaurant with thin yellow V arches,"white box, red sign slab",recipe:building,2970
+0x06E5,wrong-look,"shop, large red sign with white diamond","pale blue building, no red sign",recipe:building,2970
+0x06E6,wrong-look,"pale shop, wide red sign band, brown roof","pale blue box, no red sign",recipe:building,2970
+0x06ED,wrong-look,"low shop, green roof, yellow-green sign","pale blue block, no sign",recipe:building,2970
+0x06EE,wrong-look,"low pale building, green roof, raised green sign","plain pale blue box, no sign",recipe:building,2970
+0x06F8,wrong-look,"sloped-front building, gabled towers at both ends",plain brown slant-roofed box,recipe:building,2970
+0x0725,unsure,"dark-topped plain box, front view empty; angled view would settle",red cube with canopy on pad,recipe:building,2970
+0x0745,wrong-look,"arched-roof hangar, large open end","arched-roof shed, closed blank end",recipe:building,2970
+0x075B,wrong-look,"red pointed roof on dark column, red-white base","white tower block, red canopy",recipe:building,2970
+0x3B07,wrong-look,"man in red shirt, holding clipboard","person, red shirt, no clipboard",quaternius/posed/3b07.glb,2970
+0x3B17,too-close,"cone topiary, short trunk, tapered brown pot","cone topiary, trunk, tapered pot",recipe:tree,2970
+0x3B18,wrong-look,"woman in green, goggles, holding radio controller","woman in green, empty hands",quaternius/posed/3b18.glb,2970
+0x3B19,wrong-look,"man in grey, pointing, carrying clipboard and gear","person in grey, phone at ear",quaternius/posed/3b19.glb,2970
+0x3B1A,wrong-look,"man in grey, pointing, carrying clipboard and gear","person in grey, phone at ear",quaternius/posed/3b1a.glb,2970
+0x3B1E,wrong-look,"man in dark green shirt, holding clipboard","person, green shirt, no clipboard",quaternius/posed/3b1e.glb,2970
+0x3B1F,wrong-look,"man in navy shirt, holding clipboard","person, blue shirt, no clipboard",quaternius/posed/3b1f.glb,2970
+0x3B27,wrong-look,"woman in brown, goggles, holding radio controller","woman in brown, empty hands",quaternius/posed/3b27.glb,2970
+0x3E0D,unsure,long thin brown bar with black end; its name would settle,long olive bar with end blocks,recipe:military,2970
+0x3E1D,wrong-kind,"thin grey obelisk-like tower, blue slanted tip",red-nosed rocket with fins,recipe:pole,2970
+0x3F45,too-close,cross gravestone on stepped pedestal,same cross on stepped pedestal,sand3d/glb/3f45.glb,2970
+0x3F46,too-close,cross gravestone on stepped pedestal,same cross on stepped pedestal,sand3d/glb/3f46.glb,2970
+0x3F47,too-close,"black headstone, peaked top, stepped base",same dark headstone on stepped base,sand3d/glb/3f47.glb,2970
+0x3F48,too-close,"wide headstone, peaked top, stepped base",same wide headstone on stepped base,sand3d/glb/3f48.glb,2970
+0x3F49,too-close,"headstone, peaked top, stepped base",same headstone on stepped base,sand3d/glb/3f49.glb,2970
+0x3F4A,too-close,"red drum, two white bands, crown emblem","red drum, same two white bands",recipe:bin,2970
+0x3F4C,too-close,"tan octagonal trash can, dark lid, label plate","same tan bin, dark lid, plate",recipe:bin,2970
+0x4007,wrong-look,"columned station, clock pediment, sign, square tower",red schoolhouse with pointed spire,recipe:building,2970
+0x400D,too-close,"crossing barrier, grey box, red and white arm","same barrier, box and striped arm",sand3d/glb/400d.glb,2970
+0x4010,wrong-look,"brown building, orange sign, big animal head on top",white hall with small statuette,recipe:building,2970
+0x4014,wrong-look,red and olive building with giant arrow sign,red and olive building with block,recipe:building,2970
+0x401F,too-close,"brown gabled bar, hanging cocktail sign, stovepipe","same brown bar, cocktail sign, pipe",recipe:building,2970
+0x4037,wrong-look,"service hall, back wall, three counters, hanging sign",open frame with one counter,recipe:building,2970
+0x4038,wrong-look,single blue gabled warehouse with tan door,three joined barrel-roofed sheds,recipe:building,2970
+0x403B,unsure,plain flat brown panel; its name or placement would settle,olive framed panel with white stripes,recipe:wall,2970
+0x403C,unsure,plain flat red-brown panel; its name or placement would settle,red panel with crossed frame,recipe:wall,2970
+0x403E,wrong-look,white hospital with giant red cross,grey block with small H sign,recipe:building,2970
+0x4041,wrong-look,"brick jail with barred windows, stepped parapets",white hall with wooden door,recipe:building,2970
+0x4047,wrong-look,"gabled inn, arched entrance, big red chimney, side canopy",yellow flat-roofed block,recipe:building,2970
+0x404A,wrong-look,watermill with large wheel,red-roofed double-gabled house,recipe:building,2970
+0x404C,wrong-look,"newsstand with stocked shelves, blue striped awning",blank white box with awning,recipe:building,2970
+0x4052,wrong-look,"western storefront row, gabled centre, balcony",plain striped box with awning,recipe:building,2970
+0x4055,wrong-look,"ornate wide-roofed hall, balconies, crowned spired front",green-roofed bungalow with cone spire,recipe:building,2970
+0x4057,wrong-look,"tall striped tower with flag, low side wing",red-roofed white hotel block,recipe:building,2970
+0x405D,wrong-look,"L-shaped store, big blue sign, low glazed wing",plain L-shaped block,recipe:building,2970
+0x4068,wrong-look,terraced stepped hotel with pools,L-shaped grey hotel block,recipe:building,2970
+0x406B,wrong-look,slim ruined brick chimney with fireplace and rubble,thick banded tower with door,recipe:wall,2970
+0x406E,too-close,"roofless grey cottage ruin on grass, chimney",same roofless cottage ruin on grass,recipe:wall,2970
+0x406F,too-close,"roofless stone cottage ruin on grass, chimney",same roofless cottage ruin on grass,recipe:wall,2970
+0x4070,too-close,"dark roofless ruin, notched wall, corner chimney",same dark notched ruin with chimney,recipe:wall,2970
+0x4072,wrong-look,"western saloon, swing doors, porch",two brown blocks with striped awnings,recipe:building,2970
+0x4079,wrong-look,football stadium with one section missing,complete round football stadium,recipe:landmark,2970
+0x4085,wrong-look,low flat building with separate control tower,"low building, striped edge, no tower",recipe:building,2970
+0x4087,wrong-look,"brown gabled depot house, sign, on platform",red flat-roofed block on base,recipe:building,2970
+0x4091,too-close,"wind turbine, red nose and blade tips","wind turbine, red nose and tips",recipe:pole,2970
+0x4093,wrong-look,"columned civic hall, clock in low gable",red brick building with clock spire,recipe:building,2970
+0x4097,unsure,"plain brown box, building or crate; name or scale settles",grey two-part low building,recipe:building,2970
+0x4098,too-close,"tall tapering chimney, red-grey-red bands","tapering chimney, red-grey-red bands",sand3d/glb/4098.glb,2970
+0x4104,wrong-look,white box van with large red roof marking,"white box van, red roof lights",recipe:vehicle,2970
+0x4120,wrong-look,"long narrow red dragster, huge rear wheels",red formula race car,kenney/Car Kit/Models/GLB format/race.glb,2970
+0x4121,wrong-look,"long narrow gold dragster, huge rear wheels",red formula race car,kenney/Car Kit/Models/GLB format/race.glb,2970
+0x4128,too-close,"tan garbage truck, sloped rear, exhaust stack","tan garbage truck, sloped rear, stack",recipe:vehicle,2970
