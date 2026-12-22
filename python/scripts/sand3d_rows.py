@@ -30,7 +30,6 @@ OPEN = REPO_ROOT / "data/open"
 FAMILIES: dict[str, tuple[str, ...]] = {
     "car": ("vehicle:sports", "vehicle:van", "vehicle:pickup", "vehicle:limo", "vehicle:sedan"),
     "tower": ("building:tower",),
-    "boat": ("boat", "vehicle:sailboat", "vehicle:rowboat", "vehicle:tugboat", "vehicle:riverboat"),
 }
 
 
