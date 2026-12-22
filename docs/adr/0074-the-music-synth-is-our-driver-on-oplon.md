@@ -16,7 +16,7 @@ The web player and the native window must sound the same, from one Rust path, wi
   It reads no file and opens no device, and it is not part of `stunt-core`, which takes no emulator (`[I7]`).
 * **It emulates the chip with [`oplon`](https://crates.io/crates/oplon) 1.0**, an MIT, `no_std`, integer-only OPL2/OPL3 core, so a song renders the same on every target.
   `sha2` is its test dependency, to pin a rendering.
-* **The native window plays the PCM through [`cpal`](https://crates.io/crates/cpal)**, a `stunt-cli` dependency behind the `audio` feature (on by default); it is added with the window's sound (#2921).
+* **The native window will play the PCM through [`cpal`](https://crates.io/crates/cpal)**, a `stunt-cli` dependency to be added behind an `audio` feature (on by default) with the window's sound (#2921).
 
 The driver is checked against the original by its OPL2 register writes, run from the game folder outside the build: the emulator that runs it (`unicorn`) is GPL-2.0, so it is never a dependency.
 
@@ -27,7 +27,7 @@ The driver is checked against the original by its OPL2 register writes, run from
 * **Run `DRIVER3.BIN` in an emulator at play time.**
   Exact, but ships an x86 emulator and needs the driver file, which the kit does not include.
 * **Nuked-OPL3 or DOSBox's `dbopl`.**
-  More accurate cores, but LGPL or GPL.
+  Long-established cores, but LGPL or GPL.
 
 ## Consequences
 

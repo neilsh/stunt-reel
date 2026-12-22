@@ -1,6 +1,6 @@
 //! Our version of the `AdLib` driver's synth: MIDI messages in, OPL2 register writes out, in
 //! the order the original makes them
-//! ([`music-driver.md` § 4](../../../research/formats/audio/music-driver.md)).
+//! ([`music-driver.md` § 3.3](../../../research/formats/audio/music-driver.md#33-voicing-a-note-driver3)).
 
 #![expect(
     clippy::indexing_slicing,

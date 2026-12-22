@@ -23,7 +23,8 @@ enum Copy {
     Xma,
     /// The MT-32 copy.
     Xmm,
-    /// The PC-speaker copy, which the shipped settings play on the `AdLib` card.
+    /// The PC-speaker copy; a film that carries it plays it on the `AdLib` card under the
+    /// shipped settings.
     Xmp,
 }
 

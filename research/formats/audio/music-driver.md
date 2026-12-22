@@ -23,7 +23,7 @@ The three `DRIVER*.BIN` files are Miles Design AIL music drivers: code that play
 `[Established]` for this note, read statically in both builds' `PLAYONE.EXE` and in the three files.
 _Source: [the DRIVER files and the AIL calls](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._
 
-**Code:** no code in this repository reads these files; the layout is given here, not in a `.ksy`.
+**Code:** no crate or script of the build reads these files (only the comparison script in the #2919 work folder runs `DRIVER3.BIN`); the layout is given here, not in a `.ksy`.
 [`stunt-audio`](../../../crates/stunt-audio/src/lib.rs) is our own version of `DRIVER3`'s voicing (§ 3.3), [ADR 0074](../../../docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md).
 
 ---
@@ -89,7 +89,7 @@ At the end event (`0x2F`) the driver silences the song and sets its state to 2; 
 ### 3.3 Voicing a Note (`DRIVER3`)
 
 What `DRIVER3` writes to the OPL2 (YM3812) for a song, from the timbres of [`VDATA.BIN`](timbre-bank.md).
-`[Established]`: read in the driver code, and `stunt-audio`, written from that reading, makes the same register writes, in the same order and interval, for every `.XMA`, `.XMP` and `.XMM` song.
+`[Established]`: read in the driver code, and `stunt-audio`, written from that reading, makes the same register writes, in the same order and interval, for every `.XMA`, `.XMP` and `.XMM` song, each played once from the card's start-up at relative volume 81% (three of them also at 6, 31 and 56%).
 
 | Matter | Rule |
 |---|---|
@@ -103,7 +103,7 @@ What `DRIVER3` writes to the OPL2 (YM3812) for a song, from the timbres of [`VDA
 | Sustain | Controller 64 at 64 or more holds note-offs until it drops |
 | Write order | `0x20`, `0x40`, `0x60`, `0x80` for modulator then carrier, `0xE0` carrier then modulator, `0xC0`, `0xA0`, `0xB0` |
 
-The shipped songs use controllers 1, 7 and 64 only, no melodic timbre has a transpose, and no song fills the 16 note entries, so controllers 10, 11, 112, 114, 121 and 123, the transpose and a full note table rest on the code reading alone.
+The shipped songs use controllers 1, 7 and 64 only, no melodic timbre has a transpose, and no song fills the 16 note entries, so controllers 10, 11, 112, 114, 121 and 123, the transpose, a full note table and the dropping of a note outside channel indices 1-9 or without an installed timbre rest on the code reading alone.
 
 _Source: [how DRIVER3 voices a note](../../../work/2026-12/2919_music-synth/journal.md#2026-12-21-how-driver3-voices-a-note), [our register writes against DRIVER3's](../../../work/2026-12/2919_music-synth/journal.md#2026-12-21-our-register-writes-against-driver3s)._
 

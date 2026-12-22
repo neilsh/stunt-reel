@@ -103,7 +103,7 @@ The disassembly is a recursive descent from the function table's entries with `c
 | `XMP:0xC00D` | 56 | 1073 / 292 |
 
 - **What the shipped songs do not exercise:** their channel controllers are 1, 7 and 64 only, so 10, 11, 112, 114, 121 and 123 rest on the code reading; no melodic timbre has a transpose; and no song fills the 16 note slots.
-  Voice stealing they do exercise: a temporary `eprintln!` in the stealing path showed it in 10 `.XMA` and 11 `.XMM` songs (1 to 19 times each), and in no `.XMP` song.
+  Voice stealing they do exercise: a temporary `eprintln!` in the stealing path showed it in 10 `.XMA` songs (1 to 11 times each) and 12 `.XMM` songs (1 to 19 times), and in no `.XMP` song.
 - **Verdict:** the write streams match.
 - **Lives in:** [`music-driver.md` § 3.3](../../../research/formats/audio/music-driver.md#33-voicing-a-note-driver3).
 
