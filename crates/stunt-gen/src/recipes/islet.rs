@@ -64,7 +64,8 @@ impl Recipe for Islet {
             }
             Kind::MoatTower => moat_tower(bounds, &mut budget, m),
         }
-        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+        m.ground_swatches()
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

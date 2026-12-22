@@ -4,7 +4,8 @@ Part of the [`running-unattended`](SKILL.md) skill.
 
 ## Bringing a PR to mergeable and Merge bar
 
-1. **Merge** `origin/main` (or the stack parent) into the branch and resolve conflicts, since a force-push may be refused in auto mode and the squash merge keeps `main` linear anyway: a worker does it, since the coordinator reads no diff.
+1. **Merge** `origin/main` (or the stack parent) into the branch before its first review, and after a review only as below, resolving any conflicts.
+   Merge rather than rebase, since a force-push may be refused in auto mode and the squash merge keeps `main` linear anyway; a worker does it, since the coordinator reads no diff.
    The worker makes a design choice only when it is cheap or one option is clearly better, and records it in the PR body; otherwise it reports, and the coordinator hands the PR to a human (`status:ready-for-human`).
    An open-model PR's worker runs the blind grade ([how-to](../../../docs/howto/blind-grade-open-models.md)) and writes its `## Blind grades` section before step 2's review (a new family's three-row sample is deferred, § Three sample rows first); the coordinator does not.
    Then push, with one exception.
@@ -12,7 +13,8 @@ Part of the [`running-unattended`](SKILL.md) skill.
    Its first commit and every later fix or merge is committed locally and not pushed until step 2 has reviewed it at its local SHA; you then push it unchanged and, for the first push, open the PR.
    At a run's deadline or local disk stop, a `chore: wip` commit is the exception: it is pushed unreviewed as a **draft** PR, whose handoff comment starts `unreviewed: rule 5 review pending` ([`loop-and-bounds.md`](loop-and-bounds.md#clock-and-disk-space)), and the merge bar's `clean` review at `HEAD` still keeps it from merging.
    A merge changes the SHA, so it needs a fresh `clean` comment at the new head; for a merge commit whose tree equals an already-reviewed tree, the re-review only confirms that identity (`git diff <reviewed> <merge>` is empty).
-   Bring the branch up to date by merging `origin/main` (no step needs a force-push) just before dispatching step 2's review, and push as soon as it is `clean`.
+   Bring the branch up to date by merging `origin/main` (no step needs a force-push) just before dispatching the first review, and push as soon as it is `clean`.
+   Once a PR has been reviewed, merge into it again only when it conflicts, or a required check fails for something `main` already fixes: the `main` ruleset does not require an up-to-date branch, and each merge costs a new verdict (retro, 2026-12-22).
    A conflict only in `research/MAP.md` takes either side, then `mise run knowledge-map -- --write`; the re-review at the new head then only confirms that `mise run knowledge-map -- --check` passes and that the diff against the reviewed commit shows only `main`'s files, and posts its `clean` comment (an owner-approved relaxation of rule 5 for that generated file alone).
    Any other PR pushes now: confirm local `HEAD` matches `origin/<branch>` before starting step 2.
    A work spec or plan (`spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md`) is different: its fresh review reads the uncommitted diff, in the implementer's own worktree, by a subagent the implementer dispatches there; the commit carries the `Fresh-review:` trailer ([`development.md`](../../../docs/development.md#commit-messages)), and rule 5 does not hold it back from a push.

@@ -267,6 +267,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     let mut slab = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
     slab.wall = Some(paving);
     slab.storeys = Some(0);
+    slab.open_ground = true;
     masses.push(slab);
     let mut blocks = Vec::new();
     match pick(&mut r.plan, &[0, 1, 2]) {
@@ -556,6 +557,7 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
     apron.wall = Some(ASPHALT);
     apron.roof_colour = Some(ASPHALT);
     apron.storeys = Some(0);
+    apron.open_ground = true;
     let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
     building.roof = Roof::Flat;
     building.storeys = Some(1);
@@ -602,6 +604,7 @@ pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     lot.wall = Some(ASPHALT);
     lot.roof_colour = Some(ASPHALT);
     lot.storeys = Some(0);
+    lot.open_ground = true;
     let masses = vec![hall, lot];
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = 1;
@@ -626,6 +629,7 @@ pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     lot.wall = Some(paving);
     lot.roof_colour = Some(paving);
     lot.storeys = Some(0);
+    lot.open_ground = true;
     let mut booth = mass(f, [0.35, 0.35, 0.65, 0.65], booth_h);
     booth.roof = Roof::Flat;
     booth.wall = Some(wall);
