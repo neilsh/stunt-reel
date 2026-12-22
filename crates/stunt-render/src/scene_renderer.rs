@@ -135,6 +135,75 @@ struct StreamedWorld {
     reported: bool,
 }
 
+impl StreamedWorld {
+    /// A planned world with no stream yet.
+    fn new(model: GpuModel, source: StreamSource) -> Self {
+        Self {
+            model,
+            source,
+            stream: WorldStream::default(),
+            buffers: StreamBuffers::default(),
+            reported: false,
+        }
+    }
+}
+
+/// A world planned for the stream, which [`crate::Renderer::swap_world`] installs.
+#[derive(Debug)]
+pub struct PlannedWorld {
+    model: GpuModel,
+    source: StreamSource,
+    placements: WorldPlacements,
+}
+
+impl PlannedWorld {
+    /// Plans `world`, moving its mesh out ([`World::take_mesh`]).
+    #[must_use]
+    pub fn take_from(world: &mut World) -> Self {
+        let mesh = world.take_mesh();
+        let (model, source, placements) = plan_stream(world, Some(mesh));
+        Self {
+            model,
+            source,
+            placements,
+        }
+    }
+
+    /// The bytes of the nodes, geometry and placement tables held, allocator overhead aside.
+    #[must_use]
+    pub fn source_bytes(&self) -> usize {
+        [
+            self.model.node_bytes(),
+            self.source.bytes(),
+            size_of_val(&*self.placements.spans),
+            size_of_val(&*self.placements.owner),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+
+    /// Copies of the plan's vertex and index arrays as raw bytes, the un-baked meshes' after
+    /// the model's own: what a worker handing this world to a page would have to carry at least.
+    #[must_use]
+    pub fn geometry_bytes(&self) -> [Vec<u8>; 2] {
+        let meshes = &self.source.unbaked.meshes;
+        let mut vertices = bytemuck::cast_slice::<_, u8>(&self.source.vertices).to_vec();
+        let mut indices = bytemuck::cast_slice::<_, u8>(&self.source.indices).to_vec();
+        for mesh in meshes {
+            vertices.extend_from_slice(bytemuck::cast_slice(&mesh.vertices));
+            indices.extend_from_slice(bytemuck::cast_slice(&mesh.indices));
+        }
+        [vertices, indices]
+    }
+}
+
+/// The lamps of `scene`'s world that light their surroundings when at most `cap` light a
+/// frame: `None` for a `cap` of 0 and a world with no lamp.
+fn lit_lamps(scene: &FilmScene, cap: usize) -> Option<WorldLamps> {
+    let lamps = &scene.world()?.placements.lamps;
+    (cap > 0 && !lamps.lamps.is_empty()).then(|| lamps.clone())
+}
+
 /// Which uploaded model a prepared draw uses.
 #[derive(Clone, Copy, Debug)]
 enum Target {
@@ -736,6 +805,8 @@ pub(crate) struct SceneRenderer {
     cels: HashMap<u16, CelCounts>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
+    /// The cap on each world stream buffer, for a world installed later.
+    stream_cap: Option<u64>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
     relit: RelitShapes,
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
@@ -771,7 +842,8 @@ pub(crate) struct SceneRenderer {
     /// The world's lamps when they light their surroundings ([`ModernEffects::lamp_lights`]):
     /// the modern look on a scene that has some.
     lamps: Option<WorldLamps>,
-    /// How many of [`Self::lamps`] light a frame at most.
+    /// How many of [`Self::lamps`] light a frame at most; 0 when the option is off or the look
+    /// is not the modern one.
     lamp_cap: usize,
     /// The scene's shape override, its spare shape among [`Self::shapes`].
     overridden: Option<ActiveOverride>,
@@ -817,6 +889,7 @@ impl SceneRenderer {
     /// Caps each world stream buffer at `cap` bytes below the device's limit
     /// ([`crate::RenderOptions::stream_buffer_cap`]); `None` lifts the cap.
     pub(crate) fn cap_stream_buffers(&mut self, cap: Option<u64>) {
+        self.stream_cap = cap;
         if let Some(world) = &mut self.world {
             world.buffers.set_cap(cap);
         }
@@ -888,19 +961,17 @@ impl SceneRenderer {
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken);
-            let world = StreamedWorld {
-                model,
-                source,
-                stream: WorldStream::default(),
-                buffers: StreamBuffers::default(),
-                reported: false,
-            };
-            (placements, Some(world))
+            (placements, Some(StreamedWorld::new(model, source)))
         });
         let world_time = if world.is_some() {
             world_started.elapsed()
         } else {
             Duration::ZERO
+        };
+        let lamp_cap = if pipelines.lamp_glow.is_some() {
+            usize::from(effects.lamp_lights)
+        } else {
+            0
         };
         Self {
             shapes,
@@ -909,6 +980,7 @@ impl SceneRenderer {
             particles,
             cels,
             world,
+            stream_cap: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             decodes: HashMap::new(),
@@ -923,13 +995,8 @@ impl SceneRenderer {
             candidates: Vec::new(),
             paint: PaintIndices::default(),
             island: scene.island_palette().cloned(),
-            lamps: (pipelines.lamp_glow.is_some() && effects.lamp_lights > 0)
-                .then(|| scene.world())
-                .flatten()
-                .map(|w| &w.placements.lamps)
-                .filter(|lamps| !lamps.lamps.is_empty())
-                .cloned(),
-            lamp_cap: usize::from(effects.lamp_lights),
+            lamps: lit_lamps(scene, lamp_cap),
+            lamp_cap,
             overridden: scene.active_override(),
             stand_in_at: 0,
             upload_times: UploadTimes {
@@ -937,6 +1004,51 @@ impl SceneRenderer {
                 world: world_time,
             },
         }
+    }
+
+    /// [`crate::Renderer::swap_world`].
+    pub(crate) fn swap_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &FilmScene,
+        next: PlannedWorld,
+    ) -> Option<PlannedWorld> {
+        // The scene drops an override of the old world's occurrences with that world.
+        if self.overridden != scene.active_override() {
+            self.set_override(device, queue, scene);
+        }
+        for (id, ir) in scene.shapes() {
+            self.shapes
+                .entry(id)
+                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir));
+        }
+        let PlannedWorld {
+            model,
+            source,
+            placements,
+        } = next;
+        let placements = std::mem::replace(&mut self.placements, placements);
+        self.lamps = lit_lamps(scene, self.lamp_cap);
+        let previous = if let Some(world) = &mut self.world {
+            world.reported = false;
+            Some(PlannedWorld {
+                model: std::mem::replace(&mut world.model, model),
+                source: std::mem::replace(&mut world.source, source),
+                placements,
+            })
+        } else {
+            let mut world = StreamedWorld::new(model, source);
+            world.buffers.set_cap(self.stream_cap);
+            self.world = Some(world);
+            None
+        };
+        if let Some(labels) = &self.labels {
+            let (columns, rows) = (labels.columns, labels.rows);
+            self.enable_labels(scene, columns, rows);
+        }
+        self.candidates.clear();
+        previous
     }
 
     /// Draws the override `scene`, the scene this was opened on, holds now, or none
@@ -1119,18 +1231,18 @@ impl SceneRenderer {
             lens: frame.lens,
             ..CameraTransform::default()
         };
-        if let Some(lamps) = &self.lamps {
-            let lights = if frame.world {
-                lamp_lights(
+        // Written even with no lamp, so a swapped-out world's lights do not stay.
+        if self.lamp_cap > 0 {
+            let lights = match &self.lamps {
+                Some(lamps) if frame.world => lamp_lights(
                     lamps,
                     &GateView::new(&lod_view),
                     &palette,
                     eye,
                     camera_resources.night_share(),
                     self.lamp_cap,
-                )
-            } else {
-                LampLights::default()
+                ),
+                _ => LampLights::default(),
             };
             camera_resources.upload_lamps(queue, &lights);
         }

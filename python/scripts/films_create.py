@@ -67,16 +67,16 @@ def with_films_create(text: str, films: dict[int, int]) -> str:
     return "".join(out)
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="write nothing; fail if stale")
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    args = parse_args(argv, prog)
+    args = parse_args(argv)
     try:
         films = counts(CATALOGUE.read_text(encoding="utf-8"))
         text = SHAPES.read_bytes().decode()

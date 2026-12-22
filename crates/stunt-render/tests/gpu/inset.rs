@@ -142,7 +142,7 @@ fn options(look: Look) -> RenderOptions {
     }
 }
 
-fn assert_same_page(actual: &RenderedPage, expected: &RenderedPage) {
+pub(crate) fn assert_same_page(actual: &RenderedPage, expected: &RenderedPage) {
     assert_eq!(actual.size(), expected.size());
     assert_eq!(actual.rgba(), expected.rgba());
     assert_eq!(actual.indices(), expected.indices());

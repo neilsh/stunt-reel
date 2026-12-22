@@ -50,6 +50,20 @@ On the RTX 4070 Laptop GPU loop, the one machine #1227 measured, a rise in `writ
 The upload phases are CPU time in the upload calls: the device may finish copying afterwards, and that time falls in `loop`.
 A `--workers N` run passes the flag to its child renders (`args` in [`workers.rs`](../../crates/stunt-cli/src/workers.rs)), and each child prints its own lines.
 
+### Window worlds
+
+With `--detail-window <MIN_TICKS>` (`--look modern` only) each tick is drawn from the world of its detail window: whole shots, merged until they span at least `MIN_TICKS` ticks, built and swapped in when the render reaches them.
+The scene's own world is then built at `PLAYONE`'s level of detail and never drawn, so `world_build` is that build.
+`--report-timing` also prints, as the render runs, one line before the first window and one for each window installed:
+
+```text
+[stuntreel] detail windows 32 of at least 500 ticks, longest shot 1472 ticks, source 50521016 B
+[stuntreel] detail window 6 ticks 3697..4301 props 132434 unbaked 98998 build 4904.143 ms plan 1143.588 ms install 25.503 ms impacts 111.879 ms 419769931 B
+```
+
+`source` is the bytes the load retained to build windows from.
+On a window's line, `props` and `unbaked` count its world's placed props and un-baked nodes, `build` is the world build, `plan` planning it for the stream, `install` swapping it into the scene and the renderer (new shapes uploaded), `impacts` computing the film's ground impacts again, which a swap drops, and the last figure the bytes of the planned world.
+
 ## 3. Time variants against each other
 
 `mise run ab` ([`ab.py`](../../python/scripts/ab.py), [`ab_timing.py`](../../python/stunt_reel/ab_timing.py)) runs `--report-timing` renders of two or more variants in interleaved rounds, so a timing issue's gate names its rounds and order rather than restating a runner.

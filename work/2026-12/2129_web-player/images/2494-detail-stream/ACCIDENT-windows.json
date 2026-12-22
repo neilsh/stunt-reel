@@ -1,0 +1,910 @@
+{
+ "mode": "windows",
+ "film": "ACCIDENT",
+ "commit": "2e34d1e",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "before": {
+  "windows": [
+   [
+    0,
+    631
+   ],
+   [
+    631,
+    1282
+   ],
+   [
+    1282,
+    1792
+   ],
+   [
+    1792,
+    2402
+   ],
+   [
+    2402,
+    3155
+   ],
+   [
+    3155,
+    3697
+   ],
+   [
+    3697,
+    4301
+   ],
+   [
+    4301,
+    4819
+   ],
+   [
+    4819,
+    6042
+   ],
+   [
+    6042,
+    6691
+   ],
+   [
+    6691,
+    7602
+   ],
+   [
+    7602,
+    8135
+   ],
+   [
+    8135,
+    8889
+   ],
+   [
+    8889,
+    9478
+   ],
+   [
+    9478,
+    9991
+   ],
+   [
+    9991,
+    10607
+   ],
+   [
+    10607,
+    11452
+   ],
+   [
+    11452,
+    11992
+   ],
+   [
+    11992,
+    12599
+   ],
+   [
+    12599,
+    13117
+   ],
+   [
+    13117,
+    13642
+   ],
+   [
+    13642,
+    14633
+   ],
+   [
+    14633,
+    16105
+   ],
+   [
+    16105,
+    16731
+   ],
+   [
+    16731,
+    17264
+   ],
+   [
+    17264,
+    17865
+   ],
+   [
+    17865,
+    18403
+   ],
+   [
+    18403,
+    18921
+   ],
+   [
+    18921,
+    19438
+   ],
+   [
+    19438,
+    20070
+   ],
+   [
+    20070,
+    20657
+   ],
+   [
+    20657,
+    20998
+   ]
+  ],
+  "installed": null,
+  "baseBytes": 0,
+  "windowBytes": 0,
+  "sourceBytes": 50619104
+ },
+ "heapBeforeBytes": 653066240,
+ "windows": [
+  {
+   "index": 0,
+   "ticks": [
+    0,
+    631
+   ],
+   "buildMs": 1467,
+   "planMs": 200,
+   "installMs": 1,
+   "impactsMs": 95,
+   "bytes": 57879061,
+   "props": 38081,
+   "firstFrameJsMs": 6.899999998509884,
+   "longTasks": [
+    1767
+   ],
+   "heapBytes": 653066240
+  },
+  {
+   "index": 1,
+   "ticks": [
+    631,
+    1282
+   ],
+   "buildMs": 2121,
+   "planMs": 346,
+   "installMs": 0,
+   "impactsMs": 112,
+   "bytes": 104492484,
+   "props": 50481,
+   "firstFrameJsMs": 42.899999998509884,
+   "longTasks": [
+    2589,
+    71
+   ],
+   "heapBytes": 823656448
+  },
+  {
+   "index": 2,
+   "ticks": [
+    1282,
+    1792
+   ],
+   "buildMs": 2128,
+   "planMs": 313,
+   "installMs": 0,
+   "impactsMs": 116,
+   "bytes": 104438449,
+   "props": 50356,
+   "firstFrameJsMs": 156,
+   "longTasks": [
+    2568,
+    158
+   ],
+   "heapBytes": 1078722560
+  },
+  {
+   "index": 3,
+   "ticks": [
+    1792,
+    2402
+   ],
+   "buildMs": 2306,
+   "planMs": 394,
+   "installMs": 0,
+   "impactsMs": 132,
+   "bytes": 110524526,
+   "props": 51719,
+   "firstFrameJsMs": 348.9000000022352,
+   "longTasks": [
+    2846,
+    351
+   ],
+   "heapBytes": 2044919808
+  },
+  {
+   "index": 4,
+   "ticks": [
+    2402,
+    3155
+   ],
+   "buildMs": 1799,
+   "planMs": 331,
+   "installMs": 0,
+   "impactsMs": 127,
+   "bytes": 103510112,
+   "props": 51083,
+   "firstFrameJsMs": 113.29999999701977,
+   "longTasks": [
+    2274,
+    114
+   ],
+   "heapBytes": 2044919808
+  },
+  {
+   "index": 5,
+   "ticks": [
+    3155,
+    3697
+   ],
+   "buildMs": 2265,
+   "planMs": 480,
+   "installMs": 1,
+   "impactsMs": 140,
+   "bytes": 104602358,
+   "props": 51527,
+   "firstFrameJsMs": 70.80000000074506,
+   "longTasks": [
+    2900,
+    74
+   ],
+   "heapBytes": 2044919808
+  },
+  {
+   "index": 6,
+   "ticks": [
+    3697,
+    4301
+   ],
+   "buildMs": 5301,
+   "planMs": 931,
+   "installMs": 0,
+   "impactsMs": 86,
+   "bytes": 412002339,
+   "props": 132434,
+   "firstFrameJsMs": 125.89999999850988,
+   "longTasks": [
+    6334,
+    128
+   ],
+   "heapBytes": 2481258496
+  },
+  {
+   "index": 7,
+   "ticks": [
+    4301,
+    4819
+   ],
+   "buildMs": 1267,
+   "planMs": 211,
+   "installMs": 0,
+   "impactsMs": 80,
+   "bytes": 79846100,
+   "props": 39687,
+   "firstFrameJsMs": 6.600000001490116,
+   "longTasks": [
+    1585
+   ],
+   "heapBytes": 2481258496
+  },
+  {
+   "index": 8,
+   "ticks": [
+    4819,
+    6042
+   ],
+   "buildMs": 1271,
+   "planMs": 237,
+   "installMs": 0,
+   "impactsMs": 80,
+   "bytes": 81991475,
+   "props": 40017,
+   "firstFrameJsMs": 2.100000001490116,
+   "longTasks": [
+    1599
+   ],
+   "heapBytes": 2481258496
+  },
+  {
+   "index": 9,
+   "ticks": [
+    6042,
+    6691
+   ],
+   "buildMs": 3928,
+   "planMs": 788,
+   "installMs": 0,
+   "impactsMs": 150,
+   "bytes": 173955357,
+   "props": 104645,
+   "firstFrameJsMs": 38.599999997764826,
+   "longTasks": [
+    4881
+   ],
+   "heapBytes": 2481258496
+  },
+  {
+   "index": 10,
+   "ticks": [
+    6691,
+    7602
+   ],
+   "buildMs": 2530,
+   "planMs": 355,
+   "installMs": 0,
+   "impactsMs": 109,
+   "bytes": 85076183,
+   "props": 76345,
+   "firstFrameJsMs": 388,
+   "longTasks": [
+    3021,
+    390
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 11,
+   "ticks": [
+    7602,
+    8135
+   ],
+   "buildMs": 2052,
+   "planMs": 264,
+   "installMs": 0,
+   "impactsMs": 83,
+   "bytes": 68890019,
+   "props": 65104,
+   "firstFrameJsMs": 240.30000000074506,
+   "longTasks": [
+    2418,
+    243
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 12,
+   "ticks": [
+    8135,
+    8889
+   ],
+   "buildMs": 3085,
+   "planMs": 394,
+   "installMs": 0,
+   "impactsMs": 84,
+   "bytes": 126181768,
+   "props": 99247,
+   "firstFrameJsMs": 84.5,
+   "longTasks": [
+    3576,
+    86
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 13,
+   "ticks": [
+    8889,
+    9478
+   ],
+   "buildMs": 2727,
+   "planMs": 361,
+   "installMs": 1,
+   "impactsMs": 84,
+   "bytes": 126181768,
+   "props": 99247,
+   "firstFrameJsMs": 59.70000000298023,
+   "longTasks": [
+    3194,
+    61
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 14,
+   "ticks": [
+    9478,
+    9991
+   ],
+   "buildMs": 2724,
+   "planMs": 410,
+   "installMs": 0,
+   "impactsMs": 95,
+   "bytes": 103607799,
+   "props": 85082,
+   "firstFrameJsMs": 135.09999999776483,
+   "longTasks": [
+    3252,
+    137
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 15,
+   "ticks": [
+    9991,
+    10607
+   ],
+   "buildMs": 1903,
+   "planMs": 258,
+   "installMs": 0,
+   "impactsMs": 91,
+   "bytes": 93383971,
+   "props": 64953,
+   "firstFrameJsMs": 2.399999998509884,
+   "longTasks": [
+    2269
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 16,
+   "ticks": [
+    10607,
+    11452
+   ],
+   "buildMs": 2190,
+   "planMs": 391,
+   "installMs": 0,
+   "impactsMs": 134,
+   "bytes": 107415611,
+   "props": 69352,
+   "firstFrameJsMs": 92.60000000149012,
+   "longTasks": [
+    2736,
+    96
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 17,
+   "ticks": [
+    11452,
+    11992
+   ],
+   "buildMs": 1476,
+   "planMs": 267,
+   "installMs": 0,
+   "impactsMs": 129,
+   "bytes": 68795848,
+   "props": 38124,
+   "firstFrameJsMs": 109.29999999701977,
+   "longTasks": [
+    1894,
+    110
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 18,
+   "ticks": [
+    11992,
+    12599
+   ],
+   "buildMs": 2061,
+   "planMs": 278,
+   "installMs": 0,
+   "impactsMs": 80,
+   "bytes": 88322722,
+   "props": 70659,
+   "firstFrameJsMs": 69.20000000298023,
+   "longTasks": [
+    2433,
+    70
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 19,
+   "ticks": [
+    12599,
+    13117
+   ],
+   "buildMs": 1994,
+   "planMs": 341,
+   "installMs": 0,
+   "impactsMs": 132,
+   "bytes": 64951039,
+   "props": 59858,
+   "firstFrameJsMs": 41,
+   "longTasks": [
+    2481
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 20,
+   "ticks": [
+    13117,
+    13642
+   ],
+   "buildMs": 2013,
+   "planMs": 270,
+   "installMs": 1,
+   "impactsMs": 116,
+   "bytes": 64444513,
+   "props": 59732,
+   "firstFrameJsMs": 329.5,
+   "longTasks": [
+    2411,
+    332
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 21,
+   "ticks": [
+    13642,
+    14633
+   ],
+   "buildMs": 1942,
+   "planMs": 263,
+   "installMs": 0,
+   "impactsMs": 84,
+   "bytes": 64953874,
+   "props": 59861,
+   "firstFrameJsMs": 8,
+   "longTasks": [
+    2299
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 22,
+   "ticks": [
+    14633,
+    16105
+   ],
+   "buildMs": 2723,
+   "planMs": 370,
+   "installMs": 0,
+   "impactsMs": 138,
+   "bytes": 64564248,
+   "props": 59767,
+   "firstFrameJsMs": 312.69999999925494,
+   "longTasks": [
+    3242,
+    318
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 23,
+   "ticks": [
+    16105,
+    16731
+   ],
+   "buildMs": 1136,
+   "planMs": 170,
+   "installMs": 1,
+   "impactsMs": 81,
+   "bytes": 69107100,
+   "props": 38153,
+   "firstFrameJsMs": 118,
+   "longTasks": [
+    1399,
+    119
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 24,
+   "ticks": [
+    16731,
+    17264
+   ],
+   "buildMs": 2668,
+   "planMs": 465,
+   "installMs": 1,
+   "impactsMs": 93,
+   "bytes": 133362966,
+   "props": 91526,
+   "firstFrameJsMs": 319.70000000298023,
+   "longTasks": [
+    3239,
+    321
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 25,
+   "ticks": [
+    17264,
+    17865
+   ],
+   "buildMs": 3349,
+   "planMs": 450,
+   "installMs": 1,
+   "impactsMs": 83,
+   "bytes": 132096899,
+   "props": 91546,
+   "firstFrameJsMs": 114.5,
+   "longTasks": [
+    3905,
+    117
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 26,
+   "ticks": [
+    17865,
+    18403
+   ],
+   "buildMs": 4100,
+   "planMs": 725,
+   "installMs": 0,
+   "impactsMs": 84,
+   "bytes": 205190042,
+   "props": 96526,
+   "firstFrameJsMs": 95.69999999925494,
+   "longTasks": [
+    4932,
+    98,
+    63,
+    123
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 27,
+   "ticks": [
+    18403,
+    18921
+   ],
+   "buildMs": 3632,
+   "planMs": 491,
+   "installMs": 0,
+   "impactsMs": 99,
+   "bytes": 140103356,
+   "props": 107533,
+   "firstFrameJsMs": 329.8999999985099,
+   "longTasks": [
+    4241,
+    331
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 28,
+   "ticks": [
+    18921,
+    19438
+   ],
+   "buildMs": 2826,
+   "planMs": 361,
+   "installMs": 0,
+   "impactsMs": 82,
+   "bytes": 113185328,
+   "props": 88814,
+   "firstFrameJsMs": 150.5,
+   "longTasks": [
+    3293,
+    152
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 29,
+   "ticks": [
+    19438,
+    20070
+   ],
+   "buildMs": 4126,
+   "planMs": 519,
+   "installMs": 1,
+   "impactsMs": 85,
+   "bytes": 148938180,
+   "props": 109502,
+   "firstFrameJsMs": 542.8000000007451,
+   "longTasks": [
+    4750,
+    544
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 30,
+   "ticks": [
+    20070,
+    20657
+   ],
+   "buildMs": 3249,
+   "planMs": 416,
+   "installMs": 0,
+   "impactsMs": 85,
+   "bytes": 149757706,
+   "props": 110676,
+   "firstFrameJsMs": 132.59999999776483,
+   "longTasks": [
+    3774,
+    134,
+    135
+   ],
+   "heapBytes": 2947350528
+  },
+  {
+   "index": 31,
+   "ticks": [
+    20657,
+    20998
+   ],
+   "buildMs": 2252,
+   "planMs": 345,
+   "installMs": 0,
+   "impactsMs": 130,
+   "bytes": 83171716,
+   "props": 71289,
+   "firstFrameJsMs": 105.5,
+   "longTasks": [
+    2757,
+    107
+   ],
+   "heapBytes": 2947350528
+  }
+ ],
+ "after": {
+  "windows": [
+   [
+    0,
+    631
+   ],
+   [
+    631,
+    1282
+   ],
+   [
+    1282,
+    1792
+   ],
+   [
+    1792,
+    2402
+   ],
+   [
+    2402,
+    3155
+   ],
+   [
+    3155,
+    3697
+   ],
+   [
+    3697,
+    4301
+   ],
+   [
+    4301,
+    4819
+   ],
+   [
+    4819,
+    6042
+   ],
+   [
+    6042,
+    6691
+   ],
+   [
+    6691,
+    7602
+   ],
+   [
+    7602,
+    8135
+   ],
+   [
+    8135,
+    8889
+   ],
+   [
+    8889,
+    9478
+   ],
+   [
+    9478,
+    9991
+   ],
+   [
+    9991,
+    10607
+   ],
+   [
+    10607,
+    11452
+   ],
+   [
+    11452,
+    11992
+   ],
+   [
+    11992,
+    12599
+   ],
+   [
+    12599,
+    13117
+   ],
+   [
+    13117,
+    13642
+   ],
+   [
+    13642,
+    14633
+   ],
+   [
+    14633,
+    16105
+   ],
+   [
+    16105,
+    16731
+   ],
+   [
+    16731,
+    17264
+   ],
+   [
+    17264,
+    17865
+   ],
+   [
+    17865,
+    18403
+   ],
+   [
+    18403,
+    18921
+   ],
+   [
+    18921,
+    19438
+   ],
+   [
+    19438,
+    20070
+   ],
+   [
+    20070,
+    20657
+   ],
+   [
+    20657,
+    20998
+   ]
+  ],
+  "installed": 31,
+  "baseBytes": 95375156,
+  "windowBytes": 83171716,
+  "sourceBytes": 50619104
+ },
+ "rss": {
+  "browser": {
+   "rssMiB": 116,
+   "peakMiB": 120
+  },
+  "renderer": {
+   "rssMiB": 3392,
+   "peakMiB": 3395
+  },
+  "GPU": {
+   "rssMiB": 2040,
+   "peakMiB": 2040
+  },
+  "network.mojom.NetworkService": {
+   "rssMiB": 78,
+   "peakMiB": 84
+  }
+ }
+}

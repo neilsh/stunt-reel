@@ -278,7 +278,7 @@ def test_a_replaced_capture_fails_the_pin_of_the_one_it_replaced(
     assert "--out" in str(raised.value)
     assert "captured_on" in str(raised.value)
     assert "checkout" in str(raised.value)
-    assert "mise run capture-digest -- --dir" in str(raised.value)
+    assert "mise run capture:pin -- digest --dir" in str(raised.value)
 
 
 def test_a_default_run_refuses_to_replace_the_pinned_capture(
