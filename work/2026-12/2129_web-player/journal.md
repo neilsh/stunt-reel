@@ -720,7 +720,7 @@ Raw results: [`images/2494-detail-stream/`](images/2494-detail-stream/); their `
 | `ACCIDENT`, cold | 2,451 (2,409-2,780) | 12,730 (12,111-13,275) | 4.4-5.5 | 2,303 (2,293-2,703) | 8,187 (7,269-8,208) | 3.0-3.6 |
 | `ACCIDENT`, warm | 2,279 (2,255-2,416) | 13,523 (11,945-13,913) | 5.3-5.9 | 2,292 (2,271-2,610) | 8,651 (7,827-9,522) | 3.4-3.8 |
 | `BACKSTAB`, cold | 2,223 (2,125-2,268) | 14,045 (13,123-14,876) | 5.9-7.0 | 2,187 (2,055-2,291) | 8,047 (7,496-9,107) | 3.5-4.2 |
-| `BACKSTAB`, warm | 2,090 (2,040-2,108) | 14,967 (14,634-16,122) | 7.0-7.7 | 3,092 (2,049-3,306) | 8,422 (8,283-9,108) | 2.5-4.4 |
+| `BACKSTAB`, warm | 2,090 (2,040-2,108) | 14,967 (14,634-16,122) | 7.0-7.6 | 3,092 (2,049-3,306) | 8,422 (8,283-9,108) | 2.5-4.4 |
 
 The switch is one task on the page's thread in both.
 
@@ -730,7 +730,7 @@ A CDP CPU profile of one `ACCIDENT` switch (8.8 s under the profiler) put 6.4 s 
 The likely reading is that the page's thread waits there while the software GPU compiles the Modern pipelines just created, as #2445's trace showed on lavapipe `[Hypothesis]`: the GPU process was not traced, and no hardware GPU was available.
 The kit's `CTRY` opened its Modern renderer in 12 ms in the same build, so the wait is not a fixed cost of the look's open.
 
-**Page wasm heap high-water**, MiB, six runs a film:
+**Page wasm heap high-water**, MiB, six runs a film (the Classic column is the "today" runs' classic loads; the prototype's own reach 407 and 429 MiB):
 
 | Film | Classic | Today: Modern | Ratio | Prototype: Modern, no window installed | Ratio | Prototype after installing each window on the page |
 |---|---|---|---|---|---|---|
@@ -777,7 +777,7 @@ The arrays are a lower bound on the hand-over: no wire format for the rest of th
 
 | Bar | Today | Prototype, or a worker design |
 |---|---|---|
-| Modern moving at most classic load + 10% | Not met: 4.4 to 7.7 times | Not met on this software GPU: 2.5 to 4.4 times, the renderer's open being most of the excess |
+| Modern moving at most classic load + 10% | Not met: 4.4 to 7.6 times | Not met on this software GPU: 2.5 to 4.4 times, the renderer's open being most of the excess |
 | No task over 100 ms after that | 11 of 12 runs of 10 s play had no long task over 100 ms (one had a 102 ms task; `ACCIDENT`'s runs had timer gaps to 143 ms); no window is installed | Not met: on the page's thread a window's build and plan is seconds; a worker still leaves the page a copy (up to 186 ms measured), the ground impacts and the new world's first frame |
 | Page heap at most twice classic | Not met: 3.7 to 4.6 times | Met before any window (1.5 to 1.6 times); not met after building windows on the page (about 7 times). With a worker: not measured; adding `ACCIDENT`'s largest arrays (299 MiB) to the prototype's 630 MiB would pass twice classic, an estimate |
 
@@ -785,7 +785,7 @@ The arrays are a lower bound on the hand-over: no wire format for the rest of th
 P1 has three more costs to remove before the bars can hold: the Modern renderer's open on a look switch, the ground impacts after a swap, and the new world's first frame; a hardware GPU run of this bench would say how much of the first and last is the software GPU's.
 
 **One cut-boundary swap, before and after**: `ACCIDENT` window 10 (from tick 6691), our render, 320x240, 67 frames 4 ticks apart from tick 6591 to 6855, the classic world kept on the left and the window swapped in at the cut on the right.
-The same tick read twice on the same world differed by 0 pixels, and after the cut the two sides differ by 3,542 to 15,864 of 76,800 pixels: the far forest and town appear.
+The same tick read twice on the same world differed by 0 pixels, and at the five ticks compared from the cut on, the two sides differ by 3,680 to 15,864 of 76,800 pixels: the far forest and town appear.
 The run that wrote the frames hit its 25-minute limit at 67 of 75 pairs; software-GPU frames of a window world took the bench many seconds each.
 The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before-after.mp4`, not in the repository.
 

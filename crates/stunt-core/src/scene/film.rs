@@ -539,7 +539,7 @@ pub struct FilmScene {
     pub(super) shapes: HashMap<u16, SodModelIr>,
     world: Option<World>,
     /// The indices into [`World::view_facing`] of the props whose shape is in `shapes`, in
-    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` changes.
+    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` or the world changes.
     facing: Vec<usize>,
     /// Set for a loose model bound with no actors in the film: drawn at the origin.
     origin_shape: Option<u16>,

@@ -1,5 +1,5 @@
 // The #2494 P0 browser baseline and its `?detail=dev` prototype, in headless Chromium on
-// lavapipe. One film per run, its script alone in a fresh folder given to "Your files", so it
+// a software GPU (SwiftShader in the recorded runs). One film per run, its script alone in a fresh folder given to "Your files", so it
 // plays on the open models. Uses the cloud container's preinstalled Playwright:
 //   NODE_PATH=$(npm root -g) node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]
 // baseline  three fresh contexts, cold then warm: classic load, switch to Modern, 10 s of play
@@ -16,7 +16,7 @@ const { execSync } = require("node:child_process");
 
 const [mode, url, flm, outDir, arg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]");
-// The flags that give headless Chromium WebGPU on lavapipe in this container (journal, #2176).
+// The flags that give headless Chromium WebGPU on a software GPU in this container (journal, #2176).
 const args = ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
 const PLAY_MS = 10000;
 const name = path.basename(flm).replace(/\.flm$/i, "");
