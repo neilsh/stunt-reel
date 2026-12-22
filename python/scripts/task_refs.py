@@ -42,7 +42,7 @@ ALLOWED: Mapping[str, frozenset[str]] = {
 }
 
 #: Between two words of a command: spaces, a shell ``\``, or a wrap with its comment marker.
-_SEP = r"(?:[ \t]+(?:\\\n[ \t]*)?|[ \t]*\n[ \t]*(?:(?:#|///?!?|>)[ \t]*)?)"
+_SEP = r"(?:[ \t]+(?:\\\n[ \t]*)?|[ \t]*\n[ \t]*(?:(?:#:?|///?!?|>)[ \t]*)?)"
 _OPTION = r"(?:-q|--quiet|--raw|--silent)"
 _NAME = r"(?P<name>[A-Za-z](?:[\w:-]*\w)?)"
 _MENTION = re.compile(

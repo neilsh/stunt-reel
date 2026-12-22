@@ -55,6 +55,7 @@ def test_rewrite(text: str, expected: str) -> None:
     [
         ("``{run}\nviews``", "``{run}\nshape:views``"),
         ("/// `{run}\n/// views`", "/// `{run}\n/// shape:views`"),
+        ("#: `{run}\n#: views`", "#: `{run}\n#: shape:views`"),
         ("{run} \\\n  views", "{run} \\\n  shape:views"),
         ('["{mise}", "run", "views"]', '["{mise}", "run", "shape:views"]'),
         ("['{mise}',\n 'run', '-q',\n 'views']", "['{mise}',\n 'run', '-q',\n 'shape:views']"),
