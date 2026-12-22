@@ -223,14 +223,14 @@ pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
     params(brick, roof, Some(ASPHALT), masses)
 }
 
-/// A tan hall along its box's longer side: an open arched porch round one end, arched windows
-/// down its long walls and a blue double door in its front.
+/// A tan hall along its box's longer side: a hipped tile roof with a bell turret, an open arched
+/// porch round one end, arched windows down its long walls and a green double door in its front.
 pub(super) fn arcade_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
-            (DIRT, DARK_WOOD),
-            (SAND.darker(0.12), WOOD.darker(0.1)),
+            (DIRT, crate::colour::swatch::BRICK),
+            (SAND.darker(0.12), DARK_RED),
             (DIRT.darker(0.08), crate::colour::swatch::BRICK),
         ],
     );
@@ -254,17 +254,30 @@ pub(super) fn arcade_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
     let porch_at = 0.8;
     let mut hall = mass(f, lay(0.05, 0.0, 0.95, porch_at), eave);
     hall.storeys = Some(0);
-    hall.door = Some(DARK_BLUE);
+    hall.door = Some(GREEN.darker(0.35));
     hall.door_at = Some([0.3, 0.7, 0.7]);
     // The sign patch, plain and thin, is the gap between the door's leaves.
-    hall.sign = Some(DARK_BLUE.darker(0.5));
+    hall.sign = Some(GREEN.darker(0.65));
     hall.sign_at = Some([0.49, 0.0, 0.51, 0.7]);
-    let mut cover = mass(f, lay(0.0, 0.0, 1.0, porch_at + 0.05), 1.0 - eave);
+    let mut cover = mass(f, lay(0.0, 0.0, 1.0, porch_at + 0.05), 0.2);
     cover.y0 = eave;
-    cover.roof = Roof::Gable;
-    cover.ridge = Some(f.ridge(!deep));
+    cover.roof = Roof::Hip;
     cover.pitch = Some(0.85);
     cover.storeys = Some(0);
+    // The bell turret stands on the ridge, towards the porch.
+    let mut turret = mass(f, lay(0.4, 0.45, 0.6, 0.55), snap(0.9 - eave, 0.0, 1.0));
+    turret.y0 = snap(eave + 0.1, 0.0, 1.0);
+    turret.wall = Some(stone);
+    turret.roof = Roof::Cone;
+    turret.pitch = Some(0.55);
+    turret.storeys = Some(0);
+    turret.bands = Some(Bands {
+        colours: vec![stone, stone, ASPHALT, stone],
+        n: 4,
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
     let mut porch = mass(f, lay(0.05, porch_at, 0.95, 1.0), eave - 0.1);
     porch.wall = Some(stone);
     porch.trim = Some(Trim::ArchedPorch {
@@ -278,7 +291,7 @@ pub(super) fn arcade_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
     porch_roof.pitch = Some(0.75);
     porch_roof.wall = Some(stone);
     porch_roof.storeys = Some(0);
-    let mut masses = vec![hall, cover, porch, porch_roof];
+    let mut masses = vec![hall, cover, porch, porch_roof, turret];
     let count = pick(&mut r.plan, &[3, 4, 5]);
     for (side, a0) in [(sides[0], 0.0), (sides[1], 0.95)] {
         // The door has the front to itself.

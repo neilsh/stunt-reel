@@ -100,7 +100,7 @@ pub enum Kind {
     /// A red firehouse: two gabled engine bays, a flat-roofed wing and a slim lantern tower
     /// (#2522).
     Firehouse,
-    /// A tan hall with an open arched porch at one end, arched windows and a blue double door
+    /// A tan hip-roofed hall with a bell turret, an arched porch at one end and a green double door
     /// (#2522).
     ArcadeHall,
     /// A house: one or two gabled volumes with a porch.
@@ -2058,14 +2058,14 @@ mod tests {
     /// The hall runs along the box's longer side with its porch round one end, and its door is in
     /// a plain front, whichever way it faces.
     #[test]
-    fn an_arcade_hall_has_an_end_porch_and_a_blue_door_in_a_plain_front() {
+    fn an_arcade_hall_has_an_end_porch_and_a_green_door_in_a_plain_front() {
         for front in [Side::S, Side::N, Side::E, Side::W] {
             for size in [[2.4, 1.6, 5.4], [4.0, 1.5, 2.0]] {
                 for seed in 0..24 {
                     let f = Frame { front };
                     let d = plan(Kind::ArcadeHall, front, &[], size, seed);
                     let what = format!("{front:?} {size:?} seed {seed}");
-                    assert_eq!(d.masses[0].door, Some(DARK_BLUE), "{what}");
+                    assert_eq!(d.masses[0].door, Some(GREEN.darker(0.35)), "{what}");
                     let long = if size[2] > size[0] {
                         [Side::N, Side::S]
                     } else {

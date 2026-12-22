@@ -102,7 +102,7 @@ The second blind grade flagged `0x4024`, `0x4032` and `0x4069` as `too-close` an
   The seed picks between this form and the ridge vent `0x4023` keeps, so the row's seed changed from 5 to 11.
 - `0x4032` (`firehouse`): two gabled engine bays with white doors side by side, a flat-roofed wing with a pale cornice, and a slim tower with an octagonal lantern at the front between them.
 - `0x4069` (`pavilion`): a stepped octagonal platform with a railing open at the front, a low brown post with a bench round it, and eight ribs that rise upright and sweep up in an ogee to a finial, tied by two hoops.
-- `0x059F` (`arcade_hall`, a new kind): a tan gabled hall with a blue double door in one end, an open arched porch round the other and arched windows down its long sides.
+- `0x059F` (`arcade_hall`, a new kind): a tan hip-roofed hall with a bell turret, a green double door in one end, an open arched porch round the other and arched windows down its long sides.
   Its far version `0x05A6` has the same kind, front and seed; its box is wide where the near one is deep, so its door is in a long side, and its small budget paints the porch's arches on a solid wall.
 
 The railing, the porch and the arched windows are drawn by `trim.rs` too.
