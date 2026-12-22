@@ -1,6 +1,7 @@
-//! Flat ground tiles (#2354): a grass field with a sand-rimmed pond and asphalt track, a
-//! six-stripe threshold, two centre dashes and farmland with a farmstead (#2948),
-//! painted in layers with [`Canvas`].
+//! Flat ground tiles (#2354), painted in layers with [`Canvas`].
+//!
+//! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
+//! dashes, farmland with a farmstead (#2948) and the far views of the diagonal highway (#2888).
 
 use serde::Deserialize;
 
@@ -22,6 +23,10 @@ pub enum Kind {
     CentreDashes,
     /// A patchwork of fields with a farmstead near the middle.
     Farmland,
+    /// A road running diagonally from the `-x, -z` corner to the `+x, +z` corner, its ends flat
+    /// on the two `z` sides so that tiles chain. It is as wide along `x` as the box is wider
+    /// than long.
+    HighwayDiagonal,
 }
 
 /// What a flat tile row says.
@@ -93,6 +98,7 @@ impl Recipe for FlatTile {
                 }
             }
             Kind::Farmland => farmland(bounds, m),
+            Kind::HighwayDiagonal => highway_diagonal(bounds, &mut c),
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -105,6 +111,49 @@ impl Recipe for FlatTile {
             .ground(GroundKind::Grass, |c| {
                 c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
             });
+    }
+}
+
+/// The longest diagonal highway box, in metres of `z`, that still shows road markings.
+const MARKED_UP_TO_M: f32 = 12.0;
+/// A diagonal highway marking's width along `x`, in metres.
+const MARKING_M: f32 = 0.17;
+/// An edge line's inset from the road's side, as a share of the road's width.
+const EDGE_INSET: f32 = 0.11;
+/// A centre dash's length and the gap after it, in metres of `z`.
+const DASH_M: f32 = 1.0;
+
+/// Paints asphalt, with yellow edge lines and white centre dashes on a short box. The long far
+/// boxes stay plain, since thin lines turn a distant road bright.
+fn highway_diagonal(bounds: Box3, c: &mut Canvas) {
+    let [sx, _, sz] = bounds.size();
+    // A box no wider than it is long leaves no width to derive: keep the road visible.
+    let width = if sx > sz { sx - sz } else { 0.6 * sx };
+    // A slanted stripe `wide` metres along `x`, starting `from` metres in from the road's
+    // `-x` side, over the share `v0..v1` of the box's length.
+    let stripe = |from: f32, wide: f32, v0: f32, v1: f32| {
+        let corner = |x: f32, v: f32| [x - 0.5 * sx + v * (sx - width), (v - 0.5) * sz];
+        [
+            corner(from, v0),
+            corner(from + wide, v0),
+            corner(from + wide, v1),
+            corner(from, v1),
+        ]
+    };
+    c.paint_convex(&stripe(0.0, width, 0.0, 1.0), swatch::ASPHALT);
+    if sz > MARKED_UP_TO_M {
+        return;
+    }
+    for from in [EDGE_INSET, 1.0 - EDGE_INSET] {
+        let from = from * width - 0.5 * MARKING_M;
+        c.paint_convex(&stripe(from, MARKING_M, 0.0, 1.0), swatch::YELLOW);
+    }
+    let from = 0.5 * (width - MARKING_M);
+    // Half a gap at each end, so the spacing carries across a chain of tiles.
+    let starts = (0..u8::MAX).map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)));
+    for start in starts.take_while(|start| start + DASH_M <= sz) {
+        let dash = stripe(from, MARKING_M, start / sz, (start + DASH_M) / sz);
+        c.paint_convex(&dash, swatch::WHITE);
     }
 }
 
@@ -215,10 +264,13 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, near)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 4] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 7] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
+        (Kind::HighwayDiagonal, 0x0568, [18.0, 0.0, 12.0], 200),
+        (Kind::HighwayDiagonal, 0x0569, [66.0, 0.0, 60.0], 200),
+        (Kind::HighwayDiagonal, 0x056A, [245.91, 0.0, 240.0], 200),
         (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
     ];
 
@@ -298,6 +350,14 @@ mod tests {
                     kind: Kind::Threshold,
                 },
                 toml: r#"{ kind = "threshold" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "highway-diagonal",
+                params: Params {
+                    kind: Kind::HighwayDiagonal,
+                },
+                toml: r#"{ kind = "highway_diagonal" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -425,6 +485,65 @@ mod tests {
             assert_eq!(
                 edges, [true; 4],
                 "{kind:?} reaches the u = 0, u = 1, v = 0 and v = 1 edges"
+            );
+        }
+    }
+
+    /// Whether any triangle of `mesh` covers `p`.
+    fn covers(mesh: &OpenModelMesh, p: [f32; 2]) -> bool {
+        mesh.triangles.iter().any(|(tri, _)| {
+            let q = tri.map(|v| [v[0], v[2]]);
+            let area = xz_cross(q[0], q[1], q[2]);
+            let sign = area.signum();
+            area.abs() > 1e-12
+                && sign * xz_cross(q[0], q[1], p) >= -1e-4
+                && sign * xz_cross(q[1], q[2], p) >= -1e-4
+                && sign * xz_cross(q[2], q[0], p) >= -1e-4
+        })
+    }
+
+    /// The diagonal highway rows.
+    fn highway_rows() -> impl Iterator<Item = (u16, [f32; 3], u32)> {
+        ROWS.iter()
+            .filter(|&&(kind, ..)| kind == Kind::HighwayDiagonal)
+            .map(|&(_, id, size, budget)| (id, size, budget))
+    }
+
+    #[test]
+    fn the_highway_runs_from_minus_minus_to_plus_plus() {
+        for (id, size, budget) in highway_rows() {
+            let mesh = mesh(Kind::HighwayDiagonal, size, u32::from(id), budget);
+            // Inside the corner by twice as far in `x` as in `z`, clear of the slanting side.
+            let [hx, hz] = [size[0] / 2.0 - 0.2, size[2] / 2.0 - 0.1];
+            assert!(covers(&mesh, [-hx, -hz]), "{id:#06X} starts at -x, -z");
+            assert!(covers(&mesh, [hx, hz]), "{id:#06X} ends at +x, +z");
+            assert!(!covers(&mesh, [hx, -hz]), "{id:#06X} is bare at +x, -z");
+            assert!(!covers(&mesh, [-hx, hz]), "{id:#06X} is bare at -x, +z");
+        }
+    }
+
+    #[test]
+    fn highway_tiles_chain_along_the_diagonal() {
+        const EDGE: f32 = 1e-3;
+        for (id, size, budget) in highway_rows() {
+            let mesh = mesh(Kind::HighwayDiagonal, size, u32::from(id), budget);
+            // The `x` extent of the road's end on the `z` side at `z`.
+            let end = |z: f32| {
+                mesh.triangles
+                    .iter()
+                    .flat_map(|(tri, _)| tri)
+                    .filter(|p| (p[2] - z).abs() <= EDGE)
+                    .fold((f32::MAX, f32::MIN), |(low, high), p| {
+                        (low.min(p[0]), high.max(p[0]))
+                    })
+            };
+            // The next tile sits one box length along both `x` and `z`.
+            let (near, far) = (end(-size[2] / 2.0), end(size[2] / 2.0));
+            assert!(
+                (near.0 + size[2] - far.0).abs() <= EDGE
+                    && (near.1 + size[2] - far.1).abs() <= EDGE,
+                "{id:#06X}: far end {far:?} is not the near end {near:?} moved by {}",
+                size[2]
             );
         }
     }

@@ -17,6 +17,24 @@ yaw = 2
 params = { kind = "farmland" }
 
 [[recipe]]
+id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "highway_diagonal" }
+
+[[recipe]]
+id = 0x0569                    # diagonal highway, the far view of 15 tiles (#2888)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "highway_diagonal" }
+
+[[recipe]]
+id = 0x056A                    # diagonal highway, the far view of 60 tiles (#2888)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "highway_diagonal" }
+
+[[recipe]]
 id = 0x05F6                    # two white centre dashes (#2354)
 recipe = "flat_tile"
 yaw = 0
