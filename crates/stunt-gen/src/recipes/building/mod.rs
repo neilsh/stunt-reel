@@ -80,8 +80,15 @@ pub enum Kind {
     Barn,
     /// A wide aircraft shed with a large end door.
     Hangar,
-    /// A gabled nave with lower side aisles and a door under a diamond.
+    /// A gabled nave with lower side aisles and a door under a diamond; `tower` or `spire` stands
+    /// a belfry or a spired tower at its front end.
     Church,
+    /// A gable or round roof on posts, without walls (#2522).
+    OpenShed,
+    /// An octagonal roof over a low plinth, on a central post or a ring of posts (#2522).
+    Pavilion,
+    /// A round tank under a low cone or a domed cap (#2522).
+    Silo,
     /// A house: one or two gabled volumes with a porch.
     House,
     /// A row of small gabled cottages.
@@ -178,6 +185,8 @@ pub enum Feature {
     TwinTowers,
     /// Two spired bell towers at the entrance.
     TwinSpires,
+    /// A silo beside the building, taller than it (#2522).
+    Silo,
     /// A sign standing on the roof's front edge.
     RoofSign,
     /// Grass round the building, which stands on part of its box (#2520).
@@ -346,6 +355,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         tone: Rng::new(site.seed, "tone"),
         sign: Rng::new(site.seed, "sign"),
     };
+    let end_tower = church_tower(p);
     let mut b = match p.kind {
         Kind::Warehouse => warehouse(f, site, &mut r),
         Kind::TownHall => town_hall(f, site, &mut r),
@@ -361,8 +371,11 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
         Kind::Barn => gabled::barn(f, site, &mut r),
-        Kind::Hangar => gabled::hangar(f, &mut r),
-        Kind::Church => facade::church(f, &mut r),
+        Kind::Hangar => gabled::hangar(f, site, &mut r),
+        Kind::OpenShed => gabled::open_shed(f, &mut r),
+        Kind::Silo => gabled::silo(f, &mut r),
+        Kind::Pavilion => facade::pavilion(f, &mut r),
+        Kind::Church => facade::church(f, end_tower, &mut r),
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
@@ -393,13 +406,23 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     if let Some(style) = p.style {
         apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
     }
+    // A church's own design has drawn its end tower already.
+    let features: Vec<Feature> = p
+        .features
+        .iter()
+        .copied()
+        .filter(|x| end_tower.is_none() || !matches!(x, Feature::Tower | Feature::Spire))
+        .collect();
     apply_features(
         &mut b,
         p.kind,
-        &p.features,
+        &features,
         f,
         &mut Rng::new(site.seed, "feature"),
     );
+    if p.features.contains(&Feature::Silo) {
+        gabled::add_silo(&mut b, f, site, &mut Rng::new(site.seed, "silo"));
+    }
     let ground = match (
         p.features.contains(&Feature::Lawn),
         p.features.contains(&Feature::Plaza),
@@ -414,6 +437,20 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     }
     reach_top(&mut b);
     b
+}
+
+/// The tower at a church's front end that `p` asks for; twin spires take its place.
+fn church_tower(p: &KindParams) -> Option<facade::EndTower> {
+    let has = |x: Feature| p.features.contains(&x);
+    if p.kind != Kind::Church || has(Feature::TwinSpires) {
+        None
+    } else if has(Feature::Spire) {
+        Some(facade::EndTower::Spire)
+    } else if has(Feature::Tower) {
+        Some(facade::EndTower::Belfry)
+    } else {
+        None
+    }
 }
 
 /// The frame of row `p` at `site`: its front, else the long side facing `-z` or `-x`.
@@ -607,7 +644,9 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::PyramidTop
         | Feature::NarrowTop
         | Feature::Lawn
-        | Feature::Plaza => 0.0,
+        | Feature::Plaza
+        // Its own design makes the room.
+        | Feature::Silo => 0.0,
     }
 }
 
@@ -631,7 +670,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
     let Some(main) = feature_anchor(b, f, kind) else {
         return;
     };
-    let (main_uv, main_eave, main_top) = match b.masses.get(main) {
+    let (main_uv, mut main_eave, mut main_top) = match b.masses.get(main) {
         Some(m) => {
             let pitch = m
                 .pitch
@@ -739,6 +778,18 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
             t.roof = Roof::Flat;
             t.pitch = None;
             t.roof_colour = Some(peak_roof.or(b.roof_colour).unwrap_or(ASPHALT).darker(0.25));
+            // The tower stands on the peak's roof, not inside the peak: on the grid it can be
+            // flush with the peak on one side or more, and two walls of different colours in
+            // one plane would z-fight.
+            if b.masses.len() < MASSES_MAX
+                && let Some(peak) = b.masses.get_mut(main)
+            {
+                peak.h = snap(body * 0.45, 0.05, 0.9);
+                main_top = peak.y0 + peak.h;
+                main_eave = main_top;
+                t.y0 = main_top;
+                t.h = snap(top - t.y0, 0.05, 1.0 - t.y0);
+            }
         }
         t.storeys = Some(0);
         t.blank = block_tower;
@@ -894,6 +945,13 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
         add(b, sign);
     }
     if has(Feature::BladeSign) && !b.masses.iter().any(|m| m.bands.is_some()) {
+        if kind == Kind::Barn && b.masses.len() < MASSES_MAX {
+            // A barn's front is one flat wall, so the sign stands before it: in the wall's own
+            // plane the two would z-fight.
+            for m in &mut b.masses {
+                ground::fit_plan(m, f.rect([0.0, 0.1, 1.0, 1.0]));
+            }
+        }
         add(b, blade(f, r));
     }
     if has(Feature::Marquee)
@@ -1513,7 +1571,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 37] = [
+    const KINDS: [Kind; 40] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1530,6 +1588,9 @@ mod tests {
         Kind::Barn,
         Kind::Hangar,
         Kind::Church,
+        Kind::OpenShed,
+        Kind::Pavilion,
+        Kind::Silo,
         Kind::House,
         Kind::Cottages,
         Kind::Shopfront,
@@ -1567,11 +1628,12 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 16] = [
+    const FEATURES: [Feature; 17] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
         Feature::TwinSpires,
+        Feature::Silo,
         Feature::RoofSign,
         Feature::Clock,
         Feature::Tower,
@@ -1823,6 +1885,231 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
+    /// their own test above.
+    const BUILDING_PORT_ROWS: [&str; 24] = [
+        r#"{ kind = "barn", front = "w" }"#,
+        r#"{ kind = "barn", front = "e" }"#,
+        r#"{ kind = "barn", front = "n" }"#,
+        r#"{ kind = "barn", front = "s" }"#,
+        r#"{ kind = "barn", front = "n", features = ["blade_sign"] }"#,
+        r#"{ kind = "barn", front = "e", features = ["silo"] }"#,
+        r#"{ kind = "city_block", front = "s", features = ["tower"] }"#,
+        r#"{ kind = "church", front = "s" }"#,
+        r#"{ kind = "church", front = "s", features = ["tower"] }"#,
+        r#"{ kind = "church", front = "n", features = ["tower"] }"#,
+        r#"{ kind = "church", front = "n", features = ["spire"] }"#,
+        r#"{ kind = "hangar", front = "s" }"#,
+        r#"{ kind = "hangar", front = "n" }"#,
+        r#"{ kind = "house", features = ["lawn"] }"#,
+        r#"{ kind = "open_shed", front = "n" }"#,
+        r#"{ kind = "pavilion", front = "s" }"#,
+        r#"{ kind = "silo", front = "s" }"#,
+        r#"{ kind = "station", front = "s" }"#,
+        // Not rows: the new kinds with the silo, and without a front.
+        r#"{ kind = "hangar" }"#,
+        r#"{ kind = "open_shed" }"#,
+        r#"{ kind = "pavilion" }"#,
+        r#"{ kind = "silo" }"#,
+        r#"{ kind = "plant", features = ["silo"] }"#,
+        r#"{ kind = "open_shed", features = ["silo"] }"#,
+    ];
+
+    #[test]
+    fn building_port_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = BUILDING_PORT_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The design of `kind` with `features`, facing `front`, for `seed` in a `size` box.
+    fn plan(
+        kind: Kind,
+        front: Side,
+        features: &[Feature],
+        size: [f32; 3],
+        seed: u32,
+    ) -> BuildingParams {
+        let p = KindParams {
+            kind,
+            front: Some(front),
+            style: None,
+            features: features.to_vec(),
+        };
+        let site = Site {
+            size,
+            seed,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{kind:?} seed {seed}: {e}"));
+        d
+    }
+
+    #[test]
+    fn open_sheds_and_pavilions_have_only_posts_under_a_closed_roof() {
+        for (kind, size) in [
+            (Kind::OpenShed, [6.0, 5.0, 12.0]),
+            (Kind::Pavilion, [30.0, 10.0, 30.0]),
+        ] {
+            for seed in 0..40 {
+                let d = plan(kind, Side::N, &[], size, seed);
+                let covers: Vec<&Mass> = d
+                    .masses
+                    .iter()
+                    .filter(|m| (m.y0 + m.h - 1.0).abs() < 1e-4)
+                    .collect();
+                assert_eq!(covers.len(), 1, "{kind:?} seed {seed}: one roof");
+                let eave = covers[0].y0;
+                assert!(eave > 0.4, "{kind:?} seed {seed}: the roof stands high");
+                let mut posts = 0;
+                for m in d.masses.iter().filter(|m| m.y0 + m.h < 1.0 - 1e-4) {
+                    let (w, l) = (m.rect[2] - m.rect[0], m.rect[3] - m.rect[1]);
+                    let plinth = m.y0 == 0.0 && m.h <= 0.1 + 1e-4;
+                    if plinth {
+                        continue;
+                    }
+                    assert!(
+                        w <= 0.2 + 1e-4 && l <= 0.2 + 1e-4,
+                        "{kind:?} seed {seed}: a wall {w} by {l} under the roof"
+                    );
+                    assert!(
+                        (m.y0 + m.h - eave).abs() < 1e-4,
+                        "{kind:?} seed {seed}: a post meets the roof"
+                    );
+                    posts += 1;
+                }
+                assert!(posts > 0, "{kind:?} seed {seed}: something holds the roof");
+                // The roof is closed underneath: level faces look down at its eave.
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 2000,
+                };
+                let mut model = Model::new();
+                build_masses(&d, &site, &mut model);
+                let mesh = model.finish_with(size, crate::model::FitMode::Exact);
+                let y = eave * size[1];
+                let area: f32 = mesh
+                    .triangles
+                    .iter()
+                    .map(|(c, _)| c)
+                    .filter(|c| c.iter().all(|p| (p[1] - y).abs() < 1e-2))
+                    .map(|c| {
+                        // Downward faces have a negative upward cross product.
+                        let (a, b) = (
+                            [c[1][0] - c[0][0], c[1][2] - c[0][2]],
+                            [c[2][0] - c[0][0], c[2][2] - c[0][2]],
+                        );
+                        -(a[1] * b[0] - a[0] * b[1]) / 2.0
+                    })
+                    .filter(|down| *down > 0.0)
+                    .sum();
+                assert!(
+                    area > 0.8 * size[0] * size[2],
+                    "{kind:?} seed {seed}: {area} of the roof's underside is closed"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_church_tower_stands_at_the_front_end_of_the_nave() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..24 {
+                let f = Frame { front };
+                let size = [18.0, 20.0, 26.0];
+                let plain = plan(Kind::Church, front, &[], size, seed);
+                assert_eq!(plain.masses.len(), 3, "no tower unless a row asks");
+                for feature in [Feature::Tower, Feature::Spire] {
+                    let what = format!("{front:?} {feature:?} seed {seed}");
+                    let d = plan(Kind::Church, front, &[feature], size, seed);
+                    let pointed = feature == Feature::Spire;
+                    assert_eq!(d.masses.len(), if pointed { 5 } else { 4 }, "{what}");
+                    let nave = f.uv(d.masses[0].rect);
+                    let tower = f.uv(d.masses[3].rect);
+                    assert!(tower[1].abs() < 1e-4, "{what}: at the front");
+                    assert!((tower[3] - nave[1]).abs() < 1e-4, "{what}: before the nave");
+                    assert!((nave[3] - 1.0).abs() < 1e-4, "{what}: the nave runs back");
+                    assert!(
+                        (tower[0] + tower[2] - 1.0).abs() < 1e-4,
+                        "{what}: on the nave's middle"
+                    );
+                    assert!(d.masses[3].h > d.masses[0].h, "{what}: over the nave");
+                    assert!(d.masses[3].door.is_some() && d.masses[0].door.is_none());
+                    if let Some(spire) = d.masses.get(4) {
+                        assert_eq!(spire.rect, d.masses[3].rect, "{what}: on the tower");
+                        assert_eq!(spire.roof, Roof::Cone);
+                        assert!((spire.y0 - d.masses[3].h).abs() < 1e-4, "{what}");
+                    }
+                }
+                // Twin spires take the end tower's place.
+                let twin = plan(Kind::Church, front, &[Feature::TwinSpires], size, seed);
+                let both = [Feature::TwinSpires, Feature::Tower];
+                assert_eq!(plan(Kind::Church, front, &both, size, seed).masses.len(), 5);
+                assert_eq!(twin.masses.len(), 5);
+            }
+        }
+    }
+
+    #[test]
+    fn a_silo_stands_beside_the_building_and_over_it() {
+        for kind in [Kind::Barn, Kind::Plant, Kind::Warehouse] {
+            for front in [Side::S, Side::E] {
+                for size in [[8.5, 5.0, 4.0], [6.0, 7.0, 15.0]] {
+                    for seed in 0..24 {
+                        let what = format!("{kind:?} {front:?} {size:?} seed {seed}");
+                        let plain = plan(kind, front, &[], size, seed);
+                        let d = plan(kind, front, &[Feature::Silo], size, seed);
+                        assert_eq!(d.masses.len(), plain.masses.len() + 1, "{what}");
+                        let (silo, bodies) = d.masses.split_last().expect("masses");
+                        assert_eq!(silo.plan, crate::parts::wall::Plan::Octagon);
+                        assert!((silo.y0 + silo.h - 1.0).abs() < 1e-4, "{what}");
+                        // Round, within the design grid: about as wide as it is deep.
+                        let w = (silo.rect[2] - silo.rect[0]) * size[0];
+                        let l = (silo.rect[3] - silo.rect[1]) * size[2];
+                        assert!((0.6..1.7).contains(&(w / l)), "{what}: {w} by {l} m");
+                        for m in bodies {
+                            assert!(m.y0 + m.h < 0.8, "{what}: the silo rises over it");
+                            let apart = m.rect[0] >= silo.rect[2] - 1e-4
+                                || m.rect[2] <= silo.rect[0] + 1e-4
+                                || m.rect[1] >= silo.rect[3] - 1e-4
+                                || m.rect[3] <= silo.rect[1] + 1e-4;
+                            assert!(apart, "{what}: the silo stands clear of the building");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_barns_blade_sign_stands_before_its_wall() {
+        for seed in 0..24 {
+            let d = plan(
+                Kind::Barn,
+                Side::N,
+                &[Feature::BladeSign],
+                [2.0, 2.5, 5.0],
+                seed,
+            );
+            let f = Frame { front: Side::N };
+            let (sign, bodies) = d.masses.split_last().expect("masses");
+            assert!(sign.bands.is_some(), "seed {seed}: the sign is last");
+            let depth = f.uv(sign.rect)[3];
+            for m in bodies {
+                assert!(f.uv(m.rect)[1] >= depth - 1e-4, "seed {seed}");
+            }
+        }
     }
 
     /// Every distinct `params` of the tower block rows (#2521).

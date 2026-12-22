@@ -1152,13 +1152,59 @@ mod tests {
         }
     }
 
+    /// No wall of the feature tower lies in the plane of another mass's wall facing the same
+    /// way where the two overlap: in two colours they would z-fight.
+    fn assert_tower_shares_no_wall_plane() {
+        use crate::space::Side;
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..64 {
+                let site = Site {
+                    size: [36.1, 20.0, 36.1],
+                    seed,
+                    budget: 2000,
+                };
+                let p = KindParams {
+                    kind: Kind::CityBlock,
+                    front: Some(front),
+                    style: None,
+                    features: vec![Feature::Tower],
+                };
+                let d = design(&p, &site);
+                let (tower, bodies) = d.masses.split_last().expect("the tower is last");
+                assert!(tower.blank && tower.y0 > 0.0, "{front:?} seed {seed}");
+                assert!(
+                    bodies.iter().any(|m| (m.y0 + m.h - tower.y0).abs() < 1e-4
+                        && m.rect[0] <= tower.rect[0] + 1e-4
+                        && m.rect[1] <= tower.rect[1] + 1e-4
+                        && m.rect[2] >= tower.rect[2] - 1e-4
+                        && m.rect[3] >= tower.rect[3] - 1e-4),
+                    "{front:?} seed {seed}: the tower stands on the peak's roof"
+                );
+                for m in bodies {
+                    let tall = m.y0.max(tower.y0) < (m.y0 + m.h).min(tower.y0 + tower.h) - 1e-4;
+                    for side in 0..4usize {
+                        let (lo, hi) = if side % 2 == 0 { (1, 3) } else { (0, 2) };
+                        let wide =
+                            m.rect[lo].max(tower.rect[lo]) < m.rect[hi].min(tower.rect[hi]) - 1e-4;
+                        let flush = (m.rect[side] - tower.rect[side]).abs() < 1e-4;
+                        assert!(
+                            !(flush && wide && tall),
+                            "{front:?} seed {seed}: the tower shares a wall plane on side {side}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn city_block_tower_feature_adds_one_tower_within_the_mass_cap() {
         use crate::space::Side;
         // The 0x02CE row: its box from the prop row, its seed and explicit south front.
+        assert_tower_shares_no_wall_plane();
         let site = Site {
             size: [36.1, 20.0, 36.1],
-            seed: 14,
+            seed: 35,
             budget: 2000,
         };
         let row = |features| KindParams {

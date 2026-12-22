@@ -2,15 +2,25 @@
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
-    Emblem, Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE,
-    WOOD, grid, mass, params, pick, snap, storeys,
+    Emblem, Frame, GOLD, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol,
+    WHITE, WOOD, grid, mass, params, pick, snap, storeys,
 };
 use crate::colour::Colour;
 use crate::parts::front::Shape;
 use crate::parts::wall::Plan;
 
-/// A stone church with a pitched nave, two low aisles and a decorated entrance.
-pub(super) fn church(f: Frame, r: &mut Streams) -> BuildingParams {
+/// The tower at the front end of a church's nave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum EndTower {
+    /// A square bell tower under a low cap.
+    Belfry,
+    /// A square tower under a tall spire.
+    Spire,
+}
+
+/// A stone church with a pitched nave, two low aisles and a decorated entrance, behind the
+/// `end` tower when there is one.
+pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -44,9 +54,113 @@ pub(super) fn church(f: Frame, r: &mut Streams) -> BuildingParams {
         aisle.wall = Some(wall.darker(0.09));
         masses.push(aisle);
     }
+    if let Some(end) = end {
+        stand_tower(&mut masses, f, end, wall, r);
+    }
     let mut church = params(wall, roof, Some(ASPHALT), masses);
     church.storeys = 1;
     church
+}
+
+/// Stands the `end` tower before the nave: the nave and aisles move back behind it and come
+/// down below its top, and the door and the diamond move onto it.
+fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r: &mut Streams) {
+    let half = pick(&mut r.plan, &[0.15, 0.2]);
+    let depth = grid(&mut r.plan, 0.15, 0.25);
+    let nave_h = match end {
+        EndTower::Belfry => grid(&mut r.plan, 0.7, 0.8),
+        EndTower::Spire => grid(&mut r.plan, 0.5, 0.6),
+    };
+    let mut door = None;
+    let mut emblem = None;
+    for m in masses.iter_mut() {
+        let [u0, v0, u1, v1] = f.uv(m.rect);
+        // The aisles start a step behind the nave's front.
+        let v0 = if v0 > 0.0 { depth + 0.05 } else { depth };
+        m.rect = f.rect([u0, v0, u1, v1]);
+        m.h = snap(m.h * nave_h, 0.05, 1.0);
+        // The tower would cut a nave window's sides off; the aisles keep theirs.
+        m.blank |= m.door.is_some();
+        door = m.door.take().or(door);
+        emblem = m.emblem.take().or(emblem);
+    }
+    let top = match end {
+        EndTower::Belfry => 1.0,
+        EndTower::Spire => nave_h + 0.1,
+    };
+    let uv = [0.5 - half, 0.0, 0.5 + half, depth];
+    let mut tower = mass(f, uv, top);
+    if end == EndTower::Belfry {
+        tower.roof = pick(&mut r.roof, &[Roof::Cone, Roof::Gable]);
+        tower.ridge = Some(f.ridge(false));
+        tower.pitch = Some(0.2);
+    }
+    tower.wall = Some(wall.darker(0.06));
+    tower.storeys = Some(0);
+    tower.blank = true;
+    tower.door = door;
+    tower.door_at = Some([0.25, 0.75, 0.4]);
+    tower.emblem = emblem.map(|e: Emblem| Emblem {
+        at: [0.5, 0.75],
+        ..e
+    });
+    masses.push(tower);
+    if end == EndTower::Spire {
+        let mut spire = mass(f, uv, 1.0 - top);
+        spire.y0 = top;
+        spire.plan = Plan::Octagon;
+        spire.roof = Roof::Cone;
+        spire.pitch = Some(0.92);
+        spire.wall = Some(wall.darker(0.12));
+        spire.storeys = Some(0);
+        spire.blank = true;
+        masses.push(spire);
+    }
+}
+
+/// A pavilion: an octagonal roof over a low plinth, on one thick post or a ring of four.
+pub(super) fn pavilion(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (timber, roof) = pick(
+        &mut r.tone,
+        &[
+            (WHITE, DARK_RED),
+            (WOOD, ROAD),
+            (SAND, GREEN.darker(0.15)),
+            (ROCK, ASPHALT),
+        ],
+    );
+    let base = pick(&mut r.plan, &[0.05, 0.1]);
+    let eave = grid(&mut r.plan, 0.5, 0.65);
+    let mut plinth = mass(f, [0.0, 0.0, 1.0, 1.0], base);
+    plinth.plan = Plan::Octagon;
+    plinth.wall = Some(ROCK.darker(0.1));
+    plinth.roof_colour = Some(SAND.darker(0.12));
+    plinth.storeys = Some(0);
+    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0 - eave);
+    cover.y0 = eave;
+    cover.plan = Plan::Octagon;
+    cover.roof = Roof::Cone;
+    // What is left of the height is the roof's rim.
+    cover.pitch = Some(grid(&mut r.roof, 0.75, 0.9));
+    cover.storeys = Some(0);
+    let mut masses = vec![plinth, cover];
+    let stand = |uv: [f32; 4]| {
+        let mut m = mass(f, uv, eave - base);
+        m.y0 = base;
+        m.wall = Some(timber.darker(0.1));
+        m.storeys = Some(0);
+        m
+    };
+    if r.plan.chance(0.5) {
+        let mut post = stand([0.4, 0.4, 0.6, 0.6]);
+        post.plan = Plan::Octagon;
+        masses.push(post);
+    } else {
+        for [u, v] in [[0.15, 0.15], [0.8, 0.15], [0.15, 0.8], [0.8, 0.8]] {
+            masses.push(stand([u, v, u + 0.05, v + 0.05]));
+        }
+    }
+    params(timber, roof, None, masses)
 }
 
 /// A shopfront: a false front before a low body, two units, or one striped wall.

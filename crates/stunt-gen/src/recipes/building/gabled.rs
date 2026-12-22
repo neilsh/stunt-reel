@@ -1,11 +1,13 @@
 //! Designs for the gabled kinds (#2565).
 
 use super::{
-    ASPHALT, BLUE, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD, Mass, ROAD,
-    ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, grid, mass, params, pick, storeys,
+    ASPHALT, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD,
+    MASSES_MAX, Mass, ROAD, ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, grid,
+    ground, mass, params, pick, snap, storeys,
 };
-use crate::colour::Colour;
+use crate::colour::{Colour, swatch};
 use crate::parts::wall::Plan;
+use crate::rng::Rng;
 
 /// A cottage row's pastel walls, one per house.
 const COTTAGE_WALLS: [Colour; 6] = [WHITE, SAND, GOLD, BLUE, DIRT, ROCK];
@@ -20,8 +22,14 @@ const COTTAGE_SCHEMES: [(usize, Colour); 6] = [
     (5, ASPHALT),
 ];
 
-/// A shallow aircraft hangar with a large sliding door under the roof's end.
-pub(super) fn hangar(f: Frame, r: &mut Streams) -> BuildingParams {
+/// An aircraft hangar: a shallow roof over a large sliding door in one end, or a rounder shell
+/// whose door stands in a frame proud of the end wall.
+pub(super) fn hangar(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    // A stream of its own, so the shallow form's draws stay where they were.
+    let mut shell = Rng::new(site.seed, "arch");
+    if shell.chance(0.6) {
+        return hangar_shell(f, &mut shell);
+    }
     let (wall, roof, door) = pick(
         &mut r.tone,
         &[
@@ -41,6 +49,184 @@ pub(super) fn hangar(f: Frame, r: &mut Streams) -> BuildingParams {
     shed.door = Some(door);
     shed.door_at = Some([0.14, 0.84, 0.88]);
     params(wall, roof, None, vec![shed])
+}
+
+/// A round-roofed hangar: a Quonset hut curving down nearly to the ground, or an arched shed
+/// with windows along its sides.
+///
+/// The door stands in a frame proud of the end wall, since the wall under a round roof's eave is
+/// too low for one.
+fn hangar_shell(f: Frame, r: &mut Rng) -> BuildingParams {
+    let (wall, roof, door) = pick(
+        r,
+        &[
+            (ROCK, swatch::OLIVE_DRAB, ASPHALT),
+            (SAND.darker(0.1), ROAD, DARK_WOOD),
+            (ROAD, ROCK, DARK_BLUE),
+            (WHITE.darker(0.12), DARK_RED, ASPHALT),
+        ],
+    );
+    let quonset = r.chance(0.5);
+    let mut shed = mass(f, [0.0, 0.05, 1.0, 1.0], 1.0);
+    shed.roof = Roof::Barrel;
+    shed.ridge = Some(f.ridge(false));
+    let half = if quonset {
+        shed.pitch = Some(grid(r, 0.7, 0.85));
+        shed.storeys = Some(0);
+        shed.blank = true;
+        grid(r, 0.15, 0.2)
+    } else {
+        shed.pitch = Some(grid(r, 0.45, 0.55));
+        grid(r, 0.25, 0.35)
+    };
+    let mut frame = mass(f, [0.5 - half, 0.0, 0.5 + half, 0.05], grid(r, 0.55, 0.7));
+    frame.wall = Some(wall.darker(0.15));
+    frame.door = Some(door);
+    frame.door_at = Some([0.1, 0.9, 0.9]);
+    frame.storeys = Some(0);
+    frame.blank = true;
+    params(wall, roof, Some(ASPHALT), vec![shed, frame])
+}
+
+/// An open shed: a gable or round roof on two rows of posts, with nothing under it.
+pub(super) fn open_shed(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (timber, roof) = pick(
+        &mut r.tone,
+        &[
+            (WOOD, ASPHALT),
+            (DARK_RED, ROAD),
+            (DIRT, DARK_RED),
+            (DARK_WOOD, ROCK),
+            (SAND, DARK_WOOD),
+        ],
+    );
+    let eave = grid(&mut r.plan, 0.55, 0.7);
+    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0 - eave);
+    cover.y0 = eave;
+    cover.roof = pick(&mut r.roof, &[Roof::Gable, Roof::Gable, Roof::Barrel]);
+    cover.ridge = Some(f.ridge(false));
+    // What is left of the height is the eaves' fascia board.
+    cover.pitch = Some(grid(&mut r.roof, 0.8, 0.9));
+    cover.storeys = Some(0);
+    let mut masses = vec![cover];
+    let rows: &[f32] = if r.plan.chance(0.6) {
+        &[0.05, 0.5, 0.9]
+    } else {
+        &[0.05, 0.9]
+    };
+    for &v in rows {
+        for u in [0.05, 0.9] {
+            masses.push(post(f, [u, v], eave, timber.darker(0.15)));
+        }
+    }
+    params(timber, roof, None, masses)
+}
+
+/// A silo's wall, hoops and cap, each drawn by the seed.
+const SILO_SCHEMES: [(Colour, Colour); 4] = [
+    (ROCK, ROAD),
+    (SAND, DARK_RED),
+    (WHITE, ASPHALT),
+    (DIRT, DARK_WOOD),
+];
+
+/// A silo's round tank over `uv`, `h` tall under a cone of `pitch`, hooped in a darker tone.
+fn tank(f: Frame, uv: [f32; 4], h: f32, pitch: f32, r: &mut Rng) -> Mass {
+    let (wall, roof) = pick(r, &SILO_SCHEMES);
+    let mut m = mass(f, uv, h);
+    m.plan = Plan::Octagon;
+    m.roof = Roof::Cone;
+    m.pitch = Some(pitch);
+    m.wall = Some(wall);
+    m.roof_colour = Some(roof);
+    m.storeys = Some(0);
+    let hoop = wall.darker(0.25);
+    m.bands = Some(Bands {
+        colours: vec![wall, wall, wall, hoop],
+        n: pick(r, &[11, 15, 19]),
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
+    m
+}
+
+/// A silo: a hooped round tank under a cone, or under a shallow cap with a vent on it.
+pub(super) fn silo(f: Frame, r: &mut Streams) -> BuildingParams {
+    let vented = r.plan.chance(0.5);
+    let mut masses = Vec::new();
+    if vented {
+        let shoulder = grid(&mut r.plan, 0.9, 0.95);
+        let drum = tank(f, [0.0, 0.0, 1.0, 1.0], shoulder, 0.12, &mut r.tone);
+        let mut vent = mass(f, [0.3, 0.3, 0.7, 0.7], 1.0 - (shoulder - 0.05));
+        vent.y0 = shoulder - 0.05;
+        vent.plan = Plan::Octagon;
+        vent.roof = Roof::Cone;
+        vent.pitch = Some(0.5);
+        vent.wall = drum.wall.map(|c| c.darker(0.1));
+        vent.roof_colour = drum.roof_colour;
+        vent.storeys = Some(0);
+        masses.push(drum);
+        masses.push(vent);
+    } else {
+        let pitch = grid(&mut r.roof, 0.1, 0.2);
+        masses.push(tank(f, [0.0, 0.0, 1.0, 1.0], 1.0, pitch, &mut r.tone));
+    }
+    let (wall, roof) = masses.first().map_or((ROCK, ROAD), |m| {
+        (m.wall.unwrap_or(ROCK), m.roof_colour.unwrap_or(ROAD))
+    });
+    params(wall, roof, None, masses)
+}
+
+/// Stands a silo at one end of the building's longer side: the building shrinks along that side
+/// and comes down, and the silo rises above it.
+///
+/// It keeps off the end the building's front faces. Does nothing at [`MASSES_MAX`] masses.
+pub(super) fn add_silo(b: &mut BuildingParams, f: Frame, site: &Site, r: &mut Rng) {
+    if b.masses.len() >= MASSES_MAX {
+        return;
+    }
+    let [along_u, along_v] = f.span(site.size);
+    let u_long = along_u >= along_v;
+    let (long, short) = if u_long {
+        (along_u, along_v)
+    } else {
+        (along_v, along_u)
+    };
+    let across = (long * r.range(0.24, 0.3)).min(short * 0.8);
+    let s = snap(across / long.max(1e-3), 0.15, 0.35);
+    let t = snap(across / short.max(1e-3), 0.15, 0.8);
+    // Behind the front when it faces the long way, else at either end.
+    let far = !u_long || r.chance(0.5);
+    let (end, rest) = if far {
+        ([1.0 - s, 1.0], [0.0, 1.0 - s])
+    } else {
+        ([0.0, s], [s, 1.0])
+    };
+    let side = if r.chance(0.5) {
+        [0.0, t]
+    } else {
+        [1.0 - t, 1.0]
+    };
+    let (spot, lot) = if u_long {
+        (
+            [end[0], side[0], end[1], side[1]],
+            [rest[0], 0.0, rest[1], 1.0],
+        )
+    } else {
+        (
+            [side[0], end[0], side[1], end[1]],
+            [0.0, rest[0], 1.0, rest[1]],
+        )
+    };
+    let body = grid(r, 0.6, 0.7);
+    for m in &mut b.masses {
+        ground::fit_plan(m, f.rect(lot));
+        m.y0 = snap(m.y0 * body, 0.0, 0.95);
+        m.h = snap(m.h * body, 0.05, 1.0 - m.y0);
+    }
+    let pitch = grid(r, 0.15, 0.25);
+    b.masses.push(tank(f, spot, 1.0, pitch, r));
 }
 
 /// The side `u`'s end faces: `u = 0` or `u = 1` along the frame's front.
