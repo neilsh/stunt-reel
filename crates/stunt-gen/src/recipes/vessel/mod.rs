@@ -393,7 +393,7 @@ mod tests {
     fn the_helideck_marking_shows_from_above() {
         let params: Params = recipe_case("warship", cases()[2].1).params;
         let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
-        let pink = Paint::Pink.colour().0;
+        let pink = swatch::RED.lighter(0.5).0;
         let top_of = |want: [u8; 3]| {
             mesh.triangles
                 .iter()

@@ -173,7 +173,10 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     guns.push(gun_barrel);
     built.try_add(budget, guns);
     if has(p, Feature::Helideck) {
-        built.try_add(budget, marked_pad(b, swatch::BLACK, Paint::Pink.colour()));
+        built.try_add(
+            budget,
+            marked_pad(b, swatch::BLACK, swatch::RED.lighter(0.5)),
+        );
     }
 }
 

@@ -1,0 +1,42 @@
+row,verdict,game,ours
+1,ok,blue truck with large tan cargo box,blue flatbed with three crates
+2,ok,"open army jeep, grey-green",olive open jeep
+3,ok,dark red semi with grey-brown box trailer,red semi with tan trailer
+4,ok,yellow school bus with black stripe,yellow school bus
+5,ok,"brown passenger van, blue side windows",brown passenger minibus
+6,ok,white van with three open roof hatches,white food truck with roof vents
+7,wrong-look,"olive army flatbed truck, one rigid straight bed",olive tractor with low gooseneck trailer
+8,ok,"blue and white SWAT van, red roof light",white and blue police van
+9,ok,gold wedge-shaped sports car with rear wing,tan wedge sports car with wing
+10,ok,white stretch limousine with dark windows,white stretch limousine
+11,ok,dark red semi with matching box trailer,dark red semi truck
+12,ok,plain brown panel van,brown panel van
+13,wrong-look,"white stock car, big red 55, centre stripes","white striped car, no readable number"
+14,ok,grey tow truck with rear boom,grey tow truck with green boom
+15,ok,blue and white police car with light bar,white and grey police car
+16,ok,yellow tractor with rear digger arm,tan backhoe tractor
+17,ok,olive drab boxy van,olive panel van
+18,ok,brown farm truck carrying green plants,brown pickup carrying green plants
+19,ok,red farm tractor with exhaust stack,red farm tractor
+20,ok,"tan garbage truck, sloped rear, exhaust stack",tan garbage truck with stack
+21,ok,red futuristic sports car with pointed tail,dark red finned car
+22,ok,tan pickup tow truck with amber lights,tan pickup tow truck
+23,ok,dark red rescue van with roof light,red rescue truck with light bar
+24,ok,tan bulldozer with tracks and front blade,tan and olive bulldozer
+25,ok,olive army semi with long lowboy trailer,olive semi with lowboy trailer
+26,ok,"white step van, red marking on roof","white box van, red roof squares"
+27,ok,"white food truck, open side counter and awning",white food truck with open counter
+28,wrong-look,olive army ambulance with red crosses,"olive truck, H panel, no cross"
+29,ok,plain white panel van,white panel van
+30,ok,green harvester with unloading arm and front reel,olive harvester with reel and arm
+31,ok,cement mixer truck with grey drum,green cement mixer truck
+32,ok,red sports coupe with rear spoiler,red sports car with spoiler
+33,ok,blue passenger van with side windows,blue passenger minibus
+34,ok,black stretch limousine,black stretch limousine
+35,ok,yellow taxi with checker band and roof sign,tan taxi with checker stripe
+36,ok,blue monster truck with huge wheels,blue monster truck
+37,ok,grey-green SUV with rear spare wheel,green long SUV
+38,ok,"white mail van, eagle logo, coloured stripes",white mail van with blue logo
+39,ok,white motorhome with dark red stripe,white motorhome with red stripe
+40,ok,brown flatbed truck with empty bed,brown flatbed pickup
+41,ok,"grey hauling truck, peaked tan load, large wheels",brown truck with grey covered load

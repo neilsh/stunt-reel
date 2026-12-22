@@ -153,6 +153,8 @@ pub mod swatch {
     pub const GREEN: Colour = Colour::rgb(72, 150, 70);
     /// Gold paint and trim.
     pub const GOLD: Colour = Colour::rgb(236, 200, 124);
+    /// School-bus yellow approved for the 0x414F row (#2523).
+    pub const YELLOW: Colour = Colour::rgb(254, 217, 99);
     /// Muted yellow-ochre.
     pub const OCHRE: Colour = Colour::hex(0xb8_9a_62);
     /// Walls and windows only; a level face in blue draws as water.
@@ -201,6 +203,7 @@ pub mod swatch {
         ("dark_red", DARK_RED),
         ("green", GREEN),
         ("gold", GOLD),
+        ("yellow", YELLOW),
         ("ochre", OCHRE),
         ("blue", BLUE),
         ("dark_blue", DARK_BLUE),
@@ -280,7 +283,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 34);
+        assert_eq!(swatch::ALL.len(), 35);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }
