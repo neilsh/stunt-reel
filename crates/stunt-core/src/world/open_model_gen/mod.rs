@@ -766,10 +766,7 @@ pub const GENERATORS: &[&str] = &[
     "flag:union:navy-white-red",
     "dock:basin",
     "dock:pier",
-    "dock:harbour",
-    "dock:harbour:blocks",
     "dock:basin:flat",
-    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.

@@ -218,6 +218,17 @@ generator = "arch:tan"
 yaw = 1
 
 [[prop]]
+id = 0x0351
+
+[[prop]]
+id = 0x0352
+
+[[prop]]
+id = 0x0353
+min = [-35.0, 0.0, -40.0]
+max = [40.0, 20.0, 40.0]
+
+[[prop]]
 id = 0x0358
 solid = true
 generator = "lot:house:2"
@@ -234,6 +245,12 @@ solid = true
 id = 0x0377
 min = [-64.0, 0.0, -80.0]
 max = [64.0, 0.0, 80.0]
+flat = true
+
+[[prop]]
+id = 0x03E7
+min = [-80.0, 0.0, -80.0]
+max = [80.0, 0.0, 80.0]
 flat = true
 
 [[prop]]
