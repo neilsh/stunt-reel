@@ -1,5 +1,7 @@
 # cargo-fuzz targets for the stunt-core byte parsers, run on nightly only by `mise run fuzz`
-# (docs/toolchain.md); never by CI or the gate. The root `Cargo.toml` excludes this crate.
+# (docs/toolchain.md). The root `Cargo.toml` excludes this crate, and neither CI nor the gate
+# builds or runs it. Its `Cargo.lock` is committed and `mise run deny`, a gate step, holds it to
+# the root `deny.toml`; after stunt-core's dependencies change, run `mise run fuzz-lock`.
 [package]
 name = "stunt-core-fuzz"
 version = "0.0.0"

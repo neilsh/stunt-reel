@@ -516,6 +516,7 @@ fn an_actors_open_box_lands_on_its_game_box() {
         hills: Vec::new(),
         cels: std::collections::HashMap::new(),
         palette: None,
+        origins: Vec::new(),
     };
     // An actor at (10, 25, 0): its matrix takes out the 5 m lift the decoder adds to every
     // vertex, so the game box spans the shape's own -5..3 about the actor, 20..28.

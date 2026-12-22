@@ -44,6 +44,12 @@ def _no_label_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(worktree_ensure, "IS_WINDOWS", False)
 
 
+@pytest.fixture(autouse=True)
+def _no_alsa_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps ``ensure`` from asking this host for the ALSA headers, so their lack adds no line."""
+    monkeypatch.setattr(worktree_ensure, "IS_LINUX", False)
+
+
 def _text(lines: list[Line]) -> str:
     """*lines* as ``init`` prints them."""
     return "\n".join(map(str, lines))
@@ -664,3 +670,37 @@ def test_ensure_is_quiet_when_icacls_cannot_run(
     assert worktree_ensure._ensure() == 0
 
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    ("linux", "pkg_config", "status", "warns"),
+    [
+        (True, "/usr/bin/pkg-config", 0, False),
+        (True, "/usr/bin/pkg-config", 1, True),
+        (True, None, 0, True),
+        (False, None, 1, False),
+    ],
+)
+def test_ensure_names_the_alsa_package_a_linux_build_lacks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    linux: bool,
+    pkg_config: str | None,
+    status: int,
+    warns: bool,
+) -> None:
+    (tmp_path / "target" / "debug").mkdir(parents=True)
+    monkeypatch.setattr(worktree_ensure, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(worktree_ensure, "ensure_hooks_path", lambda _repo: [])
+    monkeypatch.setattr(worktree_ensure, "primary_checkout", lambda: None)
+    monkeypatch.setattr(worktree_ensure, "check_uv", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(worktree_ensure, "IS_LINUX", linux)
+    monkeypatch.setattr(shutil, "which", lambda _name: pkg_config)
+    monkeypatch.setattr(
+        subprocess, "run", lambda argv, **_kwargs: subprocess.CompletedProcess(argv, status)
+    )
+    assert worktree_ensure._ensure() == 0
+    expected = [f"  ! {worktree_ensure.ALSA_HINT}"] if warns else []
+    assert capsys.readouterr().out.splitlines() == expected

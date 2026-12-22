@@ -55,13 +55,41 @@ pub(crate) fn object<const N: usize>(fields: [(&str, Option<Value>); N]) -> Valu
     )
 }
 
+/// The accessor `type`s this crate writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum AccessorKind {
+    Scalar,
+    Vec3,
+    Vec4,
+}
+
+impl AccessorKind {
+    /// Components per element.
+    pub(crate) const fn width(self) -> usize {
+        match self {
+            Self::Scalar => 1,
+            Self::Vec3 => 3,
+            Self::Vec4 => 4,
+        }
+    }
+
+    /// The glTF spelling.
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scalar => "SCALAR",
+            Self::Vec3 => "VEC3",
+            Self::Vec4 => "VEC4",
+        }
+    }
+}
+
 /// Parameters of one glTF accessor.
-pub(crate) struct AccessorSpec<'a> {
+pub(crate) struct AccessorSpec {
     pub(crate) view: usize,
     pub(crate) byte_offset: usize,
     pub(crate) component_type: u32,
     pub(crate) count: usize,
-    pub(crate) kind: &'a str,
+    pub(crate) kind: AccessorKind,
     pub(crate) bounds: Option<(Vec<f32>, Vec<f32>)>,
 }
 
@@ -107,14 +135,14 @@ impl GlbBuilder {
     }
 
     /// Adds an accessor and returns its index.
-    pub(crate) fn add_accessor(&mut self, spec: &AccessorSpec<'_>) -> usize {
+    pub(crate) fn add_accessor(&mut self, spec: &AccessorSpec) -> usize {
         let bounds = spec.bounds.as_ref();
         let accessor = object([
             ("bufferView", Some(json!(spec.view))),
             ("byteOffset", Some(json!(spec.byte_offset))),
             ("componentType", Some(json!(spec.component_type))),
             ("count", Some(json!(spec.count))),
-            ("type", Some(json!(spec.kind))),
+            ("type", Some(json!(spec.kind.as_str()))),
             ("min", bounds.map(|(min, _)| num_array(min))),
             ("max", bounds.map(|(_, max)| num_array(max))),
         ]);

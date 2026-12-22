@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import ast
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -73,7 +75,7 @@ def _verdict(failed: list[str], half: str) -> str:
 
 def test_a_passing_run_names_no_next_command() -> None:
     line = _verdict([], "all")
-    assert line.startswith("[gate] PASS 11/11 steps")
+    assert line.startswith("[gate] PASS 12/12 steps")
     assert "re-run" not in line
     assert "fix:" not in line
 
@@ -134,7 +136,7 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
     """The output-tail header is printed by main alone, so exercise it there."""
     failed = {*gate.FIXABLE_STEPS, "test-rust"}
 
-    def fake_step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def fake_step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         return (1 if task in failed else 0, f"{task} output\n", 0.0)
 
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
@@ -155,13 +157,15 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
 def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None:
     """Cargo locks a target directory for a whole build: one lane per directory (ADR 0016)."""
     tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    # `cargo fmt` and `cargo deny` build nothing, so they hold no target directory.
     target_dirs = {
         step: tasks[step].get("env", {}).get("CARGO_TARGET_DIR", "{{config_root}}/target")
         for step in gate.STEP_LANES
         if str(tasks[step].get("run", "")).startswith(
-            ("cargo ", "python python/scripts/test_rust.py")
+            ("cargo ", "python python/scripts/test_rust.py", "['cargo ")
         )
         and "fmt" not in str(tasks[step]["run"])
+        and "cargo deny " not in str(tasks[step]["run"])
     }
     assert {"lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"} <= set(target_dirs)
     for step, target in target_dirs.items():
@@ -717,7 +721,7 @@ def _run_main(
     """Run ``gate.main`` with every step passing; return the steps it ran and what it printed."""
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 
@@ -796,7 +800,7 @@ def _run_scope(
 ) -> int:
     """Run ``gate.main(["scope", ...])`` with every step failing the test; return its exit code."""
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         raise AssertionError(f"scope ran {task}")
 
     def changed(_repo: Path, base: str | None = None) -> list[str]:
@@ -970,3 +974,241 @@ def test_a_callers_pytest_addopts_follows_the_gates() -> None:
     assert env["PYTEST_ADDOPTS"] == f"{gate_opts} --durations=25"
     assert gate.step_env("test-py", {})["PYTEST_ADDOPTS"] == gate_opts
     assert gate.step_env("lint-py", {"PYTEST_ADDOPTS": "-x"})["PYTEST_ADDOPTS"] == "-x"
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ["crates/stunt-gen/src/x.rs"],
+        ["data/open/packs/a.toml"],
+        ["crates/stunt-scene/src/x.rs", "docs/tasks.md"],
+    ],
+)
+def test_the_gpu_binary_is_skipped_when_no_path_reaches_it(paths: list[str]) -> None:
+    scope = gate.scope_for(paths, full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (False, "no changed path reaches it")
+
+
+@pytest.mark.parametrize("entry", gate.GPU_INPUTS)
+def test_each_gpu_input_alone_runs_the_gpu_binary(entry: str) -> None:
+    """The Rust half runs too, a Python-classified input's run included."""
+    path = f"{entry}x.rs" if entry.endswith("/") else entry.replace("*", "stunt-gen")
+    scope = gate.scope_for([path], full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
+    assert "rust" in scope.halves
+
+
+@pytest.mark.parametrize("crate", ["stunt-gen", "stunt-scene"])
+def test_the_manifest_of_a_crate_outside_the_gpu_binary_runs_it(crate: str) -> None:
+    """Cargo unifies features across the workspace, so any manifest can change the build."""
+    path = f"crates/{crate}/Cargo.toml"
+    scope = gate.scope_for([path], full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
+
+
+@pytest.mark.parametrize(
+    ("paths", "full_flag", "ci", "reason"),
+    [
+        (["site/x.ts"], False, False, "unclassified path: site/x.ts"),
+        (["crates/stunt-gen/src/x.rs"], True, False, "--full"),
+        (["crates/stunt-gen/src/x.rs"], False, True, "CI is set"),
+        (None, False, False, "changed paths unknown"),
+        ([], False, False, "no changes"),
+    ],
+)
+def test_the_gpu_binary_runs_when_the_gate_cannot_rule_it_out(
+    paths: list[str] | None, full_flag: bool, ci: bool, reason: str
+) -> None:
+    scope = gate.scope_for(paths, full_flag=full_flag, ci=ci)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, reason)
+
+
+@pytest.mark.parametrize(
+    ("half", "paths", "skipped", "line"),
+    [
+        (
+            "all",
+            ["crates/stunt-gen/src/x.rs"],
+            True,
+            "not run (no changed path reaches it; --full runs it)",
+        ),
+        (
+            "all",
+            ["data/open/packs/a.toml"],
+            True,
+            "not run (no changed path reaches it; --full runs it)",
+        ),
+        (
+            "all",
+            ["crates/stunt-core/src/lib.rs"],
+            False,
+            "run (GPU input: crates/stunt-core/src/lib.rs)",
+        ),
+        ("rust", ["crates/stunt-gen/src/x.rs"], False, None),
+    ],
+)
+def test_a_skipped_gpu_binary_reaches_test_rust_alone_and_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    half: str,
+    paths: list[str],
+    skipped: bool,
+    line: str | None,
+) -> None:
+    envs: dict[str, dict[str, str]] = {}
+
+    def run(argv: list[str], env: dict[str, str], _timeout: float) -> tuple[int, str]:
+        envs[argv[-1]] = env
+        return 0, ""
+
+    monkeypatch.delenv("CI", raising=False)
+    # An inherited part is overridden when the gate skips, and left alone when it does not.
+    if skipped:
+        monkeypatch.setenv("STUNT_GPU_PART", "1/2")
+    else:
+        monkeypatch.delenv("STUNT_GPU_PART", raising=False)
+    monkeypatch.setattr(gate, "LOG_PATH", tmp_path / "check.log")
+    monkeypatch.setattr(gate, "_mise", lambda: "mise")
+    monkeypatch.setattr(gate, "_check_uv", lambda: None)
+    monkeypatch.setattr(gate, "run_bounded", run)
+    monkeypatch.setattr(gate._changed(), "changed_paths", lambda _repo, _base: paths)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
+
+    assert gate.main([half]) == 0
+
+    out = capsys.readouterr().out
+    assert envs.pop("test-rust").get("STUNT_GPU_PART") == ("0/1" if skipped else None)
+    others = {env.get("STUNT_GPU_PART") for env in envs.values()}
+    assert others == {"1/2" if skipped else None}
+    verdict = out.rstrip().splitlines()[-1]
+    assert verdict.endswith("; stunt-render gpu binary not run") is skipped
+    if line is None:
+        assert "gpu binary" not in out
+    else:
+        assert f"[gate] stunt-render gpu binary: {line}" in out.splitlines()
+
+
+def test_a_failing_run_says_nothing_about_a_skipped_gpu_binary() -> None:
+    plan = gate._plan("all")
+
+    assert gate._verdict(["doc"], plan, "all", 1.0, gpu_skipped=True) == gate._verdict(
+        ["doc"], plan, "all", 1.0
+    )
+
+
+_DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
+
+
+def _toml(path: Path) -> dict[str, Any]:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def _path_dependencies(crate: str) -> set[str]:
+    """The folders *crate* depends on by path, its own or the workspace table's."""
+    manifest = _toml(ROOT / crate / "Cargo.toml")
+    shared = _toml(ROOT / "Cargo.toml")["workspace"].get("dependencies", {})
+    found = set()
+    for table in (manifest, *manifest.get("target", {}).values()):
+        for kind in _DEPENDENCY_TABLES:
+            for name, declared in table.get(kind, {}).items():
+                spec, base = declared, crate
+                if isinstance(declared, dict) and declared.get("workspace"):
+                    spec, base = shared.get(name), ""
+                if isinstance(spec, dict) and "path" in spec:
+                    found.add(posixpath.normpath(posixpath.join(base, spec["path"])))
+    return found
+
+
+def _gpu_crates() -> set[str]:
+    """stunt-render and every crate it reaches by path."""
+    seen: set[str] = set()
+    pending = ["crates/stunt-render"]
+    while pending:
+        crate = pending.pop()
+        if crate not in seen:
+            seen.add(crate)
+            pending += _path_dependencies(crate)
+    return seen
+
+
+#: A Rust source's ways of naming a file: an include or ``#[path]``, relative to the source's
+#: folder; ``workspace_root()`` with its literal joins; and a literal starting ``..``, relative
+#: to the crate's folder.
+_RUST_PATH = re.compile(
+    r'(?:include(?:_str|_bytes)?!\(\s*|#\[path\s*=\s*)"(?P<sibling>[^"]+)"'
+    r'|(?<!fn )workspace_root\(\)(?P<joins>(?:\s*\.join\(\s*"[^"]*"\s*\))*)'
+    r'|"/?(?P<relative>\.\.(?:/[^"]*)?)"'
+)
+
+
+def _rust_paths(source: str, folder: str, crate: str) -> list[str]:
+    """The root-relative paths *source*, a file of *crate* in *folder*, names."""
+    paths = []
+    for match in _RUST_PATH.finditer(source):
+        if match["sibling"] is not None:
+            path = posixpath.join(folder, match["sibling"])
+        elif match["joins"] is not None:
+            path = posixpath.join("", *re.findall(r'"([^"]*)"', match["joins"]))
+        else:
+            path = posixpath.join(crate, match["relative"])
+        paths.append(posixpath.normpath(path))
+    return paths
+
+
+def test_the_rust_path_scan_resolves_each_form() -> None:
+    source = """
+include_bytes!(
+    "../../x.bin"
+);
+#[path = "y.rs"]
+crate::test_support::workspace_root()
+    .join("tests")
+    .join("fixtures");
+Path::new("../../corpus/z");
+concat!(env!("CARGO_MANIFEST_DIR"), "/../w");
+pub(crate) fn workspace_root() -> PathBuf {}
+let dir = workspace_root();
+"""
+    assert _rust_paths(source, "crates/a/src", "crates/a") == [
+        "crates/x.bin",
+        "crates/a/src/y.rs",
+        "tests/fixtures",
+        "corpus/z",
+        "crates/w",
+        ".",
+    ]
+
+
+@pytest.mark.docs
+def test_gpu_inputs_hold_every_crate_and_file_the_gpu_binary_is_built_from() -> None:
+    """A new path dependency or read outside ``GPU_INPUTS`` fails here, not by skipping tests."""
+    crates = _gpu_crates()
+    assert "crates/stunt-core" in crates
+    for crate in crates:
+        assert f"{crate}/" in gate.GPU_INPUTS, crate
+        # A build script could read anything, so one needs its inputs listed and this check changed.
+        assert not (ROOT / crate / "build.rs").exists(), crate
+        assert "build" not in _toml(ROOT / crate / "Cargo.toml")["package"], crate
+    sources = [("crates/stunt-render", ROOT / "crates/stunt-render/tests/gpu")]
+    sources += [(crate, ROOT / crate / "src") for crate in crates]
+    reads = {
+        (source.relative_to(ROOT).as_posix(), path)
+        for crate, folder in sources
+        for source in folder.rglob("*.rs")
+        for path in _rust_paths(
+            source.read_text(encoding="utf-8"), source.parent.relative_to(ROOT).as_posix(), crate
+        )
+    }
+    found = {path for _, path in reads}
+    assert {"tests/fixtures/synthetic_pfont.bin", "tests/fixtures"} <= found
+    outside = sorted(
+        (source, path)
+        for source, path in reads
+        if not (gate.is_gpu_input(path) or gate.is_gpu_input(f"{path}/"))
+    )
+    assert not outside

@@ -1,0 +1,5 @@
+recording: music 0.01655 (-35.62 dBFS), effect 0.02461 (-32.18 dBFS), ratio 0.6727 (-3.44 dB)
+ours: music 0.06970 (-23.14 dBFS), effect 0.10345 (-19.71 dBFS), ratio 0.6738 (-3.43 dB)
+our rendered song RMS before gain 0.01106, peak 0.1072
+gain 6.3000; matching gain 6.2897
+ratio error +0.01 dB

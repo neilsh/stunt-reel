@@ -18,6 +18,8 @@ Draw orthographic top, side and front views of an archive's shapes, one `<ID>.pn
 cargo run --release -p stunt-cli -- shape-views --archive target/linked/superset/SUPERSET.ALL --shapes 7F02..=7F38 --out build/scratch/views
 ```
 
+`--hash-only` writes `manifest.json` alone, with no images and no renderer; with `--open-models` the manifest also holds a hash of the island palette the views draw in.
+
 `--open-models` draws each shape that has an open-model prop in `data/open` as that open model instead, so a second run into another directory gives the game-vs-open-model pair for a contact sheet.
 
 Render the game shape before choosing an open model for it: a picture of its top and side views is what shows, for example, that a sand terrain piece is not a barn (#2197).

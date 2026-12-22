@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 lazy from pathlib import Path
 
 from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
+from stunt_reel.git_env import git_stdout
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -34,23 +35,9 @@ class AddedLine:
     text: str
 
 
-def _git(repo: Path, *args: str) -> str:
-    """The stdout of git args in repo; raises CalledProcessError or OSError."""
-    done = subprocess.run(  # noqa: S603 - fixed git arguments
-        ["git", *args],  # noqa: S607 - git from PATH
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=True,
-    )
-    return done.stdout
-
-
 def _untracked(repo: Path) -> set[str]:
     """The paths git does not track, relative to repo."""
-    listed = _git(repo, "ls-files", "--others", "--exclude-standard", "-z")
+    listed = git_stdout(repo, "ls-files", "--others", "--exclude-standard", "-z")
     return {path for path in listed.split("\0") if path}
 
 
@@ -73,7 +60,7 @@ def _diff_added(repo: Path, base: str, paths: Sequence[str]) -> list[AddedLine]:
     result. A hunk is consumed by its line counts, so added content that looks like a header is
     still content.
     """
-    output = _git(
+    output = git_stdout(
         repo,
         "diff",
         "-M",
@@ -129,7 +116,7 @@ def added_lines(
     """
     base = base or default_base(repo)
     try:
-        merge_base = _git(repo, "merge-base", "HEAD", base).strip()
+        merge_base = git_stdout(repo, "merge-base", "HEAD", base).strip()
     except subprocess.CalledProcessError as error:
         # A shallow or no-base checkout exits 128 here; report the missing base the way
         # changed_paths does, so every caller's existing skip or exit 2 covers it.

@@ -20,6 +20,22 @@ fn options(args: &[&str]) -> Options {
 }
 
 #[test]
+fn the_look_defaults_to_mode13h_and_accepts_modern() {
+    let look =
+        |extra: &[&str]| options(&[&["--archive", "a.all", "--out", "out"], extra].concat()).look;
+    assert_eq!(look(&[]), LookArg::Mode13h);
+    assert_eq!(look(&["--look", "modern"]), LookArg::Modern);
+}
+
+#[test]
+fn modern_views_are_bare_and_mode13h_views_are_the_default_render() {
+    assert_eq!(render_options(LookArg::Mode13h), RenderOptions::default());
+    let modern = render_options(LookArg::Modern);
+    assert_eq!(modern.look, Look::Modern);
+    assert_eq!(modern.effects, stunt_render::ModernEffects::default());
+}
+
+#[test]
 fn shape_ids_parse_as_hex_lists_ranges_and_files() {
     assert_eq!(
         parse_shape_spec("7f02,0x7F04 7F03"),
@@ -304,7 +320,17 @@ fn each_view_of_a_synthetic_body_puts_its_nose_and_fin_where_the_issue_says() {
     fs::create_dir_all(&out).expect("create out");
     let shapes = BTreeMap::from([(0x7F00, finned_body())]);
     let views = [View::Top, View::Side, View::Front];
-    let entries = gpu_or_skip(|| draw_shapes(shapes, &BTreeMap::new(), None, &views, TILE, &out));
+    let entries = gpu_or_skip(|| {
+        draw_shapes(
+            shapes,
+            &BTreeMap::new(),
+            None,
+            &views,
+            TILE,
+            LookArg::Mode13h,
+            &out,
+        )
+    });
     let image = image::open(out.join("7F00.png"));
     drop(fs::remove_dir_all(&out));
     let Some(entries) = entries else { return };
@@ -392,7 +418,17 @@ fn back_sees_the_tail_with_the_pod_on_the_left_and_iso_fits_the_body_in_its_tile
     fs::create_dir_all(&out).expect("create out");
     let shapes = BTreeMap::from([(0x7F00, finned_body())]);
     let views = [View::Front, View::Back, View::Iso];
-    let entries = gpu_or_skip(|| draw_shapes(shapes, &BTreeMap::new(), None, &views, TILE, &out));
+    let entries = gpu_or_skip(|| {
+        draw_shapes(
+            shapes,
+            &BTreeMap::new(),
+            None,
+            &views,
+            TILE,
+            LookArg::Mode13h,
+            &out,
+        )
+    });
     let image = image::open(out.join("7F00.png"));
     drop(fs::remove_dir_all(&out));
     if entries.is_none() {
@@ -471,6 +507,94 @@ fn the_manifest_lists_every_archive_shape_with_its_hash() {
         serde_json::json!(["top", "side", "front"])
     );
     assert_eq!(written["tile_px"], 32);
+}
+
+#[test]
+fn hash_only_writes_the_hashes_of_a_drawing_run_and_no_images() {
+    let archive = fixture("synthetic_minimal.all");
+    for (name, extra) in [("game", &[][..]), ("open", &["--open-models"][..])] {
+        let run = |mode: &str, more: &[&str]| {
+            let out = temp_dir(&format!("hash_{name}_{mode}"));
+            let mut args = vec![
+                "--archive",
+                archive.to_str().expect("utf-8 path"),
+                "--tile",
+                "32",
+                "--out",
+                out.to_str().expect("utf-8 path"),
+            ];
+            args.extend_from_slice(extra);
+            args.extend_from_slice(more);
+            let result = draw_views(&options(&args));
+            let written = fs::read(out.join("manifest.json"));
+            let png = out.join("0001.png").is_file();
+            drop(fs::remove_dir_all(&out));
+            result.map(|_| {
+                let json: serde_json::Value =
+                    serde_json::from_slice(&written.expect("manifest written")).expect("JSON");
+                (json, png)
+            })
+        };
+        // No `gpu_or_skip`: hashing must work on a machine with no adapter at all.
+        let (hashed, png) = run("only", &["--hash-only"]).expect("hashes without a renderer");
+        assert!(!png, "{name}: --hash-only draws nothing");
+        let entry = &hashed["shapes"][0];
+        assert!(entry["geometry_hash"].is_string(), "{name}: {entry}");
+        assert!(entry.get("image").is_none(), "{name}: {entry}");
+        assert_eq!(
+            hashed["island_palette_hash"].is_string(),
+            name == "open",
+            "{name}: the palette is hashed only with --open-models"
+        );
+        let Some((drawn, png)) = gpu_or_skip(|| run("drawn", &[])) else {
+            continue;
+        };
+        assert!(png, "{name}: the drawing run draws");
+        assert_eq!(
+            hashed["shapes"][0]["geometry_hash"],
+            drawn["shapes"][0]["geometry_hash"]
+        );
+        assert_eq!(hashed["island_palette_hash"], drawn["island_palette_hash"]);
+    }
+}
+
+#[test]
+fn a_modern_run_draws_the_same_geometry_with_different_pixels() {
+    let archive = fixture("synthetic_minimal.all");
+    let draw = |name: &str, extra: &[&str]| {
+        let out = temp_dir(name);
+        let run = gpu_or_skip(|| {
+            let mut args = vec![
+                "--archive",
+                archive.to_str().expect("utf-8 path"),
+                // The fixture's one facet faces -z: the default views see it edge on or from behind.
+                "--views",
+                "back",
+                "--tile",
+                "32",
+                "--out",
+                out.to_str().expect("utf-8 path"),
+            ];
+            args.extend_from_slice(extra);
+            draw_views(&options(&args))
+        });
+        let png = image::open(out.join("0001.png"));
+        drop(fs::remove_dir_all(&out));
+        run.map(|manifest| (manifest, png.expect("0001.png written").to_rgba8()))
+    };
+    let Some((parity, parity_png)) = draw("look_parity", &[]) else {
+        return;
+    };
+    let Some((modern, modern_png)) = draw("look_modern", &["--look", "modern"]) else {
+        return;
+    };
+    assert_eq!(
+        modern.shapes[0].geometry_hash,
+        parity.shapes[0].geometry_hash
+    );
+    assert!(parity.shapes[0].geometry_hash.is_some());
+    assert_eq!(modern_png.dimensions(), parity_png.dimensions());
+    assert_ne!(modern_png.as_raw(), parity_png.as_raw());
 }
 
 #[test]
