@@ -18,7 +18,7 @@ The counts here are of `mise.toml` at `054f780`; no commit up to the base change
 Throwaway copies on Linux, mise 2026.12.11.
 
 - **Split plus template**: `mise tasks ls --hidden --json` gave the same 161 tasks apart from the source fields and the order of `doc`'s environment variables. In the full Python suite 31 tests in 13 files failed, each of which passes on the base; the failures come from reading tasks out of `mise.toml` directly.
-- **Name quiz**: 40 requests written from descriptions with the names hidden, answered by Haiku agents. [`quiz/`](quiz/prompt.md) has the prompt, names and answers. Names only, three runs each: 88 of 120 with today's names, 92 of 120 with a full `family:name` scheme. With descriptions, one run each: 40 of 40 and 38 of 40. So the full scheme was not adopted.
+- **Name quiz**: 40 requests written from descriptions with the names hidden, answered by Haiku agents. [`quiz/`](quiz/prompt.md) has the prompt, names and answers. Names only, three runs each: 88 of 120 with today's names, 92 of 120 with a full `family:name` scheme. With descriptions, one run each: 40 of 40 and 38 of 40. An answer counts only when it is a listed name. Seven of the full scheme's misses without descriptions, and one of its two with them, chose the right task under a prefix that does not exist, such as `worktree:seed` for `seed`; counting those as right gives 99 of 120 and 39 of 40. Agents that see descriptions, as `mise run help` prints them, gain nothing from the full scheme here, so it was not adopted.
 - **CI time**: the split saves at most about 10 s a job, judged from two logs. It is not a reason for the split.
 
 ## PR 1: hide and drop (light)

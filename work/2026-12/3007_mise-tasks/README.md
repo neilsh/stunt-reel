@@ -11,5 +11,5 @@ outcome: ""
 The owner chose the plan with a few renames on 2026-12-22.
 
 - [`plan.md`](plan.md): the nine PRs, their order and the trials behind them.
-- [`names.csv`](names.csv): each task's area file its count of live `mise run` mentions at `054f780`, and its name in the full scheme that was not adopted.
+- [`names.csv`](names.csv): each task's area file, its count of live `mise run` mentions at `054f780`, and its name in the full scheme that was not adopted.
 - [`quiz/`](quiz/prompt.md): the name quiz's prompt, requests and answers.
