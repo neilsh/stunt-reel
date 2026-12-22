@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import exe_scene  # noqa: E402
 import film_archive  # noqa: E402
+import shape_tables  # noqa: E402
 
 #: Command module -> its task, and each old task name with the subcommand its wrapper runs.
 COMMANDS = {
@@ -36,6 +37,10 @@ COMMANDS = {
             "scene-walk": "walk",
             "gvpoly-stream": "polygons",
         },
+    ),
+    shape_tables: (
+        "shape:tables",
+        {"films-create": "created", "far-shapes": "far", "island-shapes": "island"},
     ),
 }
 
