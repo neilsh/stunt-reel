@@ -42,12 +42,6 @@
 0x036C = 2918
 0x0373 = 2918
 0x0377 = 2918
-0x0380 = 2819
-0x0381 = 2819
-0x0382 = 2689
-0x0383 = 2689
-0x0384 = 2918
-0x0385 = 2918
 0x03C4 = 2918
 0x03CC = 2819
 0x03DE = 2918
@@ -71,7 +65,6 @@
 0x0451 = 2918
 0x0453 = 2918
 0x0456 = 2918
-0x0458 = 2689
 0x0459 = 2886
 0x045E = 2918
 0x0470 = 2918
@@ -188,8 +181,7 @@
 0x036F = "scenery:blocks reads right beside the game's shape for the barn, building, ground, scenery:crate, scenery:lot, scenery:sign, scenery:tank shapes it replaces (#2918)"
 0x0371 = "one flat farmland tile with its farm, standing for the field tiles, trees and farm buildings it replaces (#2948)"
 0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
-0x0376 = "stadium reads right beside the game's shape for the channel shapes it replaces (#2918)"
-0x0386 = "channel reads right beside the game's shape for the building, flat, stadium shapes it replaces (#2918)"
+0x0386 = "channel reads right beside the game's shape for the flat, stadium shapes it replaces (#2918)"
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
 0x03EC = "scenery:ramp reads right beside the game's shape for the scenery:slab shapes it replaces (#2918)"
 0x0410 = "the game's far shape is a bare roof, which the pyramid matches and the near hut does not (#2918)"

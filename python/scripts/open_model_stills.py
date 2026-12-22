@@ -2,14 +2,14 @@
 
 Usage::
 
-    mise run open-model-stills [--out-dir DIR] [--no-build] [--only NAME[,NAME]]
+    mise run open-model-stills [--out DIR] [--no-build] [--films NAME[,NAME]]
         [--packs P,..] [-- <extra stuntreel args>]
 
 Each still is two headless ``stuntreel`` renders of one film tick on the kit's island:
 ``game`` plays the film with its own archive, and ``open models`` adds
 ``--force-open-models``. They run in parallel, then a labelled sheet goes to ``build/scratch/open-model-stills/<film>_<tick>.png``, one line
 each. The four reference films come from ``references.toml``; ``INTRUD2`` comes from the
-``corpus-community-films-all`` archive. ``--out-dir`` writes elsewhere; only each still's own
+``corpus-community-films-all`` archive. ``--out`` writes elsewhere; only each still's own
 sheet and panel folder are replaced.
 """
 
@@ -25,7 +25,7 @@ from concurrent import futures
 from pathlib import Path
 from typing import Any
 
-from stunt_reel import dataroot, parity_pipeline, public_assets
+from stunt_reel import cli_args, dataroot, parity_pipeline, public_assets
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
 
@@ -142,9 +142,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``open-model-stills`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = _scene_compare().split_argv(argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out-dir", type=Path, default=None, help="the sheets' directory")
+    cli_args.add_renamed(
+        parser, "--out", old="--out-dir", dest="out_dir", type=Path, help="the sheets' directory"
+    )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
-    parser.add_argument("--only", default=None, help="NAME[,NAME]: the films to render")
+    cli_args.add_renamed(
+        parser, "--films", old="--only", dest="only", help="NAME[,NAME]: the films to render"
+    )
     parser.add_argument(
         "--packs",
         default=None,
@@ -171,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     if requested is not None:
         unknown = sorted(requested - known)
         if unknown:
-            print(f"open_model_stills: --only names no film {', '.join(unknown)}", file=sys.stderr)
+            print(f"open_model_stills: --films names no film {', '.join(unknown)}", file=sys.stderr)
             return 2
     root = dataroot.data_root()
     kit = root / public_assets.INTO

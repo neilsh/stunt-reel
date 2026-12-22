@@ -3,7 +3,7 @@
 Usage::
 
     mise run open-compare -- (--group G[,G] | --ids 0x..[,0x..]) [--catalog DIR]
-        [--per-group N] [--out-dir DIR] [--open-models DIR] [--packs P,..] [--no-build]
+        [--per-group N] [--out DIR] [--open-models DIR] [--packs P,..] [--no-build]
         [-- <extra stuntreel args>]
 
 The shape catalog (``mise run shape-catalog``, schema 2) records, for every shape and film, the
@@ -35,7 +35,14 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from stunt_reel import batch_films, dataroot, open_props, parity_pipeline, public_assets
+from stunt_reel import (
+    batch_films,
+    cli_args,
+    dataroot,
+    open_props,
+    parity_pipeline,
+    public_assets,
+)
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
@@ -295,7 +302,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--catalog", type=Path, help="catalog directory (default <data root>/catalog/shapes)"
     )
     parser.add_argument("--per-group", type=int, default=6, help="shapes per sheet (6)")
-    parser.add_argument("--out-dir", type=Path, help=f"sheet directory (default {OUT})")
+    cli_args.add_renamed(
+        parser,
+        "--out",
+        old="--out-dir",
+        dest="out_dir",
+        type=Path,
+        help=f"sheet directory (default {OUT})",
+    )
     parser.add_argument(
         "--open-models", type=Path, help="open models directory (default data/open)"
     )

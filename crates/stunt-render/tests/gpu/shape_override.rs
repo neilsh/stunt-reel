@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use crate::common::{self, RecordingSink, TestRenderer};
+use crate::diagnostic::with_font;
 use crate::draw_order::{
     RANGES, TERRAIN, TILE, assert_winners, film, film_looking_at, push_mesh, shoot_in,
     terrain_world, tile, tile_on_terrain, vertex,
@@ -651,6 +652,173 @@ fn a_view_facing_props_flat_replacement_wins_over_the_terrain_near_and_far() {
                 &format!("swapped, {label}, {look:?}"),
                 &shot,
                 &[([0.0, 0.0, 0.0], TILE), ([5.0 * a, 0.0, 0.0], TERRAIN)],
+            );
+        }
+    });
+}
+
+/// The palette index of the stand-in's faces.
+const FAR: u8 = 90;
+/// The shape drawn instead of [`SHAPE`] from further off.
+const STAND_IN: u16 = 0x3E05;
+/// Eye distances either side of the switch from [`SHAPE`] to [`STAND_IN`].
+const NEAR_Z: f32 = 48.0;
+const FAR_Z: f32 = 56.0;
+
+/// A world placing [`SHAPE`] and [`STAND_IN`] at the origin, behind opposite level-of-detail
+/// gates, both squares of one size.
+fn near_and_stand_in() -> FilmScene {
+    // SP_1NODE at the origin over its leaf. A pointer is twice the word.
+    let words = [0, 2, i32::from(STAND_IN), 60, 25, 12, 10, i32::from(SHAPE)];
+    let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    let inputs = WorldInputs {
+        anchors: &[],
+        map: None,
+        scenery: Some(scenery.as_slice().into()),
+        view_eyes: &[],
+        max_zoom: 1.0,
+        lod_spans: &LodSpan::path(&[[0.0, 6.0, 48.0]], 1, 0.804),
+        scenery_detail: 1,
+        anchored_shapes: &HashMap::new(),
+        open_hills: &[],
+        light: ShadeLight::default(),
+    };
+    let shapes = HashMap::from([
+        (SHAPE, square(3.0, OLD, false)),
+        (STAND_IN, square(3.0, FAR, false)),
+    ]);
+    let world = build_world(&inputs, &shapes).expect("the synthetic world builds");
+    assert_eq!(world.props_placed, 2, "the shape and its stand-in");
+    FilmScene::new(camera(Vec::new()), shapes, Some(world)).drawn_only()
+}
+
+/// The frame of `scene` seen from `z` metres off the placements.
+fn seen_from(scene: &FilmScene, z: f32) -> SceneFrame {
+    let mut frame = scene.frame(0.0);
+    frame.view.eye[2] = z;
+    frame
+}
+
+/// Swaps the placement `object` names, of `shape`, for the smaller square.
+fn swap(scene: &mut FilmScene, test: &mut TestRenderer, object: PickedObject, shape: u16) {
+    let PickedObject::Placement(index) = object else {
+        panic!("a placement, got {object:?}");
+    };
+    let record = test.renderer.placement_record(index).expect("a record");
+    scene.set_override(Some(ShapeOverride {
+        target: OverrideTarget::Placement(record),
+        shape,
+        ir: square(2.0, NEW, false),
+        stream: None,
+    }));
+    assert!(scene.active_override().is_some(), "the override is set");
+    test.renderer.set_override(scene);
+}
+
+fn unswap(scene: &mut FilmScene, test: &mut TestRenderer) {
+    scene.set_override(None);
+    test.renderer.set_override(scene);
+}
+
+#[expect(clippy::cast_precision_loss, reason = "a test page's size")]
+fn rect_of(test: &TestRenderer, page: &RenderedPage, object: PickedObject) -> Option<[f32; 4]> {
+    test.renderer
+        .pick_rect(object, page.width() as f32, page.height() as f32)
+}
+
+#[test]
+fn a_pick_finds_the_level_of_detail_drawn() {
+    common::gpu_test(|| {
+        let mut scene = near_and_stand_in();
+        let Some(mut test) = open(&scene) else {
+            return;
+        };
+        for (z, shape, colour) in [(NEAR_Z, SHAPE, OLD), (FAR_Z, STAND_IN, FAR)] {
+            let frame = seen_from(&scene, z);
+            let before = test.draw(&frame);
+            let middle = centre(&frame, &before, 0.0);
+            assert_eq!(before.indices()[middle], colour, "eye at {z}");
+            let picked = pick_at(&test, &frame, &before, 0.0);
+            assert_eq!(picked.shape, shape, "eye at {z}");
+
+            swap(&mut scene, &mut test, picked.object, shape);
+            let swapped = seen_from(&scene, z);
+            let after = test.draw(&swapped);
+            assert_eq!(after.indices()[middle], NEW, "eye at {z}: the page differs");
+            let again = pick_at(&test, &swapped, &after, 0.0);
+            assert_eq!(
+                (again.object, again.shape, again.rect),
+                (picked.object, shape, picked.rect),
+                "eye at {z}"
+            );
+
+            unswap(&mut scene, &mut test);
+            let reverted = test.draw(&seen_from(&scene, z));
+            assert_eq!(reverted, before, "eye at {z}: revert gives the first page");
+        }
+    });
+}
+
+#[test]
+fn a_swap_waits_while_the_other_level_draws() {
+    common::gpu_test(|| {
+        let mut scene = near_and_stand_in();
+        let Some(mut test) = open(&scene) else {
+            return;
+        };
+        let far = seen_from(&scene, FAR_Z);
+        let far_before = test.draw(&far);
+        let middle_far = centre(&far, &far_before, 0.0);
+        assert_eq!(far_before.indices()[middle_far], FAR);
+        let near = seen_from(&scene, NEAR_Z);
+        let before = test.draw(&near);
+        let middle = centre(&near, &before, 0.0);
+        assert_eq!(before.indices()[middle], OLD);
+        let picked = pick_at(&test, &near, &before, 0.0);
+        assert_eq!(picked.shape, SHAPE);
+        swap(&mut scene, &mut test, picked.object, SHAPE);
+
+        // The replacement is part of the frame, so take both frames again.
+        let (near, far) = (seen_from(&scene, NEAR_Z), seen_from(&scene, FAR_Z));
+        let page = test.draw(&far);
+        assert_eq!(page, far_before, "the stand-in draws as before");
+        assert_eq!(rect_of(&test, &page, picked.object), None);
+        assert_eq!(pick_at(&test, &far, &page, 0.0).shape, STAND_IN);
+
+        let page = test.draw(&near);
+        assert_eq!(page.indices()[middle], NEW);
+        assert!(rect_of(&test, &page, picked.object).is_some());
+        let again = pick_at(&test, &near, &page, 0.0);
+        assert_eq!((again.object, again.shape), (picked.object, SHAPE));
+
+        unswap(&mut scene, &mut test);
+        let reverted = test.draw(&seen_from(&scene, NEAR_Z));
+        assert_eq!(reverted, before, "revert gives the first page");
+    });
+}
+
+#[test]
+fn labels_list_only_the_level_drawn() {
+    common::gpu_test(|| {
+        let scene = with_font(near_and_stand_in(), true);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Diagnostic,
+                labels: true,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        for (z, shape) in [(NEAR_Z, SHAPE), (FAR_Z, STAND_IN)] {
+            let frame = seen_from(&scene, z);
+            let page = test.draw(&frame);
+            assert_eq!(
+                pick_at(&test, &frame, &page, 0.0).shape,
+                shape,
+                "eye at {z}"
             );
         }
     });

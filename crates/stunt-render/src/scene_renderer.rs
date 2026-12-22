@@ -298,48 +298,51 @@ impl WorldPlacements {
         }
     }
 
+    /// The record `node` was made for alone.
+    fn record_of(&self, node: NodeId) -> Option<usize> {
+        let record = self.owner.get(node.0 as usize).copied().flatten()?;
+        Some(record as usize)
+    }
+
+    /// Whether the walk kept any of each placement record's geometry, in record order: a slice of
+    /// a node made for it, or its run of a base or decal batch that is drawn.
+    fn drawn(&self, ground: &[(NodeId, GpuMeshSlice)], tagged: &TaggedSlices) -> Vec<bool> {
+        let batched = |slices: &[(NodeId, GpuMeshSlice)], batch: Option<(NodeId, ArenaSpan)>| {
+            batch.is_some_and(|(id, _)| slices.iter().any(|&(node, _)| node == id))
+        };
+        let base = batched(&tagged.base, self.base);
+        let decal = batched(&tagged.decals, self.decal);
+        let mut drawn: Vec<bool> = self
+            .spans
+            .iter()
+            .map(|spans| {
+                spans.is_some_and(|s| base && !s.base.is_empty() || decal && !s.decal.is_empty())
+            })
+            .collect();
+        for &(node, _) in ground.iter().chain(&tagged.base).chain(&tagged.decals) {
+            if let Some(slot) = self.record_of(node).and_then(|r| drawn.get_mut(r)) {
+                *slot = true;
+            }
+        }
+        drawn
+    }
+
     /// Takes `record`'s ground slices out of `ground`, and says where among those left the walk
     /// paints its flat faces: in their place, or, when it had none, before the first later
-    /// record's. `None` when the walk keeps none of the record's geometry: no ground slice, no
-    /// slice of a node made for it and no run of the base or decal batch that `tagged` draws.
-    fn take_ground(
-        &self,
-        record: usize,
-        ground: &mut Vec<(NodeId, GpuMeshSlice)>,
-        tagged: &TaggedSlices,
-    ) -> Option<usize> {
-        let owner = |node: NodeId| {
-            let owner = self.owner.get(node.0 as usize).copied().flatten()?;
-            Some(owner as usize)
-        };
-        let owns = |node: NodeId| owner(node) == Some(record);
-        let before = ground.len();
+    /// record's.
+    fn take_ground(&self, record: usize, ground: &mut Vec<(NodeId, GpuMeshSlice)>) -> usize {
+        let owns = |node: NodeId| self.record_of(node) == Some(record);
         let at = ground
             .iter()
             .position(|&(node, _)| owns(node))
             .or_else(|| {
                 ground
                     .iter()
-                    .position(|&(node, _)| owner(node).is_some_and(|r| r > record))
+                    .position(|&(node, _)| self.record_of(node).is_some_and(|r| r > record))
             })
-            .unwrap_or(before);
+            .unwrap_or(ground.len());
         ground.retain(|&(node, _)| !owns(node));
-        let spans = self.spans.get(record).copied().flatten();
-        let batched = |slices: &[(NodeId, GpuMeshSlice)],
-                       batch: Option<(NodeId, ArenaSpan)>,
-                       span: Option<ArenaSpan>| {
-            span.is_some_and(|s| !s.is_empty())
-                && batch.is_some_and(|(id, _)| slices.iter().any(|&(node, _)| node == id))
-        };
-        let shown = ground.len() < before
-            || tagged
-                .base
-                .iter()
-                .chain(&tagged.decals)
-                .any(|&(node, _)| owns(node))
-            || batched(&tagged.base, self.base, spans.map(|s| s.base))
-            || batched(&tagged.decals, self.decal, spans.map(|s| s.decal));
-        shown.then_some(at)
+        at
     }
 
     /// The world draw's base or decal slices (`decals`), each with its node, less the props
@@ -1269,6 +1272,8 @@ impl SceneRenderer {
             _ => None,
         });
         self.stand_in_at = usize::MAX;
+        // The records the walk keeps, worked out only for the labels' list or a swapped placement.
+        let mut drawn = Vec::new();
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world
         {
@@ -1284,11 +1289,15 @@ impl SceneRenderer {
                 camera_resources.look() == Look::Modern,
             );
             let mut ground = ground;
+            if (candidates && self.labels.is_some()) || hidden.is_some() {
+                // Before a swapped record's slices leave the draw, so it still counts as drawn.
+                drawn = self.placements.drawn(&ground, &tagged);
+            }
             if let Some((_, record)) = hidden
-                && let Some(at) = self.placements.take_ground(record, &mut ground, &tagged)
+                && drawn.get(record) == Some(&true)
             {
                 hidden_shown = true;
-                self.stand_in_at = at;
+                self.stand_in_at = self.placements.take_ground(record, &mut ground);
             }
             let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
@@ -1540,7 +1549,10 @@ impl SceneRenderer {
             && frame.world
             && let Some(labels) = &self.labels
         {
-            for (index, &(shape, position, _)) in labels.placements.iter().enumerate() {
+            for (index, &(shape, position, record)) in labels.placements.iter().enumerate() {
+                if drawn.get(record) != Some(&true) {
+                    continue;
+                }
                 let matrix = Mat4::from_translation(Vec3::from_array(position));
                 self.candidates.extend(labels.candidate(
                     shape,
@@ -2859,42 +2871,53 @@ mod tests {
         assert_eq!(steps, [vec![], vec![run(12, 18)]]);
     }
 
-    /// The third prop's ground node is taken out and counts as shown; with its gate closed the
-    /// walk gives no slice of it, and it does not.
+    fn slices(nodes: &[u32]) -> Vec<(NodeId, GpuMeshSlice)> {
+        nodes.iter().map(|&n| (NodeId(n), run(0, 3))).collect()
+    }
+
+    /// A batched prop is drawn while its batch is, and any prop while a node made for it is.
     #[test]
-    fn a_hidden_prop_is_shown_only_while_the_walk_keeps_a_slice_of_it() {
+    fn a_prop_is_drawn_while_the_walk_keeps_a_slice_of_it() {
         let mut world = three_props();
+        let drawn = |world: &WorldPlacements, ground: &[u32], base: &[u32], decals: &[u32]| {
+            let tagged = TaggedSlices {
+                base: slices(base),
+                decals: slices(decals),
+            };
+            world.drawn(&slices(ground), &tagged)
+        };
+        // Record 3 has no spans.
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, true, false]);
         // Record 2 has no span in the batch here: its own node alone holds it.
         if let Some(Some(spans)) = world.spans.get_mut(2) {
             spans.base = ArenaSpan::default();
         }
-        let tagged = |nodes: &[u32]| TaggedSlices {
-            base: nodes.iter().map(|&n| (NodeId(n), run(0, 3))).collect(),
-            decals: Vec::new(),
-        };
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, false, false]);
+        assert_eq!(drawn(&world, &[5], &[0], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[0, 5], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[5], &[]), [false, false, true, false]);
+        // A decal batch likewise.
+        world.decal = Some((NodeId(1), span(0, 6)));
+        if let Some(Some(spans)) = world.spans.get_mut(0) {
+            spans.base = ArenaSpan::default();
+            spans.decal = span(0, 6);
+        }
+        assert_eq!(drawn(&world, &[], &[], &[1]), [true, false, false, false]);
+        assert_eq!(drawn(&world, &[], &[], &[]), [false; 4]);
+    }
+
+    /// A hidden prop's ground slices are taken out, and its replacement paints in their place.
+    #[test]
+    fn a_hidden_props_ground_slices_leave_their_place() {
+        let world = three_props();
         let mut ground = vec![(NodeId(5), run(40, 43)), (NodeId(3), run(43, 46))];
-        assert_eq!(world.take_ground(2, &mut ground, &tagged(&[0])), Some(0));
+        assert_eq!(world.take_ground(2, &mut ground), 0);
         assert_eq!(ground, [(NodeId(3), run(43, 46))]);
-        assert_eq!(
-            world.take_ground(2, &mut Vec::new(), &tagged(&[0, 5])),
-            Some(0)
-        );
-        assert_eq!(
-            world.take_ground(2, &mut Vec::new(), &tagged(&[0])),
-            None,
-            "gate closed"
-        );
-        // A prop in the batch shows while the batch is drawn. With no ground slice of its own
-        // it paints under the later prop's and over the rest.
+        assert_eq!(world.take_ground(2, &mut Vec::new()), 0);
+        // With no ground slice of its own it paints under the later prop's and over the rest.
         let mut ground = vec![(NodeId(3), run(43, 46)), (NodeId(5), run(40, 43))];
-        assert_eq!(world.take_ground(1, &mut ground, &tagged(&[0])), Some(1));
+        assert_eq!(world.take_ground(1, &mut ground), 1);
         assert_eq!(ground.len(), 2);
-        assert_eq!(world.take_ground(1, &mut Vec::new(), &tagged(&[5])), None);
-        assert_eq!(
-            world.take_ground(3, &mut Vec::new(), &tagged(&[0])),
-            None,
-            "culled"
-        );
     }
 
     #[test]

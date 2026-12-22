@@ -583,7 +583,7 @@ class Draws:
         self.calls.append(argv)
         if self.fail_on == len(self.calls):
             return 1
-        out = Path(argv[argv.index("--out-dir") + 1])
+        out = Path(argv[argv.index("--out") + 1])
         (out / "labelled").mkdir(parents=True, exist_ok=True)
         for name in ("blind-01.png", "labelled/blind-01.png", "key.csv"):
             (out / name).write_text(name, encoding="utf-8")
