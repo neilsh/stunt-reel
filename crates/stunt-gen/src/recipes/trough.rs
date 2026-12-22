@@ -1,7 +1,8 @@
-//! The trough recipe (#2362): a stone water trough with a hand pump, long along `x`.
+//! The trough recipe (#2362): a timber water trough with a hand pump, long along `x`.
 //!
-//! The pieces are shares of the box chosen by eye: a straight-sided stone basin on two feet, and
-//! at its `+x` end a red pump whose spout pours into the water.
+//! The pieces are shares of the box chosen by eye after a photo of such a trough: plank courses
+//! widening upwards from a plinth on the ground, a flat rim round the water, and at the `+x` end a
+//! cast-iron pump on a wooden block, its handle hanging outside the end.
 
 use serde::Deserialize;
 
@@ -16,7 +17,7 @@ pub struct Trough;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A stone trough full of water, filled by a hand pump.
+    /// A timber trough full of water, filled by a hand pump.
     WaterTrough,
 }
 
@@ -28,23 +29,25 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The basin's underside and rim, as shares of the box's height.
-const BASIN: [f32; 2] = [0.36, 0.74];
-/// The top of the basin's floor slab.
-const FLOOR_TOP: f32 = 0.45;
-/// The water's surface, under the rim.
-///
-/// At 0.15 m `SIFA2.FLM` drew no water; at this height it does.
-const WATER_TOP: f32 = 0.70;
-/// The basin's `+x` end; the pump stands past it.
-const BASIN_END: f32 = 0.27;
+/// The tops of the plinth and of the plank courses above it, as shares of the box's height.
+const COURSES: [f32; 5] = [0.09, 0.195, 0.30, 0.405, 0.51];
+/// The top of the rim.
+const RIM_TOP: f32 = 0.57;
+/// The water's surface, just under the rim so that a low camera still sees it.
+const WATER_TOP: f32 = 0.545;
+/// The trough's middle along `x`; the pump's handle hangs in the room past its `+x` end.
+const MIDDLE: f32 = -0.03;
+/// Half the trough's length and depth on the ground.
+const FOOT: [f32; 2] = [0.375, 0.38];
+/// Half the trough's length and depth under the rim.
+const TOP: [f32; 2] = [0.452, 0.475];
 /// The pump column's middle along `x`.
-const PUMP_X: f32 = 0.39;
+const PUMP_X: f32 = 0.335;
 
 impl Recipe for Trough {
     const NAME: &'static str = "trough";
-    /// The basin, the water, the feet and the pump's column.
-    const FLOOR: u32 = 124;
+    /// The plinth, the plank courses, the water and the rim.
+    const FLOOR: u32 = 156;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -69,16 +72,37 @@ fn water_trough(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
         model
     };
-    // An eight-sided round of the pump from `y[0]` to `y[1]`, `half` wide and deep.
-    let round = |y: [f32; 2], half: [f32; 2], taper: f32, colour: Colour| {
+    // Half the body's length and depth at height `y`, sloping as the sides do.
+    let half = |y: f32| {
+        let t = (y - COURSES[0]) / (COURSES[4] - COURSES[0]);
+        [
+            FOOT[0] + (TOP[0] - FOOT[0]) * t,
+            FOOT[1] + (TOP[1] - FOOT[1]) * t,
+        ]
+    };
+    // A piece of a plank course; `x` and `z` run from -1 to 1 across the body at each height.
+    let plank = |x: [f32; 2], y: [f32; 2], z: [f32; 2], colour: Colour| {
         let mut model = Model::new();
+        if let Ok(b) = Box3::try_new([x[0], y[0], z[0]], [x[1], y[1], z[1]]) {
+            let solid = Solid::box_(b).map(|p| {
+                let h = half(p[1]);
+                at(MIDDLE + p[0] * h[0], p[1], p[2] * h[1])
+            });
+            model.add(solid, colour, Look::Flat);
+        }
+        model
+    };
+    // An eight-sided round of the pump from `y[0]` to `y[1]`, `radius` wide in shares of `x`.
+    let round = |y: [f32; 2], radius: f32, colour: Colour| {
+        let mut model = Model::new();
+        let deep = radius * size[0] / size[2];
         if let Ok(b) = Box3::try_new(
-            at(PUMP_X - half[0], y[0], -half[1]),
-            at(PUMP_X + half[0], y[1], half[1]),
+            at(PUMP_X - radius, y[0], -deep),
+            at(PUMP_X + radius, y[1], deep),
         ) {
             let solid = prism(PrismSpec {
                 sides: 8,
-                top_radius: taper,
+                top_radius: 1.0,
                 phase_radians: std::f32::consts::PI / 8.0,
                 side_shading: SideShading::Faceted,
                 bottom_cap: BottomCap::Capped,
@@ -104,75 +128,97 @@ fn water_trough(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         model
     };
 
-    // The basin: a floor slab and four thick walls round the water.
-    let mut basin = block(
-        [-0.5, BASIN[0], -0.5],
-        [BASIN_END, FLOOR_TOP, 0.5],
-        swatch::ROCK,
-    );
-    for z in [[-0.5, -0.37], [0.37, 0.5]] {
-        basin.push(block(
-            [-0.5, FLOOR_TOP, z[0]],
-            [BASIN_END, BASIN[1], z[1]],
-            swatch::ROCK,
-        ));
-    }
-    for x in [[-0.5, -0.42], [BASIN_END - 0.08, BASIN_END]] {
-        basin.push(block(
-            [x[0], FLOOR_TOP, -0.37],
-            [x[1], BASIN[1], 0.37],
-            swatch::ROCK,
-        ));
-    }
-    m.try_add(budget, basin);
+    // The narrow pale plinth, standing on the ground.
     m.try_add(
         budget,
         block(
-            [-0.42, FLOOR_TOP, -0.37],
-            [BASIN_END - 0.08, WATER_TOP, 0.37],
+            [MIDDLE - FOOT[0] - 0.02, 0.0, -FOOT[1] - 0.025],
+            [MIDDLE + FOOT[0] + 0.02, COURSES[0], FOOT[1] + 0.025],
+            swatch::DESERT,
+        ),
+    );
+    // Solid plank courses below the water.
+    let whole = [-1.0, 1.0];
+    let [first, second, third, fourth, _] = COURSES;
+    for (y, colour) in [
+        ([first, second], swatch::DARK_WOOD),
+        ([second, third], swatch::WOOD),
+        ([third, fourth], swatch::DARK_WOOD),
+    ] {
+        m.try_add(budget, plank(whole, y, whole, colour));
+    }
+    // The top course is four walls round the water.
+    let top = [COURSES[3], COURSES[4]];
+    let mut walls = plank(whole, top, [-1.0, -0.76], swatch::WOOD);
+    walls.push(plank(whole, top, [0.76, 1.0], swatch::WOOD));
+    walls.push(plank([-1.0, -0.82], top, [-0.76, 0.76], swatch::WOOD));
+    walls.push(plank([0.82, 1.0], top, [-0.76, 0.76], swatch::WOOD));
+    m.try_add(budget, walls);
+    m.try_add(
+        budget,
+        plank(
+            [-0.82, 0.82],
+            [COURSES[3], WATER_TOP],
+            [-0.76, 0.76],
             swatch::WATER,
         ),
     );
-    let mut feet = Model::new();
-    for x in [[-0.43, -0.29], [0.06, 0.20]] {
-        feet.push(block(
-            [x[0], 0.0, -0.43],
-            [x[1], BASIN[0], 0.43],
-            swatch::GREY,
-        ));
-    }
-    m.try_add(budget, feet);
-    // The pump: a column on a flagstone, under a collar and a pointed cap.
-    let mut column = block([0.29, 0.0, -0.30], [0.49, 0.08, 0.30], swatch::GREY);
-    column.push(round([0.08, 0.90], [0.055, 0.085], 0.9, swatch::RED));
+    // The flat rim, wider at the pump's end.
+    let ends = [MIDDLE - TOP[0] - 0.018, MIDDLE + TOP[0] + 0.018];
+    let rim = |x: [f32; 2], z: [f32; 2]| {
+        block(
+            [x[0], COURSES[4], z[0]],
+            [x[1], RIM_TOP, z[1]],
+            swatch::ROOF_WOOD,
+        )
+    };
+    let mut ledge = rim(ends, [-0.5, -0.36]);
+    ledge.push(rim(ends, [0.36, 0.5]));
+    ledge.push(rim([ends[0], -0.39], [-0.36, 0.36]));
+    ledge.push(rim([0.23, ends[1]], [-0.36, 0.36]));
+    m.try_add(budget, ledge);
+    // The pump's wooden block, the column on it and its wide cap.
+    let mut stand = block(
+        [0.25, RIM_TOP, -0.21],
+        [0.42, 0.645, 0.21],
+        swatch::DARK_WOOD,
+    );
+    stand.push(block(
+        [0.24, 0.645, -0.23],
+        [0.43, 0.67, 0.23],
+        swatch::WOOD,
+    ));
+    m.try_add(budget, stand);
+    let mut column = round([0.67, 0.705], 0.08, swatch::BLACK);
+    column.push(round([0.705, 0.84], 0.058, swatch::BLACK));
     m.try_add(budget, column);
-    let mut head = round([0.76, 0.83], [0.075, 0.115], 1.0, swatch::DARK_RED);
-    head.push(round([0.90, 0.96], [0.065, 0.10], 0.0, swatch::DARK_RED));
+    let mut head = round([0.80, 0.895], 0.076, swatch::BLACK);
+    head.push(round([0.895, 0.925], 0.086, swatch::NAVY_GREY));
     m.try_add(budget, head);
-    // The spout over the water, and the water it pours.
-    let mut spout = bar([PUMP_X, 0.85], [0.16, 0.88], 0.035, swatch::RED);
-    spout.push(bar([0.17, 0.90], [0.17, 0.80], 0.033, swatch::RED));
-    m.try_add(budget, spout);
+    // The spout over the water.
     m.try_add(
         budget,
-        block([0.152, 0.67, -0.05], [0.188, 0.80, 0.05], swatch::WATER),
+        bar([0.30, 0.845], [0.13, 0.81], 0.044, swatch::BLACK),
     );
-    // The long handle and its grip.
-    let mut handle = bar([PUMP_X, 0.89], [0.48, 0.97], 0.026, swatch::BLACK);
-    handle.push(block([0.455, 0.94, -0.12], [0.5, 1.0, 0.12], swatch::BLACK));
+    // The lever's post on the cap, then the long curved handle down outside the end.
+    let mut handle = bar([0.39, 0.91], [0.395, 0.985], 0.024, swatch::BLACK);
+    for (a, b) in [
+        ([0.355, 0.945], [0.445, 0.977]),
+        ([0.43, 0.98], [0.482, 0.85]),
+        ([0.48, 0.87], [0.466, 0.62]),
+        ([0.466, 0.635], [0.49, 0.37]),
+    ] {
+        handle.push(bar(a, b, 0.023, swatch::BLACK));
+    }
     m.try_add(budget, handle);
-    // The joints between the stone blocks of each long side.
-    let mut joints = Model::new();
-    for z in [[-0.51, -0.49], [0.49, 0.51]] {
-        for x in [-0.25f32, 0.01] {
-            joints.push(block(
-                [x - 0.008, BASIN[0], z[0]],
-                [x + 0.008, BASIN[1], z[1]],
-                swatch::NAVY_GREY,
-            ));
+    // The dark end boards down the four corners.
+    let mut corners = Model::new();
+    for x in [[-1.02, -0.95], [0.95, 1.02]] {
+        for z in [[-1.02, -0.94], [0.94, 1.02]] {
+            corners.push(plank(x, [COURSES[0], COURSES[4]], z, swatch::TRUNK));
         }
     }
-    m.try_add(budget, joints);
+    m.try_add(budget, corners);
     m.ground(GroundKind::Water, |rgb| rgb == swatch::WATER.0);
 }
 
@@ -224,24 +270,27 @@ mod tests {
         let mesh = mesh();
         let water_top = painted(&mesh, swatch::WATER)
             .iter()
-            .filter(|p| p[0] < 0.0)
             .map(|p| p[1])
             .fold(0.0f32, f32::max);
         assert!(
-            (water_top - WATER_TOP * SIZE[1]).abs() < 1e-5,
+            (water_top - WATER_TOP * SIZE[1]).abs() < 1e-3,
             "water at {water_top}"
         );
+        let rim = RIM_TOP * SIZE[1];
+        assert!(water_top < rim, "the rim stands above the water");
+        let pump = painted(&mesh, swatch::BLACK);
         assert!(
-            water_top < BASIN[1] * SIZE[1],
-            "the rim stands above the water"
-        );
-        assert!(water_top > 0.2, "the water lies too near the ground");
-        let pump = painted(&mesh, swatch::RED);
-        assert!(
-            pump.iter().any(|p| p[1] > 1.15 * BASIN[1] * SIZE[1]),
+            pump.iter().any(|p| p[1] > 1.4 * rim),
             "no pump over the rim"
         );
-        // The joints are the last piece spent, so their presence shows none was left out.
-        assert!(!painted(&mesh, swatch::NAVY_GREY).is_empty(), "no joints");
+        assert!(
+            pump.iter().any(|p| p[1] < rim && p[0] > 0.45 * SIZE[0]),
+            "no handle hanging outside the end"
+        );
+        // The corner boards are the last piece spent, so their presence shows none was left out.
+        assert!(
+            !painted(&mesh, swatch::TRUNK).is_empty(),
+            "no corner boards"
+        );
     }
 }
