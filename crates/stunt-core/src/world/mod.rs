@@ -49,6 +49,7 @@ pub use assemble::{
 pub use ground_order::GroundOrder;
 pub use lamps::{WorldLamp, WorldLamps};
 pub use mesh::{Bake, GROUND_NODE, PropRun};
+pub(crate) use mesh::{as_placed_prop, face_lies_flat, on_plane};
 pub use open_hill::OpenHill;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,

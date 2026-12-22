@@ -409,11 +409,6 @@ impl Sharing {
     }
 }
 
-/// What the world keeps of `v`'s [`SodVertex::smooth_normal`]: its material slot, no normal.
-const fn baked_smooth_normal(v: &SodVertex) -> [i8; 4] {
-    [0, 0, 0, v.smooth_normal[3]]
-}
-
 /// The triangles of `mesh` that lie off the ground plane at `placed`, with their vertices in
 /// first-use order at their shape-local positions, as [`push_prop_mesh`] appends them.
 ///
@@ -439,12 +434,7 @@ fn shared_mesh(
                 continue;
             };
             let index = *slot.get_or_insert_with(|| {
-                shared.vertices.push(SodVertex {
-                    scenery_class: SCENERY_PROP,
-                    true_colour: [0; 4],
-                    smooth_normal: baked_smooth_normal(v),
-                    ..*v
-                });
+                shared.vertices.push(as_placed_prop(*v));
                 arena_index(shared.vertices.len().saturating_sub(1))
             });
             shared.indices.push(index);
@@ -890,11 +880,35 @@ fn prop_triangle<'a>(
     Some([a?, b?, c?])
 }
 
-/// Whether a placed triangle lies on the ground plane ([`lies_on_ground_plane`]). A sphere's
-/// never does: flattening a corner would move the centre its `normal` points to.
+/// Whether a placed face, each corner given with its height over the ground plane, lies flat
+/// on it ([`lies_on_ground_plane`]). A sphere's never does: flattening a corner would move the
+/// centre its `normal` points to.
+pub(crate) fn face_lies_flat<'a>(mut corners: impl Iterator<Item = (&'a SodVertex, f32)>) -> bool {
+    corners.all(|(v, height)| {
+        !is_sphere_corner(v.flags) && lies_on_ground_plane(std::iter::once(height))
+    })
+}
+
+/// Where the corner at `p` of a flat face stands: straight up or down on the ground plane
+/// `y = base_y`.
+pub(crate) const fn on_plane([x, _, z]: [f32; 3], base_y: f32) -> [f32; 3] {
+    [x, base_y, z]
+}
+
+/// `v` as the world keeps a placed prop's vertex: in the prop scenery class, with no true
+/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone.
+pub(crate) const fn as_placed_prop(v: SodVertex) -> SodVertex {
+    SodVertex {
+        scenery_class: SCENERY_PROP,
+        true_colour: [0; 4],
+        smooth_normal: [0, 0, 0, v.smooth_normal[3]],
+        ..v
+    }
+}
+
+/// [`face_lies_flat`] of a placed triangle.
 fn lies_flat(corners: &[(usize, &SodVertex, [f32; 3]); 3], placed: Placed<'_>) -> bool {
-    !corners.iter().any(|&(_, v, _)| is_sphere_corner(v.flags))
-        && lies_on_ground_plane(corners.iter().map(|&(_, _, p)| p[1] - placed.base_y))
+    face_lies_flat(corners.iter().map(|&(_, v, p)| (v, p[1] - placed.base_y)))
 }
 
 /// Appends the triangles of one prop mesh at its placement that lie on the ground plane
@@ -937,22 +951,14 @@ fn push_prop_mesh(
                 continue;
             };
             let index = *slot.get_or_insert_with(|| {
-                ir.vertices.push(SodVertex {
+                ir.vertices.push(as_placed_prop(SodVertex {
                     position: if on_ground {
-                        [p[0], placed.base_y, p[2]]
+                        on_plane(p, placed.base_y)
                     } else {
                         p
                     },
-                    normal: v.normal,
-                    palette_index: v.palette_index,
-                    flags: v.flags,
-                    scenery_class: SCENERY_PROP,
-                    decal_tie: v.decal_tie,
-                    list_rank: v.list_rank,
-                    floor_bias: v.floor_bias,
-                    true_colour: [0; 4],
-                    smooth_normal: baked_smooth_normal(v),
-                });
+                    ..*v
+                }));
                 arena_index(ir.vertices.len() - 1)
             });
             ir.indices.push(index);

@@ -262,7 +262,7 @@ impl GameFiles {
     }
 
     /// Every kept file split, as [`GameFiles::add`] checked it would.
-    fn regions(&self) -> Result<Vec<ResRegions<'_>>, PlayerError> {
+    pub(crate) fn regions(&self) -> Result<Vec<ResRegions<'_>>, PlayerError> {
         self.files
             .iter()
             .map(|f| {
