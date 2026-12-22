@@ -158,7 +158,7 @@ def test_an_old_interpreter_with_no_pin_reports_both_versions(
     error = capsys.readouterr().err
     assert "cannot run worktree_init.py" in error, "the message must name the script it guards"
     assert "needs Python 3.15 or newer" in error
-    assert "3.15.2" in error, "the message must name the version mise.toml pins"
+    assert str(python_pin.pinned_version()) in error, "the message must name mise.toml's pin"
     assert str(found) in error
     assert "SyntaxError" not in error
 
@@ -645,6 +645,6 @@ def test_a_too_old_interpreter_with_no_pin_names_the_gates_version(
     error = capsys.readouterr().err
     assert "cannot run gate.py" in error, "the message must name the script it guards"
     assert "needs Python 3.15 or newer" in error
-    assert "3.15.2" in error, "the message must name the version mise.toml pins"
+    assert str(python_pin.pinned_version()) in error, "the message must name mise.toml's pin"
     assert str(found) in error
     assert "SyntaxError" not in error

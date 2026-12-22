@@ -83,7 +83,8 @@ need_root() {
 }
 
 # To move the pin, set MISE_VERSION and take the sha256 of mise-v<version>-linux-x64.tar.gz
-# from that release's SHASUMS256.txt.
+# from that release's SHASUMS256.txt. The workflows' jdx/mise-action `version` moves with it;
+# Renovate moves only those, so its mise PR needs this edit by hand.
 MISE_VERSION=2026.12.11
 MISE_SHA256=d3e04d6c7681f02447d917a2a008b323c0d4aaee9997d2549e49820bd05d229f
 # The canonical lavapipe, an Ubuntu 24.04 package, its LLVM and the Vulkan loader
