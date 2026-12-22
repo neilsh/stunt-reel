@@ -2,7 +2,7 @@
 title: "Sampled-instrument film music has never been heard against the AdLib synth"
 started: 2026-12-22
 issue: 2937
-outcome: "Dropped: after hearing AdLib and sampled clips, Neil chose not to ship sampled music (2026-12-22). AdLib stays the only film music."
+outcome: "Dropped: after hearing AdLib and sampled clips, Neil chose not to ship sampled music (2026-12-22). The OPL2 synth stays the only one for XMIDI songs."
 ---
 
 # Sampled-instrument film music has never been heard against the AdLib synth

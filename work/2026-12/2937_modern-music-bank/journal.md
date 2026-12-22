@@ -64,6 +64,6 @@
   The clips' loudness was not matched song by song.
   They are not in the repository.
 - **Result:** Neil listened and chose to drop sampled music.
-- **Verdict:** rejected: AdLib stays the only film music, and #2923, #2938 and #2939 are closed.
-  Found on the way, should anyone try `rustysynth` again: it can panic on a damaged bank, and on a high note over a short loop, which the cut FluidR3 bank allows.
+- **Verdict:** rejected: the OPL2 synth stays the only one for XMIDI songs, and #2923, #2938 and #2939 are closed.
+  Found on the way, should anyone try `rustysynth` again: it can panic on a damaged bank, and on a high note whose step jumps past its whole sample loop in one output sample, which the cut FluidR3 bank allows.
 - **Lives in:** this entry.
