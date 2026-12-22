@@ -14,7 +14,7 @@ Rust paths run the Rust half, Python paths the Python half, and a run without th
 `gate.py` and `test_rust.py`, though Python, run the Rust half too ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md#amendment-2026-12-22-the-gpu-binary-is-skipped-when-no-changed-path-reaches-it)).
 It runs the full gate, and prints why, on `mise run check -- --full`, when `CI` is set, for any other path, when nothing changed, and when git cannot say; `-- --base <ref>` counts from another branch.
 The gate prints its scope and the paths behind it first.
-CI's `quality` job runs the full gate as parallel lanes, `mise run check-rust` (with the non-GPU tests), three `mise run test-rust` lanes that each run a third of the GPU tests ([#1898](https://github.com/neilsh/stunt-reel/issues/1898)), and `mise run check-py`, and `quality-result` passes under the required name `Quality gate (ubuntu)` only when every lane does.
+Except on a docs-only pull request (below), CI's `quality` job runs the full gate as parallel lanes, `mise run check-rust` (with the non-GPU tests), three `mise run test-rust` lanes that each run a third of the GPU tests, and `mise run check-py`, and `quality-result` passes under the required name `Quality gate (ubuntu)` only when every lane does.
 Each lane uploads its `target/check.log`, with per-step timings, and in the Python lane pytest's 25 slowest tests.
 
 The pre-commit hook is installed by `mise run init` (`core.hooksPath = .githooks`) and holds no command of its own: it runs `mise run pre-commit`, which is [prek](https://github.com/j178/prek) over [`prek.toml`](../prek.toml) ([ADR 0026](adr/0026-commit-hooks-run-the-gates-own-tasks.md)). prek sets unstaged edits aside first, so the hooks check what is being committed.
