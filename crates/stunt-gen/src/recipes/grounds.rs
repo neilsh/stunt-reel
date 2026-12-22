@@ -58,6 +58,12 @@ impl Recipe for Grounds {
         }
         m.ground_swatches()
             .ground(GroundKind::Sand, |c| c == swatch::DIRT.darker(0.3).0);
+        // The berm and the bunker are olive earth, which sand ripples do not suit.
+        if matches!(p.kind, Kind::MoundRound | Kind::FieldRound) {
+            m.ground(GroundKind::Grass, |c| {
+                c == swatch::OLIVE_DRAB.0 || c == swatch::OLIVE_DRAB.darker(0.12).0
+            });
+        }
     }
 }
 

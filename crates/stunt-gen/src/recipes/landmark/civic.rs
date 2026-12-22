@@ -267,6 +267,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         strip(&track([0.27, 0.41]), &track([0.22, 0.36])),
         TRACK,
     );
+    m.ground(GroundKind::Sand, |c| c == TRACK.0);
     add(
         m,
         budget,
