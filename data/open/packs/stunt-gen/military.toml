@@ -24,11 +24,11 @@ id = 0x3E0C
 recipe = "military"
 params = { kind = "catapult_base", paint = "black", trim = "olive" }
 
-# Medieval catapult throwing arm: a plank with a pivot block and a dark bucket plate at the nose.
+# Medieval catapult throwing arm: a plank with a pivot block and a dark bucket plate at its west end.
 [[recipe]]
 id = 0x3E0D
 recipe = "military"
-params = { kind = "catapult_arm", paint = "olive", trim = "black" }
+params = { kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }
 
 # Desert-camouflage 4x4 with a roof gun.
 [[recipe]]
@@ -120,11 +120,11 @@ id = 0x3E40
 recipe = "military"
 params = { kind = "apc", paint = "desert", features = ["turret"] }
 
-# Grey towed howitzer with shield and steep barrel elevation.
+# Stationary fortress gun: a mauve-brown base plate with a crew booth, grey barrel raised toward the nose.
 [[recipe]]
 id = 0x3E4E
 recipe = "military"
-params = { kind = "towed_gun", paint = "grey", features = ["shield", "high_angle"] }
+params = { kind = "emplaced_gun", paint = "grey" }
 
 # Desert tracked launcher with a camouflaged six-cell rack angled toward the nose.
 [[recipe]]

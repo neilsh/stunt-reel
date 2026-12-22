@@ -1153,6 +1153,51 @@ pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     );
 }
 
+/// The dusty mauve-brown of a fortress gun's base plate and crew booth.
+const PLATE: Colour = Colour::rgb(98, 78, 72);
+
+/// A stationary fortress gun: a broad base plate, a trunnion pedestal, a long slender elevated
+/// barrel and a small crew booth at the rear.
+pub(super) fn emplaced_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    if let Some(plate) = share_box(b, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0]) {
+        add_box(m, budget, plate, PLATE);
+    }
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.30, 0.04, 0.22], [0.70, 0.40, 0.62]],
+        [0.12, 0.12, 0.0, 0.50],
+        paint.darker(0.15),
+        true,
+    );
+    if let Some(breech) = share_box(b, [0.36, 0.34, 0.18], [0.64, 0.56, 0.44]) {
+        add_box(m, budget, breech, paint.darker(0.25));
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.45, 0.30], [0.5, 0.98, 0.98]],
+        0.032 * b.height(),
+        paint,
+    );
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.72, 0.64], [0.5, 1.0, 1.0]],
+        0.024 * b.height(),
+        paint.darker(0.35),
+    );
+    if let Some(booth) = share_box(b, [0.70, 0.04, 0.04], [0.96, 0.46, 0.26]) {
+        add_box(m, budget, booth, PLATE.darker(0.10));
+    }
+}
+
 /// The charred black of a catapult's iron-shod frame; the shared black reads blue at sheet scale.
 const IRON: Colour = Colour::rgb(24, 22, 20);
 
