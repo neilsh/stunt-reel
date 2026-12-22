@@ -11,6 +11,12 @@ yaw = 0
 params = { kind = "pond_field" }
 
 [[recipe]]
+id = 0x0371                    # farmland with a farmstead, the far view of the farm tiles (#2948)
+recipe = "flat_tile"
+yaw = 2
+params = { kind = "farmland" }
+
+[[recipe]]
 id = 0x05F6                    # two white centre dashes (#2354)
 recipe = "flat_tile"
 yaw = 0

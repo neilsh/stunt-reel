@@ -13,6 +13,7 @@ pub mod harbour;
 pub mod interchange;
 pub mod islet;
 pub mod landmark;
+pub mod line;
 pub mod military;
 pub mod monument;
 pub mod playground;
