@@ -1172,10 +1172,13 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     let (paint, trim) = colours(p);
     let rod_radius = 0.035 * b.width().min(b.height());
     let wheel = Wheel::for_detail(0.21 * b.height(), 0.13 * b.width(), 0.52, site.detail());
-    m.try_add(
-        budget,
-        wheel::axle(b, 0.33, wheel, swatch::TYRE, trim.darker(0.18)),
-    );
+    // The wheels sit under the body, not out at the box's edges, a little behind its middle.
+    if let Some(track) = share_box(b, [0.14, 0.0, 0.0], [0.86, 1.0, 1.0]) {
+        m.try_add(
+            budget,
+            wheel::axle(track, 0.40, wheel, swatch::TYRE, trim.darker(0.18)),
+        );
+    }
     if let Some(carriage) = share_box(b, [0.30, 0.27, 0.28], [0.70, 0.37, 0.63]) {
         add_box(m, budget, carriage, trim.darker(0.18));
     }
