@@ -2,7 +2,7 @@
 title: "Nothing documents which game events put a sound cue in a film"
 started: 2026-12-22
 issue: 2900
-outcome: "research/formats/audio/sound-triggers.md says what writes a film's sound cues: STUNT.EXE's flight writers, set rules and editing room, with ids and flags; no shape names a sound."
+outcome: "research/formats/audio/sound-triggers.md says what writes a film's sound cues: STUNT.EXE's flight writers, set rules and editing room, with ids and flags; no shape program was found to name a sound."
 ---
 
 # Nothing documents which game events put a sound cue in a film

@@ -17,8 +17,8 @@ Addresses are image offsets into the unpatched `STUNT.EXE`; names of effects are
   The film struct at DS `0xB698` holds two pending cues, an id (`0xB6BE`, `0xB6C0`) and a flag word (`0xB6C2`, `0xB6C4`) each; flag bit `0x10` picks the slot, which is the mixer channel.
   A later store in the same tick replaces the earlier one.
 - **The recorder** (`0x97A0`) writes `0x9C`, the flag byte and the id for each filled slot, while a flight is recorded or a tape rewritten.
-- **The frame start** (`0x64AD`) empties both slots and plays them.
-- **Game events are queued** and run at the end of their tick, followed at once by a film slice, so a flight's cue lies in the same slice as the actor changes of that tick.
+- **The frame start** (`0x64AD`) empties both slots and plays them, at normal speed and unless the cue is `tape only`.
+- **Game events are queued** and run at the end of their tick, followed at once by a film slice, so a flight's cue lies in a second, zero-duration slice with the actor changes those queued events made, after the slice that holds the tick's movement.
 
 The stores into the slots are the five fixed writers of § 2, the `.SET` rule action, the editing room's command and the film reader, which reloads a tape's own cues when it is rewritten; the rest clear them.
 Every byte match of the four addresses and every `+0x26`..`+0x2C` store was read; a store through another pointer would not show.
@@ -56,7 +56,7 @@ The rule and editing-room rows are `[Supported Inference]`: read in the code, bu
   The gun cues once per burst, the missile once per launch.
   Bombs (type 3) write no cue, at release or where they land.
 - **Player crash.**
-  The cue needs the stunt plane (slot 0) to crash into the ground or a structure (the calls at `0x7BB5` and `0xAE1D`), its Explosion switch set ([`set-props.md` § 2](../auxiliary/set-props.md)) and no crash rule naming slot 0, which fires instead.
+  The cue needs the stunt plane (slot 0) to crash into the ground or a structure (the calls at `0x7BB5` and `0xAE1D`), its Explosion switch set ([`set-props.md` § 2](../auxiliary/set-props.md)) and no live crash rule naming slot 0, which takes the crash instead, even when its AND clauses then stop it firing.
   A crash with the gun firing writes the gun's Silence over it on the same slot.
 - **No cue for other explosions:** a prop's crash, a collision between actors, the `explode` action, a bomb's landing and a missile's end explode in silence.
 - **No cue when the engine stops.**
