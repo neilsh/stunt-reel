@@ -48,6 +48,10 @@ pub enum Kind {
     Submarine,
     /// An aircraft carrier with an offset island.
     Carrier,
+    /// A hovercraft with a black skirt, an open well and two fan rings at the stern.
+    Hovercraft,
+    /// A submarine's outline painted flat on the water, for a box with no height.
+    FlatSub,
 }
 
 /// An optional fitting a row names.
@@ -72,6 +76,8 @@ pub enum Feature {
     StarboardIsland,
     /// Gun mounts on a patrol boat.
     Guns,
+    /// A carrier's diagonal landing strip, with its island on an outrigger to starboard.
+    AngledDeck,
 }
 
 /// What a vessel row says: its kind, paint, optional trim and bow direction, and fittings.
@@ -119,8 +125,45 @@ impl Recipe for Vessel {
             Kind::PatrolBoat => naval::patrol_boat(p, b, &mut budget, &mut built),
             Kind::Submarine => naval::submarine(p, b, &mut budget, &mut built),
             Kind::Carrier => naval::carrier(p, b, &mut budget, &mut built),
+            Kind::Hovercraft => naval::hovercraft(p, b, &mut budget, &mut built),
+            Kind::FlatSub => naval::flat_sub(p, b, &mut budget, &mut built),
         }
         m.place(&built, frame);
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let mut seen: Vec<Feature> = Vec::new();
+        for &feature in &p.features {
+            if seen.contains(&feature) {
+                return Err(RecipeError::invalid("a feature is given twice"));
+            }
+            seen.push(feature);
+            if !feature.kinds().contains(&p.kind) {
+                return Err(RecipeError::invalid(format!(
+                    "the vessel's {feature:?} feature does not belong on a {:?}",
+                    p.kind
+                )));
+            }
+        }
+        if seen.contains(&Feature::AngledDeck) && !seen.contains(&Feature::StarboardIsland) {
+            return Err(RecipeError::invalid("angled_deck needs starboard_island"));
+        }
+        Ok(())
+    }
+}
+
+impl Feature {
+    /// The kinds that draw this fitting.
+    const fn kinds(self) -> &'static [Kind] {
+        match self {
+            Self::Rails => &[Kind::Gunboat],
+            Self::Sails => &[Kind::Junk],
+            Self::Oars => &[Kind::Rowboat],
+            Self::Ketch | Self::Jib | Self::Gaff => &[Kind::Sailboat],
+            Self::Helideck => &[Kind::Warship],
+            Self::StarboardIsland | Self::AngledDeck => &[Kind::Carrier],
+            Self::Guns => &[Kind::PatrolBoat],
+        }
     }
 }
 
@@ -128,10 +171,10 @@ impl Recipe for Vessel {
 mod tests {
     use super::*;
     use crate::solid::{dot, facet};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    fn cases() -> [(&'static str, &'static str, Colour); 18] {
+    fn cases() -> [(&'static str, &'static str, Colour); 20] {
         [
             (
                 "carrier",
@@ -223,6 +266,16 @@ mod tests {
                 r#"{ kind = "liner", paint = "white", trim = "dark_red" }"#,
                 Paint::White.colour(),
             ),
+            (
+                "carrier angled",
+                r#"{ kind = "carrier", paint = "slate", trim = "navy_grey", features = ["starboard_island", "angled_deck"] }"#,
+                Paint::Slate.colour(),
+            ),
+            (
+                "hovercraft",
+                r#"{ kind = "hovercraft", paint = "grey", trim = "olive" }"#,
+                Paint::Grey.colour(),
+            ),
         ]
     }
 
@@ -309,10 +362,9 @@ mod tests {
 
     #[test]
     fn the_bow_faces_plus_z() {
-        for (label, toml, _) in cases()
-            .iter()
-            .filter(|(label, row, _)| !row.contains("front =") && !label.contains("carrier"))
-        {
+        for (label, toml, _) in cases().iter().filter(|(label, row, _)| {
+            !row.contains("front =") && !label.contains("carrier") && *label != "hovercraft"
+        }) {
             let params: Params = recipe_case(label, toml).params;
             let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
             let widths = width_profile(&mesh, 2, 0);
@@ -328,7 +380,7 @@ mod tests {
     #[test]
     fn front_e_turns_the_bow_to_plus_x() {
         for (label, toml, _) in cases() {
-            if toml.contains("front =") || label.contains("carrier") {
+            if toml.contains("front =") || label.contains("carrier") || label == "hovercraft" {
                 continue;
             }
             let mut params: Params = recipe_case(label, toml).params;
@@ -363,6 +415,9 @@ mod tests {
     #[test]
     fn the_hull_is_narrower_at_the_keel_than_the_deck() {
         for (label, toml, hull) in cases() {
+            if label == "hovercraft" {
+                continue;
+            }
             let params: Params = recipe_case(label, toml).params;
             let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
             let points: Vec<[f32; 3]> = mesh
@@ -386,6 +441,106 @@ mod tests {
                 width(keel + 1e-3) < width(f32::INFINITY),
                 "{label}: the keel is as wide as the deck"
             );
+        }
+    }
+
+    /// The corners of `mesh`'s triangles in `colour`.
+    fn corners_of(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|c| *c == colour.0))
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .collect()
+    }
+
+    #[test]
+    fn the_hovercraft_skirt_touches_the_floor() {
+        let params: Params = recipe_case("hovercraft", cases()[19].1).params;
+        let mesh = mesh_for(&params, [4.0, 2.0, 8.0]);
+        let floor: Vec<[f32; 3]> = corners_of(&mesh, swatch::BLACK.darker(0.4))
+            .into_iter()
+            .filter(|p| p[1] < 1e-3)
+            .collect();
+        for (axis, reach) in [(0, 1.5), (2, 3.0)] {
+            assert!(floor.iter().any(|p| p[axis] > reach), "axis {axis}");
+            assert!(floor.iter().any(|p| p[axis] < -reach), "axis {axis}");
+        }
+    }
+
+    #[test]
+    fn the_angled_deck_strip_runs_diagonally() {
+        let params: Params = recipe_case("carrier angled", cases()[18].1).params;
+        let mesh = mesh_for(&params, [40.0, 30.0, 190.0]);
+        let strip = corners_of(&mesh, swatch::YELLOW);
+        let end =
+            |pick: fn(f32, f32) -> f32, seed: f32| strip.iter().map(|p| p[2]).fold(seed, pick);
+        let (stern, bow) = (
+            end(f32::min, f32::INFINITY),
+            end(f32::max, f32::NEG_INFINITY),
+        );
+        let x_near = |z: f32| {
+            let near: Vec<f32> = strip
+                .iter()
+                .filter(|p| (p[2] - z).abs() < 1.0)
+                .map(|p| p[0])
+                .collect();
+            near.iter().sum::<f32>() / f32::from(u16::try_from(near.len()).unwrap_or(1))
+        };
+        assert!(
+            x_near(bow) - x_near(stern) > 0.3 * 40.0,
+            "the strip does not cross to port: {} to {}",
+            x_near(stern),
+            x_near(bow)
+        );
+    }
+
+    #[test]
+    fn the_flat_sub_is_flat_and_drawn_from_above() {
+        let case = RecipeCase {
+            label: "flat sub",
+            params: recipe_case::<Params>(
+                "flat sub",
+                r#"{ kind = "flat_sub", paint = "black", trim = "navy_grey" }"#,
+            )
+            .params,
+            toml: r#"{ kind = "flat_sub", paint = "black", trim = "navy_grey" }"#,
+            flat: true,
+        };
+        let mesh = mesh_for(&case.params, [16.0, 0.0, 2.4]);
+        check_recipe::<Vessel>(
+            &[case],
+            &[(138, 0)],
+            CheckOpts {
+                fit: Vessel::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        let mut span = [0.0f32; 2];
+        for ([a, b, c], _) in &mesh.triangles {
+            assert!(a[1] == 0.0 && b[1] == 0.0 && c[1] == 0.0, "off the water");
+            assert!(facet([*a, *b, *c])[1] > 0.0, "a face points down");
+            for p in [a, b, c] {
+                span = [span[0].max(p[0].abs()), span[1].max(p[2].abs())];
+            }
+        }
+        assert!(span[0] > 3.0 * span[1], "the long side is not x: {span:?}");
+    }
+
+    #[test]
+    fn a_feature_a_vessel_kind_does_not_use_is_rejected() {
+        let check = |toml: &'static str| Vessel::check(&recipe_case::<Params>("row", toml).params);
+        for (label, toml, _) in cases() {
+            assert!(check(toml).is_ok(), "{label}");
+        }
+        for toml in [
+            r#"{ kind = "tanker", paint = "grey", features = ["sails"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["angled_deck"] }"#,
+            r#"{ kind = "carrier", paint = "grey", features = ["angled_deck"] }"#,
+            r#"{ kind = "junk", paint = "grey", features = ["sails", "sails"] }"#,
+        ] {
+            assert!(check(toml).is_err(), "{toml}");
         }
     }
 

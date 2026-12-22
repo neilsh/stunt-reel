@@ -5,7 +5,7 @@ use crate::parts::bands::{self, Patch};
 use crate::parts::body::Section;
 use crate::parts::paint::Paint;
 use crate::prelude::*;
-use crate::solid::{facing, rod, taper_box};
+use crate::solid::{SideShading, facing, rod, taper_box};
 
 /// One hull section as shares of the local box.
 pub(super) const fn sec(
@@ -63,6 +63,22 @@ pub(super) fn both_windings(solid: Solid) -> Solid {
     let mut out = solid;
     out.append(reversed);
     out
+}
+
+/// `rings` lofted closed, or open-ended and drawn from both sides, with Gouraud shading.
+#[must_use]
+pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -> Model {
+    let mut model = Model::new();
+    let Ok(solid) = Solid::loft(rings, caps, SideShading::Smooth) else {
+        return model;
+    };
+    let solid = if caps == Caps::Both {
+        solid
+    } else {
+        both_windings(solid)
+    };
+    model.add(solid, colour, Look::Gouraud);
+    model
 }
 
 /// A plain box in the share sub-box of `b`.
