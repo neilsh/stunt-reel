@@ -300,7 +300,7 @@ fn street_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let west_back = [
         0.0,
         grid(&mut r.plan, 0.55, 0.6),
-        grid(&mut r.plan, 0.25, 0.35),
+        grid(&mut r.plan, 0.25, 0.3),
         1.0,
     ];
     let lows = [
@@ -1233,6 +1233,15 @@ mod tests {
                 };
                 let d = design(&p, &site);
                 check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{what}: {e}"));
+                // Every building stands clear of the next; the first mass is the paving.
+                for (i, a) in d.masses.iter().enumerate().skip(1) {
+                    for b in &d.masses[i + 1..] {
+                        let ([ax0, az0, ax1, az1], [bx0, bz0, bx1, bz1]) = (a.rect, b.rect);
+                        let gap = (bx0 - ax1).max(ax0 - bx1).max((bz0 - az1).max(az0 - bz1));
+                        let clear = gap > 0.01;
+                        assert!(clear, "{what}: two buildings touch");
+                    }
+                }
                 let tall = d.masses.iter().filter(|m| m.y0 + m.h > 0.35).count();
                 assert_eq!(tall, 1, "{what}: one tower over low buildings");
                 let mut m = Model::new();
@@ -1279,7 +1288,7 @@ mod tests {
     #[test]
     fn city_block_tower_feature_adds_one_tower_within_the_mass_cap() {
         use crate::space::Side;
-        // The 0x02CE row: its box from the prop row, its seed and explicit south front.
+        // A row-sized box with a fixed seed and an explicit south front.
         assert_tower_shares_no_wall_plane();
         let site = Site {
             size: [36.1, 20.0, 36.1],

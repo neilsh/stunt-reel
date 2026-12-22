@@ -68,7 +68,8 @@ pub enum Kind {
     Office,
     /// A tower: a tall stepped or slab block, often on a base.
     Tower,
-    /// A compact city block: seven adjoining masses of varied heights split at staggered depths (#2522).
+    /// A compact city block: seven adjoining masses of varied heights split at staggered depths
+    /// (#2522), or separate buildings round open ground with [`Feature::Street`].
     CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
