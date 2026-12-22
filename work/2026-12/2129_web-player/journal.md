@@ -821,7 +821,7 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 ## 2026-12-22: the inspector picks only the level of detail drawn (#3019)
 
 - **Question**: can the pick, and the diagnostic labels that share its list, leave out the world placements the scenery walk does not draw?
-- **Method**: `WorldPlacements::drawn` marks, once per frame and only while candidates are collected or a placement is swapped, each record the walk kept a slice of; `prepare_view` lists those alone.
+- **Method**: `WorldPlacements::drawn` marks, once per view prepared and only while candidates are collected or a placement is swapped, each record the walk kept a slice of; `prepare_view` lists those alone.
   An uncommitted native probe on `CTRY` in the classic look (lavapipe, 320x240, every 33rd tick, a pick every 4 pixels) swapped each picked placement for a 6 m square and compared the index plane, before and after.
 - **Result**: before, 86 placements were picked over 311 placement-frame pairs, and 48 of them changed no pixel on some frame (116 pairs), `0x0604`, `0x03DD` and `0x0263` among them.
   After, 62 placements were picked over 210 pairs, and 1 changed no pixel on 1 frame: record 134 (shape `0x0395`) at tick 858.
