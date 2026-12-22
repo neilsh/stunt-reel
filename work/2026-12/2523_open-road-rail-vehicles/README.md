@@ -21,6 +21,6 @@ Neil then asked, with a photo of a black-and-white patrol car in the project thr
 For the `0x4143` police wagon he then gave a drawing of a police van: white above the belt line and on the front door, black below it on the nose and from behind that door to the tail, with one long rear window pane and a star badge (drawn without lettering).
 This replaces `0x4143`'s black lower doors, so `final27` graded an earlier wagon.
 `final30-blind-grades.csv` (seed 1263856674, fresh Opus `sheet-grader`) grades both police cars `ok`; `final28` and `final29` graded earlier paint.
-It also graded `0x4158`, which this work does not change, `wrong-look` for having no number 55, which the plan's no-lettering rule leaves off.
+It also graded `0x4158`, which this follow-up does not change, `wrong-look` for having no number 55, which the plan's no-lettering rule leaves off.
 
 Remaining: PR C, the 27 rail and special ids (issue #2523 stays open).
