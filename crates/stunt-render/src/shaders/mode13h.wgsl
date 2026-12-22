@@ -183,6 +183,20 @@ struct GouraudCorner {
 // prop_shape`, corner + 1); one zeroed corner for every other draw.
 @group(3) @binding(0) var<storage, read> gouraud_corners: array<GouraudCorner>;
 
+// One visible copy of a shared mesh (`PropInstance` in world_instances.rs), for the instanced
+// entry points of the #2263 pilot.
+struct PropInstance {
+    pos: vec3<f32>,
+    base_y: f32,
+    // The copy's shape word, shape id + 1.
+    prop_shape: u32,
+    pad0: u32,
+    pad1: u32,
+    pad2: u32,
+}
+
+@group(3) @binding(5) var<storage, read> prop_instances: array<PropInstance>;
+
 // Scenery class of a world prop vertex (contracts/shape/mod.rs SCENERY_PROP).
 const SCENERY_PROP: u32 = 3u;
 struct VertexInput {
@@ -1330,8 +1344,49 @@ fn viewer_edge_drop(in: VertexInput, clip: vec4<f32>) -> vec4<f32> {
     return clip;
 }
 
+// `SodVertex`'s own locations of `VertexInput`: what a shared mesh's buffer holds.
+struct SharedVertexInput {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) attr: vec4<u32>,
+    @location(4) list_rank: u32,
+    @location(6) floor_bias: f32,
+    @location(8) true_colour: vec4<f32>,
+    @location(9) smooth_normal: vec4<f32>,
+}
+
+// The `VertexInput` the stream would hold for shared vertex `v` of copy `i`: its position is
+// the bake's left-to-right sum (`placed_position`), its apex its own position (`own_apex` of a
+// mesh with no rank sphere) and its terrain word none.
+fn placed_input(v: SharedVertexInput, i: PropInstance) -> VertexInput {
+    let at = v.position + i.pos;
+    var out: VertexInput;
+    out.position = vec3<f32>(at.x, at.y + i.base_y, at.z);
+    out.normal = v.normal;
+    out.attr = v.attr;
+    out.apex = vec4<f32>(out.position, 0.0);
+    out.list_rank = v.list_rank;
+    out.prop_shape = i.prop_shape;
+    out.floor_bias = v.floor_bias;
+    out.terrain_edge = 0u;
+    out.true_colour = v.true_colour;
+    out.smooth_normal = v.smooth_normal;
+    return out;
+}
+
 @vertex
 fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
+    return terrain_vertex(in);
+}
+
+// `vs_terrain` for a shared mesh's vertex, one instance a copy (#2263).
+@vertex
+fn vs_terrain_instanced(v: SharedVertexInput, @builtin(instance_index) instance: u32) -> TerrainVertexOutput {
+    return terrain_vertex(placed_input(v, prop_instances[instance]));
+}
+
+// `vs_terrain`'s work.
+fn terrain_vertex(in: VertexInput) -> TerrainVertexOutput {
     let v = vertex_output(in);
     var out: TerrainVertexOutput;
     out.clip_position = v.clip_position;
@@ -1935,6 +1990,25 @@ fn vs_modern_lamp(in: VertexInput) -> ModernVertexOutput {
 // `vs_modern` for the outline line lists, clipped as `vs_edge` clips them.
 @vertex
 fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
+    return modern_edge_vertex(in, instance);
+}
+
+// `vs_modern_edge` for a shared mesh's vertex (#2263): copy `n`'s brush stamp `k` is instance
+// `n * stamps + k`, `stamps` as `camera::edge_brush_instances` counts them for `edge_brush`.
+// The two agree at the pilot's widths, 320 and 1280; a width on the rounding boundary could
+// part them.
+@vertex
+fn vs_modern_edge_instanced(v: SharedVertexInput, @builtin(instance_index) index: u32) -> ModernEdgeVertexOutput {
+    let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
+    var stamps = 1u;
+    if (s > 1.0) {
+        stamps = 2u * u32(s);
+    }
+    return modern_edge_vertex(placed_input(v, prop_instances[index / stamps]), index % stamps);
+}
+
+// `vs_modern_edge`'s work.
+fn modern_edge_vertex(in: VertexInput, instance: u32) -> ModernEdgeVertexOutput {
     let v = modern_vertex(in);
     var out: ModernEdgeVertexOutput;
     out.clip_position = edge_brush(v.clip_position, instance);

@@ -171,6 +171,24 @@ pub(crate) struct RenderPipelines {
     pub(crate) sprites: Option<SpritePipelines>,
     /// The modern look's lamp glow; `None` in every other look.
     pub(crate) lamp_glow: Option<LampGlowPipeline>,
+    /// The #2263 pilot's instanced prop draws; `None` without
+    /// [`crate::RenderOptions::instance_props`], in every other look, and with sun shadows,
+    /// whose depth pass draws the world's base slices as casters.
+    pub(crate) instanced: Option<InstancedPipelines>,
+}
+
+/// The #2263 pilot's pipelines for the shared props (`crate::world_instances`): the world's
+/// base fill and outline, with their depth and primitive state and fragment entries, over a
+/// vertex buffer of `SodVertex`es alone. Their own pipeline layout, whose `@group(3)` is
+/// [`Self::layout`].
+#[derive(Debug)]
+pub(crate) struct InstancedPipelines {
+    /// [`RenderPipelines::terrain_pipeline`] through `vs_terrain_instanced`.
+    pub(crate) fill: wgpu::RenderPipeline,
+    /// [`RenderPipelines::edge_pipeline`] through `vs_modern_edge_instanced`.
+    pub(crate) edge: wgpu::RenderPipeline,
+    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances.
+    pub(crate) layout: wgpu::BindGroupLayout,
 }
 
 /// The modern look's lamp glow (`renderer::lamps`): `vs_modern_lamp` and `fs_modern_lamp_glow`
@@ -466,7 +484,7 @@ impl RenderPipelines {
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
         effects: ModernEffects,
-        _instance_props: bool,
+        instance_props: bool,
     ) -> Self {
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -905,6 +923,20 @@ impl RenderPipelines {
                 })
             });
 
+            let instanced = spawn(scope, || {
+                (instance_props && look == Look::Modern && !effects.sun_shadows).then(|| {
+                    instanced_pipelines(
+                        device,
+                        &shader_module,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        &targets,
+                        [terrain_fragment, scene_fragment],
+                        &base_depth_stencil,
+                        [model_primitive, edge_primitive],
+                    )
+                })
+            });
+
             // Letterbox bars: no vertex data, no bind groups, constant black output.
             let bar_pipeline = spawn(scope, || {
                 create_pipeline(
@@ -951,8 +983,75 @@ impl RenderPipelines {
                 shadows: join(shadows),
                 sprites: join(sprites),
                 lamp_glow: join(lamp_glow),
+                instanced: join(instanced),
             }
         })
+    }
+}
+
+/// The [`InstancedPipelines`] over the scene's `groups` (camera, palette, model) and colour
+/// `targets`, `fragments` the fill's and the outline's entries, `primitives` theirs.
+fn instanced_pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    groups: [&wgpu::BindGroupLayout; 3],
+    targets: &[Option<wgpu::ColorTargetState>],
+    fragments: [&str; 2],
+    depth: &wgpu::DepthStencilState,
+    primitives: [wgpu::PrimitiveState; 2],
+) -> InstancedPipelines {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_instanced_props_layout"),
+        entries: &[
+            gouraud_corner_entry(),
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(size_of::<
+                        crate::world_instances::PropInstance,
+                    >() as u64),
+                },
+                count: None,
+            },
+        ],
+    });
+    let [camera, palette, model] = groups;
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_instanced_props_pipeline_layout"),
+        bind_group_layouts: &[Some(camera), Some(palette), Some(model), Some(&layout)],
+        immediate_size: 0,
+    });
+    let buffers = [Some(RenderPipelines::vertex_buffer_layout())];
+    let make = |label: &str, entry: &str, fragment: &str, primitive: wgpu::PrimitiveState| {
+        create_pipeline(
+            device,
+            label,
+            Some(&pipeline_layout),
+            vertex_state(shader, entry, &buffers),
+            fragment_state(shader, fragment, targets),
+            primitive,
+            depth.clone(),
+        )
+    };
+    let [fill_fragment, edge_fragment] = fragments;
+    let [fill_primitive, edge_primitive] = primitives;
+    InstancedPipelines {
+        fill: make(
+            "stunt_instanced_fill_pipeline",
+            "vs_terrain_instanced",
+            fill_fragment,
+            fill_primitive,
+        ),
+        edge: make(
+            "stunt_instanced_edge_pipeline",
+            "vs_modern_edge_instanced",
+            edge_fragment,
+            edge_primitive,
+        ),
+        layout,
     }
 }
 
