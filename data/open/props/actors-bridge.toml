@@ -294,11 +294,6 @@ solid = true
 generator = "bridge:deck"
 
 [[prop]]
-id = 0x05D9
-solid = true
-generator = "bridge:piers"
-
-[[prop]]
 id = 0x4034
 solid = true
 generator = "bridge:deck"

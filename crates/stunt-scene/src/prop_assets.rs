@@ -3026,10 +3026,11 @@ mod tests {
         println!("total: {}", counts.values().sum::<usize>());
     }
 
-    /// The #2637 pilot rows resolve by pack order while keeping the generated fallback mesh,
-    /// their final box origin, and no dress, split or scatter rows.
+    /// The #2637 pilot rows resolve by pack order, keep their final box origin and have no
+    /// dress, split or scatter rows. `0x058A` keeps its generated fallback mesh; `0x05D8` lost
+    /// its own with `bridge:piers` (#2330), so `generated` alone leaves it to the floor.
     #[test]
-    fn pilot_arched_bridges_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -3040,8 +3041,8 @@ mod tests {
             crate::test_support::read_island_features(&root.join("data/open/features.toml"))
                 .expect("features read");
         let cases = [
-            (0x058Au16, "bridge:deck", "footbridge", 440u32),
-            (0x05D8, "bridge:piers", "pier_bent", 1740),
+            (0x058Au16, Some("bridge:deck"), "footbridge", 440u32),
+            (0x05D8, None, "pier_bent", 1740),
         ];
         for &(id, generator, kind, want_budget) in &cases {
             let prop = props
@@ -3063,8 +3064,8 @@ mod tests {
             }
             assert_eq!(
                 prop.mesh,
-                generator_mesh(generator),
-                "{id:#06X} keeps its {generator} fallback"
+                generator.and_then(generator_mesh),
+                "{id:#06X} fallback"
             );
             assert!(
                 features.asset.iter().all(|row| !row.maps(id)),
@@ -3122,6 +3123,12 @@ mod tests {
             ];
             let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order, want) in orders {
+                // With no fallback, only an order without `stunt-gen` misses the recipe.
+                let want = match generator {
+                    Some(_) => want,
+                    None if order.to_string().contains("stunt-gen") => "stunt-gen",
+                    None => "floor",
+                };
                 let packs = read_packs(&assets, &order).expect("packs read");
                 let winner = match resolve(&packs, prop) {
                     Resolved::Recipe { name, file, row } => {
@@ -3177,6 +3184,7 @@ mod tests {
                     }
                     Resolved::Generated => {
                         let mesh = prop.mesh.as_ref().expect("generated mesh");
+                        let generator = generator.expect("a generated prop has a generator");
                         assert_eq!(mesh, &generator_mesh(generator).expect(generator));
                         let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
                         for axis in 0..3 {
@@ -3194,9 +3202,15 @@ mod tests {
                     Resolved::Table { name, .. } => {
                         panic!("{id:#06X} {label}: unexpected pack {name}")
                     }
-                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                    Resolved::Floor => {
+                        assert!(generator.is_none(), "{id:#06X} {label}: unexpected floor");
+                        "floor"
+                    }
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
+                if winner == "floor" {
+                    continue;
+                }
                 assert!(
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"

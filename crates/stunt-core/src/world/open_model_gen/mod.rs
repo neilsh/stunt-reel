@@ -410,7 +410,6 @@ pub const GENERATORS: &[&str] = &[
     "bridge:hangers",
     "bridge:hangers:up",
     "bridge:truss",
-    "bridge:piers",
     "bridge:overpass",
     "ramp",
     "ramp:road",
