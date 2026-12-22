@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
-SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = ROOT / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -16,59 +18,49 @@ import task_help  # noqa: E402
 from stunt_reel import mise_tasks  # noqa: E402
 
 TASKS: dict[str, dict[str, object]] = {
-    "site-build": {"description": "[site] Build the site (fast)"},
-    "zebra": {"description": "[gate] Zebra: last"},
-    "apple": {"description": "[gate] Apple; first"},
-    "hidden-one": {"description": "[gate] Hidden one (not shown)", "hide": True},
+    "site-build": {"description": "Build the site", "tags": ["site"]},
+    "zebra": {"description": "Zebra: last", "tags": ["gate"]},
+    "apple": {"description": "Apple; first", "tags": ["gate"]},
+    "hidden-one": {"description": "Hidden one", "tags": ["gate"], "hide": True},
     "untagged": {"description": "No tag here"},
 }
 
 
-def test_every_real_task_has_a_group() -> None:
-    tasks = mise_tasks.load()
-    for name, task in tasks.items():
-        description = task.get("description")
-        assert isinstance(description, str), name
-        tag = task_help.group_of(description)
-        assert tag is not None, name
-        assert tag[0] in task_help.GROUPS, name
+def test_every_real_task_is_tagged_with_its_files_name() -> None:
+    loaded = mise_tasks.load()
+    for path in (ROOT / "mise-tasks").glob("*.toml"):
+        for name in tomllib.loads(path.read_text(encoding="utf-8")):
+            assert loaded[name].get("tags") == [path.stem], name
 
 
-def test_every_group_has_at_least_one_task() -> None:
-    tasks = mise_tasks.load()
-    counts = dict.fromkeys(task_help.GROUPS, 0)
-    for task in tasks.values():
-        description = task.get("description")
-        if isinstance(description, str):
-            tag = task_help.group_of(description)
-            if tag is not None:
-                counts[tag[0]] += 1
-    assert all(counts[group] > 0 for group in task_help.GROUPS)
+def test_the_groups_are_the_task_files() -> None:
+    assert set(task_help.GROUPS) == {path.stem for path in (ROOT / "mise-tasks").glob("*.toml")}
 
 
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("A (b) c (mise run x)", "A (b) c"),
-        ("A; b", "A"),
-        ("A: b", "A: b"),
-        ("A", "A"),
-        ("word " * 30, ("word " * 16).strip() + " …"),
-    ],
-)
-def test_first_clause(text: str, expected: str) -> None:
-    assert task_help.first_clause(text) == expected
+def test_every_description_is_one_short_sentence() -> None:
+    """Usage belongs in the script's ``--help``; `mise run help` prints a description whole."""
+    for name, task in mise_tasks.load().items():
+        text = str(task.get("description", ""))
+        assert text, name
+        assert len(text) <= 100, name
+        assert "mise run" not in text, name
+        assert ". " not in text, name
+
+
+@pytest.mark.parametrize("tags", [None, [], ["nope"], ["gate", "site"]])
+def test_a_task_without_exactly_one_known_tag_has_no_group(tags: list[str] | None) -> None:
+    assert task_help.group_of({"tags": tags}) is None
 
 
 def test_render_lists_the_groups_in_display_order() -> None:
     text = task_help.render(TASKS, None, False)
     assert text == (
         "gate: Quality gate and its steps\n"
-        "  apple  Apple\n"
+        "  apple  Apple; first\n"
         "  zebra  Zebra: last\n"
         "\n"
-        "site: Research site\n"
-        "  site-build  Build the site (fast)"
+        "site: Research site and web player\n"
+        "  site-build  Build the site"
     )
     assert "untagged" not in text
 
@@ -80,7 +72,7 @@ def test_render_hides_a_hidden_task_until_asked() -> None:
 
 def test_render_takes_one_group_when_named() -> None:
     assert task_help.render(TASKS, "site", False) == (
-        "site: Research site\n  site-build  Build the site (fast)"
+        "site: Research site and web player\n  site-build  Build the site"
     )
 
 

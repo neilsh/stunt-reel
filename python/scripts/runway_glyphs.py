@@ -156,7 +156,9 @@ def rust(font: Any) -> str:
 
 def main() -> None:
     """Write the module, or with `--check` fail if it is stale."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--check", action="store_true", help="fail if the module is stale")
     args = parser.parse_args()
     text = rust(TTFont(font_path()))

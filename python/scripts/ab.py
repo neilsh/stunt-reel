@@ -64,7 +64,9 @@ def _variant(text: str) -> ab_timing.Variant:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="the work folder to write into")
     parser.add_argument("--name", default="timing", help="file stem of the CSV and summary")
     parser.add_argument(

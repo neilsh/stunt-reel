@@ -156,7 +156,9 @@ def bake(args: argparse.Namespace, python: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     cli_args.add_renamed(
         parser, "--ids", old="--only", dest="only", help="comma-separated ids, such as 0x3F53"
     )

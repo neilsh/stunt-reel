@@ -26,7 +26,9 @@ from stunt_reel.dataroot import data_root_flag
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--data-root", type=Path, help="data root [STUNT_DATA_ROOT]")
     parser.add_argument("command", choices=("stage", "check", "list"))
     parser.add_argument("target", nargs="?", help="stage: the site folder; check: the site URL")

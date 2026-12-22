@@ -50,7 +50,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     from stunt_reel.worktree_review import _review  # noqa: PLC0415
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser(
         "init", help="seed target/, set core.hooksPath and uv sync now, and report old links"

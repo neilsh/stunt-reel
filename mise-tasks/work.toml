@@ -1,31 +1,39 @@
 [pr-threads]
-description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
+description = "List, reply to or resolve a pull request's review threads"
+tags = ["work"]
 run = "uv run python python/scripts/pr_threads.py"
 
 [merge-bar]
-description = "[work] Whether a pull request meets the unattended merge bar, one line per condition then PASS or FAIL: <reasons>: base, CI at the head, the clean review comment at the head, the Fixes/Part of line (naming --issue, when given), a failing `links` line listing each link target the cloud proxy rewrote into inline code, the body's attribution line (a note, never a failure), open threads and review-body findings, draft, and a failing `human paths` line naming each changed path under docs/adr/ or equal to crates/stunt-core/Cargo.toml or research/parity/references.toml (from REST pulls/<n>/files); the pin and date checks run in CI through pytest -m docs and before a push through mise run pr-lint; never arms or merges. Uses GraphQL, or in a cloud session REST (mise run merge-bar -- <number> [--issue N])"
+description = "Report whether a pull request is ready to merge unattended"
+tags = ["work"]
 run = "uv run python python/scripts/merge_bar.py"
 
 [pr-wait]
-description = "[work] Wait for one or more pull requests' checks, printing only a line when a pull's summarized state changes plus a compact final summary and a PASS, FAIL or TIMEOUT result, instead of repeated full check tables; every observable check counts (an empty rollup is pending, never a pass), a merged pull is terminal and does not fail the wait, a closed-unmerged one does, and the head changing resets that pull; exit 0 when every pull passed or merged, 1 on a failed or closed pull or timeout, 2 when a pull is absent or three consecutive polls of one fail to read. Uses GraphQL, or in a cloud session REST (mise run pr-wait -- <number> [<number> ...] [--interval <seconds>] [--timeout <seconds>])"
+description = "Wait for pull requests' checks and report the result"
+tags = ["work"]
 run = "uv run python python/scripts/pr_wait.py"
 
 [pr-lint]
-description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
+description = "Check a branch and its pull request body for common defects before pushing"
+tags = ["work"]
 run = "uv run python python/scripts/pr_lint.py"
 
 [labels]
-description = "[work] GitHub issue labels: audit open issues against the triage invariants, or dry-run or apply the canonical set (mise run labels -- audit|sync ...; --help after each lists its arguments)"
+description = "Audit or sync the GitHub issue labels"
+tags = ["work"]
 run = "uv run python python/scripts/label_tool.py"
 
 [queue]
-description = "[work] The unattended queue: open PRs in stack order, then open status:ready-for-agent and status:needs-plan issues sorted by priority, one line each with ready or the mechanical reason to skip it; prints no bodies"
+description = "List the pull requests and issues an unattended run can work on"
+tags = ["work"]
 run = "uv run python python/scripts/work_queue.py"
 
 [work]
-description = "[work] Start a work item's folder, work/<YYYY-MM>/<issue>_<slug>/, filing its GitHub issue first unless --issue names one; or list every work folder with its issue's status (mise run work -- new <slug> (--issue N | --problem TEXT [--title TEXT]) | list [--status active|landed|abandoned])"
+description = "Start a work item's folder, or list the folders with their status"
+tags = ["work"]
 run = "uv run python python/scripts/work.py"
 
 [skill-eval]
-description = "[session] Dry-run a prompt through headless claude -p and report which skills each run loaded (mise run skill-eval -- --skill NAME --model opus|haiku --phase baseline|with --prompt-file PATH [--reps 3])"
+description = "Try a prompt in headless Claude and report which skills it loaded"
+tags = ["work"]
 run = "uv run python python/scripts/skill_eval.py"

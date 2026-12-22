@@ -154,7 +154,9 @@ def command(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--frame-step", type=int, default=1, help="render every N-th tick")
     parser.add_argument("--top", type=int, default=40, help="rows of the ranking in shapes.md")
     parser.add_argument(

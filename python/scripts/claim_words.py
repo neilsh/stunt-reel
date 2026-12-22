@@ -182,7 +182,9 @@ def hits(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each hit and a one-line count; return 0 whatever it finds, 2 on a read error."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "base",
         nargs="?",

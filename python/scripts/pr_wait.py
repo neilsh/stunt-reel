@@ -132,7 +132,9 @@ def main(
     raises ``GhError``/``OSError`` on a transient failure; by default it is built from
     ``merge_bar``'s GraphQL/REST readers above. *now* and *sleep* are the clock; tests inject fakes.
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "numbers", nargs="+", type=int, metavar="number", help="pull request number(s)"
     )
