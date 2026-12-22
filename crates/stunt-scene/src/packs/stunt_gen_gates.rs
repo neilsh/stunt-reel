@@ -414,7 +414,7 @@ const WATER_LEVEL_COS: f32 = 0.95;
 /// Ids whose model has a level face in the water ramp on `main`; each is fixed by a #2767 step 3
 /// follow-up and removed here, and the gate fails when a listed id no longer offends.
 const KNOWN_LEVEL_WATER: &[u16] = &[
-    0x057A, 0x05A2, 0x069D, 0x06AB, 0x06EA, 0x06F7, 0x06FE, 0x0736, 0x4037, 0x4053,
+    0x057A, 0x05A2, 0x069D, 0x06EA, 0x06FE, 0x0736, 0x4037, 0x4053,
 ];
 
 /// The island-recoloured snap palette the loader snaps pack models against

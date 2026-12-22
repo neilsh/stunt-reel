@@ -7,8 +7,9 @@ recipe = "islet"
 params = { kind = "lighthouse" }
 
 [[recipe]]
-id = 0x04F9                    # the same outcrop, a plain lighthouse with no gallery or cap
+id = 0x04F9                    # far version of 0x04F8: a plain lighthouse with no gallery or cap
 recipe = "islet"
+seed = 1272
 params = { kind = "lighthouse", features = ["plain"] }
 
 [[recipe]]
