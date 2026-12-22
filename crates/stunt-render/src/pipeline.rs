@@ -423,6 +423,10 @@ impl RenderPipelines {
     }
 
     /// Compiles shaders and instantiates both base and decal render pipelines.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the formats, layouts, look, effects and pilot switch each vary"
+    )]
     pub(crate) fn new(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
@@ -448,6 +452,10 @@ impl RenderPipelines {
 
     /// Like [`Self::new`], but every pass using these pipelines must carry a second colour
     /// attachment of `PLANE_FORMAT` that receives `layer << 8 | palette index` and the shape word per pixel.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the formats, layouts, look, effects and pilot switch each vary"
+    )]
     pub(crate) fn new_with_plane(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,

@@ -79,6 +79,7 @@ use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
+use crate::world_instances::WorldInstances;
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::island_palette::IslandPalette;
@@ -131,6 +132,8 @@ struct StreamedWorld {
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
+    /// The #2263 pilot's instanced props; `None` without its pipelines or an eligible mesh.
+    instanced: Option<WorldInstances>,
     /// Whether a bug in the slice lists has been reported.
     reported: bool,
 }
@@ -900,7 +903,11 @@ impl SceneRenderer {
                     v * 68 + 4 * (i + e)
                 );
             }
+            let instanced = pipelines.instanced.as_ref().and_then(|p| {
+                WorldInstances::new(device, queue, &source.source(), &p.layout)
+            });
             let world = StreamedWorld {
+                instanced,
                 model,
                 source,
                 stream: WorldStream::default(),
@@ -1577,6 +1584,26 @@ impl SceneRenderer {
         let Some(streamed) = &mut self.world else {
             return;
         };
+        // The pilot takes its props out of the world draw's base list before the stream stages
+        // it; the walk steps' props stay on the stream.
+        if let Some(instanced) = &mut streamed.instanced {
+            let started = Instant::now();
+            instanced.clear();
+            for draw in &mut self.prepared {
+                if matches!(draw.target, Target::World { .. }) {
+                    instanced.partition(device, queue, &streamed.source.source(), &mut draw.base);
+                }
+            }
+            let took = started.elapsed();
+            let [nodes, meshes, arena, buffer] = instanced.figures();
+            crate::pilot::with(|p| {
+                p.partition_ns += u64::try_from(took.as_nanos()).unwrap_or(u64::MAX);
+                p.instanced_nodes += nodes;
+                p.instanced_meshes += meshes;
+                p.arena_bytes = arena;
+                p.instance_bytes = buffer;
+            });
+        }
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
         let mut clips = Vec::new();
         for draw in &mut self.prepared {
@@ -1604,6 +1631,9 @@ impl SceneRenderer {
         }
         for list in lists {
             list.clear();
+        }
+        if let Some(instanced) = &mut streamed.instanced {
+            instanced.clear();
         }
         if !streamed.reported {
             streamed.reported = true;
@@ -1927,7 +1957,18 @@ impl SceneRenderer {
                 } else {
                     &pipelines.base_pipeline
                 };
-                self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
+                let instanced = matches!(draw.target, Target::World { .. })
+                    .then(|| self.instanced())
+                    .flatten();
+                self.encode(
+                    rpass,
+                    pipelines,
+                    draw,
+                    decal_pass,
+                    base,
+                    edge_instances,
+                    instanced,
+                );
             }
         }
         // The explosions' spheres, opaque in true depth, before what the walk places: a prop,
@@ -1956,6 +1997,7 @@ impl SceneRenderer {
                         false,
                         &pipelines.sprite_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -1968,6 +2010,7 @@ impl SceneRenderer {
                         decal_pass,
                         &pipelines.base_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -2177,6 +2220,16 @@ impl SceneRenderer {
         model.draw_slices(rpass, meshes);
     }
 
+    /// The frame's instanced props, with their pipelines' draws still to make; `None` when
+    /// the frame has none.
+    fn instanced(&self) -> Option<&WorldInstances> {
+        self.world
+            .as_ref()?
+            .instanced
+            .as_ref()
+            .filter(|instanced| !instanced.is_empty())
+    }
+
     /// What the world draws from: its stream's buffer.
     fn world_drawable(&self) -> Option<Drawable<'_>> {
         self.world
@@ -2245,7 +2298,13 @@ impl SceneRenderer {
     }
 
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
-    /// with the world's outlines in `edge_instances` brush stamps after its slices.
+    /// with the world's outlines in `edge_instances` brush stamps after its slices. `instanced`
+    /// are the props taken out of those base slices, drawn with them: every fill before every
+    /// outline, streamed before instanced.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the pass, the draw and how this pass takes it"
+    )]
     fn encode(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -2254,6 +2313,7 @@ impl SceneRenderer {
         decal_pass: bool,
         base: &wgpu::RenderPipeline,
         edge_instances: u32,
+        instanced: Option<&WorldInstances>,
     ) {
         if let Some(runs) = &draw.paint_runs {
             if !decal_pass {
@@ -2262,7 +2322,11 @@ impl SceneRenderer {
             return;
         }
         let meshes = if decal_pass { &draw.decals } else { &draw.base };
-        if meshes.is_empty() {
+        // A frame whose base slices were all taken has an empty list and still draws them.
+        let instanced = instanced
+            .filter(|_| !decal_pass)
+            .zip(pipelines.instanced.as_ref());
+        if meshes.is_empty() && instanced.is_none() {
             return;
         }
         let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
@@ -2297,10 +2361,19 @@ impl SceneRenderer {
         }
         rpass.set_pipeline(base);
         model.draw_slices(rpass, meshes);
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.fill);
+            instanced.draw_fills(rpass);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+        }
         // Only the world has an outline list.
         if world {
             rpass.set_pipeline(&pipelines.edge_pipeline);
             model.draw_edges(rpass, meshes, edge_instances);
+        }
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.edge);
+            instanced.draw_edges(rpass, edge_instances);
         }
     }
 }

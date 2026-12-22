@@ -19,11 +19,11 @@ use crate::world_stream::WorldSource;
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct PropInstance {
     /// Where the shape's origin stands, before the ground height.
-    pub pos: [f32; 3],
+    pos: [f32; 3],
     /// The ground height, added to `y` after `pos`, as the bake adds it.
-    pub base_y: f32,
+    base_y: f32,
     /// The copy's shape word, shape id + 1.
-    pub prop_shape: u32,
+    prop_shape: u32,
     pad: [u32; 3],
 }
 
@@ -119,9 +119,9 @@ pub(crate) struct PropGroup {
 #[derive(Debug, Default)]
 pub(crate) struct PropBatches {
     /// The instances, each group's together and in the walk's order.
-    pub instances: Vec<PropInstance>,
+    instances: Vec<PropInstance>,
     /// The groups, in the order the walk first meets each mesh.
-    pub groups: Vec<PropGroup>,
+    groups: Vec<PropGroup>,
     /// Scratch: each mesh's group, plus 1; 0 while it has none.
     group_of: Vec<u32>,
     /// Scratch: the taken slices' groups and instances, in walk order.
@@ -285,7 +285,9 @@ impl WorldInstances {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let limit = u64::from(limits.max_storage_buffer_binding_size).min(limits.max_buffer_size);
+        let limit = limits
+            .max_storage_buffer_binding_size
+            .min(limits.max_buffer_size);
         let stride = size_of::<PropInstance>() as u64;
         Some(Self {
             arena,

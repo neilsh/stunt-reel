@@ -1950,3 +1950,140 @@ fn a_cut_stream_is_written_whole_each_frame() {
         );
     });
 }
+
+/// Where the instanced fixtures' props stand: a local height of 3 m lands one ulp apart here
+/// under `(3 + 5.1) + 0.1`, the bake's order, and `3 + (5.1 + 0.1)`.
+const INSTANCED_POS_Y: f32 = 5.1;
+
+/// [`unbaked_props_world`] with no rank sphere, so its quad is instanced, raised to
+/// [`INSTANCED_POS_Y`]. With `baked` false it has no baked slice at all; with `siblings` each
+/// prop is two nodes of two coplanar, overlapping meshes.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper outside #[test]: an out-of-range index is the assertion failure"
+)]
+fn instanced_world(baked: bool, siblings: bool) -> World {
+    let mut world = unbaked_props_world();
+    if !baked {
+        // Only the ground stays in the mesh, so no baked node gives the base list a slice.
+        let base = world
+            .ir
+            .nodes
+            .iter_mut()
+            .find(|n| n.name == "WORLD_BASE")
+            .expect("the baked prop");
+        base.kind = NodeKind::TransformGroup;
+        world.ir.vertices.truncate(3);
+        world.ir.indices.truncate(3);
+    }
+    let quad = &mut world.unbaked.meshes[0];
+    quad.rank_sphere = None;
+    for v in &mut quad.vertices {
+        v.position[1] += 3.0;
+    }
+    if siblings {
+        let mut second = world.unbaked.meshes[0].clone();
+        for v in &mut second.vertices {
+            // Overlapping the first in its own plane.
+            v.position[0] += 0.5;
+            v.palette_index += 40;
+        }
+        world.unbaked.meshes.push(second);
+        let gate = world
+            .ir
+            .nodes
+            .iter()
+            .position(|n| n.name == "WORLD_LOD")
+            .expect("the gate");
+        let gate = world.ir.nodes[gate].id;
+        let empty = NodeKind::Mesh {
+            vertex_offset: u32::try_from(world.ir.vertices.len()).unwrap(),
+            vertex_count: 0,
+            index_offset: u32::try_from(world.ir.indices.len()).unwrap(),
+            index_count: 0,
+            is_decal: false,
+        };
+        for at in 0..world.unbaked.nodes.len() {
+            let node = world.ir.allocate_node(
+                "WORLD_GATED",
+                Some(gate),
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty.clone(),
+            );
+            let first = world.unbaked.nodes[at];
+            world.unbaked.nodes.push(stunt_core::world::UnbakedNode {
+                node,
+                mesh: 1,
+                ..first
+            });
+        }
+    }
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = INSTANCED_POS_Y;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    world
+}
+
+/// With [`RenderOptions::instance_props`] on, the modern look draws the shared props instanced
+/// and gives the page and planes it gives with it off, at 320 wide and at 1280 wide, where the
+/// outlines take brush stamps; the other looks never instance.
+#[test]
+fn instanced_props_draw_as_streamed_ones() {
+    common::gpu_test(|| {
+        for (name, baked, siblings) in [
+            ("one mesh", true, false),
+            ("no baked base slice", false, false),
+            ("coplanar siblings", true, true),
+        ] {
+            let scene = FilmScene::new(
+                timeline(Vec::new()),
+                HashMap::new(),
+                Some(instanced_world(baked, siblings)),
+            );
+            let mut frame = scene.frame(0.0);
+            // Level with the props, the gate open.
+            frame.view.eye[1] = INSTANCED_POS_Y + 3.0;
+            frame.view.target[1] = INSTANCED_POS_Y + 3.0;
+            for (width, height) in [(320, 200), (1280, 720)] {
+                for look in [Look::Modern, Look::Mode13h, Look::Diagnostic] {
+                    let drawn = |instance_props: bool| {
+                        let options = RenderOptions {
+                            look,
+                            instance_props,
+                            ..RenderOptions::default()
+                        };
+                        let mut test = common::gpu_or_skip_offscreen(
+                            &scene,
+                            Offscreen::new(width, height),
+                            options,
+                        )?;
+                        let _: stunt_render::pilot::PilotFrame = stunt_render::pilot::take();
+                        let page = test.draw(&frame);
+                        Some((page, stunt_render::pilot::take()))
+                    };
+                    let (Some((off, off_figures)), Some((on, on_figures))) =
+                        (drawn(false), drawn(true))
+                    else {
+                        return;
+                    };
+                    let case = format!("{name}, {look:?}, {width} wide");
+                    assert!(off.shapes().contains(&(0x31 + 1)), "{case}: the props draw");
+                    assert_eq!(off_figures.instanced_nodes, 0, "{case}: off");
+                    let expected = match (look, siblings) {
+                        (Look::Modern, false) => (2, 1),
+                        (Look::Modern, true) => (4, 2),
+                        _ => (0, 0),
+                    };
+                    assert_eq!(
+                        (on_figures.instanced_nodes, on_figures.instanced_meshes),
+                        expected,
+                        "{case}: on"
+                    );
+                    assert!(off == on, "{case}: instancing draws another page");
+                }
+            }
+        }
+    });
+}

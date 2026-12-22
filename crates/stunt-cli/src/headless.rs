@@ -333,7 +333,7 @@ pub(crate) fn run_headless(
     eprintln!("[pilot] adapter {} (cpu {})", gpu.name, gpu.is_cpu);
     let loop_started = Instant::now();
     let mut pilot_rows = String::from(
-        "tick,frame_ns,build_ns,submit_ns,sink_ns,walk_ns,restage_ns,unbaked_ns,write_ns,baked_slices,baked_v,baked_i,baked_e,nodes,meshes,unbaked_v,unbaked_i,unbaked_e,ranked_nodes,ranked_v,ranked_i,ranked_e,mesh_bytes_seen,stream_capacity,encode_ns,finish_ns\n",
+        "tick,frame_ns,build_ns,submit_ns,sink_ns,walk_ns,restage_ns,unbaked_ns,write_ns,baked_slices,baked_v,baked_i,baked_e,nodes,meshes,unbaked_v,unbaked_i,unbaked_e,ranked_nodes,ranked_v,ranked_i,ranked_e,mesh_bytes_seen,stream_capacity,encode_ns,finish_ns,partition_ns,instanced_nodes,instanced_meshes,arena_bytes,instance_bytes\n",
     );
     let _ = stunt_render::pilot::take();
     for (key, tick) in samples {
@@ -373,7 +373,16 @@ pub(crate) fn run_headless(
             p.unbaked_indices, p.unbaked_edges, p.ranked_nodes, p.ranked_vertices,
             p.ranked_indices, p.ranked_edges, p.mesh_bytes_seen, p.stream_capacity,
         ).trim_end());
-        pilot_rows.push_str(&format!(",{},{}\n", p.encode_ns, p.finish_ns));
+        pilot_rows.push_str(&format!(
+            ",{},{},{},{},{},{},{}\n",
+            p.encode_ns,
+            p.finish_ns,
+            p.partition_ns,
+            p.instanced_nodes,
+            p.instanced_meshes,
+            p.arena_bytes,
+            p.instance_bytes
+        ));
     }
     renderer
         .finish()

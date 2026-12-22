@@ -26,6 +26,16 @@ pub struct PilotFrame {
     pub ranked_edges: u64,
     pub mesh_bytes_seen: u64,
     pub stream_capacity: u64,
+    /// Taking the props out and writing their instances.
+    pub partition_ns: u64,
+    /// Props drawn instanced.
+    pub instanced_nodes: u64,
+    /// Shared meshes drawn instanced.
+    pub instanced_meshes: u64,
+    /// The prop arena's buffer.
+    pub arena_bytes: u64,
+    /// The instance buffer's capacity.
+    pub instance_bytes: u64,
 }
 
 thread_local! {
