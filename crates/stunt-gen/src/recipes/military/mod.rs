@@ -78,6 +78,10 @@ pub enum Feature {
     Pods,
     /// A two-axle trailer carrying an erector rail.
     TrailerRail,
+    /// Two raised cab blocks at an armoured carrier's nose corners.
+    SplitCab,
+    /// A missile lying along an armoured carrier's centre line.
+    Missile,
 }
 
 /// What a military row says.
@@ -334,6 +338,8 @@ impl Recipe for Military {
         }
         for (feature, only, name) in [
             (Feature::Base, Kind::ArmouredCar, "base"),
+            (Feature::SplitCab, Kind::ArmouredCar, "split_cab"),
+            (Feature::Missile, Kind::ArmouredCar, "missile"),
             (Feature::Mark, Kind::Tank, "mark"),
             (Feature::TwinGun, Kind::Tank, "twin_gun"),
             (Feature::Turret, Kind::Apc, "turret"),

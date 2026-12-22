@@ -744,6 +744,41 @@ pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget
     } else if let Some(hatch) = share_box(b, [0.37, 0.62, 0.48], [0.63, 0.70, 0.62]) {
         add_box(m, budget, hatch, trim.darker(0.18));
     }
+    if has(p, Feature::SplitCab) {
+        // Two raised cab blocks at the nose corners with a gap between them.
+        for (x0, x1) in [(0.02, 0.28), (0.72, 0.98)] {
+            tapered_box(
+                m,
+                budget,
+                b,
+                [[x0, 0.62, 0.64], [x1, 0.84, 0.96]],
+                [0.10, 0.10, 0.0, 0.30],
+                swatch::ROCK.darker(0.12),
+                true,
+            );
+        }
+    }
+    if has(p, Feature::Missile) {
+        // A missile lies along the centre line between the cabs.
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.5, 0.78, 0.10], [0.5, 0.78, 0.84]],
+            0.055 * b.width(),
+            paint.darker(0.25),
+        );
+        let nose = Solid::cone(
+            0.055 * b.width(),
+            0.0,
+            0.12 * b.length(),
+            site.detail().facets,
+        )
+        .rotate_deg(Axis::X, 90.0)
+        .translate([at(b, 0, 0.5), at(b, 1, 0.78), at(b, 2, 0.84)]);
+        add(m, budget, nose, swatch::ROCK.darker(0.12));
+    }
 }
 
 /// A tank hull carrying a faceted turret and one or two long guns.
@@ -999,17 +1034,24 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         m,
         budget,
         b,
-        [[0.18, 0.28, 0.16], [0.82, 0.53, 0.92]],
+        [[0.18, 0.26, 0.16], [0.82, 0.43, 0.92]],
         [0.14, 0.14, 0.20, 0.22],
         paint,
         true,
     );
-    for [x0, x1] in [[0.28, 0.40], [0.60, 0.72]] {
-        if let Some(cheek) = share_box(b, [x0, 0.47, 0.42], [x1, 0.80, 0.65]) {
-            add_box(m, budget, cheek, paint.darker(0.24));
-        }
+    // An open cradle: two slim trunnion posts carry the gun above the low hull.
+    for [x0, x1] in [[0.34, 0.42], [0.58, 0.66]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x0, 0.43, 0.40], [x1, 0.72, 0.56]],
+            [0.0, 0.0, 0.0, 0.45],
+            paint.darker(0.24),
+            true,
+        );
     }
-    if let Some(breech) = share_box(b, [0.42, 0.66, 0.48], [0.58, 0.76, 0.61]) {
+    if let Some(breech) = share_box(b, [0.44, 0.56, 0.34], [0.56, 0.68, 0.52]) {
         add_box(m, budget, breech, trim.darker(0.15));
     }
     share_rod(
@@ -1017,7 +1059,7 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         budget,
         site,
         b,
-        [[0.5, 0.73, 0.48], [0.5, 0.98, 1.0]],
+        [[0.5, 0.62, 0.40], [0.5, 0.98, 1.0]],
         0.045 * b.width(),
         trim,
     );
