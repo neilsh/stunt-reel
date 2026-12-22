@@ -1,8 +1,8 @@
 //! Behaviour tests for `stunt_core::xmidi::read_song` on synthetic items.
 
 use stunt_core::xmidi::{
-    ControllerChange, MetaEvent, Note, ProgramChange, SONG_BYTES_LIMIT, TICKS_PER_SECOND, Timbre,
-    XmidiError, read_song,
+    ControllerChange, Event, MetaEvent, Note, PitchBend, ProgramChange, SONG_BYTES_LIMIT,
+    TICKS_PER_SECOND, Timbre, XmidiError, read_song,
 };
 
 use crate::common::xmidi::{DROPPED_EVENTS, EVENTS, iff, item, item_from_chunks};
@@ -139,8 +139,54 @@ fn dropped_messages_keep_the_stream_in_step() {
     assert_eq!(song.notes, [note(6, 5, 0, 0x3C, 0x64)]);
     assert!(song.programs.is_empty());
     assert!(song.controllers.is_empty());
+    assert_eq!(
+        song.pitch_bends,
+        [PitchBend {
+            tick: 2,
+            channel: 0,
+            value: 8192,
+        }]
+    );
     assert!(song.meta.is_empty());
     assert_eq!(song.end_tick, 6);
+}
+
+#[test]
+fn events_keep_their_order_across_kinds_at_one_tick() {
+    let events = [
+        0xC1, 0x05, 0xE1, 0x7F, 0x7F, 0x91, 0x40, 0x50, 0x02, 0xB1, 0x07, 0x40, 0xE1, 0x00, 0x20,
+        0x03, 0xFF, 0x2F, 0x00,
+    ];
+    let song = read_song(&item(&events, None)).unwrap();
+    let kinds: Vec<Event> = song.events().collect();
+    assert_eq!(
+        kinds,
+        [
+            Event::Program(ProgramChange {
+                tick: 0,
+                channel: 1,
+                program: 5,
+            }),
+            Event::PitchBend(PitchBend {
+                tick: 0,
+                channel: 1,
+                value: 16383,
+            }),
+            Event::Note(note(0, 2, 1, 0x40, 0x50)),
+            Event::Controller(ControllerChange {
+                tick: 0,
+                channel: 1,
+                controller: 7,
+                value: 0x40,
+            }),
+            Event::PitchBend(PitchBend {
+                tick: 0,
+                channel: 1,
+                value: 4096,
+            }),
+        ]
+    );
+    assert!(kinds.iter().all(|event| event.tick() == 0));
 }
 
 #[test]

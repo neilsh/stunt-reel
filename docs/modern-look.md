@@ -105,3 +105,8 @@ Neil picked these from prototype clips. _Source: [2026-12-10: prototype clips of
 Faces in palette entries 213 and 214, which `PLAYONE` switches from greys to night lights at that night term ([palette fade § 3.1](../research/playone-exe/palette-fade.md#31-night-term-var-13)), glow as lights ([#2484](https://github.com/neilsh/stunt-reel/issues/2484), `modern_night_light`): each fades toward its night colour (amber for 213, white for 214) with a quarter of white mixed in, unshaded by the sun but still fogged and graded, by a share that rises smoothly from 0 at a night term of 0 to 1 at `0x2000` (smoothstep, `night_lights`), not `PLAYONE`'s step; `dusk` turns them fully on.
 Under the film's own sun or `dawn`, a film whose night term stays 0 draws byte-identical to before this rule; LOCATION, whose night term reaches `0x160b` (variable 13 up to `0x360b`), draws them about three quarters lit there, where `PLAYONE` still shows grey.
 Neil chose the smooth fade and the dusk lights on 2026-12-12. _Source: [#2484](https://github.com/neilsh/stunt-reel/issues/2484)_
+
+An open-model face with a material of its own glows in any colour ([#2500](https://github.com/neilsh/stunt-reel/issues/2500), `modern_glow`): the material's linear light, times that same night share, is added to the face's shaded colour as linear light and capped at white, so by day the face draws byte-identical to one with no material.
+A material whose `activation` is `always` glows by day too.
+It lights no other surface, though the bloom may halo it, and no other look reads it.
+How a row or recipe gives a face one: [open models](open-models/README.md#colour).

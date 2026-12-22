@@ -25,6 +25,7 @@ mod flm_timeline_props;
 mod flm_timeline_test;
 mod font_spec;
 mod ground_split_test;
+mod gtl_spec;
 mod link_spec;
 mod parsers_fuzz;
 mod scene_test;
