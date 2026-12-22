@@ -236,9 +236,24 @@ pub enum Look {
     Diagnostic,
 }
 
+/// Whether the modern look fades distant fragments toward the horizon sky.
+///
+/// The fade is distance fog from 1 km to 8 km and aerial haze from 300 m, both measured from the eye.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Atmosphere {
+    /// Distance fog and aerial haze, as the film's view has them.
+    #[default]
+    Fade,
+    /// No fog and no haze: a fragment keeps its own colour however far it is from the eye. A
+    /// shape sheet's eye sits 100 bounding radii from its shape, so its distances fade it whole.
+    Off,
+}
+
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
 /// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
 /// each `stuntreel --no-<name>` turns one off.
+///
+/// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
@@ -283,6 +298,8 @@ pub struct ModernEffects {
     /// world's scenery open models light the surfaces near them, and the world then lays no ground
     /// pool; 0 is off, and 16 the most kept. A scene with no such lamp draws as with 0.
     pub lamp_lights: u8,
+    /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
+    pub atmosphere: Atmosphere,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk

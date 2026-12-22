@@ -1555,7 +1555,8 @@ struct ModernUniform {
     // xyz: the unit direction toward the sun in [I1] axes; w: the sun's strength, the share of
     // full brightness a facet facing it gains.
     sun: vec4<f32>,
-    // x, y: the fog's start and end distance from the eye in metres.
+    // x, y: the fog's start and end distance from the eye in metres; z: 1 when the atmosphere is
+    // off, with no fog and no haze, and 0 when it fades with distance.
     fog: vec4<f32>,
     // x: the sky fill's brightness on a facet facing up; y: facing down; z: how far the fill's
     // colour leans toward the sky's rather than white; w: the share by which night-lit faces glow
@@ -2470,8 +2471,12 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
 }
 
 // How much of the horizon sky the fog mixes into a fragment whose pixel shows the eye-relative
-// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`.
+// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`, and none at all
+// when the atmosphere is off (`modern.fog.z`).
 fn modern_fog_amount(surface: vec3<f32>) -> f32 {
+    if (modern.fog.z != 0.0) {
+        return 0.0;
+    }
     return clamp(
         (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
         0.0,
@@ -2487,8 +2492,12 @@ const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
 // the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
-// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed.
+// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed. Off
+// (`modern.fog.z`), the colour is left as it is.
 fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
+    if (modern.fog.z != 0.0) {
+        return colour;
+    }
     let amount = modern_fog_amount(surface);
     let d = length(surface);
     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);

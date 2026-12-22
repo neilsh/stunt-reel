@@ -236,6 +236,7 @@ const PLAIN: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     lamp_lights: 0,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,

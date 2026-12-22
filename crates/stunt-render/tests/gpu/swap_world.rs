@@ -373,6 +373,7 @@ fn a_swap_leaves_only_the_installed_world_s_lamp_lights() {
             effects: ModernEffects {
                 sun: SunPreset::Dusk,
                 lamp_lights: 8,
+                atmosphere: stunt_render::Atmosphere::Fade,
                 ..PLAIN
             },
             ..RenderOptions::default()
