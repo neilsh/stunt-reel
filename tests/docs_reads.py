@@ -2,7 +2,8 @@
 
 A docs-only pull request runs only ``pytest -m docs``, so an unmarked reader of such a file
 would first fail on ``main``.  A file counts when ``gate.classify`` calls its path ``docs``.
-Reads by a subprocess, or served from a cache an earlier test filled, are not seen.
+Reads by a subprocess, or served from a cache or a higher-scoped fixture that an earlier test
+filled, are not seen.
 """
 
 from __future__ import annotations
