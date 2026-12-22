@@ -118,7 +118,8 @@ fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r:
     }
 }
 
-/// A pavilion: an octagonal platform with a step round its middle, and a post under open ribs.
+/// A pavilion: a stepped octagonal platform railed on all sides but the front, and a low post
+/// with a bench round it under an open ogee dome of ribs with a finial.
 pub(super) fn pavilion(f: Frame, r: &mut Streams) -> BuildingParams {
     let (stone, timber) = pick(
         &mut r.tone,
@@ -135,21 +136,30 @@ pub(super) fn pavilion(f: Frame, r: &mut Streams) -> BuildingParams {
         m.storeys = Some(0);
         m
     };
-    let base = 0.15;
-    let mut step = octagon(grid(&mut r.plan, 0.2, 0.3), base, 0.05);
-    step.roof_colour = Some(stone.lighter(0.35));
-    let mut post = octagon(0.45, base + 0.05, 0.9 - base);
+    let deck_top = 0.1;
+    let mut deck = octagon(0.1, 0.05, deck_top - 0.05);
+    deck.roof_colour = Some(SAND.darker(0.05));
+    let mut bench = octagon(grid(&mut r.plan, 0.35, 0.4), deck_top, 0.05);
+    bench.wall = Some(timber.darker(0.2));
+    bench.roof_colour = Some(timber.lighter(0.2));
+    let mut post = octagon(0.45, deck_top, grid(&mut r.plan, 0.4, 0.5));
     post.wall = Some(timber);
-    let mut ribs = octagon(0.0, base, 1.0 - base);
+    post.roof = Roof::Cone;
+    post.pitch = Some(0.2);
+    post.roof_colour = Some(timber.darker(0.2));
+    let mut ribs = octagon(0.1, deck_top, 1.0 - deck_top);
     ribs.wall = Some(WHITE.darker(0.1));
-    ribs.roof_colour = Some(WHITE.darker(0.2));
+    ribs.roof_colour = Some(timber);
     ribs.trim = Some(Trim::Ribs);
-    let masses = vec![octagon(0.0, 0.0, base), step, post, ribs];
+    let mut rail = octagon(0.1, deck_top, 0.1);
+    rail.wall = Some(WHITE.darker(0.1));
+    rail.trim = Some(Trim::Railing);
+    let masses = vec![octagon(0.0, 0.0, 0.05), deck, bench, post, ribs, rail];
     params(stone.darker(0.1), stone.lighter(0.1), None, masses)
 }
 
-/// A firehouse: a red hall under a hipped roof, a gabled engine bay before it and a square bell
-/// tower at a rear corner.
+/// A firehouse: two gabled engine bays side by side at one end, a flat-roofed wing at the other
+/// and a slim tower with an octagonal lantern before the joint between them.
 pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
     let (brick, roof) = pick(
         &mut r.tone,
@@ -159,8 +169,9 @@ pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
             (RED.darker(0.25), ASPHALT),
         ],
     );
+    let stone = SAND.darker(0.1);
     let left = r.plan.chance(0.5);
-    // The rectangle over `u0..u1` from the tower's end, whichever that is.
+    // The rectangle over `u0..u1` from the bays' end, whichever that is.
     let span = |u0: f32, v0: f32, u1: f32, v1: f32| {
         if left {
             [u0, v0, u1, v1]
@@ -168,40 +179,118 @@ pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
             [1.0 - u1, v0, 1.0 - u0, v1]
         }
     };
-    let hall_h = grid(&mut r.plan, 0.45, 0.55);
-    // The tower stands a step proud of the hall's back and end walls.
-    let mut hall = mass(f, span(0.05, 0.15, 1.0, 0.95), hall_h);
-    hall.roof = Roof::Hip;
-    hall.ridge = Some(f.ridge(true));
-    hall.pitch = Some(0.35);
-    hall.storeys = Some(1);
-    let mut bay = mass(f, span(0.4, 0.0, 0.75, 0.55), hall_h);
-    bay.roof = Roof::Gable;
-    bay.ridge = Some(f.ridge(false));
-    bay.pitch = Some(0.35);
-    bay.wall = Some(SAND.darker(0.1));
-    bay.storeys = Some(0);
-    bay.blank = true;
-    bay.door = Some(brick.darker(0.35));
-    bay.door_at = Some([0.15, 0.85, 0.72]);
-    let tower = span(0.0, 0.5, 0.25, 1.0);
-    let mut shaft = mass(f, tower, 0.7);
+    let bay_h = grid(&mut r.plan, 0.5, 0.6);
+    let mut masses = Vec::new();
+    for u in [0.0, 0.25] {
+        let mut bay = mass(f, span(u, 0.1, u + 0.25, 1.0), bay_h);
+        bay.roof = Roof::Gable;
+        bay.ridge = Some(f.ridge(false));
+        bay.pitch = Some(0.3);
+        bay.storeys = Some(0);
+        bay.blank = true;
+        bay.door = Some(WHITE.darker(0.05));
+        bay.door_at = Some([0.12, 0.88, 0.75]);
+        masses.push(bay);
+    }
+    let wing_h = bay_h - 0.15;
+    let mut wing = mass(f, span(0.5, 0.2, 1.0, 1.0), wing_h);
+    wing.storeys = Some(1);
+    // A pale cornice stands a step proud of the wing's front.
+    let mut cornice = mass(f, span(0.5, 0.15, 1.0, 1.0), 0.05);
+    cornice.y0 = wing_h;
+    cornice.wall = Some(stone);
+    cornice.storeys = Some(0);
+    cornice.blank = true;
+    let mut shaft = mass(f, span(0.5, 0.0, 0.65, 0.35), 0.7);
     shaft.storeys = Some(0);
     shaft.blank = true;
-    // The bell stage: pale piers under a cap, dark louvres between them.
-    let mut bell = mass(f, tower, 0.3);
-    bell.y0 = 0.7;
-    bell.roof = Roof::Cone;
-    bell.pitch = Some(0.55);
-    bell.storeys = Some(0);
-    bell.bands = Some(Bands {
-        colours: vec![SAND.darker(0.1), ASPHALT],
-        n: 5,
-        across: f.ridge(true),
+    shaft.roof_colour = Some(stone);
+    // The lantern: dark louvres between pale rings, under a pointed cap.
+    let mut lantern = mass(f, span(0.5, 0.0, 0.65, 0.35), 0.3);
+    lantern.y0 = 0.7;
+    lantern.plan = Plan::Octagon;
+    lantern.roof = Roof::Cone;
+    lantern.pitch = Some(0.45);
+    lantern.storeys = Some(0);
+    lantern.bands = Some(Bands {
+        colours: vec![stone, ASPHALT, stone],
+        n: 3,
+        across: Axis::Y,
         check: false,
         rows: 0,
     });
-    params(brick, roof, Some(ASPHALT), vec![hall, bay, shaft, bell])
+    masses.extend([wing, cornice, shaft, lantern]);
+    params(brick, roof, Some(ASPHALT), masses)
+}
+
+/// A tan hall along its box's longer side: an open arched porch round one end, arched windows
+/// down its long walls and a blue double door in its front.
+pub(super) fn arcade_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (DIRT, DARK_WOOD),
+            (SAND.darker(0.12), WOOD.darker(0.1)),
+            (DIRT.darker(0.08), crate::colour::swatch::BRICK),
+        ],
+    );
+    let stone = SAND.lighter(0.2);
+    let [su, sv] = f.span(site.size);
+    let deep = sv >= su;
+    // `a` runs across the hall and `b` along it, from the end without the porch.
+    let lay = |a0: f32, b0: f32, a1: f32, b1: f32| {
+        if deep {
+            [a0, b0, a1, b1]
+        } else {
+            [b0, a0, b1, a1]
+        }
+    };
+    let (sides, end) = if deep {
+        ([f.u_side(false), f.u_side(true)], f.back())
+    } else {
+        ([f.front, f.back()], f.u_side(true))
+    };
+    let eave = grid(&mut r.plan, 0.55, 0.65);
+    let porch_at = 0.8;
+    let mut hall = mass(f, lay(0.05, 0.0, 0.95, porch_at), eave);
+    hall.storeys = Some(0);
+    hall.door = Some(DARK_BLUE);
+    hall.door_at = Some([0.3, 0.7, 0.7]);
+    // The sign patch, plain and thin, is the gap between the door's leaves.
+    hall.sign = Some(DARK_BLUE.darker(0.5));
+    hall.sign_at = Some([0.49, 0.0, 0.51, 0.7]);
+    let mut cover = mass(f, lay(0.0, 0.0, 1.0, porch_at + 0.05), 1.0 - eave);
+    cover.y0 = eave;
+    cover.roof = Roof::Gable;
+    cover.ridge = Some(f.ridge(!deep));
+    cover.pitch = Some(0.85);
+    cover.storeys = Some(0);
+    let mut porch = mass(f, lay(0.05, porch_at, 0.95, 1.0), eave - 0.1);
+    porch.wall = Some(stone);
+    porch.trim = Some(Trim::ArchedPorch {
+        out: end,
+        arches: pick(&mut r.plan, &[2, 3]),
+    });
+    let mut porch_roof = mass(f, lay(0.0, porch_at, 1.0, 1.0), 0.15);
+    porch_roof.y0 = eave - 0.1;
+    porch_roof.roof = Roof::Shed;
+    porch_roof.low = Some(end);
+    porch_roof.pitch = Some(0.75);
+    porch_roof.wall = Some(stone);
+    porch_roof.storeys = Some(0);
+    let mut masses = vec![hall, cover, porch, porch_roof];
+    let count = pick(&mut r.plan, &[3, 4, 5]);
+    for (side, a0) in [(sides[0], 0.0), (sides[1], 0.95)] {
+        // The door has the front to itself.
+        if side == f.front {
+            continue;
+        }
+        let mut row = mass(f, lay(a0, 0.05, a0 + 0.05, porch_at), eave);
+        row.wall = Some(stone);
+        row.trim = Some(Trim::ArchedWindows { out: side, count });
+        masses.push(row);
+    }
+    params(wall, roof, None, masses)
 }
 
 /// A shopfront: a false front before a low body, two units, or one striped wall.

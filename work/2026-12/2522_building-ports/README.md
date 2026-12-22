@@ -83,21 +83,35 @@ With `0x060C` and `0x063E` on `stunt-gen`, no default model reads the kit's `bui
 
 ### Redrawn after the first blind grade
 
-The first blind grade failed six rows, four `wrong-look` and two `wrong-kind`; each has a new design, not yet graded again:
+The first blind grade failed six rows, four `wrong-look` and two `wrong-kind`; each has a new design:
 
-- `0x4069` (`pavilion`): an octagonal platform and a centre post under eight thin arched ribs and a hoop, without a roof.
+- `0x4069` (`pavilion`): an octagonal platform and a centre post under open ribs, without a roof; redrawn again below.
 - `0x401F` (`bar`, a new kind): a brown hall with a door and a lit window, and a neon cocktail glass on a hanging board, without words.
-- `0x4032` (`firehouse`, a new kind): a red hipped hall, a gabled engine bay and a square bell tower at a rear corner; the `silo` feature it had is gone, since no other row used it.
-- `0x4023` and `0x4024` (`open_shed`): a gable roof with a ridge vent on two solid long walls, olive and red, open at both ends.
+- `0x4032` (`firehouse`, a new kind): a red firehouse with a tower, redrawn again below; the `silo` feature it had is gone, since no other row used it.
+- `0x4023` and `0x4024` (`open_shed`): a gable roof on two solid long walls, olive and red, open at both ends; `0x4023` has a ridge vent, and `0x4024` is redrawn again below.
 - `0x4082` (`tent`, a new kind): a pale ridge tent with its flaps folded back from a dark opening.
 
 The ribs, the sign and the tent are drawn by [`trim.rs`](../../../crates/stunt-gen/src/recipes/building/trim.rs), in the box of a mass that has no walls or roof of its own.
 No other row's mesh changed.
 
+### Redrawn after the second blind grade
+
+The second blind grade flagged `0x4024`, `0x4032` and `0x4069` as `too-close` and `0x059F` as `wrong-look`; each has another design, not yet graded again:
+
+- `0x4024` (`open_shed`): its gable covers part of the width, with a cupola on the ridge, a window in the closed long wall and a lean-to on pale posts along the other side.
+  The seed picks between this form and the ridge vent `0x4023` keeps, so the row's seed changed from 5 to 11.
+- `0x4032` (`firehouse`): two gabled engine bays with white doors side by side, a flat-roofed wing with a pale cornice, and a slim tower with an octagonal lantern at the front between them.
+- `0x4069` (`pavilion`): a stepped octagonal platform with a railing open at the front, a low brown post with a bench round it, and eight ribs that rise upright and sweep up in an ogee to a finial, tied by two hoops.
+- `0x059F` (`arcade_hall`, a new kind): a tan gabled hall with a blue double door in one end, an open arched porch round the other and arched windows down its long sides.
+  Its far version `0x05A6` has the same kind, front and seed; its box is wide where the near one is deep, so its door is in a long side, and its small budget paints the porch's arches on a solid wall.
+
+The railing, the porch and the arched windows are drawn by `trim.rs` too.
+No other row's mesh changed.
+
 ## Still to do
 
 - Step 5: retire `church` and `barn:open` with the table above, and delete the `0x4074` sand3d row and model.
-- Step 6: a fresh Opus blind grade over every changed id, the six redrawn rows included, film frames, the budget gate and the full gate.
+- Step 6: a fresh Opus blind grade over every changed id, the redrawn rows included, film frames, the budget gate and the full gate.
 
 ## Earlier checks
 

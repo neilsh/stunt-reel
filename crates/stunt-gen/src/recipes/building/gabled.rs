@@ -2,8 +2,8 @@
 
 use super::{
     ASPHALT, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD,
-    Mass, ROAD, ROCK, Roof, SAND, Side, Site, Streams, Symbol, Trim, WHITE, WOOD, grid, mass,
-    params, pick, storeys,
+    Mass, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, Trim, WHITE, WOOD, grid, mass, params,
+    pick, storeys,
 };
 use crate::colour::{Colour, swatch};
 use crate::parts::wall::Plan;
@@ -88,8 +88,9 @@ fn hangar_shell(f: Frame, r: &mut Rng) -> BuildingParams {
     params(wall, roof, Some(ASPHALT), vec![shed, frame])
 }
 
-/// An open shed: a gable roof with a ridge vent on two solid long walls, open at both ends.
-pub(super) fn open_shed(f: Frame, r: &mut Streams) -> BuildingParams {
+/// An open shed: a gable roof on two solid long walls, open at both ends, with a ridge vent, or
+/// with a cupola and an open lean-to along one side.
+pub(super) fn open_shed(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -99,6 +100,11 @@ pub(super) fn open_shed(f: Frame, r: &mut Streams) -> BuildingParams {
             (ROCK, ASPHALT),
         ],
     );
+    // A stream of its own, so the vented form's draws stay where they were.
+    let mut form = Rng::new(site.seed, "form");
+    if form.chance(0.5) {
+        return aisled_shed(f, wall, roof, &mut form);
+    }
     let eave = grid(&mut r.plan, 0.55, 0.65);
     let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 0.95 - eave);
     cover.y0 = eave;
@@ -129,6 +135,56 @@ pub(super) fn open_shed(f: Frame, r: &mut Streams) -> BuildingParams {
             rows: 0,
         });
         masses.push(side);
+    }
+    params(wall, roof, None, masses)
+}
+
+/// An open shed with a cupola on its ridge and a lean-to on posts along one side; its other long
+/// wall has windows.
+fn aisled_shed(f: Frame, wall: Colour, roof: Colour, r: &mut Rng) -> BuildingParams {
+    let left = r.chance(0.5);
+    let span = |u0: f32, v0: f32, u1: f32, v1: f32| {
+        if left {
+            [u0, v0, u1, v1]
+        } else {
+            [1.0 - u1, v0, 1.0 - u0, v1]
+        }
+    };
+    let trim = WHITE.darker(0.1);
+    let eave = grid(r, 0.5, 0.55);
+    let mut cover = mass(f, span(0.0, 0.0, 0.7, 1.0), 0.85 - eave);
+    cover.y0 = eave;
+    cover.roof = Roof::Gable;
+    cover.ridge = Some(f.ridge(false));
+    cover.pitch = Some(0.85);
+    cover.wall = Some(wall.darker(0.2));
+    cover.storeys = Some(0);
+    let mut aisle = mass(f, span(0.7, 0.0, 1.0, 1.0), 0.15);
+    aisle.y0 = eave - 0.15;
+    aisle.roof = Roof::Shed;
+    aisle.low = Some(f.u_side(left));
+    aisle.pitch = Some(0.7);
+    aisle.wall = Some(trim);
+    aisle.storeys = Some(0);
+    let mut cupola = mass(f, span(0.25, 0.4, 0.45, 0.6), 0.25);
+    cupola.y0 = 0.75;
+    cupola.roof = Roof::Hip;
+    cupola.pitch = Some(0.4);
+    cupola.wall = Some(trim);
+    cupola.storeys = Some(0);
+    let mut masses = vec![cover, aisle, cupola];
+    for (u, windowed) in [(0.0, true), (0.65, false)] {
+        let mut side = mass(f, span(u, 0.0, u + 0.05, 1.0), eave);
+        side.roof_colour = Some(wall);
+        side.storeys = Some(u8::from(windowed));
+        side.windows = windowed.then_some(swatch::GLASS);
+        masses.push(side);
+    }
+    for v in [0.0, 0.5, 0.95] {
+        let mut post = mass(f, span(0.95, v, 1.0, v + 0.05), eave - 0.15);
+        post.wall = Some(trim);
+        post.storeys = Some(0);
+        masses.push(post);
     }
     params(wall, roof, None, masses)
 }
@@ -248,16 +304,6 @@ pub(super) fn silo(f: Frame, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
-/// The side `u`'s end faces: `u = 0` or `u = 1` along the frame's front.
-const fn u_side(f: Frame, at_one: bool) -> Side {
-    match (f.front, at_one) {
-        (Side::S | Side::N, false) => Side::W,
-        (Side::S | Side::N, true) => Side::E,
-        (Side::E | Side::W, false) => Side::S,
-        (Side::E | Side::W, true) => Side::N,
-    }
-}
-
 /// A barn: a lone steep gable or barrel, one with a lean-to wing, or one with a rear shed.
 pub(super) fn barn(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
@@ -302,7 +348,7 @@ pub(super) fn barn(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             let mut lean = mass(f, [0.0, 0.0, wing, 1.0], 0.5);
             lean.roof = Roof::Shed;
             lean.pitch = Some(grid(&mut r.roof, 0.2, 0.3));
-            lean.low = Some(u_side(f, false));
+            lean.low = Some(f.u_side(false));
             lean.storeys = Some(0);
             masses.push(lean);
         }
@@ -717,6 +763,7 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Side;
     use super::*;
     use crate::model::Model;
     use crate::recipe::{Recipe as _, Site};

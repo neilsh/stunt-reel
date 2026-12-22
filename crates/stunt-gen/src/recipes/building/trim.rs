@@ -1,20 +1,38 @@
-//! Masses drawn as something other than walls under a roof (#2522): open arched ribs, a hanging
-//! cocktail sign and a canvas tent.
+//! Masses drawn as something other than walls under a roof (#2522): an open dome of ribs, a
+//! railing, a hanging cocktail sign, a canvas tent, and an arched porch and windows.
 
 use stunt_core::contracts::EmissiveMaterial;
 
 use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
+use crate::parts::arcade::{Arcade, Head, arcade};
+use crate::parts::railing::{Railing, railing};
 use crate::parts::wall::{Plan, footprint};
-use crate::solid::{Solid, facing, rod, strip, taper_box};
-use crate::space::{Box3, Side};
+use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
+use crate::space::{Axis, Box3, Detail, Path, Side};
 
 /// What a mass draws in its box in place of walls and a roof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trim {
-    /// Thin ribs arching from an octagon's corners to one point over its middle, tied by a hoop,
-    /// with nothing between them.
+    /// An open ogee dome: thin ribs upright from an octagon's corners, then sweeping in and up to
+    /// a finial over its middle, tied by two hoops, with nothing between them.
     Ribs,
+    /// A railing round an octagon, open at the front.
+    Railing,
+    /// A porch against a wall behind it: an arcade across its outer side and an arch in each end.
+    ArchedPorch {
+        /// Its outer side, whichever way the building faces.
+        out: Side,
+        /// The arches across that side.
+        arches: u8,
+    },
+    /// A row of arched windows in pale surrounds, on the wall behind its box.
+    ArchedWindows {
+        /// The side the windows face, whichever way the building faces.
+        out: Side,
+        /// How many there are.
+        count: u8,
+    },
     /// A dark board on two brackets, square to the front, with a neon cocktail glass on both its
     /// faces; the wall it hangs from is behind its box.
     CocktailSign,
@@ -80,46 +98,204 @@ impl Placed {
 
 /// The model of `trim` at `p`, in metres; `fine` adds its small pieces.
 pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
+    let facing = |front: Side| Placed { front, ..*p };
     match trim {
         Trim::Ribs => ribs(p, fine),
+        Trim::Railing => railing_round(p),
+        Trim::ArchedPorch { out, arches } => arched_porch(&facing(out), arches, fine),
+        Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
         Trim::CocktailSign => cocktail_sign(p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
     }
 }
 
+/// A rib's `[out, up]` from its foot: out from the middle as a share of the foot's distance, up
+/// as a share of the box's height. It stands upright, turns in, then sweeps up to the finial.
+const RIB: [[f32; 2]; 7] = [
+    [1.0, 0.0],
+    [1.0, 0.36],
+    [0.9, 0.54],
+    [0.62, 0.67],
+    [0.3, 0.75],
+    [0.1, 0.84],
+    [0.0, RIB_TOP],
+];
+/// Where the ribs meet, under the finial.
+const RIB_TOP: f32 = 0.93;
+/// The places on [`RIB`] a coarse rib keeps, and those a hoop ties.
+const RIB_COARSE: [usize; 5] = [0, 1, 3, 4, 6];
+const RIB_HOOPS: [usize; 2] = [1, 3];
+
 fn ribs(p: &Placed, fine: bool) -> Model {
     let mut out = Model::new();
     let [w, h, l] = p.bounds.size();
-    let r = w.min(l) * 0.006;
-    let (chords, step) = if fine { (6u8, 1) } else { (3, 2) };
-    // The arch's place `a` of the way up a rib whose foot is `[u, v]`, kept inside the box.
-    let crown = 1.0 - r / h.max(1e-6);
-    let along = |[u, v]: [f32; 2], a: f32| {
-        let (sin, cos) = (a * core::f32::consts::FRAC_PI_2).sin_cos();
-        p.at(0.5 + (u - 0.5) * cos, 0.5 + (v - 0.5) * cos, sin * crown)
+    let r = w.min(l) * 0.007;
+    let along = |[u, v]: [f32; 2], [away, t]: [f32; 2]| {
+        p.at(0.5 + (u - 0.5) * away, 0.5 + (v - 0.5) * away, t)
     };
+    // The feet stand in from the side by a rib's own half-width.
     let feet = footprint(Plan::Octagon, [0.01, 0.01, 0.99, 0.99]);
+    let (curve, step): (Vec<[f32; 2]>, usize) = if fine {
+        (RIB.to_vec(), 1)
+    } else {
+        let kept = RIB_COARSE.iter().filter_map(|&k| RIB.get(k).copied());
+        (kept.collect(), 2)
+    };
     let mut frame = Solid::default();
     for foot in feet.iter().step_by(step) {
-        for k in 0..chords {
-            let share = |k: u8| f32::from(k) / f32::from(chords);
-            frame.append(rod(
-                along(*foot, share(k)),
-                along(*foot, share(k + 1)),
-                r,
-                3,
-            ));
+        for (a, b) in curve.iter().zip(curve.iter().skip(1)) {
+            frame.append(rod(along(*foot, *a), along(*foot, *b), r, 3));
         }
     }
     out.add(frame, p.wall, Look::Flat);
     if fine {
-        // The hoop ties the ribs where they turn inward.
-        let mut hoop = Solid::default();
-        for (foot, next) in feet.iter().zip(feet.iter().cycle().skip(1)) {
-            hoop.append(rod(along(*foot, 0.5), along(*next, 0.5), r * 0.8, 3));
+        let mut hoops = Solid::default();
+        for ring in RIB_HOOPS.iter().filter_map(|&k| RIB.get(k)) {
+            for (foot, next) in feet.iter().zip(feet.iter().cycle().skip(1)) {
+                hoops.append(rod(along(*foot, *ring), along(*next, *ring), r * 0.8, 3));
+            }
         }
-        out.add(hoop, p.roof, Look::Flat);
+        out.add(hoops, p.wall.darker(0.15), Look::Flat);
     }
+    // The finial: a drop with its widest part low, up to the box's top.
+    let (foot, top) = (p.at(0.5, 0.5, RIB_TOP - 0.05), p.at(0.5, 0.5, 1.0));
+    let (belly, tall) = (h * 0.04, top[1] - foot[1]);
+    let sides = if fine { 6 } else { 4 };
+    let rings = [
+        (foot, r),
+        ([foot[0], foot[1] + tall * 0.35, foot[2]], belly),
+        (top, r * 0.3),
+    ];
+    out.add(tube(&rings, sides, 0.0), p.roof, Look::Flat);
+    out
+}
+
+fn railing_round(p: &Placed) -> Model {
+    let [w, h, l] = p.bounds.size();
+    // Half a post's side, and how far in from the box's side it stands.
+    let half = w.min(l) * 0.005;
+    let inset = 0.01;
+    let ring = footprint(Plan::Octagon, [inset, inset, 1.0 - inset, 1.0 - inset]);
+    // The octagon's first edge lies along `v = inset`: the front, left open.
+    let path: Vec<[f32; 3]> = ring
+        .iter()
+        .skip(1)
+        .chain(ring.first())
+        .map(|&[u, v]| p.at(u, v, 0.0))
+        .collect();
+    let spec = Railing {
+        height: h,
+        // Posts at the corners alone.
+        post_spacing: 0.0,
+        rails: 2,
+        post_half: half,
+        rail_half: half * 0.6,
+    };
+    railing(Path::new(&path), spec, p.wall)
+}
+
+/// The outline of an arched opening over `u0..u1`, `[u, t]`: upright to `spring`, then half an
+/// ellipse of `chords` up to `top`.
+fn arch([u0, u1]: [f32; 2], [foot, spring, top]: [f32; 3], chords: u8) -> Vec<[f32; 2]> {
+    let (mid, half) = (f32::midpoint(u0, u1), (u1 - u0) / 2.0);
+    let mut ring = vec![[u0, foot]];
+    for k in 0..=chords {
+        let turn = core::f32::consts::PI * f32::from(k) / f32::from(chords.max(1));
+        ring.push([
+            mid - half * turn.cos(),
+            spring + (top - spring) * turn.sin(),
+        ]);
+    }
+    ring.push([u1, foot]);
+    ring
+}
+
+/// An arched panel of `ring` at depth `v`, facing the front.
+fn panel(p: &Placed, ring: &[[f32; 2]], v: f32) -> Solid {
+    let ring: Vec<[f32; 3]> = ring.iter().map(|&[u, t]| p.at(u, v, t)).collect();
+    facing(&ring, p.toward([0.5, 1.0, 0.0], [0.5, 0.0, 0.0]))
+}
+
+/// The porch's wall, a share of its width.
+const PORCH_WALL: f32 = 0.05;
+
+fn arched_porch(p: &Placed, arches: u8, fine: bool) -> Model {
+    let mut out = Model::new();
+    let [w, _, l] = p.bounds.size();
+    let (across, along, deep) = match p.front {
+        Side::S | Side::N => (Axis::X, Axis::Z, w / l.max(1e-6)),
+        Side::E | Side::W => (Axis::Z, Axis::X, l / w.max(1e-6)),
+    };
+    let arches = arches.max(1);
+    let thick = (PORCH_WALL * deep).min(0.4);
+    if !fine {
+        // The walls whole, with the arches painted dark on them.
+        out.add(
+            p.block([0.0, 1.0], [0.01, 1.0], [0.0, 1.0]),
+            p.wall,
+            Look::Flat,
+        );
+        let mut dark = Solid::default();
+        for k in 0..arches {
+            let bay = |s: f32| (f32::from(k) + s) / f32::from(arches);
+            dark.append(panel(
+                p,
+                &arch([bay(0.18), bay(0.82)], [0.0, 0.5, 0.8], 4),
+                0.0,
+            ));
+        }
+        out.add(dark, swatch::GLASS, Look::Flat);
+        return out;
+    }
+    let detail = Detail::from_budget(500);
+    let mut wall = |bounds: Solid, axis: Axis, openings: u8| {
+        let spec = Arcade {
+            openings,
+            opening_share: 0.68,
+            spring: 0.5,
+            head: Head::Round,
+            sill: 0.0,
+        };
+        out.push(arcade(bounds.bounds_box(), axis, spec, detail, p.wall));
+    };
+    let full = [0.0, 1.0];
+    wall(p.block(full, [0.0, thick], full), across, arches);
+    for u in [[0.0, PORCH_WALL], [1.0 - PORCH_WALL, 1.0]] {
+        wall(p.block(u, [thick, 1.0], full), along, 1);
+    }
+    // A paved floor inside the walls, and a timber door in the hall's end behind them.
+    let inside = [PORCH_WALL, 1.0 - PORCH_WALL];
+    out.add(
+        p.block(inside, [thick, 1.0], [0.0, 0.03]),
+        swatch::BRICK,
+        Look::Flat,
+    );
+    out.add(
+        p.block([0.38, 0.62], [0.96, 1.0], [0.03, 0.75]),
+        swatch::DARK_WOOD,
+        Look::Flat,
+    );
+    out
+}
+
+fn arched_windows(p: &Placed, count: u8, fine: bool) -> Model {
+    let mut out = Model::new();
+    let count = count.max(1);
+    let chords = if fine { 6 } else { 4 };
+    let (mut surrounds, mut panes) = (Solid::default(), Solid::default());
+    for k in 0..count {
+        let bay = |s: f32| (f32::from(k) + s) / f32::from(count);
+        if fine {
+            let ring = arch([bay(0.22), bay(0.78)], [0.22, 0.6, 0.86], chords);
+            surrounds.append(panel(p, &ring, 0.9));
+        }
+        let ring = arch([bay(0.3), bay(0.7)], [0.28, 0.6, 0.79], chords);
+        panes.append(panel(p, &ring, 0.8));
+    }
+    if fine {
+        out.add(surrounds, p.wall, Look::Flat);
+    }
+    out.add(panes, swatch::GLASS, Look::Flat);
     out
 }
 
@@ -309,7 +485,20 @@ mod tests {
     }
 
     const SIDES: [Side; 4] = [Side::S, Side::N, Side::E, Side::W];
-    const TRIMS: [Trim; 3] = [Trim::Ribs, Trim::CocktailSign, Trim::Tent { strips: 5 }];
+    const TRIMS: [Trim; 6] = [
+        Trim::Ribs,
+        Trim::Railing,
+        Trim::ArchedPorch {
+            out: Side::E,
+            arches: 2,
+        },
+        Trim::ArchedWindows {
+            out: Side::E,
+            count: 4,
+        },
+        Trim::CocktailSign,
+        Trim::Tent { strips: 5 },
+    ];
 
     #[test]
     fn a_trim_stays_in_its_box_and_reaches_its_top() {
@@ -321,7 +510,10 @@ mod tests {
                     for (a, side) in SIZE.iter().enumerate() {
                         assert!(b.min()[a] >= -0.05 && b.max()[a] <= side + 0.05, "{what}");
                     }
-                    assert!((b.max()[1] - SIZE[1]).abs() < 0.05, "{what}");
+                    // Windows stop short of the eave.
+                    if !matches!(trim, Trim::ArchedWindows { .. }) {
+                        assert!((b.max()[1] - SIZE[1]).abs() < 0.05, "{what}");
+                    }
                 }
             }
         }
@@ -347,6 +539,57 @@ mod tests {
             let cover = seen(&m, Colour([150; 3]), 1) + seen(&m, Colour([200; 3]), 1);
             // Each rod is drawn on its upper and under sides.
             assert!(cover / 2.0 < 0.15 * SIZE[0] * SIZE[2], "{cover}");
+        }
+    }
+
+    /// The triangles of `trim` whose middle is within `near` of the box's `side`, a share of the
+    /// box, over the middle tenth of that side.
+    fn mid_side(trim: Trim, front: Side, side: Side, near: f32) -> usize {
+        let mesh = draw(trim, &placed(front), true).finish_with(SIZE, FitMode::Exact);
+        let placed = placed(side);
+        let [w, _, l] = SIZE;
+        mesh.triangles
+            .iter()
+            .filter(|(corners, _)| {
+                let mid = |a: usize| corners.iter().map(|c| c[a]).sum::<f32>() / 3.0;
+                let (x, z) = (mid(0) / w, mid(2) / l);
+                let (u, v) = match placed.front {
+                    Side::S => (x, z),
+                    Side::N => (x, 1.0 - z),
+                    Side::W => (z, x),
+                    Side::E => (z, 1.0 - x),
+                };
+                v < near && (u - 0.5).abs() < 0.2
+            })
+            .count()
+    }
+
+    #[test]
+    fn a_railing_is_open_at_the_front_alone() {
+        for front in SIDES {
+            for side in SIDES {
+                let drawn = mid_side(Trim::Railing, front, side, 0.1);
+                assert_eq!(drawn == 0, side == front, "{front:?} {side:?}: {drawn}");
+            }
+        }
+    }
+
+    /// An arched porch faces its own `out`, not the building's front, and can be seen through.
+    #[test]
+    fn an_arched_porch_is_open_through_its_arches() {
+        for (out, axis) in [(Side::N, 2), (Side::S, 2), (Side::E, 0), (Side::W, 0)] {
+            for arches in [2, 3] {
+                let trim = Trim::ArchedPorch { out, arches };
+                let across = SIZE[2 - axis] * SIZE[1];
+                let near = placed(Side::S).wall;
+                let wall = |fine| seen(&draw(trim, &placed(Side::S), fine), near, axis) / across;
+                // Both faces of the arcade, and the jambs' ends of the walls beside it.
+                assert!(wall(true) < 1.6, "{out:?} {arches}: {}", wall(true));
+                let mesh = draw(trim, &placed(Side::S), false);
+                assert!(mesh.tris() < 40, "{out:?} {arches}: {}", mesh.tris());
+                let dark = seen(&mesh, swatch::GLASS, axis) / across;
+                assert!((0.3..0.7).contains(&dark), "{out:?} {arches}: {dark}");
+            }
         }
     }
 

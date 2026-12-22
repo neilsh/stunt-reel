@@ -213,10 +213,10 @@ seed = 1402
 params = { kind = "cafe" }
 
 [[recipe]]
-id = 0x059F                    # barn with a lean-to (#2522)
+id = 0x059F                    # tan hall with an arched end porch and a blue double door (#2522)
 recipe = "building"
 seed = 8
-params = { kind = "barn", front = "n" }
+params = { kind = "arcade_hall", front = "n" }
 
 [[recipe]]
 id = 0x05A2                    # warehouse
@@ -227,7 +227,7 @@ params = { kind = "warehouse" }
 id = 0x05A6                    # far twin of 0x059F (#2522)
 recipe = "building"
 seed = 8
-params = { kind = "barn", front = "n" }
+params = { kind = "arcade_hall", front = "n" }
 
 [[recipe]]
 id = 0x05AA                    # gas station (#2522)
@@ -1221,9 +1221,9 @@ seed = 4
 params = { kind = "open_shed", front = "n" }
 
 [[recipe]]
-id = 0x4024                    # red shed open at both ends (#2522)
+id = 0x4024                    # red shed open at both ends, with a cupola and a lean-to (#2522)
 recipe = "building"
-seed = 5
+seed = 11
 params = { kind = "open_shed", front = "n" }
 
 [[recipe]]
@@ -1238,7 +1238,7 @@ seed = 24
 params = { kind = "barn", front = "s" }
 
 [[recipe]]
-id = 0x4032                    # red firehouse with a corner bell tower (#2522)
+id = 0x4032                    # red firehouse with twin bays and a lantern tower (#2522)
 recipe = "building"
 seed = 1
 params = { kind = "firehouse", front = "n" }
@@ -1378,7 +1378,7 @@ seed = 16488
 params = { kind = "hotel", front = "n", style = "art_deco" }
 
 [[recipe]]
-id = 0x4069                    # octagonal platform under open ribs (#2522)
+id = 0x4069                    # railed octagonal platform under an open ogee dome (#2522)
 recipe = "building"
 seed = 12
 params = { kind = "pavilion", front = "s" }

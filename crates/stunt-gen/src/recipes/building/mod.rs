@@ -85,9 +85,11 @@ pub enum Kind {
     /// A gabled nave with lower side aisles and a door under a diamond; `tower` or `spire` stands
     /// a belfry or a spired tower at its front end.
     Church,
-    /// A gable roof on two solid long walls, open at both ends (#2522).
+    /// A gable roof on two solid long walls, open at both ends, some with a cupola and a lean-to
+    /// on posts (#2522).
     OpenShed,
-    /// An octagonal platform with a central post under thin arched ribs, without a roof (#2522).
+    /// A railed octagonal platform with a central post under an open ogee dome of ribs, without a
+    /// roof (#2522).
     Pavilion,
     /// A round tank under a low cone or a domed cap (#2522).
     Silo,
@@ -95,8 +97,12 @@ pub enum Kind {
     Tent,
     /// A brown bar with a neon cocktail glass on a hanging board (#2522).
     Bar,
-    /// A red firehouse: a hipped hall, a gabled engine bay and a corner bell tower (#2522).
+    /// A red firehouse: two gabled engine bays, a flat-roofed wing and a slim lantern tower
+    /// (#2522).
     Firehouse,
+    /// A tan hall with an open arched porch at one end, arched windows and a blue double door
+    /// (#2522).
+    ArcadeHall,
     /// A house: one or two gabled volumes with a porch.
     House,
     /// A row of small gabled cottages.
@@ -311,6 +317,16 @@ impl Frame {
         }
     }
 
+    /// The side at the frame's `u = 0` or, `at_one`, `u = 1`.
+    const fn u_side(self, at_one: bool) -> Side {
+        match (self.front, at_one) {
+            (Side::S | Side::N, false) => Side::W,
+            (Side::S | Side::N, true) => Side::E,
+            (Side::E | Side::W, false) => Side::S,
+            (Side::E | Side::W, true) => Side::N,
+        }
+    }
+
     /// The side behind the front.
     const fn back(self) -> Side {
         match self.front {
@@ -378,12 +394,13 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Hospital => block::hospital(f, site, &mut r),
         Kind::Barn => gabled::barn(f, site, &mut r),
         Kind::Hangar => gabled::hangar(f, site, &mut r),
-        Kind::OpenShed => gabled::open_shed(f, &mut r),
+        Kind::OpenShed => gabled::open_shed(f, site, &mut r),
         Kind::Silo => gabled::silo(f, &mut r),
         Kind::Pavilion => facade::pavilion(f, &mut r),
         Kind::Tent => gabled::tent(f, &mut r),
         Kind::Bar => gabled::bar(f, &mut r),
         Kind::Firehouse => facade::firehouse(f, &mut r),
+        Kind::ArcadeHall => facade::arcade_hall(f, site, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
@@ -1575,7 +1592,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 43] = [
+    const KINDS: [Kind; 44] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1598,6 +1615,7 @@ mod tests {
         Kind::Tent,
         Kind::Bar,
         Kind::Firehouse,
+        Kind::ArcadeHall,
         Kind::House,
         Kind::Cottages,
         Kind::Shopfront,
@@ -1895,11 +1913,12 @@ mod tests {
 
     /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
     /// their own test above.
-    const BUILDING_PORT_ROWS: [&str; 26] = [
+    const BUILDING_PORT_ROWS: [&str; 28] = [
         r#"{ kind = "barn", front = "w" }"#,
         r#"{ kind = "barn", front = "e" }"#,
         r#"{ kind = "barn", front = "n" }"#,
         r#"{ kind = "barn", front = "s" }"#,
+        r#"{ kind = "arcade_hall", front = "n" }"#,
         r#"{ kind = "bar", front = "n" }"#,
         r#"{ kind = "firehouse", front = "n" }"#,
         r#"{ kind = "city_block", front = "s", features = ["tower"] }"#,
@@ -1916,6 +1935,7 @@ mod tests {
         r#"{ kind = "station", front = "s" }"#,
         r#"{ kind = "tent", front = "n" }"#,
         // Not rows: the new kinds without a front.
+        r#"{ kind = "arcade_hall" }"#,
         r#"{ kind = "hangar" }"#,
         r#"{ kind = "open_shed" }"#,
         r#"{ kind = "pavilion" }"#,
@@ -1965,51 +1985,112 @@ mod tests {
 
     #[test]
     fn an_open_shed_has_two_long_walls_and_open_ends() {
+        let mut aisled = 0;
         for front in [Side::S, Side::N, Side::E, Side::W] {
             for seed in 0..24 {
                 let f = Frame { front };
                 let d = plan(Kind::OpenShed, front, &[], [6.0, 5.0, 12.0], seed);
-                let eave = d.masses[0].y0;
-                assert!(eave > 0.4, "{front:?} seed {seed}: the roof stands high");
-                let under: Vec<[f32; 4]> = d
+                let what = format!("{front:?} seed {seed}");
+                let cover = &d.masses[0];
+                assert!(cover.y0 > 0.4, "{what}: the roof stands high");
+                let [c0, _, c1, _] = f.uv(cover.rect);
+                let (walls, posts): (Vec<_>, Vec<_>) = d
                     .masses
                     .iter()
                     .filter(|m| m.y0 == 0.0)
                     .map(|m| f.uv(m.rect))
-                    .collect();
-                assert_eq!(under.len(), 2, "{front:?} seed {seed}: two walls");
-                for [u0, v0, u1, v1] in under {
-                    assert!(v0 < 1e-4 && v1 > 1.0 - 1e-4, "each runs the whole length");
-                    assert!(u1 <= 0.1 + 1e-4 || u0 >= 0.9 - 1e-4, "at the sides only");
+                    .partition(|[_, v0, _, v1]| *v0 < 1e-4 && *v1 > 1.0 - 1e-4);
+                assert_eq!(walls.len(), 2, "{what}: two walls run the whole length");
+                for [u0, _, u1, _] in walls {
+                    assert!(
+                        u1 <= c0 + 0.1 + 1e-4 || u0 >= c1 - 0.1 - 1e-4,
+                        "{what}: at the sides of the roof only"
+                    );
                 }
+                // A lean-to stands on posts at the box's side, clear of the gable's ends.
+                for [u0, _, u1, _] in &posts {
+                    assert!(*u0 >= c1 - 1e-4 || *u1 <= c0 + 1e-4, "{what}: {u0}..{u1}");
+                    assert!(*u0 < 1e-4 || *u1 > 1.0 - 1e-4, "{what}: {u0}..{u1}");
+                }
+                assert!(posts.is_empty() || posts.len() == 3, "{what}");
+                aisled += usize::from(!posts.is_empty());
             }
         }
+        assert!((24..72).contains(&aisled), "both forms are drawn: {aisled}");
     }
 
     #[test]
-    fn a_pavilion_has_only_a_post_and_ribs_over_its_platform() {
+    fn a_pavilion_has_only_a_post_rail_and_ribs_over_its_platform() {
         for seed in 0..24 {
             let d = plan(Kind::Pavilion, Side::N, &[], [30.0, 10.0, 30.0], seed);
-            for m in d.masses.iter().filter(|m| m.y0 + m.h > 0.2 + 1e-4) {
+            for m in d.masses.iter().filter(|m| m.y0 + m.h > 0.15 + 1e-4) {
                 let slim = m.rect[2] - m.rect[0] <= 0.1 + 1e-4;
-                assert!(slim || m.trim == Some(Trim::Ribs), "seed {seed}: {m:?}");
+                assert!(slim || m.trim.is_some(), "seed {seed}: {m:?}");
+            }
+            for trim in [Trim::Ribs, Trim::Railing] {
+                let drawn = d.masses.iter().filter(|m| m.trim == Some(trim)).count();
+                assert_eq!(drawn, 1, "seed {seed}: {trim:?}");
             }
         }
     }
 
     #[test]
-    fn a_firehouse_tower_stands_at_a_rear_corner_over_the_hall() {
+    fn a_firehouse_has_twin_bays_and_a_slim_tower_before_its_wing() {
         for front in [Side::S, Side::N, Side::E, Side::W] {
             for seed in 0..24 {
                 let f = Frame { front };
                 let d = plan(Kind::Firehouse, front, &[], [8.5, 5.0, 4.0], seed);
                 let what = format!("{front:?} seed {seed}");
-                let bell = d.masses.last().expect("masses");
-                let [u0, _, u1, v1] = f.uv(bell.rect);
-                assert!((bell.y0 + bell.h - 1.0).abs() < 1e-4, "{what}");
-                assert!((v1 - 1.0).abs() < 1e-4, "{what}: at the back");
-                assert!(u0 < 1e-4 || u1 > 1.0 - 1e-4, "{what}: at an end");
-                assert!(d.masses[0].h < 0.6, "{what}: the tower rises over the hall");
+                let bays: Vec<_> = d.masses.iter().filter(|m| m.door.is_some()).collect();
+                assert_eq!(bays.len(), 2, "{what}");
+                assert!((bays[0].h - bays[1].h).abs() < 1e-4, "{what}: alike");
+                let lantern = d.masses.last().expect("masses");
+                let [u0, v0, u1, _] = f.uv(lantern.rect);
+                assert_eq!(lantern.plan, crate::parts::wall::Plan::Octagon);
+                assert!((lantern.y0 + lantern.h - 1.0).abs() < 1e-4, "{what}");
+                assert!(v0 < 1e-4, "{what}: at the front");
+                assert!(u0 > 0.3 && u1 < 0.7, "{what}: between bays and wing");
+                assert!(bays[0].h < 0.65, "{what}: the tower rises over the bays");
+            }
+        }
+    }
+
+    /// The hall runs along the box's longer side with its porch round one end, and its door is in
+    /// a plain front, whichever way it faces.
+    #[test]
+    fn an_arcade_hall_has_an_end_porch_and_a_blue_door_in_a_plain_front() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for size in [[2.4, 1.6, 5.4], [4.0, 1.5, 2.0]] {
+                for seed in 0..24 {
+                    let f = Frame { front };
+                    let d = plan(Kind::ArcadeHall, front, &[], size, seed);
+                    let what = format!("{front:?} {size:?} seed {seed}");
+                    assert_eq!(d.masses[0].door, Some(DARK_BLUE), "{what}");
+                    let long = if size[2] > size[0] {
+                        [Side::N, Side::S]
+                    } else {
+                        [Side::E, Side::W]
+                    };
+                    let (mut porches, mut rows) = (0, 0);
+                    for m in &d.masses {
+                        match m.trim {
+                            Some(Trim::ArchedPorch { out, .. }) => {
+                                assert!(long.contains(&out), "{what}: at an end");
+                                assert_ne!(out, front, "{what}: away from the door");
+                                let [_, v0, _, v1] = Frame { front: out }.uv(m.rect);
+                                assert!(v0 < 1e-4 && v1 < 0.3, "{what}: at the box's side");
+                                porches += 1;
+                            }
+                            Some(Trim::ArchedWindows { out, .. }) => {
+                                assert!(!long.contains(&out) && out != front, "{what}");
+                                rows += 1;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let ends = long.contains(&f.front);
+                    assert_eq!((porches, rows), (1, if ends { 2 } else { 1 }), "{what}");
+                }
             }
         }
     }
