@@ -13,9 +13,7 @@ use crate::{AssetError, LoadError};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::rc::Rc;
-#[cfg(test)]
-use stunt_core::contracts::MODE_13H_PALETTE;
-use stunt_core::contracts::{Activation, EmissiveMaterial};
+use stunt_core::contracts::{Activation, EmissiveMaterial, MODE_13H_PALETTE};
 use stunt_core::island_palette::{IslandPalette, oklab};
 use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
@@ -1198,15 +1196,19 @@ fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
 /// lightness (issue #1865).
 const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 
-/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 hold effect
-/// colours (orange, magenta, yellow), the sky gradient (224-238, which a film's night fade
-/// rewrites) and the interface's, so a texel snapped there drew orange or sky blue (issue #1928).
-const SNAP_ENTRIES: usize = 200;
+/// The palette entries a model snaps to: the scene ramps below 200.
+///
+/// Entries from 200 hold effect colours (orange, magenta, yellow), the sky gradient (224-238,
+/// which a film's night fade rewrites) and the interface's, so a texel snapped there drew orange
+/// or sky blue (issue #1928).
+pub const SNAP_ENTRIES: usize = 200;
 
-/// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
-/// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
-#[cfg(test)]
-fn nearest_index(rgb: [f32; 3]) -> u8 {
+/// The [`MODE_13H_PALETTE`] index below [`SNAP_ENTRIES`] nearest `rgb` (0-255 sRGB per channel).
+///
+/// Nearest in `OKLab`, a palette entry less saturated than `rgb` counting its chroma loss again
+/// by `CHROMA_LOSS_WEIGHT`; a tie takes the lowest index.
+#[must_use]
+pub fn nearest_index(rgb: [f32; 3]) -> u8 {
     nearest_index_in(rgb, &MODE_13H_PALETTE, 0, SNAP_ENTRIES)
 }
 
@@ -1898,6 +1900,27 @@ mod tests {
         );
         let (r, g, b) = MODE_13H_PALETTE[usize::from(nearest_index([255.0, 255.0, 255.0]))];
         assert!(r > 240 && g > 240 && b > 240);
+    }
+
+    #[test]
+    fn a_model_skips_the_effect_colours_a_cel_may_take() {
+        let magenta = [252.0, 0.0, 252.0];
+        assert_eq!(nearest_index(magenta), 30);
+        assert_eq!(MODE_13H_PALETTE.get(30), Some(&(248, 108, 176)));
+        assert_eq!(nearest_index_from(magenta, &MODE_13H_PALETTE, 0), 209);
+        assert_eq!(MODE_13H_PALETTE.get(209), Some(&(252, 0, 252)));
+    }
+
+    #[test]
+    fn an_exact_or_near_entry_below_200_is_taken_at_its_lowest_index() {
+        assert_eq!(nearest_index([128.0, 64.0, 32.0]), 133);
+        assert_eq!(nearest_index([120.0, 56.0, 24.0]), 133);
+        assert_eq!(MODE_13H_PALETTE.get(133), Some(&(120, 56, 24)));
+        // Indices 14, 39 and 214 all hold (116, 104, 104).
+        for i in [14, 39, 214] {
+            assert_eq!(MODE_13H_PALETTE.get(i), Some(&(116, 104, 104)));
+        }
+        assert_eq!(nearest_index([116.0, 104.0, 104.0]), 14);
     }
 
     #[test]
@@ -2674,7 +2697,7 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 7 other ids drawn over their
+    /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
     /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
@@ -2685,7 +2708,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 7, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {

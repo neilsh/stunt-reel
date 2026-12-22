@@ -28,7 +28,10 @@ It cannot be exact because Renovate's `pep621` manager runs its own, newer uv an
 
 `mise run fuzz` is the one task that uses a toolchain besides the `rust-toolchain.toml` pin: `cargo-fuzz` needs nightly, which it selects with `cargo +nightly`.
 Install both once with `rustup toolchain install nightly --profile minimal` and `cargo +nightly install cargo-fuzz --locked`; the task stops with that hint when either is missing.
-The [`fuzz/`](../fuzz/Cargo.toml) crate declares its own empty workspace and the root `Cargo.toml` excludes it, so `cargo` on the pinned toolchain, the gate, `cargo deny` and CI never build it, and its `Cargo.lock` is not committed.
+The [`fuzz/`](../fuzz/Cargo.toml) crate declares its own empty workspace and the root `Cargo.toml` excludes it, so `cargo` on the pinned toolchain, the gate and CI never build it.
+Its `Cargo.lock` is committed, and `mise run deny` (a gate step, and part of CI's `deny` job) holds that graph, `--locked`, to the root [`deny.toml`](../deny.toml).
+After stunt-core's dependencies change, run `mise run fuzz-lock` and commit the result; while the lockfile is stale, `deny` fails and names that task.
+`fuzz-lock` starts from the root `Cargo.lock`, so a crate both graphs hold starts at the root's version.
 CI keeps the never-panics guarantee with the fixed-seed tests in `crates/stunt-core/tests/it/*_fuzz.rs`, which run on stable in `check`.
 
 ## Python dependencies
@@ -51,13 +54,13 @@ The hosted app costs one file, [`.github/renovate.jsonc`](../.github/renovate.js
 The rules that matter operationally:
 
 - **Nothing auto-merges.**
-  `msrv` and `deny` are the only enforcement of the Rust floor and the licence allow-list, and Renovate cannot read either: MSRV filtering for the `crate` datasource is undocumented in practice, and no option exists for a licence allow-list.
+  `msrv` and `deny` enforce the Rust floor and the licence allow-list, and Renovate cannot read either: MSRV filtering for the `crate` datasource is undocumented in practice, and no option exists for a licence allow-list.
   Every bot PR runs the full gate like any other.
 - **Groups split by what a failure implicates.**
   Patch and minor crate bumps share a PR; majors get their own, because a red `msrv` or `deny` should name one crate rather than hide behind a green action bump.
   Actions, Python dev dependencies, the mise pins and the mise release itself have their own groups.
 - **Copies that follow a pin.**
-  CI reads the `cargo-deny` and `cargo-llvm-cov` versions from `mise.toml` and wasm-bindgen's from `Cargo.toml`, and a custom manager moves `[tool.uv] required-version` with the uv pin.
+  CI reads the `cargo-llvm-cov` version from `mise.toml` and wasm-bindgen's from `Cargo.toml`, mise installs `cargo-deny` from the release `mise.lock` pins (so a version bump needs its URLs and checksums there), and a custom manager moves `[tool.uv] required-version` with the uv pin.
 - **A mise release needs a hand edit.**
   Renovate moves the workflows' `jdx/mise-action` `version` but not `MISE_VERSION` and `MISE_SHA256` in [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), and the gate fails naming both until they are set.
   No custom manager moves them: its sha256 lookup has not been tried, and a version moved without its sha256 would pass the gate and fail the cloud setup.

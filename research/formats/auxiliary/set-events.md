@@ -93,6 +93,7 @@ _Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../../work/202
   The flight start clears bits 0–6, so the stored ones have no effect: 4 retail records store `0x01`, a has-happened bit left from a flight.
 - **A one-shot rule switches itself off** by setting its own IF type to 0, `never`; with bit 7 set the rule stays armed.
 - **A seconds-elapsed rule counts its `+1`–`+2` down** by the ticks elapsed and fires when it goes negative; a `wait` copies its ticks to its own `+5`–`+6` and counts them down, then runs the slots after it.
+- **A `play` action feeds the film's sound cue**: the id at `+3` and the byte at `+5` are the cue's id and flag byte; bit 1 of `+6` (pilot only) plays it and records nothing, and bit 0 (tape only) records it and does not play it in flight ([`sound-triggers.md`](../audio/sound-triggers.md)).
 - **`change` writes one word of the target's actor**, the word at `+3`, except that WE, altitude and SN write `+3`–`+6`; the actor offset per property is the prop record's own field for that property, so speed and distance are one field.
   Visibility, collideability and auto zoom combine the value as bits: the bits in the high byte are cleared, then those in the low byte set, so the retail values `0x0202` and `0x0200` show and hide a prop, and `0x0808` and `0x0800` switch its collision on and off.
   A watch obj change also turns the prop's watch switch on, or off when bit 1 of the value's high byte is set, as it is for −1.

@@ -228,12 +228,17 @@ fn read_sources(path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(sources)
 }
 
-/// The `column` cell of every row of the CSV at `path` (plain fields, no quoting).
+/// The `column` cell of every row of the CSV at `path` (plain fields, no quoting); a row
+/// without one is an error, numbered as its line if no line above it is blank.
 fn csv_column(path: &Path, column: &str) -> Result<Vec<String>, String> {
-    Ok(csv_rows(path)?
+    csv_rows(path)?
         .into_iter()
-        .filter_map(|mut row| row.remove(column))
-        .collect())
+        .enumerate()
+        .map(|(n, mut row)| {
+            row.remove(column)
+                .ok_or_else(|| format!("{}: row {} has no {column} column", path.display(), n + 2))
+        })
+        .collect()
 }
 
 /// Every row of the CSV at `path` as a header-keyed map (plain fields, no quoting).
@@ -727,6 +732,18 @@ mod tests {
                 ("Coll/Vault/LONE.FLM", None),
                 ("Coll/Vault/Real.flm", Some("Coll/Vault/REAL.ALL")),
             ]
+        );
+    }
+
+    #[test]
+    fn a_row_cut_off_before_the_column_is_an_error() {
+        let path = std::env::temp_dir().join(format!("csv-column-{}.csv", std::process::id()));
+        fs::write(&path, "res,id\nGAME,0x0101\nGAME\n").unwrap();
+        let cells = csv_column(&path, "id");
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            cells,
+            Err(format!("{}: row 3 has no id column", path.display()))
         );
     }
 

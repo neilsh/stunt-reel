@@ -83,6 +83,7 @@ flowchart TD
 | [`audio/music-tracks.md`](audio/music-tracks.md) | The 29 songs: chunk id, length, tempo, bars, key, corpus use |
 | [`audio/sound-effects.md`](audio/sound-effects.md) | The 212 effect items: chunk id, name, length, category, corpus cues, shared recordings, chunks no item matches |
 | [`audio/sound-dialogue.md`](audio/sound-dialogue.md) | The 110 spoken lines of `DIALOG.RES`: id, text, length, how they group |
+| [`audio/sound-triggers.md`](audio/sound-triggers.md) | Which game events and editor commands write a film's sound cue, with which sound and flags |
 | [`audio/music-analysis.md`](audio/music-analysis.md) | Each song's chords, form, instruments and a reading of its mood |
 
 Runtime memory offsets are in [`research/playone-exe/memory-map.md`](../playone-exe/memory-map.md); how the player plays sound is [`../playone-exe/sound.md`](../playone-exe/sound.md).

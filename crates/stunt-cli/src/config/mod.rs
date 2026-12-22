@@ -927,9 +927,10 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
+         M       Sound on / off (off at start)\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
          W / S   Free-Cam: Move Forward / Backward\n  \
          A / D   Free-Cam: Strafe Left / Right\n  \
@@ -940,6 +941,7 @@ fn after_help() -> String {
         indent(&crate::cad_export::usage()),
         indent(&shape_views::usage()),
         indent(&crate::shape_boxes::usage()),
+        indent(&crate::palette_nearest::usage()),
         indent(&shape_catalog::usage()),
         indent(&map_contacts::usage()),
         indent(&sod_census::usage()),

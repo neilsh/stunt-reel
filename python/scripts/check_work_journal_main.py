@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 
 from stunt_reel.added_lines import AddedLine, added_lines
 from stunt_reel.changed_paths import ChangedPathsError, default_base
+from stunt_reel.git_env import git_stdout
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -78,21 +79,6 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _git(repo: Path, *args: str) -> str:
-    """``git *args``' stdout in *repo*; raises CalledProcessError or OSError."""
-    done = subprocess.run(  # noqa: S603 - fixed git arguments
-        ["git", *args],  # noqa: S607 - git from PATH, as every task
-        cwd=repo,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=True,
-    )
-    return done.stdout
-
-
 def holds(repo: Path, sha: str, base: str) -> bool:
     """Whether *sha* is a commit *base* holds: an ancestor of it, or *base* itself.
 
@@ -128,7 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--base", help="the ref counted from (default: origin/main, else main)")
     args = parser.parse_args(argv)
     try:
-        repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+        repo = Path(git_stdout(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         base = args.base or default_base(repo)
         violations = branch_violations(repo, base)
     except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
