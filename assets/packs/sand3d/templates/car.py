@@ -1,6 +1,7 @@
 """Road vehicles on four or six wheels: cars, vans, pickups, limousines, jeeps, trucks, racers.
 
-The sand3d pack's car family (rows/car.toml; docs/howto/write-a-sand3d-family-template.md).
+The sand3d pack's car family, kept without rows as the worked example
+(docs/howto/write-a-sand3d-family-template.md).
 Every part fills a box cut from the prop's box, so the model is exactly W x L x H mm. The
 styles draw the front at +Y; the head turns the whole a half turn, so the model's front is -Y,
 where the game's vehicles face (they face +z, and a bake turns sand3d's +Y to glTF -z). A style is a table of side-view outlines in box fractions, so a new style is a
