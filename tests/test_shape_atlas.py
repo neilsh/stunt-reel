@@ -523,14 +523,23 @@ def test_no_frame_that_shows_the_shape_says_why(
     atlas.stuntreel.hidden = {"A.FLM", "B.FLM"}
     assert atlas.run(ids="0x1100") == 0
     page = atlas.page("1100")
-    assert "no film frame shows it: A.FLM tick 50: ours hides it" in page
+    assert "none of the 2 film frame(s) checked shows it: A.FLM tick 50: ours hides it" in page
     assert "B.FLM tick 90: ours hides it" in page
     assert "frames/1100" not in page
     assert "lanes/1100-current.png" in page, "the views stay"
-    assert "0x1100: no film frame shows it" in capsys.readouterr().out
+    assert "0x1100: none of the 2 film frame(s) checked shows it" in capsys.readouterr().out
     atlas.stuntreel.probes.clear()
     assert atlas.run(ids="0x1100") == 0
     assert atlas.stuntreel.probes == [], "verdicts are cached"
+
+
+def test_a_missing_film_ranked_below_the_frames_wanted_is_still_reported(atlas: Atlas) -> None:
+    atlas.stuntreel.hidden = {"A.FLM"}
+    (atlas.tmp / "films" / "B.FLM").unlink()
+    assert atlas.run("--films", "1", ids="0x1100") == 0
+    page = atlas.page("1100")
+    assert "none of the 1 film frame(s) checked shows it: A.FLM" in page
+    assert "1 film(s) are not on this machine" in page
 
 
 def test_a_page_is_matched_to_the_catalogued_shape_by_box_and_pixels() -> None:

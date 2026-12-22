@@ -10,9 +10,10 @@ Writes ``index.html``, and per id ``<ID>.html`` and the card ``<ID>.png``, under
 (default ``<data root>/catalog/atlas/``). The output holds renders of game shapes and, from a
 local catalogue, their game names: never commit or publish it (``NOTICE.md``).
 
-A film frame is kept only when it shows the shape: not mid-fade, drawn by the game side where
-the catalogue says, and not hidden on ours. The next film is tried instead, and the page says
-why each was passed over. Each candidate is checked on a Mode 13h render of its two sides.
+A film frame is kept only when it shows the shape: not mid-fade, drawn by the game side, and
+not hidden on ours. A prop is found by its id; an actor, whose id a render does not record, by
+the catalogued box and pixel count. The next film is tried instead, and the page says why each
+was passed over. Each candidate is checked on a Mode 13h render of its two sides.
 
 A lane or frame is redrawn when its ``shape-views --hash-only`` hashes differ from the last run's
 under ``--out``; ``--redraw`` draws everything, for changes the hashes do not cover.
@@ -697,7 +698,8 @@ def choose_frames(
     """The first *count* of each shape's ranked frames that show it.
 
     Also each shape's passed-over frames with their reason, and its count of frames that failed
-    to render. A verdict is cached under the shape's own lane keys.
+    to render; ``passed``, ``failed`` and the chosen are the frames walked, a prefix of
+    *candidates*. A verdict is cached under the shape's own lane keys.
     """
     probe_side = functools.partial(side, look=(), page=PROBE_PAGE)
     chosen: dict[int, list[tuple[str, Any]]] = {shape: [] for shape in candidates}
@@ -1288,6 +1290,12 @@ def main(argv: list[str] | None = None) -> int:
                 chosen, passed, unprobed = choose_frames(
                     candidates, lane_keys, cache, work, side, count
                 )
+                for shape, kept in chosen.items():
+                    # A missing film counts when it ranks above a frame walked, or above the
+                    # next one when the shape is still short.
+                    walked = len(kept) + len(passed[shape]) + unprobed[shape]
+                    walked += len(kept) < count
+                    absent[shape] = top_frames(sightings.get(shape, Sighting()), walked)[1]
             frames_drawn, current, failed = draw_frames(chosen, lane_keys, cache, work, side)
             failed += unprobed
     except (AtlasError, parity_pipeline.CommandError) as err:
@@ -1328,7 +1336,8 @@ def main(argv: list[str] | None = None) -> int:
         ]
         remarks = [frame_note] if chosen[shape] and frame_note else []
         if absent[shape]:
-            remarks.append(f"{absent[shape]} better film(s) are not on this machine")
+            better = "better " if chosen[shape] else ""
+            remarks.append(f"{absent[shape]} {better}film(s) are not on this machine")
         if failed[shape]:
             remarks.append(f"{failed[shape]} film frame(s) failed to render")
         if passed.get(shape):
@@ -1336,8 +1345,9 @@ def main(argv: list[str] | None = None) -> int:
             if chosen[shape]:
                 remarks.append(f"passed over: {why}")
             else:
-                remarks.append(f"no film frame shows it: {why}")
-                print(f"shape-atlas: 0x{shape:04X}: no film frame shows it: {why}")
+                line = f"none of the {len(passed[shape])} film frame(s) checked shows it: {why}"
+                remarks.append(line)
+                print(f"shape-atlas: 0x{shape:04X}: {line}")
         if catalogued and not sighting.films:
             remarks.append("not on screen in catalogued films")
         page = Page(
