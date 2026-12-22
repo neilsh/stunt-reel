@@ -294,7 +294,9 @@ def render_films(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``open-compare`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = _scene_compare().split_argv(argv)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--group", help="G[,G]: group file stems under data/open/props")
     which.add_argument("--ids", help="0x..[,0x..]: shape ids")

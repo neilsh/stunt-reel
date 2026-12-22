@@ -55,7 +55,8 @@ def _variant(text: str) -> ab_timing.Variant:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "With --suite, the three standard spans are counted instead, on --baseline and --new: "
             "see --suite --help."

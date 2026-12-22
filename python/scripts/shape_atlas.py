@@ -971,7 +971,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         except ValueError as err:
             raise argparse.ArgumentTypeError(f"ids are hex like 0x7F08: {err}") from err
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--ids", type=ids, help="0x..[,0x..]: shape ids")
     which.add_argument("--group", type=names, help="G[,G]: group file stems under data/open/props")

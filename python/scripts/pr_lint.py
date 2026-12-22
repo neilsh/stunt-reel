@@ -450,7 +450,9 @@ def _title(explicit: str | None) -> str | None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each failure of the branch and the body file on the command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("body", type=Path, help="the pull request body file")
     parser.add_argument(
         "base",

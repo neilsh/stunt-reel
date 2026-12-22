@@ -34,7 +34,9 @@ def dispatch(
     argparse exits 2 on a missing or unknown subcommand.
     """
     args = list(sys.argv[1:] if argv is None else argv)
-    parser = argparse.ArgumentParser(prog=prog, description=description)
+    parser = argparse.ArgumentParser(
+        prog=prog, description=description, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("command", choices=scripts)
     script = folder / f"{scripts[parser.parse_args(args[:1]).command]}.py"
     return run_script(script, args[1:])

@@ -258,7 +258,9 @@ def run_typeset(stage: Path, names: list[str], timeout: float) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the flip sweep; write ``report.json``, ``report.txt`` and ``report.csv`` under ``--out``."""
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--set", type=Path, default=corpus_root() / "siarchive/Misc/Sets/BOMBING.SET")
     ap.add_argument("--typeset", type=Path, default=data_root() / "builds/patch3/TYPESET.EXE")
     ap.add_argument("--slots", default=DEFAULT_SLOTS, help="0-based prop slots to flip")

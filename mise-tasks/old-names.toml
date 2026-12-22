@@ -1,89 +1,101 @@
 # Old names of tasks that became subcommands; each runs the new one.
 
 [label-sync]
-description = "[work] Old name of `labels -- sync`"
+description = "Old name of `labels -- sync`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/label_tool.py sync"
 
 [label-audit]
-description = "[work] Old name of `labels -- audit`"
+description = "Old name of `labels -- audit`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/label_tool.py audit"
 
 [capture-swap]
-description = "[capture] Old name of `capture:pin -- swap`"
+description = "Old name of `capture:pin -- swap`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/capture_pin.py swap"
 
 [capture-digest]
-description = "[capture] Old name of `capture:pin -- digest`"
+description = "Old name of `capture:pin -- digest`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/capture_pin.py digest"
 
 [make-all]
-description = "[capture] Old name of `film:archive -- make`"
+description = "Old name of `film:archive -- make`"
+tags = ["old-names"]
+extends = "rust-build"
 hide = true
-depends = ["ensure"]
 run = "uv run python python/scripts/film_archive.py make"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [icount-suite]
-depends = ["ensure"]
-description = "[perf] Old name of `icount -- --suite`"
+description = "Old name of `icount -- --suite`"
+tags = ["old-names"]
+extends = "rust-build"
 hide = true
 run = "uv run python python/scripts/icount.py --suite"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [gvpoly-stream]
-description = "[re] Old name of `exe:scene -- polygons`"
+description = "Old name of `exe:scene -- polygons`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/exe_scene.py polygons"
 
 [scene-ground]
-description = "[re] Old name of `exe:scene -- ground`"
+description = "Old name of `exe:scene -- ground`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/exe_scene.py ground"
 
 [island-shapes]
-description = "[re] Old name of `shape:tables -- island`"
+description = "Old name of `shape:tables -- island`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/shape_tables.py island"
 
 [films-create]
-description = "[re] Old name of `shape:tables -- created`"
+description = "Old name of `shape:tables -- created`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/shape_tables.py created"
 
 [far-shapes]
-description = "[re] Old name of `shape:tables -- far`"
+description = "Old name of `shape:tables -- far`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/shape_tables.py far"
 
 [scene-patches]
-description = "[re] Old name of `exe:scene -- patches`"
+description = "Old name of `exe:scene -- patches`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/exe_scene.py patches"
 
 [scene-walk]
-description = "[re] Old name of `exe:scene -- walk`"
+description = "Old name of `exe:scene -- walk`"
+tags = ["old-names"]
+extends = "rust-build"
 hide = true
-depends = ["ensure"]
 run = "uv run python python/scripts/exe_scene.py walk"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [superset-all]
-description = "[capture] Old name of `film:archive -- superset`"
+description = "Old name of `film:archive -- superset`"
+tags = ["old-names"]
+extends = "rust-build"
 hide = true
-depends = ["ensure"]
 run = "uv run python python/scripts/film_archive.py superset"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [pad-all]
-description = "[capture] Old name of `film:archive -- pad`"
+description = "Old name of `film:archive -- pad`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/film_archive.py pad"
 
 [stub-sound-samples]
-description = "[capture] Old name of `film:archive -- stub-sounds`"
+description = "Old name of `film:archive -- stub-sounds`"
+tags = ["old-names"]
 hide = true
 run = "uv run python python/scripts/film_archive.py stub-sounds"

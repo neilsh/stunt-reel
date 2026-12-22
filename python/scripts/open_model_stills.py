@@ -11,6 +11,8 @@ Each still is two headless ``stuntreel`` renders of one film tick on the kit's i
 each. The four reference films come from ``references.toml``; ``INTRUD2`` comes from the
 ``corpus-community-films-all`` archive. ``--out`` writes elsewhere; only each still's own
 sheet and panel folder are replaced.
+
+The stills are LOCATION 2000, CTRY 1000, INTRO 1009, TRAINTNL 584 and INTRUD2 9700.
 """
 
 from __future__ import annotations
@@ -141,7 +143,9 @@ def render_still(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``open-model-stills`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = _scene_compare().split_argv(argv)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     cli_args.add_renamed(
         parser, "--out", old="--out-dir", dest="out_dir", type=Path, help="the sheets' directory"
     )

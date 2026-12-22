@@ -71,7 +71,9 @@ def summary(csv_path: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--vault-only", action="store_true", help="score only VAULT's films")
     parser.add_argument("--limit", type=int, help="keep the first N films after the filter")
     parser.add_argument("--out", type=Path, help=f"output directory (default <data root>/{OUT})")

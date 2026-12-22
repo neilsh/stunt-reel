@@ -22,9 +22,7 @@ SUBCOMMANDS = {"audit": "label_audit", "sync": "label_sync"}
 
 def main(argv: list[str] | None = None) -> int:
     """Run the subcommand *argv* starts with; returns its exit code."""
-    return dispatch(
-        "label_tool.py", __doc__.splitlines()[0], Path(__file__).parent, SUBCOMMANDS, argv
-    )
+    return dispatch("label_tool.py", __doc__, Path(__file__).parent, SUBCOMMANDS, argv)
 
 
 if __name__ == "__main__":

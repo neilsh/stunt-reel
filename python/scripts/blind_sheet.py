@@ -263,7 +263,9 @@ def join(key: list[dict[str, str]], grades: list[dict[str, str]], *, all_rows: b
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """The parsed ``draw`` or ``join`` command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     draw = commands.add_parser("draw", help="draw blind sheets and their key")

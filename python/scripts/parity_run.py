@@ -198,7 +198,9 @@ def unrecorded_reason(
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     add_parity_options(parser)
     parser.add_argument("--no-render", action="store_true", help="score the existing _current dirs")
     parser.add_argument(
