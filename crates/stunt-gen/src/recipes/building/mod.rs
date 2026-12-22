@@ -157,6 +157,12 @@ pub enum Kind {
     GasStation,
     /// An asphalt yard with three gabled works sheds (#2819).
     WorksYard,
+    /// A low-rise industrial block packed with unlike buildings, a tank and a stack (#2819).
+    IndustrialBlock,
+    /// A long hall with a ramp from the ground to its roof (#2819).
+    RampHall,
+    /// A low building and a control tower on an asphalt apron (#2819).
+    TowerYard,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -215,8 +221,8 @@ pub enum Feature {
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
     NarrowTop,
-    /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front;
-    /// other kinds draw it as before.
+    /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front; a
+    /// shopfront is an open news-stand; other kinds draw it as before.
     OpenFront,
 }
 
@@ -416,6 +422,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
+        // `open_front` makes a shopfront a news-stand (#2819).
+        Kind::Shopfront if p.features.contains(&Feature::OpenFront) => lots::newsstand(f),
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
         Kind::Cafe => facade::cafe(f, site, &mut r),
         Kind::Castle => facade::castle(f, site, &mut r),
@@ -434,6 +442,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Pharmacy => lots::pharmacy(f),
         Kind::GasStation => lots::gas_station(f),
         Kind::WorksYard => lots::works_yard(f),
+        Kind::IndustrialBlock => lots::industrial_block(f),
+        Kind::RampHall => lots::ramp_hall(f),
+        Kind::TowerYard => lots::tower_yard(f),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -1601,7 +1612,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 46] = [
+    const KINDS: [Kind; 49] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1648,15 +1659,21 @@ mod tests {
         Kind::Pharmacy,
         Kind::GasStation,
         Kind::WorksYard,
+        Kind::IndustrialBlock,
+        Kind::RampHall,
+        Kind::TowerYard,
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 5] = [
+    const FIXED_KINDS: [Kind; 8] = [
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
         Kind::GasStation,
         Kind::WorksYard,
+        Kind::IndustrialBlock,
+        Kind::RampHall,
+        Kind::TowerYard,
     ];
 
     const STYLES: [Option<Style>; 8] = [

@@ -35,10 +35,10 @@ seed = 168
 params = { kind = "barn", front = "w" }
 
 [[recipe]]
-id = 0x02C7                    # compound (kind-based, #2565)
+id = 0x02C7                    # far version of 0x02D6 (#2819)
 recipe = "building"
-seed = 711
-params = { kind = "compound" }
+seed = 726
+params = { kind = "industrial_block", front = "s" }
 
 [[recipe]]
 id = 0x02CE                    # far twin of 0x02CF with a dark tower (#2522)
@@ -57,6 +57,12 @@ id = 0x02D4                    # tower (kind-based, #2565)
 recipe = "building"
 seed = 724
 params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x02D6                    # industrial block (#2819)
+recipe = "building"
+seed = 726
+params = { kind = "industrial_block", front = "s" }
 
 [[recipe]]
 id = 0x0357                    # house
@@ -1093,16 +1099,16 @@ seed = 1788
 params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
-id = 0x06FE                    # compound (kind-based, #2565)
+id = 0x06FE                    # hall with a roof ramp (#2819)
 recipe = "building"
 seed = 1790
-params = { kind = "compound" }
+params = { kind = "ramp_hall", front = "s" }
 
 [[recipe]]
-id = 0x06FF                    # compound (kind-based, #2565)
+id = 0x06FF                    # far version of 0x06FE (#2819)
 recipe = "building"
-seed = 1791
-params = { kind = "compound" }
+seed = 1790
+params = { kind = "ramp_hall", front = "s" }
 
 [[recipe]]
 id = 0x0725                    # dark flat canopy on posts (C2)
@@ -1307,10 +1313,10 @@ seed = 16459
 params = { kind = "store", front = "w", style = "western", features = ["roof_sign"] }
 
 [[recipe]]
-id = 0x404C                    # shopfront (kind-based, #2565)
+id = 0x404C                    # news-stand (#2819)
 recipe = "building"
 seed = 16460
-params = { kind = "shopfront", style = "western", features = ["marquee", "blade_sign"] }
+params = { kind = "shopfront", front = "n", features = ["open_front"] }
 
 [[recipe]]
 id = 0x4051                    # white church with a steeple (#2522)
@@ -1418,10 +1424,10 @@ seed = 153
 params = { kind = "barn", front = "n" }
 
 [[recipe]]
-id = 0x4085                    # station (kind-based, #2565)
+id = 0x4085                    # control tower and low building (#2819)
 recipe = "building"
 seed = 16518
-params = { kind = "station", style = "modern", features = ["tower"] }
+params = { kind = "tower_yard", front = "s" }
 
 [[recipe]]
 id = 0x4087                    # depot (kind-based, #2565)

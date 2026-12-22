@@ -1,5 +1,6 @@
 //! Authored lot designs (#2819): a pharmacy with a tall sign, a gas station's forecourt and
-//! store, and a works yard of three sheds.
+//! store, a works yard of three sheds, a packed industrial block, a hall with a roof ramp, a
+//! control tower's apron and a news-stand.
 //!
 //! Each piece is a [`Trim`] drawn in its mass's box, in shares of that box: `u` along the front,
 //! `v` back from it and `t` up. The coarse form (`fine` false) is the same layout with fewer
@@ -10,10 +11,11 @@ use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::front::awning;
 use crate::parts::roof::{Roof, roof};
+use crate::parts::sawtooth::sawtooth_roof;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::wall::{Plan, facing as face_toward, footprint, walls};
-use crate::solid::facing;
-use crate::space::{Box3, FaceFrame, Side};
+use crate::solid::{Solid, facing};
+use crate::space::{Axis, Box3, FaceFrame, Side};
 use stunt_core::contracts::WindowMode;
 
 use super::trim::{Placed, Trim};
@@ -36,6 +38,14 @@ pub enum Piece {
     NorthShed,
     /// The one-storey gabled shed.
     EastShed,
+    /// A low-rise industrial block: unlike buildings, a tank and a stack packed on one lot.
+    Industry,
+    /// A long flat-roofed hall on the `u = 1` half, a ramp climbing to its roof beside it.
+    RampHall,
+    /// An asphalt apron with a control tower at the back and a low building at the front.
+    TowerYard,
+    /// An open-fronted news-stand under a striped awning, its shelves stocked.
+    Newsstand,
 }
 
 /// Window glass on an upright wall.
@@ -79,6 +89,35 @@ pub(super) fn works_yard(f: Frame) -> BuildingParams {
     )
 }
 
+/// A low-rise industrial block.
+pub(super) fn industrial_block(f: Frame) -> BuildingParams {
+    whole(f, Piece::Industry, swatch::BRICK, swatch::GREY)
+}
+
+/// A long hall with a ramp up to its roof.
+pub(super) fn ramp_hall(f: Frame) -> BuildingParams {
+    whole(f, Piece::RampHall, swatch::DESERT, swatch::GREY)
+}
+
+/// A control tower and a low building on asphalt.
+pub(super) fn tower_yard(f: Frame) -> BuildingParams {
+    whole(f, Piece::TowerYard, swatch::WALL, swatch::GREY)
+}
+
+/// A news-stand open to its front.
+pub(super) fn newsstand(f: Frame) -> BuildingParams {
+    whole(f, Piece::Newsstand, swatch::GREEN, swatch::WALL)
+}
+
+fn whole(f: Frame, only: Piece, wall: Colour, roof: Colour) -> BuildingParams {
+    lot(
+        f,
+        wall,
+        roof,
+        vec![piece(f, only, [0.0, 0.0, 1.0, 1.0], 1.0)],
+    )
+}
+
 fn lot(f: Frame, wall: Colour, roof: Colour, masses: Vec<Mass>) -> BuildingParams {
     BuildingParams::authored(wall, f.front, masses).with_roof_colour(roof)
 }
@@ -103,6 +142,10 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
         Piece::MainShed => main_shed(&mut out, p, fine),
         Piece::NorthShed => shed(&mut out, p, fine, &NORTH),
         Piece::EastShed => shed(&mut out, p, fine, &EAST),
+        Piece::Industry => industry(&mut out, p, fine),
+        Piece::RampHall => ramped_hall(&mut out, p, fine),
+        Piece::TowerYard => apron(&mut out, p, fine),
+        Piece::Newsstand => news_stand(&mut out, p, fine),
     }
     out
 }
@@ -654,6 +697,651 @@ fn main_shed(out: &mut Model, p: &Placed, fine: bool) {
     }
 }
 
+/// The box over `u`, `v` and `t` as its low and high corners.
+fn corners(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> ([f32; 3], [f32; 3]) {
+    let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
+    (
+        [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])],
+        [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])],
+    )
+}
+
+/// What stands on one plot of the industrial block.
+#[derive(Clone, Copy, Debug)]
+enum Top {
+    /// A level roof with plant on it.
+    Flat,
+    /// A ridge along `u`, or else along `v`.
+    Gable(bool),
+    /// North-light bays.
+    Sawtooth(u8),
+    /// One slope, high at the front.
+    Mono,
+    /// A half-round vault.
+    Barrel,
+}
+
+/// One building of the block: its `[u0, v0, u1, v1]`, walls' top, roof's top, roof and colours.
+struct Plot {
+    rect: [f32; 4],
+    eave: f32,
+    ridge: f32,
+    top: Top,
+    wall: Colour,
+    roof: Colour,
+}
+
+const fn plot(
+    rect: [f32; 4],
+    [eave, ridge]: [f32; 2],
+    top: Top,
+    wall: Colour,
+    roof: Colour,
+) -> Plot {
+    Plot {
+        rect,
+        eave,
+        ridge,
+        top,
+        wall,
+        roof,
+    }
+}
+
+const PLOTS: [Plot; 11] = [
+    plot(
+        [0.02, 0.02, 0.34, 0.29],
+        [0.56, 0.56],
+        Top::Flat,
+        swatch::BRICK,
+        swatch::GREY,
+    ),
+    plot(
+        [0.38, 0.02, 0.61, 0.31],
+        [0.36, 0.6],
+        Top::Gable(false),
+        swatch::WALL,
+        swatch::ROOF_BROWN,
+    ),
+    plot(
+        [0.65, 0.02, 0.98, 0.27],
+        [0.34, 0.54],
+        Top::Sawtooth(4),
+        swatch::OCHRE,
+        swatch::NAVY_GREY,
+    ),
+    plot(
+        [0.02, 0.34, 0.31, 0.64],
+        [0.42, 0.64],
+        Top::Sawtooth(3),
+        swatch::CHROME,
+        swatch::DARK_RED,
+    ),
+    plot(
+        [0.51, 0.36, 0.72, 0.63],
+        [0.78, 0.78],
+        Top::Flat,
+        swatch::WALL,
+        swatch::ASPHALT,
+    ),
+    plot(
+        [0.76, 0.32, 0.98, 0.64],
+        [0.36, 0.56],
+        Top::Mono,
+        swatch::GREEN,
+        swatch::CHROME,
+    ),
+    plot(
+        [0.02, 0.69, 0.29, 0.98],
+        [0.28, 0.6],
+        Top::Barrel,
+        swatch::OCHRE,
+        swatch::CHROME,
+    ),
+    plot(
+        [0.33, 0.7, 0.55, 0.98],
+        [0.5, 0.5],
+        Top::Flat,
+        swatch::DIRT,
+        swatch::DARK_WOOD,
+    ),
+    plot(
+        [0.66, 0.69, 0.98, 0.82],
+        [0.34, 0.52],
+        Top::Gable(true),
+        swatch::BRICK,
+        swatch::GREY,
+    ),
+    plot(
+        [0.66, 0.85, 0.98, 0.98],
+        [0.42, 0.62],
+        Top::Gable(true),
+        swatch::WALL,
+        swatch::ROOF_WOOD,
+    ),
+    plot(
+        [0.36, 0.52, 0.47, 0.64],
+        [0.3, 0.3],
+        Top::Flat,
+        swatch::WALL,
+        swatch::RED,
+    ),
+];
+
+/// Upright cylinders in the yard: middle, `u` and `v` half-widths, and top.
+const TANKS: [([f32; 2], f32, f32); 2] = [([0.385, 0.41], 0.05, 0.6), ([0.45, 0.47], 0.04, 0.44)];
+/// The stack's middle.
+const STACK: [f32; 2] = [0.605, 0.76];
+
+fn industry(out: &mut Model, p: &Placed, fine: bool) {
+    level(out, p, [0.0, 1.0], [0.0, 1.0], 0.012, swatch::ROAD);
+    for b in &PLOTS {
+        building(out, p, fine, b);
+    }
+    let facets = if fine { 8 } else { 5 };
+    for ([u, v], half, top) in TANKS {
+        let (us, vs) = ([u - half, u + half], [v - half, v + half]);
+        let (lo, hi) = corners(p, us, vs, [0.012, top]);
+        let drum = Solid::cylinder(1.0, 1.0, facets).fit(lo, hi);
+        out.add(drum, swatch::WHITE, Look::Gouraud);
+        let (lo, hi) = corners(p, us, vs, [top, top + 0.09]);
+        let cap = Solid::cone(1.0, 0.0, 1.0, facets).fit(lo, hi);
+        out.add(cap, swatch::CHROME, Look::Gouraud);
+    }
+    let [u, v] = STACK;
+    for (t, half, colour) in [
+        ([0.012, 0.86], [0.033, 0.027], swatch::BRICK),
+        ([0.86, 1.0], [0.027, 0.027], swatch::WHITE),
+    ] {
+        let us = [u - half[0], u + half[0]];
+        let (lo, hi) = corners(p, us, [v - half[0], v + half[0]], t);
+        let shaft = Solid::cone(half[0], half[1], 1.0, facets).fit(lo, hi);
+        out.add(shaft, colour, Look::Gouraud);
+    }
+}
+
+/// One building of the block; `fine` adds its windows, door and roof plant.
+fn building(out: &mut Model, p: &Placed, fine: bool, b: &Plot) {
+    let [u0, v0, u1, v1] = b.rect;
+    let (u, v) = ([u0, u1], [v0, v1]);
+    let shell = [u, v, [0.0, b.eave]];
+    for side in [Face::Front, Face::Back, Face::Low, Face::High] {
+        let mut patches = Vec::new();
+        if fine {
+            for k in 0..3u8 {
+                let s = 0.09 + 0.3 * f32::from(k);
+                patches.push(window([s, 0.55, s + 0.22, 0.8]));
+            }
+            if matches!(side, Face::Front | Face::High) {
+                patches.push(Patch::new([0.39, 0.0, 0.61, 0.42], swatch::NAVY_GREY));
+            }
+        }
+        painted(out, p, shell, side, b.wall, &patches);
+    }
+    let over = [u, v, [b.eave, b.ridge]];
+    match b.top {
+        Top::Flat => {
+            level(out, p, u, v, b.eave, b.roof);
+            if fine {
+                let (w, l) = (u1 - u0, v1 - v0);
+                for [a, c] in [[0.15, 0.2], [0.58, 0.55]] {
+                    let us = [u0 + a * w, u0 + (a + 0.24) * w];
+                    let vs = [v0 + c * l, v0 + (c + 0.22) * l];
+                    solid_block(out, p, us, vs, [b.eave, b.eave + 0.07], swatch::CHROME);
+                }
+            }
+        }
+        Top::Gable(along_u) => gable(out, p, over, along_u, b.roof, b.wall),
+        Top::Sawtooth(bays) => sawtooth_bays(out, p, over, bays, b.roof, b.wall),
+        Top::Mono => covering(out, p, over, Roof::Shed, p.front, b.roof, b.wall),
+        Top::Barrel => covering(out, p, over, Roof::Barrel, p.front, b.roof, b.wall),
+    }
+}
+
+/// A shed or barrel roof over the box, its ridge along `x`.
+fn covering(
+    out: &mut Model,
+    p: &Placed,
+    [u, v, t]: [[f32; 2]; 3],
+    kind: Roof,
+    low: Side,
+    roof_colour: Colour,
+    wall: Colour,
+) {
+    let (lo, hi) = corners(p, u, v, t);
+    if let Ok(bounds) = Box3::try_new(lo, hi) {
+        let back = Frame { front: low }.back();
+        let built = roof(bounds, kind, Plan::Rect, true, back, roof_colour, wall, 4);
+        out.push(built.model);
+    }
+}
+
+/// North-light bays over the box, with their end triangles closed in `wall`.
+fn sawtooth_bays(
+    out: &mut Model,
+    p: &Placed,
+    [u, v, t]: [[f32; 2]; 3],
+    bays: u8,
+    roof_colour: Colour,
+    wall: Colour,
+) {
+    let (lo, hi) = corners(p, u, v, t);
+    let Ok(bounds) = Box3::try_new(lo, hi) else {
+        return;
+    };
+    out.push(sawtooth_roof(bounds, bays, Axis::X, PANE, roof_colour));
+    let pitch = (hi[2] - lo[2]) / f32::from(bays);
+    for k in 0..bays {
+        let z = lo[2] + pitch * f32::from(k);
+        for (x, way) in [(lo[0], -1.0), (hi[0], 1.0)] {
+            let ring = [[x, lo[1], z], [x, lo[1], z + pitch], [x, hi[1], z + pitch]];
+            out.add(facing(&ring, [way, 0.0, 0.0]), wall, Look::Flat);
+        }
+    }
+}
+
+/// The ramp hall's roof and parapet heights.
+const HALL_ROOF: f32 = 0.74;
+const HALL_PARAPET: f32 = 0.8;
+/// The ramp's two sides.
+const RAMP_V: [f32; 2] = [0.73, 0.96];
+
+fn ramped_hall(out: &mut Model, p: &Placed, fine: bool) {
+    level(out, p, [0.0, 0.5], [0.0, 1.0], 0.012, swatch::ASPHALT);
+    let (u, v) = ([0.5, 1.0], [0.0, 1.0]);
+    let shell = [u, v, [0.0, HALL_ROOF]];
+    for side in [Face::Front, Face::Back, Face::Low, Face::High] {
+        let long = matches!(side, Face::Low | Face::High);
+        let mut patches = vec![Patch::new([0.0, 0.9, 1.0, 1.0], swatch::GREY)];
+        let n: u8 = if long { 6 } else { 2 };
+        if fine {
+            for k in 0..n {
+                let w = 0.92 / f32::from(n);
+                let s = 0.04 + w * f32::from(k);
+                patches.push(window([s + 0.2 * w, 0.62, s + 0.8 * w, 0.82]));
+            }
+        } else {
+            patches.push(window([0.08, 0.62, 0.92, 0.82]));
+        }
+        // Roller doors beside the ramp and in the near end.
+        let doors: &[[f32; 2]] = match side {
+            Face::Low => &[[0.1, 0.22], [0.36, 0.48]],
+            Face::Front => &[[0.3, 0.7]],
+            _ => &[],
+        };
+        for &[s0, s1] in doors {
+            // The long side's `s` may run either way along `v`.
+            let span = if long {
+                low_span(p, [s0, s1])
+            } else {
+                [s0, s1]
+            };
+            patches.push(Patch::new([span[0], 0.0, span[1], 0.5], swatch::NAVY_GREY));
+        }
+        painted(out, p, shell, side, p.wall, &patches);
+    }
+    level(out, p, u, v, HALL_ROOF, p.roof);
+
+    // The parapet, open where the ramp arrives.
+    let t = [HALL_ROOF, HALL_PARAPET];
+    let coping = swatch::WHITE;
+    solid_block(out, p, [0.97, 1.0], v, t, coping);
+    solid_block(out, p, [0.5, 0.97], [0.0, 0.012], t, coping);
+    solid_block(out, p, [0.5, 0.97], [0.988, 1.0], t, coping);
+    solid_block(out, p, [0.5, 0.53], [0.012, RAMP_V[0]], t, coping);
+
+    // The roof's blocks: a plant house, a lift head and a stair head under a sloped cap.
+    solid_block(
+        out,
+        p,
+        [0.62, 0.9],
+        [0.08, 0.3],
+        [HALL_ROOF, 0.9],
+        swatch::CHROME,
+    );
+    solid_block(
+        out,
+        p,
+        [0.68, 0.93],
+        [0.44, 0.58],
+        [HALL_ROOF, 0.86],
+        swatch::BRICK,
+    );
+    solid_block(out, p, [0.72, 0.92], [0.7, 0.88], [HALL_ROOF, 0.93], p.wall);
+    covering(
+        out,
+        p,
+        [[0.72, 0.92], [0.7, 0.88], [0.93, 1.0]],
+        Roof::Shed,
+        p.front,
+        swatch::ROOF_BROWN,
+        p.wall,
+    );
+    if fine {
+        for k in 0..3u8 {
+            let v = 0.13 + 0.05 * f32::from(k);
+            solid_block(
+                out,
+                p,
+                [0.66, 0.86],
+                [v, v + 0.025],
+                [0.9, 0.93],
+                swatch::NAVY_GREY,
+            );
+        }
+    }
+    ramp_up(out, p, fine);
+}
+
+/// `s0..s1` of the hall's ramp-side wall, measured along `v`.
+fn low_span(p: &Placed, [s0, s1]: [f32; 2]) -> [f32; 2] {
+    let along = wall_face(p, [0.5, 1.0], [0.0, 1.0], [0.0, HALL_ROOF], Face::Low).map(|f| f.u);
+    let way = p.toward([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let forward = along.is_none_or(|u| u[0] * way[0] + u[2] * way[2] > 0.0);
+    if forward {
+        [s0, s1]
+    } else {
+        [1.0 - s1, 1.0 - s0]
+    }
+}
+
+/// The wedge ramp from the ground at `u = 0` to the hall's roof at `u = 0.5`, with its curbs.
+fn ramp_up(out: &mut Model, p: &Placed, fine: bool) {
+    let [v0, v1] = RAMP_V;
+    let (foot, head, curb) = (0.012, HALL_ROOF, 0.06);
+    let up = [0.0, 1.0, 0.0];
+    let slope = [
+        p.at(0.0, v0, foot),
+        p.at(0.5, v0, head),
+        p.at(0.5, v1, head),
+        p.at(0.0, v1, foot),
+    ];
+    out.add(facing(&slope, up), swatch::ROAD, Look::Flat);
+    for (edge, inner, way) in [(v0, v0 + 0.012, 0.0), (v1, v1 - 0.012, 1.0)] {
+        // The wedge's side, standing a curb above the slope.
+        for (at, toward, colour) in [
+            (edge, way, swatch::CHROME),
+            (inner, 1.0 - way, swatch::GOLD),
+        ] {
+            let base = if (at - edge).abs() < 1e-6 { 0.0 } else { foot };
+            let ring = [
+                p.at(0.0, at, base),
+                p.at(0.5, at, if base > 0.0 { head } else { 0.0 }),
+                p.at(0.5, at, head + curb),
+                p.at(0.0, at, foot + curb),
+            ];
+            let face = p.toward([0.5, 0.5, 0.0], [0.5, toward, 0.0]);
+            out.add(facing(&ring, face), colour, Look::Flat);
+        }
+        let cap = [
+            p.at(0.0, edge, foot + curb),
+            p.at(0.5, edge, head + curb),
+            p.at(0.5, inner, head + curb),
+            p.at(0.0, inner, foot + curb),
+        ];
+        out.add(facing(&cap, up), swatch::GOLD, Look::Flat);
+    }
+    if fine {
+        // A dashed line up the middle.
+        let at = |u: f32| foot + (head - foot) * u / 0.5 + 0.006;
+        let mid = f32::midpoint(v0, v1);
+        for k in 0..4u8 {
+            let u = 0.04 + 0.12 * f32::from(k);
+            let ring = [
+                p.at(u, mid - 0.006, at(u)),
+                p.at(u + 0.07, mid - 0.006, at(u + 0.07)),
+                p.at(u + 0.07, mid + 0.006, at(u + 0.07)),
+                p.at(u, mid + 0.006, at(u)),
+            ];
+            out.add(facing(&ring, up), swatch::WHITE, Look::Flat);
+        }
+    }
+}
+
+/// The control tower's middle.
+const TOWER: [f32; 2] = [0.5, 0.91];
+
+fn apron(out: &mut Model, p: &Placed, fine: bool) {
+    level(out, p, [0.0, 1.0], [0.0, 1.0], 0.008, swatch::ASPHALT);
+
+    // The low building, south-east.
+    let (u, v) = ([0.03, 0.48], [0.03, 0.56]);
+    let shell = [u, v, [0.0, 0.4]];
+    for side in [Face::Front, Face::Back, Face::Low, Face::High] {
+        let long = matches!(side, Face::Low | Face::High);
+        let mut patches = vec![Patch::new([0.0, 0.86, 1.0, 1.0], swatch::RED)];
+        if fine {
+            let n: u8 = if long { 8 } else { 3 };
+            for k in 0..n {
+                let w = 0.92 / f32::from(n);
+                let s = 0.04 + w * f32::from(k);
+                patches.push(window([s + 0.15 * w, 0.36, s + 0.85 * w, 0.68]));
+            }
+        } else {
+            patches.push(window([0.06, 0.36, 0.94, 0.68]));
+        }
+        if matches!(side, Face::Back | Face::High) {
+            patches.push(Patch::new([0.42, 0.0, 0.58, 0.3], swatch::NAVY_GREY));
+        }
+        painted(out, p, shell, side, p.wall, &patches);
+    }
+    level(out, p, u, v, 0.4, p.roof);
+    for (vs, top) in [
+        ([0.1, 0.19], 0.48),
+        ([0.27, 0.32], 0.45),
+        ([0.4, 0.5], 0.47),
+    ] {
+        solid_block(out, p, [0.14, 0.34], vs, [0.4, top], swatch::CHROME);
+    }
+
+    // The tower at the north end: a tapered shaft, a flared glass cab, a cap and a mast.
+    let facets = if fine { 8 } else { 6 };
+    let ring = |half: f32, t: [f32; 2]| {
+        let [w, _, l] = p.bounds.size();
+        let half_v = half * w / l;
+        corners(
+            p,
+            [TOWER[0] - half, TOWER[0] + half],
+            [TOWER[1] - half_v, TOWER[1] + half_v],
+            t,
+        )
+    };
+    let parts = [
+        (0.075, [1.0, 0.72], [0.008, 0.66], swatch::WALL),
+        (0.105, [0.64, 1.0], [0.66, 0.71], swatch::CHROME),
+        (0.1, [0.78, 1.0], [0.71, 0.83], swatch::GLASS),
+        (0.11, [1.0, 0.45], [0.83, 0.89], swatch::RED),
+        (0.012, [1.0, 0.5], [0.89, 1.0], swatch::WHITE),
+    ];
+    for (half, [r0, r1], t, colour) in parts {
+        let (lo, hi) = ring(half, t);
+        let part = Solid::cone(r0, r1, 1.0, facets).fit(lo, hi);
+        out.add(part, colour, Look::Gouraud);
+    }
+    if fine {
+        // Taxi lines: from the building north, then across to the tower's foot.
+        for k in 0..6u8 {
+            let v = 0.59 + 0.045 * f32::from(k);
+            level(out, p, [0.25, 0.27], [v, v + 0.028], 0.014, swatch::GOLD);
+        }
+        level(out, p, [0.25, 0.4], [0.865, 0.875], 0.014, swatch::GOLD);
+        for k in 0..9u8 {
+            let v = 0.05 + 0.095 * f32::from(k);
+            level(out, p, [0.72, 0.745], [v, v + 0.055], 0.014, swatch::WHITE);
+        }
+    }
+}
+
+/// An upright quad facing the front, `v` back from it.
+fn front_quad(out: &mut Model, p: &Placed, u: [f32; 2], v: f32, t: [f32; 2], colour: Colour) {
+    let ring = [
+        p.at(u[0], v, t[0]),
+        p.at(u[1], v, t[0]),
+        p.at(u[1], v, t[1]),
+        p.at(u[0], v, t[1]),
+    ];
+    let way = p.toward([0.5, 0.5, 0.0], [0.5, 0.0, 0.0]);
+    out.add(facing(&ring, way), colour, Look::Flat);
+}
+
+/// The goods' colours.
+const GOODS: [Colour; 9] = [
+    swatch::RED,
+    swatch::YELLOW,
+    swatch::GREEN,
+    swatch::BLUE,
+    swatch::WHITE,
+    swatch::BRICK,
+    swatch::GOLD,
+    swatch::DARK_BLUE,
+    swatch::WOOD,
+];
+/// The goods' widths and heights, each a share of its slot and of its shelf.
+const SIZES: [[f32; 2]; 7] = [
+    [0.8, 0.7],
+    [0.55, 0.95],
+    [0.9, 0.5],
+    [0.7, 0.85],
+    [0.45, 0.65],
+    [0.85, 0.9],
+    [0.6, 0.45],
+];
+
+/// A shelf's goods: `n` unlike ones over `u`, standing on `t` and at most `height` tall.
+#[derive(Clone, Copy, Debug)]
+struct Stock {
+    u: [f32; 2],
+    t: f32,
+    height: f32,
+    n: u8,
+}
+
+/// Draws `stock` at `v`; `row` shifts which goods it gets.
+fn goods(out: &mut Model, p: &Placed, v: f32, stock: Stock, row: u8) {
+    let Stock { u, t, height, n } = stock;
+    let slot = (u[1] - u[0]) / f32::from(n);
+    let first = 4 * usize::from(row);
+    let colours = GOODS.iter().cycle().skip(first * 2 + usize::from(row));
+    let sizes = SIZES.iter().cycle().skip(first * 3);
+    for ((k, &colour), &[w, h]) in (0..n).zip(colours.step_by(2)).zip(sizes.step_by(3)) {
+        let at = u[0] + slot * f32::from(k);
+        front_quad(out, p, [at, at + slot * w], v, [t, t + height * h], colour);
+    }
+}
+
+/// The news-stand's open front: where its booth begins.
+const BOOTH: f32 = 0.34;
+
+fn news_stand(out: &mut Model, p: &Placed, fine: bool) {
+    let wall = p.wall.darker(0.3);
+    let (head, top) = (0.76, 1.0);
+    solid_block(out, p, [0.0, 1.0], [0.25, 1.0], [0.0, 0.03], swatch::GREY);
+    solid_block(out, p, [0.0, 1.0], [0.9, 1.0], [0.03, head], wall);
+    for u in [[0.0, 0.04], [0.96, 1.0]] {
+        solid_block(out, p, u, [BOOTH, 0.9], [0.03, head], wall);
+    }
+    // The head board over the opening, with marks of our own, and its pale roof.
+    let board = [[0.0, 1.0], [BOOTH, 1.0], [head, top]];
+    let cap = top - 0.03;
+    let behind = [BOOTH + 0.01, 1.0];
+    solid_block(out, p, board[0], behind, [head, cap], swatch::DARK_RED);
+    solid_block(out, p, board[0], behind, [cap, top], swatch::WALL);
+    if let Some(face) = wall_face(p, board[0], board[1], board[2], Face::Front) {
+        let mut patches = Vec::new();
+        for k in 0..5u8 {
+            let s = 0.1 + 0.18 * f32::from(k);
+            let rect = [s, 0.3, s + 0.08, 0.92];
+            if fine {
+                let mark = if k % 2 == 0 {
+                    Symbol::Star
+                } else {
+                    Symbol::Cup
+                };
+                patches.extend(symbols(mark, 1, swatch::GOLD, rect, face.size()));
+            } else {
+                patches.push(Patch::new(rect, swatch::GOLD));
+            }
+        }
+        out.push(paint(&face, swatch::DARK_RED, &patches));
+        out.push(awning(
+            &face,
+            [0.0, 1.0],
+            0.16,
+            face_depth(p, BOOTH),
+            0.2,
+            &[swatch::RED, swatch::WHITE],
+            if fine { 9 } else { 5 },
+        ));
+    }
+
+    // Three stocked shelves on the back wall.
+    let n: u8 = if fine { 14 } else { 7 };
+    for (row, t) in (0u8..).zip([0.27, 0.44, 0.61]) {
+        solid_block(
+            out,
+            p,
+            [0.04, 0.96],
+            [0.8, 0.9],
+            [t - 0.025, t],
+            swatch::WOOD,
+        );
+        let stock = Stock {
+            u: [0.06, 0.95],
+            t,
+            height: 0.13,
+            n,
+        };
+        goods(out, p, 0.82, stock, row);
+    }
+    // Sloped racks of papers either side of the counter.
+    let way = p.toward([0.5, 0.5, 0.0], [0.5, 0.0, 1.0]);
+    for u in [[0.05, 0.38], [0.62, 0.95]] {
+        let rack = |u: [f32; 2], s: [f32; 2], lift: f32| {
+            let at = |s: f32| (0.12 + 0.3 * s, 0.05 + 0.19 * s + lift);
+            let ((v0, t0), (v1, t1)) = (at(s[0]), at(s[1]));
+            [
+                p.at(u[0], v0, t0),
+                p.at(u[1], v0, t0),
+                p.at(u[1], v1, t1),
+                p.at(u[0], v1, t1),
+            ]
+        };
+        out.add(
+            facing(&rack(u, [0.0, 1.0], 0.0), way),
+            swatch::DARK_WOOD,
+            Look::Flat,
+        );
+        let n: u8 = if fine { 4 } else { 2 };
+        let slot = (u[1] - u[0]) / f32::from(n);
+        for (row, s) in [[0.08, 0.46], [0.54, 0.92]].into_iter().enumerate() {
+            let colours = GOODS.iter().cycle().skip(row * 3 + 1).step_by(2);
+            for (k, &colour) in (0..n).zip(colours) {
+                let at = u[0] + slot * f32::from(k);
+                let sheet = rack([at + 0.15 * slot, at + 0.85 * slot], s, 0.006);
+                out.add(facing(&sheet, way), colour, Look::Flat);
+            }
+        }
+        solid_block(out, p, u, [0.42, 0.45], [0.03, 0.24], swatch::DARK_WOOD);
+    }
+    // The counter between them, with a stack of papers and jars.
+    solid_block(out, p, [0.4, 0.6], [0.28, 0.46], [0.03, 0.2], swatch::WOOD);
+    solid_block(
+        out,
+        p,
+        [0.42, 0.49],
+        [0.3, 0.42],
+        [0.2, 0.24],
+        swatch::WHITE,
+    );
+    let jars = Stock {
+        u: [0.5, 0.59],
+        t: 0.2,
+        height: 0.07,
+        n: 3,
+    };
+    goods(out, p, 0.36, jars, 3);
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Building, KindParams};
@@ -666,15 +1354,26 @@ mod tests {
     const GAS_STATION: &str = r#"{ kind = "gas_station", front = "w" }"#;
     const WORKS_YARD: &str = r#"{ kind = "works_yard" }"#;
 
+    const INDUSTRY: &str = r#"{ kind = "industrial_block", front = "s" }"#;
+    const RAMP_HALL: &str = r#"{ kind = "ramp_hall", front = "s" }"#;
+    const TOWER_YARD: &str = r#"{ kind = "tower_yard", front = "s" }"#;
+    const NEWSSTAND: &str = r#"{ kind = "shopfront", front = "n", features = ["open_front"] }"#;
+
     /// A row's id, params, box and `(tris, near)`.
     type Row = (&'static str, &'static str, [f32; 3], (u32, u32));
 
-    const ROWS: [Row; 5] = [
+    const ROWS: [Row; 11] = [
         ("0x0359", PHARMACY, [2.0, 3.0, 4.0], (14, 0)),
         ("0x035A", PHARMACY, [1.96, 2.19, 4.39], (74, 1)),
         ("0x03CD", GAS_STATION, [3.66, 1.46, 2.44], (90, 1)),
         ("0x06FA", WORKS_YARD, [12.0, 3.0, 12.0], (78, 1)),
         ("0x06FB", WORKS_YARD, [12.0, 3.0, 12.0], (39, 0)),
+        ("0x02C7", INDUSTRY, [36.09, 3.0, 36.09], (44, 0)),
+        ("0x02D6", INDUSTRY, [36.09, 4.0, 36.09], (158, 35)),
+        ("0x06FE", RAMP_HALL, [8.0, 3.0, 12.0], (54, 1)),
+        ("0x06FF", RAMP_HALL, [8.0, 3.0, 12.0], (36, 0)),
+        ("0x4085", TOWER_YARD, [32.22, 9.27, 54.69], (66, 0)),
+        ("0x404C", NEWSSTAND, [3.2, 1.5, 0.86], (235, 0)),
     ];
 
     /// A triangle's lowest and highest corner and its first corner's colour.
@@ -803,5 +1502,135 @@ mod tests {
                 assert!((lo..=hi + 1e-3).contains(&top), "{id} {rect:?}: {top}");
             }
         }
+    }
+
+    /// Whether `t` lies over the plan `[u0, v0, u1, v1]`.
+    fn within(t: &Tri, [u0, v0, u1, v1]: [f32; 4]) -> bool {
+        let e = 1e-3;
+        t.0[0] >= u0 - e && t.1[0] <= u1 + e && t.0[2] >= v0 - e && t.1[2] <= v1 + e
+    }
+
+    /// The level triangles of `mesh` above the ground.
+    fn roofs(mesh: &[Tri]) -> impl Iterator<Item = &Tri> {
+        mesh.iter().filter(|t| t.1[1] > 0.2)
+    }
+
+    /// A grid over the plan is mostly built on, at many heights, in many colours.
+    #[test]
+    fn the_industrial_block_is_packed_with_unlike_buildings() {
+        for id in ["0x02C7", "0x02D6"] {
+            let mesh = tris(id);
+            let cells: Vec<[f32; 2]> = (0..20)
+                .flat_map(|i| (0..20).map(move |j| [i, j]))
+                .map(|c: [u8; 2]| c.map(|k| (f32::from(k) + 0.5) / 20.0))
+                .collect();
+            let built = cells
+                .iter()
+                .filter(|c| {
+                    roofs(&mesh).any(|t| {
+                        t.0[0] <= c[0] && t.1[0] >= c[0] && t.0[2] <= c[1] && t.1[2] >= c[1]
+                    })
+                })
+                .count();
+            assert!(built > 260, "{id}: only {built} of 400 cells are built on");
+            let mut heights: Vec<u8> = Vec::new();
+            let mut colours: Vec<[u8; 3]> = Vec::new();
+            for t in roofs(&mesh) {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "0..=20"
+                )]
+                heights.push((t.1[1] * 20.0).round() as u8);
+                colours.push(t.2);
+            }
+            heights.sort_unstable();
+            heights.dedup();
+            colours.sort_unstable();
+            colours.dedup();
+            assert!(heights.len() >= 6, "{id}: {heights:?}");
+            assert!(colours.len() >= 8, "{id}: {colours:?}");
+        }
+    }
+
+    /// The hall is the `+x` half; the ramp climbs toward it on the `+z` end of the other.
+    #[test]
+    fn a_ramp_climbs_from_the_ground_to_the_halls_roof() {
+        for id in ["0x06FE", "0x06FF"] {
+            let mesh = tris(id);
+            let slope: Vec<&Tri> = mesh.iter().filter(|t| t.2 == swatch::ROAD.0).collect();
+            assert!(!slope.is_empty(), "{id}: no ramp");
+            assert!(
+                slope.iter().all(|t| within(t, [0.0, 0.7, 0.5, 1.0])),
+                "{id}"
+            );
+            let low = slope.iter().map(|t| t.0[1]).fold(1.0, f32::min);
+            let high = slope.iter().map(|t| t.1[1]).fold(0.0, f32::max);
+            assert!(
+                low < 0.05 && (high - HALL_ROOF).abs() < 0.01,
+                "{id}: {low}..{high}"
+            );
+            let foot = slope.iter().any(|t| t.0[0] < 0.01 && t.0[1] < 0.05);
+            let head = slope.iter().any(|t| t.1[0] > 0.49 && t.1[1] > 0.7);
+            assert!(foot && head, "{id}: it climbs the wrong way");
+            let stray = mesh
+                .iter()
+                .find(|t| t.1[1] > 0.05 && t.0[0] < 0.49 && t.0[2] < 0.7);
+            assert!(stray.is_none(), "{id}: {stray:?} stands beside the ramp");
+            assert!(
+                mesh.iter().any(|t| t.1[1] > 0.99 && t.0[0] >= 0.5),
+                "{id}: no hall"
+            );
+        }
+    }
+
+    /// `+x` is west and `+z` north.
+    #[test]
+    fn the_tower_stands_north_of_a_low_south_east_building_on_asphalt() {
+        let mesh = tris("0x4085");
+        let (tower, low): (Vec<&Tri>, Vec<&Tri>) = mesh
+            .iter()
+            .filter(|t| t.1[1] > 0.05)
+            .partition(|t| t.0[2] > 0.8);
+        assert!(tower.iter().any(|t| t.1[1] > 0.99), "no tower");
+        assert!(!low.is_empty(), "no building");
+        let stray = low
+            .iter()
+            .find(|t| !within(t, [0.0, 0.0, 0.5, 0.6]) || t.1[1] > 0.55);
+        assert!(stray.is_none(), "{stray:?}");
+        let asphalt: f32 = mesh
+            .iter()
+            .filter(|t| t.1[1] < 0.02 && t.2 == swatch::ASPHALT.0)
+            .map(|t| (t.1[0] - t.0[0]) * (t.1[2] - t.0[2]) / 2.0)
+            .sum();
+        assert!((asphalt - 1.0).abs() < 0.01, "{asphalt}");
+    }
+
+    /// The front is `+z`.
+    #[test]
+    fn the_news_stand_opens_to_a_striped_awning_over_stocked_shelves() {
+        let mesh = tris("0x404C");
+        for ink in [swatch::RED, swatch::WHITE] {
+            assert!(
+                mesh.iter()
+                    .any(|t| t.2 == ink.0 && t.1[2] > 0.99 && t.0[1] > 0.5),
+                "no awning stripe reaches the front"
+            );
+        }
+        let shut = mesh
+            .iter()
+            // Wide faces only: the booth's side walls are thin.
+            .find(|t| {
+                t.0[2] > 0.5 && t.1[0] - t.0[0] > 0.2 && t.0[1] < 0.2 && t.1[1] > 0.6
+            });
+        assert!(shut.is_none(), "{shut:?} closes the front");
+        let mut colours: Vec<[u8; 3]> = mesh
+            .iter()
+            .filter(|t| t.0[2] > 0.13 && t.1[2] < 0.25 && t.0[1] > 0.2 && t.1[1] < 0.76)
+            .map(|t| t.2)
+            .collect();
+        colours.sort_unstable();
+        colours.dedup();
+        assert!(colours.len() >= 8, "{colours:?}");
     }
 }
