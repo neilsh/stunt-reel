@@ -101,7 +101,7 @@ The preset names used here are ScummVM's ([`Mt32PresetTimbreMaps`](https://githu
   The programs the driver gives channels 1-8 before a song sends one ([`music-driver.md`](music-driver.md)) are the eight that ScummVM gives as the MT-32's power-on instruments ([`MT32_DEFAULT_INSTRUMENTS`](https://github.com/scummvm/scummvm/blob/aa0b8442f5ff7f91248a131ebfe3eee933bdc637/audio/mt32gm.cpp)).
 - **`.XMM`.**
   This rests on the device: the copy is the MT-32's, and the player installs no timbres for that card.
-  Nine film copies that play an `.XMA` song's notes under other program numbers put program 68 at median key 42, a bass's register again; they were not matched against the `.XMM` files, which were not at hand.
+  Of nine film copies that play an `.XMA` song's notes under other program numbers, one plays program 68, in one part of 96 notes at median key 42, a bass's register again; they were not matched against the `.XMM` files, which were not at hand.
 
 A General MIDI instrument set therefore needs each number translated by its MT-32 name.
 No rendering has been compared by ear.

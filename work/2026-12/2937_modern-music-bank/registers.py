@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import statistics
+import sys
 from pathlib import Path
 
 import cut_bank as cb
@@ -66,7 +67,7 @@ def main() -> None:
                 f"{source},{program},{len(played)},{sum(map(len, played))},"
                 f"{min(medians):g},{max(medians):g}"
             )
-    print(f"# {len(other)} film copies under other programs")
+    print(f"# {len(other)} film copies under other programs", file=sys.stderr)
 
 
 if __name__ == "__main__":

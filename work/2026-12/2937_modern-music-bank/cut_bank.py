@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import struct
+import sys
 from pathlib import Path
 
 from stunt_reel.all_archive import archive_chunks
@@ -141,7 +142,7 @@ def game_songs(game: Path, films: Path | None) -> list[bytes]:
             try:
                 chunks = archive_chunks(path.read_bytes())
             except RuntimeError as error:
-                print(f"skipped {path}: {error}")
+                print(f"skipped {path}: {error}", file=sys.stderr)
                 continue
             songs.extend(
                 data for cid, data in chunks if cid >> 8 in (0xC0, 0xC1) and data[:1] == b"\x03"

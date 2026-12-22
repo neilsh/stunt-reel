@@ -12,7 +12,7 @@
 - **Result:** [`envelopes.csv`](envelopes.csv).
   The two readings, classed by instrument name, differ in whether a held note keeps sounding at 40 programs; synths and effects the names do not settle are left out.
   The timbres agree with the MT-32 at 32 and with General MIDI at 8: 62 and 64 and 66-71, which the MT-32 names an electric guitar and basses, hold.
-  [`registers.csv`](registers.csv): programs 64-68 play in the bass in `.XMA` (median key per part 33 to 48), and 68 at 42 in the film copies.
+  [`registers.csv`](registers.csv): programs 64-68 play in the bass in `.XMA` (median key per part 33 to 48), and 68 at 42 in the one film copy that plays it (one part, 96 notes).
   The programs the driver gives channels 1-8, 68, 48, 95, 78, 41, 3, 110 and 122, are ScummVM's eight power-on instruments: Slap Bass 1, Str Sect 1, Brs Sect 1, Sax 1, Ice Rain, Elec Piano 1, Bottle Blow, Orche Hit.
   The `.XMM` files were not on this machine.
 - **Verdict:** adopted: the numbers are read in MT-32 order, on the count of envelopes, the registers and the driver's defaults together, and `cut_bank.py` picks a General MIDI instrument for each by the MT-32 name.
