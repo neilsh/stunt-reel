@@ -1,0 +1,4 @@
+[[recipe]]
+id = 0x3F4D                    # wooden water trough (#2362)
+recipe = "trough"
+params = { kind = "water_trough" }

@@ -1,0 +1,4 @@
+[[recipe]]
+id = 0x408F                    # smock windmill, sails and door on +z (#2362)
+recipe = "windmill"
+params = { kind = "smock" }
