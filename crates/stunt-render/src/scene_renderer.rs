@@ -159,6 +159,19 @@ struct WalkStep {
     actors: Vec<PreparedDraw>,
 }
 
+/// A sprite the scenery walk places.
+#[derive(Debug)]
+struct PlacedSprite<'a> {
+    /// The placement records the walk draws after the sprite.
+    after: &'a [u32],
+    /// Its slot's view depth, as `PLAYONE`'s entry sort compares actors.
+    depth: f32,
+    /// Its centre's distance from the eye.
+    distance: f32,
+    /// Its draw.
+    draw: PreparedDraw,
+}
+
 /// Where the world mesh holds each placement, for drawing some apart from the rest.
 #[derive(Debug, Default)]
 struct WorldPlacements {
@@ -925,7 +938,7 @@ impl SceneRenderer {
             .as_mut()
             .map(|particles| particles.prepare(device, queue, frame, &palette, eye));
         // With the particles' lights, a cel they replace gives none of its own.
-        let lit: Vec<SpriteDraw> = frame
+        let mut lit = frame
             .sprites
             .iter()
             .filter(|sprite| {
@@ -934,12 +947,11 @@ impl SceneRenderer {
                     .as_ref()
                     .is_some_and(|p| p.hides(frame, sprite))
             })
-            .cloned()
-            .collect();
-        let cel_lights = if self.cels.is_empty() || lit.is_empty() {
+            .peekable();
+        let cel_lights = if self.cels.is_empty() || lit.peek().is_none() {
             SpriteLights::default()
         } else {
-            sprite_lights(&lit, &self.cels, &palette, eye)
+            sprite_lights(lit, &self.cels, &palette, eye)
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
@@ -1060,7 +1072,7 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
-        for ((actor_index, actor), slot) in (0usize..).zip(&frame.actors).zip(0usize..) {
+        for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
             let blur = spin > 0.0
                 && !actor.shadow_only
@@ -1143,7 +1155,7 @@ impl SceneRenderer {
             {
                 continue;
             }
-            let layer = stunt_core::frame::actor_layer(actor_index);
+            let layer = stunt_core::frame::actor_layer(slot);
             // The shadow lies on the terrain, so all of it is a decal [I5]. PLAYONE's entry
             // sort (`0x1B88`) paints every shadow before every actor; here the depth test
             // keeps the actor in front of its shadow where the two overlap
@@ -1274,7 +1286,12 @@ impl SceneRenderer {
             match (&sprite.after, actor_depths.get(sprite.actor)) {
                 (Some(after), Some(&depth)) => {
                     let distance = (Vec3::from_array(sprite.centre) - eye).length();
-                    placed.push((after.as_slice(), depth, distance, draw));
+                    placed.push(PlacedSprite {
+                        after: after.as_slice(),
+                        depth,
+                        distance,
+                        draw,
+                    });
                 }
                 _ => self.prepared.push(draw),
             }
@@ -1365,17 +1382,22 @@ impl SceneRenderer {
     /// no world draw or its slices cannot be cut, the sprites are drawn as unplaced ones.
     fn place_sprites(
         &mut self,
-        mut placed: Vec<(&[u32], f32, f32, PreparedDraw)>,
+        mut placed: Vec<PlacedSprite<'_>>,
         world: Option<(usize, TaggedSlices)>,
         actors: &[(usize, f32)],
     ) {
         if placed.is_empty() {
             return;
         }
-        placed.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(b.2.total_cmp(&a.2)));
+        placed.sort_by(|a, b| {
+            b.after
+                .len()
+                .cmp(&a.after.len())
+                .then(b.distance.total_cmp(&a.distance))
+        });
         let mut rank = vec![0usize; self.placements.spans.len()];
-        for (after, _, _, _) in &placed {
-            for &record in *after {
+        for sprite in &placed {
+            for &record in sprite.after {
                 if let Some(r) = rank.get_mut(record as usize) {
                     *r = r.saturating_add(1);
                 }
@@ -1397,19 +1419,19 @@ impl SceneRenderer {
         );
         let Some((at, base, decals, props)) = cut else {
             self.prepared
-                .extend(placed.into_iter().map(|(_, _, _, draw)| draw));
+                .extend(placed.into_iter().map(|sprite| sprite.draw));
             return;
         };
         let Some(world) = self.prepared.get_mut(at) else {
             self.prepared
-                .extend(placed.into_iter().map(|(_, _, _, draw)| draw));
+                .extend(placed.into_iter().map(|sprite| sprite.draw));
             return;
         };
         world.base = base;
         world.decals = decals;
         let target = world.target;
         // Each actor goes after the last sprite in walk order whose slot is deeper than it.
-        let depths: Vec<f32> = placed.iter().map(|&(_, depth, _, _)| depth).collect();
+        let depths: Vec<f32> = placed.iter().map(|sprite| sprite.depth).collect();
         let mut step_of: Vec<Option<usize>> = vec![None; self.prepared.len()];
         for &(index, depth) in actors {
             if let Some(slot) = step_of.get_mut(index) {
@@ -1427,11 +1449,9 @@ impl SceneRenderer {
             }
         }
         self.prepared = kept;
-        for (((_, _, _, sprite), (base, decals)), actors) in
-            placed.into_iter().zip(props).zip(moved)
-        {
+        for ((sprite, (base, decals)), actors) in placed.into_iter().zip(props).zip(moved) {
             self.steps.push(WalkStep {
-                sprites: vec![sprite],
+                sprites: vec![sprite.draw],
                 props: PreparedDraw {
                     target,
                     ground: Vec::new(),

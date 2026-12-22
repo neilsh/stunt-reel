@@ -804,8 +804,8 @@ impl CameraController {
     /// Enters free-camera mode from the authored eye and seeds yaw and pitch from its target.
     /// Sets `move_speed` in metres per second and `look_sensitivity` in radians per dragged pixel.
     pub fn use_free_cam(&mut self, move_speed: f32, look_sensitivity: f32) {
-        self.mode = CameraMode::Authored;
-        self.toggle_mode();
+        self.seed_free_cam();
+        self.mode = CameraMode::FreeCam;
         self.free_cam.move_speed = move_speed;
         self.free_cam.look_sensitivity = look_sensitivity;
     }
@@ -820,16 +820,19 @@ impl CameraController {
     pub fn toggle_mode(&mut self) {
         self.mode = match self.mode {
             CameraMode::Authored => {
-                // Initialize Free-Cam at current authored camera location
-                self.free_cam.position = Vec3::from(self.authored.eye);
-                let to_target =
-                    (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
-                self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
-                self.free_cam.yaw = to_target.x.atan2(-to_target.z);
+                self.seed_free_cam();
                 CameraMode::FreeCam
             }
             CameraMode::FreeCam => CameraMode::Authored,
         };
+    }
+
+    /// Puts the free camera at the authored eye, facing its target.
+    fn seed_free_cam(&mut self) {
+        self.free_cam.position = Vec3::from(self.authored.eye);
+        let to_target = (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
+        self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
+        self.free_cam.yaw = to_target.x.atan2(-to_target.z);
     }
 
     /// Updates the authored camera transform from a simulation tick.

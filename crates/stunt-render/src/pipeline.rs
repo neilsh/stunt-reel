@@ -5,6 +5,8 @@
 //! - `[I5]` Ordered decal pass: `GreaterEqual` under reversed depth, no depth write, hardware
 //!   depth bias toward the viewer (`constant: 2, slope_scale: 2.0, clamp: 0.0`).
 
+use std::mem::offset_of;
+
 use crate::mesh::ApexVertex;
 use stunt_core::contracts::SodVertex;
 
@@ -275,48 +277,63 @@ impl RenderPipelines {
             "SodVertex is a 44-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
+        // The offsets the shaders' vertex inputs are laid out against.
+        const _: () = assert!(
+            offset_of!(SodVertex, position) == 0
+                && offset_of!(SodVertex, normal) == 12
+                && offset_of!(SodVertex, palette_index) == 24
+                && offset_of!(SodVertex, flags) == 25
+                && offset_of!(SodVertex, scenery_class) == 26
+                && offset_of!(SodVertex, decal_tie) == 27
+                && offset_of!(SodVertex, list_rank) == 28
+                && offset_of!(SodVertex, floor_bias) == 32
+                && offset_of!(SodVertex, true_colour) == 36
+                && offset_of!(SodVertex, smooth_normal) == 40,
+            "SodVertex's fields lie where vertex_buffer_layout reads them"
+        );
 
         const ATTRIBUTES: [wgpu::VertexAttribute; 7] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
-                offset: 0,
+                offset: offset_of!(SodVertex, position) as u64,
                 shader_location: 0,
             },
             // Location 1: normal [nx, ny, nz] (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
-                offset: 12,
+                offset: offset_of!(SodVertex, normal) as u64,
                 shader_location: 1,
             },
-            // Location 2: packed attributes (palette_index, flags, scenery_class, decal_tie) (4 bytes)
+            // Location 2: packed attributes (palette_index, flags, scenery_class, decal_tie) (4 bytes);
+            // palette_index's offset, with the other three in the bytes after it
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Uint8x4,
-                offset: 24,
+                offset: offset_of!(SodVertex, palette_index) as u64,
                 shader_location: 2,
             },
             // Location 4: list_rank (4 bytes); location 3 is the apex stream's
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Uint32,
-                offset: 28,
+                offset: offset_of!(SodVertex, list_rank) as u64,
                 shader_location: 4,
             },
             // Location 6: floor_bias (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32,
-                offset: 32,
+                offset: offset_of!(SodVertex, floor_bias) as u64,
                 shader_location: 6,
             },
             // Location 8: true_colour, the modern look's sRGB corner colour (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Unorm8x4,
-                offset: 36,
+                offset: offset_of!(SodVertex, true_colour) as u64,
                 shader_location: 8,
             },
             // Location 9: smooth_normal, the modern look's corner normal (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Snorm8x4,
-                offset: 40,
+                offset: offset_of!(SodVertex, smooth_normal) as u64,
                 shader_location: 9,
             },
         ];
