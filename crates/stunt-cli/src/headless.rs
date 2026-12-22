@@ -330,7 +330,12 @@ pub(crate) fn run_headless(
     // before it, so each page lands here one submission after its frame.
     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
     let loop_started = Instant::now();
+    let mut pilot_rows = String::from(
+        "tick,frame_ns,build_ns,submit_ns,sink_ns,walk_ns,restage_ns,unbaked_ns,write_ns,baked_slices,baked_v,baked_i,baked_e,nodes,meshes,unbaked_v,unbaked_i,unbaked_e,ranked_nodes,ranked_v,ranked_i,ranked_e,mesh_bytes_seen,stream_capacity,encode_ns,finish_ns\n",
+    );
+    let _ = stunt_render::pilot::take();
     for (key, tick) in samples {
+        let pilot_started = Instant::now();
         let (bank_span, arm) = match key {
             SampleKey::Tick(tick) => (
                 u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
@@ -344,15 +349,29 @@ pub(crate) fn run_headless(
             SampleKey::Index(_) => (0, None),
         };
         let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
+        let build_ns = pilot_started.elapsed().as_nanos();
         renderer
             .submit(&frame, None)
             .map_err(|e| format!("render {key}: {e}"))?;
+        let submit_ns = pilot_started.elapsed().as_nanos() - build_ns;
         let bank = TickBank {
             span: bank_span,
             arm: arm.map(recorded_arm),
         };
         pending.push_back((key, FrameFacts::of(&frame, bank)));
+        let sink_started = Instant::now();
         write_landed_pages(&slot, &mut pending, &mut sink)?;
+        let sink_ns = sink_started.elapsed().as_nanos();
+        let p = stunt_render::pilot::take();
+        let frame_ns = pilot_started.elapsed().as_nanos();
+        pilot_rows.push_str(&format!(
+            "{key},{frame_ns},{build_ns},{submit_ns},{sink_ns},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            p.walk_ns, p.restage_ns, p.unbaked_ns, p.write_ns, p.baked_slices, p.baked_vertices,
+            p.baked_indices, p.baked_edges, p.unbaked_nodes, p.unbaked_meshes, p.unbaked_vertices,
+            p.unbaked_indices, p.unbaked_edges, p.ranked_nodes, p.ranked_vertices,
+            p.ranked_indices, p.ranked_edges, p.mesh_bytes_seen, p.stream_capacity,
+        ).trim_end());
+        pilot_rows.push_str(&format!(",{},{}\n", p.encode_ns, p.finish_ns));
     }
     renderer
         .finish()
@@ -360,6 +379,9 @@ pub(crate) fn run_headless(
     write_landed_pages(&slot, &mut pending, &mut sink)?;
     timing.looped(loop_started.elapsed());
     timing.streamed(renderer.stream_bytes());
+    if let Ok(path) = std::env::var("STUNT_PILOT_CSV") {
+        fs::write(&path, &pilot_rows).map_err(|e| format!("write {path}: {e}"))?;
+    }
     if !pending.is_empty() {
         return Err("the renderer did not hand back every submitted frame".to_string());
     }

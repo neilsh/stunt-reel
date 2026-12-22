@@ -197,6 +197,7 @@ impl OffscreenTarget {
         let readback = self.next_readback;
         self.next_readback = readback.saturating_add(1) % FRAMES_IN_FLIGHT;
 
+        let encode_started = std::time::Instant::now();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("stunt_renderer_encoder"),
         });
@@ -301,7 +302,10 @@ impl OffscreenTarget {
             );
         }
 
-        let submission = queue.submit(Some(encoder.finish()));
+        let commands = encoder.finish();
+        crate::pilot::with(|p| p.finish_ns += encode_started.elapsed().as_nanos() as u64);
+        let submission = queue.submit(Some(commands));
+        crate::pilot::with(|p| p.encode_ns += encode_started.elapsed().as_nanos() as u64);
         self.in_flight.push_back(InFlight {
             readback,
             submission,
