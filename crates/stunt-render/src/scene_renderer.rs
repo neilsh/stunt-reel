@@ -52,16 +52,17 @@ use stunt_core::contracts::{
     CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
-use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
+use stunt_core::scene::{FilmScene, GateView, RelitShapes, SceneFrame, SpriteDraw};
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
+use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldLamps, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
+use crate::lamp_light::{LampLights, lamp_lights};
 use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
 use crate::outline::Outlined;
 use crate::paint::PaintRun;
@@ -704,6 +705,11 @@ pub(crate) struct SceneRenderer {
     /// The open-model island's recolouring, which the modern look's sprite and smoke light
     /// reads the film palette through, as the palette LUT does.
     island: Option<IslandPalette>,
+    /// The world's lamps when they light their surroundings ([`ModernEffects::lamp_lights`]):
+    /// the modern look on a scene that has some.
+    lamps: Option<WorldLamps>,
+    /// How many of [`Self::lamps`] light a frame at most.
+    lamp_cap: usize,
 }
 
 impl SceneRenderer {
@@ -819,11 +825,24 @@ impl SceneRenderer {
             candidates: Vec::new(),
             paint: PaintIndices::default(),
             island: scene.island_palette().cloned(),
+            lamps: (pipelines.lamp_glow.is_some() && effects.lamp_lights > 0)
+                .then(|| scene.world())
+                .flatten()
+                .map(|w| &w.placements.lamps)
+                .filter(|lamps| !lamps.lamps.is_empty())
+                .cloned(),
+            lamp_cap: usize::from(effects.lamp_lights),
             upload_times: UploadTimes {
                 shapes: shapes_time,
                 world: world_time,
             },
         }
+    }
+
+    /// Whether the world's lamps light their surroundings ([`ModernEffects::lamp_lights`]), in
+    /// place of their ground pools.
+    pub(crate) fn lights_lamps(&self) -> bool {
+        self.lamps.is_some()
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
@@ -956,6 +975,28 @@ impl SceneRenderer {
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
+        // The world walk's gates: the film camera's eye and lens, whatever renders.
+        let lod_view = CameraTransform {
+            eye: frame.view.eye,
+            target: frame.view.target,
+            lens: frame.lens,
+            ..CameraTransform::default()
+        };
+        if let Some(lamps) = &self.lamps {
+            let lights = if frame.world {
+                lamp_lights(
+                    lamps,
+                    &GateView::new(&lod_view),
+                    &palette,
+                    eye,
+                    camera_resources.night_share(),
+                    self.lamp_cap,
+                )
+            } else {
+                LampLights::default()
+            };
+            camera_resources.upload_lamps(queue, &lights);
+        }
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
@@ -973,21 +1014,13 @@ impl SceneRenderer {
             // space by, in the shader's order: the cull sees what the draw would.
             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
-            let WorldSlices { ground, tagged } = {
-                let lod_view = CameraTransform {
-                    eye: frame.view.eye,
-                    target: frame.view.target,
-                    lens: frame.lens,
-                    ..CameraTransform::default()
-                };
-                world.collect_world_meshes(
-                    eye,
-                    Some(&lod_view),
-                    view_proj,
-                    camera_uniform.disc_depth_scale,
-                    camera_resources.look() == Look::Modern,
-                )
-            };
+            let WorldSlices { ground, tagged } = world.collect_world_meshes(
+                eye,
+                Some(&lod_view),
+                view_proj,
+                camera_uniform.disc_depth_scale,
+                camera_resources.look() == Look::Modern,
+            );
             let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
             let untag =

@@ -12,6 +12,7 @@ stuntreel --look modern --headless <film and flags> --video film.mp4
 stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
+stuntreel --look modern --sun dusk --lamp-lights <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
 stuntreel --look modern --smoke cels <film and flags>
 stuntreel --look modern --explosions cels <film and flags>
@@ -27,6 +28,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--clouds`](../modern-look.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun`](../modern-look.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
+| [`--lamp-lights[=N]`](../modern-look.md#geometry) | off | at night up to `N` (8; 1 to 16) lamps of the scenery's open models light the surfaces near them in place of the ground pools; a film drawn from game shapes is unchanged |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](../modern-look-particles.md#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
