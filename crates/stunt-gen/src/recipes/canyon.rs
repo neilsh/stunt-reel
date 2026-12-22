@@ -22,7 +22,7 @@ pub enum Kind {
     Quartered,
     /// Two long mesas with a zigzag gorge between them.
     TwinRidge,
-    /// Two buttes joined at the top by a thin rock bridge over a gap, one with a falling tail.
+    /// Two buttes, one with a falling tail, joined over a gap by a grey haunched arch.
     NaturalBridge,
 }
 
@@ -45,21 +45,10 @@ impl Recipe for Canyon {
         let Ok(bounds) = site.box3() else {
             return;
         };
-        let draw = |fine| {
-            let mut rng = site.rng("rock");
-            pieces(p.kind)
-                .iter()
-                .map(|piece| piece.model(bounds, &mut rng, fine))
-                .collect::<Vec<_>>()
-        };
+        let mut rng = site.rng("rock");
         let mut budget = site.budget();
-        let mut models = draw(true);
-        // All fine or all coarse, so a small budget never spends itself on the first mass.
-        if models.iter().map(Model::tris).sum::<u32>() > budget.0 {
-            models = draw(false);
-        }
-        for model in models {
-            m.try_add(&mut budget, model);
+        for piece in pieces(p.kind) {
+            m.try_add(&mut budget, piece.model(bounds, &mut rng));
         }
     }
 }
@@ -74,14 +63,14 @@ struct Cut(f32, [f32; 4], f32);
 enum Piece {
     /// A flat-topped rock mass through its cuts, from the lowest `q` to the highest.
     Mesa(&'static [Cut]),
-    /// A thin rock bridge along `p` from `from` to `to` at `q`, `half` of the box's `q` side
-    /// either side, its level top `top` high.
+    /// A grey haunched arch along `p` across the gap from `from` to `to` at `q`, `half` of the
+    /// box's `q` side either side: a level deck, a sloped haunch at each end and a jamb against
+    /// each wall down to the ground.
     Span {
         from: f32,
         to: f32,
         q: f32,
         half: f32,
-        top: f32,
     },
 }
 
@@ -91,49 +80,49 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
         Kind::Quartered => &[
             // The long right-hand mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.50, 0.57, 0.86, 0.93], 0.92),
+                Cut(0.00, [0.50, 0.57, 0.86, 0.93], 1.00),
                 Cut(0.18, [0.52, 0.59, 0.91, 1.00], 1.00),
-                Cut(0.36, [0.51, 0.60, 0.89, 0.97], 0.94),
-                Cut(0.52, [0.45, 0.53, 0.84, 0.92], 0.90),
-                Cut(0.69, [0.44, 0.51, 0.93, 1.00], 0.98),
+                Cut(0.36, [0.51, 0.60, 0.89, 0.97], 1.00),
+                Cut(0.52, [0.45, 0.53, 0.84, 0.92], 1.00),
+                Cut(0.69, [0.44, 0.51, 0.93, 1.00], 1.00),
                 Cut(0.85, [0.51, 0.57, 0.94, 1.00], 1.00),
-                Cut(1.00, [0.63, 0.68, 0.86, 0.91], 0.93),
+                Cut(1.00, [0.63, 0.68, 0.86, 0.91], 1.00),
             ]),
             // The back left mesa.
             Piece::Mesa(&[
-                Cut(0.53, [0.05, 0.10, 0.32, 0.39], 0.93),
-                Cut(0.69, [0.01, 0.06, 0.37, 0.43], 0.99),
-                Cut(0.85, [0.00, 0.05, 0.42, 0.48], 0.95),
-                Cut(1.00, [0.00, 0.05, 0.50, 0.57], 0.97),
+                Cut(0.53, [0.05, 0.10, 0.32, 0.39], 1.00),
+                Cut(0.69, [0.01, 0.06, 0.37, 0.43], 1.00),
+                Cut(0.85, [0.00, 0.05, 0.42, 0.48], 1.00),
+                Cut(1.00, [0.00, 0.05, 0.50, 0.57], 1.00),
             ]),
             // The front left mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.00, 0.02, 0.42, 0.47], 0.88),
-                Cut(0.17, [0.00, 0.02, 0.43, 0.49], 0.96),
-                Cut(0.33, [0.00, 0.05, 0.41, 0.48], 0.92),
-                Cut(0.50, [0.08, 0.14, 0.36, 0.43], 0.86),
+                Cut(0.00, [0.00, 0.02, 0.42, 0.47], 1.00),
+                Cut(0.17, [0.00, 0.02, 0.43, 0.49], 1.00),
+                Cut(0.33, [0.00, 0.05, 0.41, 0.48], 1.00),
+                Cut(0.50, [0.08, 0.14, 0.36, 0.43], 1.00),
             ]),
         ],
         Kind::TwinRidge => &[
             // The left mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.10, 0.15, 0.34, 0.41], 0.90),
-                Cut(0.19, [0.14, 0.20, 0.39, 0.45], 0.98),
-                Cut(0.37, [0.00, 0.06, 0.37, 0.43], 0.92),
-                Cut(0.52, [0.00, 0.05, 0.33, 0.40], 0.96),
-                Cut(0.72, [0.08, 0.13, 0.34, 0.40], 0.90),
+                Cut(0.00, [0.10, 0.15, 0.34, 0.41], 1.00),
+                Cut(0.19, [0.14, 0.20, 0.39, 0.45], 1.00),
+                Cut(0.37, [0.00, 0.06, 0.37, 0.43], 1.00),
+                Cut(0.52, [0.00, 0.05, 0.33, 0.40], 1.00),
+                Cut(0.72, [0.08, 0.13, 0.34, 0.40], 1.00),
                 Cut(0.86, [0.03, 0.09, 0.31, 0.37], 1.00),
-                Cut(1.00, [0.00, 0.06, 0.29, 0.35], 0.95),
+                Cut(1.00, [0.00, 0.06, 0.29, 0.35], 1.00),
             ]),
             // The right mesa, widest at its front shoulder.
             Piece::Mesa(&[
-                Cut(0.00, [0.45, 0.51, 0.73, 0.80], 0.91),
-                Cut(0.18, [0.47, 0.53, 0.86, 0.93], 0.99),
-                Cut(0.33, [0.46, 0.53, 0.93, 1.00], 0.94),
+                Cut(0.00, [0.45, 0.51, 0.73, 0.80], 1.00),
+                Cut(0.18, [0.47, 0.53, 0.86, 0.93], 1.00),
+                Cut(0.33, [0.46, 0.53, 0.93, 1.00], 1.00),
                 Cut(0.53, [0.43, 0.49, 0.81, 0.88], 1.00),
-                Cut(0.70, [0.45, 0.52, 0.77, 0.84], 0.90),
-                Cut(0.86, [0.44, 0.51, 0.80, 0.87], 0.97),
-                Cut(1.00, [0.43, 0.49, 0.84, 0.90], 0.93),
+                Cut(0.70, [0.45, 0.52, 0.77, 0.84], 1.00),
+                Cut(0.86, [0.44, 0.51, 0.80, 0.87], 1.00),
+                Cut(1.00, [0.43, 0.49, 0.84, 0.90], 1.00),
             ]),
         ],
         // Nothing stands under the span between the two buttes.
@@ -143,25 +132,24 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 Cut(0.00, [0.13, 0.18, 0.27, 0.33], 0.14),
                 Cut(0.18, [0.09, 0.16, 0.31, 0.39], 0.48),
                 Cut(0.36, [0.14, 0.20, 0.31, 0.40], 0.82),
-                Cut(0.48, [0.00, 0.11, 0.38, 0.47], 1.00),
-                Cut(0.64, [0.00, 0.08, 0.45, 0.49], 0.99),
-                Cut(0.81, [0.07, 0.16, 0.40, 0.51], 1.00),
-                Cut(0.99, [0.27, 0.31, 0.37, 0.43], 0.94),
+                Cut(0.48, [0.00, 0.11, 0.50, 0.50], 1.00),
+                Cut(0.64, [0.00, 0.08, 0.52, 0.52], 1.00),
+                Cut(0.81, [0.07, 0.16, 0.50, 0.50], 1.00),
+                Cut(0.99, [0.27, 0.31, 0.37, 0.43], 1.00),
             ]),
             // The smaller butte.
             Piece::Mesa(&[
-                Cut(0.40, [0.79, 0.83, 0.90, 0.95], 0.95),
-                Cut(0.53, [0.72, 0.76, 0.95, 1.00], 1.00),
-                Cut(0.68, [0.70, 0.72, 0.95, 1.00], 0.98),
-                Cut(0.82, [0.72, 0.78, 0.93, 0.99], 1.00),
-                Cut(0.93, [0.79, 0.83, 0.88, 0.93], 0.94),
+                Cut(0.40, [0.79, 0.83, 0.90, 0.95], 1.00),
+                Cut(0.53, [0.70, 0.70, 0.95, 1.00], 1.00),
+                Cut(0.68, [0.69, 0.69, 0.95, 1.00], 1.00),
+                Cut(0.82, [0.70, 0.70, 0.93, 0.99], 1.00),
+                Cut(0.93, [0.79, 0.83, 0.88, 0.93], 1.00),
             ]),
             Piece::Span {
-                from: 0.43,
-                to: 0.74,
+                from: 0.52,
+                to: 0.69,
                 q: 0.64,
                 half: 0.028,
-                top: 0.97,
             },
         ],
     }
@@ -172,128 +160,95 @@ fn point(b: Box3, p: f32, q: f32, t: f32) -> [f32; 3] {
     b.point_at([1.0 - p, t, q])
 }
 
-/// The most a fine mesa leaves between two cuts, as a share of the box's `q` side.
-const SPACING: f32 = 0.09;
 /// How far the end rims stand in from the end feet, as a share of the box's `q` side.
 const END_SLOPE: f32 = 0.045;
 /// The most the seed moves a wall point across a mesa, as a share of the box's `p` side.
 const JITTER: f32 = 0.014;
-/// The least and greatest height of the break between talus and cliff, as shares of the rim's.
-const BREAK: [f32; 2] = [0.22, 0.52];
-/// The least and greatest run the cliff above that break takes back, so the talus below it
-/// lies flatter.
-const CLIFF_RUN: [f32; 2] = [0.20, 0.42];
-/// The most the seed drops a point of a mesa's top below its rim, as a share of the rim's height.
-const ROUGH: f32 = 0.07;
-/// The plan direction of the sun the facet shades are painted for.
+/// The plan direction of the sun the two wall tones are picked for.
 const SUN: [f32; 2] = [0.6, 0.8];
 
-/// Brown to olive-brown rock from the face the sun strikes to the face turned away: a likeness
-/// ramp of island entries picked by eye, as the island palette draws `swatch::OCHRE` pink or
-/// olive.
-/// A film draws these by entry and darkens them, which turns many brown entries red (the rust
-/// ramp 129-135) or blue-grey (the slate ramp 144-159 and the darkest olives).
-const ROCK: [Colour; 3] = [
-    Colour::hex(0xbc_93_6f),
-    Colour::hex(0x98_71_4f),
-    Colour::hex(0x75_71_45),
-];
-/// The weathered tones of a mesa's top, mixed facet by facet: brown with a little olive.
-const TOP: [Colour; 2] = [ROCK[1], ROCK[2]];
+/// The rock of a wall that faces the sun and of one turned away: two island entries picked by
+/// eye, as the island palette draws `swatch::OCHRE` pink or olive.
+/// A film draws these by entry and darkens them, which turns the olives and many browns green or
+/// blue-grey; these two and [`TOP`] drew brown in the sample's film frames.
+const WALL: [Colour; 2] = [Colour::hex(0xbc_93_6f), Colour::hex(0x85_62_49)];
+/// The one dark brown of every level top.
+const TOP: Colour = Colour::hex(0x77_55_3c);
+/// The bridge's grey stone.
+const BRIDGE: Colour = Colour::hex(0x9a_94_90);
 
-/// The step down [`ROCK`] for a face looking out along the plan direction `out`: the sun stands
+/// The bridge's deck top, its underside and its haunches' feet, as shares of the box height.
+const DECK_TOP: f32 = 0.955;
+const DECK_UNDER: f32 = 0.915;
+const HAUNCH_FOOT: f32 = 0.84;
+/// How far a haunch runs along the deck, a jamb stands into the gap and a jamb is buried in its
+/// wall, as shares of the box's `p` side.
+const HAUNCH_RUN: f32 = 0.045;
+const JAMB: f32 = 0.016;
+const BURIED: f32 = 0.022;
+
+/// The [`WALL`] tone of a face looking out along the plan direction `out`: the sun stands
 /// toward `+x` and `+z`.
-fn shade(out: [f32; 2]) -> usize {
-    let toward = (out[0] * SUN[0] + out[1] * SUN[1]) / out[0].hypot(out[1]).max(f32::EPSILON);
-    match toward {
-        t if t > 0.4 => 0,
-        t if t > -0.4 => 1,
-        _ => 2,
+fn wall_tone(out: [f32; 2]) -> Colour {
+    let [lit, shaded] = WALL;
+    if out[0] * SUN[0] + out[1] * SUN[1] > 0.0 {
+        lit
+    } else {
+        shaded
     }
-}
-
-/// [`ROCK`] at `step`, the darkest past its end.
-fn rock(step: usize) -> Colour {
-    ROCK.get(step).copied().unwrap_or(ROCK[2])
-}
-
-/// One of [`TOP`], drawn by `rng`.
-fn weathered(rng: &mut Rng) -> Colour {
-    let [most, few] = TOP;
-    if rng.range(0.0, 1.0) < 0.8 { most } else { few }
 }
 
 impl Piece {
-    /// The piece's model: a mesa coarse unless `fine`.
-    fn model(self, b: Box3, rng: &mut Rng, fine: bool) -> Model {
+    /// The piece's model.
+    fn model(self, b: Box3, rng: &mut Rng) -> Model {
         match self {
-            Self::Mesa(drawn) => mesa(b, drawn, rng, fine),
-            Self::Span {
-                from,
-                to,
-                q,
-                half,
-                top,
-            } => {
-                let a = point(b, from, q - half, top);
-                let c = point(b, to, q + half, top);
-                let mut span = Model::new();
-                span.add(
-                    Solid::sloped_slab(
-                        SlopeAxis::X,
-                        [a[0], c[0]],
-                        [a[2], c[2]],
-                        [a[1], a[1]],
-                        0.07 * b.height(),
-                    ),
-                    ROCK[0],
-                    Look::Flat,
-                );
-                span
-            }
+            Self::Mesa(cuts) => mesa(b, cuts, rng),
+            Self::Span { from, to, q, half } => arch(b, [from, to], q, half),
         }
     }
 }
 
-/// `drawn`, with cuts added between them when `fine`, so none are further apart than
-/// [`SPACING`].
-fn cuts(drawn: &[Cut], fine: bool) -> Vec<Cut> {
-    let mut out: Vec<Cut> = drawn.first().copied().into_iter().collect();
-    for pair in drawn.windows(2) {
-        let &[a, c] = pair else { continue };
-        let parts: u16 = match () {
-            () if !fine => 1,
-            () => (1..20)
-                .find(|&n| (c.0 - a.0) <= f32::from(n) * SPACING)
-                .unwrap_or(20),
-        };
-        for n in 1..parts {
-            let share = f32::from(n) / f32::from(parts);
-            let mix = |x: f32, y: f32| x + (y - x) * share;
-            let [a0, a1, a2, a3] = a.1;
-            let [c0, c1, c2, c3] = c.1;
-            out.push(Cut(
-                mix(a.0, c.0),
-                [mix(a0, c0), mix(a1, c1), mix(a2, c2), mix(a3, c3)],
-                mix(a.2, c.2),
-            ));
-        }
-        out.push(c);
+/// The haunched arch across the gap between the shares `ends` of `p`, at `q`.
+fn arch(b: Box3, [from, to]: [f32; 2], q: f32, half: f32) -> Model {
+    // The elevation as (p, height) shares, once round from the deck's `from` end.
+    let outline = [
+        [from - BURIED, DECK_TOP],
+        [to + BURIED, DECK_TOP],
+        [to + BURIED, 0.0],
+        [to - JAMB, 0.0],
+        [to - JAMB, HAUNCH_FOOT],
+        [to - JAMB - HAUNCH_RUN, DECK_UNDER],
+        [from + JAMB + HAUNCH_RUN, DECK_UNDER],
+        [from + JAMB, HAUNCH_FOOT],
+        [from + JAMB, 0.0],
+        [from - BURIED, 0.0],
+    ];
+    let points: Vec<[f32; 2]> = outline
+        .iter()
+        .map(|&[p, t]| {
+            let [x, y, _] = point(b, p, q, t);
+            [x, y]
+        })
+        .collect();
+    let span = point(b, from, q - half, 0.0)[2]..point(b, from, q + half, 0.0)[2];
+    let mut model = Model::new();
+    if let Ok(profile) = Profile::poly(&points)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, span, Caps::Both)
+    {
+        model.add(solid, BRIDGE, Look::Flat);
     }
-    out
+    model
 }
 
-/// One side of a cut: its foot, the break between talus and cliff, and its rim.
-type Column = [[f32; 3]; 3];
+/// One side of a cut: its foot and its rim.
+type Column = [[f32; 3]; 2];
 
-/// The mesa through `drawn`: walls of talus and cliff all round it, broken at uneven heights,
-/// and a rough top in mixed weathered tones. A coarse one has bare walls and only its drawn cuts.
-fn mesa(b: Box3, drawn: &[Cut], rng: &mut Rng, fine: bool) -> Model {
-    let cuts = cuts(drawn, fine);
+/// The mesa through `cuts`: a broad sloping wall all round it and a top in one dark tone, where
+/// it falls away in wall rock.
+fn mesa(b: Box3, cuts: &[Cut], rng: &mut Rng) -> Model {
     let last = cuts.len().saturating_sub(1);
     let mut left: Vec<Column> = Vec::new();
     let mut right: Vec<Column> = Vec::new();
-    let mut spine: Vec<[f32; 3]> = Vec::new();
     for (i, cut) in cuts.iter().enumerate() {
         let inset = match i {
             0 => END_SLOPE,
@@ -304,83 +259,41 @@ fn mesa(b: Box3, drawn: &[Cut], rng: &mut Rng, fine: bool) -> Model {
         let mut column = |foot: f32, rim: f32| -> Column {
             let mut moved = |p: f32| (p + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0);
             let (foot, rim) = (moved(foot), moved(rim));
-            let high = rng.range(BREAK[0], BREAK[1]);
-            let run = rng.range(CLIFF_RUN[0], CLIFF_RUN[1]);
-            let mix = |share: f32| {
-                point(
-                    b,
-                    foot + (rim - foot) * share,
-                    q + inset * share,
-                    top * high,
-                )
-            };
-            let crest = point(b, rim, q + inset, top * (1.0 - rng.range(0.0, ROUGH)));
-            [point(b, foot, q, 0.0), mix(1.0 - run), crest]
+            [point(b, foot, q, 0.0), point(b, rim, q + inset, top)]
         };
         let (l, r) = (column(lf, lr), column(rf, rr));
-        let middle = lr + (rr - lr) * rng.range(0.3, 0.7);
-        spine.push(point(
-            b,
-            middle,
-            q + inset,
-            top * (1.0 - rng.range(0.0, 2.0 * ROUGH)),
-        ));
         left.push(l);
         right.push(r);
     }
 
     let mut model = Model::new();
-    walls(&left, &right, rng, fine, &mut model);
-    for i in 0..last {
-        for side in [&left, &right] {
-            let (Some(a), Some(c), Some(&m), Some(&n)) =
-                (side.get(i), side.get(i + 1), spine.get(i), spine.get(i + 1))
-            else {
-                continue;
-            };
-            for corners in [[a[2], c[2], n], [a[2], n, m]] {
-                model.add(
-                    facing(&corners, [0.0, 1.0, 0.0]),
-                    weathered(rng),
-                    Look::Flat,
-                );
-            }
+    walls(&left, &right, &mut model);
+    for (i, pair) in cuts.windows(2).enumerate() {
+        let (Some(&[_, a]), Some(&[_, c]), Some(&[_, m]), Some(&[_, n])) =
+            (left.get(i), left.get(i + 1), right.get(i), right.get(i + 1))
+        else {
+            continue;
+        };
+        let level = pair.iter().all(|cut| cut.2 >= 1.0);
+        let tone = if level { TOP } else { WALL[0] };
+        for corners in [[a, c, n], [a, n, m]] {
+            model.add(facing(&corners, [0.0, 1.0, 0.0]), tone, Look::Flat);
         }
     }
     model
 }
 
 /// Adds the walls round the mesa whose two sides are `left` and `right`.
-fn walls(left: &[Column], right: &[Column], rng: &mut Rng, fine: bool, model: &mut Model) {
+fn walls(left: &[Column], right: &[Column], model: &mut Model) {
     // Once round the mesa: up the left side, then back down the right.
     let ring: Vec<Column> = left.iter().chain(right.iter().rev()).copied().collect();
-    for (k, (&a, &c)) in ring.iter().zip(ring.iter().cycle().skip(1)).enumerate() {
+    for (&[low, high], &[next_low, next_high]) in ring.iter().zip(ring.iter().cycle().skip(1)) {
         // Square to the wall's foot and away from the mesa, which lies to the foot's right
         // going this way round.
-        let out = [c[0][2] - a[0][2], 0.0, a[0][0] - c[0][0]];
-        let step = shade([out[0], out[2]]);
-        let bands: &[[usize; 2]] = if fine { &[[0, 1], [1, 2]] } else { &[[0, 2]] };
-        for (band, &[low, high]) in bands.iter().enumerate() {
-            let (Some(&d), Some(&e), Some(&f), Some(&g)) =
-                (a.get(low), c.get(low), c.get(high), a.get(high))
-            else {
-                continue;
-            };
-            // The diagonal turns about from wall to wall, so no crease runs on round the mesa.
-            let halves = if (k + band) % 2 == 0 {
-                [[d, e, f], [d, f, g]]
-            } else {
-                [[d, e, g], [e, f, g]]
-            };
-            for corners in halves {
-                // Now and then a slab a tone off its wall, as broken rock is.
-                let off = match () {
-                    () if rng.range(0.0, 1.0) >= 0.18 => step,
-                    () if step < 2 => step + 1,
-                    () => step - 1,
-                };
-                model.add(facing(&corners, out), rock(off), Look::Flat);
-            }
+        let out = [next_low[2] - low[2], 0.0, low[0] - next_low[0]];
+        let tone = wall_tone([out[0], out[2]]);
+        for corners in [[low, next_low, next_high], [low, next_high, high]] {
+            model.add(facing(&corners, out), tone, Look::Flat);
         }
     }
 }
@@ -462,7 +375,7 @@ mod tests {
             (Kind::Quartered, [0.25, 0.515]),
             (Kind::TwinRidge, [0.415, 0.52]),
             (Kind::TwinRidge, [0.405, 0.86]),
-            (Kind::NaturalBridge, [0.60, 0.40]),
+            (Kind::NaturalBridge, [0.61, 0.40]),
         ];
         for seed in [1, 7, 0x0479] {
             for (kind, [p, q]) in gaps {
@@ -497,11 +410,11 @@ mod tests {
     #[test]
     fn the_natural_bridge_spans_a_gap() {
         let tris = triangles(Kind::NaturalBridge, 0x0499);
-        for p in [0.44, 0.73] {
+        for p in [0.53, 0.605, 0.68] {
             let top = height_at(&tris, p, 0.64);
-            assert!(top > 0.85, "the span ends {top} high at {p}");
+            assert!(top > 0.9, "the deck is {top} high at {p}");
         }
-        let under = heights_at(&tris, 0.60, 0.64);
+        let under = heights_at(&tris, 0.605, 0.64);
         assert!(
             under.iter().all(|&t| !(0.05..0.80).contains(&t)),
             "something stands under the span: {under:?}"
@@ -552,7 +465,7 @@ mod tests {
             for piece in pieces(kind) {
                 // Each piece alone: the middle of its plan and its height.
                 let [one, two] = [1, 2].map(|seed| {
-                    let m = piece.model(b, &mut Rng::new(seed, "rock"), true);
+                    let m = piece.model(b, &mut Rng::new(seed, "rock"));
                     let bounds = m.bounds().expect("a piece has geometry");
                     let (lo, hi) = (bounds.min(), bounds.max());
                     [
@@ -565,10 +478,7 @@ mod tests {
                     (one[0] - two[0]).hypot(one[1] - two[1]) < 0.03 * TILE[0],
                     "{piece:?} wanders from {one:?} to {two:?}"
                 );
-                assert!(
-                    (one[2] - two[2]).abs() < ROUGH * TILE[1],
-                    "{piece:?} changes height"
-                );
+                assert!((one[2] - two[2]).abs() < 1e-3, "{piece:?} changes height");
             }
         }
     }

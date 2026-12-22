@@ -267,10 +267,11 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
             }
             seen.push(*corner);
             let index = snap_index(corner.map(f32::from), &snap);
-            // A darkened film palette draws rock in the rust ramp (129-135) red at some light,
-            // and in the slate greys (144-159) blue-grey.
+            // A darkened film palette draws the bright rust entries (129-133) red at some light,
+            // and the slate greys (144-159) blue-grey. The rust ramp's dark end (134, 135) stays
+            // brown in the canyon sample's film frames.
             let off_rock = row.recipe == "canyon"
-                && ((129..=135).contains(&index) || (144..=159).contains(&index));
+                && ((129..=133).contains(&index) || (144..=159).contains(&index));
             if blue.contains(&index) || off_rock {
                 snapped_blue.push(format!(
                     "prop {:#06X} colour #{:02x}{:02x}{:02x} snaps to blue-snap entry {index}",

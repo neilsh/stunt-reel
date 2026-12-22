@@ -12,6 +12,6 @@ recipe = "canyon"
 params = { kind = "twin_ridge" }
 
 [[recipe]]
-id = 0x0499                    # two buttes joined at the top by a thin rock bridge
+id = 0x0499                    # two buttes joined by a grey haunched arch
 recipe = "canyon"
 params = { kind = "natural_bridge" }
