@@ -21,6 +21,7 @@ pub mod pole;
 pub mod ramp;
 pub mod signboard;
 pub mod stadium;
+pub mod suspension_bridge;
 pub mod tree;
 pub mod vehicle;
 pub mod vessel;

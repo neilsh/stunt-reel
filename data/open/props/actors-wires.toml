@@ -4,14 +4,20 @@ group = "actors-wires"
 
 [[prop]]
 id = 0x0303
+min = [-6.9, 18.5, -192.0]
+max = [6.9, 22.2, 192.0]
 generator = "wires"
 
 [[prop]]
 id = 0x0304
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
 generator = "wires"
 
 [[prop]]
 id = 0x0305
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
 generator = "wires"
 
 [[prop]]

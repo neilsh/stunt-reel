@@ -1,9 +1,7 @@
-//! Line props (#2353): a suspension bridge's main cable with its hangers, a power-line span and the
-//! pole that ends a power line.
+//! Line props (#2353): a power-line span and the pole that ends a power line.
 //!
 //! Each kind builds in the box's own orientation with [`FitMode::Stretch`] from straight members
-//! ([`cable`], [`strut`]) and closed boxes. The suspension cable runs along `z`, rising toward
-//! `+z`; a power span runs along `x` from its pole at the low-`x` end; an end pole stands across
+//! ([`cable`], [`strut`]) and closed boxes. A power span runs along `x` from its pole at the low-`x` end; an end pole stands across
 //! the box's longer horizontal side at the low end of the shorter one, its guy running to the high
 //! end.
 
@@ -20,8 +18,6 @@ pub struct Line;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// One span of a suspension bridge's sloping main cable, with four hangers.
-    SuspensionCable,
     /// A timber A-frame pole and the two cables it carries to the next pole.
     PowerSpan,
     /// A timber A-frame pole held by a guy wire.
@@ -36,12 +32,6 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The suspension cable's deep crimson, matching the bridge's other spans.
-const BRIDGE_CABLE: Colour = Colour::rgb(0x84, 0x24, 0x30);
-/// The hangers' light steel, lighter than the cable so ours reads as its own design.
-const HANGER: Colour = swatch::CHROME;
-/// The clamp blocks' dark steel.
-const CLAMP: Colour = swatch::NAVY_GREY;
 /// The poles' timber.
 const TIMBER: Colour = swatch::WOOD;
 /// The crossarm's darker timber.
@@ -52,12 +42,6 @@ const INSULATOR: Colour = swatch::WHITE;
 const WIRE: Colour = swatch::NAVY_GREY;
 /// The guy's concrete anchor.
 const ANCHOR: Colour = swatch::GREY;
-
-/// The suspension cable's height at its low end, as a share of the box: about half way up.
-const LOW_END: f32 = 0.52;
-/// The four hangers' places along the span from the low end: every quarter, the last at the high
-/// end, so chained spans keep one spacing.
-const HANGERS: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
 
 impl Recipe for Line {
     const NAME: &'static str = "line";
@@ -71,7 +55,6 @@ impl Recipe for Line {
         };
         let mut budget = site.budget();
         match p.kind {
-            Kind::SuspensionCable => suspension_cable(bounds, &mut budget, m),
             Kind::PowerSpan => power_span(bounds, site.detail(), &mut budget, m),
             Kind::EndPole => end_pole(bounds, &mut budget, m),
         }
@@ -89,46 +72,6 @@ fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colou
     let mut child = Model::new();
     child.add(Solid::box_(bounds), colour, Look::Flat);
     m.try_add(budget, child);
-}
-
-/// Builds the suspension cable into `m`: the cable, then its hangers, then their clamps.
-fn suspension_cable(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let [_, height, length] = bounds.size();
-    let rise = |t: f32| LOW_END + (1.0 - LOW_END) * t;
-    m.try_add(
-        budget,
-        strut(
-            bounds.point_at([0.5, rise(0.0), 0.0]),
-            bounds.point_at([0.5, rise(1.0), 1.0]),
-            0.01 * height,
-            BRIDGE_CABLE,
-        ),
-    );
-    for t in HANGERS {
-        m.try_add(
-            budget,
-            strut(
-                bounds.point_at([0.5, 0.0, t]),
-                bounds.point_at([0.5, rise(t), t]),
-                0.004 * height,
-                HANGER,
-            ),
-        );
-    }
-    for t in HANGERS {
-        let [x, y, z] = bounds.point_at([0.5, rise(t), t]);
-        let half = [0.012 * height, 0.018 * height, 0.012 * length];
-        // The end clamp stops at the box, so the stretch fit does not pull the cable short of the
-        // next span.
-        let [_, top, end] = bounds.max();
-        add_box(
-            m,
-            budget,
-            [x - half[0], y - half[1], z - half[2]],
-            [x + half[0], (y + half[1]).min(top), (z + half[2]).min(end)],
-            CLAMP,
-        );
-    }
 }
 
 /// Builds the power span into `m`: the A-frame at the low-`x` end, its crossarm, the two sagging
@@ -240,7 +183,6 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const CABLE_ROW: &str = r#"{ kind = "suspension_cable" }"#;
     const SPAN_ROW: &str = r#"{ kind = "power_span" }"#;
     const POLE_ROW: &str = r#"{ kind = "end_pole" }"#;
 
@@ -270,7 +212,6 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            recipe_case("suspension-cable", CABLE_ROW),
             recipe_case("power-span", SPAN_ROW),
             recipe_case("end-pole", POLE_ROW),
         ];
@@ -283,36 +224,6 @@ mod tests {
                 allow_empty: false,
             },
         );
-    }
-
-    /// Four hangers, each running from the floor up to the cable, and the cable rises toward `+z`.
-    #[test]
-    fn the_cable_rises_and_four_hangers_reach_it() {
-        let size = [0.75, 58.75, 64.0];
-        let mesh = build(CABLE_ROW, size);
-        let cable = corners(&mesh, BRIDGE_CABLE);
-        let height_at = |z: f32| {
-            cable
-                .iter()
-                .filter(|c| (c[2] - z).abs() < 2.0)
-                .map(|c| c[1])
-                .fold(0.0f32, f32::max)
-        };
-        assert!(height_at(32.0) > height_at(-32.0) + 0.3 * size[1]);
-        let hangers = corners(&mesh, HANGER);
-        assert_eq!(hangers.len(), 4 * 12 * 3, "four straight hangers");
-        for t in HANGERS {
-            let z = (t - 0.5) * size[2];
-            let near: Vec<_> = hangers.iter().filter(|c| (c[2] - z).abs() < 2.0).collect();
-            let top = near.iter().map(|c| c[1]).fold(0.0f32, f32::max);
-            let bottom = near.iter().map(|c| c[1]).fold(f32::INFINITY, f32::min);
-            let want = (LOW_END + (1.0 - LOW_END) * t) * size[1];
-            assert!(bottom < 0.01 * size[1], "hanger {t} reaches {bottom}");
-            assert!(
-                (top - want).abs() < 0.03 * size[1],
-                "hanger {t}: {top} {want}"
-            );
-        }
     }
 
     #[test]

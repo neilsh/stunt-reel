@@ -12,10 +12,18 @@ AXES = ("x", "y", "z")
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
 # 0x0353 and the far light towers, stand-ins drawn in their near version's box (#2358, #2948);
-# and 0x0293 and 0x0294, deck spans drawn in their far stand-ins' thin box (#2353).
+# and the red bridge's far cable spans and towers, drawn in their near version's box, and its
+# decks, widened under the cables (#3027).
 HAND_BOXES = {
-    0x0293,
-    0x0294,
+    *range(0x0272, 0x0282),
+    *range(0x02B4, 0x02B8),
+    *range(0x02BB, 0x02C7),
+    *range(0x02E8, 0x02F8),
+    *range(0x0292, 0x0297),
+    *range(0x0303, 0x0307),
+    0x03CF,
+    0x03D8,
+    0x03D9,
     0x0353,
     0x0651,
     0x0653,

@@ -101,8 +101,18 @@ BOX_EXCEPTIONS = {
     0x0107: "sprite, no shapes.csv box",
     0x010E: "tiny actor sized by hand",
     0x010F: "tiny actor sized by hand",
-    0x0293: "drawn in its far stand-in 0x0304's box, the thin band its deck shows in (#2353)",
-    0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
+    **dict.fromkeys(
+        [*range(0x0272, 0x0282), *range(0x02E8, 0x02F8), 0x0295, 0x0296, 0x0306],
+        "far row of the red bridge, drawn in its near row's box (#3027)",
+    ),
+    **dict.fromkeys(
+        [*range(0x02B4, 0x02B8), *range(0x02BB, 0x02C7)],
+        "cable span of the red bridge, its box turned about x so the cable meets its tower (#3027)",
+    ),
+    **dict.fromkeys(
+        [0x0292, 0x0293, 0x0294, 0x0303, 0x0304, 0x0305, 0x03CF, 0x03D8, 0x03D9],
+        "red bridge deck, widened so that its cables' hangers land on it (#3027)",
+    ),
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
     0x0651: "far stand-in of 0x0650 with no depth, drawn in its box (#2948)",
     0x0653: "far stand-in of 0x0652 with no depth, drawn in its box (#2948)",
