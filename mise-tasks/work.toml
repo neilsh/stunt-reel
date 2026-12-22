@@ -19,11 +19,10 @@ tags = ["work"]
 run = "uv run python python/scripts/pr_lint.py"
 
 [pr-sections]
-depends = ["ensure"]
+extends = "rust-build"
 description = "Print an open-model PR body's generated sections and what still needs a `Waived:` line"
 tags = ["work"]
 run = "uv run python python/scripts/pr_sections.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [labels]
 description = "Audit or sync the GitHub issue labels"
