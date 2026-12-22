@@ -517,6 +517,36 @@ fn no_level_stunt_gen_face_draws_as_water() {
     );
 }
 
+/// No upright face of a harbour draws windows in the modern look (`window_wall` in
+/// `mode13h.wgsl`: near-vertical faces in palette entries 36-58).
+#[test]
+fn harbour_walls_stay_out_of_the_window_ramp() {
+    let mut checked = 0;
+    for (prop, mesh) in stunt_gen_island_models() {
+        if ![0x0351, 0x0352, 0x0353].contains(&prop.id) {
+            continue;
+        }
+        checked += 1;
+        for (tri, index) in &mesh.triangles {
+            let [a, b, c] = *tri;
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let normal = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            let length = normal.iter().map(|n| n * n).sum::<f32>().sqrt();
+            assert!(
+                (normal[1] / length).abs() > 0.1 || !(36..=58).contains(index),
+                "{:#06X}: a wall in entry {index} would take windows: {tri:?}",
+                prop.id
+            );
+        }
+    }
+    assert_eq!(checked, 3, "the three breakwater rows are built");
+}
+
 /// Swatches too grey to keep a hue (`OKLab` chroma up to `GREY_CHROMA`) draw as greys that differ
 /// only in lightness, so each distinct value must snap to its own entry.
 #[test]
