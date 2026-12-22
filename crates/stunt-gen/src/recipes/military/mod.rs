@@ -1001,10 +1001,11 @@ mod tests {
     #[test]
     fn the_mine_is_flat() {
         let size = [0.36, 0.09, 0.36];
-        let mesh = mesh_of(&row(Kind::Mine, &[]), size, 370, FitMode::Stretch);
+        // Unfitted, so the box cannot flatten a tall model.
+        let mesh = mesh_of(&row(Kind::Mine, &[]), size, 370, FitMode::Exact);
         let (lo, hi) = extents(&mesh);
-        assert!((hi[1] - lo[1] - size[1]).abs() <= 1e-3);
-        assert!((hi[0] - lo[0] - size[0]).abs() <= 1e-3);
+        assert!(hi[1] - lo[1] <= size[1] + 1e-3);
+        assert!(hi[0] - lo[0] >= 3.0 * (hi[1] - lo[1]));
         assert!(mesh.smooth.is_empty(), "the mine is faceted");
     }
 
