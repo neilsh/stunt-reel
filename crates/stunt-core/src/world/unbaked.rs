@@ -345,7 +345,7 @@ fn extent_of(positions: impl Iterator<Item = [f32; 3]>) -> Option<ShapeExtent> {
 mod tests {
     use std::collections::HashMap;
 
-    use super::super::mesh::{Bake, PropModels, build_world_ir_with};
+    use super::super::mesh::{Bake, PropModel, PropModels, build_world_ir_with};
     use super::super::placed::MeshSpans;
     use super::super::scenery::{LodGate, Placement};
     use super::super::terrain::TerrainSurface;
@@ -509,7 +509,7 @@ mod tests {
             // Beyond the ocean, so the expanded extent depends on the placed vertices.
             lod(0x10, [40_000.0, 5.0, 0.0]),
         ];
-        let own = HashMap::from([(12, Some(square_prop(Some(3.0))))]);
+        let own = HashMap::from([(12, PropModel::Own(square_prop(Some(3.0))))]);
         let models = PropModels {
             shapes: &shapes,
             own,
