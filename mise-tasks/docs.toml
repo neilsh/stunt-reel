@@ -1,15 +1,19 @@
 [knowledge-map]
-description = "[docs] Rewrite research/MAP.md, every research note listed by folder with its summary: frontmatter, or exit 1 naming it when it is stale (mise run knowledge-map -- --write | --check [--root DIR]); mise run fix runs --write"
+description = "Write or check research/MAP.md, the list of research notes"
+tags = ["docs"]
 run = "uv run python python/scripts/knowledge_map.py"
 
 [doc-health]
-description = "[docs] Report, worst first and never failing: evergreen docs over their size budget (20 KB, or 32 KB under research/), research notes without a summary: or with one over 200 characters, session-style headings, Open questions items already answered or struck out, work folders that break the layout, and work folders whose issue is open with no commit in 14 days or closed with no outcome (gh needed for those two; mise run doc-health [-- --json] [--root DIR])"
+description = "Report docs and work items that need tidying, worst first"
+tags = ["docs"]
 run = "uv run python python/scripts/doc_health.py"
 
 [claim-words]
-description = "[docs] List each added line under an AGENTS.md Committing rule 5 path that holds one of the rule's over-broad words as a whole word, with the line and its nearest evidence tier; advisory, exits 0 whatever it finds (mise run claim-words -- [<base>])"
+description = "List over-broad words on the lines this branch adds to the docs"
+tags = ["docs"]
 run = "uv run python python/scripts/claim_words.py"
 
 [links]
-description = "[docs] Check every external (http or https) link in the docs with lychee, listing the dead ones; work/ is skipped through .ignore; needs the network (mise run links)"
+description = "Check the docs' external links with lychee; needs the network"
+tags = ["docs"]
 run = "lychee --no-progress --scheme http --scheme https ."

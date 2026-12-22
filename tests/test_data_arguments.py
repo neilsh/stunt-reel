@@ -1,6 +1,6 @@
 """A film named ``corpus/...`` on a command line is read from the data root (ADR 0036).
 
-Every task description and research note spells a film relative to the checkout, and a
+Script docstrings and research notes spell a film relative to the checkout, and a
 worktree no longer links the data root in, so each script resolves such an argument itself.
 """
 

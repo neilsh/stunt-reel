@@ -39,6 +39,9 @@ def parse_env(text: str) -> dict[str, str]:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)
+        return 0
     part = os.environ.get(PART_ENV, "").strip().partition("/")[0]
     if not part.isdigit():
         raise SystemExit(f"{PART_ENV} is not k/n: use `mise run cov-rust` for a whole run")

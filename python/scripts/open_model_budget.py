@@ -206,7 +206,9 @@ def figures(root: Path, *, wasm: bool) -> dict[str, float | None]:
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--root", type=Path, default=Path(), help="the checkout")
     parser.add_argument("--baseline", type=Path, help="main's figures, as --save wrote them")
     parser.add_argument("--save", type=Path, help="write this checkout's figures here as JSON")

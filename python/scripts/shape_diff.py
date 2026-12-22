@@ -137,7 +137,9 @@ def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--var", required=True, help="DBG_NAME=v1,v2: one shape-views run each")
     parser.add_argument("--shapes", default=None, help="hex ids, A..=B ranges, or a file of them")
     parser.add_argument("--archive", type=Path, default=REPO_ROOT / SUPERSET)

@@ -14,6 +14,8 @@ Then copy in this checklist:
 2. Iterate with `mise run fix`, `mise run test-py -- <file>`, `mise run check-py` (the gate's Python half: lint, types and tests) and `mise run check-rust` (its Rust half; run Rust checks through it), running the half each edit touches after that edit; after editing `research/` or `docs/`, run `mise run check-docs` before the full gate, which catches an evergreen page linking into `work/`; run the full `mise run check` once, before committing (the #1166 worker ran it 18 times, and 6 runs failed on clippy pedantic lints).
    A worker that gets identical output after an edit stops and checks its render path before trying another edit.
    For render-based work, if the brief names no render command, ask before rendering.
+   An open-model builder never reads, dumps or prints a game shape's vertex or face data, not even to debug a blank or odd render ([provenance](../../../docs/open-models/provenance.md)): it reports what it sees instead.
+   A view that comes out blank on a sheet is covered in [the blind-grade how-to](../../../docs/howto/blind-grade-open-models.md).
    Read gate logs and large files in ranges.
    Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
    Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
@@ -30,6 +32,7 @@ Then copy in this checklist:
    A work spec or plan (`spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md`) gets its fresh review of the uncommitted diff before you commit, in your own worktree, by a subagent you dispatch there, and the commit carries the `Fresh-review:` trailer ([`development.md`](../../../docs/development.md#commit-messages)).
 6. The PR body says `Fixes #N` only when the diff meets every acceptance item of the issue or [`loop-and-bounds.md`](loop-and-bounds.md) item 4 applies (the rest filed as follow-up issues); otherwise it says `Part of #N` and lists what remains.
    For each plan or issue requirement you did not meet, add a `Waived: <requirement> — <why>` line.
+   After the last code change, run `mise run pr-sections -- --body build/scratch/<name>.md`, paste its sections into the body and clear its "Still to do" list; for wasm figures, run `mise run wasm-player` first and add `--wasm`.
    It also carries the `Route:` line [`harness.md`](../../../docs/harness.md#policy-any-agent) defines: the primary substantive implementation model, the model whose substantive implementation forms the merged base, the issue's tier, whether this is a redo after a Haiku attempt and, if so, `escalated: from Haiku (<reason>: <clause>)` with the reason the stopped attempt reported (for `review`, the review comment URL), and `refactor: none`, which the higher-tier refactor step updates if it runs.
    A brief that names the model makes the builder write `built by <model> (named)`, so the coordinator says so in the brief when Neil named the model.
    Additional substantive builders and material review work are named in plain prose in the PR body per the `docs/harness.md` examples; a coordinator committing the work and bounded review fixes do not change `built by`.
@@ -66,6 +69,7 @@ A `status:needs-plan` dispatch runs read-only on an available `heavy` model from
 3. Write `build/scratch/plan-<N>.md` starting with `## Tentative plan`: files in scope, concrete approach, acceptance criteria, verification commands, recommended `area:`/`type:` updates, one `model-tier:` and any `model-context:` labels, and open decisions with recommendations.
    A plan for render-based work names the exact render command and a control check showing the change is visible (for example a flag that must change the frame).
    It also says to stop and check the render path before another edit when an edit yields identical output.
+   A plan with a speed bar or go/no-go says what decides it besides a lavapipe timing ([`cloud.md` § Rendering](../working-in-an-environment/cloud.md#rendering)).
    A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the three-row sample first and waits for Neil's go (§ Three sample rows first).
    Add or fix missing `area:`/`type:` labels if needed; never overwrite `priority:`.
    Apply the model labels when posting, swapping an existing `model-tier:` rather than adding a second.

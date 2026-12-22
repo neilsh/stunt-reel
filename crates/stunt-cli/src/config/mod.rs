@@ -165,18 +165,10 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
-    /// With --look modern: at night, up to N (1 to 16; 8 when none is given) of the lamps on
-    /// the scenery's open models light the surfaces near them, nothing blocking the light; a
-    /// film with such lamps then draws no ground pool, and by day nothing changes
-    #[arg(
-        long,
-        value_name = "N",
-        num_args = 0..=1,
-        require_equals = true,
-        default_missing_value = "8",
-        value_parser = clap::value_parser!(u8).range(1..=16)
-    )]
-    lamp_lights: Option<u8>,
+    /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
+    /// the light, in place of their ground pools; by day nothing changes
+    #[arg(long)]
+    lamp_lights: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -678,7 +670,7 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
-            ("--lamp-lights", lamp_lights.is_some()),
+            ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
@@ -752,7 +744,7 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
-                lamp_lights: lamp_lights.unwrap_or(0),
+                lamp_lights,
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),

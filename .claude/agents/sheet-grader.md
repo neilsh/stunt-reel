@@ -38,6 +38,7 @@ Notes for reading the sheets:
 
 - An empty side or front view means the shape is flat; judge it by its top view.
 - Our top view can be mirrored or turned against the game's; do not grade orientation alone.
+- A slope, ramp, lean or sloping cable is not orientation alone: the side and front views of both halves look from the same direction, so one that runs the opposite way to the game shape's is `wrong-look`.
 - A flat ground tile (road, field, runway, water) is `ok` when its pattern and colour family match, even if ours is plainer; `wrong-look` when the game's pattern is missing (a road where ours is plain grass, a marking or emblem drawn as a plain fill).
 - A panel reading `no render` was not drawn: grade the row `unsure` and say which side is missing.
 

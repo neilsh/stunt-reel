@@ -199,7 +199,9 @@ def head_commit() -> str:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``film-sweep`` arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--jobs", type=int, default=4, help="films loaded at once (4)")
     parser.add_argument("--timeout", type=float, default=180.0, help="seconds per film (180)")
     cli_args.add_renamed(

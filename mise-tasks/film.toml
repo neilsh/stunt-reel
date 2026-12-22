@@ -1,47 +1,49 @@
 [blender-set-zip]
-description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
+description = "Zip the Blender .SET add-on for Blender's Install from Disk"
+tags = ["film"]
 run = "uv run python python/scripts/blender_set_zip.py"
 
 ["film:archive"]
-depends = ["ensure"]
-description = "[capture] A film's .ALL: make it with MAKEONE.EXE, pad it, stub its sound samples, or build the superset of every stock shape (mise run film:archive -- make|pad|superset|stub-sounds ...; --help after each lists its arguments)"
+description = "Make, pad or stub a film's .ALL archive, or build one with every stock shape"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/film_archive.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [film-catalogue]
 # The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for sod-census.
-depends = ["ensure"]
-description = "[re] Write data/films/catalogue.csv, one row per distinct community or retail film with its names, archives, length, shapes and hosting, from the corpus and data/films/loads.csv (mise run film-catalogue -- [--films DIR] [--out CSV])"
+description = "Write data/films/catalogue.csv, one row per community or retail film"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- film-catalogue --out data/films/catalogue.csv"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [xmidi-catalogue]
 # The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for film-catalogue.
-depends = ["ensure"]
-description = "[re] Print the song catalogue CSV of a game folder's MUSIC1 and MUSIC2 XMIDI songs (event-derived columns and the files' song names; key, key_r never) (mise run xmidi-catalogue -- [--game DIR] [--variants xma,xmm,xmi,xmp] [--corpus DIR] [--out CSV])"
+description = "Print a CSV catalogue of the game's music songs"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [sound-catalogue]
 # The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
-depends = ["ensure"]
-description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews; --pages rewrites the research pages' tables from research/formats/audio/sounds.csv and sound-labels.toml (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS] | --pages)"
+description = "Print a table of the game's effect and dialogue sound samples"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [typeset-flip]
 # Builds the release binary: prop variants come from `stuntreel set edit`.
-depends = ["ensure"]
-description = "[re] Flip .SET prop-record or header bytes, print each variant with TYPESET.EXE under silent DOSBox-X and diff the dumps (mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27] [--bits 0x02:0] [--header 0x2E-0x30] [--out DIR])"
+description = "Flip bytes in a .SET file and diff what TYPESET.EXE reads from each variant"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/typeset_flip.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [flm-events]
-description = "[re] Dump the film-level events of one .FLM film (mise run flm-events -- corpus/.../CTRY.FLM [--sounds])"
+description = "Dump the film-level events of one .FLM film"
+tags = ["film"]
 run = "uv run python python/scripts/flm_events.py"
 
 [map-contacts]
-description = "[re] Survey which island placements each corpus film touches, passes or frames, into <data root>/catalog/map-contacts/ (mise run map-contacts -- [--vault-only] [--limit N] [--out DIR] [--data-root DIR])"
-depends = ["ensure"]
+description = "Survey which island placements each corpus film touches, passes or frames"
+tags = ["film"]
+extends = "rust-build"
 run = "uv run python python/scripts/map_contacts.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }

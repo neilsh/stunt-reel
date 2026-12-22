@@ -232,7 +232,9 @@ def detect_class(repo: Path, films: Sequence[str]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Repins and prints each film's old and new scores; 1 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--class",
         dest="renderer",

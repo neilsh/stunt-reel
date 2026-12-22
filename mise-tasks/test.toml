@@ -1,29 +1,31 @@
 [test-site]
-description = "[site] Run the site's TypeScript tests (bun test: the film player's library modules, without WebGPU); mise run site runs them too, so the Pages workflow does on every pull request that touches site/"
+description = "Run the site's TypeScript tests"
+tags = ["test"]
 dir = "{{config_root}}/site"
 run = "bun test src"
 
 [test-rust]
-depends = ["ensure"]
-description = "[gate] Run Rust unit and integration tests, stunt-render's `gpu` binary as STUNT_GPU_SHARDS (default 3) child processes beside the rest"
+description = "Run the Rust unit and integration tests"
+tags = ["test"]
+extends = "rust-build"
 run = "python python/scripts/test_rust.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [fuzz]
-depends = ["ensure"]
-description = "[coverage] Fuzz the stunt-core byte parsers with cargo-fuzz on nightly, seeded from tests/fixtures; never in CI or the gate (mise run fuzz -- [--seconds 60] [--targets set,font])"
+description = "Fuzz the stunt-core byte parsers; never in CI or the gate"
+tags = ["test"]
+extends = "rust-build"
 run = "uv run python python/scripts/fuzz_run.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [test-gpu]
-depends = ["ensure"]
-description = "[gate] Run stunt-render's GPU test binary (`gpu`); a test still running past its deadline (60 s, `STUNT_GPU_TEST_DEADLINE_S`) aborts with a HANG line"
+description = "Run stunt-render's GPU tests"
+tags = ["test"]
+extends = "rust-build"
 run = "cargo test --locked -p stunt-render --test gpu"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [cov-rust]
-depends = ["ensure"]
-description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job runs cov-rust-part instead)"
+description = "Measure Rust test coverage"
+tags = ["test"]
+extends = "rust-build"
 # Stable toolchain: line and region coverage, no --branch or doctests (nightly). The regex drops
 # the integration test files (crates/*/tests/) and the registry sources (CARGO_HOME sits inside
 # the checkout, where llvm-cov does not take them for dependencies) from the denominator;
@@ -39,37 +41,41 @@ run = [
   "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
   "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [cov-rust-part]
-depends = ["ensure"]
-description = "[coverage] One part of a sharded Rust coverage run: STUNT_GPU_PART=0/n the workspace tests, k/n the k-th deal of the gpu tests; writes target/coverage/lcov-part-<k>.info (the CI `coverage` matrix, python/scripts/cov_rust_part.py)"
+description = "Measure one shard of Rust test coverage, for CI"
+tags = ["test"]
+extends = "rust-build"
 hide = true
 run = "python python/scripts/cov_rust_part.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [cov-merge]
-description = "[coverage] Sum the target/coverage/lcov-part-{0,1,2}.info files cov-rust-part wrote into target/coverage/lcov.info (python/scripts/lcov_merge.py)"
+description = "Merge the sharded Rust coverage files"
+tags = ["test"]
 hide = true
 # The three part names follow ci.yml's coverage matrix (STUNT_GPU_PART 0/2, 1/2, 2/2): a missing
 # part fails the merge instead of understating the table.
 run = "python python/scripts/lcov_merge.py target/coverage/lcov.info target/coverage/lcov-part-0.info target/coverage/lcov-part-1.info target/coverage/lcov-part-2.info"
 
 [test-py]
-description = "[gate] Run Python pytest suite; `mise run test-py -- <path> [-k <expr>]` runs part of it"
+description = "Run the Python tests"
+tags = ["test"]
 run = "uv run pytest"
 
 [test]
-description = "[gate] Run all test suites (Rust & Python)"
+description = "Run all test suites (Rust and Python)"
+tags = ["test"]
 depends = ["test-rust", "test-py"]
 
 [fuzz-lock]
-description = "[coverage] Rewrite fuzz/Cargo.lock from the root Cargo.lock; run it when stunt-core's dependencies change and commit the result"
+description = "Rewrite fuzz/Cargo.lock from the root Cargo.lock"
+tags = ["test"]
 run = "python python/scripts/fuzz_lock.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [cov-py]
-description = "[coverage] Test coverage of python/stunt_reel and python/scripts (lines and branches, subprocesses included); prints the report and writes target/coverage/coverage.xml and coverage.json (the CI `coverage` job)"
+description = "Measure Python test coverage"
+tags = ["test"]
 # [tool.coverage] in pyproject.toml holds the scope and the parallel data files; pytest-cov
 # combines them, the nine subprocess-starting test files' interpreters included.
 # The first command removes the last run's files, so a failed run leaves none for cov-summary.
@@ -79,21 +85,24 @@ run = [
 ]
 
 [cov-summary]
-description = "[coverage] The coverage tables (per crate, per package) from the files cov-rust (or cov-merge) and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
+description = "Print the coverage tables as Markdown"
+tags = ["test"]
 hide = true
 run = "python python/scripts/cov_summary.py"
 
 [test-docs]
-description = "[gate] Documentation invariants only: anchors, Markdown links, cited paths (part of test-py; the pre-commit hook runs it on every commit, checking only the work notes the branch changes; test-py-docs checks every frozen record)"
+description = "Check documentation invariants: anchors, links and cited paths"
+tags = ["test"]
 run = "uv run pytest tests/test_doc_invariants.py -q"
 env = { STUNT_DOC_LINKS_CHANGED_WORK = "1" }
 
 [test-py-docs]
-description = "[gate] Documentation tests only (`pytest -m docs`: anchors and links, the formats catalog, the schema contract); the gate's docs step"
+description = "Run all the documentation tests"
+tags = ["test"]
 run = "uv run pytest -m docs"
 
 [test-corpus]
-depends = ["ensure"]
-description = "[gate] Run the Rust tests that read the game files, which test-rust skips (opt-in; corpus is gitignored)"
+description = "Run the Rust tests that read the game files"
+tags = ["test"]
+extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -p stunt-audio -- --ignored"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
