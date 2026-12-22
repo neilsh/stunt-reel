@@ -205,7 +205,7 @@ def _batch_capture(root: Path, slug: str) -> Path:
     capture = capture_store.current(directory)
     if capture is None:
         raise BenchError(
-            f"{directory} holds no complete capture; run mise run batch-parity -- --only {slug}"
+            f"{directory} holds no complete capture; run mise run batch-parity -- --films {slug}"
         )
     return capture
 

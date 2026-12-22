@@ -243,6 +243,8 @@ impl Recipe for SuspensionBridge {
             }
         };
         m.push(model);
+        // The road is the one part this recipe paints in its grey.
+        m.ground(GroundKind::Tarmac, |c| c == ROAD.0);
     }
 }
 

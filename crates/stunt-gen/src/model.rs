@@ -11,6 +11,7 @@ use core::ops::Range;
 use stunt_core::contracts::{EmissiveMaterial, GroundKind, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
+use crate::colour::swatch;
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, bounds, dot, facet, unit};
 use crate::space::{Axis, Box3, Frame};
@@ -207,6 +208,21 @@ impl Model {
             }
         }
         self
+    }
+
+    /// [`Self::ground`] for the role colours that name a ground: [`swatch::GRASS`] as grass,
+    /// [`swatch::SAND`] and [`swatch::DIRT`] as sand, [`swatch::ROAD`] and [`swatch::ASPHALT`]
+    /// as tarmac.
+    ///
+    /// Call it only where every face in those colours is ground.
+    pub fn ground_swatches(&mut self) -> &mut Self {
+        self.ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+            .ground(GroundKind::Sand, |c| {
+                c == swatch::SAND.0 || c == swatch::DIRT.0
+            })
+            .ground(GroundKind::Tarmac, |c| {
+                c == swatch::ROAD.0 || c == swatch::ASPHALT.0
+            })
     }
 
     /// Adds an always-lit lamp at `at` glowing in palette `index`.

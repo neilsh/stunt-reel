@@ -367,6 +367,8 @@ impl Recipe for Bridge {
             Kind::Bowstring => bowstring(bounds, &mut budget, m),
             Kind::CableSpan => cable_span(bounds, &mut budget, m),
         }
+        // Each piece in these greys is a road deck, or the slab one rests on.
+        m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
     }
 }
 

@@ -37,7 +37,7 @@ The Legacy Deletion checklist in the consolidation work folder (`work/2026-12/26
 
 ```bash
 mise run prop-sheet -- --ids <ids> --out build/scratch/F-today.png
-mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
+mise run open-compare -- --ids <ids> --out build/scratch/F-frames
 ```
 
 Both need `SUPERSET.ALL` (`mise run film:archive -- superset`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
@@ -91,6 +91,7 @@ params = { kind = "footbridge" }
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
   Add a role when a second recipe needs it.
   A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look, so mark it with `Model::ground`: `GroundKind::Water` for water, `GroundKind::Plain` for paint ([ground](../open-models/README.md#ground)).
+  Mark painted ground (grass, sand, dirt, road, paving) the same way, with `Model::ground_swatches` where every face in those colours is ground.
 
 ## 5. Write the recipe
 
@@ -151,7 +152,7 @@ The script applies only the branch's own row changes since its fork point (added
 A new family goes up as a draft PR with three rows (a common one, a mid one and an unusual one) and waits for Neil's recorded go before any other row is drafted ([three sample rows](../open-models/README.md#three-sample-rows-first), #2740).
 
 ```bash
-mise run open-compare -- --ids <three ids> --out-dir build/scratch/F-sample
+mise run open-compare -- --ids <three ids> --out build/scratch/F-sample
 ```
 
 Attach the PNGs to the issue and in the project thread; a row no film draws is listed as "not on screen in catalogued films".
