@@ -1,4 +1,4 @@
-//! Generators for the stadium family of issue #2116: octagonal halls and bowls, a seating slab
+//! Generators for the stadium family of issue #2116: an octagonal hall, a seating slab
 //! and a marked field, each a clean-room mesh authored in a unit box standing on `y = 0`.
 
 #![expect(
@@ -53,7 +53,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "stadium:hall" => hall(m, true),
         "stadium:hall:plain" => hall(m, false),
-        "stadium:bowl:blue:green" => bowl(m, SEATS_BLUE, GRASS),
         "stadium:seats" => seats(m),
         "stadium:terrace" => terrace(m, 0.0),
         "stadium:terrace:end" => terrace(m, 0.25),
@@ -106,12 +105,6 @@ fn hall(mesh: &mut OpenModelMesh, windows: bool) {
         ring(mesh, (wall, 1.0), (0.3, 0.55, 0.55), ROOF_DARK);
     }
     ring(mesh, (0.0, 1.0), (0.88, 1.0, 1.0), MAROON);
-}
-
-/// The octagonal bowl: a wall at the box edge, seating sloping down to the floor.
-fn bowl(mesh: &mut OpenModelMesh, seats: Paint, floor: Paint) {
-    ring(mesh, (0.6, 1.0), (0.0, 0.04, 1.0), seats);
-    ring(mesh, (0.0, 0.6), (0.0, 0.03, 0.03), floor);
 }
 
 /// The seating slab: a blue wedge high at `z = 0` sloping down to `z = 1`, a brown back wall.

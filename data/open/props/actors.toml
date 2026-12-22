@@ -1282,6 +1282,10 @@ id = 0x4078
 solid = true
 
 [[prop]]
+id = 0x407A
+solid = true
+
+[[prop]]
 id = 0x407B
 solid = true
 generator = "landmark:stones"
