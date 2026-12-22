@@ -1,0 +1,33 @@
+# Journal
+
+## 2026-12-21 - Continue PR #2893, road vehicles
+
+PR B implements the approved 41-row road-vehicle portion of issue #2523.
+Its manifest matches the approved IDs.
+The remaining 27 IDs in the issue plan are outside this PR.
+
+Neil confirmed `0x4140` as a pickup and specified the `0x4105` backhoe with a rear digging arm and no front bucket.
+The recipe rows preserve both directions.
+Neil approved a new hand-picked school-bus yellow anchor for `0x414F` in the project thread on 2026-12-21.
+Neil later directed that `0x4134` be represented as a postal truck.
+The original game render is a black limousine, so the new van recipe intentionally follows Neil's direction rather than that shape.
+Sol recommended an upright white delivery body with restrained blue trim, keeping `0x4134`'s original bounds and omitting copied source markings.
+
+The first seeded stripe test for `0x4136` and `0x4137` failed because both seeds selected the same random branch.
+`Cx` now carries the row seed, the stripe height uses its low bit, and `same_kind_striped_vans_vary_by_row_seed` passes.
+
+An Antigravity/Helium review and an independent blind Opus round found geometry and livery defects.
+Sol advised on their bounded corrections, including the placement of `0x4158`'s two red stripes and the combine, van, awning, dozer, pickup-lamp and door geometry.
+The current pass updates those designs; final sheets and grades will be recorded after rerendering.
+
+The project data root is read-only in this session.
+Stills and comparisons are rendered from a scratch copy of the available capture and archive data.
+
+The final22 anonymous sheet covers the 41 PR-B ids (seed 252322).
+Fresh Opus xhigh graded 37 `ok` and four `wrong-look`: `0x413F`, `0x4118`, `0x3E47` and `0x410E`.
+Raw key and grades are saved as `final22-blind-key.csv` and `final22-blind-grades.csv`.
+These are not accepted as final: review and any source-supported corrections are still pending.
+The grader read `0x4113`'s faceted load as either a mixer drum or a boat-like hull, but marked it `ok`; the approved description remains a cement truck.
+
+Final23 (seed 252323: 40 `ok`, 1 `wrong-look`) and final24 (seed 252324: 36 `ok`, 3 `wrong-look`, 2 `wrong-kind`) are saved as raw key and grades.
+In a later round, not saved, Neil superseded the postal truck: `0x4134` is a black limo, `0x4136` carries a generic postal emblem and `0x4137` is plain.

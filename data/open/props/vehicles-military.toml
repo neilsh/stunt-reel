@@ -240,7 +240,6 @@ generator = "vehicle:radar:olive"
 [[prop]]
 id = 0x3E47
 class = "car"
-generator = "vehicle:van:olive"
 
 [[prop]]
 id = 0x3E49
@@ -264,7 +263,6 @@ generator = "vehicle:artillery:olive"
 [[prop]]
 id = 0x3E4F
 class = "car"
-generator = "vehicle:rig:black"
 
 [[prop]]
 id = 0x3E51

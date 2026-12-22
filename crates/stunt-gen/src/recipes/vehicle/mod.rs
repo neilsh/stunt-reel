@@ -1,9 +1,10 @@
-//! Vehicles (#2523): a sedan, a tow truck and a monster truck built nose `+z` in their local box.
+//! Vehicles (#2523) built nose `+z` in their local box.
 //!
 //! A row says what the vehicle is (kind, paint, trim, front and optional features).
 //! The recipe decides the rest, in shares of the local box.
 
 mod car;
+mod road;
 mod truck;
 
 use serde::Deserialize;
@@ -24,18 +25,115 @@ pub struct Vehicle;
 pub enum Kind {
     /// An ordinary four-door car.
     Sedan,
+    /// A car whose roof continues to its square rear.
+    Wagon,
+    /// A long car with three side-window bays.
+    Limo,
+    /// A low, short-roof car.
+    Sports,
+    /// A low wedge car with a shallow canopy.
+    Supercar,
+    /// A short-nose passenger or panel van.
+    Van,
+    /// A tall, square-bodied delivery van.
+    StepVan,
+    /// A coach-bodied motorhome.
+    Motorhome,
+    /// An open utility vehicle.
+    Jeep,
+    /// A service van with a side hatch.
+    FoodTruck,
+    /// A short-cab vehicle with an open rear bed.
+    Pickup,
+    /// A long passenger bus with a projecting hood.
+    Bus,
+    /// A utility truck with a cab and interchangeable cargo body.
+    Truck,
+    /// A tractor and separate road trailer.
+    Semi,
     /// A truck with a cab, a flat deck and a rear boom and hook.
     TowTruck,
     /// A pickup body on huge wheels with a raised frame.
     MonsterTruck,
+    /// A farm tractor with oversized rear wheels.
+    Tractor,
+    /// A tracked dozer with a front blade.
+    Dozer,
+    /// A wheeled combine harvester.
+    Combine,
+    /// A wheeled backhoe with a rear digging arm.
+    Backhoe,
+}
+
+#[cfg(test)]
+impl Kind {
+    /// Every vehicle kind, for the palette and wheel checks.
+    const ALL: [Self; 20] = [
+        Self::Sedan,
+        Self::Wagon,
+        Self::Limo,
+        Self::Sports,
+        Self::Supercar,
+        Self::Van,
+        Self::StepVan,
+        Self::Motorhome,
+        Self::Jeep,
+        Self::FoodTruck,
+        Self::Pickup,
+        Self::Bus,
+        Self::Truck,
+        Self::Semi,
+        Self::TowTruck,
+        Self::MonsterTruck,
+        Self::Tractor,
+        Self::Dozer,
+        Self::Combine,
+        Self::Backhoe,
+    ];
 }
 
 /// What an optional vehicle feature is.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// Roof lamps: red between ochre ends on a sedan, ochre on a monster truck.
+    /// Roof lamps.
     LightBar,
+    /// A short utility jib mounted in a pickup bed.
+    Jib,
+    /// Longitudinal or transverse paint bands.
+    Stripes,
+    /// An unlettered taxi roof sign.
+    TaxiSign,
+    /// A checker band.
+    Checker,
+    /// A row of side windows.
+    Windows,
+    /// A small unlettered postal emblem with pinstripes.
+    PostalEmblem,
+    /// A small unlettered roof mark.
+    RoofMark,
+    /// A raised serving hatch.
+    Open,
+    /// Plants in a pickup bed.
+    Plants,
+    /// A low, empty pickup deck.
+    Flatbed,
+    /// An enclosed truck body.
+    Box,
+    /// A cargo body whose roof slopes down toward the rear.
+    SlopedRoof,
+    /// Crates on a truck deck.
+    Crates,
+    /// A canvas-covered truck bed.
+    Canvas,
+    /// A cement mixer drum.
+    Mixer,
+    /// A low trailer deck.
+    Lowboy,
+    /// Paired pointed rear fins on a custom coupe.
+    RearFins,
+    /// A white panel bearing a black H.
+    Mark,
 }
 
 /// What a vehicle row says.
@@ -74,11 +172,21 @@ pub(super) struct Cx {
     pub(super) detail: Detail,
     /// Whether the row asks for a light bar.
     pub(super) light_bar: bool,
+    /// The optional row features.
+    pub(super) features: Vec<Feature>,
     /// The row's `vehicle` draw stream.
     pub(super) rng: Rng,
+    /// The row seed, used to distinguish seeded designs.
+    pub(super) seed: u32,
 }
 
 impl Cx {
+    /// Whether the row names `feature`.
+    #[must_use]
+    pub(super) fn has(&self, feature: Feature) -> bool {
+        self.features.contains(&feature)
+    }
+
     /// The sub-box whose edges are the `x`, `y` and `z` shares of `b`, or `b` itself on error.
     #[must_use]
     pub(super) fn at(&self, x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> Box3 {
@@ -178,12 +286,24 @@ pub(super) fn rod_piece(
 
 /// White head lamps at the nose and red tail lamps at the tail, both at height shares `y`.
 ///
-/// These are small night-lit boxes in the white and red swatches.
+/// White head lamps are night-lit; flat red tail lamps keep their colour in film renders.
 pub(super) fn lamps(cx: &Cx, y: [f32; 2]) -> Model {
+    // Let the outer half of each tail lamp sit behind the rear wall.
+    lamps_at(cx, y, 0.02)
+}
+
+/// White night-lit head lamps and flat red tail lamps at the supplied rear-edge share.
+pub(super) fn lamps_at(cx: &Cx, y: [f32; 2], tail_edge: f32) -> Model {
     let mut model = Model::new();
     for x in [[0.16, 0.30], [0.70, 0.84]] {
         model.push(night_box_piece(cx, x, y, [0.96, 1.0], swatch::WHITE));
-        model.push(night_box_piece(cx, x, y, [0.0, 0.04], swatch::RED));
+        model.push(box_piece(
+            cx,
+            x,
+            y,
+            [tail_edge - 0.018, tail_edge + 0.002],
+            swatch::RED,
+        ));
     }
     model
 }
@@ -217,10 +337,29 @@ impl Recipe for Vehicle {
             has_trim: p.trim.is_some(),
             detail: site.detail(),
             light_bar: p.features.contains(&Feature::LightBar),
+            features: p.features.clone(),
             rng: site.rng("vehicle"),
+            seed: site.seed,
         };
         let pieces = match p.kind {
             Kind::Sedan => car::sedan(&cx),
+            Kind::Wagon => car::wagon(&cx),
+            Kind::Limo => car::limo(&cx),
+            Kind::Sports => car::sports(&cx),
+            Kind::Supercar => car::supercar(&cx),
+            Kind::Van
+            | Kind::StepVan
+            | Kind::Motorhome
+            | Kind::Jeep
+            | Kind::FoodTruck
+            | Kind::Pickup
+            | Kind::Bus
+            | Kind::Combine
+            | Kind::Backhoe => road::build(p.kind, &cx),
+            Kind::Truck => truck::truck(&cx),
+            Kind::Semi => truck::semi(&cx),
+            Kind::Tractor => road::tractor(&cx),
+            Kind::Dozer => road::dozer(&cx),
             Kind::TowTruck => truck::tow_truck(&cx),
             Kind::MonsterTruck => truck::monster_truck(&cx),
         };
@@ -229,7 +368,15 @@ impl Recipe for Vehicle {
         for piece in pieces {
             local.try_add(&mut budget, piece);
         }
-        for paint in [p.paint, p.trim.unwrap_or(p.paint)] {
+        // The postal emblem is navy whatever the row's paints are.
+        let emblem = p
+            .features
+            .contains(&Feature::PostalEmblem)
+            .then_some(Paint::Navy);
+        for paint in [p.paint, p.trim.unwrap_or(p.paint)]
+            .into_iter()
+            .chain(emblem)
+        {
             if let Some(deck) = level_paint(paint) {
                 local = local.recolour_level(paint.colour(), deck);
             }
@@ -238,19 +385,66 @@ impl Recipe for Vehicle {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        if p.kind == Kind::TowTruck && p.features.contains(&Feature::LightBar) {
-            return Err(RecipeError::invalid("a tow truck cannot have a light bar"));
-        }
-        let mut seen_light_bar = false;
+        let allowed: &[Feature] = match p.kind {
+            Kind::Sedan => &[
+                Feature::LightBar,
+                Feature::Stripes,
+                Feature::TaxiSign,
+                Feature::Checker,
+            ],
+            Kind::Van => &[
+                Feature::Stripes,
+                Feature::Windows,
+                Feature::PostalEmblem,
+                Feature::LightBar,
+            ],
+            Kind::StepVan => &[Feature::RoofMark],
+            Kind::Motorhome | Kind::Bus => &[Feature::Stripes],
+            Kind::FoodTruck => &[Feature::Open],
+            Kind::Pickup => &[
+                Feature::Plants,
+                Feature::Flatbed,
+                Feature::LightBar,
+                Feature::Jib,
+            ],
+            Kind::Truck => &[
+                Feature::LightBar,
+                Feature::Box,
+                Feature::SlopedRoof,
+                Feature::Flatbed,
+                Feature::Crates,
+                Feature::Canvas,
+                Feature::Mixer,
+                Feature::Lowboy,
+                Feature::Mark,
+            ],
+            Kind::Sports => &[Feature::RearFins],
+            Kind::MonsterTruck => &[Feature::LightBar],
+            Kind::Wagon
+            | Kind::Limo
+            | Kind::Supercar
+            | Kind::Jeep
+            | Kind::Semi
+            | Kind::TowTruck
+            | Kind::Tractor
+            | Kind::Dozer
+            | Kind::Combine
+            | Kind::Backhoe => &[],
+        };
+        let mut seen = Vec::new();
         for feature in &p.features {
-            match feature {
-                Feature::LightBar => {
-                    if seen_light_bar {
-                        return Err(RecipeError::invalid("a feature cannot repeat"));
-                    }
-                    seen_light_bar = true;
-                }
+            if !allowed.contains(feature) {
+                return Err(RecipeError::invalid(
+                    "a feature does not fit this vehicle kind",
+                ));
             }
+            if seen.contains(feature) {
+                return Err(RecipeError::invalid("a feature cannot repeat"));
+            }
+            seen.push(*feature);
+        }
+        if p.features.contains(&Feature::SlopedRoof) && !p.features.contains(&Feature::Box) {
+            return Err(RecipeError::invalid("a sloped roof needs a box body"));
         }
         Ok(())
     }
@@ -276,14 +470,31 @@ mod tests {
 
     /// The mesh of `params` built in `size` at `budget`.
     fn mesh_for(params: &Params, size: [f32; 3], budget: u32) -> OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 0,
-            budget,
-        };
+        mesh_for_seed(params, size, budget, 0)
+    }
+
+    /// The mesh of `params` built with the row `seed`.
+    fn mesh_for_seed(params: &Params, size: [f32; 3], budget: u32, seed: u32) -> OpenModelMesh {
+        let site = Site { size, seed, budget };
         let mut m = Model::new();
         Vehicle::build(params, &site, &mut m);
         m.finish_with(size, Vehicle::FIT)
+    }
+
+    /// The min and max `y` coordinates carrying `colour` in `mesh`.
+    fn colour_y_bounds(mesh: &OpenModelMesh, colour: Colour) -> Option<[f32; 2]> {
+        let mut bounds = [f32::INFINITY, f32::NEG_INFINITY];
+        let mut found = false;
+        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+            for (p, c) in corners.iter().zip(colours) {
+                if *c == colour.0 {
+                    bounds[0] = bounds[0].min(p[1]);
+                    bounds[1] = bounds[1].max(p[1]);
+                    found = true;
+                }
+            }
+        }
+        found.then_some(bounds)
     }
 
     /// How many corners of `mesh` carry `colour` in the lowest or highest third of `axis`.
@@ -324,17 +535,142 @@ mod tests {
             ),
             recipe_case(
                 "police-sedan",
-                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }"#,
+                r#"{ kind = "sedan", paint = "white", trim = "navy_grey", features = ["light_bar"] }"#,
             ),
             recipe_case(
                 "tow-truck",
                 r#"{ kind = "tow_truck", paint = "grey", trim = "green" }"#,
             ),
-            recipe_case("plain-sedan", r#"{ kind = "sedan", paint = "red" }"#),
+            recipe_case(
+                "race-sedan",
+                r#"{ kind = "sedan", paint = "white", trim = "red", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "taxi",
+                r#"{ kind = "sedan", paint = "ochre", features = ["taxi_sign", "checker"] }"#,
+            ),
+            recipe_case("wagon", r#"{ kind = "wagon", paint = "sage" }"#),
+            recipe_case("white-limo", r#"{ kind = "limo", paint = "white" }"#),
+            recipe_case("black-limo", r#"{ kind = "limo", paint = "black" }"#),
+            recipe_case(
+                "sports-coupe",
+                r#"{ kind = "sports", paint = "red", trim = "pink" }"#,
+            ),
+            recipe_case("sports-car", r#"{ kind = "sports", paint = "red" }"#),
+            recipe_case("supercar", r#"{ kind = "supercar", paint = "tan" }"#),
+            recipe_case(
+                "striped-van-a",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "striped-van-b",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "blue-minibus",
+                r#"{ kind = "van", paint = "blue", features = ["windows"] }"#,
+            ),
+            recipe_case(
+                "brown-minibus",
+                r#"{ kind = "van", paint = "brown", features = ["windows"] }"#,
+            ),
+            recipe_case("panel-van", r#"{ kind = "van", paint = "brown" }"#),
+            recipe_case("military-van", r#"{ kind = "van", paint = "olive" }"#),
+            recipe_case(
+                "swat-van",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "tan-pickup-light-bar",
+                r#"{ kind = "pickup", paint = "tan", features = ["light_bar", "jib"] }"#,
+            ),
+            recipe_case(
+                "step-van",
+                r#"{ kind = "step_van", paint = "white", trim = "red", features = ["roof_mark"] }"#,
+            ),
+            recipe_case(
+                "motorhome",
+                r#"{ kind = "motorhome", paint = "white", trim = "maroon", features = ["stripes"] }"#,
+            ),
+            recipe_case("jeep", r#"{ kind = "jeep", paint = "olive" }"#),
+            recipe_case(
+                "closed-food-truck",
+                r#"{ kind = "food_truck", paint = "white" }"#,
+            ),
+            recipe_case(
+                "open-food-truck",
+                r#"{ kind = "food_truck", paint = "white", trim = "black", features = ["open"] }"#,
+            ),
+            recipe_case(
+                "pickup-plants",
+                r#"{ kind = "pickup", paint = "brown", features = ["plants"] }"#,
+            ),
+            recipe_case(
+                "pickup-flatbed",
+                r#"{ kind = "pickup", paint = "brown", features = ["flatbed"] }"#,
+            ),
+            recipe_case(
+                "school-bus",
+                r#"{ kind = "bus", paint = "yellow", trim = "black", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "box-truck",
+                r#"{ kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }"#,
+            ),
+            recipe_case(
+                "rescue-truck",
+                r#"{ kind = "truck", paint = "dark_red", features = ["box", "light_bar"] }"#,
+            ),
+            recipe_case(
+                "marked-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["box", "mark"] }"#,
+            ),
+            recipe_case(
+                "crates-truck",
+                r#"{ kind = "truck", paint = "blue", features = ["crates"] }"#,
+            ),
+            recipe_case(
+                "canvas-truck",
+                r#"{ kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }"#,
+            ),
+            recipe_case(
+                "mixer-truck",
+                r#"{ kind = "truck", paint = "green", trim = "grey", features = ["mixer"] }"#,
+            ),
+            recipe_case(
+                "low-flatbed-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["flatbed"] }"#,
+            ),
+            recipe_case(
+                "lowboy-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["lowboy"] }"#,
+            ),
+            recipe_case(
+                "combine",
+                r#"{ kind = "combine", paint = "green", trim = "tan" }"#,
+            ),
+            recipe_case("maroon-semi", r#"{ kind = "semi", paint = "maroon" }"#),
+            recipe_case(
+                "red-semi",
+                r#"{ kind = "semi", paint = "red", trim = "tan" }"#,
+            ),
+            recipe_case("farm-tractor", r#"{ kind = "tractor", paint = "red" }"#),
+            recipe_case(
+                "dozer",
+                r#"{ kind = "dozer", paint = "tan", trim = "grey" }"#,
+            ),
+            recipe_case("backhoe", r#"{ kind = "backhoe", paint = "ochre" }"#),
         ];
         check_recipe::<Vehicle>(
             &cases,
-            &[(191, 0), (1317, 0), (1814, 0)],
+            &[
+                (1160, 0),
+                (1910, 0),
+                (1940, 0),
+                (2000, 0),
+                (2481, 0),
+                (2587, 0),
+            ],
             CheckOpts {
                 fit: Vehicle::FIT,
                 closed_solids: false,
@@ -368,6 +704,23 @@ mod tests {
             "nose third white {white_nose} red {red_nose}"
         );
         assert!(white_nose > 0 && red_tail > 0, "both lamp colours appear");
+    }
+
+    #[test]
+    fn same_kind_striped_vans_vary_by_row_seed() {
+        let params = row_params(
+            Kind::Van,
+            Paint::White,
+            Some(Paint::Blue),
+            vec![Feature::Stripes],
+        );
+        let lower = mesh_for_seed(&params, [2.0, 1.5, 4.0], 2000, 0x4136);
+        let upper = mesh_for_seed(&params, [2.0, 1.5, 4.0], 2000, 0x4137);
+        assert_ne!(
+            colour_y_bounds(&lower, Paint::Blue.colour()),
+            colour_y_bounds(&upper, Paint::Blue.colour()),
+            "the same-kind van rows have distinct seeded stripe heights"
+        );
     }
 
     /// An east-front row turns the local nose onto `+x`.
@@ -410,6 +763,12 @@ mod tests {
         for params in [
             row_params(Kind::Sedan, Paint::Grey, None, Vec::new()),
             row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new()),
+            row_params(
+                Kind::Truck,
+                Paint::Tan,
+                None,
+                vec![Feature::Box, Feature::SlopedRoof],
+            ),
             row_params(
                 Kind::MonsterTruck,
                 Paint::Blue,
@@ -474,7 +833,7 @@ mod tests {
     #[test]
     fn no_level_face_is_water_blue() {
         for paint in Paint::ALL {
-            for kind in [Kind::Sedan, Kind::TowTruck, Kind::MonsterTruck] {
+            for kind in Kind::ALL {
                 let params = row_params(kind, paint, None, Vec::new());
                 let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
                 let own = paint.colour().0;
@@ -529,5 +888,15 @@ mod tests {
             vec![Feature::LightBar, Feature::LightBar],
         );
         assert!(Vehicle::check(&repeated).is_err(), "a repeated feature");
+        let misplaced = row_params(Kind::Sedan, Paint::White, None, vec![Feature::Plants]);
+        assert!(
+            Vehicle::check(&misplaced).is_err(),
+            "a kind-incompatible feature"
+        );
+        let incomplete = row_params(Kind::Truck, Paint::Tan, None, vec![Feature::SlopedRoof]);
+        assert!(
+            Vehicle::check(&incomplete).is_err(),
+            "sloped roof without box"
+        );
     }
 }

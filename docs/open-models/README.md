@@ -32,7 +32,8 @@ The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../.
 Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
 So a colour can land on another hue than the one drafted.
 
-- The anchors hold no saturated yellow; draw a yellow as ochre.
+- The school-bus yellow anchor is taken by scene entry 95 only, so a colour draws yellow only when it snaps to that entry.
+  Check each yellow on the prop sheet.
 - The darkest browns and olives snap blue: entries 64-65 and 100-103 are dark and low in chroma, so their nearest anchor is the blue-grey road or asphalt; a brown, olive or bark ramp starts above them.
   The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).

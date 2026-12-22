@@ -1,16 +1,209 @@
-# Vehicles (#2523): rows say what the vehicle is (kind, paint, trim, features); the recipe decides the rest.
+# Vehicles (#2523): rows name a kind, paint, optional trim and features chosen by eye.
+# Neil's 2026-12-21 decisions: 0x4140 is a pickup; 0x4105 is a rear-arm backhoe without a front bucket.
+# Keep 0x4118 as the approved combine, 0x4134 as a black limo, 0x414F with the approved bus yellow,
+# 0x3E36 as a lowboy, and 0x4156 as a motorhome. 0x4136 has a generic postal emblem; 0x4137 is plain white.
 
 [[recipe]]
-id = 0x4139                    # blue pickup on huge wheels, red flashes
+id = 0x3E14                    # olive open jeep
+recipe = "vehicle"
+params = { kind = "jeep", paint = "olive" }
+
+[[recipe]]
+id = 0x3E36                    # olive cab towing a long lowboy
+recipe = "vehicle"
+params = { kind = "truck", paint = "olive", features = ["lowboy"] }
+
+[[recipe]]
+id = 0x3E47                    # olive field truck with an H panel
+recipe = "vehicle"
+params = { kind = "truck", paint = "olive", features = ["box", "mark"] }
+
+[[recipe]]
+id = 0x3E4F                    # olive cab towing a long lowboy trailer
+recipe = "vehicle"
+params = { kind = "truck", paint = "olive", features = ["lowboy"] }
+
+[[recipe]]
+id = 0x4104                    # white step van, three red roof dashes
+recipe = "vehicle"
+params = { kind = "step_van", paint = "white", trim = "red", features = ["roof_mark"] }
+
+[[recipe]]
+id = 0x4105                    # ochre backhoe with rear digger arm, no front bucket
+recipe = "vehicle"
+params = { kind = "backhoe", paint = "ochre" }
+
+[[recipe]]
+id = 0x410E                    # tan tracked dozer
+recipe = "vehicle"
+params = { kind = "dozer", paint = "tan", trim = "grey" }
+
+[[recipe]]
+id = 0x4111                    # white food truck, right-side hatch open as an awning
+recipe = "vehicle"
+params = { kind = "food_truck", paint = "white", trim = "black", features = ["open"] }
+
+[[recipe]]
+id = 0x4112                    # white food truck, right-side hatch closed
+recipe = "vehicle"
+params = { kind = "food_truck", paint = "white" }
+
+[[recipe]]
+id = 0x4113                    # green truck with a broad faceted grey mixer drum
+recipe = "vehicle"
+params = { kind = "truck", paint = "green", trim = "grey", features = ["mixer"] }
+
+[[recipe]]
+id = 0x4118                    # olive-green combine with raised cab, full-width reel and auger
+recipe = "vehicle"
+params = { kind = "combine", paint = "olive", trim = "grey" }
+
+[[recipe]]
+id = 0x411B                    # olive panel van
+recipe = "vehicle"
+params = { kind = "van", paint = "olive" }
+
+[[recipe]]
+id = 0x4123                    # brown cargo truck with grey canvas tilt
+recipe = "vehicle"
+params = { kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }
+
+[[recipe]]
+id = 0x4128                    # tan utility truck with a sloped rear roof
+recipe = "vehicle"
+params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
+
+[[recipe]]
+id = 0x412B                    # blue-cab flatbed with wooden crates
+recipe = "vehicle"
+params = { kind = "truck", paint = "blue", features = ["crates"] }
+
+[[recipe]]
+id = 0x4131                    # deep-crimson sports coupe with pink shoulder marks and rear fins
+recipe = "vehicle"
+params = { kind = "sports", paint = "dark_red", trim = "pink", features = ["rear_fins"] }
+
+[[recipe]]
+id = 0x4133                    # white stretch limousine
+recipe = "vehicle"
+params = { kind = "limo", paint = "white" }
+
+[[recipe]]
+id = 0x4134                    # black stretch limousine
+recipe = "vehicle"
+params = { kind = "limo", paint = "black" }
+
+[[recipe]]
+id = 0x4136                    # white postal van with a thin blue stripe and an abstract envelope emblem
+recipe = "vehicle"
+params = { kind = "van", paint = "white", trim = "blue", features = ["stripes", "postal_emblem"] }
+
+[[recipe]]
+id = 0x4137                    # plain white panel van
+recipe = "vehicle"
+params = { kind = "van", paint = "white" }
+
+[[recipe]]
+id = 0x4139                    # blue monster truck with red flashes and roof light bar
 recipe = "vehicle"
 params = { kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }
 
 [[recipe]]
-id = 0x4143                    # police car: white body, black roof and doors, light bar
+id = 0x413F                    # unlettered white and blue van with light bar
 recipe = "vehicle"
-params = { kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }
+params = { kind = "van", paint = "white", trim = "blue", features = ["light_bar"] }
 
 [[recipe]]
-id = 0x4150                    # grey tow truck, rear boom and hook
+id = 0x4140                    # tan pickup with light bar and rear-bed jib
+recipe = "vehicle"
+params = { kind = "pickup", paint = "tan", features = ["light_bar", "jib"] }
+
+[[recipe]]
+id = 0x4143                    # white sedan with navy-grey wheel-arch blocks and light bar
+recipe = "vehicle"
+params = { kind = "sedan", paint = "white", trim = "navy_grey", features = ["light_bar"] }
+
+[[recipe]]
+id = 0x4144                    # red sports car
+recipe = "vehicle"
+params = { kind = "sports", paint = "red" }
+
+[[recipe]]
+id = 0x4146                    # sage-green wagon, flat roof, three rear side windows
+recipe = "vehicle"
+params = { kind = "wagon", paint = "sage" }
+
+[[recipe]]
+id = 0x4147                    # brown pickup with plants in its bed
+recipe = "vehicle"
+params = { kind = "pickup", paint = "brown", features = ["plants"] }
+
+[[recipe]]
+id = 0x4148                    # brown pickup with an empty flatbed
+recipe = "vehicle"
+params = { kind = "pickup", paint = "brown", features = ["flatbed"] }
+
+[[recipe]]
+id = 0x4149                    # dark red box truck with light bar
+recipe = "vehicle"
+params = { kind = "truck", paint = "dark_red", features = ["box", "light_bar"] }
+
+[[recipe]]
+id = 0x414A                    # maroon semi
+recipe = "vehicle"
+params = { kind = "semi", paint = "maroon" }
+
+[[recipe]]
+id = 0x414B                    # red semi with tan trailer
+recipe = "vehicle"
+params = { kind = "semi", paint = "red", trim = "tan" }
+
+[[recipe]]
+id = 0x414F                    # yellow school bus with hood and black rub rails
+recipe = "vehicle"
+params = { kind = "bus", paint = "yellow", trim = "black", features = ["stripes"] }
+
+[[recipe]]
+id = 0x4150                    # grey tow truck with green rear boom and hook
 recipe = "vehicle"
 params = { kind = "tow_truck", paint = "grey", trim = "green" }
+
+[[recipe]]
+id = 0x4151                    # blue minibus with side windows
+recipe = "vehicle"
+params = { kind = "van", paint = "blue", features = ["windows"] }
+
+[[recipe]]
+id = 0x4152                    # brown minibus with side windows
+recipe = "vehicle"
+params = { kind = "van", paint = "brown", features = ["windows"] }
+
+[[recipe]]
+id = 0x4155                    # tan low-wedge supercar
+recipe = "vehicle"
+params = { kind = "supercar", paint = "tan" }
+
+[[recipe]]
+id = 0x4156                    # white motorhome with maroon belt stripe and side windows
+recipe = "vehicle"
+params = { kind = "motorhome", paint = "white", trim = "maroon", features = ["stripes"] }
+
+[[recipe]]
+id = 0x4157                    # brown panel van
+recipe = "vehicle"
+params = { kind = "van", paint = "brown" }
+
+[[recipe]]
+id = 0x4158                    # white race sedan with offset red stripes, silver fascia and no number
+recipe = "vehicle"
+params = { kind = "sedan", paint = "white", trim = "red", features = ["stripes"] }
+
+[[recipe]]
+id = 0x415C                    # ochre taxi with a checker band and blank roof sign
+recipe = "vehicle"
+params = { kind = "sedan", paint = "ochre", features = ["taxi_sign", "checker"] }
+
+[[recipe]]
+id = 0x415D                    # red farm tractor with large rear wheels
+recipe = "vehicle"
+params = { kind = "tractor", paint = "red" }
