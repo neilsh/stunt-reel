@@ -65,13 +65,13 @@ pub enum Kind {
     Combine,
     /// A wheeled backhoe with a rear digging arm.
     Backhoe,
-    /// A diesel locomotive with a sloped nose and three-axle bogies.
+    /// A freight hood diesel with a raised cab and railed walkways.
     Locomotive,
     /// A passenger coach with a window band and two doors.
     Coach,
     /// A freight box car on two bogies.
     BoxCar,
-    /// A caboose with a cupola and end platforms.
+    /// A caboose with an off-centre cupola and railed end platforms.
     Caboose,
     /// A needle-nosed dragster with huge rear wheels.
     Dragster,
@@ -79,9 +79,9 @@ pub enum Kind {
     Formula,
     /// A chopper motorcycle.
     Motorcycle,
-    /// A flat wooden cart with a pulling tongue.
+    /// A platform cart with a push handle at its tail.
     Cart,
-    /// A circus cage wagon with barred sides and a canopy.
+    /// A circus cage wagon, open between its bars, under a canopy.
     CageWagon,
     /// A twelve-sided flying saucer standing on its lower disc.
     Saucer,
@@ -170,8 +170,8 @@ pub enum Feature {
     Ribs,
     /// A side door panel on a box car.
     Door,
-    /// A black domed hatch on a box car's roof.
-    Dome,
+    /// Roof doors swung open over a missile on a box car.
+    Missile,
     /// A black stack on a caboose.
     Stack,
     /// A rider on a motorcycle.
@@ -184,10 +184,10 @@ pub enum Feature {
     Lights,
     /// An alien pilot inside a saucer's dome.
     Pilot,
-    /// Slanted side fins and an upright antenna on a saucer.
+    /// Stub wings with upright tip fins, twin guns and twin thrusters on a saucer.
     Fins,
-    /// A tall trim band and a silver skirt on a locomotive; without it, a low stripe.
-    Skirt,
+    /// A passenger diesel's sloped wedge cab in trim, on a locomotive.
+    WedgeCab,
 }
 
 /// What a vehicle row says.
@@ -251,6 +251,17 @@ impl Cx {
             [x0 + x[1] * w, y0 + y[1] * h, z0 + z[1] * l],
         )
         .unwrap_or(self.b)
+    }
+
+    /// This context with its box cut to the `x` shares.
+    #[must_use]
+    pub(super) fn narrowed(&self, x: [f32; 2]) -> Self {
+        Self {
+            b: self.at(x, [0.0, 1.0], [0.0, 1.0]),
+            features: self.features.clone(),
+            rng: self.rng.clone(),
+            ..*self
+        }
     }
 
     /// The point at shares `(x, y, z)` of `b`.
@@ -506,8 +517,8 @@ impl Recipe for Vehicle {
             | Kind::Coach
             | Kind::Cart
             | Kind::CageWagon => &[],
-            Kind::Locomotive => &[Feature::Skirt],
-            Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Dome],
+            Kind::Locomotive => &[Feature::WedgeCab],
+            Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Missile],
             Kind::Caboose => &[Feature::Stack],
             Kind::Dragster => &[Feature::Wing],
             Kind::Formula => &[Feature::HighWing],
@@ -760,7 +771,7 @@ mod tests {
             recipe_case("navy-coach", r#"{ kind = "coach", paint = "navy" }"#),
             recipe_case(
                 "navy-diesel",
-                r#"{ kind = "locomotive", paint = "navy", trim = "red", features = ["skirt"] }"#,
+                r#"{ kind = "locomotive", paint = "silver", trim = "navy", features = ["wedge_cab"] }"#,
             ),
             recipe_case("slate-box-car", r#"{ kind = "box_car", paint = "slate" }"#),
             recipe_case("khaki-box-car", r#"{ kind = "box_car", paint = "khaki" }"#),
@@ -785,8 +796,8 @@ mod tests {
                 r#"{ kind = "caboose", paint = "maroon" }"#,
             ),
             recipe_case(
-                "ochre-locomotive",
-                r#"{ kind = "locomotive", paint = "green", trim = "ochre" }"#,
+                "yellow-locomotive",
+                r#"{ kind = "locomotive", paint = "green", trim = "yellow" }"#,
             ),
             recipe_case(
                 "maroon-dragster",
@@ -823,8 +834,8 @@ mod tests {
             ),
             recipe_case("olive-box-car", r#"{ kind = "box_car", paint = "olive" }"#),
             recipe_case(
-                "domed-box-car",
-                r#"{ kind = "box_car", paint = "olive", features = ["dome"] }"#,
+                "missile-box-car",
+                r#"{ kind = "box_car", paint = "olive", features = ["missile"] }"#,
             ),
             recipe_case(
                 "chopper",
@@ -1009,14 +1020,14 @@ mod tests {
                 Kind::Locomotive,
                 Paint::Navy,
                 Some(Paint::Red),
-                vec![Feature::Skirt],
+                vec![Feature::WedgeCab],
             ),
             row_params(Kind::Coach, Paint::Navy, None, Vec::new()),
             row_params(
                 Kind::BoxCar,
                 Paint::Blue,
                 None,
-                vec![Feature::Ribs, Feature::Door, Feature::Dome],
+                vec![Feature::Ribs, Feature::Door, Feature::Missile],
             ),
             row_params(Kind::Caboose, Paint::Maroon, None, vec![Feature::Stack]),
             row_params(Kind::Dragster, Paint::Maroon, None, vec![Feature::Wing]),
@@ -1330,20 +1341,49 @@ mod tests {
     }
 
     #[test]
-    fn a_cage_wagon_alternates_white_and_black_bars() {
+    fn a_cage_wagon_is_open_between_its_bars() {
         let mesh = mesh_for(
             &row_params(Kind::CageWagon, Paint::Red, Some(Paint::White), Vec::new()),
             [2.0, 1.5, 4.5],
             2000,
         );
-        // Side faces sit near the x extremes; both bar inks appear there between the bands.
-        let on_side = |colour: Colour| {
-            colour_points(&mesh, colour)
-                .iter()
-                .any(|p| (p[0].abs() > 0.80) && (0.51..1.11).contains(&p[1]))
+        // Looking along x: nothing covers a point between two bars, mid-way up the cage.
+        let covered = |z: f32, y: f32| {
+            mesh.triangles.iter().any(|(t, _)| {
+                let side = |a: [f32; 3], b: [f32; 3]| {
+                    (b[2] - a[2]) * (y - a[1]) - (b[1] - a[1]) * (z - a[2])
+                };
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                s.iter().all(|v| *v > 1e-6) || s.iter().all(|v| *v < -1e-6)
+            })
         };
-        assert!(on_side(swatch::WHITE), "white bars on a side face");
-        assert!(on_side(swatch::BLACK), "black bars on a side face");
+        // Mesh z is centred on the 4.5 long box, stretched from the pieces' shares .06-.945:
+        // the first gap is centred near -1.90 and the second bar near -1.63.
+        assert!(!covered(-1.90, 0.81), "the gap between bars is open");
+        assert!(covered(-1.63, 0.81), "a bar stands beside the gap");
+    }
+
+    #[test]
+    fn a_platform_cart_has_its_handle_at_the_tail() {
+        let mesh = mesh_for(
+            &row_params(Kind::Cart, Paint::Wood, None, Vec::new()),
+            [2.0, 2.0, 4.0],
+            2000,
+        );
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .filter(|p| p[1] > 1.0);
+        let mut seen = false;
+        for p in top {
+            seen = true;
+            assert!(
+                p[2] < -1.5,
+                "only the handle stands high, at the tail: {p:?}"
+            );
+        }
+        assert!(seen, "the handle stands above the deck");
     }
 
     #[test]

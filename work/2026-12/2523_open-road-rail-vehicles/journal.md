@@ -49,3 +49,15 @@ Blue and navy rows (0x4102, 0x4103, 0x410B, 0x411F, 0x4145, the saucers' fins) t
 The three brown saucers (0x4172-0x4174) have different boxes (2, 4 and 8 wide) but one design, so they set `front = "n"`; otherwise the longer side picked a different nose per row.
 The legacy `vehicle:ufo` and `vehicle:caboose` arms are retired with the rows' `generator` lines (no row names them any more); the other rail and motorcycle arms stay for rows outside PR C (#2838).
 Review fixes (same day): the 0x4103 and 0x411D bands now lie on the straight hull (z to .78, half inside it) and 0x4103's `skirt` feature, not the trim colour, picks the tall red band with the silver skirt; the saucers' fins are wedges rooted in the hull (four small pads graded `wrong-look`: "oval raft, blue pads"); the sand3d 0x4145 row, its GLB and `rows/car.toml` are removed (the car template stays as the how-to's worked example, without rows); `vehicle:sports` is retired with its four rows' generator lines.
+Neil's comments on the PR C sheet (2026-12-22), each a deliberate departure from the game shape where the two differ:
+
+- `0x401C`: open between black bars, no end walls.
+- `0x4046`: a platform cart with a push handle at its tail.
+- Dragsters: after Neil's three top-fuel photos (needle chassis, thin front wheels, front wing, exposed engine; tall strut wing on the `wing` row).
+- `0x4103`: after an Amtrak locomotive photo (silver, blue wedge cab, red stripe); the `skirt` feature became `wedge_cab`.
+- `0x411D`: after a green-and-yellow hood diesel photo, with the photo's two-axle trucks where the game draws three axles.
+- Cabooses: after a wooden caboose photo (overhanging roof, green-framed windows, railed platforms, roof walks); the cupola stays off-centre as the game has it.
+- `0x416D`: the `0x416B` car with its roof doors open over a missile (`missile` feature, replacing `dome`); its prop box took the shape's true half-width, 0.55 (`data/open/shapes.csv`), from 0.37.
+
+No logo, lettering or number from any photo is modelled.
+Round 9 (not saved) graded five rows `wrong-look`, which added the swept saucer wings, `0x410A`'s door and roof flaps on the open car; round 10 (not saved) then graded the three finned saucers `too-close`, so the finned saucer became a sixteen-sided hull with a chrome rim, stub wings with upright tip fins, twin guns and thrusters, and `final30` graded it `ok`.

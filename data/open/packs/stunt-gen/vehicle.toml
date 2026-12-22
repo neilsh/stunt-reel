@@ -25,12 +25,12 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["lowboy"] }
 
 [[recipe]]
-id = 0x401C                    # circus cage wagon: red bands, striped bars, canopy roof
+id = 0x401C                    # circus cage wagon: red bands, open black bars, canopy roof
 recipe = "vehicle"
 params = { kind = "cage_wagon", paint = "red", trim = "white" }
 
 [[recipe]]
-id = 0x4046                    # wooden flatbed cart with a tongue
+id = 0x4046                    # wooden platform cart with a push handle at its tail
 recipe = "vehicle"
 params = { kind = "cart", paint = "wood" }
 
@@ -40,9 +40,9 @@ recipe = "vehicle"
 params = { kind = "coach", paint = "navy" }
 
 [[recipe]]
-id = 0x4103                    # navy diesel, red band, silver skirt, sloped cab
+id = 0x4103                    # silver passenger diesel, blue wedge cab, red stripe
 recipe = "vehicle"
-params = { kind = "locomotive", paint = "navy", trim = "red", features = ["skirt"] }
+params = { kind = "locomotive", paint = "silver", trim = "navy", features = ["wedge_cab"] }
 
 [[recipe]]
 id = 0x4104                    # white step van, three red roof dashes
@@ -60,9 +60,9 @@ recipe = "vehicle"
 params = { kind = "box_car", paint = "slate" }
 
 [[recipe]]
-id = 0x410A                    # olive-khaki box car
+id = 0x410A                    # olive-khaki box car with a door
 recipe = "vehicle"
-params = { kind = "box_car", paint = "khaki" }
+params = { kind = "box_car", paint = "khaki", features = ["door"] }
 
 [[recipe]]
 id = 0x410B                    # blue ribbed box car
@@ -120,9 +120,9 @@ recipe = "vehicle"
 params = { kind = "van", paint = "olive" }
 
 [[recipe]]
-id = 0x411D                    # green freight locomotive, ochre stripe
+id = 0x411D                    # green freight hood diesel, yellow sill and nose
 recipe = "vehicle"
-params = { kind = "locomotive", paint = "green", trim = "ochre" }
+params = { kind = "locomotive", paint = "green", trim = "yellow" }
 
 [[recipe]]
 id = 0x411E                    # maroon dragster: big rear wheels, needle nose
@@ -320,9 +320,9 @@ recipe = "vehicle"
 params = { kind = "box_car", paint = "olive" }
 
 [[recipe]]
-id = 0x416D                    # dark olive car, black domed hatch
+id = 0x416D                    # the 0x416B box car, roof doors open over a missile
 recipe = "vehicle"
-params = { kind = "box_car", paint = "olive", features = ["dome"] }
+params = { kind = "box_car", paint = "olive", features = ["missile"] }
 
 [[recipe]]
 id = 0x4170                    # chopper with a rider
@@ -330,16 +330,16 @@ recipe = "vehicle"
 params = { kind = "motorcycle", paint = "black", features = ["rider"] }
 
 [[recipe]]
-id = 0x4172                    # brown saucer, alien pilot, blue fins, red antenna
+id = 0x4172                    # brown saucer, alien pilot, blue tip fins, twin red guns
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
 
 [[recipe]]
-id = 0x4173                    # brown saucer, alien pilot, blue fins, red antenna
+id = 0x4173                    # brown saucer, alien pilot, blue tip fins, twin red guns
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
 
 [[recipe]]
-id = 0x4174                    # brown saucer, alien pilot, blue fins, red antenna
+id = 0x4174                    # brown saucer, alien pilot, blue tip fins, twin red guns
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }

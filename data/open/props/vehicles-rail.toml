@@ -151,6 +151,6 @@ generator = "vehicle:box_car:black"
 
 [[prop]]
 id = 0x416D
-min = [-0.37, 0.0, -1.83]
-max = [0.37, 1.22, 1.83]
+min = [-0.55, 0.0, -1.83]
+max = [0.55, 1.22, 1.83]
 class = "train"
