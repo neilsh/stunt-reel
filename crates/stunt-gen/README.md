@@ -68,7 +68,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`parts/ramp.rs`](src/parts/ramp.rs), [`parts/sawtooth.rs`](src/parts/sawtooth.rs), [`parts/stilts.rs`](src/parts/stilts.rs), [`parts/tiers.rs`](src/parts/tiers.rs) | Structural parts, no production callers yet: `ramp(from, to, width, colour: Colour) -> Model`, `ramp_in(Box3, Side, Colour) -> Model`; for a road on a grass bank along a centreline of `Station { at, top }`s (#2836, for the `ramp` and `interchange` recipes): `bank(&[Station], Bank, Colour) -> Model`, `road(&[Station], half, thick, Colour) -> Model`, `road_marks(&[Station], half, Marks, max_tris) -> Model`; `sawtooth_roof(Box3, bays, Axis, glass: Colour, roof: Colour) -> Model`; `stilted_deck(Box3, thickness, posts, post: Colour, deck: Colour) -> Model`; `tiers(Box3, Side, steps, step_h: Option<f32>, colour: Colour) -> Model`. |
 | [`parts/arcade.rs`](src/parts/arcade.rs) | Arcade wall parts, no production callers yet: `Head::{Flat, Round, Pointed}`, `Arcade { openings, opening_share, spring, head, sill }`, `arcade(Box3, along: Axis, Arcade, Detail, Colour) -> Model`; one closed comb-profile wall with equal bays and flat, round or pointed heads, plus a solid base under a positive sill. |
 | [`parts/post.rs`](src/parts/post.rs), [`parts/planks.rs`](src/parts/planks.rs), [`parts/railing.rs`](src/parts/railing.rs), [`parts/truss.rs`](src/parts/truss.rs), [`parts/cable.rs`](src/parts/cable.rs) | Shared structural parts for the span, linear and tower families (#2757), no production callers yet; each returns one flat-look solid per kind of member: `post(base, height, half, Colour)`, `post_row(from, to, count, height, half, Colour)`, `spaced(from, to, count) -> Vec<[f32; 3]>`; `planks(Box3, along: Axis, count, gap, Colour, max_tris) -> Model` (fewer boards when `max_tris` is short, one slab when only one fits), `BOARD_TRIS`; `Railing { height, post_spacing, rails, post_half, rail_half }`, `Railing::new(height)`, `railing(Path<3>, Railing, Colour)`; `Pattern::{Warren, Pratt, Cross}`, `truss(lower: [p; 2], upper: [p; 2], bays, Pattern, half, Colour)`, `truss_in(Box3, along: Axis, bays, Pattern, half, Colour)`, `lattice_tower(Box3, top_share, bays, Pattern, half, Colour)`; `sag_curve(a, b, sag, segments) -> Vec<[f32; 3]>`, `cable(a, b, sag, half, Detail, Colour)` (`detail.facets` segments), `strut(a, b, half, Colour)` (one straight 12-triangle member). |
-| [`recipes/tree.rs`](src/recipes/tree.rs) | Trees by species, built from balls, pyramids and a tube. |
+| [`recipes/tree.rs`](src/recipes/tree.rs) | Trees by species. |
 | [`recipes/vessel/mod.rs`](src/recipes/vessel/mod.rs) | Low-polygon vessels, built bow-first in the local box each row names. |
 | [`recipes/building/mod.rs`](src/recipes/building/mod.rs) | Buildings, each drawn by a seeded design from the row's kind, style and features and the prop's box. |
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
@@ -81,7 +81,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
 | [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
-| [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants, whose z-long boxes are the x-long design reflected across the anti-diagonal. |
+| [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
 | [`recipes/military/`](src/recipes/military/) | Military ground vehicles, guns, ordnance and installations, built nose on `+z` in the box's own orientation. |
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
 | [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from closed solids. |
@@ -92,7 +92,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
-| [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Road and farm vehicles, built nose `+z` in the local box. |
+| [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 
 ## Arched bridge pilot (#2637)
 
