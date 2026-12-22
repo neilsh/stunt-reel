@@ -16,7 +16,6 @@ use stunt_core::contracts::{
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
-use crate::lamp_light::LampLights;
 use crate::renderer::{Atmosphere, Look, ModernEffects, SunPreset};
 use crate::sky::{SkyCamera, SkyLayout};
 use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
@@ -266,8 +265,9 @@ impl ModernUniform {
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength, and the surface detail's and the clouds' flags. Off leaves the
-    /// identity grade, a vignette of zero, no detail and no clouds.
+    /// vignette's strength, the surface detail's and the clouds' flags, and the fog flag when the
+    /// atmosphere is [`Atmosphere::Off`]. Off leaves the identity grade, a vignette of zero, no
+    /// detail, no clouds and the atmosphere's fog and haze on.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
         if effects.atmosphere == Atmosphere::Off {
@@ -1210,16 +1210,14 @@ pub(crate) struct CameraGpuResources {
     pub(crate) modern_buffer: wgpu::Buffer,
     /// The scene's materials ([`material_buffer`]), read by the modern look.
     pub(crate) materials: wgpu::Buffer,
-    /// The frame's lamp lights ([`Self::upload_lamps`]), zero until written.
-    lamp_buffer: wgpu::Buffer,
     /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`
     /// all but its view, which every look writes ([`Self::upload_view`]).
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
     /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, the materials at
-    /// `@binding(5)` and the lamp lights at `@binding(6)`.
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
+    /// `@binding(5)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
@@ -1308,16 +1306,6 @@ impl CameraGpuResources {
                     },
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: wgpu::BufferSize::new(size_of::<LampLights>() as u64),
-                    },
-                    count: None,
-                },
             ],
         })
     }
@@ -1400,13 +1388,6 @@ impl CameraGpuResources {
             ..Default::default()
         });
 
-        // wgpu zeroes a new buffer, so it holds no light until one is uploaded.
-        let lamp_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("stunt_lamp_light_buffer"),
-            size: size_of::<LampLights>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stunt_camera_bind_group"),
             layout: &bind_group_layout,
@@ -1430,10 +1411,6 @@ impl CameraGpuResources {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: materials.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: lamp_buffer.as_entire_binding(),
                 },
             ],
         });
@@ -1492,7 +1469,6 @@ impl CameraGpuResources {
             buffer,
             modern_buffer,
             materials,
-            lamp_buffer,
             look,
             effects,
             bind_group_layout,
@@ -1548,11 +1524,6 @@ impl CameraGpuResources {
             let bytes = &bytemuck::bytes_of(&uniform)[..offset_of!(ModernUniform, view)];
             queue.write_buffer(&self.modern_buffer, 0, bytes);
         }
-    }
-
-    /// Uploads the frame's lamp lights.
-    pub(crate) fn upload_lamps(&self, queue: &wgpu::Queue, lights: &LampLights) {
-        queue.write_buffer(&self.lamp_buffer, 0, bytemuck::cast_slice(lights));
     }
 
     /// The night-lit faces' share the last [`Self::upload_look`] wrote (`modern.fill.w`): 0 by

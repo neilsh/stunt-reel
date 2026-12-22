@@ -289,7 +289,9 @@ def sections(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Print the sections for the checkout in the working directory."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--body", type=Path, help="the PR body so far, for its Waived: lines")
     parser.add_argument("--baseline", type=Path, help="main's budget figures, as --save wrote them")
     parser.add_argument("--wasm", action="store_true", help="also time the built player's wasm fit")

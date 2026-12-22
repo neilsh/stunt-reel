@@ -23,7 +23,6 @@
 mod assemble;
 mod ground_order;
 mod ground_split;
-mod lamps;
 mod map_bin;
 mod mesh;
 mod open_hill;
@@ -47,10 +46,10 @@ pub use assemble::{
     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
 };
 pub use ground_order::GroundOrder;
-pub use lamps::{WorldLamp, WorldLamps};
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub(crate) use mesh::{as_placed_prop, face_lies_flat, on_plane};
 pub use open_hill::OpenHill;
+pub(crate) use open_model::snorm8;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,
     MeshJoint, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,
@@ -58,7 +57,6 @@ pub use open_model::{
     SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads, grid_streets,
     is_night_face, open_model_shape, strip_quad,
 };
-pub(crate) use open_model::{open_model_lamps, snorm8};
 pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
