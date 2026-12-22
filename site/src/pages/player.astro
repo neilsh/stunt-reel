@@ -56,7 +56,9 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       /* The element the Fullscreen button enlarges: the controls and the stage stay in it, so
          they stay on top. Where the browser cannot fullscreen an element (iPhone Safari), the
          .fill class pins it to the viewport instead, hiding the page chrome behind it. */
-      #player { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      /* Fills the body but never shrinks below its controls and stage (#2988): in a short window the
+         page scrolls to the footer, rather than the footer lying over the controls. */
+      #player { display: flex; flex-direction: column; flex: 1 0 auto; }
       #player:fullscreen { background: #000; height: 100%; }
       #player.fill { position: fixed; inset: 0; z-index: 10; background: #000; }
       #player:fullscreen header, #player.fill header { padding-top: 6px; }
