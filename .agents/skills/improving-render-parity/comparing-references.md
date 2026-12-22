@@ -33,7 +33,7 @@ The capture tools refuse a build the film's row does not name, and an archive th
 - [ ] 1. mise run parity -- --films <film> --no-build   (scores the current reference before the row changes)
 - [ ] 2. In references.toml, set the row's makeone and playone to the new build (drop reason if it no longer applies)
 - [ ] 3. mise run film:archive -- make --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
-- [ ] 4. Set the row's all_sha256 to the one make-all wrote in manifests/all/<film slug>.toml
+- [ ] 4. Set the row's all_sha256 to the one film:archive make wrote in manifests/all/<film slug>.toml
 - [ ] 5. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build> --out <data root>/bench/<film slug>/recapture
 - [ ] 6. Score it as a candidate: the checklist above from step 2, then re-measure the expected tables
 ```

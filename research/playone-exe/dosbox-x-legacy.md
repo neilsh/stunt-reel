@@ -4,7 +4,7 @@ sidebar_label: "Retired DOSBox-X harness"
 ---
 # `PLAYONE.EXE`: The Retired DOSBox-X Capture Harness
 
-Capture, probing and `make-all` run as plans on dosbox-automation ([ADR 0025](../../docs/adr/0025-capture-runs-are-plans-not-sessions.md), [`capture-dosbox-automation.md`](capture-dosbox-automation.md)).
+Capture, probing and `film:archive make` run as plans on dosbox-automation ([ADR 0025](../../docs/adr/0025-capture-runs-are-plans-not-sessions.md), [`capture-dosbox-automation.md`](capture-dosbox-automation.md)).
 This note keeps what is specific to DOSBox-X `2026.10.01` and `dosbox-x-mcp-server` `0.1.2`, so a reader of an old log row, a `references.toml` pin or a capture made before the switch can interpret it.
 The harness code (`transport.py`, `session.py`, `vsync.py`, `client.py`, `ensure_dosbox.py`, the `mcp` and `ensure-dosbox` tasks) exists through commit `81724a6`; `git show 81724a6:python/stunt_reel/tac/transport.py` recovers it.
 _Source: the harness note and its speed experiments, which this note merges, kept verbatim in [`work/2026-12/1504_dosbox-x-notes/`](../../work/2026-12/1504_dosbox-x-notes/README.md)._

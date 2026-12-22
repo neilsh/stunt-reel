@@ -82,7 +82,7 @@ _Source: [2026-12-02: where `--game`'s extra start-up goes, and decoding only pl
 `[Bounded Observation]`, `CTRY.FLM` and `TOD.FLM` (`corpus/stuntisl/VAULT`), run 2026-11-09 at `4f5f8e59`.
 
 `PLAYONE.EXE` played the superset in place of each film's own `make-all` archive, every archive with its sound chunks stubbed ([ADR 0043](../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md)) so that replays repeat.
-`superset-all --with-palettes` adds the two palette items of [`linking.md`](linking.md) section 1, `0x801E` and `0x8042` from `SPRITES.RES` (index 128), which the superset otherwise leaves out with every file of `res_index` `0x80` or more.
+`film:archive superset --with-palettes` adds the two palette items of [`linking.md`](linking.md) section 1, `0x801E` and `0x8042` from `SPRITES.RES` (index 128), which the superset otherwise leaves out with every file of `res_index` `0x80` or more.
 Without them the ground drew in purple and green (TOD, 2026-11-07); with them every paired page's palette is byte-equal to the own archive's.
 
 Some pages still differ.

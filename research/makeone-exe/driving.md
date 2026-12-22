@@ -82,7 +82,7 @@ The unpatched `PLAYONE` refused an archive under another stem than the film's (s
 
 A stale `dosbox-x.exe` from an earlier killed run holds the control port; kill it first.
 
-## 7. Through `mise run film:archive -- make`
+## 7. Through `mise run make-all`
 
 `[Bounded Observation]`, 2026-10-29, the committed command rather than the spike scripts.
 The dialog settle that `PLAYONE` uses (five identical dumps after at least three changes) fired on `MAKEONE`'s screens with 4 distinct indices, so no fixed delay is needed before the keys.
@@ -122,7 +122,7 @@ No dialog-settle wait was needed: frame 1200 is past the requester on both CPU p
 | Profile ([`staging.py`](../../python/stunt_reel/tac/staging.py) `CpuProfile`) | `[cpu]` | Seconds | `.ALL` sha256 |
 |---|---|---|---|
 | `capture` | `core = normal`, `cpu_cycles = 7000` | 226.5 | `998ec65c…` (146,215 bytes) |
-| `archive` (what `make-all` uses) | `core = dynamic`, `cpu_cycles = max` | 41.3 | `998ec65c…` |
+| `archive` (what `film:archive make` uses) | `core = dynamic`, `cpu_cycles = max` | 41.3 | `998ec65c…` |
 
 Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for byte, so the emulator change does not change the archive.
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
@@ -161,7 +161,7 @@ All 102 such films in that corpus have a same-stem `.ALL` beside them, whose con
 A film whose last slice is not followed by a duration byte from `0x80` ([`flm.md`](../formats/flm.md) § 2.2) did not end in `MAKEONE` in the runs made: `SR71FLM.FLM`, cut mid-op, froze with its clock at `03:54:34` (whether the cut or the missing marker stops it was not separated), and `MAMMOTH.FLM`, whose marker is `0x00`, sat on its closing credits until the 900 s timeout, and built in 102 s once that byte was `0xFF`.
 `MAMMOTH2.FLM` has the same `0x00` marker and was not run.
 
-So `make-all` refuses both kinds before it stages the film (`refusal` and `FilmRefused` in [`makeone.py`](../../python/stunt_reel/tac/makeone.py)), and the refusal is not retried on the unpatched build.
+So `film:archive make` refuses both kinds before it stages the film (`refusal` and `FilmRefused` in [`makeone.py`](../../python/stunt_reel/tac/makeone.py)), and the refusal is not retried on the unpatched build.
 Of the 435 `.FLM` files in a cloud session's corpus it refuses 105: 102 for custom ids, 3 as never ending.
 A batch survey takes the shipped `.ALL` of the 102 when the corpus holds it (`corpus-community-films-all` in a cloud session, [`cloud-sessions.md`](../../docs/cloud-sessions.md)).
 _Source: [custom shape ids crash MAKEONE, and a film with no end marker never ends](../../work/2026-12/2379_makeone-hangs/journal.md#2026-12-10-custom-shape-ids-crash-makeone-and-a-film-with-no-end-marker-never-ends)._
@@ -193,7 +193,7 @@ _Source: [custom shape ids crash MAKEONE, and a film with no end marker never en
 5. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
    Which other films differ is open.
 6. `MAKEONE` sometimes writes the archive and never leaves graphics mode (`COUNT` on both builds, `EXIT` and `EXIT2` on the patched one), so `make-all` timed out on a good archive.
-   A **MAKEONE hang** is now handled by policy: when the timeout passes and the `.ALL` is non-empty and its size and mtime have stayed unchanged for 60 s, `make-all` accepts it on either build, kills MAKEONE, logs a warning, runs `check_archive` and records `returned_to_dos: false` in `meta.json`; an archive still changing, or empty, is refused.
+   A **MAKEONE hang** is now handled by policy: when the timeout passes and the `.ALL` is non-empty and its size and mtime have stayed unchanged for 60 s, `film:archive make` accepts it on either build, kills MAKEONE, logs a warning, runs `check_archive` and records `returned_to_dos: false` in `meta.json`; an archive still changing, or empty, is refused.
    What MAKEONE waits for is still unknown ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3). ([#76](https://github.com/neilsh/stunt-reel/issues/76))
    `TOD.FLM` on Patch 3 stalled once more, on 2026-11-09 (two 600 s attempts, no `.ALL` written, the log never shows the switch back to mode 03h); 4 of 4 reruns the same evening finished in 24 to 28 s with one identical `TOD.ALL`, so the stall did not recur in those 4 reruns (it is not a deterministic hang on TOD plus Patch 3), and no guest screenshot of a stall exists.
    Cause open: an early stall (no archive was written, so neither attempt was a MAKEONE hang as defined above), or contention with other emulators running then (not recorded).
