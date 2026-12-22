@@ -1,8 +1,8 @@
 //! Military vessels and carriers.
 
 use super::common::{
-    at, box_piece, has, marked_pad, painted_box, rods_piece, round_piece, sec, share_box, single,
-    taper_piece, trim_colour,
+    at, box_piece, has, marked_pad, painted_box, rods_piece, sec, share_box, single, taper_piece,
+    trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::bands::Patch;
@@ -11,7 +11,7 @@ use crate::parts::paint::Paint;
 use crate::parts::railing::{self, Railing};
 use crate::parts::tiers;
 use crate::prelude::*;
-use crate::solid::{facing, tube};
+use crate::solid::tube;
 
 /// A grey-green gunboat with a low bridge, funnel, mast, two turrets and rails.
 pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
@@ -531,189 +531,6 @@ fn angled_carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
             slab(b, &jet, 0.46, 0.485, swatch::GREY.lighter(0.2))
         })),
     );
-}
-
-/// A rectangle in plan with cut corners at share height `y`, pulled in by `pull` `(x, z)`.
-fn cut_ring(b: Box3, [x0, x1, z0, z1]: [f32; 4], y: f32, pull: [f32; 2]) -> Vec<[f32; 3]> {
-    const CUT: f32 = 0.16;
-    let [px, pz] = pull;
-    let (x0, x1, z0, z1) = (x0 + px, x1 - px, z0 + pz, z1 - pz);
-    let (cx, cz) = (CUT * (x1 - x0), 0.6 * CUT * (z1 - z0));
-    [
-        [x0 + cx, z0],
-        [x1 - cx, z0],
-        [x1, z0 + cz],
-        [x1, z1 - cz],
-        [x1 - cx, z1],
-        [x0 + cx, z1],
-        [x0, z1 - cz],
-        [x0, z0 + cz],
-    ]
-    .map(|[x, z]| at(b, x, y, z))
-    .to_vec()
-}
-
-/// An ellipse of `sides` corners in the plane `z`, about share `(x, y)` with share radii `r`.
-fn z_ring(b: Box3, x: f32, y: f32, z: f32, r: [f32; 2], sides: u8) -> Vec<[f32; 3]> {
-    (0..sides)
-        .map(|k| {
-            let (s, c) = (std::f32::consts::TAU * f32::from(k) / f32::from(sides)).sin_cos();
-            at(b, x + r[0] * c, y + r[1] * s, z)
-        })
-        .collect()
-}
-
-/// A hovercraft: a broad black skirt, a sunken well between raised sides, and two fan rings at
-/// the stern. No cabin and no tail fins.
-pub(super) fn hovercraft(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
-    let paint = p.paint.colour();
-    let all = [0.0, 1.0, 0.0, 1.0];
-    built.try_add(
-        budget,
-        round_piece(
-            &[
-                cut_ring(b, all, 0.0, [0.05, 0.025]),
-                cut_ring(b, all, 0.17, [0.0, 0.0]),
-                cut_ring(b, all, 0.34, [0.04, 0.02]),
-            ],
-            Caps::Both,
-            swatch::BLACK.darker(0.4),
-        ),
-    );
-    let deck = [0.04, 0.96, 0.02, 0.97];
-    if let Ok(solid) = Solid::loft(
-        &[
-            cut_ring(b, deck, 0.34, [0.0, 0.0]),
-            cut_ring(b, deck, 0.46, [0.03, 0.015]),
-        ],
-        Caps::Both,
-        crate::solid::SideShading::Faceted,
-    ) {
-        built.try_add(budget, single(solid, paint.darker(0.45)));
-    }
-    built.try_add(
-        budget,
-        box_piece(
-            b,
-            0.20,
-            0.80,
-            0.46,
-            0.48,
-            0.06,
-            0.86,
-            trim_colour(p, paint).darker(0.35),
-        ),
-    );
-    let sides = paint.darker(0.25);
-    for [x0, x1] in [[0.08, 0.22], [0.78, 0.92]] {
-        built.try_add(
-            budget,
-            taper_piece(
-                b,
-                x0,
-                x1,
-                0.46,
-                0.80,
-                0.27,
-                0.88,
-                [0.18, 0.18, 0.04, 0.08],
-                sides,
-            ),
-        );
-    }
-    built.try_add(
-        budget,
-        taper_piece(
-            b,
-            0.14,
-            0.86,
-            0.46,
-            0.74,
-            0.84,
-            0.93,
-            [0.0, 0.0, 0.0, 0.65],
-            sides,
-        ),
-    );
-    built.try_add(
-        budget,
-        taper_piece(
-            b,
-            0.08,
-            0.24,
-            0.80,
-            0.94,
-            0.68,
-            0.80,
-            [0.22, 0.22, 0.15, 0.25],
-            sides.lighter(0.1),
-        ),
-    );
-    for x in [0.15, 0.85] {
-        let outer = [0.14, 0.28];
-        let inner = [0.11, 0.22];
-        let mut ring = round_piece(
-            &[
-                z_ring(b, x, 0.72, 0.01, outer, 12),
-                z_ring(b, x, 0.72, 0.09, outer, 12),
-            ],
-            Caps::Neither,
-            swatch::CHROME.lighter(0.28),
-        );
-        // The rim's two faces, so the duct reads as a thick ring from ahead and astern.
-        for z in [0.01, 0.09] {
-            let out = z_ring(b, x, 0.72, z, outer, 12);
-            let within = z_ring(b, x, 0.72, z, inner, 12);
-            for k in 0..12 {
-                let next = (k + 1) % 12;
-                let (Some(&a), Some(&c), Some(&d), Some(&e)) =
-                    (out.get(k), out.get(next), within.get(next), within.get(k))
-                else {
-                    continue;
-                };
-                let mut rim = facing(&[a, c, d, e], [0.0, 0.0, -1.0]);
-                rim.append(facing(&[a, c, d, e], [0.0, 0.0, 1.0]));
-                ring.push(single(rim, swatch::CHROME.lighter(0.28)));
-            }
-        }
-        built.try_add(budget, ring);
-        let mut rotor = rods_piece(
-            &[(at(b, x, 0.72, 0.03), at(b, x, 0.72, 0.27))],
-            0.022 * b.width(),
-            swatch::GREY,
-        );
-        rotor.push(box_piece(
-            b,
-            x - 0.011,
-            x + 0.011,
-            0.50,
-            0.94,
-            0.035,
-            0.045,
-            swatch::BLACK,
-        ));
-        rotor.push(box_piece(
-            b,
-            x - 0.11,
-            x + 0.11,
-            0.70,
-            0.74,
-            0.035,
-            0.045,
-            swatch::BLACK,
-        ));
-        rotor.push(box_piece(
-            b,
-            x - 0.025,
-            x + 0.025,
-            0.67,
-            0.77,
-            0.025,
-            0.06,
-            swatch::BLACK,
-        ));
-        built.try_add(budget, rotor);
-    }
 }
 
 /// A submarine's outline painted on the water: casing, deck strip, tower and dive planes.

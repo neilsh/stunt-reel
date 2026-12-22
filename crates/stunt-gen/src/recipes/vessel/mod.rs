@@ -1,6 +1,7 @@
 //! Low polygon vessels built bow-first in the local box named by each row.
 
 mod common;
+mod hovercraft;
 mod naval;
 mod sailing;
 mod small;
@@ -48,7 +49,8 @@ pub enum Kind {
     Submarine,
     /// An aircraft carrier with an offset island.
     Carrier,
-    /// A hovercraft with a black skirt, an open well and two fan rings at the stern.
+    /// A landing hovercraft: a fat black skirt, a cargo deck between side houses, a cab to
+    /// starboard and two ducted propellers at the stern.
     Hovercraft,
     /// A submarine's outline painted flat on the water, for a box with no height.
     FlatSub,
@@ -125,7 +127,7 @@ impl Recipe for Vessel {
             Kind::PatrolBoat => naval::patrol_boat(p, b, &mut budget, &mut built),
             Kind::Submarine => naval::submarine(p, b, &mut budget, &mut built),
             Kind::Carrier => naval::carrier(p, b, &mut budget, &mut built),
-            Kind::Hovercraft => naval::hovercraft(p, b, &mut budget, &mut built),
+            Kind::Hovercraft => hovercraft::hovercraft(p, b, &mut budget, &mut built),
             Kind::FlatSub => naval::flat_sub(p, b, &mut budget, &mut built),
         }
         m.place(&built, frame);
@@ -273,7 +275,7 @@ mod tests {
             ),
             (
                 "hovercraft",
-                r#"{ kind = "hovercraft", paint = "grey", trim = "olive" }"#,
+                r#"{ kind = "hovercraft", paint = "grey", trim = "navy_grey" }"#,
                 Paint::Grey.colour(),
             ),
         ]
@@ -458,7 +460,7 @@ mod tests {
     fn the_hovercraft_skirt_touches_the_floor() {
         let params: Params = recipe_case("hovercraft", cases()[19].1).params;
         let mesh = mesh_for(&params, [4.0, 2.0, 8.0]);
-        let floor: Vec<[f32; 3]> = corners_of(&mesh, swatch::BLACK.darker(0.4))
+        let floor: Vec<[f32; 3]> = corners_of(&mesh, swatch::BLACK)
             .into_iter()
             .filter(|p| p[1] < 1e-3)
             .collect();

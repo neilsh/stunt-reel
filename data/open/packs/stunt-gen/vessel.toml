@@ -42,12 +42,12 @@ recipe = "vessel"
 seed = 15910
 params = { kind = "gunboat", paint = "sage", trim = "grey", features = ["rails"] }
 
-# 0x3E3C: hovercraft with a black skirt and two fan rings.
+# 0x3E3C: landing hovercraft with side houses and two ducted propellers.
 [[recipe]]
 id = 0x3E3C
 recipe = "vessel"
 seed = 15932
-params = { kind = "hovercraft", paint = "grey", trim = "olive" }
+params = { kind = "hovercraft", paint = "grey", trim = "navy_grey" }
 
 # 0x3E50: carrier with a starboard-side bridge island and blue band.
 [[recipe]]
