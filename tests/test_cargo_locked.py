@@ -3,8 +3,8 @@
 An unlocked cargo command can resolve dependencies or rewrite ``Cargo.lock`` (#2604). The
 scanner reads mise.toml task ``run`` strings and Python AST command lists or argv constants;
 it ignores comments, docstrings and log or print text. Only two invocations are exempt:
-``cargo deny`` (which rejects ``--locked``) and ``cargo +nightly fuzz`` commands (the separate
-``fuzz/`` workspace, #2615).
+``cargo update --workspace``, which exists to rewrite a lockfile (``mise run fuzz-lock``), and
+``cargo +nightly fuzz`` commands (the separate ``fuzz/`` workspace).
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ def _allowed(args: list[str]) -> bool:
     cargo_args = args[: args.index("--")] if "--" in args else args
     if any(arg in LOCK_FLAGS for arg in cargo_args):
         return True
-    words = [arg for arg in cargo_args if not arg.startswith("-")]
-    if words and words[0] == "deny":
+    if cargo_args == ["update", "--workspace"]:
         return True
+    words = [arg for arg in cargo_args if not arg.startswith("-")]
     return len(words) >= 2 and words[0].startswith("+") and words[1] == "fuzz"
 
 
@@ -177,6 +177,14 @@ run = "cargo \\\n--locked fmt --check"
     assert _mise_offenders(text) == []
 
 
+def test_the_scanner_flags_an_unlocked_deny_and_update() -> None:
+    text = '[tasks.example]\nrun = "cargo deny check && cargo update"\n'
+    assert _mise_offenders(text) == [
+        "mise.toml task example: cargo deny check",
+        "mise.toml task example: cargo update",
+    ]
+
+
 def test_locked_after_a_double_dash_goes_to_the_binary() -> None:
     source = 'ARGV = ["cargo", "run", "--", "--locked"]\n'
     assert _python_offenders(source, "synthetic.py") == ["synthetic.py:1: cargo run -- --locked"]
@@ -191,7 +199,8 @@ def test_locked_after_a_double_dash_goes_to_the_binary() -> None:
         'ARGV = ["cargo", "--frozen", "build"]\n',
         'ARGV = ["cargo", "build", "--locked", "--release", "-p", "stunt-cli"]\n',
         'ARGV = ["cargo", "run", "--locked", "--", "--verbose"]\n',
-        'ARGV = ["cargo", "deny", "check"]\n',
+        'ARGV = ["cargo", "deny", "--locked", "check"]\n',
+        'ARGV = ["cargo", "update", "--workspace"]\n',
         'ARGV = ["cargo", "+nightly", "fuzz", "run"]\n',
         '"""cargo build --release"""\nprint("cargo build --release")\n',
     ],
@@ -206,7 +215,7 @@ def test_the_scanner_accepts_locked_and_exempt_invocations(source: str) -> None:
         '[tasks.example]\nrun = "cargo --locked fmt --check"\n',
         '[tasks.example]\nrun = "cargo --locked fmt |& cargo --locked fmt --check"\n',
         '[tasks.example]\nrun = "cargo build --locked --release -p stunt-cli"\n',
-        '[tasks.example]\nrun = "cargo deny check"\n',
+        '[tasks.example]\nrun = "cargo deny --locked check"\n',
         '[tasks.example]\nrun = "cargo +nightly fuzz run"\n',
         '[tasks.example]\ndescription = "cargo doc --workspace"\n',
     ],

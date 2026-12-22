@@ -75,7 +75,7 @@ def _verdict(failed: list[str], half: str) -> str:
 
 def test_a_passing_run_names_no_next_command() -> None:
     line = _verdict([], "all")
-    assert line.startswith("[gate] PASS 11/11 steps")
+    assert line.startswith("[gate] PASS 12/12 steps")
     assert "re-run" not in line
     assert "fix:" not in line
 
@@ -157,13 +157,15 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
 def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None:
     """Cargo locks a target directory for a whole build: one lane per directory (ADR 0016)."""
     tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    # `cargo fmt` and `cargo deny` build nothing, so they hold no target directory.
     target_dirs = {
         step: tasks[step].get("env", {}).get("CARGO_TARGET_DIR", "{{config_root}}/target")
         for step in gate.STEP_LANES
         if str(tasks[step].get("run", "")).startswith(
-            ("cargo ", "python python/scripts/test_rust.py")
+            ("cargo ", "python python/scripts/test_rust.py", "['cargo ")
         )
         and "fmt" not in str(tasks[step]["run"])
+        and "cargo deny " not in str(tasks[step]["run"])
     }
     assert {"lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"} <= set(target_dirs)
     for step, target in target_dirs.items():

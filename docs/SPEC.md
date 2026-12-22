@@ -170,7 +170,7 @@ Each code path's seam, anchor and note: [`ARCHITECTURE.md`](ARCHITECTURE.md); Py
 
 | Gate | Scope | Seam & Invariants | Command | Acceptance | Offline CI? |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`G01`** | Formatting, lints, types & doc anchors | All crates, `python/stunt_reel`, `docs/` | `mise run check` | Exit `0`, no warnings; anchors (§ 2.4), tiers and links validate | **Yes** |
+| **`G01`** | Formatting, lints, types & doc anchors | All crates, `python/stunt_reel`, `docs/` | `mise run check` | Exit `0`, no warnings; anchors (§ 2.4), tiers and links validate | No (deny) |
 | **`G02`** | Asset-isolated VFS extraction | Seam 1, `[I7]`, `[I8]` | `cargo test -p stunt-core --test it -- vfs_spec:: vfs_fuzz::` | 100% byte match on `synthetic_minimal.res`; uppercase 8.3 lookup | **Yes** |
 | **`G03`** | Arena scene graph & attribute welding | Seam 3, `[I1]`, `[I2]`, `[I3]` | `cargo test -p stunt-core --test it -- sod_spec:: sod_fuzz::` | `size_of::<SodVertex>() == 44`; flat `NodeId(u32)` arena; sharp facet normals preserved | **Yes** |
 | **`G04`** | Synthetic `.FLM`, cut-aware `[I4]` & oracle trajectory | Seam 2, `[I1]`, `[I4]` | `cargo test -p stunt-core --all-features --test it -- flm_spec:: flm_fuzz::` | $\text{RMSE}_{\text{pos}} \le 0.01\text{ m}$ vs. `oracle_intro_trajectory.json`: `compute_position_rmse` samples `FilmTimeline` of `build_synthetic_intro_flm` (test support) at each oracle tick; $\alpha = 0$ on cuts | **Yes** |
