@@ -213,7 +213,7 @@ seed = 1402
 params = { kind = "cafe" }
 
 [[recipe]]
-id = 0x059F                    # tan hall with an arched end porch and a blue double door (#2522)
+id = 0x059F                    # tan hall with an arched end porch and a green double door (#2522)
 recipe = "building"
 seed = 8
 params = { kind = "arcade_hall", front = "n" }
@@ -253,10 +253,10 @@ seed = 62
 params = { kind = "barn", front = "e" }
 
 [[recipe]]
-id = 0x0603                    # low block (kind-based, #2565)
+id = 0x0603                    # far twin of 0x0602 (#2522)
 recipe = "building"
-seed = 1539
-params = { kind = "low_block", style = "industrial" }
+seed = 62
+params = { kind = "barn", front = "e" }
 
 [[recipe]]
 id = 0x0604                    # long low gabled barn (#2522)
@@ -265,10 +265,10 @@ seed = 36
 params = { kind = "barn", front = "e" }
 
 [[recipe]]
-id = 0x0605                    # low block (kind-based, #2565)
+id = 0x0605                    # far twin of 0x0604 (#2522)
 recipe = "building"
-seed = 1541
-params = { kind = "low_block", style = "industrial" }
+seed = 36
+params = { kind = "barn", front = "e" }
 
 [[recipe]]
 id = 0x0606                    # town hall (kind-based, #2565)

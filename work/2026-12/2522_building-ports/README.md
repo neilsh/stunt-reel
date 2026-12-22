@@ -22,7 +22,7 @@ Default pack winners before this branch, recomputed at `origin/main` `7904f2b8` 
 | Sand3d | 1 | `0x4074` |
 
 `stunt-gen` now wins all 32.
-The `generated`, `picks` and `kenney` rows stay as fallbacks, and so does the `0x4074` sand3d row until its own step deletes it.
+The `generated`, `picks` and `kenney` rows stay as fallbacks; the `0x4074` sand3d row and model are deleted.
 The pack-count test derives its expectations from the row tables, and the ignored `print_default_order_pack_counts` test prints totals for the PR.
 
 ## Rebinding table for step 5
@@ -43,7 +43,7 @@ Each takes a generator that already has a line in `data/open/rules/square-meshes
 | `0x4032` | `church` | `building:gable:brick` | `buildings.toml` |
 | `0x4048` | `church` | `building:gable:grey` | `buildings.toml` |
 
-Tried on this branch and reverted: with the ten rows rebound and the two tie-list lines gone, the `stunt-scene` library tests pass, and `tests/test_open_props.py` asks only for the two file moves.
+The ten rows are rebound and the two tie-list lines are gone, with `0x0263` and `0x4017` moved to `actors-building.toml`.
 `scenery:canopy:square` (for `0x05AA`) and `hangar:truss:grey` (for `0x4024`) draw closer but would be new tied generators, which the tie list forbids.
 
 ## Sample handoff
@@ -78,12 +78,13 @@ With `0x060C` and `0x063E` on `stunt-gen`, no default model reads the kit's `bui
 
 ### Far versions
 
-`0x0514 0x05A6 0x05AB 0x060B 0x060D` copy their near rows, as [the recipe guide](../../../docs/howto/write-a-stunt-gen-recipe.md#7-bind-the-rows) asks.
-`0x0603` and `0x0605` stay in `far-twins.toml`: they already have `stunt-gen` rows on main (`low_block`), which this round leaves as they are.
+`0x0514 0x05A6 0x05AB 0x0603 0x0605 0x060B 0x060D` copy their near rows, as [the recipe guide](../../../docs/howto/write-a-stunt-gen-recipe.md#7-bind-the-rows) asks.
+`0x0603` and `0x0605` had `low_block` rows on main; they now follow the barns `0x0602` and `0x0604`, and their `far-twins.toml` lines are gone.
 
 ### Redrawn after the first blind grade
 
-The first blind grade failed six rows, four `wrong-look` and two `wrong-kind`; each has a new design:
+The first blind grade left nine rows `wrong-look` or `wrong-kind`, and three `unsure`.
+Six of the nine were redrawn; `0x05AB` is a far version, `0x0692` graded `ok` in the next round, and `0x0745` is a sample kept as approved.
 
 - `0x4069` (`pavilion`): an octagonal platform and a centre post under open ribs, without a roof; redrawn again below.
 - `0x401F` (`bar`, a new kind): a brown hall with a door and a lit window, and a neon cocktail glass on a hanging board, without words.

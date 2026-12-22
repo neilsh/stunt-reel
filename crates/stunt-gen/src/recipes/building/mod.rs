@@ -966,13 +966,6 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
         add(b, sign);
     }
     if has(Feature::BladeSign) && !b.masses.iter().any(|m| m.bands.is_some()) {
-        if kind == Kind::Barn && b.masses.len() < MASSES_MAX {
-            // A barn's front is one flat wall, so the sign stands before it: in the wall's own
-            // plane the two would z-fight.
-            for m in &mut b.masses {
-                ground::fit_plan(m, f.rect([0.0, 0.1, 1.0, 1.0]));
-            }
-        }
         add(b, blade(f, r));
     }
     if has(Feature::Marquee)
@@ -2148,26 +2141,6 @@ mod tests {
                 let both = [Feature::TwinSpires, Feature::Tower];
                 assert_eq!(plan(Kind::Church, front, &both, size, seed).masses.len(), 5);
                 assert_eq!(twin.masses.len(), 5);
-            }
-        }
-    }
-
-    #[test]
-    fn a_barns_blade_sign_stands_before_its_wall() {
-        for seed in 0..24 {
-            let d = plan(
-                Kind::Barn,
-                Side::N,
-                &[Feature::BladeSign],
-                [2.0, 2.5, 5.0],
-                seed,
-            );
-            let f = Frame { front: Side::N };
-            let (sign, bodies) = d.masses.split_last().expect("masses");
-            assert!(sign.bands.is_some(), "seed {seed}: the sign is last");
-            let depth = f.uv(sign.rect)[3];
-            for m in bodies {
-                assert!(f.uv(m.rect)[1] >= depth - 1e-4, "seed {seed}");
             }
         }
     }

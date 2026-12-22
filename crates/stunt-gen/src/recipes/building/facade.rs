@@ -196,7 +196,7 @@ pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
     let mut wing = mass(f, span(0.5, 0.2, 1.0, 1.0), wing_h);
     wing.storeys = Some(1);
     // A pale cornice stands a step proud of the wing's front.
-    let mut cornice = mass(f, span(0.5, 0.15, 1.0, 1.0), 0.05);
+    let mut cornice = mass(f, span(0.55, 0.15, 1.0, 1.0), 0.05);
     cornice.y0 = wing_h;
     cornice.wall = Some(stone);
     cornice.storeys = Some(0);
@@ -284,7 +284,7 @@ pub(super) fn arcade_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
         out: end,
         arches: pick(&mut r.plan, &[2, 3]),
     });
-    let mut porch_roof = mass(f, lay(0.0, porch_at, 1.0, 1.0), 0.15);
+    let mut porch_roof = mass(f, lay(0.05, porch_at, 0.95, 1.0), 0.15);
     porch_roof.y0 = eave - 0.1;
     porch_roof.roof = Roof::Shed;
     porch_roof.low = Some(end);
