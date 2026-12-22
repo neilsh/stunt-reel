@@ -73,7 +73,6 @@ pub const GENERATORS: &[&str] = &[
     "tower:control:complex",
     "tower:watch",
     "tower:chimney",
-    "church",
     "lot:church",
     "lot:fire_hall",
     "lot:house",
@@ -405,7 +404,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "barn:open",
     "bridge:deck",
     "bridge:arch",
     "bridge:cable",
@@ -1006,7 +1004,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "hangar:truss:blue" => Some(hangar(scenery::BLUE)),
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:chimney" => Some(tower_chimney()),
-        "church" => Some(church()),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "lot:house" => Some(lot_house()),
@@ -1688,27 +1685,6 @@ pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32,
         ]
     };
     loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
-}
-
-/// The church as a nave, a tower and a spire, in a unit box.
-fn church() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.72, 0.4, 1.0], WALL_WHITE);
-    gable_roof(&mut mesh, [0.0, 0.4, 0.0], [0.72, 0.6, 1.0], ROOF_RED);
-    cuboid(&mut mesh, [0.72, 0.0, 0.3], [1.0, 0.62, 0.7], WALL_WHITE);
-    let [a, b, c, d] = [
-        [0.72, 0.62, 0.3],
-        [1.0, 0.62, 0.3],
-        [1.0, 0.62, 0.7],
-        [0.72, 0.62, 0.7],
-    ];
-    let apex = [0.86, 1.0, 0.5];
-    quad(&mut mesh, [a, b, c, d], ROOF_DARK);
-    tri(&mut mesh, a, apex, b, ROOF_DARK);
-    tri(&mut mesh, b, apex, c, ROOF_DARK);
-    tri(&mut mesh, c, apex, d, ROOF_DARK);
-    tri(&mut mesh, d, apex, a, ROOF_DARK);
-    mesh
 }
 
 /// The lot as a lawn under a gabled house, in a unit box.
@@ -2479,7 +2455,6 @@ mod tests {
             "hangar:truss:blue",
             "hangar:open:grey",
             "tower:control",
-            "church",
             "lot:church",
             "lot:fire_hall",
             "lot:house",
