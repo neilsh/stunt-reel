@@ -26,6 +26,8 @@ Usage::
 writes. `--parse-only` reads the table and prints the run's summary, writing nothing. Exit status: 0 on success;
 1 when the Ghidra run fails or its post-script reports a failure; 2 when the executable, the slot
 run or `analyzeHeadless` cannot be read or found.
+
+Needs Ghidra 12.1.x, with ``analyzeHeadless`` on PATH or in ``GHIDRA_INSTALL_DIR``.
 """
 
 from __future__ import annotations
@@ -308,7 +310,9 @@ def _summary(table: SlotTable, build: str, names: tuple[str, ...]) -> list[str]:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse the command line."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--build", choices=game_builds.BUILD_NAMES, default="unpatched")
     parser.add_argument("--exe", type=Path, help="PLAYONE.EXE to read (default: the build's)")
     parser.add_argument(

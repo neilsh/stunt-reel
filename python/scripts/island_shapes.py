@@ -158,7 +158,9 @@ def with_near(text: str, near: dict[int, int]) -> str:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--scn", type=dataroot.data_path_arg, default=None, help="SCENERY.scn")
     parser.add_argument("--out", type=Path, default=WORK / "island-shapes.csv")
     parser.add_argument("--films", type=Path, default=WORK / "film-shapes.csv")

@@ -1,33 +1,40 @@
 [game-builds]
-description = "[capture] Build the unpatched and the Patch #3 game trees under <data root>/builds/ with a manifest of what the patch changes (mise run game-builds)"
+description = "Build the unpatched and Patch #3 game trees, with a manifest of the patch's changes"
+tags = ["exe"]
 run = "uv run python python/scripts/game_builds.py"
 
 [unlzexe]
-description = "[re] Unpack PLAYONE.EXE with LZEXE 0.91, by default the data root's corpus/stuntisl/PLAYONE.EXE to its build/re/playone.img (mise run unlzexe -- [<exe> <out>] [--mz])"
+description = "Unpack the LZEXE-compressed PLAYONE.EXE for analysis"
+tags = ["exe"]
 run = "uv run python python/scripts/unlzexe.py"
 
 [ghidra-sod-table]
-description = "[re] Create a function at each .SOD VM dispatch handler in Ghidra headless, name it from the opcode table, and save the project under build/re/ghidra/ (mise run ghidra-sod-table -- [--build unpatched|patch3] [--parse-only] [--exe PATH]; needs Ghidra 12.1.x with analyzeHeadless on PATH or in GHIDRA_INSTALL_DIR)"
+description = "Create and name PLAYONE.EXE's .SOD opcode handlers in Ghidra"
+tags = ["exe"]
 run = "uv run python python/scripts/ghidra_sod_dispatch.py"
 
 [debug-x]
-description = "[re] Run a breakpoint plan on DOSBox-X's debugger (mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F] [--build patch3])"
+description = "Run a breakpoint plan on DOSBox-X's debugger and record the hits"
+tags = ["exe"]
 run = "uv run python python/scripts/debug_x.py"
 
 [dosbox-x-build]
-description = "[session] Build the pinned DOSBox-X with its debugger for Linux into the tool cache, for debug-x in a cloud session; skips a current build, about 6 minutes on 4 CPUs (mise run dosbox-x-build [-- --force])"
+description = "Build DOSBox-X with its debugger for Linux, for debug-x"
+tags = ["exe"]
 run = "uv run python python/scripts/dosbox_x_build.py"
 
 [pair-builds]
-description = "[re] Pair two builds' functions with an iced-x86 decode and map offsets (mise run pair-builds -- [--ds 0x0542,0x8072@0x824] [--code 0x196C] [--unpaired])"
+description = "Match functions and offsets between two builds of PLAYONE.EXE"
+tags = ["exe"]
 run = "uv run python python/scripts/pair_builds.py"
 
 [re-tool]
-description = "[re] Static reading of PLAYONE.EXE: disasm <start> <end> | xref <imm16> [--code-end 0xD510] | xref <exe> --string TEXT | --offset 0x22C2 --ds 0x163D | callers <offset> [--code-end 0xD510] (near call/jmp/jcc only) | vm-handler <opcode> [--vm-seg 0x824] [--work-seg 0x15D4]; disasm, callers, vm-handler and xref <imm16> take --image F (mise run re-tool -- disasm 0x7571 0x75DB)"
+description = "Disassemble PLAYONE.EXE and find callers, cross-references and opcode handlers"
+tags = ["exe"]
 run = "uv run python python/scripts/re_tool.py"
 
 ["exe:scene"]
-depends = ["ensure"]
-description = "[re] PLAYONE's scene tree: compare its Ground with MAP.BIN, look for the patches it lacks, replay a film slot's draw walk, or list GVPOLY polygons (mise run exe:scene -- ground|patches|walk|polygons ...; --help after each lists its arguments)"
+description = "Read PLAYONE.EXE's scene tree: ground, patches, draw walk or polygons"
+tags = ["exe"]
+extends = "rust-build"
 run = "uv run python python/scripts/exe_scene.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }

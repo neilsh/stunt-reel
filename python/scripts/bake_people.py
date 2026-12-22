@@ -6,6 +6,9 @@ Usage: ``mise run bake-people -- [--ids 0x3B02,..] [--fit]``. Runs
 or else ``blender -b``; ``--fit`` only prints pose values and writes nothing.
 
 Exit status: the bake's; 2 when neither ``$BAKE_PYTHON`` nor ``blender`` is found.
+
+The people go to ``assets/packs/quaternius/posed/<id>.glb``, posed from the Modular rigs by
+``data/open/person_poses.toml``.
 """
 
 from __future__ import annotations
@@ -47,6 +50,9 @@ def refresh_hashes(hashes: Path, packs: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return 0
     cmd = command(argv)
     if cmd is None:
         print("bake-people: set BAKE_PYTHON to a python with bpy 5.3.1, or put blender on PATH")

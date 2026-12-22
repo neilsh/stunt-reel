@@ -13,6 +13,8 @@ Usage: ``mise run glb-check -- <file.glb> [--out DIR] [--time SECONDS] [--render
 
 Exit status: 0 when the file validates with no errors and renders; 1 when the validator
 reports an error or a renderer fails; 2 on a usage or missing-tool error.
+
+Needs ``node``, ``npm`` and ``blender`` or ``f3d`` on PATH.
 """
 
 from __future__ import annotations
@@ -123,7 +125,9 @@ def render(glb: Path, png: Path, seconds: float, renderer: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("glb", type=Path, help="the .glb file to check")
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "build" / "glb-check")
     parser.add_argument(

@@ -307,7 +307,9 @@ def report(result: Comparison) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; 0 compared, 3 unpaired, 1 an unreadable capture."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("a", type=Path, help="a capture directory holding meta.json")
     parser.add_argument("b", type=Path, help="the capture to compare it with")
     parser.add_argument(

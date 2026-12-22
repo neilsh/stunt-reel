@@ -243,7 +243,9 @@ def write_hashes() -> None:
 
 def main() -> None:
     """Parses arguments, sets up bpy and the font, then builds or checks the pack."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--only", default="", help="comma-separated tokens, e.g. A,g,arrow_up")
     size = parser.add_argument(
         "--check-size",

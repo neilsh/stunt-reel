@@ -1,0 +1,7 @@
+row,verdict,game,ours
+1,ok,"blue and white police hatchback, roof light bar",black-and-white police wagon
+2,ok,"blue and white SWAT van, red roof light",black-and-white police van
+3,ok,"blue and white police sedan, roof light bar",black-and-white police sedan
+4,wrong-look,"grey-white stock car, big red 55, centre stripe","white car, red stripes, no number"
+5,ok,"red sports coupe, rear spoiler",red sports car with spoiler
+6,ok,"grey-green boxy SUV, rear spare wheel",green SUV

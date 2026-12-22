@@ -118,7 +118,9 @@ def _staged_paths() -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """Check one message file or one pull request title; print each problem."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("message", nargs="?", type=Path, help="the commit message file")
     group.add_argument("--subject", help="a pull request title, checked as a commit subject")
