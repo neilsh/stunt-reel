@@ -20,10 +20,10 @@ python = "3.15.2"
 uv = "0.13.1"
 
 # Supply-chain auditing for Cargo manifests (advisories, licenses, sources)
-"cargo:cargo-deny" = "0.20.2"
+"cargo:cargo-deny" = "0.22.3"
 
 # Test coverage of the Rust workspace (`mise run cov-rust`, the CI `coverage` job); not part of `check`.
-"cargo:cargo-llvm-cov" = "0.9.1"
+"cargo:cargo-llvm-cov" = "0.9.4"
 
 # One merged CycloneDX JSON SBOM of the Rust workspace, published with the site (#2611).
 "cargo:cargo-sbom" = "0.10.0"
@@ -463,7 +463,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.sound-catalogue]
 # The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
 depends = ["ensure"]
-description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS])"
+description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews; --pages rewrites the research pages' tables from research/formats/audio/sounds.csv and sound-labels.toml (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS] | --pages)"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 

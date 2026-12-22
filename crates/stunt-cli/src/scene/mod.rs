@@ -569,6 +569,13 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) 
             failure.shape_id, failure.position, failure.reason
         );
     }
+    if report.materials_dropped > 0 {
+        eprintln!(
+            "[stuntreel] {} glowing materials past the scene's {} slots; their faces stay dark",
+            report.materials_dropped,
+            stunt_core::contracts::MATERIAL_SLOTS
+        );
+    }
     if let Some(stop) = report.world.and_then(|stats| stats.scenery_stop) {
         eprintln!(
             "[stuntreel] scenery stopped at byte 0x{:04X} opcode 0x{:04X} ({})",
