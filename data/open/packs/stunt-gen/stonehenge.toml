@@ -1,0 +1,48 @@
+# The Stonehenge liths (#2769), the `stonehenge` recipe: weathered sarsen stones. Kinds, lies,
+# colours and proportions were picked by eye from prop-sheet pictures of the shapes; no geometry
+# taken from them. A far row carries its near row's params and seed, so the stones match when the
+# view swaps.
+
+[[recipe]]
+id = 0x07D3                    # bent lintel run and lone stone, far version of 0x07D4
+recipe = "stonehenge"
+seed = 0x07D4
+params = { kind = "lintel_run", lie = "x" }
+
+[[recipe]]
+id = 0x07D4                    # bent lintel run and lone stone
+recipe = "stonehenge"
+params = { kind = "lintel_run", lie = "x" }
+
+[[recipe]]
+id = 0x07D8                    # pair of pointed stones, far version of 0x07D9
+recipe = "stonehenge"
+seed = 0x07D9
+params = { kind = "pointed", lie = "x", sides = 5 }
+
+[[recipe]]
+id = 0x07D9                    # pair of pointed stones
+recipe = "stonehenge"
+params = { kind = "pointed", lie = "x", sides = 5 }
+
+[[recipe]]
+id = 0x07DA                    # trilithon, far version of 0x07DB
+recipe = "stonehenge"
+seed = 0x07DB
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07DB                    # trilithon
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07E5                    # tapered standing stone, far version of 0x07E6
+recipe = "stonehenge"
+seed = 0x07E6
+params = { kind = "upright", style = "tapered" }
+
+[[recipe]]
+id = 0x07E6                    # tapered standing stone
+recipe = "stonehenge"
+params = { kind = "upright", style = "tapered" }
