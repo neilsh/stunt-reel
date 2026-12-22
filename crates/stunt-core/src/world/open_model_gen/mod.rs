@@ -159,8 +159,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:rail:yard",
     "scenery:lawn:triangle",
     "scenery:wall:stepped",
-    "scenery:strip:maroon",
-    "scenery:plank",
     "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
@@ -220,7 +218,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
-    "scenery:plank:z",
     "scenery:posts:pair:z",
     "scenery:posts:wires:t",
     "scenery:ramp:diag:z",
@@ -730,7 +727,6 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
     "dock:basin",
-    "dock:pier",
     "dock:basin:flat",
 ];
 

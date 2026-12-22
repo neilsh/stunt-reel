@@ -52,11 +52,11 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Dark brown earth: the grey ramp's dark end.
-const BROWN: Paint = Paint {
-    base: 32,
-    dim: 0,
-    bright: 6,
+/// Brown crag rock: the mountains' brown ramp levels (#2933).
+const CRAG_BROWN: Paint = Paint {
+    base: 112,
+    dim: 11,
+    bright: 15,
 };
 
 /// Bright olive scrub: the leaf ramp.
@@ -148,14 +148,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:strip:maroon",
-        &[
-            Slab(rect!(0.0, 0.0, 0.1, 1.0), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-            Slab(rect!(0.1, 0.0, 0.9, 1.0), 0.0, 1.0, 1.0, BROWN),
-            Slab(rect!(0.9, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-        ],
-    ),
-    (
         "scenery:wedge:slate",
         &[
             Slab(rect!(0.0, 0.0, 1.0, 0.34), 0.0, 1.0, 1.0, PERIWINKLE),
@@ -166,27 +158,27 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "scenery:spikes:0",
         &[
-            Spike([0.15, 0.2], 0.12, 1.0, 0.05, SCRUB),
-            Spike([0.8, 0.2], 0.15, 0.5, 0.4, SCRUB),
-            Spike([0.8, 0.6], 0.12, 1.0, 0.2, SCRUB),
-            Spike([0.35, 0.85], 0.14, 0.8, 0.6, SCRUB),
+            Spike([0.15, 0.2], 0.12, 1.0, 0.05, CRAG_BROWN),
+            Spike([0.8, 0.2], 0.15, 0.5, 0.4, CRAG_BROWN),
+            Spike([0.8, 0.6], 0.12, 1.0, 0.2, CRAG_BROWN),
+            Spike([0.35, 0.85], 0.14, 0.8, 0.6, CRAG_BROWN),
         ],
     ),
     (
         "scenery:spikes:1",
         &[
-            Spike([0.3, 0.2], 0.17, 0.6, 0.1, SCRUB),
-            Spike([0.7, 0.65], 0.2, 1.0, 0.5, SCRUB),
-            Spike([0.17, 0.8], 0.15, 0.55, 0.3, SCRUB),
+            Spike([0.3, 0.2], 0.17, 0.6, 0.1, CRAG_BROWN),
+            Spike([0.7, 0.65], 0.2, 1.0, 0.5, CRAG_BROWN),
+            Spike([0.17, 0.8], 0.15, 0.55, 0.3, CRAG_BROWN),
         ],
     ),
     (
         "scenery:spikes:2",
         &[
-            Spike([0.3, 0.25], 0.25, 1.0, 0.0, SCRUB),
-            Spike([0.7, 0.8], 0.18, 0.6, 0.45, SCRUB),
+            Spike([0.3, 0.25], 0.25, 1.0, 0.0, CRAG_BROWN),
+            Spike([0.7, 0.8], 0.18, 0.6, 0.45, CRAG_BROWN),
             // A pebble keeps the pair a solid's 12 triangles or more.
-            Spike([0.9, 0.15], 0.04, 0.15, 0.2, SCRUB),
+            Spike([0.9, 0.15], 0.04, 0.15, 0.2, CRAG_BROWN),
         ],
     ),
     (
@@ -1134,7 +1126,6 @@ const TABLE: &[(&str, &[Piece])] = &[
 /// swapped, which lands the sheet's layout back where the original has it.
 const LONG_Z: &[&str] = &[
     "scenery:wall:stepped",
-    "scenery:strip:maroon",
     "scenery:slab:slant",
     "scenery:park:pond",
     "scenery:roads:sparse:2",

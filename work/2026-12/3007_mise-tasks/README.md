@@ -2,7 +2,7 @@
 title: "The 161 mise tasks are hard to find, and their names and flags are inconsistent"
 started: 2026-12-22
 issue: 3007
-outcome: ""
+outcome: "Landed: tasks live in mise-tasks/<area>.toml, tagged by file, with one-sentence descriptions, one meaning for each flag that clashed and three renames behind aliases; ADR 0076 holds the naming rule."
 ---
 
 # The 161 mise tasks are hard to find, and their names and flags are inconsistent

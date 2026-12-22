@@ -5,8 +5,7 @@
 use super::scenery::{LAWN, SAGE};
 use super::scenery_ship::{orient, prism, suffixes};
 use super::{
-    HANGAR_OLIVE, ISLAND_ROCK as ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY,
-    WALL_TAN, WALL_WHITE,
+    HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE,
 };
 
 /// The mauve grey of the game's rubble, rails and tanks: the roof ramp's light end.
@@ -41,16 +40,6 @@ pub(super) struct Part(
 
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        "scenery:plank",
-        &[Part(
-            &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-            0.0,
-            1.0,
-            1.0,
-            ROCK,
-        )],
-    ),
     (
         "scenery:bridge:ramps",
         &[

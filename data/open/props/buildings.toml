@@ -613,7 +613,6 @@ generator = "wall:brick"
 id = 0x401C
 class = "building"
 solid = true
-generator = "building:flat:brick"
 
 [[prop]]
 id = 0x401E
@@ -708,7 +707,6 @@ generator = "lighthouse"
 id = 0x4046
 class = "building"
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x4047

@@ -152,7 +152,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
     if args.rounds < 1 or args.warmup < 0:
         problems.append("--rounds must be at least 1 and --warmup at least 0")
     if not binary_path().is_file():
-        problems.append(f"missing {binary_path()} (mise run build-release first)")
+        problems.append(f"missing {binary_path()} (cargo build --release -p stunt-cli first)")
     if not args.force and (found := ab_timing.busy_processes(process_tree.process_names())):
         problems.append(f"{', '.join(found)} running: a timing needs a quiet machine")
     if problems:

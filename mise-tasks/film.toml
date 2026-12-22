@@ -30,7 +30,8 @@ tags = ["film"]
 extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
 
-[typeset-flip]
+["sets:flip-bytes"]
+alias = "typeset-flip"
 # Builds the release binary: prop variants come from `stuntreel set edit`.
 description = "Flip bytes in a .SET file and diff what TYPESET.EXE reads from each variant"
 tags = ["film"]
