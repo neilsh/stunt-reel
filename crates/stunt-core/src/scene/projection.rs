@@ -417,7 +417,7 @@ pub(super) fn max_magnification(cameras: &[CameraTransform]) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::scene) mod tests {
     use super::*;
     use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
     use crate::flm::blend_camera;
@@ -437,9 +437,9 @@ mod tests {
     }
 
     /// The fine shape of [`one_node`]'s `SP_1NODE`.
-    const LEAF: u16 = 0x0105;
+    pub(in crate::scene) const LEAF: u16 = 0x0105;
     /// The stand-in shape of [`one_node`]'s `SP_1NODE`.
-    const STAND_IN: u16 = 0x0200;
+    pub(in crate::scene) const STAND_IN: u16 = 0x0200;
 
     /// A byte pointer to word `word` in a `SCENERY.scn` buffer.
     fn ptr(word: usize) -> i32 {
@@ -447,12 +447,12 @@ mod tests {
     }
 
     /// `words` as `SCENERY.scn` bytes.
-    fn scn(words: &[i32]) -> Vec<u8> {
+    pub(in crate::scene) fn scn(words: &[i32]) -> Vec<u8> {
         words.iter().flat_map(|w| w.to_le_bytes()).collect()
     }
 
     /// An `SP_POS` at `[I1]` (300, 0, 0) over an `SP_1NODE` of extent 10 and split 105.
-    fn one_node() -> Vec<i32> {
+    pub(in crate::scene) fn one_node() -> Vec<i32> {
         vec![
             0,
             0,
@@ -694,8 +694,8 @@ mod tests {
         assert!(lod_spans(&[]).is_empty());
     }
 
-    #[test]
-    fn every_gate_a_sampled_camera_opens_has_both_branches_placed() {
+    /// Camera paths that open [`one_node`]'s gate, one of them across a cut.
+    pub(in crate::scene) fn gate_timelines() -> [Vec<CameraTransform>; 4] {
         let aimed = |eye: [f32; 3], lens: u16, cut_from_previous: bool| CameraTransform {
             eye,
             target: [300.0, 0.0, 0.0],
@@ -709,7 +709,7 @@ mod tests {
             fov_degrees: 120.0,
             ..CameraTransform::default()
         };
-        let timelines = [
+        [
             vec![
                 aimed([300.0, 0.0, 6000.0], DEFAULT_CAMERA_LENS, false),
                 aimed([300.0, 0.0, 4300.0], 20480, false),
@@ -729,7 +729,12 @@ mod tests {
                 aimed([300.0, 0.0, 1300.0], DEFAULT_CAMERA_LENS, false),
                 aimed([300.0, 0.0, 1100.0], 44236, false),
             ],
-        ];
+        ]
+    }
+
+    #[test]
+    fn every_gate_a_sampled_camera_opens_has_both_branches_placed() {
+        let timelines = gate_timelines();
         let words = scn(&one_node());
         let models = HashSet::from([LEAF, STAND_IN]);
         let gate = VisibilityCondition::LodBranch {

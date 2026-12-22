@@ -403,6 +403,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             kit: src.kit_layout,
             scenery_detail: src.scenery_detail,
             paint_actors: src.paint_actors,
+            source_detail: None,
         },
         &mut PrintLog,
     )

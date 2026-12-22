@@ -350,6 +350,7 @@ impl Kit {
                     kit: true,
                     scenery_detail: look.scenery_detail(),
                     paint_actors: look == PlayerLook::Classic,
+                    source_detail: None,
                 };
                 assemble(files, &mut QuietLog)
                     .map_err(|e| film_error(&e))?
