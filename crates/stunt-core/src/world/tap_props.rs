@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 
 use crate::anchor::AnchorPoint;
-use crate::contracts::SodModelIr;
 use crate::sod::{DecodeMode, OP_TAP, SodError, SodStop, decode_sod_lit, trace_sod};
 
 use super::assemble::WorldInputs;
+use super::mesh::PropModel;
 use super::open_model::open_model_shape;
 use super::scenery::Placement;
 
@@ -52,7 +52,7 @@ pub struct TapFailure {
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],
-) -> (HashMap<usize, Option<SodModelIr>>, Vec<TapFailure>) {
+) -> (HashMap<usize, PropModel>, Vec<TapFailure>) {
     let mut own = HashMap::new();
     let mut failures = Vec::new();
     for (
@@ -69,7 +69,7 @@ pub(super) fn anchored_models(
                 let model = hill
                     .placed(inputs.anchors, position)
                     .map(|prop| open_model_shape(&prop));
-                own.insert(index, model);
+                own.insert(index, model.map_or(PropModel::Dropped, PropModel::Own));
             }
             continue;
         };
@@ -86,15 +86,18 @@ pub(super) fn anchored_models(
             })
             .flatten();
         let (model, reason) = if let Some(anchor) = tapped_overflow {
-            (None, Some(TapFailureReason::AnchorOutOfRange { anchor }))
+            (
+                PropModel::Dropped,
+                Some(TapFailureReason::AnchorOutOfRange { anchor }),
+            )
         } else {
             let name = format!("MODEL_{shape_id:04X}.SOD");
             match decode_sod_lit(data, &name, Some(&table), DecodeMode::Lenient, inputs.light) {
                 Ok(ir) => {
                     let stop = ir.decode().and_then(|record| record.stop);
-                    (Some(ir), stop.map(TapFailureReason::Stopped))
+                    (PropModel::Own(ir), stop.map(TapFailureReason::Stopped))
                 }
-                Err(error) => (None, Some(TapFailureReason::Decode(error))),
+                Err(error) => (PropModel::Dropped, Some(TapFailureReason::Decode(error))),
             }
         };
         if let Some(reason) = reason {
@@ -184,7 +187,7 @@ mod tests {
                 let model = own
                     .get(&index)
                     .expect("every placement has an entry")
-                    .as_ref()?;
+                    .model()?;
                 let mut corners: Vec<[f32; 3]> = model
                     .vertices
                     .iter()

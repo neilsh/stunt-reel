@@ -651,7 +651,7 @@ impl Code {
         &self.0
     }
 
-    fn validate(text: &str) -> Result<(), String> {
+    fn validate(text: &str) -> Result<(), CodeError> {
         let fits = (1..=Self::MAX_LEN).contains(&text.chars().count())
             && text
                 .chars()
@@ -659,16 +659,18 @@ impl Code {
         if fits {
             Ok(())
         } else {
-            Err(format!(
-                "code {text:?} is not 1 to {} of A-Z, 0-9 and -",
-                Self::MAX_LEN
-            ))
+            Err(CodeError(text.to_owned()))
         }
     }
 }
 
+/// Why a string is not a [`Code`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("code {0:?} is not 1 to {max} of A-Z, 0-9 and -", max = Code::MAX_LEN)]
+pub struct CodeError(String);
+
 impl TryFrom<&str> for Code {
-    type Error = String;
+    type Error = CodeError;
 
     fn try_from(text: &str) -> Result<Self, Self::Error> {
         Self::validate(text)?;
@@ -677,7 +679,7 @@ impl TryFrom<&str> for Code {
 }
 
 impl TryFrom<String> for Code {
-    type Error = String;
+    type Error = CodeError;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         Self::validate(&text)?;
@@ -686,7 +688,7 @@ impl TryFrom<String> for Code {
 }
 
 impl FromStr for Code {
-    type Err = String;
+    type Err = CodeError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::try_from(text)
@@ -729,9 +731,14 @@ mod tests {
         assert_eq!(max.to_string(), "Q-AB1234");
         for bad in ["", "q-ab12", "Q_AB12", "ABCDEFGHI", "É"] {
             let want = Err(format!("code {bad:?} is not 1 to 8 of A-Z, 0-9 and -"));
-            assert_eq!(bad.parse::<Code>(), want, "{bad:?}");
-            assert_eq!(Code::try_from(bad), want, "{bad:?}");
-            assert_eq!(Code::try_from(bad.to_owned()), want, "{bad:?}");
+            let message = |e: CodeError| e.to_string();
+            assert_eq!(bad.parse::<Code>().map_err(message), want, "{bad:?}");
+            assert_eq!(Code::try_from(bad).map_err(message), want, "{bad:?}");
+            assert_eq!(
+                Code::try_from(bad.to_owned()).map_err(message),
+                want,
+                "{bad:?}"
+            );
         }
     }
 }

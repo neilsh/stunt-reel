@@ -591,7 +591,7 @@ fn emit_node(
     id: NodeId,
 ) -> Result<usize, GltfError> {
     let node = model
-        .get_node(id)
+        .node(id)
         .ok_or(GltfError::InvalidNodeReference(id.0))?;
     let index = builder.nodes.len();
     builder.nodes.push(Value::Null);

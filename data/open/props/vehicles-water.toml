@@ -6,7 +6,7 @@ group = "vehicles-water"
 id = 0x032F
 solid = true
 class = "boat"
-generator = "ship:bow:0"
+generator = "ship:bow:1"
 
 [[prop]]
 id = 0x0330
@@ -138,7 +138,7 @@ generator = "ship:island:wedge:t"
 id = 0x0346
 solid = true
 class = "boat"
-generator = "ship:deck:narrow"
+generator = "ship:deck:wide"
 
 [[prop]]
 id = 0x0347

@@ -47,7 +47,9 @@ pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
     decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,
 };
-pub use self::smoke::{SMOKE_CELS, SMOKE_SELECTOR, SmokeDraw, SmokePuff, is_smoke, smoke_column};
+pub use self::smoke::{
+    SMOKE_CELS, SMOKE_SELECTOR, SmokeColumn, SmokeDraw, SmokePuff, is_smoke, smoke_column,
+};
 pub use self::spinner::{
     SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner, axis_distance, find_spinners,
     pose_spinners, turn_about,

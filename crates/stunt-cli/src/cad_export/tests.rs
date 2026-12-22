@@ -185,10 +185,10 @@ fn a_plate_closes_over_an_edge_three_faces_share() {
 fn a_weapon_model_is_refused() {
     let out = std::env::temp_dir().join(format!("cad-export-weapon-{}", std::process::id()));
     // A bomb, a ship's bow section, two gun-pit bunkers, a tank monument, two rockets, a car
-    // with a roof gun, two tank hulls, two catapult parts and two combat aircraft.
+    // with a roof gun, a far missile carrier, two tank hulls, two catapult parts and two combat aircraft.
     for id in [
         "0x3E07", "0x032F", "0x046D", "0x046E", "0x400F", "0x05AB", "0x3E1D", "0x3E13", "0x3E0C",
-        "0x3E0D", "0x3E1E", "0x3E2A", "0x7F02", "0x7F0F",
+        "0x3E0D", "0x05F9", "0x3E1E", "0x3E2A", "0x7F02", "0x7F0F",
     ] {
         let args = ["--ids", id, "--out", out.to_str().unwrap()].map(String::from);
         let error = run(args).unwrap_err();
