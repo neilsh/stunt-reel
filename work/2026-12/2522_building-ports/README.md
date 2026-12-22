@@ -72,7 +72,7 @@ Kinds, seeds, fronts and features were chosen by eye from the prop sheets.
 - `0x0263` is the far version of `0x0262`, and `0x0692` of `0x0691`, so `0x0692` is the same `house` on a `lawn` and not the plan's `low_block`.
 - A church has an end tower only when its row asks: `tower` for a belfry (`0x0515 0x4048`), `spire` for a steeple (`0x4051`); `0x401A` has neither, like its game shape.
 
-Every row on `origin/main` and the three samples hash the same mesh as before.
+Every row on `origin/main` and the three samples hash the same mesh as before, except `0x0603` and `0x0605`.
 
 With `0x060C` and `0x063E` on `stunt-gen`, no default model reads the kit's `building-k.glb`, which both the `kenney` and `picks` orders still read; the web player's order zips held it for `kenney` alone, so a file two orders share now sits in the base zip, where it was before.
 
