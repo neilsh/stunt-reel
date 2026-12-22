@@ -66,7 +66,6 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:hangers",
     "bridge:hangers:up",
     "bridge:truss",
-    "bridge:piers",
     "ramp",
     "ramp:road",
     "hill:peak:sand",
@@ -241,7 +240,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:hangers" => bridge_hangers(false),
         "bridge:hangers:up" => bridge_hangers(true),
         "bridge:truss" => bridge_truss(),
-        "bridge:piers" => bridge_piers(),
         "ramp" => ramp(false),
         "ramp:road" => ramp(true),
         "hill:peak:sand" => hill_peak(HILL_SAND),
@@ -896,21 +894,6 @@ fn bridge_truss() -> OpenModelMesh {
             let (x0, x1) = ((x - 0.008).max(0.0), (x + 0.008).min(1.0));
             cuboid(&mut mesh, [x0, 0.25, z0], [x1, 0.92, z1], GIRDER);
         }
-    }
-    mesh
-}
-
-/// A deck along `x` on four piers.
-fn bridge_piers() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.85, 0.0], [1.0, 1.0, 1.0], ROADBED);
-    for x in [0.1, 0.37, 0.63, 0.9] {
-        cuboid(
-            &mut mesh,
-            [x - 0.04, 0.0, 0.2],
-            [x + 0.04, 0.85, 0.8],
-            STONE,
-        );
     }
     mesh
 }

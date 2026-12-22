@@ -21,7 +21,6 @@ names = [
     "bridge:hangers",
     "bridge:hangers:up",
     "bridge:overpass",
-    "bridge:piers",
     "building:compound:three:t",
     "building:flat:brick",
     "building:flat:grey",

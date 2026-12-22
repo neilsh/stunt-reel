@@ -98,8 +98,10 @@ const SEAT: f32 = 0.002;
 /// The warm lamp on a leg, as the other recipes light theirs.
 const LAMP_INDEX: u8 = 218;
 
-/// The road's `z` shares.
+/// The road's `z` shares in a box [`ROAD_BOX`] long.
 const ROAD_Z: [f32; 2] = [0.40, 0.60];
+/// The box length the road's shares are set for, metres: a longer box keeps that road.
+const ROAD_BOX: f32 = 16.0;
 /// The top of the deck and of the asphalt on it, height shares.
 const DECK_TOP: f32 = 0.935;
 const ROAD_TOP: f32 = 0.945;
@@ -115,6 +117,12 @@ struct Shares {
 impl Shares {
     fn at(&self, u: f32, v: f32, s: f32) -> [f32; 3] {
         [(u - 0.5) * self.w, v * self.h, (s - 0.5) * self.l]
+    }
+
+    /// The `z` share of a road piece set at `s` in a [`ROAD_BOX`] box, the same metres from
+    /// the middle in a longer one.
+    fn road(&self, s: f32) -> f32 {
+        0.5 + (s - 0.5) * (ROAD_BOX / self.l).min(1.0)
     }
 }
 
@@ -226,7 +234,7 @@ fn coping(b: Shares, stations: &[(f32, Section)]) -> Model {
 
 /// The deck: a slab laid on the shelves, haunched down over the water, with asphalt on it.
 fn deck(b: Shares) -> Model {
-    let [s0, s1] = ROAD_Z;
+    let [s0, s1] = ROAD_Z.map(|s| b.road(s));
     let mut model = Model::new();
     let outline = [
         [0.0, GRASS_BASE],
@@ -248,10 +256,8 @@ fn deck(b: Shares) -> Model {
     {
         model.add(solid, swatch::CONCRETE, Look::Flat);
     }
-    if let Ok(top) = Box3::try_new(
-        b.at(0.0, DECK_TOP, s0 + 0.012),
-        b.at(1.0, ROAD_TOP, s1 - 0.012),
-    ) {
+    let [a0, a1] = [ROAD_Z[0] + 0.012, ROAD_Z[1] - 0.012].map(|s| b.road(s));
+    if let Ok(top) = Box3::try_new(b.at(0.0, DECK_TOP, a0), b.at(1.0, ROAD_TOP, a1)) {
         model.add(Solid::box_(top), swatch::ASPHALT, Look::Flat);
     }
     model
@@ -260,11 +266,12 @@ fn deck(b: Shares) -> Model {
 /// Two pairs of legs standing in the bed and splaying up to the deck, a lamp on each.
 fn legs(b: Shares) -> Model {
     let mut model = Model::new();
-    for s in [0.43, 0.57] {
+    for set in [0.43, 0.57] {
+        let s = b.road(set);
         for (foot, top) in [(0.455, 0.36), (0.545, 0.64)] {
             // On the outer face of the leg, two thirds of the way up.
             let lamp_u = foot + (top - foot) * 0.66;
-            let lamp_s = s + (s - 0.5) * 0.14;
+            let lamp_s = b.road(set + (set - 0.5) * 0.14);
             model.lamp(b.at(lamp_u, 0.57, lamp_s), LAMP_INDEX);
             model.push(strut(
                 b.at(foot, 0.02, s),
@@ -280,7 +287,7 @@ fn legs(b: Shares) -> Model {
 /// An open rail along each side of the deck over the channel.
 fn rails(b: Shares) -> Model {
     let mut model = Model::new();
-    for s in [ROAD_Z[0] + 0.008, ROAD_Z[1] - 0.008] {
+    for s in [ROAD_Z[0] + 0.008, ROAD_Z[1] - 0.008].map(|s| b.road(s)) {
         let (from, to) = (b.at(0.17, ROAD_TOP, s), b.at(0.83, ROAD_TOP, s));
         let height = (1.0 - ROAD_TOP) * b.h;
         let spec = Railing {
@@ -301,8 +308,8 @@ fn dashes(b: Shares) -> Model {
     let mut model = Model::new();
     for u in [0.09, 0.36, 0.64, 0.91] {
         if let Ok(dash) = Box3::try_new(
-            b.at(u - 0.05, ROAD_TOP, 0.496),
-            b.at(u + 0.05, ROAD_TOP + 0.004, 0.504),
+            b.at(u - 0.05, ROAD_TOP, b.road(0.496)),
+            b.at(u + 0.05, ROAD_TOP + 0.004, b.road(0.504)),
         ) {
             model.add(Solid::box_(dash), swatch::WHITE, Look::Flat);
         }
@@ -363,11 +370,9 @@ impl Recipe for Canal {
             Kind::PoolCrossing => &FLARED,
         };
         // Under the road the deck takes the shelves' place.
-        let spans: &[[f32; 2]] = if crossing {
-            &[[0.0, ROAD_Z[0]], [ROAD_Z[1], 1.0]]
-        } else {
-            &[[0.0, 1.0]]
-        };
+        let [r0, r1] = ROAD_Z.map(|s| b.road(s));
+        let open = [[0.0, r0], [r1, 1.0]];
+        let spans: &[[f32; 2]] = if crossing { &open } else { &[[0.0, 1.0]] };
         m.try_add(&mut budget, banks(b, stations));
         m.try_add(&mut budget, water(b, stations));
         m.try_add(&mut budget, shelves(b, spans));
@@ -401,8 +406,10 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    /// The box of the three sample rows.
+    /// The box of every row but the long one.
     const BOX: [f32; 3] = [40.0, 9.0, 16.0];
+    /// The box of 0x034D, long in `z`.
+    const LONG: [f32; 3] = [40.0, 9.0, 80.0];
 
     #[test]
     fn canal_fills_its_box_within_its_budget() {
@@ -410,10 +417,12 @@ mod tests {
             recipe_case("cut-0574", r#"{ kind = "cut" }"#),
             recipe_case("crossing-0573", r#"{ kind = "crossing" }"#),
             recipe_case("pool-036D", r#"{ kind = "pool_crossing" }"#),
+            recipe_case("cut-0575", r#"{ kind = "cut" }"#),
+            recipe_case("crossing-034D", r#"{ kind = "crossing" }"#),
         ];
         check_recipe::<Canal>(
             &cases,
-            &[(24, 66), (54, 33), (66, 1)],
+            &[(24, 66), (54, 33), (66, 1), (24, 70), (66, 0)],
             CheckOpts {
                 fit: Canal::FIT,
                 closed_solids: true,
@@ -460,6 +469,8 @@ mod tests {
             (Kind::Cut, BOX, 24, 66, 228),
             (Kind::Crossing, BOX, 54, 33, 532),
             (Kind::PoolCrossing, BOX, 66, 1, 644),
+            (Kind::Cut, BOX, 24, 70, 228),
+            (Kind::Crossing, LONG, 66, 0, 532),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
@@ -468,7 +479,7 @@ mod tests {
 
     #[test]
     fn the_channel_runs_along_z_in_a_bed_below_the_grass() {
-        for size in [BOX, [40.0, 9.0, 80.0]] {
+        for size in [BOX, LONG] {
             for kind in [Kind::Cut, Kind::Crossing] {
                 let built = mesh(kind, size, 2000);
                 let water = corners(&built, swatch::WATER, size);
@@ -524,6 +535,26 @@ mod tests {
             (narrow.0 - cut.0).abs() < 1e-4 && (narrow.1 - cut.1).abs() < 1e-4,
             "far end {narrow:?}, cut {cut:?}"
         );
+    }
+
+    #[test]
+    fn a_longer_box_keeps_the_road_in_metres() {
+        let width = |size: [f32; 3]| {
+            let built = mesh(Kind::Crossing, size, 2000);
+            [swatch::ASPHALT, swatch::CONCRETE].map(|colour| {
+                // The deck and its asphalt: the corners at the road's height.
+                let top: Vec<[f32; 3]> = corners(&built, colour, size)
+                    .into_iter()
+                    .filter(|p| (p[1] - DECK_TOP).abs() < 0.001)
+                    .collect();
+                let (z0, z1) = extent(&top, 2);
+                (z1 - z0) * size[2]
+            })
+        };
+        let (short, long) = (width(BOX), width(LONG));
+        for (a, b) in short.into_iter().zip(long) {
+            assert!(a > 2.0 && (a - b).abs() < 1e-3, "road {a} m, long {b} m");
+        }
     }
 
     #[test]
