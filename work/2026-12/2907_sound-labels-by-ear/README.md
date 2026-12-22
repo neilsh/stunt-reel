@@ -11,7 +11,7 @@ outcome: ""
 
 - [`sound-labels.toml`](../../../research/formats/audio/sound-labels.toml) and [`sound-effects.md`](../../../research/formats/audio/sound-effects.md): what changed.
 - [`journal.md`](journal.md): the run, with every figure the note quotes from it.
-- [`envelope.py`](envelope.py): the loudness envelope that times the later blasts of three explosions and tests ten other notes.
+- [`envelope.py`](envelope.py): the loudness envelope that times the later blasts of three explosions and tests eleven other notes.
 - [`check_item.py`](check_item.py): compares item `0xC446` across builds, decodes it and tracks its pitch.
 
 ## Handoff

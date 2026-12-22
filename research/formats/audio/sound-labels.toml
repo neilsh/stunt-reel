@@ -147,8 +147,8 @@ categories = [
 0xC510 = { category = "gunfire", note = "two rhythmic low-pitched machine-gun bursts, starting at 0 and 0.47 s", heard = "unsure" }
 0xC511 = { category = "gunfire", note = "brief decaying burst of rapid low-mid shots", heard = "unsure" }
 0xC512 = { category = "explosion", note = "heavy muffled explosion boom with low rolling rumble tail", heard = "confirmed" }
-0xC513 = { category = "gunfire", note = "short snappy rapid gunfire burst tapering slightly", heard = "unsure" }
-0xC514 = { category = "ordnance", note = "short gritty low-mid ignition roar or whoosh, growing louder to the end", heard = "unsure" }
+0xC513 = { category = "gunfire", note = "short snappy rapid gunfire burst, then fading out", heard = "unsure" }
+0xC514 = { category = "ordnance", note = "short gritty low-mid ignition roar or whoosh, growing louder until near its end", heard = "unsure" }
 0xC515 = { category = "ordnance", note = "single short hollow low-mid metallic clunk or thud", heard = "confirmed" }
 0xC516 = { category = "ordnance", note = "very short hollow mid-range thump launch pop", heard = "unsure" }
 0xC517 = { category = "animal", note = "thin high-pitched wavering mosquito whine loop", heard = "unsure" }

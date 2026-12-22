@@ -21,7 +21,7 @@ As a control, one batch carried three wrong sample names that the model was not 
 
 **Result.**
 
-- **Rows:** 189 effect rows have a new note, 94 of them approved by ear and 95 `unsure`; seven of the 94 were reworded and set to `unsure` afterwards ([below](#2026-12-22-ten-notes-the-envelope-contradicts)), which leaves 87 `confirmed` and 102 `unsure`.
+- **Rows:** 189 effect rows have a new note, 94 of them approved by ear and 95 `unsure`; seven of the 94 were reworded and set to `unsure` afterwards ([below](#2026-12-22-eleven-notes-the-envelope-contradicts)), which leaves 87 `confirmed` and 102 `unsure`.
   9 rows changed category (`0xC416`, `0xC446`, `0xC508`, `0xC53B`, `0xC53D`, `0xC53E`, `0xC566`, `0xC568`, `0xC56A`).
   Not marked: the two 1 ms Silence items, `0xC308`-`0xC313` (their row quotes the dialogue line with the same bytes) and the nine stubs.
 - **Wrong names:** the model described all three as the wrong name, so it caught 0 of 3.
@@ -88,15 +88,15 @@ Why the item has this name is not known.
 **Lives in.**
 [`sound-effects.md`](../../../research/formats/audio/sound-effects.md) § Ruled out.
 
-## 2026-12-22: ten notes the envelope contradicts
+## 2026-12-22: eleven notes the envelope contradicts
 
 **Question.**
 Does the loudness envelope of each of the 189 sounds agree with the words of its note that say how loudness changes or how many shots there are?
 
 **Method.**
-On the branch of PR 3002 at `f42c5b43c`, WAV previews of every effect as in the entries above; a 24-step loudness bar of each of the 189 was read against its note, twice, the second time after a fresh reviewer found four more.
-Each mismatch was then measured with `mise exec -- uv run python work/2026-12/2907_sound-labels-by-ear/envelope.py build/sound-wav C412 C419 C422 C42C C50E C50F C510 C514 C52F C53C` (RMS of 25 ms windows).
-Both readers were agents, so nothing here was heard.
+On the branch of PR 3002 at `f42c5b43c`, WAV previews of every effect as in the entries above; a 24-step loudness bar of each of the 189 was read against its note by the reviewing agent and, separately, twice by a fresh reviewer.
+Each mismatch was then measured with `mise exec -- uv run python work/2026-12/2907_sound-labels-by-ear/envelope.py build/sound-wav C412 C419 C422 C42C C50E C50F C510 C513 C514 C52F C53C` (RMS of 25 ms windows).
+The readers were agents, so nothing here was heard.
 
 **Result.**
 
@@ -109,15 +109,16 @@ Both readers were agents, so nothing here was heard.
 | `0xC50E` | "sustained steady" | three bursts from 0, 0.80 and 1.35 s, with 6 to 9 between them |
 | `0xC50F` | "sustained rapid burst" | bursts from 0, 0.70, 1.15 and 1.52 s, down to 1 or 2 between them |
 | `0xC510` | "steady ... burst" | two bursts from 0 and 0.47 s, with 5 to 17 between them |
+| `0xC513` | "tapering slightly" | falls from 46 at 0.35 s to 2 at 0.50 s |
 | `0xC514` | "fading quickly" | rises from 41 to 69, the last full window at 58 |
 | `0xC52F` | "single" | two peaks, 40 at 0.02 s and 34 at 0.07 s, with 15 between them |
 | `0xC53C` | "fading slightly at the end" | falls from 24 at 0.95 s to 4 at 1.35 s |
 
-The first reading missed five of the ten, so other notes may still hold one.
+The first reading missed six of the eleven, so other notes may still hold one.
 The bar says nothing about timbre, pitch or what makes the sound.
 
 **Verdict.**
-Adopted: the ten notes were reworded to fit the envelope and are `heard = "unsure"` until someone listens again.
+Adopted: the eleven notes were reworded to fit the envelope and are `heard = "unsure"` until someone listens again.
 `0xC53D` and `0xC53E`, noted as tyre screeches, moved from `sound effect` to `vehicle / machine`, the category of the other three tyre sounds (`0xC41F`, `0xC53C`, `0xC548`).
 
 **Lives in.**

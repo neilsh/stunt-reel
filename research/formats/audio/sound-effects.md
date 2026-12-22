@@ -31,7 +31,7 @@ Name, length, peak, loudness, copies and cue counts are computed from the data; 
 An audio model drafted most notes from WAV previews (#2907).
 The owner approved or corrected 94 by ear; seven of these, reworded since to fit the waveform, are `(?)`, as are the other 95, not all of which were listened to.
 
-_Source: for names, lengths and cues, [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue); for the notes, [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear); for the times of later blasts in `0xC409`, `0xC43F` and `0xC441`, [later blasts inside three explosions](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-later-blasts-inside-three-explosions); for the ten reworded notes, [ten notes the envelope contradicts](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-ten-notes-the-envelope-contradicts)._
+_Source: for names, lengths and cues, [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue); for the notes, [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear); for the times of later blasts in `0xC409`, `0xC43F` and `0xC441`, [later blasts inside three explosions](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-later-blasts-inside-three-explosions); for the eleven reworded notes, [eleven notes the envelope contradicts](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-eleven-notes-the-envelope-contradicts)._
 
 ## Catalogue
 
@@ -177,8 +177,8 @@ _Source: for names, lengths and cues, [the effect and dialogue catalogue](../../
 | `0xC510` | Machine Gun #7 | 1.05 | gunfire | 10 / 21 (3 loop) | two rhythmic low-pitched machine-gun bursts, starting at 0 and 0.47 s (?) |
 | `0xC511` | Machine Gun #8 | 0.46 | gunfire | 2 / 4 (1 loop) | brief decaying burst of rapid low-mid shots (?) |
 | `0xC512` | Explosion Med. | 0.84 | explosion | 40 / 93 | heavy muffled explosion boom with low rolling rumble tail (heard) |
-| `0xC513` | Machine Gun #9 | 0.65 | gunfire | 11 / 35 (6 loop) | short snappy rapid gunfire burst tapering slightly (?) |
-| `0xC514` | Missile #1 | 0.28 | ordnance | 11 / 49 | short gritty low-mid ignition roar or whoosh, growing louder to the end (?) |
+| `0xC513` | Machine Gun #9 | 0.65 | gunfire | 11 / 35 (6 loop) | short snappy rapid gunfire burst, then fading out (?) |
+| `0xC514` | Missile #1 | 0.28 | ordnance | 11 / 49 | short gritty low-mid ignition roar or whoosh, growing louder until near its end (?) |
 | `0xC515` | Load Mortar | 0.41 | ordnance | 23 / 43 | single short hollow low-mid metallic clunk or thud (heard) |
 | `0xC516` | Fire Mortar | 0.39 | ordnance | 13 / 31 | very short hollow mid-range thump launch pop (?) |
 | `0xC517` | Mosquito | 0.69 | animal | 2 / 2 (2 loop) | thin high-pitched wavering mosquito whine loop (?) |
