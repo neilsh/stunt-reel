@@ -17,6 +17,7 @@
 
 mod bank;
 mod blast;
+mod detail;
 mod film;
 mod impact;
 mod labels;
@@ -34,6 +35,7 @@ pub use self::blast::{
     BLAST_REST_METRES, BLAST_SELECTOR, BLAST_SOLID_REACH, BlastDraw, BlastGround, BlastSite,
     BlastSlot, BlastSolid, BlastWords, blast_age, blast_solids, collision_solids, is_blast,
 };
+pub use self::detail::{DetailSource, DetailWindow, DetailWorld, detail_windows, window_at};
 pub use self::film::{
     ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
     SpriteDraw, WorldStats,

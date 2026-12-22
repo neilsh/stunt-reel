@@ -1,0 +1,399 @@
+{
+ "mode": "baseline",
+ "film": "BACKSTAB",
+ "commit": "2e34d1e",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "runs": [
+  {
+   "label": "cold",
+   "classic": {
+    "filmLoadMs": 2212.8,
+    "movingMs": 2222.9,
+    "movingFromFilesMs": 3197.1,
+    "lazyReadyMs": 765.5,
+    "pageHeapBytes": 448921600
+   },
+   "modern": {
+    "lookSwitchMs": 12998.4,
+    "movingMs": 13122.6,
+    "nextFrameMs": 13130.8,
+    "untilMoving": {
+     "long": [
+      [
+       13713,
+       12999
+      ],
+      [
+       26712,
+       125
+      ]
+     ],
+     "gaps": [
+      [
+       13711,
+       13127
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 31761.2,
+     "frames": 30,
+     "frameP50Ms": 316.6,
+     "frameP95Ms": 449.9,
+     "frameMaxMs": 450,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657470976,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 119,
+      "peakMiB": 121
+     },
+     "renderer": {
+      "rssMiB": 1588,
+      "peakMiB": 1634
+     },
+     "GPU": {
+      "rssMiB": 313,
+      "peakMiB": 463
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 79,
+      "peakMiB": 84
+     }
+    }
+   }
+  },
+  {
+   "label": "warm",
+   "classic": {
+    "filmLoadMs": 2099.8,
+    "movingMs": 2108.3,
+    "movingFromFilesMs": 3148.6,
+    "lazyReadyMs": 851.8,
+    "pageHeapBytes": 435093504
+   },
+   "modern": {
+    "lookSwitchMs": 16006.5,
+    "movingMs": 16121.6,
+    "nextFrameMs": 16129.3,
+    "untilMoving": {
+     "long": [
+      [
+       11581,
+       16007
+      ],
+      [
+       27588,
+       116
+      ]
+     ],
+     "gaps": [
+      [
+       11572,
+       16133
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 32275.1,
+     "frames": 32,
+     "frameP50Ms": 300,
+     "frameP95Ms": 333.3,
+     "frameMaxMs": 333.3,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657536512,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 121,
+      "peakMiB": 127
+     },
+     "renderer": {
+      "rssMiB": 1586,
+      "peakMiB": 2285
+     },
+     "GPU": {
+      "rssMiB": 313,
+      "peakMiB": 463
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 78,
+      "peakMiB": 84
+     }
+    }
+   }
+  },
+  {
+   "label": "cold",
+   "classic": {
+    "filmLoadMs": 2115.1,
+    "movingMs": 2124.6,
+    "movingFromFilesMs": 3071.2,
+    "lazyReadyMs": 789.9,
+    "pageHeapBytes": 448921600
+   },
+   "modern": {
+    "lookSwitchMs": 14728.9,
+    "movingMs": 14876.1,
+    "nextFrameMs": 14886.6,
+    "untilMoving": {
+     "long": [
+      [
+       12759,
+       14729
+      ],
+      [
+       27488,
+       149
+      ]
+     ],
+     "gaps": [
+      [
+       12749,
+       14889
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 33548.7,
+     "frames": 31,
+     "frameP50Ms": 316.6,
+     "frameP95Ms": 349.9,
+     "frameMaxMs": 350,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657536512,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 117,
+      "peakMiB": 127
+     },
+     "renderer": {
+      "rssMiB": 1587,
+      "peakMiB": 1633
+     },
+     "GPU": {
+      "rssMiB": 315,
+      "peakMiB": 463
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 78,
+      "peakMiB": 84
+     }
+    }
+   }
+  },
+  {
+   "label": "warm",
+   "classic": {
+    "filmLoadMs": 2079.7,
+    "movingMs": 2090.1,
+    "movingFromFilesMs": 3036.4,
+    "lazyReadyMs": 785.9,
+    "pageHeapBytes": 434700288
+   },
+   "modern": {
+    "lookSwitchMs": 14519,
+    "movingMs": 14634.3,
+    "nextFrameMs": 14642.6,
+    "untilMoving": {
+     "long": [
+      [
+       12646,
+       14519
+      ],
+      [
+       27165,
+       117
+      ]
+     ],
+     "gaps": [
+      [
+       12639,
+       14645
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 31856,
+     "frames": 29,
+     "frameP50Ms": 333.4,
+     "frameP95Ms": 366.7,
+     "frameMaxMs": 383.3,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657536512,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 121,
+      "peakMiB": 127
+     },
+     "renderer": {
+      "rssMiB": 1586,
+      "peakMiB": 2280
+     },
+     "GPU": {
+      "rssMiB": 313,
+      "peakMiB": 463
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 78,
+      "peakMiB": 84
+     }
+    }
+   }
+  },
+  {
+   "label": "cold",
+   "classic": {
+    "filmLoadMs": 2256.7,
+    "movingMs": 2268.4,
+    "movingFromFilesMs": 3204.6,
+    "lazyReadyMs": 761.7,
+    "pageHeapBytes": 447676416
+   },
+   "modern": {
+    "lookSwitchMs": 13917,
+    "movingMs": 14044.7,
+    "nextFrameMs": 14055.4,
+    "untilMoving": {
+     "long": [
+      [
+       14121,
+       13918
+      ],
+      [
+       28039,
+       129
+      ]
+     ],
+     "gaps": [
+      [
+       14112,
+       14057
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 33349.9,
+     "frames": 29,
+     "frameP50Ms": 333.3,
+     "frameP95Ms": 366.6,
+     "frameMaxMs": 383.3,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657536512,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 118,
+      "peakMiB": 127
+     },
+     "renderer": {
+      "rssMiB": 1588,
+      "peakMiB": 1633
+     },
+     "GPU": {
+      "rssMiB": 314,
+      "peakMiB": 464
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 78,
+      "peakMiB": 85
+     }
+    }
+   }
+  },
+  {
+   "label": "warm",
+   "classic": {
+    "filmLoadMs": 2030.8,
+    "movingMs": 2039.7,
+    "movingFromFilesMs": 2985.1,
+    "lazyReadyMs": 776.7,
+    "pageHeapBytes": 435093504
+   },
+   "modern": {
+    "lookSwitchMs": 14808.8,
+    "movingMs": 14966.7,
+    "nextFrameMs": 14975.9,
+    "untilMoving": {
+     "long": [
+      [
+       12560,
+       14809
+      ],
+      [
+       27369,
+       159
+      ]
+     ],
+     "gaps": [
+      [
+       12559,
+       14971
+      ]
+     ]
+    },
+    "play": {
+     "fromMs": 33620.4,
+     "frames": 33,
+     "frameP50Ms": 300,
+     "frameP95Ms": 333.3,
+     "frameMaxMs": 350,
+     "longTasks": [],
+     "longOver100": 0,
+     "longestMs": 0,
+     "gapMaxMs": 0
+    },
+    "pageHeapBytes": 1657536512,
+    "fitWorkerHeapBytes": 261292032,
+    "rss": {
+     "browser": {
+      "rssMiB": 121,
+      "peakMiB": 127
+     },
+     "renderer": {
+      "rssMiB": 1588,
+      "peakMiB": 2285
+     },
+     "GPU": {
+      "rssMiB": 315,
+      "peakMiB": 465
+     },
+     "network.mojom.NetworkService": {
+      "rssMiB": 78,
+      "peakMiB": 85
+     }
+    }
+   }
+  }
+ ]
+}
