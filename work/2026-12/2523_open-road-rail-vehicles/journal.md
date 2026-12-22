@@ -41,3 +41,10 @@ Neil's directions of the unsaved round (`0x4134` black limo, `0x4136` generic po
 
 Neil's pinned comments on the 41-row prop sheet (2026-12-22): fix `0x3E36` (now `truck` `flatbed`: one thick dark rigid deck on the full chassis with a rear tandem; `0x3E4F` stays a lowboy), use a red cross on `0x3E47` (the `mark` feature draws a red cross on its white panel; this replaces the plan's no-red-cross rule), make the police rows black and white (`0x413F`, `0x4143` trim black), make `0x4143` a police wagon rather than a sedan (kind `wagon` with `light_bar`, black lower doors; the Crown Victoria `cruiser` sedan feature tried first was removed), give the `0x413F` van a wider black band with a white cab door, and the red marks floating in air on `0x4158` (its stripes stopped at the windows and now lie on the deck, roof and hood).
 `final26` graded all 41 `ok` after the first set of those changes and `final27` (41 `ok`) after the police wagon and the van's band; the three `final25` waivers are gone.
+
+## 2026-12-22 - PR C: rail and special rows (cloud thread)
+
+Ten new kinds in `recipes/vehicle/rail.rs` (locomotive, coach, box_car, caboose) and `special.rs` (dragster, formula, motorcycle, cart, cage_wagon, saucer), written by Ember from piece tables and reviewed against the before sheet of the game shapes.
+Blue and navy rows (0x4102, 0x4103, 0x410B, 0x411F, 0x4145, the saucers' fins) take slate for their level faces, as in PR B; darker blues also snap into the water ramp, so those rows shade with slate.
+The three brown saucers (0x4172-0x4174) have different boxes (2, 4 and 8 wide) but one design, so they set `front = "n"`; otherwise the longer side picked a different nose per row.
+The legacy `vehicle:ufo` and `vehicle:caboose` arms are retired with the rows' `generator` lines (no row names them any more); the other rail and motorcycle arms stay for rows outside PR C (#2838).

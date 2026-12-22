@@ -42,10 +42,8 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "tank_car",
     "flat_car",
     "log_car",
-    "caboose",
     "hopper_car",
     "zeppelin",
-    "ufo",
     "tent",
     "crane",
     "radar",
@@ -191,10 +189,8 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "tank_car" => tank_car(mesh, p),
         "flat_car" => flat_car(mesh, p),
         "log_car" => log_car(mesh, p),
-        "caboose" => caboose(mesh, p),
         "hopper_car" => hopper_car(mesh, p),
         "zeppelin" => zeppelin(mesh, p),
-        "ufo" => ufo(mesh, p),
         "tent" => tent(mesh, p),
         "crane" => crane(mesh, p),
         "radar" => radar(mesh, p),
@@ -931,20 +927,6 @@ fn log_car(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// The caboose: a rounded wagon with a raised, windowed cupola.
-fn caboose(mesh: &mut OpenModelMesh, p: Paint) {
-    bogies(mesh);
-    rounded_loft(mesh, &rail_body(0.78, 0.3, 0.3), 0.2, p);
-    rounded_loft(
-        mesh,
-        &[(0.35, 0.3, 0.72, 1.0), (0.65, 0.3, 0.72, 1.0)],
-        0.3,
-        p,
-    );
-    cuboid(mesh, [0.19, 0.84, 0.39], [0.81, 0.94, 0.61], GLASS);
-    side_windows(mesh, 2, (0.1, 0.3), (0.45, 0.62));
-}
-
 /// The open hopper: a rounded wagon heaped with dark ore.
 fn hopper_car(mesh: &mut OpenModelMesh, p: Paint) {
     rail_car(mesh, p, 0.85);
@@ -975,20 +957,6 @@ fn zeppelin(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.42, 0.0, 0.5], [0.58, 0.2, 0.68], DARK);
     cuboid(mesh, [0.0, 0.56, 0.04], [1.0, 0.6, 0.18], p);
     cuboid(mesh, [0.48, 0.18, 0.04], [0.52, 1.0, 0.18], p);
-}
-
-/// The flying saucer: a lathed disc under a dome.
-fn ufo(mesh: &mut OpenModelMesh, p: Paint) {
-    let profile = [
-        (0.0, 0.18),
-        (0.3, 0.5),
-        (0.42, 0.5),
-        (0.55, 0.3),
-        (0.8, 0.22),
-        (1.0, 0.06),
-    ]
-    .map(|(y, r)| (y, r, r));
-    lathe_y(mesh, (0.5, 0.5), &profile, p);
 }
 
 /// The tent: low walls under a gable roof.
@@ -1293,7 +1261,6 @@ mod tests {
             "steam_locomotive",
             "passenger_car",
             "tank_car",
-            "caboose",
         ] {
             let name = format!("vehicle:{kind}:red");
             let mesh = vehicle_mesh(&name).expect("a mesh");

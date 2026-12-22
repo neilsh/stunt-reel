@@ -81,14 +81,12 @@ id = 0x411E
 min = [-0.4, 0.0, -1]
 max = [0.4, 0.7, 1]
 class = "car"
-generator = "vehicle:sports:blue"
 
 [[prop]]
 id = 0x411F
 min = [-0.4, 0.0, -1]
 max = [0.4, 0.7, 1]
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4120
@@ -196,7 +194,6 @@ generator = "vehicle:sports:red"
 [[prop]]
 id = 0x4145
 class = "car"
-generator = "vehicle:sports:blue"
 
 [[prop]]
 id = 0x4146
@@ -296,7 +293,6 @@ generator = "vehicle:crane:tan"
 [[prop]]
 id = 0x4170
 class = "car"
-generator = "vehicle:motorcycle:black"
 
 [[prop]]
 id = 0x4171

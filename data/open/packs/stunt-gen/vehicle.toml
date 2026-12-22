@@ -2,6 +2,7 @@
 # Neil's 2026-12-21 decisions: 0x4140 is a pickup; 0x4105 is a rear-arm backhoe without a front bucket.
 # Keep 0x4118 as the approved combine, 0x4134 as a black limo, 0x414F with the approved bus yellow,
 # 0x3E36 as a rigid flatbed (Neil, 2026-12-22), and 0x4156 as a motorhome. 0x4136 has a generic postal emblem; 0x4137 is plain white.
+# PR B road rows, then PR C rail and special rows (#2523).
 
 [[recipe]]
 id = 0x3E14                    # olive open jeep
@@ -24,6 +25,26 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["lowboy"] }
 
 [[recipe]]
+id = 0x401C                    # circus cage wagon: red bands, striped bars, canopy roof
+recipe = "vehicle"
+params = { kind = "cage_wagon", paint = "red", trim = "white" }
+
+[[recipe]]
+id = 0x4046                    # wooden flatbed cart with a tongue
+recipe = "vehicle"
+params = { kind = "cart", paint = "wood" }
+
+[[recipe]]
+id = 0x4102                    # navy passenger coach, green-glass window row
+recipe = "vehicle"
+params = { kind = "coach", paint = "navy" }
+
+[[recipe]]
+id = 0x4103                    # navy diesel, red band, silver skirt, sloped cab
+recipe = "vehicle"
+params = { kind = "locomotive", paint = "navy", trim = "red" }
+
+[[recipe]]
 id = 0x4104                    # white step van, three red roof dashes
 recipe = "vehicle"
 params = { kind = "step_van", paint = "white", trim = "red", features = ["roof_mark"] }
@@ -34,9 +55,44 @@ recipe = "vehicle"
 params = { kind = "backhoe", paint = "ochre" }
 
 [[recipe]]
+id = 0x4107                    # slate-blue box car
+recipe = "vehicle"
+params = { kind = "box_car", paint = "slate" }
+
+[[recipe]]
+id = 0x410A                    # olive-khaki box car
+recipe = "vehicle"
+params = { kind = "box_car", paint = "khaki" }
+
+[[recipe]]
+id = 0x410B                    # blue ribbed box car
+recipe = "vehicle"
+params = { kind = "box_car", paint = "blue", features = ["ribs"] }
+
+[[recipe]]
+id = 0x410C                    # khaki box car with a door
+recipe = "vehicle"
+params = { kind = "box_car", paint = "khaki", features = ["door"] }
+
+[[recipe]]
+id = 0x410D                    # slate box car with a door
+recipe = "vehicle"
+params = { kind = "box_car", paint = "slate", features = ["door"] }
+
+[[recipe]]
 id = 0x410E                    # tan tracked dozer
 recipe = "vehicle"
 params = { kind = "dozer", paint = "tan", trim = "grey" }
+
+[[recipe]]
+id = 0x410F                    # maroon caboose, cupola, stack
+recipe = "vehicle"
+params = { kind = "caboose", paint = "maroon", features = ["stack"] }
+
+[[recipe]]
+id = 0x4110                    # maroon caboose, cupola
+recipe = "vehicle"
+params = { kind = "caboose", paint = "maroon" }
 
 [[recipe]]
 id = 0x4111                    # white food truck, right-side hatch open as an awning
@@ -64,9 +120,34 @@ recipe = "vehicle"
 params = { kind = "van", paint = "olive" }
 
 [[recipe]]
+id = 0x411D                    # green freight locomotive, ochre stripe
+recipe = "vehicle"
+params = { kind = "locomotive", paint = "green", trim = "ochre" }
+
+[[recipe]]
+id = 0x411E                    # maroon dragster: big rear wheels, needle nose
+recipe = "vehicle"
+params = { kind = "dragster", paint = "maroon" }
+
+[[recipe]]
+id = 0x411F                    # blue-white dragster
+recipe = "vehicle"
+params = { kind = "dragster", paint = "blue", trim = "white" }
+
+[[recipe]]
+id = 0x4121                    # tan-red dragster, tall rear wing
+recipe = "vehicle"
+params = { kind = "dragster", paint = "tan", trim = "red", features = ["wing"] }
+
+[[recipe]]
 id = 0x4123                    # brown cargo truck with grey canvas tilt
 recipe = "vehicle"
 params = { kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }
+
+[[recipe]]
+id = 0x4127                    # green formula car
+recipe = "vehicle"
+params = { kind = "formula", paint = "green" }
 
 [[recipe]]
 id = 0x4128                    # tan utility truck with a sloped rear roof
@@ -127,6 +208,11 @@ params = { kind = "wagon", paint = "white", trim = "black", features = ["light_b
 id = 0x4144                    # red sports car
 recipe = "vehicle"
 params = { kind = "sports", paint = "red" }
+
+[[recipe]]
+id = 0x4145                    # blue Indy racer, high rear wing, ochre nose
+recipe = "vehicle"
+params = { kind = "formula", paint = "blue", trim = "ochre", features = ["high_wing"] }
 
 [[recipe]]
 id = 0x4146                    # sage-green wagon, flat roof, three rear side windows
@@ -207,3 +293,53 @@ params = { kind = "sedan", paint = "ochre", features = ["taxi_sign", "checker"] 
 id = 0x415D                    # red farm tractor with large rear wheels
 recipe = "vehicle"
 params = { kind = "tractor", paint = "red" }
+
+[[recipe]]
+id = 0x4160                    # grey octagonal saucer, yellow lights
+recipe = "vehicle"
+params = { kind = "saucer", paint = "grey", features = ["lights"] }
+
+[[recipe]]
+id = 0x4165                    # red caboose, blue windows
+recipe = "vehicle"
+params = { kind = "caboose", paint = "red", trim = "blue" }
+
+[[recipe]]
+id = 0x4169                    # pinkish-tan coach
+recipe = "vehicle"
+params = { kind = "coach", paint = "tan", trim = "brown" }
+
+[[recipe]]
+id = 0x416A                    # grey-beige coach
+recipe = "vehicle"
+params = { kind = "coach", paint = "grey", trim = "tan" }
+
+[[recipe]]
+id = 0x416B                    # dark olive box car
+recipe = "vehicle"
+params = { kind = "box_car", paint = "olive" }
+
+[[recipe]]
+id = 0x416D                    # dark olive car, black domed hatch
+recipe = "vehicle"
+params = { kind = "box_car", paint = "olive", features = ["dome"] }
+
+[[recipe]]
+id = 0x4170                    # chopper with a rider
+recipe = "vehicle"
+params = { kind = "motorcycle", paint = "black", features = ["rider"] }
+
+[[recipe]]
+id = 0x4172                    # brown saucer, alien pilot, blue fins, red spike
+recipe = "vehicle"
+params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
+
+[[recipe]]
+id = 0x4173                    # brown saucer, alien pilot, blue fins, red spike
+recipe = "vehicle"
+params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
+
+[[recipe]]
+id = 0x4174                    # brown saucer, alien pilot, blue fins, red spike
+recipe = "vehicle"
+params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
