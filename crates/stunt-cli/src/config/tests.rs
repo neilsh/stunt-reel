@@ -579,6 +579,19 @@ fn test_scenery_detail_is_thirty_two_by_default_in_the_modern_look_and_one_elsew
 }
 
 #[test]
+fn test_detail_window_needs_the_modern_look_and_an_offscreen_render() {
+    let windows = |args: &[&str]| parse(args).map(|config| config.detail_window);
+    let modern = ["--look", "modern", "--headless", "x.FLM"];
+    assert_eq!(windows(&modern).expect("parses"), None);
+    let asked = [&["--detail-window", "500"], &modern[..]].concat();
+    assert_eq!(windows(&asked).expect("parses"), Some(500));
+    windows(&["--detail-window", "500", "--headless", "x.FLM"]).expect_err("Mode 13h");
+    windows(&["--detail-window", "500", "--look", "modern", "x.FLM"]).expect_err("a window");
+    let zero = [&["--detail-window", "0"], &modern[..]].concat();
+    windows(&zero).expect_err("0 ticks");
+}
+
+#[test]
 fn test_antialias_is_on_by_default_in_the_modern_look_only() {
     let antialias = |args: &[&str]| {
         parse(args)

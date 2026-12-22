@@ -388,8 +388,22 @@ pub(crate) fn place_props_among(
     spans: &[LodSpan],
     detail: u8,
 ) -> Placements {
+    place_props_within(scenery, models, spans, spans, detail)
+}
+
+/// [`place_props_among`] for `spans` that are part of the path `film`: a node some span
+/// reaches by its scaled split distance keeps both branches wherever the walk of all of `film`
+/// keeps them, by the fog's reach or by a node's own split distance.
+pub(crate) fn place_props_within(
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    spans: &[LodSpan],
+    film: &[LodSpan],
+    detail: u8,
+) -> Placements {
     let (words, link_bias) = scenery.words();
     let chunks = SpanChunks::new(spans);
+    let film = SpanChunks::new(film);
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if spans.is_empty() {
             return LodChoice::Near;
@@ -398,7 +412,8 @@ pub(crate) fn place_props_among(
             // Past the fog's end a node's finer models would draw only in the fog colour.
             chunks.any_within(pos, ext, splitdist)
                 || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
-                    && chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32))
+                    && (film.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)
+                        || film.any_within(pos, ext, splitdist)))
         } else {
             chunks.any_within(pos, ext, splitdist)
         };

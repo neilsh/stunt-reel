@@ -247,6 +247,137 @@ fn a_window_world_draws_ahead_of_the_camera_what_the_film_wide_world_draws() {
     }
 }
 
+/// A node past the modern fog's end from one window's cameras, which another window's come
+/// near, keeps its finer models in both worlds: the fog's reach is the film's, not the window's.
+#[test]
+fn a_window_world_keeps_the_finer_models_the_film_wide_world_draws_past_the_fog() {
+    // One node whose 32-fold split distance opens its gate from 9 km, in an `SP_LIST`.
+    let mut words = vec![0, 20, 4 * 2, 0];
+    words.extend(node(4, 0));
+    words[4 + 8] = 200;
+    let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+    let all = archive();
+    let shot = |x: f32, tick: u32, cut| SliceKeyframe {
+        record: TrajectoryRecord {
+            tick,
+            camera: CameraTransform {
+                eye: [x, 20.0, 0.0],
+                target: [0.0, 0.0, 0.0],
+                cut_from_previous: cut,
+                ..CameraTransform::default()
+            },
+            actors: Vec::new(),
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: BankVariables::default(),
+        },
+        tick,
+        tick_duration: 10,
+    };
+    let film = || {
+        FilmTimeline::new(
+            vec![shot(-9_000.0, 0, false), shot(-60.0, 10, true)],
+            Vec::new(),
+        )
+    };
+    let whole = inputs(ShapeSource::Archive(&all), &scenery, 32);
+    let (reference, ..) = load(film(), &whole, 32);
+    let (mut scene, _, source) = load(film(), &whole, 32);
+    let far = detail_windows(&film(), 1).remove(0);
+    install(&mut scene, build(&source, &scenery, &far, 32));
+    let expected = drawn(&reference, 0.0, true);
+    assert_eq!(shapes_of(&expected), BTreeSet::from([TREE, HOUSE]));
+    assert_eq!(drawn(&scene, 0.0, true), expected);
+}
+
+/// A node past the fog's end from every camera, which another window's zoomed lens reaches by
+/// its own split distance, keeps its finer models in an unzoomed window's world too.
+#[test]
+fn a_window_world_keeps_the_finer_models_another_windows_zoom_reaches() {
+    let mut words = vec![0, 20, 4 * 2, 0];
+    words.extend(node(4, 0));
+    words[4 + 8] = 1_000;
+    let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+    let all = archive();
+    let shot = |x: f32, lens: u16, tick: u32, cut| SliceKeyframe {
+        record: TrajectoryRecord {
+            tick,
+            camera: CameraTransform {
+                eye: [x, 20.0, 0.0],
+                target: [0.0, 0.0, 0.0],
+                cut_from_previous: cut,
+                lens,
+                ..CameraTransform::default()
+            },
+            actors: Vec::new(),
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: BankVariables::default(),
+        },
+        tick,
+        tick_duration: 10,
+    };
+    let default_lens = CameraTransform::default().lens;
+    let film = || {
+        FilmTimeline::new(
+            vec![
+                shot(-9_000.0, default_lens, 0, false),
+                shot(-9_000.0, u16::MAX, 10, true),
+            ],
+            Vec::new(),
+        )
+    };
+    let whole = inputs(ShapeSource::Archive(&all), &scenery, 32);
+    let (reference, ..) = load(film(), &whole, 32);
+    let (mut scene, _, source) = load(film(), &whole, 32);
+    let unzoomed = detail_windows(&film(), 1).remove(0);
+    install(&mut scene, build(&source, &scenery, &unzoomed, 32));
+    let expected = drawn(&reference, 0.0, true);
+    assert_eq!(shapes_of(&expected), BTreeSet::from([TREE, HOUSE]));
+    assert_eq!(drawn(&scene, 0.0, true), expected);
+}
+
+/// A prop under a pixel from one window's cameras, which another window's see, is in both
+/// worlds: the sub-pixel cull is the film's, so a far forest does not vanish with its window.
+#[test]
+fn a_window_world_keeps_the_props_another_windows_cameras_see() {
+    let mut words = vec![0, 20, 4 * 2, 0];
+    words.extend(node(4, 0));
+    let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+    let all = archive();
+    let shot = |x: f32, tick: u32, cut| SliceKeyframe {
+        record: TrajectoryRecord {
+            tick,
+            camera: CameraTransform {
+                eye: [x, 20.0, 0.0],
+                target: [0.0, 0.0, 0.0],
+                cut_from_previous: cut,
+                ..CameraTransform::default()
+            },
+            actors: Vec::new(),
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: BankVariables::default(),
+        },
+        tick,
+        tick_duration: 10,
+    };
+    let film = || {
+        FilmTimeline::new(
+            vec![shot(-900_000.0, 0, false), shot(-60.0, 10, true)],
+            Vec::new(),
+        )
+    };
+    let whole = inputs(ShapeSource::Archive(&all), &scenery, 32);
+    let (reference, ..) = load(film(), &whole, 32);
+    let (mut scene, _, source) = load(film(), &whole, 32);
+    let far = detail_windows(&film(), 1).remove(0);
+    install(&mut scene, build(&source, &scenery, &far, 32));
+    let expected = drawn(&reference, 0.0, true);
+    assert_eq!(shapes_of(&expected), BTreeSet::from([STAND_IN]));
+    assert_eq!(drawn(&scene, 0.0, true), expected);
+}
+
 /// Behind the camera a window world may draw a far node's stand-in where the film-wide world
 /// draws its fine shapes: the gate tests depth along the view, placement distance to the path.
 #[test]

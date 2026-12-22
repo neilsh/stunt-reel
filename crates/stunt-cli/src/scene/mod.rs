@@ -16,6 +16,7 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
+use crate::detail_window::DetailFiles;
 use crate::island_features::OpenModels;
 use stunt_scene::assemble::{
     AssemblyLog, Island, LooseModel, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
@@ -253,14 +254,38 @@ pub(crate) struct SceneTimes {
 pub(crate) fn build_timed_scene(
     src: &SceneSources<'_>,
 ) -> Result<(FilmScene, FilmId, SceneTimes), String> {
+    let (scene, film, times, _) = build_scene_keeping(src, None)?;
+    Ok((scene, film, times))
+}
+
+/// [`build_timed_scene`], keeping what builds window worlds up to `source_detail`.
+///
+/// # Errors
+///
+/// As [`build_scene`], and for a film with no scenery-built world.
+pub(crate) fn build_windowed_scene(
+    src: &SceneSources<'_>,
+    source_detail: u8,
+) -> Result<(FilmScene, FilmId, SceneTimes, Option<DetailFiles>), String> {
+    let built = build_scene_keeping(src, Some(source_detail))?;
+    if built.3.is_none() {
+        return Err("--detail-window needs a film drawn on an island".to_string());
+    }
+    Ok(built)
+}
+
+fn build_scene_keeping(
+    src: &SceneSources<'_>,
+    source_detail: Option<u8>,
+) -> Result<(FilmScene, FilmId, SceneTimes, Option<DetailFiles>), String> {
     let started = Instant::now();
-    let (scene, film, world) = build_film_scene(src)?;
+    let (scene, film, world, detail) = build_film_scene(src, source_detail)?;
     let scene = attach_font(scene, src)?;
     let times = SceneTimes {
         total: started.elapsed(),
         world,
     };
-    Ok((scene, film, times))
+    Ok((scene, film, times, detail))
 }
 
 /// Gives the scene its credits font: the `--font` file, which must load, or else, for a
@@ -335,8 +360,12 @@ fn load_font(path: &Path) -> Result<PFont, String> {
 }
 
 /// Builds the scene from the film, archive and scenery, without the credits font, with the
-/// identity of the film and archive bytes it read, and the time its world took to build.
-fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Duration), String> {
+/// identity of the film and archive bytes it read, the time its world took to build, and with
+/// a `source_detail` what builds its window worlds.
+fn build_film_scene(
+    src: &SceneSources<'_>,
+    source_detail: Option<u8>,
+) -> Result<(FilmScene, FilmId, Duration, Option<DetailFiles>), String> {
     let film = src.flm.map(named_file).transpose()?;
     let timeline = match &film {
         Some(file) => parse_film(file).map_err(|e| e.to_string())?,
@@ -394,6 +423,13 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         src.flm.zip(film.as_ref().map(|f| f.bytes.as_slice())),
         archive,
     );
+    // Assembly drops the island's tables, which window worlds are built from.
+    let kept = source_detail.map(|_| {
+        (
+            island.scenery.clone().map(|s| (s, island.from_player)),
+            island.map.clone(),
+        )
+    });
     let assembled = assemble(
         SceneFiles {
             timeline,
@@ -403,12 +439,20 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             kit: src.kit_layout,
             scenery_detail: src.scenery_detail,
             paint_actors: src.paint_actors,
-            source_detail: None,
+            source_detail,
         },
         &mut PrintLog,
     )
     .map_err(|e| e.to_string())?;
-    Ok((assembled.scene, identity, assembled.world_build))
+    let detail = assembled
+        .detail
+        .zip(kept)
+        .map(|(source, (scenery, map))| DetailFiles {
+            source,
+            scenery,
+            map,
+        });
+    Ok((assembled.scene, identity, assembled.world_build, detail))
 }
 
 /// Prints assembly's progress as the CLI always has.

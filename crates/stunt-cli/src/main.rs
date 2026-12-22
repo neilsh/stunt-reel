@@ -27,6 +27,7 @@
 mod assets;
 mod cad_export;
 mod config;
+mod detail_window;
 mod export;
 mod film_catalogue;
 mod film_shapes;
@@ -60,7 +61,7 @@ use std::env;
 use std::process::ExitCode;
 
 use config::CliConfig;
-use scene::{SceneSources, attach_label_font, build_timed_scene};
+use scene::{SceneSources, attach_label_font, build_timed_scene, build_windowed_scene};
 use stunt_render::Explosions;
 use winit::event_loop::{ControlFlow, EventLoop};
 
@@ -193,10 +194,20 @@ fn main() -> ExitCode {
         player: kit_player.as_deref().or(config.player_path.as_deref()),
         kit_layout: kit_player.is_some(),
         max_ticks: config.max_ticks,
-        scenery_detail: config.scenery_detail,
+        // With window worlds the scene's own world is never drawn, so it is built at
+        // `PLAYONE`'s detail, as the web player would open it.
+        scenery_detail: if config.detail_window.is_some() {
+            1
+        } else {
+            config.scenery_detail
+        },
         paint_actors: config.paint_actors,
     };
-    let (mut scene, film, scene_times) = match build_timed_scene(&sources) {
+    let built = match config.detail_window {
+        None => build_timed_scene(&sources).map(|(scene, film, times)| (scene, film, times, None)),
+        Some(_) => build_windowed_scene(&sources, config.scenery_detail),
+    };
+    let (mut scene, film, scene_times, detail_files) = match built {
         Ok(built) => built,
         Err(e) => {
             eprintln!("[stuntreel error] {e}");
@@ -218,11 +229,23 @@ fn main() -> ExitCode {
     }
 
     if config.headless {
+        let detail = config.detail_window.and_then(|min_ticks| {
+            detail_files.map(|files| {
+                detail_window::DetailRender::new(
+                    &scene,
+                    files,
+                    min_ticks,
+                    config.scenery_detail,
+                    config.report_timing,
+                )
+            })
+        });
         return report(headless::run_headless(
             &config,
             &mut scene,
             film,
             scene_times,
+            detail,
         ));
     }
 

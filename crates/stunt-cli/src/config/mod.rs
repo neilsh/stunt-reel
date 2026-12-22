@@ -192,6 +192,11 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
+    /// With --look modern, headless only: draw each tick from the world of its detail window,
+    /// which is whole shots spanning at least this many ticks, built and swapped in as it is
+    /// reached; --report-timing prints each window's cost
+    #[arg(long, value_name = "MIN_TICKS", value_parser = clap::value_parser!(u32).range(1..))]
+    detail_window: Option<u32>,
     /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
     /// with no archive or game tree draws every shape as one on the kit island when the kit is
     /// found, else plays on DIR's features.toml island; with an archive or game tree, the
@@ -390,6 +395,8 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
+    /// `--detail-window`: the ticks each window world at least spans; `None` draws one world.
+    pub detail_window: Option<u32>,
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
@@ -486,6 +493,7 @@ impl CliConfig {
             sparks_over_sprites,
             spark_width,
             scenery_detail,
+            detail_window,
             open_models,
             force_open_models,
             packs,
@@ -586,6 +594,14 @@ impl CliConfig {
             );
         }
 
+        if detail_window.is_some() && !headless {
+            return Err(
+                "--detail-window applies to offscreen renders only; add --headless, -o, --out-dir \
+                 or --video"
+                    .to_string(),
+            );
+        }
+
         if let (Some(_), Some(all)) = (&game_dir, &all_path) {
             return Err(format!(
                 "--game reads the shapes in place of an archive; drop {} or --game",
@@ -655,6 +671,7 @@ impl CliConfig {
             ("--sparks-over-sprites", sparks_over_sprites),
             ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
+            ("--detail-window", detail_window.is_some()),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -742,6 +759,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
+            detail_window,
             open_models,
             force_open_models,
             packs,

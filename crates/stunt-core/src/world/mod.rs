@@ -76,7 +76,7 @@ pub use scenery::{
     LodSpan, MODERN_DETAIL_REACH, PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop,
     ScnStopReason, Split, scenery_shape_ids,
 };
-pub(crate) use scenery::{Placements, place_props_among};
+pub(crate) use scenery::{Placements, place_props_among, place_props_within};
 pub use slot_order::SlotEntry;
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};

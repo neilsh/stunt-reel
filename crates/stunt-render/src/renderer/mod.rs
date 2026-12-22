@@ -32,7 +32,7 @@ use crate::camera::{
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject};
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
-use crate::scene_renderer::SceneRenderer;
+use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
 mod adapter;
@@ -1111,6 +1111,18 @@ impl Renderer {
     #[must_use]
     pub fn adapter(&self) -> &AdapterIdentity {
         &self.adapter
+    }
+
+    /// Draws `next` in place of the world from the next frame on, returning the plan it
+    /// replaces; `None` if there was none.
+    ///
+    /// Call it between frames, after [`FilmScene::swap_world`] installed on `scene`, the scene
+    /// this was opened on, the world `next` was planned from: the next [`Self::draw`] and
+    /// [`Self::draw_inset`] take frames sampled after it. Shapes `scene` gained are uploaded,
+    /// open insets need nothing of their own, and a pick finds nothing until a frame is drawn.
+    pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
+        self.scene_pass
+            .swap_world(&self.device, &self.queue, &self.pipelines, scene, next)
     }
 
     /// Draws the frame, exactly once, to the destination fixed at open.

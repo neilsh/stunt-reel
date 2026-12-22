@@ -1,5 +1,5 @@
 ---
-summary: "Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), lazy people zip (#2491), built trees (#2449)."
+summary: "Open-model load time natively, in wasm, in a browser: cheap fixes (#2190, #2135), a bake (#2369), the page's wait (#2445), people zip (#2491), built trees (#2449), window worlds (#2494)."
 ---
 # Open-Model Load Time
 
@@ -79,6 +79,15 @@ _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_we
 The kit island places 1,504 shape ids (660 near, 856 far); 1,357 of the 2,286 generator rows are among them (614 near), using 430 of the 766 generator names, so a fit of the island's rows first would fit about 60% of the generator rows before the first film.
 _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
 
+A Modern world can also be built for one detail window (whole shots, merged to at least 500 ticks) and swapped in between frames (`--detail-window`, #2494).
+As first built it differed from the film-wide world on screen until three culls were taken over the whole film rather than the window: the fog's reach, what a node's own split distance keeps, and the sub-pixel cull.
+The last matters most: each prop it drops is under a pixel from the window's cameras, yet together they were a far forest (8,322 pixels of one 640x480 still on `ACCIDENT`).
+With all three, the 704 stills rerun on the final build compared identical to the film-wide ones; the journal entry lists which sets were rerun and which rest on the earlier comparison.
+Natively on lavapipe, `ACCIDENT` then has 32 windows of at most 400 MiB planned and `BACKSTAB` 73 of at most 207 MiB, each taking a median 1.5 and 1.8 s to build and plan (95th percentile 2.7 and 3.6 s), with the swap and the ground impacts it drops another 105 and 127 ms.
+So on long films the build belongs off the page's thread, and the impacts must survive a swap to keep a 100 ms long-task cap.
+`[Bounded Observation]`, one 4-core cloud container, sampled stills.
+_Source: [2026-12-22: Detail windows proved natively (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:
@@ -99,9 +108,11 @@ _Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `
 
 - Fitting at run time on the page's own thread within 1 s, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 - The worker's start and the wasm module's instantiation as the cause of the page's wait for the open models: together about 30 ms in Chromium ([journal](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)).
+- Culling a detail window's props under a pixel against the window's own cameras: each is, but a far forest of them vanishes ([journal](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)).
 - Comparing the snap's cached palette as bytes: no gain ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 
 ## Open questions
 
 1. What holds the page's thread, and so the worker's reply, for up to 1.4 s starting about 1 s after navigation in two of three cold loads on a hardware GPU; not traced.
 2. Whether building the render pipelines off the page's critical path (`createRenderPipelineAsync`, or opening the renderer after the reply) removes the wait on lavapipe.
+3. Whether indexing the camera path for the sub-pixel cull recovers the build time a detail window pays to cull against the whole film.

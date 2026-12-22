@@ -8,7 +8,10 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::{CameraTransform, ShapeExtent, SodModelIr};
 use crate::flm::FilmTimeline;
 use crate::sod::ShadeLight;
-use crate::world::{Bake, LodSpan, OpenHill, SceneryTree, World, WorldInputs, build_world_placed};
+use crate::world::{
+    Bake, LodSpan, OpenHill, SceneryTree, World, WorldInputs, build_world_placed,
+    place_props_within,
+};
 
 use super::projection::{lod_spans, max_magnification};
 
@@ -125,7 +128,9 @@ pub struct DetailWorld {
 
 impl DetailSource {
     /// The complete world seen along `window`'s slices alone, at `detail` times `PLAYONE`'s
-    /// level of detail. `scenery` and `map` are those of the load.
+    /// level of detail; a node those slices reach keeps its finer models where the load's walk
+    /// of the whole film keeps them, and a prop is culled as under a pixel only where the whole
+    /// film's cameras would cull it. `scenery` and `map` are those of the load.
     ///
     /// A `detail` above the load's source detail may leave out shapes `RES` files hold. `None`
     /// for a window outside the film, on the features island, or with nothing to build.
@@ -142,13 +147,17 @@ impl DetailSource {
             .get(window.slices.clone())
             .filter(|cameras| !cameras.is_empty())?;
         let path = CameraPath::new(cameras);
+        let film = CameraPath::new(&self.cameras);
+        let models = self.shapes.keys().copied().collect();
+        let placements =
+            place_props_within(scenery, &models, &path.lod_spans, &film.lod_spans, detail);
         let world = build_world_placed(
             &WorldInputs {
                 anchors: &self.anchors,
                 map,
                 scenery: Some(scenery),
-                view_eyes: &path.eyes,
-                max_zoom: path.max_zoom,
+                view_eyes: &film.eyes,
+                max_zoom: film.max_zoom,
                 lod_spans: &path.lod_spans,
                 scenery_detail: detail,
                 anchored_shapes: &self.anchored,
@@ -157,7 +166,7 @@ impl DetailSource {
             },
             &self.shapes,
             Bake::Shared,
-            None,
+            Some(placements),
         )?;
         let facing: BTreeSet<u16> = world.view_facing.iter().map(|prop| prop.shape).collect();
         let facing_shapes = facing

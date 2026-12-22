@@ -132,6 +132,69 @@ struct StreamedWorld {
     reported: bool,
 }
 
+impl StreamedWorld {
+    /// A planned world with no stream yet.
+    fn new(model: GpuModel, source: StreamSource) -> Self {
+        Self {
+            model,
+            source,
+            stream: WorldStream::default(),
+            buffers: StreamBuffers::default(),
+            reported: false,
+        }
+    }
+}
+
+/// A world planned for the stream, which [`crate::Renderer::swap_world`] installs.
+#[derive(Debug)]
+pub struct PlannedWorld {
+    model: GpuModel,
+    source: StreamSource,
+    placements: WorldPlacements,
+}
+
+impl PlannedWorld {
+    /// Plans `world`, moving its mesh out ([`World::take_mesh`]).
+    #[must_use]
+    pub fn take_from(world: &mut World) -> Self {
+        let mesh = world.take_mesh();
+        let (model, source, placements) = plan_stream(world, Some(mesh));
+        Self {
+            model,
+            source,
+            placements,
+        }
+    }
+
+    /// The bytes of the nodes, geometry and placement tables held, allocator overhead aside.
+    #[must_use]
+    pub fn source_bytes(&self) -> usize {
+        [
+            self.model.node_bytes(),
+            self.source.bytes(),
+            size_of_val(&*self.placements.spans),
+            size_of_val(&*self.placements.owner),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+}
+
+/// Uploads `ir`, a shape, as a model with its outline and Gouraud corners.
+fn upload_shape(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipelines: &RenderPipelines,
+    ir: &SodModelIr,
+) -> GpuModel {
+    let (shape, corners) = outlined_shape(ir);
+    GpuModel::from_outlined(device, queue, &shape).with_corners(
+        device,
+        &pipelines.gouraud_bind_group_layout,
+        &corners,
+    )
+}
+
 /// Which uploaded model a prepared draw uses.
 #[derive(Clone, Copy, Debug)]
 enum Target {
@@ -659,6 +722,8 @@ pub(crate) struct SceneRenderer {
     cels: HashMap<u16, CelCounts>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
+    /// The cap on each world stream buffer, for a world installed later.
+    stream_cap: Option<u64>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
     relit: RelitShapes,
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
@@ -697,6 +762,7 @@ impl SceneRenderer {
     /// Caps each world stream buffer at `cap` bytes below the device's limit
     /// ([`crate::RenderOptions::stream_buffer_cap`]); `None` lifts the cap.
     pub(crate) fn cap_stream_buffers(&mut self, cap: Option<u64>) {
+        self.stream_cap = cap;
         if let Some(world) = &mut self.world {
             world.buffers.set_cap(cap);
         }
@@ -721,15 +787,7 @@ impl SceneRenderer {
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()
-            .map(|(id, ir)| {
-                let (shape, corners) = outlined_shape(ir);
-                let model = GpuModel::from_outlined(device, queue, &shape).with_corners(
-                    device,
-                    &pipelines.gouraud_bind_group_layout,
-                    &corners,
-                );
-                (id, model)
-            })
+            .map(|(id, ir)| (id, upload_shape(device, queue, pipelines, ir)))
             .collect();
         let atlas = pipelines
             .sprites
@@ -771,14 +829,7 @@ impl SceneRenderer {
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken);
-            let world = StreamedWorld {
-                model,
-                source,
-                stream: WorldStream::default(),
-                buffers: StreamBuffers::default(),
-                reported: false,
-            };
-            (placements, Some(world))
+            (placements, Some(StreamedWorld::new(model, source)))
         });
         let world_time = if world.is_some() {
             world_started.elapsed()
@@ -792,6 +843,7 @@ impl SceneRenderer {
             particles,
             cels,
             world,
+            stream_cap: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             decodes: HashMap::new(),
@@ -811,6 +863,47 @@ impl SceneRenderer {
                 world: world_time,
             },
         }
+    }
+
+    /// [`crate::Renderer::swap_world`].
+    pub(crate) fn swap_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipelines: &RenderPipelines,
+        scene: &FilmScene,
+        next: PlannedWorld,
+    ) -> Option<PlannedWorld> {
+        for (id, ir) in scene.shapes() {
+            self.shapes
+                .entry(id)
+                .or_insert_with(|| upload_shape(device, queue, pipelines, ir));
+        }
+        let PlannedWorld {
+            model,
+            source,
+            placements,
+        } = next;
+        let placements = std::mem::replace(&mut self.placements, placements);
+        let previous = if let Some(world) = &mut self.world {
+            world.reported = false;
+            Some(PlannedWorld {
+                model: std::mem::replace(&mut world.model, model),
+                source: std::mem::replace(&mut world.source, source),
+                placements,
+            })
+        } else {
+            let mut world = StreamedWorld::new(model, source);
+            world.buffers.set_cap(self.stream_cap);
+            self.world = Some(world);
+            None
+        };
+        if let Some(labels) = &self.labels {
+            let (columns, rows) = (labels.columns, labels.rows);
+            self.enable_labels(scene, columns, rows);
+        }
+        self.candidates.clear();
+        previous
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened

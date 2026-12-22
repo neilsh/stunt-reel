@@ -603,3 +603,69 @@ The kit, `films/catalogue.json` and the film script came from a second local ser
 Our own page, served by that second server at `/stunt-reel/player/`, still registers its service worker, fetches the hashed catalogue and links the release zip.
 Not checked: Firefox and Safari, a copy served over https from a real host, or a remote base other than GitHub Pages.
 
+## 2026-12-22: Detail windows proved natively (#2494)
+
+**Question**: does a Modern world built for one cut-bounded window of a film, swapped in between frames, draw what the film-wide world draws, and what does a window cost?
+
+**Method**: release builds of `main` 5f73941 and the branch, 4-core cloud container, lavapipe, Modern look at scenery detail 32, open models (`--force-open-models`) for `CTRY`, `INTRO`, `ACCIDENT` and `BACKSTAB` and the captured archives for `CTRY.ALL` and `INTRO.ALL`.
+`stuntreel <film> --headless --software-only --look modern --width W --height H --at-ticks <ticks> --out-dir D`, with and without `--detail-window 500`, each still compared by bytes and its differing pixels counted.
+The ticks are every 1/120th of the film, its last tick, and each window's first tick and the one after.
+Cost: `--width 64 --height 48 --report-timing --report-memory --at-ticks` at half-window steps with `--detail-window` 250, 500 and 1000; the film-wide figures are three runs of `--ticks 1` without the flag.
+Per-window figures: [`detail-windows.csv`](detail-windows.csv); per-still-set figures: [`detail-window-frames.csv`](detail-window-frames.csv).
+
+**Result: three differences in the window world as first built, each fixed.**
+
+1. A node past `MODERN_DETAIL_REACH` from every camera of a window, but not of the film, drew its stand-in: on `CTRY` 640x480, 8 stills at ticks 331-408 (14 to 71 pixels) from four nodes 8,021 to 8,310 m from the window's path; forcing those four nodes made all 8 identical.
+   The fog's reach is now decided over the whole film.
+2. A node the film-wide walk keeps by its own split distance under a zoomed shot of another window drew its stand-in: on `INTRO` 640x480, tick 1148 (172 pixels) and tick 2450 (15 pixels); forcing the lost nodes made tick 1148 identical, and two nodes (extents 987 and 419, split distances 1000 and 750) are the smallest set that does.
+   A window now keeps what the film-wide walk keeps, where its own cameras reach the scaled split distance.
+3. The sub-pixel cull (`reaches_a_pixel`, a 0.5-pixel radius on the 320x200 raster) taken against the window's own cameras, the class the plan expected to be under a pixel.
+   Each culled prop was, but together they were not: on `ACCIDENT` 640x480 tick 6692, the far forest disappeared (8,322 pixels, 9,031 with sun shadows); `ACCIDENT` differed on 33 stills of 184 at 640x480 and 41 at 960x270, `BACKSTAB` on 64 of 266 at 640x480 (up to 1,792 pixels) and 86 at 960x270 (up to 889), `CTRY` on 9 and 39 of 125 (up to 9 and 56 pixels).
+   Every such still was identical to the film-wide one when the same window was culled against the film's cameras and largest zoom, which is what a window now does.
+
+**After the three fixes**, the final build's stills compared identical on every set rerun with it: 704 stills, 0 differing (`CTRY` 960x270, `CTRY` 640x480, `INTRO` 960x270, `INTRO` 640x480, `ACCIDENT` 640x480, without sun shadows).
+The other sets were not rerun with the final build; on each, every still that differed under the window's cull had compared identical under the film's, which is the code the final build runs.
+`BACKSTAB` was not rendered with sun shadows.
+
+The stand-in a window world may draw for a node behind the camera (the gate tests view depth, placement tests distance to the path) did not reach the screen in any sampled still: every difference left after fixes 1 and 2 went away when only the sub-pixel cull changed, sun shadows included (`CTRY`, `INTRO`, `ACCIDENT`).
+
+**Cost** at a 500-tick target, p50 / p95 / max in ms (nearest rank), planned-world bytes p50 / max in MiB:
+
+| Film | Windows | Longest shot, ticks | Build | Plan | Build + plan | Install | Impacts | Install + impacts | MiB | Retained source, MiB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `CTRY` | 2 | 765 | 386 / 392 / 392 | 146 / 147 / 147 | 533 / 538 / 538 | 1 / 11 / 11 | 1 / 1 / 1 | 1 / 11 / 11 | 72.9 / 74.1 | 31.7 |
+| `CTRY.ALL` | 2 | 765 | 37 / 58 / 58 | 2 / 2 / 2 | 39 / 61 / 61 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 2 / 2 | 1.5 / 1.5 | 0.6 |
+| `INTRO` | 6 | 760 | 1068 / 1711 / 1711 | 353 / 681 / 681 | 1421 / 2393 / 2393 | 27 / 54 / 54 | 15 / 27 / 27 | 47 / 80 / 80 | 138.5 / 193.2 | 32.1 |
+| `INTRO.ALL` | 6 | 760 | 376 / 474 / 474 | 144 / 216 / 216 | 520 / 690 / 690 | 34 / 48 / 48 | 9 / 16 / 16 | 43 / 63 / 63 | 50.2 / 68.7 | 2.1 |
+| `ACCIDENT` | 32 | 1472 | 1253 / 2246 / 4904 | 312 / 500 / 1144 | 1541 / 2746 / 6048 | 25 / 43 / 75 | 74 / 106 / 112 | 105 / 137 / 180 | 102.7 / 400.3 | 48.2 |
+| `BACKSTAB` | 73 | 4524 | 1455 / 3060 / 3433 | 248 / 520 / 689 | 1755 / 3552 / 4121 | 18 / 46 / 61 | 106 / 162 / 204 | 127 / 201 / 234 | 84.7 / 206.6 | 37.7 |
+
+At 250 and 1000 ticks:
+
+| Film | Ticks | Windows | Build + plan | Install + impacts | MiB |
+|---|---|---|---|---|---|
+| `CTRY` | 250 | 2 | 677 / 689 / 689 | 3 / 13 / 13 | 72.9 / 74.1 |
+| `CTRY` | 1000 | 1 | 604 / 604 / 604 | 1 / 1 / 1 | 74.5 / 74.5 |
+| `CTRY.ALL` | 250 | 2 | 46 / 55 / 55 | 1 / 2 / 2 | 1.5 / 1.5 |
+| `CTRY.ALL` | 1000 | 1 | 80 / 80 / 80 | 2 / 2 / 2 | 1.5 / 1.5 |
+| `INTRO` | 250 | 9 | 1025 / 2031 / 2031 | 41 / 60 / 60 | 89.6 / 193.2 |
+| `INTRO` | 1000 | 4 | 902 / 1912 / 1912 | 43 / 55 / 55 | 106.1 / 193.2 |
+| `INTRO.ALL` | 250 | 9 | 422 / 764 / 764 | 46 / 66 / 66 | 37.2 / 68.7 |
+| `INTRO.ALL` | 1000 | 4 | 386 / 688 / 688 | 27 / 55 / 55 | 37.2 / 68.7 |
+| `ACCIDENT` | 250 | 47 | 1591 / 2795 / 4130 | 98 / 168 / 224 | 100.7 / 400.3 |
+| `ACCIDENT` | 1000 | 17 | 2124 / 5057 / 5057 | 135 / 184 / 184 | 125.7 / 400.8 |
+| `BACKSTAB` | 250 | 101 | 1756 / 2724 / 4223 | 134 / 192 / 229 | 84.5 / 170.5 |
+| `BACKSTAB` | 1000 | 43 | 1888 / 3001 / 4712 | 146 / 223 / 242 | 90.5 / 216.4 |
+
+`install` is the scene and renderer swap; `impacts` is computing the film's ground impacts again, which a swap drops and the next Modern frame needs.
+Film-wide, one frame: `CTRY` 344-545 ms `world_build` (peak 720-724 MiB); `CTRY.ALL` 51-56 ms `world_build` (peak 392-392 MiB); `INTRO` 1220-1483 ms `world_build` (peak 842-847 MiB); `INTRO.ALL` 360-437 ms `world_build` (peak 582-582 MiB); `ACCIDENT` 3534-3916 ms `world_build` (peak 1483-1499 MiB); `BACKSTAB` 4558-4765 ms `world_build` (peak 1246-1247 MiB).
+
+Culling against the film's cameras rather than the window's (the fix to 3) grew the windows, 500-tick target, bytes summed over a film's windows: `CTRY` +0.5% (largest window 73.7 to 74.1 MiB), `CTRY.ALL` +0.0% (largest window 1.5 to 1.5 MiB), `INTRO` +4.1% (largest window 193.0 to 193.2 MiB), `INTRO.ALL` +1.8% (largest window 68.7 to 68.7 MiB), `ACCIDENT` +11.7% (largest window 400.2 to 400.3 MiB), `BACKSTAB` +25.6% (largest window 201.6 to 206.6 MiB).
+The first run, before fixes 2 and 3, had median builds of 495 ms (`ACCIDENT`) and 433 ms (`BACKSTAB`); the cull now measures each prop against every camera of the film with no index, the likely cause of the difference, not profiled.
+
+**Native stores unchanged**: `mise run parity-residue` between `mise run parity -- --no-build --software-only` roots of the two builds, 0 differing pixels on all seven reference films; `cmp frames.zst layers.zst` identical on `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores; `mise run icount-suite --repeats 2` of the two builds ran past its time limit after one repeat of each: the three spans' stores matched, and the count outside the allocator rose by 0.015% (`INTRO` 1350..=1379), 0.033% (`INTRO` 2500..=2529) and 0.032% (`LOCATION` 3680..=3709), not profiled ([rows](detail-windows-icount/)); `LOCATION`'s is above three times that span's measured spread of 0.006%, so it needs a full run before the PR.
+
+**Verdict**: adopted for P0; no sampled still of the final build differs from the film-wide one.
+Against the long-task cap of 100 ms, build plus plan is far over it on the long films, so the build belongs in a worker, and install plus impacts is over it too, so P1 must keep the ground impacts across a swap or compute them off the page's thread.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 7.
