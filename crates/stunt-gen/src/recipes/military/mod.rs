@@ -452,7 +452,7 @@ mod tests {
             recipe_case::<Params>("launcher-truck-3E1C", LAUNCHER_ROW),
             recipe_case::<Params>(
                 "tank-hull-3E1E",
-                r#"{ kind = "tank_hull", paint = "desert", features = ["camo"] }"#,
+                r#"{ kind = "tank_hull", paint = "olive" }"#,
             ),
             recipe_case::<Params>(
                 "turret-3E1F",

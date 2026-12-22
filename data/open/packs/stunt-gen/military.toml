@@ -48,11 +48,11 @@ id = 0x3E1C
 recipe = "military"
 params = { kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }
 
-# Desert-camouflage turretless tank hull.
+# Olive turretless tank hull.
 [[recipe]]
 id = 0x3E1E
 recipe = "military"
-params = { kind = "tank_hull", paint = "desert", features = ["camo"] }
+params = { kind = "tank_hull", paint = "olive" }
 
 # Standalone desert turret with a grey barrel.
 [[recipe]]
