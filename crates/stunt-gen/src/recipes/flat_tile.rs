@@ -202,7 +202,7 @@ fn farmland(bounds: Box3, m: &mut Model) {
     m.push(c.into_model());
 }
 
-/// The grey of the legacy flat tiles these stand-ins meet, which no swatch matches.
+/// The legacy flat tiles' plain grey, as on 0x04CB's airfield strips, which no swatch matches.
 const FAR_ROAD: Colour = Colour::rgb(92, 102, 115);
 
 /// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
