@@ -26,7 +26,9 @@ use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_core::world::WorldMesh;
 
-use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances, raster_columns};
+use crate::camera::{
+    CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
+};
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject};
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
@@ -809,8 +811,13 @@ impl Renderer {
         };
         let device = context.device.clone();
         let queue = context.queue.clone();
-        let camera_resources =
-            CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
+        let camera_resources = CameraGpuResources::new(
+            &device,
+            options.look,
+            options.effects,
+            target.size.height,
+            material_buffer(&device, scene.materials()),
+        );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let pipelines = context.scene_pipelines(
             &camera_resources.bind_group_layout,
@@ -929,8 +936,13 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
         // A window is resized at will, so its maps take the most texels.
-        let camera_resources =
-            CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
+        let camera_resources = CameraGpuResources::new(
+            &device,
+            options.look,
+            options.effects,
+            u32::MAX,
+            material_buffer(&device, scene.materials()),
+        );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
         let surface_target = SurfaceTarget::new(
@@ -1053,6 +1065,7 @@ impl Renderer {
             self.options.look,
             self.options.effects,
             page_height,
+            self.camera_resources.materials.clone(),
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(

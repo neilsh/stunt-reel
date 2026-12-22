@@ -382,6 +382,11 @@ impl Sharing {
     }
 }
 
+/// What the world keeps of `v`'s [`SodVertex::smooth_normal`]: its material slot, no normal.
+const fn baked_smooth_normal(v: &SodVertex) -> [i8; 4] {
+    [0, 0, 0, v.smooth_normal[3]]
+}
+
 /// The triangles of `mesh` that lie off the ground plane at `placed`, with their vertices in
 /// first-use order at their shape-local positions, as [`push_prop_mesh`] appends them.
 ///
@@ -410,7 +415,7 @@ fn shared_mesh(
                 shared.vertices.push(SodVertex {
                     scenery_class: SCENERY_PROP,
                     true_colour: [0; 4],
-                    smooth_normal: [0; 4],
+                    smooth_normal: baked_smooth_normal(v),
                     ..*v
                 });
                 arena_index(shared.vertices.len().saturating_sub(1))
@@ -919,7 +924,7 @@ fn push_prop_mesh(
                     list_rank: v.list_rank,
                     floor_bias: v.floor_bias,
                     true_colour: [0; 4],
-                    smooth_normal: [0; 4],
+                    smooth_normal: baked_smooth_normal(v),
                 });
                 arena_index(ir.vertices.len() - 1)
             });
