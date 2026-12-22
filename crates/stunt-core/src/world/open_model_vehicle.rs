@@ -12,7 +12,6 @@ use super::open_model_plane::{DARK, Paint};
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
 pub const VEHICLE_KINDS: &[&str] = &[
     "sports",
-    "pickup",
     "box_truck",
     "tanker_truck",
     "dump_truck",
@@ -21,7 +20,6 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "combine",
     "wagon",
     "tank",
-    "tank_hull",
     "turret",
     "apc",
     "artillery",
@@ -163,7 +161,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
     let mesh = &mut m;
     match kind {
         "sports" => car(mesh, p, 0.45, (0.30, 0.60)),
-        "pickup" => pickup(mesh, p),
         "box_truck" => truck(mesh, p, Load::Box),
         "tanker_truck" => truck(mesh, p, Load::Tank),
         "dump_truck" => truck(mesh, p, Load::Bin),
@@ -172,7 +169,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "combine" => combine(mesh, p),
         "wagon" => wagon(mesh, p),
         "tank" => tank(mesh, p),
-        "tank_hull" => tank_hull(mesh, p),
         "turret" => turret(mesh, p),
         "apc" => apc(mesh, p),
         "artillery" => artillery(mesh, p),
@@ -348,26 +344,6 @@ fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) 
     }
 }
 
-/// The pickup: a low body, a rounded cab mid-way and an open bed behind it.
-fn pickup(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.3);
-    axle(mesh, 0.82, 0.3);
-    shell(mesh, (0.0, 1.0), (0.14, 0.5), 0.44, 0.03, p);
-    rounded_loft(
-        mesh,
-        &[
-            (0.45, 0.42, 0.48, 1.0),
-            (0.66, 0.42, 0.48, 1.0),
-            (0.74, 0.42, 0.48, 0.6),
-        ],
-        0.35,
-        p,
-    );
-    cuboid(mesh, [0.12, 0.62, 0.67], [0.88, 0.9, 0.725], GLASS);
-    side_windows(mesh, 1, (0.5, 0.66), (0.62, 0.88));
-    cuboid(mesh, [0.12, 0.45, 0.04], [0.88, 0.52, 0.42], TYRE);
-}
-
 /// Appends a rounded truck cab from `z0` to the front, with a windscreen and side windows.
 fn cab(mesh: &mut OpenModelMesh, z0: f32, top: f32, p: Paint) {
     rounded_loft(
@@ -476,12 +452,6 @@ fn tank(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.1, 0.15, 0.02], [0.9, 0.55, 0.76], p);
     cuboid(mesh, [0.25, 0.55, 0.2], [0.75, 1.0, 0.58], p);
     cuboid(mesh, [0.46, 0.68, 0.58], [0.54, 0.78, 1.0], p);
-}
-
-/// The tank hull alone, for a body whose turret is its own shape: tracks and a low hull.
-fn tank_hull(mesh: &mut OpenModelMesh, p: Paint) {
-    tracks(mesh, 0.0, 1.0, 0.6);
-    cuboid(mesh, [0.1, 0.3, 0.03], [0.9, 1.0, 0.97], p);
 }
 
 /// The turret alone, for a turret carried as its own shape: a block and a long gun toward `+z`.

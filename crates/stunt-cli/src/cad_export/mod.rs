@@ -37,7 +37,7 @@ const GAP_SHARE: f32 = 0.25;
 
 /// Generator families this command does not export: weapons, and every `ship:` section, those
 /// being the generators made for carrier and warship hulls (#2154).
-const WEAPON_GENERATORS: [&str; 16] = [
+const WEAPON_GENERATORS: [&str; 15] = [
     "prop:gun",
     "ship",
     "vehicle:apc",
@@ -50,17 +50,18 @@ const WEAPON_GENERATORS: [&str; 16] = [
     "vehicle:missile_up",
     "vehicle:submarine",
     "vehicle:tank",
-    "vehicle:tank_hull",
     "vehicle:turret",
     "vehicle:warship",
     "vehicle:winged_missile",
 ];
 
 /// Weapon models whose row's generator does not say so: a gun-pit bunker and its far twin, two
-/// rockets, a car with a roof gun, a tank monument, a warship, and the combat aircraft of
+/// rockets, a car with a roof gun, a missile carrier and its far version, two tank hulls, the two
+/// catapult parts, a tank monument, a warship, and the combat aircraft of
 /// `data/open/planes.toml`.
-const WEAPON_IDS: [u16; 37] = [
-    0x046D, 0x046E, 0x05AB, 0x3E13, 0x3E1D, 0x400F, 0x4162, // scenery, car, monument, ship
+const WEAPON_IDS: [u16; 42] = [
+    0x046D, 0x046E, 0x05AB, 0x05F9, 0x3E0C, 0x3E0D, 0x3E13, 0x3E1D, 0x3E1E, 0x3E2A, 0x400F,
+    0x4162, // scenery, vehicles, monument, ship
     0x7F02, 0x7F04, 0x7F06, 0x7F09, 0x7F0A, 0x7F0B, 0x7F0D, 0x7F0F, 0x7F10, // aircraft
     0x7F13, 0x7F14, 0x7F15, 0x7F16, 0x7F17, 0x7F18, 0x7F19, 0x7F1A, 0x7F1B, 0x7F1C, 0x7F1D, 0x7F1E,
     0x7F25, 0x7F26, 0x7F2B, 0x7F2C, 0x7F2D, 0x7F2E, 0x7F2F, 0x7F32, 0x7F33,

@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "python/scripts"))
 import sand3d_rows  # noqa: E402 - a script, beside the tests' path
 
 FAMILIES = {
-    "car": ("vehicle:sports", "vehicle:van", "vehicle:pickup", "vehicle:limo", "vehicle:sedan"),
+    "car": ("vehicle:sports", "vehicle:van", "vehicle:limo", "vehicle:sedan"),
 }
 TEMPLATE = """\
 import sand3d as s3d

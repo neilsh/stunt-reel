@@ -36,7 +36,6 @@ generator = "post"
 
 [[prop]]
 id = 0x3E0D
-generator = "ramp"
 
 [[prop]]
 id = 0x3E0F
@@ -49,12 +48,10 @@ generator = "vehicle:missile:grey"
 [[prop]]
 id = 0x3E13
 class = "car"
-generator = "vehicle:pickup:tan"
 
 [[prop]]
 id = 0x3E14
 class = "car"
-generator = "vehicle:pickup:olive"
 
 [[prop]]
 id = 0x3E15
@@ -91,7 +88,6 @@ generator = "post"
 [[prop]]
 id = 0x3E1E
 class = "car"
-generator = "vehicle:tank_hull:olive"
 
 [[prop]]
 id = 0x3E1F
@@ -136,7 +132,6 @@ generator = "vehicle:tank:olive"
 [[prop]]
 id = 0x3E2A
 class = "car"
-generator = "vehicle:tank_hull:olive"
 
 [[prop]]
 id = 0x3E2B
