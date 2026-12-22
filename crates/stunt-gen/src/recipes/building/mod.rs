@@ -13,11 +13,13 @@ mod facade;
 mod gabled;
 mod ground;
 mod landmark;
+mod lots;
 mod masses;
 mod trim;
 mod variants;
 
 pub use crate::space::Axis;
+pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 pub use trim::Trim;
@@ -151,6 +153,12 @@ pub enum Kind {
     SpiredHall,
     /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
     Rotunda,
+    /// A long single-storey pharmacy, its short end the shopfront, under a tall cross sign (#2819).
+    Pharmacy,
+    /// Three pumps under an awning on the front side, open ground, then a store facing them (#2819).
+    GasStation,
+    /// An asphalt yard with three gabled works sheds (#2819).
+    WorksYard,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -426,6 +434,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Rotunda => landmark::rotunda(f),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
+        Kind::Pharmacy => lots::pharmacy(f),
+        Kind::GasStation => lots::gas_station(f),
+        Kind::WorksYard => lots::works_yard(f),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -1592,7 +1603,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 44] = [
+    const KINDS: [Kind; 47] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1637,10 +1648,19 @@ mod tests {
         Kind::Plant,
         Kind::Garage,
         Kind::LeanTo,
+        Kind::Pharmacy,
+        Kind::GasStation,
+        Kind::WorksYard,
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 2] = [Kind::Garage, Kind::LeanTo];
+    const FIXED_KINDS: [Kind; 5] = [
+        Kind::Garage,
+        Kind::LeanTo,
+        Kind::Pharmacy,
+        Kind::GasStation,
+        Kind::WorksYard,
+    ];
 
     const STYLES: [Option<Style>; 8] = [
         None,

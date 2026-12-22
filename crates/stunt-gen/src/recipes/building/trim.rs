@@ -11,6 +11,8 @@ use crate::parts::wall::{Plan, footprint};
 use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
 use crate::space::{Axis, Box3, Detail, Path, Side};
 
+use super::lots;
+
 /// What a mass draws in its box in place of walls and a roof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trim {
@@ -42,6 +44,8 @@ pub enum Trim {
         /// The canvas strips its roof is sewn from.
         strips: u8,
     },
+    /// A piece of an authored lot.
+    Lot(lots::Piece),
 }
 
 /// The glass's tubes, unlit.
@@ -67,7 +71,7 @@ pub(super) struct Placed {
 
 impl Placed {
     /// The point `u` along the front, `v` back from it and `t` up, each a share of the box.
-    fn at(&self, u: f32, v: f32, t: f32) -> [f32; 3] {
+    pub(super) fn at(&self, u: f32, v: f32, t: f32) -> [f32; 3] {
         let ([x0, y0, z0], [w, h, l]) = (self.bounds.min(), self.bounds.size());
         let (x, z) = match self.front {
             Side::S => (u, v),
@@ -79,7 +83,7 @@ impl Placed {
     }
 
     /// The way from one point of the box to another: which way a face looks.
-    fn toward(&self, from: [f32; 3], to: [f32; 3]) -> [f32; 3] {
+    pub(super) fn toward(&self, from: [f32; 3], to: [f32; 3]) -> [f32; 3] {
         let (a, b) = (
             self.at(from[0], from[1], from[2]),
             self.at(to[0], to[1], to[2]),
@@ -88,7 +92,7 @@ impl Placed {
     }
 
     /// The upright box over `u`, `v` and `t`.
-    fn block(&self, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> Solid {
+    pub(super) fn block(&self, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> Solid {
         let (a, b) = (self.at(u[0], v[0], t[0]), self.at(u[1], v[1], t[1]));
         let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
         let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
@@ -106,6 +110,7 @@ pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
         Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
         Trim::CocktailSign => cocktail_sign(p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
+        Trim::Lot(piece) => lots::draw(piece, p, fine),
     }
 }
 
