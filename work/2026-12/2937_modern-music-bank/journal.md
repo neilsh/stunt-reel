@@ -56,3 +56,14 @@
 - **Verdict:** over the plan's 15 MB (D1), so the work stops here for Neil.
   Separately, a Cloudflare Pages site, which the plan's hosting step uses, takes no file over 25 MiB ([Pages limits](https://developers.cloudflare.com/pages/platform/limits/), read in [its source](https://github.com/cloudflare/cloudflare-docs/blob/80108da805c802436ca192e6907748ddf2f309ea/src/content/docs/pages/platform/limits.mdx)).
 - **Lives in:** this entry.
+
+## 2026-12-22: is a sampled bank worth shipping
+
+- **Question:** should the players offer sampled music beside the AdLib synth?
+- **Method:** an unmerged `rustysynth` 1.3.8 backend rendered three songs from the 72.7 MB cut bank, each beside its AdLib render: Country, Action #3 and Generic #4.
+  The clips' loudness was not matched song by song.
+  They are not in the repository.
+- **Result:** Neil listened and chose to drop sampled music.
+- **Verdict:** rejected: AdLib stays the only film music, and #2923, #2938 and #2939 are closed.
+  Found on the way, should anyone try `rustysynth` again: it can panic on a damaged bank, and on a high note over a short loop, which the cut FluidR3 bank allows.
+- **Lives in:** this entry.
