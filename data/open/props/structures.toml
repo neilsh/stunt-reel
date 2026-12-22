@@ -1229,11 +1229,6 @@ solid = true
 generator = "rock:grey"
 
 [[prop]]
-id = 0x407A
-solid = true
-generator = "stadium:bowl:blue:green"
-
-[[prop]]
 id = 0x4088
 solid = true
 generator = "tunnel:portal:arched"

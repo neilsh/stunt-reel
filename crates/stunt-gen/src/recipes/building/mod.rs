@@ -2172,7 +2172,7 @@ mod tests {
         }
     }
 
-    /// Every distinct `params` of the tower block rows (#2521).
+    /// The tower block rows' `params` as #2521 added them.
     const TOWER_ROWS: [&str; 11] = [
         r#"{ kind = "hotel", style = "classical", features = ["mast"] }"#,
         r#"{ kind = "plant" }"#,
@@ -2202,7 +2202,7 @@ mod tests {
     }
 
     /// The changed far rows' `params` (#2930) that no list above holds.
-    const FAR_ROWS: [&str; 14] = [
+    const FAR_ROWS: [&str; 12] = [
         r#"{ kind = "big_box", style = "modern" }"#,
         r#"{ kind = "big_box", style = "modern", features = ["roof_sign"] }"#,
         r#"{ kind = "castle" }"#,
@@ -2210,8 +2210,6 @@ mod tests {
         r#"{ kind = "fast_food", style = "modern", features = ["roof_sign"] }"#,
         r#"{ kind = "hotel", front = "w", style = "victorian" }"#,
         r#"{ kind = "low_block", style = "modern" }"#,
-        r#"{ kind = "low_block", style = "modern", features = ["chequer_roof", "mast"] }"#,
-        r#"{ kind = "office", style = "art_deco", features = ["spire"] }"#,
         r#"{ kind = "office", style = "modern" }"#,
         r#"{ kind = "stilt_huts" }"#,
         r#"{ kind = "store", front = "w", style = "modern" }"#,

@@ -1,14 +1,12 @@
 //! The civic landmarks: Union Station, the White House, the Los Angeles Coliseum and the
 //! Parthenon.
 
-use core::f32::consts::TAU;
-
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::bands::{paint, windows};
 use crate::prelude::*;
 use crate::solid::{strip, taper_box};
 
-use super::{add, add_box, add_tier, ellipse, part, upright};
+use super::{add, add_box, add_tier, ellipse, loop_at, part, upright};
 
 /// Likeness colour: cream stucco.
 const CREAM: Colour = Colour::hex(0xd8_cc_b0);
@@ -243,19 +241,6 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.56, 0.96, 0.495],
         swatch::RED,
     );
-}
-
-/// The closed loop of 24 world points round the share centre of `b` with half extents
-/// `half` (`x`, `z` shares) at height share `y`, first point repeated.
-fn loop_at(b: Box3, half: [f32; 2], y: f32) -> Vec<[f32; 3]> {
-    let n = 24;
-    (0..=n)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few dozen loop points")]
-            let a = TAU * k as f32 / n as f32;
-            b.point_at([0.5 + half[0] * a.cos(), y, 0.5 + half[1] * a.sin()])
-        })
-        .collect()
 }
 
 /// The Los Angeles Memorial Coliseum (`b` is z-long, the peristyle at the `-z` end): a huge
