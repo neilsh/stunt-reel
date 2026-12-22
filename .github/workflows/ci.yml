@@ -277,6 +277,15 @@ jobs:
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
+      - name: Install the ALSA headers
+        if: env.DOCS_ONLY != 'true'
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
@@ -534,6 +543,14 @@ jobs:
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.11
@@ -802,6 +819,14 @@ jobs:
           key: ${{ runner.os }}-cargo-msrv-1.100-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-msrv-1.100-
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
       # The repository's allowed-actions policy admits GitHub-owned actions and the two
       # third-party patterns it names; rustup already ships on the runner, so install the
       # MSRV toolchain directly instead of adding another action to the allowlist.

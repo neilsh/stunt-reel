@@ -37,7 +37,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
 * **No Interactive Aerodynamics:** `STUNT.EXE`'s real-time 6-DOF flight integration, lift/drag polars, stall physics and joystick loops are excluded; the engine evaluates pre-recorded keyframe trajectories and discrete timeline events only.
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
-  In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume) and Esc (quit).
+  In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
 * **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).
   Exceptions that follow `PLAYONE`:
   * inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list, not geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md));
@@ -46,7 +46,6 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
   * the Mode 13h look's world draw (ground, base and decal lists) is cut by Sutherland-Hodgman on the CPU at the eye plane and `PLAYONE`'s four side planes before its vertices snap; the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
 
   Where the orders disagree, and the painter-imitating rules at coplanar ties: [`render-model.md`](../research/parity/drawing/render-model.md).
-* **No Native Audio Output (Milestone 2 Deferral):** native output (WASAPI/CPAL/rodio) is deferred; `AudioCue` events (Seam 2) play only in the web player, through WebAudio.
 * **No Analog CRT Post-Processing Shaders (Milestone 2 Deferral):** scanlines, phosphor bloom, barrel curvature and temporal dithering are deferred; reproduction uses the $256 \times 32$ palette LUT and `@interpolate(flat)`.
 
 ### 2.2 Mathematical & Spatial Invariants
