@@ -71,7 +71,8 @@ pub enum Look {
 pub const UPRIGHT_COS: f32 = 0.1;
 
 /// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
-/// (`mode13h.wgsl`), above which a face in a water-ramp blue draws as water.
+/// (`mode13h.wgsl`), above which an unmarked face in a water-ramp blue draws as water
+/// ([`Model::ground`]).
 pub const LEVEL_COS: f32 = 0.95;
 
 /// How much of a canopy leaf's normal is the canopy's, the rest its own.
@@ -447,8 +448,8 @@ impl Model {
     /// The model with every level face of the solids painted `from` repainted `to`.
     ///
     /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
-    /// to draw a level face in a water-ramp blue as water. A solid holding level and other faces
-    /// is split in two over the same vertices; the solid count and joint ranges follow.
+    /// to draw an unmarked level face in a water-ramp blue as water. A solid holding level and
+    /// other faces is split in two over the same vertices; the solid count and joint ranges follow.
     /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
     /// blending across the cut; use it on `Look::Flat` solids.
     #[must_use]

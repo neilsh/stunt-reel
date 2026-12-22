@@ -42,11 +42,12 @@ pub enum Paint {
     Sage,
     /// Leaf green.
     Green,
-    /// Sky blue; a level face in blue draws as water, so keep it off roofs and decks.
+    /// Sky blue; an unmarked level face in it draws as water ([`crate::model::Model::ground`]).
     Blue,
     /// Blue-grey slate.
     Slate,
-    /// Dark navy blue; a level face in blue draws as water, so keep it off roofs and decks.
+    /// Dark navy blue; an unmarked level face in it draws as water
+    /// ([`crate::model::Model::ground`]).
     Navy,
     /// Bluish dark grey.
     NavyGrey,

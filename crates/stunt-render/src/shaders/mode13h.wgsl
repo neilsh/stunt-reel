@@ -2116,9 +2116,9 @@ const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
     vec4<f32>(1.5, 0.35, -0.25, 0.2),
 );
 // Water besides the ocean (#1760): a terrain or prop facet within `acos(WATER_LEVEL_COS)` of
-// level drawn in a water entry (`water_index`) ripples, glints and reflects the sky as the ocean
-// does. `WATER_REFLECT` is the most of the sky colour the
-// reflection mixes in, at grazing angles.
+// level ripples, glints and reflects the sky as the ocean does when its ground kind is water, or
+// when it names none and is drawn in a water entry (`water_index`). `WATER_REFLECT` is the most of
+// the sky colour the reflection mixes in, at grazing angles.
 const WATER_LEVEL_COS: f32 = 0.95;
 const WATER_REFLECT: f32 = 0.8;
 
