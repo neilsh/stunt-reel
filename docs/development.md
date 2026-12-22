@@ -29,7 +29,7 @@ Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sy
 `mise run init` also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
 Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
 Each task carries one tag, its file's name, which `mise run help` groups by, and a one-sentence description.
-A Python task's usage goes in its script's docstring, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
+A Python task's usage goes in its script's docstring, or a subcommand's in that subparser's `description`, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
 A task that builds Rust takes `extends = "rust-build"`, the template in `mise.toml`.
 
 > [!NOTE]
