@@ -6,8 +6,9 @@
 //! faces. The two hills are a half turn of each other, so a hill is laid out once in corner
 //! shares `(a, b)`: in from its own `x` edge and in from its own `z` edge. Each hill slopes
 //! on every side, each face its own green, up to a level shoulder the road starts on, with
-//! a knoll near its outer corner reaching the top of the box and an onramp on its own bank
-//! running down beside the box's `z` edge.
+//! a knoll near its outer corner reaching the top of the box and two onramps forking from
+//! the road's end, each on its own bank: one running down beside the box's `z` edge and a
+//! shorter one beside its `x` edge.
 
 use super::{Frame, Kind, mitred_road};
 use crate::parts::cable::{cable, strut};
@@ -64,12 +65,20 @@ const SUMMIT: [f32; 2] = [0.11, 0.11];
 
 /// Where the road starts on a shoulder: the same share in from both edges.
 const START: f32 = 0.20;
-/// The onramp's stations after the start: corner shares and the bank top there.
-const RAMP: [[f32; 3]; 3] = [
-    [0.33, 0.12, SHOULDER],
-    // A slight kink, so the two segments of the bank share no edge.
-    [0.62, 0.114, 0.42],
-    [0.93, 0.124, 0.03],
+/// The two onramps' stations after the start: corner shares and the bank top there.
+/// Each has a slight kink, so the two segments of its bank share no edge.
+/// The second stops short of the other hill's first, which runs past its end.
+const RAMPS: [[[f32; 3]; 3]; 2] = [
+    [
+        [0.33, 0.12, SHOULDER],
+        [0.62, 0.114, 0.42],
+        [0.93, 0.124, 0.03],
+    ],
+    [
+        [0.12, 0.33, SHOULDER],
+        [0.114, 0.55, 0.41],
+        [0.124, 0.78, 0.03],
+    ],
 ];
 
 /// The road's half width and the parapets' span along the diagonal, shares.
@@ -193,7 +202,7 @@ fn deck(frame: &Frame) -> Model {
     model
 }
 
-/// The onramps: a road down each hill on its own grass bank.
+/// The onramps: two roads down each hill, each on its own grass bank.
 fn onramps(frame: &Frame) -> Model {
     let s = frame.short;
     let h = frame.height;
@@ -212,19 +221,21 @@ fn onramps(frame: &Frame) -> Model {
     };
     let mut model = Model::new();
     for hill in both(frame) {
-        let run: Vec<Station> = RAMP
-            .iter()
-            .map(|&[a, b, v]| hill.station(a, b, v))
-            .collect();
-        model.push(bank(&run, spec, BANK));
-        let mut path = vec![hill.station(START, START, SHOULDER)];
-        path.extend(run);
-        model.push(mitred_road(
-            &path,
-            0.03 * s,
-            (RAMP_SURFACE - SHOULDER) * h,
-            swatch::ROAD,
-        ));
+        for ramp in RAMPS {
+            let run: Vec<Station> = ramp
+                .iter()
+                .map(|&[a, b, v]| hill.station(a, b, v))
+                .collect();
+            model.push(bank(&run, spec, BANK));
+            let mut path = vec![hill.station(START, START, SHOULDER)];
+            path.extend(run);
+            model.push(mitred_road(
+                &path,
+                0.03 * s,
+                (RAMP_SURFACE - SHOULDER) * h,
+                swatch::ROAD,
+            ));
+        }
     }
     model
 }
@@ -424,13 +435,45 @@ mod tests {
         // 044D (312 game tris, near 1), 044E (42, far only), 044F (8, far only) and 044C
         // (292, far only).
         for (kind, size, tris, near, full) in [
-            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 924),
-            (Kind::Road, BOX, 42, 0, 276),
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1044),
+            (Kind::Road, BOX, 42, 0, 396),
             (Kind::Cable, BOX, 8, 0, 120),
-            (Kind::Road, BOX, 292, 0, 276),
+            (Kind::Road, BOX, 292, 0, 396),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn every_road_end_forks_two_onramps_at_the_shipped_budgets() {
+        // 044C, 044D and 044E.
+        for (kind, size, tris, near) in [
+            (Kind::Road, BOX, 292, 0),
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1),
+            (Kind::Road, BOX, 42, 0),
+        ] {
+            let mesh = mesh(kind, size, budget(tris, near));
+            let frame = Frame::of(&Site {
+                size,
+                seed: 0,
+                budget: 0,
+            })
+            .expect("a real box");
+            for (colour, what) in [(swatch::ROAD, "road"), (BANK, "bank")] {
+                let points = corners(&mesh, colour);
+                for hill in both(&frame) {
+                    for [.., [a, b, _]] in RAMPS {
+                        let end = hill.plan(a, b);
+                        assert!(
+                            points
+                                .iter()
+                                .any(|p| (p[0] - end[0]).hypot(p[2] - end[1]) < 0.06 * frame.short),
+                            "no {what} reaches {end:?} on {kind:?} at {tris} game tris"
+                        );
+                    }
+                }
+            }
         }
     }
 
