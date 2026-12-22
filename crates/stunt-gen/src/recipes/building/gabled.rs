@@ -3,7 +3,7 @@
 use super::{
     ASPHALT, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD,
     Mass, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, Trim, WHITE, WOOD, grid, mass, params,
-    pick, storeys,
+    pick, snap, storeys,
 };
 use crate::colour::{Colour, swatch};
 use crate::parts::wall::Plan;
@@ -24,10 +24,10 @@ const COTTAGE_SCHEMES: [(usize, Colour); 6] = [
 
 /// An aircraft hangar: a shallow roof over a large sliding door in one end, or a rounder shell
 /// whose door stands in a frame proud of the end wall.
-pub(super) fn hangar(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+pub(super) fn hangar(f: Frame, open: bool, site: &Site, r: &mut Streams) -> BuildingParams {
     // A stream of its own, so the shallow form's draws stay where they were.
     let mut shell = Rng::new(site.seed, "arch");
-    if shell.chance(0.6) {
+    if !open && shell.chance(0.6) {
         return hangar_shell(f, &mut shell);
     }
     let (wall, roof, door) = pick(
@@ -44,11 +44,48 @@ pub(super) fn hangar(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     );
     let mut shed = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0);
     shed.roof = pick(&mut r.roof, &[Roof::Barrel, Roof::Barrel, Roof::Gable]);
-    shed.pitch = Some(grid(&mut r.roof, 0.22, 0.32));
+    let pitch = grid(&mut r.roof, 0.22, 0.32);
+    shed.pitch = Some(pitch);
     shed.ridge = Some(f.ridge(false));
+    if open {
+        return open_hangar(f, shed, 1.0 - pitch, wall, roof, door);
+    }
     shed.door = Some(door);
     shed.door_at = Some([0.14, 0.84, 0.88]);
     params(wall, roof, None, vec![shed])
+}
+
+/// The shallow hangar open right through: `shed`'s roof raised onto two side walls, with a
+/// sliding door leaf parked at each side of the front opening.
+fn open_hangar(
+    f: Frame,
+    mut cover: Mass,
+    eave: f32,
+    wall: Colour,
+    roof: Colour,
+    door: Colour,
+) -> BuildingParams {
+    let eave = snap(eave, 0.5, 0.8);
+    cover.y0 = eave;
+    cover.h = 1.0 - eave;
+    // All roof but a fascia board.
+    cover.pitch = Some(0.9);
+    cover.storeys = Some(0);
+    cover.blank = true;
+    let part = |rect: [f32; 4], h: f32, colour: Colour| {
+        let mut m = mass(f, rect, h);
+        m.wall = Some(colour);
+        m.roof_colour = Some(colour);
+        m.storeys = Some(0);
+        m.blank = true;
+        m
+    };
+    let mut masses = vec![cover];
+    for (side, leaf) in [([0.0, 0.1], [0.1, 0.2]), ([0.9, 1.0], [0.8, 0.9])] {
+        masses.push(part([side[0], 0.0, side[1], 1.0], eave, wall));
+        masses.push(part([leaf[0], 0.0, leaf[1], 0.05], eave - 0.05, door));
+    }
+    params(wall, roof, None, masses)
 }
 
 /// A round-roofed hangar: a Quonset hut curving down nearly to the ground, or an arched shed
