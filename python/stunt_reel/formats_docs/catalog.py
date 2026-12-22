@@ -34,6 +34,7 @@ REQUIRED_DOCS: list[str] = [
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
     "research/formats/audio/music-driver.md",
+    "research/formats/audio/timbre-bank.md",
 ]
 
 FORMAT_SPECS: list[str] = [
@@ -52,6 +53,7 @@ FORMAT_SPECS: list[str] = [
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
     "research/formats/audio/music-driver.md",
+    "research/formats/audio/timbre-bank.md",
 ]
 
 # Reference documents split out of a format specification. They are not held to the
@@ -113,6 +115,7 @@ KSY_SOURCES: dict[str, list[str]] = {
     "research/formats/auxiliary/pfont.md": ["pfont.bin.ksy"],
     "research/formats/audio/sound-chunk.md": ["sound_chunk.ksy"],
     "research/formats/audio/xmidi.md": ["xmidi.ksy"],
+    "research/formats/audio/timbre-bank.md": ["vdata.bin.ksy"],
 }
 
 # Single owner of the evidentiary tier vocabulary. Prose definitions live in
@@ -139,7 +142,9 @@ KEY_COMMUNITY_AUTHORS: list[str] = [
     "Dave Palmowski",
 ]
 
-ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy"})
+#: Text a format note may carry: Markdown, Kaitai YAML, and the CSV and TOML tables a page is
+#: generated from (the sound catalogue's ``sounds.csv`` and ``sound-labels.toml``).
+ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy", ".csv", ".toml"})
 
 LINK_SCAN_FILES: list[str] = [
     "README.md",

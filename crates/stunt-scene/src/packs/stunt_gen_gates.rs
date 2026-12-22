@@ -6,7 +6,7 @@
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
 use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
-use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::contracts::{MODE_13H_PALETTE, WindowMode};
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
 /// How far a stunt-gen model may stray outside its local box, in metres.
@@ -275,7 +275,7 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
 }
 
 /// Every vehicle `Paint` colour is inside the palette bar, avoids the blue-snap entries unless
-/// it is a blue paint, and the 22 paints snap to at least 18 distinct island entries.
+/// it is a blue paint, and the 23 paints snap to at least 18 distinct island entries.
 #[test]
 fn every_vehicle_paint_is_inside_the_palette_bar_and_covers_island_entries() {
     use stunt_gen::parts::paint::Paint;
@@ -413,9 +413,7 @@ const WATER_RAMP: std::ops::RangeInclusive<usize> = 136..=143;
 const WATER_LEVEL_COS: f32 = 0.95;
 /// Ids whose model has a level face in the water ramp on `main`; each is fixed by a #2767 step 3
 /// follow-up and removed here, and the gate fails when a listed id no longer offends.
-const KNOWN_LEVEL_WATER: &[u16] = &[
-    0x057A, 0x05A2, 0x069D, 0x06AB, 0x06EA, 0x06F7, 0x06FE, 0x0736, 0x4037, 0x4053,
-];
+const KNOWN_LEVEL_WATER: &[u16] = &[0x057A, 0x05A2, 0x06EA, 0x06FE, 0x0736, 0x4037, 0x4053];
 
 /// The island-recoloured snap palette the loader snaps pack models against
 /// (`island_features.rs`): `data/open/palette.toml` applied to the mode 13h palette.
@@ -514,6 +512,41 @@ fn no_level_stunt_gen_face_draws_as_water() {
         stale.is_empty(),
         "KNOWN_LEVEL_WATER lists props that no longer offend: {}",
         stale.join(", ")
+    );
+}
+
+/// Windows are opt-in (#2857): only the `building` recipe marks faces for them, and only upright
+/// ones, which are all the modern look draws them on.
+#[test]
+fn only_upright_building_faces_ask_for_windows() {
+    let pack = stunt_gen_pack();
+    let (mut panes, mut grids) = (0, 0);
+    for (row, (prop, mesh)) in pack.recipe.iter().zip(stunt_gen_island_models()) {
+        assert_eq!(row.id, prop.id, "one model per row, in row order");
+        let windows: Vec<WindowMode> = mesh.materials.slots().map(|m| m.window).collect();
+        for (i, (tri, _)) in mesh.triangles.iter().enumerate() {
+            let window = windows[usize::from(mesh.material_slot(i))];
+            match window {
+                WindowMode::None => continue,
+                WindowMode::Grid => grids += 1,
+                WindowMode::Glass => panes += 1,
+            }
+            assert_eq!(
+                row.recipe, "building",
+                "{:#06X}: {window:?} windows",
+                prop.id
+            );
+            let normal = stunt_gen::solid::unit(stunt_gen::solid::facet(*tri));
+            assert!(
+                normal[1].abs() <= stunt_gen::model::UPRIGHT_COS,
+                "{:#06X}: {window:?} windows on a face with normal {normal:?}",
+                prop.id
+            );
+        }
+    }
+    assert!(
+        panes > 0 && grids > 0,
+        "{panes} pane, {grids} grid triangles"
     );
 }
 

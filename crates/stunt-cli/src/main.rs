@@ -25,6 +25,7 @@
 //!   widen a wider page's view (Hor+).
 
 mod assets;
+mod cad_export;
 mod config;
 mod export;
 mod film_catalogue;
@@ -35,6 +36,7 @@ mod island_features;
 mod link;
 mod map_contacts;
 mod memory_report;
+mod music_wav;
 mod page_slot;
 mod parity;
 mod playback;
@@ -46,6 +48,7 @@ mod shape_views;
 mod sod_census;
 mod sod_trace;
 mod sound_catalogue;
+mod sound_pages;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
@@ -94,6 +97,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("film-catalogue") => report(film_catalogue::run(args)),
         Some("xmidi-catalogue") => report(xmidi_catalogue::run(args)),
         Some("sound-catalogue") => report(sound_catalogue::run(args)),
+        Some("music-wav") => report(music_wav::run(args)),
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
@@ -104,6 +108,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-boxes") => report(shape_boxes::run(args)),
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
+        Some("cad-export") => report(cad_export::run(args)),
         _ => return None,
     };
     Some(code)

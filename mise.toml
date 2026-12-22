@@ -13,26 +13,26 @@ lockfile = true
 # `minimal` profile, which omits both; rustup's `default` profile would add them but
 # also pull rust-docs, which the gate never uses. `minimal` is stated here too so a
 # developer machine's default profile cannot reintroduce rust-docs on a fresh install.
-rust = { version = "1.100.0", profile = "minimal", components = "llvm-tools,rustfmt,clippy", targets = "wasm32-unknown-unknown" }
+rust = { version = "1.100.1", profile = "minimal", components = "llvm-tools,rustfmt,clippy", targets = "wasm32-unknown-unknown" }
 
 # Python & modern packaging toolchain
-python = "3.15.2"
-uv = "0.13.1"
+python = "3.15.3"
+uv = "0.14.0"
 
 # Supply-chain auditing for Cargo manifests (advisories, licenses, sources)
-"cargo:cargo-deny" = "0.20.2"
+"cargo:cargo-deny" = "0.22.3"
 
 # Test coverage of the Rust workspace (`mise run cov-rust`, the CI `coverage` job); not part of `check`.
-"cargo:cargo-llvm-cov" = "0.9.1"
+"cargo:cargo-llvm-cov" = "0.9.4"
 
 # One merged CycloneDX JSON SBOM of the Rust workspace, published with the site (#2611).
 "cargo:cargo-sbom" = "0.10.0"
 
 # Runs the commit hooks (`mise run pre-commit`); they call mise tasks, never their own tools (ADR 0026).
-prek = "0.5.10"
+prek = "0.6.1"
 
 # The research site's build; site/package.json
-bun = "1.4.4"
+bun = "1.5.0"
 
 # Checks the docs' external links; the gardening routine runs it (ADR 0041).
 lychee = "0.24.2"
@@ -463,7 +463,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.sound-catalogue]
 # The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
 depends = ["ensure"]
-description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS])"
+description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews; --pages rewrites the research pages' tables from research/formats/audio/sounds.csv and sound-labels.toml (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS] | --pages)"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -567,6 +567,10 @@ run = "uv run python python/scripts/scene_ground.py"
 description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
 run = "uv run python python/scripts/island_shapes.py"
 
+[tasks.far-shapes]
+description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"
+run = "uv run python python/scripts/far_shapes.py"
+
 [tasks.scene-patches]
 description = "[re] For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
 run = "uv run python python/scripts/scene_patches.py"
@@ -597,6 +601,12 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 description = "[capture] Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
 depends = ["ensure"]
 run = "uv run python python/scripts/superset_all.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.cad-export]
+description = "[re] Write open models as the project files of a Claude 3D Builds artifact, to spin, measure and comment on (mise run cad-export -- --ids 0x..,.. --out DIR [--packs P,..] [--open-models DIR])"
+depends = ["ensure"]
+run = "cargo run --release --locked -q -p stunt-cli --bin stuntreel -- cad-export"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.shape-catalog]
@@ -909,8 +919,8 @@ env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/
 
 [tasks.check-wasm]
 depends = ["ensure"]
-description = "[gate] Check the web crates (stunt-plane-wasm, stunt-player, stunt-player-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
-run = "cargo check --locked -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
+description = "[gate] Check the web crates (stunt-audio, stunt-plane-wasm, stunt-player, stunt-player-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
+run = "cargo check --locked -p stunt-audio -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
 
 [tasks.cov-py]
@@ -1013,5 +1023,5 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.test-corpus]
 depends = ["ensure"]
 description = "[gate] Run the Rust tests that read the game files, which test-rust skips (opt-in; corpus is gitignored)"
-run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -- --ignored"
+run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -p stunt-audio -- --ignored"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }

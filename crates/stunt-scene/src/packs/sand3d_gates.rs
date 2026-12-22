@@ -13,7 +13,7 @@ use stunt_core::world::{OpenModelMesh, PropOpenModel};
 /// The colours of the trial programs whose sheets the owner saw (the sand3d-eval trial's
 /// `fitted.py`, `hard.py`, `buildings.py`, `camera_truck.py`, `heli_edit.py`, `rv_edit.py` and
 /// `water_tower_edit.py`: every `#rrggbb` literal), less each true yellow (`OKLab` hue 75-115
-/// degrees, chroma at least 0.12): the island palette has no true yellow, so a yellow part is
+/// degrees, chroma at least 0.12): the raw palette the gate measures against has no true yellow, so a yellow part is
 /// recoloured in its program, and a yellow here would set the bar loose. That drops `#f0b818`
 /// (the school bus body) and `#c8a030`. Colour choices, not game bytes.
 const TRIAL_COLOURS: [[u8; 3]; 84] = [

@@ -41,26 +41,34 @@ jobs:
         with:
           path: repro-b
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # The workspace root has no mise.toml (both checkouts sit below it), so mise must
           # run in repro-a for the pinned Rust and Python to be the ones installed (#2733 review).
           working_directory: repro-a
-          version: 2026.12.9
+          version: 2026.12.11
           # Rust builds the player; Python runs the build and compare scripts. Nothing else
           # the site needs (no bun, no SBOM tool) is used.
           install_args: python rust
       # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to,
-      # as in pages.yml; tests/test_toolchain_pins.py holds both copies to that pin.
+      # as in pages.yml; tests/test_toolchain_pins.py checks that both read it from there.
+      - name: Read the wasm-bindgen pin from Cargo.toml
+        id: wasm-bindgen-pin
+        working-directory: repro-a
+        run: |
+          version=$(mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen)
+          echo "version=${version#=}" >> "$GITHUB_OUTPUT"
       - name: Cache wasm-bindgen
         id: wasm-bindgen
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/wasm-bindgen
-          key: ${{ runner.os }}-wasm-bindgen-0.2.129
+          key: ${{ runner.os }}-wasm-bindgen-${{ steps.wasm-bindgen-pin.outputs.version }}
       - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
         working-directory: repro-a
-        run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
+        env:
+          WASM_BINDGEN_VERSION: ${{ steps.wasm-bindgen-pin.outputs.version }}
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --root ~/.local/wasm-bindgen
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       # Each build gets its own target directory outside its checkout, so neither build can
       # reuse the other's intermediates; the paths differ, which is the point.

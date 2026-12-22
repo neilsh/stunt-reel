@@ -67,6 +67,7 @@ class TreeWalk:
     leaves: Counter[int] = field(default_factory=Counter)
     unknown: list[tuple[int, int]] = field(default_factory=list)  # (offset, type)
     link_fields: set[int] = field(default_factory=set)  # byte offsets of every link word read
+    stand_in_nodes: list[int] = field(default_factory=list)  # SP_1NODE offsets with a shape
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,8 @@ def walk(seg: bytes, root: int = 0, link_bias: int = 0) -> TreeWalk:
         fields: list[int] = []
         if kind in (SP_POS, SP_1NODE):
             fields = [node + 8]
+            if kind == SP_1NODE and _word(seg, node + 2):
+                result.stand_in_nodes.append(node)
         elif kind == SP_POSXZ:
             fields = [node + 6]
         elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE):
@@ -222,6 +225,75 @@ def placements(
             else:
                 raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
     return found
+
+
+def finer_shapes(seg: bytes, node: int) -> frozenset[tuple[int, int, int, int]]:
+    """The first ``(obj, dx, dy, dz)`` shapes on the paths from ``node`` (0: none).
+
+    A path ends at an ``SP_LEAF`` or at an ``SP_1NODE`` with its own stand-in.
+    """
+    found: set[tuple[int, int, int, int]] = set()
+    stack = [(node, 0, 0, 0)]
+    steps = 0
+    while stack:
+        node, dx, dy, dz = stack.pop()
+        while node:
+            steps += 1
+            if steps > PLACEMENT_STEPS:
+                raise ValueError("finer walk did not end; the tree has a cycle")
+            kind = _word(seg, node)
+            if kind == SP_POS:
+                dx += _signed(seg, node + 2)
+                dy += _signed(seg, node + 4)
+                dz += _signed(seg, node + 6)
+                node = _word(seg, node + 8)
+            elif kind == SP_POSXZ:
+                dx += _signed(seg, node + 2)
+                dz += _signed(seg, node + 4)
+                node = _word(seg, node + 6)
+            elif kind == SP_1NODE:
+                if obj := _word(seg, node + 2):
+                    found.add((obj, dx, dy, dz))
+                    break
+                node = _word(seg, node + 8)
+            elif kind == SP_LEAF:
+                if obj := _word(seg, node + 2):
+                    found.add((obj, dx, dy, dz))
+                break
+            elif kind == SP_GLEAF:
+                node = _word(seg, node + 2)
+            elif kind == SP_GROUND:
+                if child := _word(seg, node + 0x0C):
+                    stack.append((child, dx, dy, dz))
+                node = _word(seg, node + 0x0E)
+            elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE):
+                if child := _word(seg, node + 2):
+                    stack.append((child, dx, dy, dz))
+                node = _word(seg, node + 4)
+            elif kind == SP_LIST:
+                cursor = node + 2
+                while child := _word(seg, cursor):
+                    stack.append((child, dx, dy, dz))
+                    cursor += 2
+                break
+            else:
+                raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
+    return frozenset(found)
+
+
+def stand_in_sets(
+    seg: bytes, root: int = 0
+) -> dict[int, set[frozenset[tuple[int, int, int, int]]]]:
+    """Per stand-in shape, the distinct :func:`finer_shapes` sets its ``SP_1NODE``s replace."""
+    walked = walk(seg, root)
+    if walked.unknown:
+        node, kind = walked.unknown[0]
+        raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
+    sets: dict[int, set[frozenset[tuple[int, int, int, int]]]] = {}
+    for node in walked.stand_in_nodes:
+        finer = finer_shapes(seg, _word(seg, node + 8))
+        sets.setdefault(_word(seg, node + 2), set()).add(finer)
+    return sets
 
 
 @dataclass(frozen=True)

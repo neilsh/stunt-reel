@@ -67,6 +67,8 @@ Grading starts once Neil records his go.
    ```
 
    Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12), except a `too-close` row, which only Neil's recorded answer waives: link his comment in the `Waived:` line (#2559 D6).
+   A far row copied from its near row can stray from the game's own far shape.
+   Draw the near row on the same sheets: when it grades `ok` in that round, a far row flagged `wrong-look`, `wrong-kind`, `unsure` or `same-lettering` may be waived as `Waived: 0x.... <verdict> — far version of 0x...., which grades ok` (#2918); `too-close` still needs Neil.
    A PR that changes no row's drawing says `Blind grades: none — no prop draws differently` instead.
 
 ## Who grades

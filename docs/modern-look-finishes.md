@@ -47,7 +47,7 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 ## Surface detail
 
 Surface detail, not a finish, has their rules: on by default, and with `--no-detail` the page is byte-identical to one without it.
-The sky, actors and the planes are unchanged; of walls, only vertical prop facets in mid greys change ([windows](#building-windows)), building walls and a few others.
+The sky, actors and the planes are unchanged; of walls, only the upright prop faces that ask for windows change ([windows](#building-windows)).
 
 ### Ground materials
 
@@ -67,13 +67,17 @@ The ground materials are static.
 
 ### Building windows
 
-On a building's walls surface detail draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
-A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
-That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
-The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
-Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
-At dusk, and under a film's own night sun, 40% of the panes, hashed per cell, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
-The grid is static, so a tick renders the same every time.
+Surface detail draws windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)) only on faces whose material asks for them ([#2857](https://github.com/neilsh/stunt-reel/issues/2857), [ADR 0075](adr/0075-modern-look-windows-are-opt-in.md)): `WindowMode::Grid` or `WindowMode::Glass` on the face's `MaterialTable` slot (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
+Only the `stunt-gen` building recipe asks, for buildings with a window colour, so the game's shapes, `.glb` pack models and every other open model draw none.
+Its painted windows are glass, and so is the whole of a wall painted in the window colour.
+A building whose triangle budget drops its painted windows asks for a grid on its walls instead, as does the plain box drawn when even that does not fit.
+Windows are drawn on an upright scenery prop face alone, within about 6 degrees of vertical (`abs(normal.y) <= 0.1`).
+Glass is one pane over the whole face.
+A grid's panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so a grid leaves every wall below world height 4.6 m blank.
+Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the windows fade toward their mean colour, gone by about 3, so far walls do not shimmer.
+At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
+Glass shares the grid's cells for this, so a painted window that crosses a cell edge can light in part.
+The windows are static, so a tick renders the same every time.
 
 ### Water ripples, glint and sky reflection
 

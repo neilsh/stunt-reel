@@ -1,0 +1,42 @@
+row,verdict,game,ours
+1,ok,grey-mauve tow truck with angled boom,grey tow truck with green boom
+2,ok,light grey utility truck with antenna masts and green windows,white box truck
+3,ok,white van with blue stripe and logo,white van with blue stripe
+4,ok,maroon farm tractor with big rear wheels,red farm tractor with big rear wheel
+5,ok,yellow-tan taxi with roof sign and checker band,tan taxi with roof sign and checker band
+6,ok,dark blue bus with cyan windows,light blue bus
+7,ok,olive military vehicle towing a low trailer,olive truck towing a low trailer
+8,ok,brown flatbed truck with blue windows,brown flatbed pickup
+9,ok,red sports coupe,red low coupe
+10,ok,police car with orange light bar and dark blue/green trim,white police car with light bar
+11,ok,yellow school bus,yellow school bus
+12,ok,grey-brown military truck with covered bed and big wheels,brown truck with grey covered bed
+13,ok,olive military tractor unit with flatbed trailer,olive truck with long flatbed trailer
+14,ok,sage-green station wagon,green station wagon
+15,ok,white utility truck with antennas and ramp deployed,white box truck with ramp deployed
+16,ok,plain white van,white van with blue stripe
+17,ok,white motorhome with maroon stripe,white motorhome with red stripe
+18,ok,brown van,brown van
+19,wrong-look,blue-and-white SWAT van mostly blue from above,white van with blue band and light bar white from above
+20,ok,white stock car with red stripes and number,white car with red stripes and no number
+21,ok,maroon rescue truck with lettering,brick-red box truck with light bar and no lettering
+22,wrong-look,dark green military truck with long boom and front blade on small wheels,green tractor-like vehicle with boom and big rear wheel
+23,wrong-look,olive military ambulance with red cross on an olive box,olive truck with white box marked H
+24,ok,silver-white limousine with dark blue windows,white limousine
+25,ok,green-cab truck with faceted grey drum or hull load,green-cab cement mixer with grey drum
+26,ok,brown flatbed truck carrying shrubs,brown flatbed pickup carrying shrubs
+27,ok,crimson semi with trailer,dark red semi with trailer
+28,ok,black limousine,black limousine
+29,ok,tan tractor backhoe with big rear wheel,tan tractor backhoe with big rear wheel
+30,ok,blue truck carrying tan crates,blue truck carrying crates
+31,ok,magenta-crimson convertible sports car,red coupe
+32,ok,crimson semi cab with grey-brown trailer,red semi cab with tan trailer
+33,ok,grey-olive military jeep,olive jeep
+34,ok,light grey step van with red roof logo,white step van with red roof marks and large wheels
+35,ok,blue monster truck with lightning decal,blue monster truck
+36,ok,gold wedge sports car,tan wedge sports car with spoiler
+37,ok,olive van,olive van
+38,ok,tan pickup tow truck with yellow lights,tan pickup tow truck with light bar
+39,ok,brown bus with cyan windows,brown bus
+40,wrong-look,tan tank with brown turret and long gun barrel,tan and grey tank with no visible gun barrel
+41,ok,tan truck with exhaust stack,tan truck with exhaust stack

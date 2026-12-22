@@ -23,7 +23,8 @@ Other objects that are not boxy buildings prefer facets and angles (tapers, wedg
 Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
 The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives `too-close`, while `same-lettering` takes a written reason (#2559).
 
-A kind-based family's row says what, and the recipe says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
+A kind-based family's row says what, and the recipe says how: `kind` (a snake_case enum of the family), `seed` as a row field, and optionally family-specific fields such as `front`, `style`, `features`, `paint` and `trim`.
+Choose family names and visual values by eye, never a part's place or size; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
 
 The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv) ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 
@@ -32,7 +33,9 @@ The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../.
 Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
 So a colour can land on another hue than the one drafted.
 
-- The anchors hold no saturated yellow; draw a yellow as ochre.
+- The one yellow anchor is school-bus yellow (254, 217, 99), which holds scene entry 95 in the classic snap.
+  The modern look draws each colour in the hue of its nearest anchor, so a colour whose nearest anchor is this one draws yellow and any other does not.
+  Check each yellow on the prop sheet.
 - The darkest browns and olives snap blue: entries 64-65 and 100-103 are dark and low in chroma, so their nearest anchor is the blue-grey road or asphalt; a brown, olive or bark ramp starts above them.
   The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
@@ -44,6 +47,19 @@ So a colour can land on another hue than the one drafted.
   Blue never goes on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
   Add a role when a second recipe needs it.
   A solid that must be blue on its walls repaints its level faces with `Model::recolour_level(from, to)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which splits level faces off at the same `0.95` cut the shader uses.
+
+A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
+A `stunt-gen` recipe gives it with `Look::Emissive`; a pack's `[[asset]]` row names the materials of its `.glb` that glow, each in the file's `emissiveFactor` or the row's own sRGB `colour`:
+
+```toml
+emissive = [{ material = "windows", colour = [230, 160, 70] }]
+```
+
+- `activation = "always"` makes it glow by day too.
+- A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
+- A scene holds 125 distinct glowing materials; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
+
+A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
 
 ## Three sample rows first
 

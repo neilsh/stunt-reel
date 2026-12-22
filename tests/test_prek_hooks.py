@@ -354,7 +354,9 @@ def test_ci_built_ins_pass_exempt_content(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_check_mode_leaves_the_file_alone(prek: str, tmp_path: Path) -> None:
+def test_check_mode_leaves_the_file_alone(
+    prek: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The whitespace built-ins report; they never rewrite a staged file (ADR 0026)."""
     assert GIT is not None
     repo = _repo(tmp_path)
@@ -362,6 +364,9 @@ def test_check_mode_leaves_the_file_alone(prek: str, tmp_path: Path) -> None:
     target = repo / "notes.txt"
     target.write_bytes(b"a \n")
     _run(repo, GIT, "add", "prek.toml", "notes.txt")
+    # A local hook's `mise run` finds this checkout's mise.toml above the scratch repository
+    # and runs the real docs tests, which outlast _TIMEOUT on a loaded machine.
+    monkeypatch.setenv("SKIP", _ci_skip())
     result = _run(repo, prek, "run", "--config", "prek.toml")
     assert result.returncode != 0, result.stdout + result.stderr
     assert target.read_bytes() == b"a \n"

@@ -67,9 +67,10 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | Path | Contents |
 | --- | --- |
 | `crates/stunt-core/` | Seam contracts, `.RES`/`.ALL`/`.SOD`/`.FLM` parsers, and the `.SOD` bytecode VM |
+| `crates/stunt-audio/` | Our version of the game's AdLib music driver on the `oplon` chip emulator: a song and the `VDATA.BIN` timbres to PCM; reads no file ([ADR 0074](adr/0074-the-music-synth-is-our-driver-on-oplon.md)) |
 | `crates/stunt-render/` | `wgpu` pipelines, Mode 13h palette LUT, headless renderer |
 | `crates/stunt-parity/` | Parity artifact port: typed, versioned, validated render, capture, video and report documents, and their committed JSON Schemas in `schema/`, which the Python adapter is tested against ([ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)); the [crate docs](../crates/stunt-parity/src/lib.rs) say how to regenerate them |
-| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue`, `xmidi-catalogue`, `sound-catalogue` and `set` subcommands |
+| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue`, `xmidi-catalogue`, `sound-catalogue`, `music-wav`, `cad-export` and `set` subcommands |
 | `crates/stunt-score/` | The parity engine as a library, with no GPU dependency: SSIM/IoU scoring, the render store, the render and capture documents' reader and writer; `stuntreel parity` calls it |
 | `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/dosbox-x-legacy.md`](../research/playone-exe/dosbox-x-legacy.md) |
 | `crates/stunt-gltf/` | glTF 2.0 (`.glb`) exporter for shapes, single scene frames and animated films, driven by `stunt-cli export-gltf` |
@@ -100,6 +101,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Export a set to glTF](howto/export-a-set.md)
 - [Edit a set in Blender](howto/edit-a-set-in-blender.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
+- [Review open models in 3D Builds](howto/review-open-models-in-3d-builds.md): spin, measure and comment on a model with `mise run cad-export`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
@@ -107,6 +109,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Verify a site release](howto/verify-a-site-release.md): check the Pages attestation of `SHA256SUMS` or the SBOM
 - [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
 - [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
+- [Fetch a cloud archive](howto/fetch-a-cloud-archive.md): fetch an on-demand archive and check what a session holds
 - [Take down a hosted film](howto/take-down-a-hosted-film.md): hold a community film script off the site
 - [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`

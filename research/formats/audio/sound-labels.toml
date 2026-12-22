@@ -1,0 +1,234 @@
+# Hand-edited labels of the sound effect catalogue (#2899), one per non-stub effect of sounds.csv.
+# `mise run sound-catalogue -- --pages` joins them with sounds.csv into the tables of
+# sound-effects.md; a test fails if a page's tables differ, so edit here, not in the tables.
+#
+# Per chunk id:
+# - category: one of `categories`, from the name alone ([Supported Inference]).
+# - note: what it sounds like; the script-made words (shape, band, noisy, tone, bursts; see
+#   sound-effects.md "Reading the tables") are [Hypothesis] until heard. Leave it out where a
+#   DIALOG.RES line has the same bytes: the page quotes that line instead.
+# - unpatched_type_1: the unpatched build holds the item as a type-1 chunk (`†` on the page).
+# - heard: "confirmed" once someone has listened and the category and note are right (fix them
+#   first), "unsure" if listened to and still in doubt (#2907); it needs a `note`.
+
+categories = [
+  "aircraft engine",
+  "aircraft fly-by",
+  "ambience",
+  "animal",
+  "crash / impact",
+  "crowd",
+  "explosion",
+  "gunfire",
+  "ordnance",
+  "prop / signal",
+  "silence",
+  "sound effect",
+  "vehicle / machine",
+  "voice",
+]
+
+[sounds]
+0xC302 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC303 = { category = "aircraft engine", note = "steady, low-mid, tone ~111 Hz" }
+0xC304 = { category = "aircraft engine", note = "steady, low, tone ~156 Hz" }
+0xC305 = { category = "aircraft engine", note = "steady, low, tone ~151 Hz" }
+0xC306 = { category = "aircraft engine", note = "steady, mid" }
+0xC307 = { category = "aircraft engine", note = "steady, mid" }
+0xC308 = { category = "voice" }
+0xC309 = { category = "voice" }
+0xC30A = { category = "voice" }
+0xC30B = { category = "voice" }
+0xC30C = { category = "voice" }
+0xC30D = { category = "voice" }
+0xC30E = { category = "voice" }
+0xC30F = { category = "voice" }
+0xC310 = { category = "voice" }
+0xC311 = { category = "voice" }
+0xC312 = { category = "voice" }
+0xC313 = { category = "voice" }
+0xC314 = { category = "voice", note = "decaying, bright, noisy" }
+0xC315 = { category = "voice", note = "decaying, mid" }
+0xC316 = { category = "voice", note = "rising, mid" }
+0xC317 = { category = "voice", note = "uneven, bright" }
+0xC318 = { category = "voice", note = "decaying, bright, noisy" }
+0xC319 = { category = "explosion", note = "decaying, low-mid" }
+0xC31A = { category = "crash / impact", note = "decaying, mid" }
+0xC31B = { category = "gunfire", note = "steady, mid" }
+0xC31C = { category = "prop / signal", note = "decaying, bright, noisy" }
+0xC31D = { category = "prop / signal", note = "decaying, mid, tone ~534 Hz" }
+0xC31E = { category = "silence", note = "12 bytes, 1 ms; cues replace what a mixer channel plays [Supported Inference]" }
+0xC31F = { category = "ordnance", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC320 = { category = "crowd", note = "decaying, bright, noisy" }
+0xC321 = { category = "crowd", note = "steady, bright" }
+0xC409 = { category = "explosion", note = "uneven, mid" }
+0xC40A = { category = "ordnance", note = "decaying, low" }
+0xC40B = { category = "ordnance", note = "decaying, bright, noisy" }
+0xC40C = { category = "explosion", note = "decaying, mid, noisy" }
+0xC40D = { category = "ordnance", note = "decaying, bright, noisy" }
+0xC40E = { category = "aircraft fly-by", note = "decaying, low, tone ~153 Hz" }
+0xC40F = { category = "aircraft fly-by", note = "decaying, mid" }
+0xC410 = { category = "aircraft engine", note = "rising, bright" }
+0xC411 = { category = "aircraft engine", note = "steady, bright" }
+0xC412 = { category = "aircraft engine", note = "uneven, mid, noisy" }
+0xC413 = { category = "animal", note = "rising, bright, noisy" }
+0xC414 = { category = "animal", note = "uneven, bright" }
+0xC415 = { category = "vehicle / machine", note = "steady, low" }
+0xC416 = { category = "sound effect", note = "decaying, low-mid, tone ~78 Hz" }
+0xC417 = { category = "vehicle / machine", note = "steady, low" }
+0xC418 = { category = "vehicle / machine", note = "steady, low-mid" }
+0xC419 = { category = "vehicle / machine", note = "swell-fade, low-mid" }
+0xC41A = { category = "aircraft engine", note = "steady, mid" }
+0xC41B = { category = "ordnance", note = "decaying, low" }
+0xC41C = { category = "ordnance", note = "decaying, low-mid" }
+0xC41D = { category = "vehicle / machine", note = "steady, low-mid" }
+0xC41E = { category = "aircraft engine", note = "steady, low, tone ~169 Hz" }
+0xC41F = { category = "vehicle / machine", note = "decaying, mid" }
+0xC420 = { category = "prop / signal", note = "uneven, bright, noisy" }
+0xC421 = { category = "ambience", note = "steady, low-mid" }
+0xC422 = { category = "aircraft fly-by", note = "decaying, low-mid" }
+0xC423 = { category = "aircraft fly-by", note = "uneven, low-mid" }
+0xC424 = { category = "aircraft engine", note = "steady, low" }
+0xC425 = { category = "vehicle / machine", note = "rising, low-mid" }
+0xC426 = { category = "animal", note = "steady, low-mid" }
+0xC427 = { category = "crash / impact", note = "uneven, low-mid" }
+0xC428 = { category = "crash / impact", note = "decaying, mid" }
+0xC429 = { category = "crash / impact", note = "decaying, bright, noisy" }
+0xC42A = { category = "crowd", note = "steady, bright" }
+0xC42B = { category = "crowd", note = "rising, low-mid" }
+0xC42C = { category = "crowd", note = "uneven, mid" }
+0xC42D = { category = "crowd", note = "uneven, mid" }
+0xC42E = { category = "prop / signal", note = "decaying, low-mid" }
+0xC42F = { category = "prop / signal", note = "decaying, low" }
+0xC430 = { category = "prop / signal", note = "decaying, low-mid" }
+0xC431 = { category = "prop / signal", note = "decaying, mid" }
+0xC432 = { category = "vehicle / machine", note = "uneven, low-mid, tone ~87 Hz" }
+0xC433 = { category = "vehicle / machine", note = "steady, low-mid" }
+0xC434 = { category = "animal", note = "steady, bright, noisy" }
+0xC435 = { category = "animal", note = "swell-fade, bright" }
+0xC436 = { category = "explosion", note = "decaying, low" }
+0xC437 = { category = "explosion", note = "decaying, low-mid" }
+0xC438 = { category = "explosion", note = "decaying, low-mid" }
+0xC439 = { category = "explosion", note = "decaying, low-mid" }
+0xC43A = { category = "explosion", note = "decaying, low-mid" }
+0xC43B = { category = "explosion", note = "decaying, low-mid" }
+0xC43C = { category = "explosion", note = "decaying, low-mid" }
+0xC43D = { category = "explosion", note = "decaying, low-mid" }
+0xC43E = { category = "explosion", note = "decaying, low-mid" }
+0xC43F = { category = "explosion", note = "decaying, low-mid" }
+0xC440 = { category = "explosion", note = "decaying, low-mid" }
+0xC441 = { category = "explosion", note = "swell-fade, low-mid" }
+0xC442 = { category = "ambience", note = "steady, bright" }
+0xC443 = { category = "vehicle / machine", note = "steady, low, tone ~193 Hz" }
+0xC444 = { category = "ordnance", note = "decaying, low-mid" }
+0xC445 = { category = "ordnance", note = "decaying, low-mid" }
+0xC446 = { category = "explosion", note = "steady, low-mid, tone ~224 Hz" }
+0xC447 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC448 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC449 = { category = "sound effect", note = "steady, bright, noisy" }
+0xC44A = { category = "animal", note = "swell-fade, bright" }
+0xC44B = { category = "sound effect", note = "decaying, low" }
+0xC44C = { category = "animal", note = "steady, bright, noisy" }
+0xC502 = { category = "aircraft fly-by", note = "rising, mid" }
+0xC503 = { category = "aircraft engine", note = "steady, mid" }
+0xC504 = { category = "aircraft engine", note = "rising, low-mid" }
+0xC505 = { category = "aircraft engine", note = "rising, bright" }
+0xC506 = { category = "aircraft engine", note = "uneven, mid" }
+0xC507 = { category = "ambience", note = "steady, bright" }
+0xC508 = { category = "ambience", note = "uneven, mid, tone ~331 Hz" }
+0xC509 = { category = "explosion", note = "decaying, low-mid" }
+0xC50A = { category = "gunfire", note = "decaying, low-mid, 7 bursts ~58 ms apart" }
+0xC50B = { category = "gunfire", note = "steady, low-mid, 10 bursts ~71 ms apart" }
+0xC50C = { category = "gunfire", note = "uneven, low, 5 bursts ~94 ms apart" }
+0xC50D = { category = "gunfire", note = "uneven, low-mid, 6 bursts ~44 ms apart" }
+0xC50E = { category = "gunfire", note = "steady, low-mid, 20 bursts ~71 ms apart" }
+0xC50F = { category = "gunfire", note = "decaying, low-mid, 18 bursts ~62 ms apart" }
+0xC510 = { category = "gunfire", note = "steady, low, 13 bursts ~75 ms apart" }
+0xC511 = { category = "gunfire", note = "decaying, low-mid, 4 bursts ~69 ms apart" }
+0xC512 = { category = "explosion", note = "decaying, low-mid" }
+0xC513 = { category = "gunfire", note = "decaying, low-mid, 6 bursts ~64 ms apart" }
+0xC514 = { category = "ordnance", note = "uneven, low-mid" }
+0xC515 = { category = "ordnance", note = "decaying, low-mid" }
+0xC516 = { category = "ordnance", note = "decaying, mid, noisy" }
+0xC517 = { category = "animal", note = "uneven, bright, tone ~579 Hz" }
+0xC518 = { category = "ordnance", note = "uneven, mid" }
+0xC519 = { category = "explosion", note = "decaying, low-mid" }
+0xC51A = { category = "ambience", note = "steady, mid" }
+0xC51B = { category = "animal", note = "uneven, low-mid" }
+0xC51E = { category = "animal", note = "uneven, bright" }
+0xC51F = { category = "prop / signal", note = "steady, mid" }
+0xC520 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC521 = { category = "aircraft fly-by", note = "rising, low-mid" }
+0xC522 = { category = "aircraft fly-by", note = "rising, low-mid, tone ~118 Hz" }
+0xC523 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC524 = { category = "aircraft engine", note = "steady, low-mid" }
+0xC525 = { category = "aircraft engine", note = "rising, low-mid" }
+0xC526 = { category = "sound effect", note = "steady, bright, noisy" }
+0xC527 = { category = "prop / signal", note = "decaying, mid" }
+0xC528 = { category = "prop / signal", note = "steady, mid" }
+0xC529 = { category = "ordnance", note = "decaying, bright" }
+0xC52A = { category = "sound effect", note = "decaying, bright, noisy" }
+0xC52B = { category = "ambience", note = "rising, low-mid" }
+0xC52C = { category = "silence", note = "12 bytes, 1 ms; cues replace what a mixer channel plays [Supported Inference]" }
+0xC52D = { category = "sound effect", note = "uneven, mid, noisy" }
+0xC52E = { category = "gunfire", note = "decaying, low-mid" }
+0xC52F = { category = "gunfire", note = "decaying, low-mid" }
+0xC530 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC531 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC532 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC533 = { category = "vehicle / machine", note = "steady, low-mid" }
+0xC534 = { category = "vehicle / machine", note = "steady, low-mid" }
+0xC535 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC536 = { category = "vehicle / machine", note = "decaying, mid, noisy" }
+0xC537 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC538 = { category = "vehicle / machine", note = "steady, mid, noisy" }
+0xC539 = { category = "vehicle / machine", note = "decaying, low" }
+0xC53A = { category = "vehicle / machine", note = "decaying, low" }
+0xC53B = { category = "vehicle / machine", note = "decaying, low" }
+0xC53C = { category = "vehicle / machine", note = "decaying, mid" }
+0xC53D = { category = "aircraft engine", note = "uneven, mid" }
+0xC53E = { category = "aircraft engine", note = "uneven, low-mid" }
+0xC53F = { category = "vehicle / machine", note = "decaying, mid, noisy" }
+0xC540 = { category = "vehicle / machine", note = "steady, low" }
+0xC541 = { category = "ambience", note = "steady, mid" }
+0xC542 = { category = "ambience", note = "steady, mid" }
+0xC543 = { category = "ambience", note = "steady, mid" }
+0xC544 = { category = "animal", note = "rising, bright", unpatched_type_1 = true }
+0xC545 = { category = "prop / signal", note = "rising, bright, tone ~731 Hz", unpatched_type_1 = true }
+0xC546 = { category = "vehicle / machine", note = "steady, mid", unpatched_type_1 = true }
+0xC547 = { category = "aircraft engine", note = "steady, mid", unpatched_type_1 = true }
+0xC548 = { category = "vehicle / machine", note = "uneven, bright, tone ~868 Hz", unpatched_type_1 = true }
+0xC549 = { category = "crash / impact", note = "uneven, mid", unpatched_type_1 = true }
+0xC54A = { category = "sound effect", note = "steady, mid", unpatched_type_1 = true }
+0xC54B = { category = "crash / impact", note = "decaying, bright, tone ~93 Hz", unpatched_type_1 = true }
+0xC54C = { category = "sound effect", note = "decaying, bright", unpatched_type_1 = true }
+0xC54D = { category = "sound effect", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC54E = { category = "sound effect", note = "decaying, bright", unpatched_type_1 = true }
+0xC54F = { category = "sound effect", note = "uneven, bright", unpatched_type_1 = true }
+0xC550 = { category = "sound effect", note = "steady, mid", unpatched_type_1 = true }
+0xC551 = { category = "sound effect", note = "uneven, mid, tone ~289 Hz", unpatched_type_1 = true }
+0xC552 = { category = "sound effect", note = "steady, bright", unpatched_type_1 = true }
+0xC553 = { category = "sound effect", note = "steady, bright, noisy", unpatched_type_1 = true }
+0xC554 = { category = "sound effect", note = "rising, bright", unpatched_type_1 = true }
+0xC555 = { category = "sound effect", note = "uneven, bright, noisy", unpatched_type_1 = true }
+0xC556 = { category = "sound effect", note = "decaying, mid, tone ~694 Hz", unpatched_type_1 = true }
+0xC557 = { category = "sound effect", note = "uneven, bright", unpatched_type_1 = true }
+0xC558 = { category = "crash / impact", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC559 = { category = "sound effect", note = "swell-fade, bright, noisy", unpatched_type_1 = true }
+0xC55A = { category = "crash / impact", note = "decaying, low-mid", unpatched_type_1 = true }
+0xC55B = { category = "sound effect", note = "steady, low-mid", unpatched_type_1 = true }
+0xC55C = { category = "crash / impact", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC55D = { category = "crash / impact", note = "decaying, mid", unpatched_type_1 = true }
+0xC55E = { category = "crash / impact", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC55F = { category = "ambience", note = "uneven, bright, noisy", unpatched_type_1 = true }
+0xC560 = { category = "sound effect", note = "steady, mid, tone ~631 Hz", unpatched_type_1 = true }
+0xC561 = { category = "aircraft engine", note = "uneven, mid", unpatched_type_1 = true }
+0xC562 = { category = "sound effect", note = "swell-fade, bright, noisy", unpatched_type_1 = true }
+0xC563 = { category = "vehicle / machine", note = "uneven, bright", unpatched_type_1 = true }
+0xC564 = { category = "crash / impact", note = "decaying, low-mid", unpatched_type_1 = true }
+0xC565 = { category = "crash / impact", note = "decaying, mid", unpatched_type_1 = true }
+0xC566 = { category = "sound effect", note = "decaying, bright, noisy", unpatched_type_1 = true }
+0xC567 = { category = "sound effect", note = "rising, bright", unpatched_type_1 = true }
+0xC568 = { category = "sound effect", note = "decaying, bright, tone ~772 Hz", unpatched_type_1 = true }
+0xC569 = { category = "sound effect", note = "decaying, bright", unpatched_type_1 = true }
+0xC56A = { category = "sound effect", note = "decaying, mid", unpatched_type_1 = true }

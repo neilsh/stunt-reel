@@ -28,6 +28,19 @@
     "schedule": ["before 4am on the first day of the month"],
   },
 
+  // `[tool.uv] required-version` is a floor that moves with mise.toml's uv pin, and no built-in
+  // manager moves it.
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^pyproject\\.toml$/"],
+      "matchStrings": ["required-version = \">=(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "uv",
+      "packageNameTemplate": "astral-sh/uv",
+      "datasourceTemplate": "github-releases",
+    },
+  ],
+
   "packageRules": [
     // Nine mise pins would be nine PRs, none worth its own gate run. The compiler, Python and
     // the two trap tools below override this group.
@@ -67,6 +80,20 @@
       "description": "One PR a week for the six actions, SHA and version comment kept in step.",
       "matchManagers": ["github-actions"],
       "groupName": "github actions",
+    },
+    {
+      "description": "The uv floor moves in the PR that moves mise's uv pin.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["uv"],
+      "groupName": "mise tools",
+    },
+    // Renovate moves the workflows' `with.version` but not .claude/cloud-setup.sh, whose
+    // MISE_VERSION and MISE_SHA256 are edited by hand on this PR; on its own branch, that red
+    // PR holds back no action bump.
+    {
+      "description": "The mise release needs a hand edit of the cloud setup, so it is its own PR.",
+      "matchDepNames": ["jdx/mise"],
+      "groupName": "mise release",
     },
     {
       "description": "Astro, Starlight and their plugins share peer ranges, so they move in one PR.",

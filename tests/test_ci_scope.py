@@ -167,7 +167,6 @@ def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
     assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
     assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
     mise = _step(job, "jdx/mise-action@")
-    assert "version: 2026.12.9" in mise, "the cloud setup's mise pin"
     assert re.search(r"^          install_args: github:rhysd/actionlint$", mise, re.MULTILINE)
     assert "run: mise run lint-workflows" in job
 

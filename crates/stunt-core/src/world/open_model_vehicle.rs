@@ -2,7 +2,7 @@
 //! cars, trucks, trains, ships, tanks, missiles and the like, each built from boxes, lathed
 //! bodies and lofted hulls in a unit box, nose toward `+z`, `y` up.
 //!
-//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sedan:red`; the open-model fit
+//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sports:red`; the open-model fit
 //! stretches it to the shape's measured box.
 
 use super::open_model::{OpenModelMesh, SmoothTriangle};
@@ -11,20 +11,13 @@ use super::open_model_plane::{DARK, Paint};
 
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
 pub const VEHICLE_KINDS: &[&str] = &[
-    "sedan",
     "sports",
-    "limo",
-    "van",
-    "bus",
     "pickup",
     "box_truck",
     "tanker_truck",
-    "rig",
     "dump_truck",
     "monster_truck",
     "motorcycle",
-    "tractor",
-    "dozer",
     "combine",
     "wagon",
     "tank",
@@ -39,15 +32,9 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "winged_missile",
     "bomb",
     "warship",
-    "liner",
-    "tanker_ship",
     "carrier",
     "submarine",
-    "sailboat",
     "tall_ship",
-    "rowboat",
-    "tugboat",
-    "riverboat",
     "landing_craft",
     "hovercraft",
     "locomotive",
@@ -175,20 +162,13 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut m = OpenModelMesh::default();
     let mesh = &mut m;
     match kind {
-        "sedan" => car(mesh, p, 0.55, (0.28, 0.68)),
         "sports" => car(mesh, p, 0.45, (0.30, 0.60)),
-        "limo" => car(mesh, p, 0.55, (0.20, 0.75)),
-        "van" => van(mesh, p),
-        "bus" => bus(mesh, p),
         "pickup" => pickup(mesh, p),
         "box_truck" => truck(mesh, p, Load::Box),
         "tanker_truck" => truck(mesh, p, Load::Tank),
-        "rig" => rig(mesh, p),
         "dump_truck" => truck(mesh, p, Load::Bin),
         "monster_truck" => monster_truck(mesh, p),
         "motorcycle" => motorcycle(mesh, p),
-        "tractor" => tractor(mesh, p),
-        "dozer" => dozer(mesh, p),
         "combine" => combine(mesh, p),
         "wagon" => wagon(mesh, p),
         "tank" => tank(mesh, p),
@@ -203,15 +183,9 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "winged_missile" => winged_missile(mesh, p),
         "bomb" => missile(mesh, p, 0.36, Axis::Z),
         "warship" => warship(mesh, p),
-        "liner" => liner(mesh, p),
-        "tanker_ship" => tanker_ship(mesh, p),
         "carrier" => carrier(mesh, p),
         "submarine" => submarine(mesh, p),
-        "sailboat" => sailboat(mesh, p),
         "tall_ship" => tall_ship(mesh, p),
-        "rowboat" => hull(mesh, 1.0, p, BROWN),
-        "tugboat" => tugboat(mesh, p),
-        "riverboat" => riverboat(mesh, p),
         "landing_craft" => landing_craft(mesh, p),
         "hovercraft" => hovercraft(mesh, p),
         "locomotive" => locomotive(mesh, p),
@@ -374,37 +348,6 @@ fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) 
     }
 }
 
-/// The van: a tall rounded body with a short bonnet, side windows and a windscreen.
-fn van(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.3);
-    axle(mesh, 0.8, 0.3);
-    rounded_loft(
-        mesh,
-        &[
-            (0.0, 0.42, 0.16, 0.94),
-            (0.03, 0.44, 0.14, 1.0),
-            (0.8, 0.44, 0.14, 1.0),
-            (0.88, 0.44, 0.14, 0.62),
-            (0.98, 0.44, 0.14, 0.55),
-            (1.0, 0.41, 0.17, 0.5),
-        ],
-        0.35,
-        p,
-    );
-    side_windows(mesh, 3, (0.1, 0.78), (0.6, 0.85));
-    cuboid(mesh, [0.12, 0.6, 0.8], [0.88, 0.88, 0.86], GLASS);
-}
-
-/// The bus: a long rounded body with a row of windows and a windscreen.
-fn bus(mesh: &mut OpenModelMesh, p: Paint) {
-    for z in [0.15, 0.85] {
-        axle(mesh, z, 0.22);
-    }
-    shell(mesh, (0.0, 0.99), (0.1, 1.0), 0.44, 0.02, p);
-    side_windows(mesh, 8, (0.04, 0.96), (0.55, 0.85));
-    cuboid(mesh, [0.12, 0.45, 0.975], [0.88, 0.85, 1.0], GLASS);
-}
-
 /// The pickup: a low body, a rounded cab mid-way and an open bed behind it.
 fn pickup(mesh: &mut OpenModelMesh, p: Paint) {
     axle(mesh, 0.18, 0.3);
@@ -468,16 +411,6 @@ fn truck(mesh: &mut OpenModelMesh, p: Paint, load: Load) {
     }
 }
 
-/// The tractor-trailer: a cab up front and a long box trailer.
-fn rig(mesh: &mut OpenModelMesh, p: Paint) {
-    for z in [0.05, 0.12, 0.78, 0.92] {
-        axle(mesh, z, 0.22);
-    }
-    cab(mesh, 0.84, 0.8, p);
-    cuboid(mesh, [0.1, 0.12, 0.7], [0.9, 0.3, 0.86], TYRE);
-    rbox(mesh, [0.04, 0.26, 0.0], [0.96, 1.0, 0.82], 0.12, WHITE);
-}
-
 /// The monster truck: a rounded pickup body high on four big wheels.
 fn monster_truck(mesh: &mut OpenModelMesh, p: Paint) {
     axle(mesh, 0.2, 0.55);
@@ -517,31 +450,6 @@ fn motorcycle(mesh: &mut OpenModelMesh, p: Paint) {
         DARK,
     );
     cuboid(mesh, [0.0, 0.62, 0.68], [1.0, 0.67, 0.72], TYRE);
-}
-
-/// The farm tractor: big rear wheels, small front ones, a bonnet and a glazed cab.
-fn tractor(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.22, 0.75);
-    axle(mesh, 0.85, 0.4);
-    shell(mesh, (0.3, 1.0), (0.22, 0.6), 0.25, 0.05, p);
-    rbox(mesh, [0.2, 0.3, 0.05], [0.8, 0.95, 0.42], 0.2, GLASS);
-    rbox(mesh, [0.18, 0.93, 0.03], [0.82, 1.0, 0.44], 0.6, p);
-    lathe_y(
-        mesh,
-        (0.5, 0.8),
-        &[(0.6, 0.03, 0.03), (0.9, 0.03, 0.03)],
-        DARK,
-    );
-}
-
-/// The bulldozer: tracks, a body, a cab and a blade at the front.
-fn dozer(mesh: &mut OpenModelMesh, p: Paint) {
-    tracks(mesh, 0.05, 0.82, 0.3);
-    cuboid(mesh, [0.15, 0.2, 0.1], [0.85, 0.6, 0.78], p);
-    cuboid(mesh, [0.25, 0.6, 0.1], [0.75, 0.94, 0.45], GLASS);
-    cuboid(mesh, [0.23, 0.94, 0.08], [0.77, 1.0, 0.47], p);
-    cuboid(mesh, [0.0, 0.0, 0.9], [1.0, 0.5, 1.0], DARK);
-    cuboid(mesh, [0.2, 0.15, 0.78], [0.8, 0.25, 0.9], DARK);
 }
 
 /// The combine harvester: a tall body, a cab and a wide header at the front.
@@ -703,24 +611,6 @@ fn warship(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// The ocean liner: a dark hull, white decks and red funnels.
-fn liner(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.45, p, WHITE);
-    cuboid(mesh, [0.12, 0.45, 0.12], [0.88, 0.72, 0.78], WHITE);
-    cuboid(mesh, [0.18, 0.72, 0.18], [0.82, 0.82, 0.7], WHITE);
-    for z in [0.32, 0.5] {
-        prism(mesh, (0.5, z), 0.08, 0.82, 1.0, 8, RED);
-    }
-}
-
-/// The oil tanker: a long low hull with its bridge and funnel at the stern.
-fn tanker_ship(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.5, p, GREY);
-    cuboid(mesh, [0.2, 0.5, 0.03], [0.8, 0.85, 0.16], WHITE);
-    prism(mesh, (0.5, 0.06), 0.05, 0.85, 1.0, 8, DARK);
-    cuboid(mesh, [0.47, 0.5, 0.2], [0.53, 0.56, 0.92], GREY);
-}
-
 /// The aircraft carrier: a hull under a full-width flight deck and an island to starboard.
 fn carrier(mesh: &mut OpenModelMesh, p: Paint) {
     hull(mesh, 0.45, p, p);
@@ -744,13 +634,6 @@ fn submarine(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.2, 0.28, 0.0], [0.8, 0.32, 0.06], p);
 }
 
-/// The sailboat: a small hull, a mast and a white sail.
-fn sailboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.18, p, BROWN);
-    prism(mesh, (0.5, 0.58), 0.015, 0.18, 1.0, 6, DARK);
-    cuboid(mesh, [0.49, 0.24, 0.2], [0.51, 0.95, 0.56], WHITE);
-}
-
 /// The square-rigger: a wooden hull, three masts and their sails.
 fn tall_ship(mesh: &mut OpenModelMesh, p: Paint) {
     hull(mesh, 0.28, p, BROWN);
@@ -766,25 +649,6 @@ fn tall_ship(mesh: &mut OpenModelMesh, p: Paint) {
             );
         }
     }
-}
-
-/// The tugboat: a deep hull, a tall wheelhouse and a funnel.
-fn tugboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.4, p, BROWN);
-    cuboid(mesh, [0.25, 0.4, 0.35], [0.75, 0.72, 0.7], WHITE);
-    cuboid(mesh, [0.28, 0.72, 0.5], [0.72, 0.85, 0.68], GLASS);
-    prism(mesh, (0.5, 0.42), 0.07, 0.72, 1.0, 8, RED);
-}
-
-/// The paddle steamer: a shallow hull, two decks, twin stacks and a stern wheel.
-fn riverboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.2, p, WHITE);
-    cuboid(mesh, [0.1, 0.2, 0.1], [0.9, 0.45, 0.8], WHITE);
-    cuboid(mesh, [0.18, 0.45, 0.25], [0.82, 0.62, 0.72], WHITE);
-    for x in [0.38, 0.62] {
-        prism(mesh, (x, 0.7), 0.04, 0.45, 1.0, 6, DARK);
-    }
-    cuboid(mesh, [0.2, 0.05, 0.0], [0.8, 0.5, 0.08], RED);
 }
 
 /// The landing craft: a box hull with high walls and a bow ramp.
@@ -1351,7 +1215,10 @@ mod tests {
     /// Every kind in one colour and one kind in every colour.
     fn names() -> Vec<String> {
         let kinds = VEHICLE_KINDS.iter().map(|k| format!("vehicle:{k}:grey"));
-        let colours = VEHICLE_COLOURS.iter().map(|c| format!("vehicle:sedan:{c}"));
+        let kind = VEHICLE_KINDS.first().expect("at least one vehicle kind");
+        let colours = VEHICLE_COLOURS
+            .iter()
+            .map(|c| format!("vehicle:{kind}:{c}"));
         kinds.chain(colours).collect()
     }
 
@@ -1396,11 +1263,13 @@ mod tests {
     #[test]
     fn a_bad_name_has_no_mesh() {
         for name in [
-            "vehicle:sedan",
-            "vehicle:sedan:pink",
+            "vehicle:sports",
+            "vehicle:sports:pink",
             "vehicle:hovertank:grey",
-            "vehicle:sedan:grey:x",
-            "car:sedan:grey",
+            "vehicle:sports:grey:x",
+            // A kind the stunt-gen vehicle recipe replaced is retired.
+            "vehicle:sedan:grey",
+            "car:sports:grey",
         ] {
             assert!(vehicle_mesh(name).is_none(), "{name}");
         }

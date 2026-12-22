@@ -132,10 +132,10 @@ def _forgotten_compiler_version() -> Iterator[None]:
 
 
 def test_formats_catalog_file_presence() -> None:
-    """Verify that all 20 documentation catalog files exist and are non-empty."""
+    """Verify that all 21 documentation catalog files exist and are non-empty."""
     result = verify_file_presence(REPO_ROOT)
     assert result.passed, f"File presence check failed: {result.errors}"
-    assert len(result.details) == 20
+    assert len(result.details) == 21
 
 
 def test_formats_catalog_schema_conformance() -> None:
@@ -165,7 +165,7 @@ def test_formats_catalog_provenance_attribution() -> None:
 
 
 def test_formats_catalog_asset_isolation() -> None:
-    """Verify that research/formats/ has no binary files, only UTF-8 Markdown or Kaitai YAML [I7]."""
+    """Verify that research/formats/ holds only UTF-8 text of an allowed suffix [I7]."""
     result = verify_asset_isolation(REPO_ROOT)
     assert result.passed, f"Asset-isolation check failed: {result.errors}"
 

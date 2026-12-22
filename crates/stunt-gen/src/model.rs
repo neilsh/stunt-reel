@@ -8,6 +8,7 @@
 
 use core::ops::Range;
 
+use stunt_core::contracts::{EmissiveMaterial, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh};
 
 use crate::recipe::Budget;
@@ -56,7 +57,15 @@ pub enum Look {
     /// Night-lit faces in palette index [`NIGHT_FACE_ENTRIES`]`[0]` (`213`), with facet normals and
     /// un-recoloured corners.
     NightLit,
+    /// As [`Self::Flat`], and the modern look adds the material's light to the faces.
+    Emissive(EmissiveMaterial),
+    /// As [`Self::Flat`], and the modern look draws these windows on the upright faces.
+    Windows(WindowMode),
 }
+
+/// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
+/// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window.
+pub const UPRIGHT_COS: f32 = 0.1;
 
 /// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
 /// (`mode13h.wgsl`), above which a face in a water-ramp blue draws as water.
@@ -852,7 +861,9 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
             Look::NightLit => (NIGHT_FACE_ENTRIES[0], [flat; 3]),
-            Look::Flat | Look::FlatShaded(_) => (0, [flat; 3]),
+            Look::Flat | Look::FlatShaded(_) | Look::Emissive(_) | Look::Windows(_) => {
+                (0, [flat; 3])
+            }
             Look::Smooth => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
@@ -877,9 +888,22 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         };
         let colours = match look {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
-            Look::Flat | Look::Smooth | Look::NightLit => [rgb; 3],
+            Look::Flat | Look::Smooth | Look::NightLit | Look::Emissive(_) | Look::Windows(_) => {
+                [rgb; 3]
+            }
         };
         emit_face(mesh, corners, paint, colours, normals);
+        let material = match look {
+            Look::Emissive(material) => Some(material),
+            Look::Windows(window) if flat[1].abs() <= UPRIGHT_COS => Some(EmissiveMaterial {
+                window,
+                ..EmissiveMaterial::default()
+            }),
+            _ => None,
+        };
+        if let Some(material) = material {
+            mesh.set_material(mesh.triangles.len().saturating_sub(1), material);
+        }
     }
 }
 
@@ -963,6 +987,27 @@ fn face_normals<'a>(
 mod tests {
     use super::*;
     use crate::solid::{BallTier, Face, ball, cross, facing, unit};
+
+    #[test]
+    fn a_window_look_marks_the_upright_faces_only() {
+        let mut m = Model::new();
+        m.add(
+            Solid::cuboid(2.0, 3.0, 2.0),
+            [10, 20, 30],
+            Look::Windows(WindowMode::Glass),
+        );
+        let mesh = m.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        let marked: Vec<bool> = (0..mesh.triangles.len())
+            .map(|i| mesh.material_slot(i) != 0)
+            .collect();
+        let upright: Vec<bool> = mesh
+            .triangles
+            .iter()
+            .map(|(c, _)| unit(facet(*c))[1].abs() <= UPRIGHT_COS)
+            .collect();
+        assert_eq!(marked, upright);
+        assert_eq!(marked.iter().filter(|m| **m).count(), 8, "the four walls");
+    }
 
     fn tri() -> Solid {
         Solid {

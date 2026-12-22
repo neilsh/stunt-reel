@@ -28,8 +28,10 @@ pub enum Paint {
     Tan,
     /// Dull khaki.
     Khaki,
-    /// Muted yellow-ochre, standing for every yellow.
+    /// Muted yellow-ochre.
     Ochre,
+    /// Yellow for the 0x414F school bus.
+    Yellow,
     /// Dark brown.
     Brown,
     /// Warm wood brown.
@@ -56,7 +58,7 @@ pub enum Paint {
 
 impl Paint {
     /// Every paint, in enum order.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::White,
         Self::Grey,
         Self::Silver,
@@ -68,6 +70,7 @@ impl Paint {
         Self::Tan,
         Self::Khaki,
         Self::Ochre,
+        Self::Yellow,
         Self::Brown,
         Self::Wood,
         Self::Olive,
@@ -92,11 +95,13 @@ impl Paint {
             Self::Red => swatch::RED,
             Self::DarkRed => swatch::DARK_RED,
             Self::Maroon => swatch::DARK_RED.darker(0.4),
-            Self::Pink => swatch::RED.lighter(0.5),
+            // Keep the pink-red accent saturated enough to stay visibly pink after palette snapping.
+            Self::Pink => Colour::hex(0xf0_8a_b0),
             Self::Tan => swatch::DIRT,
             Self::Khaki => swatch::SAND.darker(0.4),
             Self::Ochre => swatch::OCHRE,
-            Self::Brown => swatch::ROOF_BROWN,
+            Self::Yellow => swatch::YELLOW,
+            Self::Brown => swatch::WOOD.darker(0.2),
             Self::Wood => swatch::WOOD,
             Self::Olive => swatch::OLIVE_DRAB,
             Self::Sage => swatch::FOLIAGE_OLIVE.lighter(0.08),
@@ -126,6 +131,7 @@ impl Paint {
             Self::Tan => "tan",
             Self::Khaki => "khaki",
             Self::Ochre => "ochre",
+            Self::Yellow => "yellow",
             Self::Brown => "brown",
             Self::Wood => "wood",
             Self::Olive => "olive",
@@ -174,7 +180,7 @@ mod tests {
             );
             assert!(names.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(names.len(), 22);
+        assert_eq!(names.len(), 23);
     }
 
     #[test]
@@ -191,6 +197,7 @@ mod tests {
             Paint::Tan,
             Paint::Khaki,
             Paint::Ochre,
+            Paint::Yellow,
             Paint::Brown,
             Paint::Wood,
             Paint::Olive,
@@ -203,12 +210,12 @@ mod tests {
             Paint::Desert,
             Paint::Mauve,
         ];
-        assert_eq!(Paint::ALL.len(), 22);
-        assert_eq!(variants.len(), 22);
+        assert_eq!(Paint::ALL.len(), 23);
+        assert_eq!(variants.len(), 23);
         for paint in variants {
             assert!(Paint::ALL.contains(&paint), "{paint:?}");
         }
         let colours: HashSet<Colour> = Paint::ALL.iter().map(|paint| paint.colour()).collect();
-        assert_eq!(colours.len(), 22, "every paint colour is distinct");
+        assert_eq!(colours.len(), 23, "every paint colour is distinct");
     }
 }
