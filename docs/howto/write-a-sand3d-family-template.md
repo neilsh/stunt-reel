@@ -18,7 +18,7 @@ This guide takes you from a family's ids to a merged pull request; [Bake the san
 ```bash
 mise run sand3d-rows -- --family F --list        # the family's ids, comma-separated
 mise run prop-sheet -- --ids <ids> --out build/scratch/F-today.png
-mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
+mise run open-compare -- --ids <ids> --out build/scratch/F-frames
 ```
 
 `--list` reads the family's generator names from `FAMILIES` in [`sand3d_rows.py`](../../python/scripts/sand3d_rows.py); add your family's names there first.
@@ -122,7 +122,7 @@ A row that fails twice on the same thing goes to an Opus session.
 
 What a model must look like is the [open-models brief](../open-models/README.md#likeness); the `sheet-grader` rubric counts more detail than the game as `ok`, not a miss.
 A blind grader (the final round is Opus, #2739) grades every row `ok`, `wrong-look`, `wrong-kind`, `too-close`, `same-lettering` or `unsure` from blind sheets of a few rows each ([Blind-grade an open-model PR](blind-grade-open-models.md)), so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays (a `too-close` row only with Neil's recorded answer; `same-lettering` takes a written reason). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); `too-close` and `same-lettering`: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
-The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the `mise run open-model-budget -- --wasm` table (placed island triangles and the zip's bytes, [budget](../open-models/budget.md)), the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
+The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the `mise run open-model-budget -- --wasm` table (placed island triangles and the zip's bytes, [budget](../open-models/budget.md)), the grade table, `bake-sand3d -- --verify --ids <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
 
@@ -131,7 +131,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - A slanted part can poke below z = 0 at a corner; the ground gate catches it.
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
-- `prop-sheet --packs` draws in that order, but `--packs-dir` only changes the labels, and a sand3d row draws the GLB `data/open/packs/sand3d.toml` names: bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
+- `prop-sheet --packs` draws in that order, but `--packs-dir` only changes the labels, and a sand3d row draws the GLB `data/open/packs/sand3d.toml` names: bake a row (`bake-sand3d -- --ids`) before you judge it on the sheet.
 - Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
 - A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building the `stunt-gen` `tree` recipe, which now draws the trees, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.

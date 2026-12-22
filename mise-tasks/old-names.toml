@@ -1,0 +1,89 @@
+# Old names of tasks that became subcommands; each runs the new one.
+
+[label-sync]
+description = "[work] Old name of `labels -- sync`"
+hide = true
+run = "uv run python python/scripts/label_tool.py sync"
+
+[label-audit]
+description = "[work] Old name of `labels -- audit`"
+hide = true
+run = "uv run python python/scripts/label_tool.py audit"
+
+[capture-swap]
+description = "[capture] Old name of `capture:pin -- swap`"
+hide = true
+run = "uv run python python/scripts/capture_pin.py swap"
+
+[capture-digest]
+description = "[capture] Old name of `capture:pin -- digest`"
+hide = true
+run = "uv run python python/scripts/capture_pin.py digest"
+
+[make-all]
+description = "[capture] Old name of `film:archive -- make`"
+hide = true
+depends = ["ensure"]
+run = "uv run python python/scripts/film_archive.py make"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[icount-suite]
+depends = ["ensure"]
+description = "[perf] Old name of `icount -- --suite`"
+hide = true
+run = "uv run python python/scripts/icount.py --suite"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[gvpoly-stream]
+description = "[re] Old name of `exe:scene -- polygons`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py polygons"
+
+[scene-ground]
+description = "[re] Old name of `exe:scene -- ground`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py ground"
+
+[island-shapes]
+description = "[re] Old name of `shape:tables -- island`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py island"
+
+[films-create]
+description = "[re] Old name of `shape:tables -- created`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py created"
+
+[far-shapes]
+description = "[re] Old name of `shape:tables -- far`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py far"
+
+[scene-patches]
+description = "[re] Old name of `exe:scene -- patches`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py patches"
+
+[scene-walk]
+description = "[re] Old name of `exe:scene -- walk`"
+hide = true
+depends = ["ensure"]
+run = "uv run python python/scripts/exe_scene.py walk"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[superset-all]
+description = "[capture] Old name of `film:archive -- superset`"
+hide = true
+depends = ["ensure"]
+run = "uv run python python/scripts/film_archive.py superset"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[pad-all]
+description = "[capture] Old name of `film:archive -- pad`"
+hide = true
+run = "uv run python python/scripts/film_archive.py pad"
+
+[stub-sound-samples]
+description = "[capture] Old name of `film:archive -- stub-sounds`"
+hide = true
+run = "uv run python python/scripts/film_archive.py stub-sounds"

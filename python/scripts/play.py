@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 
-from stunt_reel import capture_run, dataroot, parity_layout, references
+from stunt_reel import capture_run, cli_args, dataroot, parity_layout, references
 from stunt_reel.dataroot import data_path_arg
 from stunt_reel.tac import automation, luagen, playone
 
@@ -24,12 +24,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--film",
-        type=data_path_arg,
+        type=cli_args.film_path_arg,
         default=dataroot.DEFAULT_FILM,
-        help="film to play",
+        help="film to play: its .FLM file, or a reference film's name",
     )
-    parser.add_argument(
-        "--game-root",
+    cli_args.add_renamed(
+        parser,
+        "--game",
+        old="--game-root",
+        dest="game_root",
         type=data_path_arg,
         default=None,
         help="game tree whose PLAYONE.EXE to run, such as <data root>/builds/patch3",

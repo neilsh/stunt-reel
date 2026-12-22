@@ -2,7 +2,7 @@
 
 ## Shared tool cache
 
-`mise.toml` points `UV_CACHE_DIR` at the primary checkout's `.cache/uv`, and the cargo tasks' `CARGO_HOME` at its `.cache/cargo`, both by absolute path, so every worktree reuses one set of downloaded crates and uv artifacts with no link.
+`mise.toml` points `UV_CACHE_DIR` at the primary checkout's `.cache/uv`, and each cargo task points `CARGO_HOME` at its `.cache/cargo`, both by absolute path, so every worktree reuses one set of downloaded crates and uv artifacts with no link.
 Build outputs (`target/`) and the Python tool caches stay per worktree, because they are revision-specific or not relocatable.
 
 On a ReFS volume, the hidden `ensure` task, which every task that builds Rust runs first, seeds an empty `target/` by cloning another checkout's build output under a lock (`mise run init` and `mise run seed` do it on demand): the clone shares disk blocks with its donor, every dependency arrives fresh, and a workspace crate's unit is kept only where every file it was built from is byte-identical to the donor's and Cargo records none of them by the donor's absolute path; a unit whose Cargo record names the donor's path rebuilds, which on 2026-11-14 covered the clippy units (they record `clippy.toml` and `Cargo.toml`) and the test units that embed files under `tests/fixtures/`.
