@@ -41,8 +41,6 @@ pub struct Params {
 
 // Per-prop likeness colours, by eye; no role names them.
 
-/// The tank's bright blue shell, never on a level face.
-const TANK: Colour = Colour::hex(0x1e_9c_f0);
 /// The tank's conical roof, a slate that does not draw as water.
 const TANK_ROOF: Colour = Colour::hex(0x6e_72_78);
 /// The legs, braces and flag pole of both kinds.
@@ -167,7 +165,12 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
             STEEL,
         );
     }
-    add(m, budget, drum_shell(b, 0.40, 0.39, [0.64, 0.90]), TANK);
+    add(
+        m,
+        budget,
+        drum_shell(b, 0.40, 0.39, [0.64, 0.90]),
+        swatch::BLUE,
+    );
     add(m, budget, cone(b, 0.43, 0.42, [0.90, 1.0]), TANK_ROOF);
     add(
         m,
@@ -424,7 +427,7 @@ mod tests {
     fn the_ladder_leans_on_the_tank() {
         let size = [2.0, 6.0, 2.0];
         let ladder = corners(Kind::WaterTank, size, TANK_ROOF);
-        let tank = corners(Kind::WaterTank, size, TANK);
+        let tank = corners(Kind::WaterTank, size, swatch::BLUE);
         let reach = |points: &[[f32; 3]]| points.iter().map(|p| p[2]).fold(0.0, f32::max);
         let head = ladder.iter().filter(|p| (3.0..5.0).contains(&p[1]));
         let head: Vec<[f32; 3]> = head.copied().collect();
@@ -435,7 +438,7 @@ mod tests {
 
     #[test]
     fn the_tank_stands_on_its_legs() {
-        let tank = corners(Kind::WaterTank, [2.0, 6.0, 2.0], TANK);
+        let tank = corners(Kind::WaterTank, [2.0, 6.0, 2.0], swatch::BLUE);
         assert!(!tank.is_empty());
         assert!(
             tank.iter().all(|p| p[1] > 3.5),
