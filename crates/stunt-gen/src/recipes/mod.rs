@@ -4,6 +4,7 @@ pub mod bin;
 pub mod bridge;
 mod bridge_arched;
 pub mod building;
+pub mod canal;
 pub mod channel;
 pub mod fence;
 pub mod flat_tile;
