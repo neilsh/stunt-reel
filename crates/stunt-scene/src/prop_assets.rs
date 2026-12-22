@@ -2250,9 +2250,6 @@ mod tests {
         }
     }
 
-    /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
-    /// Kenney building holds more distinct corner colours than palette entries it snaps to, and
-    /// colours no palette entry has; its corner normals are unit length.
     #[test]
     fn a_gouraud_ramp_stops_where_the_palette_stops_being_a_shade() {
         let mut snap = [(0, 0, 0); 256];
@@ -2269,6 +2266,9 @@ mod tests {
         assert_eq!(gouraud_ramp(100, &snap), [10, 14]);
     }
 
+    /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
+    /// Kenney building holds more distinct corner colours than palette entries it snaps to, and
+    /// colours no palette entry has; its corner normals are unit length.
     #[test]
     fn corner_colours_keep_the_texture_unsnapped_and_normals_are_unit() {
         let root = crate::test_support::workspace_root();

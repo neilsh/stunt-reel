@@ -77,11 +77,12 @@ fn fin(points: &[[f32; 2]], up: bool, level: f32, thick: f32) -> Option<Solid> {
     .ok()
 }
 
-/// The free-fall bomb: a swelling body, four tail fins in a cross, a dark tail ring and a
-/// painted nose tip, banded at the shoulder.
+/// The free-fall bomb: a swelling body, four tail fins in a cross, a dark tail ring, a shoulder
+/// band and a nose tip in the trim colour.
 ///
-/// `banded` paints the nose like the body and the band in trim, `red_fins` paints the fins and
-/// tail ring in trim, and `upright` stands a slimmer body on its fins, nose up.
+/// `banded` (trim band) and `red_fins` (trim fins and tail ring) instead take a blunt nose in the
+/// body colour with a trim ring, a fuze spike with its arming vane, and two lugs.
+/// `upright` stands a slimmer body on its fins, nose up.
 pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     if has(p, Feature::Upright) {
         upright_bomb(p, b, budget, m);
@@ -330,8 +331,8 @@ fn radial_fin(
     .ok()
 }
 
-/// The cruise missile: a slim fuselage with a painted nose cone, swept wings, canards, three
-/// tail fins, an air intake under the belly and a glowing exhaust.
+/// The cruise missile: a slim fuselage with a rounded nose in the trim colour, straight wings,
+/// three tail fins, an air intake under the belly and a glowing exhaust.
 pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let sides = ROUND_SIDES;
@@ -575,7 +576,9 @@ fn add_piece(m: &mut Model, budget: &mut Budget, solid: Solid, ink: Colour, roun
 }
 
 /// The missile in flight: a thin casing with a pointed nose and two sets of fins, `pitched`
-/// nose-up, with a `flame` glowing at its tail.
+/// nose-up.
+///
+/// `flame` glows at its tail and takes a glass dome, foreplanes and clipped tail fins.
 pub(super) fn missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let centre = b.point_at([0.5, 0.5, 0.5]);
     let [w, h, l] = b.size();
@@ -625,8 +628,8 @@ const FLAME_AMBER: u8 = 217;
 /// The lamp palette entry at the flame's tip.
 const FLAME_RED: u8 = 218;
 
-/// The missile on its launcher: a dark tripod, a rail slab in trim with its struts, and the
-/// missile resting nose-up above it.
+/// The missile on its launcher: dark legs, a rail slab in trim, and the missile resting nose-up
+/// above it.
 pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (_, trim) = colours(p);
     let dark = swatch::BLACK.lighter(0.18);
@@ -644,7 +647,7 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
         add_piece(m, budget, pitched(solid, centre, tilt), ink, round);
     }
 
-    // 2. The launcher bed, the pedestal under it and three splayed legs.
+    // 2. The launcher bed, the pedestal under it and four splayed legs.
     if let Some(bed) = share_box(b, [0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
         add_box(m, budget, bed, trim);
     }
@@ -683,10 +686,12 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
     add(m, budget, arm, dark);
 }
 
-/// The missile standing on end: an upright casing with four base fins and a flared nozzle.
+/// The missile standing on end: an upright casing with a blunt cap, grid fins, a cable raceway
+/// and a flared nozzle.
 ///
-/// `pit` stands it over a black octagonal pit; `tube` leaves it an open launch tube; `skirt`
-/// makes it short and fat, with a flared fin skirt under a trim cone.
+/// `pit` stands it over a black octagonal pit; `tube` leaves it an open launch tube without the
+/// cap and grid fins; `skirt` makes it short and fat, with four fins and a flared skirt under a
+/// trim cone.
 pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);

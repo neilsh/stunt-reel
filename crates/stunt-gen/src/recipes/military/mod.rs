@@ -52,9 +52,9 @@ pub enum Kind {
     CatapultBase,
     /// A medieval catapult's throwing arm with a basket at the nose and a counterweight at the tail.
     CatapultArm,
-    /// A free-fall bomb with tail fins, a tail ring and a nose tip in the trim colour.
+    /// A free-fall bomb with tail fins and a tail ring.
     Bomb,
-    /// A winged missile with a nose cone in the trim colour.
+    /// A winged missile with a rounded nose in the trim colour.
     CruiseMissile,
     /// A tilted dish on a pedestal.
     RadarDish,
@@ -996,6 +996,16 @@ mod tests {
             assert!(!tip.is_empty());
             assert!(tip.iter().all(|p| p[0].abs() < 0.05 && p[2].abs() < 0.05));
         }
+    }
+
+    #[test]
+    fn the_mine_is_flat() {
+        let size = [0.36, 0.09, 0.36];
+        let mesh = mesh_of(&row(Kind::Mine, &[]), size, 370, FitMode::Stretch);
+        let (lo, hi) = extents(&mesh);
+        assert!((hi[1] - lo[1] - size[1]).abs() <= 1e-3);
+        assert!((hi[0] - lo[0] - size[0]).abs() <= 1e-3);
+        assert!(mesh.smooth.is_empty(), "the mine is faceted");
     }
 
     #[test]

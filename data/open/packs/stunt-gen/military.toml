@@ -1,4 +1,5 @@
-# Ground vehicles and guns in the military catalog (#2524), described by kind, paint and features.
+# Ground vehicles, guns, ordnance and installations in the military catalog (#2524), described by
+# kind, paint and features.
 
 # White missile lying on two display stands, pale green nose and fins.
 [[recipe]]
@@ -30,7 +31,7 @@ id = 0x3E07
 recipe = "military"
 params = { kind = "bomb", paint = "grey", trim = "red" }
 
-# Grey bomb with a red nose and red fins.
+# Grey blunt-nosed bomb with a red ring and red fins.
 [[recipe]]
 id = 0x3E08
 recipe = "military"
@@ -138,13 +139,13 @@ id = 0x3E2A
 recipe = "military"
 params = { kind = "tank_hull", paint = "brown", trim = "olive" }
 
-# Olive swept-wing cruise missile with a grey nose.
+# Olive straight-winged cruise missile with a grey nose.
 [[recipe]]
 id = 0x3E2C
 recipe = "military"
 params = { kind = "cruise_missile", paint = "olive", trim = "grey" }
 
-# Olive swept-wing cruise missile with a red nose.
+# Olive straight-winged cruise missile with a red nose.
 [[recipe]]
 id = 0x3E2D
 recipe = "military"
