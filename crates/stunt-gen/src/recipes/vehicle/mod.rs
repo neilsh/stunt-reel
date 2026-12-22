@@ -132,8 +132,10 @@ pub enum Feature {
     Lowboy,
     /// Paired pointed rear fins on a custom coupe.
     RearFins,
-    /// A white panel bearing a black H.
+    /// A white side panel bearing a red cross.
     Mark,
+    /// A Crown Victoria's boxy three-box sedan profile.
+    Cruiser,
 }
 
 /// What a vehicle row says.
@@ -387,6 +389,7 @@ impl Recipe for Vehicle {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let allowed: &[Feature] = match p.kind {
             Kind::Sedan => &[
+                Feature::Cruiser,
                 Feature::LightBar,
                 Feature::Stripes,
                 Feature::TaxiSign,
@@ -646,8 +649,20 @@ mod tests {
                 r#"{ kind = "truck", paint = "olive", features = ["lowboy"] }"#,
             ),
             recipe_case(
+                "ambulance-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["box", "mark"] }"#,
+            ),
+            recipe_case(
+                "postal-van",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes", "postal_emblem"] }"#,
+            ),
+            recipe_case(
+                "finned-coupe",
+                r#"{ kind = "sports", paint = "dark_red", trim = "pink", features = ["rear_fins"] }"#,
+            ),
+            recipe_case(
                 "combine",
-                r#"{ kind = "combine", paint = "green", trim = "tan" }"#,
+                r#"{ kind = "combine", paint = "olive", trim = "grey" }"#,
             ),
             recipe_case("maroon-semi", r#"{ kind = "semi", paint = "maroon" }"#),
             recipe_case(
@@ -794,6 +809,73 @@ mod tests {
                 params.kind
             );
         }
+    }
+
+    /// The ambulance panel's red ink is a cross: both arms reach the middle, the top is a single
+    /// narrow column and the bar spans wider than the upright.
+    #[test]
+    fn the_ambulance_mark_is_a_red_cross() {
+        let params = row_params(
+            Kind::Truck,
+            Paint::Olive,
+            None,
+            vec![Feature::Box, Feature::Mark],
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
+        let ink: Vec<[f32; 3]> = mesh
+            .corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .flat_map(|(colours, (corners, _))| {
+                colours
+                    .iter()
+                    .zip(corners)
+                    .filter(|(c, _)| **c == swatch::RED.0)
+                    .map(|(_, p)| *p)
+            })
+            .filter(|p| p[1] > 0.5)
+            .collect();
+        let east = ink.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
+        let side: Vec<[f32; 3]> = ink
+            .into_iter()
+            .filter(|p| (p[0] - east).abs() < 1e-3)
+            .collect();
+        assert!(
+            side.len() >= 8,
+            "red corners on the east panel: {}",
+            side.len()
+        );
+        let range = |pts: &[&[f32; 3]], axis: usize| {
+            let lo = pts.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+            let hi = pts
+                .iter()
+                .map(|p| p[axis])
+                .fold(f32::NEG_INFINITY, f32::max);
+            (lo, hi)
+        };
+        let all: Vec<&[f32; 3]> = side.iter().collect();
+        let (y_lo, y_hi) = range(&all, 1);
+        let (z_lo, z_hi) = range(&all, 2);
+        let (y_mid, z_mid) = (f32::midpoint(y_lo, y_hi), f32::midpoint(z_lo, z_hi));
+        let top: Vec<&[f32; 3]> = side
+            .iter()
+            .filter(|p| p[1] > y_hi - 0.1 * (y_hi - y_lo))
+            .collect();
+        let (top_lo, top_hi) = range(&top, 2);
+        let bar: Vec<&[f32; 3]> = side
+            .iter()
+            .filter(|p| (p[1] - y_mid).abs() < 0.2 * (y_hi - y_lo))
+            .collect();
+        let (bar_lo, bar_hi) = range(&bar, 2);
+        assert!(
+            (top_lo - z_mid).abs() < 0.25 * (z_hi - z_lo)
+                && (top_hi - z_mid).abs() < 0.25 * (z_hi - z_lo),
+            "the top of the cross is one narrow upright: {top_lo}..{top_hi} of {z_lo}..{z_hi}"
+        );
+        assert!(
+            bar_hi - bar_lo > 0.9 * (z_hi - z_lo),
+            "the crossbar spans the cross: {bar_lo}..{bar_hi} of {z_lo}..{z_hi}"
+        );
     }
 
     #[test]

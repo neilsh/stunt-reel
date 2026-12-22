@@ -1,16 +1,31 @@
 //! Utility, tow, semi, and monster-truck kinds of the vehicle recipe.
 
 use super::{Cx, Feature, box_piece, lamps_at, rod_piece, tapered_piece};
+use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body, cab};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::axle;
-use crate::parts::{
-    bands,
-    symbol::{Symbol, symbols},
-};
 use crate::prelude::*;
 use crate::solid::Solid;
 use crate::space::BoxFace;
+
+/// A red cross on a white ambulance panel: two equal arms about 0.8 of the panel's height.
+fn red_cross(panel: &Box3) -> Vec<Patch> {
+    let (across, up) = (panel.length().max(1e-6), panel.height().max(1e-6));
+    let (arm, thick) = (0.8 * up, 0.27 * up);
+    let (half_s, half_t) = (arm / across / 2.0, arm / up / 2.0);
+    let (bar_s, bar_t) = (thick / across / 2.0, thick / up / 2.0);
+    vec![
+        Patch::new(
+            [0.5 - bar_s, 0.5 - half_t, 0.5 + bar_s, 0.5 + half_t],
+            swatch::RED,
+        ),
+        Patch::new(
+            [0.5 - half_s, 0.5 - bar_t, 0.5 + half_s, 0.5 + bar_t],
+            swatch::RED,
+        ),
+    ]
+}
 
 /// The tow truck's pieces in budget order: chassis first, lamps last.
 ///
@@ -114,7 +129,10 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     ];
     let axles = if cx.has(Feature::Lowboy) {
         vec![0.18, 0.28, 0.67, 0.82]
-    } else if cx.has(Feature::Flatbed) || cx.has(Feature::Mixer) {
+    } else if cx.has(Feature::Flatbed) {
+        // A rigid deck on a rear tandem, like the game's 0x3E36.
+        vec![0.11, 0.24, 0.78]
+    } else if cx.has(Feature::Mixer) {
         vec![0.18, 0.32, 0.78]
     } else {
         vec![0.18, 0.78]
@@ -176,19 +194,20 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             }
         }
     } else if cx.has(Feature::Flatbed) {
+        // One thick, dark, straight deck runs from the cab to the tail on the full chassis.
         pieces.push(box_piece(
             cx,
             [0.04, 0.96],
-            [0.23, 0.35],
-            [0.04, 0.68],
-            cx.paint.darker(0.12),
+            [0.23, 0.36],
+            [0.02, 0.69],
+            cx.paint.darker(0.35),
         ));
         pieces.push(box_piece(
             cx,
             [0.04, 0.96],
-            [0.35, 0.39],
-            [0.04, 0.68],
-            cx.paint,
+            [0.36, 0.40],
+            [0.02, 0.69],
+            cx.paint.darker(0.2),
         ));
     } else if cx.has(Feature::Crates) {
         pieces.push(box_piece(
@@ -460,14 +479,7 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             let panel_box = cx.at([0.06, 0.94], [0.34, 0.73], [0.20, 0.53]);
             for face in [BoxFace::E, BoxFace::W] {
                 let frame = panel_box.face_frame(face);
-                let mark = symbols(
-                    Symbol::H,
-                    1,
-                    swatch::BLACK,
-                    [0.15, 0.15, 0.85, 0.85],
-                    [cx.b.length() * 0.57, cx.b.height() * 0.50],
-                );
-                pieces.push(bands::paint(&frame, swatch::WHITE, &mark));
+                pieces.push(bands::paint(&frame, swatch::WHITE, &red_cross(&panel_box)));
             }
         }
     }

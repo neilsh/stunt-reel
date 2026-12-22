@@ -2,7 +2,7 @@
 //! cars, trucks, trains, ships, tanks, missiles and the like, each built from boxes, lathed
 //! bodies and lofted hulls in a unit box, nose toward `+z`, `y` up.
 //!
-//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sedan:red`; the open-model fit
+//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sports:red`; the open-model fit
 //! stretches it to the shape's measured box.
 
 use super::open_model::{OpenModelMesh, SmoothTriangle};
@@ -360,7 +360,7 @@ fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) 
     }
 }
 
-/// The van: a tall rounded body with a short bonnet, side windows and a windscreen.
+/// The pickup: a low body, a rounded cab mid-way and an open bed behind it.
 fn pickup(mesh: &mut OpenModelMesh, p: Paint) {
     axle(mesh, 0.18, 0.3);
     axle(mesh, 0.82, 0.3);
@@ -423,7 +423,7 @@ fn truck(mesh: &mut OpenModelMesh, p: Paint, load: Load) {
     }
 }
 
-/// The tractor-trailer: a cab up front and a long box trailer.
+/// The monster truck: a rounded pickup body high on four big wheels.
 fn monster_truck(mesh: &mut OpenModelMesh, p: Paint) {
     axle(mesh, 0.2, 0.55);
     axle(mesh, 0.8, 0.55);
@@ -464,7 +464,7 @@ fn motorcycle(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.0, 0.62, 0.68], [1.0, 0.67, 0.72], TYRE);
 }
 
-/// The farm tractor: big rear wheels, small front ones, a bonnet and a glazed cab.
+/// The combine harvester: a tall body, a cab and a wide header at the front.
 fn combine(mesh: &mut OpenModelMesh, p: Paint) {
     axle(mesh, 0.2, 0.4);
     axle(mesh, 0.62, 0.5);

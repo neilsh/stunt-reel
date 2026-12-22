@@ -23,18 +23,28 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     } else if cx.has(Feature::Stripes) {
         // The race sedan has a longer, flatter roof between steep windscreens.
         (0.13, 0.24, 0.80, 0.91)
+    } else if cx.has(Feature::Cruiser) {
+        // A Crown Victoria's upright pillars and near-flat roof, set slightly toward the tail.
+        (0.22, 0.27, 0.69, 0.76)
     } else {
         (0.28, 0.38, 0.62, 0.74)
     };
     let race_profile = cx.has(Feature::Stripes);
-    let glass_peak = 0.84;
-    let glass_roof = if race_profile { 0.76 } else { 0.72 };
+    let cruiser = cx.has(Feature::Cruiser);
+    let glass_peak = if cruiser { 0.86 } else { 0.84 };
+    let glass_roof = if race_profile {
+        0.76
+    } else if cruiser {
+        0.84
+    } else {
+        0.72
+    };
     let glass_colour = if stretched && cx.paint == Paint::Black.colour() {
         swatch::NAVY_GREY
     } else {
         swatch::GLASS
     };
-    let roof_panel = [0.82, 0.86];
+    let roof_panel = if cruiser { [0.84, 0.88] } else { [0.82, 0.86] };
     let lower_body = if race_profile {
         vec![
             Section {
@@ -81,6 +91,46 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
                 bottom: 0.98,
                 shoulder: 0.98,
                 top: 0.90,
+            },
+        ]
+    } else if cruiser {
+        // A tall, flat-topped three-box body: level hood and trunk with square ends.
+        vec![
+            Section {
+                at: 0.015,
+                y0: 0.14,
+                belt: 0.44,
+                y1: 0.54,
+                bottom: 0.94,
+                shoulder: 0.97,
+                top: 0.95,
+            },
+            Section {
+                at: 0.06,
+                y0: 0.12,
+                belt: 0.44,
+                y1: 0.56,
+                bottom: 0.98,
+                shoulder: 0.98,
+                top: 0.97,
+            },
+            Section {
+                at: 0.90,
+                y0: 0.12,
+                belt: 0.44,
+                y1: 0.54,
+                bottom: 0.98,
+                shoulder: 0.98,
+                top: 0.97,
+            },
+            Section {
+                at: 0.985,
+                y0: 0.15,
+                belt: 0.40,
+                y1: 0.48,
+                bottom: 0.94,
+                shoulder: 0.95,
+                top: 0.92,
             },
         ]
     } else if stretched {
@@ -227,7 +277,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
             cx,
             [0.13, 0.87],
             roof_panel,
-            if race_profile {
+            if race_profile || cruiser {
                 [glass_front_shoulder, glass_back_shoulder]
             } else {
                 [0.38, 0.62]
@@ -318,14 +368,13 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
                 swatch::GREY,
             ));
         }
-        // Unequal offset stripes cross the hood, flat roof and rear deck.
+        // Unequal offset stripes lie on the rear deck, the flat roof and the hood; they stop at
+        // the windows, so none floats above the body (the deck top is y 0.50-0.56).
         for x in [[0.34, 0.42], [0.50, 0.55]] {
             for (y, z) in [
-                ([0.89, 0.91], [0.015, 0.08]),
-                ([0.95, 0.97], [0.08, 0.18]),
+                ([0.47, 0.545], [0.015, 0.13]),
                 ([0.84, 0.86], [0.24, 0.80]),
-                ([0.95, 0.97], [0.80, 0.93]),
-                ([0.89, 0.91], [0.93, 0.985]),
+                ([0.50, 0.565], [0.91, 0.985]),
             ] {
                 pieces.push(box_piece(cx, x, y, z, cx.trim));
             }

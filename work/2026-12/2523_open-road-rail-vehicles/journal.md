@@ -38,3 +38,6 @@ Rendered the 41 PR-B ids at the head (merge of main `e6487b633`) and graded them
 `0x4158` has no number and `0x3E47` no red cross by the plan's lettering and emblem rule, and `0x3E36` is a lowboy where the game's bed is a rigid straight deck (`0x3E4F`, the same kind, graded `ok`); all three are waived in the PR body.
 Neil's directions of the unsaved round (`0x4134` black limo, `0x4136` generic postal emblem, `0x4137` plain) graded `ok`.
 `open-model-stills` rendered all five fixed ticks.
+
+Neil's pinned comments on the 41-row prop sheet (2026-12-22): fix `0x3E36` (now `truck` `flatbed`: one thick dark rigid deck on the full chassis with a rear tandem; `0x3E4F` stays a lowboy), use a red cross on `0x3E47` (the `mark` feature draws a red cross on its white panel; this replaces the plan's no-red-cross rule), make the police rows black and white (`0x413F`, `0x4143` trim black) and shape `0x4143` as a Crown Victoria (new `cruiser` sedan feature: upright pillars, near-flat roof, level hood and trunk), and the red marks floating in air on `0x4158` (its stripes stopped at the windows and now lie on the deck, roof and hood).
+`final26` graded all 41 `ok` after those changes; the three `final25` waivers are gone.

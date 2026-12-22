@@ -1,7 +1,7 @@
 # Vehicles (#2523): rows name a kind, paint, optional trim and features chosen by eye.
 # Neil's 2026-12-21 decisions: 0x4140 is a pickup; 0x4105 is a rear-arm backhoe without a front bucket.
 # Keep 0x4118 as the approved combine, 0x4134 as a black limo, 0x414F with the approved bus yellow,
-# 0x3E36 as a lowboy, and 0x4156 as a motorhome. 0x4136 has a generic postal emblem; 0x4137 is plain white.
+# 0x3E36 as a rigid flatbed (Neil, 2026-12-22), and 0x4156 as a motorhome. 0x4136 has a generic postal emblem; 0x4137 is plain white.
 
 [[recipe]]
 id = 0x3E14                    # olive open jeep
@@ -9,12 +9,12 @@ recipe = "vehicle"
 params = { kind = "jeep", paint = "olive" }
 
 [[recipe]]
-id = 0x3E36                    # olive cab towing a long lowboy
+id = 0x3E36                    # olive cab with one rigid, thick dark flatbed deck on a rear tandem
 recipe = "vehicle"
-params = { kind = "truck", paint = "olive", features = ["lowboy"] }
+params = { kind = "truck", paint = "olive", features = ["flatbed"] }
 
 [[recipe]]
-id = 0x3E47                    # olive field truck with an H panel
+id = 0x3E47                    # olive field truck with a white panel and red cross
 recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["box", "mark"] }
 
@@ -109,9 +109,9 @@ recipe = "vehicle"
 params = { kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }
 
 [[recipe]]
-id = 0x413F                    # unlettered white and blue van with light bar
+id = 0x413F                    # unlettered black-and-white van with light bar
 recipe = "vehicle"
-params = { kind = "van", paint = "white", trim = "blue", features = ["light_bar"] }
+params = { kind = "van", paint = "white", trim = "black", features = ["light_bar"] }
 
 [[recipe]]
 id = 0x4140                    # tan pickup with light bar and rear-bed jib
@@ -119,9 +119,9 @@ recipe = "vehicle"
 params = { kind = "pickup", paint = "tan", features = ["light_bar", "jib"] }
 
 [[recipe]]
-id = 0x4143                    # white sedan with navy-grey wheel-arch blocks and light bar
+id = 0x4143                    # black-and-white Crown Victoria police sedan with light bar
 recipe = "vehicle"
-params = { kind = "sedan", paint = "white", trim = "navy_grey", features = ["light_bar"] }
+params = { kind = "sedan", paint = "white", trim = "black", features = ["cruiser", "light_bar"] }
 
 [[recipe]]
 id = 0x4144                    # red sports car
