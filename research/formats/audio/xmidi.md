@@ -77,7 +77,7 @@ _Source: [the DRIVER files and the AIL calls](../../../work/2026-12/2897_music-d
 | File | Music device | Notes against `.XMA` | Programs |
 |---|---|---|---|
 | `.XMA` | AdLib/Sound Blaster (`DRIVER3.BIN`) | The reference | AdLib bank numbers |
-| `.XMM` | Roland MT-32 (`DRIVER1.BIN`) | Identical in 24 songs; differs in Bump #5, Bump #8, Chase #1, Humor #1, Theme | General MIDI-like numbers |
+| `.XMM` | Roland MT-32 (`DRIVER1.BIN`) | Identical in 24 songs; differs in Bump #5, Bump #8, Chase #1, Humor #1, Theme | MT-32 order (§ 3.5) |
 | `.XMI` | None | Same as `.XMM` in 27 songs; differs in Humor #1 and Theme | Same as `.XMM` in 28 songs |
 | `.XMP` | PC speaker (`DRIVER2.BIN`), or Use Sound Device with the PC-speaker sound device | One channel; its notes a subset of `.XMA`'s in 21 songs | At most one program change |
 
@@ -86,13 +86,25 @@ Theme's `.XMA` is another version: written at 82 BPM and 3,690 ticks long, where
 
 _Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-xmidi-songs), [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res), [how the player picks its devices](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
+### 3.5 Program Numbers
+
+The program numbers are in the Roland MT-32's preset order, not General MIDI's, in the AdLib copy too `[Supported Inference]`.
+
+- The AdLib bank, `VDATA.BIN`, follows it at the seven programs checked, where the two readings differ in whether a held note keeps sounding: 59, 60, 61 and 65 (MT-32 guitars and acoustic bass, not General MIDI's trumpet, horn, brass and alto sax) and 16 (harpsichord, not organ) die away, and 24 (synth brass, not nylon guitar) and 8 (organ, not celesta) hold.
+- The programs the driver gives channels 1-8 before a song sends one ([`music-driver.md`](music-driver.md)) are the MT-32's power-on patches for its eight parts, as a web search's summary of the owner's manual gives them.
+
+A General MIDI instrument set therefore needs each number translated by its MT-32 name.
+No rendering has been compared by ear.
+
+_Source: [which instruments the songs' program numbers mean](../../../work/2026-12/2937_modern-music-bank/journal.md#2026-12-22-which-instruments-the-songs-program-numbers-mean)._
+
 ---
 
 ## 4. Open Questions & Analysis Backlog
 
 | ID | Topic | Current evidence | Tier | Handling |
 | :--- | :--- | :--- | :---: | :--- |
-| **Q-XMI-02** | What the `.XMM` program numbers mean | `.XMM` is the MT-32 copy and the player installs no timbres for that card ([`sound.md` § 4.1](../../playone-exe/sound.md#41-loading-the-driver)), so its program numbers are likely MT-32 timbres, not General MIDI; [`music-analysis.md`](music-analysis.md) names them as General MIDI for convenience. | `[Hypothesis]` | Treat instrument names as a guide. |
+| **Q-XMI-02** | Whether the MT-32 plays each program number with its preset of that number | The numbers are in MT-32 order (§ 3.5) and the player installs no timbres for that card ([`sound.md` § 4.1](../../playone-exe/sound.md#41-loading-the-driver)); no MT-32 rendering has been made. | `[Hypothesis]` | [`music-analysis.md`](music-analysis.md) still names instruments as General MIDI. |
 
 ---
 

@@ -1,0 +1,8 @@
+program,mt32,general_midi,sustaining,decay_rate,sustain_level,release_rate
+8,Elec Org 1,Celesta,yes,0,1,7
+16,Harpsi 1,Drawbar Organ,yes,2,15,6
+24,Syn Brass 1,Nylon Guitar,yes,8,1,14
+59,Guitar 1,Muted Trumpet,no,3,3,8
+60,Guitar 2,French Horn,no,2,1,3
+61,Elec Gtr 1,Brass Section,no,3,4,4
+65,Acou Bass 2,Alto Sax,no,5,7,8
