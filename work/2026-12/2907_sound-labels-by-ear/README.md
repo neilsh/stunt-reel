@@ -11,10 +11,10 @@ outcome: ""
 
 - [`sound-labels.toml`](../../../research/formats/audio/sound-labels.toml) and [`sound-effects.md`](../../../research/formats/audio/sound-effects.md): what changed.
 - [`journal.md`](journal.md): the run, with every figure the note quotes from it.
-- [`envelope.py`](envelope.py): the loudness envelope that times the later blasts of three explosions and tests five other notes.
+- [`envelope.py`](envelope.py): the loudness envelope that times the later blasts of three explosions and tests ten other notes.
 - [`check_item.py`](check_item.py): compares item `0xC446` across builds, decodes it and tracks its pitch.
 
 ## Handoff
 
-90 of the 189 rows are `heard = "confirmed"`; 99 are `unsure` and wait for someone to listen: `rg 'heard = "unsure"' research/formats/audio/sound-labels.toml` lists them.
+87 of the 189 rows are `heard = "confirmed"`; 102 are `unsure` and wait for someone to listen: `rg 'heard = "unsure"' research/formats/audio/sound-labels.toml` lists them.
 Write their previews with `mise run sound-catalogue -- --game <game> --wav-dir build/sound-wav --only <ids>`, set each right row to `confirmed` (correct a wrong one first), then run `mise run sound-catalogue -- --pages`.

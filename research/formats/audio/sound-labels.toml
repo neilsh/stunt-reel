@@ -3,7 +3,8 @@
 # sound-effects.md; a test fails if a page's tables differ, so edit here, not in the tables.
 #
 # Per chunk id:
-# - category: one of `categories`, from the name, or from the note where the two disagree ([Supported Inference]).
+# - category: one of `categories`, from the name, or from the note where the two disagree ([Supported Inference],
+#   or [Hypothesis] if that note is not confirmed).
 # - note: what it sounds like: [Hypothesis] until heard, [Bounded Observation] once confirmed
 #   (one listener). Leave it out where a DIALOG.RES line
 #   has the same bytes: the page quotes that line instead.
@@ -77,7 +78,7 @@ categories = [
 0xC416 = { category = "prop / signal", note = "short deep low brassy foghorn blast", heard = "confirmed" }
 0xC417 = { category = "vehicle / machine", note = "heavy rhythmic railcar clatter and wheel-joint beats over tracks", heard = "unsure" }
 0xC418 = { category = "vehicle / machine", note = "heavy rhythmic metallic railcar clack and low-mid rumble", heard = "unsure" }
-0xC419 = { category = "vehicle / machine", note = "short rushing whoosh swelling into one loud roar and quickly fading out", heard = "confirmed" }
+0xC419 = { category = "vehicle / machine", note = "short rushing whoosh swelling into one loud roar, then slowly fading", heard = "unsure" }
 0xC41A = { category = "aircraft engine", note = "steady, mid gritty jet turbine hum and hiss loop", heard = "confirmed" }
 0xC41B = { category = "ordnance", note = "deep heavy cannon boom with thunderous low rumble decay", heard = "confirmed" }
 0xC41C = { category = "ordnance", note = "punchy deep cannon blast with hollow booming decay", heard = "confirmed" }
@@ -96,7 +97,7 @@ categories = [
 0xC429 = { category = "crash / impact", note = "brief sharp metallic crunching crash impact burst", heard = "confirmed" }
 0xC42A = { category = "crowd", note = "loud continuous crowd cheering with bright whistling, loop", heard = "confirmed" }
 0xC42B = { category = "crowd", note = "sustained low-mid crowd roar and noisy city rumble loop", heard = "unsure" }
-0xC42C = { category = "crowd", note = "loud sharp vocal scream decaying abruptly", heard = "unsure" }
+0xC42C = { category = "crowd", note = "loud sharp vocal scream, fading gradually", heard = "unsure" }
 0xC42D = { category = "crowd", note = "short loud unison crowd roar sounding like a cheer", heard = "unsure" }
 0xC42E = { category = "prop / signal", note = "short heavy metallic clunk and resonant hatch slam", heard = "confirmed" }
 0xC42F = { category = "prop / signal", note = "single short dull wooden door slam or heavy low thud", heard = "confirmed" }
@@ -143,11 +144,11 @@ categories = [
 0xC50D = { category = "gunfire", note = "very short fast stuttering gunfire burst", heard = "unsure" }
 0xC50E = { category = "gunfire", note = "three rapid low-mid machine-gun bursts, starting at 0, 0.80 and 1.35 s", heard = "unsure" }
 0xC50F = { category = "gunfire", note = "heavy rattling low-mid machine-gun burst, then shorter ones at 0.70, 1.15 and 1.52 s", heard = "unsure" }
-0xC510 = { category = "gunfire", note = "steady rhythmic low-pitched machine-gun burst", heard = "unsure" }
+0xC510 = { category = "gunfire", note = "two rhythmic low-pitched machine-gun bursts, starting at 0 and 0.47 s", heard = "unsure" }
 0xC511 = { category = "gunfire", note = "brief decaying burst of rapid low-mid shots", heard = "unsure" }
 0xC512 = { category = "explosion", note = "heavy muffled explosion boom with low rolling rumble tail", heard = "confirmed" }
 0xC513 = { category = "gunfire", note = "short snappy rapid gunfire burst tapering slightly", heard = "unsure" }
-0xC514 = { category = "ordnance", note = "short gritty low-mid ignition roar or whoosh fading quickly", heard = "confirmed" }
+0xC514 = { category = "ordnance", note = "short gritty low-mid ignition roar or whoosh, growing louder to the end", heard = "unsure" }
 0xC515 = { category = "ordnance", note = "single short hollow low-mid metallic clunk or thud", heard = "confirmed" }
 0xC516 = { category = "ordnance", note = "very short hollow mid-range thump launch pop", heard = "unsure" }
 0xC517 = { category = "animal", note = "thin high-pitched wavering mosquito whine loop", heard = "unsure" }
@@ -185,7 +186,7 @@ categories = [
 0xC539 = { category = "vehicle / machine", note = "deep low combustion thump and ignition whoosh fading out", heard = "unsure" }
 0xC53A = { category = "vehicle / machine", note = "deep muffled combustion thump with brief decaying rumble", heard = "confirmed" }
 0xC53B = { category = "explosion", note = "single short muffled explosion or combustion pop with quick decay", heard = "confirmed" }
-0xC53C = { category = "vehicle / machine", note = "sharp high-pitched tire screech fading slightly at the end", heard = "confirmed" }
+0xC53C = { category = "vehicle / machine", note = "sharp high-pitched tire screech, fading over its last 0.5 s", heard = "unsure" }
 0xC53D = { category = "vehicle / machine", note = "two sharp high-pitched tire screech chirps fading quickly", heard = "unsure" }
 0xC53E = { category = "vehicle / machine", note = "two short heavy tire screech chirps fading quickly", heard = "unsure" }
 0xC53F = { category = "vehicle / machine", note = "loud metallic bang and noisy tumbling rattle fading out", heard = "unsure" }

@@ -69,7 +69,7 @@ _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-ef
 
 ## Chunks No Item Matches
 
-`[Bounded Observation]`: the 264 distinct `.ALL` archives under `corpus/` (by SHA-256), every chunk in `0xBF00`-`0xCFFF` that is not byte-equal to an item of any sound or music file of the patched `RES\`, grouped by id and bytes (3,860 groups; `--table other` lists them with their archives).
+`[Bounded Observation]`: the 264 distinct `.ALL` archives under `corpus/` (by SHA-256), every chunk in `0xBF00`-`0xCFFF` that is not byte-equal to an item of any sound or music file of the patched `RES\`, grouped by id and bytes (3,860 groups; `mise run sound-catalogue -- --corpus DIR --table other` lists them with their archives).
 
 **User banks.** 3,798 type-2 groups sit in `0xC8__`-`0xCC__`, the five res indices of the five `Usersnd` banks `ADDSNDS.EXE` fills (`USERSND1`-`USERSND5`, strings of the unpacked `ADDSNDS.EXE`; up to 253 sounds each, [`GLOSSARY.md`](../../../GLOSSARY.md)); that fits ids and counts, `[Supported Inference]`, since no bank file was available.
 

@@ -23,14 +23,15 @@ Name, length, peak, loudness, copies and cue counts are computed from the data; 
 - **Sec:** decoded samples / 13,889, to 0.01 s.
 - **Films / cues:** distinct corpus films that cue the id, and their `0x9C` events for it, `(n loop)` counting those with `arg1` bit `0x80`, which loops the sample (the mixer also reads `0x10` for the channel and `0x0C` for the gain, Q-FLM-02).
   406 distinct films were read (400 cue something, 258 carry their own `.ALL`).
-- **Category:** from the name or, for nine rows, from what the note says instead, `[Supported Inference]`.
-- **Waveform note:** what the sound is like, `[Bounded Observation]` where it carries `(heard)` and `[Hypothesis]` where it carries `(?)`; a note with neither mark states its own tier.
-- **Basis:** a row's name and figures are data; `(heard)` marks a note one listener confirmed, `(?)` one that is unsure: not known to have been heard, or reworded since; `= 0x....` names an item with the same bytes, and `= 0xBF..` quotes the game's own dialogue text.
+- **Category:** from the name or, for nine rows, from what the note says instead; `[Supported Inference]`, or `[Hypothesis]` for those of the nine whose note is `(?)`.
+- **Waveform note:** what the sound is like.
+  `(heard)`: one listener confirmed it, `[Bounded Observation]`; `(?)`: not known to have been heard, or reworded since, `[Hypothesis]`.
+  `= 0x....` names an item with the same bytes, and `= 0xBF..` quotes the game's own dialogue text.
 
-Most notes were drafted by an audio model from WAV previews (#2907).
-The owner approved or corrected 94 by ear, four of which were then reworded to fit the waveform and are `(?)`; the other 95 are `(?)` because not all of them were listened to.
+An audio model drafted most notes from WAV previews (#2907).
+The owner approved or corrected 94 by ear; seven of these, reworded since to fit the waveform, are `(?)`, as are the other 95, not all of which were listened to.
 
-_Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear); for the times of later blasts in `0xC409`, `0xC43F` and `0xC441`, [later blasts inside three explosions](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-later-blasts-inside-three-explosions); for the five reworded notes, [five notes the envelope contradicts](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-five-notes-the-envelope-contradicts)._
+_Source: for names, lengths and cues, [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue); for the notes, [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear); for the times of later blasts in `0xC409`, `0xC43F` and `0xC441`, [later blasts inside three explosions](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-later-blasts-inside-three-explosions); for the ten reworded notes, [ten notes the envelope contradicts](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-ten-notes-the-envelope-contradicts)._
 
 ## Catalogue
 
@@ -98,7 +99,7 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 | `0xC416` | Foghorn | 0.43 | prop / signal | 23 / 55 (7 loop) | short deep low brassy foghorn blast (heard) |
 | `0xC417` | Boxcars #1 | 1.71 | vehicle / machine | 4 / 4 (2 loop) | heavy rhythmic railcar clatter and wheel-joint beats over tracks (?) |
 | `0xC418` | Boxcars #2 | 1.00 | vehicle / machine | 4 / 4 (2 loop) | heavy rhythmic metallic railcar clack and low-mid rumble (?) |
-| `0xC419` | Busy Freeway | 1.36 | vehicle / machine | 29 / 78 (7 loop) | short rushing whoosh swelling into one loud roar and quickly fading out (heard) |
+| `0xC419` | Busy Freeway | 1.36 | vehicle / machine | 29 / 78 (7 loop) | short rushing whoosh swelling into one loud roar, then slowly fading (?) |
 | `0xC41A` | Jet Idle | 4.74 | aircraft engine | 92 / 382 (266 loop) | steady, mid gritty jet turbine hum and hiss loop (heard) |
 | `0xC41B` | Cannon #1 | 1.16 | ordnance | 23 / 43 | deep heavy cannon boom with thunderous low rumble decay (heard) |
 | `0xC41C` | Cannon #2 | 0.68 | ordnance | 33 / 87 (1 loop) | punchy deep cannon blast with hollow booming decay (heard) |
@@ -117,7 +118,7 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 | `0xC429` | Crash #3 | 0.37 | crash / impact | 41 / 96 (1 loop) | brief sharp metallic crunching crash impact burst (heard) |
 | `0xC42A` | Crowd Cheers | 2.01 | crowd | 18 / 52 (31 loop) | loud continuous crowd cheering with bright whistling, loop (heard) |
 | `0xC42B` | Crowded City | 4.19 | crowd | 25 / 35 (24 loop) | sustained low-mid crowd roar and noisy city rumble loop (?) |
-| `0xC42C` | Crowd Groans | 1.12 | crowd | 16 / 17 | loud sharp vocal scream decaying abruptly (?) |
+| `0xC42C` | Crowd Groans | 1.12 | crowd | 16 / 17 | loud sharp vocal scream, fading gradually (?) |
 | `0xC42D` | Crowd Boos | 1.09 | crowd | 3 / 3 | short loud unison crowd roar sounding like a cheer (?) |
 | `0xC42E` | Hatch | 0.41 | prop / signal | 30 / 61 (3 loop) | short heavy metallic clunk and resonant hatch slam (heard) |
 | `0xC42F` | Door #1 | 0.40 | prop / signal | 22 / 42 | single short dull wooden door slam or heavy low thud (heard) |
@@ -173,11 +174,11 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 | `0xC50D` | Machine Gun #4 | 0.55 | gunfire | 5 / 13 | very short fast stuttering gunfire burst (?) |
 | `0xC50E` | Machine Gun #5 | 1.79 | gunfire | 4 / 4 | three rapid low-mid machine-gun bursts, starting at 0, 0.80 and 1.35 s (?) |
 | `0xC50F` | Machine Gun #6 | 1.94 | gunfire | 20 / 42 (4 loop) | heavy rattling low-mid machine-gun burst, then shorter ones at 0.70, 1.15 and 1.52 s (?) |
-| `0xC510` | Machine Gun #7 | 1.05 | gunfire | 10 / 21 (3 loop) | steady rhythmic low-pitched machine-gun burst (?) |
+| `0xC510` | Machine Gun #7 | 1.05 | gunfire | 10 / 21 (3 loop) | two rhythmic low-pitched machine-gun bursts, starting at 0 and 0.47 s (?) |
 | `0xC511` | Machine Gun #8 | 0.46 | gunfire | 2 / 4 (1 loop) | brief decaying burst of rapid low-mid shots (?) |
 | `0xC512` | Explosion Med. | 0.84 | explosion | 40 / 93 | heavy muffled explosion boom with low rolling rumble tail (heard) |
 | `0xC513` | Machine Gun #9 | 0.65 | gunfire | 11 / 35 (6 loop) | short snappy rapid gunfire burst tapering slightly (?) |
-| `0xC514` | Missile #1 | 0.28 | ordnance | 11 / 49 | short gritty low-mid ignition roar or whoosh fading quickly (heard) |
+| `0xC514` | Missile #1 | 0.28 | ordnance | 11 / 49 | short gritty low-mid ignition roar or whoosh, growing louder to the end (?) |
 | `0xC515` | Load Mortar | 0.41 | ordnance | 23 / 43 | single short hollow low-mid metallic clunk or thud (heard) |
 | `0xC516` | Fire Mortar | 0.39 | ordnance | 13 / 31 | very short hollow mid-range thump launch pop (?) |
 | `0xC517` | Mosquito | 0.69 | animal | 2 / 2 (2 loop) | thin high-pitched wavering mosquito whine loop (?) |
@@ -216,7 +217,7 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 | `0xC539` | Combustion #1 | 1.07 | vehicle / machine | 10 / 14 (1 loop) | deep low combustion thump and ignition whoosh fading out (?) |
 | `0xC53A` | Combustion #2 | 1.39 | vehicle / machine | 23 / 76 (7 loop) | deep muffled combustion thump with brief decaying rumble (heard) |
 | `0xC53B` | Combustion #3 | 0.57 | explosion | 21 / 49 (1 loop) | single short muffled explosion or combustion pop with quick decay (heard) |
-| `0xC53C` | Tires | 1.49 | vehicle / machine | 38 / 71 | sharp high-pitched tire screech fading slightly at the end (heard) |
+| `0xC53C` | Tires | 1.49 | vehicle / machine | 38 / 71 | sharp high-pitched tire screech, fading over its last 0.5 s (?) |
 | `0xC53D` | Plane Landing #1 | 0.69 | vehicle / machine | 16 / 21 | two sharp high-pitched tire screech chirps fading quickly (?) |
 | `0xC53E` | Plane Landing #2 | 0.65 | vehicle / machine | 12 / 15 | two short heavy tire screech chirps fading quickly (?) |
 | `0xC53F` | Trash Truck | 2.41 | vehicle / machine | 13 / 14 (3 loop) | loud metallic bang and noisy tumbling rattle fading out (?) |
@@ -271,9 +272,10 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 `[Established]`: the item bytes are equal (the `sha256_8` column of the task).
 
 - **Dialogue lines:** `0xC308`-`0xC313` (twelve director and pilot lines) are the same recordings as `DIALOG.RES` `0xBF4D`-`0xBF58`; `COMMNSND.SMP` names some of them only by their first words, the dialogue file gives the whole line.
-  The other five `COMMNSND.SMP` voice items (`0xC314`-`0xC318`) are in no dialogue line, so their notes give the line as heard.
+  The other five `COMMNSND.SMP` voice items (`0xC314`-`0xC318`) are in no dialogue line, so their notes, still `(?)`, give the line the audio model wrote down.
 - **Effects:** `0xC319` Explosion#7 is `0xC439` Explosion #06; `0xC31A` Crash#2 is `0xC428` Crash #2; `0xC31F` Missile Fire is `0xC566` Flash; the two Silence items `0xC31E` and `0xC52C` are the same 12 bytes; `0xC533` and `0xC534` (Frwy w/Train #1 and #2) are one recording.
-  Their names are numbered differently (`Explosion#7` is `Explosion #06`).
+
+_Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue)._
 
 ## Ruled out
 
@@ -284,5 +286,5 @@ _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-label
 
 ## Open questions
 
-1. Whether the 99 `(?)` notes match what is heard (#2907).
+1. Whether the 102 `(?)` notes match what is heard (#2907).
 2. Why `0xC446` is named Truck Explode when it holds a rising whine.
