@@ -52,7 +52,9 @@ CONTENT_BYTES: int = 16
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
     builds = dataroot.data_root() / game_builds.BUILDS_DIR
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--left", type=Path, default=builds / "unpatched" / "PLAYONE.EXE")
     parser.add_argument(
         "--right", type=Path, default=None, help="default: the patch3 tree's PLAYONE.EXE"

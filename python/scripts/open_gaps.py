@@ -173,7 +173,9 @@ def write(rows: list[dict[str, str]], out: Path, top: int) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Write the gap ranking and print its top rows; 0 on success, 2 without a catalog."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--catalog", type=Path, help="catalog directory (default <data root>/catalog/shapes)"
     )

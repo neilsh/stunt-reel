@@ -46,7 +46,9 @@ def main(
     *attribution* is the body's attribution lint; tests pass a stub,
     ``attribution_failures`` by default.
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("number", type=int, help="pull request number")
     parser.add_argument(
         "--issue",

@@ -55,7 +55,9 @@ CLIPS = (
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=Path, default=Path("target/readme-showcase/showcase.mp4"))
     parser.add_argument(
         "--bitrate-kbps", type=int, default=1350, help="video bitrate (default 1350)"

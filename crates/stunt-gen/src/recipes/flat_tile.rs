@@ -99,7 +99,12 @@ impl Recipe for FlatTile {
             }
         }
         m.push(c.into_model());
-        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+        m.ground_swatches()
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0)
+            // The farmland's pasture and yard; its crops keep their colour's look.
+            .ground(GroundKind::Grass, |c| {
+                c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
+            });
     }
 }
 

@@ -101,7 +101,9 @@ def tools_missing() -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--seconds", type=int, default=60, help="fuzzing time per target")
     parser.add_argument(
         "--targets", default=",".join(SEEDS), help="comma-separated targets (default: all)"

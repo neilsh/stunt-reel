@@ -536,7 +536,8 @@ def collect(
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="mise run community-parity --",
-        description=__doc__.split("\n\n", 1)[0],
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="compare flags a film at |delta SSIM| >= 0.002 for manual review; the trigger "
         "is advisory, not a CI gate, and says nothing about statistical noise.",
     )

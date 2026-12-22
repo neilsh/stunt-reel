@@ -45,7 +45,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Rewrite or check the map under ``--root`` as *argv* asks; the exit status."""
     parser = argparse.ArgumentParser(
         prog="mise run knowledge-map --",
-        description="Write or check research/MAP.md, every research note with its summary.",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="rewrite MAP.md if it differs")

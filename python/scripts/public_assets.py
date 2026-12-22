@@ -35,7 +35,9 @@ OUT_DIR = REPO_ROOT / "target" / "public-assets"
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--data-root", type=Path, help="data root [STUNT_DATA_ROOT]")
     parser.add_argument("command", choices=("build", "fetch", "status", "stage"))
     parser.add_argument("dir", nargs="?", type=Path, help="stage: the site folder to write into")

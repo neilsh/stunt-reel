@@ -45,7 +45,6 @@ pub use self::impact::{
     IMPACT_NEAR_METRES, IMPACT_REST_TICKS, Impact, ImpactDraw, Impacts,
 };
 pub use self::labels::{ShapeNames, label_lines};
-pub(crate) use self::projection::OpenGates;
 pub use self::projection::{GateView, ViewCamera, film_prop_count};
 pub use self::shape_override::{ActiveOverride, OverrideTarget, ShapeOverride};
 pub use self::shapes::{
