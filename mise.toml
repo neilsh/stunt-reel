@@ -499,7 +499,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.prop-sheet]
 depends = ["ensure"]
-description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--sidata DIR] [--packs P,..] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
+description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--sidata DIR] [--packs P,..] [--look mode13h|modern] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -1052,6 +1052,12 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 description = "[re] Print stock shapes' bounds and lift only, nine CSV fields per id (mise run shape-measure-box -- --game DIR --ids IDS [--sidata DIR])"
 depends = ["ensure"]
 run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- shape-boxes --box-only"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.palette-swatch]
+description = "[re] Print the nearest permitted classic palette index and colour (not the island palette) for each --rgb R,G,B (mise run palette-swatch -- --rgb R,G,B [--rgb ...])"
+depends = ["ensure"]
+run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- palette-nearest"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-corpus]

@@ -312,11 +312,13 @@ def views_argv(
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
     sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> list[str]:
     """The ``stuntreel shape-views`` command line for one set of shape ids.
 
     ``packs``, the pack order, goes to the open-model run only.
     ``sidata``, when set, goes to both runs so shapes needing ``ANCHORPT.DAT`` draw.
+    ``look`` goes to both runs; the default ``mode13h`` passes no ``--look``.
     """
     argv = [
         str(binary_path()),
@@ -338,6 +340,8 @@ def views_argv(
         argv += ["--tile", str(tile)]
     if sidata is not None:
         argv += ["--sidata", str(sidata)]
+    if look != "mode13h":
+        argv += ["--look", look]
     return argv
 
 
@@ -351,6 +355,7 @@ def render_views(
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
     sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> dict[int, Path | None]:
     """Runs shape-views once for every cell's shape, returning each one's PNG when drawn."""
     what = "stand-in models" if open_models else "original shapes"
@@ -364,6 +369,7 @@ def render_views(
             views=views,
             tile=tile,
             sidata=sidata,
+            look=look,
         )
     )
     if code != 0:
@@ -384,6 +390,7 @@ def render_cells(
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
     sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> list[RenderedCell]:
     """Runs shape-views for the stand-ins and the originals, pairing each cell's two PNGs."""
     standin = render_views(
@@ -395,6 +402,7 @@ def render_cells(
         views=views,
         tile=tile,
         sidata=sidata,
+        look=look,
     )
     original = render_views(
         cells,
@@ -404,6 +412,7 @@ def render_cells(
         views=views,
         tile=tile,
         sidata=sidata,
+        look=look,
     )
     return [RenderedCell(cell, standin[cell.prop_id], original[cell.prop_id]) for cell in cells]
 
@@ -563,6 +572,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="sheet PNG (default: build/scratch/prop-sheet/sheet.png)",
     )
+    parser.add_argument(
+        "--look",
+        choices=["mode13h", "modern"],
+        default="mode13h",
+        help="shading of both columns; modern is bare, without the film finish",
+    )
     add_shared_args(parser)
     return parser.parse_args(argv)
 
@@ -614,6 +629,7 @@ def main(argv: list[str] | None = None) -> int:
             views=args.views,
             tile=args.tile,
             sidata=args.sidata,
+            look=args.look,
         )
     except RenderError as err:
         print(f"prop_sheet: {err}", file=sys.stderr)
