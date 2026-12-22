@@ -10,7 +10,7 @@ use crate::parts::wheel::{self, Wheel};
 use crate::prelude::*;
 use crate::solid::{self, taper_sides};
 
-use super::{Feature, Panel, Params, camo_slabs, colours, has};
+use super::{Feature, Panel, Params, camo_slabs, camo_slabs_with_slope, colours, has};
 
 /// The sub-box of `b` between shares `lo` and `hi` (`[x, y, z]`), if it is a real box.
 fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
@@ -95,7 +95,8 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
                 add(m, budget, in_box(side.clone(), cabin), paint);
             }
         }
-        let [x0, y0, z1] = cabin.min();
+        let [x0, y0, _] = cabin.min();
+        let z1 = cabin.max()[2];
         let [w, h, l] = cabin.size();
         let screen = FaceFrame {
             o: [x0, y0, z1],
@@ -132,37 +133,35 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         );
     }
 
-    // 4. Camouflage on the body sides between the wheels and on the cabin sides.
+    // 4. Camouflage on the body belt and cabin roof; the side windows stay clear.
     if has(p, Feature::Camo) {
         let thick = 0.04 * b.width();
         let proud = 0.005 * b.width();
         let mut panels = Vec::new();
         for side in [1.0f32, -1.0] {
             panels.push(Panel {
-                plane: at(b, 0, 0.5 + side * 0.49),
+                // Set the slab's outside face on the box edge; it backs into the belt rather
+                // than floating just off the body's sloped lower flank.
+                plane: at(b, 0, 0.5 + side * 0.495),
                 outward: side,
                 up: false,
-                along: [at(b, 2, 0.28), at(b, 2, 0.72)],
-                span: [at(b, 1, 0.26), at(b, 1, 0.54)],
-                cols: 3,
+                along: [at(b, 2, 0.14), at(b, 2, 0.86)],
+                span: [at(b, 1, 0.38), at(b, 1, 0.54)],
+                cols: 5,
                 rows: 2,
             });
         }
-        // The cabin roof and the rear deck behind the cabin, both level.
-        for (y, x, z) in [
-            (0.84, [0.24, 0.76], [0.37, 0.61]),
-            (0.60, [0.22, 0.78], [0.13, 0.26]),
-        ] {
-            panels.push(Panel {
-                plane: at(b, 1, y),
-                outward: 1.0,
-                up: true,
-                along: [at(b, 2, z[0]), at(b, 2, z[1])],
-                span: [at(b, 0, x[0]), at(b, 0, x[1])],
-                cols: 2,
-                rows: 2,
-            });
-        }
+        // Keep top patches on the level cabin roof only; the tapered rear deck and sloped hood
+        // get no slabs, so every patch rests on a flat face.
+        panels.push(Panel {
+            plane: at(b, 1, 0.84),
+            outward: 1.0,
+            up: true,
+            along: [at(b, 2, 0.36), at(b, 2, 0.62)],
+            span: [at(b, 0, 0.16), at(b, 0, 0.84)],
+            cols: 4,
+            rows: 3,
+        });
         let mut rng = site.rng("camo");
         for slab in camo_slabs(&panels, paint, &mut rng, thick, proud) {
             m.try_add(budget, slab.model);
@@ -237,7 +236,7 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
                 budget,
                 wheel::track_run(
                     track,
-                    5,
+                    6,
                     outer,
                     flank(paint, p.paint == Paint::Brown),
                     swatch::BLACK,
@@ -289,28 +288,45 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     if has(p, Feature::Camo) {
         let thick = 0.015 * b.width();
         let proud = 0.005 * b.width();
-        let panels = [
-            Panel {
-                plane: at(b, 0, 0.5 + 0.2904),
-                outward: 1.0,
-                up: false,
-                along: [at(b, 2, 0.15), at(b, 2, 0.75)],
-                span: [at(b, 1, 0.60), at(b, 1, 0.72)],
-                cols: 3,
-                rows: 1,
-            },
-            Panel {
-                plane: at(b, 0, 0.5 - 0.2904),
-                outward: -1.0,
-                up: false,
-                along: [at(b, 2, 0.15), at(b, 2, 0.75)],
-                span: [at(b, 1, 0.60), at(b, 1, 0.72)],
-                cols: 3,
-                rows: 1,
-            },
-        ];
         let mut rng = site.rng("camo");
-        for slab in camo_slabs(&panels, trim, &mut rng, thick, proud) {
+        let anchor_y = at(b, 1, 0.66);
+        let side_slope = 0.04 * b.width() / b.height();
+        for (outward, plane, dx_dy) in [
+            (1.0, at(b, 0, 0.7808), -side_slope),
+            (-1.0, at(b, 0, 0.2192), side_slope),
+        ] {
+            let panels = [Panel {
+                plane,
+                outward,
+                up: false,
+                along: [at(b, 2, 0.15), at(b, 2, 0.75)],
+                span: [at(b, 1, 0.60), at(b, 1, 0.72)],
+                cols: 3,
+                rows: 1,
+            }];
+            for slab in camo_slabs_with_slope(
+                &panels,
+                trim,
+                &mut rng,
+                thick,
+                proud,
+                Some((anchor_y, dx_dy)),
+            ) {
+                m.try_add(budget, slab.model);
+            }
+        }
+
+        // Keep the broad deck patch clear of the grille and hatches.
+        let deck_panels = [Panel {
+            plane: at(b, 1, 0.78),
+            outward: 1.0,
+            up: true,
+            along: [at(b, 2, 0.42), at(b, 2, 0.62)],
+            span: [at(b, 0, 0.24), at(b, 0, 0.76)],
+            cols: 4,
+            rows: 2,
+        }];
+        for slab in camo_slabs(&deck_panels, trim, &mut rng, thick, proud) {
             m.try_add(budget, slab.model);
         }
     }
@@ -333,9 +349,12 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
 /// The launcher truck: chassis, cab and wheels, then the hinged rack, its cell ends and rams.
 pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
+    let trailer = has(p, Feature::TrailerRail);
+    let pods = has(p, Feature::Pods);
 
     // 1. The chassis.
-    if let Some(chassis) = share_box(b, [0.12, 0.06, 0.02], [0.88, 0.12, 0.98]) {
+    let chassis_tail = if trailer { 0.30 } else { 0.02 };
+    if let Some(chassis) = share_box(b, [0.12, 0.06, chassis_tail], [0.88, 0.12, 0.98]) {
         add_box(m, budget, chassis, swatch::GREY.darker(0.55));
     }
 
@@ -346,123 +365,993 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
 
     // 3. The wheels: five axles along the truck.
     let wheel = Wheel::for_detail(0.10 * b.height(), 0.18 * b.width(), 0.5, site.detail());
-    for z in [0.10, 0.22, 0.48, 0.62, 0.86] {
+    let main_axles: &[f32] = if trailer {
+        &[0.48, 0.62, 0.86]
+    } else {
+        &[0.10, 0.22, 0.48, 0.62, 0.86]
+    };
+    for &z in main_axles {
         m.try_add(
             budget,
             wheel::axle(b, z, wheel, swatch::TYRE, swatch::OLIVE_DRAB),
         );
     }
 
-    // The rack's hinge frame: its own box (x across the truck, y its thickness, z its length
-    // from the pivot) turned up toward the nose by the angle that puts its highest corner at
-    // 0.96 of the box height, when raised.
-    let pivot = b.point_at([0.5, 0.14, 0.20]);
-    let rack_len = 0.62 * b.length();
-    let rack_thick = 0.20 * b.height();
-    let (rx0, rx1) = (at(b, 0, 0.08), at(b, 0, 0.92));
-    let raised = has(p, Feature::RackRaised);
-    let deg = if raised {
-        // Highest corner: pivot_y + sin(theta)*len + cos(theta)*thick = 0.96 * height.
-        let (a, c) = (rack_len, 0.96 * b.height() - pivot[1]);
-        let r = a.hypot(rack_thick);
-        let theta = ((c / r).clamp(-1.0, 1.0)).asin() - rack_thick.atan2(a);
-        -theta.clamp(0.0, 1.2).to_degrees()
-    } else {
-        0.0
-    };
-    let hinge = Frame::rotate_deg(Axis::X, deg).then(Frame::translate(pivot));
-    let Some(rack_box) = Box3::try_new([rx0, 0.0, 0.0], [rx1, rack_thick, rack_len]).ok() else {
-        return;
-    };
+    if !trailer && !pods {
+        // The rack's hinge frame: its own box (x across the truck, y its thickness, z its length
+        // from the pivot) turned up toward the nose by the angle that puts its highest corner at
+        // 0.96 of the box height, when raised.
+        let pivot = b.point_at([0.5, 0.14, 0.20]);
+        let rack_len = 0.62 * b.length();
+        let rack_thick = 0.20 * b.height();
+        let (rx0, rx1) = (at(b, 0, 0.08), at(b, 0, 0.92));
+        let raised = has(p, Feature::RackRaised);
+        let deg = if raised {
+            // Highest corner: pivot_y + sin(theta)*len + cos(theta)*thick = 0.96 * height.
+            let (a, c) = (rack_len, 0.96 * b.height() - pivot[1]);
+            let r = a.hypot(rack_thick);
+            let theta = ((c / r).clamp(-1.0, 1.0)).asin() - rack_thick.atan2(a);
+            -theta.clamp(0.0, 1.2).to_degrees()
+        } else {
+            0.0
+        };
+        let hinge = Frame::rotate_deg(Axis::X, deg).then(Frame::translate(pivot));
+        let Some(rack_box) = Box3::try_new([rx0, 0.0, 0.0], [rx1, rack_thick, rack_len]).ok()
+        else {
+            return;
+        };
 
-    // 4. The rack: taper sides all round except the free end, which the cell ends paint.
-    let mut rack = Model::new();
-    for (index, side) in taper_sides([0.0; 4], true).iter().enumerate() {
-        if index != 3 {
-            rack.add(in_box(side.clone(), rack_box), paint, Look::Flat);
+        // 4. The rack: taper sides all round except the free end, which the cell ends paint.
+        let mut rack = Model::new();
+        for (index, side) in taper_sides([0.0; 4], true).iter().enumerate() {
+            if index != 3 {
+                rack.add(in_box(side.clone(), rack_box), paint, Look::Flat);
+            }
         }
-    }
-    m.try_add(budget, rack.apply(hinge));
+        m.try_add(budget, rack.apply(hinge));
 
-    // 5. The cell ends on the rack's free end face.
-    let end = FaceFrame {
-        o: [rx0, 0.0, rack_len],
-        u: [rx1 - rx0, 0.0, 0.0],
-        v: [0.0, rack_thick, 0.0],
-    };
-    let cells = bands::paint(
-        &end,
-        paint.darker(0.45),
-        &bands::checks(&[swatch::BLACK, paint.darker(0.45)], 3, 2),
-    );
-    m.try_add(budget, cells.apply(hinge));
+        // 5. The cell ends on the rack's free end face.
+        let end = FaceFrame {
+            o: [rx0, 0.0, rack_len],
+            u: [rx1 - rx0, 0.0, 0.0],
+            v: [0.0, rack_thick, 0.0],
+        };
+        let cells = bands::paint(
+            &end,
+            paint.darker(0.45),
+            &bands::checks(&[swatch::BLACK, paint.darker(0.45)], 3, 2),
+        );
+        m.try_add(budget, cells.apply(hinge));
 
-    // 6. The lift rams, raised only: from the chassis to the rack underside.
-    if raised {
-        let mut rams = Model::new();
-        for x_share in [0.25, 0.75] {
+        // 6. The lift rams, raised only: from the chassis to the rack underside.
+        if raised {
+            let mut rams = Model::new();
+            for x_share in [0.25, 0.75] {
+                let x = at(b, 0, x_share);
+                let top = hinge.apply_point([x, 0.1 * rack_thick, 0.45 * rack_len]);
+                let foot = [x, at(b, 1, 0.10), at(b, 2, 0.34)];
+                rams.add(
+                    solid::rod(foot, top, 0.02 * b.width(), site.detail().facets),
+                    swatch::CHROME,
+                    Look::Flat,
+                );
+            }
+            m.try_add(budget, rams);
+        }
+
+        // 7. Camouflage on the cab's lower side panels and the rack; side windows stay clear.
+        if has(p, Feature::Camo) {
+            let thick = 0.015 * b.width();
+            let proud = 0.005 * b.width();
+            let mut rng = site.rng("camo");
+            let cab_panels = [
+                Panel {
+                    plane: at(b, 0, 0.995),
+                    outward: 1.0,
+                    up: false,
+                    along: [at(b, 2, 0.82), at(b, 2, 0.94)],
+                    // The side glass starts at 45% of the cab height (global y = 0.179).
+                    span: [at(b, 1, 0.11), at(b, 1, 0.17)],
+                    cols: 3,
+                    rows: 1,
+                },
+                Panel {
+                    plane: at(b, 0, 0.005),
+                    outward: -1.0,
+                    up: false,
+                    along: [at(b, 2, 0.82), at(b, 2, 0.94)],
+                    span: [at(b, 1, 0.11), at(b, 1, 0.17)],
+                    cols: 3,
+                    rows: 1,
+                },
+            ];
+            for slab in camo_slabs(&cab_panels, paint, &mut rng, thick, proud) {
+                m.try_add(budget, slab.model);
+            }
+            let cab_roof = [Panel {
+                plane: at(b, 1, 0.30),
+                outward: 1.0,
+                up: true,
+                along: [at(b, 2, 0.82), at(b, 2, 0.96)],
+                span: [at(b, 0, 0.12), at(b, 0, 0.88)],
+                cols: 3,
+                rows: 2,
+            }];
+            for slab in camo_slabs(&cab_roof, paint, &mut rng, thick, proud) {
+                m.try_add(budget, slab.model);
+            }
+            let rack_panels = [
+                Panel {
+                    plane: rx1,
+                    outward: 1.0,
+                    up: false,
+                    along: [0.08 * rack_len, 0.92 * rack_len],
+                    span: [0.15 * rack_thick, 0.85 * rack_thick],
+                    cols: 3,
+                    rows: 2,
+                },
+                Panel {
+                    plane: rx0,
+                    outward: -1.0,
+                    up: false,
+                    along: [0.08 * rack_len, 0.92 * rack_len],
+                    span: [0.15 * rack_thick, 0.85 * rack_thick],
+                    cols: 3,
+                    rows: 2,
+                },
+                Panel {
+                    plane: rack_thick,
+                    outward: 1.0,
+                    up: true,
+                    along: [0.08 * rack_len, 0.92 * rack_len],
+                    span: [rx0, rx1],
+                    cols: 3,
+                    rows: 2,
+                },
+            ];
+            for slab in camo_slabs(&rack_panels, paint, &mut rng, thick, proud) {
+                m.try_add(budget, slab.model.apply(hinge));
+            }
+        }
+    } else if pods {
+        if let Some(bed) = share_box(b, [0.16, 0.14, 0.04], [0.84, 0.22, 0.78]) {
+            add_box(m, budget, bed, swatch::GREY.darker(0.25));
+        }
+        for z in [0.34, 0.66] {
+            if let Some(saddle) = share_box(b, [0.20, 0.41, z - 0.05], [0.80, 0.51, z + 0.05]) {
+                add_box(m, budget, saddle, swatch::GREY.darker(0.38));
+            }
+            for x in [0.28, 0.72] {
+                share_rod(
+                    m,
+                    budget,
+                    site,
+                    b,
+                    [[x, 0.22, z], [x, 0.49, z]],
+                    0.045 * b.width(),
+                    swatch::GREY.darker(0.32),
+                );
+            }
+        }
+        for x_share in [0.28, 0.72] {
             let x = at(b, 0, x_share);
-            let top = hinge.apply_point([x, 0.1 * rack_thick, 0.45 * rack_len]);
-            let foot = [x, at(b, 1, 0.10), at(b, 2, 0.34)];
-            rams.add(
-                solid::rod(foot, top, 0.02 * b.width(), site.detail().facets),
-                swatch::CHROME,
-                Look::Flat,
+            let y = at(b, 1, 0.55);
+            let radius = 0.075 * b.height();
+            share_rod(
+                m,
+                budget,
+                site,
+                b,
+                [[x_share, 0.55, 0.30], [x_share, 0.55, 0.67]],
+                radius,
+                paint.darker(0.08),
+            );
+            let nose = Solid::cone(radius, 0.0, 0.10 * b.length(), site.detail().facets)
+                .rotate_deg(Axis::X, 90.0)
+                .translate([x, y, at(b, 2, 0.67)]);
+            add(m, budget, nose, swatch::ROCK.darker(0.12));
+        }
+    } else {
+        if let Some(deck) = share_box(b, [0.18, 0.14, 0.02], [0.82, 0.22, 0.30]) {
+            add_box(m, budget, deck, swatch::GREY.darker(0.25));
+        }
+        let wheel = Wheel::for_detail(0.10 * b.height(), 0.13 * b.width(), 0.5, site.detail());
+        for z in [0.08, 0.24] {
+            m.try_add(budget, wheel::axle(b, z, wheel, swatch::TYRE, swatch::GREY));
+        }
+        for x in [0.32, 0.68] {
+            share_rod(
+                m,
+                budget,
+                site,
+                b,
+                [[x, 0.20, 0.10], [x, 0.40, 0.30]],
+                0.032 * b.width(),
+                paint,
+            );
+            share_rod(
+                m,
+                budget,
+                site,
+                b,
+                [[x, 0.40, 0.30], [x, 0.70, 0.72]],
+                0.032 * b.width(),
+                paint,
             );
         }
-        m.try_add(budget, rams);
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.32, 0.40, 0.30], [0.68, 0.40, 0.30]],
+            0.026 * b.width(),
+            paint,
+        );
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.32, 0.70, 0.72], [0.68, 0.70, 0.72]],
+            0.026 * b.width(),
+            paint,
+        );
     }
+}
 
-    // 7. Camouflage on the cab sides and the rack's side faces.
-    if has(p, Feature::Camo) {
-        let thick = 0.015 * b.width();
-        let proud = 0.005 * b.width();
-        let mut rng = site.rng("camo");
-        let cab_panels = [
-            Panel {
-                plane: at(b, 0, 0.96),
-                outward: 1.0,
-                up: false,
-                along: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                span: [at(b, 1, 0.13), at(b, 1, 0.25)],
-                cols: 3,
-                rows: 2,
+/// Adds the sides of a faceted body box, optionally leaving its top open.
+fn tapered_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    shares: [[f32; 3]; 2],
+    insets: [f32; 4],
+    colour: Colour,
+    top: bool,
+) {
+    if let Some(part) = share_box(b, shares[0], shares[1]) {
+        for (index, side) in taper_sides(insets, true).iter().enumerate() {
+            if top || index != 4 {
+                add(m, budget, in_box(side.clone(), part), colour);
+            }
+        }
+    }
+}
+
+/// Adds a rod between shares of `b`.
+fn share_rod(
+    m: &mut Model,
+    budget: &mut Budget,
+    site: &Site,
+    b: Box3,
+    endpoints: [[f32; 3]; 2],
+    radius: f32,
+    colour: Colour,
+) {
+    add(
+        m,
+        budget,
+        solid::rod(
+            b.point_at(endpoints[0]),
+            b.point_at(endpoints[1]),
+            radius,
+            site.detail().facets,
+        ),
+        colour,
+    );
+}
+
+/// A long armoured car with a sloped hull and four wheel axles.
+pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let sections = [
+        Section {
+            at: 0.0,
+            y0: 0.24,
+            belt: 0.45,
+            y1: 0.58,
+            bottom: 0.72,
+            shoulder: 0.92,
+            top: 0.72,
+        },
+        Section {
+            at: 0.12,
+            y0: 0.18,
+            belt: 0.50,
+            y1: 0.64,
+            bottom: 0.92,
+            shoulder: 1.0,
+            top: 0.92,
+        },
+        Section {
+            at: 0.78,
+            y0: 0.18,
+            belt: 0.50,
+            y1: 0.64,
+            bottom: 0.92,
+            shoulder: 1.0,
+            top: 0.90,
+        },
+        Section {
+            at: 1.0,
+            y0: 0.30,
+            belt: 0.48,
+            y1: 0.56,
+            bottom: 0.70,
+            shoulder: 0.88,
+            top: 0.72,
+        },
+    ];
+    m.try_add(budget, body::body(b, &sections, paint));
+    let wheel = Wheel::for_detail(0.16 * b.height(), 0.12 * b.width(), 0.55, site.detail());
+    for z in [0.16, 0.38, 0.62, 0.84] {
+        m.try_add(
+            budget,
+            wheel::axle(b, z, wheel, swatch::TYRE, swatch::OLIVE_DRAB),
+        );
+    }
+    if has(p, Feature::Base) {
+        let y = at(b, 1, 0.65);
+        let ring = solid::tube(
+            &[
+                ([at(b, 0, 0.5), y, at(b, 2, 0.54)], 0.16 * b.width()),
+                (
+                    [at(b, 0, 0.5), y + 0.025 * b.height(), at(b, 2, 0.54)],
+                    0.16 * b.width(),
+                ),
+            ],
+            site.detail().facets,
+            0.0,
+        );
+        add(m, budget, ring, swatch::BLACK);
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.34, 0.67, 0.42], [0.5, 0.76, 0.54]],
+            0.026 * b.width(),
+            trim,
+        );
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.66, 0.67, 0.42], [0.5, 0.76, 0.54]],
+            0.026 * b.width(),
+            trim,
+        );
+    } else if let Some(hatch) = share_box(b, [0.37, 0.62, 0.48], [0.63, 0.70, 0.62]) {
+        add_box(m, budget, hatch, trim.darker(0.18));
+    }
+}
+
+/// A tank hull carrying a faceted turret and one or two long guns.
+pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    tank_hull(p, site, b, budget, m);
+    let (paint, trim) = colours(p);
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.27, 0.65, 0.35], [0.73, 0.86, 0.68]],
+        [0.12, 0.12, 0.18, 0.18],
+        paint,
+        true,
+    );
+    if let Some(mantlet) = share_box(b, [0.42, 0.69, 0.64], [0.58, 0.80, 0.72]) {
+        add_box(m, budget, mantlet, trim.darker(0.18));
+    }
+    let twin_gun = has(p, Feature::TwinGun);
+    let count = if twin_gun { 2 } else { 1 };
+    for index in 0..count {
+        let x = if count == 1 {
+            0.5
+        } else if index == 0 {
+            0.35
+        } else {
+            0.65
+        };
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [
+                [x, 0.75, if twin_gun { 0.48 } else { 0.55 }],
+                [x, 0.75, 1.0],
+            ],
+            if twin_gun {
+                0.06 * b.width()
+            } else {
+                0.045 * b.width()
             },
-            Panel {
-                plane: at(b, 0, 0.04),
-                outward: -1.0,
-                up: false,
-                along: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                span: [at(b, 1, 0.13), at(b, 1, 0.25)],
-                cols: 3,
-                rows: 2,
+            if twin_gun { trim.darker(0.4) } else { trim },
+        );
+    }
+    if has(p, Feature::Mark) {
+        let vector =
+            |to: [f32; 3], from: [f32; 3]| [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+        let rear_z = |y: f32| 0.35 + 0.18 * (0.68 - 0.35) * (y - 0.65) / (0.86 - 0.65);
+        let side_x = |y: f32| 0.27 + 0.12 * (0.73 - 0.27) * (y - 0.65) / (0.86 - 0.65);
+        let (y0, y1) = (0.79, 0.86);
+        let mark_width = 0.08;
+        let proud = 0.002 * b.width();
+        let painted_face = |origin: [f32; 3], u: [f32; 3], v: [f32; 3]| {
+            let normal = solid::unit(solid::cross(u, v));
+            FaceFrame {
+                o: [
+                    origin[0] + proud * normal[0],
+                    origin[1] + proud * normal[1],
+                    origin[2] + proud * normal[2],
+                ],
+                u,
+                v,
+            }
+        };
+
+        // Keep the mark on the rear slope and roof, inset from the beveled outer turret edge.
+        let inset = 0.015;
+        let rear_origin = b.point_at([side_x(y0) + inset + mark_width, y0, rear_z(y0)]);
+        let rear_across = vector(
+            b.point_at([side_x(y0) + inset, y0, rear_z(y0)]),
+            rear_origin,
+        );
+        let rear_rise = vector(
+            b.point_at([side_x(y1) + inset + mark_width, y1, rear_z(y1)]),
+            rear_origin,
+        );
+        let rear = painted_face(rear_origin, rear_across, rear_rise);
+        m.try_add(budget, bands::paint(&rear, swatch::RED, &[]));
+
+        let roof_origin = b.point_at([side_x(y1) + inset + mark_width, y1, rear_z(y1)]);
+        let roof_across = vector(
+            b.point_at([side_x(y1) + inset, y1, rear_z(y1)]),
+            roof_origin,
+        );
+        let roof_forward = vector(
+            b.point_at([side_x(y1) + inset + mark_width, y1, rear_z(y1) + 0.06]),
+            roof_origin,
+        );
+        let roof = painted_face(roof_origin, roof_across, roof_forward);
+        m.try_add(budget, bands::paint(&roof, swatch::RED, &[]));
+    }
+}
+
+/// A standalone turret on its ring, with a small hatch and a gun in trim.
+pub(super) fn turret(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let ring_y = at(b, 1, 0.30);
+    let ring = solid::tube(
+        &[
+            ([at(b, 0, 0.5), ring_y, at(b, 2, 0.5)], 0.27 * b.width()),
+            (
+                [at(b, 0, 0.5), ring_y + 0.035 * b.height(), at(b, 2, 0.5)],
+                0.27 * b.width(),
+            ),
+        ],
+        site.detail().facets,
+        0.0,
+    );
+    add(m, budget, ring, swatch::BLACK);
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.18, 0.36, 0.24], [0.82, 0.77, 0.75]],
+        [0.16, 0.16, 0.15, 0.15],
+        paint,
+        true,
+    );
+    if let Some(hatch) = share_box(b, [0.39, 0.75, 0.43], [0.61, 0.80, 0.60]) {
+        add_box(m, budget, hatch, swatch::OCHRE.darker(0.2));
+    }
+    if let Some(mantlet) = share_box(b, [0.39, 0.48, 0.69], [0.61, 0.62, 0.77]) {
+        add_box(m, budget, mantlet, trim.darker(0.12));
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.55, 0.73], [0.5, 0.55, 0.98]],
+        0.03 * b.width(),
+        trim,
+    );
+}
+
+/// A low tracked personnel carrier, with an optional cupola turret.
+pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let brown_apc = p.paint == Paint::Brown;
+    let paint = if brown_apc {
+        Colour::rgb(120, 78, 48)
+    } else {
+        paint
+    };
+    let track_paint = if brown_apc {
+        // Keep the low APC's tracks brown; the shared palette darkens them to olive.
+        Colour::rgb(48, 32, 24)
+    } else {
+        paint.darker(0.42)
+    };
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.0], [0.24, 0.46, 1.0], Side::W),
+        ([0.76, 0.0, 0.0], [1.0, 0.46, 1.0], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                wheel::track_run(track, 5, outer, track_paint, swatch::BLACK),
+            );
+        }
+    }
+    let sections = [
+        Section {
+            at: 0.0,
+            y0: 0.35,
+            belt: 0.62,
+            y1: 0.75,
+            bottom: 0.72,
+            shoulder: 0.92,
+            top: 0.76,
+        },
+        Section {
+            at: 0.12,
+            y0: 0.30,
+            belt: 0.66,
+            y1: 0.80,
+            bottom: 0.94,
+            shoulder: 1.0,
+            top: 0.90,
+        },
+        Section {
+            at: 0.80,
+            y0: 0.30,
+            belt: 0.66,
+            y1: 0.80,
+            bottom: 0.94,
+            shoulder: 1.0,
+            top: 0.90,
+        },
+        Section {
+            at: 1.0,
+            y0: 0.38,
+            belt: 0.60,
+            y1: 0.72,
+            bottom: 0.70,
+            shoulder: 0.88,
+            top: 0.74,
+        },
+    ];
+    m.try_add(budget, body::body(b, &sections, paint));
+    if has(p, Feature::Turret) {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[0.34, 0.74, 0.38], [0.66, 0.96, 0.68]],
+            [0.20, 0.20, 0.12, 0.12],
+            trim.darker(0.38),
+            true,
+        );
+        if let Some(hatch) = share_box(b, [0.45, 0.94, 0.46], [0.55, 0.98, 0.58]) {
+            add_box(m, budget, hatch, trim.darker(0.48));
+        }
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.5, 0.86, 0.62], [0.5, 0.86, 0.94]],
+            0.028 * b.width(),
+            trim.darker(0.24),
+        );
+    } else if let Some(cupola) = share_box(b, [0.40, 0.76, 0.42], [0.60, 0.84, 0.58]) {
+        add_box(
+            m,
+            budget,
+            cupola,
+            if brown_apc {
+                paint.darker(0.22)
+            } else {
+                trim.darker(0.15)
+            },
+        );
+    }
+}
+
+/// A tracked self-propelled howitzer with an open mount, raised barrel and rear spade.
+pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.14], [0.24, 0.38, 1.0], Side::W),
+        ([0.76, 0.0, 0.14], [1.0, 0.38, 1.0], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                wheel::track_run(track, 6, outer, paint.darker(0.42), swatch::BLACK),
+            );
+        }
+    }
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.18, 0.28, 0.16], [0.82, 0.53, 0.92]],
+        [0.14, 0.14, 0.20, 0.22],
+        paint,
+        true,
+    );
+    for [x0, x1] in [[0.28, 0.40], [0.60, 0.72]] {
+        if let Some(cheek) = share_box(b, [x0, 0.47, 0.42], [x1, 0.80, 0.65]) {
+            add_box(m, budget, cheek, paint.darker(0.24));
+        }
+    }
+    if let Some(breech) = share_box(b, [0.42, 0.66, 0.48], [0.58, 0.76, 0.61]) {
+        add_box(m, budget, breech, trim.darker(0.15));
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.73, 0.48], [0.5, 0.98, 1.0]],
+        0.045 * b.width(),
+        trim,
+    );
+    for x in [0.28, 0.72] {
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[x, 0.54, 0.36], [x, 0.30, 0.10]],
+            0.025 * b.width(),
+            trim.darker(0.38),
+        );
+    }
+    if let Some(spade) = share_box(b, [0.12, 0.04, 0.0], [0.88, 0.44, 0.20]) {
+        add_box(m, budget, spade, trim.darker(0.10));
+    }
+}
+
+/// A field gun on two wheels and a split trail, with optional shield and high-angle barrel.
+pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let rod_radius = 0.035 * b.width().min(b.height());
+    let wheel = Wheel::for_detail(0.16 * b.height(), 0.13 * b.width(), 0.52, site.detail());
+    m.try_add(
+        budget,
+        wheel::axle(b, 0.33, wheel, swatch::TYRE, trim.darker(0.18)),
+    );
+    if let Some(carriage) = share_box(b, [0.40, 0.27, 0.28], [0.60, 0.37, 0.63]) {
+        add_box(m, budget, carriage, trim.darker(0.18));
+    }
+    for x in [0.37, 0.63] {
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[x, 0.30, 0.35], [x, 0.12, 0.02]],
+            rod_radius,
+            trim,
+        );
+    }
+    if let Some(cradle) = share_box(b, [0.35, 0.35, 0.38], [0.65, 0.47, 0.61]) {
+        add_box(m, budget, cradle, trim.darker(0.15));
+    }
+    let end_y = if has(p, Feature::HighAngle) {
+        0.79
+    } else {
+        0.42
+    };
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.42, 0.55], [0.5, end_y, 0.98]],
+        rod_radius,
+        if p.paint == Paint::Tan {
+            paint.darker(0.28)
+        } else {
+            trim
+        },
+    );
+    if has(p, Feature::Shield) {
+        for (lo, hi, inset) in [
+            (
+                [0.12, 0.34, 0.44],
+                [0.36, 0.60, 0.55],
+                [0.0, 0.12, 0.0, 0.08],
+            ),
+            (
+                [0.64, 0.34, 0.44],
+                [0.88, 0.60, 0.55],
+                [0.12, 0.0, 0.08, 0.0],
+            ),
+        ] {
+            tapered_box(m, budget, b, [lo, hi], inset, paint.darker(0.2), true);
+        }
+    }
+}
+
+/// An older cannon with a thick breech, spoked wheels and wooden trail.
+pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let wheel = Wheel::for_detail(0.23 * b.height(), 0.11 * b.width(), 0.48, site.detail());
+    let y = at(b, 1, 0.28);
+    let z = at(b, 2, 0.38);
+    let inset = wheel.width / 2.0 + 0.03 * wheel.radius;
+    for (x, side) in [(b.min()[0] + inset, Side::W), (b.max()[0] - inset, Side::E)] {
+        let centre = [x, y, z];
+        m.try_add(
+            budget,
+            wheel::wheel(centre, wheel, side, swatch::BLACK, trim),
+        );
+        let face_x = if side == Side::W {
+            x - wheel.width / 2.0
+        } else {
+            x + wheel.width / 2.0
+        };
+        for spoke in 0..8 {
+            let angle = std::f32::consts::TAU * spoke as f32 / 8.0;
+            let end_y = y + wheel.radius * angle.sin();
+            let end_z = z + wheel.radius * angle.cos();
+            let a = [
+                (face_x - b.min()[0]) / b.width(),
+                (y - b.min()[1]) / b.height(),
+                (z - b.min()[2]) / b.length(),
+            ];
+            let end = [
+                (face_x - b.min()[0]) / b.width(),
+                (end_y - b.min()[1]) / b.height(),
+                (end_z - b.min()[2]) / b.length(),
+            ];
+            share_rod(m, budget, site, b, [a, end], 0.008 * b.height(), trim);
+        }
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.0, 0.28, 0.38], [1.0, 0.28, 0.38]],
+        0.04 * b.width(),
+        trim.darker(0.18),
+    );
+    if let Some(carriage) = share_box(b, [0.34, 0.25, 0.28], [0.66, 0.45, 0.62]) {
+        add_box(m, budget, carriage, trim);
+    }
+    for x in [0.40, 0.60] {
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[x, 0.30, 0.38], [x, 0.12, 0.03]],
+            0.04 * b.width(),
+            trim,
+        );
+    }
+    if let Some(breech) = share_box(b, [0.40, 0.44, 0.37], [0.60, 0.62, 0.55]) {
+        add_box(m, budget, breech, paint);
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.54, 0.52], [0.5, 0.57, 0.98]],
+        0.032 * b.width(),
+        paint,
+    );
+}
+
+/// A separate field-gun barrel with a breech block and centre cradle hump.
+pub(super) fn barrel(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    // This separate field-gun barrel is near-black; the shared black reads blue at sheet scale.
+    let paint = if p.paint == Paint::Black {
+        Colour::rgb(24, 22, 20)
+    } else {
+        paint
+    };
+    if let Some(breech) = share_box(b, [0.22, 0.25, 0.04], [0.78, 0.75, 0.20]) {
+        add_box(m, budget, breech, paint);
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.50, 0.13], [0.5, 0.50, 0.96]],
+        0.24 * b.height(),
+        paint,
+    );
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.28, 0.25, 0.32], [0.72, 0.82, 0.70]],
+        [0.12, 0.12, 0.14, 0.14],
+        Colour::rgb(96, 88, 79),
+        true,
+    );
+}
+
+/// A tracked launcher vehicle with a small cab and a six-cell rack raised toward its nose.
+pub(super) fn tracked_launcher(
+    p: &Params,
+    site: &Site,
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let (paint, _) = colours(p);
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.0], [0.24, 0.42, 1.0], Side::W),
+        ([0.76, 0.0, 0.0], [1.0, 0.42, 1.0], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                wheel::track_run(track, 6, outer, paint.darker(0.40), swatch::BLACK),
+            );
+        }
+    }
+    if let Some(hull) = share_box(b, [0.16, 0.22, 0.02], [0.84, 0.61, 0.98]) {
+        let sections = [
+            Section {
+                at: 0.0,
+                y0: 0.35,
+                belt: 0.55,
+                y1: 0.60,
+                bottom: 0.76,
+                shoulder: 0.94,
+                top: 0.78,
+            },
+            Section {
+                at: 0.16,
+                y0: 0.28,
+                belt: 0.72,
+                y1: 0.79,
+                bottom: 0.94,
+                shoulder: 1.0,
+                top: 0.92,
+            },
+            Section {
+                at: 0.82,
+                y0: 0.28,
+                belt: 0.72,
+                y1: 0.79,
+                bottom: 0.94,
+                shoulder: 1.0,
+                top: 0.92,
+            },
+            Section {
+                at: 1.0,
+                y0: 0.38,
+                belt: 0.60,
+                y1: 0.68,
+                bottom: 0.72,
+                shoulder: 0.90,
+                top: 0.72,
             },
         ];
-        for slab in camo_slabs(&cab_panels, paint, &mut rng, thick, proud) {
-            m.try_add(budget, slab.model);
+        m.try_add(budget, body::body(hull, &sections, paint));
+    }
+    if let Some(cab) = share_box(b, [0.18, 0.50, 0.77], [0.82, 0.82, 0.98]) {
+        m.try_add(budget, body::cab(cab, 0.28, paint, swatch::ROCK));
+    }
+    let pivot = b.point_at([0.5, 0.48, 0.24]);
+    let hinge = Frame::rotate_deg(Axis::X, -32.0).then(Frame::translate(pivot));
+    let len = 0.56 * b.length();
+    let thick = 0.26 * b.height();
+    let (x0, x1) = (at(b, 0, 0.15), at(b, 0, 0.85));
+    let Ok(rack_box) = Box3::try_new([x0, 0.0, 0.0], [x1, thick, len]) else {
+        return;
+    };
+    let mut rack = Model::new();
+    rack.add(Solid::box_(rack_box), paint, Look::Flat);
+    m.try_add(budget, rack.apply(hinge));
+    for x_share in [0.31, 0.50, 0.69] {
+        for y_share in [0.20, 0.80] {
+            let x = at(b, 0, x_share);
+            let y = y_share * thick;
+            let cell_end = solid::rod(
+                hinge.apply_point([x, y, 0.99 * len]),
+                hinge.apply_point([x, y, 1.03 * len]),
+                0.035 * b.width(),
+                site.detail().facets,
+            );
+            add(m, budget, cell_end, swatch::BLACK);
         }
+    }
+    if has(p, Feature::Camo) {
+        // Keep patches on the launcher and lower hull; the cab side windows stay clear.
+        let (x0, x1) = (at(b, 0, 0.15), at(b, 0, 0.85));
         let rack_panels = [
             Panel {
-                plane: rx1,
+                plane: x1,
                 outward: 1.0,
                 up: false,
-                along: [0.08 * rack_len, 0.92 * rack_len],
-                span: [0.15 * rack_thick, 0.85 * rack_thick],
-                cols: 3,
+                along: [0.08 * len, 0.84 * len],
+                span: [0.08 * thick, 0.92 * thick],
+                cols: 4,
                 rows: 2,
             },
             Panel {
-                plane: rx0,
+                plane: x0,
                 outward: -1.0,
                 up: false,
-                along: [0.08 * rack_len, 0.92 * rack_len],
-                span: [0.15 * rack_thick, 0.85 * rack_thick],
-                cols: 3,
+                along: [0.08 * len, 0.84 * len],
+                span: [0.08 * thick, 0.92 * thick],
+                cols: 4,
                 rows: 2,
             },
+            Panel {
+                plane: thick,
+                outward: 1.0,
+                up: true,
+                along: [0.08 * len, 0.84 * len],
+                span: [x0, x0 + 0.13 * (x1 - x0)],
+                cols: 3,
+                rows: 1,
+            },
+            Panel {
+                plane: thick,
+                outward: 1.0,
+                up: true,
+                along: [0.08 * len, 0.84 * len],
+                span: [x1 - 0.13 * (x1 - x0), x1],
+                cols: 3,
+                rows: 1,
+            },
         ];
-        for slab in camo_slabs(&rack_panels, paint, &mut rng, thick, proud) {
+        let mut rng = site.rng("camo");
+        for slab in camo_slabs(
+            &rack_panels,
+            paint,
+            &mut rng,
+            0.015 * b.width(),
+            0.005 * b.width(),
+        ) {
             m.try_add(budget, slab.model.apply(hinge));
+        }
+        let panels = [
+            Panel {
+                plane: at(b, 0, 0.835),
+                outward: 1.0,
+                up: false,
+                along: [at(b, 2, 0.30), at(b, 2, 0.68)],
+                span: [at(b, 1, 0.42), at(b, 1, 0.50)],
+                cols: 3,
+                rows: 1,
+            },
+            Panel {
+                plane: at(b, 0, 0.165),
+                outward: -1.0,
+                up: false,
+                along: [at(b, 2, 0.30), at(b, 2, 0.68)],
+                span: [at(b, 1, 0.42), at(b, 1, 0.50)],
+                cols: 3,
+                rows: 1,
+            },
+        ];
+        for slab in camo_slabs(
+            &panels,
+            paint,
+            &mut rng,
+            0.02 * b.width(),
+            0.005 * b.width(),
+        ) {
+            m.try_add(budget, slab.model);
         }
     }
 }

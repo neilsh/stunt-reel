@@ -1,19 +1,139 @@
-# Military rows (#2524): a desert 4x4 with a roof gun, a rocket-launcher truck and a turretless tracked hull.
+# Ground vehicles and guns in the military catalog (#2524), described by kind, paint and features.
 
-# The common desert-camouflage 4x4 with a roof gun.
+# Olive eight-wheeled armoured car with a sloped nose.
+[[recipe]]
+id = 0x05FB
+recipe = "military"
+params = { kind = "armoured_car", paint = "olive" }
+
+# Earth-brown field gun with a shield and level barrel.
+[[recipe]]
+id = 0x3E05
+recipe = "military"
+params = { kind = "towed_gun", paint = "tan", features = ["shield"] }
+
+# Black old cannon with spoked wheels and a tan wooden trail.
+[[recipe]]
+id = 0x3E0B
+recipe = "military"
+params = { kind = "cannon", paint = "black", trim = "tan" }
+
+# Olive field gun with a shield, nose north so its axle crosses the wide x side of its box.
+[[recipe]]
+id = 0x3E0C
+recipe = "military"
+params = { kind = "towed_gun", paint = "olive", front = "n", features = ["shield"] }
+
+# Separate dark field-gun barrel with a breech and central cradle hump.
+[[recipe]]
+id = 0x3E0D
+recipe = "military"
+params = { kind = "barrel", paint = "black" }
+
+# Desert-camouflage 4x4 with a roof gun.
 [[recipe]]
 id = 0x3E13
 recipe = "military"
 params = { kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }
 
-# The rocket-launcher truck, rack raised, in desert camouflage.
+# Desert-camouflage launcher truck with its rack stowed.
+[[recipe]]
+id = 0x3E1B
+recipe = "military"
+params = { kind = "launcher_truck", paint = "desert", features = ["camo"] }
+
+# Desert-camouflage launcher truck with its rack raised toward the nose.
 [[recipe]]
 id = 0x3E1C
 recipe = "military"
 params = { kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }
 
-# The turretless tracked hull: brown sides and an olive deck.
+# Desert-camouflage turretless tank hull.
+[[recipe]]
+id = 0x3E1E
+recipe = "military"
+params = { kind = "tank_hull", paint = "desert", features = ["camo"] }
+
+# Standalone desert turret with a grey barrel.
+[[recipe]]
+id = 0x3E1F
+recipe = "military"
+params = { kind = "turret", paint = "desert", trim = "grey" }
+
+# Olive armoured-car base, without a hatch and with its exposed ring and V-shaped roof.
+[[recipe]]
+id = 0x3E20
+recipe = "military"
+params = { kind = "armoured_car", paint = "olive", features = ["base"] }
+
+# Desert tank with an offset red bar across the sloped rear turret face and roof.
+[[recipe]]
+id = 0x3E28
+recipe = "military"
+params = { kind = "tank", paint = "desert", features = ["mark"] }
+
+# Grey tank with twin barrels.
+[[recipe]]
+id = 0x3E29
+recipe = "military"
+params = { kind = "tank", paint = "grey", features = ["twin_gun"] }
+
+# Turretless tank hull with brown sides and olive deck.
 [[recipe]]
 id = 0x3E2A
 recipe = "military"
 params = { kind = "tank_hull", paint = "brown", trim = "olive" }
+
+# Olive launcher truck carrying two missiles on cradles.
+[[recipe]]
+id = 0x3E32
+recipe = "military"
+params = { kind = "launcher_truck", paint = "olive", features = ["pods"] }
+
+# Olive tank with six road wheels and a long gun.
+[[recipe]]
+id = 0x3E33
+recipe = "military"
+params = { kind = "tank", paint = "olive" }
+
+# Grey tracked self-propelled howitzer with a raised barrel and rear spade.
+[[recipe]]
+id = 0x3E35
+recipe = "military"
+params = { kind = "sp_gun", paint = "grey" }
+
+# Olive launcher truck towing a trailer with its erector rail.
+[[recipe]]
+id = 0x3E38
+recipe = "military"
+params = { kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }
+
+# Dark-brown low tracked personnel carrier.
+[[recipe]]
+id = 0x3E3F
+recipe = "military"
+params = { kind = "apc", paint = "brown" }
+
+# Desert tracked personnel carrier with a small turret.
+[[recipe]]
+id = 0x3E40
+recipe = "military"
+params = { kind = "apc", paint = "desert", features = ["turret"] }
+
+# Grey towed howitzer with shield and steep barrel elevation.
+[[recipe]]
+id = 0x3E4E
+recipe = "military"
+params = { kind = "towed_gun", paint = "grey", features = ["shield", "high_angle"] }
+
+# Desert tracked launcher with a camouflaged six-cell rack angled toward the nose.
+[[recipe]]
+id = 0x3E56
+recipe = "military"
+params = { kind = "tracked_launcher", paint = "desert", features = ["camo"] }
+
+# Same olive launcher truck and trailer erector rail as 0x3E38.
+[[recipe]]
+id = 0x416E
+recipe = "military"
+params = { kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }

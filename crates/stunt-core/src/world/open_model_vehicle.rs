@@ -28,7 +28,6 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "combine",
     "wagon",
     "tank",
-    "tank_hull",
     "turret",
     "apc",
     "artillery",
@@ -192,7 +191,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "combine" => combine(mesh, p),
         "wagon" => wagon(mesh, p),
         "tank" => tank(mesh, p),
-        "tank_hull" => tank_hull(mesh, p),
         "turret" => turret(mesh, p),
         "apc" => apc(mesh, p),
         "artillery" => artillery(mesh, p),
@@ -568,12 +566,6 @@ fn tank(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.1, 0.15, 0.02], [0.9, 0.55, 0.76], p);
     cuboid(mesh, [0.25, 0.55, 0.2], [0.75, 1.0, 0.58], p);
     cuboid(mesh, [0.46, 0.68, 0.58], [0.54, 0.78, 1.0], p);
-}
-
-/// The tank hull alone, for a body whose turret is its own shape: tracks and a low hull.
-fn tank_hull(mesh: &mut OpenModelMesh, p: Paint) {
-    tracks(mesh, 0.0, 1.0, 0.6);
-    cuboid(mesh, [0.1, 0.3, 0.03], [0.9, 1.0, 0.97], p);
 }
 
 /// The turret alone, for a turret carried as its own shape: a block and a long gun toward `+z`.

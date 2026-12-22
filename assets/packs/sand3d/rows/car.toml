@@ -1,13 +1,6 @@
 # The car family's rows: templates/car.py draws each id (docs/howto/write-a-sand3d-family-template.md).
 # `mise run sand3d-rows -- --family car` scaffolds a row per id; fill its params from the shape's sheet.
 
-# military Humvee, desert camouflage, roof gun
-[[row]]
-id = 0x3E13
-program = "templates/car.py"
-entry = "car"
-params = { seed = 15891, style = "suv", body = "#b89a62", camo = "#5a6a3a", roof_item = "gun" }
-
 # military jeep, olive
 [[row]]
 id = 0x3E14

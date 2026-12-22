@@ -50,13 +50,11 @@ pub enum Paint {
     NavyGrey,
     /// Pale warm desert tan.
     Desert,
-    /// Muted purple-mauve.
-    Mauve,
 }
 
 impl Paint {
     /// Every paint, in enum order.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 21] = [
         Self::White,
         Self::Grey,
         Self::Silver,
@@ -78,7 +76,6 @@ impl Paint {
         Self::Navy,
         Self::NavyGrey,
         Self::Desert,
-        Self::Mauve,
     ];
 
     /// The paint's swatch colour.
@@ -106,8 +103,6 @@ impl Paint {
             Self::Navy => swatch::DARK_BLUE.darker(0.3),
             Self::NavyGrey => swatch::NAVY_GREY,
             Self::Desert => swatch::DESERT,
-            // No swatch role is purple, so mauve mixes two.
-            Self::Mauve => mix(swatch::RED, swatch::BLUE),
         }
     }
 
@@ -136,18 +131,8 @@ impl Paint {
             Self::Navy => "navy",
             Self::NavyGrey => "navy_grey",
             Self::Desert => "desert",
-            Self::Mauve => "mauve",
         }
     }
-}
-
-/// The channelwise midpoint of two colours.
-fn mix(a: Colour, b: Colour) -> Colour {
-    let mut out = a.0;
-    for (slot, other) in out.iter_mut().zip(b.0) {
-        *slot = slot.midpoint(other);
-    }
-    Colour(out)
 }
 
 #[cfg(test)]
@@ -174,7 +159,7 @@ mod tests {
             );
             assert!(names.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(names.len(), 22);
+        assert_eq!(names.len(), 21);
     }
 
     #[test]
@@ -201,14 +186,13 @@ mod tests {
             Paint::Navy,
             Paint::NavyGrey,
             Paint::Desert,
-            Paint::Mauve,
         ];
-        assert_eq!(Paint::ALL.len(), 22);
-        assert_eq!(variants.len(), 22);
+        assert_eq!(Paint::ALL.len(), 21);
+        assert_eq!(variants.len(), 21);
         for paint in variants {
             assert!(Paint::ALL.contains(&paint), "{paint:?}");
         }
         let colours: HashSet<Colour> = Paint::ALL.iter().map(|paint| paint.colour()).collect();
-        assert_eq!(colours.len(), 22, "every paint colour is distinct");
+        assert_eq!(colours.len(), 21, "every paint colour is distinct");
     }
 }
