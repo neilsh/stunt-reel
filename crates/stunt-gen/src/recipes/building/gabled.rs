@@ -24,6 +24,7 @@ const COTTAGE_SCHEMES: [(usize, Colour); 6] = [
 
 /// An aircraft hangar: a shallow roof over a large sliding door in one end, or a rounder shell
 /// whose door stands in a frame proud of the end wall.
+/// When `open`, it is always the shallow roof, on side walls with both ends open.
 pub(super) fn hangar(f: Frame, open: bool, site: &Site, r: &mut Streams) -> BuildingParams {
     // A stream of its own, so the shallow form's draws stay where they were.
     let mut shell = Rng::new(site.seed, "arch");

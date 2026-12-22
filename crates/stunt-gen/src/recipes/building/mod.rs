@@ -1717,7 +1717,10 @@ mod tests {
     fn building_port_samples_fill_their_box_within_budget_and_repeat() {
         let cases = [
             case("city block", r#"{ kind = "city_block" }"#),
-            case("hangar", r#"{ kind = "hangar", front = "e" }"#),
+            case(
+                "hangar",
+                r#"{ kind = "hangar", front = "e", features = ["open_front"] }"#,
+            ),
             case(
                 "church with twin spires",
                 r#"{ kind = "church", front = "s", features = ["twin_spires"] }"#,
@@ -1914,7 +1917,7 @@ mod tests {
 
     /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
     /// their own test above.
-    const BUILDING_PORT_ROWS: [&str; 29] = [
+    const BUILDING_PORT_ROWS: [&str; 28] = [
         r#"{ kind = "barn", front = "w" }"#,
         r#"{ kind = "barn", front = "e" }"#,
         r#"{ kind = "barn", front = "n" }"#,
@@ -1927,7 +1930,6 @@ mod tests {
         r#"{ kind = "church", front = "s", features = ["tower"] }"#,
         r#"{ kind = "church", front = "n", features = ["tower"] }"#,
         r#"{ kind = "church", front = "n", features = ["spire"] }"#,
-        r#"{ kind = "hangar", front = "e", features = ["open_front"] }"#,
         r#"{ kind = "hangar", front = "s" }"#,
         r#"{ kind = "hangar", front = "n" }"#,
         r#"{ kind = "house", features = ["lawn"] }"#,
