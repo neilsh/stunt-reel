@@ -133,6 +133,20 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "light_tower", front = "e" }
 
+# floodlight tower, lamps to the west
+[[recipe]]
+id = 0x0654
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "w" }
+
+# far version of 0x0654
+[[recipe]]
+id = 0x0655
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "w" }
+
 # far version of 0x064E
 [[recipe]]
 id = 0x0656

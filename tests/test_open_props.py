@@ -104,6 +104,7 @@ BOX_EXCEPTIONS = {
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
     0x0651: "far stand-in of 0x0650 with no depth, drawn in its box (#2948)",
     0x0653: "far stand-in of 0x0652 with no depth, drawn in its box (#2948)",
+    0x0655: "far stand-in of 0x0654 with no depth, drawn in its box (#2948)",
     0x0656: "far stand-in of 0x064E with no depth, drawn in its box (#2948)",
     0x3D2D: "tiny actor sized by hand",
     0x4115: "no shapes.csv box; sized like tall ship 0x4114",
