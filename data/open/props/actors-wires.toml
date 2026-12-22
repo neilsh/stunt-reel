@@ -3,14 +3,6 @@
 group = "actors-wires"
 
 [[prop]]
-id = 0x0293
-generator = "wires"
-
-[[prop]]
-id = 0x0294
-generator = "wires"
-
-[[prop]]
 id = 0x0303
 generator = "wires"
 

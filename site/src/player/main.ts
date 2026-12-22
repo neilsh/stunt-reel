@@ -7,7 +7,9 @@ import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
+import { inspectorPanel, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { libraryBase } from "./remote";
@@ -209,18 +211,35 @@ let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
-// played at their cue times through one voice per mixer channel.
+// played at their cue times through one voice per mixer channel, and its own songs, which a
+// worker renders, through one more. The wasm says what each voice does.
 let audio: AudioContext | null = null;
 let soundOn = false;
 let master: GainNode | null;
 let audioOut: MediaStreamAudioDestinationNode | null;
+/** The mix's limiter, which a film with songs plays through. */
+let limit: AudioNode | null = null;
 const buffers = new Map<number, AudioBuffer>();
 const voices: (AudioBufferSourceNode | null)[] = [null, null];
+/** The music voice, made with the audio context on the first Sound press. */
+let music: Music | null = null;
+
+/** Sends the mix to the speakers and the recorder: through the limiter for a film with songs,
+ *  and as it is for one without, whose effects then sound as they always have. */
+function routeMix() {
+  master!.disconnect();
+  if (player.has_songs()) master!.connect(limit!);
+  else {
+    master!.connect(audio!.destination);
+    master!.connect(audioOut!);
+  }
+}
 
 /** Fills `buffers` with a buffer per sample the loaded film can play, ready to start at a cue. */
 function buildBuffers() {
   buffers.clear();
   if (!audio) return;
+  routeMix();
   for (const id of player.sound_ids()) {
     const pcm = player.sound_samples(id);
     if (pcm.length === 0) continue;
@@ -230,15 +249,30 @@ function buildBuffers() {
   }
 }
 
-/** Stops every voice and forgets it: a seek, a step, a cut jump or a film load asks for it. */
+/** Stops the sample on mixer channel `channel` and forgets it. */
+function stopVoice(channel: number) {
+  try {
+    voices[channel]?.stop();
+  } catch {
+    // A source that already ended or stopped throws: there is nothing left to stop.
+  }
+  voices[channel] = null;
+}
+
+/** Stops every voice: a seek, a step, a cut jump, a wrap or a film load asks for it. */
 function stopVoices() {
-  for (let channel = 0; channel < voices.length; channel++) {
-    try {
-      voices[channel]?.stop();
-    } catch {
-      // A source that already ended or stopped throws: there is nothing left to stop.
-    }
-    voices[channel] = null;
+  for (let channel = 0; channel < voices.length; channel++) stopVoice(channel);
+  music?.stop();
+}
+
+/** Does what `Player.take_sound_actions` says, six numbers each. */
+function carryOut(actions: Float32Array) {
+  for (let i = 0; i + 5 < actions.length; i += 6) {
+    const [kind, a, b, c, d] = actions.subarray(i, i + 6);
+    if (kind === 0) stopVoice(a);
+    else if (kind === 1) playCue(a, b, c, d === 1);
+    else if (kind === 2) music?.stop();
+    else music?.start(actions.subarray(i + 1, i + 6));
   }
 }
 
@@ -246,12 +280,7 @@ function stopVoices() {
 function playCue(id: number, channel: number, gain: number, looped: boolean) {
   const buffer = buffers.get(id);
   if (!audio || !master || !buffer) return;
-  try {
-    voices[channel]?.stop();
-  } catch {
-    // Already ended or stopped.
-  }
-  voices[channel] = null;
+  stopVoice(channel);
   const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = looped;
@@ -273,13 +302,21 @@ function toggleSound() {
     if (!audio) {
       audio = new AudioContext();
       master = audio.createGain();
-      master.connect(audio.destination);
       audioOut = audio.createMediaStreamDestination();
-      master.connect(audioOut);
+      limit = limiter(audio, audio.destination, audioOut);
+      const worker = new Worker(new URL("./music-worker.ts", import.meta.url), { type: "module" });
+      music = new Music(audio, master, worker, player, wasmModule!, Player.music_gain());
+      music.setSpeed(Number(speedSelect.value));
     }
     buildBuffers();
-    if (!paused) audio.resume().catch(() => {});
+    // A context made while the film is paused starts running: hold it until the film plays.
+    (paused ? audio.suspend() : audio.resume()).catch(() => {});
+    music!.sync();
+    music!.setOn(true);
+    // Mid-film, the song that would be playing starts where it would be.
+    player.resume_sound();
   } else {
+    music?.setOn(false);
     stopVoices();
     audio?.suspend().catch(() => {});
   }
@@ -354,7 +391,8 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
-async function load() {
+/** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
+async function load(): Promise<boolean> {
   const count = ++loadCount;
   const film = filmSelect.value;
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
@@ -364,9 +402,9 @@ async function load() {
       own = await readOwn(chosen);
     } catch (error) {
       say(`Could not read ${chosen.flm.path}: ${error}`, true);
-      return;
+      return false;
     }
-    if (count !== loadCount) return; // another film was chosen meanwhile
+    if (count !== loadCount) return false; // another film was chosen meanwhile
   }
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
   syncShapes();
@@ -375,12 +413,12 @@ async function load() {
   if (needsOpenModels() && !player.has_open_models()) {
     waitingForModels = true;
     sayOpenModelsPending();
-    return;
+    return false;
   }
   if (lazyWait) {
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
-    return;
+    return false;
   }
   waitingForModels = false;
   const look = lookSelect.value;
@@ -398,7 +436,7 @@ async function load() {
     }
   } catch (error) {
     say(`Could not load the film: ${error}`, true);
-    return;
+    return false;
   }
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
@@ -412,13 +450,25 @@ async function load() {
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   if (audio) buildBuffers();
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote()}`);
+  return true;
+}
+
+/** What the status says of the loaded film's sound cues: how many can play, from its `.ALL` or,
+ *  without one, from the game folder's sound files. */
+function soundNote() {
   const [playable, total] = player.sound_cue_counts();
-  const soundNote = total === 0
-    ? " It has no sound cues."
-    : playable === 0
-      ? ` None of its ${total} sound cues has a sample in its archive, so it plays silent.`
-      : ` ${playable} of its ${total} sound cues have a sample${soundOn ? "" : "; click Sound off to turn sound on"}.`;
-  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote}`);
+  if (total === 0) return " It has no sound cues.";
+  const archive = player.has_own_shapes();
+  if (!archive && !player.has_game_sounds()) {
+    return ` None of its ${total} sound cues can play: it came without its .ALL, and no game sound files (MUSIC1.XMA, SNDFX1.SMP, …) are open.`;
+  }
+  if (playable === 0) {
+    const source = archive ? "has a sample or song in its archive" : "is in your game's sound files";
+    return ` None of its ${total} sound cues ${source}, so it plays silent.`;
+  }
+  const source = archive ? "" : " from your game's sound files";
+  return ` ${playable} of its ${total} sound cues can play${source}${soundOn ? "" : "; click Sound off to turn sound on"}.`;
 }
 
 /** What the status says of the loaded film's shapes: stand-ins, and shapes drawn as boxes. */
@@ -501,6 +551,7 @@ function takeOpenModels(bytes: Uint8Array) {
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   openState = "ready";
   syncShapes();
+  closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
   if (waitingForModels) void load();
 }
@@ -589,6 +640,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
       if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
         try {
           player.reload_keeping_time();
+          closeInspector(); // the new scene's objects are not the old one's
           say("The open models follow the new pack order.");
         } catch (error) {
           say(`Could not redraw the film with the new pack order: ${error}`, true);
@@ -765,6 +817,7 @@ function changeQuality() {
     return;
   }
   quality = value;
+  closeInspector(); // the new scene's objects are not the old one's
   try {
     localStorage.setItem(QUALITY_KEY, value);
   } catch {
@@ -895,13 +948,23 @@ function wireSteering() {
   });
 }
 
-/** What `Player.pick` returns, as JSON. */
-interface Inspection {
-  shape: string;
-  archive: string;
-  role: string;
-  placements: number;
-  rect: [number, number, number, number];
+/** Fills the panel's link `id` with `row`; with no address it reads as plain text. */
+function showRow(id: string, row: RowLink) {
+  const link = $<HTMLAnchorElement>(id);
+  link.textContent = row.text;
+  if (row.href) link.href = row.href;
+  else link.removeAttribute("href");
+}
+
+/** Fills the panel's rows about the open model of `picked` (#2280). */
+function showOpenModel(picked: Inspection) {
+  const panel = inspectorPanel(picked, openState === "failed", document.body.dataset.revision ?? "");
+  $("inspect-films").textContent = panel.films;
+  $("inspect-films").title = panel.filmsTitle;
+  $("inspect-model").textContent = panel.model;
+  showRow("inspect-row", panel.row);
+  $("inspect-via-term").hidden = $("inspect-via-value").hidden = !panel.via;
+  if (panel.via) showRow("inspect-via", panel.via);
 }
 
 /** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
@@ -941,6 +1004,7 @@ function wireInspector() {
     $("inspect-archive").textContent = picked.archive;
     $("inspect-role").textContent = picked.role;
     $("inspect-placements").textContent = String(picked.placements);
+    showOpenModel(picked);
     inspector.hidden = false;
     placePickBox(picked.rect);
   });
@@ -1017,29 +1081,43 @@ function playOwnFromLibrary(film: Film) {
 
 /**
  * Takes the visitor's own files (#2416): a game folder's `RES` files become the game's shapes,
- * and its films, or films given alone with their `.ALL`s, join the Film menu under Your files.
- * One film given alone plays at once. Nothing leaves the browser.
+ * its sound files the sounds of films without an `.ALL`, and its films, or films given alone
+ * with their `.ALL`s, join the Film menu under Your files. One film given alone plays at once.
+ * Nothing leaves the browser.
  */
 async function takeOwnFiles(files: OwnFile[]) {
-  const { films, res } = sortOwnFiles(files);
-  if (films.length === 0 && res.length === 0) {
+  const { films, res, sounds } = sortOwnFiles(files);
+  if (films.length === 0 && res.length === 0 && sounds.length === 0) {
     say("Give a film's .FLM, with its .ALL if it has one, or a folder holding the game or films.", true);
     return;
   }
   const problems: string[] = [];
-  if (res.length > 0) {
-    say(`Reading the game's ${res.length} .RES files…`);
+  const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
+  // Whether the film on screen may have to take other sounds.
+  let soundsChanged = sounds.length > 0;
+  if (res.length > 0 || sounds.length > 0) {
+    const reading = [res.length > 0 ? `${res.length} .RES files` : "", sounds.length > 0 ? soundFiles : ""].filter(Boolean);
+    say(`Reading the game's ${reading.join(" and ")}…`);
     // Read them all before swapping, so a film loading meanwhile never sees half a folder.
-    const read = await Promise.all(res.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
-    player.clear_game_files();
-    for (const one of read) {
-      try {
-        if ("error" in one) throw one.error;
-        player.add_game_file(one.file.path, one.bytes);
-      } catch (error) {
-        problems.push(`${one.file.path}: ${error}`);
+    const readAll = (list: OwnFile[]) =>
+      Promise.all(list.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
+    const [readRes, readSounds] = await Promise.all([readAll(res), readAll(sounds)]);
+    // A folder's RES files replace everything held; sound files alone replace only the sounds.
+    soundsChanged ||= player.has_game_sounds();
+    if (res.length > 0) player.clear_game_files();
+    else player.clear_game_sounds();
+    const add = (read: typeof readRes, keep: (name: string, bytes: Uint8Array) => void) => {
+      for (const one of read) {
+        try {
+          if ("error" in one) throw one.error;
+          keep(one.file.path, one.bytes);
+        } catch (error) {
+          problems.push(`${one.file.path}: ${error}`);
+        }
       }
-    }
+    };
+    add(readRes, (name, bytes) => player.add_game_file(name, bytes));
+    add(readSounds, (name, bytes) => player.add_game_sound_file(name, bytes));
   }
   // New films join those given before, one entry per script and .ALL (holdFilm).
   let changed = false;
@@ -1068,6 +1146,7 @@ async function takeOwnFiles(files: OwnFile[]) {
   const parts = [
     films.length > 0 ? `${films.length} ${films.length === 1 ? "film" : "films"} (${ownFilms.length - before} new) in the Film menu under Your files` : "",
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
+    sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
@@ -1077,9 +1156,12 @@ async function takeOwnFiles(files: OwnFile[]) {
     if (problems.length > 0) say(problems.join("; "), true);
     return;
   }
-  // A game folder changes the shapes a film can take: redraw the chosen film with them.
-  if (res.length > 0 && game) await load();
-  say(`Opened ${parts.join(" and ")}.${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
+  // A game folder changes the shapes and sounds a film can take: redraw the chosen film with them.
+  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await load());
+  // The load's own message is replaced below, so say again what a film without an .ALL now plays.
+  const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
+  const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");
+  say(`Opened ${opened}.${note}${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
 }
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
@@ -1119,12 +1201,16 @@ function stopRecording() {
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
-  player.frame(Math.min(0.25, (now - last) / 1000));
+  const seconds = (now - last) / 1000;
+  player.frame(Math.min(0.25, seconds));
   last = now;
+  // A longer frame left the film behind the sound: start the song again where the film is.
+  if (seconds > 0.25 && soundOn && !paused) player.resume_sound();
+  music?.sync();
   const stop = player.take_sound_stop();
-  const cues = player.take_cues();
+  const actions = player.take_sound_actions();
   if (stop) stopVoices();
-  if (soundOn && !paused) for (let i = 0; i + 3 < cues.length; i += 4) playCue(cues[i], cues[i + 1], cues[i + 2], cues[i + 3] === 1);
+  if (soundOn) carryOut(actions);
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   showTime();
@@ -1221,6 +1307,7 @@ async function main() {
   speedSelect.addEventListener("change", () => {
     player.set_speed(Number(speedSelect.value));
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
+    music?.setSpeed(Number(speedSelect.value));
   });
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));

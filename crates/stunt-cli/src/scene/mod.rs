@@ -26,13 +26,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use stunt_audio::music::Songs;
+use stunt_audio::sound::{SoundBank, cued_res_sounds};
 use stunt_core::anchor::{AnchorPoint, parse_anchor_table};
 use stunt_core::contracts::SodModelIr;
 use stunt_core::flm::{FilmTimeline, TIMELINE_HZ};
 use stunt_core::font::PFont;
+use stunt_core::gtl::TimbreBank;
 use stunt_core::island::PlayerIsland;
 use stunt_core::scene::{FilmScene, SceneReport, WorldStats};
 use stunt_core::sod::SodStop;
+use stunt_core::vfs::res_regions;
 use stunt_core::world::UnbakedProps;
 use stunt_parity::FilmId;
 
@@ -306,13 +310,33 @@ pub(crate) fn attach_label_font(scene: FilmScene, src: &SceneSources<'_>) -> Fil
     }
 }
 
-/// The first `PFONT.BIN` that loads, found as a scenery file from the archive, the game tree
-/// and then the film. A candidate that does not load leaves the next one still to try.
+/// The first `PFONT.BIN` that loads ([`search_file`]).
 fn search_font(src: &SceneSources<'_>) -> Result<(PathBuf, PFont), String> {
-    let mut error = "no PFONT.BIN was found".to_string();
-    let game = src.game.map(game_search_base);
-    for base in [src.all, game.as_deref(), src.flm].into_iter().flatten() {
-        let path = match find_scenery_file(src.sidata, base, "PFONT.BIN") {
+    search_file(
+        src.sidata,
+        src.all,
+        src.game,
+        src.flm,
+        "PFONT.BIN",
+        load_font,
+    )
+}
+
+/// The first file `name` that `load` takes, found as a scenery file from the archive, the
+/// game tree and then the film. A candidate that does not load leaves the next one still to
+/// try.
+fn search_file<T>(
+    sidata: Option<&Path>,
+    all: Option<&Path>,
+    game: Option<&Path>,
+    flm: Option<&Path>,
+    name: &str,
+    load: impl Fn(&Path) -> Result<T, String>,
+) -> Result<(PathBuf, T), String> {
+    let mut error = format!("no {name} was found");
+    let game = game.map(game_search_base);
+    for base in [all, game.as_deref(), flm].into_iter().flatten() {
+        let path = match find_scenery_file(sidata, base, name) {
             Ok(Some(path)) => path,
             Ok(None) => continue,
             Err(e) => {
@@ -320,12 +344,124 @@ fn search_font(src: &SceneSources<'_>) -> Result<(PathBuf, PFont), String> {
                 continue;
             }
         };
-        match load_font(&path) {
-            Ok(font) => return Ok((path, font)),
+        match load(&path) {
+            Ok(loaded) => return Ok((path, loaded)),
             Err(e) => error = e,
         }
     }
     Err(error)
+}
+
+/// The game's sound files, in its `RES` folder: the `AdLib` songs and the stock samples
+/// ([`sound-files.md`](../../../../research/formats/audio/sound-files.md)).
+const GAME_SOUND_FILES: [&str; 5] = [
+    "MUSIC1.XMA",
+    "MUSIC2.XMA",
+    "COMMNSND.SMP",
+    "SNDFX1.SMP",
+    "SNDFX2.SMP",
+];
+
+/// What a film's sound plays from.
+pub(crate) struct FilmSounds {
+    pub(crate) samples: SoundBank,
+    pub(crate) songs: Songs,
+    /// `VDATA.BIN`, the music's instruments; `None` when none that reads was found.
+    pub(crate) timbres: Option<TimbreBank>,
+}
+
+/// Where [`read_film_sounds`] looks: the command line's archive, game tree, film and
+/// `--sidata`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SoundSources<'a> {
+    pub(crate) all: Option<&'a Path>,
+    pub(crate) game: Option<&'a Path>,
+    pub(crate) flm: Option<&'a Path>,
+    pub(crate) sidata: Option<&'a Path>,
+}
+
+/// A film's samples and songs: its archive's, or, for a film without one, the stock sounds
+/// it cues from the `--game` tree's sound files. `VDATA.BIN` is searched for as `PFONT.BIN`
+/// is. A file that is missing or does not read is silent, with a warning where it should
+/// have been there.
+pub(crate) fn read_film_sounds(src: SoundSources<'_>, timeline: &FilmTimeline) -> FilmSounds {
+    let timbres = search_file(
+        src.sidata,
+        src.all,
+        src.game,
+        src.flm,
+        "VDATA.BIN",
+        |path| {
+            TimbreBank::parse(&read_file(path)?)
+                .map_err(|e| format!("parse {}: {e}", path.display()))
+        },
+    );
+    let has_bank = timbres.is_ok();
+    let (samples, songs) = match (src.all, src.game) {
+        (Some(all), _) => match read_file(all) {
+            Ok(bytes) => (
+                SoundBank::from_all(&bytes),
+                Songs::from_all(&bytes, has_bank),
+            ),
+            Err(e) => {
+                eprintln!("[stuntreel warning] no sound: {e}");
+                (SoundBank::default(), Songs::default())
+            }
+        },
+        (None, Some(tree)) => game_sounds(tree, timeline, has_bank),
+        (None, None) => (SoundBank::default(), Songs::default()),
+    };
+    let timbres = match timbres {
+        Ok((_, bank)) => Some(bank),
+        Err(e) => {
+            if songs.has_music() {
+                eprintln!("[stuntreel warning] music is silent: {e}");
+            }
+            None
+        }
+    };
+    FilmSounds {
+        samples,
+        songs,
+        timbres,
+    }
+}
+
+/// The samples and songs `timeline` cues, from the sound files of the game tree `tree`.
+fn game_sounds(tree: &Path, timeline: &FilmTimeline, has_bank: bool) -> (SoundBank, Songs) {
+    let dir = match find_ci(tree, "RES") {
+        Ok(dir) => dir,
+        Err(e) => {
+            eprintln!("[stuntreel warning] no sound: --game: {e}");
+            return (SoundBank::default(), Songs::default());
+        }
+    };
+    let files: Vec<(PathBuf, Vec<u8>)> = GAME_SOUND_FILES
+        .iter()
+        .filter_map(|name| find_ci(&dir, name).ok())
+        .filter_map(|path| match read_file(&path) {
+            Ok(bytes) => Some((path, bytes)),
+            Err(e) => {
+                eprintln!("[stuntreel warning] {e}");
+                None
+            }
+        })
+        .collect();
+    let regions: Vec<_> = files
+        .iter()
+        .filter_map(|(path, bytes)| match res_regions(bytes) {
+            Ok(regions) => Some(regions),
+            Err(e) => {
+                eprintln!("[stuntreel warning] {}: {e}", path.display());
+                None
+            }
+        })
+        .collect();
+    let chunks = cued_res_sounds(&regions, timeline);
+    (
+        SoundBank::from_chunks(chunks.iter().copied()),
+        Songs::from_chunks(chunks.iter().copied(), has_bank),
+    )
 }
 
 /// Reads and parses a `PFONT.BIN`.

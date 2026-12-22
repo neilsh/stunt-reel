@@ -14,7 +14,7 @@ A recipe builds within it, and `every_sand3d_model_is_within_its_triangle_budget
 
 | Figure | What it counts | Gates |
 |---|---|---|
-| open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files and every non-film pack table, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
+| open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files, every non-film pack table and any file two order zips would share, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
 | placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
 | native fit ms | The best of three `load_open_models` calls, release build | no |
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |

@@ -134,9 +134,9 @@ impl BoxRow {
             Some(values) => {
                 push_box_values(&mut line, values);
                 let tris = self.tris.map_or_else(String::new, |t| t.to_string());
-                let _ = write!(line, ",{},,,,,{tris},", self.family);
+                let _ = write!(line, ",{},,,,,,{tris},", self.family);
             }
-            None => line.push_str(",,,,,,,,,,,,,,"),
+            None => line.push_str(",,,,,,,,,,,,,,,"),
         }
         line
     }
@@ -346,7 +346,7 @@ pub(crate) fn differs(want: &str, got: &str) -> Option<String> {
     if a != b {
         return Some(format!("family {a:?} != {b:?}"));
     }
-    let (a, b) = (want.get(14), got.get(14));
+    let (a, b) = (want.get(15), got.get(15));
     (a != b).then(|| format!("tris {a:?} != {b:?}"))
 }
 
@@ -381,8 +381,8 @@ mod tests {
     #[test]
     fn a_blank_row_writes_empty_columns() {
         let row = BoxRow::measure(0x0105, "GAME", None);
-        assert_eq!(row.line(), "0x0105,GAME,,,,,,,,,,,,,,");
-        assert_eq!(row.line().split(',').count(), 16);
+        assert_eq!(row.line(), "0x0105,GAME,,,,,,,,,,,,,,,");
+        assert_eq!(row.line().split(',').count(), 17);
     }
 
     #[test]
@@ -396,21 +396,21 @@ mod tests {
         };
         assert_eq!(
             row.line(),
-            "0x0102,GAME,-0.12,0.00,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,"
+            "0x0102,GAME,-0.12,0.00,-0.43,0.12,0.12,0.43,0.12,gray,,,,,,12,"
         );
     }
 
     #[test]
     fn differs_allows_the_tolerance_and_flags_more() {
-        let want = "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,19,12,40";
-        let ok = "0x0102,GAME,-0.10,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,";
+        let want = "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,19,8,12,40";
+        let ok = "0x0102,GAME,-0.10,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,,12,";
         assert_eq!(differs(want, ok), None);
         for got in [
-            "0x0102,GAME,-0.20,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,",
-            "0x0102,GAME,,,,,,,,,,,,,,",
-            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,sand,,,,,12,",
-            "0x0102,PLANES,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,,,,,,12,",
-            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,13,",
+            "0x0102,GAME,-0.20,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,,12,",
+            "0x0102,GAME,,,,,,,,,,,,,,,",
+            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,sand,,,,,,12,",
+            "0x0102,PLANES,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,,,,,,,12,",
+            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,,13,",
         ] {
             assert!(differs(want, got).is_some(), "{got}");
         }

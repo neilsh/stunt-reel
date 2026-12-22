@@ -241,6 +241,7 @@ _Source: [Q-FLM-09 answered](../../work/2026-12/distill-flm/journal.md#2026-12-1
 - `arg1` bit `0x80` loops the sample; `0x10` picks mixer channel 0 or 1, a cue replacing what its channel plays; `0x0C` a gain, 0.22, 0.36, 0.6 or 1.0; the mixer reads no other bit (Q-FLM-02).
 - `pan` is 0 (a mono mixer).
 - A cue starts only at normal speed (`0x0F06`); the rest of what the player does with it is [`sound.md`](../playone-exe/sound.md).
+- `STUNT.EXE` writes the cues; which game events do, with which sound and flags, is [`sound-triggers.md`](audio/sound-triggers.md).
 
 `[Established]`, read statically.
 _Source: [the 0x9C handler](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._

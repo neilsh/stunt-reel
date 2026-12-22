@@ -187,14 +187,6 @@ impl FfmpegVideoWriter {
         }
     }
 
-    /// Alias for [`open`][Self::open].
-    ///
-    /// # Errors
-    /// The same as [`Self::open`].
-    pub fn new(path: &Path, width: u32, height: u32, fps: f32) -> Result<Self, VideoExportError> {
-        Self::open(path, width, height, fps)
-    }
-
     /// Configured frame width in pixels.
     #[must_use]
     pub fn width(&self) -> u32 {

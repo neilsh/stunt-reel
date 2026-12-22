@@ -19,10 +19,11 @@
 - [`formats/audio/music-analysis.md`](formats/audio/music-analysis.md): Song by song: chords per bar, form, instruments and a reading of mood and use for the 29 songs; chords and form are fits from the notes, moods are unheard readings.
 - [`formats/audio/music-driver.md`](formats/audio/music-driver.md): `DRIVER1-3.BIN`: the Miles AIL music drivers, their function table, description record and 120 Hz service, and how `DRIVER3` voices a note on the OPL2.
 - [`formats/audio/music-tracks.md`](formats/audio/music-tracks.md): The 29 songs of MUSIC1 and MUSIC2: chunk id, length, tempo, bars, channels, notes, best-fit key and how many corpus films carry each; 8 min 17 s in all.
-- [`formats/audio/sound-chunk.md`](formats/audio/sound-chunk.md): A sound item, in `RES\` or a `.ALL`: one type byte (0 raw PCM, 1 banked, 2 4-bit delta PCM, 3 XMIDI music, 4 PC speaker), then its data; the type-2 delta code.
+- [`formats/audio/sound-chunk.md`](formats/audio/sound-chunk.md): A sound item, in `RES\` or a `.ALL`: a type byte (0 raw PCM, 1 companded blocks, 2 delta PCM, 3 XMIDI, 4 PC speaker), then its data; the type-1, type-2 and type-4 codes.
 - [`formats/audio/sound-dialogue.md`](formats/audio/sound-dialogue.md): The 110 spoken lines of DIALOG.RES: chunk id, text, length (117 s in all), how the lines group into greetings, messages, hospital reports and director calls, and that no corpus film cues one.
 - [`formats/audio/sound-effects.md`](formats/audio/sound-effects.md): The 212 effect items of COMMNSND, SNDFX1 and SNDFX2: chunk id, name, length (287 s in all), category, cues by corpus film, shared recordings, and the corpus chunks no shipped item matches.
 - [`formats/audio/sound-files.md`](formats/audio/sound-files.md): Every RES\ file that holds sound or music: res index, item count, item types, the sound setting it serves; which copies films carry; type counts across the corpus archives.
+- [`formats/audio/sound-triggers.md`](formats/audio/sound-triggers.md): `STUNT.EXE` puts the `0x9C` cues in films: engine, gun, missile and player crash, `.SET` rules and the editing room, with their ids and flags; `PLAYONE` plays them.
 - [`formats/audio/timbre-bank.md`](formats/audio/timbre-bank.md): `VDATA.BIN`: the AdLib timbre library, a directory of (patch, bank, offset) entries over 14-byte two-operator OPL2 timbres; which of them the player installs.
 - [`formats/audio/xmidi.md`](formats/audio/xmidi.md): Type-3 sound items are Miles XMIDI: FORM XDIR, CAT XMID, TIMB and EVNT; intervals of 1/120 s, note-ons with lengths, one tempo, no loop markers; how .XMA, .XMM, .XMI and .XMP differ.
 
@@ -158,6 +159,7 @@
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
 - [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015).
 - [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), lazy people zip (#2491), built trees (#2449).
+- [`render-perf/song-render-time.md`](render-perf/song-render-time.md): Time the web player's worker takes to render a song in wasm (#2920): 234 to 245 ms for songs of 27 to 32 s at 48 kHz, in headless Chromium on a 4-core cloud container.
 
 ## research
 

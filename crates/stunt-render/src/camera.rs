@@ -16,6 +16,7 @@ use stunt_core::contracts::{
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
+use crate::lamp_light::LampLights;
 use crate::renderer::{Look, ModernEffects, SunPreset};
 use crate::sky::{SkyCamera, SkyLayout};
 use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
@@ -804,8 +805,8 @@ impl CameraController {
     /// Enters free-camera mode from the authored eye and seeds yaw and pitch from its target.
     /// Sets `move_speed` in metres per second and `look_sensitivity` in radians per dragged pixel.
     pub fn use_free_cam(&mut self, move_speed: f32, look_sensitivity: f32) {
-        self.mode = CameraMode::Authored;
-        self.toggle_mode();
+        self.seed_free_cam();
+        self.mode = CameraMode::FreeCam;
         self.free_cam.move_speed = move_speed;
         self.free_cam.look_sensitivity = look_sensitivity;
     }
@@ -820,16 +821,19 @@ impl CameraController {
     pub fn toggle_mode(&mut self) {
         self.mode = match self.mode {
             CameraMode::Authored => {
-                // Initialize Free-Cam at current authored camera location
-                self.free_cam.position = Vec3::from(self.authored.eye);
-                let to_target =
-                    (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
-                self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
-                self.free_cam.yaw = to_target.x.atan2(-to_target.z);
+                self.seed_free_cam();
                 CameraMode::FreeCam
             }
             CameraMode::FreeCam => CameraMode::Authored,
         };
+    }
+
+    /// Puts the free camera at the authored eye, facing its target.
+    fn seed_free_cam(&mut self) {
+        self.free_cam.position = Vec3::from(self.authored.eye);
+        let to_target = (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
+        self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
+        self.free_cam.yaw = to_target.x.atan2(-to_target.z);
     }
 
     /// Updates the authored camera transform from a simulation tick.
@@ -1193,14 +1197,16 @@ pub(crate) struct CameraGpuResources {
     pub(crate) modern_buffer: wgpu::Buffer,
     /// The scene's materials ([`material_buffer`]), read by the modern look.
     pub(crate) materials: wgpu::Buffer,
+    /// The frame's lamp lights ([`Self::upload_lamps`]), zero until written.
+    lamp_buffer: wgpu::Buffer,
     /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`
     /// all but its view, which every look writes ([`Self::upload_view`]).
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
     /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
-    /// `@binding(5)`.
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, the materials at
+    /// `@binding(5)` and the lamp lights at `@binding(6)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
@@ -1289,6 +1295,16 @@ impl CameraGpuResources {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(size_of::<LampLights>() as u64),
+                    },
+                    count: None,
+                },
             ],
         })
     }
@@ -1371,6 +1387,13 @@ impl CameraGpuResources {
             ..Default::default()
         });
 
+        // wgpu zeroes a new buffer, so it holds no light until one is uploaded.
+        let lamp_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("stunt_lamp_light_buffer"),
+            size: size_of::<LampLights>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stunt_camera_bind_group"),
             layout: &bind_group_layout,
@@ -1394,6 +1417,10 @@ impl CameraGpuResources {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: materials.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: lamp_buffer.as_entire_binding(),
                 },
             ],
         });
@@ -1452,6 +1479,7 @@ impl CameraGpuResources {
             buffer,
             modern_buffer,
             materials,
+            lamp_buffer,
             look,
             effects,
             bind_group_layout,
@@ -1507,6 +1535,11 @@ impl CameraGpuResources {
             let bytes = &bytemuck::bytes_of(&uniform)[..offset_of!(ModernUniform, view)];
             queue.write_buffer(&self.modern_buffer, 0, bytes);
         }
+    }
+
+    /// Uploads the frame's lamp lights.
+    pub(crate) fn upload_lamps(&self, queue: &wgpu::Queue, lights: &LampLights) {
+        queue.write_buffer(&self.lamp_buffer, 0, bytemuck::cast_slice(lights));
     }
 
     /// The night-lit faces' share the last [`Self::upload_look`] wrote (`modern.fill.w`): 0 by

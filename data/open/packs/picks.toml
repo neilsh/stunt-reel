@@ -1,6 +1,6 @@
-# The `picks` shape pack (ADR 0069, #2401): the 7 ids whose model draws ahead of their generator under
-# the default order `stunt-gen, sand3d, people, picks, generated, kenney`: the towers, the tanks and the hangars
-# the #2394 sheets showed better than the generator. Each `[[asset]]` row maps a prop `id`, or several
+# The `picks` shape pack (ADR 0069, #2401): the 2 ids whose model draws ahead of their generator under
+# the default order `stunt-gen, sand3d, people, picks, generated, kenney`: the towers the #2394 sheets showed
+# better than the generator. The hangar and tank rows are the fallback under an order without `stunt-gen`. Each `[[asset]]` row maps a prop `id`, or several
 # `ids`, to models under assets/packs/ (several models pick one by the prop's id); `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box, and the model is
 # stretched on each axis to fill the box. `tint = [r, g, b]` multiplies its colours, `texture` draws
@@ -34,12 +34,8 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/building-k.glb"]
 id = 0x063C
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-j.glb"]
 
-# Tanks (issue #2106): Quaternius Tank2 for the two tank ids it fits within the 1.5x guard (1.41 and 1.42); the other six keep their generator.
+# Tanks (issue #2106): Quaternius Tank2 for 0x3E29 within the 1.5x guard (1.41); `0x3E29` is the fallback under an order without `stunt-gen`; `0x3E28`, `0x3E2A` and `0x3E33` draw `stunt-gen` and have no row here.
 
 [[asset]]
 id = 0x3E29
-models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
-
-[[asset]]
-id = 0x3E2A
 models = ["quaternius/Tank Pack/GLB/Tank2.glb"]

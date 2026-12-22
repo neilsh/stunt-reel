@@ -1,4 +1,4 @@
-"""``data/films/catalogue.csv`` parses, its ids are its hashes, and it hosts no Disney film."""
+"""``data/films/catalogue.csv`` parses, keys films by hash, hosts no Disney film and counts props."""
 
 import csv
 import tomllib
@@ -64,3 +64,12 @@ def test_a_hosted_film_binds_only_stock_shapes_and_loaded() -> None:
         if row["hosting"] == "hosted" and (row["custom"] != "0" or loads.get(row["id"]) != "ok")
     ]
     assert not bad, f"hosted without a clean load or with custom shapes: {bad}"
+
+
+def test_every_film_with_slices_has_a_prop_count() -> None:
+    missing = [
+        row["names"]
+        for row in rows()
+        if row["ticks"] not in {"", "0"} and not row["props"].isdigit()
+    ]
+    assert not missing, f"films with no props count: {missing}"

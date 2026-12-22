@@ -302,9 +302,9 @@ def test_mise_config_renders_outside_a_git_checkout() -> None:
 def test_every_task_that_builds_depends_on_ensure() -> None:
     """A new worktree's first cargo task seeds target/ first, with no init (ADR 0036)."""
     config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    # Formatting and the advisory check build nothing; check-rust runs tasks that do; init
-    # and seed call ensure's code themselves.
-    exempt = {"fmt-rust", "fmt-check-rust", "deny", "check-rust", "init", "seed"}
+    # Formatting, the dependency policy and the fuzz lockfile refresh build nothing; check-rust
+    # runs tasks that do; init and seed call ensure's code themselves.
+    exempt = {"fmt-rust", "fmt-check-rust", "deny", "fuzz-lock", "check-rust", "init", "seed"}
     missing = [
         name
         for name in _tasks_that_build(config)

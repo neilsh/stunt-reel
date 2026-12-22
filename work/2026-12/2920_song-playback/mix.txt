@@ -1,0 +1,8 @@
+siarchive/Films/NewPLAY/Vault/AIRSHOW.FLM: 90421 of 6731520 samples over 1.0 (0 from effects alone), peak 1.708
+siarchive/Films/NewPLAY/Vault/JOYRIDE.FLM: 271383 of 11331840 samples over 1.0 (5123 from effects alone), peak 3.749
+siarchive/Films/OldPLAY/Vault/DRUGLORD.FLM: 90203 of 5856000 samples over 1.0 (87 from effects alone), peak 2.514
+siarchive/Films/OldPLAY/Vault/FARMWAR.FLM: 6223 of 2082240 samples over 1.0 (3 from effects alone), peak 1.447
+songs rendered: 69, over 1.0 after the gain: 9, loudest 3.222
+films with a song and an .ALL: 45; mixes over 1.0: 40; more than effects alone: 34
+median extra share of samples over 1.0 among those: 0.0372%
+most songs (id and volume pairs): [(17, "siarchive/Films/NewPLAY/Vault/TERROR.FLM"), (15, "siarchive/Films/NewPLAY/Vault/COWS.FLM"), (13, "siarchive/Films/OldPLAY/Vault/BACKSTAB.FLM")]
