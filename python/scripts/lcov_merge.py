@@ -107,6 +107,9 @@ def merge(texts: Sequence[str], sources: Sequence[str] = ()) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if {"-h", "--help"} & set(args):
+        print(__doc__)
+        return 0
     if len(args) < 2:
         print("usage: lcov_merge.py OUT PART...", file=sys.stderr)
         return 2

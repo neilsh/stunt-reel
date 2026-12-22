@@ -45,7 +45,9 @@ DISTINCT: int = 8
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
     root = dataroot.data_root()
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--plan", type=Path, required=True, help="plan TOML (tools/dosbox-x/plans/)"
     )

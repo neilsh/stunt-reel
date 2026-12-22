@@ -139,7 +139,9 @@ def draw_sheet(pngs: list[Path], labels: list[str], out: Path) -> None:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``scene-compare`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = split_argv(argv)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("film", type=Path, help="the .FLM to render")
     parser.add_argument("tick", help="the film tick to render")
     parser.add_argument(

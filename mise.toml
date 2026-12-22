@@ -1,3 +1,6 @@
+# Task tags, which `mise run help` groups by, need 2026.11.2.
+min_version = "2026.11.2"
+
 [settings]
 # Pin each tool's download URL and checksum per platform in mise.lock, so an install reads no
 # GitHub API: cloud sessions share an IP whose anonymous API quota runs out (docs/cloud-sessions.md).
@@ -97,8 +100,8 @@ matching_regex = '^cargo-deny-[0-9.]+-x86_64-(unknown-linux-musl|pc-windows-msvc
 # One shared, writable tool cache per primary checkout, named by absolute path from every
 # checkout, so a worktree needs no .cache link (ADR 0013, ADR 0036). Each worktree keeps uv's
 # own .venv; on the same volume uv hardlinks its packages out of this cache. Build outputs
-# and the Python tool caches stay per worktree. CARGO_HOME is set per cargo task, to
-# vars.cargo_home below, instead of here: mise installs its rustup shim into $CARGO_HOME,
+# and the Python tool caches stay per worktree. CARGO_HOME is set per cargo task, mostly by
+# the rust-build template below, to vars.cargo_home, instead of here: mise installs its rustup shim into $CARGO_HOME,
 # and a rustup inside this tree would run at the tree's low integrity and fail to reach the
 # user's RUSTUP_HOME (ADR 0013). Tasks use the OS temp directory.
 UV_CACHE_DIR = "{{vars.primary}}/.cache/uv"
@@ -120,6 +123,12 @@ cargo_home = "{{vars.primary}}/.cache/cargo"
 # The shared data root's default (ADR 0008, ADR 0036), for the Rust readers that take a path;
 # Python reads STUNT_DATA_ROOT and its fallbacks through stunt_reel.dataroot instead.
 data_root = "{{vars.primary}}.data"
+
+# What a task that builds Rust shares: the worktree prepared first (ADR 0036) and the one Cargo
+# home. A task's own `env` keys add to these.
+[task_templates.rust-build]
+depends = ["ensure"]
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 # The tasks, one file per area. They are named one by one because the Windows check (#3009)
 # proved a list there, not mise's discovery of the folder; tests/test_task_files.py holds the

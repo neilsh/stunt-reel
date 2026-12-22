@@ -78,7 +78,9 @@ def read_hashes(path: Path) -> dict[str, dict[int, str]]:
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("left", type=Path, help="render root A, holding <film>_current stores")
     parser.add_argument(
         "right", type=Path, nargs="?", default=None, help="render root B, holding the same films"

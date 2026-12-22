@@ -132,7 +132,8 @@ def main(
     """Print the report *argv* asks for, with *run* for gh and git and *today* as the date."""
     parser = argparse.ArgumentParser(
         prog="mise run doc-health --",
-        description="Report oversized, unsummarised and session-style docs and stale work items.",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--json", action="store_true", help="print a JSON list of findings")
     parser.add_argument(

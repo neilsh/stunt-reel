@@ -658,7 +658,9 @@ def run_batch(
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="mise run agreement --", description=__doc__.split("\n", 1)[0]
+        prog="mise run agreement --",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands = parser.add_subparsers(dest="command", required=True)
     measure_cmd = commands.add_parser("measure", help="measure two render roots")

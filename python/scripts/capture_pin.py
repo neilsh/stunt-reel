@@ -22,9 +22,7 @@ SUBCOMMANDS = {"digest": "capture_digest", "swap": "capture_swap"}
 
 def main(argv: list[str] | None = None) -> int:
     """Run the subcommand *argv* starts with; returns its exit code."""
-    return dispatch(
-        "capture_pin.py", __doc__.splitlines()[0], Path(__file__).parent, SUBCOMMANDS, argv
-    )
+    return dispatch("capture_pin.py", __doc__, Path(__file__).parent, SUBCOMMANDS, argv)
 
 
 if __name__ == "__main__":
