@@ -24,6 +24,7 @@ use crate::parts::text::letters;
 use crate::parts::wall::{Plan, facing, footprint, walls};
 use crate::prelude::*;
 use crate::solid::{facing as fan, taper_box};
+use stunt_core::contracts::WindowMode;
 
 /// The fewest triangles the masses design draws recognisably.
 pub(crate) const FLOOR: u32 = 10;
@@ -288,7 +289,11 @@ pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
             && let Ok(bounds) = site.box3()
         {
             let solid = fallback.fit(bounds.min(), bounds.max());
-            m.add(solid, p.wall, Look::Flat);
+            let look = match p.windows {
+                Some(_) => Look::Windows(WindowMode::Grid),
+                None => Look::Flat,
+            };
+            m.add(solid, p.wall, look);
         }
         return;
     }
@@ -383,9 +388,15 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
         for (k, face) in faces.iter().enumerate() {
             let [fw, fh] = face.size();
             let mut patches: Vec<Patch> = Vec::new();
+            // What the modern look draws on the wall itself: nothing, unless it has a window
+            // colour (below).
+            let mut glazing = WindowMode::None;
             if let Some(bands_) = &mass.bands {
                 patches.extend(wall_bands(bands_));
-            } else if let (Some(ink), true) = (win, d.windows) {
+            } else if let (Some(_), false) = (win, d.windows) {
+                // Its windows did not fit the budget: the modern look's grid stands in.
+                glazing = WindowMode::Grid;
+            } else if let Some(ink) = win {
                 let panes = if d.panes {
                     (fw / PANE_PITCH).round().clamp(1.0, 10.0)
                 } else {
@@ -398,7 +409,15 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 )]
                 let panes = panes as u8;
                 let margin = (0.6 / fw.max(1e-6)).min(0.08);
-                patches.extend(windows(ink, storeys, panes, margin));
+                patches.extend(
+                    windows(ink, storeys, panes, margin)
+                        .into_iter()
+                        .map(|p| p.with_window(WindowMode::Glass)),
+                );
+            }
+            if glazing != WindowMode::None {
+                let whole = Patch::new([0.0, 0.0, 1.0, 1.0], wall).with_window(glazing);
+                patches.insert(0, whole);
             }
             let mut extra = Model::new();
             if Some(k) == front {
@@ -746,6 +765,7 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesE
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, RecipeSpec, check_harness, recipe_case, toml_row};
+    use stunt_core::world::OpenModelMesh;
 
     fn parse_row(text: &str) -> Result<BuildingParams, RecipeError> {
         let p: BuildingParams = toml_row(text)
@@ -761,6 +781,67 @@ mod tests {
         r##"{ wall = "#7c7c4c", masses = [ { plan = "octagon", box = [0, 0, 1, 1], h = 1, roof = "cone", roof_colour = "#5c643c" } ] }"##,
         r##"{ wall = "#d8d8d0", windows = "#405060", storeys = 3, masses = [ { box = [0, 0, 1, 1], h = 1, roof = "barrel", emblem = { shape = "cross", colour = "#c03030", at = [0.5, 0.8], size = 0.2 } }, { box = [0.1, 0, 0.3, 0.2], h = 0.3, roof = "hip", roof_bands = { colours = ["#c03030", "#f0f0f0"], n = 4, check = true } } ] }"##,
     ];
+
+    /// The triangles of `mesh` asking for no windows, a grid and a pane.
+    fn windows_of(mesh: &OpenModelMesh) -> [usize; 3] {
+        let modes: Vec<WindowMode> = mesh.materials.slots().map(|m| m.window).collect();
+        let mut n = [0; 3];
+        for i in 0..mesh.triangles.len() {
+            n[match modes[usize::from(mesh.material_slot(i))] {
+                WindowMode::None => 0,
+                WindowMode::Grid => 1,
+                WindowMode::Glass => 2,
+            }] += 1;
+        }
+        n
+    }
+
+    #[test]
+    fn painted_windows_are_panes_and_a_wall_that_lost_them_takes_the_grid() {
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let drawn = |p: &BuildingParams, windows| {
+            let d = BuildingDetail {
+                panes: windows,
+                windows,
+                text: false,
+                crenel: false,
+            };
+            windows_of(&design(p, &site, d).finish_with(site.size, FitMode::Exact))
+        };
+        let p = parse_row(
+            r##"{ wall = "#8a5c3c", windows = "#3c3c4c", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        )
+        .unwrap();
+        let [_, grid, glass] = drawn(&p, true);
+        assert!(glass > 0 && grid == 0, "{glass} pane, {grid} grid");
+        let [bare, grid, glass] = drawn(&p, false);
+        assert_eq!([grid, glass], [8, 0], "four walls, {bare} others bare");
+        // A wall painted in its window colour is all glass.
+        let curtain = parse_row(
+            r##"{ wall = "#3c3c4c", windows = "#3c3c4c", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        )
+        .unwrap();
+        let [_, grid, glass] = drawn(&curtain, true);
+        assert_eq!([grid, glass], [0, 8]);
+        // A row with no window colour asks for none.
+        let plain =
+            parse_row(r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##)
+                .unwrap();
+        for windows in [true, false] {
+            let [_, grid, glass] = drawn(&plain, windows);
+            assert_eq!([grid, glass], [0, 0]);
+        }
+        // The box a building too poor for any detail falls back to keeps the grid on its sides.
+        let mut model = Model::new();
+        build(&p, &Site { budget: 12, ..site }, &mut model);
+        let fallback = model.finish_with(site.size, FitMode::Exact);
+        assert_eq!(fallback.triangles.len(), 10, "no bottom");
+        assert_eq!(windows_of(&fallback), [2, 8, 0]);
+    }
 
     /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
     #[test]

@@ -7,19 +7,22 @@ use crate::colour::Colour;
 use crate::model::{Look, Model};
 use crate::solid::{Face as Tri, Solid};
 use crate::space::FaceFrame;
+use stunt_core::contracts::WindowMode;
 
 /// A flat face, [`FaceFrame`]: the points `o + s * u + t * v` for `s` and `t` in `0..=1`, seen
 /// from the side `u x v` points to.
 pub type Face = FaceFrame;
 
-/// A rectangle `[s0, t0, s1, t1]` of a face and its colour; `None` leaves it unpainted for
-/// another part (an emblem) to fill.
+/// A rectangle `[s0, t0, s1, t1]` of a face, its colour and the windows the modern look draws
+/// there; a `None` colour leaves it unpainted for another part (an emblem) to fill.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Patch {
     /// The rectangle, in face fractions.
     pub rect: [f32; 4],
     /// Its colour, or `None` for a hole.
     pub ink: Option<Colour>,
+    /// The windows drawn on it ([`Look::Windows`]).
+    pub window: WindowMode,
 }
 
 impl Patch {
@@ -29,20 +32,30 @@ impl Patch {
         Self {
             rect,
             ink: Some(ink),
+            window: WindowMode::None,
         }
+    }
+
+    /// The patch with the modern look drawing `window` on it.
+    #[must_use]
+    pub const fn with_window(mut self, window: WindowMode) -> Self {
+        self.window = window;
+        self
     }
 }
 
-/// A run of a row of paint: from `s0` to `s1` in one ink.
-type Span = (f32, f32, Option<Colour>);
+/// A run of a row of paint: from `s0` to `s1` in one ink, with its windows.
+type Span = (f32, f32, Option<Colour>, WindowMode);
 
-/// A rectangle of a face and its ink (`None` for a hole).
-pub type Run = ([f32; 4], Option<Colour>);
+/// A rectangle of a face, its ink (`None` for a hole) and its windows.
+pub type Run = ([f32; 4], Option<Colour>, WindowMode);
 
 /// The runs a face paints in.
 ///
 /// The face in `base` with `patches` laid on in order (a later one over an earlier), split into
-/// rows and merged into the fewest runs a row allows, and equal rows merged.
+/// rows and merged into the fewest runs a row allows, and equal rows merged. Runs merge by ink
+/// alone, so a mark never costs a triangle: a merged run draws the windows of any part of it,
+/// a pane before a grid.
 #[must_use]
 pub fn runs(base: Colour, patches: &[Patch]) -> Vec<Run> {
     let clip = |x: f32| x.clamp(0.0, 1.0);
@@ -65,7 +78,7 @@ pub fn runs(base: Colour, patches: &[Patch]) -> Vec<Run> {
                 let [s0, t0, s1, t1] = p.rect.map(clip);
                 s > s0 && s < s1 && t > t0 && t < t1
             })
-            .map_or(Some(base), |p| p.ink)
+            .map_or((Some(base), WindowMode::None), |p| (p.ink, p.window))
     };
     // Each row: its bottom, top and runs as (s0, s1, ink).
     let mut rows: Vec<(f32, f32, Vec<Span>)> = Vec::new();
@@ -75,23 +88,48 @@ pub fn runs(base: Colour, patches: &[Patch]) -> Vec<Run> {
         let mut row: Vec<Span> = Vec::new();
         for sw in ss.windows(2) {
             let &[s0, s1] = sw else { continue };
-            let ink = ink_at(f32::midpoint(s0, s1), tm);
+            let (ink, window) = ink_at(f32::midpoint(s0, s1), tm);
             match row.last_mut() {
-                Some(last) if last.2 == ink => last.1 = s1,
-                _ => row.push((s0, s1, ink)),
+                Some(last) if last.2 == ink => {
+                    last.1 = s1;
+                    last.3 = stronger(last.3, window);
+                }
+                _ => row.push((s0, s1, ink, window)),
             }
         }
         match rows.last_mut() {
-            Some(last) if last.2 == row => last.1 = t1,
+            Some(last) if same_paint(&last.2, &row) => {
+                last.1 = t1;
+                for (span, new) in last.2.iter_mut().zip(&row) {
+                    span.3 = stronger(span.3, new.3);
+                }
+            }
             _ => rows.push((t0, t1, row)),
         }
     }
     rows.into_iter()
         .flat_map(|(t0, t1, row)| {
             row.into_iter()
-                .map(move |(s0, s1, ink)| ([s0, t0, s1, t1], ink))
+                .map(move |(s0, s1, ink, window)| ([s0, t0, s1, t1], ink, window))
         })
         .collect()
+}
+
+/// Whether two rows paint the same inks over the same spans.
+fn same_paint(a: &[Span], b: &[Span]) -> bool {
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|(a, b)| (a.0, a.1, a.2) == (b.0, b.1, b.2))
+}
+
+/// The windows of a run holding both `a` and `b`: a pane before a grid before none.
+fn stronger(a: WindowMode, b: WindowMode) -> WindowMode {
+    match (a, b) {
+        (WindowMode::Glass, _) | (_, WindowMode::Glass) => WindowMode::Glass,
+        (WindowMode::Grid, _) | (_, WindowMode::Grid) => WindowMode::Grid,
+        _ => WindowMode::None,
+    }
 }
 
 /// The triangles [`paint`] draws `patches` in: two per run that is not a hole.
@@ -101,21 +139,25 @@ pub fn cost(base: Colour, patches: &[Patch]) -> u32 {
     u32::try_from(2 * n).unwrap_or(u32::MAX)
 }
 
-/// `face` painted `base` with `patches` laid on: a model with one part per colour.
+/// `face` painted `base` with `patches` laid on: a model with one part per colour and windows.
 #[must_use]
 pub fn paint(face: &Face, base: Colour, patches: &[Patch]) -> Model {
-    let mut parts: Vec<(Solid, Colour)> = Vec::new();
-    for (rect, ink) in runs(base, patches) {
+    let mut parts: Vec<(Solid, Colour, WindowMode)> = Vec::new();
+    for (rect, ink, window) in runs(base, patches) {
         let Some(ink) = ink else { continue };
         let quad = rect_solid(&face.sub(rect));
-        match parts.iter_mut().find(|(_, c)| *c == ink) {
-            Some((s, _)) => s.append(quad),
-            None => parts.push((quad, ink)),
+        match parts.iter_mut().find(|(_, c, w)| *c == ink && *w == window) {
+            Some((s, _, _)) => s.append(quad),
+            None => parts.push((quad, ink, window)),
         }
     }
     let mut model = Model::new();
-    for (solid, colour) in parts {
-        model.add(solid, colour, Look::Flat);
+    for (solid, colour, window) in parts {
+        let look = match window {
+            WindowMode::None => Look::Flat,
+            _ => Look::Windows(window),
+        };
+        model.add(solid, colour, look);
     }
     model
 }
@@ -224,7 +266,10 @@ mod tests {
 
     #[test]
     fn a_bare_face_is_one_run() {
-        assert_eq!(runs(W, &[]), vec![([0.0, 0.0, 1.0, 1.0], Some(W))]);
+        assert_eq!(
+            runs(W, &[]),
+            vec![([0.0, 0.0, 1.0, 1.0], Some(W), WindowMode::None)]
+        );
         assert_eq!(cost(W, &[]), 2);
     }
 
@@ -261,10 +306,33 @@ mod tests {
     }
 
     #[test]
+    fn window_marks_cost_no_triangles() {
+        let door = Patch::new([0.0, 0.0, 0.5, 0.4], K);
+        let pane = Patch::new([0.0, 0.4, 0.5, 0.6], K).with_window(WindowMode::Glass);
+        let plain = [door, Patch::new([0.0, 0.4, 0.5, 0.6], K)];
+        assert_eq!(cost(W, &[door, pane]), cost(W, &plain));
+        let marked: Vec<WindowMode> = runs(W, &[door, pane])
+            .into_iter()
+            .filter(|r| r.1 == Some(K))
+            .map(|r| r.2)
+            .collect();
+        assert_eq!(marked, [WindowMode::Glass], "one run, a pane");
+        // A grid under the whole face shows wherever no patch lies over it.
+        let whole = Patch::new([0.0, 0.0, 1.0, 1.0], W).with_window(WindowMode::Grid);
+        let windows: Vec<_> = runs(W, &[whole, door])
+            .into_iter()
+            .map(|r| (r.1, r.2))
+            .collect();
+        assert!(windows.contains(&(Some(W), WindowMode::Grid)));
+        assert!(windows.contains(&(Some(K), WindowMode::None)));
+    }
+
+    #[test]
     fn a_hole_is_left_unpainted() {
         let hole = [Patch {
             rect: [0.25, 0.25, 0.75, 0.75],
             ink: None,
+            window: WindowMode::None,
         }];
         assert_eq!(cost(W, &hole), 2 * 4);
     }

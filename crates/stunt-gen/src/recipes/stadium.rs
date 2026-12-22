@@ -88,14 +88,11 @@ pub struct Params {
 /// greyer mauve-blue snaps to entry 155.
 const SEAT_BLUE: Colour = Colour::hex(0x78_7d_a0);
 
-/// Walls: a pale warm stone. `swatch::WALL` and `swatch::CONCRETE` snap into the grey ramp
-/// (entries 57 and 47), where the modern look paints a window grid on every tall vertical
-/// face, so a stadium wall would read as an office block; this snaps to entry 151.
+/// Walls: a pale warm stone, which snaps to entry 151.
 const WALL_STONE: Colour = Colour::hex(0xd0_c0_b0);
 
-/// Aisles, canopies, posts and masts: a blue-grey that snaps to entry 158, outside the grey
-/// ramp's window rule (`swatch::CHROME` and `swatch::CONCRETE` snap to 50 and 47); the island
-/// recolour keeps it a cool grey beside the stone walls.
+/// Aisles, canopies, posts and masts: a blue-grey that snaps to entry 158; the island recolour
+/// keeps it a cool grey beside the stone walls.
 const CONCRETE_COOL: Colour = Colour::hex(0xa8_ac_c0);
 
 /// The palette index a floodlight lamp glows in.

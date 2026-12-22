@@ -14,7 +14,8 @@ pub enum Activation {
     Always,
 }
 
-/// The windows the modern look may draw on a face.
+/// The windows the modern look draws on a face of an upright scenery prop wall, under surface
+/// detail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -22,7 +23,7 @@ pub enum WindowMode {
     /// None.
     #[default]
     None,
-    /// A procedural grid of window panes over the face.
+    /// A procedural grid of window panes over the face, from one floor above the ground.
     Grid,
     /// The whole face is one pane.
     Glass,
@@ -38,7 +39,7 @@ pub struct EmissiveMaterial {
     pub strength: f32,
     /// When it glows.
     pub activation: Activation,
-    /// The windows drawn on the face. Carried to the shader, which draws none by it yet (#2857).
+    /// The windows drawn on the face.
     pub window: WindowMode,
 }
 
