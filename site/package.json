@@ -22,6 +22,8 @@
     "three": "0.187.0"
   },
   "overrides": {
+    "css-select": "7.0.0",
+    "domutils": "4.1.2",
     "katex": "0.18.11"
   },
   "devDependencies": {
