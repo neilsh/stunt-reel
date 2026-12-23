@@ -60,6 +60,15 @@ function instrument() {
     if (memory) window.__memory = memory;
     return made;
   };
+  window.__pipelines = [];
+  const device = window.GPUDevice?.prototype;
+  if (device) {
+    const make = device.createRenderPipeline;
+    device.createRenderPipeline = function (descriptor) {
+      window.__pipelines.push(performance.now());
+      return make.call(this, descriptor);
+    };
+  }
   const raf = window.requestAnimationFrame.bind(window);
   window.__frames = [];
   window.__want = null;
@@ -193,9 +202,37 @@ async function switchModern(page, playMs = PLAY_MS) {
   };
 }
 
+/** Classic's frames from the kit film's load while the player compiles Modern's pipelines, which
+ * it does once a page: until 8 s have passed and no pipeline has been made for 8 s, at most 90 s. */
+async function classicWarm(page) {
+  const from = await page.evaluate(() => window.playerStats.filmLoadedAt);
+  const state = () => page.evaluate(() => [performance.now(), window.__pipelines.at(-1) ?? 0]);
+  let [now, last] = await state();
+  while (now - from < 90000 && (now - from < 8000 || now - last < 8000)) {
+    await sleep(500);
+    [now, last] = await state();
+  }
+  return page.evaluate((from) => {
+    const frames = window.__frames.filter((f) => f[0] >= from);
+    const gaps = frames.slice(1).map((f, i) => f[0] - frames[i][0]);
+    const made = window.__pipelines.filter((t) => t >= from);
+    return {
+      windowMs: Math.round(performance.now() - from),
+      pipelines: made.length,
+      lastPipelineMs: made.length ? Math.round(made.at(-1) - from) : null,
+      frames: frames.length,
+      frameMaxMs: Math.round(Math.max(0, ...gaps)),
+      framesOver50: gaps.filter((g) => g > 50).length,
+      stalledMs: Math.round(gaps.filter((g) => g > 50).reduce((a, b) => a + b, 0)),
+      longTasks: window.__long.filter((t) => t[0] >= from),
+    };
+  }, from);
+}
+
 async function run(browser, page, label, dev, playMs) {
+  const warm = await classicWarm(page);
   const classic = await loadFilm(page);
-  await sleep(3000);
+  classic.warm = warm;
   classic.pageHeapBytes = await heap(page);
   const modern = await switchModern(page, playMs);
   modern.pageHeapBytes = await heap(page);
