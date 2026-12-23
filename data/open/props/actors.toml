@@ -1004,6 +1004,7 @@ generator = "cloud:bank"
 id = 0x3F15
 solid = true
 generator = "hedge:ell"
+yaw = 2
 
 [[prop]]
 id = 0x3F1A
