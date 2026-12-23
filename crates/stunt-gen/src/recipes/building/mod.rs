@@ -104,6 +104,8 @@ pub enum Kind {
     /// A tan hip-roofed hall with a bell turret, an arched porch at one end and a green double door
     /// (#2522).
     ArcadeHall,
+    /// A row of three western store fronts under one porch roof, the middle one gabled (#2593).
+    StorefrontRow,
     /// A house: one or two gabled volumes with a porch.
     House,
     /// A row of small gabled cottages.
@@ -124,9 +126,9 @@ pub enum Kind {
     Kiosk,
     /// A soundstage: a tall plain box shed with a big door on one end.
     Soundstage,
-    /// A two-storey police station: a block with one quadrant of its lot left empty.
+    /// A police station: a badged two-storey block, an engine bay beside it and a low glazed wing behind.
     PoliceStation,
-    /// A single-storey factory with a sawtooth roof and a loading canopy.
+    /// A single-storey factory: a sawtooth hall with a loading canopy, or a low block with a tapered wing at each end.
     Factory,
     /// A depot building surrounded by an elevated loading dock.
     Depot,
@@ -425,6 +427,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Bar => gabled::bar(f, &mut r),
         Kind::Firehouse => facade::firehouse(f, &mut r),
         Kind::ArcadeHall => facade::arcade_hall(f, site, &mut r),
+        Kind::StorefrontRow => facade::storefront_row(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
@@ -1620,7 +1623,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 49] = [
+    const KINDS: [Kind; 50] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1643,6 +1646,7 @@ mod tests {
         Kind::Bar,
         Kind::Firehouse,
         Kind::ArcadeHall,
+        Kind::StorefrontRow,
         Kind::House,
         Kind::Cottages,
         Kind::Shopfront,

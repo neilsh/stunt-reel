@@ -95,7 +95,7 @@ generator = "tower:bridge:road"
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:deck"
+generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
@@ -148,6 +148,11 @@ solid = true
 
 [[prop]]
 id = 0x0267
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
+id = 0x0268
 solid = true
 generator = "stadium:seats"
 

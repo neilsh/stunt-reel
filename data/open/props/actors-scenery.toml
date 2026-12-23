@@ -13,11 +13,6 @@ solid = true
 generator = "scenery:bridge:ramps"
 
 [[prop]]
-id = 0x0268
-solid = true
-generator = "scenery:wedge:slate"
-
-[[prop]]
 id = 0x0295
 solid = true
 generator = "scenery:tower:suspension"
@@ -138,16 +133,6 @@ solid = true
 generator = "scenery:complex:3"
 
 [[prop]]
-id = 0x0449
-solid = true
-generator = "scenery:hills:crossroads"
-
-[[prop]]
-id = 0x044A
-solid = true
-generator = "scenery:hills:crossroads:2"
-
-[[prop]]
 id = 0x0456
 solid = true
 generator = "scenery:roads:sparse"
@@ -238,11 +223,6 @@ solid = true
 generator = "scenery:lawn:road"
 
 [[prop]]
-id = 0x0585
-solid = true
-generator = "scenery:lawn:triangle"
-
-[[prop]]
 id = 0x0586
 solid = true
 generator = "scenery:lawn:lake"
@@ -258,14 +238,14 @@ solid = true
 generator = "scenery:block:brown"
 
 [[prop]]
-id = 0x05A9
-solid = true
-generator = "scenery:posts:wires:t"
-
-[[prop]]
 id = 0x05AB
 solid = true
 generator = "scenery:rocket:cone"
+
+[[prop]]
+id = 0x05C9
+solid = true
+generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CA
@@ -329,11 +309,15 @@ generator = "scenery:posts:wire"
 
 [[prop]]
 id = 0x0660
+min = [-2.0, 0.0, -16.0]
+max = [-1.0, 8.0, 2.0]
 solid = true
 generator = "scenery:posts:pair:z"
 
 [[prop]]
 id = 0x0662
+min = [1.0, 0.0, -16.0]
+max = [2.0, 8.0, 2.0]
 solid = true
 generator = "scenery:posts:pair:z"
 
