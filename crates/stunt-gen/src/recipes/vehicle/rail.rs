@@ -4,10 +4,10 @@ use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_p
 use crate::parts::body::{Section, body};
 use crate::parts::wheel::bogie;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid};
+use crate::solid::{Caps, SideShading, Solid, facing};
 
 /// Two two-axle bogies under a rail car, as black-framed small wheels.
-fn bogies(cx: &Cx) -> Vec<Model> {
+pub(super) fn bogies(cx: &Cx) -> Vec<Model> {
     let wheel = cx.wheel(0.09, 0.14, 0.4);
     vec![
         bogie(
@@ -33,8 +33,9 @@ pub(super) fn box_car(cx: &Cx) -> Vec<Model> {
         return missile_car(cx);
     }
     let mut pieces = box_car_body(cx);
-    pieces.insert(
-        2,
+    let roof = if cx.has(Feature::RoundRoof) {
+        arch_roof(cx, [0.03, 0.97])
+    } else {
         tapered_piece(
             cx,
             [0.12, 0.88],
@@ -42,20 +43,84 @@ pub(super) fn box_car(cx: &Cx) -> Vec<Model> {
             [0.03, 0.97],
             [0.3, 0.3, 0.0, 0.0],
             shade(cx.paint, 0.15),
-        ),
-    );
+        )
+    };
+    pieces.insert(2, roof);
     pieces
+}
+
+/// Walls bulging to the belt line, chamfered at both ends, from `y` 0.22 to 0.84.
+fn bevelled_walls(cx: &Cx, z: [f32; 2]) -> Model {
+    let ring = |at: f32, half: f32| Section {
+        at,
+        y0: 0.0,
+        belt: 0.5,
+        y1: 1.0,
+        bottom: half,
+        shoulder: half + 0.02,
+        top: half,
+    };
+    body(
+        cx.at([0.0, 1.0], [0.22, 0.84], z),
+        &[
+            ring(0.0, 0.66),
+            ring(0.03, 0.76),
+            ring(0.97, 0.76),
+            ring(1.0, 0.66),
+        ],
+        cx.paint,
+    )
+}
+
+/// A roof of five facets over the bevelled walls, in the trim or a darker paint.
+fn arch_roof(cx: &Cx, z: [f32; 2]) -> Model {
+    let colour = if cx.has_trim {
+        cx.trim
+    } else {
+        shade(cx.paint, 0.2)
+    };
+    let ring = |z: f32| {
+        [
+            [0.10, 0.84],
+            [0.90, 0.84],
+            [0.84, 0.93],
+            [0.64, 0.99],
+            [0.36, 0.99],
+            [0.16, 0.93],
+        ]
+        .map(|[x, y]| cx.pt(x, y, z))
+        .to_vec()
+    };
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(&[ring(z[0]), ring(z[1])], Caps::Both, SideShading::Faceted) {
+        model.add(solid, colour, Look::Flat);
+    }
+    model
+}
+
+/// How far a round-roofed car's side details move out to clear its bulging walls.
+fn proud(cx: &Cx) -> f32 {
+    if cx.has(Feature::RoundRoof) {
+        0.012
+    } else {
+        0.0
+    }
 }
 
 /// A box car's underframe, walls, bogies, door and ribs, without a roof.
 fn box_car_body(cx: &Cx) -> Vec<Model> {
     let mut pieces = vec![
         box_piece(cx, [0.22, 0.78], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
-        box_piece(cx, [0.12, 0.88], [0.22, 0.88], [0.03, 0.97], cx.paint),
+        if cx.has(Feature::RoundRoof) {
+            bevelled_walls(cx, [0.03, 0.97])
+        } else {
+            box_piece(cx, [0.12, 0.88], [0.22, 0.88], [0.03, 0.97], cx.paint)
+        },
     ];
     pieces.extend(bogies(cx));
+    let out = proud(cx);
     if cx.has(Feature::Door) {
-        for x in [[0.115, 0.12], [0.88, 0.885]] {
+        for x in [[0.115 - out, 0.12 - out], [0.88 + out, 0.885 + out]] {
             pieces.push(box_piece(
                 cx,
                 x,
@@ -66,13 +131,19 @@ fn box_car_body(cx: &Cx) -> Vec<Model> {
         }
     }
     if cx.has(Feature::Ribs) {
+        // Ribs stop under a round roof's lower eaves.
+        let rib_top = if cx.has(Feature::RoundRoof) {
+            0.82
+        } else {
+            0.86
+        };
         for i in 0..8 {
             let z = 0.09 + i as f32 * 0.102;
-            for x in [[0.116, 0.120], [0.880, 0.884]] {
+            for x in [[0.116 - out, 0.120 - out], [0.880 + out, 0.884 + out]] {
                 pieces.push(box_piece(
                     cx,
                     x,
-                    [0.26, 0.86],
+                    [0.26, rib_top],
                     [z, z + 0.03],
                     shade(cx.paint, 0.2),
                 ));
@@ -288,27 +359,44 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
 
 /// A passenger coach with a glass window band, two doors and coupler stubs.
 pub(super) fn coach(cx: &Cx) -> Vec<Model> {
-    let mut pieces = vec![
-        box_piece(cx, [0.22, 0.78], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
-        box_piece(cx, [0.12, 0.88], [0.22, 0.86], [0.02, 0.98], cx.paint),
-        tapered_piece(
+    let round = cx.has(Feature::RoundRoof);
+    let mut pieces = vec![box_piece(
+        cx,
+        [0.22, 0.78],
+        [0.14, 0.22],
+        [0.02, 0.98],
+        swatch::BLACK,
+    )];
+    if round {
+        pieces.push(bevelled_walls(cx, [0.02, 0.98]));
+        pieces.push(arch_roof(cx, [0.02, 0.98]));
+    } else {
+        pieces.push(box_piece(
+            cx,
+            [0.12, 0.88],
+            [0.22, 0.86],
+            [0.02, 0.98],
+            cx.paint,
+        ));
+        pieces.push(tapered_piece(
             cx,
             [0.12, 0.88],
             [0.86, 0.92],
             [0.02, 0.98],
             [0.22, 0.22, 0.0, 0.0],
             cx.paint,
-        ),
-    ];
+        ));
+    }
     pieces.extend(bogies(cx));
+    let out = proud(cx);
     for i in 0..9 {
         let z = 0.08 + i as f32 * 0.10;
-        for x in [[0.116, 0.120], [0.880, 0.884]] {
+        for x in [[0.116 - out, 0.120 - out], [0.880 + out, 0.884 + out]] {
             pieces.push(box_piece(cx, x, [0.52, 0.74], [z, z + 0.06], swatch::GLASS));
         }
     }
     for z in [[0.12, 0.20], [0.80, 0.88]] {
-        for x in [[0.112, 0.120], [0.880, 0.888]] {
+        for x in [[0.112 - out, 0.120 - out], [0.880 + out, 0.888 + out]] {
             pieces.push(box_piece(cx, x, [0.26, 0.76], z, shade(cx.paint, 0.12)));
             pieces.push(box_piece(
                 cx,
@@ -319,13 +407,37 @@ pub(super) fn coach(cx: &Cx) -> Vec<Model> {
             ));
         }
     }
-    for x in [[0.116, 0.120], [0.880, 0.884]] {
-        pieces.push(box_piece(cx, x, [0.76, 0.80], [0.04, 0.96], cx.trim));
+    // A round-roofed coach takes its trim on the roof, so it has no trim band.
+    if !round {
+        for x in [[0.116, 0.120], [0.880, 0.884]] {
+            pieces.push(box_piece(cx, x, [0.76, 0.80], [0.04, 0.96], cx.trim));
+        }
+    }
+    if cx.has(Feature::Star) {
+        pieces.push(side_stars(cx, [0.11 - out, 0.89 + out]));
     }
     for z in [[0.0, 0.02], [0.98, 1.0]] {
         pieces.push(box_piece(cx, [0.45, 0.55], [0.22, 0.30], z, swatch::BLACK));
     }
     pieces
+}
+
+/// A five-point red star at mid-length on each side, on the planes at the `x` shares.
+fn side_stars(cx: &Cx, x: [f32; 2]) -> Model {
+    let [_, height, length] = cx.b.size();
+    let radius = 0.11 * height;
+    let mut model = Model::new();
+    for (side, out) in [(x[0], -1.0f32), (x[1], 1.0)] {
+        let at = |s: f32, t: f32| cx.pt(side, 0.39 + t / height, 0.5 + s / length);
+        let mut ring = vec![at(0.0, 0.0)];
+        for k in 0..=10 {
+            let angle = std::f32::consts::TAU * (k % 10) as f32 / 10.0;
+            let r = if k % 2 == 0 { radius } else { 0.4 * radius };
+            ring.push(at(r * angle.sin(), r * angle.cos()));
+        }
+        model.add(facing(&ring, [out, 0.0, 0.0]), swatch::RED, Look::Flat);
+    }
+    model
 }
 
 /// A freight hood diesel with a short nose, a raised cab, railed walkways and a trim sill; a wedge
@@ -479,6 +591,8 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
             colour,
         )
     };
+    let streamlined = cx.has(Feature::Streamlined);
+    let cab_paint = if streamlined { cx.paint } else { cx.trim };
     // The cab's lower edge falls toward the nose; the hull fills the space beneath it.
     let mut pieces = vec![
         hull(
@@ -500,7 +614,7 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
                 section(0.90, 0.52, 0.72, 1.0),
                 section(0.985, 0.46, 0.53, 0.80),
             ],
-            cx.trim,
+            cab_paint,
         ),
         box_piece(cx, [0.18, 0.82], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
     ];
@@ -529,8 +643,10 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.97, 1.0],
         swatch::BLACK,
     ));
-    for x in [[0.108, 0.124], [0.876, 0.892]] {
-        pieces.push(box_piece(cx, x, [0.27, 0.30], [0.03, 0.90], swatch::RED));
+    if !streamlined {
+        for x in [[0.108, 0.124], [0.876, 0.892]] {
+            pieces.push(box_piece(cx, x, [0.27, 0.30], [0.03, 0.90], swatch::RED));
+        }
     }
     pieces.push(box_piece(
         cx,
@@ -539,31 +655,81 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.975, 1.0],
         swatch::RED,
     ));
-    // Two windscreens lying on the cab slope, and a side window each side.
-    for x in [[0.25, 0.47], [0.53, 0.75]] {
-        pieces.push(body(
-            cx.at(x, [0.0, 1.0], [0.81, 0.89]),
-            &[
-                section(0.0, 0.85, 0.895, 1.0),
-                section(1.0, 0.71, 0.755, 1.0),
-            ],
-            swatch::GLASS,
-        ));
-    }
-    for x in [[0.112, 0.124], [0.876, 0.888]] {
-        pieces.push(box_piece(cx, x, [0.64, 0.76], [0.74, 0.80], swatch::GLASS));
-        // Radiator louvres high on the hood.
-        for z in [0.10, 0.18, 0.26, 0.34] {
-            pieces.push(box_piece(cx, x, [0.66, 0.80], [z, z + 0.06], swatch::GREY));
+    // Two windscreens lying on the cab slope, or a split trim band wrapping the streamlined cab.
+    if streamlined {
+        for x in [[0.115, 0.48], [0.52, 0.885]] {
+            pieces.push(body(
+                cx.at(x, [0.0, 1.0], [0.81, 0.895]),
+                &[
+                    section(0.0, 0.83, 0.905, 1.0),
+                    section(1.0, 0.68, 0.755, 1.0),
+                ],
+                cx.trim,
+            ));
+        }
+        for x in [[0.108, 0.124], [0.876, 0.892]] {
+            pieces.push(box_piece(cx, x, [0.64, 0.74], [0.68, 0.82], cx.trim));
+            // A broad low stripe in two steps, rising toward the nose.
+            pieces.push(box_piece(cx, x, [0.32, 0.42], [0.04, 0.70], cx.trim));
+            pieces.push(box_piece(cx, x, [0.38, 0.48], [0.70, 0.94], cx.trim));
+        }
+    } else {
+        for x in [[0.25, 0.47], [0.53, 0.75]] {
+            pieces.push(body(
+                cx.at(x, [0.0, 1.0], [0.81, 0.89]),
+                &[
+                    section(0.0, 0.85, 0.895, 1.0),
+                    section(1.0, 0.71, 0.755, 1.0),
+                ],
+                swatch::GLASS,
+            ));
         }
     }
-    pieces.push(box_piece(
-        cx,
-        [0.34, 0.66],
-        [0.88, 0.93],
-        [0.14, 0.40],
-        swatch::GREY,
-    ));
+    for x in [[0.112, 0.124], [0.876, 0.888]] {
+        if !streamlined {
+            pieces.push(box_piece(cx, x, [0.64, 0.76], [0.74, 0.80], swatch::GLASS));
+        }
+        if streamlined {
+            // Round portholes along the hood.
+            let [face, proud] = if x[0] < 0.5 { [x[1], x[0]] } else { x };
+            for z in [0.10, 0.21, 0.32, 0.43, 0.54] {
+                pieces.push(rod_piece(
+                    cx,
+                    [face, 0.68, z],
+                    [proud, 0.68, z],
+                    0.075 * cx.b.height(),
+                    10,
+                    swatch::GLASS,
+                ));
+            }
+        } else {
+            // Radiator louvres high on the hood.
+            for z in [0.10, 0.18, 0.26, 0.34] {
+                pieces.push(box_piece(cx, x, [0.66, 0.80], [z, z + 0.06], swatch::GREY));
+            }
+        }
+    }
+    if streamlined {
+        // Three round roof fans.
+        for z in [0.10, 0.22, 0.34] {
+            pieces.push(rod_piece(
+                cx,
+                [0.5, 0.89, z],
+                [0.5, 0.94, z],
+                0.2 * cx.b.width(),
+                10,
+                swatch::BLACK,
+            ));
+        }
+    } else {
+        pieces.push(box_piece(
+            cx,
+            [0.34, 0.66],
+            [0.88, 0.93],
+            [0.14, 0.40],
+            swatch::GREY,
+        ));
+    }
     for x in [[0.43, 0.49], [0.51, 0.57]] {
         pieces.push(box_piece(cx, x, [0.40, 0.45], [0.975, 1.0], swatch::WHITE));
     }

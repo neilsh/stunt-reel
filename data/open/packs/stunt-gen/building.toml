@@ -189,6 +189,18 @@ seed = 1039
 params = { kind = "hut" }
 
 [[recipe]]
+id = 0x04BD                    # long stepped terminal with a glass band, turned round
+recipe = "building"
+seed = 2
+params = { kind = "low_block", front = "s" }
+
+[[recipe]]
+id = 0x04C5                    # long stepped terminal with a glass band
+recipe = "building"
+seed = 2
+params = { kind = "low_block", front = "n" }
+
+[[recipe]]
 id = 0x050A                    # house (kind-based, #2565)
 recipe = "building"
 seed = 1290
@@ -616,9 +628,16 @@ seed = 1665
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x0684                    # low slab in a lot corner
+id = 0x0683                    # gabled house with a lower wing in the right corner of its lot
 recipe = "building"
-params = { kind = "low_block", features = ["plaza"] }
+seed = 4
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0684                    # far twin of 0x0683: gabled house and lower wing on a lawn
+recipe = "building"
+seed = 4
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0685                    # houses on a lawn
@@ -1068,7 +1087,13 @@ params = { kind = "low_block", style = "modern" }
 id = 0x06F4                    # warehouse (kind-based, #2565)
 recipe = "building"
 seed = 1780
-params = { kind = "warehouse", front = "n", style = "industrial" }
+params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
+
+[[recipe]]
+id = 0x06F5                    # far version of 0x06F4
+recipe = "building"
+seed = 1780
+params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
 
 [[recipe]]
 id = 0x06F6                    # store (kind-based sample, #2559)
@@ -1142,9 +1167,9 @@ seed = 1846
 params = { kind = "theatre", front = "s", style = "modern", features = ["chequer_roof"] }
 
 [[recipe]]
-id = 0x0745                    # shallow-roof hangar sample (#2522)
+id = 0x0745                    # gabled hangar with blue-grey walls and blue door leaves (#2522)
 recipe = "building"
-seed = 20
+seed = 8
 params = { kind = "hangar", front = "e", features = ["open_front"] }
 
 [[recipe]]

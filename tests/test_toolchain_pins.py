@@ -327,7 +327,7 @@ def test_the_cloud_setup_exports_kache_to_every_login_shell() -> None:
 
 def test_the_cloud_session_exports_kache_inside_the_wrapper_guard() -> None:
     """A setup that failed leaves cargo uncached, rather than pointing it at no wrapper."""
-    task = str(mise_tasks.load()["cloud-session-start"]["run"])
+    task = _cloud_session_start_run()
     [guarded] = re.findall(
         r'^if \[ -x /opt/kache/bin/kache \] && \[ -n "\$\{CLAUDE_ENV_FILE:-\}" \]; then\n(.*?)^fi$',
         task,
@@ -399,6 +399,12 @@ def test_the_gitleaks_pin_locks_linux_and_windows_downloads() -> None:
 _CI = Path(".github") / "workflows" / "ci.yml"
 _PAGES = Path(".github") / "workflows" / "pages.yml"
 _CLOUD_SETUP = Path(".claude") / "cloud-setup.sh"
+
+
+def _cloud_session_start_run() -> str:
+    """The Linux `run` of cloud-session-start, from its file: `mise tasks ls` reports
+    `run_windows` as `run` on Windows, so the task list cannot give the body the tests read."""
+    return str(_toml("mise-tasks/session.toml")["cloud-session-start"]["run"]).replace("\r\n", "\n")
 
 
 def _repo_text(relative: Path) -> str:
@@ -815,7 +821,7 @@ def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
     assert 'echo "[dsh-setup] $(dsh_smoke_state)"' in script, (
         "the --dsh-smoke mode must print the shared smoke's state"
     )
-    task = str(mise_tasks.load()["cloud-session-start"]["run"])
+    task = _cloud_session_start_run()
     assert "bash .claude/cloud-setup.sh --dsh-smoke" in task
     assert "dsh --version" not in task, (
         "the hook must not weaker-check dsh with dsh --version alone"

@@ -124,8 +124,8 @@ def test_render_argv_for_each_variant() -> None:
         sidata_dir=sidata_dir,
     )
     assert game == [
-        "/opt/stuntreel",
-        "/out/NAME.flm",
+        str(binary),
+        str(flm),
         "--look",
         "modern",
         "--no-vignette",
@@ -136,7 +136,7 @@ def test_render_argv_for_each_variant() -> None:
         "--at-ticks",
         "1,2",
         "--out-dir",
-        "/out/NAME_game",
+        str(Path("/out/NAME_game")),
         "--headless",
         "--software-only",
         "--game",
@@ -156,8 +156,8 @@ def test_render_argv_for_each_variant() -> None:
         packs="generated",
     )
     assert ours == [
-        "/opt/stuntreel",
-        "/out/NAME.flm",
+        str(binary),
+        str(flm),
         "--look",
         "diagnostic",
         "--width",
@@ -167,7 +167,7 @@ def test_render_argv_for_each_variant() -> None:
         "--at-ticks",
         "1,2",
         "--out-dir",
-        "/out/NAME_ours",
+        str(Path("/out/NAME_ours")),
         "--headless",
         "--software-only",
         "--force-open-models",
