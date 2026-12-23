@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod civic;
 mod facade;
 mod gabled;
 mod ground;
@@ -19,6 +20,7 @@ mod trim;
 mod variants;
 
 pub use crate::space::Axis;
+pub use civic::Piece as CivicPiece;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
@@ -58,6 +60,12 @@ pub enum Kind {
     Warehouse,
     /// A civic hall: a taller centre or front tower with a clock, lower wings.
     TownHall,
+    /// A bank behind a row of columns, under a slab with a clock turret (#3061).
+    Bank,
+    /// A gabled mill with a paddle wheel on one side (#3061).
+    Watermill,
+    /// A hotel of three terraces with pools, stepping down to the front (#3061).
+    TerraceHotel,
     /// A theatre or cinema: an auditorium behind a lit front with a marquee.
     Theatre,
     /// A shop: one or two units, awnings, a sign.
@@ -400,6 +408,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     let mut b = match p.kind {
         Kind::Warehouse => warehouse(f, site, &mut r),
         Kind::TownHall => town_hall(f, site, &mut r),
+        Kind::Bank => civic::bank(f, &mut r),
+        Kind::Watermill => civic::watermill(f),
+        Kind::TerraceHotel => civic::terrace_hotel(f),
         Kind::Theatre => theatre(f, site, &mut r),
         Kind::Store => store(f, site, &mut r),
         Kind::Hotel => hotel(f, site, &mut r),
@@ -1620,9 +1631,11 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 49] = [
+    const KINDS: &[Kind] = &[
         Kind::Warehouse,
         Kind::TownHall,
+        Kind::Watermill,
+        Kind::TerraceHotel,
         Kind::Theatre,
         Kind::Store,
         Kind::Hotel,
@@ -1673,7 +1686,7 @@ mod tests {
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 8] = [
+    const FIXED_KINDS: &[Kind] = &[
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1682,6 +1695,8 @@ mod tests {
         Kind::IndustrialBlock,
         Kind::RampHall,
         Kind::TowerYard,
+        Kind::Watermill,
+        Kind::TerraceHotel,
     ];
 
     const STYLES: [Option<Style>; 8] = [
@@ -2278,7 +2293,7 @@ mod tests {
 
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
                 for (k, features) in feature_sets().into_iter().enumerate() {
                     for seed in 0..4 {
@@ -2314,7 +2329,7 @@ mod tests {
 
     #[test]
     fn every_style_and_feature_set_designs_within_the_mass_cap() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for style in STYLES {
                 for features in feature_sets() {
                     for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
@@ -2344,7 +2359,7 @@ mod tests {
 
     #[test]
     fn fixed_variants_keep_their_authored_layout_for_every_seed() {
-        for kind in FIXED_KINDS {
+        for &kind in FIXED_KINDS {
             let site = |seed| Site {
                 size: [16.0, 9.0, 12.0],
                 seed,

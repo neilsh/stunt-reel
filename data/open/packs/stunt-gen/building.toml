@@ -1166,10 +1166,10 @@ seed = 26
 params = { kind = "hangar", front = "s" }
 
 [[recipe]]
-id = 0x4007                    # town hall (kind-based sample, #2559)
+id = 0x4007                    # bank behind a row of columns, brick (#3061)
 recipe = "building"
-seed = 16391
-params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
+seed = 1
+params = { kind = "bank", front = "n" }
 
 [[recipe]]
 id = 0x4009                    # rotunda kiosk (landmark, #2334)
@@ -1316,9 +1316,9 @@ seed = 31
 params = { kind = "church", front = "n", features = ["tower"] }
 
 [[recipe]]
-id = 0x404A                    # timber warehouse with an awning
+id = 0x404A                    # watermill with a paddle wheel (#3061)
 recipe = "building"
-params = { kind = "warehouse", style = "rustic", features = ["marquee"] }
+params = { kind = "watermill", front = "n" }
 
 [[recipe]]
 id = 0x404B                    # store (kind-based sample, #2559)
@@ -1386,10 +1386,9 @@ seed = 14
 params = { kind = "hangar", front = "n" }
 
 [[recipe]]
-id = 0x4068                    # hotel (kind-based sample, #2559)
+id = 0x4068                    # terraced hotel with pools (#3061)
 recipe = "building"
-seed = 16488
-params = { kind = "hotel", front = "n", style = "art_deco" }
+params = { kind = "terrace_hotel", front = "n" }
 
 [[recipe]]
 id = 0x4069                    # railed octagonal platform under an open ogee dome (#2522)
@@ -1456,10 +1455,10 @@ seed = 16524
 params = { kind = "barn" }
 
 [[recipe]]
-id = 0x4093                    # town hall (kind-based sample, #2559)
+id = 0x4093                    # bank behind a row of columns, stone (#3061)
 recipe = "building"
-seed = 16531
-params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
+seed = 2
+params = { kind = "bank", front = "n" }
 
 [[recipe]]
 id = 0x4097                    # low block (kind-based, #2565)

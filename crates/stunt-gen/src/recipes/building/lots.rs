@@ -152,7 +152,7 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
 
 /// A side of the piece as its front faces it.
 #[derive(Clone, Copy, Debug)]
-enum Face {
+pub(super) enum Face {
     Front,
     Back,
     /// At `u = 0`.
@@ -162,7 +162,13 @@ enum Face {
 }
 
 /// The upright wall on `face` of the box `u`, `v`, `t`.
-fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> Option<FaceFrame> {
+pub(super) fn wall_face(
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    face: Face,
+) -> Option<FaceFrame> {
     let frame = Frame { front: p.front };
     let side = match face {
         Face::Front => p.front,
@@ -183,7 +189,7 @@ fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> O
 }
 
 /// Paints `face` of the box in `base` with `patches`.
-fn painted(
+pub(super) fn painted(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -197,7 +203,7 @@ fn painted(
 }
 
 /// A level quad over `u`, `v` at height `t`.
-fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
+pub(super) fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
     let ring = [
         p.at(u[0], v[0], t),
         p.at(u[1], v[0], t),
@@ -207,12 +213,19 @@ fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: 
     out.add(facing(&ring, [0.0, 1.0, 0.0]), colour, Look::Flat);
 }
 
-fn solid_block(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], colour: Colour) {
+pub(super) fn solid_block(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+) {
     out.add(p.block(u, v, t), colour, Look::Flat);
 }
 
 /// A gable roof over the box, its ridge along `u` or else along `v`.
-fn gable(
+pub(super) fn gable(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -240,7 +253,7 @@ fn gable(
 }
 
 /// A window `[s0, t0, s1, t1]` of a wall.
-const fn window(rect: [f32; 4]) -> Patch {
+pub(super) const fn window(rect: [f32; 4]) -> Patch {
     Patch::new(rect, PANE).with_window(WindowMode::Glass)
 }
 
