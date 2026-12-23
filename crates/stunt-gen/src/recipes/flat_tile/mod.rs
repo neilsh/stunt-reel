@@ -557,6 +557,12 @@ mod tests {
                 toml: r#"{ kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight"] }"#,
                 flat: true,
             },
+            RecipeCase {
+                label: "slant-road",
+                params: road_with(&["e32-48", "w0-24"], &[Feature::Slant]),
+                toml: r#"{ kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }"#,
+                flat: true,
+            },
         ];
         check_recipe::<FlatTile>(
             &cases,
@@ -820,7 +826,8 @@ mod tests {
     type RoadRow = (u16, &'static [&'static str], &'static [Feature], [f32; 3]);
 
     /// The ends, features and box of the `road` rows and their far copies;
-    /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's and 0x0421 repeats 0x0422's.
+    /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's, 0x0421 repeats 0x0422's, 0x055B and
+    /// 0x055C repeat 0x055A's, and 0x055D is 0x055A's ends with `plain`.
     const ROADS: [RoadRow; 13] = [
         (
             0x041E,
@@ -954,6 +961,36 @@ mod tests {
                     "0x{id:04X} touches a side at ({u}, {v}) outside its ends"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_slant_row_is_drawn_level_for_its_first_quarter_plain_or_marked() {
+        // A slant's edge holds the first cut's `z` until a quarter of the way across, which a
+        // square-to-both-faces bend does not.
+        let size = [16.0, 0.0, 12.0];
+        for features in [&[Feature::Slant][..], &[Feature::Slant, Feature::Plain][..]] {
+            let site = Site {
+                size,
+                seed: 0x055A,
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&road_with(&["e32-48", "w0-24"], features), &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let has = |u: f32, v: f32| {
+                mesh.triangles.iter().any(|(tri, _)| {
+                    tri.iter().any(|&p| {
+                        let (a, b) = share(p, size);
+                        (a - u).abs() < 1e-3 && (b - v).abs() < 1e-3
+                    })
+                })
+            };
+            assert!(has(0.75, 1.0), "{features:?}: outer edge leaves level");
+            assert!(
+                has(0.75, 32.0 / 48.0),
+                "{features:?}: inner edge leaves level"
+            );
         }
     }
 
