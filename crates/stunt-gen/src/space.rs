@@ -176,6 +176,12 @@ pub struct Box3 {
 }
 
 impl Box3 {
+    /// The box of no size at the origin.
+    pub const ZERO: Self = Self {
+        min: [0.0; 3],
+        max: [0.0; 3],
+    };
+
     /// The box from `min` to `max`, finite and ordered.
     ///
     /// # Errors

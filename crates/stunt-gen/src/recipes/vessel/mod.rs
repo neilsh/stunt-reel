@@ -1,6 +1,8 @@
 //! Low polygon vessels built bow-first in the local box named by each row.
 
 mod common;
+mod craft;
+mod hovercraft;
 mod naval;
 mod sailing;
 mod small;
@@ -48,6 +50,17 @@ pub enum Kind {
     Submarine,
     /// An aircraft carrier with an offset island.
     Carrier,
+    /// A landing hovercraft: a fat black skirt, a cargo deck between side houses, a cab to
+    /// starboard and two ducted propellers at the stern.
+    Hovercraft,
+    /// A submarine's outline painted flat on the water, for a box with no height.
+    FlatSub,
+    /// A short minesweeper with a lattice mast and a float on a crane arm.
+    Minesweeper,
+    /// A long low landing craft with an open well and a bow ramp.
+    LandingCraft,
+    /// A three-masted sailing ship, its sails optional.
+    TallShip,
 }
 
 /// An optional fitting a row names.
@@ -56,7 +69,7 @@ pub enum Kind {
 pub enum Feature {
     /// Deck-edge railings.
     Rails,
-    /// Battened lug sails on the junk's masts.
+    /// Battened lug sails on the junk's masts, or square sails on a tall ship's yards.
     Sails,
     /// Oars on a rowboat.
     Oars,
@@ -72,6 +85,24 @@ pub enum Feature {
     StarboardIsland,
     /// Gun mounts on a patrol boat.
     Guns,
+    /// A carrier's diagonal landing strip, with its island on an outrigger to starboard.
+    AngledDeck,
+    /// A warship's broad three-tier superstructure with a funnel.
+    Stepped,
+    /// A dark deck forward of a warship's bridge.
+    Foredeck,
+    /// A blue stripe round a warship's bridge front.
+    BridgeBand,
+    /// A warship's stepped tower with one tall thin pole.
+    TallMast,
+    /// A warship's lattice mast with a flat radar plate.
+    LatticeMast,
+    /// A second, smaller lattice mast aft.
+    SecondMast,
+    /// A warship's solid tapered mast with cross arms.
+    TowerMast,
+    /// A red float each side of a patrol boat, with raised gun barrels.
+    Buoys,
 }
 
 /// What a vessel row says: its kind, paint, optional trim and bow direction, and fittings.
@@ -119,8 +150,62 @@ impl Recipe for Vessel {
             Kind::PatrolBoat => naval::patrol_boat(p, b, &mut budget, &mut built),
             Kind::Submarine => naval::submarine(p, b, &mut budget, &mut built),
             Kind::Carrier => naval::carrier(p, b, &mut budget, &mut built),
+            Kind::Hovercraft => hovercraft::hovercraft(p, b, &mut budget, &mut built),
+            Kind::FlatSub => naval::flat_sub(p, b, &mut budget, &mut built),
+            Kind::Minesweeper => craft::minesweeper(p, b, &mut budget, &mut built),
+            Kind::LandingCraft => craft::landing_craft(p, b, &mut budget, &mut built),
+            Kind::TallShip => sailing::tall_ship(p, b, &mut budget, &mut built),
         }
         m.place(&built, frame);
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let mut seen: Vec<Feature> = Vec::new();
+        for &feature in &p.features {
+            if seen.contains(&feature) {
+                return Err(RecipeError::invalid("a feature is given twice"));
+            }
+            seen.push(feature);
+            if !feature.kinds().contains(&p.kind) {
+                return Err(RecipeError::invalid(format!(
+                    "the vessel's {feature:?} feature does not belong on a {:?}",
+                    p.kind
+                )));
+            }
+        }
+        if seen.contains(&Feature::AngledDeck) && !seen.contains(&Feature::StarboardIsland) {
+            return Err(RecipeError::invalid("angled_deck needs starboard_island"));
+        }
+        let towers = [Feature::TallMast, Feature::LatticeMast, Feature::TowerMast];
+        if towers.iter().filter(|f| seen.contains(f)).count() > 1 {
+            return Err(RecipeError::invalid("a warship has one main mast"));
+        }
+        if seen.contains(&Feature::SecondMast) && !seen.contains(&Feature::LatticeMast) {
+            return Err(RecipeError::invalid("second_mast needs lattice_mast"));
+        }
+        Ok(())
+    }
+}
+
+impl Feature {
+    /// The kinds that draw this fitting.
+    const fn kinds(self) -> &'static [Kind] {
+        match self {
+            Self::Rails => &[Kind::Gunboat],
+            Self::Sails => &[Kind::Junk, Kind::TallShip],
+            Self::Oars => &[Kind::Rowboat],
+            Self::Ketch | Self::Jib | Self::Gaff => &[Kind::Sailboat],
+            Self::Helideck
+            | Self::Stepped
+            | Self::Foredeck
+            | Self::BridgeBand
+            | Self::TallMast
+            | Self::LatticeMast
+            | Self::SecondMast
+            | Self::TowerMast => &[Kind::Warship],
+            Self::StarboardIsland | Self::AngledDeck => &[Kind::Carrier],
+            Self::Guns | Self::Buoys => &[Kind::PatrolBoat],
+        }
     }
 }
 
@@ -128,10 +213,10 @@ impl Recipe for Vessel {
 mod tests {
     use super::*;
     use crate::solid::{dot, facet};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    fn cases() -> [(&'static str, &'static str, Colour); 18] {
+    fn cases() -> [(&'static str, &'static str, Colour); 32] {
         [
             (
                 "carrier",
@@ -223,6 +308,76 @@ mod tests {
                 r#"{ kind = "liner", paint = "white", trim = "dark_red" }"#,
                 Paint::White.colour(),
             ),
+            (
+                "carrier angled",
+                r#"{ kind = "carrier", paint = "slate", trim = "navy_grey", features = ["starboard_island", "angled_deck"] }"#,
+                Paint::Slate.colour(),
+            ),
+            (
+                "hovercraft",
+                r#"{ kind = "hovercraft", paint = "grey", trim = "navy_grey" }"#,
+                Paint::Grey.colour(),
+            ),
+            (
+                "warship stepped",
+                r#"{ kind = "warship", paint = "grey", trim = "tan", features = ["stepped"] }"#,
+                Paint::Grey.colour(),
+            ),
+            (
+                "warship tall mast",
+                r#"{ kind = "warship", paint = "grey", trim = "tan", features = ["tall_mast"] }"#,
+                Paint::Grey.colour(),
+            ),
+            (
+                "warship two masts",
+                r#"{ kind = "warship", paint = "navy_grey", features = ["foredeck", "lattice_mast", "second_mast"] }"#,
+                Paint::NavyGrey.colour(),
+            ),
+            (
+                "warship band helideck",
+                r#"{ kind = "warship", paint = "navy_grey", features = ["foredeck", "bridge_band", "lattice_mast", "helideck"] }"#,
+                Paint::NavyGrey.colour(),
+            ),
+            (
+                "warship tower",
+                r#"{ kind = "warship", paint = "navy_grey", features = ["foredeck", "tower_mast"] }"#,
+                Paint::NavyGrey.colour(),
+            ),
+            (
+                "warship band",
+                r#"{ kind = "warship", paint = "navy_grey", features = ["foredeck", "bridge_band", "lattice_mast"] }"#,
+                Paint::NavyGrey.colour(),
+            ),
+            (
+                "landing craft",
+                r#"{ kind = "landing_craft", paint = "grey" }"#,
+                Paint::Grey.colour(),
+            ),
+            (
+                "minesweeper",
+                r#"{ kind = "minesweeper", paint = "grey", trim = "blue" }"#,
+                Paint::Grey.colour(),
+            ),
+            (
+                "patrol buoys",
+                r#"{ kind = "patrol_boat", paint = "slate", trim = "olive", features = ["buoys"] }"#,
+                Paint::Slate.colour(),
+            ),
+            (
+                "tall ship",
+                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive" }"#,
+                Paint::Maroon.colour(),
+            ),
+            (
+                "tall ship sails",
+                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive", features = ["sails"] }"#,
+                Paint::Maroon.colour(),
+            ),
+            (
+                "tall ship khaki",
+                r#"{ kind = "tall_ship", paint = "khaki", trim = "brown" }"#,
+                Paint::Khaki.colour(),
+            ),
         ]
     }
 
@@ -298,6 +453,15 @@ mod tests {
                 (178, 0),
                 (365, 0),
                 (95, 0),
+                (174, 0),
+                (214, 0),
+                (543, 0),
+                (451, 0),
+                (360, 0),
+                (184, 0),
+                (168, 0),
+                (121, 0),
+                (144, 0),
             ],
             CheckOpts {
                 fit: Vessel::FIT,
@@ -309,10 +473,11 @@ mod tests {
 
     #[test]
     fn the_bow_faces_plus_z() {
-        for (label, toml, _) in cases()
-            .iter()
-            .filter(|(label, row, _)| !row.contains("front =") && !label.contains("carrier"))
-        {
+        for (label, toml, _) in cases().iter().filter(|(label, row, _)| {
+            !row.contains("front =")
+                && !label.contains("carrier")
+                && !["hovercraft", "landing craft"].contains(label)
+        }) {
             let params: Params = recipe_case(label, toml).params;
             let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
             let widths = width_profile(&mesh, 2, 0);
@@ -328,7 +493,10 @@ mod tests {
     #[test]
     fn front_e_turns_the_bow_to_plus_x() {
         for (label, toml, _) in cases() {
-            if toml.contains("front =") || label.contains("carrier") {
+            if toml.contains("front =")
+                || label.contains("carrier")
+                || ["hovercraft", "landing craft"].contains(&label)
+            {
                 continue;
             }
             let mut params: Params = recipe_case(label, toml).params;
@@ -363,6 +531,10 @@ mod tests {
     #[test]
     fn the_hull_is_narrower_at_the_keel_than_the_deck() {
         for (label, toml, hull) in cases() {
+            // Their keels are flat plates as wide as most of the deck.
+            if ["hovercraft", "landing craft"].contains(&label) {
+                continue;
+            }
             let params: Params = recipe_case(label, toml).params;
             let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
             let points: Vec<[f32; 3]> = mesh
@@ -386,6 +558,239 @@ mod tests {
                 width(keel + 1e-3) < width(f32::INFINITY),
                 "{label}: the keel is as wide as the deck"
             );
+        }
+    }
+
+    /// The corners of `mesh`'s triangles in `colour`.
+    fn corners_of(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|c| *c == colour.0))
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .collect()
+    }
+
+    #[test]
+    fn the_hovercraft_skirt_touches_the_floor() {
+        let params: Params = recipe_case("hovercraft", cases()[19].1).params;
+        let mesh = mesh_for(&params, [4.0, 2.0, 8.0]);
+        let floor: Vec<[f32; 3]> = corners_of(&mesh, swatch::BLACK)
+            .into_iter()
+            .filter(|p| p[1] < 1e-3)
+            .collect();
+        for (axis, reach) in [(0, 1.5), (2, 3.0)] {
+            assert!(floor.iter().any(|p| p[axis] > reach), "axis {axis}");
+            assert!(floor.iter().any(|p| p[axis] < -reach), "axis {axis}");
+        }
+    }
+
+    #[test]
+    fn the_angled_deck_strip_runs_diagonally() {
+        let params: Params = recipe_case("carrier angled", cases()[18].1).params;
+        let mesh = mesh_for(&params, [40.0, 30.0, 190.0]);
+        let strip = corners_of(&mesh, swatch::YELLOW);
+        let end =
+            |pick: fn(f32, f32) -> f32, seed: f32| strip.iter().map(|p| p[2]).fold(seed, pick);
+        let (stern, bow) = (
+            end(f32::min, f32::INFINITY),
+            end(f32::max, f32::NEG_INFINITY),
+        );
+        let x_near = |z: f32| {
+            let near: Vec<f32> = strip
+                .iter()
+                .filter(|p| (p[2] - z).abs() < 1.0)
+                .map(|p| p[0])
+                .collect();
+            near.iter().sum::<f32>() / f32::from(u16::try_from(near.len()).unwrap_or(1))
+        };
+        assert!(
+            x_near(bow) - x_near(stern) > 0.3 * 40.0,
+            "the strip does not cross to port: {} to {}",
+            x_near(stern),
+            x_near(bow)
+        );
+    }
+
+    #[test]
+    fn the_flat_sub_is_flat_and_drawn_from_above() {
+        let case = RecipeCase {
+            label: "flat sub",
+            params: recipe_case::<Params>(
+                "flat sub",
+                r#"{ kind = "flat_sub", paint = "black", trim = "navy_grey" }"#,
+            )
+            .params,
+            toml: r#"{ kind = "flat_sub", paint = "black", trim = "navy_grey" }"#,
+            flat: true,
+        };
+        let mesh = mesh_for(&case.params, [16.0, 0.0, 2.4]);
+        check_recipe::<Vessel>(
+            &[case],
+            &[(138, 0)],
+            CheckOpts {
+                fit: Vessel::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        let mut span = [0.0f32; 2];
+        for ([a, b, c], _) in &mesh.triangles {
+            assert!(a[1] == 0.0 && b[1] == 0.0 && c[1] == 0.0, "off the water");
+            assert!(facet([*a, *b, *c])[1] > 0.0, "a face points down");
+            for p in [a, b, c] {
+                span = [span[0].max(p[0].abs()), span[1].max(p[2].abs())];
+            }
+        }
+        assert!(span[0] > 3.0 * span[1], "the long side is not x: {span:?}");
+    }
+
+    /// The finished mesh of the case named `label`, in `size`.
+    fn case_mesh(label: &str, size: [f32; 3]) -> OpenModelMesh {
+        let (name, toml, _) = cases()
+            .into_iter()
+            .find(|(name, ..)| *name == label)
+            .unwrap_or_else(|| panic!("no case {label}"));
+        mesh_for(&recipe_case::<Params>(name, toml).params, size)
+    }
+
+    /// The least and greatest value on `axis` of `points`.
+    fn extent(points: &[[f32; 3]], axis: usize) -> [f32; 2] {
+        assert!(!points.is_empty(), "no corners to measure");
+        points
+            .iter()
+            .fold([f32::INFINITY, f32::NEG_INFINITY], |[lo, hi], p| {
+                [lo.min(p[axis]), hi.max(p[axis])]
+            })
+    }
+
+    #[test]
+    fn the_landing_craft_ramp_is_at_the_bow() {
+        let mesh = case_mesh("landing craft", [4.0, 2.0, 12.0]);
+        let ramp = corners_of(&mesh, swatch::GREY.darker(0.2));
+        assert!(extent(&ramp, 2)[0] > 4.0, "ramp: {:?}", extent(&ramp, 2));
+        let window = corners_of(&mesh, swatch::GLASS);
+        assert!(
+            extent(&window, 2)[1] < -2.0,
+            "cabin: {:?}",
+            extent(&window, 2)
+        );
+        assert!(extent(&window, 0)[1] < 0.0, "the cabin is not to starboard");
+    }
+
+    #[test]
+    fn the_minesweeper_arm_reaches_past_the_hull() {
+        let mesh = case_mesh("minesweeper", [10.0, 7.0, 22.0]);
+        let arm = corners_of(&mesh, swatch::OCHRE);
+        let hull = corners_of(&mesh, swatch::GREY);
+        assert!(extent(&arm, 0)[0] < extent(&hull, 0)[0] - 1.0);
+    }
+
+    #[test]
+    fn a_bare_tall_ship_has_yards_and_no_sails() {
+        let bare = case_mesh("tall ship", [16.0, 24.0, 35.0]);
+        assert!(corners_of(&bare, swatch::WHITE).is_empty(), "a sail");
+        let yards = corners_of(&bare, swatch::DARK_WOOD);
+        let [lo, hi] = extent(&yards, 0);
+        assert!(hi - lo > 14.0, "the yards span {}", hi - lo);
+        let sails = case_mesh("tall ship sails", [16.0, 24.0, 35.0]);
+        assert!(!corners_of(&sails, swatch::WHITE).is_empty(), "no sail");
+    }
+
+    #[test]
+    fn a_warship_without_features_is_unchanged() {
+        // Figures of the mesh before the feature pieces joined, as the merged 0x3E25 drew.
+        for (features, tris, want) in [
+            ("[]", 126, [-2.801_602_6, 869.999_96, 879.281_6]),
+            ("['helideck']", 162, [-2.801_604_7, 1_108.816_9, 378.161_6]),
+        ] {
+            let toml =
+                format!("{{ kind = 'warship', paint = 'navy_grey', features = {features} }}");
+            let value = crate::testing::toml_row(&toml);
+            let params = Params::deserialize(value).expect("row");
+            let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
+            assert_eq!(mesh.triangles.len(), tris, "{features}");
+            let mut sums = [0.0f64; 3];
+            for (corners, _) in &mesh.triangles {
+                for p in corners {
+                    for (sum, v) in sums.iter_mut().zip(p) {
+                        *sum += f64::from(*v);
+                    }
+                }
+            }
+            for (got, want) in sums.iter().zip(want) {
+                assert!((got - want).abs() < 0.01, "{features}: {sums:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn round_vessel_parts_are_gouraud_shaded() {
+        // The tall ship's masts, the buoys and the red band round the hovercraft's fan ducts.
+        for (label, colour) in [
+            ("tall ship", swatch::WOOD),
+            ("patrol buoys", swatch::RED),
+            ("hovercraft", swatch::RED),
+        ] {
+            let mesh = case_mesh(label, [8.0, 8.0, 16.0]);
+            let smooth = mesh
+                .corner_normals
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == colour.0))
+                .any(|([a, b, c], _)| {
+                    let far = |p: &[f32; 3]| p.iter().zip(a).any(|(u, v)| (u - v).abs() > 1e-3);
+                    far(b) || far(c)
+                });
+            assert!(smooth, "{label}: its round parts are flat shaded");
+        }
+    }
+
+    #[test]
+    fn a_feature_a_vessel_kind_does_not_use_is_rejected() {
+        let check = |toml: &'static str| Vessel::check(&recipe_case::<Params>("row", toml).params);
+        for (label, toml, _) in cases() {
+            assert!(check(toml).is_ok(), "{label}");
+        }
+        for toml in [
+            r#"{ kind = "tanker", paint = "grey", features = ["sails"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["angled_deck"] }"#,
+            r#"{ kind = "carrier", paint = "grey", features = ["angled_deck"] }"#,
+            r#"{ kind = "junk", paint = "grey", features = ["sails", "sails"] }"#,
+            r#"{ kind = "gunboat", paint = "grey", features = ["stepped"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["buoys"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["tall_mast", "tower_mast"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["lattice_mast", "tall_mast"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["second_mast"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["lattice_mast", "tower_mast"] }"#,
+        ] {
+            assert!(check(toml).is_err(), "{toml}");
+        }
+        // A tanker takes no feature at all.
+        for feature in [
+            "rails",
+            "sails",
+            "oars",
+            "ketch",
+            "jib",
+            "gaff",
+            "helideck",
+            "starboard_island",
+            "angled_deck",
+            "stepped",
+            "foredeck",
+            "bridge_band",
+            "tall_mast",
+            "lattice_mast",
+            "second_mast",
+            "tower_mast",
+            "guns",
+            "buoys",
+        ] {
+            let toml = format!("{{ kind = 'tanker', paint = 'grey', features = ['{feature}'] }}");
+            let value = crate::testing::toml_row(&toml);
+            let params = Params::deserialize(value).expect("row");
+            assert!(Vessel::check(&params).is_err(), "{feature}");
         }
     }
 

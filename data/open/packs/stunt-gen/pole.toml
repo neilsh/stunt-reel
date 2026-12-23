@@ -1,8 +1,8 @@
 [[recipe]]
-id = 0x3E1D                    # small rocket with crossed fins and three guy lines (#2341)
+id = 0x3E1D                    # slim two-stage mast with a blue point and three guy lines (#2341, #3062)
 recipe = "pole"
 yaw = 0
-params = { kind = "rocket", features = ["guys"] }
+params = { kind = "spire", features = ["guys"] }
 
 [[recipe]]
 id = 0x3F3A                    # four-way traffic light on a green pole (#2341)
@@ -53,7 +53,7 @@ yaw = 0
 params = { kind = "utility_pole", features = ["transformer"] }
 
 [[recipe]]
-id = 0x4091                    # windmill with two red-tipped blades (#2341)
+id = 0x4091                    # windmill with two yellow-tipped blades, nose to +z (#2341, #3062)
 recipe = "pole"
 yaw = 0
 params = { kind = "windmill" }

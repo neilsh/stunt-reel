@@ -108,6 +108,16 @@ pub fn facet([a, b, c]: [[f32; 3]; 3]) -> [f32; 3] {
     cross(sub(b, a), sub(c, a))
 }
 
+/// The corners of `face` in `verts`; an index past the end reads the origin.
+fn corners(verts: &[[f32; 3]], face: Face) -> [[f32; 3]; 3] {
+    face.v.map(|i| {
+        verts
+            .get(usize::try_from(i).unwrap_or(usize::MAX))
+            .copied()
+            .unwrap_or_default()
+    })
+}
+
 impl Solid {
     /// The solid's triangles.
     #[must_use]
@@ -118,12 +128,7 @@ impl Solid {
     /// The corners of `face`.
     #[must_use]
     pub fn corners(&self, face: Face) -> [[f32; 3]; 3] {
-        face.v.map(|i| {
-            self.verts
-                .get(usize::try_from(i).unwrap_or(usize::MAX))
-                .copied()
-                .unwrap_or_default()
-        })
+        corners(&self.verts, face)
     }
 
     /// The least and greatest corner.
@@ -210,16 +215,11 @@ impl Solid {
                 mid[a] += v[a] / n;
             }
         }
-        for i in 0..self.faces.len() {
-            let Some(&face) = self.faces.get(i) else {
-                continue;
-            };
-            let c = self.corners(face);
+        for face in &mut self.faces {
+            let c = corners(&self.verts, *face);
             let centre = [0, 1, 2].map(|a| (c[0][a] + c[1][a] + c[2][a]) / 3.0);
-            if dot(facet(c), sub(centre, mid)) < 0.0
-                && let Some(f) = self.faces.get_mut(i)
-            {
-                f.v.swap(1, 2);
+            if dot(facet(c), sub(centre, mid)) < 0.0 {
+                face.v.swap(1, 2);
             }
         }
         self
@@ -320,8 +320,7 @@ impl Solid {
     #[must_use]
     pub fn bounds_box(&self) -> Box3 {
         let (lo, hi) = self.bounds();
-        Box3::try_new(lo, hi)
-            .unwrap_or_else(|_| Box3::try_new([0.0; 3], [0.0; 3]).unwrap_or_else(|_| Box3::unit()))
+        Box3::try_new(lo, hi).unwrap_or(Box3::ZERO)
     }
 
     /// A closed cuboid of width `w`, height `h` and depth `d`, bottom-centred at `[0, 0, 0]`

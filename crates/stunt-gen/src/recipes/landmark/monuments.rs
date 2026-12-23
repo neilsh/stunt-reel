@@ -34,7 +34,7 @@ pub(super) fn square(b: Box3, half: f32) -> [f32; 4] {
 
 /// Adds a flat-topped taper box on the square footprint `half` at the height shares `y`, its top
 /// edges pulled in so its top footprint is `top_half`, when `budget` can pay.
-pub(super) fn add_tier(
+pub(super) fn add_square_tier(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -104,7 +104,7 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
     // The pedestal and Fort Wood.
     let wall = GRANITE.darker(0.12);
     add_star(m, budget, b, [0.0, 0.035], (11, 0.80, 1.0), wall);
-    add_tier(
+    add_square_tier(
         m,
         budget,
         b,
@@ -112,7 +112,7 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         (0.40, 0.36),
         GRANITE.darker(0.05),
     );
-    add_tier(
+    add_square_tier(
         m,
         budget,
         b,
@@ -120,8 +120,8 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         (0.36, 0.36),
         GRANITE.lighter(0.1),
     );
-    add_tier(m, budget, b, [0.118, 0.395], (0.33, 0.25), GRANITE);
-    add_tier(
+    add_square_tier(m, budget, b, [0.118, 0.395], (0.33, 0.25), GRANITE);
+    add_square_tier(
         m,
         budget,
         b,
@@ -129,7 +129,7 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         (0.24, 0.24),
         GRANITE.darker(0.4),
     );
-    add_tier(
+    add_square_tier(
         m,
         budget,
         b,

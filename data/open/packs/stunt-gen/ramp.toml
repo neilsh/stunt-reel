@@ -3,9 +3,29 @@
 # so are a deck's grass wedge (`wedge`) and how far a road runs under the box's top (`rise`, cm).
 
 [[recipe]]
+id = 0x025A                    # two roads up a grass bank merging into one, in from the west, far
+recipe = "ramp"
+params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"] }
+
+[[recipe]]
+id = 0x025B                    # two roads up a grass bank merging into one, in from the west, far
+recipe = "ramp"
+params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"] }
+
+[[recipe]]
 id = 0x025C                    # two roads up a grass bank merging into one, in from the west
 recipe = "ramp"
 params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"], rise = 50 }
+
+[[recipe]]
+id = 0x025D                    # two roads up a grass bank merging into one, in from the east, far
+recipe = "ramp"
+params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"] }
+
+[[recipe]]
+id = 0x025E                    # two roads up a grass bank merging into one, in from the east, far
+recipe = "ramp"
+params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"] }
 
 [[recipe]]
 id = 0x025F                    # two roads up a grass bank merging into one, in from the east
@@ -13,14 +33,39 @@ recipe = "ramp"
 params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"], rise = 50 }
 
 [[recipe]]
+id = 0x0367                    # far twin of 0x036A: dirt stunt bank with grass at its foot
+recipe = "ramp"
+params = { kind = "dirt_bank", front = "s" }
+
+[[recipe]]
+id = 0x0368                    # far twin of 0x0367: dirt stunt bank with grass at its foot
+recipe = "ramp"
+params = { kind = "dirt_bank", front = "s" }
+
+[[recipe]]
 id = 0x036A                    # dirt stunt bank with grass at its foot
 recipe = "ramp"
 params = { kind = "dirt_bank", front = "s" }
 
 [[recipe]]
+id = 0x036B                    # near twin of 0x036C: dirt stunt kicker with a flat top
+recipe = "ramp"
+params = { kind = "dirt_kicker", front = "n" }
+
+[[recipe]]
 id = 0x036C                    # dirt stunt kicker with a flat top
 recipe = "ramp"
 params = { kind = "dirt_kicker", front = "n" }
+
+[[recipe]]
+id = 0x0415                    # highway overpass: in from the east, over a gap, out south, far and unrailed
+recipe = "ramp"
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36" }
+
+[[recipe]]
+id = 0x0416                    # highway overpass: in from the east, over a gap, out south, far
+recipe = "ramp"
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", rise = 38, features = ["rails"] }
 
 [[recipe]]
 id = 0x0417                    # highway overpass: in from the east, over a gap, out south
@@ -33,9 +78,19 @@ recipe = "ramp"
 params = { kind = "straight", road = ["s0-12", "n32-44"] }
 
 [[recipe]]
+id = 0x0419                    # road rising on a slant on a grass bank, far
+recipe = "ramp"
+params = { kind = "straight", road = ["s0-16", "n21-37"] }
+
+[[recipe]]
 id = 0x041A                    # road rising on a slant on a grass bank
 recipe = "ramp"
 params = { kind = "straight", road = ["s0-16", "n21-37"] }
+
+[[recipe]]
+id = 0x041B                    # upper piece of a road rising on a slant, far
+recipe = "ramp"
+params = { kind = "straight", road = ["s5-21", "n27-43"], features = ["raised"] }
 
 [[recipe]]
 id = 0x041C                    # upper piece of a road rising on a slant
@@ -48,14 +103,34 @@ recipe = "ramp"
 params = { kind = "straight", road = ["e32-48", "w16-32"] }
 
 [[recipe]]
+id = 0x0426                    # road rising west on a slant on a grass bank, far
+recipe = "ramp"
+params = { kind = "straight", road = ["e29-48", "w19-38"] }
+
+[[recipe]]
 id = 0x0427                    # road rising west on a slant on a grass bank
 recipe = "ramp"
 params = { kind = "straight", road = ["e29-48", "w19-38"] }
 
 [[recipe]]
+id = 0x0428                    # upper piece of a road rising on a grass bank, far
+recipe = "ramp"
+params = { kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }
+
+[[recipe]]
 id = 0x0429                    # upper piece of a road rising on a grass bank
 recipe = "ramp"
 params = { kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }
+
+[[recipe]]
+id = 0x0431                    # highway overpass: in from the east, over an east-west gap, out south, far
+recipe = "ramp"
+params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }
+
+[[recipe]]
+id = 0x0432                    # highway overpass: in from the east, over an east-west gap, out south, far
+recipe = "ramp"
+params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }
 
 [[recipe]]
 id = 0x0433                    # highway overpass: in from the east, over an east-west gap, out south
@@ -68,9 +143,19 @@ recipe = "ramp"
 params = { kind = "straight", road = ["e36-48", "w4-16"] }
 
 [[recipe]]
+id = 0x0435                    # road rising west on a slant on a grass bank, far
+recipe = "ramp"
+params = { kind = "straight", road = ["e32-48", "w11-27"] }
+
+[[recipe]]
 id = 0x0436                    # road rising west on a slant on a grass bank
 recipe = "ramp"
 params = { kind = "straight", road = ["e32-48", "w11-27"] }
+
+[[recipe]]
+id = 0x0437                    # upper piece of a road rising west on a slant, far
+recipe = "ramp"
+params = { kind = "straight", road = ["e27-43", "w5-21"], features = ["raised"] }
 
 [[recipe]]
 id = 0x0438                    # upper piece of a road rising west on a slant
@@ -83,9 +168,19 @@ recipe = "ramp"
 params = { kind = "straight", road = ["s0-16", "n16-32"] }
 
 [[recipe]]
+id = 0x043F                    # road rising north on a slant on a grass bank, far
+recipe = "ramp"
+params = { kind = "straight", road = ["s0-19", "n10-29"] }
+
+[[recipe]]
 id = 0x0440                    # road rising north on a slant on a grass bank
 recipe = "ramp"
 params = { kind = "straight", road = ["s0-19", "n10-29"] }
+
+[[recipe]]
+id = 0x0441                    # upper piece of a road rising north on a slant, far
+recipe = "ramp"
+params = { kind = "straight", road = ["s8-24", "n16-32"], features = ["raised"] }
 
 [[recipe]]
 id = 0x0442                    # upper piece of a road rising north on a slant
@@ -103,14 +198,14 @@ recipe = "ramp"
 params = { kind = "deck", road = ["s0-48", "n0-48"], rise = 50, wedge = "z0-39", features = ["rails"] }
 
 [[recipe]]
-id = 0x04D4                    # wide plain road rising north on a grass bank
+id = 0x04D4                    # wide plain road with low rails rising north on a grass bank
 recipe = "ramp"
-params = { kind = "straight", road = ["s12-36", "n12-36"], features = ["plain"] }
+params = { kind = "straight", road = ["s12-36", "n12-36"], features = ["plain", "low_rails"] }
 
 [[recipe]]
-id = 0x04D6                    # wide plain road rising south on a grass bank
+id = 0x04D6                    # wide plain road with low rails rising south on a grass bank
 recipe = "ramp"
-params = { kind = "straight", road = ["n12-36", "s12-36"], features = ["plain"] }
+params = { kind = "straight", road = ["n12-36", "s12-36"], features = ["plain", "low_rails"] }
 
 [[recipe]]
 id = 0x06F9                    # ramp up to a low patchwork-topped block

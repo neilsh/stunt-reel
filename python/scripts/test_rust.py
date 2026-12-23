@@ -2,8 +2,9 @@
 
 ``GPU_TEST_LOCK`` runs one GPU test at a time per process, so a single ``gpu`` process leaves
 most of a CI runner's cores idle. This script builds the binary once, lists its tests, deals them
-round-robin into ``STUNT_GPU_SHARDS`` (default 3) disjoint ``--exact`` sets, and runs those as
-child processes beside ``cargo test --workspace``, which skips ``gpu`` (``test = false`` in
+round-robin into ``STUNT_GPU_SHARDS`` disjoint ``--exact`` sets (default 3, or 1 for a whole run
+on Linux under 24 GB of memory), and runs those as child processes beside
+``cargo test --workspace``, which skips ``gpu`` (``test = false`` in
 ``crates/stunt-render/Cargo.toml``). Dealing from the listed names puts every test, a new
 module's included, in exactly one shard. See issue #1775 and ADR 0016.
 
@@ -36,15 +37,32 @@ if TYPE_CHECKING:
 SHARDS_ENV = "STUNT_GPU_SHARDS"
 PART_ENV = "STUNT_GPU_PART"
 DEFAULT_SHARDS = 3
+# The gpu binary's memory grew as it ran: all its tests in one process peaked at 9 GiB on lavapipe
+# before #3096 keyed the pipeline sets on what they depend on, and at about 3 GiB since. Three
+# processes beside the gate's other lanes ran a 16 GB machine out of memory, so one shard stays
+# the default under this limit until three are measured again beside those lanes.
+SHARDING_MIN_KIB = 24 * 1024 * 1024
 CARGO = ["cargo", "test", "--locked", "--workspace", "--all-features"]
 PACKAGE_DIR = Path("crates") / "stunt-render"
 
 
-def shard_count(env: dict[str, str] | os._Environ[str]) -> int:
-    """The number of ``gpu`` processes ``STUNT_GPU_SHARDS`` asks for; at least 1."""
+def default_shards(meminfo: Path = Path("/proc/meminfo")) -> int:
+    """1 where *meminfo* reports under ``SHARDING_MIN_KIB`` in all, else ``DEFAULT_SHARDS``."""
+    try:
+        text = meminfo.read_text(encoding="ascii")
+    except OSError:
+        return DEFAULT_SHARDS
+    total = next(
+        (line.split()[1] for line in text.splitlines() if line.startswith("MemTotal:")), ""
+    )
+    return 1 if total.isdigit() and int(total) < SHARDING_MIN_KIB else DEFAULT_SHARDS
+
+
+def shard_count(env: dict[str, str] | os._Environ[str], default: int = DEFAULT_SHARDS) -> int:
+    """The number of ``gpu`` processes ``STUNT_GPU_SHARDS`` asks for, else *default*; at least 1."""
     raw = env.get(SHARDS_ENV, "").strip()
     if not raw:
-        return DEFAULT_SHARDS
+        return default
     try:
         return max(1, int(raw))
     except ValueError:
@@ -127,8 +145,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args:
         return subprocess.run(passthrough(args), check=False).returncode  # noqa: S603
-    shards = shard_count(os.environ)
     split = gpu_part(os.environ)
+    # A part of a split run has its machine to itself, as CI's GPU lanes do.
+    shards = shard_count(os.environ, default_shards() if split is None else DEFAULT_SHARDS)
     run_workspace = split is None or split[0] == 0
     # Build both halves before running either, so no test runs beside a compile.
     executable = gpu_executable() if split is None or split[0] else None

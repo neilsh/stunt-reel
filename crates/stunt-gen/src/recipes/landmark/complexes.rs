@@ -7,7 +7,7 @@ use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::solid::{strip, taper_box};
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// Likeness colour: Indiana limestone walls.
 const LIMESTONE: Colour = Colour::hex(0xb8_ac_94);
@@ -57,7 +57,7 @@ fn closed_loop(b: Box3, points: &[[f32; 2]], y: f32) -> Vec<[f32; 3]> {
 /// courts between them, joined by radial corridors, round a pentagonal courtyard with a
 /// small central plaza; Indiana limestone walls under flat slate-grey roofs.
 pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -87,7 +87,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
         add(m, budget, strip(&top_outer, &top_inner), SLATE);
     }
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -96,7 +96,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         swatch::GRASS.lighter(0.1),
     );
-    add_tier(m, budget, b, &pent(0.12), [0.10, 0.13], [1.0, 1.0], PLAZA);
+    add_outline_tier(m, budget, b, &pent(0.12), [0.10, 0.13], [1.0, 1.0], PLAZA);
     m.ground(GroundKind::Grass, |c| {
         c == swatch::GRASS.darker(0.1).0 || c == swatch::GRASS.lighter(0.1).0
     })
@@ -119,7 +119,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
             widen(out, -1.0),
             widen(inn, -1.0),
         ];
-        add_tier(
+        add_outline_tier(
             m,
             budget,
             b,
@@ -190,8 +190,8 @@ pub(super) fn taj_mahal(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.32, 0.76],
         [0.32, 0.24],
     ];
-    add_tier(m, budget, b, &body, [0.06, 0.50], [1.0, 1.0], MARBLE);
-    add_tier(
+    add_outline_tier(m, budget, b, &body, [0.06, 0.50], [1.0, 1.0], MARBLE);
+    add_outline_tier(
         m,
         budget,
         b,

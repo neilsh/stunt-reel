@@ -2,11 +2,11 @@
 
 Open models built at load time from a pack's `[[recipe]]` rows ([ADR 0069](../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 This crate is the consolidated home for new procedural open-model families and reusable parts ([ADR 0072](../../docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)); it backs [`data/open/packs/stunt-gen/`](../../data/open/packs/stunt-gen/).
-The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_model_gen/`](../stunt-core/src/world/open_model_gen/mod.rs) are soft-frozen: only a data-only rebinding to an existing generator or a narrow defect fix that leaves its other users unchanged is allowed, and any other new or changed shape is a recipe here.
+The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_model_gen/`](../stunt-core/src/world/open_model_gen/mod.rs) are soft-frozen: only a data-only rebinding to an existing generator, a narrow defect fix that leaves its other users unchanged, or a ground mark on faces already painted (no geometry, colour or row change) is allowed, and any other new or changed shape is a recipe here.
 
 ## Consolidation design principles (#2627)
 
-1. Consolidate all new procedural models and reusable parts under `stunt-gen`; soft-freeze `open_model_gen` (rebinding and narrow defect fixes only) and delete legacy families only after running the Legacy Deletion Pack-Compatibility Checklist as `stunt-gen/` replaces them.
+1. Consolidate all new procedural models and reusable parts under `stunt-gen`; soft-freeze `open_model_gen` (rebinding, narrow defect fixes and ground marks only) and delete legacy families only after running the Legacy Deletion Pack-Compatibility Checklist as `stunt-gen/` replaces them.
 2. Draw inspiration from [`sand3d`](https://github.com/Sandflow-ai/sand3d/blob/main/docs/api.md)'s API (`Profile`, `extrude`, `loft`, `revolve`, `sweep`, `at`, `grid`, `ring`, `mirror`, `joint`, `facets`) using analogous names without tying to Python/Blender patterns (no string-keyed scene graphs, implicit global state, or 3D boolean CSG).
 3. Follow idiomatic Rust and workspace best practices (value-oriented types, compile-time checked contracts, `unwrap_used`/`expect_used` `warn` lints promoted by Clippy `-D warnings`, metres + Y-up `[I1]`, degrees for user-facing angles).
 4. Optimize for agent ergonomics and token efficiency (`crates/stunt-gen/README.md` as a concise LLM-sized API reference, single `prelude`, checked `Box3` box splitting, single-source recipe macro, shared invariant test harness).
@@ -62,6 +62,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`parts/wall.rs`](src/parts/wall.rs) | Wall geometry and attachment surfaces: `Plan`, re-exported `Side`, `OCTAGON_CUT`, `footprint(plan, rect) -> Vec<[f32; 2]>`, `walls(ring, y0, y1) -> Vec<FaceFrame>`, `facing(&[FaceFrame], Side) -> Option<usize>`. |
 | [`parts/symbol.rs`](src/parts/symbol.rs), [`parts/text.rs`](src/parts/text.rs) | Decals and lettering: `Symbol`, `symbols(Symbol, count, ink: Colour, rect, size) -> Vec<Patch>`; `letters(text, ink: Colour, rect, size) -> Vec<Patch>`. |
 | [`parts/curved_band.rs`](src/parts/curved_band.rs) | One closed curved band in a box: `curved_band(Box3, rise, thickness, detail: Detail, colour: Colour) -> Model` builds its upper and lower edges as one checked `Profile::poly` in the YZ plane and extrudes them across X with both caps. The footbridge deck and the bent arch share it with distinct rise and depth. |
+| [`parts/limb.rs`](src/parts/limb.rs) | Bodies and limbs through oval sections: `Section { z, y, half_x, half }`, `s(..)`, `frame(Box3, x, &[Section], k)` and `limb(Box3, x, sides, &[Section]) -> Solid`. |
 | [`parts/body.rs`](src/parts/body.rs) | Vehicle body parts: `Section { at, y0, belt, y1, bottom, shoulder, top }`, `body(Box3, &[Section], Colour) -> Model` (faceted hexagon-ring section loft), `cab(Box3, screen, paint: Colour, glass: Colour) -> Model` (truck cab with sloped windscreen and banded panes) and `heading([f32; 3], Option<Side>) -> ([f32; 3], Frame)` (local box size nose `+z` and yaw frame to the row's front). |
 | [`parts/wheel.rs`](src/parts/wheel.rs) | Vehicle running gear: `Wheel { radius, width, sides, hub }` (`for_detail`, `drop`), `wheel(centre, Wheel, Side, tyre, hub) -> Model` (faceted tyre and proud hub disc), `axle(Box3, z, Wheel, tyre, hub) -> Model`, `bogie(Box3, Wheel, frame, tyre, hub) -> Model` and `track_run(Box3, road_wheels, Side, belt, wheel) -> Model`. |
 | [`parts/paint.rs`](src/parts/paint.rs) | Vehicle paints: `Paint` (24 named vehicle colours: swatch roles, their shades, and mauve, the midpoint of `RED` and `BLUE`), `Paint::ALL`, `colour(self) -> Colour` and `name(self) -> &'static str` (snake_case, serde name). |
@@ -79,7 +80,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
 | [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, and the two-faced ferry sign. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
@@ -90,12 +91,17 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/flat_tile.rs`](src/recipes/flat_tile.rs) | Flat ground tiles, painted in layers with `Canvas`. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
-| [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
+| [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks and the far airport tiles. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
 | [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
+| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
+| [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
+| [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras and a gallows. |
+| [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
 
 ## Arched bridge pilot (#2637)
 
