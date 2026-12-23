@@ -1,4 +1,5 @@
-//! The grounds recipe: earthworks and their landscaping (#2345).
+//! The grounds recipe: earthworks and their landscaping (#2345), parking decks and the far
+//! airport tiles (#3085).
 //!
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
@@ -31,8 +32,8 @@ pub enum Kind {
     FieldRound,
     /// A raised concrete deck ringed by a brown kerb with five bay lines across it.
     PavedDeck,
-    /// A paved tile with four parking decks, two terminal halls, two lawns and a domed
-    /// landmark over a pool in the middle.
+    /// A paved tile with four parking decks, two terminal halls, two planted lawns and a saucer
+    /// landmark under two crossed arches over a pool.
     TerminalPlaza,
     /// A paved road round an open L of ground, with two decks, a terminal hall and a control
     /// building with a tower.
