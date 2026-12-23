@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed 2026-12-14 alongside the [consolidation plan](../../work/2026-12/2627_stunt-gen-consolidation/plan.md).
+accepted 2026-12-23 (proposed 2026-12-14 alongside the [consolidation plan](../../work/2026-12/2627_stunt-gen-consolidation/plan.md)); the owner accepted it in the project thread, together with the ground-mark amendment of [#3047](https://github.com/neilsh/stunt-reel/issues/3047).
 It amends [ADR 0069](0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)'s static-only pack expectation by permitting v1 articulated moving joints (`MeshJoint`) and intrinsic exact-bounds placement for models built from `[[recipe]]` rows.
 
 Amended 2026-12-17 (Neil): the soft-freeze allowance for "bug fixes to existing legacy shapes" is narrowed to the rebinding and narrow-defect-fix rule in the first Decision bullet.
