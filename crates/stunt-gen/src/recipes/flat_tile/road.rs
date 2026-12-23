@@ -1,4 +1,4 @@
-//! A flat road that bends from one end to another, with an optional stub joining it.
+//! Flat roads from one end to another, bent or straight, with an optional stub joining one.
 
 use serde::Deserialize;
 

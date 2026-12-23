@@ -36,7 +36,8 @@ pub enum Kind {
     RoadLoop,
     /// The road loop between the ends of two airfields.
     AirfieldLoop,
-    /// A road bending from one end to another, with an optional stub.
+    /// A road from one end to another, bent or `straight`, with an optional stub; `straight`
+    /// also takes two or three separate roads.
     Road,
 }
 
@@ -58,7 +59,8 @@ pub enum Feature {
 pub struct Params {
     /// Which tile it is.
     pub kind: Kind,
-    /// A `road`'s first end, its second, and a stub's end if it has one.
+    /// A `road`'s first end, its second, and a stub's end if it has one; under `straight`, four
+    /// or six ends are pairs, one for each road.
     #[serde(default)]
     pub road: Vec<End>,
     /// Extras, on a `road` only.
@@ -798,7 +800,7 @@ mod tests {
 
     /// The ends, features and box of the `road` rows and their far copies;
     /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's and 0x0421 repeats 0x0422's.
-    const ROADS: [RoadRow; 10] = [
+    const ROADS: [RoadRow; 12] = [
         (
             0x041E,
             &["e24-48", "w24 s5"],
@@ -853,6 +855,18 @@ mod tests {
             &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
             &[Feature::Straight, Feature::Plain],
             [90.0, 0.0, 64.0],
+        ),
+        (
+            0x045A,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [90.0, 0.0, 64.0],
+        ),
+        (
+            0x045B,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [88.0, 0.0, 64.0],
         ),
     ];
 
