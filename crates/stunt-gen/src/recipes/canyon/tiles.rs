@@ -289,7 +289,7 @@ pub(super) const BROKEN_BLOCK: Mass = Mass {
 };
 
 /// 0x049D: one continuous slope from a narrow crest edge down to a point, with gentle sides:
-/// the feet are the old footprint, the rims stand well inside them, and the rim heights fall
+/// the rims stand well inside the feet, and the rim heights fall
 /// steadily away from the crest, so no flat top stands between them. Uncapped, so the slope
 /// is wall rock like a mesa's falling top, not the dark level top.
 pub(super) const WEDGE: Mass = Mass {

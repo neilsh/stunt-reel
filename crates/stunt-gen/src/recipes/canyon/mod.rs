@@ -58,7 +58,7 @@ pub struct Params {
 
 impl Recipe for Canyon {
     const NAME: &'static str = "canyon";
-    /// What the largest kind draws.
+    /// Room for the largest kind, which draws 324.
     const FLOOR: u32 = 330;
     type Params = Params;
 
@@ -923,7 +923,24 @@ mod tests {
     }
 
     #[test]
-    fn a_small_budget_keeps_every_mesa() {
+    fn the_floor_budget_drops_nothing() {
+        let drawn = |kind, budget| {
+            let mut m = Model::new();
+            let site = Site {
+                size: TILE,
+                seed: 7,
+                budget,
+            };
+            Canyon::build(&Params { kind }, &site, &mut m);
+            m.finish_with(TILE, FitMode::Exact).triangles.len()
+        };
+        for kind in KINDS {
+            assert_eq!(drawn(kind, Canyon::FLOOR), drawn(kind, 100_000), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn the_floor_budget_keeps_every_mesa() {
         for kind in SAMPLES {
             let mut m = Model::new();
             let site = Site {
