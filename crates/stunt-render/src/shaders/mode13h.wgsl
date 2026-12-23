@@ -1685,8 +1685,8 @@ struct ModernUniform {
 // The scene's face materials (camera.rs `gpu_materials`, contracts/shape/material.rs
 // `MaterialTable`), a face naming its own by slot (`with_material`): `light.rgb` the linear light
 // it adds, strength included; `mode.x` 1 when it glows by day too, `mode.y` the windows drawn on
-// it, 0 none, 1 a grid and 2 a pane (`modern_windows`), and `mode.z` what a level face is drawn
-// as, a `GROUND_*` (`modern_detail`).
+// it, 0 none, 1 a grid and 2 a pane (`modern_windows`), `mode.z` what a level face is drawn
+// as, a `GROUND_*` (`modern_detail`), and `mode.w` its sheen, 0 or a `SHEEN_*` (`modern_sheen`).
 struct FaceMaterial {
     light: vec4<f32>,
     mode: vec4<f32>,
@@ -2455,6 +2455,10 @@ fn modern_detail(
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
+    // A face with a sheen reflects the sky itself (`modern_sheen`).
+    if (modern_sheen_kind(in) != 0.0) {
+        return base;
+    }
     let kind = ground_kind(in);
     let lake = (in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && has_normal
         && abs(in.normal.y) > WATER_LEVEL_COS
@@ -2964,7 +2968,8 @@ fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
 // polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
 // slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
 // strength (the share of full brightness the highlight's peak adds) and an exponent. An actor is a
-// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none.
+// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none,
+// nor does a face with a sheen (`modern_colour`).
 const SPECULAR_GREY: f32 = 0.35;
 const SPECULAR_GREY_POWER: f32 = 24.0;
 const SPECULAR_STEEL: f32 = 0.5;
@@ -3105,6 +3110,74 @@ fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
     return mix(modern_palette(i0), modern_palette(i1), at - floor(at));
 }
 
+// The sheen of an open-model face (`FaceMaterial::mode.w`, #3152); 0 is matt.
+const SHEEN_METAL: f32 = 1.0;
+const SHEEN_GLASS: f32 = 2.0;
+// Per sheen, in `FaceMaterial` order: the share of the sky reflected head on and at a grazing
+// angle, then the sun highlight's strength and exponent.
+const SHEENS = array<vec4<f32>, 3>(
+    vec4<f32>(0.55, 0.9, 0.9, 40.0),
+    vec4<f32>(0.25, 0.85, 0.9, 160.0),
+    vec4<f32>(0.08, 0.6, 0.5, 60.0),
+);
+// The ground a sheen reflects below the horizon, as a share of the horizon colour.
+const SHEEN_GROUND: f32 = 0.5;
+// The share of its own colour a glass pane keeps.
+const GLASS_BODY: f32 = 0.95;
+// How far metal's reflection goes toward grey of the same brightness, so bare metal under a blue
+// sky still reads as metal.
+const METAL_NEUTRAL: f32 = 0.75;
+// How far a highlight's colour goes from the sun's entry to white of the same brightness.
+const GLINT_WHITE: f32 = 0.7;
+
+fn modern_sheen_kind(in: ModernVertexOutput) -> f32 {
+    return face_materials[in.light_level >> MATERIAL_SHIFT].mode.w;
+}
+
+// `lit`, the colour of a face of sheen `kind` and unit normal `n` showing the eye-relative point
+// `surface`, with the sky it reflects (no sun glow and no objects) and the sun's highlight, of
+// which `sun` in `0..1` of the direct sun reaches it. `paint` is its unlit colour, which tints
+// metal. A matt face, and one with no normal, is returned as it came.
+fn modern_sheen(
+    lit: vec3<f32>,
+    paint: vec3<f32>,
+    kind: f32,
+    n: vec3<f32>,
+    surface: vec3<f32>,
+    sun: f32,
+) -> vec3<f32> {
+    if (kind == 0.0 || dot(n, n) == 0.0) {
+        return lit;
+    }
+    let sheen = SHEENS[u32(kind) - 1u];
+    let v = -normalize(surface);
+    let share = sheen.x + (sheen.y - sheen.x) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    let r = reflect(-v, n);
+    let sky = modern_sky_reflection(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)), false);
+    let ground = modern_tod_sky(modern_palette(FOG_INDEX), r) * SHEEN_GROUND;
+    let world = mix(ground, sky, smoothstep(-0.15, 0.1, r.y));
+    var colour = lit;
+    if (kind == SHEEN_METAL) {
+        let peak = max(max(paint.r, max(paint.g, paint.b)), 0.05);
+        let grey = vec3<f32>(dot(world, vec3<f32>(0.2126, 0.7152, 0.0722)));
+        let neutral = mix(world, grey, METAL_NEUTRAL);
+        colour = mix(lit, neutral * mix(vec3<f32>(1.0), paint / peak, 0.9), share);
+    } else if (kind == SHEEN_GLASS) {
+        colour = mix(lit * GLASS_BODY, world, share);
+    } else {
+        colour = lit + share * world * (1.0 - lit);
+    }
+    let up = smoothstep(0.0, 0.1, modern.sun.y);
+    if (dot(n, modern.sun.xyz) > 0.0 && up > 0.0) {
+        let disc = modern_palette(i32(SUN_INDEX));
+        let white = vec3<f32>(max(disc.r, max(disc.g, disc.b)));
+        let peak = pow(max(dot(n, normalize(modern.sun.xyz + v)), 0.0), sheen.w);
+        let glint = sheen.z * up * sun * peak;
+        colour = mix(colour, mix(disc, white, GLINT_WHITE) * modern_sun_colour(), glint);
+    }
+    return colour;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -3117,7 +3190,8 @@ fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
 // is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
 // normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
-// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
+// has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
@@ -3226,13 +3300,28 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
     // below).
     base = base + unlit * sprite_light(surface, exploded);
-    var specular = modern_specular(in);
+    // A face with a sheen takes its own highlight (`modern_sheen`), not two.
+    let sheen = modern_sheen_kind(in);
+    var specular = vec3<f32>(0.0);
+    if (sheen == 0.0) {
+        specular = modern_specular(in);
+    }
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
         let peak = pow(max(dot(n, half_way), 0.0), disc.power);
         specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
     }
     base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
+    if (sheen != 0.0 && dot(exploded, exploded) > 0.0) {
+        // The direct sun on the face: none turned away or in a cast shadow. Not `shadowed`, which
+        // is 0 on a face turned from a high sun.
+        var direct = smoothstep(0.0, 0.25, dot(exploded, modern.sun.xyz));
+        if (modern.sun_shadow.x != 0.0 && direct > 0.0) {
+            direct = direct * (1.0 - sun_occlusion(surface, exploded));
+        }
+        direct = direct * modern_cloud_shadow(surface + modern.eye.xyz);
+        base = modern_sheen(base, unlit, sheen, exploded, surface, direct);
+    }
     base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
     base = modern_night_light(base, in);
     let amount = modern_fog_amount(surface);
@@ -4256,6 +4345,11 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
 
 // The modern sky's colour along the world-space unit `ray` (`modern_sky`), which water reflects.
 fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
+    return modern_sky_reflection(ray, true);
+}
+
+// `modern_sky_ray`, without the sun's glow unless `glow`.
+fn modern_sky_reflection(ray: vec3<f32>, glow: bool) -> vec3<f32> {
     let horizon = modern_palette(FOG_INDEX);
     let ground = length(ray.xz);
     var colour = horizon;
@@ -4267,8 +4361,10 @@ fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
         let s = 224.0 + clamp(j, 0.0, 14.0);
         let i0 = i32(floor(s));
         colour = mix(modern_palette(i0), modern_palette(min(i0 + 1, 255)), s - floor(s));
-        let toward = smoothstep(modern.glow.y, modern.glow.x, dot(ray, modern.sun.xyz));
-        colour = mix(colour, modern_palette(i32(SUN_INDEX)), toward * modern.glow.z);
+        if (glow) {
+            let toward = smoothstep(modern.glow.y, modern.glow.x, dot(ray, modern.sun.xyz));
+            colour = mix(colour, modern_palette(i32(SUN_INDEX)), toward * modern.glow.z);
+        }
     }
     return modern_clouds(ray, modern_tod_sky(colour, ray));
 }

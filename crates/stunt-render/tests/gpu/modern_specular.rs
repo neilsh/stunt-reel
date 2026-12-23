@@ -12,8 +12,8 @@ use crate::draw_order::{film_looking_at, push_mesh, vertex};
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, GouraudPolygon, NodeKind, SodModelIr, VERTEX_FLAG_PRESHADED,
-    VisibilityCondition,
+    ActorTransform, EmissiveMaterial, GouraudPolygon, NodeKind, Sheen, SodModelIr,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_render::{Look, Offscreen, RenderOptions, RenderedPage};
@@ -141,6 +141,34 @@ fn authored_normals_leave_the_mode13h_page_unchanged() {
         assert_eq!(toward.rgba(), bare.rgba());
         assert_eq!(toward.indices(), bare.indices());
         assert_eq!(toward.layers(), bare.layers());
+    });
+}
+
+#[test]
+fn a_grey_actor_polygon_with_a_sheen_takes_one_highlight() {
+    common::gpu_test(|| {
+        let sheened = |normal| {
+            let mut ir = gouraud_square(GREY, Some(normal));
+            let slot = ir
+                .materials
+                .intern(EmissiveMaterial {
+                    sheen: Sheen::Paint,
+                    ..EmissiveMaterial::default()
+                })
+                .expect("room in the table");
+            for v in &mut ir.vertices {
+                v.set_surface(slot);
+            }
+            shoot_actor(ir, Look::Modern)
+        };
+        let (Some(toward), Some(away)) = (sheened(TOWARD), sheened(AWAY)) else {
+            return;
+        };
+        assert_eq!(
+            toward.rgba(),
+            away.rgba(),
+            "the authored-normal highlight is left out"
+        );
     });
 }
 

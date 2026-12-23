@@ -59,14 +59,24 @@ emissive = [{ material = "windows", colour = [230, 160, 70] }]
 
 - `activation = "always"` makes it glow by day too.
 - A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
-- A scene holds 120 distinct glowing materials, one glow on two kinds of [ground](#ground) counting as two; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
+- A scene holds 120 distinct materials past the built-in ones, one glow on two kinds of [ground](#ground) or two [sheens](#sheen) counting as two; `stuntreel` warns when they do not all fit, and the faces of the rest lose their whole material: glow, windows, ground kind and sheen.
 
 A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
+
+## Sheen
+
+A face reflects the sun and sky only when it asks ([sheen](../modern-look-finishes.md#sheen)).
+A `stunt-gen` recipe asks with `Model::sheen(sheen, matches_colour)`, which marks every face, at any slope, of every solid added so far whose colour matches.
+Call it only where every such face is that material, before adding pieces that share the colour.
+It joins a glow, a window or a ground kind; a window is drawn over it, so a building's glass keeps the window look and `Sheen::Glass` is for vehicles and aircraft.
+Each new pairing takes one of the scene's [material slots](#colour).
+Only the police sedan `0x4142` and the Black Hawk `0x3E57` name one so far ([#3208](https://github.com/neilsh/stunt-reel/issues/3208) adds the rest).
 
 ## Ground
 
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
 A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches (a solid painted face by face, per face), on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
+A face with a [sheen](#sheen) takes no ground pattern and no water, whatever it names.
 Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
 A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or clay as `Sand`, and a road or paving as `Tarmac`.
 The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
