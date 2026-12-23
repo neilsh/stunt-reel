@@ -736,9 +736,9 @@ solid = true
 
 [[prop]]
 id = 0x0578
-# The platform the game draws ends at z -11.82 and y 18.9; the taller derrick and the crane need the rest.
-min = [-16.79, 0.0, -13.88]
-max = [16.79, 27.0, 11.82]
+# The platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
 generator = "landmark:platform:oil"
 

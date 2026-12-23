@@ -2,7 +2,7 @@
 # Fallback `generated` rows stay in `data/open/props/` until the legacy generators are retired.
 
 [[recipe]]
-id = 0x0578                    # offshore platform: deck on red legs, tall derrick, crane, hut, helipad
+id = 0x0578                    # offshore platform: deck on red legs, derrick, crane, hut, helipad
 recipe = "tower"
 yaw = 0
 params = { kind = "oil_rig" }
@@ -14,7 +14,7 @@ yaw = 0
 params = { kind = "oil_rig" }
 
 [[recipe]]
-id = 0x408D                    # studio-lot water tower: cream tank, triangle emblem, four braced legs
+id = 0x408D                    # studio-lot water tower: cream tank, blue triangle emblem, four braced legs
 recipe = "tower"
 yaw = 0
 params = { kind = "water_tank" }
