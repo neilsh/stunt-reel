@@ -103,12 +103,14 @@ pub enum Kind {
     CageWagon,
     /// A flying saucer standing on its lower disc.
     Saucer,
+    /// A rear-loading garbage truck with a hooped compactor body and an open hopper.
+    GarbageTruck,
 }
 
 #[cfg(test)]
 impl Kind {
     /// Every vehicle kind, for the palette and wheel checks.
-    const ALL: [Self; 38] = [
+    const ALL: [Self; 39] = [
         Self::Sedan,
         Self::Wagon,
         Self::Limo,
@@ -147,6 +149,7 @@ impl Kind {
         Self::Cart,
         Self::CageWagon,
         Self::Saucer,
+        Self::GarbageTruck,
     ];
 }
 
@@ -178,8 +181,6 @@ pub enum Feature {
     Flatbed,
     /// An enclosed truck body.
     Box,
-    /// A cargo body whose roof slopes down toward the rear.
-    SlopedRoof,
     /// Crates on a truck deck.
     Crates,
     /// A canvas-covered truck bed.
@@ -548,6 +549,7 @@ impl Recipe for Vehicle {
             | Kind::Combine
             | Kind::Backhoe => road::build(p.kind, &cx),
             Kind::Truck => truck::truck(&cx),
+            Kind::GarbageTruck => truck::garbage_truck(&cx),
             Kind::Semi => truck::semi(&cx),
             Kind::Tractor => road::tractor(&cx),
             Kind::Dozer => road::dozer(&cx),
@@ -619,7 +621,6 @@ impl Recipe for Vehicle {
             Kind::Truck => &[
                 Feature::LightBar,
                 Feature::Box,
-                Feature::SlopedRoof,
                 Feature::Flatbed,
                 Feature::Crates,
                 Feature::Canvas,
@@ -650,7 +651,8 @@ impl Recipe for Vehicle {
             | Kind::StreetSweeper
             | Kind::Streetcar
             | Kind::TankCar
-            | Kind::GondolaCar => &[],
+            | Kind::GondolaCar
+            | Kind::GarbageTruck => &[],
             Kind::Coach => &[Feature::RoundRoof, Feature::Star],
             Kind::Locomotive => &[Feature::WedgeCab, Feature::Streamlined],
             Kind::BoxCar => &[
@@ -678,9 +680,6 @@ impl Recipe for Vehicle {
                 return Err(RecipeError::invalid("a feature cannot repeat"));
             }
             seen.push(*feature);
-        }
-        if p.features.contains(&Feature::SlopedRoof) && !p.features.contains(&Feature::Box) {
-            return Err(RecipeError::invalid("a sloped roof needs a box body"));
         }
         for (feature, needs, message) in [
             (Feature::Hazard, Feature::Tank, "hazard marks need a tank"),
@@ -891,7 +890,7 @@ mod tests {
             ),
             recipe_case(
                 "box-truck",
-                r#"{ kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }"#,
+                r#"{ kind = "truck", paint = "tan", features = ["box"] }"#,
             ),
             recipe_case(
                 "rescue-truck",
@@ -1118,6 +1117,10 @@ mod tests {
                 r#"{ kind = "box_car", paint = "olive", features = ["round_roof"] }"#,
             ),
             recipe_case("row-0x4171", r#"{ kind = "motorcycle", paint = "olive" }"#),
+            recipe_case(
+                "garbage-truck",
+                r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
+            ),
         ];
         check_recipe::<Vehicle>(
             &cases,
@@ -1140,6 +1143,30 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn a_garbage_truck_has_white_head_lamps_and_red_tail_lamps() {
+        let params = row_params(
+            Kind::GarbageTruck,
+            Paint::Green,
+            Some(Paint::Grey),
+            Vec::new(),
+        );
+        let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
+        let z_of = |colour: [u8; 3]| -> Vec<f32> {
+            mesh.corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
+                .filter(|(c, _)| **c == colour)
+                .map(|(_, p)| p[2])
+                .collect()
+        };
+        // Mesh z is centred on the 2.6 long box.
+        assert!(z_of(swatch::WHITE.0).iter().any(|z| *z > 1.1));
+        assert!(z_of(swatch::RED.0).iter().all(|z| *z < -1.0));
+        assert!(!z_of(swatch::RED.0).is_empty());
     }
 
     /// The lamps locate the nose.
@@ -1274,11 +1301,12 @@ mod tests {
                 Some(Paint::Black),
                 vec![Feature::Stripes],
             ),
+            row_params(Kind::Truck, Paint::Tan, None, vec![Feature::Box]),
             row_params(
-                Kind::Truck,
+                Kind::GarbageTruck,
                 Paint::Tan,
-                None,
-                vec![Feature::Box, Feature::SlopedRoof],
+                Some(Paint::Olive),
+                Vec::new(),
             ),
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Flatbed]),
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Lowboy]),
@@ -1608,11 +1636,6 @@ mod tests {
             Vehicle::check(&misplaced).is_err(),
             "a kind-incompatible feature"
         );
-        let incomplete = row_params(Kind::Truck, Paint::Tan, None, vec![Feature::SlopedRoof]);
-        assert!(
-            Vehicle::check(&incomplete).is_err(),
-            "sloped roof without box"
-        );
     }
 
     /// The corners of `mesh` carrying `colour`.
@@ -1798,7 +1821,7 @@ mod tests {
             vec![Feature::Lights, Feature::Pilot, Feature::Fins],
         ))
         .unwrap_or_else(|err| panic!("saucer with its own features: {err}"));
-        assert_eq!(Kind::ALL.len(), 38);
+        assert_eq!(Kind::ALL.len(), 39);
     }
 
     #[test]

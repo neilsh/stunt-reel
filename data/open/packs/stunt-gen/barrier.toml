@@ -1,0 +1,6 @@
+# Barriers (#2870), our own designs.
+
+[[recipe]]
+id = 0x400D                    # crossing barrier arm with a counterweight
+recipe = "barrier"
+params = { kind = "crossing_arm" }

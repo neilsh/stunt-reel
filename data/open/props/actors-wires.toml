@@ -49,6 +49,10 @@ max = [4.0, 5.25, 42.0]
 generator = "wires"
 
 [[prop]]
+id = 0x05AC
+generator = "wires"
+
+[[prop]]
 id = 0x05AD
 generator = "wires"
 
@@ -58,4 +62,22 @@ generator = "wires"
 
 [[prop]]
 id = 0x05AF
+generator = "wires"
+
+[[prop]]
+id = 0x05B0
+min = [-2.0, 0.0, -192.0]
+max = [2.0, 12.0, 96.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05B1
+min = [-192.0, 0.0, -2.0]
+max = [96.0, 12.0, 2.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05B2
+min = [-2.0, 0.0, -144.0]
+max = [2.0, 12.0, 48.0]
 generator = "wires"

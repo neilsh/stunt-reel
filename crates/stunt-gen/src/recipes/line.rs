@@ -1,9 +1,10 @@
-//! Line props (#2353): a power-line span and the pole that ends a power line.
+//! Line props (#2353): a power-line span, the pole that ends a power line, and a far row of poles.
 //!
 //! Each kind builds in the box's own orientation with [`FitMode::Stretch`] from straight members
-//! ([`cable`], [`strut`]) and closed boxes. A power span runs along `x` from its pole at the low-`x` end; an end pole stands across
-//! the box's longer horizontal side at the low end of the shorter one, its guy running to the high
-//! end.
+//! ([`cable`], [`strut`]) and closed boxes. A power span runs along the box's longer horizontal side
+//! from its pole at that side's low end; an end pole stands across the longer side at the low end of
+//! the shorter one, its guy running to the high end; a pole row puts a pole at each end of, and about
+//! every 96 m along, the longer side, each spanning the shorter one.
 
 use serde::Deserialize;
 
@@ -22,6 +23,8 @@ pub enum Kind {
     PowerSpan,
     /// A timber A-frame pole held by a guy wire.
     EndPole,
+    /// A far row of timber A-frame poles, no wires.
+    PoleRow,
 }
 
 /// What a line row says.
@@ -57,6 +60,7 @@ impl Recipe for Line {
         match p.kind {
             Kind::PowerSpan => power_span(bounds, site.detail(), &mut budget, m),
             Kind::EndPole => end_pole(bounds, &mut budget, m),
+            Kind::PoleRow => pole_row(bounds, &mut budget, m),
         }
     }
 }
@@ -74,13 +78,26 @@ fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colou
     m.try_add(budget, child);
 }
 
-/// Builds the power span into `m`: the A-frame at the low-`x` end, its crossarm, the two sagging
-/// cables, then the insulators.
+/// Builds the power span into `m`: the A-frame at the low end of the longer horizontal side, its
+/// crossarm, the two sagging cables, then the insulators.
 fn power_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let [x0, y0, z0] = bounds.min();
-    let [length, height, width] = bounds.size();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
     let leg = 0.02 * height;
-    let at = |x: f32, y: f32, z: f32| [x0 + x, y0 + y * height, z0 + z * width];
+    // `u` is the distance along the longer side, `v` a share of the shorter one.
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y * height, z0 + v * short]
+        } else {
+            [x0 + v * short, y0 + y * height, z0 + u]
+        }
+    };
     for (foot, head) in [(0.1, 0.46), (0.9, 0.54)] {
         m.try_add(
             budget,
@@ -94,12 +111,12 @@ fn power_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
         at(2.0 * leg, 0.9, 1.0),
         CROSSARM,
     );
-    for z in [0.1, 0.9] {
+    for v in [0.1, 0.9] {
         m.try_add(
             budget,
             cable(
-                at(leg, 0.95, z),
-                at(length, 0.95, z),
+                at(leg, 0.95, v),
+                at(long, 0.95, v),
                 0.12 * height,
                 0.0045 * height,
                 detail,
@@ -107,12 +124,12 @@ fn power_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
             ),
         );
     }
-    for z in [0.1, 0.9] {
+    for v in [0.1, 0.9] {
         add_box(
             m,
             budget,
-            at(0.4 * leg, 0.89, z - 0.04),
-            at(1.6 * leg, 0.97, z + 0.04),
+            at(0.4 * leg, 0.89, v - 0.04),
+            at(1.6 * leg, 0.97, v + 0.04),
             INSULATOR,
         );
     }
@@ -177,6 +194,49 @@ fn end_pole(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The gaps between the poles of a row `long` metres long, about 96 m each and at least one.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a box side is a few hundred metres"
+)]
+fn intervals(long: f32) -> u16 {
+    (long / 96.0).round().max(1.0) as u16
+}
+
+/// Builds the pole row into `m`: a timber A-frame and its crossarm at each end of the longer
+/// horizontal side and about every 96 m between, each spanning the shorter side.
+fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = bounds.min();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let long = if across_x { width } else { length };
+    // `u` runs along the longer side, `v` along the shorter, both as shares of the box.
+    let at = |u: f32, y: f32, v: f32| {
+        let (x, z) = if across_x { (u, v) } else { (v, u) };
+        [x0 + x * width, y0 + y * height, z0 + z * length]
+    };
+    let leg = 0.02 * height;
+    let inset = leg / long;
+    let intervals = intervals(long);
+    for i in 0..=intervals {
+        let u = inset + (1.0 - 2.0 * inset) * (f32::from(i) / f32::from(intervals));
+        for (foot, head) in [(0.08, 0.46), (0.92, 0.54)] {
+            m.try_add(
+                budget,
+                strut(at(u, 0.0, foot), at(u, 0.87, head), leg, TIMBER),
+            );
+        }
+        add_box(
+            m,
+            budget,
+            at(u - inset, 0.86, 0.0),
+            at(u + inset, 0.9, 1.0),
+            CROSSARM,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,7 +244,8 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     const SPAN_ROW: &str = r#"{ kind = "power_span" }"#;
-    const POLE_ROW: &str = r#"{ kind = "end_pole" }"#;
+    const END_POLE_ROW: &str = r#"{ kind = "end_pole" }"#;
+    const POLE_ROW: &str = r#"{ kind = "pole_row" }"#;
 
     fn build(row: &str, size: [f32; 3]) -> OpenModelMesh {
         let value = crate::testing::toml_row(row);
@@ -213,7 +274,8 @@ mod tests {
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
             recipe_case("power-span", SPAN_ROW),
-            recipe_case("end-pole", POLE_ROW),
+            recipe_case("end-pole", END_POLE_ROW),
+            recipe_case("pole-row", POLE_ROW),
         ];
         check_recipe::<Line>(
             &cases,
@@ -236,12 +298,55 @@ mod tests {
         assert!(wire.iter().any(|c| c[0] > 47.0), "cables reach the far end");
     }
 
+    #[test]
+    fn a_power_span_runs_along_the_longer_side() {
+        let mesh = build(SPAN_ROW, [4.0, 12.0, 96.0]);
+        let timber = corners(&mesh, TIMBER);
+        assert!(!timber.is_empty());
+        assert!(timber.iter().all(|c| c[2] < -47.0), "pole at low z");
+        let wire = corners(&mesh, WIRE);
+        assert!(wire.iter().any(|c| c[2] > 47.0), "cables reach the far end");
+    }
+
+    /// Poles stand at both ends and evenly between, along the longer side.
+    #[test]
+    fn a_pole_row_has_a_pole_every_96_metres() {
+        for (size, poles) in [
+            ([288.0, 12.0, 4.0], 4),
+            ([192.0, 12.0, 4.0], 3),
+            ([4.0, 12.0, 288.0], 4),
+            ([4.0, 12.0, 192.0], 3),
+        ] {
+            let mesh = build(POLE_ROW, size);
+            assert_eq!(mesh.triangles.len(), poles * 36, "{size:?}");
+            assert!(corners(&mesh, WIRE).is_empty(), "{size:?}: no wires");
+            let axis = if size[0] > size[2] { 0 } else { 2 };
+            let half = 0.5 * size[axis];
+            let gap = size[axis] / (poles - 1) as f32;
+            let timber = corners(&mesh, TIMBER);
+            for i in 0..poles {
+                let at = -half + gap * i as f32;
+                assert!(
+                    timber.iter().any(|c| (c[axis] - at).abs() < 1.0),
+                    "{size:?}: no pole at {at}"
+                );
+            }
+            assert!(
+                timber.iter().all(|c| {
+                    let steps = (c[axis] + half) / gap;
+                    (steps - steps.round()).abs() * gap < 1.0
+                }),
+                "{size:?}: timber between poles"
+            );
+        }
+    }
+
     /// The A-frame spreads across the box's longer side, at the low end of the shorter one, and
     /// the guy runs to the high end: both of the recipe's rows.
     #[test]
     fn an_end_pole_stands_across_the_longer_side() {
         for (size, long, short) in [([4.0, 12.0, 3.0], 0, 2), ([3.0, 12.0, 4.0], 2, 0)] {
-            let mesh = build(POLE_ROW, size);
+            let mesh = build(END_POLE_ROW, size);
             let timber = corners(&mesh, TIMBER);
             let span = |axis: usize| {
                 let lo = timber.iter().map(|c| c[axis]).fold(f32::INFINITY, f32::min);

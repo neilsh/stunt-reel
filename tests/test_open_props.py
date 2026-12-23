@@ -142,6 +142,9 @@ BOX_EXCEPTIONS = {
     0x0590: "far stand-in of 0x058E, drawn in its box so it keeps its size at the swap (#3120)",
     0x0591: "far stand-in of 0x058F, drawn in its box so it keeps its size at the swap (#3120)",
     0x05A9: "far stand-in of 0x05A8, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05B0: "far pole row with no depth, drawn in a pole-wide box (#3133)",
+    0x05B1: "far pole row with no depth, drawn in a pole-wide box (#3133)",
+    0x05B2: "far pole row with no depth, drawn in a pole-wide box (#3133)",
     0x05BC: "far stand-in of 0x05BB, drawn in its box so it keeps its size at the swap (#3120)",
     0x05DA: "far stand-in of 0x05D9, drawn in its box so it keeps its size at the swap (#3109)",
     0x05E1: "far stand-in of 0x05E0, drawn in its box so it keeps its size at the swap (#3109)",
@@ -355,7 +358,7 @@ def _skipped_ids() -> list[int]:
 
 def test_skipped_ids_have_no_prop_row() -> None:
     ids = _skipped_ids()
-    assert len(ids) == 30, f"expected 30 skipped ids, got {len(ids)}"
+    assert len(ids) == 26, f"expected 26 skipped ids, got {len(ids)}"
     assert len(ids) == len(set(ids)), "skipped ids repeat"
     prop_ids = {
         row["id"]
@@ -366,10 +369,6 @@ def test_skipped_ids_have_no_prop_row() -> None:
     assert not offenders, "skipped ids that also have a prop row:\n" + "\n".join(
         f"{ident:#06x}" for ident in offenders
     )
-
-
-#: Far power lines still drawn as boxes until #3133 gives them a row.
-STILL_DRAWN_AS_BOXES = frozenset({0x05AC, 0x05B0, 0x05B1, 0x05B2})
 
 
 def test_skipped_ids_draw_no_more_than_a_line() -> None:
@@ -383,7 +382,7 @@ def test_skipped_ids_draw_no_more_than_a_line() -> None:
         sizes = sorted(float(shape[f"max_{a}"]) - float(shape[f"min_{a}"]) for a in "xyz")
         if sizes[1] > 0.0:
             boxed.add(ident)
-    assert boxed == STILL_DRAWN_AS_BOXES, sorted(f"{i:#06x}" for i in boxed)
+    assert not boxed, sorted(f"{i:#06x}" for i in boxed)
 
 
 def test_skipped_ids_are_sorted() -> None:

@@ -200,9 +200,9 @@ recipe = "vehicle"
 params = { kind = "formula", paint = "green" }
 
 [[recipe]]
-id = 0x4128                    # tan utility truck with a sloped rear roof
+id = 0x4128                    # rear-loading garbage truck, ribbed body, open hopper
 recipe = "vehicle"
-params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
+params = { kind = "garbage_truck", paint = "green", trim = "white" }
 
 [[recipe]]
 id = 0x4129                 # red tank wagon

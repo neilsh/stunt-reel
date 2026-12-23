@@ -2,6 +2,7 @@
 
 pub mod animal;
 pub mod balloon;
+pub mod barrier;
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
@@ -13,6 +14,7 @@ pub mod channel;
 pub mod fence;
 pub mod flat_tile;
 pub mod flyer;
+pub mod gravestone;
 pub mod grounds;
 pub mod harbour;
 pub mod helicopter;
