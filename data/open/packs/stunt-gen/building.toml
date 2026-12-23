@@ -1515,7 +1515,7 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
-id = 0x4041                    # brick jail between stepped gables (#3061)
+id = 0x4041                    # brick jail in a walled yard with a watchtower (#3061)
 recipe = "building"
 seed = 16449
 params = { kind = "jail", front = "s" }

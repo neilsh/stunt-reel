@@ -199,7 +199,7 @@ pub enum Kind {
     Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
-    /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
+    /// A wide low hipped hall with an offset bay carrying three gold spires (#2334, #3061).
     SpiredHall,
     /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
     Rotunda,

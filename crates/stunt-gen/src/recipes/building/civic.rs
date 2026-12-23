@@ -24,7 +24,7 @@ pub enum Piece {
     Bank,
     /// A gabled mill on a stone base with a paddle wheel on one side.
     Watermill,
-    /// Three terraces stepping down to the front, pools on the upper two.
+    /// Three terraces stepping down to the front, pools on the two lower roofs.
     TerraceHotel,
     /// A wide dark-red facade slab with a cornice and centre pediment, a gabled body behind.
     FrontHotel,
@@ -624,7 +624,7 @@ fn disc(
     poly(out, p, &ring, colour);
 }
 
-/// The metres one share of `u`, `v` and `t` spans in this box.
+/// The metres one share of `u` and of `t` spans in this box.
 fn spans(p: &Placed) -> [f32; 2] {
     let along = |d: [f32; 3]| (d.map(|x| x * x).iter().sum::<f32>()).sqrt();
     let zero = p.at(0.0, 0.0, 0.0);
@@ -680,7 +680,7 @@ fn quad(out: &mut Model, p: &Placed, ring: [[f32; 3]; 4], colour: Colour) {
 }
 
 /// A triangular pediment: a prism over `u`, from `v`'s front to its back, its base at `base_t`
-/// and its apex at `t = 1` of its own rise (a share `rise` of the half-width, in metres).
+/// and its apex 0.42 of the half-width (in metres) above it.
 fn pediment(
     out: &mut Model,
     p: &Placed,
@@ -1040,6 +1040,7 @@ fn terraces(out: &mut Model, p: &Placed, fine: bool) {
     let (wall, trim) = (p.wall, p.roof);
     let grass = swatch::OLIVE_DRAB;
     level(out, p, [0.0, 1.0], [0.0, 1.0], 0.008, grass);
+    out.ground(GroundKind::Grass, |c| c == grass.0);
     for (u, v, h, rows) in TERRACES {
         let body = [u, v, [0.008, h]];
         // Balcony rows: a dark band under each row of glass.
@@ -1235,8 +1236,7 @@ fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
         &panes(1, [0.30, 0.55], 0.18, fine),
     );
     painted(out, p, slab, Face::Back, red.darker(0.14), &[]);
-    // A cornice ledge along the slab's top and a raised centre pediment of our own over it:
-    // the pediment's apex is the top of the box.
+    // A cornice ledge along the slab's top and a raised centre pediment of our own over it.
     solid_block(
         out,
         p,
@@ -1685,7 +1685,7 @@ fn inn_house(out: &mut Model, p: &Placed, fine: bool) {
         brown,
         wall,
     );
-    // The gabled porch off-centre: two posts, an arched opening, a dark door behind it.
+    // The gabled porch off-centre: two posts and an arched glazed front.
     level(out, p, [0.0, 0.34], [0.0, 0.22], 0.010, swatch::GRASS);
     level(out, p, [0.66, 1.0], [0.0, 0.40], 0.010, swatch::GRASS);
     out.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
@@ -2246,8 +2246,8 @@ mod tests {
 
     #[test]
     fn the_new_pieces_reach_their_marks() {
-        // The red facade spans most of the front width (`-x`, shares along z) and its centre
-        // pediment reaches the top; the far row draws the same masses within its budget.
+        // The red facade spans most of the front width (`-x`, shares along z) under its centre
+        // pediment; the far row draws the same masses within its budget.
         let mesh = tris("0x040E");
         assert!(
             mesh.iter()
@@ -2267,7 +2267,7 @@ mod tests {
                     .any(|t| t.2 == swatch::DARK_RED.0 && t.1[0] < 0.3 && t.0[2] < 0.15),
             "front_hotel: the red slab does not span the front width"
         );
-        // The hospital's blue H is high on the central tower's front (front `n`: the `-z`
+        // The hospital's blue H is high on the central tower's front (front `n`: the `+z`
         // face, shares above 0.75), straddling the middle; the helipad is blue on a ward roof.
         let mesh = tris("0x403E");
         assert!(
@@ -2308,16 +2308,21 @@ mod tests {
                 .any(|t| t.2 == swatch::DARK_RED.0 && t.1[1] > 0.95 && t.1[0] < 0.25),
             "inn: no tall chimney at the -x end"
         );
-        // Three gold spires, the middle (by x) the tallest.
+        // Three separate gold spires, the middle (by x) the tallest.
         let mesh = tris("0x4055");
-        let gold: Vec<_> = mesh
+        let mut gold: Vec<(f32, f32)> = mesh
             .iter()
             .filter(|t| t.2 == swatch::GOLD.0 && t.1[1] > 0.75)
+            .map(|t| (f32::midpoint(t.0[0], t.1[0]), t.1[1]))
+            .collect();
+        gold.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let spires: Vec<f32> = gold
+            .chunk_by(|a, b| b.0 - a.0 < 0.04)
+            .map(|s| s.iter().map(|f| f.1).fold(0.0, f32::max))
             .collect();
         assert!(
-            gold.len() >= 3,
-            "spired_hall: only {} gold spire faces",
-            gold.len()
+            matches!(spires[..], [a, mid, b] if mid > a && mid > b),
+            "spired_hall: spire tips {spires:?}"
         );
         // The tower hotel's flag reaches the top of the flat-roofed octagonal tower, its
         // green bands run horizontally across it, and the pool is in the court at ground level.
