@@ -260,11 +260,6 @@ fn facets_for(left: u32) -> usize {
     }
 }
 
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
 /// One closed flat-shaded solid model of `solid` in `colour`.
 fn solid_model(solid: Solid, colour: Colour) -> Model {
     let mut model = Model::new();
@@ -641,22 +636,19 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     } else {
         ((0.56, 0.06 * hs), (0.899, 0.90 * hs))
     };
-    add(
-        m,
+    m.try_add(
         budget,
         solid_model(ring(ellipse, height, &seat_section, n), painted.seat),
     );
     if rim {
         let section = [(0.88, 0.0), (1.0, 0.0), (1.0, 1.0), (0.88, 1.0)];
-        add(
-            m,
+        m.try_add(
             budget,
             solid_model(ring(ellipse, height, &section, n), painted.rim),
         );
     } else {
         let section = [(0.90, 0.0), (1.0, 0.0), (1.0, hs), (0.90, hs)];
-        add(
-            m,
+        m.try_add(
             budget,
             solid_model(ring(ellipse, height, &section, n), painted.wall),
         );
@@ -682,7 +674,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             centre[1] + 0.558 * radii[1],
         ],
     );
-    add(m, budget, solid_model(field, painted.field));
+    m.try_add(budget, solid_model(field, painted.field));
 
     // 4. The field paint, as thin closed slabs on the field top.
     bowl_paint(p, plan, painted, height, budget, m);
@@ -690,8 +682,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     // 5. The gate block on the front side, in the full box.
     if gate {
         let full = Plan::of_box(bounds, front);
-        add(
-            m,
+        m.try_add(
             budget,
             plan_box(
                 full,
@@ -710,8 +701,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     }
 
     // 8. Aisles up the seat slope, one per two facets.
-    add(
-        m,
+    m.try_add(
         budget,
         bowl_aisles(ellipse, slope, n, height, painted.concrete),
     );
@@ -738,7 +728,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             ));
             child.lamp([base[0], 0.93 * height, base[2]], LAMP_INDEX);
         }
-        add(m, budget, child);
+        m.try_add(budget, child);
     }
 }
 
@@ -798,8 +788,8 @@ fn bowl_paint(
                 ),
             )
         };
-        add(m, budget, floor);
-        add(m, budget, pitch);
+        m.try_add(budget, floor);
+        m.try_add(budget, pitch);
         let rect: [[f32; 2]; 4] = if p.style == Style::Rust {
             [[0.36, 0.30], [0.64, 0.30], [0.64, 0.70], [0.36, 0.70]]
         } else {
@@ -817,14 +807,12 @@ fn bowl_paint(
         let home = [0.5, 0.22];
         let centre = [0.5, 0.22 + half];
         let outer = diamond_corners(home, centre, half);
-        add(
-            m,
+        m.try_add(
             budget,
             paint_slab(plan, &outer, base, top, height, painted.dirt),
         );
         let inner = diamond_corners([0.5, centre[1] - half * 0.68], centre, half * 0.68);
-        add(
-            m,
+        m.try_add(
             budget,
             paint_slab(plan, &inner, top, top + 0.003, height, painted.field),
         );
@@ -833,8 +821,7 @@ fn bowl_paint(
                 home[0] + (side[0] - home[0]) * 2.0,
                 home[1] + (side[1] - home[1]) * 2.0,
             ];
-            add(
-                m,
+            m.try_add(
                 budget,
                 paint_strip(
                     plan,
@@ -863,8 +850,7 @@ fn outline(
 ) {
     let [r0, r1, r2, r3] = rect;
     for (a, b) in [(r0, r1), (r1, r2), (r2, r3), (r3, r0)] {
-        add(
-            m,
+        m.try_add(
             budget,
             paint_strip(plan, a, b, 0.008, h, h + 0.003, height, colour),
         );
@@ -895,8 +881,7 @@ fn goalposts(
                 end[1] + offset * plan.across_dir[1],
             ]
         };
-        add(
-            m,
+        m.try_add(
             budget,
             post_row(
                 post_at(-half_gap),
@@ -909,7 +894,7 @@ fn goalposts(
         );
         let bar_a = [post_at(-half_gap)[0], 0.33 * height, post_at(-half_gap)[2]];
         let bar_b = [post_at(half_gap)[0], 0.33 * height, post_at(half_gap)[2]];
-        add(m, budget, strut(bar_a, bar_b, half_post, painted.goal));
+        m.try_add(budget, strut(bar_a, bar_b, half_post, painted.goal));
     }
 }
 
@@ -976,10 +961,9 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
         [x - foot, 0.0, z - foot],
         [x + foot, 0.9 * height, z + foot],
     );
-    add(m, budget, solid_model(pole, CONCRETE_COOL));
+    m.try_add(budget, solid_model(pole, CONCRETE_COOL));
     // The footing spans the box's depth.
-    add(
-        m,
+    m.try_add(
         budget,
         plan_box(
             plan,
@@ -992,8 +976,7 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
     );
     if has(&p.features, Feature::Supports) {
         for share in [0.16, 0.84] {
-            add(
-                m,
+            m.try_add(
                 budget,
                 strut(
                     plan.point(share, 0.45, 0.012, height),
@@ -1007,8 +990,7 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
     // Two racks of lamps with sky between them, each a steel back plate and five heads.
     let steel = CONCRETE_COOL.darker(0.3);
     for low in [0.79, 0.902] {
-        add(
-            m,
+        m.try_add(
             budget,
             plan_box(
                 plan,
@@ -1033,7 +1015,7 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
                 plan.point(left + 0.088, 0.86, low + 0.049, height),
                 LAMP_INDEX,
             );
-            add(m, budget, head);
+            m.try_add(budget, head);
         }
     }
 }
@@ -1055,8 +1037,7 @@ fn ballfield(
     };
 
     // 1. The field slab.
-    add(
-        m,
+    m.try_add(
         budget,
         plan_box(
             plan,
@@ -1070,8 +1051,7 @@ fn ballfield(
 
     // 2. The field paint: track ring, infield, mound and foul lines.
     let track = [(0.84, 0.0105), (0.94, 0.0105), (0.94, 0.014), (0.84, 0.014)];
-    add(
-        m,
+    m.try_add(
         budget,
         solid_model(ring(ellipse, height, &track, 12), painted.dirt),
     );
@@ -1079,14 +1059,12 @@ fn ballfield(
     let home = [0.5, 0.90];
     let centre = [0.5, 0.90 - half];
     let outer = diamond_corners(home, centre, half);
-    add(
-        m,
+    m.try_add(
         budget,
         paint_slab(plan, &outer, 0.0105, 0.014, height, painted.dirt),
     );
     let inner = diamond_corners([0.5, centre[1] + half * 0.68], centre, half * 0.68);
-    add(
-        m,
+    m.try_add(
         budget,
         paint_slab(plan, &inner, 0.0145, 0.0175, height, painted.field),
     );
@@ -1110,14 +1088,13 @@ fn ballfield(
             mound_centre[1] + 0.03 * ellipse.radii[1],
         ],
     );
-    add(m, budget, solid_model(mound, painted.dirt));
+    m.try_add(budget, solid_model(mound, painted.dirt));
     for side in [outer[1], outer[3]] {
         let end = [
             home[0] + (side[0] - home[0]) * 2.2,
             home[1] + (side[1] - home[1]) * 2.2,
         ];
-        add(
-            m,
+        m.try_add(
             budget,
             paint_strip(plan, home, end, 0.01, 0.0145, 0.0175, height, painted.line),
         );
@@ -1146,7 +1123,7 @@ fn ballfield(
             plan.point(e1[0], e1[1], 0.06, height),
             plan.point(e2[0], e2[1], 0.06, height),
         ];
-        add(m, budget, solid_model(wedge(bottom, top), painted.seat));
+        m.try_add(budget, solid_model(wedge(bottom, top), painted.seat));
     }
 
     // 4. One thin aisle strip down each corner seat face.
@@ -1177,21 +1154,19 @@ fn ballfield(
         let bottom = top.map(|pt| [pt[0], pt[1] - 0.008 * height, pt[2]]);
         aisles.add(hexa(top, bottom), painted.concrete, Look::Flat);
     }
-    add(m, budget, aisles);
+    m.try_add(budget, aisles);
 
     // 5. The outfield fence ring, passing under the corner seats.
     let fence = [(0.94, 0.0), (0.95, 0.0), (0.95, 0.10), (0.94, 0.10)];
     let n = facets_for(budget.left());
-    add(
-        m,
+    m.try_add(
         budget,
         solid_model(ring(ellipse, height, &fence, n), painted.wall),
     );
 
     // 6. Dugouts either side of the home corner, set into the track.
     for across in [0.34, 0.66] {
-        add(
-            m,
+        m.try_add(
             budget,
             plan_box(
                 plan,
@@ -1220,7 +1195,7 @@ fn ballfield(
     for &[x, z] in &mast_points {
         masts.push(post([x, 0.0, z], height, half_post, CONCRETE_COOL));
     }
-    add(m, budget, masts);
+    m.try_add(budget, masts);
 
     // 8. Floodlight heads and lamps on the corner masts.
     if has(&p.features, Feature::Floodlights) {
@@ -1233,7 +1208,7 @@ fn ballfield(
             ));
             heads.lamp([x, 0.93 * height, z], LAMP_INDEX);
         }
-        add(m, budget, heads);
+        m.try_add(budget, heads);
     }
 }
 
@@ -1375,8 +1350,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         point(0.0, 0.90, 0.72),
     ];
     let deck_bottom = deck_top.map(|p| [p[0], 0.001 * height, p[2]]);
-    add(
-        m,
+    m.try_add(
         budget,
         solid_model(hexa(deck_top, deck_bottom), painted.seat),
     );
@@ -1384,8 +1358,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     // 2. The back wall, up to the canopy.
     let bw_a = point(0.0, 0.90, 0.0);
     let bw_b = point(1.0, 1.0, 0.92);
-    add(
-        m,
+    m.try_add(
         budget,
         box_model(
             [
@@ -1418,7 +1391,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         };
         let top: [[f32; 3]; 4] = corners.map(|[a, c]| point(a, c, deck_h(c) + 0.04));
         let bottom = top.map(|p| [p[0], 0.0, p[2]]);
-        add(m, budget, solid_model(hexa(top, bottom), painted.wall));
+        m.try_add(budget, solid_model(hexa(top, bottom), painted.wall));
     }
 
     // 4. The canopy slab; its top at the front reaches h 1.0.
@@ -1434,8 +1407,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         point(0.96, 1.0, 0.92),
         point(0.04, 1.0, 0.92),
     ];
-    add(
-        m,
+    m.try_add(
         budget,
         solid_model(hexa(canopy_top, canopy_under), painted.concrete),
     );
@@ -1452,7 +1424,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
             painted.concrete,
         ));
     }
-    add(m, budget, posts);
+    m.try_add(budget, posts);
 
     // 6. Three aisle strips down the deck.
     let mut aisles = Model::new();
@@ -1472,7 +1444,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         ];
         aisles.add(hexa(top, bottom), painted.concrete, Look::Flat);
     }
-    add(m, budget, aisles);
+    m.try_add(budget, aisles);
 }
 
 /// Gives each of a stand's pieces its own hair off the top and bottom, so that no two share
@@ -1537,19 +1509,17 @@ fn side_stand(
             tiers.push(block(across, depth, (0.0, top), shade));
         }
     }
-    add(m, budget, tiers);
+    m.try_add(budget, tiers);
 
     // 2. The back wall, and the dark doorway proud of its outer face.
     let doorway = has(&p.features, Feature::Doorway);
     let outer = if doorway { 0.99 } else { 1.0 };
-    add(
-        m,
+    m.try_add(
         budget,
         block((0.0, 1.0), (0.90, outer), (0.0, 1.0), painted.wall),
     );
     if doorway {
-        add(
-            m,
+        m.try_add(
             budget,
             block((0.462, 0.538), (outer, 1.0), (0.0, 0.36), swatch::BLACK),
         );
@@ -1577,7 +1547,7 @@ fn side_stand(
                 painted.wall,
             ));
         }
-        add(m, budget, walkway);
+        m.try_add(budget, walkway);
     }
 
     // 5. Two aisles from the field side up to the top tier's walkway.
@@ -1593,7 +1563,7 @@ fn side_stand(
             ));
         }
     }
-    add(m, budget, aisles);
+    m.try_add(budget, aisles);
 }
 
 /// The press boxes' glass: a blue-grey outside the water ramp.
@@ -1646,21 +1616,21 @@ fn press_booth(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: 
         [(0.645, 0.0), (0.90, 0.0)],
         painted.wall,
     );
-    add(m, budget, body);
+    m.try_add(budget, body);
     let glass = slab(
         middle,
         [(0.62, eaves(0.62)), (0.90, eaves(0.90))],
         [(0.645, 0.78), (0.90, 0.78)],
         STAND_GLASS,
     );
-    add(m, budget, glass.recolour_level(STAND_GLASS, painted.wall));
+    m.try_add(budget, glass.recolour_level(STAND_GLASS, painted.wall));
     let roof = slab(
         (0.23, 0.77),
         [(0.57, 1.0), (0.90, 0.975)],
         [(0.57, eaves(0.57)), (0.90, eaves(0.90))],
         BOOTH_ROOF,
     );
-    add(m, budget, roof);
+    m.try_add(budget, roof);
     let mut mullions = Model::new();
     for across in [0.255, 0.35, 0.45, 0.55, 0.65, 0.745] {
         mullions.push(slab(
@@ -1670,7 +1640,7 @@ fn press_booth(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: 
             painted.wall,
         ));
     }
-    add(m, budget, mullions);
+    m.try_add(budget, mullions);
 }
 
 /// One joint of an end stand's banks: `(across, depth)` shares on the field edge and on
@@ -1820,8 +1790,7 @@ fn end_stand(
     } else {
         (floor, painted.seat_alt)
     };
-    add(
-        m,
+    m.try_add(
         budget,
         end_block(
             plan,
@@ -1846,7 +1815,7 @@ fn end_stand(
             let h = hairs.trim((0.0, top(row + 1) * bank.rise));
             seats.push(end_block(plan, quad, h, height, shade));
         }
-        add(m, budget, seats);
+        m.try_add(budget, seats);
     }
     let mut wall = Model::new();
     for &bank in &banks {
@@ -1859,13 +1828,12 @@ fn end_stand(
             painted.wall,
         ));
     }
-    add(m, budget, wall);
+    m.try_add(budget, wall);
     if has(&p.features, Feature::Doorway)
         && let Some(&back) = banks.get(banks.len() / 2)
     {
         let mouth = top(1) * back.rise;
-        add(
-            m,
+        m.try_add(
             budget,
             end_doors(
                 plan,
@@ -1903,7 +1871,7 @@ fn end_stand(
                 painted.wall,
             ));
         }
-        add(m, budget, walkway);
+        m.try_add(budget, walkway);
     }
 
     // 5. Aisles across the rows.
@@ -1925,7 +1893,7 @@ fn end_stand(
             }
         }
     }
-    add(m, budget, aisles);
+    m.try_add(budget, aisles);
 }
 
 /// The dark openings of an end stand's `back` bank, `mouth` the height share of its first
@@ -2008,7 +1976,7 @@ fn press_box(
         (on + 0.18, on + 0.22),
         painted.concrete.darker(0.35),
     ));
-    add(m, budget, body);
+    m.try_add(budget, body);
 }
 
 /// The two masts from the roof of the press box standing at height share `on` to the top of
@@ -2032,7 +2000,7 @@ fn press_masts(
             painted.concrete,
         ));
     }
-    add(m, budget, masts);
+    m.try_add(budget, masts);
 }
 
 /// The arena's maroon roof.
@@ -2082,8 +2050,7 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     /// The `(radius, height)` rings of the dome, from the eave up.
     const DOME: [[f32; 2]; 3] = [[0.455, 0.62], [0.36, 0.81], [0.21, 0.93]];
     const APEX: f32 = 0.98;
-    add(
-        m,
+    m.try_add(
         budget,
         band(bounds, ARENA_DRUM, [0.0, 0.56], CONCRETE_COOL, Look::Flat),
     );
@@ -2095,9 +2062,8 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds.point_at([0.5, APEX, 0.5]);
         usize::from(ARENA_SIDES)
     ]);
-    add(m, budget, faceted(&dome));
-    add(
-        m,
+    m.try_add(budget, faceted(&dome));
+    m.try_add(
         budget,
         band(bounds, 0.47, [0.56, 0.62], WALL_STONE, Look::Flat),
     );
@@ -2124,10 +2090,9 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         };
         let mut door = slab(0.06, 0.5 + wall + 0.008, [0.0, 0.24], swatch::ROOF_BROWN);
         door.push(slab(0.085, 1.0, [0.26, 0.31], ARENA_ROOF));
-        add(m, budget, door);
+        m.try_add(budget, door);
     }
-    add(
-        m,
+    m.try_add(
         budget,
         band(
             bounds,
@@ -2152,7 +2117,7 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             let &[a, b] = pair else { continue };
             rib.add(Solid::beam(a, b, across, half), CONCRETE_COOL, Look::Flat);
         }
-        add(m, budget, rib);
+        m.try_add(budget, rib);
     }
 }
 

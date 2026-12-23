@@ -238,17 +238,7 @@ impl Recipe for Wall {
 
 /// Adds a one-solid child to `m` when `budget` can pay it.
 fn add_solid(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
-}
-
-/// Adds a closed box from metre corners `lo` to `hi` in `colour`.
-fn add_box_m(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    let Ok(region) = Box3::from_min_max(lo, hi) else {
-        return;
-    };
-    add_solid(m, budget, Solid::box_(region), colour);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Adds a closed box over box fractions `lo` to `hi` in `colour`.
@@ -260,7 +250,7 @@ fn add_box(
     hi: [f32; 3],
     colour: Colour,
 ) {
-    add_box_m(m, budget, bounds.point_at(lo), bounds.point_at(hi), colour);
+    m.try_add_box(budget, bounds.point_at(lo), bounds.point_at(hi), colour);
 }
 
 /// Adds a triangular prism fitted to the metre box `lo` to `hi`.
@@ -280,16 +270,14 @@ fn add_triangle(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], 
 /// 0.01 m apart in z and the front-most cap layer last.
 fn scene(m: &mut Model, budget: &mut Budget, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
     let layer_z = |k: f32| z + k * SCENE_PITCH;
-    add_box_m(
-        m,
+    m.try_add_box(
         budget,
         [x0, y0, layer_z(0.0)],
         [x1, y1, layer_z(0.0) + SCENE_THICKNESS],
         SKY,
     );
     let band_top = y0 + 0.25 * (y1 - y0);
-    add_box_m(
-        m,
+    m.try_add_box(
         budget,
         [x0, y0, layer_z(1.0)],
         [x1, band_top, layer_z(1.0) + SCENE_THICKNESS],

@@ -51,9 +51,7 @@ fn both_sides(mut solid: Solid) -> Solid {
 
 /// Adds the round `solid` in `colour`, Gouraud-shading its smooth faces, when `budget` can pay.
 pub(super) fn add_round(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Gouraud);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Gouraud);
 }
 
 /// The loft of `stations` (length share, radius share) about `axle`, ends capped.
@@ -1060,9 +1058,7 @@ pub(super) fn bullet(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         ..EmissiveMaterial::night(paint.0)
     };
     if let Ok(round) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-        let mut child = Model::new();
-        child.add(round, paint, Look::Emissive(glow));
-        m.try_add(budget, child);
+        m.try_add_solid(budget, round, paint, Look::Emissive(glow));
     }
 }
 

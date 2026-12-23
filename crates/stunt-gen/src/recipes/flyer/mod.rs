@@ -53,13 +53,6 @@ impl Recipe for Flyer {
     }
 }
 
-/// Adds `solid` in `colour` and `look` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
-}
-
 /// The closed loft through four-cornered `stations` of `[x, y, z, u, v]` shares: each a
 /// rectangle about its centre, `u` and `v` its half sizes on the two axes other than `run`, in
 /// axis order.

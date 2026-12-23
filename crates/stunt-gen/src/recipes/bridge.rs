@@ -413,16 +413,6 @@ impl Recipe for Bridge {
     }
 }
 
-/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) -> bool {
-    let Ok(bounds) = Box3::try_new(lo, hi) else {
-        return false;
-    };
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
-    m.try_add(budget, child)
-}
-
 /// A box inside `bounds` between normalized fractions `x`, `y` and `z`.
 fn sub_box(bounds: Box3, x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> ([f32; 3], [f32; 3]) {
     let lo = bounds.point_at([x[0], y[0], z[0]]);
@@ -464,12 +454,15 @@ fn add_e(
     let Ok(foot) = Box3::try_new([x0, y0, z0], [x1, y1, z1]) else {
         return false;
     };
-    if foot.width() <= 0.0 || foot.height() <= 0.0 || foot.length() <= 0.0 {
+    if !foot.has_volume() {
         return false;
     }
-    let mut child = Model::new();
-    child.add(taper_box([0.0; 4], true).fit_box(foot), colour, Look::Flat);
-    m.try_add(budget, child)
+    m.try_add_solid(
+        budget,
+        taper_box([0.0; 4], true).fit_box(foot),
+        colour,
+        Look::Flat,
+    )
 }
 
 /// The underside height of a `ramp` rising `rise_t` of the box height from ground at `q = 0`
@@ -519,7 +512,7 @@ fn add_ramp_deck(
 /// Builds the truss deck: slab, the two side truss panels, then the optional lane strip.
 fn truss_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let (lo, hi) = sub_box(bounds, [DECK_X0, DECK_X1], [0.0, DECK_TOP], [0.0, 1.0]);
-    add_box(m, budget, lo, hi, DECK);
+    m.try_add_box(budget, lo, hi, DECK);
 
     let [width, height, _] = bounds.size();
     let min = bounds.min();
@@ -558,7 +551,7 @@ fn truss_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [DECK_TOP, LANE_TOP],
         [LANE_Z0, LANE_Z1],
     );
-    add_box(m, budget, lo, hi, LANE);
+    m.try_add_box(budget, lo, hi, LANE);
 }
 
 /// Builds the pillar pair: two posts on the `z` ends, then a footing under each.
@@ -580,8 +573,7 @@ fn pillar_pair(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, posts);
     for share in [PILLAR_Z0, PILLAR_Z1] {
         let z = z_at(share);
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             [
                 centre[0] - width * FOOT_HALF_W,
@@ -635,7 +627,7 @@ fn rope_footbridge(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Mo
             p[1] + board_half_h,
             p[2] + board_len * 0.5,
         ];
-        if !add_box(m, budget, lo, hi, BOARD) {
+        if !m.try_add_box(budget, lo, hi, BOARD) {
             break;
         }
     }
@@ -781,7 +773,7 @@ fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
     m.try_add(budget, legs);
     let cap = approach_cap_bounds(bounds);
-    add_box(m, budget, cap.min(), cap.max(), PINK_BROWN_CAP);
+    m.try_add_box(budget, cap.min(), cap.max(), PINK_BROWN_CAP);
     for cx in approach_kerb_centres(bounds) {
         m.try_add(
             budget,
@@ -827,7 +819,7 @@ fn braced_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
         [SPAN_DECK_BOTTOM, SPAN_DECK_TOP],
         [0.0, 1.0],
     );
-    if !add_box(m, budget, lo, hi, ROAD_GREY) {
+    if !m.try_add_box(budget, lo, hi, ROAD_GREY) {
         return;
     }
     let z0 = min[2] + length * SPAN_LEG_Z0;
@@ -858,7 +850,7 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [TRESTLE_CAP_BOTTOM, 1.0],
         [TRESTLE_CAP_Z0, TRESTLE_CAP_Z1],
     );
-    if !add_box(m, budget, lo, hi, PINK_BROWN_CAP) {
+    if !m.try_add_box(budget, lo, hi, PINK_BROWN_CAP) {
         return;
     }
     let z_at = |share: f32| min[2] + length * share;
@@ -873,8 +865,7 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, legs);
     for share in [TRESTLE_LEG_Z0, TRESTLE_LEG_Z1] {
         let z = z_at(share);
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             [
                 cx - width * TRESTLE_FOOT_HALF_W,
@@ -937,9 +928,7 @@ fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 bounds.min()[1],
                 frame_z(bounds, q[0]) + depth / 2.0,
             ];
-            let mut child = Model::new();
-            child.add(wall.at(foot), PINK_BROWN, Look::Flat);
-            m.try_add(budget, child);
+            m.try_add_solid(budget, wall.at(foot), PINK_BROWN, Look::Flat);
         }
         for p in mirrored([0.0, WALL_POST]) {
             let t = [WALL_TOP - 0.01, 1.0];
@@ -984,13 +973,12 @@ fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 frame_y(bounds, DECK_SLAB_T[0] + 0.01),
                 frame_z(bounds, head_q),
             ];
-            let mut brace = Model::new();
-            brace.add(
+            m.try_add_solid(
+                budget,
                 Solid::beam(from, to, [1.0, 0.0, 0.0], width * 0.025),
                 PINK_BROWN_CAP,
                 Look::Flat,
             );
-            m.try_add(budget, brace);
         }
     }
 }
@@ -998,15 +986,15 @@ fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// Builds the pier block: the block, its darker cap course, then the grey top slab.
 fn pier_block(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let (lo, hi) = sub_box(bounds, [0.0, 1.0], [0.0, BLOCK_TOP], [0.0, 1.0]);
-    if !add_box(m, budget, lo, hi, PINK_BROWN) {
+    if !m.try_add_box(budget, lo, hi, PINK_BROWN) {
         return;
     }
     let cap_x = [BLOCK_CAP_INSET, 1.0 - BLOCK_CAP_INSET];
     let (lo, hi) = sub_box(bounds, cap_x, [BLOCK_TOP, BLOCK_CAP_TOP], cap_x);
-    add_box(m, budget, lo, hi, PINK_BROWN_CAP);
+    m.try_add_box(budget, lo, hi, PINK_BROWN_CAP);
     let deck_x = [BLOCK_DECK_INSET, 1.0 - BLOCK_DECK_INSET];
     let (lo, hi) = sub_box(bounds, deck_x, [BLOCK_CAP_TOP, 1.0], deck_x);
-    add_box(m, budget, lo, hi, ROAD_GREY);
+    m.try_add_box(budget, lo, hi, ROAD_GREY);
 }
 
 /// Builds the gate pier: the battered pier, the pointed gate over it, its gabled roof, the road
@@ -1044,9 +1032,7 @@ fn abutment(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             frame_y(bounds, base),
             frame_z(bounds, GATE_Z[0]) + depth / 2.0,
         ];
-        let mut child = Model::new();
-        child.add(gate.at(foot), PINK_BROWN, Look::Flat);
-        m.try_add(budget, child);
+        m.try_add_solid(budget, gate.at(foot), PINK_BROWN, Look::Flat);
     }
     let eaves = frame_y(bounds, GATE_EAVES_T - 0.004);
     let (near, far) = (frame_z(bounds, 0.48), frame_z(bounds, 1.0));
@@ -1059,9 +1045,7 @@ fn abutment(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(profile) = Profile::poly(&gable)
         && let Ok(roof) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
     {
-        let mut child = Model::new();
-        child.add(roof, swatch::ROOF_BROWN, Look::Flat);
-        m.try_add(budget, child);
+        m.try_add_solid(budget, roof, swatch::ROOF_BROWN, Look::Flat);
     }
     let road_t = [GATE_ROAD_T - 0.006, GATE_ROAD_T + 0.012];
     add_e(
@@ -1115,22 +1099,20 @@ fn portal(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let leg_depth = length * PORTAL_LEG_Z;
     let leg_x0 = min[0] + bounds.width() * PORTAL_LEG_X0;
     let leg_x1 = min[0] + bounds.width() * PORTAL_LEG_X1;
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         [leg_x0, min[1], min[2]],
         [leg_x1, leg_top, min[2] + leg_depth],
         PINK_BROWN,
     );
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         [leg_x0, min[1], max[2] - leg_depth],
         [leg_x1, leg_top, max[2]],
         PINK_BROWN,
     );
     let (cap_lo, cap_hi) = sub_box(bounds, [0.0, 1.0], [PORTAL_CAP_BOTTOM, 1.0], [0.0, 1.0]);
-    add_box(m, budget, cap_lo, cap_hi, PINK_BROWN_CAP);
+    m.try_add_box(budget, cap_lo, cap_hi, PINK_BROWN_CAP);
     let (lo, hi) = sub_box(
         bounds,
         [PORTAL_ARCH_X0, PORTAL_ARCH_X1],

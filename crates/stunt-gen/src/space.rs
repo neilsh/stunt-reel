@@ -267,6 +267,12 @@ impl Box3 {
         self.max[2] - self.min[2]
     }
 
+    /// Whether every extent is above zero.
+    #[must_use]
+    pub fn has_volume(self) -> bool {
+        self.size().iter().all(|&extent| extent > 0.0)
+    }
+
     /// The middle of the box.
     #[must_use]
     pub fn center(self) -> [f32; 3] {
@@ -1031,6 +1037,8 @@ mod tests {
     #[test]
     fn box_queries_describe_the_unit_box() {
         let b = Box3::unit();
+        assert!(b.has_volume());
+        assert!(!b.slice_fraction(Axis::Y, 0.5..0.5).has_volume());
         assert_eq!(b.min(), [-0.5, 0.0, -0.5]);
         assert_eq!(b.max(), [0.5, 1.0, 0.5]);
         assert_eq!(b.size(), [1.0, 1.0, 1.0]);

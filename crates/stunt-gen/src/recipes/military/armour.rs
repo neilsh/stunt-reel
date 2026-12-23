@@ -33,9 +33,7 @@ fn in_box(solid: Solid, b: Box3) -> Solid {
 
 /// Adds `solid` in `colour` to `m`, when `budget` can pay for it.
 pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Adds the box `b` in `colour` to `m`, when `budget` can pay for it.

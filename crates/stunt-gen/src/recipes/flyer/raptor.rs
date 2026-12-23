@@ -1,7 +1,7 @@
 //! The raptor: a lofted brown body and golden head, broad wings ending in splayed primaries,
 //! hanging talons, a fanned tail and a hooked beak.
 
-use super::{add, blade, spar, wings};
+use super::{blade, spar, wings};
 use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 
@@ -33,7 +33,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.74, 0.58, 0.042, 0.11),
         ],
     );
-    add(m, budget, body, BODY, Look::Flat);
+    m.try_add_solid(budget, body, BODY, Look::Flat);
     wings(budget, m, |right| wing(b, right));
     let head = limb(
         b,
@@ -45,7 +45,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.875, 0.68, 0.036, 0.085),
         ],
     );
-    add(m, budget, head, GOLD, Look::Flat);
+    m.try_add_solid(budget, head, GOLD, Look::Flat);
     legs(b, budget, m);
     tail(b, budget, m);
     let outline = [
@@ -65,7 +65,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
     {
-        add(m, budget, beak, HORN, Look::Flat);
+        m.try_add_solid(budget, beak, HORN, Look::Flat);
     }
     let mut eyes = Model::new();
     for x in [[0.428, 0.458], [0.572, 0.542]] {
@@ -194,6 +194,6 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
     {
-        add(m, budget, fan, BODY.darker(0.2), Look::Flat);
+        m.try_add_solid(budget, fan, BODY.darker(0.2), Look::Flat);
     }
 }

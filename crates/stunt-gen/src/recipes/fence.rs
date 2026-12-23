@@ -70,15 +70,13 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     let y = |f: f32| f.mul_add(height, y0);
     let z = |f: f32| f.mul_add(depth, bounds.min()[2]);
 
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         [x(0.02), y(0.0), z(0.35)],
         [x(0.98), y(0.70), z(0.65)],
         PANEL,
     );
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         [x(0.01), y(0.70), z(0.30)],
         [x(0.99), y(0.74), z(0.70)],
@@ -87,8 +85,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
 
     let post_base_from = [x(0.02), y0, zc];
     let post_base_to = [x(0.98), y0, zc];
-    add(
-        m,
+    m.try_add(
         budget,
         post_row(
             post_base_from,
@@ -113,7 +110,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
             Look::Flat,
         );
     }
-    add(m, budget, arms);
+    m.try_add(budget, arms);
 
     let strands = [(0.85, 0.45), (0.90, 0.35), (0.95, 0.25)];
     let sag = 0.0f32;
@@ -129,7 +126,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
             WIRE,
         ));
     }
-    add(m, budget, wires);
+    m.try_add(budget, wires);
 
     let tilt = 0.015 * height * std::f32::consts::FRAC_1_SQRT_2;
     let barb_half = 0.005 * height;
@@ -152,7 +149,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
                 );
             }
         }
-        add(m, budget, barbs);
+        m.try_add(budget, barbs);
     }
 }
 
@@ -175,8 +172,7 @@ fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.5 + gate, 1.0 - pz], 1.0),
     ];
     for ([x, z], top) in posts {
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             b.point_at([x - px, 0.0, z - pz]),
             b.point_at([x + px, top, z + pz]),
@@ -187,8 +183,7 @@ fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
     // Half a rail's thickness, in the same shares.
     let (rx, rz) = (0.4 * px, 0.4 * pz);
     let beam = b.point_at([0.5 - gate, 0.86, 1.0 - pz - rz]);
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         beam,
         b.point_at([0.5 + gate, 0.94, 1.0 - pz + rz]),
@@ -197,28 +192,13 @@ fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
     for (y0, y1) in [(0.32, 0.40), (0.60, 0.68)] {
         for z in [pz, 1.0 - pz] {
             let lo = b.point_at([px, y0, z - rz]);
-            add_box(m, budget, lo, b.point_at([1.0 - px, y1, z + rz]), rail);
+            m.try_add_box(budget, lo, b.point_at([1.0 - px, y1, z + rz]), rail);
         }
         for x in [px, 1.0 - px] {
             let lo = b.point_at([x - rx, y0, pz]);
-            add_box(m, budget, lo, b.point_at([x + rx, y1, 1.0 - pz]), rail);
+            m.try_add_box(budget, lo, b.point_at([x + rx, y1, 1.0 - pz]), rail);
         }
     }
-}
-
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
-/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    let Ok(bounds) = Box3::try_new(lo, hi) else {
-        return;
-    };
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
-    add(m, budget, child);
 }
 
 #[cfg(test)]

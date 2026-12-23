@@ -92,16 +92,12 @@ impl Recipe for Tower {
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
 fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
-    if let Ok(piece) = Box3::try_new(b.point_at(lo), b.point_at(hi)) {
-        add(m, budget, Solid::box_(piece), c);
-    }
+    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c);
 }
 
 /// `p` moved by `k` times `v`.

@@ -106,9 +106,7 @@ impl Cx {
 
 /// Adds `solid` in `colour` to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Upright side walls under a sagging ridge; `guys` adds end poles, lines and door flaps, and

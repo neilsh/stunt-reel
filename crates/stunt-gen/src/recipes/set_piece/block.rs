@@ -1,6 +1,6 @@
 //! The block: one grey solid with small chamfers, a plain cube at any distance.
 
-use super::{add, lofted};
+use super::lofted;
 use crate::prelude::*;
 
 /// The chamfer's share of each side.
@@ -28,5 +28,5 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             .collect::<Vec<_>>()
         })
         .collect();
-    add(m, budget, lofted(&rings), swatch::GREY, Look::Flat);
+    m.try_add_solid(budget, lofted(&rings), swatch::GREY, Look::Flat);
 }

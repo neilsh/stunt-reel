@@ -171,22 +171,15 @@ fn at(b: Box3, f: [f32; 3]) -> [f32; 3] {
     b.point_at(f)
 }
 
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
 /// Adds a closed flat-shaded box from `lo` to `hi` when it has volume and `budget` can pay for it.
 fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
     let Ok(bounds) = Box3::try_new(lo, hi) else {
         return;
     };
-    if bounds.width() <= 0.0 || bounds.height() <= 0.0 || bounds.length() <= 0.0 {
+    if !bounds.has_volume() {
         return;
     }
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
-    add(m, budget, child);
+    m.try_add_solid(budget, Solid::box_(bounds), colour, Look::Flat);
 }
 
 /// Adds a box centred at `centre` with the given half extents when it has volume and fits budget.
@@ -251,17 +244,16 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
             shaft.add(band, colour, Look::Flat);
         }
     }
-    add(m, budget, shaft);
+    m.try_add(budget, shaft);
     let r = (0.15 * w).min(0.07 * h);
     let centre = [cx, at(b, [0.0, 0.62, 0.0])[1] + 0.8 * r, cz];
     if let Ok(ball_box) = Box3::try_new(centre.map(|c| c - r), centre.map(|c| c + r)) {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            budget,
             ball(BallTier::Fine).fit_box(ball_box),
             swatch::YELLOW,
             Look::Flat,
         );
-        add(m, budget, child);
     }
     let mut flag = Model::new();
     for (y_out, lap, half, colour) in [
@@ -294,14 +286,13 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
             flag.add(half_flag, colour, Look::Flat);
         }
     }
-    add(m, budget, flag);
-    let mut mast = Model::new();
-    mast.add(
+    m.try_add(budget, flag);
+    m.try_add_solid(
+        budget,
         rod(at(b, [0.5, 0.66, 0.5]), at(b, [0.5, 1.0, 0.5]), 0.02 * w, 6),
         STREET_STEEL,
         Look::Flat,
     );
-    add(m, budget, mast);
 }
 
 /// The race pylon's dark foot.
@@ -340,8 +331,7 @@ fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool)
             POLE_GREEN,
         );
     }
-    add(
-        m,
+    m.try_add(
         budget,
         post([cx, y0, cz], 0.74 * height, 0.10 * min_half, POLE_GREEN),
     );
@@ -402,8 +392,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [cx + step_half, step_top, cz + step_half],
         LANTERN_DARK,
     );
-    add(
-        m,
+    m.try_add(
         budget,
         post([cx, y0, cz], 0.80 * height, 0.06 * min_side, LANTERN_DARK),
     );
@@ -432,7 +421,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let centre = at(bounds, [0.5, f32::midpoint(0.82, 0.93), 0.5]);
     lantern.lamp(centre, LAMP_INDEX);
-    add(m, budget, lantern);
+    m.try_add(budget, lantern);
     let cap_half = 0.18 * min_side;
     let cap_top = at(bounds, [0.5, 1.0, 0.5])[1];
     if let Ok(cap_box) = Box3::try_new(
@@ -443,8 +432,8 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         ],
         [cx + cap_half, cap_top, cz + cap_half],
     ) {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            budget,
             prism(PrismSpec {
                 sides: 4,
                 top_radius: 0.0,
@@ -456,7 +445,6 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             LANTERN_DARK,
             Look::Flat,
         );
-        add(m, budget, child);
     }
 }
 
@@ -488,8 +476,7 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
         (0.075, y(0.38), y(0.74), 0.055 / 0.075, SPIRE_MAST),
     ];
     for (half, low, high, taper, colour) in stages {
-        add(
-            m,
+        m.try_add(
             budget,
             solid(hexagon(cx, cz, half * side, low, high, taper), colour),
         );
@@ -499,15 +486,14 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
         SPIRE_BLUE,
     );
     point.ground(GroundKind::Plain, |c| c == SPIRE_BLUE.0);
-    add(m, budget, point);
+    m.try_add(budget, point);
     if guys {
         let peg = 0.012 * height;
         let [x0, _, z0] = bounds.min();
         let [x1, ..] = bounds.max();
         let pegs = [[x0 + peg, cz], [x1 - peg, cz], [cx, z0 + peg]];
         for [px, pz] in pegs {
-            add(
-                m,
+            m.try_add(
                 budget,
                 strut(
                     [cx, y(0.70), cz],
@@ -527,8 +513,7 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
             );
         }
     }
-    add(
-        m,
+    m.try_add(
         budget,
         solid(
             hexagon(cx, cz, 0.11 * side, y(0.69), y(0.74), 1.0),
@@ -624,9 +609,7 @@ fn stack_wall(
     let Ok(solid) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) else {
         return;
     };
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Gouraud);
-    add(m, budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Gouraud);
 }
 
 /// A round brick-red chimney with two pale bands, a dark flared crown, a gallery and a plinth.
@@ -643,13 +626,12 @@ fn smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
         stack_wall(b, budget, m, lo, hi, colour);
     }
     if let Ok(plinth) = Box3::from_min_max(b.min(), at(b, [1.0, 0.13, 1.0])) {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            budget,
             taper_box([0.17; 4], true).fit_box(plinth),
             swatch::GREY.darker(0.15),
             Look::Flat,
         );
-        add(m, budget, child);
     }
     // The crown is three separate walls, so smooth normals do not blur its edges.
     stack_wall(b, budget, m, (0.93, 0.40), (0.955, 0.56), dark);
@@ -665,17 +647,11 @@ fn smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
         throat_solid.append(facing(&[i0, i1, f1, f0], inward));
     }
     throat_solid.append(facing(&floor, [0.0, 1.0, 0.0]));
-    let mut lip = Model::new();
-    lip.add(lip_solid, dark, Look::Flat);
-    add(m, budget, lip);
-    let mut throat = Model::new();
-    throat.add(throat_solid, swatch::BLACK, Look::Flat);
-    add(m, budget, throat);
+    m.try_add_solid(budget, lip_solid, dark, Look::Flat);
+    m.try_add_solid(budget, throat_solid, swatch::BLACK, Look::Flat);
     let gallery = [stack_ring(b, 0.525, 0.70), stack_ring(b, 0.535, 0.70)];
     if let Ok(solid) = Solid::loft(&gallery, Caps::Both, SideShading::Faceted) {
-        let mut child = Model::new();
-        child.add(solid, dark, Look::Flat);
-        add(m, budget, child);
+        m.try_add_solid(budget, solid, dark, Look::Flat);
     }
     m.ground(GroundKind::Plain, |_| true);
 }
@@ -713,8 +689,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
         ],
         GLOBE_DARK,
     );
-    add(
-        m,
+    m.try_add(
         budget,
         post([cx, y0, cz], 0.86 * height, 0.06 * min_half, GLOBE_DARK),
     );
@@ -750,7 +725,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
         Look::NightLit,
     );
     child.lamp(centre, LAMP_INDEX);
-    add(m, budget, child);
+    m.try_add(budget, child);
 }
 
 /// A ring of `n` corners of circumradius `r` about `centre`, in the plane normal to `axis`
@@ -777,9 +752,7 @@ fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour:
     let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) else {
         return;
     };
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    add(m, budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Builds the windmill into `m`: a tapering tower, a wedge nacelle facing `+z`, two horizontal
@@ -835,8 +808,8 @@ fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             }
         }
     }
-    add(m, budget, blades);
-    add(m, budget, tips);
+    m.try_add(budget, blades);
+    m.try_add(budget, tips);
     // A tail fin standing on the back of the nacelle.
     let outline = [
         [y(0.955), z_of(0.0)],
@@ -852,16 +825,14 @@ fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Caps::Both,
         )
     {
-        let mut fin = Model::new();
-        fin.add(solid, WINDMILL_SPINNER, Look::Flat);
-        add(m, budget, fin);
+        m.try_add_solid(budget, solid, WINDMILL_SPINNER, Look::Flat);
     }
     let spinner = [(0.64, 0.045), (0.70, 0.058), (0.79, 0.048), (1.0, 0.0)]
         .map(|(z, r)| ring(8, [cx, hub_y, z_of(z)], r * height, Axis::Z));
     add_loft(m, budget, &spinner, WINDMILL_SPINNER);
     let foot = 0.040 * height;
-    let mut base = Model::new();
-    base.add(
+    m.try_add_solid(
+        budget,
         prism(PrismSpec {
             sides: 8,
             top_radius: 0.8,
@@ -876,7 +847,6 @@ fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         STREET_BASE,
         Look::Flat,
     );
-    add(m, budget, base);
 }
 
 /// Builds the street lamp into `m`: the pole stands at one corner and its arm runs diagonally to
@@ -897,20 +867,18 @@ fn street_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         ],
         STREET_BASE,
     );
-    add(
-        m,
+    m.try_add(
         budget,
         post([px, y0, pz], 0.95 * height, 0.03 * min_side, STREET_STEEL),
     );
     let arm_start = at(bounds, [0.1, 0.93, 0.1]);
     let arm_end = at(bounds, [0.9, 0.99, 0.9]);
-    let mut arm = Model::new();
-    arm.add(
+    m.try_add_solid(
+        budget,
         Solid::beam(arm_start, arm_end, [0.7, 0.0, -0.7], 0.015 * height),
         STREET_STEEL,
         Look::Flat,
     );
-    add(m, budget, arm);
     let [head_x, _, head_z] = at(bounds, [0.9, 0.0, 0.9]);
     let head_half = 0.07 * min_side;
     let head_h = 0.04 * height;
@@ -932,7 +900,7 @@ fn street_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut child = Model::new();
     child.add(Solid::box_(head_box), STREET_HEAD, Look::NightLit);
     child.lamp([head_x, head_y, head_z], LAMP_INDEX);
-    add(m, budget, child);
+    m.try_add(budget, child);
 }
 
 /// Builds the utility pole into `m`, with its transformer when `transformer`.
@@ -941,11 +909,7 @@ fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: b
     let min_half = width.min(length);
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
     let pole_half = 0.18 * min_half;
-    add(
-        m,
-        budget,
-        post([cx, y0, cz], height, pole_half, UTILITY_WOOD),
-    );
+    m.try_add(budget, post([cx, y0, cz], height, pole_half, UTILITY_WOOD));
     for arm_y in [0.88f32, 0.80] {
         crossarm(bounds, budget, m, arm_y, 0.8);
     }

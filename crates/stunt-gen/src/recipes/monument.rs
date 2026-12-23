@@ -98,20 +98,17 @@ fn ball_plinth(site: &Site, m: &mut Model) {
     let (x0, x1) = (xa.min(xb), xa.max(xb));
     let (z0, z1) = (z_at(BALL_PLINTH_FOOT_Q[0]), z_at(BALL_PLINTH_FOOT_Q[1]));
     if let Ok(foot) = Box3::try_new([x0, y_at(0.0), z0], [x1, y_at(BALL_PLINTH_TOP_T), z1])
-        && foot.width() > 0.0
-        && foot.height() > 0.0
-        && foot.length() > 0.0
+        && foot.has_volume()
     {
         let short = foot.width().min(foot.length());
         let ix = BALL_PLINTH_INSET * short / foot.width();
         let iz = BALL_PLINTH_INSET * short / foot.length();
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            &mut budget,
             taper_box([ix, ix, iz, iz], false).fit_box(foot),
             swatch::GREY,
             Look::Flat,
         );
-        m.try_add(&mut budget, child);
     }
 
     let radius = BALL_PLINTH_CAP_RADIUS * width.min(length);
@@ -126,9 +123,7 @@ fn ball_plinth(site: &Site, m: &mut Model) {
     })
     .scale([radius, cap_y1 - cap_y0, radius])
     .translate([centre[0], cap_y0, centre[2]]);
-    let mut child = Model::new();
-    child.add(cap, swatch::OLIVE_DRAB, Look::Flat);
-    m.try_add(&mut budget, child);
+    m.try_add_solid(&mut budget, cap, swatch::OLIVE_DRAB, Look::Flat);
 
     let [foot_r, wide_r] = BALL_PLINTH_GEM_RADIUS.map(|r| r * width.min(length));
     let [foot_t, wide_t, point_t] = BALL_PLINTH_GEM_T;
@@ -161,13 +156,12 @@ fn ball_plinth(site: &Site, m: &mut Model) {
             z_at(BALL_PLINTH_STEP[1]),
         ],
     ) {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            &mut budget,
             taper_box([0.0; 4], true).fit_box(step),
             swatch::GREY.darker(0.25),
             Look::Flat,
         );
-        m.try_add(&mut budget, child);
     }
 }
 

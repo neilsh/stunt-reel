@@ -3,9 +3,7 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{
-    self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, add, block, hull, lofted,
-};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, block, hull, lofted};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -32,7 +30,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.86, 0.23, 0.36, 0.026],
         ],
     );
-    add(m, budget, fuselage, BODY, Look::Gouraud);
+    m.try_add_solid(budget, fuselage, BODY, Look::Gouraud);
 
     // The front blade tip and the side tips meet the box, unless a short box caps the reach.
     let radius = (b.width() / 2.0).min(0.35 * b.length());
@@ -63,7 +61,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         ],
     );
     // Smooth, so the canopy shows a streak and not hard triangles.
-    add(m, budget, glass, GLASS, Look::Smooth);
+    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
 
     for x in [0.35f32, 0.65] {
         let root = [0.5 + (x - 0.5) * 0.5, 0.24, 0.71];
@@ -87,7 +85,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(profile) = stabilator {
         let y = b.point_at([0.0, 0.43, 0.0])[1];
         if let Ok(plate) = Solid::extrude(&profile, Axis::Y, y..y + 0.07, Caps::Both) {
-            add(m, budget, plate, BODY, Look::Flat);
+            m.try_add_solid(budget, plate, BODY, Look::Flat);
         }
     }
 
@@ -113,7 +111,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         ],
         SideShading::Faceted,
     );
-    add(m, budget, fin, BODY, Look::Flat);
+    m.try_add_solid(budget, fin, BODY, Look::Flat);
 
     let mut rotor = Model::new();
     rotor.add(
@@ -154,7 +152,7 @@ fn engines(b: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.71, 0.60, 0.69, 0.022],
             ],
         );
-        add(m, budget, nacelle, NACELLE, Look::Gouraud);
+        m.try_add_solid(budget, nacelle, NACELLE, Look::Gouraud);
     }
     let fairing = hull(
         b,
@@ -166,7 +164,7 @@ fn engines(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.75, 0.55, 0.63, 0.035],
         ],
     );
-    add(m, budget, fairing, BODY, Look::Gouraud);
+    m.try_add_solid(budget, fairing, BODY, Look::Gouraud);
 }
 
 /// Adds the cabin windows, windscreen post and exhausts.
@@ -192,7 +190,7 @@ fn details(b: Box3, budget: &mut Budget, m: &mut Model) {
                 .ok()
                 .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
             if let Some(window) = window {
-                add(m, budget, window, GLASS, Look::Flat);
+                m.try_add_solid(budget, window, GLASS, Look::Flat);
             }
         }
     }
@@ -227,6 +225,6 @@ fn details(b: Box3, budget: &mut Budget, m: &mut Model) {
             0.18,
             8,
         );
-        add(m, budget, exhaust, BLADE, Look::Flat);
+        m.try_add_solid(budget, exhaust, BLADE, Look::Flat);
     }
 }

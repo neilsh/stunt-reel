@@ -277,14 +277,12 @@ impl Recipe for Landmark {
 /// The box spanning the shares `lo`..`hi` of `b` when it has volume.
 pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
     let piece = Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()?;
-    (piece.size().iter().all(|&extent| extent > 0.0)).then_some(piece)
+    piece.has_volume().then_some(piece)
 }
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
 pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.

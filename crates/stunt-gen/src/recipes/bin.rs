@@ -404,13 +404,12 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     m.try_add(&mut budget, handles);
     // Below one box's triangles, the drum's ten-triangle fallback still fills the box.
     if m.bounds().is_none() {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            &mut budget,
             taper_box([0.0; 4], false).fit_box(bounds),
             swatch::GREY,
             Look::Flat,
         );
-        m.try_add(&mut budget, child);
     }
 }
 

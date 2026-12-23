@@ -234,9 +234,7 @@ fn x(
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    let mut child = Model::new();
-    child.add(solid, colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
 /// Adds the `e` piece to `m` when its box has volume and `budget` can pay.
