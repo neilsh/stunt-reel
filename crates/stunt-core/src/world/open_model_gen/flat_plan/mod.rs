@@ -6,7 +6,7 @@
 //! faces share a point of the plane, and nothing fights for depth.
 
 use super::geometry::{Path, area, counter_clockwise, dedup};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, tri};
 
 mod air;
 mod airfield;
@@ -34,7 +34,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:cut:earth:0:50x100:0:50x100",
     "flat:cut:earth:50x100:0:50x100:0",
     "flat:cut:khaki:0:0:0:50x100",
-    "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
     "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
     "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
@@ -72,7 +71,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
     "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
     "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
@@ -159,8 +157,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
     "flat:air:paint@t26/2/0-48,0-48",
-    "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42",
-    "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
@@ -214,6 +210,13 @@ const fn flat_paint(index: u8) -> Paint {
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
 const LAWN: Paint = flat_paint(196);
+const APRON: Paint = flat_paint(39);
+const CONCRETE: Paint = flat_paint(43);
+/// The airfield's light slabs.
+const SLAB_CONCRETE: Paint = flat_paint(46);
+
+/// The paints the modern look draws as paving ([`mark_paving`]).
+const PAVING: [Paint; 4] = [ASPHALT, APRON, CONCRETE, SLAB_CONCRETE];
 
 /// The named ground colours of this module's families, in the island palette (`[I3]`).
 const COLOURS: &[(&str, Paint)] = &[
@@ -236,7 +239,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("cyan", flat_paint(224)),
     // Airfield greys and roofs: a lighter apron, pale pads, hangar roofs, red brick, brown
     // earth and slate blue.
-    ("apron", flat_paint(39)),
+    ("apron", APRON),
     ("pale", flat_paint(48)),
     ("roof", flat_paint(45)),
     ("red", flat_paint(22)),
@@ -244,7 +247,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("slate", flat_paint(153)),
     // Lots, rails, parks and painted markings: concrete, dark tarmac, rust-brown ties, steel
     // rails, park grass, pale paths, red clay, white and grey paint and dune sand.
-    ("concrete", flat_paint(43)),
+    ("concrete", CONCRETE),
     ("tar", flat_paint(11)),
     ("rust", flat_paint(132)),
     ("rail", flat_paint(40)),
@@ -987,10 +990,14 @@ impl Canvas {
                 }
                 let lift = |[x, z]: [f32; 2]| [x.clamp(0.0, 1.0), 0.0, z.clamp(0.0, 1.0)];
                 // Upward runs from +x toward +z seen from above: a negative cross.
+                let start = mesh.triangles.len();
                 if cross < 0.0 {
                     tri(&mut mesh, lift(first), lift(b), lift(c), paint);
                 } else {
                     tri(&mut mesh, lift(first), lift(c), lift(b), paint);
+                }
+                if PAVING.contains(&paint) {
+                    mark_paving(&mut mesh, start);
                 }
             }
         }
@@ -1189,12 +1196,6 @@ mod tests {
                 "{spur} covers {marked}, its tile {bare}"
             );
         }
-    }
-
-    #[test]
-    fn a_full_corner_cut_leaves_a_triangle() {
-        let area = covered(&mesh("flat:cut:khaki:0:0:0:100").expect("triangle"));
-        assert!((area - 0.5).abs() < 1e-4, "covers {area}");
     }
 
     /// A fingerprint of `mesh`: its triangle count and a position-weighted sum of its corners and
