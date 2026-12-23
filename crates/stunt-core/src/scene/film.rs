@@ -522,6 +522,17 @@ struct FoundBlast {
 /// its column: the slot's actor id, its draw's index and the puff.
 type FoundPuff = (u32, usize, SmokePuff);
 
+/// Where a load's static world comes from.
+#[derive(Debug, Clone)]
+pub enum WorldFrom {
+    /// The load builds it.
+    Build,
+    /// The world, mesh and all, of an earlier load of the same film, shapes and island.
+    Resident(Box<World>),
+    /// The scene has none: for a load that only wants its [`DetailSource`].
+    Nothing,
+}
+
 /// What [`FilmScene::load_building`] built its world from, for a [`DetailSource`].
 struct BuiltFrom<'a> {
     anchors: Vec<AnchorPoint>,
@@ -785,7 +796,7 @@ impl FilmScene {
     }
 
     /// How long [`Self::load_with_timeline`] spent building the world: zero for a scene built
-    /// by [`Self::new`] or [`Self::with_single_model`], or loaded with a resident world.
+    /// by [`Self::new`] or [`Self::with_single_model`], or loaded without building one.
     #[must_use]
     pub fn world_build(&self) -> Duration {
         self.world_build
@@ -895,7 +906,8 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
     ) -> Result<(Self, SceneReport), SceneError> {
-        Self::load_building(timeline, inputs, inputs.scenery_detail, None, |_| ())
+        let detail = inputs.scenery_detail;
+        Self::load_building(timeline, inputs, detail, WorldFrom::Build, |_| ())
             .map(|(scene, report, ())| (scene, report))
     }
 
@@ -903,9 +915,8 @@ impl FilmScene {
     /// windows at up to `source_detail` ([`DetailSource::build`]).
     ///
     /// The scene's own world is still built at `inputs.scenery_detail`, and `RES` files are
-    /// decoded for the greater of the two. `reuse` is taken as that world instead of building
-    /// one: the world, mesh and all, of a load of the same film, shapes and island; the
-    /// features island ignores it.
+    /// decoded for the greater of the two. `world` says where the scene's world comes from;
+    /// the features island always builds it.
     ///
     /// # Errors
     /// As [`Self::load_with_timeline`].
@@ -913,14 +924,14 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
         source_detail: u8,
-        reuse: Option<World>,
+        world: WorldFrom,
     ) -> Result<(Self, SceneReport, DetailSource), SceneError> {
         let windowed = inputs.open_models.is_none();
         Self::load_building(
             timeline,
             inputs,
             source_detail.max(inputs.scenery_detail),
-            reuse.filter(|_| windowed),
+            if windowed { world } else { WorldFrom::Build },
             |built| DetailSource {
                 anchors: built.anchors,
                 shapes: if windowed {
@@ -937,12 +948,12 @@ impl FilmScene {
     }
 
     /// The load behind [`Self::load_with_timeline`]: `RES` shapes are chosen at `walk_detail`,
-    /// `reuse` stands in for the world build, and `keep` takes what the build read.
+    /// `world` says where the world comes from, and `keep` takes what the load read.
     fn load_building<T>(
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
         walk_detail: u8,
-        reuse: Option<World>,
+        world: WorldFrom,
         keep: impl FnOnce(BuiltFrom<'_>) -> T,
     ) -> Result<(Self, SceneReport, T), SceneError> {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
@@ -1042,9 +1053,11 @@ impl FilmScene {
         let mut materials = MaterialTable::default();
         let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
-        let reused = reuse.is_some();
-        let world = if let Some(world) = reuse {
-            Some(world)
+        let builds = matches!(world, WorldFrom::Build);
+        let world = if let WorldFrom::Resident(world) = world {
+            Some(*world)
+        } else if !builds {
+            None
         } else if let Some(features) = inputs.open_models {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
             // open model building swallows a shot or an actor.
@@ -1085,10 +1098,10 @@ impl FilmScene {
                 placements,
             )
         };
-        let world_build = if reused {
-            Duration::ZERO
-        } else {
+        let world_build = if builds {
             walk_time.saturating_add(world_started.elapsed())
+        } else {
+            Duration::ZERO
         };
         let anchors_loaded = !anchors.is_empty();
         let kept = keep(BuiltFrom {

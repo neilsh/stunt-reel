@@ -926,3 +926,22 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded anywhere yet.
   Each step rebuilds the shader modules and layouts to make its one pipeline; that cost is not measured.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/prewarm.rs`.
+
+## 2026-12-23: The window worker loaded without a world, and bounded (#3191)
+
+- **Question**: what does the window worker save by not building the classic world it throws away?
+- **Change**: the worker loads with `WorldFrom::Nothing` (`Kit::window_source`).
+  The page ends a worker whose reply says its heap is over 768 MiB, and ends it when the film or look playing streams no windows.
+- **Method**: a copy of [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) `worker` that also hashes each reply's four arrays (SHA-256), on `main` `5ecc879` and the branch, windows 1, 6 and 9 of `ACCIDENT` and `BACKSTAB` on the open models, headless Chromium on SwiftShader in one cloud container, one run each.
+- **Result**: all six windows' `meta`, `vertices`, `indices` and `edges` match `main`'s.
+  Figures: [`results.json`](images/3191-worker/results.json).
+
+  | | `ACCIDENT` `main` | `ACCIDENT` branch | `BACKSTAB` `main` | `BACKSTAB` branch |
+  |---|---|---|---|---|
+  | First load, ms | 2524 | 464 | 2662 | 666 |
+  | Worker heap after window 1, MiB | 532 | 428 | 656 | 695 |
+  | After window 6, MiB | 1564 | 1265, then ended | 656 | 695 |
+  | Load after that restart, ms | | 383 | | |
+
+- **Not measured**: the RTX 4070 figures of #3191 (worker heap over a whole stream, load time, tasks over 100 ms).
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `site/src/player/detail-dev.ts`, `crates/stunt-player-wasm/src/web/detail.rs`.

@@ -15,7 +15,7 @@ use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
 
 use super::{Player, js_error};
-use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook};
+use crate::film::{Drawn, FilmBytes, GameFiles, Kit};
 
 /// The fewest ticks a window spans, the film's last aside.
 const WINDOW_MIN_TICKS: u32 = 500;
@@ -100,6 +100,14 @@ impl Player {
             streaming: true,
             ..DetailDev::default()
         });
+    }
+
+    /// Whether the loaded film installs detail windows as it plays, so a worker is wanted.
+    #[must_use]
+    pub fn detail_streams(&self) -> bool {
+        self.detail
+            .as_ref()
+            .is_some_and(|dev| dev.streaming && dev.stream.has_windows())
     }
 
     /// The window the stream wants built now, as `[generation, index]`; `None` while one
@@ -399,8 +407,8 @@ impl Player {
     }
 }
 
-/// A film's detail windows, built away from the page: a worker holds one for as long as its
-/// film plays.
+/// A film's detail windows, built away from the page: a worker holds one until the page
+/// ends it.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct DetailBuilder {
@@ -466,11 +474,8 @@ impl DetailBuilder {
         let film = FilmBytes::script(flm, Drawn::Open).map_err(js_error)?;
         let game = GameFiles::default();
         let shapes = film.shapes(Some(&models), &game).map_err(js_error)?;
-        let (scene, source) = kit
-            .detail_scene(&film.flm, shapes, PlayerLook::Modern, None)
-            .map_err(js_error)?;
+        let (scene, source) = kit.window_source(&film.flm, shapes).map_err(js_error)?;
         let windows = detail_windows(scene.timeline(), WINDOW_MIN_TICKS);
-        let source = source.ok_or_else(|| js_error("the film has no detail windows"))?;
         Ok(Self {
             kit,
             source,

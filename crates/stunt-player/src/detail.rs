@@ -45,6 +45,12 @@ impl DetailStream {
         }
     }
 
+    /// Whether this load has windows to install.
+    #[must_use]
+    pub fn has_windows(&self) -> bool {
+        !self.windows.is_empty()
+    }
+
     /// The generation [`Self::built`] and [`Self::failed`] answer to.
     #[must_use]
     pub fn generation(&self) -> u32 {

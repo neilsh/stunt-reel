@@ -1,0 +1,178 @@
+{
+ "main": "5ecc879",
+ "chromium": "cloud container, SwiftShader",
+ "runs": {
+  "ACCIDENT": {
+   "main": {
+    "windows": [
+     {
+      "index": 1,
+      "loadMs": 2524,
+      "heapBytes": 557514752
+     },
+     {
+      "index": 6,
+      "loadMs": 0,
+      "heapBytes": 1639972864
+     },
+     {
+      "index": 9,
+      "loadMs": 0,
+      "heapBytes": 1639972864
+     }
+    ],
+    "hashes": [
+     {
+      "index": 1,
+      "meta": "43806169:847761f422e3b035",
+      "vertices": "56795772:b4b579c3a163b179",
+      "indices": "5166108:55894ff835aa8e7a",
+      "edges": "10326472:797980713cc401b5"
+     },
+     {
+      "index": 6,
+      "meta": "143581616:c583acdab312cb64",
+      "vertices": "305168952:941ca59eb8ffd37f",
+      "indices": "27745872:31b54c9a52068f97",
+      "edges": "55485232:41aac21936610039"
+     },
+     {
+      "index": 9,
+      "meta": "80772499:023b346b967d6746",
+      "vertices": "105780048:38c950b93b6e58d9",
+      "indices": "9619608:4b9a34028747e01c",
+      "edges": "19232704:d76e4e49de7c7af9"
+     }
+    ]
+   },
+   "branch": {
+    "windows": [
+     {
+      "index": 1,
+      "loadMs": 464,
+      "heapBytes": 448724992
+     },
+     {
+      "index": 6,
+      "loadMs": 0,
+      "heapBytes": 1326710784
+     },
+     {
+      "index": 9,
+      "loadMs": 383,
+      "heapBytes": 764477440
+     }
+    ],
+    "hashes": [
+     {
+      "index": 1,
+      "meta": "43806169:847761f422e3b035",
+      "vertices": "56795772:b4b579c3a163b179",
+      "indices": "5166108:55894ff835aa8e7a",
+      "edges": "10326472:797980713cc401b5"
+     },
+     {
+      "index": 6,
+      "meta": "143581616:c583acdab312cb64",
+      "vertices": "305168952:941ca59eb8ffd37f",
+      "indices": "27745872:31b54c9a52068f97",
+      "edges": "55485232:41aac21936610039"
+     },
+     {
+      "index": 9,
+      "meta": "80772499:023b346b967d6746",
+      "vertices": "105780048:38c950b93b6e58d9",
+      "indices": "9619608:4b9a34028747e01c",
+      "edges": "19232704:d76e4e49de7c7af9"
+     }
+    ]
+   }
+  },
+  "BACKSTAB": {
+   "main": {
+    "windows": [
+     {
+      "index": 1,
+      "loadMs": 2662,
+      "heapBytes": 688259072
+     },
+     {
+      "index": 6,
+      "loadMs": 0,
+      "heapBytes": 688259072
+     },
+     {
+      "index": 9,
+      "loadMs": 0,
+      "heapBytes": 688259072
+     }
+    ],
+    "hashes": [
+     {
+      "index": 1,
+      "meta": "79548169:171de0d214ae969c",
+      "vertices": "102106620:ad0e15121dede1d0",
+      "indices": "9285660:4f64e2c7b9311d9e",
+      "edges": "18564808:31bd5aea0310cb01"
+     },
+     {
+      "index": 6,
+      "meta": "44895307:bedd10e017f8c961",
+      "vertices": "37263864:453e2e0ee75bfcbb",
+      "indices": "3390480:91ddb063127d3124",
+      "edges": "6775216:72f85e506e1de85c"
+     },
+     {
+      "index": 9,
+      "meta": "36173377:cb81e12504e896ae",
+      "vertices": "35991252:6af40d5e92d6e08f",
+      "indices": "3275172:ff4e31dd76b1234e",
+      "edges": "6543832:3932e3c34db4f22b"
+     }
+    ]
+   },
+   "branch": {
+    "windows": [
+     {
+      "index": 1,
+      "loadMs": 666,
+      "heapBytes": 728301568
+     },
+     {
+      "index": 6,
+      "loadMs": 0,
+      "heapBytes": 728301568
+     },
+     {
+      "index": 9,
+      "loadMs": 0,
+      "heapBytes": 728301568
+     }
+    ],
+    "hashes": [
+     {
+      "index": 1,
+      "meta": "79548169:171de0d214ae969c",
+      "vertices": "102106620:ad0e15121dede1d0",
+      "indices": "9285660:4f64e2c7b9311d9e",
+      "edges": "18564808:31bd5aea0310cb01"
+     },
+     {
+      "index": 6,
+      "meta": "44895307:bedd10e017f8c961",
+      "vertices": "37263864:453e2e0ee75bfcbb",
+      "indices": "3390480:91ddb063127d3124",
+      "edges": "6775216:72f85e506e1de85c"
+     },
+     {
+      "index": 9,
+      "meta": "36173377:cb81e12504e896ae",
+      "vertices": "35991252:6af40d5e92d6e08f",
+      "indices": "3275172:ff4e31dd76b1234e",
+      "edges": "6543832:3932e3c34db4f22b"
+     }
+    ]
+   }
+  }
+ }
+}
