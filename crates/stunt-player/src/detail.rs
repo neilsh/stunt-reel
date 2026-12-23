@@ -17,8 +17,9 @@ pub enum Swap {
 ///
 /// A window installs only as the playhead enters it or jumps into it while playing, so the
 /// picture never changes mid-shot or paused; a window that is not ready then leaves the
-/// classic-detail world in place until the next such moment. The one build asked for is the
-/// window after the playhead's, so at most one built window waits.
+/// classic-detail world in place. The one build asked for is the window after the
+/// playhead's, so at most one built window waits, and a late one is not built again until
+/// the film comes round to it.
 #[derive(Debug, Default)]
 pub struct DetailStream {
     windows: Vec<DetailWindow>,

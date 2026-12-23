@@ -319,7 +319,7 @@ impl Player {
     }
 
     /// A copy of the classic world for reloading the same film under another look or quality,
-    /// so the load skips the world build; `None` without the dev hooks or once it is stale.
+    /// so the load skips the world build; `None` without the detail hooks or once it is stale.
     pub(super) fn reusable_world(&mut self) -> Option<World> {
         if !self.detail.as_ref()?.reusable {
             return None;
@@ -384,7 +384,7 @@ pub struct DetailBuilder {
     windows: Vec<DetailWindow>,
 }
 
-/// What [`DetailBuilder::build`] gave, for [`Player::dev_adopt_window`], and its times.
+/// What [`DetailBuilder::build`] gave, for [`Player::dev_adopt_window`] or [`Player::detail_built`], and its times.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct BuiltWindow {
