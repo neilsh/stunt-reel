@@ -2968,7 +2968,8 @@ fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
 // polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
 // slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
 // strength (the share of full brightness the highlight's peak adds) and an exponent. An actor is a
-// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none.
+// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none,
+// nor does a face with a sheen (`modern_colour`).
 const SPECULAR_GREY: f32 = 0.35;
 const SPECULAR_GREY_POWER: f32 = 24.0;
 const SPECULAR_STEEL: f32 = 0.5;
@@ -3184,7 +3185,8 @@ fn modern_sheen(
 // is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
 // normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
-// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
+// has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
