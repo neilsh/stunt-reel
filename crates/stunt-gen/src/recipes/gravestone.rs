@@ -430,7 +430,7 @@ mod tests {
     #[test]
     fn a_cross_spreads_its_arms_across_x() {
         let points = corners(r#"kind = "cross""#, swatch::ROCK.lighter(0.25));
-        let widest = |axis: usize| points.iter().map(|p| p[axis].abs()).fold(0.0_f32, f32::max);
+        let widest = |axis: usize| points.iter().map(|p| p[axis].abs()).fold(0.0, f32::max);
         assert!(widest(0) > 2.0 * widest(2), "{points:?}");
     }
 
