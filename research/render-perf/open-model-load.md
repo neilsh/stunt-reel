@@ -108,6 +108,12 @@ The three run in one call, so the page's task was at least 176 and 203 ms, over 
 `[Bounded Observation]`, one window of one film, headless Chromium 159 on SwiftShader; no hardware GPU.
 _Source: [2026-12-23: A window built in a worker and installed on the page (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-window-built-in-a-worker-and-installed-on-the-page-3158)._
 
+Under `?detail=stream` the player swaps windows in itself ([ADR 0077](../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md)).
+On `ACCIDENT` it installed windows 1, 2 and 3 once the clock passed their cuts, and a paused seek out of an installed window put the classic world back.
+The load bars of #3158 are not measured under it.
+`[Bounded Observation]`, one film, headless Chromium on SwiftShader, no hardware GPU.
+_Source: [2026-12-23: Windows swapped in as the film plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-windows-swapped-in-as-the-film-plays-3158)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:

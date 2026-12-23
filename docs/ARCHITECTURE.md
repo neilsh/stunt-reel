@@ -42,7 +42,7 @@ Each seam's contract type is named in the table's first five rows; in a `crates/
 | [`crates/stunt-core/src/frame.rs`](../crates/stunt-core/src/frame.rs) (Mode 13h frame geometry and layer ids) | Seam 4 | [`[I3]`][I3] | [`method.md`][], [`attribution.md`][] |
 | [`crates/stunt-gltf/`](../crates/stunt-gltf/) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I5]`][I5] | [`sod.md`][], [`palette-and-shading.md`][], [ADR 0046][] |
 | [`crates/stunt-plane-wasm/`](../crates/stunt-plane-wasm/) (the web plane toy) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3] | [`palette-and-shading.md`][] |
-| [`crates/stunt-player/`](../crates/stunt-player/) (camera, events, `?debug` picks), `stunt-player-wasm` (page bindings) and `stunt-open-assets` (the open-assets zip's file list) | Seam 2 | [`[I1]`][I1], [`[I4]`][I4] | [ADR 0067][] |
+| [`crates/stunt-player/`](../crates/stunt-player/) (camera, events, `?debug` picks, which detail window draws), `stunt-player-wasm` (page bindings) and `stunt-open-assets` (the open-assets zip's file list) | Seam 2 | [`[I1]`][I1], [`[I4]`][I4] | [ADR 0067][], [ADR 0077][] |
 | [`crates/stunt-gen/`](../crates/stunt-gen/) (open models built at load time from a pack's `[[recipe]]` rows) | Static world | [`[I1]`][I1], [`[I3]`][I3] | [ADR 0069](adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md), [ADR 0072][] |
 | [`data/open/`](../data/open/palette.toml) and [`assets/packs/`][] (open-model rows and pack models) | Static world | [`[I3]`][I3] | [`docs/open-models/`](open-models/README.md) |
 | [`crates/stunt-scene/`](../crates/stunt-scene/) (file-free, wasm32-safe film loading for the CLI and web player through an `AssetSource`: the 50 Hz clock, open-model loader, scene assembly; file, environment and clock calls banned) | Seam 2 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I7]`][I7], [`[I8]`][I8] | [`timeline-and-ticks.md`][], [ADR 0067][] |
@@ -69,6 +69,7 @@ Each seam's contract type is named in the table's first five rows; in a `crates/
 [ADR 0060]: adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md
 [ADR 0066]: adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md
 [ADR 0067]: adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md
+[ADR 0077]: adr/0077-the-web-players-modern-world-streams-by-shot.md
 [ADR 0072]: adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md
 [`all.md`]: ../research/formats/all.md
 [`anchorpt.md`]: ../research/formats/auxiliary/anchorpt.md

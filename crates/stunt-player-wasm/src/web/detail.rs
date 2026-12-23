@@ -1,12 +1,15 @@
-//! `?detail=dev` (#2494, #3158): loads that keep what builds the film's detail windows, and one
-//! window installed, built on the page's thread or in a worker ([`DetailBuilder`]), each timed
-//! for the bench. None of it runs unless the page calls [`Player::enable_detail_dev`] or makes
-//! a builder.
+//! Detail windows (#2494, #3158): loads that keep what builds the film's windows, and windows
+//! installed, built on the page's thread or in a worker ([`DetailBuilder`]). Under
+//! `?detail=dev` the page installs one by hand and times it for the bench; under
+//! `?detail=stream` a [`DetailStream`] installs them as the film plays (ADR 0077). None of it
+//! runs unless the page calls [`Player::enable_detail_dev`] or
+//! [`Player::enable_detail_stream`], or makes a builder.
 
 use std::fmt::Write as _;
 
 use stunt_core::scene::{DetailSource, DetailWindow, DetailWorld, FilmScene, detail_windows};
 use stunt_core::world::World;
+use stunt_player::detail::{DetailStream, Swap};
 use stunt_render::{PlannedWorld, WindowBytes};
 use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
@@ -17,7 +20,7 @@ use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook};
 /// The fewest ticks a window spans, the film's last aside.
 const WINDOW_MIN_TICKS: u32 = 500;
 
-/// The dev hooks' state: the loaded film's windows and what builds them, and the classic
+/// The hooks' state: the loaded film's windows and what builds them, and the classic
 /// world set aside while a window's world draws.
 #[derive(Debug, Default)]
 pub(super) struct DetailDev {
@@ -33,19 +36,44 @@ pub(super) struct DetailDev {
     /// Whether the loaded scene's world is what a load of the same film and shapes would
     /// build: false once the open models or game files changed under it.
     reusable: bool,
+    /// `?detail=stream`: the windows install themselves as the film plays.
+    streaming: bool,
+    stream: DetailStream,
+    /// The built window [`DetailStream::ready`] names.
+    held: Option<(usize, DetailWorld, PlannedWorld)>,
+    /// How many loads the stream has taken up, and how many windows it has installed.
+    generation: u32,
+    installs: u32,
 }
 
 impl DetailDev {
     /// Takes up a film just loaded, `scene` and its `source`.
     pub(super) fn loaded(&mut self, scene: &FilmScene, source: Option<DetailSource>) {
+        let windows = source.as_ref().map_or_else(Vec::new, |_| {
+            detail_windows(scene.timeline(), WINDOW_MIN_TICKS)
+        });
+        let generation = self.generation.wrapping_add(1);
+        let streamed = if self.streaming {
+            windows.clone()
+        } else {
+            Vec::new()
+        };
         *self = Self {
-            windows: source.as_ref().map_or_else(Vec::new, |_| {
-                detail_windows(scene.timeline(), WINDOW_MIN_TICKS)
-            }),
+            stream: DetailStream::new(streamed, generation),
+            windows,
             source,
             reusable: true,
+            streaming: self.streaming,
+            generation,
+            installs: self.installs,
             ..Self::default()
         };
+    }
+
+    /// Whether this load of a film is to keep what builds its windows: a stream needs a worker
+    /// to build them, which takes a script on the open models alone.
+    pub(super) fn windows_a_load(&self, film: &FilmBytes) -> bool {
+        !self.streaming || (film.drawn == Drawn::Open && film.all.is_none())
     }
 }
 
@@ -62,9 +90,69 @@ impl Player {
         self.detail = Some(DetailDev::default());
     }
 
+    /// Makes later modern-look loads of a script on the open models play at classic detail at
+    /// once, and draws each detail window's world from a cut, seek, step or wrap once
+    /// [`Self::detail_built`] has given it.
+    pub fn enable_detail_stream(&mut self) {
+        self.detail = Some(DetailDev {
+            streaming: true,
+            ..DetailDev::default()
+        });
+    }
+
+    /// The window the stream wants built now, as `[generation, index]`; `None` while one
+    /// builds or none is wanted.
+    pub fn detail_request(&mut self) -> Option<Vec<u32>> {
+        let dev = self.detail.as_mut()?;
+        let index = dev.stream.take_build()?;
+        Some(vec![dev.stream.generation(), u32::try_from(index).ok()?])
+    }
+
+    /// Takes the window a [`DetailBuilder`] built for [`Self::detail_request`], to install at
+    /// the next boundary; one no longer wanted is dropped unread.
+    pub fn detail_built(
+        &mut self,
+        generation: u32,
+        index: usize,
+        meta: Vec<u8>,
+        vertices: Vec<u32>,
+        indices: Vec<u32>,
+        edges: Vec<u32>,
+    ) -> Result<(), JsValue> {
+        let Some(dev) = self.detail.as_mut() else {
+            return Ok(());
+        };
+        if !dev.stream.wants(generation, index) {
+            dev.stream.built(generation, index);
+            return Ok(());
+        }
+        // An error leaves the build running, for [`Self::detail_failed`] to end.
+        let (world, planned) = PlannedWorld::from_window(WindowBytes {
+            meta,
+            vertices,
+            indices,
+            edges,
+        })
+        .map_err(js_error)?;
+        let Some(source) = dev.source.as_ref() else {
+            return Err(js_error("the loaded film has no detail windows"));
+        };
+        dev.held = Some((index, source.complete(world), planned));
+        dev.stream.built(generation, index);
+        Ok(())
+    }
+
+    /// The build [`Self::detail_request`] asked for failed; whether it was still wanted by
+    /// this load, so worth reporting.
+    pub fn detail_failed(&mut self, generation: u32, index: usize) -> bool {
+        self.detail
+            .as_mut()
+            .is_some_and(|dev| dev.stream.failed(generation, index))
+    }
+
     /// The loaded film's windows and resident detail bytes, as JSON: `windows` (tick ranges),
-    /// `installed`, `baseBytes`, `windowBytes` and `sourceBytes`; `None` without the dev
-    /// hooks.
+    /// `installed`, `installs` (the stream's since it was enabled), `baseBytes`,
+    /// `windowBytes` and `sourceBytes`; `None` without the hooks.
     #[must_use]
     pub fn detail_stats(&self) -> Option<String> {
         let dev = self.detail.as_ref()?;
@@ -78,8 +166,9 @@ impl Player {
             .installed
             .map_or_else(|| "null".to_owned(), |index| index.to_string());
         Some(format!(
-            r#"{{"windows":[{}],"installed":{installed},"baseBytes":{},"windowBytes":{},"sourceBytes":{}}}"#,
+            r#"{{"windows":[{}],"installed":{installed},"installs":{},"baseBytes":{},"windowBytes":{},"sourceBytes":{}}}"#,
             windows.join(","),
+            dev.installs,
             dev.base_bytes,
             dev.window_bytes,
             dev.source.as_ref().map_or(0, DetailSource::retained_bytes),
@@ -146,6 +235,37 @@ impl Player {
         }
     }
 
+    /// Makes the stream's swap for the frame about to be sampled, if it has one.
+    pub(super) fn stream_detail(&mut self, jumped: bool) {
+        let paused = self.paused;
+        let tick = self.clock.tick();
+        let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) else {
+            return;
+        };
+        let swap = dev.stream.on_frame(tick, jumped, paused);
+        let ready = dev.stream.ready();
+        let held = match swap {
+            Some(Swap::Install(index)) => dev.held.take().filter(|held| held.0 == index),
+            _ => {
+                if dev.held.as_ref().is_some_and(|held| Some(held.0) != ready) {
+                    dev.held = None;
+                }
+                None
+            }
+        };
+        match (swap, held) {
+            (Some(Swap::Install(_)), Some((index, built, planned))) => {
+                if let Err(error) = self.install_window(index, built, planned, &[]) {
+                    web_sys::console::error_1(&error);
+                } else if let Some(dev) = self.detail.as_mut() {
+                    dev.installs = dev.installs.saturating_add(1);
+                }
+            }
+            (Some(_), _) => self.restore_base(),
+            (None, _) => {}
+        }
+    }
+
     /// Swaps window `index`'s world into the scene and renderer, keeping the classic one the
     /// first time; `times` lead the JSON [`Self::dev_install_window`] describes.
     fn install_window(
@@ -208,6 +328,16 @@ impl Player {
         self.scene.as_ref()?.world().cloned()
     }
 
+    /// Puts the classic world back and installs no further window until the next load: the
+    /// windows and their builder no longer match what the page holds.
+    pub(super) fn stop_stream(&mut self) {
+        self.restore_base();
+        if let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) {
+            dev.stream = DetailStream::default();
+            dev.held = None;
+        }
+    }
+
     /// The loaded scene's world no longer matches what a load would build.
     pub(super) fn retire_world(&mut self) {
         if let Some(detail) = self.detail.as_mut() {
@@ -226,7 +356,15 @@ impl Player {
         };
         dev.installed = None;
         dev.window_bytes = 0;
+        dev.stream.restored();
         if let Some(scene) = self.scene.as_mut() {
+            // The inspector's swap goes: it may name an occurrence of the window's world.
+            if scene.active_override().is_some() {
+                scene.set_override(None);
+                if let Some(renderer) = self.renderer.as_mut() {
+                    renderer.set_override(scene);
+                }
+            }
             drop(scene.swap_world(world));
             if let (Some(renderer), Some(plan)) = (self.renderer.as_mut(), plan) {
                 drop(renderer.swap_world(scene, plan));
