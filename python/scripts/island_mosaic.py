@@ -3,7 +3,7 @@
 Usage::
 
     mise run island-mosaic -- OUT NAME X0 X1 Z0 Z1 HEIGHT [STEP_X STEP_Z]
-        [WIDTH HEIGHT_PX] [game|ours ...] [--look LOOK] [--packs P,..]
+        [WIDTH HEIGHT_PX] [game|ours ...] [--look modern|diagnostic] [--packs P,..]
         [--game DIR] [--sidata DIR] [--no-build]
 
 OUT/NAME.flm holds one straight-down slice per tile;
@@ -58,7 +58,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("z1", type=float)
     parser.add_argument("height", type=float, help="camera height above the ground")
     parser.add_argument("tail", nargs="*", help="step, frame size and variants")
-    parser.add_argument("--look", default="modern", help="stuntreel look (default modern)")
+    parser.add_argument(
+        "--look",
+        default="modern",
+        choices=("modern", "diagnostic"),  # mode13h writes no tick_NNNNN.png stills
+        help="stuntreel look (default modern)",
+    )
     parser.add_argument("--packs", default=None, help="PACK[,PACK]: ours variant's pack order")
     parser.add_argument("--game", type=Path, default=None, help="game tree for the game variant")
     parser.add_argument(
