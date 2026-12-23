@@ -1,8 +1,8 @@
 //! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! spikes, rock scatters, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of pieces laid out as the top-view sheet
-//! shows the original (see [`super::scenery::turn`]).
+//! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
-use super::scenery::{BLUE, LAWN, PERIWINKLE, SAGE, SLAB, line, turn};
+use super::scenery::{BLUE, LAWN, SAGE, SLAB, line, turn};
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, tri,
 };
@@ -19,13 +19,6 @@ const SCRUB: Paint = Paint {
     base: 96,
     dim: 10,
     bright: 20,
-};
-
-/// Brown rock: the grey ramp's darker levels.
-const ROCK: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 12,
 };
 
 /// A water channel: the sky ramp's deep end.
@@ -148,14 +141,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:wedge:slate",
-        &[
-            Slab(rect!(0.0, 0.0, 1.0, 0.34), 0.0, 1.0, 1.0, PERIWINKLE),
-            Slab(rect!(0.0, 0.34, 1.0, 0.67), 0.0, 0.66, 1.0, PERIWINKLE),
-            Slab(rect!(0.0, 0.67, 1.0, 1.0), 0.0, 0.33, 1.0, PERIWINKLE),
-        ],
-    ),
-    (
         "scenery:spikes:0",
         &[
             Spike([0.15, 0.2], 0.12, 1.0, 0.05, CRAG_BROWN),
@@ -246,26 +231,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
             Line(&[[0.04, 0.02], [0.67, 0.02]], 0.01, ROOF_DARK),
             Line(&[[0.35, 0.98], [0.98, 0.98]], 0.01, ROOF_DARK),
-        ],
-    ),
-    (
-        "scenery:hills:crossroads",
-        &[
-            Slab(rect!(0.02, 0.0, 0.98, 0.45), 0.0, 1.0, 0.3, LEAF),
-            Slab(rect!(0.02, 0.55, 0.98, 1.0), 0.0, 1.0, 0.3, LEAF),
-            Line(&[[0.5, 0.0], [0.5, 1.0]], 0.02, ROAD),
-            Line(&[[0.0, 0.47], [1.0, 0.47]], 0.012, ROAD),
-            Line(&[[0.0, 0.53], [1.0, 0.53]], 0.012, ROAD),
-        ],
-    ),
-    (
-        "scenery:hills:crossroads:2",
-        &[
-            Slab(rect!(0.02, 0.0, 0.8, 0.45), 0.0, 1.0, 0.3, LEAF),
-            Slab(rect!(0.15, 0.55, 0.95, 1.0), 0.0, 1.0, 0.3, LEAF),
-            Line(&[[0.5, 0.0], [0.5, 1.0]], 0.02, ROAD),
-            Line(&[[0.0, 0.47], [1.0, 0.47]], 0.012, ROAD),
-            Line(&[[0.0, 0.52], [1.0, 0.48]], 0.012, ROAD),
         ],
     ),
     (
@@ -562,111 +527,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             Slab(rect!(0.25, 0.7, 0.33, 0.8), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.42, 0.7, 0.8, 0.8), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.28, 0.3, 0.33, 0.38), 0.0, H, 1.0, ROAD),
-        ],
-    ),
-    (
-        "scenery:rocks:0",
-        &[
-            Slab(
-                &[
-                    [0.27, 0.05],
-                    [0.4, 0.0],
-                    [0.65, 0.25],
-                    [0.82, 0.5],
-                    [0.7, 0.6],
-                    [0.45, 0.4],
-                    [0.27, 0.15],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.27, 0.75], [0.37, 0.68], [0.47, 0.8], [0.37, 0.9]],
-                0.0,
-                0.5,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:1",
-        &[
-            Slab(octagon!(0.1, 0.5, 0.07, 0.45), 0.0, 1.0, 0.3, ROCK),
-            Slab(octagon!(0.9, 0.5, 0.07, 0.45), 0.0, 0.6, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:2",
-        &[
-            Slab(rect!(0.45, 0.2, 0.8, 0.35), 0.0, 0.6, 0.8, ROCK),
-            Slab(rect!(0.02, 0.7, 0.1, 0.85), 0.0, 1.0, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:3",
-        &[
-            Slab(
-                &[[0.02, 0.25], [0.15, 0.07], [0.45, 0.35], [0.32, 0.5]],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.62, 0.25],
-                    [0.95, 0.25],
-                    [0.95, 0.6],
-                    [0.8, 0.8],
-                    [0.62, 0.75],
-                ],
-                0.0,
-                1.0,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.13, 0.7], [0.42, 0.68], [0.5, 0.95], [0.22, 0.92]],
-                0.0,
-                0.4,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:4",
-        &[
-            Slab(
-                &[[0.18, 0.33], [0.3, 0.28], [0.38, 0.33], [0.3, 0.4]],
-                0.0,
-                0.3,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.5, 0.05],
-                    [0.78, 0.05],
-                    [0.85, 0.2],
-                    [0.78, 0.33],
-                    [0.5, 0.33],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.42, 0.7], [0.65, 0.68], [0.6, 0.95], [0.38, 0.95]],
-                0.0,
-                1.0,
-                0.6,
-                ROCK,
-            ),
         ],
     ),
     (
@@ -1162,8 +1022,6 @@ const LONG_Z: &[&str] = &[
     "scenery:strip:water:2",
     "scenery:strip:water:3",
     "scenery:line:water:0",
-    "scenery:rocks:0",
-    "scenery:rocks:4",
 ];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.
