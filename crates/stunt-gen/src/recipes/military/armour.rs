@@ -65,8 +65,8 @@ pub(super) fn at(b: Box3, axis: usize, s: f32) -> f32 {
 }
 
 /// Adds a roof gun's receiver, barrel and bore: `receiver` is its share box in `b`, and
-/// `barrel` holds the y, tail z and nose z shares of the barrel line; `radius` and `bore` are
-/// the barrel and bore radii in metres.
+/// `barrel` holds the y, tail z and nose z shares of the barrel line; `radii` are the barrel and
+/// bore radii in metres.
 fn roof_gun_parts(
     m: &mut Model,
     budget: &mut Budget,
@@ -839,6 +839,25 @@ pub(super) fn share_rod(
     );
 }
 
+/// [`share_rod`] with smooth, Gouraud-shaded sides.
+fn share_bar(
+    m: &mut Model,
+    budget: &mut Budget,
+    site: &Site,
+    b: Box3,
+    endpoints: [[f32; 3]; 2],
+    radius: f32,
+    colour: Colour,
+) {
+    let [from, to] = endpoints.map(|p| b.point_at(p));
+    add_round(
+        m,
+        budget,
+        round_bar(from, to, radius, site.detail().facets),
+        colour,
+    );
+}
+
 /// A gun barrel from `endpoints[0]` to its muzzle `endpoints[1]`, capped there by a black bore.
 ///
 /// A short black collar a little wider than the barrel ends a hair past the muzzle, so the
@@ -1114,7 +1133,7 @@ fn wedge_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Mod
         true,
     );
     // A snorkel tube and an unditching log lashed across the stern.
-    share_rod(
+    share_bar(
         m,
         budget,
         site,
@@ -1273,7 +1292,7 @@ fn long_gun_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut 
     if let Some(part) = slab(b, &[cupola(0.86, 0.0), cupola(0.93, 0.12)]) {
         add(m, budget, part, paint.lighter(0.08));
     }
-    share_rod(
+    share_bar(
         m,
         budget,
         site,
@@ -1282,7 +1301,7 @@ fn long_gun_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut 
         0.018 * b.width(),
         swatch::BLACK,
     );
-    share_rod(
+    share_bar(
         m,
         budget,
         site,
@@ -2228,7 +2247,8 @@ pub(super) fn round_bar(a: [f32; 3], b: [f32; 3], radius: f32, sides: usize) -> 
     bar
 }
 
-/// A slab between two level or leaning `[x0, x1, y, z]` ends, its corners in the same order.
+/// A faceted loft through `rings` of `[x, y, z]` shares of `b`, capped, their corners in the same
+/// order.
 pub(super) fn slab(b: Box3, rings: &[Vec<[f32; 3]>]) -> Option<Solid> {
     let rings: Vec<Vec<[f32; 3]>> = rings
         .iter()
@@ -2480,8 +2500,8 @@ pub(super) fn aa_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: 
     }
 }
 
-/// The radar carrier: two tracks, a low hull, a cab at the nose, a rear locker and a radar
-/// panel leaning back on a slanted strut.
+/// The radar carrier: two tracks, a low hull, a cab at the nose, two generator drums at the tail
+/// and a three-facet reflector on two leaning legs.
 pub(super) fn radar_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     for (lo, hi, outer) in [
@@ -2639,7 +2659,7 @@ fn casemate(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model
         }
     }
     for x in [0.34, 0.66] {
-        share_rod(
+        share_bar(
             m,
             budget,
             site,

@@ -628,6 +628,7 @@ fn cross_fins(
 
 /// The staged missile: a booster with four lattice fins, an open interstage, a slim sustainer
 /// with foreplanes behind a pointed nose and the same exhaust flame the plain missile draws.
+/// The casings are a pale shade of the paint; the nose and fins take the trim.
 fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let w = b.width();
     let radius = w / 2.0;
@@ -636,13 +637,13 @@ fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         centre: [centre[0], centre[1]],
         radius: [radius, radius],
     };
-    let pale = swatch::WHITE.darker(0.15);
-    let rust = swatch::ROOF_BROWN;
+    let (paint, trim) = colours(p);
+    let pale = paint.lighter(0.3);
     for (stations, sides, ink) in [
         (&[[0.11, 0.26], [0.14, 0.32], [0.37, 0.32]][..], 12, pale),
         (&[[0.37, 0.32], [0.40, 0.20]][..], 12, swatch::NAVY_GREY),
         (&[[0.50, 0.17], [0.88, 0.17]][..], 12, pale),
-        (&[[0.88, 0.172], [0.95, 0.10], [1.0, 0.0]][..], 12, rust),
+        (&[[0.88, 0.172], [0.95, 0.10], [1.0, 0.0]][..], 12, trim),
     ] {
         if let Some(part) = spindle(b, axle, stations, sides) {
             add_round(m, budget, part, ink);
@@ -666,7 +667,7 @@ fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.76, 0.86],
         [0.76, 0.79],
         0.24,
-        rust.lighter(0.35),
+        trim.lighter(0.35),
     );
     // Four lattice fins round the booster's tail: a frame and a cross bar each.
     for (sx, sy) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
@@ -682,7 +683,7 @@ fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
                 m,
                 budget,
                 solid::rod(from, to, 0.024 * w, 4),
-                rust.lighter(0.35),
+                trim.lighter(0.35),
             );
         }
     }
@@ -933,7 +934,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             add_round(m, budget, nose, ink);
         }
     }
-    // 3. Bands round the casing; a finless missile has none.
+    // 3. Bands round the casing; a finless missile's one trim band is part of its casing.
     if !finless {
         for (at, ink) in [
             (shoulder - 0.09, swatch::OCHRE),

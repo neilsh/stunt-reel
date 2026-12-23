@@ -74,9 +74,9 @@ pub enum Kind {
     Bunker,
     /// A tracked anti-air vehicle with four slim raised barrels and a radar dish.
     AaTank,
-    /// A tracked carrier with a cab and a raised radar panel on a slanted strut.
+    /// A tracked carrier with a cab and a raised radar reflector on two leaning legs.
     RadarTruck,
-    /// A hipped tent with guy lines.
+    /// A ridge tent with an entrance awning and guy lines.
     Tent,
     /// A static gun mount holding an empty launch rail or a mortar.
     GunMount,
@@ -130,7 +130,7 @@ pub enum Feature {
     Medic,
     /// An empty launch rail raised toward the nose on a gun mount.
     LaunchRail,
-    /// A mortar tube on a bipod with ammunition crates.
+    /// A mortar tube on a bipod in a sandbag horseshoe, with an ammunition box and shells.
     Mortar,
     /// A radar dish on a post at the self-propelled gun's tail.
     Radar,
@@ -1117,6 +1117,41 @@ mod tests {
     }
 
     #[test]
+    fn a_finned_missiles_round_parts_stay_inside_its_fins() {
+        // The farthest any smooth face may stand from the axis, as a share of the width.
+        for (label, trim, feature, size, budget, limit) in [
+            (
+                "staged missile",
+                Paint::Brown,
+                Feature::Booster,
+                [0.24, 0.24, 1.65],
+                930,
+                0.2,
+            ),
+            (
+                "banded missile",
+                Paint::DarkRed,
+                Feature::Banded,
+                [0.18, 0.18, 1.22],
+                900,
+                0.2,
+            ),
+        ] {
+            let params = Params {
+                trim: Some(trim),
+                ..row(Kind::Missile, &[Feature::Flame, feature])
+            };
+            let mesh = mesh_of(&params, size, budget, FitMode::Exact);
+            for s in &mesh.smooth {
+                for p in mesh.triangles[s.triangle].0 {
+                    let reach = p[0].hypot(p[1] - size[1] / 2.0) / size[0];
+                    assert!(reach <= limit, "{label}: a smooth face reaches {reach}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_far_aa_tanks_keep_the_hull_and_the_barrels() {
         let params = Params {
             paint: Paint::Olive,
@@ -1786,6 +1821,18 @@ mod tests {
             (
                 row(Kind::Tank, &[Feature::Wedge, Feature::Mark]),
                 &["wedge", "mark"][..],
+            ),
+            (
+                row(Kind::Tank, &[Feature::LongGun, Feature::Wedge]),
+                &["long_gun", "wedge"][..],
+            ),
+            (
+                row(Kind::Tank, &[Feature::LongGun, Feature::TwinGun]),
+                &["long_gun", "twin_gun"][..],
+            ),
+            (
+                row(Kind::Tank, &[Feature::LongGun, Feature::Mark]),
+                &["long_gun", "mark"][..],
             ),
             (
                 row(Kind::SpGun, &[Feature::Radar]),

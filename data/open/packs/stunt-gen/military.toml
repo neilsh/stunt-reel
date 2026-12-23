@@ -123,7 +123,7 @@ id = 0x3E15
 recipe = "military"
 params = { kind = "gun_mount", paint = "ochre", features = ["launch_rail"] }
 
-# Olive medic tent: hipped roof, guy lines and a red cross on a white patch.
+# Olive medic ridge tent: an entrance awning, guy lines and red crosses on white roof patches.
 [[recipe]]
 id = 0x3E16
 recipe = "military"
@@ -135,7 +135,7 @@ id = 0x3E18
 recipe = "military"
 params = { kind = "rail_missile", paint = "red", trim = "tan" }
 
-# Olive mortar tube on a bipod with dark wooden ammunition crates.
+# Olive mortar tube on a bipod in a sandbag horseshoe, with an ammunition box and shells.
 [[recipe]]
 id = 0x3E1A
 recipe = "military"
@@ -285,7 +285,7 @@ id = 0x3E35
 recipe = "military"
 params = { kind = "sp_gun", paint = "grey" }
 
-# Tracked radar carrier: a cab and a raised radar panel on a slanted strut.
+# Tracked radar carrier: a cab and a raised three-facet reflector on two leaning legs.
 [[recipe]]
 id = 0x3E37
 recipe = "military"
