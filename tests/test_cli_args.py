@@ -244,9 +244,9 @@ def test_an_all_given_wins_over_the_films_own(script: str, data_root: Path) -> N
 
 @pytest.mark.parametrize("flag", ["--ids", "--only"])
 def test_the_pose_script_reads_either_spelling(flag: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("bpy", "bmesh", "mathutils"):
+    for name in ("bpy", "bmesh", "mathutils", "mathutils.bvhtree"):
         stub = ModuleType(name)
-        stub.Matrix = stub.Vector = object  # type: ignore[attr-defined]
+        stub.Matrix = stub.Vector = stub.BVHTree = object  # type: ignore[attr-defined]
         monkeypatch.setitem(sys.modules, name, stub)
     pose = _load("pose_people", REPO_ROOT / "tools" / "bake-people" / "pose_people.py")
     args = ["--fit", flag, "0x3B02,0x3B03", "spec", "out"]
