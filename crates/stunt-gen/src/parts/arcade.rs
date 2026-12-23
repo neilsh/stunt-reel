@@ -145,11 +145,6 @@ fn pointed_angle() -> f32 {
     (-0.375f32).acos()
 }
 
-/// `n` as an `f32` without a lossy cast.
-fn count_f32(n: usize) -> f32 {
-    f32::from(u16::try_from(n).unwrap_or(0))
-}
-
 /// The head's points from the left jamb to the right jamb, both on `spring_y`.
 #[must_use]
 fn head_points(
@@ -171,10 +166,10 @@ fn head_points(
             } else {
                 facets.saturating_add(1)
             };
-            let count = count_f32(chords);
+            let count = chords as f32;
             (0..=chords)
                 .map(|k| {
-                    let angle = PI - PI * count_f32(k) / count;
+                    let angle = PI - PI * k as f32 / count;
                     [
                         centre + half_width * angle.cos(),
                         spring_y + half_width * angle.sin(),
@@ -184,14 +179,14 @@ fn head_points(
         }
         Head::Pointed => {
             let chords = (detail.facets / 2).max(2);
-            let count = count_f32(chords);
+            let count = chords as f32;
             let theta = pointed_angle();
             let radius = 0.8 * (2.0 * half_width);
             let left_centre = centre - half_width + radius;
             let right_centre = centre + half_width - radius;
             let mut points: Vec<[f32; 2]> = (0..=chords)
                 .map(|k| {
-                    let angle = PI + (theta - PI) * count_f32(k) / count;
+                    let angle = PI + (theta - PI) * k as f32 / count;
                     [
                         left_centre + radius * angle.cos(),
                         spring_y + radius * angle.sin(),
@@ -199,7 +194,7 @@ fn head_points(
                 })
                 .collect();
             for k in (0..chords).rev() {
-                let angle = PI + (theta - PI) * count_f32(k) / count;
+                let angle = PI + (theta - PI) * k as f32 / count;
                 let mirrored = PI - angle;
                 points.push([
                     right_centre + radius * mirrored.cos(),

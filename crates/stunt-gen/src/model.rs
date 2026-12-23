@@ -66,6 +66,17 @@ pub enum Look {
     Windows(WindowMode),
 }
 
+impl Look {
+    /// The look with `f` applied to its canopy, if it has one.
+    fn map_canopy(self, f: impl FnOnce(Canopy) -> Canopy) -> Self {
+        match self {
+            Self::Canopy(c) => Self::Canopy(f(c)),
+            Self::FlatShaded(c) => Self::FlatShaded(f(c)),
+            other => other,
+        }
+    }
+}
+
 /// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
 /// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window. Only a face past it takes
 /// [`Model::ground`]'s kind.
@@ -94,40 +105,24 @@ pub struct Joint {
 }
 
 /// Why a [`Joint`] cannot be added to a model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum JointError {
     /// The joint's angle-bank operand is zero.
+    #[error("joint operand is zero")]
     ZeroOperand,
     /// The joint's axis is not within `1e-5` of `±x`, `±y` or `±z`.
+    #[error("joint axis is not within 1e-5 of ±x, ±y or ±z")]
     NonPrincipalAxis,
     /// The jointed child carries lamps, which cannot turn with a joint.
+    #[error("a jointed child cannot carry lamps")]
     LampsInJoint,
     /// The jointed child already contains a joint.
+    #[error("a jointed child cannot already contain a joint")]
     NestedJoint,
     /// A non-uniform scale or fit would stretch a jointed model's motion ellipse.
+    #[error("a jointed model cannot be scaled or fitted non-uniformly")]
     NonUniformJointTransform,
 }
-
-impl std::fmt::Display for JointError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ZeroOperand => write!(f, "joint operand is zero"),
-            Self::NonPrincipalAxis => {
-                write!(f, "joint axis is not within 1e-5 of ±x, ±y or ±z")
-            }
-            Self::LampsInJoint => write!(f, "a jointed child cannot carry lamps"),
-            Self::NestedJoint => write!(f, "a jointed child cannot already contain a joint"),
-            Self::NonUniformJointTransform => {
-                write!(
-                    f,
-                    "a jointed model cannot be scaled or fitted non-uniformly"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for JointError {}
 
 /// How [`Model::finish_with`] settles the model into its box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -327,17 +322,10 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(shift);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                Look::FlatShaded(c) => Look::FlatShaded(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| Canopy {
+                centre: shift(c.centre),
+                ..c
+            });
         }
         for lamp in &mut self.lamps {
             lamp.0 = shift(lamp.0);
@@ -439,11 +427,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(rotated_canopy(c, frame)),
-                Look::FlatShaded(c) => Look::FlatShaded(rotated_canopy(c, frame)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| rotated_canopy(c, frame));
         }
         for lamp in &mut self.lamps {
             lamp.0 = frame.apply_point(lamp.0);
@@ -638,11 +622,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, scale, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, scale, scale)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, scale, scale));
         }
         for lamp in &mut self.lamps {
             lamp.0 = scale(lamp.0);
@@ -662,11 +642,7 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(point);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, point, vector)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, point, vector)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, point, vector));
         }
         for lamp in &mut self.lamps {
             lamp.0 = point(lamp.0);
@@ -701,11 +677,7 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             let solid = shaded.solid.map(settle);
-            let look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(settled(c, settle, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(settled(c, settle, scale)),
-                other => other,
-            };
+            let look = shaded.look.map_canopy(|c| settled(c, settle, scale));
             emitted += solid.faces.len();
             emit(&solid, shaded.rgb, look, shaded.ground, &mut mesh);
             starts.push(emitted);

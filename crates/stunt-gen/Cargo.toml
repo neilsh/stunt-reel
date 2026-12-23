@@ -19,6 +19,7 @@ test-fixture = []
 [dependencies]
 stunt-core = { path = "../stunt-core" }
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

@@ -524,15 +524,11 @@ fn truss_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             LATTICE,
         )
     };
-    let mut chosen = None;
-    for bays in (0..=PANEL_BAYS).rev() {
+    let chosen = (0..=PANEL_BAYS).rev().find_map(|bays| {
         let left = build_panel(left_x, bays);
         let right = build_panel(right_x, bays);
-        if left.tris() + right.tris() <= budget.left() {
-            chosen = Some((left, right));
-            break;
-        }
-    }
+        (left.tris() + right.tris() <= budget.left()).then_some((left, right))
+    });
     if let Some((left, right)) = chosen {
         m.try_add(budget, left);
         m.try_add(budget, right);
