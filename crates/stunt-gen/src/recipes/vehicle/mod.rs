@@ -1459,6 +1459,54 @@ mod tests {
         }
     }
 
+    /// A formula car whose trim is the driver's skin colour: its wing shines, the head does not.
+    #[test]
+    fn a_tan_trimmed_formula_cars_driver_stays_matt() {
+        let params = row_params(Kind::Formula, Paint::White, Some(Paint::Tan), Vec::new());
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        let tan: Vec<Sheen> = mesh
+            .corner_colours
+            .iter()
+            .enumerate()
+            .filter(|(_, colours)| colours[0] == Paint::Tan.colour().0)
+            .map(|(i, _)| slots[usize::from(mesh.material_slot(i))])
+            .collect();
+        assert!(tan.contains(&Sheen::Matt), "the head shines");
+        assert!(tan.contains(&Sheen::Paint), "the wing is matt");
+    }
+
+    /// Light bars and lamps stay matt on rows whose paint or trim is their colour.
+    #[test]
+    fn lamps_and_light_bars_in_the_paints_colour_stay_matt() {
+        let rows = [
+            row_params(Kind::Motorcycle, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar, Feature::Stripes],
+            ),
+        ];
+        for params in rows {
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            let slots: Vec<_> = mesh.materials.slots().copied().collect();
+            let floor_of_bar = 0.92 * 1.5;
+            for (i, (corners, paint)) in mesh.triangles.iter().enumerate() {
+                let material = slots[usize::from(mesh.material_slot(i))];
+                // Palette entries 213 and 214 are the night-lit faces.
+                let glows = [213, 214].contains(paint);
+                let bar = params.features.contains(&Feature::LightBar)
+                    && corners.iter().all(|p| p[1] >= floor_of_bar);
+                assert!(
+                    material.sheen == Sheen::Matt || !(glows || bar),
+                    "{:?}: a lamp or light bar shines",
+                    params.kind
+                );
+            }
+        }
+    }
+
     /// The ambulance panel's red ink is a cross: both arms reach the middle, the top is a single
     /// narrow column and the bar spans wider than the upright.
     #[test]

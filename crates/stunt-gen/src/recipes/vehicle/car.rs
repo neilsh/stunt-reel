@@ -256,6 +256,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         pieces.push(roof_light_bar(cx, 0.84, 0.44));
     }
 
+    let stripes = pieces.len();
     if cx.has(Feature::Stripes) {
         for x in [[0.0, 0.03], [0.97, 1.0]] {
             for y in [[0.38, 0.43], [0.46, 0.48]] {
@@ -303,7 +304,9 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
             pieces.push(box_piece(cx, x, [0.49, 0.64], [0.40, 0.57], cx.trim));
             pieces.push(box_piece(cx, x, [0.51, 0.62], [0.42, 0.55], cx.paint));
         }
-        cx.shine(&mut pieces, &[cx.paint, cx.trim], glass_colour);
+        if let Some(added) = pieces.get_mut(stripes..) {
+            cx.shine(added, &[cx.paint, cx.trim], glass_colour);
+        }
     }
 
     if cx.has(Feature::Checker) {

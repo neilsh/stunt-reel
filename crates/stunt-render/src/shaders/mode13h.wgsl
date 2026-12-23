@@ -3140,7 +3140,7 @@ fn modern_sheen_kind(in: ModernVertexOutput) -> f32 {
 // `lit`, the colour of a face of sheen `kind` and unit normal `n` showing the eye-relative point
 // `surface`, with the sky it reflects (no sun glow and no objects) and the sun's highlight, of
 // which `sun` in `0..1` of the direct sun reaches it. `paint` is its unlit colour, which tints
-// metal. A matt face, and one with no normal, is returned as it came.
+// metal and glossy paint. A matt face, and one with no normal, is returned as it came.
 fn modern_sheen(
     lit: vec3<f32>,
     paint: vec3<f32>,

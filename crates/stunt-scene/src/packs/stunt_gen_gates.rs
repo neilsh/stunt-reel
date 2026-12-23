@@ -775,7 +775,7 @@ fn only_upright_building_faces_ask_for_windows() {
 }
 
 /// The kinds that name a sheen (#3208), with every sheen their civilian rows name between them.
-/// Farm, wooden and military vehicles, freight cars and coaches are not here: they stay matt.
+/// Farm and wooden vehicles, olive (military) rows, freight cars and coaches stay matt.
 const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     const GLASS: &[Sheen] = &[Sheen::Glass];
     const ALL: &[Sheen] = &[Sheen::Metal, Sheen::Glass, Sheen::Paint];
