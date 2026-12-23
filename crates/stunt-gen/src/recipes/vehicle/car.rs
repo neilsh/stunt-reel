@@ -248,6 +248,13 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 
     if cx.is_patrol() {
         pieces.extend(patrol_pillars(cx));
+        // Before the light bar and lamps, which share the paint's white and black.
+        for piece in &mut pieces {
+            piece
+                .sheen(Sheen::Paint, |c| c == cx.paint.0 || c == cx.trim.0)
+                .sheen(Sheen::Glass, |c| c == swatch::GLASS.0)
+                .sheen(Sheen::Metal, |c| c == swatch::CHROME.0);
+        }
     }
 
     if cx.light_bar {

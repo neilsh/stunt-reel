@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
 use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
-use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, WindowMode};
+use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
-use stunt_core::world::{OpenModelMesh, PropOpenModel};
+use stunt_core::world::{NIGHT_FACE_ENTRIES, OpenModelMesh, PropOpenModel};
 
 /// The colours of the trial programs whose sheets the owner saw (the sand3d-eval trial's
 /// `fitted.py`, `hard.py`, `buildings.py`, `camera_truck.py`, `heli_edit.py`, `rv_edit.py` and
@@ -778,6 +778,46 @@ fn only_upright_building_faces_ask_for_windows() {
     assert!(
         panes > 0 && grids > 0,
         "{panes} pane, {grids} grid triangles"
+    );
+}
+
+/// Sheen is opt-in (#3152): only these two samples name one until the owner has seen them.
+#[test]
+fn only_the_two_samples_name_a_sheen() {
+    let mut found = Vec::new();
+    for (prop, (_, mesh)) in stunt_gen_pack()
+        .recipe
+        .iter()
+        .zip(stunt_gen_island_models())
+    {
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        let mut named = Vec::new();
+        for (i, (_, paint)) in mesh.triangles.iter().enumerate() {
+            let sheen = slots[usize::from(mesh.material_slot(i))];
+            if sheen == Sheen::Matt {
+                continue;
+            }
+            assert!(
+                !NIGHT_FACE_ENTRIES.contains(paint),
+                "{:#06X}: a night-lit face has a sheen",
+                prop.id
+            );
+            if !named.contains(&sheen) {
+                named.push(sheen);
+            }
+        }
+        if !named.is_empty() {
+            named.sort_by_key(|&s| s as u8);
+            found.push((prop.id, named));
+        }
+    }
+    found.sort_by_key(|&(id, _)| id);
+    assert_eq!(
+        found,
+        [
+            (0x3E57, vec![Sheen::Glass]),
+            (0x4142, vec![Sheen::Metal, Sheen::Glass, Sheen::Paint]),
+        ]
     );
 }
 

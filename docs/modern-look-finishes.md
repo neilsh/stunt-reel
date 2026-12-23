@@ -83,6 +83,26 @@ At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm i
 Glass shares the grid's cells for this, so a painted window that crosses a cell edge can light in part.
 The windows are static, so a tick renders the same every time.
 
+### Sheen
+
+An open-model face can name a sheen, `Sheen::Metal`, `Glass` or `Paint` (glossy paint), on its `MaterialTable` slot ([#3152](https://github.com/neilsh/stunt-reel/issues/3152)); every other face is matt ([ground](open-models/README.md#sheen)).
+It needs no surface detail, so `--no-detail` keeps it (`modern_sheen` and the `SHEEN*`, `GLASS_BODY` and `GLINT_WHITE` constants in `mode13h.wgsl`).
+The face mixes toward the sky along its reflected ray, by Schlick's share from the head-on value at a right angle to the eye to the grazing one.
+The reflection has the sky's time of day and clouds but no sun glow and no objects, and below the horizon it fades to 0.35 of the horizon colour.
+
+| Sheen | Head on | Grazing | Highlight | Exponent |
+|---|---|---|---|---|
+| Metal | 0.55 | 0.90 | 0.90 | 40 |
+| Glass | 0.25 | 0.85 | 0.90 | 160 |
+| Glossy paint | 0.08 | 0.60 | 0.50 | 60 |
+
+Metal tints the reflection by its own colour, glass mixes from 0.7 of its colour, and glossy paint lays the reflection over the paint without darkening it.
+The sun highlight is Blinn-Phong, in the sun's colour mixed toward white; it goes where the face turns from the sun, in a cast shadow under `--sun-shadows`, and as the sun drops to the horizon.
+A face with a sheen takes no ground pattern, never draws as water and takes no actor highlight of its own (`modern_specular`).
+Fog and haze go over it.
+A smooth or Gouraud face of an actor gets a moving glint; a flat face, and any face of placed scenery, which keeps no corner normals, glints as one pane.
+Turning rotors ignore it.
+
 ### Water ripples, glint and sky reflection
 
 On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).

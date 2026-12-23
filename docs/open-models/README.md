@@ -63,6 +63,15 @@ emissive = [{ material = "windows", colour = [230, 160, 70] }]
 
 A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
 
+## Sheen
+
+A face reflects the sun and sky only when it asks ([sheen](../modern-look-finishes.md#sheen)).
+A `stunt-gen` recipe asks with `Model::sheen(sheen, matches_colour)`, which marks every face, at any slope, of every solid added so far whose colour matches.
+Call it only where every such face is that material, before adding pieces that share the colour.
+It joins a glow, a window or a ground kind; a window is drawn over it, so a building's glass keeps the window look and `Sheen::Glass` is for vehicles and aircraft.
+Each new pairing takes one of the scene's glowing-material slots below.
+Only the police sedan `0x4142` and the Black Hawk `0x3E57` name one, until the owner has seen them.
+
 ## Ground
 
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.

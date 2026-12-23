@@ -62,7 +62,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.850, 0.32, 0.405, 0.040],
         ],
     );
-    add(m, budget, glass, GLASS, Look::Flat);
+    // Smooth, so the canopy shows a streak and not hard triangles.
+    add(m, budget, glass, GLASS, Look::Smooth);
 
     for x in [0.35f32, 0.65] {
         let root = [0.5 + (x - 0.5) * 0.5, 0.24, 0.71];
@@ -92,7 +93,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
 
     engines(b, budget, m);
     details(b, budget, m);
-    m.ground(GroundKind::Plain, |c| c == GLASS.0);
+    m.ground(GroundKind::Plain, |c| c == GLASS.0)
+        .sheen(Sheen::Glass, |c| c == GLASS.0);
 }
 
 /// Adds the swept tail fin, then the tail rotor on its `-x` side.

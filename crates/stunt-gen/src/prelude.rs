@@ -11,4 +11,4 @@ pub use crate::space::{
     Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Path, PathSample,
     Side,
 };
-pub use stunt_core::contracts::GroundKind;
+pub use stunt_core::contracts::{GroundKind, Sheen};
