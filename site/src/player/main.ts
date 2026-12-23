@@ -1405,6 +1405,14 @@ function stopPlaying(error?: unknown) {
   reload.type = "button";
   reload.textContent = "Reload";
   reload.addEventListener("click", () => location.reload());
+  // `inert` blocks new gestures only: a slider being dragged, a captured pointer's click or an
+  // open menu still reaches its handler, so those events stop at the player's root.
+  for (const type of ["click", "input", "change"]) {
+    const block = (event: Event) => {
+      if (event.target !== reload) event.stopImmediatePropagation();
+    };
+    $<HTMLElement>("player").addEventListener(type, block, true);
+  }
   const reason = device_lost() ? "The graphics connection was lost." : "The player stopped on an error.";
   status.replaceChildren(`${reason} Reload the page to go on. `, reload);
   status.classList.add("error");
