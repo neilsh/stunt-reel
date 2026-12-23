@@ -212,6 +212,7 @@ pub enum Kind {
     /// A long single-storey pharmacy, its short end the shopfront, under a tall cross sign (#2819).
     Pharmacy,
     /// Three pumps under an awning on the front side, open ground, then a store facing them (#2819).
+    /// A box lower than half its shorter side holds only the canopy.
     GasStation,
     /// An asphalt yard with three gabled works sheds (#2819).
     WorksYard,
@@ -1772,8 +1773,6 @@ mod tests {
         Kind::Shopfront,
         Kind::Cafe,
         Kind::Hut,
-        Kind::Outhouse,
-        Kind::Salon,
         Kind::Outhouse,
         Kind::Salon,
         Kind::Castle,

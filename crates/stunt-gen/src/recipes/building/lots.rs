@@ -46,7 +46,7 @@ pub enum Piece {
     TowerYard,
     /// An open-fronted news-stand under a striped awning, its shelves stocked.
     Newsstand,
-    /// Only the forecourt canopy of a far gas station: a slab and a shallow gable.
+    /// Only the canopy of a far gas station: a slab and a shallow gable on four corner legs.
     Canopy,
 }
 
@@ -64,6 +64,7 @@ pub(super) fn pharmacy(f: Frame) -> BuildingParams {
 }
 
 /// A gas station: pumps under an awning on the front side, then open ground, then the store.
+/// A box lower than half its shorter side holds only a canopy.
 pub(super) fn gas_station(f: Frame, site: &crate::recipe::Site) -> BuildingParams {
     let [w, h, l] = site.size;
     if h < 0.5 * w.min(l) {
@@ -300,7 +301,7 @@ pub(super) const fn window(rect: [f32; 4]) -> Patch {
 }
 
 /// A far gas station's canopy alone: a red slab with a white edge stripe under a shallow red
-/// gable, filling its box.
+/// gable on four corner legs, filling its box.
 fn canopy(out: &mut Model, p: &Placed, _fine: bool) {
     let (u, v) = ([0.0, 1.0], [0.0, 1.0]);
     for u in [[0.0, 0.04], [0.96, 1.0]] {
