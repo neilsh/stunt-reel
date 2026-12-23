@@ -1044,6 +1044,7 @@ fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, 
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, dir_assets, read_open_models, read_props};
+    use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC};
 
     #[test]
     fn the_committed_files_parse() {
@@ -1302,6 +1303,94 @@ mod tests {
         assert!(err.to_string().contains("twice"), "{err}");
     }
 
+    /// The signed volume of each closed part of `shape`'s undecalled mesh, in emission order:
+    /// a part ends where every edge has been walked once each way. Wheel discs are no solid.
+    fn part_volumes(shape: &SodModelIr) -> Vec<f32> {
+        let index_count = shape
+            .nodes
+            .iter()
+            .find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    index_count,
+                    is_decal: false,
+                    ..
+                } => Some(index_count),
+                _ => None,
+            })
+            .expect("a mesh node");
+        let mut open = HashMap::new();
+        let mut volume = 0.0;
+        let mut parts = Vec::new();
+        for triangle in shape.indices[..index_count as usize].as_chunks::<3>().0 {
+            let corners = triangle.map(|i| &shape.vertices[i as usize]);
+            if corners.iter().any(|v| v.flags & VERTEX_FLAG_DISC != 0) {
+                continue;
+            }
+            let [a, b, c] = corners.map(|v| v.position);
+            let key = |p: [f32; 3]| p.map(|v| (v * 1e4).round().to_bits());
+            let [ka, kb, kc] = [a, b, c].map(key);
+            if ka == kb || kb == kc || kc == ka {
+                continue;
+            }
+            for (from, to) in [(ka, kb), (kb, kc), (kc, ka)] {
+                let (edge, step) = if from < to {
+                    ((from, to), 1)
+                } else {
+                    ((to, from), -1)
+                };
+                let walked = open.entry(edge).or_insert(0);
+                *walked += step;
+                if *walked == 0 {
+                    open.remove(&edge);
+                }
+            }
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.0;
+            if open.is_empty() {
+                parts.push(volume);
+                volume = 0.0;
+            }
+        }
+        assert!(open.is_empty(), "{}: a part never closes", shape.name);
+        parts
+    }
+
+    /// The renderer keeps faces wound clockwise seen from outside, so an outward-facing part's
+    /// signed volume is negative.
+    #[test]
+    fn every_plane_part_faces_outward() {
+        let open_model = read_open_models(&default_dir()).expect("committed open models load");
+        let planes: Vec<_> = open_model
+            .props
+            .iter()
+            .filter(|p| p.plane.is_some())
+            .cloned()
+            .collect();
+        // The presets stand in for a plane with no row.
+        let presets = [PlaneKind::Prop, PlaneKind::Jet].map(|kind| {
+            let mut p = planes[0].clone();
+            p.plane = Some(kind.spec());
+            p
+        });
+        let mut parts = 0;
+        for p in planes.iter().chain(&presets) {
+            let volumes = part_volumes(&stunt_core::world::open_model_shape(p));
+            // A tail of no chord is flat and encloses nothing.
+            let inside_out = volumes.iter().filter(|&&v| v > 1e-7).count();
+            assert_eq!(
+                inside_out,
+                0,
+                "{:#06x}: {inside_out} of {} parts are inside out",
+                p.id,
+                volumes.len()
+            );
+            parts += volumes.len();
+        }
+        assert!(parts >= 400, "{parts}");
+    }
+
     #[test]
     fn every_committed_plane_fits_its_box() {
         let open_model = read_open_models(&default_dir()).expect("committed open models load");
@@ -1313,9 +1402,24 @@ mod tests {
         assert!(planes.len() >= 45, "{}", planes.len());
         for p in planes {
             let shape = stunt_core::world::open_model_shape(p);
-            for v in &shape.vertices {
-                let inside = (0..3)
-                    .all(|i| p.min[i] - 1e-3 <= v.position[i] && v.position[i] <= p.max[i] + 1e-3);
+            let decals = shape.nodes.iter().find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    vertex_offset,
+                    is_decal: true,
+                    ..
+                } => Some(vertex_offset as usize),
+                _ => None,
+            });
+            for (at, v) in shape.vertices.iter().enumerate() {
+                // Markings stand 1 cm off their part, so they may reach that far out.
+                let slack = if decals.is_some_and(|d| at >= d) {
+                    0.011
+                } else {
+                    1e-3
+                };
+                let inside = (0..3).all(|i| {
+                    p.min[i] - slack <= v.position[i] && v.position[i] <= p.max[i] + slack
+                });
                 assert!(
                     inside,
                     "{:#06x}: {:?} outside {:?}..{:?}",

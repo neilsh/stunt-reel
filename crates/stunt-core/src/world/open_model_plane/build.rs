@@ -10,8 +10,8 @@ use super::resolve::{
 use super::{
     BODY, CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear,
     Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, Pilot, PlaneSpec, Pose, Profile,
-    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab,
-    push_wheel, unit_to_box,
+    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel,
+    unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -525,15 +525,7 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let rise = wing_rise(p);
     let paint = ramp(wing.paint);
     for (_, _, corners) in wing_panels(wing) {
-        // One half's corners run the other way round; wind both halves alike, as every other
-        // open-model face is, so from above the pipeline culls each upper face and draws the
-        // lower one, a wing's thickness under the markings. Wound the other way, one half's
-        // upper face drew and its coplanar markings lost the [I5] depth tie with it (#1973).
-        let mut corners = corners.map(place);
-        if face_normal(corners)[1] > 0.0 {
-            corners.reverse();
-        }
-        push_slab(ir, corners, [0.0, rise, 0.0], paint);
+        push_slab(ir, corners.map(place), [0.0, rise, 0.0], paint);
     }
 }
 
@@ -829,6 +821,7 @@ fn push_loft_at(
 
 #[cfg(test)]
 mod tests {
+    use super::super::face_normal;
     use super::*;
     use crate::sod::{AngleBank, pose_joints};
     use crate::world::{PropClass, PropOpenModel, open_model_shape};
@@ -901,10 +894,9 @@ mod tests {
         sum.map(|total| total / count)
     }
 
-    /// Both wing halves' upper faces wind alike, as the rest of an open model does, so the
-    /// markings over them never meet the depth tie one half lost (#1973).
+    /// The two halves' corners run opposite ways round, and both upper faces must still draw.
     #[test]
-    fn both_wing_halves_wind_their_upper_faces_up() {
+    fn both_wing_halves_draw_their_upper_faces() {
         let p = test_box();
         for gull in [None, Some([0.4, 0.05])] {
             let wing = PlacedWing {
@@ -930,7 +922,7 @@ mod tests {
                 .collect();
             assert_eq!(tops.len(), if gull.is_some() { 4 } else { 2 });
             for top in tops {
-                assert!(face_normal(top)[1] > 0.0, "{top:?} winds the other way");
+                assert!(face_normal(top)[1] < 0.0, "{top:?} is culled from above");
             }
         }
     }
