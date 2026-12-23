@@ -350,6 +350,14 @@ id = 0x0441
 solid = true
 
 [[prop]]
+id = 0x0449
+solid = true
+
+[[prop]]
+id = 0x044A
+solid = true
+
+[[prop]]
 id = 0x0454
 solid = true
 

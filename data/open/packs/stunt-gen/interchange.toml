@@ -1,5 +1,23 @@
 # Interchange rows: slip roads climbing grass banks to railed bridges over local roads (#2337),
-# and diagonal fragments of two hills joined across a gap (#2330).
+# diagonal fragments of two hills joined across a gap (#2330), and a whole crossing (#2345).
+
+# two hills, a road bridging the gap between them and four slip roads; far copies follow
+[[recipe]]
+id = 0x0449
+recipe = "interchange"
+params = { kind = "crossing" }
+
+# the far version of 0x0449
+[[recipe]]
+id = 0x044A
+recipe = "interchange"
+params = { kind = "crossing" }
+
+# the far version of 0x044A: its road runs high, from one hill's peak to the other's
+[[recipe]]
+id = 0x044B
+recipe = "interchange"
+params = { kind = "crossing", high_road = true }
 
 # two corner hills joined by a raised road: the far version of 0x044D, without the lattice
 [[recipe]]

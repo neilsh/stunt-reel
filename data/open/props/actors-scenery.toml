@@ -13,11 +13,6 @@ solid = true
 generator = "scenery:bridge:ramps"
 
 [[prop]]
-id = 0x0268
-solid = true
-generator = "scenery:wedge:slate"
-
-[[prop]]
 id = 0x0295
 solid = true
 generator = "scenery:tower:suspension"
@@ -136,16 +131,6 @@ generator = "scenery:complex:2"
 id = 0x03FE
 solid = true
 generator = "scenery:complex:3"
-
-[[prop]]
-id = 0x0449
-solid = true
-generator = "scenery:hills:crossroads"
-
-[[prop]]
-id = 0x044A
-solid = true
-generator = "scenery:hills:crossroads:2"
 
 [[prop]]
 id = 0x0456
