@@ -119,7 +119,18 @@ def gpu_executable() -> Path:
     raise SystemExit("cargo built no `gpu` test executable")
 
 
-def _run(argv: Sequence[str], cwd: Path | None, env: dict[str, str]) -> tuple[int, str, float]:
+def _phase(name: str, origin: float, started: float, ended: float) -> str:
+    """One timing line: *name*'s start and end, in seconds after *origin*."""
+    return (
+        f"[test-rust] phase {name}: start {started - origin:.1f}s end {ended - origin:.1f}s "
+        f"({ended - started:.1f}s)"
+    )
+
+
+def _run(
+    argv: Sequence[str], cwd: Path | None, env: dict[str, str]
+) -> tuple[int, str, float, float]:
+    """Run one job; return its exit code, output, and ``time.monotonic`` start and end."""
     started = time.monotonic()
     proc = subprocess.run(  # noqa: S603 - cargo or the built test binary
         list(argv),
@@ -131,7 +142,7 @@ def _run(argv: Sequence[str], cwd: Path | None, env: dict[str, str]) -> tuple[in
         errors="replace",
         check=False,
     )
-    return proc.returncode, proc.stdout, time.monotonic() - started
+    return proc.returncode, proc.stdout, started, time.monotonic()
 
 
 def passthrough(args: Sequence[str]) -> list[str]:
@@ -149,20 +160,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     # A part of a split run has its machine to itself, as CI's GPU lanes do.
     shards = shard_count(os.environ, default_shards() if split is None else DEFAULT_SHARDS)
     run_workspace = split is None or split[0] == 0
+    origin = time.monotonic()
     # Build both halves before running either, so no test runs beside a compile.
-    executable = gpu_executable() if split is None or split[0] else None
+    executable = None
+    if split is None or split[0]:
+        executable = gpu_executable()
+        print(_phase("gpu prebuild", origin, origin, time.monotonic()), flush=True)
     if run_workspace:
+        started = time.monotonic()
         built = subprocess.run([*CARGO, "--no-run"], check=False)  # noqa: S603 - fixed arguments
+        print(_phase("workspace prebuild", origin, started, time.monotonic()), flush=True)
         if built.returncode != 0:
             return built.returncode
     hands: list[list[str]] = []
     if executable is not None:
+        started = time.monotonic()
         listed = subprocess.run(  # noqa: S603 - the binary cargo just built
             [str(executable), "--list", "--format", "terse"],
             capture_output=True,
             text=True,
             check=True,
         )
+        print(_phase("gpu test listing", origin, started, time.monotonic()), flush=True)
         names = parse_list(listed.stdout)
         if not names:
             print("[test-rust] the gpu binary listed no tests", flush=True)
@@ -191,9 +210,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
         results = list(pool.map(lambda job: _run(job[1], job[2], job[3]), jobs))
     summary = [
-        f"[test-rust] {label:<48} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)"
-        for (label, *_), (code, _, elapsed) in zip(jobs, results, strict=True)
+        f"[test-rust] {label:<48} {'ok' if code == 0 else 'FAIL'} ({ended - started:.0f}s)"
+        for (label, *_), (code, _, started, ended) in zip(jobs, results, strict=True)
     ]
+    summary += [
+        _phase(label, origin, started, ended)
+        for (label, *_), (_, _, started, ended) in zip(jobs, results, strict=True)
+    ]
+    if results:
+        first = min(started for _, _, started, _ in results)
+        last = max(ended for _, _, _, ended in results)
+        summary.append(_phase("concurrent tests", origin, first, last))
+    summary.append(_phase("total", origin, origin, time.monotonic()))
     print("\n".join(summary), flush=True)
     # The gate shows a passing step's output only in target/check.log; CI's summary keeps the times.
     if step_summary := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -201,10 +229,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             out.write("```\n" + "\n".join(summary) + "\n```\n")
     # Failing jobs print last, so the gate's tail of this step shows a failure.
     ordered = sorted(zip(jobs, results, strict=True), key=lambda pair: pair[1][0] != 0)
-    for (label, *_), (code, output, elapsed) in ordered:
-        print(f"\n===== {label}: exit {code} in {elapsed:.0f}s =====", flush=True)
+    for (label, *_), (code, output, started, ended) in ordered:
+        print(f"\n===== {label}: exit {code} in {ended - started:.0f}s =====", flush=True)
         print(output, end="", flush=True)
-    failed = any(code != 0 for code, _, _ in results)
+    failed = any(code != 0 for code, *_ in results)
     return 1 if failed else 0
 
 

@@ -60,6 +60,8 @@ Three limits bind a long gate run, and they are not interchangeable.
 `STEP_TIMEOUT_S = 1800` in [gate.py](../python/scripts/gate.py) is the gate's per-step kill limit, neither a whole-gate budget nor a harness limit.
 Several lanes must still finish inside the harness's outer deadline, so a step can pass its limit and the harness still kill the run.
 On one local host two passing gates took 386 s and 571 s, `test-rust` nearly all of each, and a third was killed at 900 s with `test-rust` still running (no logs, cache state unknown); CI's cold and warm figures above are no local expectation either.
+On a Windows host with `STUNT_GPU_SHARDS=1`, `mise run test-rust` took 318 s on a cold target (1 run) and 234 s and 240 s on a warm one, with the GPU shard outlasting the workspace tests in each; the one measured full gate took 338 s, all of it `test-rust`, in an isolated target directory with `test-py` failing.
+_Source: [journal, 2026-12-23](../work/2026-12/2682_test-rust-timing/journal.md#2026-12-23-where-test-rust-spends-its-time-on-legion)._
 Background timeouts depend on the mechanism, and neither case here holds for every harness: one command started in the background with an explicit 120 s timeout was SIGTERMed at it, while DeepSeek Harness (dsh)'s `run_in_background` job carries no deadline ([Timeouts](harness/deepseek.md#timeouts)).
 _Source: [journal, 2026-12-15](../work/2026-12/distill-quality-gate/journal.md#2026-12-15-gate-durations-and-a-background-timeout-on-one-host)._
 To run the gate under such a deadline, see [Run the gate under a harness deadline](howto/run-the-gate-under-a-harness-deadline.md).
