@@ -119,7 +119,8 @@ pub enum Kind {
     Hut,
     /// A castle: a walled keep with battlements and corner towers.
     Castle,
-    /// A fast-food restaurant: a low box with a large sign on the roof and street space in front.
+    /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
+    /// sign on a corner pylon, and umbrella tables outside (#2941).
     FastFood,
     /// A big-box store or supermarket: a wide single-storey hall on an asphalt lot.
     BigBox,
@@ -127,11 +128,11 @@ pub enum Kind {
     Saloon,
     /// A brown gabled hall with a longhorn head on its gable (#2941).
     Roadhouse,
-    /// An H-plan store: two half-height wings joined by a narrower link, a taller block on one
-    /// wing and a chevron board over the other (#2941).
+    /// A courtyard store: olive-roofed hall, wing and tower around a paved court, with a
+    /// chevron board at the court's opening (#2941).
     ArrowStore,
-    /// A supermarket: a green gabled hall behind a paved lot, with a triangle sign on the lot
-    /// (#2941).
+    /// A supermarket: a green barrel-vaulted hall behind a paved lot, with an entrance porch,
+    /// a cart bay and a round sign on a pole (#2941).
     Supermarket,
     /// A pale two-step block beside a low flat wing on paving (#2941).
     TwinBlock,

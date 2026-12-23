@@ -23,11 +23,11 @@ pub enum Piece {
     Saloon,
     /// A gabled hall with a porch and a longhorn head mounted on its gable.
     Roadhouse,
-    /// A fast-food restaurant under a wide hipped roof with twin cup boards.
+    /// A fast-food restaurant: gabled hall, flat kitchen, pylon sign and umbrella tables.
     FastFood,
-    /// An H-plan store with a chevron board.
+    /// A courtyard store with a tower and a chevron board.
     ArrowStore,
-    /// A supermarket behind a paved lot, with a triangle sign on the lot.
+    /// A supermarket under a barrel vault, with a porch, cart bay and round sign.
     Supermarket,
     /// A pale two-step block beside a low flat wing.
     TwinBlock,
@@ -54,20 +54,20 @@ pub(super) fn roadhouse(f: Frame) -> BuildingParams {
     whole(f, Piece::Roadhouse, swatch::WOOD, swatch::DARK_WOOD)
 }
 
-/// An arrow store: an H of half-height wings under olive roofs, a taller block on the low wing
-/// and a red chevron board over the high wing's front.
+/// An arrow store: a courtyard of olive-roofed masses around a paved court, a tall tower at
+/// one front corner and a red chevron board at the court's opening.
 pub(super) fn arrow_store(f: Frame) -> BuildingParams {
     whole(f, Piece::ArrowStore, swatch::WHITE, swatch::OLIVE_DRAB)
 }
 
-/// A fast-food restaurant: white walls under a wide red hipped roof, twin yellow cup boards
-/// splayed from its middle over a paved front strip.
+/// A fast-food restaurant: a gabled dining hall and a flat drive-through kitchen, a round cup
+/// sign on a tall corner pylon, and tables with umbrellas outside.
 pub(super) fn fast_food(f: Frame) -> BuildingParams {
     whole(f, Piece::FastFood, swatch::WHITE, swatch::RED)
 }
 
-/// A supermarket: a long green gable over the back two thirds, a glazed strip under its front
-/// eaves and a paved lot in front with a triangle sign at its far corner.
+/// A supermarket: a green barrel vault over the back hall, an entrance porch and cart bay on
+/// the lot in front, and a round cart sign on a pole at the lot's corner.
 pub(super) fn supermarket(f: Frame) -> BuildingParams {
     whole(f, Piece::Supermarket, swatch::WHITE, swatch::GREEN)
 }
@@ -948,319 +948,426 @@ fn wing_walls(
     }
 }
 
+/// A symbol's cells mapped onto a round sign centred at `[cu, tc]` of radius `rt` (a share of
+/// the height), standing at depth `v` facing the front or `back`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the sign's centre, radius, depth and symbol are independent"
+)]
+fn sign_symbol(
+    out: &mut Model,
+    p: &Placed,
+    symbol: Symbol,
+    ink: Colour,
+    cu: f32,
+    tc: f32,
+    rt: f32,
+    v: f32,
+    back: bool,
+) {
+    let [w, h, l] = p.bounds.size();
+    let span_u = match p.front {
+        crate::space::Side::S | crate::space::Side::N => w,
+        crate::space::Side::E | crate::space::Side::W => l,
+    };
+    let ru = rt * h / span_u.max(1e-6);
+    let patches = symbols(
+        symbol,
+        1,
+        ink,
+        [0.2, 0.15, 0.8, 0.85],
+        [2.0 * ru * span_u, 2.0 * rt * h],
+    );
+    for patch in patches {
+        let [s0, t0, s1, t1] = patch.rect;
+        let cell = [
+            [cu + (2.0 * s0 - 1.0) * ru, tc + (2.0 * t0 - 1.0) * rt],
+            [cu + (2.0 * s1 - 1.0) * ru, tc + (2.0 * t0 - 1.0) * rt],
+            [cu + (2.0 * s1 - 1.0) * ru, tc + (2.0 * t1 - 1.0) * rt],
+            [cu + (2.0 * s0 - 1.0) * ru, tc + (2.0 * t1 - 1.0) * rt],
+        ];
+        upright(out, p, &cell, v, back, patch.ink.unwrap_or(ink));
+    }
+}
+
 fn arrow_store_hall(out: &mut Model, p: &Placed, fine: bool) {
     let wall = swatch::WHITE;
     let olive = swatch::OLIVE_DRAB;
-    let eave = 0.36;
-    // Two wings at the u ends, front to back, joined by a narrower middle link: an H in plan.
-    for u in [[0.02, 0.32], [0.68, 0.98]] {
-        wing_walls(out, p, u, [0.05, 0.95], eave, wall, fine, false);
-        gable(out, p, [u, [0.05, 0.95], [eave, 0.5]], false, olive, wall);
-    }
-    wing_walls(
+    let eave = 0.42;
+    // A courtyard plan, not an H: a long hall across the back, a wing projecting forward at the
+    // low-u end, and a tall tower at the front high-u corner linked back to the hall, so the
+    // court between them is enclosed on three sides.
+    let hall = [[0.05, 0.95], [0.55, 0.95]];
+    wing_walls(out, p, hall[0], hall[1], eave, wall, fine, true);
+    gable(out, p, [hall[0], hall[1], [eave, 0.58]], true, olive, wall);
+    let wing = [[0.05, 0.38], [0.08, 0.55]];
+    wing_walls(out, p, wing[0], wing[1], eave, wall, fine, false);
+    gable(out, p, [wing[0], wing[1], [eave, 0.58]], false, olive, wall);
+    // The tower: the tall mass, under a short-ridged olive hip reaching the box top.
+    let tower = [[0.7, 0.95], [0.08, 0.38]];
+    wing_walls(out, p, tower[0], tower[1], 0.78, wall, fine, false);
+    hip(
         out,
         p,
-        [0.32, 0.68],
-        [0.34, 0.66],
-        eave,
+        tower[0],
+        tower[1],
+        0.78,
+        1.0,
+        0.23,
+        [0.76, 0.89],
+        olive.darker(0.12),
+    );
+    // The low link from the tower back to the hall, plain walls with a flat olive roof.
+    solid_block(
+        out,
+        p,
+        [0.7, 0.95],
+        [0.38, 0.55],
+        [0.0, 0.3],
         wall.darker(0.08),
-        fine,
-        true,
     );
-    gable(
+    level(out, p, [0.7, 0.95], [0.38, 0.55], 0.33, olive.darker(0.1));
+    // The court between them, paved, with crates and a barrel when fine.
+    level(
         out,
         p,
-        [[0.32, 0.68], [0.34, 0.66], [eave, 0.5]],
-        true,
-        olive.darker(0.1),
-        wall.darker(0.08),
-    );
-    // A taller block on the back of the low wing, rising to the box top under its own gable.
-    let tall = [[0.05, 0.29], [0.54, 0.92], [0.0, 0.8]];
-    let mut front = vec![window([0.2, 0.3, 0.8, 0.55]), window([0.2, 0.65, 0.8, 0.9])];
-    if fine {
-        front.push(Patch::new([0.48, 0.12, 0.52, 0.95], wall.darker(0.25)));
-    }
-    painted(out, p, tall, Face::Front, wall, &front);
-    painted(
-        out,
-        p,
-        tall,
-        Face::Back,
-        wall.darker(0.14),
-        &[window([0.3, 0.35, 0.7, 0.65])],
-    );
-    for side in [Face::Low, Face::High] {
-        painted(
-            out,
-            p,
-            tall,
-            side,
-            wall.darker(0.07),
-            &[window([0.3, 0.3, 0.7, 0.6]), window([0.3, 0.68, 0.7, 0.92])],
-        );
-    }
-    gable(
-        out,
-        p,
-        [tall[0], tall[1], [0.8, 1.0]],
-        false,
-        olive.darker(0.15),
-        wall,
+        [0.38, 0.7],
+        [0.08, 0.55],
+        0.02,
+        swatch::GREY.darker(0.2),
     );
     if fine {
-        // A slim stack on the tall block and a loading door in the link's front.
         solid_block(
             out,
             p,
-            [0.14, 0.2],
-            [0.82, 0.88],
-            [0.82, 0.99],
-            swatch::GREY.darker(0.3),
+            [0.44, 0.53],
+            [0.14, 0.23],
+            [0.02, 0.2],
+            swatch::WOOD,
         );
+        solid_block(
+            out,
+            p,
+            [0.56, 0.64],
+            [0.38, 0.46],
+            [0.02, 0.16],
+            swatch::WOOD,
+        );
+        barrel(out, p, 0.62, 0.2, 0.035, 0.22, fine);
     }
-    // The red board with a yellow chevron on two posts over the high wing's front.
-    for u in [0.74, 0.92] {
+    // The red board with a yellow chevron on two posts at the court's front opening.
+    for u in [0.455, 0.605] {
         solid_block(
             out,
             p,
             [u, u + 0.025],
-            [0.0, 0.045],
-            [0.0, 0.64],
+            [0.015, 0.055],
+            [0.0, 0.54],
             swatch::DARK_WOOD,
         );
     }
-    solid_block(
-        out,
-        p,
-        [0.68, 0.98],
-        [0.012, 0.05],
-        [0.62, 0.9],
-        swatch::RED,
-    );
+    solid_block(out, p, [0.4, 0.69], [0.01, 0.05], [0.54, 0.84], swatch::RED);
     let chevron = [
-        [0.74, 0.66],
-        [0.92, 0.76],
-        [0.74, 0.86],
-        [0.74, 0.795],
-        [0.835, 0.76],
-        [0.74, 0.725],
+        [0.46, 0.6],
+        [0.62, 0.69],
+        [0.46, 0.78],
+        [0.46, 0.725],
+        [0.555, 0.69],
+        [0.46, 0.655],
     ];
-    upright(out, p, &chevron, 0.008, false, swatch::YELLOW);
+    upright(out, p, &chevron, 0.006, false, swatch::YELLOW);
     upright(out, p, &chevron, 0.054, true, swatch::YELLOW);
     if fine {
-        for t in [0.635, 0.87] {
+        for t in [0.555, 0.81] {
             solid_block(
                 out,
                 p,
-                [0.69, 0.97],
-                [0.008, 0.054],
-                [t, t + 0.02],
+                [0.41, 0.68],
+                [0.007, 0.053],
+                [t, t + 0.018],
                 swatch::YELLOW,
             );
         }
     }
 }
 
-/// One splayed yellow board of the fast-food sign, with a cup on its front when fine.
-fn cup_board(out: &mut Model, p: &Placed, bottom: [f32; 2], top: [f32; 2], fine: bool) {
-    let v = [0.52, 0.58];
-    let t0 = 0.66;
-    let t1 = 1.0;
-    let corner = |u_at: f32, vv: f32, tt: f32| [u_at, vv, tt];
-    let front = [
-        corner(bottom[0], v[0], t0),
-        corner(bottom[1], v[0], t0),
-        corner(top[1], v[0], t1),
-        corner(top[0], v[0], t1),
-    ];
-    let back = [
-        corner(bottom[0], v[1], t0),
-        corner(bottom[1], v[1], t0),
-        corner(top[1], v[1], t1),
-        corner(top[0], v[1], t1),
-    ];
-    quad(
-        out,
-        p,
-        &front,
-        [bottom[0], v[1], t0],
-        [bottom[0], v[0], t0],
-        swatch::YELLOW,
-    );
-    quad(
-        out,
-        p,
-        &back,
-        [bottom[0], v[0], t0],
-        [bottom[0], v[1], t0],
-        swatch::YELLOW.darker(0.12),
-    );
-    for (&b, &t) in bottom.iter().zip(&top) {
-        quad(
-            out,
-            p,
-            &[
-                corner(b, v[0], t0),
-                corner(b, v[1], t0),
-                corner(t, v[1], t1),
-                corner(t, v[0], t1),
-            ],
-            [bottom[0], 0.55, t0],
-            [b, 0.55, t0],
-            swatch::YELLOW.darker(0.2),
-        );
-    }
-    quad(
-        out,
-        p,
-        &[
-            corner(top[0], v[0], t1),
-            corner(top[1], v[0], t1),
-            corner(top[1], v[1], t1),
-            corner(top[0], v[1], t1),
-        ],
-        [bottom[0], 0.55, t0],
-        [bottom[0], 0.55, t1],
-        swatch::YELLOW.darker(0.2),
-    );
-    if fine {
-        // The cup, mapped onto the splayed face: s across, tt up, both leaning with the board.
-        let at = |s: f32, tt: f32| {
-            let u_bot = bottom[0] + s * (bottom[1] - bottom[0]);
-            let u_top = top[0] + s * (top[1] - top[0]);
-            [
-                u_bot + (u_top - u_bot) * tt,
-                v[0] - 0.004,
-                t0 + (t1 - t0) * tt,
-            ]
-        };
-        let w = (p.at(bottom[1], v[0], t0)[0] - p.at(bottom[0], v[0], t0)[0]).abs()
-            + (p.at(bottom[1], v[0], t0)[2] - p.at(bottom[0], v[0], t0)[2]).abs();
-        let hgt = (p.at(f32::midpoint(top[0], top[1]), v[0], t1)[1]
-            - p.at(f32::midpoint(bottom[0], bottom[1]), v[0], t0)[1])
-            .abs();
-        for patch in symbols(
-            Symbol::Cup,
-            1,
-            swatch::DARK_RED,
-            [0.14, 0.14, 0.86, 0.86],
-            [w.max(0.1), hgt.max(0.1)],
-        ) {
-            let [s0, t_0, s1, t_1] = patch.rect;
-            let pts = [at(s0, t_0), at(s1, t_0), at(s1, t_1), at(s0, t_1)];
-            quad(
-                out,
-                p,
-                &pts,
-                [bottom[0], v[1], t0],
-                [bottom[0], v[0], t0],
-                patch.ink.unwrap_or(swatch::DARK_RED),
-            );
-        }
-    }
-}
-
 fn fast_food_hall(out: &mut Model, p: &Placed, fine: bool) {
-    // The paved strip along the front quarter.
-    solid_block(
+    // Paving over the lot, a darker drive lane in front of and beside the kitchen.
+    level(
         out,
         p,
         [0.0, 1.0],
-        [0.0, 0.27],
-        [0.0, 0.03],
-        swatch::GREY.darker(0.15),
+        [0.0, 1.0],
+        0.015,
+        swatch::GREY.darker(0.2),
     );
+    level(out, p, [0.6, 1.0], [0.0, 0.2], 0.02, swatch::ASPHALT);
+    level(out, p, [0.86, 1.0], [0.2, 0.68], 0.02, swatch::ASPHALT);
     if fine {
-        for k in 0..6u8 {
-            let u = 0.06 + 0.16 * f32::from(k);
-            level(out, p, [u, u + 0.07], [0.12, 0.15], 0.032, swatch::WHITE);
+        for u in [0.66, 0.78, 0.9] {
+            level(out, p, [u, u + 0.05], [0.08, 0.11], 0.022, swatch::WHITE);
         }
     }
-    // White walls behind the strip, glazed low at the front.
-    let shell = [[0.09, 0.91], [0.27, 0.94], [0.0, 0.32]];
-    let mut front = vec![window([0.06, 0.08, 0.94, 0.62])];
+    // The dining hall at the back-left: white walls, a glazed front, a red gable over it with
+    // its ridge running front to back.
+    let hall = [[0.06, 0.58], [0.32, 0.96], [0.0, 0.48]];
+    let mut hall_front = vec![
+        window([0.08, 0.2, 0.92, 0.75]),
+        Patch::new([0.44, 0.0, 0.56, 0.62], swatch::GLASS),
+    ];
     if fine {
-        front.push(Patch::new([0.44, 0.08, 0.56, 0.62], swatch::WHITE));
-        for s in [0.3, 0.7] {
-            front.push(Patch::new([s, 0.08, s + 0.02, 0.62], swatch::WHITE));
-        }
-        front.push(Patch::new([0.06, 0.62, 0.94, 0.7], swatch::RED));
+        hall_front.push(Patch::new([0.495, 0.2, 0.505, 0.75], swatch::WHITE));
     }
-    painted(out, p, shell, Face::Front, swatch::WHITE, &front);
+    painted(out, p, hall, Face::Front, swatch::WHITE, &hall_front);
     for side in [Face::Low, Face::High] {
-        let patches = if fine {
-            vec![
-                window([0.2, 0.3, 0.45, 0.65]),
-                window([0.6, 0.3, 0.85, 0.65]),
-            ]
-        } else {
-            vec![window([0.2, 0.3, 0.8, 0.65])]
-        };
-        painted(out, p, shell, side, swatch::WHITE.darker(0.05), &patches);
+        painted(
+            out,
+            p,
+            hall,
+            side,
+            swatch::WHITE.darker(0.05),
+            &[window([0.25, 0.3, 0.75, 0.7])],
+        );
     }
     painted(
         out,
         p,
-        shell,
+        hall,
         Face::Back,
         swatch::WHITE.darker(0.1),
-        &[window([0.15, 0.25, 0.85, 0.6])],
+        &[window([0.2, 0.3, 0.8, 0.65])],
     );
-    // A wide red hipped roof on deep eaves, wider than the walls on all four sides.
-    hip(
+    gable(
         out,
         p,
-        [0.02, 0.98],
-        [0.19, 1.0],
-        0.3,
+        [hall[0], hall[1], [0.48, 0.72]],
+        false,
+        swatch::RED,
+        swatch::WHITE,
+    );
+    // The flat-roofed kitchen forward on the right, with a drive-through hatch on its front
+    // and a serving canopy on posts over the lane beside it.
+    let kitchen = [[0.6, 0.86], [0.2, 0.68], [0.0, 0.52]];
+    let mut grub_front = vec![Patch::new([0.2, 0.08, 0.85, 0.62], swatch::GLASS)];
+    if fine {
+        grub_front.push(window([0.68, 0.08, 0.92, 0.62]));
+    }
+    painted(
+        out,
+        p,
+        kitchen,
+        Face::Front,
+        swatch::WHITE.darker(0.04),
+        &grub_front,
+    );
+    painted(
+        out,
+        p,
+        kitchen,
+        Face::High,
+        swatch::WHITE.darker(0.08),
+        &[window([0.3, 0.25, 0.7, 0.65])],
+    );
+    painted(out, p, kitchen, Face::Low, swatch::WHITE.darker(0.08), &[]);
+    painted(
+        out,
+        p,
+        kitchen,
+        Face::Back,
+        swatch::WHITE.darker(0.12),
+        &[window([0.25, 0.3, 0.75, 0.65])],
+    );
+    level(
+        out,
+        p,
+        kitchen[0],
+        kitchen[1],
         0.52,
-        0.595,
-        [0.24, 0.76],
+        swatch::GREY.darker(0.25),
+    );
+    solid_block(
+        out,
+        p,
+        kitchen[0],
+        [0.2, 0.23],
+        [0.52, 0.57],
+        swatch::WHITE.darker(0.1),
+    );
+    solid_block(
+        out,
+        p,
+        [0.83, 0.86],
+        kitchen[1],
+        [0.52, 0.57],
+        swatch::WHITE.darker(0.1),
+    );
+    // The serving canopy over the side lane, on two posts at its outer corners.
+    solid_block(
+        out,
+        p,
+        [0.86, 0.995],
+        [0.28, 0.6],
+        [0.36, 0.41],
         swatch::RED,
     );
-    // Two yellow boards splayed apart from the roof's middle, on thin posts.
-    for (bottom, top) in [([0.4, 0.5], [0.32, 0.44]), ([0.5, 0.6], [0.56, 0.68])] {
-        let mid = f32::midpoint(bottom[0], bottom[1]);
+    for v in [0.31, 0.54] {
         solid_block(
             out,
             p,
-            [mid - 0.012, mid + 0.012],
-            [0.5, 0.6],
-            [0.42, 0.72],
-            swatch::CHROME,
+            [0.965, 0.99],
+            [v, v + 0.03],
+            [0.02, 0.36],
+            swatch::GREY.darker(0.3),
         );
-        cup_board(out, p, bottom, top, fine);
+    }
+    // Outdoor tables with umbrellas on the forecourt before the hall, when fine: the coarse
+    // form keeps the hall, kitchen and pylon and drops the furniture.
+    let settings: &[(f32, f32)] = if fine {
+        &[(0.24, 0.15), (0.42, 0.15)]
+    } else {
+        &[]
+    };
+    let facets = 8;
+    for &(cu, cv) in settings {
+        level(
+            out,
+            p,
+            [cu - 0.045, cu + 0.045],
+            [cv - 0.04, cv + 0.04],
+            0.19,
+            swatch::WHITE,
+        );
+        solid_block(
+            out,
+            p,
+            [cu - 0.01, cu + 0.01],
+            [cv - 0.01, cv + 0.01],
+            [0.02, 0.42],
+            swatch::GREY.darker(0.3),
+        );
+        let (a, b) = (
+            p.at(cu - 0.075, cv - 0.055, 0.38),
+            p.at(cu + 0.075, cv + 0.055, 0.5),
+        );
+        let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+        let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+        out.add(
+            Solid::cone(1.0, 0.0, 1.0, facets).fit(lo, hi),
+            swatch::RED,
+            Look::Flat,
+        );
+    }
+    // The tall corner pylon at the front-left: a red post carrying a round yellow sign with
+    // our cup on both faces, reaching the top of the box.
+    solid_block(out, p, [0.045, 0.115], [0.03, 0.1], [0.0, 0.7], swatch::RED);
+    let sides = if fine { 12 } else { 8 };
+    disc(out, p, 0.08, 0.845, 0.155, 0.025, swatch::YELLOW, sides);
+    // The sign's back, a plain disc facing the other way.
+    {
+        let [w, h, l] = p.bounds.size();
+        let span_u = match p.front {
+            crate::space::Side::S | crate::space::Side::N => w,
+            crate::space::Side::E | crate::space::Side::W => l,
+        };
+        let ru = 0.155 * h / span_u.max(1e-6);
+        let mut ring = Vec::new();
+        for k in 0..sides {
+            let a = 2.0 * core::f32::consts::PI * f32::from(k) / f32::from(sides);
+            ring.push(p.at(0.08 + ru * a.cos(), 0.105, 0.845 + 0.155 * a.sin()));
+        }
+        let toward = p.toward([0.5, 0.0, 0.5], [0.5, 1.0, 0.5]);
+        out.add(
+            facing(&ring, toward),
+            swatch::YELLOW.darker(0.12),
+            Look::Flat,
+        );
+    }
+    if fine {
+        // Our cup as a few silhouette polygons on both faces of the disc: a tapered body, a
+        // handle blob and a saucer bar. (Symbol cells would cost more than the row can pay.)
+        let [w, h, l] = p.bounds.size();
+        let span_u = match p.front {
+            crate::space::Side::S | crate::space::Side::N => w,
+            crate::space::Side::E | crate::space::Side::W => l,
+        };
+        let ru = 0.155 * h / span_u.max(1e-6);
+        let cup: [[f32; 2]; 4] = [[-0.38, -0.28], [0.28, -0.28], [0.18, 0.32], [-0.28, 0.32]];
+        let handle: [[f32; 2]; 4] = [[0.3, 0.24], [0.52, 0.2], [0.54, -0.08], [0.32, -0.14]];
+        let saucer: [[f32; 2]; 4] = [[-0.42, -0.42], [0.42, -0.42], [0.36, -0.3], [-0.36, -0.3]];
+        for (v, back) in [(0.02f32, false), (0.11, true)] {
+            for part in [&cup, &handle, &saucer] {
+                let pts: Vec<[f32; 2]> = part
+                    .iter()
+                    .map(|&[s, tt]| [0.08 + s * ru, 0.845 + tt * 0.155])
+                    .collect();
+                upright(out, p, &pts, v, back, swatch::DARK_RED);
+            }
+        }
+    } else {
+        disc(out, p, 0.08, 0.845, 0.06, 0.02, swatch::RED, 8);
+    }
+}
+
+/// A barrel-vault roof over the box, its ridge along the world's z axis.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the vault's footprint, rise, colours and chords are independent"
+)]
+fn barrel_vault(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+    wall: Colour,
+    facets: usize,
+) {
+    let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
+    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+    if let Ok(bounds) = crate::space::Box3::try_new(lo, hi) {
+        let built = crate::parts::roof::roof(
+            bounds,
+            crate::parts::roof::Roof::Barrel,
+            crate::parts::wall::Plan::Rect,
+            false,
+            p.front,
+            colour,
+            wall,
+            facets,
+        );
+        out.push(built.model);
     }
 }
 
 fn supermarket_hall(out: &mut Model, p: &Placed, fine: bool) {
-    // The paved lot over the front third, kept low: its only tall piece is the sign.
-    let lot_v = [0.0, 0.33];
+    // The paved lot over the front part, under the porch and cart bay.
     solid_block(
         out,
         p,
         [0.0, 1.0],
-        lot_v,
+        [0.0, 0.38],
         [0.0, 0.03],
         swatch::GREY.darker(0.12),
     );
     if fine {
-        for k in 0..4u8 {
-            let u = 0.08 + 0.22 * f32::from(k);
-            level(out, p, [u, u + 0.1], [0.06, 0.09], 0.032, swatch::WHITE);
-            level(out, p, [u, u + 0.1], [0.22, 0.25], 0.032, swatch::WHITE);
+        for u in [0.08, 0.2] {
+            level(out, p, [u, u + 0.08], [0.06, 0.09], 0.032, swatch::WHITE);
+        }
+        for u in [0.7, 0.82] {
+            level(out, p, [u, u + 0.08], [0.34, 0.37], 0.032, swatch::WHITE);
         }
     }
-    // The hall over the back two thirds: a glazed strip under the front eaves.
-    let shell = [[0.03, 0.97], [0.33, 1.0], [0.03, 0.55]];
-    let mut front = vec![window([0.05, 0.55, 0.95, 0.85])];
+    // The hall over the back: pale walls, a glazed strip under the vault's front eave, and a
+    // green barrel vault over the whole of it.
+    let shell = [[0.04, 0.96], [0.38, 0.98], [0.0, 0.5]];
+    let mut front = vec![window([0.05, 0.5, 0.95, 0.85])];
     if fine {
         for s in [0.27, 0.49, 0.71] {
-            front.push(Patch::new([s, 0.55, s + 0.02, 0.85], swatch::WHITE));
+            front.push(Patch::new([s, 0.5, s + 0.02, 0.85], swatch::WHITE));
         }
-        front.push(Patch::new([0.05, 0.85, 0.95, 0.92], swatch::GREEN));
-        front.push(Patch::new([0.44, 0.0, 0.56, 0.5], swatch::GLASS));
+        front.push(Patch::new([0.44, 0.0, 0.56, 0.45], swatch::GLASS));
     }
     painted(out, p, shell, Face::Front, swatch::WHITE, &front);
     painted(
@@ -1274,91 +1381,140 @@ fn supermarket_hall(out: &mut Model, p: &Placed, fine: bool) {
     for side in [Face::Low, Face::High] {
         let patches = if fine {
             vec![
-                window([0.15, 0.55, 0.4, 0.85]),
-                window([0.6, 0.55, 0.85, 0.85]),
+                window([0.15, 0.5, 0.4, 0.85]),
+                window([0.6, 0.5, 0.85, 0.85]),
             ]
         } else {
-            vec![window([0.2, 0.55, 0.8, 0.85])]
+            vec![window([0.2, 0.5, 0.8, 0.85])]
         };
         painted(out, p, shell, side, swatch::WHITE.darker(0.06), &patches);
     }
-    // The long green gable, ridge along u (the world's z for this front).
-    gable(
+    barrel_vault(
         out,
         p,
-        [[0.03, 0.97], [0.33, 1.0], [0.55, 0.82]],
-        true,
+        [0.02, 0.98],
+        [0.36, 1.0],
+        [0.5, 0.8],
         swatch::GREEN,
         swatch::WHITE,
+        if fine { 6 } else { 4 },
     );
+    // The entrance porch projecting from the hall's front onto the lot: glazed walls under a
+    // shed roof falling to the front, with a step at its door.
+    let porch = [[0.38, 0.62], [0.18, 0.38], [0.0, 0.42]];
+    let mut porch_front = vec![window([0.1, 0.15, 0.9, 0.8])];
     if fine {
-        // Ridge caps and roof vents set into the back slope.
-        solid_block(
+        porch_front.push(Patch::new([0.48, 0.15, 0.52, 0.8], swatch::WHITE));
+        porch_front.push(Patch::new([0.42, 0.0, 0.58, 0.55], swatch::GLASS));
+    }
+    painted(out, p, porch, Face::Front, swatch::WHITE, &porch_front);
+    for side in [Face::Low, Face::High] {
+        painted(
             out,
             p,
-            [0.1, 0.9],
-            [0.63, 0.7],
-            [0.8, 0.84],
-            swatch::GREEN.darker(0.2),
-        );
-        for u in [0.25, 0.55, 0.8] {
-            solid_block(
-                out,
-                p,
-                [u, u + 0.08],
-                [0.78, 0.88],
-                [0.66, 0.74],
-                swatch::CHROME,
-            );
-        }
-    }
-    // The green board with a yellow triangle on two posts at the lot's outer far corner.
-    for u in [0.82, 0.94] {
-        solid_block(
-            out,
-            p,
-            [u, u + 0.028],
-            [0.03, 0.07],
-            [0.0, 0.66],
-            swatch::DARK_WOOD,
+            porch,
+            side,
+            swatch::WHITE.darker(0.06),
+            &[window([0.2, 0.2, 0.8, 0.75])],
         );
     }
+    shed_roof(
+        out,
+        p,
+        [porch[0], porch[1], [0.42, 0.54]],
+        p.front,
+        swatch::GREEN.darker(0.15),
+        swatch::WHITE,
+    );
     solid_block(
         out,
         p,
-        [0.78, 0.99],
-        [0.035, 0.075],
-        [0.62, 1.0],
-        swatch::GREEN,
+        [0.4, 0.6],
+        [0.1, 0.18],
+        [0.0, 0.06],
+        swatch::GREY.darker(0.2),
     );
-    let tri = [[0.885, 0.92], [0.955, 0.7], [0.815, 0.7]];
-    upright(out, p, &tri, 0.031, false, swatch::YELLOW);
-    upright(out, p, &tri, 0.079, true, swatch::YELLOW);
+    // The cart bay beside the porch: a low chrome curb on three sides, carts inside when fine.
+    for (u, v) in [
+        ([0.68, 0.9], [0.29, 0.32]),
+        ([0.68, 0.71], [0.1, 0.32]),
+        ([0.87, 0.9], [0.1, 0.32]),
+    ] {
+        solid_block(out, p, u, v, [0.03, 0.17], swatch::CHROME);
+    }
     if fine {
-        for t in [0.645, 0.965] {
+        for u in [0.73, 0.81] {
             solid_block(
                 out,
                 p,
-                [0.79, 0.98],
-                [0.032, 0.078],
-                [t, t + 0.018],
-                swatch::YELLOW,
+                [u, u + 0.06],
+                [0.16, 0.25],
+                [0.06, 0.24],
+                swatch::GREY.darker(0.3),
+            );
+            solid_block(
+                out,
+                p,
+                [u + 0.01, u + 0.05],
+                [0.13, 0.16],
+                [0.24, 0.3],
+                swatch::GREY.darker(0.4),
             );
         }
+    }
+    // The round sign on its pole at the lot's front-south corner: green rim, white face, and
+    // our cart in the middle when fine.
+    solid_block(
+        out,
+        p,
+        [0.07, 0.11],
+        [0.05, 0.09],
+        [0.03, 0.62],
+        swatch::GREY.darker(0.2),
+    );
+    let sides = if fine { 12 } else { 8 };
+    disc(out, p, 0.09, 0.81, 0.19, 0.045, swatch::GREEN, sides);
+    disc(out, p, 0.09, 0.81, 0.145, 0.038, swatch::WHITE, sides);
+    if fine {
+        sign_symbol(
+            out,
+            p,
+            Symbol::Cart,
+            swatch::GREEN,
+            0.09,
+            0.81,
+            0.19,
+            0.032,
+            false,
+        );
+    } else {
+        disc(out, p, 0.09, 0.81, 0.055, 0.032, swatch::GREEN, 8);
     }
 }
 
 fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
     let pale = swatch::GREEN.lighter(0.4);
     // Paving over the whole lot, showing over the rest beside and behind the buildings.
-    solid_block(
-        out,
-        p,
-        [0.0, 1.0],
-        [0.0, 1.0],
-        [0.0, 0.025],
-        swatch::GREY.darker(0.18),
-    );
+    // Coarse, a level quad is paving enough and saves the triangles the far row cannot pay.
+    if fine {
+        solid_block(
+            out,
+            p,
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [0.0, 0.025],
+            swatch::GREY.darker(0.18),
+        );
+    } else {
+        level(
+            out,
+            p,
+            [0.0, 1.0],
+            [0.0, 1.0],
+            0.025,
+            swatch::GREY.darker(0.18),
+        );
+    }
     if fine {
         for k in 0..5u8 {
             let v = 0.56 + 0.09 * f32::from(k);
@@ -1523,7 +1679,9 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
     painted(out, p, wing, Face::Low, swatch::WHITE.darker(0.06), &[]);
     let mauve = swatch::BRICK.darker(0.12);
     level(out, p, wing[0], wing[1], 0.39, mauve);
-    solid_block(out, p, wing[0], wing[1], [0.36, 0.39], mauve.darker(0.25));
+    if fine {
+        solid_block(out, p, wing[0], wing[1], [0.36, 0.39], mauve.darker(0.25));
+    }
     if fine {
         for u in [0.62, 0.8] {
             solid_block(
@@ -1995,7 +2153,7 @@ mod tests {
     const CAR_WASH: &str = r#"{ kind = "car_wash", front = "n" }"#;
     const LAUNDROMAT: &str = r#"{ kind = "laundromat", front = "s" }"#;
 
-    const ROWS: [Row; 10] = [
+    const ROWS: [Row; 15] = [
         (
             "0x06E5",
             r#"{ kind = "big_box", front = "n" }"#,
@@ -2011,33 +2169,19 @@ mod tests {
         ("0x075B", KIOSK, [3.42, 1.09, 1.56], (186, 1)),
         ("0x4014", CAR_WASH, [4.0, 2.37, 4.66], (157, 0)),
         ("0x4097", LAUNDROMAT, [4.0, 1.4, 2.0], (20, 0)),
+        // The far rows of the shops above, at their own shapes.csv budgets: each far shape is
+        // poorer than its near twin, so these draw the coarse form.
+        ("0x06BC", ARROW_STORE, [12.0, 4.0, 8.0], (28, 0)),
+        ("0x06E4", FAST_FOOD, [8.0, 4.0, 8.0], (12, 0)),
+        (
+            "0x06E6",
+            r#"{ kind = "big_box", front = "n" }"#,
+            [12.0, 3.0, 8.0],
+            (21, 0),
+        ),
+        ("0x06EC", TWIN_BLOCK, [12.0, 3.0, 12.0], (23, 0)),
+        ("0x06EE", SUPERMARKET, [8.0, 3.0, 8.0], (16, 0)),
     ];
-
-    /// One triangle as corners in box shares, with its first corner's colour.
-    type Facet = ([f32; 3], [f32; 3], [f32; 3], [u8; 3]);
-
-    /// The row `id`'s triangles as corners in box shares, with each one's first colour.
-    fn facets(id: &str) -> Vec<Facet> {
-        let &(_, text, size, (t, near)) = ROWS.iter().find(|r| r.0 == id).unwrap();
-        let p: KindParams = toml_row(text).try_into().unwrap();
-        let site = Site {
-            size,
-            seed: 1,
-            budget: budget(t, near),
-        };
-        let mut m = Model::new();
-        Building::build(&p, &site, &mut m);
-        let mesh: OpenModelMesh = m.finish_with(size, Building::FIT);
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .map(|((corners, _), colours)| {
-                let [a, b, c] =
-                    corners.map(|c| [c[0] / size[0] + 0.5, c[1] / size[1], c[2] / size[2] + 0.5]);
-                (a, b, c, colours[0])
-            })
-            .collect()
-    }
 
     #[test]
     fn shop_rows_fill_their_box_within_budget_and_repeat() {
@@ -2160,100 +2304,109 @@ mod tests {
     }
 
     #[test]
-    fn the_fast_food_roof_overhangs_its_walls() {
+    fn the_fast_food_has_a_gabled_hall_a_flat_kitchen_and_a_corner_pylon() {
         // Front `s`: x is along the front, z back from it, y up, in shares of the box.
         let mesh = tris("0x06E3");
-        let roof: Vec<_> = mesh.iter().filter(|t| t.2 == swatch::RED.0).collect();
-        assert!(!roof.is_empty(), "no red roof");
-        let walls: Vec<_> = mesh
+        // The round sign on its pylon reaches the box top at the front-left corner.
+        let pylon = mesh
             .iter()
-            .filter(|t| t.2 == swatch::WHITE.0 && t.1[1] < 0.35 && t.1[1] > 0.15)
-            .collect();
-        assert!(!walls.is_empty(), "no white walls under the roof");
-        let lo = |ts: &[&([f32; 3], [f32; 3], [u8; 3])], k: usize| -> f32 {
-            ts.iter().map(|t| t.0[k]).fold(1.0f32, f32::min)
-        };
-        let hi = |ts: &[&([f32; 3], [f32; 3], [u8; 3])], k: usize| -> f32 {
-            ts.iter().map(|t| t.1[k]).fold(0.0f32, f32::max)
-        };
-        // The eaves stand wider than the walls on all four sides.
-        assert!(lo(&roof, 0) < lo(&walls, 0) - 0.02, "low side");
-        assert!(hi(&roof, 0) > hi(&walls, 0) + 0.02, "high side");
-        assert!(lo(&roof, 2) < lo(&walls, 2) - 0.02, "front");
-        assert!(hi(&roof, 2) > hi(&walls, 2) + 0.02, "back");
-        // And the roof stays low: about half the box.
-        let top = roof.iter().map(|t| t.1[1]).fold(0.0, f32::max);
-        assert!((0.45..0.6).contains(&top), "roof top {top}");
+            .any(|t| t.1[1] > 0.99 && t.0[0] < 0.2 && t.0[2] < 0.2);
+        assert!(
+            pylon,
+            "no pylon sign reaching the top at the front-left corner"
+        );
+        // The dining hall's red gable rises over its eaves on the left part.
+        let gable = mesh.iter().any(|t| {
+            t.2 == swatch::RED.0
+                && t.0[1] >= 0.44
+                && t.1[1] > 0.6
+                && t.1[1] <= 0.75
+                && t.0[0] < 0.58
+        });
+        assert!(gable, "no gabled dining hall");
+        // The kitchen's flat roof sits lower, on the right part.
+        let flat = mesh.iter().any(|t| {
+            t.2 == swatch::GREY.darker(0.25).0 && (t.1[1] - 0.52).abs() < 0.03 && t.0[0] > 0.58
+        });
+        assert!(flat, "no flat kitchen roof");
+        // Umbrella canopies stand on the forecourt before the hall.
+        let umbrella = mesh.iter().any(|t| {
+            t.2 == swatch::RED.0
+                && t.0[1] < 0.45
+                && t.1[1] <= 0.52
+                && t.0[2] < 0.28
+                && t.0[0] > 0.1
+                && t.1[0] < 0.55
+        });
+        assert!(umbrella, "no umbrella tables before the hall");
     }
 
     #[test]
-    fn the_supermarket_lot_is_on_its_front_side() {
+    fn the_supermarket_vaults_behind_a_projecting_porch() {
         // Front `w` faces -x: x shares are back from the front, z shares along it.
         let mesh = tris("0x06ED");
-        // The lot is paved, low, over the front third away from the sign corner.
-        let paved = mesh.iter().any(|t| {
-            t.1[1] <= 0.04 && t.0[0] < 0.2 && t.1[0] > 0.05 && t.0[2] < 0.5 && t.1[2] > 0.2
-        });
-        assert!(paved, "no low paving on the front third");
-        // Nothing taller than a tenth of the box stands on the front third except at the
-        // sign's corner (+z end of the lot).
-        let stray: Vec<_> = mesh
+        // The green barrel vault rises over the back hall.
+        let vault = mesh
             .iter()
-            .filter(|t| t.0[0] < 0.325 && t.1[1] > 0.11 && t.0[2] < 0.75)
-            .collect();
-        assert!(stray.is_empty(), "tall pieces on the lot: {}", stray.len());
-        // The sign does stand there, reaching the box top.
+            .any(|t| t.2 == swatch::GREEN.0 && t.1[1] > 0.62 && t.0[0] > 0.3);
+        assert!(vault, "no barrel vault over the hall");
+        // The entrance porch projects from the hall onto the lot, mid-front.
+        let porch = mesh
+            .iter()
+            .any(|t| t.1[0] < 0.39 && t.1[1] > 0.48 && t.0[2] > 0.35 && t.1[2] < 0.65);
+        assert!(porch, "no porch projecting onto the lot");
+        // The round sign reaches the top at the lot's front-south corner.
         let sign = mesh
             .iter()
-            .any(|t| t.0[2] > 0.75 && t.1[0] < 0.1 && t.1[1] > 0.99);
-        assert!(sign, "no sign reaching the top at the lot's far corner");
+            .any(|t| t.1[1] > 0.95 && t.1[2] < 0.3 && t.1[0] < 0.2);
+        assert!(sign, "no round sign at the front-south corner");
+        // The lot itself stays low paving away from porch, bay and sign.
+        let paved = mesh.iter().any(|t| {
+            t.1[1] <= 0.04 && t.0[0] < 0.2 && t.1[0] > 0.05 && t.0[2] > 0.65 && t.1[2] < 0.85
+        });
+        assert!(paved, "no low paving on the lot");
     }
 
     #[test]
-    fn the_fast_food_roof_is_closed_with_outward_faces() {
-        // Front `s`: shares are x along the front, y up, z back from it. Every red slope
-        // triangle's normal must point away from the roof's centre, all four slopes must be
-        // present, and the shaded underside must close the roof from below.
-        let mesh = facets("0x06E3");
-        let centre = [0.5, 0.35, 0.595];
-        let normal = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| {
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ]
-        };
-        let mut slopes = [false; 4];
-        for (a, b, c, _colour) in mesh.iter().filter(|t| t.3 == swatch::RED.0) {
-            let n = normal(*a, *b, *c);
-            let mid = [
-                (a[0] + b[0] + c[0]) / 3.0 - centre[0],
-                (a[1] + b[1] + c[1]) / 3.0 - centre[1],
-                (a[2] + b[2] + c[2]) / 3.0 - centre[2],
-            ];
-            let dot = n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2];
-            assert!(dot > 0.0, "a roof face is wound inward: normal {n:?}");
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-9);
-            let (nx, ny, nz) = (n[0] / len, n[1] / len, n[2] / len);
-            if nz < -0.3 && ny > 0.2 {
-                slopes[0] = true; // front slope
-            } else if nz > 0.3 && ny > 0.2 {
-                slopes[1] = true; // back slope
-            } else if nx < -0.3 && ny > 0.2 {
-                slopes[2] = true; // low-u end
-            } else if nx > 0.3 && ny > 0.2 {
-                slopes[3] = true; // high-u end
-            }
-        }
-        assert!(slopes.iter().all(|s| *s), "missing roof slopes: {slopes:?}");
-        // The underside closes the hip: shaded red faces looking down at the eaves' height.
-        let under = swatch::RED.darker(0.3).0;
-        let closed = mesh.iter().any(|(a, b, c, colour)| {
-            *colour == under && normal(*a, *b, *c)[1] < 0.0 && (a[1] - 0.3).abs() < 0.05
+    fn the_arrow_store_tower_rises_over_an_enclosed_court() {
+        // Front `n` faces +z: x is along the front, z toward it, y up.
+        let mesh = tris("0x06BB");
+        // The tower reaches the box top at the front high-x corner.
+        let tower = mesh
+            .iter()
+            .any(|t| t.1[1] > 0.99 && t.0[0] > 0.65 && t.1[2] > 0.6);
+        assert!(tower, "no tower reaching the top at the front corner");
+        // Olive roofs cover the hall and wing at mid height.
+        let roofs = mesh
+            .iter()
+            .any(|t| t.2 == swatch::OLIVE_DRAB.0 && t.1[1] > 0.5 && t.1[1] < 0.65);
+        assert!(roofs, "no olive roofs at mid height");
+        // The red chevron board stands at the court's front opening.
+        let board = mesh.iter().any(|t| {
+            t.2 == swatch::RED.0 && t.1[1] > 0.8 && t.0[0] > 0.35 && t.1[0] < 0.75 && t.0[2] > 0.9
         });
-        assert!(closed, "the roof has no underside");
+        assert!(board, "no chevron board at the court's opening");
+    }
+
+    #[test]
+    fn far_shop_rows_do_not_fall_back_to_a_single_box() {
+        // A building too poor for its coarse form falls back to one box of ten triangles in
+        // the wall colour; none of the far shops may come to that.
+        for id in ["0x06BC", "0x06E4", "0x06E6", "0x06EC", "0x06EE"] {
+            let mesh = tris(id);
+            assert!(
+                mesh.len() > 10,
+                "{id}: fell back to a box ({} tris)",
+                mesh.len()
+            );
+            let mut colours: Vec<[u8; 3]> = mesh.iter().map(|t| t.2).collect();
+            colours.sort_unstable();
+            colours.dedup();
+            assert!(
+                colours.len() > 1,
+                "{id}: a single colour, like a fallback box"
+            );
+        }
     }
 
     #[test]
