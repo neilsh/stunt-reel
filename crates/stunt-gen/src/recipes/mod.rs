@@ -8,6 +8,7 @@ mod bridge_arched;
 mod bridge_towers;
 pub mod building;
 pub mod canal;
+pub mod canyon;
 pub mod channel;
 pub mod fence;
 pub mod flat_tile;

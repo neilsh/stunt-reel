@@ -1,0 +1,141 @@
+# Desert canyon tiles (#2332, #2333, recipes/canyon/): wide, low tiles of flat-topped rock with
+# open ground between. A far or lower copy takes its near row's kind and seed, so it draws the
+# same rock.
+
+[[recipe]]
+id = 0x0479                    # two mesas and one long one, split by crossing gorges
+recipe = "canyon"
+params = { kind = "quartered" }
+
+[[recipe]]
+id = 0x048A                    # two long mesas with a zigzag gorge between them
+recipe = "canyon"
+params = { kind = "twin_ridge" }
+
+[[recipe]]
+id = 0x048B                    # 0x048A from far off
+recipe = "canyon"
+seed = 0x048A
+params = { kind = "twin_ridge" }
+
+[[recipe]]
+id = 0x048C                    # a ramp of rock rising to two fingers
+recipe = "canyon"
+params = { kind = "fork" }
+
+[[recipe]]
+id = 0x048D                    # 0x048C from far off
+recipe = "canyon"
+seed = 0x048C
+params = { kind = "fork" }
+
+[[recipe]]
+id = 0x048E                    # 0x0479 from far off
+recipe = "canyon"
+seed = 0x0479
+params = { kind = "quartered" }
+
+[[recipe]]
+id = 0x048F                    # a high neck and a lower, sloping head
+recipe = "canyon"
+params = { kind = "headland" }
+
+[[recipe]]
+id = 0x0490                    # 0x048F from far off
+recipe = "canyon"
+seed = 0x048F
+params = { kind = "headland" }
+
+[[recipe]]
+id = 0x0491                    # one broad mesa
+recipe = "canyon"
+params = { kind = "tableland" }
+
+[[recipe]]
+id = 0x0492                    # 0x0491 from far off
+recipe = "canyon"
+seed = 0x0491
+params = { kind = "tableland" }
+
+[[recipe]]
+id = 0x0493                    # a mesa curving round a dry pan
+recipe = "canyon"
+params = { kind = "horseshoe" }
+
+[[recipe]]
+id = 0x0494                    # 0x0493 from far off
+recipe = "canyon"
+seed = 0x0493
+params = { kind = "horseshoe" }
+
+[[recipe]]
+id = 0x0499                    # two buttes joined by a natural rock arch
+recipe = "canyon"
+params = { kind = "natural_bridge" }
+
+[[recipe]]
+id = 0x049A                    # 0x0499 from far off
+recipe = "canyon"
+seed = 0x0499
+params = { kind = "natural_bridge" }
+
+[[recipe]]
+id = 0x049B                    # a ridge, a big wedge and a low block, apart
+recipe = "canyon"
+params = { kind = "broken" }
+
+[[recipe]]
+id = 0x049C                    # 0x049B from far off
+recipe = "canyon"
+seed = 0x049B
+params = { kind = "broken" }
+
+[[recipe]]
+id = 0x049D                    # a ramp of rock ending in a cliff
+recipe = "canyon"
+params = { kind = "wedge" }
+
+[[recipe]]
+id = 0x049E                    # 0x049D from far off
+recipe = "canyon"
+seed = 0x049D
+params = { kind = "wedge" }
+
+[[recipe]]
+id = 0x04A2                    # a C of low mesa round a dry pan
+recipe = "canyon"
+params = { kind = "playa_ring" }
+
+[[recipe]]
+id = 0x04A3                    # 0x04A2, lower
+recipe = "canyon"
+seed = 0x04A2
+params = { kind = "playa_ring" }
+
+[[recipe]]
+id = 0x04A4                    # 0x04A2, lowest
+recipe = "canyon"
+seed = 0x04A2
+params = { kind = "playa_ring" }
+
+[[recipe]]
+id = 0x04A5                    # a hooked bar and a ramp
+recipe = "canyon"
+params = { kind = "hook" }
+
+[[recipe]]
+id = 0x04A6                    # 0x04A5, lower
+recipe = "canyon"
+seed = 0x04A5
+params = { kind = "hook" }
+
+[[recipe]]
+id = 0x04A7                    # two long shards and a broad block
+recipe = "canyon"
+params = { kind = "shards" }
+
+[[recipe]]
+id = 0x04A8                    # 0x04A7, narrower and lower
+recipe = "canyon"
+seed = 0x04A7
+params = { kind = "shards" }
