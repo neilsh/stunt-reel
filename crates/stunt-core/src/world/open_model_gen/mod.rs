@@ -136,7 +136,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:plaza:figures",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
-    "scenery:statue:plinth",
     "scenery:statue:gold",
     "scenery:blocks:scattered",
     "scenery:fountain:tiers",

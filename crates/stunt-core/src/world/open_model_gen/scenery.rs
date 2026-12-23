@@ -116,7 +116,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:plaza:figures" => plaza(m),
         "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
-        "scenery:statue:plinth" => plinth_statue(m),
         "scenery:statue:gold" => gold_statue(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
         "scenery:fountain:tiers" => tiered_fountain(m),
@@ -292,39 +291,6 @@ fn basin_plant(mesh: &mut OpenModelMesh) {
     for z in [0.12, 0.42, 0.65] {
         block(mesh, [0.5, z], [0.82, z + 0.04], 0.12, CREAM);
     }
-}
-
-/// The plinth statue: an olive octagon base, a grey pillar and an egg-shaped bust.
-fn plinth_statue(mesh: &mut OpenModelMesh) {
-    let r = 0.5 / (core::f32::consts::PI / 8.0).cos();
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (r, r * 0.9),
-        (0.0, 0.08),
-        8,
-        core::f32::consts::PI / 8.0,
-        HANGAR_OLIVE,
-    );
-    cuboid(mesh, [0.33, 0.08, 0.33], [0.67, 0.7, 0.67], WALL_GREY);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.12, 0.3),
-        (0.7, 0.85),
-        10,
-        0.0,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.3, 0.0),
-        (0.85, 1.0),
-        10,
-        0.0,
-        WALL_GREY,
-    );
 }
 
 /// The gold statue: a striding gilt figure with an outflung arm on a pale pedestal in a green

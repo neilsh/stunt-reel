@@ -113,6 +113,7 @@ BOX_EXCEPTIONS = {
         "red bridge deck, widened so that its cables' hangers land on it (#3027)",
     ),
     0x0215: "far stand-in of 0x0214, drawn in its box so it keeps its size at the swap (#3120)",
+    0x023A: "far stand-in of 0x0234, drawn in its box so it keeps its size at the swap (#2345)",
     0x0241: "far stand-in of 0x023E, drawn in its box so it keeps its size at the swap (#3120)",
     0x0247: "far stand-in of 0x0246, drawn in its box so it keeps its size at the swap (#3120)",
     0x0252: "far stand-in of 0x0253, drawn in its box so it keeps its size at the swap (#3120)",

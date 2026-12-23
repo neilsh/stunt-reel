@@ -18,6 +18,13 @@ yaw = 0
 params = { kind = "post_ramp" }
 
 [[recipe]]
+id = 0x023A                    # far line of 0x0234 (its partner's seed)
+recipe = "bridge"
+seed = 569
+yaw = 0
+params = { kind = "post_ramp" }
+
+[[recipe]]
 id = 0x023C                    # far twin of 0x023D: grey road deck between ochre lattice truss side panels
 recipe = "bridge"
 params = { kind = "truss_deck" }
