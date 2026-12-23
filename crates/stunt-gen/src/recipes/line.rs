@@ -397,6 +397,7 @@ mod tests {
         assert!(wire.iter().any(|c| c[2] > 47.0), "cables reach the far end");
     }
 
+    /// Poles stand at both ends and evenly between, along the longer side.
     #[test]
     fn a_pole_row_has_a_pole_every_96_metres() {
         for (size, poles) in [
@@ -408,6 +409,24 @@ mod tests {
             let mesh = build(POLE_ROW, size);
             assert_eq!(mesh.triangles.len(), poles * 36, "{size:?}");
             assert!(corners(&mesh, WIRE).is_empty(), "{size:?}: no wires");
+            let axis = if size[0] > size[2] { 0 } else { 2 };
+            let half = 0.5 * size[axis];
+            let gap = size[axis] / (poles - 1) as f32;
+            let timber = corners(&mesh, TIMBER);
+            for i in 0..poles {
+                let at = -half + gap * i as f32;
+                assert!(
+                    timber.iter().any(|c| (c[axis] - at).abs() < 1.0),
+                    "{size:?}: no pole at {at}"
+                );
+            }
+            assert!(
+                timber.iter().all(|c| {
+                    let steps = (c[axis] + half) / gap;
+                    (steps - steps.round()).abs() * gap < 1.0
+                }),
+                "{size:?}: timber between poles"
+            );
         }
     }
 

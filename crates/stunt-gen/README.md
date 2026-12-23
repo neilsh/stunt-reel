@@ -75,7 +75,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
 | [`recipes/channel.rs`](src/recipes/channel.rs) | Channel-shaped ground features, such as a ditch between two sloped banks. |
 | [`recipes/monument.rs`](src/recipes/monument.rs) | Monument props, such as a tank on a chequered base. |
-| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as low platforms and highway pieces on grass banks. |
+| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as highway pieces on grass banks. |
 | [`recipes/balloon.rs`](src/recipes/balloon.rs) | Hot-air balloons: a shaded patterned envelope over a basket. |
 | [`recipes/bin.rs`](src/recipes/bin.rs) | Bin props, such as trash cans. |
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
@@ -92,6 +92,8 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/flat_tile.rs`](src/recipes/flat_tile.rs) | Flat ground tiles, painted in layers with `Canvas`. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
+| [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks and the far airport tiles. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
