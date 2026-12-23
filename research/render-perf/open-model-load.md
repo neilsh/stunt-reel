@@ -119,7 +119,7 @@ On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly a
 _Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._
 
 The window worker loads the film with no world of its own (`WorldFrom::Nothing`, #3191), which took its first load from 2.5 to 0.46 s on `ACCIDENT` and from 2.7 to 0.67 s on `BACKSTAB`, one load each, with windows 1, 6 and 9 of both films byte-identical to `main`'s.
-Wasm memory never shrinks, so the page ends a worker whose reply says its heap is over 768 MiB, as `ACCIDENT`'s window 6 does (1265 MiB, against 1564 on `main`).
+Wasm memory never shrinks, so the page ends a worker whose reply says its heap is over 768 MiB, as `ACCIDENT`'s window 6 does (1265 MiB, against 1564 without the change).
 `[Bounded Observation]`, one 4-core cloud container, headless Chromium on SwiftShader; no hardware GPU.
 _Source: [2026-12-23: The window worker loaded without a world, and bounded (#3191)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-window-worker-loaded-without-a-world-and-bounded-3191)._
 
@@ -146,8 +146,10 @@ _Source: [2026-12-23: A detail window capped at 125 MiB (#3192)](../../work/2026
 
 On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, six runs a film) the build with the preparation switched in a median 11.7 and 9.3 s, against 15.3 and 13.3 s for an older `main` without it.
 Its Classic frames over 50 ms summed to 5.0 to 6.8 s after the load, against 1.2 to 1.3 s.
-In the same session the worker ended its builds at 666 and 435 MiB and loaded in 752 and 691 ms, against 1882 and 2009 ms (#3191).
+The older build also lacks other changes, and its wait before the switch was about 5 s shorter.
+In the same session the worker's heap after a 120 s stream was 666 and 435 MiB (`ACCIDENT` peaked at 1205 before a restart), and one load each took 752 and 691 ms, against 1882 and 2009 ms (#3191).
 With the window cap (#3192) the streamed page's wasm heap was 2.11 to 2.43 times classic's on `ACCIDENT`, over the bar of 2 (3.34 to 3.47 without the cap), and 1.73 to 1.88 on `BACKSTAB`.
+Play under the stream had no task over 100 ms, but twenty seeks on `ACCIDENT` had seven of 104 to 135 ms.
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-preparation-the-bounded-worker-and-the-window-cap-on-an-rtx-4070-3158-3191-3192)._
 
