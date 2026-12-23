@@ -1,6 +1,7 @@
 # Trees (#2449): drafted by work/2026-12/2449_rust-parts-spike/draft_rows.py from the sand3d tree
 # rows #2507 deleted: species and lobes are a kind and a count; leaf, bark, pot and trunk came from
 # the game trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
+# The `scatter` rows give no colours.
 
 [[recipe]]
 id = 0x021E
@@ -222,6 +223,11 @@ id = 0x03B2
 recipe = "tree"
 seed = 946
 params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03B5
+recipe = "tree"
+params = { species = "scatter", lobes = 27 }
 
 [[recipe]]
 id = 0x04AE
@@ -620,6 +626,11 @@ seed = 1903
 params = { species = "clump", leaf = "#546814", lobes = 2 }
 
 [[recipe]]
+id = 0x0770
+recipe = "tree"
+params = { species = "scatter", lobes = 3, hedge = "s" }
+
+[[recipe]]
 id = 0x07A6
 recipe = "tree"
 seed = 1958
@@ -630,6 +641,11 @@ id = 0x07A7
 recipe = "tree"
 seed = 1959
 params = { species = "round", leaf = "#647718", trunk = 0, lobes = 1 }
+
+[[recipe]]
+id = 0x07A8
+recipe = "tree"
+params = { species = "scatter", lobes = 9 }
 
 [[recipe]]
 id = 0x3B13

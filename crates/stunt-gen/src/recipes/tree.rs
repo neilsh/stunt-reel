@@ -1,4 +1,4 @@
-//! Trees by species: round, pine, poplar, clump or palm.
+//! Trees by species: round, pine, poplar, clump, palm or scatter.
 //!
 //! A row says which, its colours, how much of its height is bare trunk and how many lobes, tiers
 //! or fronds; the recipe builds them from balls, pyramids, a tube and leaf strips within the
@@ -20,7 +20,7 @@ use core::f32::consts::{PI, TAU};
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, strip, tube};
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, strip, taper_box, tube};
 
 /// The tree recipe.
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +40,8 @@ pub enum Species {
     Clump,
     /// A leaning tube of a trunk under drooping fronds.
     Palm,
+    /// Separate round crowns scattered over the box, no trunks.
+    Scatter,
 }
 
 /// What a tree row says.
@@ -55,15 +57,19 @@ pub struct TreeParams {
     /// The bare trunk's share of the height, under the crown; the species' own when absent.
     #[serde(default)]
     pub trunk: Option<f32>,
-    /// The leaves' colour, `#rrggbb`.
-    pub leaf: Colour,
+    /// The leaves' colour, `#rrggbb`; required by every species but `scatter`, which takes none.
+    #[serde(default)]
+    pub leaf: Option<Colour>,
     /// The bark's colour, `#rrggbb`.
-    #[serde(default = "bark")]
-    pub bark: Colour,
+    #[serde(default)]
+    pub bark: Option<Colour>,
     /// A planter's colour, `#rrggbb`: the tree stands in a pot filling the box's lowest
     /// seventh at half its width.
     #[serde(default)]
     pub pot: Option<Colour>,
+    /// The side a clipped hedge runs along; `scatter` only.
+    #[serde(default)]
+    pub hedge: Option<Side>,
 }
 
 /// A pot's share of the height and of the width.
@@ -84,6 +90,12 @@ const LUMP: f32 = 0.12;
 const TRUNK_WIDTH: f32 = 0.12;
 /// The angle between successive lobes round a crown.
 const GOLDEN: f32 = PI * 0.763_932;
+/// A hedge's depth, of the box across its side.
+const HEDGE_DEEP: f32 = 0.06;
+/// A hedge's height, of the box's.
+const HEDGE_TALL: f32 = 0.45;
+/// How far in from a hedge's side the crowns' region starts, of the box across that side.
+const HEDGE_CLEAR: f32 = 0.12;
 
 impl Species {
     /// The species' bare trunk share and lobe count when a row gives none.
@@ -94,6 +106,7 @@ impl Species {
             Self::Poplar => (0.1, 4),
             Self::Clump => (0.0, 3),
             Self::Palm => (0.78, 8),
+            Self::Scatter => (0.0, 8),
         }
     }
 }
@@ -113,8 +126,8 @@ impl Recipe for Tree {
         let mut budget = site.budget();
         let t = Tones {
             seed: site.seed,
-            leaf: p.leaf,
-            bark: p.bark,
+            leaf: p.leaf.unwrap_or(swatch::FOLIAGE),
+            bark: p.bark.unwrap_or_else(bark),
         };
         if let Some(pot) = p.pot {
             let half = POT_WIDE / 2.0;
@@ -138,7 +151,23 @@ impl Recipe for Tree {
             Species::Poplar => poplar(m, &mut budget, bounds, &t, bare, lobes),
             Species::Clump => clump(m, &mut budget, bounds, &t, lobes),
             Species::Palm => palm(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Scatter => scatter(m, &mut budget, bounds, t.seed, lobes, p.hedge),
         }
+    }
+
+    fn check(p: &TreeParams) -> Result<(), RecipeError> {
+        if p.species == Species::Scatter {
+            if p.leaf.is_some() || p.bark.is_some() || p.trunk.is_some() || p.pot.is_some() {
+                return Err(RecipeError::invalid(
+                    "a scatter takes no leaf, bark, trunk or pot",
+                ));
+            }
+        } else if p.leaf.is_none() {
+            return Err(RecipeError::invalid("a tree needs a leaf colour"));
+        } else if p.hedge.is_some() {
+            return Err(RecipeError::invalid("a hedge is only for a scatter"));
+        }
+        Ok(())
     }
 }
 
@@ -528,6 +557,119 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
     }
 }
 
+/// A hedge along the whole of `side`.
+fn hedge_row(m: &mut Model, b: &mut Budget, bounds: Box3, side: Side) {
+    let far = 1.0 - HEDGE_DEEP;
+    // The top pulls in on both long sides, by this share of the depth.
+    let pull = 0.2;
+    let (lo, hi, insets) = match side {
+        Side::N => ([0.0, far], [1.0, 1.0], [0.0, 0.0, pull, pull]),
+        Side::S => ([0.0, 0.0], [1.0, HEDGE_DEEP], [0.0, 0.0, pull, pull]),
+        Side::E => ([far, 0.0], [1.0, 1.0], [pull, pull, 0.0, 0.0]),
+        Side::W => ([0.0, 0.0], [HEDGE_DEEP, 1.0], [pull, pull, 0.0, 0.0]),
+    };
+    let solid = taper_box(insets, true).fit(
+        at(bounds, [lo[0], 0.0, lo[1]]),
+        at(bounds, [hi[0], HEDGE_TALL, hi[1]]),
+    );
+    add_child(m, b, solid, swatch::FOLIAGE, Look::Flat);
+}
+
+/// The box less the strip kept clear beside a hedge on `side`.
+fn beside(bounds: Box3, side: Option<Side>) -> Box3 {
+    let (mut lo, mut hi) = (bounds.min(), bounds.max());
+    let [w, _, d] = bounds.size();
+    match side {
+        Some(Side::N) => hi[2] -= HEDGE_CLEAR * d,
+        Some(Side::S) => lo[2] += HEDGE_CLEAR * d,
+        Some(Side::E) => hi[0] -= HEDGE_CLEAR * w,
+        Some(Side::W) => lo[0] += HEDGE_CLEAR * w,
+        None => {}
+    }
+    Box3::try_new(lo, hi).unwrap_or(bounds)
+}
+
+/// `count` round crowns standing on `region`'s floor and inside it, none wider than `widest`,
+/// each as its least and greatest corner, metres.
+fn crown_cells(region: Box3, widest: f32, seed: u32, count: usize) -> Vec<([f32; 3], [f32; 3])> {
+    let [w, h, d] = region.size();
+    let [x0, y0, z0] = region.min();
+    let first = h.min(widest).min(w).min(d);
+    let mut sizes = Rng::new(seed, "size");
+    let mut darts = Rng::new(seed, "dart");
+    // Each crown's (x, z) from the region's least corner, and its radius.
+    let mut placed: Vec<([f32; 2], f32)> = Vec::with_capacity(count);
+    for k in 0..count {
+        let share = if k == 0 { 1.0 } else { sizes.range(0.75, 1.0) };
+        let r = first * share / 2.0;
+        let mut spot = [r, r];
+        for _ in 0..40 {
+            spot = [darts.range(r, w - r), darts.range(r, d - r)];
+            let clear = placed
+                .iter()
+                .all(|&(c, other)| (spot[0] - c[0]).hypot(spot[1] - c[1]) >= 1.15 * (r + other));
+            if clear {
+                break;
+            }
+        }
+        placed.push((spot, r));
+    }
+    let xs = spread(&placed, 0, w);
+    let zs = spread(&placed, 1, d);
+    placed
+        .iter()
+        .zip(xs.into_iter().zip(zs))
+        .map(|(&(_, r), (x, z))| {
+            (
+                [x0 + x - r, y0, z0 + z - r],
+                [x0 + x + r, y0 + 2.0 * r, z0 + z + r],
+            )
+        })
+        .collect()
+}
+
+/// The centres along `axis` spread so the outermost crowns touch both ends of `side`, each
+/// crown kept inside; a single or coinciding centre takes the middle.
+fn spread(placed: &[([f32; 2], f32)], axis: usize, side: f32) -> Vec<f32> {
+    let by = |a: &&([f32; 2], f32), b: &&([f32; 2], f32)| a.0[axis].total_cmp(&b.0[axis]);
+    let ends = placed.iter().min_by(by).zip(placed.iter().max_by(by));
+    placed
+        .iter()
+        .map(|&(c, r)| match ends {
+            Some((&(from, first), &(to, last))) if to[axis] - from[axis] > 1e-4 => {
+                let scale = (side - last - first) / (to[axis] - from[axis]);
+                (first + (c[axis] - from[axis]) * scale).clamp(r, (side - r).max(r))
+            }
+            _ => side / 2.0,
+        })
+        .collect()
+}
+
+fn scatter(m: &mut Model, b: &mut Budget, bounds: Box3, seed: u32, lobes: u8, hedge: Option<Side>) {
+    if let Some(side) = hedge {
+        hedge_row(m, b, bounds, side);
+    }
+    let [w, _, d] = bounds.size();
+    let n = afford(*b, BallTier::Ring.tris(), lobes);
+    let cells = crown_cells(beside(bounds, hedge), 0.9 * w.min(d), seed, n);
+    let volumes: Vec<f32> = cells
+        .iter()
+        .map(|(lo, hi)| (hi[0] - lo[0]).powi(3))
+        .collect();
+    let tiers = ball_detail(&volumes, b.left());
+    let mut yaws = Rng::new(seed, "yaw");
+    let mut shades = Rng::new(seed, "shade");
+    let leaves = [swatch::FOLIAGE_OLIVE, swatch::FOLIAGE, swatch::FOLIAGE_DARK];
+    for (&(lo, hi), tier) in cells.iter().zip(tiers) {
+        let tier = tier.min(BallTier::Ico);
+        let solid = ball(tier).yaw(yaws.range(0.0, TAU)).fit(lo, hi);
+        let middle = [0, 1, 2].map(|a| f32::midpoint(lo[a], hi[a]));
+        let radii = [0, 1, 2].map(|a| ((hi[a] - lo[a]) / 2.0).max(1e-3));
+        let leaf = leaves[shades.next_u32() as usize % leaves.len()];
+        add_child(m, b, solid, leaf, Look::Canopy(Canopy::new(middle, radii)));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -548,12 +690,13 @@ mod tests {
         }
     }
 
-    const ROWS: [&str; 5] = [
+    const ROWS: [&str; 6] = [
         r##"{ species = "round", leaf = "#647718" }"##,
         r##"{ species = "pine", leaf = "#546814", lobes = 5 }"##,
         r##"{ species = "poplar", leaf = "#607014" }"##,
         r##"{ species = "clump", leaf = "#4b6014", lobes = 4 }"##,
         r##"{ species = "palm", leaf = "#607014", bark = "#8a7a5a", pot = "#8a7a5a" }"##,
+        r#"{ species = "scatter", lobes = 9 }"#,
     ];
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
@@ -566,10 +709,35 @@ mod tests {
             case("poplar", ROWS[2]),
             case("clump", ROWS[3]),
             case("palm", ROWS[4]),
+            case("scatter", ROWS[5]),
+            case(
+                "hedge n",
+                r#"{ species = "scatter", lobes = 3, hedge = "n" }"#,
+            ),
+            case(
+                "hedge s",
+                r#"{ species = "scatter", lobes = 3, hedge = "s" }"#,
+            ),
+            case(
+                "hedge e",
+                r#"{ species = "scatter", lobes = 27, hedge = "e" }"#,
+            ),
+            case("hedge w", r#"{ species = "scatter", hedge = "w" }"#),
         ];
         check_recipe::<Tree>(
             &cases,
-            &[(10, 2000), (20, 1), (60, 1), (100, 1), (200, 1), (2500, 1)],
+            &[
+                (4, 0),
+                (10, 2000),
+                (20, 1),
+                (26, 0),
+                (42, 0),
+                (54, 0),
+                (60, 1),
+                (100, 1),
+                (200, 1),
+                (2500, 1),
+            ],
             CheckOpts {
                 fit: Tree::FIT,
                 closed_solids: false,
@@ -645,6 +813,148 @@ mod tests {
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
         ] {
             assert!(check_row("tree", row(bad)).is_err(), "{bad}");
+        }
+    }
+
+    /// The corners' least and greatest of each connected piece of the built, finished mesh,
+    /// and its triangle count.
+    fn pieces(text: &str, size: [f32; 3], seed: u32, budget: u32) -> Vec<Piece> {
+        let site = Site { size, seed, budget };
+        let mesh = build_row("tree", row(text), &site).unwrap();
+        let mut found: Vec<Joined> = Vec::new();
+        for (tri, _) in &mesh.triangles {
+            let mut keys: Vec<[u32; 3]> = tri.iter().map(|p| p.map(f32::to_bits)).collect();
+            let mut tris = vec![*tri];
+            let mut k = 0;
+            while k < found.len() {
+                if found[k].0.iter().any(|v| keys.contains(v)) {
+                    let (other, more) = found.swap_remove(k);
+                    keys.extend(other);
+                    tris.extend(more);
+                } else {
+                    k += 1;
+                }
+            }
+            found.push((keys, tris));
+        }
+        found
+            .into_iter()
+            .map(|(_, tris)| {
+                let (lo, hi) = crate::solid::bounds(tris.iter().flatten().copied());
+                Piece {
+                    lo,
+                    hi,
+                    tris: tris.len(),
+                }
+            })
+            .collect()
+    }
+
+    /// A piece's corner bits and triangles, while joining.
+    type Joined = (Vec<[u32; 3]>, Vec<[[f32; 3]; 3]>);
+
+    struct Piece {
+        lo: [f32; 3],
+        hi: [f32; 3],
+        tris: usize,
+    }
+
+    const BOXES: [[f32; 3]; 3] = [[30.0, 6.0, 30.0], [28.5, 5.0, 12.5], [21.0, 6.0, 29.5]];
+
+    #[test]
+    fn a_scatter_draws_its_count() {
+        for (text, budget, count) in [
+            (r#"{ species = "scatter", lobes = 9 }"#, 200, 9),
+            (r#"{ species = "scatter", lobes = 27 }"#, 540, 27),
+        ] {
+            for size in BOXES {
+                assert_eq!(
+                    pieces(text, size, 5, budget).len(),
+                    count,
+                    "{text} {size:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn scattered_crowns_stay_round() {
+        for size in BOXES {
+            for seed in [0, 7, 542] {
+                for p in pieces(r#"{ species = "scatter", lobes = 27 }"#, size, seed, 540) {
+                    let [w, h, d] = [0, 1, 2].map(|a| p.hi[a] - p.lo[a]);
+                    for across in [w, d] {
+                        assert!(
+                            (0.8..=1.25).contains(&(h / across)),
+                            "{size:?} seed {seed}: {w} x {h} x {d}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_scatter_crown_is_never_finer_than_ico() {
+        for p in pieces(r#"{ species = "scatter", lobes = 9 }"#, BOXES[0], 5, 2000) {
+            assert!(p.tris <= 20, "{} triangles", p.tris);
+        }
+    }
+
+    #[test]
+    fn a_scatter_row_takes_no_leaf_and_a_tree_row_needs_one() {
+        for bad in [
+            r##"{ species = "scatter", leaf = "#647718" }"##,
+            r##"{ species = "scatter", bark = "#647718" }"##,
+            r#"{ species = "scatter", trunk = 0.2 }"#,
+            r##"{ species = "scatter", pot = "#647718" }"##,
+            r##"{ species = "round", leaf = "#647718", hedge = "s" }"##,
+            r#"{ species = "round" }"#,
+            r#"{ species = "palm" }"#,
+        ] {
+            assert!(check_row("tree", row(bad)).is_err(), "{bad}");
+        }
+        check_row("tree", row(r#"{ species = "scatter" }"#)).unwrap();
+    }
+
+    #[test]
+    fn a_hedge_runs_the_whole_of_its_side() {
+        // Each side's name, the axis it runs along and whether it stands at that box's high end.
+        for (side, along, high) in [
+            ("n", 0, true),
+            ("s", 0, false),
+            ("e", 2, true),
+            ("w", 2, false),
+        ] {
+            let text = format!(r#"{{ species = "scatter", lobes = 9, hedge = "{side}" }}"#);
+            let across = 2 - along;
+            for size in BOXES {
+                for seed in [0, 7, 542] {
+                    let mut found = pieces(&text, size, seed, 540);
+                    let k = found.iter().position(|p| p.tris == 12).unwrap();
+                    let hedge = found.swap_remove(k);
+                    let what = format!("{side} {size:?} seed {seed}");
+                    assert!(
+                        (hedge.hi[along] - hedge.lo[along] - size[along]).abs() < 1e-3,
+                        "{what}: end to end"
+                    );
+                    let edge = if high { hedge.hi } else { hedge.lo }[across];
+                    assert!(
+                        (edge.abs() - size[across] / 2.0).abs() < 1e-3,
+                        "{what}: on its side"
+                    );
+                    assert!(hedge.hi[1] < size[1] / 2.0, "{what}: low");
+                    assert_eq!(found.len(), 9, "{what}: crowns");
+                    for crown in found {
+                        let clear = if high {
+                            crown.hi[across] < hedge.lo[across]
+                        } else {
+                            crown.lo[across] > hedge.hi[across]
+                        };
+                        assert!(clear, "{what}: a crown touches the hedge");
+                    }
+                }
+            }
         }
     }
 }
