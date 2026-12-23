@@ -81,6 +81,8 @@ For the same reason a test that builds its own `wgpu::Instance` leaves out `Back
 _Source: [2026-11-07: GPU tests hang on an NVIDIA laptop](../work/2026-11/distill-development/journal.md#2026-11-07-gpu-tests-hang-on-an-nvidia-laptop)._
 
 On Linux the tests of one process share one device and its scene pipelines (`GpuContext`, `common::shared_context`), since making the pipelines took most of opening a renderer on lavapipe (the binary took 71 s, against 418 s on main without sharing, in one run each on a 4-vCPU cloud box: warm Mesa cache, one process, `--test-threads 4`); elsewhere each test opens its own device until a run on NVIDIA's Windows driver shows sharing keeps clear of the deadlock above.
+A `GpuContext` keeps every pipeline set it makes until it is dropped, and the one the tests share lasts as long as the process.
+Its key holds only what changes a pipeline, so looks and effects that build the same pipelines share a set: keyed on every effect, the whole `gpu` binary in one process on lavapipe peaked at about 9 GiB, and keyed on what changes a pipeline it peaked at about 3 GiB (#3096).
 CI's Mesa shader cache is keyed by the runner's CPU flags.
 `[Hypothesis]` lavapipe's entries are machine code for the CPU that saved them, and restoring another runner model's entries is why GPU shards crashed with SIGILL (exit -4) after a cache restore.
 _Source: [journal, 2026-12-07](../work/2026-12/distill-quality-gate/journal.md#2026-12-07-sharing-a-gpu-device-and-sigill-after-a-cache-restore)._

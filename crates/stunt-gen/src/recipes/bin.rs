@@ -1,18 +1,15 @@
-//! The bin recipe (#2576): an octagonal bin with a dark flat lid and a crate sign, a red drum
-//! with two pale hoops, and a grey street bin with a sloped hood (#2362).
+//! The bin recipe (#2576): a tan trash can, a red drum and a grey street bin.
 //!
-//! The trash can reuses the masses design's existing signage helper and preserves the authored
-//! proportions and colours.
+//! The can has a domed lid, a swing flap and a crate sign; the drum a dark foot, two ribs and a gear
+//! plate on both `z` sides; the street bin a sloped hood (#2362, #3062).
 
 use serde::Deserialize;
 
-use crate::parts::symbol::Symbol;
-use crate::parts::wall::Plan;
+use crate::parts::bands;
+use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
-use crate::recipes::building::{
-    BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
-};
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+use crate::recipes::building::MASSES_FLOOR;
+use crate::solid::{SideShading, taper_box};
 
 /// The bin recipe.
 #[derive(Clone, Copy, Debug)]
@@ -22,9 +19,9 @@ pub struct Bin;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A small octagonal tan bin with a dark lid and a crate sign.
+    /// A small octagonal tan bin with a domed lid, a swing flap and a crate sign.
     TrashCan,
-    /// A red drum with two pale hoops.
+    /// A red drum on a dark foot, with two ribs and a gear plate on both `z` sides.
     Drum,
     /// A grey street bin with a sloped hood and a dark opening facing `+z`.
     HoodedBin,
@@ -48,113 +45,285 @@ impl Recipe for Bin {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         match p.kind {
-            Kind::TrashCan => build_masses(&design(p.front.unwrap_or(Side::N)), site, m),
+            Kind::TrashCan => trash_can(p.front.unwrap_or(Side::N), site, m),
             Kind::Drum => drum(site, m),
             Kind::HoodedBin => hooded_bin(site, m),
         }
     }
 
-    fn check(p: &Params) -> Result<(), RecipeError> {
-        match p.kind {
-            Kind::TrashCan => {
-                check_up_to(&design(p.front.unwrap_or(Side::N)), MASSES).map_err(RecipeError::from)
-            }
-            Kind::Drum | Kind::HoodedBin => Ok(()),
-        }
+    fn check(_: &Params) -> Result<(), RecipeError> {
+        Ok(())
     }
 }
 
-/// The design of a trash can facing `front`.
-fn design(front: Side) -> BuildingParams {
-    trash_can(front)
+/// The corners of a level `sides`-gon whose flat sides stand `r` of the half extents `half`
+/// (`[x, z]`) from the axis at height `y`, a flat side facing `+z`.
+fn ring(sides: usize, half: [f32; 2], y: f32, r: f32) -> Vec<[f32; 3]> {
+    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
+    let step = std::f32::consts::TAU / sides as f32;
+    let reach = r / (step / 2.0).cos();
+    (0..sides)
+        .map(|k| {
+            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
+            let (sin, cos) = (step * (k as f32 + 0.5)).sin_cos();
+            [reach * half[0] * cos, y, reach * half[1] * sin]
+        })
+        .collect()
 }
 
-/// A red drum with two pale hoops.
+/// One loft of a round body: its `(y share, radius share)` rings in a box `height` tall of half
+/// extents `half`.
+fn turned(
+    sides: usize,
+    half: [f32; 2],
+    height: f32,
+    profile: &[(f32, f32)],
+    caps: Caps,
+    shading: SideShading,
+) -> Option<Solid> {
+    let rings: Vec<_> = profile
+        .iter()
+        .map(|&(y, r)| ring(sides, half, y * height, r))
+        .collect();
+    Solid::loft(&rings, caps, shading).ok()
+}
+
+/// A model of the one solid `solid`, or an empty one.
+fn single(solid: Option<Solid>, colour: Colour, look: Look) -> Model {
+    let mut model = Model::new();
+    if let Some(solid) = solid {
+        model.add(solid, colour, look);
+    }
+    model
+}
+
+/// Fills `m`'s box with a ten-triangle tapered box when nothing else fitted the budget.
+fn fallback(bounds: Box3, budget: &mut Budget, colour: Colour, m: &mut Model) {
+    if m.bounds().is_none() {
+        let solid = taper_box([0.0; 4], false).fit_box(bounds);
+        m.try_add(budget, single(Some(solid), colour, Look::Flat));
+    }
+}
+
+/// A red drum on a dark foot: two ribs, a sunk grey lid with two bungs and a gear plate on both `z`
+/// sides.
 fn drum(site: &Site, m: &mut Model) {
     let Ok(bounds) = site.box3() else {
         return;
     };
     let mut budget = site.budget();
-    let centre = bounds.center();
-    let size = bounds.size();
-    let low = bounds.min()[1];
-    let height = size[1];
-    let half_width = 0.5 * size[0];
-    let half_depth = 0.5 * size[2];
-    let bands = [
-        (0.00, 0.18, swatch::RED),
-        (0.18, 0.24, swatch::WALL),
-        (0.24, 0.76, swatch::RED),
-        (0.76, 0.82, swatch::WALL),
-        (0.82, 0.98, swatch::RED),
-    ];
-    for (index, &(y0, y1, colour)) in bands.iter().enumerate() {
-        let Ok(band) = Box3::from_min_max(
-            [
-                centre[0] - half_width,
-                low + y0 * height,
-                centre[2] - half_depth,
-            ],
-            [
-                centre[0] + half_width,
-                low + y1 * height,
-                centre[2] + half_depth,
-            ],
+    let [width, height, length] = bounds.size();
+    let half = [width / 2.0, length / 2.0];
+    let foot = turned(
+        12,
+        half,
+        height,
+        &[(0.0, 1.0), (0.03, 1.0), (0.045, 0.90), (0.285, 0.90)],
+        Caps::Start,
+        SideShading::Faceted,
+    );
+    m.try_add(&mut budget, single(foot, swatch::NAVY_GREY, Look::Flat));
+    let body = turned(
+        12,
+        half,
+        height,
+        &[
+            (0.285, 0.90),
+            (0.31, 1.0),
+            (0.335, 0.90),
+            (0.665, 0.90),
+            (0.69, 1.0),
+            (0.715, 0.90),
+            (0.955, 0.90),
+        ],
+        Caps::Neither,
+        SideShading::Faceted,
+    );
+    m.try_add(&mut budget, single(body, swatch::RED, Look::Flat));
+    let lid = turned(
+        12,
+        half,
+        height,
+        &[
+            (0.955, 0.90),
+            (0.97, 1.0),
+            (1.0, 1.0),
+            (1.0, 0.90),
+            (0.96, 0.90),
+        ],
+        Caps::End,
+        SideShading::Faceted,
+    );
+    m.try_add(&mut budget, single(lid, swatch::GREY, Look::Flat));
+    // Two bungs off the lid's centre, at `(x, z)` shares of the half extents.
+    for ([x, z], r) in [([0.40, 0.20], 0.14), ([-0.35, -0.35], 0.08)] {
+        let rings: Vec<Vec<[f32; 3]>> = [0.96, 0.99]
+            .into_iter()
+            .map(|y| {
+                ring(8, half, y * height, r)
+                    .into_iter()
+                    .map(|p| [p[0] + x * half[0], p[1], p[2] + z * half[1]])
+                    .collect()
+            })
+            .collect();
+        let bung = Solid::loft(&rings, Caps::End, SideShading::Faceted).ok();
+        m.try_add(&mut budget, single(bung, swatch::NAVY_GREY, Look::Flat));
+    }
+    for (face, z, proud) in [
+        (BoxFace::N, [0.88, 0.985], 0.995),
+        (BoxFace::S, [0.015, 0.12], 0.005),
+    ] {
+        let Ok(plate) = Box3::try_new(
+            bounds.point_at([0.26, 0.38, z[0]]),
+            bounds.point_at([0.74, 0.62, z[1]]),
         ) else {
             continue;
         };
-        let solid = prism(PrismSpec {
-            sides: 12,
-            top_radius: 1.0,
-            phase_radians: std::f32::consts::PI / 12.0,
-            side_shading: SideShading::Faceted,
-            bottom_cap: if index == 0 {
-                BottomCap::Capped
-            } else {
-                BottomCap::Open
-            },
-        })
-        .fit_box(band);
-        let mut child = Model::new();
-        child.add(solid, colour, Look::Flat);
+        let mut child = single(Some(Solid::box_(plate)), swatch::SAND, Look::Flat);
+        let mut frame = plate.face_frame(face);
+        frame.o[2] = bounds.point_at([0.0, 0.0, proud])[2];
+        let gear = symbols(
+            Symbol::Gear,
+            1,
+            swatch::DARK_RED,
+            [0.0, 0.0, 1.0, 1.0],
+            frame.size(),
+        );
+        child.push(bands::paint(&frame, swatch::SAND, &gear));
         m.try_add(&mut budget, child);
     }
-    let Ok(lid_box) = Box3::from_min_max(
-        [
-            centre[0] - 0.92 * half_width,
-            low + 0.98 * height,
-            centre[2] - 0.92 * half_depth,
-        ],
-        [
-            centre[0] + 0.92 * half_width,
-            low + 1.00 * height,
-            centre[2] + 0.92 * half_depth,
-        ],
-    ) else {
+    // Below the body's triangles, a recognisable box still fills the site at the floor.
+    fallback(bounds, &mut budget, swatch::RED, m);
+}
+
+/// The trash can's tan body.
+const CAN_BODY: Colour = Colour::hex(0xd8_bc7c);
+/// The trash can's domed olive lid.
+const CAN_DOME: Colour = Colour::hex(0x7c_7048);
+/// The trash can's rim and foot band.
+const CAN_RIM: Colour = Colour::hex(0x5c_5434);
+/// The trash can's sign board.
+const CAN_SIGN: Colour = Colour::hex(0xb8_9c68);
+/// The mark on the trash can's sign.
+const CAN_INK: Colour = Colour::hex(0x4c_4030);
+
+/// The body's `(y share, radius share)` at its foot and shoulder.
+const CAN_WALL: [(f32, f32); 2] = [(0.0, 0.86), (0.70, 0.97)];
+/// The dome's `(y share, radius share)` at its foot and first ring, which carry the flap.
+const CAN_FLAP: [(f32, f32); 2] = [(0.75, 0.96), (0.90, 0.80)];
+
+/// An octagonal tan bin with a domed lid, its swing flap, push bar and crate sign facing `front`.
+fn trash_can(front: Side, site: &Site, m: &mut Model) {
+    let Ok(bounds) = site.box3() else {
         return;
     };
-    let lid = prism(PrismSpec {
-        sides: 12,
-        top_radius: 1.0,
-        phase_radians: std::f32::consts::PI / 12.0,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Open,
-    })
-    .fit_box(lid_box);
-    let mut child = Model::new();
-    child.add(lid, swatch::DARK_RED, Look::Flat);
-    m.try_add(&mut budget, child);
-    // Below one prism's triangles, keep a recognisable ten-triangle box so the model still
-    // fills its box at the floor.
-    if m.bounds().is_none() {
-        let mut child = Model::new();
-        child.add(
-            taper_box([0.0; 4], false).fit_box(bounds),
-            swatch::RED,
-            Look::Flat,
-        );
-        m.try_add(&mut budget, child);
-    }
+    let mut budget = site.budget();
+    let [width, height, length] = bounds.size();
+    // Drawn facing `+z` in a box with `x` and `z` swapped for a side front, then turned.
+    let (width, length, turn) = match front {
+        Side::N => (width, length, 0.0),
+        Side::E => (length, width, 90.0),
+        Side::S => (width, length, 180.0),
+        Side::W => (length, width, 270.0),
+    };
+    let half = [width / 2.0, length / 2.0];
+    let mut can = Model::new();
+    let body = turned(
+        8,
+        half,
+        height,
+        &CAN_WALL,
+        Caps::Start,
+        SideShading::Faceted,
+    );
+    can.try_add(&mut budget, single(body, CAN_BODY, Look::Flat));
+    let dome = turned(
+        8,
+        half,
+        height,
+        &[CAN_FLAP[0], CAN_FLAP[1], (0.97, 0.50), (1.0, 0.0)],
+        Caps::Neither,
+        SideShading::Smooth,
+    );
+    can.try_add(&mut budget, single(dome, CAN_DOME, Look::Gouraud));
+    let rim = turned(
+        8,
+        half,
+        height,
+        &[(0.69, 1.0), (0.75, 1.0)],
+        Caps::End,
+        SideShading::Faceted,
+    );
+    can.try_add(&mut budget, single(rim, CAN_RIM, Look::Flat));
+    can.try_add(
+        &mut budget,
+        single(swing_flap(half, height), swatch::BLACK, Look::Flat),
+    );
+    can.try_add(&mut budget, crate_sign(half, height));
+    let bar = Box3::try_new(
+        [-0.24 * half[0], 0.765 * height, 0.92 * half[1]],
+        [0.24 * half[0], 0.785 * height, half[1]],
+    );
+    can.try_add(
+        &mut budget,
+        single(bar.ok().map(Solid::box_), swatch::CHROME, Look::Flat),
+    );
+    let foot = turned(
+        8,
+        half,
+        height,
+        &[(0.0, 0.90), (0.05, 0.90)],
+        Caps::End,
+        SideShading::Faceted,
+    );
+    can.try_add(&mut budget, single(foot, CAN_RIM, Look::Flat));
+    let Ok(own) = Box3::from_size([width, height, length]) else {
+        return;
+    };
+    fallback(own, &mut budget, CAN_BODY, &mut can);
+    m.push(can.yaw_deg(turn));
+}
+
+/// The dark flap on the dome's `+z` facet, a slab 6 mm proud of it.
+fn swing_flap(half: [f32; 2], height: f32) -> Option<Solid> {
+    let [(y0, r0), (y1, r1)] = CAN_FLAP;
+    // The facet's half width per unit radius, inset 12% each side.
+    let reach = (std::f32::consts::PI / 8.0).tan() * half[0] * 0.76;
+    let corner = |t: f32, side: f32| {
+        let r = r0 + t * (r1 - r0);
+        [side * reach * r, (y0 + t * (y1 - y0)) * height, r * half[1]]
+    };
+    let base = [
+        corner(0.15, -1.0),
+        corner(0.15, 1.0),
+        corner(0.85, 1.0),
+        corner(0.85, -1.0),
+    ];
+    let (up, out) = ((r0 - r1) * half[1], (y1 - y0) * height);
+    let norm = up.hypot(out);
+    let lift = |[x, y, z]: [f32; 3]| [x, y + 0.006 * up / norm, z + 0.006 * out / norm];
+    let rings = [base.to_vec(), base.map(lift).to_vec()];
+    Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+}
+
+/// The crate sign on the body's `+z` side, following its taper 2 mm proud.
+fn crate_sign(half: [f32; 2], height: f32) -> Model {
+    let [(y0, r0), (y1, r1)] = CAN_WALL;
+    let z = |y: f32| (r0 + (y - y0) / (y1 - y0) * (r1 - r0)) * half[1] + 0.002;
+    let (lo, hi) = (0.38, 0.605);
+    let frame = FaceFrame {
+        o: [-0.32 * half[0], lo * height, z(lo)],
+        u: [0.64 * half[0], 0.0, 0.0],
+        v: [0.0, (hi - lo) * height, z(hi) - z(lo)],
+    };
+    let mark = symbols(
+        Symbol::Crate,
+        1,
+        CAN_INK,
+        [0.0, 0.0, 1.0, 1.0],
+        frame.size(),
+    );
+    bands::paint(&frame, CAN_SIGN, &mark)
 }
 
 /// A grey street bin: a square body on a dark plinth under a collar and a sloped hood with a
@@ -245,25 +414,6 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     }
 }
 
-/// An octagonal tan bin with a dark flat lid and a crate sign.
-fn trash_can(front: Side) -> BuildingParams {
-    let body = Colour::hex(0xd8_bc7c);
-    let lid = Colour::hex(0x5c_5434);
-    let sign = Colour::hex(0xb8_9c68);
-    let ink = Colour::hex(0x4c_4030);
-    let masses = vec![Mass {
-        rect: [0.0, 0.0, 1.0, 1.0],
-        h: 1.0,
-        plan: Plan::Octagon,
-        sign: Some(sign),
-        sign_at: Some([0.15, 0.6, 0.85, 0.8]),
-        symbol: Some(Symbol::Crate),
-        ink: Some(ink),
-        ..Mass::default()
-    }];
-    BuildingParams::authored(body, front, masses).with_roof_colour(lid)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,28 +470,26 @@ mod tests {
     }
 
     #[test]
-    fn the_drum_has_two_hoops() {
+    fn the_drum_stands_on_a_dark_foot() {
         let size = [2.0, 2.0, 2.0];
         let mesh = drum_mesh(size);
-        let wall = swatch::WALL.0;
-        let mut hoops = [0usize; 2];
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (p, colour) in corners.iter().zip(colours) {
-                if *colour != wall {
-                    continue;
-                }
-                let f = p[1] / size[1];
-                if (0.18 - 1e-4..=0.24 + 1e-4).contains(&f) {
-                    hoops[0] += 1;
-                } else if (0.76 - 1e-4..=0.82 + 1e-4).contains(&f) {
-                    hoops[1] += 1;
-                } else {
-                    panic!("wall-painted vertex at y fraction {f} outside the two hoops");
-                }
-            }
-        }
-        assert!(hoops[0] > 0, "the lower hoop is painted");
-        assert!(hoops[1] > 0, "the upper hoop is painted");
+        let foot = painted(&mesh, swatch::NAVY_GREY);
+        let low = foot
+            .iter()
+            .filter(|p| p[1] <= 0.285 * size[1] + 1e-4)
+            .count();
+        let bungs = foot
+            .iter()
+            .filter(|p| p[1] >= 0.96 * size[1] - 1e-4)
+            .count();
+        assert!(low > 0, "the foot is painted");
+        assert!(bungs > 0, "the lid has bungs");
+        assert_eq!(low + bungs, foot.len(), "nothing dark between foot and lid");
+        assert!(
+            painted(&mesh, swatch::RED)
+                .iter()
+                .all(|p| p[1] >= 0.285 * size[1] - 1e-4)
+        );
     }
 
     #[test]
@@ -397,8 +545,76 @@ mod tests {
         assert!(front_top < 0.92 * size[1], "the hood slopes down to +z");
     }
 
+    fn mesh(kind: Kind, front: Option<Side>, size: [f32; 3]) -> OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 0,
+            budget: 2000,
+        };
+        let mut m = Model::new();
+        Bin::build(&Params { kind, front }, &site, &mut m);
+        m.finish_with(size, FitMode::Exact)
+    }
+
+    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+            .filter(|(_, c)| **c == colour.0)
+            .map(|(p, _)| *p)
+            .collect()
+    }
+
     #[test]
-    fn bin_design_validates_under_the_masses_cap() {
-        check_up_to(&design(Side::N), MASSES).unwrap();
+    fn the_drum_has_two_ribs() {
+        let size = [2.0, 2.0, 2.0];
+        let red = painted(&mesh(Kind::Drum, None, size), swatch::RED);
+        for rib in [0.31, 0.69] {
+            assert!(
+                red.iter()
+                    .any(|p| (p[1] / size[1] - rib).abs() < 1e-4 && (p[0].abs() > 0.99)),
+                "a rib reaches the side at {rib}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_drum_shows_its_gear_front_and_back() {
+        let sand = painted(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
+        assert!(sand.iter().any(|p| p[2] > 0.98), "{sand:?}");
+        assert!(sand.iter().any(|p| p[2] < -0.98), "{sand:?}");
+    }
+
+    #[test]
+    fn the_trash_can_flap_faces_its_front() {
+        let size = [2.0, 2.0, 2.0];
+        for (front, axis, sign) in [
+            (Side::N, 2, 1.0),
+            (Side::E, 0, 1.0),
+            (Side::S, 2, -1.0),
+            (Side::W, 0, -1.0),
+        ] {
+            let flap = painted(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
+            assert!(!flap.is_empty());
+            assert!(
+                flap.iter()
+                    .all(|p| sign * p[axis] > 0.5 && p[1] > 0.7 * size[1]),
+                "{front:?}: {flap:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_trash_can_lid_is_domed() {
+        let size = [2.0, 2.0, 2.0];
+        let dome = painted(&mesh(Kind::TrashCan, None, size), CAN_DOME);
+        let width = |y: f32| {
+            dome.iter()
+                .filter(|p| (p[1] - y * size[1]).abs() < 1e-4)
+                .map(|p| p[0].abs())
+                .fold(0.0f32, f32::max)
+        };
+        assert!(width(0.75) > width(0.90) && width(0.90) > width(0.97));
     }
 }
