@@ -251,6 +251,16 @@ fn end_pole(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The gaps between the poles of a row `long` metres long, about 96 m each and at least one.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a box side is a few hundred metres"
+)]
+fn intervals(long: f32) -> u16 {
+    (long / 96.0).round().max(1.0) as u16
+}
+
 /// Builds the pole row into `m`: a timber A-frame and its crossarm at each end of the longer
 /// horizontal side and about every 96 m between, each spanning the shorter side.
 fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
@@ -265,9 +275,9 @@ fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     };
     let leg = 0.02 * height;
     let inset = leg / long;
-    let intervals = ((long / 96.0).round() as usize).max(1);
+    let intervals = intervals(long);
     for i in 0..=intervals {
-        let u = inset + (1.0 - 2.0 * inset) * (i as f32 / intervals as f32);
+        let u = inset + (1.0 - 2.0 * inset) * (f32::from(i) / f32::from(intervals));
         for (foot, head) in [(0.08, 0.46), (0.92, 0.54)] {
             m.try_add(
                 budget,
