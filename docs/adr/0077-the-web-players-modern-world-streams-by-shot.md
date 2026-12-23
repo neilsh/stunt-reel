@@ -3,7 +3,7 @@
 ## Status
 
 Accepted 2026-12-23 ([#3158](https://github.com/neilsh/stunt-reel/issues/3158), Neil's go on P1 of [#2494](https://github.com/neilsh/stunt-reel/issues/2494)).
-Opt-in under `?detail=stream`; the default waits on #3158's acceptance figures.
+Opt-in under `?detail=stream`; the default stays off while #3158's load and heap bars are not met ([open-model load](../../research/render-perf/open-model-load.md) section 5).
 
 ## Context
 

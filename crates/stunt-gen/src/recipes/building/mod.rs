@@ -18,6 +18,7 @@ mod landmark;
 mod lots;
 mod masses;
 mod shops;
+mod smalls;
 mod trim;
 mod works;
 
@@ -27,6 +28,7 @@ pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 pub use shops::Piece as ShopPiece;
+pub use smalls::Piece as SmallPiece;
 pub use trim::Trim;
 pub use works::Piece as WorksPiece;
 
@@ -140,6 +142,10 @@ pub enum Kind {
     Cafe,
     /// A hut: an octagonal or square thatched hut.
     Hut,
+    /// A narrow board outhouse under a steep wide-eaved gable.
+    Outhouse,
+    /// A low cream salon with a striped awning, a scissors board and a barber pole.
+    Salon,
     /// A castle: a walled keep with battlements and corner towers.
     Castle,
     /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
@@ -206,6 +212,7 @@ pub enum Kind {
     /// A long single-storey pharmacy, its short end the shopfront, under a tall cross sign (#2819).
     Pharmacy,
     /// Three pumps under an awning on the front side, open ground, then a store facing them (#2819).
+    /// A box lower than half its shorter side holds only the canopy.
     GasStation,
     /// An asphalt yard with three gabled works sheds (#2819).
     WorksYard,
@@ -502,6 +509,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         }
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
+        Kind::Outhouse => smalls::outhouse(f),
+        Kind::Salon => smalls::salon(f),
         // `open_front` makes a shopfront a news-stand (#2819).
         Kind::Shopfront if p.features.contains(&Feature::OpenFront) => lots::newsstand(f),
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
@@ -529,7 +538,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::CarWash => shops::car_wash(f),
         Kind::Laundromat => shops::laundromat(f),
         Kind::Pharmacy => lots::pharmacy(f),
-        Kind::GasStation => lots::gas_station(f),
+        Kind::GasStation => lots::gas_station(f, site),
         Kind::WorksYard => lots::works_yard(f),
         Kind::IndustrialBlock => lots::industrial_block(f),
         Kind::RampHall => lots::ramp_hall(f),
@@ -1764,6 +1773,8 @@ mod tests {
         Kind::Shopfront,
         Kind::Cafe,
         Kind::Hut,
+        Kind::Outhouse,
+        Kind::Salon,
         Kind::Castle,
         Kind::FastFood,
         Kind::BigBox,
@@ -1807,6 +1818,8 @@ mod tests {
         Kind::Lodge,
         Kind::TwinPavilion,
         Kind::Studio,
+        Kind::Outhouse,
+        Kind::Salon,
         Kind::Pharmacy,
         Kind::GasStation,
         Kind::WorksYard,
@@ -2748,6 +2761,152 @@ mod tests {
         let mut m = Model::new();
         Building::build(&p, &site, &mut m);
         assert!(m.tris() <= site.budget, "0x06F4 within budget");
+    }
+
+    /// A triangle as shares of its box: lowest and highest corner, first colour.
+    type Tri = ([f32; 3], [f32; 3], [u8; 3]);
+
+    /// A row's triangles as shares of its box, with the first corner's colour and the
+    /// triangle count.
+    fn shares(text: &str, size: [f32; 3], budget: u32) -> (Vec<Tri>, u32) {
+        let p: KindParams = row(text).try_into().unwrap();
+        let site = Site {
+            size,
+            seed: 975,
+            budget,
+        };
+        let mut m = Model::new();
+        Building::build(&p, &site, &mut m);
+        let count = m.tris();
+        let mesh: stunt_core::world::OpenModelMesh = m.finish_with(size, Building::FIT);
+        let tris = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .map(|((corners, _), colours)| {
+                let share =
+                    |c: [f32; 3]| [c[0] / size[0] + 0.5, c[1] / size[1], c[2] / size[2] + 0.5];
+                let [a, b, c] = corners.map(share);
+                let lo = [0, 1, 2].map(|k| a[k].min(b[k]).min(c[k]));
+                let hi = [0, 1, 2].map(|k| a[k].max(b[k]).max(c[k]));
+                (lo, hi, colours[0])
+            })
+            .collect();
+        (tris, count)
+    }
+
+    #[test]
+    fn small_rows_fill_their_box_within_budget_and_repeat() {
+        let cases = [
+            case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
+            case("0x4095", r#"{ kind = "salon", front = "n" }"#),
+            case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
+        ];
+        check_recipe::<Building>(
+            &cases,
+            &[(57, 0), (30, 0), (20, 0)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_outhouse_roof_overhangs_its_walls() {
+        let (mesh, _) = shares(
+            r#"{ kind = "outhouse", front = "n" }"#,
+            [4.0, 6.0, 4.0],
+            570,
+        );
+        let roof_colour = crate::colour::swatch::ROOF_WOOD.0;
+        let wall_colour = crate::colour::swatch::WOOD.0;
+        let roof: Vec<_> = mesh.iter().filter(|t| t.2 == roof_colour).collect();
+        let walls: Vec<_> = mesh
+            .iter()
+            .filter(|t| t.2 == wall_colour && t.1[1] <= 0.63)
+            .collect();
+        assert!(!roof.is_empty() && !walls.is_empty());
+        for axis in [0, 2] {
+            let roof_lo = roof.iter().map(|t| t.0[axis]).fold(f32::MAX, f32::min);
+            let roof_hi = roof.iter().map(|t| t.1[axis]).fold(f32::MIN, f32::max);
+            let wall_lo = walls.iter().map(|t| t.0[axis]).fold(f32::MAX, f32::min);
+            let wall_hi = walls.iter().map(|t| t.1[axis]).fold(f32::MIN, f32::max);
+            assert!(
+                roof_lo < wall_lo - 0.05,
+                "axis {axis}: roof {roof_lo} walls {wall_lo}"
+            );
+            assert!(
+                roof_hi > wall_hi + 0.05,
+                "axis {axis}: roof {roof_hi} walls {wall_hi}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_salon_board_is_above_its_awning() {
+        let (mesh, _) = shares(r#"{ kind = "salon", front = "n" }"#, [16.0, 6.0, 4.0], 300);
+        let teal = [0u8, 160, 128];
+        let board: Vec<_> = mesh
+            .iter()
+            .filter(|t| t.2 == teal && t.0[1] > 0.65)
+            .collect();
+        let awning: Vec<_> = mesh
+            .iter()
+            .filter(|t| t.2 == teal && t.1[1] < 0.65)
+            .collect();
+        assert!(!board.is_empty(), "no board");
+        assert!(!awning.is_empty(), "no awning");
+        let board_lo = board.iter().map(|t| t.0[1]).fold(f32::MAX, f32::min);
+        let awning_hi = awning.iter().map(|t| t.1[1]).fold(f32::MIN, f32::max);
+        assert!(board_lo > awning_hi, "board {board_lo} awning {awning_hi}");
+        assert!(board.iter().any(|t| t.1[1] > 0.99), "board reaches the top");
+    }
+
+    #[test]
+    fn the_small_buildings_keep_their_fine_form_at_their_budgets() {
+        for (text, size, budget) in [
+            (
+                r#"{ kind = "outhouse", front = "n" }"#,
+                [0.8, 1.28, 0.79],
+                570,
+            ),
+            (r#"{ kind = "salon", front = "n" }"#, [3.66, 1.53, 2.2], 300),
+        ] {
+            let (_, built) = shares(text, size, budget);
+            let (_, unbounded) = shares(text, size, 2000);
+            assert_eq!(built, unbounded, "{text}: the coarse form was drawn");
+        }
+    }
+
+    #[test]
+    fn a_low_gas_station_is_only_its_canopy() {
+        let (mesh, _) = shares(
+            r#"{ kind = "gas_station", front = "w" }"#,
+            [16.0, 2.0, 12.0],
+            200,
+        );
+        let colours: Vec<[u8; 3]> = {
+            let mut v: Vec<[u8; 3]> = mesh.iter().map(|t| t.2).collect();
+            v.sort_unstable();
+            v.dedup();
+            v
+        };
+        assert_eq!(
+            colours,
+            vec![crate::colour::swatch::RED.0, crate::colour::swatch::WHITE.0],
+            "only the canopy's colours"
+        );
+        for axis in [0, 2] {
+            let lo = mesh.iter().map(|t| t.0[axis]).fold(f32::MAX, f32::min);
+            let hi = mesh.iter().map(|t| t.1[axis]).fold(f32::MIN, f32::max);
+            assert!(
+                lo < 0.01 && hi > 0.99,
+                "axis {axis}: {lo}..{hi} fills the box"
+            );
+        }
+        assert!(mesh.iter().any(|t| t.1[1] > 0.99), "canopy reaches the top");
     }
 
     #[test]

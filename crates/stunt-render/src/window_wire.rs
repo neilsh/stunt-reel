@@ -35,7 +35,8 @@ struct Model {
     discs: bool,
 }
 
-/// [`Meta`] as it is written; the fields must stay in step with it.
+/// [`World`] then [`Tables`] as they are written, which `postcard` lays end to end; the fields
+/// after `world` must stay in step with [`Tables`].
 #[derive(Serialize)]
 struct MetaRef<'a> {
     world: &'a World,
@@ -49,8 +50,7 @@ struct MetaRef<'a> {
 }
 
 #[derive(Deserialize)]
-struct Meta {
-    world: World,
+struct Tables {
     model: Model,
     prop_runs: Vec<PropRun>,
     terrain: Vec<TerrainRun>,
@@ -107,13 +107,52 @@ impl PlannedWorld {
         })
     }
 
-    /// The world and plan [`Self::into_window`] wrote, the world with an empty mesh.
+    /// The world and plan [`Self::into_window`] wrote, the world with an empty mesh, read in
+    /// one go ([`WindowDecode`] reads it in parts).
     ///
     /// # Errors
     /// [`postcard::Error`] when `bytes` are not a window from the same build.
     pub fn from_window(bytes: WindowBytes) -> Result<(World, Self), postcard::Error> {
-        let meta: Meta = postcard::from_bytes(&bytes.meta)?;
-        let vertices = bytemuck::try_cast_vec(bytes.vertices)
+        let mut decode = WindowDecode::new(bytes);
+        loop {
+            if let Some(read) = decode.step()? {
+                return Ok(read);
+            }
+        }
+    }
+}
+
+/// A window's bytes being read a part at a time, so that a page can draw between the parts.
+#[derive(Debug)]
+pub struct WindowDecode {
+    bytes: WindowBytes,
+    /// The world, once read, and where its bytes end in [`WindowBytes::meta`].
+    world: Option<(World, usize)>,
+}
+
+impl WindowDecode {
+    /// `bytes`, as [`PlannedWorld::into_window`] wrote them, none of them read yet.
+    #[must_use]
+    pub const fn new(bytes: WindowBytes) -> Self {
+        Self { bytes, world: None }
+    }
+
+    /// Reads the next part: the world first, giving `None`, then the plan, giving both. Call
+    /// no more once it has given them or failed.
+    ///
+    /// # Errors
+    /// [`postcard::Error`] when the bytes are not a window from the same build.
+    pub fn step(&mut self) -> Result<Option<(World, PlannedWorld)>, postcard::Error> {
+        let Some((world, read)) = self.world.take() else {
+            let (world, rest) = postcard::take_from_bytes::<World>(&self.bytes.meta)?;
+            let read = self.bytes.meta.len().saturating_sub(rest.len());
+            self.world = Some((world, read));
+            return Ok(None);
+        };
+        let bytes = std::mem::take(&mut self.bytes.meta);
+        let tables: Tables = postcard::from_bytes(bytes.get(read..).unwrap_or_default())?;
+        let words = std::mem::take(&mut self.bytes.vertices);
+        let vertices = bytemuck::try_cast_vec(words)
             .or_else(|(_, words)| bytemuck::try_cast_slice(&words).map(<[SodVertex]>::to_vec))
             .map_err(|_| postcard::Error::DeserializeBadEncoding)?;
         let Model {
@@ -123,8 +162,8 @@ impl PlannedWorld {
             root_nodes,
             bounds,
             discs,
-        } = meta.model;
-        let planned = Self {
+        } = tables.model;
+        let planned = PlannedWorld {
             model: GpuModel {
                 buffers: None,
                 vertex_count,
@@ -139,17 +178,17 @@ impl PlannedWorld {
             },
             source: StreamSource {
                 vertices,
-                indices: bytes.indices,
-                edges: bytes.edges,
-                prop_runs: meta.prop_runs,
-                terrain: meta.terrain,
-                rank_spheres: meta.rank_spheres,
-                unbaked: meta.unbaked,
-                unbaked_slices: meta.unbaked_slices,
+                indices: std::mem::take(&mut self.bytes.indices),
+                edges: std::mem::take(&mut self.bytes.edges),
+                prop_runs: tables.prop_runs,
+                terrain: tables.terrain,
+                rank_spheres: tables.rank_spheres,
+                unbaked: tables.unbaked,
+                unbaked_slices: tables.unbaked_slices,
             },
-            placements: meta.placements,
+            placements: tables.placements,
         };
-        Ok((meta.world, planned))
+        Ok(Some((world, planned)))
     }
 }
 
@@ -258,7 +297,12 @@ mod tests {
         world.ir = SodModelIr::new("");
         let expected = format!("{world:?}{planned:?}");
         let bytes = planned.into_window(&world).expect("encodes");
-        let (read, plan) = PlannedWorld::from_window(bytes.clone()).expect("decodes");
+        let mut decode = WindowDecode::new(bytes.clone());
+        assert!(
+            decode.step().expect("the world").is_none(),
+            "read in two parts"
+        );
+        let (read, plan) = decode.step().expect("decodes").expect("both");
         assert_eq!(format!("{read:?}{plan:?}"), expected);
         assert_eq!(plan.into_window(&read).expect("encodes"), bytes);
     }

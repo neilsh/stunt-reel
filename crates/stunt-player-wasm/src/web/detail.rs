@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use stunt_core::scene::{DetailSource, DetailWindow, DetailWorld, FilmScene, detail_windows};
 use stunt_core::world::World;
 use stunt_player::detail::{DetailStream, Swap};
-use stunt_render::{PlannedWorld, WindowBytes};
+use stunt_render::{PlannedWorld, WindowBytes, WindowDecode};
 use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
 
@@ -39,6 +39,8 @@ pub(super) struct DetailDev {
     /// `?detail=stream`: the windows install themselves as the film plays.
     streaming: bool,
     stream: DetailStream,
+    /// The built window being read, under the stream's generation and its index.
+    decoding: Option<(u32, usize, WindowDecode)>,
     /// The built window [`DetailStream::ready`] names.
     held: Option<(usize, DetailWorld, PlannedWorld)>,
     /// How many loads the stream has taken up, and how many windows it has installed.
@@ -92,7 +94,7 @@ impl Player {
 
     /// Makes later modern-look loads of a script on the open models play at classic detail at
     /// once, and draws each detail window's world from a cut, seek, step or wrap once
-    /// [`Self::detail_built`] has given it.
+    /// [`Self::detail_built`] has given it and [`Self::detail_decode`] read it.
     pub fn enable_detail_stream(&mut self) {
         self.detail = Some(DetailDev {
             streaming: true,
@@ -108,8 +110,8 @@ impl Player {
         Some(vec![dev.stream.generation(), u32::try_from(index).ok()?])
     }
 
-    /// Takes the window a [`DetailBuilder`] built for [`Self::detail_request`], to install at
-    /// the next boundary; one no longer wanted is dropped unread.
+    /// Takes the window a [`DetailBuilder`] built for [`Self::detail_request`], for
+    /// [`Self::detail_decode`] to read; one no longer wanted is dropped unread.
     pub fn detail_built(
         &mut self,
         generation: u32,
@@ -118,28 +120,50 @@ impl Player {
         vertices: Vec<u32>,
         indices: Vec<u32>,
         edges: Vec<u32>,
-    ) -> Result<(), JsValue> {
+    ) {
         let Some(dev) = self.detail.as_mut() else {
-            return Ok(());
+            return;
         };
         if !dev.stream.wants(generation, index) {
             dev.stream.built(generation, index);
-            return Ok(());
+            return;
         }
-        // An error leaves the build running, for [`Self::detail_failed`] to end.
-        let (world, planned) = PlannedWorld::from_window(WindowBytes {
+        let bytes = WindowBytes {
             meta,
             vertices,
             indices,
             edges,
-        })
-        .map_err(js_error)?;
+        };
+        dev.decoding = Some((generation, index, WindowDecode::new(bytes)));
+    }
+
+    /// Reads the next part of the window [`Self::detail_built`] took, to install at the next
+    /// boundary once all of it is read; `true` while parts are left, each for its own task.
+    pub fn detail_decode(&mut self, generation: u32, index: usize) -> Result<bool, JsValue> {
+        let Some(dev) = self.detail.as_mut() else {
+            return Ok(false);
+        };
+        let Some(mut decoding) = dev
+            .decoding
+            .take_if(|held| (held.0, held.1) == (generation, index))
+        else {
+            return Ok(false);
+        };
+        if !dev.stream.wants(generation, index) {
+            dev.stream.built(generation, index);
+            return Ok(false);
+        }
+        // An error leaves the build running, for [`Self::detail_failed`] to end.
+        let Some((world, planned)) = decoding.2.step().map_err(js_error)? else {
+            dev.decoding = Some(decoding);
+            return Ok(true);
+        };
         let Some(source) = dev.source.as_ref() else {
             return Err(js_error("the loaded film has no detail windows"));
         };
         dev.held = Some((index, source.complete(world), planned));
         dev.stream.built(generation, index);
-        Ok(())
+        Ok(false)
     }
 
     /// The build [`Self::detail_request`] asked for failed; whether it was still wanted by
@@ -334,6 +358,7 @@ impl Player {
         self.restore_base();
         if let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) {
             dev.stream = DetailStream::default();
+            dev.decoding = None;
             dev.held = None;
         }
     }

@@ -23,7 +23,7 @@ What a caller must know before writing a recipe; the [module table](#current-pub
 3. **Spend the budget explicitly.**
    `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, near)` takes a `shapes.csv` row's `tris` and `near` columns.
 4. **Colour is true sRGB at the boundary.**
-   Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading, `Look::Windows` marks upright faces for the modern look's windows, `Look::Emissive` also a [light of the face's own](../../docs/modern-look.md#time-of-day), by night or always, and `Model::lamp` places an `OP_DOT` lamp.
+   Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading, `Look::Windows` marks upright faces for the modern look's windows, `Look::Emissive` also a [light of the face's own](../../docs/modern-look-sky.md#time-of-day), by night or always, and `Model::lamp` places an `OP_DOT` lamp.
 5. **`Recipe` is the registered whole-prop builder.**
    A `[[recipe]]` row names one in `RECIPES`, while `parts/` helpers return a `Model`, a typed value or a list of them and are not registered; internally a `Model` holds `ShadedSolid`s and an `OpenModelMesh` holds `MeshJoint`s (#2657).
 6. **Composition flattens a child model.**
