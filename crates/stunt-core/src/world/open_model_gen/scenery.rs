@@ -4,8 +4,8 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN,
-    WALL_WHITE, YOLK,
+    CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY,
+    WALL_TAN, WALL_WHITE, YOLK,
 };
 
 /// Deep water and a dark roof: the sky ramp's deep end.
@@ -433,12 +433,53 @@ fn complex_1(mesh: &mut OpenModelMesh) {
     ramp(mesh, [0.0, 0.82], [0.5, 0.95], (0.6, 0.05), HANGAR_OLIVE);
 }
 
-/// Low complex 2: an L of low pale blocks round an olive corner block.
+/// Low complex 2: gabled houses of mixed sizes, staggered above a flat road.
 fn complex_2(mesh: &mut OpenModelMesh) {
-    block(mesh, [0.0, 0.0], [1.0, 0.1], 0.3, WALL_GREY);
-    block(mesh, [0.0, 0.5], [0.25, 1.0], 0.4, WALL_WHITE);
-    block(mesh, [0.5, 0.5], [0.75, 0.75], 0.6, ROOF_DARK);
-    block(mesh, [0.75, 0.5], [1.0, 1.0], 1.0, HANGAR_OLIVE);
+    block(mesh, [0.0, 0.0], [1.0, 0.08], SLAB, WALL_GREY);
+    for (from, to, heights, walls, roof) in [
+        ([0.0, 0.62], [0.2, 1.0], (0.35, 0.6), WALL_WHITE, ROOF_DARK),
+        ([0.08, 0.2], [0.3, 0.42], (0.25, 0.42), WALL_TAN, ROOF_DARK),
+        ([0.32, 0.36], [0.52, 0.72], (0.42, 0.72), WALL_TAN, ROOF_RED),
+        (
+            [0.57, 0.64],
+            [0.76, 0.96],
+            (0.42, 0.68),
+            WALL_WHITE,
+            ROOF_DARK,
+        ),
+        ([0.8, 0.3], [1.0, 0.82], (0.62, 1.0), HANGAR_OLIVE, ROOF_RED),
+    ] {
+        house(mesh, from, to, heights, walls, roof);
+    }
+}
+
+/// Appends a house over `x0..x1` by `z0..z1`: walls under a gable roof from `eave` to `ridge`,
+/// its ridge along `z`.
+fn house(
+    mesh: &mut OpenModelMesh,
+    [x0, z0]: [f32; 2],
+    [x1, z1]: [f32; 2],
+    (eave, ridge): (f32, f32),
+    walls: Paint,
+    roof: Paint,
+) {
+    let under = eave - 0.04;
+    block(mesh, [x0, z0], [x1, z1], under, walls);
+    let mid = f32::midpoint(x0, x1);
+    for (xs, tops) in [([x0, mid], [eave, ridge]), ([mid, x1], [ridge, eave])] {
+        hexahedron(
+            mesh,
+            |i, j, k| {
+                let [x, top] = if i {
+                    [xs[1], tops[1]]
+                } else {
+                    [xs[0], tops[0]]
+                };
+                turn([x, if j { top } else { under }, if k { z1 } else { z0 }])
+            },
+            roof,
+        );
+    }
 }
 
 /// Low complex 3: a dark tower block, a diagonal olive slope and a pale annex.
