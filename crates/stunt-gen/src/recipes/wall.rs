@@ -27,7 +27,7 @@ pub enum Kind {
     Flat,
     /// A small stage with a floor, painted back wall, wing flats and footlights.
     MuralStage,
-    /// A roofless gabled house shell with window holes and a floor.
+    /// A roofless gabled house shell with open windows and doorways and a floor.
     RuinShell,
     /// A ruined wall with a round-headed doorway and a stepped return.
     RuinArch,
@@ -111,7 +111,7 @@ const RUIN_BROWN: Colour = Colour::hex(0x6a_5a_5a);
 const RUIN_DARK: Colour = Colour::hex(0x3c_34_34);
 /// The ruin shell's floor.
 const RUIN_FLOOR: Colour = swatch::ROOF_WOOD;
-/// Dark window and door holes in ruin walls.
+/// The darkest tone of the portal house's mouth lining (`LINING`); its only remaining use.
 const HOLE: Colour = swatch::BLACK;
 /// The lawn under a ruin shell.
 const LAWN: Colour = swatch::GRASS;
@@ -427,7 +427,7 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds a roofless gabled house shell with a floor, window and door holes, and an optional lawn.
+/// Builds a roofless gabled house shell with a floor, open windows and doorways, and an optional lawn.
 fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &mut Model) {
     let wall = match style {
         Style::Brown => RUIN_BROWN,
@@ -450,19 +450,19 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         RUIN_FLOOR,
     );
     let sides = [[0.20, 0.24], [0.76, 0.80]];
-    let tops = [0.62, 0.50, 0.58];
-    let z0 = 0.12;
-    let z1 = 0.88;
-    let segment = (z1 - z0) / 3.0;
     for &[x0, x1] in &sides {
-        for (k, &top) in tops.iter().enumerate() {
-            let a = z0 + k as f32 * segment;
-            let b = if k == 2 { z1 } else { a + segment };
-            add_box(m, budget, bounds, [x0, base, a], [x1, top, b], wall);
-        }
+        // Pier, sill, pier and lintel round one broad open window in the middle.
+        add_box(m, budget, bounds, [x0, base, 0.12], [x1, 0.62, 0.37], wall);
+        add_box(m, budget, bounds, [x0, base, 0.37], [x1, 0.20, 0.63], wall);
+        add_box(m, budget, bounds, [x0, base, 0.63], [x1, 0.58, 0.88], wall);
+        add_box(m, budget, bounds, [x0, 0.54, 0.37], [x1, 0.60, 0.63], wall);
     }
     let front = [
         [0.20, base],
+        [0.35, base],
+        [0.35, 0.50],
+        [0.65, 0.50],
+        [0.65, base],
         [0.80, base],
         [0.80, 0.62],
         [0.50, 0.95],
@@ -471,6 +471,10 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
     add_gable(m, budget, bounds, &front, 0.84, 0.88, wall);
     let back = [
         [0.20, base],
+        [0.35, base],
+        [0.35, 0.50],
+        [0.65, 0.50],
+        [0.65, base],
         [0.80, base],
         [0.80, 0.62],
         [0.68, 0.74],
@@ -478,28 +482,6 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.20, 0.62],
     ];
     add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
-    let windows = [[0.30, 0.40], [0.60, 0.70]];
-    for (side, face) in [(-1.0f32, 0.20f32), (1.0, 0.80)] {
-        let [x, _, _] = bounds.point_at([face, 0.0, 0.0]);
-        let (x0, x1) = if side < 0.0 {
-            (x - 0.005, x)
-        } else {
-            (x, x + 0.005)
-        };
-        let [_, y0, _] = bounds.point_at([0.0, 0.30, 0.0]);
-        let [_, y1, _] = bounds.point_at([0.0, 0.45, 0.0]);
-        for &[za, zb] in &windows {
-            let [_, _, z0] = bounds.point_at([0.0, 0.0, za]);
-            let [_, _, z1] = bounds.point_at([0.0, 0.0, zb]);
-            add_box_m(m, budget, [x0, y0, z0], [x1, y1, z1], HOLE);
-        }
-    }
-    let [x0, _, _] = bounds.point_at([0.44, 0.0, 0.0]);
-    let [x1, _, _] = bounds.point_at([0.56, 0.0, 0.0]);
-    let [_, y0, _] = bounds.point_at([0.0, base, 0.0]);
-    let [_, y1, _] = bounds.point_at([0.0, 0.40, 0.0]);
-    let [_, _, z] = bounds.point_at([0.0, 0.0, 0.88]);
-    add_box_m(m, budget, [x0, y0, z], [x1, y1, z + 0.005], HOLE);
 }
 
 /// Builds `draw` z-long: straight into `m` when `bounds` is no longer in x than in z, else into
@@ -812,8 +794,8 @@ fn fallen_beams(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let half = 0.025 * bounds.height();
     let beam =
         |a: [f32; 3], b: [f32; 3]| strut(bounds.point_at(a), bounds.point_at(b), half, CHARRED);
-    let mut child = beam([0.40, 0.78, 0.14], [0.77, 0.535, 0.52]);
-    child.push(beam([0.235, 0.54, 0.46], [0.70, 0.055, 0.72]));
+    let mut child = beam([0.40, 0.78, 0.14], [0.77, 0.635, 0.52]);
+    child.push(beam([0.235, 0.64, 0.46], [0.70, 0.055, 0.72]));
     m.try_add(budget, child);
 }
 
@@ -1308,6 +1290,46 @@ mod tests {
                 ray_triangle(origin, [1.0, 0.0, 0.0], corners).is_none(),
                 "triangle {corners:?} blocks the arch doorway"
             );
+        }
+    }
+
+    #[test]
+    fn the_shell_is_open_at_its_windows_and_doors() {
+        // Z-long and x-long (turned) boxes, with and without a lawn; no beams, which may
+        // cross a ray.
+        for size in [[6.0, 4.0, 10.0], [10.0, 4.0, 6.0]] {
+            let z_long = size[2] > size[0];
+            for features in [Vec::new(), vec![Feature::Lawn]] {
+                let mesh = ruin(Kind::RuinShell, features.clone(), size);
+                let bounds = Box3::from_size(size).expect("a valid box");
+                let hits = |origin: [f32; 3], dir: [f32; 3]| {
+                    mesh.triangles
+                        .iter()
+                        .any(|(t, _)| ray_triangle(origin, dir, *t).is_some())
+                };
+                let centre = bounds.point_at([0.5, 1.0 / 3.0, 0.5]);
+                for dir in [
+                    [1.0, 0.0, 0.0],
+                    [-1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0],
+                    [0.0, 0.0, -1.0],
+                ] {
+                    assert!(
+                        !hits(centre, dir),
+                        "{size:?} {features:?}: ray {dir:?} from {centre:?} hits the shell"
+                    );
+                }
+                // A quarter along the long side a pier still stands, so an empty mesh fails.
+                let (pier, dir) = if z_long {
+                    (bounds.point_at([0.5, 1.0 / 3.0, 0.25]), [1.0, 0.0, 0.0])
+                } else {
+                    (bounds.point_at([0.25, 1.0 / 3.0, 0.5]), [0.0, 0.0, 1.0])
+                };
+                assert!(
+                    hits(pier, dir),
+                    "{size:?} {features:?}: ray {dir:?} from {pier:?} misses the pier"
+                );
+            }
         }
     }
 
