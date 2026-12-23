@@ -15,6 +15,7 @@ mod ground;
 mod landmark;
 mod lots;
 mod masses;
+mod shops;
 mod trim;
 mod variants;
 
@@ -22,6 +23,7 @@ pub use crate::space::Axis;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
+pub use shops::Piece as ShopPiece;
 pub use trim::Trim;
 
 use crate::colour::Colour;
@@ -120,6 +122,10 @@ pub enum Kind {
     FastFood,
     /// A big-box store or supermarket: a wide single-storey hall on an asphalt lot.
     BigBox,
+    /// A boarded saloon with a porch under a curved false front (#2941).
+    Saloon,
+    /// A brown gabled hall with a longhorn head on its gable (#2941).
+    Roadhouse,
     /// A kiosk with a canopy: a small booth under a flat roof on posts.
     Kiosk,
     /// A soundstage: a tall plain box shed with a big door on one end.
@@ -435,7 +441,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Cafe => facade::cafe(f, site, &mut r),
         Kind::Castle => facade::castle(f, site, &mut r),
         Kind::FastFood => block::fast_food(f, site, &mut r),
-        Kind::BigBox => block::big_box(f, site, &mut r),
+        Kind::BigBox => shops::big_box(f),
+        Kind::Saloon => shops::saloon(f),
+        Kind::Roadhouse => shops::roadhouse(f),
         Kind::Kiosk => block::kiosk(f, site, &mut r),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
@@ -1620,7 +1628,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 49] = [
+    const KINDS: &[Kind] = &[
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1651,6 +1659,8 @@ mod tests {
         Kind::Castle,
         Kind::FastFood,
         Kind::BigBox,
+        Kind::Saloon,
+        Kind::Roadhouse,
         Kind::Kiosk,
         Kind::Soundstage,
         Kind::PoliceStation,
@@ -1673,7 +1683,7 @@ mod tests {
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 8] = [
+    const FIXED_KINDS: &[Kind] = &[
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1682,6 +1692,9 @@ mod tests {
         Kind::IndustrialBlock,
         Kind::RampHall,
         Kind::TowerYard,
+        Kind::BigBox,
+        Kind::Saloon,
+        Kind::Roadhouse,
     ];
 
     const STYLES: [Option<Style>; 8] = [
@@ -2249,7 +2262,7 @@ mod tests {
     /// The changed far rows' `params` (#2930) that no list above holds.
     const FAR_ROWS: [&str; 12] = [
         r#"{ kind = "big_box", style = "modern" }"#,
-        r#"{ kind = "big_box", style = "modern", features = ["roof_sign"] }"#,
+        r#"{ kind = "big_box", front = "n" }"#,
         r#"{ kind = "castle" }"#,
         r#"{ kind = "cottages", style = "rustic" }"#,
         r#"{ kind = "fast_food", style = "modern", features = ["roof_sign"] }"#,
@@ -2278,7 +2291,7 @@ mod tests {
 
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
                 for (k, features) in feature_sets().into_iter().enumerate() {
                     for seed in 0..4 {
@@ -2314,7 +2327,7 @@ mod tests {
 
     #[test]
     fn every_style_and_feature_set_designs_within_the_mass_cap() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for style in STYLES {
                 for features in feature_sets() {
                     for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
@@ -2344,7 +2357,7 @@ mod tests {
 
     #[test]
     fn fixed_variants_keep_their_authored_layout_for_every_seed() {
-        for kind in FIXED_KINDS {
+        for &kind in FIXED_KINDS {
             let site = |seed| Site {
                 size: [16.0, 9.0, 12.0],
                 seed,

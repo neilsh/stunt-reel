@@ -1017,16 +1017,16 @@ seed = 1763
 params = { kind = "fast_food", style = "modern", features = ["roof_sign"] }
 
 [[recipe]]
-id = 0x06E5                    # big box (kind-based, #2565)
+id = 0x06E5                    # big box, red entrance portal (#2941)
 recipe = "building"
 seed = 1765
-params = { kind = "big_box", style = "modern", features = ["roof_sign"] }
+params = { kind = "big_box", front = "n" }
 
 [[recipe]]
 id = 0x06E6                    # far version of 0x06E5
 recipe = "building"
 seed = 1765
-params = { kind = "big_box", style = "modern", features = ["roof_sign"] }
+params = { kind = "big_box", front = "n" }
 
 [[recipe]]
 id = 0x06EA                    # compound (kind-based, #2565)
@@ -1189,10 +1189,10 @@ seed = 16396
 params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade_sign", "marquee", "mast"] }
 
 [[recipe]]
-id = 0x4010                    # town hall (kind-based sample, #2559)
+id = 0x4010                    # roadhouse with a longhorn head on its gable (#2941)
 recipe = "building"
 seed = 16400
-params = { kind = "town_hall", front = "n", style = "classical", features = ["statue"] }
+params = { kind = "roadhouse", front = "n" }
 
 [[recipe]]
 id = 0x4014                    # olive garage with doorways beside a maroon slab, red V sign
@@ -1398,10 +1398,10 @@ seed = 12
 params = { kind = "pavilion", front = "s" }
 
 [[recipe]]
-id = 0x4072                    # Old West bar (shopfront) (kind-based, #2565)
+id = 0x4072                    # Old West saloon with a curved false front (#2941)
 recipe = "building"
 seed = 16498
-params = { kind = "shopfront", style = "western", features = ["marquee"] }
+params = { kind = "saloon", front = "n" }
 
 [[recipe]]
 id = 0x4073                    # hut (kind-based, #2565)

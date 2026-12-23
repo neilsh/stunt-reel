@@ -668,40 +668,6 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
     p
 }
 
-/// A big-box store: a wide single-storey hall on an asphalt lot, its sign across the front.
-pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 6] = [
-        (WHITE, ROAD),
-        (SAND, ASPHALT),
-        (ROCK, ROAD),
-        (BLUE, ASPHALT),
-        (WOOD, ROAD),
-        (GOLD, ASPHALT),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let hall_h = grid(&mut r.plan, 0.75, 0.9);
-    let mut hall = mass(f, [0.0, 0.0, 0.7, 1.0], hall_h);
-    hall.roof = Roof::Flat;
-    hall.wall = Some(wall);
-    hall.storeys = Some(1);
-    hall.door = Some(wall.darker(0.45));
-    hall.door_at = Some([0.15, 0.35, 0.62]);
-    hall.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    hall.symbol = Some(Symbol::Cart);
-    hall.sign_at = Some([0.05, 0.72, 0.95, 0.92]);
-    let mut lot = mass(f, [0.7, 0.0, 1.0, 1.0], 0.05);
-    lot.wall = Some(ASPHALT);
-    lot.roof_colour = Some(ASPHALT);
-    lot.storeys = Some(0);
-    lot.open_ground = true;
-    let masses = vec![hall, lot];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
 /// A kiosk: a small booth on a paved lot with a flat canopy over its front.
 pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [
@@ -940,9 +906,8 @@ mod tests {
     };
 
     /// The kinds whose placeholders these designs replaced.
-    const NEW_KINDS: [Kind; 6] = [
+    const NEW_KINDS: [Kind; 5] = [
         Kind::FastFood,
-        Kind::BigBox,
         Kind::Kiosk,
         Kind::NotchedOffice,
         Kind::CourtOffice,
