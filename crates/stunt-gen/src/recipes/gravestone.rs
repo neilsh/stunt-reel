@@ -16,7 +16,7 @@ pub struct Gravestone;
 pub enum Kind {
     /// A flared-arm cross on a tapered pillar and one sloped foot.
     Cross,
-    /// A dark slab widening to a point, with a pale diamond inlay.
+    /// A slab widening to a point, with a diamond inlay.
     Shield,
     /// A low wedge whose face leans back, with a plaque on it.
     Slant,
@@ -36,7 +36,7 @@ pub enum Feature {
 pub enum Stone {
     /// Dark grey, or black on a shield.
     Dark,
-    /// Warm rock on a cross, pale grey on a shield.
+    /// Pale rock on a cross, pale grey on a shield.
     Light,
 }
 
@@ -393,6 +393,64 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// The corners of the mesh of `text`, in a 1 by 2 by 1 box, that carry `colour`.
+    fn corners(text: &str, colour: Colour) -> Vec<[f32; 3]> {
+        let mut model = Model::new();
+        let site = Site {
+            size: [1.0, 2.0, 1.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let params: Params = toml::from_str(text).expect("params");
+        Gravestone::build(&params, &site, &mut model);
+        let mesh = model.finish_with(site.size, Gravestone::FIT);
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
+            .filter(|(c, _)| **c == colour.0)
+            .map(|(_, p)| *p)
+            .collect()
+    }
+
+    #[test]
+    fn the_plaque_and_the_diamond_face_plus_z() {
+        for (row, inlay) in [
+            (r#"kind = "slant""#, swatch::GOLD.darker(0.15)),
+            (r#"kind = "shield""#, swatch::GREY.darker(0.15)),
+        ] {
+            let points = corners(row, inlay);
+            assert!(!points.is_empty(), "{row}");
+            assert!(points.iter().all(|p| p[2] > 0.0), "{row}: {points:?}");
+        }
+    }
+
+    #[test]
+    fn a_cross_spreads_its_arms_across_x() {
+        let points = corners(r#"kind = "cross""#, swatch::ROCK.lighter(0.25));
+        let widest = |axis: usize| points.iter().map(|p| p[axis].abs()).fold(0.0_f32, f32::max);
+        assert!(widest(0) > 2.0 * widest(2), "{points:?}");
+    }
+
+    #[test]
+    fn a_ring_reaches_round_the_arms() {
+        let rock = swatch::ROCK.darker(0.15);
+        let high = |row: &str| corners(row, rock).iter().any(|p| p[1] > 1.2);
+        assert!(high("kind = \"cross\"\nfeatures = [\"ring\"]"));
+        assert!(!high(r#"kind = "cross""#));
+    }
+
+    #[test]
+    fn the_stone_picks_the_colours() {
+        let dark_cross = "kind = \"cross\"\nstone = \"dark\"";
+        let light_shield = "kind = \"shield\"\nstone = \"light\"";
+        assert!(corners(dark_cross, swatch::ROCK.lighter(0.25)).is_empty());
+        assert!(!corners(dark_cross, swatch::GREY.darker(0.55)).is_empty());
+        assert!(corners(light_shield, swatch::BLACK).is_empty());
+        assert!(!corners(light_shield, swatch::GREY.lighter(0.20)).is_empty());
+        assert!(!corners(r#"kind = "shield""#, swatch::BLACK).is_empty());
     }
 
     #[test]

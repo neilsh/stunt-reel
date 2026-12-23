@@ -162,4 +162,36 @@ mod tests {
             },
         );
     }
+
+    #[test]
+    fn the_arm_runs_to_plus_x_in_red_and_white_from_a_cabinet_at_minus_x() {
+        let mut model = Model::new();
+        let site = Site {
+            size: [2.14, 0.48, 0.30],
+            seed: 0,
+            budget: 2000,
+        };
+        let params = Params {
+            kind: Kind::CrossingArm,
+        };
+        Barrier::build(&params, &site, &mut model);
+        let mesh = model.finish_with(site.size, Barrier::FIT);
+        let corners = |colour: Colour| -> Vec<[f32; 3]> {
+            mesh.corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
+                .filter(|(c, _)| **c == colour.0)
+                .map(|(_, p)| *p)
+                .collect()
+        };
+        for band in [swatch::RED, swatch::WHITE] {
+            assert!(corners(band).iter().any(|p| p[0] > 0.4), "{band:?}");
+        }
+        let cabinet = corners(swatch::ROCK.darker(0.15));
+        assert!(!cabinet.is_empty());
+        assert!(cabinet.iter().all(|p| p[0] < -0.4), "{cabinet:?}");
+        let lamp = corners(swatch::SIGNAL_ORANGE);
+        assert!(lamp.iter().any(|p| p[1] > 0.47), "{lamp:?}");
+    }
 }

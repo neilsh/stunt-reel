@@ -2,9 +2,10 @@
 //! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag), a
-//! beam, rods and [`strut`]s; `features` add the
-//! utility pole's transformer, the traffic light's flared foot and the spire's guy lines.
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
+//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat), a beam,
+//! rods and [`strut`]s; `features` add the utility pole's transformer, the traffic light's flared
+//! foot and the spire's guy lines.
 
 use serde::Deserialize;
 
@@ -610,7 +611,7 @@ fn edges(ring: &[[f32; 3]]) -> impl Iterator<Item = ([f32; 3], [f32; 3])> {
         .zip(ring.iter().copied().cycle().skip(1))
 }
 
-/// Adds the open wall between two rings, smooth when `look` is Gouraud.
+/// Adds the open, smooth-shaded wall between two rings.
 fn stack_wall(
     b: Box3,
     budget: &mut Budget,
@@ -1118,6 +1119,19 @@ mod tests {
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_smokestack_row_fills_its_box() {
+        check_recipe::<Pole>(
+            &[case("smokestack", r#"{ kind = "smokestack" }"#)],
+            &[(84, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
                 allow_empty: false,
             },
         );
