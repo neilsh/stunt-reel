@@ -209,7 +209,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       </div>
       <div id="legend"><i class="cut"></i>camera cut<i class="explosion"></i>explosion<i class="title"></i>title
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
-      <div id="status">Loading…</div>
+      <div id="status" role="status">Loading…</div>
     </header>
     <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
