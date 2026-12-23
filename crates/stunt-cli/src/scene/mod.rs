@@ -35,7 +35,7 @@ use stunt_core::flm::{FilmTimeline, TIMELINE_HZ};
 use stunt_core::font::PFont;
 use stunt_core::gtl::TimbreBank;
 use stunt_core::island::PlayerIsland;
-use stunt_core::scene::{FilmScene, SceneReport, WorldStats};
+use stunt_core::scene::{FilmScene, SceneReport, WorldFrom, WorldStats};
 use stunt_core::sod::SodStop;
 use stunt_core::vfs::res_regions;
 use stunt_core::world::UnbakedProps;
@@ -576,7 +576,7 @@ fn build_film_scene(
             scenery_detail: src.scenery_detail,
             paint_actors: src.paint_actors,
             source_detail,
-            reuse_world: None,
+            world: WorldFrom::Build,
         },
         &mut PrintLog,
     )

@@ -118,6 +118,11 @@ On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly a
 `[Bounded Observation]`, one film, one run, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._
 
+The window worker loads the film with no world of its own (`WorldFrom::Nothing`, #3191), which took its first load from 2.5 to 0.46 s on `ACCIDENT` and from 2.7 to 0.67 s on `BACKSTAB`, one load each, with windows 1, 6 and 9 of both films byte-identical to `main`'s.
+Wasm memory never shrinks, so the page ends a worker whose reply says its heap is over 768 MiB, as `ACCIDENT`'s window 6 does (1265 MiB, against 1564 on `main`).
+`[Bounded Observation]`, one 4-core cloud container, headless Chromium on SwiftShader; no hardware GPU.
+_Source: [2026-12-23: The window worker loaded without a world, and bounded (#3191)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-window-worker-loaded-without-a-world-and-bounded-3191)._
+
 On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, three contexts run cold then warm) the stream has a moving Modern picture 4.2 to 7.2 s after the Look change, against 12.2 to 16.3 s for the default and 1.7 to 1.9 s for the classic load.
 The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world spent at most 88 ms in JavaScript.
 The one task over 100 ms, the page taking a built window from the worker (151-271 ms on `ACCIDENT`), is gone now that the copy and the two decodes are separate tasks.
@@ -132,6 +137,12 @@ A switch made as soon as the film loaded was not consistently faster or slower t
 The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded.
 `[Bounded Observation]`, the kit film, two runs each, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Modern's pipelines compiled while Classic plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-moderns-pipelines-compiled-while-classic-plays-3158)._
+
+A streamed window's plan is capped at 125 MiB: a larger one is built again at scenery detail 16, 8, 4 or 2 (#3192).
+Over 20 seeks (twice each of ten windows a film, seven of them over the cap) the page's wasm heap reached 1.95 times the classic load's on `ACCIDENT` and 1.69 times on `BACKSTAB`.
+The window sought was in within 25 s on only 6 of 20 seeks on `ACCIDENT`, never window 6, and 10 of 20 on `BACKSTAB`, so the figures cover what installed, and `ACCIDENT`'s heap was still growing over its last 10 seeks (801 to 915 MiB).
+`[Bounded Observation]`, one run a film, headless Chromium on SwiftShader; no hardware GPU.
+_Source: [2026-12-23: A detail window capped at 125 MiB (#3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-detail-window-capped-at-125-mib-3192)._
 
 ## 6. Built at load time, against decoded
 

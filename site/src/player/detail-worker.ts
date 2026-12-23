@@ -1,7 +1,7 @@
 // The `?detail=dev` and `?detail=stream` window builder (#2494, #3158): a worker that loads
-// the playing film once
-// with the page's own wasm module, holding its own copy of the inputs, and builds and plans the
-// windows it is asked for. Each window's arrays are transferred back for the page to install.
+// the playing film once, with the page's own wasm module and its own copy of the inputs, and
+// builds and plans the windows it is asked for. Each window's arrays are transferred back for
+// the page to install.
 import init, { DetailBuilder } from "../wasm/player/stunt_player_wasm.js";
 
 /** What the builder loads from. */
@@ -16,12 +16,18 @@ export interface DetailSourceFiles {
 export interface DetailRequest {
   files?: DetailSourceFiles;
   index: number;
+  /** The scenery detail to build at first. */
+  detail: number;
+  /** A plan over this is built again at a lower detail; 0 is no cap. */
+  maxBytes: number;
 }
 
 export type DetailReply =
   | {
       ok: true;
       index: number;
+      /** The scenery detail the window was built at. */
+      detail: number;
       /** Instantiating the module and loading the film; 0 after the first request. */
       loadMs: number;
       buildMs: number;
@@ -49,21 +55,23 @@ async function load({ module, kit, flm, models }: DetailSourceFiles) {
 }
 
 self.onmessage = async (event: MessageEvent<DetailRequest>) => {
-  const { files, index } = event.data;
+  const { files, index, detail, maxBytes } = event.data;
   try {
     if (files) loaded = load(files);
     if (!loaded) throw new Error("the builder has no film");
     const { builder, memory, loadMs } = await loaded;
-    const built = builder.build(index);
+    const built = builder.build(index, detail, maxBytes);
     const meta = built.takeMeta();
     const vertices = built.takeVertices();
     const indices = built.takeIndices();
     const edges = built.takeEdges();
     const { buildMs, planMs, encodeMs, sourceBytes } = built;
+    const fitted = built.detail;
     built.free();
     const reply: DetailReply = {
       ok: true,
       index,
+      detail: fitted,
       loadMs: files ? loadMs : 0,
       buildMs,
       planMs,

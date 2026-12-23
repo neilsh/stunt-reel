@@ -229,18 +229,26 @@ fn a_slab_shadows_the_ground_where_the_sun_puts_it() {
 #[test]
 fn a_slab_shadows_a_preshaded_ground_too() {
     common::gpu_test(|| {
-        let scene = scene_on(true, false, SUN_45, true);
-        let (Some(on), Some(off)) = (
-            shoot(&scene, Look::Modern, true),
-            shoot(&scene, Look::Modern, false),
-        ) else {
-            return;
-        };
-        let [x, _, z] = shadow_centre(SUN_45);
-        let shadowed = pixel(&scene, &on, [x, 0.0, z]);
-        assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
-        let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
-        assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+        let mut relit = square("GROUND", 20.0, GROUND_INDEX, true);
+        for v in &mut relit.vertices {
+            v.set_ramp([GROUND_INDEX, GROUND_INDEX + 15]);
+        }
+        for scene in [
+            scene_on(true, false, SUN_45, true),
+            scene_over(true, false, SUN_45, relit),
+        ] {
+            let (Some(on), Some(off)) = (
+                shoot(&scene, Look::Modern, true),
+                shoot(&scene, Look::Modern, false),
+            ) else {
+                return;
+            };
+            let [x, _, z] = shadow_centre(SUN_45);
+            let shadowed = pixel(&scene, &on, [x, 0.0, z]);
+            assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
+            let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
+            assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+        }
     });
 }
 

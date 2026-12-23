@@ -278,6 +278,12 @@ fn shade_colour(base: i32, level: i32) -> i32 {
     base + level.max(0)
 }
 
+/// The ramp `[base, base + top]`, `top` the highest level its shade word reaches, ending at the
+/// palette's last entry.
+fn ramp_ends(base: i32, top: i32) -> [u8; 2] {
+    [base, shade_colour(base, top)].map(|c| u8::try_from(c).unwrap_or(u8::MAX))
+}
+
 /// Computes the metric scale multiplier (meters per integer unit).
 #[must_use]
 pub fn compute_scale_factor(scale_index: usize) -> f32 {
@@ -313,6 +319,9 @@ pub(crate) struct RawPolygon {
     /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
     /// for none.
     pub floor_bias: Vec<f32>,
+    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
+    /// light being the place on it; `None` for any other. Only the modern look reads it.
+    pub ramp: Option<[u8; 2]>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -361,6 +370,7 @@ pub(crate) fn sphere_polygon(
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index,
@@ -478,6 +488,7 @@ fn disc_polygons(
         .map(|(vertices, normal)| RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
+            ramp: None,
             floor_bias: Vec::new(),
             vertices,
             palette_index,
@@ -508,6 +519,7 @@ fn line_polygons(
     Some(RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index,
@@ -527,6 +539,7 @@ fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) 
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![c, c],
         palette_index,
@@ -801,8 +814,9 @@ struct Vm<'a> {
     cur_floor: f32,
     cur_vert: [f32; 3],
     cur_color: u8,
-    // Whether `cur_color` came from a `SHADE*` opcode, and so already carries the light.
-    cur_color_preshaded: bool,
+    // The ramp of a `cur_color` that came from a `SHADE*` opcode, and so already carries the
+    // light; `None` for any other colour.
+    cur_ramp: Option<[u8; 2]>,
     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
     shade_words: WrapTable<i32, 2048>,
     /// The raw stream normal `SHADES` dotted for each shade word, in the shape's raw frame;
@@ -918,7 +932,7 @@ impl<'a> Vm<'a> {
             cur_floor: 0.0,
             cur_vert: [0.0f32; 3],
             cur_color: 0u8,
-            cur_color_preshaded: false,
+            cur_ramp: None,
             shade_words: WrapTable([0i32; 2048]),
             shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
@@ -1041,13 +1055,16 @@ impl<'a> Vm<'a> {
         // `SHADE*` colour. A pen line or dot in the `OP_LINECOL` colour is not.
         let preshaded = match opcode {
             OP_GVPOLY | OP_GVPOLY16 => true,
-            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_color_preshaded,
-            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_color_preshaded,
+            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_ramp.is_some(),
+            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_ramp.is_some(),
             _ => false,
         };
         if preshaded {
             for polygon in self.polygons.iter_mut().skip(first_new) {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
+                if opcode == OP_POLYZ {
+                    polygon.ramp = self.cur_ramp;
+                }
             }
         }
         // One instruction adds at most 2 polygons (`OP_PERFDISK`, 128 vertices) or the
@@ -1083,7 +1100,7 @@ impl<'a> Vm<'a> {
             OP_VECTORS => self.load_vectors()?,
             OP_COLOR => {
                 self.cur_color = (self.r.read_u16_le()? & 0xFF) as u8;
-                self.cur_color_preshaded = false;
+                self.cur_ramp = None;
             }
             OP_LINECOL => {
                 // [Hypothesis] one word: line colour index, as OP_COLOR is for fills.
@@ -1482,6 +1499,7 @@ impl<'a> Vm<'a> {
             self.polygons.push(RawPolygon {
                 vertex_shade: Vec::new(),
                 vertex_normal: Vec::new(),
+                ramp: None,
                 floor_bias,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
@@ -1569,6 +1587,10 @@ impl<'a> Vm<'a> {
             self.polygons.push(RawPolygon {
                 vertex_shade,
                 vertex_normal,
+                ramp: Some(ramp_ends(
+                    base,
+                    gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
+                )),
                 floor_bias,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
@@ -2094,7 +2116,12 @@ impl<'a> Vm<'a> {
         let level = shade_level(s, base);
         // `base` is a byte and `level.max(0)` is not negative, so only the top clamps.
         self.cur_color = u8::try_from(shade_colour(base, level)).unwrap_or(u8::MAX);
-        self.cur_color_preshaded = true;
+        let steps = if matches!(opcode, OP_SHADE16 | OP_SHADE216) {
+            0x1FFF
+        } else {
+            0x3FFF
+        };
+        self.cur_ramp = Some(ramp_ends(base, shade_level(steps, base)));
         Ok(())
     }
 

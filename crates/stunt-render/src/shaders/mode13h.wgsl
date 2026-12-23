@@ -220,8 +220,8 @@ struct VertexInput {
     // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
     // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
     @location(7) terrain_edge: u32,
-    // `SodVertex::true_colour`: an open model's sRGB corner colour that the modern look draws in
-    // place of the palette index; alpha 0 for none.
+    // `SodVertex::true_colour`: a palette ramp (`is_ramp`), or an open model's sRGB corner colour
+    // that the modern look draws in place of the palette index; alpha 0 for none.
     @location(8) true_colour: vec4<f32>,
     // `SodVertex::smooth_normal`: `xyz` the corner normal the modern look lights `true_colour` by,
     // zero to light by the facet; `w` the face's material slot over 127 (`with_material`).
@@ -1738,7 +1738,8 @@ struct ModernVertexOutput {
     // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
     // disc and a line with no facet.
     @location(11) @interpolate(flat) facet: vec3<f32>,
-    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none.
+    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none, 1/255 for a
+    // palette ramp.
     @location(12) @interpolate(perspective) true_colour: vec4<f32>,
     // `VertexInput::smooth_normal` turned eye-relative, interpolated; zero for none.
     @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
@@ -1762,6 +1763,12 @@ struct ModernEdgeVertexOutput {
     @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
+
+// Whether `c`, a `VertexInput::true_colour` or its interpolation, is a palette ramp
+// `[hi, lo, 0, 1]` (`SodVertex::set_ramp`); false for a blend with an untagged corner.
+fn is_ramp(c: vec4<f32>) -> bool {
+    return abs(c.a * 255.0 - 1.0) < 0.001;
+}
 
 // The eye-relative unit normal of the surface `in` lights, zero when it takes no Lambert light:
 // a pre-shaded vertex, a shadow, a disc's rim, and a line with no facet (a ZLINETO).
@@ -3061,7 +3068,7 @@ const SPRITE_LIGHTS: u32 = 8u;
 // The light the frame's explosions (#1715) cast on the eye-relative point `at` of a facet whose
 // unit normal toward the eye is `n`, to be multiplied by the facet's unlit colour: each light's
 // colour by the lambert toward it and a falloff `(1 - (d / reach)^2)^2` that is 1 at the light
-// and 0 from its reach on. Zero for a zero `n` (a shadow, a line with no facet). No shadow.
+// and 0 from its reach on. Zero for a zero `n` (a shadow, a line with neither facet nor ramp). No shadow.
 fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     if (dot(n, n) == 0.0) {
@@ -3084,6 +3091,20 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
+// The share of a pre-shaded polygon's ramp its paint keeps turned from the sun.
+const RAMP_FILL: f32 = 0.5;
+
+// The paint of the palette ramp `c` (`is_ramp`) on a surface of unit normal `n`: the place
+// `RAMP_FILL` to 1 along it by the sun's lambert, between two entries and never past its end.
+fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
+    let hi = c.r * 255.0;
+    let lo = c.g * 255.0;
+    let at = mix(lo, hi, RAMP_FILL + (1.0 - RAMP_FILL) * max(dot(n, modern.sun.xyz), 0.0));
+    let i0 = i32(floor(at));
+    let i1 = min(i0 + 1, i32(round(hi)));
+    return mix(modern_palette(i0), modern_palette(i1), at - floor(at));
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -3092,16 +3113,19 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // (`sphere_rim`).
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
-// disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
-// a line with no facet (a ZLINETO) have a zero normal: no sun, no fill, their ramp smoothed; an actor's grey or steel
+// disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
+// is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
+// normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
+// have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
-// cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
+// cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
-// the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
+// the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
+// ramp take none.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -3119,9 +3143,26 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (in.true_colour.a > 0.5) {
         base = in.true_colour.rgb;
     }
+    // A pre-shaded polygon's ramp is painted and lit from the frame's sun about its authored
+    // normal (`gloss`), or its facet turned toward the eye where it has none; its baked shade
+    // (`s`) is left out.
+    var facet = in.facet;
+    if (dot(facet, in.eye_pos) > 0.0) {
+        facet = -facet;
+    }
+    var relit = vec3<f32>(0.0);
+    if (is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
+        relit = facet;
+        if (dot(in.gloss, in.gloss) > 0.0) {
+            relit = normalize(in.gloss);
+        }
+        if (dot(relit, relit) > 0.0) {
+            base = modern_ramp_paint(in.true_colour, relit);
+        }
+    }
     let unlit = base;
     // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
-    // eye; zero for a shadow and a line with no facet.
+    // eye; zero for a shadow and a line with neither facet nor ramp.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
     var n = modern_light_normal(in);
@@ -3161,19 +3202,21 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             }
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
-    } else if (dot(in.facet, in.facet) > 0.0) {
-        // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) already
-        // carries the sun's lambert, so only a cast shadow darkens it, by the share a lit facet
-        // keeps, about its facet (`in.facet`); one turned from the sun keeps its colour.
-        var f = in.facet;
-        if (dot(f, in.eye_pos) > 0.0) {
-            f = -f;
+    } else {
+        if (dot(relit, relit) > 0.0) {
+            base = base * modern_light(relit, true);
+            exploded = relit;
         }
-        exploded = f;
-        let lambert = max(dot(f, modern.sun.xyz), 0.0);
-        if (modern.sun_shadow.x != 0.0 && lambert > 0.0) {
-            shadowed = smoothstep(0.0, 0.25, lambert) * sun_occlusion(surface, f);
-            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
+        if (dot(facet, facet) > 0.0) {
+            // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) is
+            // darkened by its ramp's place or its baked shade where turned from the sun, so only
+            // a cast shadow darkens it further, by the share a lit facet keeps, about its facet.
+            exploded = facet;
+            let lambert = max(dot(facet, modern.sun.xyz), 0.0);
+            if (modern.sun_shadow.x != 0.0 && lambert > 0.0) {
+                shadowed = smoothstep(0.0, 0.25, lambert) * sun_occlusion(surface, facet);
+                base = base * mix(1.0, modern.sun_shadow.y, shadowed);
+            }
         }
     }
     // A film's own OP_PERFDISK cloud puff is left as it was.

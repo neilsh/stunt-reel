@@ -9,13 +9,13 @@ use std::fmt::Write as _;
 
 use stunt_core::scene::{DetailSource, DetailWindow, DetailWorld, FilmScene, detail_windows};
 use stunt_core::world::World;
-use stunt_player::detail::{DetailStream, Swap};
+use stunt_player::detail::{DetailStream, Fit, Swap, fit_window};
 use stunt_render::{PlannedWorld, WindowBytes, WindowDecode};
 use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
 
 use super::{Player, js_error};
-use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook};
+use crate::film::{Drawn, FilmBytes, GameFiles, Kit, MODERN_SCENERY_DETAIL};
 
 /// The fewest ticks a window spans, the film's last aside.
 const WINDOW_MIN_TICKS: u32 = 500;
@@ -100,6 +100,14 @@ impl Player {
             streaming: true,
             ..DetailDev::default()
         });
+    }
+
+    /// Whether the loaded film installs detail windows as it plays, so a worker is wanted.
+    #[must_use]
+    pub fn detail_streams(&self) -> bool {
+        self.detail
+            .as_ref()
+            .is_some_and(|dev| dev.streaming && dev.stream.has_windows())
     }
 
     /// The window the stream wants built now, as `[generation, index]`; `None` while one
@@ -207,7 +215,7 @@ impl Player {
         let started = now();
         let mut built = self
             .kit
-            .window_world(source, window)
+            .window_world(source, window, MODERN_SCENERY_DETAIL)
             .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
         let build = now() - started;
         let started = now();
@@ -399,8 +407,8 @@ impl Player {
     }
 }
 
-/// A film's detail windows, built away from the page: a worker holds one for as long as its
-/// film plays.
+/// A film's detail windows, built away from the page: a worker holds one until the page
+/// ends it.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct DetailBuilder {
@@ -413,10 +421,13 @@ pub struct DetailBuilder {
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct BuiltWindow {
-    /// Building the window's world.
+    /// The scenery detail the window was built at.
+    #[wasm_bindgen(readonly)]
+    pub detail: u8,
+    /// Building the window's world, over every try.
     #[wasm_bindgen(readonly, js_name = buildMs)]
     pub build_ms: f64,
-    /// Planning it for the stream.
+    /// Planning it for the stream, over every try.
     #[wasm_bindgen(readonly, js_name = planMs)]
     pub plan_ms: f64,
     /// Encoding it to cross to the page.
@@ -466,11 +477,8 @@ impl DetailBuilder {
         let film = FilmBytes::script(flm, Drawn::Open).map_err(js_error)?;
         let game = GameFiles::default();
         let shapes = film.shapes(Some(&models), &game).map_err(js_error)?;
-        let (scene, source) = kit
-            .detail_scene(&film.flm, shapes, PlayerLook::Modern, None)
-            .map_err(js_error)?;
+        let (scene, source) = kit.window_source(&film.flm, shapes).map_err(js_error)?;
         let windows = detail_windows(scene.timeline(), WINDOW_MIN_TICKS);
-        let source = source.ok_or_else(|| js_error("the film has no detail windows"))?;
         Ok(Self {
             kit,
             source,
@@ -478,27 +486,55 @@ impl DetailBuilder {
         })
     }
 
-    /// Builds and plans window `index`'s world, with no device.
-    pub fn build(&self, index: usize) -> Result<BuiltWindow, JsValue> {
+    /// Builds and plans window `index`'s world at scenery `detail`, with no device. A plan
+    /// over `max_bytes` is built again at the lower detail [`fit_window`] picks; 0 is no cap.
+    pub fn build(&self, index: usize, detail: u8, max_bytes: f64) -> Result<BuiltWindow, JsValue> {
         let window = self
             .windows
             .get(index)
             .ok_or_else(|| js_error(format!("no detail window {index}")))?;
-        let started = now();
-        let mut built = self
-            .kit
-            .window_world(&self.source, window)
-            .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
-        let build_ms = now() - started;
-        let started = now();
-        let planned = PlannedWorld::take_from(&mut built.world);
-        let plan_ms = now() - started;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a byte count"
+        )]
+        let max = max_bytes as usize;
+        let mut detail = detail;
+        let (mut build_ms, mut plan_ms) = (0.0, 0.0);
+        let (built, planned) = loop {
+            let started = now();
+            let mut built = self
+                .kit
+                .window_world(&self.source, window, detail)
+                .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
+            build_ms += now() - started;
+            let started = now();
+            let planned = PlannedWorld::take_from(&mut built.world);
+            plan_ms += now() - started;
+            let bytes = planned.source_bytes();
+            let fit = if max == 0 {
+                Fit::Keep
+            } else {
+                fit_window(detail, bytes, max)
+            };
+            // An over-size try is dropped here, before the next is built.
+            match fit {
+                Fit::Keep => break (built, planned),
+                Fit::Retry(lower) => detail = lower,
+                Fit::TooLarge => {
+                    return Err(js_error(format!(
+                        "window {index} is {bytes} bytes at detail {detail}, over {max}"
+                    )));
+                }
+            }
+        };
         #[expect(clippy::cast_precision_loss, reason = "a byte count")]
         let source_bytes = planned.source_bytes() as f64;
         let started = now();
         let bytes = planned.into_window(&built.world).map_err(js_error)?;
         let encode_ms = now() - started;
         Ok(BuiltWindow {
+            detail,
             build_ms,
             plan_ms,
             encode_ms,

@@ -224,14 +224,14 @@ fn solid_triangles(shape: &SodModelIr, palette: &[(u8, u8, u8); 256]) -> Vec<Tri
         if dot(facet(corners), normal) < 0.0 {
             corners.swap(1, 2);
         }
-        let colour = if a.true_colour[3] == 0 {
+        let colour = if a.is_true_colour() {
+            let [r, g, b, _] = a.true_colour;
+            [r, g, b]
+        } else {
             let (r, g, b) = palette
                 .get(usize::from(a.palette_index))
                 .copied()
                 .unwrap_or_default();
-            [r, g, b]
-        } else {
-            let [r, g, b, _] = a.true_colour;
             [r, g, b]
         };
         let decal = decals.iter().any(|d| d.contains(&(number * 3)));

@@ -13,6 +13,9 @@
 // stream    ?detail=stream (#3158's bars): three fresh contexts, cold then warm, each classic
 //           load, switch to Modern and <arg> s of play (default 60), with each frame that swapped
 //           the world: its JavaScript time and the window it put in (null: the classic world)
+// seeks     ?detail=stream (#3192): 20 seeks, each to 500 ticks before a large window's start,
+//           playing until that window is in or 25 s; the page's and worker's heaps after each.
+//           <arg> (indices, comma-separated) replaces the film's windows; each is visited twice
 // swaps     ?detail=stream: one such run under a CDP CPU profile; prints where the time of the
 //           swapping frames goes, and of each long task over 100 ms
 // BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
@@ -107,6 +110,15 @@ async function rss(browser) {
   const by = {};
   for (const { id, type } of processInfo) {
     let status;
+    // Windows has no /proc: the working set and its peak, in bytes, as PowerShell reads them.
+    if (process.platform === "win32") {
+      const [now, peak] = execSync(`powershell -NoProfile -Command "$p = Get-Process -Id ${id}; $p.WorkingSet64; $p.PeakWorkingSet64"`)
+        .toString().trim().split(/\s+/).map((bytes) => Math.round(Number(bytes) / 2 ** 20));
+      const held = (by[type] ??= { rssMiB: 0, peakMiB: 0 });
+      held.rssMiB += now;
+      held.peakMiB += peak;
+      continue;
+    }
     try {
       status = fs.readFileSync(`/proc/${id}/status`, "utf8");
     } catch {
@@ -234,6 +246,7 @@ async function run(browser, page, label, dev, playMs) {
   const classic = await loadFilm(page);
   classic.warm = warm;
   classic.pageHeapBytes = await heap(page);
+  classic.rss = await rss(browser);
   const modern = await switchModern(page, playMs);
   modern.pageHeapBytes = await heap(page);
   const s = await stats(page);
@@ -455,6 +468,39 @@ async function profile(browser, result) {
   }
 }
 
+/** Large windows of `ACCIDENT` and `BACKSTAB` to seek to, as the #3159 plan lists them. */
+const HEAVY = { ACCIDENT: [6, 7, 9, 10, 13, 25, 26, 27, 30, 31], BACKSTAB: [1, 2, 4, 5, 8, 9, 63, 64, 71, 72] };
+
+async function seeks(browser, result) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error("pageerror:", error.message));
+  await page.addInitScript(instrument);
+  await open(page, "stream");
+  await loadFilm(page);
+  result.classicHeapBytes = await heap(page);
+  result.rssBefore = await rss(browser);
+  await switchModern(page, 0);
+  const { windows } = await page.evaluate(() => window.playerDetail.stats());
+  const wanted = arg ? arg.split(",").map(Number) : HEAVY[name.toUpperCase()];
+  if (!wanted) throw new Error(`no windows for ${name}: give them as <arg>`);
+  result.seeks = [];
+  for (const index of [...wanted, ...wanted]) {
+    await seek(page, Math.max(0, windows[index][0] - 500));
+    const started = Date.now();
+    const installed = await waitFor(page, (index) => window.playerDetail.stats().installed === index, index, 25000)
+      .then(() => true, () => false);
+    const { workerHeapBytes } = await page.evaluate(() => window.playerDetail.stats());
+    const one = { index, installed, waitMs: Date.now() - started, pageHeapBytes: await heap(page), workerHeapBytes };
+    result.seeks.push(one);
+    console.error(name, "seek", JSON.stringify(one));
+  }
+  result.stats = await page.evaluate(() => window.playerDetail.stats());
+  result.long = await page.evaluate(() => window.__long.filter(([, ms]) => ms > 100));
+  result.rss = await rss(browser);
+  await context.close();
+}
+
 const streamSeconds = () => Number(arg ?? 60) * 1000;
 
 /** The profile's samples that fall in one of the `[startMs, endMs]` page-clock windows, where
@@ -610,7 +656,7 @@ async function clipOne(browser, result, index) {
   try {
     if (mode === "baseline" || mode === "dev") await bench(browser, result, mode === "dev");
     else if (mode === "stream") await bench(browser, result, "stream", streamSeconds());
-    else await { windows, worker, same, clip, profile, swaps }[mode](browser, result);
+    else await { windows, worker, same, clip, profile, swaps, seeks }[mode](browser, result);
   } finally {
     fs.writeFileSync(path.join(outDir, `${name}-${mode}.json`), JSON.stringify(result, null, 1));
     await browser.close();
