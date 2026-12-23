@@ -35,7 +35,6 @@
 0x0377 = "flat plan of the near 0x0376 bowl, with the same rust seats, tan surround and green pitch and no goalposts (#3070)"
 0x0386 = "channel reads right beside the game's shape for the flat, stadium shapes it replaces (#2918)"
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
-0x03EC = "scenery:ramp reads right beside the game's shape for the scenery:slab shapes it replaces (#2918)"
 0x0410 = "the game's far shape is a bare roof, which the pyramid matches and the near hut does not (#2918)"
 0x0449 = "interchange reads right beside the game's shape for the bridge, flat, hill, ramp shapes it replaces (#2345)"
 0x044C = "far draws the game's own far shape, the road between the two hills without the lattice parapets of the 0x044D it replaces (#2330)"

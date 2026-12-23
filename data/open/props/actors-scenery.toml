@@ -124,21 +124,6 @@ solid = true
 generator = "scenery:blocks:scatter:z"
 
 [[prop]]
-id = 0x03E8
-solid = true
-generator = "scenery:ramp:diag:z"
-
-[[prop]]
-id = 0x03EB
-solid = true
-generator = "scenery:ramp:dogleg:z"
-
-[[prop]]
-id = 0x03EC
-solid = true
-generator = "scenery:ramp:slant:z"
-
-[[prop]]
 id = 0x03FA
 solid = true
 generator = "scenery:complex:1"

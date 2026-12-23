@@ -1,8 +1,13 @@
-//! Harbour props (#2358): a rubble breakwater beside a quay and basin, drawn with less detail
-//! on a smaller budget, a flat timber jetty tile on water, and a portal crane (#3068).
+//! Harbour props (#2358).
+//!
+//! A rubble breakwater beside a quay and basin, drawn with less detail on a smaller budget, a
+//! flat timber jetty tile on water, a portal crane (#3068), and concrete piers on timber piles:
+//! a length, the landing and the far pier with its lighthouse (#3198).
 
 use serde::Deserialize;
 
+use crate::parts::cable::strut;
+use crate::parts::post::post;
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, dot, facet, rod, taper_sides};
@@ -21,6 +26,13 @@ pub enum Kind {
     JettyTile,
     /// A fixed portal crane: splayed legs, a glazed house and a lattice jib toward `+z`.
     PortalCrane,
+    /// A length of concrete pier on timber piles, railed on `-x` and stepping one metre toward
+    /// `+x` for every two toward `+z`, so that lengths laid end to end meet.
+    Pier,
+    /// A pier's landward end: half its length is a bent pier, half a gangway down to the shore.
+    PierLanding,
+    /// A whole pier seen from afar, with a rock and a lighthouse at its `+z` head.
+    PierLight,
 }
 
 /// What a harbour row says.
@@ -29,6 +41,9 @@ pub enum Kind {
 pub struct Params {
     /// Which harbour it is.
     pub kind: Kind,
+    /// A `pier` with mooring bollards along its open side, one every 8 m.
+    #[serde(default)]
+    pub bollards: bool,
 }
 
 // Harbour greys, in place of `swatch::GREY`, `swatch::NAVY_GREY` and darkened or lightened
@@ -63,8 +78,20 @@ impl Recipe for Harbour {
             Kind::Breakwater => breakwater(bounds, &mut budget, m),
             Kind::JettyTile => jetty_tile(bounds, &mut budget, m),
             Kind::PortalCrane => portal_crane(bounds, &mut budget, m),
+            Kind::Pier => pier(bounds, p.bollards, &mut budget, m),
+            Kind::PierLanding => pier_landing(bounds, &mut budget, m),
+            Kind::PierLight => pier_light(bounds, &mut budget, m),
         }
         m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.bollards && p.kind != Kind::Pier {
+            return Err(RecipeError::invalid(
+                "bollards belong to the pier kind".to_owned(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -491,6 +518,235 @@ fn jetty_tile(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, canvas.into_model());
 }
 
+/// The pier deck's top and underside, as shares of the box height.
+const DECK: [f32; 2] = [0.66, 0.46];
+
+/// A straight run of pier deck: its open (`+x`) and railed (`-x`) edges at the box shares `z`,
+/// each as the `x` shares at the first and last of them.
+struct Run {
+    z: [f32; 2],
+    open: [f32; 2],
+    railed: [f32; 2],
+}
+
+impl Run {
+    /// The point `along` (0 to 1) the run and `across` it from the open edge, at height share `y`.
+    fn at(&self, b: Box3, along: f32, across: f32, y: f32) -> [f32; 3] {
+        let mix = |[from, to]: [f32; 2], t: f32| from + (to - from) * t;
+        let edges = [mix(self.open, along), mix(self.railed, along)];
+        b.point_at([mix(edges, across), y, mix(self.z, along)])
+    }
+
+    /// A closed slab over the run between `across` shares, its two ends' `[under, top]` heights
+    /// given apart.
+    fn slab(&self, b: Box3, across: [f32; 2], ends: [[f32; 2]; 2], colour: Colour) -> Model {
+        let [near, far] = ends;
+        let ring = |k: usize| -> Vec<[f32; 3]> {
+            let y = |end: [f32; 2]| if k == 0 { end[0] } else { end[1] };
+            vec![
+                self.at(b, 0.0, across[1], y(near)),
+                self.at(b, 0.0, across[0], y(near)),
+                self.at(b, 1.0, across[0], y(far)),
+                self.at(b, 1.0, across[1], y(far)),
+            ]
+        };
+        let mut model = Model::new();
+        if let Ok(solid) = Solid::loft(&[ring(0), ring(1)], Caps::Both, SideShading::Faceted) {
+            model.add(solid, colour, Look::Flat);
+        }
+        model
+    }
+
+    /// Two rails on `posts` posts along the railed edge, up to the box's top, over a deck whose
+    /// top is at the two height shares `deck`.
+    fn rail(&self, b: Box3, posts: u8, deck: [f32; 2], budget: &mut Budget, m: &mut Model) {
+        let half = 0.02 * b.height();
+        let rise = 1.0 - DECK[0];
+        let height = |t: f32| deck[0] + (deck[1] - deck[0]) * t;
+        for k in 0..posts {
+            let t = (f32::from(k) + 0.5) / f32::from(posts);
+            let base = self.at(b, t, 0.96, height(t) - 0.02);
+            m.try_add(
+                budget,
+                post(
+                    base,
+                    (rise + 0.01) * b.height(),
+                    1.4 * half,
+                    swatch::DARK_WOOD,
+                ),
+            );
+        }
+        for lift in [rise, 0.5 * rise] {
+            let at = |t: f32| {
+                let [x, y, z] = self.at(b, t, 0.96, height(t) + lift);
+                [x, y - half, z]
+            };
+            m.try_add(budget, strut(at(0.01), at(0.99), half, swatch::DARK_WOOD));
+        }
+    }
+
+    /// A pair of piles under the deck, `along` the run.
+    fn piles(&self, b: Box3, along: f32, budget: &mut Budget, m: &mut Model) {
+        let mut pair = Model::new();
+        let half = (0.12 * b.height()).min(0.03 * b.width());
+        for across in [0.14, 0.86] {
+            pair.push(post(
+                self.at(b, along, across, 0.0),
+                (DECK[1] + 0.01) * b.height(),
+                half,
+                swatch::DARK_WOOD.darker(0.2),
+            ));
+        }
+        m.try_add(budget, pair);
+    }
+}
+
+/// How many `step`-metre lengths fit `length`, from one to eight.
+fn lengths(length: f32, step: f32) -> u8 {
+    (1..=8u8)
+        .take_while(|&k| k == 1 || f32::from(k) * step <= length + 0.01)
+        .last()
+        .unwrap_or(1)
+}
+
+/// The pier: deck and railing, then the bollards, the piles and a timber fender along the open
+/// edge while the budget lasts.
+fn pier(b: Box3, bollards: bool, budget: &mut Budget, m: &mut Model) {
+    // One metre sideways for every two along, in shares of the width.
+    let lean = (0.5 * b.length() / b.width()).min(0.75);
+    let run = Run {
+        z: [0.0, 1.0],
+        open: [1.0 - lean, 1.0],
+        railed: [0.0, lean],
+    };
+    let bays = lengths(b.length(), 4.0).min(2);
+    m.try_add(
+        budget,
+        run.slab(b, [0.01, 1.0], [[DECK[1], DECK[0]]; 2], swatch::CONCRETE),
+    );
+    run.rail(b, 2 * bays, [DECK[0]; 2], budget, m);
+    if bollards {
+        let count = lengths(b.length(), 8.0);
+        for k in 0..count {
+            let [x, y, z] = run.at(b, (f32::from(k) + 0.5) / f32::from(count), 0.12, DECK[0]);
+            let h = b.height();
+            // A waisted iron bollard with a wide head.
+            let rings = [(0.10, -0.01), (0.06, 0.14), (0.12, 0.22)].map(|(r, lift)| {
+                (0..5u8)
+                    .map(|i| {
+                        let (sin, cos) = (-f32::from(i) * std::f32::consts::TAU / 5.0).sin_cos();
+                        [x + r * h * sin, y + lift * h, z + r * h * cos]
+                    })
+                    .collect::<Vec<_>>()
+            });
+            let mut bollard = Model::new();
+            if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+                bollard.add(solid, swatch::BLACK, Look::Flat);
+            }
+            m.try_add(budget, bollard);
+        }
+    }
+    for k in 0..bays {
+        run.piles(b, (f32::from(k) + 0.5) / f32::from(bays), budget, m);
+    }
+    m.try_add(
+        budget,
+        run.slab(
+            b,
+            [0.0, 0.05],
+            [[DECK[1] + 0.03, DECK[0] + 0.05]; 2],
+            swatch::WOOD,
+        ),
+    );
+}
+
+/// The landward end of a pier: a gangway up from the ground at `-z`, then a deck bending toward `+x`.
+fn pier_landing(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let deck = Run {
+        z: [1.0, 0.5],
+        open: [1.0, 0.67],
+        railed: [0.33, 0.0],
+    };
+    let gangway = Run {
+        z: [0.501, 0.0],
+        open: [0.5, 0.5],
+        railed: [0.0, 0.0],
+    };
+    m.try_add(
+        budget,
+        deck.slab(b, [0.0, 1.0], [[DECK[1], DECK[0]]; 2], swatch::CONCRETE),
+    );
+    m.try_add(
+        budget,
+        gangway.slab(
+            b,
+            [0.0, 1.0],
+            [[DECK[1], DECK[0] - 0.005], [0.0, 0.06]],
+            swatch::WOOD,
+        ),
+    );
+    deck.rail(b, 3, [DECK[0]; 2], budget, m);
+    gangway.rail(b, 2, [DECK[0], 0.06], budget, m);
+    for along in [0.25, 0.75] {
+        deck.piles(b, along, budget, m);
+    }
+}
+
+/// A whole pier: one long deck from the shore, a faceted rock at its head and a lighthouse
+/// standing on the rock to the top of the box.
+fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let run = Run {
+        z: [0.0, 0.88],
+        open: [0.083, 0.86],
+        railed: [0.0, 0.777],
+    };
+    let deck = run.slab(
+        b,
+        [0.0, 1.0],
+        [[0.0, 0.06], [0.06, 0.125]],
+        swatch::CONCRETE,
+    );
+    m.try_add(budget, deck);
+    let (cx, cz) = (0.88, 0.925);
+    // A ring of `sides` corners about the head, `rx` and `rz` shares of the box wide.
+    let ring = |sides: u8, rx: f32, rz: f32, y: f32| -> Vec<[f32; 3]> {
+        (0..sides)
+            .map(|k| {
+                let turn = (f32::from(k) + 0.3) / f32::from(sides) * std::f32::consts::TAU;
+                let (sin, cos) = turn.sin_cos();
+                b.point_at([cx + rx * cos, y, cz + rz * sin])
+            })
+            .collect()
+    };
+    let round = |sides: u8, [x0, z0]: [f32; 2], [x1, z1]: [f32; 2], y: [f32; 2], colour| {
+        let mut model = Model::new();
+        let rings = [ring(sides, x0, z0, y[0]), ring(sides, x1, z1, y[1])];
+        if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+            model.add(solid, colour, Look::Flat);
+        }
+        model
+    };
+    for child in [
+        round(7, [0.12, 0.075], [0.06, 0.035], [0.0, 0.42], swatch::ROCK),
+        round(
+            6,
+            [0.03, 0.0157],
+            [0.022, 0.0115],
+            [0.41, 0.88],
+            swatch::WHITE,
+        ),
+        round(
+            6,
+            [0.032, 0.0167],
+            [0.012, 0.0063],
+            [0.87, 1.0],
+            swatch::RED,
+        ),
+    ] {
+        m.try_add(budget, child);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -510,7 +766,14 @@ mod tests {
             budget,
         };
         let mut m = Model::new();
-        Harbour::build(&Params { kind }, &site, &mut m);
+        Harbour::build(
+            &Params {
+                kind,
+                bollards: false,
+            },
+            &site,
+            &mut m,
+        );
         m
     }
 
@@ -533,6 +796,7 @@ mod tests {
                 label: "breakwater",
                 params: Params {
                     kind: Kind::Breakwater,
+                    bollards: false,
                 },
                 toml: r#"{ kind = "breakwater" }"#,
                 flat: false,
@@ -541,8 +805,45 @@ mod tests {
                 label: "portal crane",
                 params: Params {
                     kind: Kind::PortalCrane,
+                    bollards: false,
                 },
                 toml: r#"{ kind = "portal_crane" }"#,
+                flat: false,
+            },
+            RecipeCase {
+                label: "pier",
+                params: Params {
+                    kind: Kind::Pier,
+                    bollards: false,
+                },
+                toml: r#"{ kind = "pier" }"#,
+                flat: false,
+            },
+            RecipeCase {
+                label: "pier with bollards",
+                params: Params {
+                    kind: Kind::Pier,
+                    bollards: true,
+                },
+                toml: r#"{ kind = "pier", bollards = true }"#,
+                flat: false,
+            },
+            RecipeCase {
+                label: "pier landing",
+                params: Params {
+                    kind: Kind::PierLanding,
+                    bollards: false,
+                },
+                toml: r#"{ kind = "pier_landing" }"#,
+                flat: false,
+            },
+            RecipeCase {
+                label: "pier light",
+                params: Params {
+                    kind: Kind::PierLight,
+                    bollards: false,
+                },
+                toml: r#"{ kind = "pier_light" }"#,
                 flat: false,
             },
         ];
@@ -555,6 +856,41 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// The concrete deck corners of a pier of `size` at its low or high `z` end, sorted by `x`.
+    fn deck_end(size: [f32; 3], high: bool) -> Vec<f32> {
+        let built = mesh(Kind::Pier, size);
+        let end = if high { 0.5 } else { -0.5 } * size[2];
+        let mut xs: Vec<f32> = (0..built.triangles.len())
+            .filter(|&index| painted(&built, index, swatch::CONCRETE))
+            .filter_map(|index| built.triangles.get(index))
+            .flat_map(|(corners, _)| corners.iter())
+            .filter(|p| (p[2] - end).abs() < 0.01)
+            .map(|p| p[0])
+            .collect();
+        xs.sort_by(f32::total_cmp);
+        xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+        xs
+    }
+
+    #[test]
+    fn pier_lengths_laid_end_to_end_meet() {
+        // The next length stands 2 m toward +x and 4 m toward +z; the far one, 8 m and 16 m.
+        for (size, step) in [([6.0, 1.5, 4.0], 2.0), ([12.0, 1.5, 16.0], 8.0)] {
+            let (low, high) = (deck_end(size, false), deck_end(size, true));
+            assert_eq!(
+                (low.len(), high.len()),
+                (2, 2),
+                "{size:?}: {low:?} {high:?}"
+            );
+            for (from, to) in low.iter().zip(&high) {
+                assert!(
+                    (from + step - to).abs() < 0.05,
+                    "{size:?}: {low:?} {high:?}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -595,6 +931,7 @@ mod tests {
             label: "jetty-tile",
             params: Params {
                 kind: Kind::JettyTile,
+                bollards: false,
             },
             toml: r#"{ kind = "jetty_tile" }"#,
             flat: true,
