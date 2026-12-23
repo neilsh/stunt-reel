@@ -48,6 +48,19 @@ No GPU or browser frame time is recorded yet.
 * The film's sun is too low to cast on ticks 3500, 4300 and 8600, where no map is drawn.
 * Mode 13h render stores were byte-identical on `SZ3` ticks 100 to 109 and 8600 to 8609, and on `CTRY` and `LOCATION` every 20th tick from 100 to 400 without open models.
 
+Counts of one frame each at 320x200; MB is bytes streamed that frame, streaming every prop → #3150, and each map column is near / middle / far.
+
+| Tick | Streamed MB | Instances | Instanced triangles | Copies cast per map | Triangles cast per map |
+|---|---|--:|--:|---|---|
+| 100 | 54.5 → 7.1 | 2756 | 197371 | 5 / 52 / 473 | 340 / 4050 / 34693 |
+| 660 | 55.3 → 14.9 | 6957 | 168390 | 6 / 57 / 723 | 490 / 4514 / 22603 |
+| 1860 | 55.3 → 1.5 | 2051 | 224222 | 5 / 37 / 47 | 620 / 7204 / 9002 |
+| 2460 | 305.5 → 20.6 | 13900 | 1187421 | 4 / 26 / 683 | 1230 / 5548 / 124738 |
+| 2500 | 51.7 → 7.7 | 1415 | 183543 | 1 / 16 / 42 | 110 / 3860 / 7808 |
+| 3500 | 87.7 → 6.3 | 3053 | 339414 | no maps; dawn 4 / 29 / 41 | no maps; dawn 500 / 16086 / 17248 |
+| 8600 | 307.4 → 13.1 | 10144 | 1226191 | no maps; dawn 0 / 26 / 611 | no maps; dawn 0 / 5124 / 124074 |
+| 4300 | 0.03 → 0.03 | 0 | 0 | none | none |
+
 | Tick (10 frames, 320x200) | Peak RSS MiB, main → #3150 |
 |---|---|
 | 100 | 1575 → 1405 |

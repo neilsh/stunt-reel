@@ -793,6 +793,11 @@ mod tests {
                 vec![run(0, 0, 4), run(1, 4, 1)],
             ]
         );
+        // The ground height counts toward the box: it lifts this copy out of every map.
+        batches.instances[3].base_y = 500.0;
+        batches.cull_casters(&bounds, &[slab(2.5), slab(5.0), slab(100.0)]);
+        assert_eq!(batches.casters[2], [run(0, 0, 3), run(1, 4, 1)]);
+        batches.instances[3].base_y = 0.1;
         // A copy no map holds.
         batches.instances[0].pos[0] = 500.0;
         batches.cull_casters(&bounds, &[slab(2.5), slab(5.0), slab(100.0)]);
