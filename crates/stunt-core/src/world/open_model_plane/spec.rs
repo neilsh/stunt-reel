@@ -257,6 +257,16 @@ pub struct Tail {
     pub tailplane_span: f32,
     /// The tailplane's root chord (share of the fuselage's length).
     pub tailplane_chord: f32,
+    /// Where the tail's trailing end sits, as a share of the fuselage's length from its tail end;
+    /// negative behind it, on booms (P-38).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub along: f32,
+    /// The distance between twin fins (share of `x`); the tailplane's span when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_spread: Option<f32>,
+    /// How far outward each twin fin's top leans from its foot (share of `x`).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_lean: f32,
     /// The fin's paint.
     #[cfg_attr(feature = "serde", serde(default))]
     pub paint: Ramp,
@@ -370,6 +380,9 @@ pub struct Engine {
     pub length: f32,
     /// Its nacelle's radius and, for a propeller, its blade length (share of `y`).
     pub radius: f32,
+    /// Its nacelle's radius as a share of [`Engine::radius`]; `1` when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub nacelle: Option<f32>,
 }
 
 /// The landing gear.

@@ -45,6 +45,9 @@ pub fn prop_preset() -> PlaneSpec {
         }],
         struts: false,
         tail: Some(Tail {
+            along: 0.0,
+            fin_spread: None,
+            fin_lean: 0.0,
             kind: TailKind::Conventional,
             fin_height: 0.45,
             fin_chord: 0.1684,
@@ -53,6 +56,7 @@ pub fn prop_preset() -> PlaneSpec {
             paint: Ramp::Red,
         }),
         engines: vec![Engine {
+            nacelle: None,
             kind: EngineKind::Prop,
             on: EngineOn::Part(EnginePart::Nose),
             at: [0.0, 0.0, 0.0],
@@ -99,6 +103,9 @@ pub fn jet_preset() -> PlaneSpec {
         }],
         struts: false,
         tail: Some(Tail {
+            along: 0.0,
+            fin_spread: None,
+            fin_lean: 0.0,
             kind: TailKind::Conventional,
             fin_height: 0.64,
             fin_chord: 0.22,

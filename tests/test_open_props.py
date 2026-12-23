@@ -76,6 +76,30 @@ def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
     assert {p["id"] for p in planes} <= {b["id"] for b in boxes}
 
 
+@pytest.mark.parametrize(
+    ("plane_id", "wings", "tail", "engines"),
+    [
+        (0x7F0A, 1, "twin", []),
+        (0x7F0C, 1, "conventional", []),
+        (0x7F0D, 1, "twin", []),
+        (0x7F10, 1, "conventional", []),
+        (0x7F16, 1, "conventional", []),
+        (0x7F17, 1, "twin", []),
+        (0x7F21, 1, "t", ["jet"] * 3),
+        (0x7F25, 1, "twin", ["prop"] * 2),
+        (0x7F2D, 3, "conventional", ["prop"]),
+        (0x7F2F, 1, "conventional", ["prop"] * 2),
+    ],
+)
+def test_a_plane_has_its_aircrafts_wings_fins_and_engines(
+    plane_id: int, wings: int, tail: str, engines: list[str]
+) -> None:
+    planes = tomllib.loads((OPEN / "planes.toml").read_text(encoding="utf-8"))["plane"]
+    plane = next(p for p in planes if p["id"] == plane_id)
+    drawn = [e["kind"] for e in plane.get("engines", []) for _ in range(1 + e.get("mirror", False))]
+    assert (len(plane["wings"]), plane["tail"]["kind"], drawn) == (wings, tail, engines)
+
+
 def test_both_layouts_at_once_are_refused(tmp_path: Path) -> None:
     (tmp_path / "props").mkdir()
     (tmp_path / "props.toml").write_text("", encoding="utf-8")
