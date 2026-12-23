@@ -21,6 +21,7 @@ import { shapesStep } from "./shapes";
 import { libraryBase } from "./remote";
 import { keepList } from "./offline";
 import { sunLabel } from "./sun";
+import { followTab, soundRuns } from "./tab-sound";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
 import { startWorker, type StartedWorker } from "./worker-start";
@@ -327,6 +328,12 @@ function playCue(id: number, channel: number, gain: number, looped: boolean) {
   voices[channel] = source;
 }
 
+/** Runs the audio context while sound should be heard, and suspends it otherwise. */
+function syncAudio() {
+  if (!audio) return;
+  (soundRuns(soundOn, paused, document.hidden) ? audio.resume() : audio.suspend()).catch(() => {});
+}
+
 /** Turns the film's sound on or off; the first press makes the audio context inside the click. */
 function toggleSound() {
   soundOn = !soundOn;
@@ -342,7 +349,7 @@ function toggleSound() {
     }
     buildBuffers();
     // A context made while the film is paused starts running: hold it until the film plays.
-    (paused ? audio.suspend() : audio.resume()).catch(() => {});
+    syncAudio();
     music!.sync();
     music!.setOn(true);
     // Mid-film, the song that would be playing starts where it would be.
@@ -350,7 +357,7 @@ function toggleSound() {
   } else {
     music?.setOn(false);
     stopVoices();
-    audio?.suspend().catch(() => {});
+    syncAudio();
   }
   soundButton.textContent = soundOn ? "Sound on" : "Sound off";
   soundButton.setAttribute("aria-pressed", String(soundOn));
@@ -812,7 +819,7 @@ function setPaused(on: boolean) {
   paused = on;
   player.set_paused(paused);
   playButton.textContent = paused ? "Play" : "Pause";
-  if (audio && soundOn) (on ? audio.suspend() : audio.resume()).catch(() => {});
+  syncAudio();
 }
 
 /** Turns the frame-rate readout on or off; its figures start afresh. */
@@ -1318,6 +1325,11 @@ function stopRecording() {
   recordButton.textContent = "Record clip";
   say("Clip saved as a WebM download.");
 }
+
+document.addEventListener("visibilitychange", () => {
+  syncAudio();
+  if (recorder) followTab(recorder, document.hidden);
+});
 
 let last = performance.now();
 function tick(now: number) {
