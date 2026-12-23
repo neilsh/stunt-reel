@@ -898,19 +898,19 @@ fn building(out: &mut Model, p: &Placed, fine: bool, b: &Plot) {
     }
 }
 
-/// A shed or barrel roof over the box, its ridge along `x`.
+/// A shed or barrel roof over the box, a shed's high edge on `high`.
 fn covering(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
     kind: Roof,
-    low: Side,
+    high: Side,
     roof_colour: Colour,
     wall: Colour,
 ) {
     let (lo, hi) = corners(p, u, v, t);
     if let Ok(bounds) = Box3::try_new(lo, hi) {
-        let back = Frame { front: low }.back();
+        let back = Frame { front: high }.back();
         let built = roof(bounds, kind, Plan::Rect, true, back, roof_colour, wall, 4);
         out.push(built.model);
     }
@@ -1480,7 +1480,7 @@ mod tests {
         t.0[0] >= u0 - e && t.1[0] <= u1 + e && t.0[2] >= v0 - e && t.1[2] <= v1 + e
     }
 
-    /// The level triangles of `mesh` above the ground.
+    /// The triangles of `mesh` that reach above the ground features.
     fn roofs(mesh: &[Tri]) -> impl Iterator<Item = &Tri> {
         mesh.iter().filter(|t| t.1[1] > 0.2)
     }

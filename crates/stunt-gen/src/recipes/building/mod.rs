@@ -160,7 +160,7 @@ pub enum Kind {
     WorksYard,
     /// A low-rise industrial block packed with unlike buildings, a tank and a stack (#2819).
     IndustrialBlock,
-    /// A long hall with a ramp from the ground to its roof (#2819).
+    /// Three joined buildings with a ramp from the ground to the middle one's roof (#2819).
     RampHall,
     /// A low building and a control tower on an asphalt apron (#2819).
     TowerYard,
