@@ -6,6 +6,8 @@
 // dev       the same with ?detail=dev, where Modern loads at classic detail
 // windows   ?detail=dev: builds, plans and installs every window on the page's thread
 // worker    ?detail=dev: builds the windows in <arg> (indices, comma-separated) in a worker and installs each
+// same      ?detail=dev: window <arg> built on the page's thread and in a worker, each drawn
+//           paused at five of its ticks; keeps the shots' hashes and whether they match
 // profile   ?detail=dev: one switch to Modern under a CDP CPU profile and a Chrome trace, after
 //           one unprofiled switch in its own context; prints where the time goes
 // BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
@@ -17,6 +19,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
 
 const [mode, url, flm, outDir, arg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]");
@@ -258,6 +261,36 @@ async function windows(browser, result) {
   result.rss = await rss(browser);
 }
 
+async function same(browser, result) {
+  const page = await devPage(browser);
+  const { windows } = await page.evaluate(() => window.playerDetail.stats());
+  const index = Number(arg);
+  const [start, end] = windows[index];
+  result.index = index;
+  result.ticks = [0.05, 0.3, 0.5, 0.7, 0.95].map((f) => Math.round(start + f * (end - start)));
+  const shots = async () => {
+    const hashes = [];
+    for (const tick of result.ticks) {
+      await seek(page, tick - 1);
+      await frames(page, 2);
+      await seek(page, tick);
+      await frames(page, 4);
+      await sleep(300);
+      hashes.push(createHash("sha256").update(await page.locator("#view").screenshot()).digest("hex"));
+    }
+    return hashes;
+  };
+  result.classic = await shots();
+  result.installed = await page.evaluate((index) => window.playerDetail.install(index), index);
+  result.page = await shots();
+  // Another window in between, so the worker's install changes what is drawn.
+  await page.evaluate((index) => window.playerDetail.install(index), (index + 1) % windows.length);
+  result.built = [await page.evaluate((index) => window.playerDetail.build(index), index)];
+  result.worker = await shots();
+  result.built.push(await page.evaluate((index) => window.playerDetail.build(index), index));
+  result.same = result.ticks.map((_, i) => result.page[i] === result.worker[i]);
+}
+
 async function worker(browser, result) {
   const page = await devPage(browser);
   result.measured = [];
@@ -460,7 +493,7 @@ async function clipOne(browser, result, index) {
   await probe.context().close();
   try {
     if (mode === "baseline" || mode === "dev") await bench(browser, result, mode === "dev");
-    else await { windows, worker, clip, profile }[mode](browser, result);
+    else await { windows, worker, same, clip, profile }[mode](browser, result);
   } finally {
     fs.writeFileSync(path.join(outDir, `${name}-${mode}.json`), JSON.stringify(result, null, 1));
     await browser.close();

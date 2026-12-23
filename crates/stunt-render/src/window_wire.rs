@@ -237,7 +237,18 @@ mod tests {
     #[test]
     fn a_window_reads_back_as_the_world_and_plan_written() {
         let mut world = world();
-        let planned = PlannedWorld::take_from(&mut world);
+        let mut planned = PlannedWorld::take_from(&mut world);
+        // The build has neither; a dropped field must still show.
+        planned.source.terrain.push(TerrainRun {
+            first_vertex: 1,
+            area: 2,
+            across: vec![Some(3), None],
+        });
+        planned.source.rank_spheres.push(RankSphere {
+            vertices: 0..3,
+            centre: [1.0, 2.0, 3.0],
+            radius: 4.0,
+        });
         assert!(
             !planned.source.unbaked.nodes.is_empty(),
             "a prop is un-baked"

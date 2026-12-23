@@ -34,7 +34,7 @@ function builder(player: Player, { module, kit, models, flm }: DetailInputs) {
   return async (index: number) => {
     const fitted = models();
     const script = flm();
-    if (!fitted || !script) throw new Error("no script on the open models is playing");
+    if (!fitted || !script || !player.on_open_models()) throw new Error("no script on the open models is playing");
     if (busy) throw new Error("a window is already building");
     busy = true;
     try {
@@ -53,7 +53,7 @@ function builder(player: Player, { module, kit, models, flm }: DetailInputs) {
       const received = performance.timeOrigin + performance.now();
       if (!reply.ok) throw new Error(reply.error);
       // A film picked while the window built is not the one it was built for.
-      if (flm() !== script || models() !== fitted) throw new Error("the film changed while the window built");
+      if (flm() !== script || models() !== fitted || !player.on_open_models()) throw new Error("the film changed while the window built");
       const { meta, vertices, indices, edges, sentAt, ok: _ok, index: _index, ...figures } = reply;
       const installed = JSON.parse(player.dev_adopt_window(index, meta, vertices, indices, edges));
       return {
