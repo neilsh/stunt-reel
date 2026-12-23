@@ -1,6 +1,7 @@
 # Road crossings (`road`, entry then exit) and an overpass's corridor (`under`) are read off the
 # originals' faces in 48ths of the box, so each road meets the next piece's where the game's does;
 # so are a deck's grass wedge (`wedge`) and how far a road runs under the box's top (`rise`, cm).
+# An overpass's corridor is wider than the original's where needed to clear the 4 m road beneath (#2886).
 
 [[recipe]]
 id = 0x025A                    # two roads up a grass bank merging into one, in from the west, far
@@ -60,17 +61,17 @@ params = { kind = "dirt_kicker", front = "n" }
 [[recipe]]
 id = 0x0415                    # highway overpass: in from the east, over a gap, out south, far and unrailed
 recipe = "ramp"
-params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36" }
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z24-36" }
 
 [[recipe]]
 id = 0x0416                    # highway overpass: in from the east, over a gap, out south, far
 recipe = "ramp"
-params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", rise = 38, features = ["rails"] }
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z24-36", rise = 38, features = ["rails"] }
 
 [[recipe]]
 id = 0x0417                    # highway overpass: in from the east, over a gap, out south
 recipe = "ramp"
-params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", rise = 38, features = ["rails"] }
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z24-36", rise = 38, features = ["rails"] }
 
 [[recipe]]
 id = 0x0418                    # road rising on a long slant on a grass bank
@@ -125,17 +126,17 @@ params = { kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"]
 [[recipe]]
 id = 0x0431                    # highway overpass: in from the east, over an east-west gap, out south, far
 recipe = "ramp"
-params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }
+params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-24" }
 
 [[recipe]]
 id = 0x0432                    # highway overpass: in from the east, over an east-west gap, out south, far
 recipe = "ramp"
-params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }
+params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-24" }
 
 [[recipe]]
 id = 0x0433                    # highway overpass: in from the east, over an east-west gap, out south
 recipe = "ramp"
-params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }
+params = { kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-24" }
 
 [[recipe]]
 id = 0x0434                    # road rising west on a long slant on a grass bank
