@@ -14,7 +14,6 @@
 0x023C = 3070
 0x024D = 3070
 0x0251 = 2345
-0x0261 = 2869
 0x0268 = 2345
 0x0295 = 3070
 0x0296 = 3070
@@ -101,7 +100,6 @@
 0x06FB = 2819
 0x06FF = 2819
 0x0751 = 3070
-0x0754 = 2869
 0x07B5 = 3070
 0x07B8 = 3070
 
@@ -109,6 +107,7 @@
 [waived]
 0x023B = "flat reads right beside the game's shape for the bridge shapes it replaces (#2918)"
 0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
+0x0261 = "far draws the game's own far shape, a plain grey cube (Neil, #2361), unlike the bar 0x0260 it replaces (#2869)"
 0x0293 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D8 it replaces (#2353)"
 0x0294 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D9 it replaces (#2353)"
 0x02A2 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
@@ -176,12 +175,12 @@
 0x05D2 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x065D = "scenery:posts reads right beside the game's shape for the sign shape it replaces (#2918)"
-0x0669 = "town_block reads right beside the game's shape for the building, flat, sphere, tree shapes it replaces (#2918)"
+0x0669 = "town_block reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x066A = "town_block reads right beside the game's shape for the building, flat, lot, tree shapes it replaces (#2918)"
-0x066B = "town_block reads right beside the game's shape for the building, flat, hangar, sphere, tree shapes it replaces (#2918)"
+0x066B = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066C = "town_block reads right beside the game's shape for the building, flat, ramp shapes it replaces (#2918)"
 0x066D = "town_block reads right beside the game's shape for the building, flat, marker, scenery:rocket shapes it replaces (#2918)"
-0x066E = "town_block reads right beside the game's shape for the building, flat, hangar, sphere, tree shapes it replaces (#2918)"
+0x066E = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066F = "town_block reads right beside the game's shape for the building, flat, scenery:complex, tree shapes it replaces (#2918)"
 0x06C7 = "scenery:lines reads right beside the game's shape for the flat, scenery:ramp, town_block shapes it replaces (#2918)"
 0x06C8 = "scenery:lines reads right beside the game's shape for the town_block shapes it replaces (#2918)"
