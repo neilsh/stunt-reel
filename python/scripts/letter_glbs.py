@@ -6,7 +6,7 @@ and back faces, white sides, flat shaded, fitted to the unit box the block glyph
 Arrows are drawn here, as Quantico has none.
 
 Runs itself again under Blender's `bpy` in `build/bpy-venv` (Python 3.13), made on first use
-from the wheel whose SHA-256 `assets/packs/sand3d/PACK.toml` pins; the font is downloaded to
+from the wheel whose SHA-256 `assets/packs/quantico-letters/PACK.toml` pins; the font is downloaded to
 `build/fonts/` and checked against its pinned SHA-256.
 """
 
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LETTERS_RS = ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs"
 PACK = ROOT / "assets/packs/quantico-letters"
-BAKE_PACK = ROOT / "assets/packs/sand3d/PACK.toml"
+BAKE_PACK = PACK / "PACK.toml"
 VENV = ROOT / "build/bpy-venv"
 FONT = ROOT / "build/fonts/Quantico-Bold.ttf"
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/quantico/Quantico-Bold.ttf"

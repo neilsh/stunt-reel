@@ -380,7 +380,7 @@ where
 /// The triangle budget of a shape of `tris` triangles with `near` near island placements.
 ///
 /// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / near)`
-/// when `near` is not 0, never below `tris` (#2406's D4b; `stunt_reel.sand3d_pack.budget`).
+/// when `near` is not 0, never below `tris` (#2406's D4b).
 #[must_use]
 pub fn budget(tris: u32, near: u32) -> u32 {
     const SCALE: u32 = 10;
@@ -437,6 +437,29 @@ mod tests {
         assert_eq!(parse_hex("#0a1B2c"), Some([10, 27, 44]), "mixed case");
         for bad in ["0a1b2c", "#0a1b2", "#0a1b2cc", "#gg0000", "#é0000"] {
             assert_eq!(parse_hex(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_budget_holds_its_clamp_share_and_floor() {
+        // (tris, near, budget)
+        for (tris, near, want) in [
+            (31, 0, 310),
+            (5, 0, 200),
+            (300, 0, 2000),
+            (2676, 0, 2676),
+            (31, 499, 200),
+            (31, 500, 200),
+            (100, 50, 1000),
+            (300, 50, 2000),
+            (5, 1400, 71),
+            (32, 1814, 60),
+            (1500, 1400, 1500),
+            (0, 0, 200),
+            (0, 500, 200),
+            (0, 2000, 60),
+        ] {
+            assert_eq!(budget(tris, near), want, "budget({tris}, {near})");
         }
     }
 

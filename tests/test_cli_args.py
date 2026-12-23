@@ -78,8 +78,6 @@ RENAMED = [
     ("pad_all", None, "--out", "--output"),
     ("superset_all", None, "--out", "--output"),
     ("stub_sound_samples", None, "--out", "--output"),
-    ("bake_sand3d", None, "--ids", "--only"),
-    ("bake_sand3d", None, "--rerun", "--force"),
     ("play", None, "--game", "--game-root"),
     ("capture_playone_reference", None, "--game", "--game-root"),
     ("capture_video", None, "--game", "--game-root"),

@@ -23,9 +23,9 @@ if TYPE_CHECKING:
 
 REPO = Path(__file__).resolve().parent.parent
 
-ORDER = 'DEFAULT_PACKS = ("stunt-gen", "sand3d", "generated", "kenney")\n'
+ORDER = 'DEFAULT_PACKS = ("stunt-gen", "baked", "generated", "kenney")\n'
 STUNT_GEN = "data/open/packs/stunt-gen"
-SAND3D = "data/open/packs/sand3d.toml"
+BAKED = "data/open/packs/baked.toml"
 KENNEY = "data/open/packs/kenney.toml"
 PROPS = "data/open/props/actors.toml"
 SHAPES = "data/open/shapes.csv"
@@ -52,13 +52,13 @@ id = 0x1102
 recipe = "wall"
 """
 
-SAND3D_TOML = """\
+BAKED_TOML = """\
 [pack]
 keep_orientation = true
 
 [[asset]]
 id = 0x1103
-models = ["sand3d/glb/1103.glb"]
+models = ["baked/glb/1103.glb"]
 """
 
 KENNEY_TOML = """\
@@ -80,7 +80,7 @@ LETTERS_TOML = """\
 dir = "letters/Models"
 """
 
-#: 0x1100-0x1102 recipes, 0x1103 sand3d, 0x1104/5 kenney, 0x1106 generated, 0x1107 box.
+#: 0x1100-0x1102 recipes, 0x1103 baked, 0x1104/5 kenney, 0x1106 generated, 0x1107 box.
 PROP_ROWS = {
     **dict.fromkeys(range(4352, 4358), ""),
     0x1106: 'generator = "gen:one"\n',
@@ -110,12 +110,12 @@ FILES = {
     f"{STUNT_GEN}/tree.toml": TREE_TOML,
     f"{STUNT_GEN}/building.toml": BUILDING_TOML,
     f"{STUNT_GEN}/wall.toml": WALL_TOML,
-    SAND3D: SAND3D_TOML,
+    BAKED: BAKED_TOML,
     KENNEY: KENNEY_TOML,
     PROPS: props_toml(PROP_ROWS),
     SHAPES: shapes_csv(),
     "data/open/prop_assets.toml": LETTERS_TOML,
-    "assets/packs/sand3d/glb/1103.glb": "model",
+    "assets/packs/baked/glb/1103.glb": "model",
     "assets/packs/kit/glb/a.glb": "model",
     "assets/packs/kit/glb/Textures/colormap.png": "pixels",
     "assets/packs/other/glb/c.glb": "model",
@@ -275,19 +275,19 @@ def test_a_prop_row_and_a_plane_row_edit_select_their_ids(repo: Repo, tmp_path: 
 
 def test_a_shadowing_row_and_a_fallback_change_the_winner(repo: Repo, tmp_path: Path) -> None:
     edits = {
-        SAND3D: SAND3D_TOML + '\n[[asset]]\nid = 0x1104\nmodels = ["sand3d/glb/1103.glb"]\n',
+        BAKED: BAKED_TOML + '\n[[asset]]\nid = 0x1104\nmodels = ["baked/glb/1103.glb"]\n',
         f"{STUNT_GEN}/wall.toml": None,
     }
     manifest = select(repo, edits, tmp_path)
     assert selected(manifest) == {0x1104: ["winner"]}
     # 0x1102 had no other pack to fall back to.
     assert manifest["triage"] == {"0x1102": ["winner"]}
-    assert manifest["by_pack"] == {"sand3d": 1}
+    assert manifest["by_pack"] == {"baked": 1}
 
 
 def test_a_removed_row_falls_back_to_the_next_pack(repo: Repo, tmp_path: Path) -> None:
     repo.commit({KENNEY: KENNEY_TOML + '\n[[asset]]\nid = 0x1103\nmodels = ["kit/glb/a.glb"]\n'})
-    manifest = select(repo, {SAND3D: "[pack]\nkeep_orientation = true\n"}, tmp_path)
+    manifest = select(repo, {BAKED: "[pack]\nkeep_orientation = true\n"}, tmp_path)
     assert selected(manifest) == {0x1103: ["winner"]}
 
 
@@ -393,7 +393,7 @@ def test_a_shared_stunt_gen_file_selects_every_recipe_winner(
 @pytest.mark.parametrize(
     ("path", "ids", "conservative"),
     [
-        ("assets/packs/sand3d/glb/1103.glb", [0x1103], {}),
+        ("assets/packs/baked/glb/1103.glb", [0x1103], {}),
         ("assets/packs/other/glb/c.glb", [0x1105], {}),
         ("assets/packs/kit/glb/Textures/colormap.png", [0x1104], {"source": 1}),
         ("assets/packs/letters/Models/A.glb", [], {}),
@@ -467,9 +467,7 @@ def test_a_palette_comment_edit_selects_nothing(repo: Repo, tmp_path: Path) -> N
 
 def test_a_default_order_change_selects_the_ids_it_moves(repo: Repo, tmp_path: Path) -> None:
     repo.commit({KENNEY: KENNEY_TOML + '\n[[asset]]\nid = 0x1106\nmodels = ["kit/glb/a.glb"]\n'})
-    order = (
-        'GENERATED = "generated"\nDEFAULT_PACKS = ("stunt-gen", "sand3d", "kenney", GENERATED)\n'
-    )
+    order = 'GENERATED = "generated"\nDEFAULT_PACKS = ("stunt-gen", "baked", "kenney", GENERATED)\n'
     manifest = select(repo, {"python/scripts/prop_sheet.py": order}, tmp_path)
     assert selected(manifest) == {0x1106: ["shared", "winner"]}
 
@@ -503,7 +501,7 @@ def test_all_selects_every_mapped_id(tmp_path: Path) -> None:
     assert selected(manifest) == {i: ["full"] for i in PROP_ROWS}
     assert manifest["by_pack"] == {
         "stunt-gen": 3,
-        "sand3d": 1,
+        "baked": 1,
         "kenney": 2,
         "generated": 1,
         "box": 1,

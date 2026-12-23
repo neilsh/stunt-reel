@@ -64,7 +64,7 @@ Per triangle (`cargo test --release -p stunt-gen -- --ignored ns_per_tri --nocap
 
 ## Findings
 
-The load figures are in [`open-model-load.md`](../../../research/render-perf/open-model-load.md#6-built-at-load-time-against-decoded) § 6 and the two palette and ball findings in the [template guide](../../../docs/howto/write-a-sand3d-family-template.md#11-gotchas)'s gotchas.
+The load figures are in [`open-model-load.md`](../../../research/render-perf/open-model-load.md#6-built-at-load-time-against-decoded) § 6 and the two palette and ball findings in the [template guide](https://github.com/neilsh/stunt-reel/blob/d98f9a82af8accb169c7e42ec9c6b729cf41baf0/docs/howto/write-a-sand3d-family-template.md#11-gotchas)'s gotchas.
 
 - A 16-triangle ringed ball cannot take lumps: pushing its 10 corners out makes shards. Turning each instead keeps neighbouring lobes from lining up into a square plan.
 - A light olive (luma over 120) snaps to a vivid grass green once darkened by the canopy shading, as sand3d found; drafting it 12% darker keeps it in family.
