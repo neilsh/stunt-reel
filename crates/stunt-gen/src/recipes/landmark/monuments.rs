@@ -309,7 +309,7 @@ fn add_open(
 /// human head in the striped nemes headdress with its two lappets on the chest, the nose long
 /// lost, the body lower than the head, in a sandy sunken enclosure.
 ///
-/// Films put a camera inside the head, between the paws and under the floor, where the game's
+/// Films put a camera inside the head, beside a paw tip and under the floor, where the game's
 /// shape hides nothing, so the faces nobody sees from outside are left out: the undersides at the
 /// ground and the walls of the hollow behind the face.
 /// Spends `budget` in the order below, so the last pieces drop first.
@@ -395,8 +395,8 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.34, 0.56, 0.44],
-        [0.66, 0.84, 0.56],
+        [0.32, 0.56, 0.44],
+        [0.68, 0.84, 0.56],
         [0.1, 0.1, 0.5, 0.0],
         rock.darker(0.08),
     );

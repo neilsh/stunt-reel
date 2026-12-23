@@ -844,9 +844,11 @@ mod tests {
     fn the_sphinx_shows_no_hole_from_outside() {
         let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
         let middle = spot(SPHINX_SIZE, [0.5, 0.55, 0.6]);
-        // Parallel rays a quarter of a metre apart round the head, from 12 sides at 3 heights.
-        for (turn, up) in (0..12u8).flat_map(|k| [0.0, 15.0, 45.0].map(|up| (k, up))) {
-            let yaw = 30.0 * f32::from(turn);
+        // Parallel rays a quarter of a metre apart round the head, from 12 sides and 5 degree steps
+        // near straight behind, where the headdress is thinnest, at 3 heights.
+        let sides = (0..12u16).map(|k| 30 * k).chain((150..=210).step_by(5));
+        for (turn, up) in sides.flat_map(|k| [0.0, 15.0, 45.0].map(|up| (k, up))) {
+            let yaw = f32::from(turn);
             let (out, right) = (toward(yaw, up), toward(yaw + 90.0, 0.0));
             let above = toward(yaw + 180.0, 90.0 - up);
             for (i, k) in (-48i8..=48).flat_map(|i| (-36i8..=36).map(move |k| (i, k))) {
