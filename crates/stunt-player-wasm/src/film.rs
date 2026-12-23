@@ -16,7 +16,7 @@ use stunt_core::island_palette::IslandPalette;
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
 use stunt_core::scene::{
     DetailSource, DetailWindow, DetailWorld, FilmScene, SceneInputs, SceneReport, ShapeNames,
-    ShapeSource,
+    ShapeSource, WorldFrom,
 };
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree, World};
@@ -368,7 +368,7 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
     ) -> Result<FilmScene, PlayerError> {
-        let (scene, _source) = self.build_scene(flm, shapes, look, false, None)?;
+        let (scene, _source) = self.build_scene(flm, shapes, look, false, WorldFrom::Build)?;
         Ok(scene)
     }
 
@@ -388,7 +388,27 @@ impl Kit {
         look: PlayerLook,
         reuse: Option<World>,
     ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
-        self.build_scene(flm, shapes, look, look.scenery_detail() > 1, reuse)
+        let world = reuse.map_or(WorldFrom::Build, |world| {
+            WorldFrom::Resident(Box::new(world))
+        });
+        self.build_scene(flm, shapes, look, look.scenery_detail() > 1, world)
+    }
+
+    /// The modern look's [`DetailSource`] alone, with a scene that has its timeline and no
+    /// world: what a worker builds windows from.
+    ///
+    /// # Errors
+    /// As [`Self::scene`], and [`PlayerError::Film`] when the film has no detail windows.
+    pub fn window_source(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+    ) -> Result<(FilmScene, DetailSource), PlayerError> {
+        let (scene, source) =
+            self.build_scene(flm, shapes, PlayerLook::Modern, true, WorldFrom::Nothing)?;
+        let source =
+            source.ok_or_else(|| PlayerError::Film("the film has no detail windows".to_owned()))?;
+        Ok((scene, source))
     }
 
     /// The world of `window` at the modern look's scenery detail, from `source`, which
@@ -409,15 +429,16 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
         windowed: bool,
-        reuse: Option<World>,
+        world: WorldFrom,
     ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
         // Only a load that keeps a detail source takes a world; its source is dropped when
         // the look has no finer detail.
-        let source_detail = (windowed || reuse.is_some()).then(|| look.scenery_detail());
+        let takes_world = windowed || matches!(world, WorldFrom::Resident(_));
+        let source_detail = takes_world.then(|| look.scenery_detail());
         let scenery_detail = if windowed { 1 } else { look.scenery_detail() };
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
-        let load = |timeline, inputs: &SceneInputs<'_>, reuse| match source_detail {
-            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, reuse)
+        let load = |timeline, inputs: &SceneInputs<'_>, world| match source_detail {
+            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, world)
                 .map(|(scene, _report, source)| (scene, windowed.then_some(source))),
             None => FilmScene::load_with_timeline(timeline, inputs)
                 .map(|(scene, _report)| (scene, None)),
@@ -431,7 +452,7 @@ impl Kit {
                     scenery_detail,
                     ..self.inputs(look, ShapeSource::Archive(all), None)
                 };
-                let (scene, source) = load(timeline, &inputs, reuse).map_err(|e| film_error(&e))?;
+                let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 (scene.drawn_only(), source)
             }
             FilmShapes::Game { game, models } => {
@@ -452,7 +473,7 @@ impl Kit {
                     scenery_detail,
                     ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
                 };
-                let (scene, source) = load(timeline, &inputs, reuse).map_err(|e| film_error(&e))?;
+                let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 let scene = scene
                     .drawn_only()
                     .with_shape_names(ShapeNames::from_regions(&regions));
@@ -481,7 +502,7 @@ impl Kit {
                     scenery_detail,
                     paint_actors: look == PlayerLook::Classic,
                     source_detail,
-                    reuse_world: reuse,
+                    world,
                 };
                 let assembled = assemble(files, &mut QuietLog).map_err(|e| film_error(&e))?;
                 (assembled.scene, assembled.detail.filter(|_| windowed))

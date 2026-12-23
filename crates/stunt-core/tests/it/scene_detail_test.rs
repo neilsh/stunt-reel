@@ -12,7 +12,7 @@ use stunt_core::contracts::{
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
     DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, SceneInputs, SceneReport,
-    ShapeSource, detail_windows,
+    ShapeSource, WorldFrom, detail_windows,
 };
 use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
 use stunt_core::vfs::{ResRegions, res_regions, write_all};
@@ -134,7 +134,8 @@ fn load(
     inputs: &SceneInputs<'_>,
     source_detail: u8,
 ) -> (FilmScene, SceneReport, DetailSource) {
-    FilmScene::load_with_detail_source(timeline, inputs, source_detail, None).expect("load")
+    FilmScene::load_with_detail_source(timeline, inputs, source_detail, WorldFrom::Build)
+        .expect("load")
 }
 
 fn build(source: &DetailSource, scenery: &[u8], window: &DetailWindow, detail: u8) -> DetailWorld {
@@ -431,8 +432,13 @@ fn a_load_reusing_a_resident_world_equals_a_fresh_load() {
     let whole = inputs(ShapeSource::Archive(&all), &scenery, 1);
     let (fresh, fresh_report, source) = load(film(), &whole, 32);
     let resident = fresh.world().expect("a world").clone();
-    let (reused, report, _) =
-        FilmScene::load_with_detail_source(film(), &whole, 32, Some(resident)).expect("load");
+    let (reused, report, _) = FilmScene::load_with_detail_source(
+        film(),
+        &whole,
+        32,
+        WorldFrom::Resident(Box::new(resident)),
+    )
+    .expect("load");
     assert_eq!(report, fresh_report);
     assert_eq!(reused.world_build(), std::time::Duration::ZERO);
     for window in &detail_windows(&film(), 1) {
@@ -445,8 +451,13 @@ fn a_load_reusing_a_resident_world_equals_a_fresh_load() {
     // Given another world, the load keeps it rather than building.
     let other = build(&source, &scenery, &detail_windows(&film(), 1)[0], 1).world;
     let props = other.props_placed;
-    let (_, report, _) =
-        FilmScene::load_with_detail_source(film(), &whole, 32, Some(other)).expect("load");
+    let (_, report, _) = FilmScene::load_with_detail_source(
+        film(),
+        &whole,
+        32,
+        WorldFrom::Resident(Box::new(other)),
+    )
+    .expect("load");
     assert_eq!(report.world.map(|w| w.props_placed), Some(props));
     assert_ne!(Some(props), fresh_report.world.map(|w| w.props_placed));
 }
@@ -539,6 +550,31 @@ fn painting_the_actors_leaves_the_world_unchanged() {
     assert_eq!(painted.baked(), plain.baked());
     assert_eq!(painted.view_facing, plain.view_facing);
     assert_eq!(painted.placements, plain.placements);
+}
+
+/// A load that makes no world keeps a source that builds the windows a load with one does.
+#[test]
+fn a_load_without_a_world_builds_the_same_windows() {
+    let (all, scenery) = (archive(), scenery());
+    for detail in [1, 32] {
+        let whole = inputs(ShapeSource::Archive(&all), &scenery, 1);
+        let (.., built_world) = load(film(), &whole, detail);
+        let (scene, report, source) =
+            FilmScene::load_with_detail_source(film(), &whole, detail, WorldFrom::Nothing)
+                .expect("load");
+        assert!(scene.world().is_none());
+        assert_eq!(report.world, None);
+        assert_eq!(scene.world_build(), std::time::Duration::ZERO);
+        for window in &detail_windows(&film(), 1) {
+            let [a, b] = [&built_world, &source].map(|s| build(s, &scenery, window, detail));
+            assert_eq!(a.world.ir, b.world.ir, "detail {detail}");
+            assert_eq!(a.world.baked(), b.world.baked());
+            assert_eq!(a.world.view_facing, b.world.view_facing);
+            assert_eq!(a.world.placements, b.world.placements);
+            assert_eq!(a.facing_shapes, b.facing_shapes);
+            assert_eq!(a.placed_extents, b.placed_extents);
+        }
+    }
 }
 
 /// The features island's world is not built from the scenery, so it has no window worlds.
