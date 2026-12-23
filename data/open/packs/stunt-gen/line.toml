@@ -20,6 +20,11 @@ yaw = 2
 params = { kind = "suspension_cable" }
 
 [[recipe]]
+id = 0x05AC                    # far power-line span, A-frame pole and cables
+recipe = "line"
+params = { kind = "power_span" }
+
+[[recipe]]
 id = 0x05AD                    # power-line span from an A-frame pole
 recipe = "line"
 params = { kind = "power_span" }
@@ -33,3 +38,18 @@ params = { kind = "end_pole" }
 id = 0x05AF                    # guyed end pole turned a quarter, far version of 0x05AD
 recipe = "line"
 params = { kind = "end_pole" }
+
+[[recipe]]
+id = 0x05B0                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }
+
+[[recipe]]
+id = 0x05B1                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }
+
+[[recipe]]
+id = 0x05B2                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }

@@ -235,14 +235,17 @@ macro_rules! register_recipes {
 register_recipes!(
     crate::recipes::animal::Animal,
     crate::recipes::balloon::Balloon,
+    crate::recipes::barrier::Barrier,
     crate::recipes::bin::Bin,
     crate::recipes::bridge::Bridge,
     crate::recipes::building::Building,
     crate::recipes::canal::Canal,
+    crate::recipes::canyon::Canyon,
     crate::recipes::channel::Channel,
     crate::recipes::fence::Fence,
     crate::recipes::flat_tile::FlatTile,
     crate::recipes::flyer::Flyer,
+    crate::recipes::gravestone::Gravestone,
     crate::recipes::grounds::Grounds,
     crate::recipes::harbour::Harbour,
     crate::recipes::helicopter::Helicopter,
@@ -448,14 +451,17 @@ mod tests {
             [
                 "animal",
                 "balloon",
+                "barrier",
                 "bin",
                 "bridge",
                 "building",
                 "canal",
+                "canyon",
                 "channel",
                 "fence",
                 "flat_tile",
                 "flyer",
+                "gravestone",
                 "grounds",
                 "harbour",
                 "helicopter",
@@ -508,7 +514,7 @@ mod tests {
             );
             assert!(
                 err.to_string()
-                    .contains("the recipes are animal, balloon, bin, bridge, building"),
+                    .contains("the recipes are animal, balloon, barrier, bin, bridge, building"),
                 "{err}"
             );
         }
