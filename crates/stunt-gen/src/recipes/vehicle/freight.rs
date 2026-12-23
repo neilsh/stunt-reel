@@ -109,10 +109,10 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
     }
     for (z, out) in [(0.369, -1.0f32), (0.551, 1.0)] {
         let frame = [
-            cx.pt(0.24, 0.59, z - out * 0.002),
-            cx.pt(0.76, 0.59, z - out * 0.002),
-            cx.pt(0.76, 0.82, z - out * 0.002),
-            cx.pt(0.24, 0.82, z - out * 0.002),
+            cx.pt(0.24, 0.59, z - out * 0.0005),
+            cx.pt(0.76, 0.59, z - out * 0.0005),
+            cx.pt(0.76, 0.82, z - out * 0.0005),
+            cx.pt(0.24, 0.82, z - out * 0.0005),
         ];
         windows.add(facing(&frame, [0.0, 0.0, out]), trim, Look::Flat);
         let quad = [
@@ -180,23 +180,13 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         swatch::BLACK,
     ));
 
-    // Wheels take the medium facet count even at the high tier, leaving budget for the fittings.
-    let wheel_detail = if cx.detail.tier == DetailTier::High {
-        Detail::from_budget(999)
-    } else {
-        cx.detail
-    };
-    let wheel_at = |cx: &Cx, radius: f32, width_share: f32, hub_share: f32| {
-        let [w, h, _] = cx.b.size();
-        Wheel::for_detail(radius * h, width_share * w, hub_share, wheel_detail)
-    };
     let inner = cx.narrowed([0.08, 0.92]);
-    let driver = wheel_at(&inner, 0.15, 0.10, 0.45);
+    let driver = inner.wheel(0.15, 0.10, 0.45);
     for z in [0.60, 0.68, 0.76] {
         pieces.push(axle(inner.b, z, driver, swatch::TYRE, hub));
     }
     let small = cx.narrowed([0.12, 0.88]);
-    let pony = wheel_at(&small, 0.08, 0.10, 0.45);
+    let pony = small.wheel(0.08, 0.10, 0.45);
     for z in [0.45, 0.87] {
         pieces.push(axle(small.b, z, pony, swatch::TYRE, hub));
     }
@@ -204,7 +194,7 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         let under = cx.at([0.14, 0.86], [0.0, 0.22], z);
         pieces.push(bogie(
             under,
-            wheel_at(cx, 0.08, 0.10, 0.45),
+            cx.wheel(0.08, 0.10, 0.45),
             swatch::BLACK,
             swatch::TYRE,
             hub,
