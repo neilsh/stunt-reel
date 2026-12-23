@@ -3150,7 +3150,8 @@ fn modern_sheen(
     let share = sheen.x + (sheen.y - sheen.x) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     let r = reflect(-v, n);
     let sky = modern_sky_reflection(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)), false);
-    let world = mix(modern_palette(FOG_INDEX) * SHEEN_GROUND, sky, smoothstep(-0.15, 0.1, r.y));
+    let ground = modern_tod_sky(modern_palette(FOG_INDEX), r) * SHEEN_GROUND;
+    let world = mix(ground, sky, smoothstep(-0.15, 0.1, r.y));
     var colour = lit;
     if (kind == SHEEN_METAL) {
         let peak = max(max(paint.r, max(paint.g, paint.b)), 0.05);
@@ -3311,6 +3312,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         if (modern.sun_shadow.x != 0.0 && direct > 0.0) {
             direct = direct * (1.0 - sun_occlusion(surface, exploded));
         }
+        direct = direct * modern_cloud_shadow(surface + modern.eye.xyz);
         base = modern_sheen(base, unlit, sheen, exploded, surface, direct);
     }
     base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));

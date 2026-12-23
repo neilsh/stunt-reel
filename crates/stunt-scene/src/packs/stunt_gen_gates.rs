@@ -821,6 +821,39 @@ fn only_the_two_samples_name_a_sheen() {
     );
 }
 
+/// The patrol sedan is marked before its light bar and lamps, which share its paints.
+#[test]
+fn the_patrol_sedans_light_bar_and_lamps_stay_matt() {
+    let lenses = [
+        stunt_gen::colour::swatch::RED.0,
+        stunt_gen::colour::swatch::BLUE.0,
+    ];
+    let (_, _, mesh) = stunt_gen_models()
+        .into_iter()
+        .find(|(prop, _, _)| prop.id == 0x4142)
+        .expect("the patrol sedan");
+    let heights = || mesh.triangles.iter().flat_map(|(c, _)| c.map(|p| p[1]));
+    let floor = heights().fold(f32::MAX, f32::min);
+    let top = heights().fold(f32::MIN, f32::max);
+    // Only the light bar rises past 0.92 of the height; the roof panel ends below it.
+    let above_roof = floor + 0.92 * (top - floor);
+    let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+    let (mut bar, mut lens) = (0, 0);
+    for (i, (tri, _)) in mesh.triangles.iter().enumerate() {
+        let is_lens = mesh
+            .corner_colours
+            .get(i)
+            .is_some_and(|c| lenses.contains(&c[0]));
+        let is_bar = tri.iter().all(|p| p[1] >= above_roof);
+        if is_lens || is_bar {
+            assert_eq!(slots[usize::from(mesh.material_slot(i))], Sheen::Matt);
+        }
+        lens += usize::from(is_lens);
+        bar += usize::from(is_bar);
+    }
+    assert!(bar > 0 && lens > 0, "{bar} bar and {lens} lens triangles");
+}
+
 /// Swatches too grey to keep a hue (`OKLab` chroma up to `GREY_CHROMA`) draw as greys that differ
 /// only in lightness, so each distinct value must snap to its own entry.
 #[test]

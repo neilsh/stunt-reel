@@ -56,6 +56,7 @@ The sky, actors and the planes are unchanged; of walls, only the upright prop fa
 Surface detail gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
 A face whose `MaterialTable` slot names a ground kind (`GroundKind`) takes it instead of the colour's family: grass, sand and tarmac take the green, warm and grey patterns below whatever the colour, plain takes none, and water takes the water detail.
+A face with a [sheen](#sheen) takes none of these.
 `stunt-gen` recipes and the legacy `flat:` paving name kinds ([ground](open-models/README.md#ground)); the game's shapes, `.glb` pack models and every other open model name none.
 
 - Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
@@ -88,7 +89,7 @@ The windows are static, so a tick renders the same every time.
 An open-model face can name a sheen, `Sheen::Metal`, `Glass` or `Paint` (glossy paint), on its `MaterialTable` slot ([#3152](https://github.com/neilsh/stunt-reel/issues/3152)); every other face is matt ([ground](open-models/README.md#sheen)).
 It needs no surface detail, so `--no-detail` keeps it (`modern_sheen` and the `SHEEN*`, `GLASS_BODY` and `GLINT_WHITE` constants in `mode13h.wgsl`).
 The face mixes toward the sky along its reflected ray, by Schlick's share from the head-on value at a right angle to the eye to the grazing one.
-The reflection has the sky's time of day and clouds but no sun glow and no objects, and below the horizon it fades to 0.35 of the horizon colour.
+The reflection has the sky's time of day and clouds but no sun glow and no objects, and below the horizon it fades to 0.35 of the horizon colour at that time of day.
 
 | Sheen | Head on | Grazing | Highlight | Exponent |
 |---|---|---|---|---|
@@ -97,7 +98,7 @@ The reflection has the sky's time of day and clouds but no sun glow and no objec
 | Glossy paint | 0.08 | 0.60 | 0.50 | 60 |
 
 Metal tints the reflection by its own colour, glass mixes from 0.7 of its colour, and glossy paint lays the reflection over the paint without darkening it.
-The sun highlight is Blinn-Phong, in the sun's colour mixed toward white; it goes where the face turns from the sun, in a cast shadow under `--sun-shadows`, and as the sun drops to the horizon.
+The sun highlight is Blinn-Phong, in the sun's colour mixed toward white; it goes where the face turns from the sun, in a cast shadow under `--sun-shadows`, and as the sun drops to the horizon, and dims under a cloud.
 A face with a sheen takes no ground pattern, never draws as water and takes no actor highlight of its own (`modern_specular`).
 Fog and haze go over it.
 A smooth or Gouraud face of an actor gets a moving glint; a flat face, and any face of placed scenery, which keeps no corner normals, glints as one pane.
@@ -106,7 +107,7 @@ Turning rotors ignore it.
 ### Water ripples, glint and sky reflection
 
 On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
-Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose ground kind is water, or that names no kind and is drawn in a water entry (`water_index`), so rivers and lakes take it.
+Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose ground kind is water, or that names no kind and is drawn in a water entry (`water_index`), so rivers and lakes take it, unless the face has a [sheen](#sheen).
 A blue flat roof that names no kind takes it too, though none showed in a sample of 17 frames across the seven reference films.
 A water entry is one of the deep-blue ramp 136-143, or an entry from 200 whose unlit colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), as the sky-water ramp from 208 is.
 Entries below 200 are judged by index because the open-model island's palette gives every grey a blue cast: by colour, its roads and asphalt (which snap to the slate greys, 144-159) drew as water (#2469).
