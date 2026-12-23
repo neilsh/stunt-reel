@@ -513,6 +513,8 @@ generator = "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6
 
 [[prop]]
 id = 0x05DA
+min = [-1.5, 0.0, -6.0]
+max = [1.5, 10.0, 6.0]
 generator = "flat:fill:grey"
 
 [[prop]]

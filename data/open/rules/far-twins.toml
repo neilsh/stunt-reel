@@ -12,15 +12,13 @@
 0x0295 = 3027
 0x0296 = 3027
 0x02B8 = 3070
-0x02C7 = 2819
 0x02D4 = 3070
 0x02F0 = 3027
 0x02F2 = 3027
 0x0303 = 3027
-0x0359 = 2819
 0x035C = 2345
 0x0373 = 3070
-0x03CC = 2819
+0x03CC = 3056
 0x03DE = 3070
 0x03FA = 3070
 0x03FC = 2949
@@ -35,27 +33,20 @@
 0x048E = 2332
 0x04A7 = 2333
 0x04FA = 3070
-0x056B = 2888
 0x0579 = 2338
 0x05A5 = 2949
 0x05C4 = 3070
 0x05F4 = 2949
-0x063F = 2593
 0x0673 = 3070
 0x067E = 3070
 0x0684 = 3083
-0x06B8 = 3059
-0x06BA = 3059
 0x06C0 = 3070
-0x06C2 = 2593
-0x06C6 = 2593
+0x06C2 = 2970
 0x06CB = 3060
 0x06CC = 3060
 0x06EA = 3070
 0x06F5 = 2592
 0x06F9 = 3060
-0x06FB = 2819
-0x06FF = 2819
 0x0751 = 3070
 
 # Looked at and kept, with the reason.
@@ -137,6 +128,8 @@
 0x0554 = "far draws the game's own far shape, two thin lines along the two roads of the near 0x0553 (#3070)"
 0x0557 = "scenery:roads reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x055E = "far draws the game's own far shape, one thin bent line along the road of the near 0x055D (#3070)"
+0x0568 = "flat_tile reads right beside the game's shape for the flat shapes it replaces: one diagonal road like 0x0567's (#2888)"
+0x056B = "scenery:road:diagonal reads right beside the game's shape for the flat_tile road it replaces, its slight kink left as it is (#2888)"
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x057D = "far draws the game's own far shape, the lawn's flat plan with its grey corner, without the trees and road of the near 0x057C (#3070)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"

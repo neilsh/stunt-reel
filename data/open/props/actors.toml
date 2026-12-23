@@ -408,6 +408,8 @@ generator = "transformer"
 
 [[prop]]
 id = 0x05A9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
 solid = true
 generator = "transformer"
 
@@ -616,6 +618,58 @@ generator = "sphere"
 id = 0x079B
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x07C7
+solid = true
+
+[[prop]]
+id = 0x07C8
+solid = true
+
+[[prop]]
+id = 0x07CA
+solid = true
+
+[[prop]]
+id = 0x07D5
+solid = true
+
+[[prop]]
+id = 0x07D7
+solid = true
+
+[[prop]]
+id = 0x07D8
+solid = true
+
+[[prop]]
+id = 0x07DC
+solid = true
+
+[[prop]]
+id = 0x07E0
+solid = true
+
+[[prop]]
+id = 0x07E1
+solid = true
+
+[[prop]]
+id = 0x07E5
+solid = true
+
+[[prop]]
+id = 0x07E9
+solid = true
+
+[[prop]]
+id = 0x07EA
+solid = true
+
+[[prop]]
+id = 0x07EC
+solid = true
 
 [[prop]]
 id = 0x3A26
@@ -1373,7 +1427,6 @@ solid = true
 [[prop]]
 id = 0x407B
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x407C
@@ -1382,7 +1435,6 @@ solid = true
 [[prop]]
 id = 0x407D
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080
