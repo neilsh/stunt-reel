@@ -10,6 +10,11 @@ Writes ``index.html``, and per id ``<ID>.html`` and the card ``<ID>.png``, under
 (default ``<data root>/catalog/atlas/``). The output holds renders of game shapes and, from a
 local catalogue, their game names: never commit or publish it (``NOTICE.md``).
 
+A film frame is kept only when it shows the shape: not mid-fade, drawn by the game side, and
+not hidden on ours. A prop is found by its id; an actor, whose id a render does not record, by
+the catalogued box and pixel count. The next film is tried instead, and the page says why each
+was passed over. Each candidate is checked on a Mode 13h render of its two sides.
+
 A lane or frame is redrawn when its ``shape-views --hash-only`` hashes differ from the last run's
 under ``--out``; ``--redraw`` draws everything, for changes the hashes do not cover.
 
@@ -30,13 +35,16 @@ import importlib
 import json
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import textwrap
+import tomllib
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+lazy from collections.abc import Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -51,6 +59,12 @@ from stunt_reel import (
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
+from stunt_reel.parity_artifacts import (
+    LAYER_FIRST_ACTOR,
+    LAYER_PROP,
+    RenderStore,
+    read_page,
+)
 
 gh_api: Any = importlib.import_module("gh_api")
 open_compare: Any = importlib.import_module("open_compare")
@@ -74,6 +88,19 @@ VIEWS = "top,side,front,back,iso"
 TILE = 192
 #: Film frames per shape unless ``--films`` says otherwise.
 FILMS = 3
+#: Ranked films tried for each frame wanted.
+TRIES = 3
+#: The page a candidate frame is checked on: the catalogue's own, so its boxes compare.
+PROBE_PAGE = ("--width", "320", "--height", "200", "--viewport-rows", "185")
+#: Full palette brightness in ``render.json``; a page under a quarter of it is mid-fade.
+FULL_BRIGHT = 0x8000
+FADED = FULL_BRIGHT // 4
+#: The least overlap (intersection over union) of a draw's box with the catalogued one for the
+#: draw to be the shape, and the least share of the catalogued pixels it must have.
+OVERLAP = 0.5
+MATCHED = 0.25
+#: The least share of the game side's pixels of the shape that ours must show.
+SHOWN = 0.1
 #: The issues and pull requests listed on a card; its page lists them all.
 CARD_ISSUES = 12
 #: A table row's longer list is shown as its length.
@@ -191,10 +218,13 @@ class Cache:
         self.redraw = redraw
         self.slots: dict[str, Any] = {}
         self.rows: dict[str, Any] = {}
+        #: Why each checked frame does not show its shape, ``""`` when it does, by key.
+        self.verdicts: dict[str, str] = {}
         try:
             data = json.loads((out / "cache.json").read_text(encoding="utf-8"))
             self.slots = dict(data["slots"])
             self.rows = dict(data["rows"])
+            self.verdicts = dict(data.get("verdicts", {}))
         except OSError, ValueError, KeyError, TypeError:
             pass
 
@@ -211,7 +241,8 @@ class Cache:
 
     def save(self) -> None:
         """Writes the cache."""
-        text = json.dumps({"slots": self.slots, "rows": self.rows}, sort_keys=True)
+        data = {"slots": self.slots, "rows": self.rows, "verdicts": self.verdicts}
+        text = json.dumps(data, sort_keys=True)
         (self.out / "cache.json").write_text(text, encoding="utf-8")
 
 
@@ -499,6 +530,16 @@ def read_catalogue(directory: Path, ids: set[int]) -> tuple[dict[int, Sighting],
     return seen, note, bad < len(paths)
 
 
+def catalogue_commit(directory: Path) -> str:
+    """A note naming the commit in the catalogue's ``provenance.toml`` (HEAD at its last run), or ``""``."""
+    try:
+        record = tomllib.loads((directory / "provenance.toml").read_text(encoding="utf-8"))
+        commit = str(record["built_from_commit"])
+    except OSError, ValueError, KeyError:
+        return ""
+    return f"shape catalogue last recorded at commit {commit[:12]}" if commit else ""
+
+
 def _add_catalogue(catalog: dict[str, Any], ids: set[int], seen: dict[int, Sighting]) -> None:
     """Folds one catalogue into ``seen``."""
     films = {film["name"]: film for film in catalog.get("films", [])}
@@ -557,6 +598,173 @@ def frame_slot(shape: int, rank: int) -> str:
     return f"frames/{shape:04X}-{rank}.png"
 
 
+@dataclass(frozen=True)
+class Probe:
+    """One side's Mode 13h page: its palette brightness and its planes, a value per pixel."""
+
+    brightness: int
+    width: int
+    layers: Sequence[int]
+    words: Sequence[int]
+    indices: bytes
+
+
+def read_probe(folder: Path, tick: int) -> Probe:
+    """The page of ``--at-ticks`` *tick* in the render store at *folder*."""
+    store = RenderStore(folder)
+    page = read_page(store, tick)
+    return Probe(
+        next(e.palette.brightness for e in store.record.ticks if e.tick == tick),
+        page.geometry.width,
+        page.layers,
+        struct.unpack(f"<{len(page.indices)}H", store.shapes(tick)),
+        page.indices,
+    )
+
+
+def shape_draws(probe: Probe, shape: int) -> dict[tuple[int, int], list[int]]:
+    """The draws on a page that could be *shape*: ``[x0, y0, x1, y1, pixels]`` by (layer, word).
+
+    A prop names its shape in the word. An actor's layer is its draw number, which does not say
+    the shape, so every actor is listed; its index 0 pixels are its shadow and are left out.
+    """
+    draws: dict[tuple[int, int], list[int]] = {}
+    planes = zip(probe.layers, probe.words, probe.indices, strict=True)
+    for pixel, (layer, word, index) in enumerate(planes):
+        if layer == LAYER_PROP and word == shape + 1:
+            key = (layer, word)
+        elif layer >= LAYER_FIRST_ACTOR and index:
+            key = (layer, 0)
+        else:
+            continue
+        y, x = divmod(pixel, probe.width)
+        box = draws.setdefault(key, [x, y, x, y, 0])
+        box[0], box[1] = min(box[0], x), min(box[1], y)
+        box[2], box[3] = max(box[2], x), max(box[3], y)
+        box[4] += 1
+    return draws
+
+
+def _overlap(a: Sequence[int], b: Sequence[int]) -> float:
+    """Intersection over union of two inclusive boxes."""
+
+    def area(x0: int, y0: int, x1: int, y1: int) -> int:
+        return max(x1 - x0 + 1, 0) * max(y1 - y0 + 1, 0)
+
+    both = area(max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))
+    return both / (area(*a[:4]) + area(*b[:4]) - both)
+
+
+def match_draws(
+    draws: dict[tuple[int, int], list[int]], bounds: Sequence[int], pixels: int
+) -> tuple[list[tuple[int, int]], int]:
+    """The draws that are the catalogued shape, and their pixels; none when no draw fits.
+
+    The catalogue's box and pixel count cover every instance of a shape, so the draws inside
+    the box are also tried together.
+    """
+    x0, y0, x1, y1 = bounds
+    inside = [
+        key
+        for key, (a, b, c, d, _) in draws.items()
+        if a >= x0 - 1 and b >= y0 - 1 and c <= x1 + 1 and d <= y1 + 1
+    ]
+    fits = []
+    for group in [[key] for key in draws] + ([inside] if len(inside) > 1 else []):
+        boxes = [draws[key] for key in group]
+        union = [
+            *(min(box[i] for box in boxes) for i in (0, 1)),
+            *(max(box[i] for box in boxes) for i in (2, 3)),
+        ]
+        total = sum(box[4] for box in boxes)
+        if total >= pixels * MATCHED and _overlap(union, bounds) >= OVERLAP:
+            fits.append((abs(total - pixels), group, total))
+    if not fits:
+        return [], 0
+    _, group, total = min(fits, key=lambda fit: fit[0])
+    return group, total
+
+
+def why_unshown(shape: int, pick: Any, game: Probe, ours: Probe) -> str:
+    """Why the pages at *pick* do not show *shape*, or ``""`` when they do."""
+    if game.brightness < FADED:
+        return "the film is mid-fade"
+    keys, pixels = match_draws(shape_draws(game, shape), pick.bounds, pick.pixels)
+    if not keys:
+        return "the game side does not draw it where the catalogue does"
+    theirs = shape_draws(ours, shape)
+    if sum(theirs[key][4] for key in keys if key in theirs) < pixels * SHOWN:
+        return "ours hides it (another open model is in front, or nothing is drawn)"
+    return ""
+
+
+def choose_frames(
+    candidates: dict[int, list[tuple[str, Any]]],
+    lane_keys: dict[tuple[int, str], str],
+    cache: Cache,
+    work: Path,
+    side: Any,
+    count: int,
+) -> tuple[dict[int, list[tuple[str, Any]]], dict[int, list[str]], Counter[int]]:
+    """The first *count* of each shape's ranked frames that show it.
+
+    Also each shape's passed-over frames with their reason, and its count of frames that failed
+    to render; ``passed``, ``failed`` and the chosen are the frames walked, a prefix of
+    *candidates*. A verdict is cached under the shape's own lane keys.
+    """
+    probe_side = functools.partial(side, look=(), page=PROBE_PAGE)
+    chosen: dict[int, list[tuple[str, Any]]] = {shape: [] for shape in candidates}
+    passed: dict[int, list[str]] = {shape: [] for shape in candidates}
+    failed: Counter[int] = Counter()
+    queue = dict(candidates)
+    rounds = 0
+    while True:
+        batch: list[tuple[int, str, Any, str]] = []
+        for shape, rest in queue.items():
+            take = count - len(chosen[shape])
+            queue[shape] = rest[take:]
+            for sha, pick in rest[:take]:
+                key = _key(
+                    sha,
+                    shape,
+                    pick.tick,
+                    pick.bounds,
+                    pick.pixels,
+                    lane_keys.get((shape, "game")),
+                    lane_keys.get((shape, "current")),
+                )
+                batch.append((shape, sha, pick, key))
+        if not batch:
+            return chosen, passed, failed
+        rounds += 1
+        todo: dict[Path, list[tuple[int, Any, str]]] = {}
+        for shape, _, pick, key in batch:
+            if cache.redraw or key not in cache.verdicts:
+                todo.setdefault(pick.film, []).append((shape, pick, key))
+        for number, (film, wanted) in enumerate(sorted(todo.items()), 1):
+            print(f"shape-atlas: checking film {number} of {len(todo)}: {film.name}", flush=True)
+            ticks = sorted({open_compare.shown_tick(pick.tick) for _, pick, _ in wanted})
+            folder = work / f"probe-{rounds}-{number}"
+            dirs = open_compare.run_sides(film, ticks, folder, probe_side)
+            for shape, pick, key in wanted:
+                if dirs is None:
+                    cache.verdicts.pop(key, None)
+                    continue
+                tick = open_compare.shown_tick(pick.tick)
+                pages = [read_probe(folder, tick) for folder in dirs]
+                cache.verdicts[key] = why_unshown(shape, pick, *pages)
+            shutil.rmtree(folder, ignore_errors=True)
+        cache.save()
+        for shape, sha, pick, key in batch:
+            reason = cache.verdicts.get(key)
+            if reason is None:
+                failed[shape] += 1
+            elif reason:
+                passed[shape].append(f"{pick.film.name} tick {pick.tick}: {reason}")
+            else:
+                chosen[shape].append((sha, pick))
+
+
 def _frame_setup(root: Path, packs: str | None) -> tuple[Any, str]:
     """The side renderer for film frames, or ``None`` and why frames cannot be drawn."""
     kit = root / public_assets.INTO
@@ -598,7 +806,7 @@ def draw_frames(
             key = _key(
                 sha,
                 open_compare.label(shape, pick),
-                pick.tick,
+                open_compare.shown_tick(pick.tick),
                 pick.bounds,
                 lane_keys.get((shape, "game")),
                 lane_keys.get((shape, "current")),
@@ -1076,22 +1284,39 @@ def main(argv: list[str] | None = None) -> int:
             lane_keys, drawn, broken = draw_lanes(lanes, archive, universe, cache, work, sidata)
             catalog = args.catalog or root / open_compare.CATALOG
             sightings, catalogue_note, catalogued = read_catalogue(catalog, ids)
-            chosen: dict[int, list[tuple[str, Any]]] = {}
+            count = max(args.films, 0)
+            candidates: dict[int, list[tuple[str, Any]]] = {}
             absent: dict[int, int] = {}
             for shape in lanes:
-                chosen[shape], absent[shape] = top_frames(
-                    sightings.get(shape, Sighting()), max(args.films, 0)
-                )
+                sighting = sightings.get(shape, Sighting())
+                absent[shape] = top_frames(sighting, count)[1]
+                candidates[shape] = top_frames(sighting, count * TRIES)[0]
             side, frame_note = None, ""
-            if any(chosen.values()):
+            if any(candidates.values()):
                 side, frame_note = _frame_setup(root, ",".join(packs) if packs else None)
+            chosen = {shape: ranked[:count] for shape, ranked in candidates.items()}
+            passed: dict[int, list[str]] = {}
+            unprobed: Counter[int] = Counter()
+            if side is not None:
+                chosen, passed, unprobed = choose_frames(
+                    candidates, lane_keys, cache, work, side, count
+                )
+                for shape, kept in chosen.items():
+                    # A missing film counts when it ranks above a frame walked, or above the
+                    # next one when the shape is still short.
+                    walked = len(kept) + len(passed[shape]) + unprobed[shape]
+                    walked += len(kept) < count
+                    absent[shape] = top_frames(sightings.get(shape, Sighting()), walked)[1]
             frames_drawn, current, failed = draw_frames(chosen, lane_keys, cache, work, side)
+            failed += unprobed
     except (AtlasError, parity_pipeline.CommandError) as err:
         sys.stderr.write(f"shape-atlas: {err}\n")
         return 1
     items, issue_note = issue_listing(out)
     named = mentions(items, ids)
-    notes = [note for note in (catalogue_note, issue_note, frame_note, *sources.notes) if note]
+    built = catalogue_commit(catalog)
+    found = (catalogue_note, built, issue_note, frame_note, *sources.notes)
+    notes = [note for note in found if note]
     for version in versions:
         if error := broken.get(version.checkout.slug):
             lines = error.strip().splitlines()
@@ -1124,9 +1349,18 @@ def main(argv: list[str] | None = None) -> int:
         ]
         remarks = [frame_note] if chosen[shape] and frame_note else []
         if absent[shape]:
-            remarks.append(f"{absent[shape]} better film(s) are not on this machine")
+            better = "better " if chosen[shape] else ""
+            remarks.append(f"{absent[shape]} {better}film(s) are not on this machine")
         if failed[shape]:
             remarks.append(f"{failed[shape]} film frame(s) failed to render")
+        if passed.get(shape):
+            why = "; ".join(passed[shape])
+            if chosen[shape]:
+                remarks.append(f"passed over: {why}")
+            else:
+                line = f"none of the {len(passed[shape])} film frame(s) checked shows it: {why}"
+                remarks.append(line)
+                print(f"shape-atlas: 0x{shape:04X}: {line}")
         if catalogued and not sighting.films:
             remarks.append("not on screen in catalogued films")
         page = Page(

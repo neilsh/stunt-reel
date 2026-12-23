@@ -12,7 +12,17 @@ POSED = ROOT / "assets" / "packs" / "quaternius" / "posed"
 SPEC = tomllib.loads((OPEN / "person_poses.toml").read_text())
 ROWS = SPEC["person"]
 ANCHORS = {tuple(c) for c in tomllib.loads((OPEN / "palette.toml").read_text())["anchors"]}
-PROPS = {"", "camera", "clapperboard", "hand_mic", "boom", "cap", "hook"}
+PROPS = {
+    "",
+    "boom",
+    "camera",
+    "cap",
+    "clapperboard",
+    "clipboard",
+    "hook",
+    "radio_set",
+    "sound_kit",
+}
 COLOURS = ("skin", "hair", "shirt", "trousers", "shoes", "cap")
 
 

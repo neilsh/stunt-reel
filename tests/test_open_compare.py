@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import open_compare  # noqa: E402
+
+from stunt_reel import parity_pipeline  # noqa: E402
 
 # The tests compare Path objects, which differ by platform (a drive-less "/f/A.FLM" resolves
 # against the checkout's drive on Windows), so the Windows smoke job runs this module (#2381).
@@ -160,6 +163,37 @@ def test_side_argv_uses_the_game_tree_only_without_a_sibling_all(tmp_path: Path)
         assert "--no-vignette" in argv
         assert argv[argv.index("--player") + 1] == str(Path("/kit/PLAYONE.EXE"))
         assert argv[-1] == "--clouds", "extra args go last"
+
+
+def test_render_films_draws_the_page_the_catalog_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    def run(argv: list[str], *_: object) -> tuple[int, str]:
+        out = Path(argv[argv.index("--out-dir") + 1])
+        out.mkdir(parents=True)
+        asked.append(argv[argv.index("--at-ticks") + 1])
+        for tick in asked[-1].split(","):
+            (out / f"tick_{int(tick):05d}.png").write_bytes(b"")
+        return 0, ""
+
+    monkeypatch.setattr(parity_pipeline, "run_command", run)
+    film = tmp_path / "A.FLM"
+    film.write_bytes(b"")
+    side = functools.partial(
+        open_compare.side_argv,
+        Path("/bin/stuntreel"),
+        extra=[],
+        corpus=Path("/corpus"),
+        kit=Path("/kit"),
+    )
+    pick = open_compare.Pick(film, 7145, (0, 0, 1, 1), 4, True, 0)
+
+    panels = open_compare.render_films({0x1100: pick}, tmp_path / "work", side)
+
+    assert asked == ["7146", "7146"], "--at-ticks T draws the scene one tick behind"
+    assert [p.name for p in panels[(film, 7145)]] == ["tick_07146.png"] * 2
 
 
 def test_side_argv_passes_the_pack_order_only_to_the_open_side(tmp_path: Path) -> None:

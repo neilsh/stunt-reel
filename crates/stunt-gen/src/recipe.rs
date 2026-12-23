@@ -253,10 +253,13 @@ register_recipes!(
     crate::recipes::ramp::Ramp,
     crate::recipes::signboard::Signboard,
     crate::recipes::stadium::Stadium,
+    crate::recipes::stonehenge::Stonehenge,
     crate::recipes::tree::Tree,
+    crate::recipes::trough::Trough,
     crate::recipes::vehicle::Vehicle,
     crate::recipes::vessel::Vessel,
     crate::recipes::wall::Wall,
+    crate::recipes::windmill::Windmill,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -457,10 +460,13 @@ mod tests {
                 "ramp",
                 "signboard",
                 "stadium",
+                "stonehenge",
                 "tree",
+                "trough",
                 "vehicle",
                 "vessel",
                 "wall",
+                "windmill",
             ]
         );
     }
