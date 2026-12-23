@@ -70,7 +70,7 @@ A `status:needs-plan` dispatch runs read-only on an available `heavy` model from
    A plan for render-based work names the exact render command and a control check showing the change is visible (for example a flag that must change the frame).
    It also says to stop and check the render path before another edit when an edit yields identical output.
    A plan with a speed bar or go/no-go says what decides it besides a lavapipe timing ([`cloud.md` § Rendering](../working-in-an-environment/cloud.md#rendering)).
-   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the three-row sample first and waits for Neil's go (§ Three sample rows first).
+   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the blind-graded three-row sample first and waits for Neil's go (§ Three sample rows first).
    Add or fix missing `area:`/`type:` labels if needed; never overwrite `priority:`.
    Apply the model labels when posting, swapping an existing `model-tier:` rather than adding a second.
 4. If a cloud session lacks a `local-windows` resource needed to plan, post nothing and report the missing resource so the coordinator releases the claim with `env:local-only`.

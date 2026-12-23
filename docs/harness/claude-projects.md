@@ -8,18 +8,29 @@ Routing, review and the gate are the [harness policy](../harness.md#policy-any-a
 * **The coordinator** talks with the owner in the project chat, starts threads, and relays.
   It has no GitHub API access, so it delegates issue picking to a thread ("pick the top ready-for-agent issue").
   Before starting a thread for an issue or PR, it checks that the issue is still open and no merged PR already ships the work.
-* **A thread** works one issue, or one owner request, end to end; an unattended run's [area thread](#concurrency) works its area's items one at a time.
-  Different areas go on separate threads, so each thread's context stays small.
+* **A thread** works one issue, or one owner request, end to end, and never a queue: the next issue goes to a fresh thread, so each thread's context stays small.
+  Six long-lived queue and planning threads reported about three quarters of the usage of the 21 threads the 2026-12-23 retro read.
+  An issue whose plan needs several PRs may stay on one thread; past about 150k tokens of context, the thread finishes the PR in hand and hands the rest to a fresh one.
   A thread working an issue is titled `#<id> <goal>`, for example `#1608 Map the .SET event record fields`.
 
 ## Concurrency
 
 Three or four Claude threads run at once when their `area:` labels are disjoint, plus more when the extra work runs on dsh or Haiku.
-An unattended run gives each `area:` its own thread, an area thread: it works that area's queue items (open PRs first, then issues) one after another in priority order, and different areas run in parallel within this cap.
-An issue with several `area:` labels waits until no other area thread holds any of them and runs on the first of its area threads to reach it (the others skip it), and one with no `area:` label runs on a thread of its own, alone.
+An unattended run starts a fresh thread for each item (open PRs first, then issues, in priority order) within this cap, each beside threads whose areas it does not share.
+An issue with several `area:` labels waits until no running thread holds any of them, and one with no `area:` label runs alone.
+When the owner asks for more threads than the cap, that request wins.
 dsh tasks may run in parallel with each other where their files do not overlap.
 
+## Planning threads
+
+An hourly check on Sonnet looks for issues that need a plan or a plan review and for issues whose blockers have closed, writes no plan itself, and stays quiet when it finds nothing.
+It names the issues to the coordinator, which starts a fresh `Opus` thread for each batch of up to about five related issues; that thread writes and reviews the plans, reports the issues that are ready, and resolves.
+
 ## Device threads
+
+Work that needs the RTX 4070 waits as open issues labelled `env:local-only` and `status:ready-for-agent`, each with a comment giving the exact commands and the pass bars.
+One thread runs everything on that list in one session while the laptop is online, one GPU timing at a time, instead of one session per issue.
+The coordinator asks the owner to keep the laptop awake only while the list has entries.
 
 A thread that drives a session on the owner's device (a Remote Control session) restarts that session itself after 2 missed status checks in a row.
 A detached run, one started in the background on the device, is left alone, since a silent status check does not show that it stopped.
@@ -37,7 +48,7 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 
 * The thread that opens a PR reviews it, fixes the findings, and merges it once CI is green and the review is clean, without waiting for the owner.
 * Auto-merge is armed only after the reviewer's clean verdict; a docs-only PR merges as soon as CI is green.
-* After its last merge a thread resolves itself (an area thread when its area's queue is empty), and sends the coordinator one message naming the next ready-for-agent issue in priority order (step 6 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md)).
+* After its last merge a thread resolves itself, and sends the coordinator one message naming the next ready-for-agent issue in priority order (step 6 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md)).
 
 ## Talking with the owner
 
