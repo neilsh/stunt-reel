@@ -1,12 +1,13 @@
-//! Junk, sailboat and brigantine builders.
+//! Sailing craft builders: junk, sailboat, brigantine and tall ship.
 
 use super::common::{
-    at, box_piece, has, painted_box, rods_piece, sec, single, taper_piece, transverse_sail,
-    triangle_sail, trim_colour,
+    at, box_piece, has, painted_box, rods_piece, round_piece, sec, sheet, single, taper_piece,
+    together, transverse_sail, triangle_sail, trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::bands::Patch;
 use crate::parts::body;
+use crate::parts::paint::Paint;
 use crate::prelude::*;
 use crate::solid::facing;
 
@@ -150,7 +151,7 @@ pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mod
     };
     let deck_colour = trim_colour(p, swatch::DIRT);
     let mut hull_model = body::body(b, &hull, paint);
-    if p.paint == crate::parts::paint::Paint::Blue {
+    if p.paint == Paint::Blue {
         hull_model = hull_model.recolour_level(paint, swatch::GREY.darker(0.25));
     }
     built.try_add(budget, hull_model);
@@ -414,4 +415,140 @@ fn gunport_strake(b: Box3) -> Model {
         }
     }
     model
+}
+
+/// A three-masted sailing ship with its yards crossed, under sail when the row says so.
+pub(super) fn tall_ship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
+    let paint = p.paint.colour();
+    let trim = trim_colour(p, paint);
+    let lower = [
+        sec(0.10, 0.07, 0.10, 0.12, 0.0, 0.02, 0.04),
+        sec(0.22, 0.0, 0.06, 0.12, 0.14, 0.42, 0.48),
+        sec(0.70, 0.0, 0.06, 0.12, 0.14, 0.42, 0.48),
+        sec(0.86, 0.09, 0.11, 0.12, 0.0, 0.02, 0.04),
+    ];
+    built.try_add(budget, body::body(b, &lower, paint));
+    let middle = [
+        sec(0.0, 0.12, 0.16, 0.20, 0.30, 0.38, 0.38),
+        sec(0.18, 0.12, 0.16, 0.20, 0.48, 0.50, 0.50),
+        sec(0.72, 0.12, 0.16, 0.20, 0.48, 0.50, 0.50),
+        sec(0.92, 0.18, 0.19, 0.20, 0.0, 0.02, 0.03),
+    ];
+    built.try_add(budget, body::body(b, &middle, trim));
+    let deck = [
+        [0.31, 0.205, 0.02],
+        [0.69, 0.205, 0.02],
+        [0.74, 0.205, 0.20],
+        [0.74, 0.205, 0.72],
+        [0.5, 0.205, 0.91],
+        [0.26, 0.205, 0.72],
+        [0.26, 0.205, 0.20],
+    ];
+    built.try_add(budget, sheet(b, &deck, swatch::DARK_WOOD));
+    // The masts, stern to bow.
+    let masts = [0.24, 0.45, 0.66];
+    let ring = |z: f32, y: f32, radius: f32| -> Vec<[f32; 3]> {
+        let [cx, cy, cz] = at(b, 0.5, y, z);
+        (0u8..8)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::TAU * f32::from(k) / 8.0).sin_cos();
+                [cx + radius * c, cy, cz + radius * s]
+            })
+            .collect()
+    };
+    built.try_add(
+        budget,
+        together(masts.map(|z| {
+            round_piece(
+                &[
+                    ring(z, 0.20, 0.028 * b.width()),
+                    ring(z, 1.0, 0.012 * b.width()),
+                ],
+                Caps::Both,
+                swatch::WOOD,
+            )
+        })),
+    );
+    for (y, half) in [(0.30, 0.50), (0.44, 0.50), (0.68, 0.32), (0.92, 0.25)] {
+        built.try_add(
+            budget,
+            rods_piece(
+                &masts.map(|z| (at(b, 0.5 - half, y, z), at(b, 0.5 + half, y, z))),
+                0.008 * b.width(),
+                swatch::DARK_WOOD,
+            ),
+        );
+    }
+    built.try_add(
+        budget,
+        rods_piece(
+            &[
+                (at(b, 0.5, 0.21, 0.86), at(b, 0.5, 0.30, 1.0)),
+                (at(b, 0.5, 0.27, 0.24), at(b, 0.5, 0.27, 0.0)),
+                (at(b, 0.5, 0.36, 0.24), at(b, 0.5, 0.44, 0.02)),
+            ],
+            0.008 * b.width(),
+            swatch::DARK_WOOD,
+        ),
+    );
+    built.try_add(
+        budget,
+        together([(0.10, 0.20), (0.52, 0.60)].map(|(z0, z1)| {
+            taper_piece(
+                b,
+                0.38,
+                0.62,
+                0.20,
+                0.27,
+                z0,
+                z1,
+                [0.08, 0.08, 0.1, 0.1],
+                paint.lighter(0.1),
+            )
+        })),
+    );
+    for z in masts {
+        let shrouds: Vec<([f32; 3], [f32; 3])> = [0.26, 0.74]
+            .into_iter()
+            .flat_map(|x| [-0.045, -0.012, 0.022].map(|back| (x, back)))
+            .map(|(x, back)| (at(b, x, 0.21, z + back), at(b, 0.5, 0.66, z)))
+            .collect();
+        built.try_add(
+            budget,
+            rods_piece(&shrouds, 0.002 * b.width(), swatch::BLACK),
+        );
+    }
+    // The gunwale stands either side of the deck.
+    let gunwale = Paint::Tan.colour();
+    built.try_add(
+        budget,
+        together(
+            [(0.25, 0.27), (0.73, 0.75)]
+                .map(|(x0, x1)| box_piece(b, x0, x1, 0.19, 0.25, 0.16, 0.74, gunwale)),
+        ),
+    );
+    if has(p, Feature::Sails) {
+        let white = swatch::WHITE;
+        for (y0, y1, low, high) in [
+            (0.31, 0.43, 0.46, 0.46),
+            (0.45, 0.67, 0.46, 0.30),
+            (0.69, 0.91, 0.30, 0.23),
+        ] {
+            built.try_add(
+                budget,
+                together(
+                    masts.map(|z| {
+                        transverse_sail(b, z + 0.008, y0, y1, low, high, 0.02, 0.045, white)
+                    }),
+                ),
+            );
+        }
+        let gaff = [
+            [0.5, 0.28, 0.23],
+            [0.5, 0.28, 0.02],
+            [0.5, 0.43, 0.03],
+            [0.5, 0.355, 0.23],
+        ];
+        built.try_add(budget, sheet(b, &gaff, white));
+    }
 }

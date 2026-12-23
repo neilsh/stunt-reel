@@ -458,6 +458,12 @@ seed = 1875
 params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.07, lobes = 5 }
 
 [[recipe]]
+id = 0x0754                    # a bush or far crown by its far-list placements (hypothesis); leaf as 0x0757's (#2869)
+recipe = "tree"
+seed = 1876
+params = { species = "round", leaf = "#384b0c", trunk = 0.0, lobes = 1 }
+
+[[recipe]]
 id = 0x0755
 recipe = "tree"
 seed = 1877
@@ -635,7 +641,7 @@ params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, l
 id = 0x3B17
 recipe = "tree"
 seed = 15127
-params = { species = "pine", leaf = "#345c20", pot = "#5c5834", bark = "#545030", trunk = 0.33, lobes = 1 }
+params = { species = "pine", leaf = "#345c20", pot = "#a04838", bark = "#545030", trunk = 0.33, lobes = 3 }
 
 [[recipe]]
 id = 0x3B28

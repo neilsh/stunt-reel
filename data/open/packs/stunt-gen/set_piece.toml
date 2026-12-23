@@ -1,0 +1,31 @@
+# Film-set pieces drawn by recipes/set_piece (#2869).
+
+[[recipe]]
+id = 0x0261                    # plain grey cube (#2361, #2869)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "block" }
+
+[[recipe]]
+id = 0x3A26                    # movie camera with a hooded lens (#2869)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "movie_camera" }
+
+[[recipe]]
+id = 0x3A27                    # movie camera with twin lenses (#2869)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "movie_camera_twin" }
+
+[[recipe]]
+id = 0x3B05                    # prickly pear (#2869)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "prickly_pear" }
+
+[[recipe]]
+id = 0x4036                    # gallows (#2361, #2869)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "gallows" }

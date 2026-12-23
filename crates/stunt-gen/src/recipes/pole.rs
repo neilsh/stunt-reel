@@ -1,14 +1,14 @@
-//! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a rocket, a globe
-//! lamp, a windmill, a street lamp, a utility pole and an air-race pylon (#3086).
+//! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
+//! globe lamp, a windmill, a street lamp, a utility pole and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, a beam, [`cable`]s, rods and lofts (the race
-//! pylon's shaft and flag); `features` add the utility pole's transformer, the traffic light's
-//! flared foot and the rocket's guy lines.
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag), a
+//! beam, rods and [`strut`]s; `features` add the
+//! utility pole's transformer, the traffic light's flared foot and the spire's guy lines.
 
 use serde::Deserialize;
 
-use crate::parts::cable::cable;
+use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, rod};
@@ -27,11 +27,12 @@ pub enum Kind {
     SignalHead,
     /// A lit lantern on a dark pedestal with a crossbar.
     LanternLamp,
-    /// A small rocket with crossed fins and optional guy lines.
-    Rocket,
+    /// A slim two-stage mast with a blue point, at the box's `+z` end, with optional guy lines.
+    Spire,
     /// A globe lamp on a dark pedestal.
     GlobeLamp,
-    /// A windmill: a thin tower, a nacelle with a spinner and two red-tipped blades.
+    /// A windmill: a tapering tower, a wedge nacelle with a `+z` spinner and a tail fin, and two
+    /// yellow-tipped blades.
     Windmill,
     /// A street lamp with an arm and a night-lit head.
     StreetLamp,
@@ -49,7 +50,7 @@ pub enum Feature {
     Transformer,
     /// A three-step flared foot on the traffic light.
     FlaredFoot,
-    /// Three guy lines anchoring the rocket to the ground.
+    /// Three guy lines anchoring the spire to pegs in the ground.
     Guys,
 }
 
@@ -80,14 +81,14 @@ const GLOBE_DARK: Colour = Colour::rgb(0x20, 0x20, 0x20);
 const GLOBE_PALE: Colour = Colour::rgb(0xf4, 0xec, 0xd8);
 /// The windmill's grey tower.
 const WINDMILL_TOWER: Colour = Colour::rgb(0x8c, 0x90, 0x90);
-/// The windmill's grey nacelle.
-const WINDMILL_NACELLE: Colour = Colour::rgb(0x9a, 0xa0, 0xa0);
-/// The windmill's red spinner.
-const WINDMILL_SPINNER: Colour = Colour::rgb(0xb0, 0x20, 0x30);
+/// The windmill's white nacelle.
+const WINDMILL_NACELLE: Colour = swatch::WHITE;
+/// The windmill's yellow spinner and tail fin.
+const WINDMILL_SPINNER: Colour = swatch::YELLOW;
 /// The windmill's pale blades.
 const WINDMILL_BLADE: Colour = Colour::rgb(0xf0, 0xf0, 0xf0);
-/// The windmill's red blade tips.
-const WINDMILL_TIP: Colour = Colour::rgb(0xd0, 0x20, 0x20);
+/// The windmill's yellow blade tips.
+const WINDMILL_TIP: Colour = swatch::YELLOW;
 /// The street lamp's dark base.
 const STREET_BASE: Colour = Colour::rgb(0x5a, 0x5a, 0x5a);
 /// The street lamp's steel pole and arm.
@@ -106,14 +107,12 @@ const UTILITY_TRANSFORMER: Colour = Colour::rgb(0x8c, 0x90, 0x94);
 const LANTERN_DARK: Colour = Colour::rgb(0x3c, 0x4c, 0x44);
 /// The lantern lamp's night-lit glow.
 const LANTERN_GLOW: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
-/// The rocket's pale body.
-const ROCKET_BODY: Colour = Colour::rgb(0xe8, 0xe8, 0xe8);
-/// The rocket's red nose cone.
-const ROCKET_NOSE: Colour = Colour::rgb(0xc0, 0x20, 0x20);
-/// The rocket's dark crossed fins.
-const ROCKET_FIN: Colour = Colour::rgb(0x20, 0x20, 0x20);
-/// The rocket's grey guy lines.
-const ROCKET_GUY: Colour = Colour::rgb(0x40, 0x40, 0x40);
+/// The spire's pale upper mast.
+const SPIRE_MAST: Colour = swatch::WHITE;
+/// The spire's blue point.
+const SPIRE_BLUE: Colour = Colour::hex(0x28_4a80);
+/// The spire's grey guy lines.
+const SPIRE_GUY: Colour = Colour::rgb(0x40, 0x40, 0x40);
 
 /// The night-lit palette index shared by the globe and street lamp heads.
 const LAMP_INDEX: u8 = 218;
@@ -136,7 +135,7 @@ impl Recipe for Pole {
             Kind::TrafficLight => traffic_light(bounds, &mut budget, m, flared),
             Kind::SignalHead => signal_head(bounds, &mut budget, m),
             Kind::LanternLamp => lantern_lamp(bounds, &mut budget, m),
-            Kind::Rocket => rocket(bounds, site.detail(), &mut budget, m, guys),
+            Kind::Spire => spire(bounds, &mut budget, m, guys),
             Kind::GlobeLamp => globe_lamp(bounds, site.detail(), &mut budget, m),
             Kind::Windmill => windmill(bounds, &mut budget, m),
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
@@ -156,8 +155,8 @@ impl Recipe for Pole {
                 "a flared foot is only for a traffic light",
             ));
         }
-        if p.features.contains(&Feature::Guys) && p.kind != Kind::Rocket {
-            return Err(RecipeError::invalid("guy lines are only for a rocket"));
+        if p.features.contains(&Feature::Guys) && p.kind != Kind::Spire {
+            return Err(RecipeError::invalid("guy lines are only for a spire"));
         }
         Ok(())
     }
@@ -459,76 +458,81 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds the rocket into `m`, adding its three guy lines when `guys`.
-fn rocket(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model, guys: bool) {
+/// A six-sided prism of half width `half` at `(x, z)` from `y0` to `y1`.
+fn hexagon(x: f32, z: f32, half: f32, y0: f32, y1: f32, top_radius: f32) -> Solid {
+    prism(PrismSpec {
+        sides: 6,
+        top_radius,
+        phase_radians: 0.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    })
+    .fit([x - half, y0, z - half], [x + half, y1, z + half])
+}
+
+/// Builds the spire into `m`, near the box's `+z` end, adding its guy lines and pegs when `guys`.
+fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
     let [width, height, length] = bounds.size();
-    let min_side = width.min(length);
-    let [cx, _, cz] = at(bounds, [0.5, 0.5, 0.5]);
-    let body_half = 0.25 * min_side;
-    let body_y0 = at(bounds, [0.5, 0.06, 0.5])[1];
-    let body_y1 = at(bounds, [0.5, 0.80, 0.5])[1];
-    let body_top = at(bounds, [0.5, 0.805, 0.5])[1];
-    add_box(
-        m,
-        budget,
-        [cx - body_half, body_y0, cz - body_half],
-        [cx + body_half, body_top, cz + body_half],
-        ROCKET_BODY,
-    );
-    let nose_top = at(bounds, [0.5, 1.0, 0.5])[1];
-    if let Ok(nose_box) = Box3::try_new(
-        [cx - body_half, body_y1, cz - body_half],
-        [cx + body_half, nose_top, cz + body_half],
-    ) {
+    let side = width.min(length);
+    let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.85]);
+    let y = |f: f32| at(bounds, [0.5, f, 0.5])[1];
+    let solid = |solid: Solid, colour: Colour| {
         let mut child = Model::new();
-        child.add(
-            prism(PrismSpec {
-                sides: 4,
-                top_radius: 0.0,
-                phase_radians: std::f32::consts::FRAC_PI_4,
-                side_shading: SideShading::Faceted,
-                bottom_cap: BottomCap::Capped,
-            })
-            .fit_box(nose_box),
-            ROCKET_NOSE,
-            Look::Flat,
+        child.add(solid, colour, Look::Flat);
+        child
+    };
+    let stages = [
+        (0.15, y0, y(0.38), 0.11 / 0.15, swatch::NAVY_GREY),
+        (0.075, y(0.38), y(0.74), 0.055 / 0.075, SPIRE_MAST),
+    ];
+    for (half, low, high, taper, colour) in stages {
+        add(
+            m,
+            budget,
+            solid(hexagon(cx, cz, half * side, low, high, taper), colour),
         );
-        add(m, budget, child);
     }
-    let fin_half = 0.01 * min_side;
-    let fin_y0 = at(bounds, [0.5, 0.06, 0.5])[1];
-    let fin_y1 = at(bounds, [0.5, 0.25, 0.5])[1];
-    add_box(
-        m,
-        budget,
-        [bounds.min()[0], fin_y0, cz - fin_half],
-        [bounds.max()[0], fin_y1, cz + fin_half],
-        ROCKET_FIN,
+    let mut point = solid(
+        hexagon(cx, cz, 0.10 * side, y(0.74), y(1.0), 0.0),
+        SPIRE_BLUE,
     );
-    let short_y0 = at(bounds, [0.5, 0.08, 0.5])[1];
-    let short_y1 = at(bounds, [0.5, 0.23, 0.5])[1];
-    add_box(
-        m,
-        budget,
-        [cx - fin_half, short_y0, bounds.min()[2]],
-        [cx + fin_half, short_y1, bounds.max()[2]],
-        ROCKET_FIN,
-    );
+    point.ground(GroundKind::Plain, |c| c == SPIRE_BLUE.0);
+    add(m, budget, point);
     if guys {
-        let start = at(bounds, [0.5, 0.7, 0.5]);
-        let half = (0.01 * height).max(0.002);
-        for ground in [
-            at(bounds, [0.0, 0.0, 0.5]),
-            at(bounds, [1.0, 0.0, 0.2]),
-            at(bounds, [1.0, 0.0, 0.8]),
-        ] {
+        let peg = 0.012 * height;
+        let [x0, _, z0] = bounds.min();
+        let [x1, ..] = bounds.max();
+        let pegs = [[x0 + peg, cz], [x1 - peg, cz], [cx, z0 + peg]];
+        for [px, pz] in pegs {
             add(
                 m,
                 budget,
-                cable(start, ground, 0.0, half, detail, ROCKET_GUY),
+                strut(
+                    [cx, y(0.70), cz],
+                    [px, y(0.008), pz],
+                    0.005 * height,
+                    SPIRE_GUY,
+                ),
+            );
+        }
+        for [px, pz] in pegs {
+            add_box(
+                m,
+                budget,
+                [px - peg, y0, pz - peg],
+                [px + peg, y(0.02), pz + peg],
+                swatch::NAVY_GREY,
             );
         }
     }
+    add(
+        m,
+        budget,
+        solid(
+            hexagon(cx, cz, 0.11 * side, y(0.69), y(0.74), 1.0),
+            swatch::NAVY_GREY,
+        ),
+    );
 }
 
 /// Builds one housing, backing plate and three lamps on a traffic light's face.
@@ -661,63 +665,130 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     add(m, budget, child);
 }
 
-/// Builds the windmill into `m`: a thin tower, a nacelle with a red spinner and two horizontal
-/// blades with red tips.
+/// A ring of `n` corners of circumradius `r` about `centre`, in the plane normal to `axis`
+/// (`y` or `z`), its first corner half a side round from `+x`.
+fn ring(n: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
+    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
+    let step = std::f32::consts::TAU / n as f32;
+    (0..n)
+        .map(|k| {
+            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
+            let a = step * (k as f32 + 0.5);
+            let (sin, cos) = a.sin_cos();
+            let [x, y, z] = centre;
+            match axis {
+                Axis::Z => [x + r * cos, y + r * sin, z],
+                _ => [x + r * cos, y, z + r * sin],
+            }
+        })
+        .collect()
+}
+
+/// Adds the closed faceted loft through `rings` when `budget` can pay it.
+fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) {
+    let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) else {
+        return;
+    };
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Flat);
+    add(m, budget, child);
+}
+
+/// Builds the windmill into `m`: a tapering tower, a wedge nacelle facing `+z`, two horizontal
+/// blades with yellow tips, a spinner, a tail fin and a foot.
 fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [_, height, length] = bounds.size();
-    let [cx, _, _] = at(bounds, [0.5, 0.0, 0.5]);
+    let [cx, y0, tower_z] = at(bounds, [0.5, 0.0, 0.40]);
+    let y = |f: f32| y0 + f * height;
     let z_of = |f: f32| at(bounds, [0.5, 0.0, f])[2];
     let x_of = |f: f32| at(bounds, [f, 0.0, 0.5])[0];
-    add(
-        m,
-        budget,
-        post(
-            at(bounds, [0.5, 0.0, 0.45]),
-            0.84 * height,
-            0.03 * length,
-            WINDMILL_TOWER,
-        ),
-    );
-    let hub_y = at(bounds, [0.5, 0.89, 0.5])[1];
-    let nacelle = 0.05 * height;
-    add_centred_box(
-        m,
-        budget,
-        [cx, hub_y, f32::midpoint(z_of(0.30), z_of(0.60))],
-        [nacelle, nacelle, (z_of(0.60) - z_of(0.30)) / 2.0],
-        WINDMILL_NACELLE,
-    );
-    for (near, far, half) in [(0.22f32, 0.31f32, 0.04f32), (0.14, 0.23, 0.02)] {
-        add_centred_box(
-            m,
-            budget,
-            [cx, hub_y, f32::midpoint(z_of(near), z_of(far))],
-            [half * height, half * height, (z_of(far) - z_of(near)) / 2.0],
-            WINDMILL_SPINNER,
-        );
+    let tower = [(0.0, 0.025), (0.42, 0.019), (0.44, 0.014), (0.90, 0.010)]
+        .map(|(f, r)| ring(6, [cx, y(f), tower_z], r * height, Axis::Y));
+    add_loft(m, budget, &tower, WINDMILL_TOWER);
+    let nacelle = [
+        (0.0, 0.950, 0.024),
+        (0.20, 0.935, 0.044),
+        (0.66, 0.93, 0.054),
+    ]
+    .map(|(z, f, r)| ring(8, [cx, y(f), z_of(z)], r * height, Axis::Z));
+    add_loft(m, budget, &nacelle, WINDMILL_NACELLE);
+    let hub_y = y(0.93);
+    let blade_z = z_of(0.74);
+    let mut blades = Model::new();
+    let mut tips = Model::new();
+    for (inner, blade_end, tip_start, outer) in [
+        (0.46f32, 0.07f32, 0.075f32, 0.0f32),
+        (0.54, 0.93, 0.925, 1.0),
+    ] {
+        for (model, a, b, half_y, half_z, colour) in [
+            (
+                &mut blades,
+                inner,
+                blade_end,
+                0.006 * height,
+                0.015 * length,
+                WINDMILL_BLADE,
+            ),
+            (
+                &mut tips,
+                tip_start,
+                outer,
+                0.0075 * height,
+                0.019 * length,
+                WINDMILL_TIP,
+            ),
+        ] {
+            let (a, b) = (x_of(a), x_of(b));
+            if let Ok(part) = Box3::try_new(
+                [a.min(b), hub_y - half_y, blade_z - half_z],
+                [a.max(b), hub_y + half_y, blade_z + half_z],
+            ) {
+                model.add(Solid::box_(part), colour, Look::Flat);
+            }
+        }
     }
-    let blade_z = f32::midpoint(z_of(0.20), z_of(0.26));
-    let blade_half = [0.0, 0.006 * height, 0.015 * length];
-    for (inner, blade_end, tip_start, outer) in
-        [(0.46f32, 0.07f32, 0.05f32, 0.0f32), (0.54, 0.93, 0.95, 1.0)]
+    add(m, budget, blades);
+    add(m, budget, tips);
+    // A tail fin standing on the back of the nacelle.
+    let outline = [
+        [y(0.955), z_of(0.0)],
+        [y(1.0), z_of(0.0)],
+        [y(1.0), z_of(0.08)],
+        [y(0.955), z_of(0.22)],
+    ];
+    if let Ok(profile) = Profile::poly(&outline)
+        && let Ok(solid) = Solid::extrude(
+            &profile,
+            Axis::X,
+            cx - 0.004 * height..cx + 0.004 * height,
+            Caps::Both,
+        )
     {
-        let [cut_a, cut_b] = [x_of(inner), x_of(blade_end)];
-        add_centred_box(
-            m,
-            budget,
-            [f32::midpoint(cut_a, cut_b), hub_y, blade_z],
-            [(cut_a - cut_b).abs() / 2.0, blade_half[1], blade_half[2]],
-            WINDMILL_BLADE,
-        );
-        let [tip_a, tip_b] = [x_of(tip_start), x_of(outer)];
-        add_centred_box(
-            m,
-            budget,
-            [f32::midpoint(tip_a, tip_b), hub_y, blade_z],
-            [(tip_a - tip_b).abs() / 2.0, blade_half[1], blade_half[2]],
-            WINDMILL_TIP,
-        );
+        let mut fin = Model::new();
+        fin.add(solid, WINDMILL_SPINNER, Look::Flat);
+        add(m, budget, fin);
     }
+    let spinner = [(0.64, 0.045), (0.70, 0.058), (0.79, 0.048), (1.0, 0.0)]
+        .map(|(z, r)| ring(8, [cx, hub_y, z_of(z)], r * height, Axis::Z));
+    add_loft(m, budget, &spinner, WINDMILL_SPINNER);
+    let foot = 0.040 * height;
+    let mut base = Model::new();
+    base.add(
+        prism(PrismSpec {
+            sides: 8,
+            top_radius: 0.8,
+            phase_radians: std::f32::consts::PI / 8.0,
+            side_shading: SideShading::Faceted,
+            bottom_cap: BottomCap::Capped,
+        })
+        .fit(
+            [cx - foot, y0, tower_z - foot],
+            [cx + foot, y(0.02), tower_z + foot],
+        ),
+        STREET_BASE,
+        Look::Flat,
+    );
+    add(m, budget, base);
 }
 
 /// Builds the street lamp into `m`: the pole stands at one corner and its arm runs diagonally to
@@ -877,7 +948,7 @@ mod tests {
         r#"{ kind = "traffic_light", features = ["flared_foot"] }"#;
     const SIGNAL_HEAD_ROW: &str = r#"{ kind = "signal_head" }"#;
     const LANTERN_LAMP_ROW: &str = r#"{ kind = "lantern_lamp" }"#;
-    const ROCKET_ROW: &str = r#"{ kind = "rocket", features = ["guys"] }"#;
+    const SPIRE_ROW: &str = r#"{ kind = "spire", features = ["guys"] }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -940,7 +1011,7 @@ mod tests {
             case("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
             case("signal-head", SIGNAL_HEAD_ROW),
             case("lantern-lamp", LANTERN_LAMP_ROW),
-            case("rocket", ROCKET_ROW),
+            case("spire", SPIRE_ROW),
             case("race-pylon", r#"{ kind = "race_pylon" }"#),
         ];
         check_recipe::<Pole>(
@@ -972,6 +1043,7 @@ mod tests {
             r#"{ kind = "globe_lamp", features = ["flared_foot"] }"#,
             r#"{ kind = "traffic_light", features = ["guys"] }"#,
             "{}",
+            r#"{ kind = "rocket" }"#,
             r#"{ kind = "street_lamp", rise = 1.0 }"#,
         ] {
             let err = check_row(Pole::NAME, row(bad)).expect_err(bad);
@@ -1027,12 +1099,12 @@ mod tests {
     }
 
     #[test]
-    fn the_windmill_blades_reach_both_ends_with_red_tips() {
+    fn the_windmill_blades_reach_both_ends_with_coloured_tips() {
         let size = [3.32, 3.02, 1.13];
         let mesh =
             build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
         let (lo, hi) = mesh_bounds(&mesh);
-        let tips = corners_with(&mesh, [0xd0, 0x20, 0x20]);
+        let tips = corners_with(&mesh, WINDMILL_TIP.0);
         assert!(
             tips.iter().any(|p| p[0] <= lo[0] + 0.02 * size[0]),
             "tip at -x end: {tips:?}"
@@ -1191,22 +1263,70 @@ mod tests {
     }
 
     #[test]
-    fn the_rocket_guys_reach_the_ground() {
+    fn the_spire_guys_reach_the_ground() {
         let size = [0.22, 0.40, 0.13];
         let height = size[1];
-        let with = build_row(Pole::NAME, row(ROCKET_ROW), &site(size, 400))
-            .expect("rocket with guys builds");
-        let guy = corners_with(&with, [0x40, 0x40, 0x40]);
+        let with = build_row(Pole::NAME, row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
+        let guy = corners_with(&with, SPIRE_GUY.0);
         assert!(
-            guy.iter().any(|p| p[1] <= 0.01 * height),
+            guy.iter().any(|p| p[1] <= 0.02 * height),
             "a guy line reaches the ground: {guy:?}"
         );
-        let without = build_row(Pole::NAME, row(r#"{ kind = "rocket" }"#), &site(size, 400))
-            .expect("plain rocket builds");
+        let without = build_row(Pole::NAME, row(r#"{ kind = "spire" }"#), &site(size, 200))
+            .expect("plain spire builds");
         assert!(
-            corners_with(&without, [0x40, 0x40, 0x40]).is_empty(),
-            "a rocket without guys has no guy lines"
+            corners_with(&without, SPIRE_GUY.0).is_empty(),
+            "a spire without guys has no guy lines"
         );
+    }
+
+    #[test]
+    fn the_spire_has_a_blue_point_over_a_pale_mast() {
+        let size = [0.22, 0.40, 0.13];
+        let mesh = build_row(Pole::NAME, row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
+        let blue = corners_with(&mesh, SPIRE_BLUE.0);
+        assert!(!blue.is_empty());
+        assert!(blue.iter().all(|p| p[1] > 0.73 * size[1]));
+        assert!(blue.iter().any(|p| p[2] > 0.0));
+        let mast = corners_with(&mesh, SPIRE_MAST.0);
+        assert!(!mast.is_empty(), "the upper mast is painted");
+    }
+
+    #[test]
+    fn the_windmill_nose_points_to_plus_z() {
+        let size = [3.32, 3.02, 1.13];
+        let mesh =
+            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
+        let (_, hi) = mesh_bounds(&mesh);
+        let spinner = corners_with(&mesh, WINDMILL_SPINNER.0);
+        // The tail fin shares the colour, above the blades at the back.
+        assert!(
+            spinner.iter().all(|p| p[2] > 0.0 || p[1] > 0.93 * size[1]),
+            "{spinner:?}"
+        );
+        assert!(spinner.iter().any(|p| p[2] >= hi[2] - 1e-4));
+    }
+
+    #[test]
+    fn the_windmill_tower_tapers() {
+        let size = [3.32, 3.02, 1.13];
+        let mesh =
+            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
+        let tower = corners_with(&mesh, WINDMILL_TOWER.0);
+        let width = |low: bool| {
+            let xs = tower
+                .iter()
+                .filter(|p| {
+                    if low {
+                        p[1] < 0.05 * size[1]
+                    } else {
+                        p[1] > 0.8 * size[1]
+                    }
+                })
+                .map(|p| p[0]);
+            xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
+        };
+        assert!(width(true) > 2.0 * width(false));
     }
 
     #[test]
@@ -1222,7 +1342,7 @@ mod tests {
             ("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
             ("signal-head", SIGNAL_HEAD_ROW),
             ("lantern-lamp", LANTERN_LAMP_ROW),
-            ("rocket", ROCKET_ROW),
+            ("spire", SPIRE_ROW),
         ] {
             let mesh = build_row(Pole::NAME, row(text), &site(size, 16))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));

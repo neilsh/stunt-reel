@@ -35,7 +35,7 @@ yaw = 2
 params = { kind = "flat", style = "brick" }
 
 [[recipe]]
-id = 0x406B                    # brick chimney ruin (#2334)
+id = 0x406B                    # brick chimney breast and stack (#2334, #3062)
 recipe = "wall"
 params = { kind = "ruin_chimney" }
 
@@ -62,7 +62,7 @@ params = { kind = "ruin_shell", features = ["lawn"] }
 [[recipe]]
 id = 0x4070                    # dark brown ruined house shell (#2334)
 recipe = "wall"
-params = { kind = "ruin_shell", style = "dark" }
+params = { kind = "ruin_shell", style = "dark", features = ["beams"] }
 
 [[recipe]]
 id = 0x4071                    # grey-brown ruined house shell (#2334)
