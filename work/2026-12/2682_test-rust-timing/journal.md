@@ -31,7 +31,10 @@
 - Inside the gate the GPU shard took 329 s against 233–237 s alone, and the workspace tests 212 s against 122–125 s.
   Contention with the other lanes is the likely reason; it was not isolated.
 - Both gate runs ended `FAIL (test-py)`, with 13 failures.
-  Rerunning their eight files without the isolated `CARGO_TARGET_DIR` failed the same 13 tests; the cause was not investigated, so `test-py`'s times are from a failing lane.
+  Rerunning their eight files without the isolated `CARGO_TARGET_DIR` failed the same 13 tests, so `test-py`'s times are from a failing lane.
+  The same 13 also failed on `origin/main` (`20d42ce1`) on this host.
+  The checkout's `.claude` directory carries a Windows Low integrity label, and the worktree's test Python ran at Low integrity; several of the failures show an access denial, and the rest are inferred to share that cause.
+  Running from a worktree outside `.claude` was not tried.
 - Each `test-rust` run printed 7 `[test] Skipping` lines (A, B1, B2).
 - Cell C (default shards) was skipped: no record was found that three shards had completed safely on this host.
 
