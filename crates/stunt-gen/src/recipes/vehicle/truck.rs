@@ -1,12 +1,12 @@
 //! Utility, tow, semi, and monster-truck kinds of the vehicle recipe.
 
-use super::{Cx, Feature, box_piece, lamps_at, rod_piece, tapered_piece};
+use super::{Cx, Feature, box_piece, lamps_at, night_box_piece, rod_piece, tapered_piece};
 use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body, cab};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::axle;
+use crate::parts::wheel::{Wheel, axle, wheel};
 use crate::prelude::*;
-use crate::solid::Solid;
+use crate::solid::{Solid, facing};
 use crate::space::BoxFace;
 
 /// A red cross on a white ambulance panel: two equal arms about 0.8 of the panel's height.
@@ -408,73 +408,20 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             cx.trim,
         ));
     } else if cx.has(Feature::Box) {
-        if cx.has(Feature::SlopedRoof) {
-            pieces.push(body(
-                cx.at([0.07, 0.93], [0.23, 0.87], [0.06, 0.68]),
-                &[
-                    Section {
-                        at: 0.0,
-                        y0: 0.0,
-                        belt: 0.48,
-                        y1: 0.58,
-                        bottom: 0.92,
-                        shoulder: 0.92,
-                        top: 0.80,
-                    },
-                    Section {
-                        at: 0.18,
-                        y0: 0.0,
-                        belt: 0.48,
-                        y1: 0.82,
-                        bottom: 0.92,
-                        shoulder: 0.92,
-                        top: 0.80,
-                    },
-                    Section {
-                        at: 1.0,
-                        y0: 0.0,
-                        belt: 0.48,
-                        y1: 0.82,
-                        bottom: 0.92,
-                        shoulder: 0.92,
-                        top: 0.80,
-                    },
-                ],
-                cx.paint,
-            ));
-            pieces.push(box_piece(
-                cx,
-                [0.28, 0.72],
-                [0.42, 0.60],
-                [0.05, 0.067],
-                cx.paint.darker(0.45),
-            ));
-            pieces.push(rod_piece(
-                cx,
-                [0.07, 0.45, 0.67],
-                [0.07, 0.84, 0.67],
-                0.014,
-                6,
-                swatch::GREY,
-            ));
-        } else {
-            pieces.push(box_piece(
-                cx,
-                [0.07, 0.93],
-                [0.23, 0.87],
-                [0.06, 0.68],
-                cx.paint,
-            ));
-        }
-        if !cx.has(Feature::SlopedRoof) {
-            pieces.push(box_piece(
-                cx,
-                [0.44, 0.56],
-                [0.30, 0.80],
-                [0.02, 0.06],
-                cx.paint.darker(0.15),
-            ));
-        }
+        pieces.push(box_piece(
+            cx,
+            [0.07, 0.93],
+            [0.23, 0.87],
+            [0.06, 0.68],
+            cx.paint,
+        ));
+        pieces.push(box_piece(
+            cx,
+            [0.44, 0.56],
+            [0.30, 0.80],
+            [0.02, 0.06],
+            cx.paint.darker(0.15),
+        ));
         if cx.has(Feature::Mark) {
             let panel_box = cx.at([0.06, 0.94], [0.34, 0.73], [0.20, 0.53]);
             for face in [BoxFace::E, BoxFace::W] {
@@ -540,6 +487,185 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     };
     pieces.push(lamps_at(cx, tail_lamp_height, tail_edge));
     pieces
+}
+
+/// One cross-section of the utility truck's lofted bodies.
+const fn section(at: f32, y0: f32, belt: f32, y1: f32, widths: [f32; 3]) -> Section {
+    Section {
+        at,
+        y0,
+        belt,
+        y1,
+        bottom: widths[0],
+        shoulder: widths[1],
+        top: widths[2],
+    }
+}
+
+/// A flat polygon on the utility truck, through share points, facing `out`.
+fn decal(cx: &Cx, points: &[[f32; 3]], out: [f32; 3], colour: Colour) -> Model {
+    let ring: Vec<[f32; 3]> = points.iter().map(|&[x, y, z]| cx.pt(x, y, z)).collect();
+    let mut model = Model::new();
+    model.add(facing(&ring, out), colour, Look::Flat);
+    model
+}
+
+/// A long-bonnet truck: a cream cab, a faceted cargo body whose peak overhangs it, olive guards,
+/// bumper and skirts, and big wheels.
+pub(super) fn utility_truck(cx: &Cx) -> Vec<Model> {
+    let paint = cx.paint;
+    let trim = cx.trim;
+    let cream = swatch::SAND;
+    let mut pieces = vec![
+        box_piece(cx, [0.14, 0.86], [0.15, 0.27], [0.02, 0.95], swatch::BLACK),
+        body(
+            cx.b,
+            &[
+                section(0.02, 0.27, 0.60, 0.84, [0.80, 0.92, 0.62]),
+                section(0.46, 0.27, 0.64, 0.97, [0.80, 0.96, 0.66]),
+                section(0.53, 0.74, 0.84, 1.0, [0.84, 0.94, 0.66]),
+                section(0.70, 0.80, 0.85, 0.93, [0.70, 0.76, 0.56]),
+            ],
+            paint,
+        ),
+        tapered_piece(
+            cx,
+            [0.10, 0.90],
+            [0.25, 0.73],
+            [0.46, 0.76],
+            [0.06, 0.06, 0.0, 0.30],
+            cream,
+        ),
+        body(
+            cx.b,
+            &[
+                section(0.70, 0.25, 0.42, 0.53, [0.76, 0.80, 0.60]),
+                section(0.965, 0.25, 0.38, 0.44, [0.62, 0.66, 0.46]),
+            ],
+            cream,
+        ),
+    ];
+    let radius = 0.18 * cx.b.height();
+    let tyre = Wheel {
+        radius,
+        width: 0.16 * cx.b.width(),
+        hub: 0.42,
+        sides: 8,
+    };
+    for z in [0.20, 0.80] {
+        for (x, outer) in [(0.10, Side::W), (0.90, Side::E)] {
+            pieces.push(wheel(
+                cx.pt(x, 0.18, z),
+                tyre,
+                outer,
+                swatch::TYRE,
+                swatch::CHROME,
+            ));
+        }
+    }
+    pieces.push(decal(
+        cx,
+        &[
+            [0.18, 0.50, 0.7145],
+            [0.82, 0.50, 0.7145],
+            [0.80, 0.69, 0.6795],
+            [0.20, 0.69, 0.6795],
+        ],
+        [0.0, 0.0, 1.0],
+        swatch::GLASS,
+    ));
+    let side_x = |y: f32| 0.096 + 0.10 * (y - 0.25);
+    for (mirrored, out) in [(false, [-1.0, 0.0, 0.0]), (true, [1.0, 0.0, 0.0])] {
+        let pane = [[0.48, 0.54], [0.48, 0.68], [0.68, 0.655], [0.68, 0.54]]
+            .map(|[y, z]| [if mirrored { 1.0 - side_x(y) } else { side_x(y) }, y, z]);
+        pieces.push(decal(cx, &pane, out, swatch::GLASS));
+    }
+    pieces.push(decal(
+        cx,
+        &[
+            [0.27, 0.28, 0.968],
+            [0.73, 0.28, 0.968],
+            [0.70, 0.41, 0.968],
+            [0.30, 0.41, 0.968],
+        ],
+        [0.0, 0.0, 1.0],
+        swatch::BLACK,
+    ));
+    for x in [[0.0, 0.20], [0.80, 1.0]] {
+        for c in [0.20, 0.80] {
+            pieces.push(guard(cx, x, c, trim));
+        }
+    }
+    pieces.push(tapered_piece(
+        cx,
+        [0.04, 0.96],
+        [0.17, 0.26],
+        [0.93, 1.0],
+        [0.05, 0.05, 0.0, 0.3],
+        trim,
+    ));
+    pieces.push(tapered_piece(
+        cx,
+        [0.05, 0.95],
+        [0.20, 0.31],
+        [0.36, 0.64],
+        [0.06, 0.06, 0.0, 0.0],
+        trim,
+    ));
+    pieces.push(decal(
+        cx,
+        &[
+            [0.24, 0.33, 0.0185],
+            [0.76, 0.33, 0.0185],
+            [0.80, 0.60, 0.0185],
+            [0.70, 0.76, 0.0185],
+            [0.30, 0.76, 0.0185],
+            [0.20, 0.60, 0.0185],
+        ],
+        [0.0, 0.0, -1.0],
+        paint.darker(0.30),
+    ));
+    for x in [[0.17, 0.27], [0.73, 0.83]] {
+        pieces.push(night_box_piece(
+            cx,
+            x,
+            [0.30, 0.38],
+            [0.95, 0.985],
+            swatch::WHITE,
+        ));
+        pieces.push(box_piece(cx, x, [0.29, 0.34], [0.0, 0.03], swatch::RED));
+    }
+    pieces
+}
+
+/// A faceted mudguard over the wheel at length share `c`, spanning the width shares `x`.
+fn guard(cx: &Cx, x: [f32; 2], c: f32, colour: Colour) -> Model {
+    let outline = [
+        (c - 0.17, 0.29),
+        (c - 0.10, 0.42),
+        (c + 0.10, 0.42),
+        (c + 0.17, 0.29),
+        (c + 0.13, 0.29),
+        (c + 0.08, 0.375),
+        (c - 0.08, 0.375),
+        (c - 0.13, 0.29),
+    ];
+    let points: Vec<[f32; 2]> = outline
+        .iter()
+        .map(|&(z, y)| {
+            let p = cx.pt(0.0, y, z);
+            [p[1], p[2]]
+        })
+        .collect();
+    let span = cx.pt(x[0], 0.0, 0.0)[0]..cx.pt(x[1], 0.0, 0.0)[0];
+    let mut model = Model::new();
+    if let Ok(solid) = Profile::poly(&points)
+        .map_err(|_| ())
+        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).map_err(|_| ()))
+    {
+        model.add(solid, colour, Look::Flat);
+    }
+    model
 }
 
 /// A tractor cab with a visibly separate box trailer and its own rear axles.

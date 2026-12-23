@@ -8,6 +8,7 @@ pub mod canal;
 pub mod channel;
 pub mod fence;
 pub mod flat_tile;
+pub mod gravestone;
 pub mod grounds;
 pub mod harbour;
 pub mod interchange;

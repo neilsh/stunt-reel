@@ -69,9 +69,9 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }
 
 [[recipe]]
-id = 0x4128                    # tan utility truck with a sloped rear roof
+id = 0x4128                    # long-bonnet utility truck, its body peaked over the cab
 recipe = "vehicle"
-params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
+params = { kind = "utility_truck", paint = "tan", trim = "olive" }
 
 [[recipe]]
 id = 0x412B                    # blue-cab flatbed with wooden crates
