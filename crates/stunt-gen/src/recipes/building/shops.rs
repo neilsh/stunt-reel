@@ -298,8 +298,10 @@ mod tests {
     const ROADHOUSE: &str = r#"{ kind = "roadhouse", front = "n" }"#;
     const SALOON: &str = r#"{ kind = "saloon", front = "n" }"#;
 
-    /// Each sample row: id, params, box size and `(tris, near)`.
-    const ROWS: [(&str, &str, [f32; 3], (u32, u32)); 3] = [
+    /// A sample row: id, params, box size and `(tris, near)`.
+    type Row = (&'static str, &'static str, [f32; 3], (u32, u32));
+
+    const ROWS: [Row; 3] = [
         (
             "0x06E5",
             r#"{ kind = "big_box", front = "n" }"#,
