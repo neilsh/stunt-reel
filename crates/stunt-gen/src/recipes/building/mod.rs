@@ -68,7 +68,8 @@ pub enum Kind {
     Office,
     /// A tower: a tall stepped or slab block, often on a base.
     Tower,
-    /// A compact city block: seven adjoining masses of varied heights split at staggered depths (#2522).
+    /// A compact city block: seven adjoining masses of varied heights split at staggered depths
+    /// (#2522), or separate buildings round open ground with [`Feature::Street`].
     CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
@@ -210,6 +211,9 @@ pub enum Feature {
     /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front;
     /// other kinds draw it as before.
     OpenFront,
+    /// A city block stands as separate low buildings and one dark tower on flat paving, an open
+    /// lot and a street running through it (#3052); other kinds draw it as before.
+    Street,
 }
 
 /// What a kind-based row says.
@@ -388,7 +392,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::LowBlock => low_block(f, site, &mut r),
         Kind::Office => block::office(f, site, &mut r),
         Kind::Tower => block::tower(f, site, &mut r),
-        Kind::CityBlock => block::city_block(f, site, &mut r),
+        Kind::CityBlock => {
+            let street = p.features.contains(&Feature::Street);
+            block::city_block(f, street, site, &mut r)
+        }
         Kind::Compound => block::compound(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
@@ -671,7 +678,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::NarrowTop
         | Feature::Lawn
         | Feature::Plaza
-        | Feature::OpenFront => 0.0,
+        | Feature::OpenFront
+        | Feature::Street => 0.0,
     }
 }
 
@@ -1650,7 +1658,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 17] = [
+    const FEATURES: [Feature; 18] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1668,6 +1676,7 @@ mod tests {
         Feature::PyramidTop,
         Feature::NarrowTop,
         Feature::OpenFront,
+        Feature::Street,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -1923,7 +1932,7 @@ mod tests {
         r#"{ kind = "arcade_hall", front = "n" }"#,
         r#"{ kind = "bar", front = "n" }"#,
         r#"{ kind = "firehouse", front = "n" }"#,
-        r#"{ kind = "city_block", front = "s", features = ["tower"] }"#,
+        r#"{ kind = "city_block", front = "s", features = ["street"] }"#,
         r#"{ kind = "church", front = "s" }"#,
         r#"{ kind = "church", front = "s", features = ["tower"] }"#,
         r#"{ kind = "church", front = "n", features = ["tower"] }"#,

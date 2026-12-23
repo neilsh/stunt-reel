@@ -135,6 +135,11 @@ recipe = "vehicle"
 params = { kind = "dragster", paint = "blue", trim = "white" }
 
 [[recipe]]
+id = 0x4120                    # long rail dragster, huge rear wheels, high wing
+recipe = "vehicle"
+params = { kind = "dragster", paint = "red", features = ["wing"] }
+
+[[recipe]]
 id = 0x4121                    # tan-red dragster, tall rear wing
 recipe = "vehicle"
 params = { kind = "dragster", paint = "tan", trim = "red", features = ["wing"] }
