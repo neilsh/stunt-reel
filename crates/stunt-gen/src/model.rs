@@ -227,7 +227,8 @@ impl Model {
     }
 
     /// Makes the modern look draw as `kind` the level and sloped faces (`|normal.y|` above
-    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`.
+    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`; a solid added with
+    /// [`Self::add_painted`] is matched face by face.
     pub fn ground(
         &mut self,
         kind: GroundKind,
@@ -491,6 +492,7 @@ impl Model {
     /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
     /// to draw an unmarked level face in a water-ramp blue as water. A solid holding level and
     /// other faces is split in two over the same vertices; the solid count and joint ranges follow.
+    /// A solid added with [`Self::add_painted`] is repainted face by face and never split.
     /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
     /// blending across the cut; use it on `Look::Flat` solids.
     #[must_use]
