@@ -13,6 +13,12 @@ id = 0x0214
 generator = "hill:crag:brown:capped:z"
 
 [[prop]]
+id = 0x0215
+min = [-174.0, -0.12, -180.0]
+max = [144.0, 299.88, 180.0]
+generator = "hill:crag:brown:capped:z"
+
+[[prop]]
 id = 0x02A0
 generator = "hill:crag:brown:tall"
 
@@ -47,6 +53,12 @@ generator = "hill:wedge:stone:turf:2"
 
 [[prop]]
 id = 0x0310
+generator = "hill:wedge:stone:ridge"
+
+[[prop]]
+id = 0x0311
+min = [-128.0, 0.0, -64.0]
+max = [128.0, 75.0, 64.0]
 generator = "hill:wedge:stone:ridge"
 
 [[prop]]

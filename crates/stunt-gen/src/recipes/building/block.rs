@@ -772,50 +772,6 @@ pub(super) fn turret(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     params(wall, roof, Some(ASPHALT), masses)
 }
 
-/// A plant: a tall gantry frame, a round tank and low sheds on one lot.
-pub(super) fn plant(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    let steel = pick(&mut r.tone, &[ROAD, ROCK]).darker(r.tone.range(0.0, 0.1));
-    let tank_wall = pick(&mut r.tone, &[WHITE, SAND, ROCK]);
-    let shed_wall = pick(&mut r.tone, &[ROCK, SAND, DARK_RED]);
-    let mut masses = Vec::new();
-    // The gantry frame: a tall narrow block with a band of dark girders.
-    let w = grid(&mut r.plan, 0.2, 0.3);
-    let d = grid(&mut r.plan, 0.3, 0.45);
-    let mut frame = mass(f, [0.0, 0.0, w, d], 1.0);
-    frame.roof = Roof::Flat;
-    frame.storeys = Some(0);
-    frame.bands = Some(Bands {
-        colours: vec![steel, ASPHALT],
-        n: pick(&mut r.plan, &[6, 8, 10]),
-        across: Axis::Y,
-        check: false,
-        rows: 0,
-    });
-    masses.push(frame);
-    // The tank: a round drum beside it under a low dome.
-    let tw = grid(&mut r.plan, 0.3, 0.4);
-    let mut tank = mass(
-        f,
-        [w + 0.1, 0.0, w + 0.1 + tw, d],
-        grid(&mut r.plan, 0.35, 0.55),
-    );
-    tank.plan = Plan::Octagon;
-    tank.roof = Roof::Cone;
-    tank.pitch = Some(0.15);
-    tank.wall = Some(tank_wall);
-    tank.storeys = Some(0);
-    masses.push(tank);
-    // Low sheds along the front.
-    let shed_h = grid(&mut r.plan, 0.12, 0.22);
-    let mut shed = mass(f, [0.0, d + 0.1, 1.0, 1.0], shed_h);
-    shed.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable]);
-    shed.wall = Some(shed_wall);
-    shed.storeys = Some(1);
-    shed.door = Some(ASPHALT);
-    masses.push(shed);
-    params(steel, ROAD, Some(ASPHALT), masses)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1357,23 +1313,5 @@ mod tests {
                 peak.rect
             );
         }
-        // The eligibility is the city block's alone: a plant's banded gantry frame
-        // stays a fixture, so its spire anchors on the tank beside it, not the frame.
-        let plant_plain = design(&row(Kind::Plant, Vec::new()), &site(3));
-        let frame = plant_plain
-            .masses
-            .iter()
-            .find(|m| m.bands.is_some())
-            .expect("the banded gantry frame");
-        let plant_featured = design(&row(Kind::Plant, vec![Feature::Spire]), &site(3));
-        let found = spires(&plant_featured);
-        assert_eq!(found.len(), 1, "plant: one spire mass");
-        let spire = found.first().expect("one spire mass");
-        assert!(
-            !within(spire.rect, frame.rect),
-            "plant: spire {:?} is not within the banded frame {:?}",
-            spire.rect,
-            frame.rect
-        );
     }
 }

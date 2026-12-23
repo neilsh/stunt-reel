@@ -11,7 +11,7 @@ use crate::parts::wall::{Plan, footprint};
 use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
 use crate::space::{Axis, Box3, Detail, Path, Side};
 
-use super::{lots, shops};
+use super::{lots, shops, works};
 
 /// What a mass draws in its box in place of walls and a roof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +44,8 @@ pub enum Trim {
         /// The canvas strips its roof is sewn from.
         strips: u8,
     },
+    /// A piece of the works.
+    Works(works::Piece),
     /// A piece of an authored lot.
     Lot(lots::Piece),
     /// An authored shop.
@@ -114,6 +116,7 @@ pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
         Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
         Trim::CocktailSign => cocktail_sign(p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
+        Trim::Works(piece) => works::draw(piece, p, fine),
         Trim::Lot(piece) => lots::draw(piece, p, fine),
         Trim::Shop(piece) => shops::draw(piece, p, fine),
         Trim::Paving => paving(p),
