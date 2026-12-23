@@ -1406,8 +1406,10 @@ generator = "seesaw"
 
 [[prop]]
 id = 0x4050
+# As 0x0578: the platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x4055
