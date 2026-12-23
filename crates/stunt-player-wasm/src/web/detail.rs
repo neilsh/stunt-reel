@@ -94,7 +94,7 @@ impl Player {
 
     /// Makes later modern-look loads of a script on the open models play at classic detail at
     /// once, and draws each detail window's world from a cut, seek, step or wrap once
-    /// [`Self::detail_built`] has given it.
+    /// [`Self::detail_built`] has given it and [`Self::detail_decode`] read it.
     pub fn enable_detail_stream(&mut self) {
         self.detail = Some(DetailDev {
             streaming: true,

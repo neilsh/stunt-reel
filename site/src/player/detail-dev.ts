@@ -40,8 +40,8 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
     busy = true;
     try {
       const { meta, vertices, indices, edges } = await build(index);
-      // Copying the arrays in and reading each part are tasks of their own, with frames drawn
-      // between them: together they pass 100 ms.
+      // Copying the arrays in and reading each part are tasks of their own, so a frame can be
+      // drawn between them: together they pass 100 ms.
       player.detail_built(generation, index, meta, vertices, indices, edges);
       do await nextTask();
       while (player.detail_decode(generation, index));

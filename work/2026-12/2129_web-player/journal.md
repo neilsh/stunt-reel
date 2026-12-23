@@ -886,7 +886,7 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Question**: how does `?detail=stream` stand against #3158's bars on a hardware GPU?
 - **Method**: [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) `stream` (120 s of play), `baseline` (no `?detail`, 10 s of play) and `swaps` on an RTX 4070 laptop, headed Chrome 159 with `--force_high_performance_gpu`, `ACCIDENT` and `BACKSTAB` on the open models, three contexts each run cold then warm.
   First round at `91e8fcd` and `cd991cf`, the second, after the fix below, at `196adb6` on `ACCIDENT` alone.
-  Raw JSON and logs are on the maintainer's machine, under `stunt-reel.data\bench\3158-stream-20261223`.
+  An extract of every run's figures: [`results.json`](images/3158-rtx4070/results.json); the full JSON and logs are on the maintainer's machine, under `stunt-reel.data\bench\3158-stream-20261223`.
 - **Result, first round** (ranges over the six runs of a film):
 
   | | `ACCIDENT` stream | `ACCIDENT` default | `BACKSTAB` stream | `BACKSTAB` default |
