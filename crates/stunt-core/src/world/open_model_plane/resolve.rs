@@ -45,6 +45,10 @@ pub(super) struct PlacedTail {
     pub(super) fin_chord: f32,
     pub(super) tailplane_span: f32,
     pub(super) tailplane_chord: f32,
+    /// Its trailing end's `z`.
+    pub(super) z: f32,
+    pub(super) fin_spread: f32,
+    pub(super) fin_lean: f32,
     pub(super) paint: Ramp,
 }
 
@@ -55,6 +59,7 @@ pub(super) struct PlacedEngine {
     pub(super) at: [f32; 3],
     pub(super) length: f32,
     pub(super) radius: f32,
+    pub(super) nacelle: f32,
 }
 
 /// A whole plane placed in the unit box.
@@ -190,6 +195,7 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
                     at,
                     length: e.length,
                     radius: e.radius,
+                    nacelle: e.radius * e.nacelle.unwrap_or(1.0),
                 });
             }
         }
@@ -215,6 +221,9 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
             fin_chord: t.fin_chord * frame.length,
             tailplane_span: t.tailplane_span,
             tailplane_chord: t.tailplane_chord * frame.length,
+            z: frame.z(t.along),
+            fin_spread: t.fin_spread.unwrap_or(t.tailplane_span),
+            fin_lean: t.fin_lean,
             paint: t.paint,
         }),
         engines,

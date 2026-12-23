@@ -1512,6 +1512,45 @@ mod tests {
         assert!(closed >= 13_000, "{closed}");
     }
 
+    /// The olive ramp's ends snap to blue-grey and to wood brown on the island (#3199).
+    #[test]
+    fn every_olive_plane_face_draws_olive_on_the_island() {
+        let open = read_open_models(&default_dir()).expect("committed open models load");
+        let out = open
+            .palette
+            .as_ref()
+            .expect("data/open/palette.toml")
+            .apply(&MODE_13H_PALETTE);
+        let mut olive = 0;
+        for p in open.props.iter().filter(|p| p.plane.is_some()) {
+            let shape = stunt_core::world::open_model_shape(p);
+            // Panel lines are drawn darker on purpose, so only the parts count.
+            let parts = shape.nodes.iter().find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    vertex_offset,
+                    is_decal: true,
+                    ..
+                } => Some(vertex_offset as usize),
+                _ => None,
+            });
+            for v in shape.vertices.iter().take(parts.unwrap_or(usize::MAX)) {
+                let i = usize::from(v.palette_index);
+                if !(96..=127).contains(&i) {
+                    continue;
+                }
+                olive += 1;
+                let (r, g, b) = out[i];
+                assert!(
+                    b < g && r.abs_diff(g) <= 8,
+                    "{:#06x}: entry {i} draws {:?}",
+                    p.id,
+                    out[i]
+                );
+            }
+        }
+        assert!(olive > 0, "no olive plane");
+    }
+
     #[test]
     fn every_committed_plane_fits_its_box() {
         let open_model = read_open_models(&default_dir()).expect("committed open models load");

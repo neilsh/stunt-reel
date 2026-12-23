@@ -62,8 +62,8 @@ pub(super) fn ramp(r: Ramp) -> Paint {
         },
         Ramp::Olive => Paint {
             base: 96,
-            dim: 6,
-            bright: 31,
+            dim: 8,
+            bright: 25,
         },
         Ramp::Green => Paint {
             base: 192,
@@ -562,8 +562,8 @@ fn push_struts(ir: &mut SodModelIr, p: &PropOpenModel, wings: &[PlacedWing]) {
 /// corners) and the slab thickness along `x` in metres.
 pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (Vec<Panel>, f32) {
     let x_offset = 0.02 * (p.max[0] - p.min[0]);
-    let z0 = f.z[0];
-    let half_span = tail.tailplane_span * 0.5;
+    let z0 = tail.z;
+    let half_span = tail.fin_spread * 0.5;
     let xs: &[f32] = match tail.kind {
         TailKind::None => &[],
         TailKind::Twin => &[0.5 - half_span, 0.5 + half_span],
@@ -572,11 +572,16 @@ pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (
     let fins = xs
         .iter()
         .map(|&x| {
+            let top = match tail.kind {
+                TailKind::Twin if x < 0.5 => x - tail.fin_lean,
+                TailKind::Twin => x + tail.fin_lean,
+                _ => x,
+            };
             [
                 [x, f.y, z0],
                 [x, f.y, z0 + tail.fin_chord],
-                [x, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
-                [x, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
             ]
         })
         .collect();
@@ -605,7 +610,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &Placed
         };
         let wing = PlacedWing {
             y,
-            z: f.z[0] + tail.tailplane_chord,
+            z: tail.z + tail.tailplane_chord,
             span: tail.tailplane_span,
             chord: [tail.tailplane_chord, 0.6 * tail.tailplane_chord],
             sweep: 0.3 * tail.tailplane_chord,
@@ -629,7 +634,7 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, radii:
         .into_iter()
         .zip(radii)
         .map(|(t, radius)| {
-            let r = e.radius * radius;
+            let r = e.nacelle * radius;
             [back + (front - back) * t, e.at[1], r * aspect, r]
         })
         .collect();
@@ -894,6 +899,49 @@ mod tests {
         sum.map(|total| total / count)
     }
 
+    #[test]
+    fn twin_fins_take_their_own_place_spread_and_lean() {
+        let mut spec = jet_preset();
+        let tail = spec.tail.as_mut().expect("the jet preset has a tail");
+        tail.kind = TailKind::Twin;
+        tail.along = -0.25;
+        tail.fin_spread = Some(0.2);
+        tail.fin_lean = 0.05;
+        let placed = place(&spec);
+        let (f, tail) = (
+            placed.fuselage.expect("a body"),
+            placed.tail.expect("a tail"),
+        );
+        let (fins, _) = fin_quads(&test_box(), &f, &tail);
+        let xs: Vec<[f32; 2]> = fins.iter().map(|q| [q[0][0], q[2][0]]).collect();
+        for (got, want) in xs.iter().zip([[0.4, 0.35], [0.6, 0.65]]) {
+            assert!(
+                got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6),
+                "{xs:?}"
+            );
+        }
+        let z = f.z[0] - 0.25 * (f.z[1] - f.z[0]);
+        assert!(fins.iter().all(|q| (q[0][2] - z).abs() < 1e-6));
+    }
+
+    #[test]
+    fn a_nacelle_slims_without_shortening_the_propeller() {
+        let mut spec = prop_preset();
+        let width = |spec: &PlaneSpec| {
+            let e = place(spec).engines[0];
+            let mut ir = SodModelIr::new("nacelle");
+            push_nacelle(&mut ir, &test_box(), &e, [1.0; 4]);
+            let xs = ir.vertices.iter().map(|v| v.position[0]);
+            let max = xs.clone().fold(f32::MIN, f32::max);
+            (max - xs.fold(f32::MAX, f32::min), e.radius)
+        };
+        let (full, radius) = width(&spec);
+        spec.engines[0].nacelle = Some(0.5);
+        let (slim, same_radius) = width(&spec);
+        assert!((slim - 0.5 * full).abs() < 1e-5, "{slim} of {full}");
+        assert_eq!(radius, same_radius);
+    }
+
     /// The two halves' corners run opposite ways round, and both upper faces must still draw.
     #[test]
     fn both_wing_halves_draw_their_upper_faces() {
@@ -1088,6 +1136,7 @@ mod tests {
         let p = test_box();
         let mut spec = empty_spec();
         let engine = |x: f32| Engine {
+            nacelle: None,
             kind: EngineKind::Prop,
             on: EngineOn::Part(EnginePart::Fuselage),
             at: [x, 0.5, 0.5],
@@ -1153,6 +1202,7 @@ mod tests {
         let mut spec = prop_preset();
         spec.wings[0].along = 0.5;
         spec.engines = vec![Engine {
+            nacelle: None,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(0),
             at: [0.5, -0.05, 0.02],
@@ -1284,6 +1334,7 @@ mod tests {
     fn an_engine_on_a_missing_wing_is_dropped() {
         let mut spec = empty_spec();
         spec.engines = vec![Engine {
+            nacelle: None,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(3),
             at: [0.5, 0.0, 0.0],

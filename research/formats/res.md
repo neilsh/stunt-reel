@@ -115,9 +115,11 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
 
   `[Bounded Observation]` In the retail `PLANES.RES` (`0x7F`), compared by eye in top and side `stuntreel shape-views` renders (#1914), each named real aircraft from `0x7F02` ("F86 Sabre") to `0x7F35` ("Shuttle on 747") matches its string's type: wing count, engine count and layout, tail.
-  One reads loosely: `0x7F2D` ("Sopwith Triplane") reads as a biplane from the side.
+  `0x7F2D` ("Sopwith Triplane") reads as a biplane from the side; its front view shows three wings (#3199).
+  Red Hawk `0x7F0C` has the outlines of the BAe Hawk `0x7F16` in the front and top views, in red (#3199).
   Fictional or generic names (Red Hawk `0x7F0C`, Duck `0x7F0E`, Pterodactyl `0x7F31`, Silver Falcon `0x7F32`, Jenny 1 to 3 `0x7F36`..`0x7F38`) cannot be checked this way.
   `data/open/planes.toml` labels its open models by these names.
+  _Source: [Red Hawk and Sopwith Triplane, by eye](../../work/2026-12/3199_open-plane-shapes/journal.md#2026-12-23-red-hawk-and-sopwith-triplane-by-eye)._
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
 #### 2. Scenery Resource Archives (`res_index <= 0x0F` / `idBase <= 0x0F00`)
