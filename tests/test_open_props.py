@@ -95,6 +95,11 @@ def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
 
 # Rows whose box departs from shapes.csv, id to reason.
 BOX_EXCEPTIONS = {
+    0x0456: "far stand-in that keeps the box of 0x0455 (#3198)",
+    0x045E: "far stand-in that keeps the box of 0x045D (#3198)",
+    0x0739: "flat far stand-in laid on the ground (#3198)",
+    0x073D: "flat far stand-in laid on the ground (#3198)",
+    0x0741: "far stand-in that keeps the box of 0x0738 (#3198)",
     0x0105: "sprite, no shapes.csv box",
     0x0106: "sprite, no shapes.csv box",
     0x0107: "sprite, no shapes.csv box",

@@ -1,7 +1,8 @@
 //! The interchange recipe: slip quadrants, diagonal hill fragments and a whole crossing.
 //!
 //! The slip quadrant (#2337) is a slip road climbing a grass bank to a railed bridge over a
-//! local road, with a branch bank peeling away and flat edge roads on the ground. The
+//! local road, with flat edge roads on the ground and, on a budget of `LEAN_BELOW` or more,
+//! a branch bank peeling away. The
 //! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap. The crossing
 //! (#2345, in `crossing`) is the whole interchange seen as one piece.
 //!
@@ -85,6 +86,12 @@ const B3: Point = (0.305, 0.30, 0.03);
 const SLIP: [Point; 8] = [P0, P1, P2, P3, P4, P5, P6, P7];
 /// The branch's stations, from `P4`.
 const BRANCH: [Point; 4] = [P4, B1, B2, B3];
+
+/// The slip road's stations on a budget under [`LEAN_BELOW`]: each climb as one straight run.
+const LEAN_SLIP: [Point; 4] = [P0, P3, P4, P7];
+/// Below this budget the slip quadrant draws [`LEAN_SLIP`] and leaves out the branch, so that
+/// the roads round the box's edge, which hold the design in place, still fit.
+const LEAN_BELOW: u32 = 300;
 
 /// The road surface stands this share of the height above its bank top.
 const ROAD_LIFT: f32 = 0.05;
@@ -240,29 +247,31 @@ fn mitred_road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model
 
 /// Builds the slip quadrant into `m`, spending from `budget` in piece order: the banks
 /// and the slip and branch roads, then the parapets, then the flat roads, then the marks.
+/// Under [`LEAN_BELOW`] the slip road is [`LEAN_SLIP`] and there is no branch.
 fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let s = frame.short;
     let h = frame.height;
+    let lean = budget.left() < LEAN_BELOW;
+    let slip: &[Point] = if lean { &LEAN_SLIP } else { &SLIP };
+    let (up, down) = slip.split_at(slip.len() / 2);
     // The bank: a 0.05 S half top, its foot spreading 0.07 S beyond the top at the
     // plateau height, both flanks sloping with no knee.
     let spec = Bank {
         half_top: 0.05 * s,
-        run: 0.07 * s / (PLATEAU * h),
+        // A lean bank runs straight past the bend, closer to the local road, so it spreads less.
+        run: if lean { 0.06 } else { 0.07 } * s / (PLATEAU * h),
         knee: 0.0,
         knee_run: 0.0,
         flanks: Flanks::Both,
         lip: 0.03 * h,
     };
     // 1. The bank up, `P0` to the plateau at `P3`.
-    m.try_add(
-        budget,
-        bank(&frame.bank_stations(&SLIP[..4]), spec, swatch::GRASS),
-    );
+    m.try_add(budget, bank(&frame.bank_stations(up), spec, swatch::GRASS));
     // 2. The bank down, from the plateau at `P4` to `P7`. Between `P3` and `P4` there is
     // no bank: the slip road bridges over the local road.
     m.try_add(
         budget,
-        bank(&frame.bank_stations(&SLIP[4..]), spec, swatch::GRASS),
+        bank(&frame.bank_stations(down), spec, swatch::GRASS),
     );
     // 3. The branch bank, peeling away from `P4`: narrower than the slip bank, so its
     // flank stays clear of the local road beside it.
@@ -271,16 +280,18 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         run: 0.05 * s / (PLATEAU * h),
         ..spec
     };
-    m.try_add(
-        budget,
-        bank(&frame.bank_stations(&BRANCH), narrow, swatch::GRASS),
-    );
+    if !lean {
+        m.try_add(
+            budget,
+            bank(&frame.bank_stations(&BRANCH), narrow, swatch::GRASS),
+        );
+    }
 
     // The slip road's underside sits on the bank tops, so its surface is the bank top
     // plus the lift; the marks take that surface.
     let slip_half = 0.04 * s;
-    let slip_under: Vec<Station> = SLIP.iter().map(|&p| frame.station(p, p.2)).collect();
-    let slip_surface: Vec<Station> = SLIP
+    let slip_under: Vec<Station> = slip.iter().map(|&p| frame.station(p, p.2)).collect();
+    let slip_surface: Vec<Station> = slip
         .iter()
         .map(|&p| frame.station(p, p.2 + ROAD_LIFT))
         .collect();
@@ -291,10 +302,12 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     );
     // 5. The branch road, from `P4`.
     let branch_under: Vec<Station> = BRANCH.iter().map(|&p| frame.station(p, p.2)).collect();
-    m.try_add(
-        budget,
-        mitred_road(&branch_under, slip_half, ROAD_THICK * h, swatch::ROAD),
-    );
+    if !lean {
+        m.try_add(
+            budget,
+            mitred_road(&branch_under, slip_half, ROAD_THICK * h, swatch::ROAD),
+        );
+    }
     // 6-8. The flat roads on the ground, each ending square: the highway along `+z`
     // (jogging in from the `+x` edge) into the local road, the highway along `-x`
     // (jogging to the corner), and the local road passing under the bridge span down to
@@ -643,6 +656,30 @@ mod tests {
     }
 
     #[test]
+    fn the_far_budget_keeps_every_road_where_the_near_one_has_it() {
+        for size in [X_LONG, Z_LONG] {
+            let built = |budget| {
+                let mut m = Model::new();
+                let params = Params {
+                    kind: Kind::SlipQuadrant,
+                    high_road: false,
+                };
+                Interchange::build(&params, &site(size, budget), &mut m);
+                m
+            };
+            let (near, far) = (built(350), built(200));
+            assert!(far.tris() <= 200, "{} triangles", far.tris());
+            let (near, far) = (near.bounds().expect("near"), far.bounds().expect("far"));
+            for (a, b) in [(near.min(), far.min()), (near.max(), far.max())] {
+                for axis in 0..3 {
+                    let gap = (a[axis] - b[axis]).abs();
+                    assert!(gap < 0.01 * size[axis], "{size:?} axis {axis}: {gap} m");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_bridge_keeps_its_rail_on_both_sides_at_every_row_budget() {
         // The shipped rows' budgets (0x0454 and 0x045C at 44 game tris, 0x0455 and 0x045D at 35),
         // and one with room for the full railing, whose two edges must match.
@@ -653,6 +690,8 @@ mod tests {
             (X_LONG, tight),
             (Z_LONG, wide),
             (Z_LONG, tight),
+            (X_LONG, 200),
+            (Z_LONG, 200),
             (X_LONG, 2000),
             (Z_LONG, 2000),
         ] {
@@ -782,18 +821,20 @@ mod tests {
         // 0.63, a few millimetres above it in the last few centimetres.
         for size in [X_LONG, Z_LONG] {
             let h = size[1];
-            let mesh = exact_mesh(size, budget(35, 0));
-            for step in 31..97u16 {
-                let z = f32::from(step) / 100.0;
-                for off in -5..=5i16 {
-                    let across = f32::from(off) * 0.0033;
-                    let at = plan_of(size, (LOCAL_X + across, z, 0.0));
-                    let height = surface_height(&mesh, swatch::GRASS, at) / h;
-                    assert!(
-                        height <= FLAT_THICK + 1e-4,
-                        "grass {height} H over the local road at z share {z}, x share \
-                         {across} off its centre, in {size:?}"
-                    );
+            for limit in [budget(35, 0), 200] {
+                let mesh = exact_mesh(size, limit);
+                for step in 31..97u16 {
+                    let z = f32::from(step) / 100.0;
+                    for off in -5..=5i16 {
+                        let across = f32::from(off) * 0.0033;
+                        let at = plan_of(size, (LOCAL_X + across, z, 0.0));
+                        let height = surface_height(&mesh, swatch::GRASS, at) / h;
+                        assert!(
+                            height <= FLAT_THICK + 1e-4,
+                            "grass {height} H over the local road at z share {z}, x share \
+                         {across} off its centre at budget {limit}, in {size:?}"
+                        );
+                    }
                 }
             }
         }

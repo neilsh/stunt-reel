@@ -234,45 +234,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:roads:sparse",
-        &[
-            Slab(&[[0.15, 0.25], [0.5, 0.2], [0.5, 0.3]], 0.0, 1.0, 0.2, LAWN),
-            Slab(
-                &[[0.58, 0.33], [0.7, 0.35], [0.78, 0.7]],
-                0.0,
-                0.6,
-                0.2,
-                LAWN,
-            ),
-            Line(&[[0.0, 0.25], [0.53, 0.2]], HAIR, ROAD),
-            Line(&[[0.15, 0.32], [0.45, 0.45], [0.65, 0.7]], HAIR, ROAD),
-            Line(&[[0.5, 0.2], [0.5, 0.5]], HAIR, ROAD),
-            Line(&[[0.95, 0.4], [0.95, 0.9]], HAIR, ROAD),
-        ],
-    ),
-    (
-        "scenery:roads:sparse:2",
-        &[
-            Slab(
-                &[[0.35, 0.25], [0.65, 0.3], [0.6, 0.4]],
-                0.0,
-                1.0,
-                0.2,
-                LAWN,
-            ),
-            Slab(
-                &[[0.62, 0.5], [0.75, 0.5], [0.72, 0.85]],
-                0.0,
-                0.6,
-                0.2,
-                LAWN,
-            ),
-            Line(&[[0.2, 0.02], [0.75, 0.02]], HAIR, ROAD),
-            Line(&[[0.35, 0.35], [0.5, 0.5], [0.65, 0.85]], HAIR, ROAD),
-            Line(&[[0.5, 0.5], [0.78, 0.5], [0.75, 0.98]], HAIR, ROAD),
-        ],
-    ),
-    (
         "scenery:patches:scrub",
         &[
             Slab(
@@ -460,46 +421,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "scenery:line:water:2",
         &[Line(&[[0.0, 1.0], [1.0, 0.0]], HAIR, NAVY)],
-    ),
-    (
-        "scenery:lines:grid",
-        &[
-            Line(&[[0.6, 0.13], [0.85, 0.13]], HAIR, ROAD),
-            Line(&[[0.18, 0.2], [0.62, 0.2]], HAIR, ROAD),
-            Line(&[[0.0, 0.4], [0.92, 0.4]], HAIR, ROAD),
-            Line(&[[0.15, 0.58], [0.83, 0.58]], HAIR, ROAD),
-            Line(&[[0.15, 0.7], [0.3, 0.7]], HAIR, ROAD),
-            Line(&[[0.45, 0.7], [0.92, 0.7]], HAIR, ROAD),
-            Line(&[[0.6, 0.0], [0.6, 0.2]], HAIR, ROAD),
-            Line(&[[0.27, 0.15], [0.27, 0.7]], HAIR, ROAD),
-            Line(&[[0.92, 0.4], [0.92, 0.7]], HAIR, ROAD),
-            Line(&[[0.55, 0.6], [0.55, 1.0]], HAIR, ROAD),
-        ],
-    ),
-    (
-        "scenery:lines:grid:2",
-        &[
-            Line(&[[0.2, 0.0], [0.2, 0.95]], HAIR, ROAD),
-            Line(&[[0.8, 0.37], [0.8, 0.5]], HAIR, ROAD),
-            Line(&[[0.0, 0.5], [1.0, 0.5]], HAIR, ROAD),
-            Line(&[[0.2, 0.37], [0.8, 0.37]], HAIR, ROAD),
-            Line(&[[0.2, 0.65], [0.65, 0.65]], HAIR, ROAD),
-            Line(&[[0.18, 0.2], [0.33, 0.2]], HAIR, ROAD),
-            Line(&[[0.48, 0.3], [0.62, 0.3]], HAIR, ROAD),
-            Line(&[[0.33, 0.85], [0.48, 0.85]], HAIR, ROAD),
-            Line(&[[0.33, 0.97], [0.48, 0.97]], HAIR, ROAD),
-        ],
-    ),
-    (
-        "scenery:rail:bands",
-        &[
-            Slab(rect!(0.04, 0.55, 0.98, 0.62), 0.0, H, 1.0, ROAD),
-            Line(&[[0.1, 0.4], [0.85, 0.4]], 0.004, ROOF_DARK),
-            Line(&[[0.15, 0.48], [0.6, 0.48]], 0.004, ROOF_DARK),
-            Slab(rect!(0.25, 0.7, 0.33, 0.8), 0.0, H, 1.0, ROAD),
-            Slab(rect!(0.42, 0.7, 0.8, 0.8), 0.0, H, 1.0, ROAD),
-            Slab(rect!(0.28, 0.3, 0.33, 0.38), 0.0, H, 1.0, ROAD),
-        ],
     ),
     (
         "scenery:camo:sand",
@@ -988,7 +909,6 @@ const LONG_Z: &[&str] = &[
     "scenery:wall:stepped",
     "scenery:slab:slant",
     "scenery:park:pond",
-    "scenery:roads:sparse:2",
     "scenery:strip:water:0",
     "scenery:strip:water:1",
     "scenery:strip:water:2",
