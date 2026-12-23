@@ -17,7 +17,7 @@ use crate::modern_lamps::PLAIN;
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, PaletteControls, SodModelIr, SodVertex, VisibilityCondition,
+    CameraTransform, NodeKind, PaletteControls, SodModelIr, VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, OverrideTarget, SceneFrame, ShapeOverride};
 use stunt_core::world::{
@@ -220,14 +220,11 @@ fn check_look(look: Look) -> Option<()> {
     assert_same_page(&small, &inset_a);
 
     let mut next = second_world();
-    let meshes = &next.unbaked.meshes;
-    let vertices = next.ir.vertices.len() + meshes.iter().map(|m| m.vertices.len()).sum::<usize>();
-    let indices = next.ir.indices.len() + meshes.iter().map(|m| m.indices.len()).sum::<usize>();
     let planned = PlannedWorld::take_from(&mut next);
     assert!(planned.source_bytes() > 0);
-    let [vertex_bytes, index_bytes] = planned.geometry_bytes();
-    assert_eq!(vertex_bytes.len(), vertices * size_of::<SodVertex>());
-    assert_eq!(index_bytes.len(), indices * size_of::<u32>());
+    // As the web player's worker hands it over.
+    let bytes = planned.into_window(&next).expect("encodes");
+    let (next, planned) = PlannedWorld::from_window(bytes).expect("decodes");
     scene.adopt_detail_shapes(second_shapes(), HashMap::new());
     let first = scene.swap_world(next).expect("the first world");
     let previous = test

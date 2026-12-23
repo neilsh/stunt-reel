@@ -1,0 +1,91 @@
+{
+ "mode": "same",
+ "film": "ACCIDENT",
+ "commit": "9bb2a1f",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "index": 1,
+ "ticks": [
+  664,
+  826,
+  957,
+  1087,
+  1249
+ ],
+ "classic": [
+  "d9f43c2045a937d63c0fa28521204d3d36023e4c728fd62f29489a3f928f210f",
+  "aed4de80d93981606fc1580ba64f072f71ee37c1a88387c32effa9a2e87a374f",
+  "c3a47155c88df650229a375db9f95e4d934cc8392328c1dadd4dc845d872b349",
+  "8c14ab90f5c052b3daf5efc592974b238fcd6d4ba5b9209a7e5b3e246fa4f7b6",
+  "44693819dd69ea1a5c893263b296c243293913e0802abda074c6ba8377f3b282"
+ ],
+ "installed": {
+  "buildMs": 1377,
+  "planMs": 274,
+  "installMs": 2,
+  "impactsMs": 79,
+  "bytes": 109389514,
+  "props": 50481
+ },
+ "page": [
+  "d9f43c2045a937d63c0fa28521204d3d36023e4c728fd62f29489a3f928f210f",
+  "b3c3c79650064cf130fe3301ac451f8ccbf1c58f16063d2916a6b390bc512a7e",
+  "63cb0a158edb1119aed0ae542bdfc0bab954e36b6bb53b6a419ba230804596f6",
+  "03b2b32950c97f1fee7661efdfd91294e22cc304ece6e92193195055af68c157",
+  "7a7fa01a75f98094b25a4b8a1accde74c559a9071e5c214562f4aed0ff08fdac"
+ ],
+ "built": [
+  {
+   "loadMs": 2189.5999999996275,
+   "buildMs": 1665,
+   "planMs": 284,
+   "encodeMs": 87,
+   "sourceBytes": 109389514,
+   "heapBytes": 555548672,
+   "decodeMs": 85,
+   "installMs": 2,
+   "impactsMs": 89,
+   "bytes": 109389514,
+   "props": 50481,
+   "geometryBytes": 72301456,
+   "metaBytes": 43760926,
+   "transferMs": 0.500244140625
+  },
+  {
+   "loadMs": 0,
+   "buildMs": 1510,
+   "planMs": 329,
+   "encodeMs": 62,
+   "sourceBytes": 109389514,
+   "heapBytes": 555548672,
+   "decodeMs": 69,
+   "installMs": 2,
+   "impactsMs": 132,
+   "bytes": 109389514,
+   "props": 50481,
+   "geometryBytes": 72301456,
+   "metaBytes": 43760926,
+   "transferMs": 4.2001953125
+  }
+ ],
+ "worker": [
+  "d9f43c2045a937d63c0fa28521204d3d36023e4c728fd62f29489a3f928f210f",
+  "b3c3c79650064cf130fe3301ac451f8ccbf1c58f16063d2916a6b390bc512a7e",
+  "63cb0a158edb1119aed0ae542bdfc0bab954e36b6bb53b6a419ba230804596f6",
+  "03b2b32950c97f1fee7661efdfd91294e22cc304ece6e92193195055af68c157",
+  "7a7fa01a75f98094b25a4b8a1accde74c559a9071e5c214562f4aed0ff08fdac"
+ ],
+ "same": [
+  true,
+  true,
+  true,
+  true,
+  true
+ ]
+}

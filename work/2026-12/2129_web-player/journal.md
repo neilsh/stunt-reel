@@ -842,3 +842,16 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: keep the resident world on a look or quality change.
   Pipeline compiles alone take 2.7-2.8 s, more than a classic load: the [hardware baseline](https://github.com/neilsh/stunt-reel/issues/2494#issuecomment-7983079678) puts 5.2-5.7 s at 2.8-3.0 times it, about 1.9 s; where to move them is the maintainer's call.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: A window built in a worker and installed on the page (#3158)
+
+- **Question**: can a detail window be built and planned off the page's thread and still draw what a page-thread build draws, and what does the page then pay?
+- **Method**: `browser-bench/detail-stream.cjs same` at 9bb2a1f, `?detail=dev` on a local build, headless Chromium 159 on SwiftShader, `ACCIDENT`, window 1, paused at ticks 664, 826, 957, 1087 and 1249: canvas shots at classic detail, after `playerDetail.install(1)` (page thread), and, after installing window 2, after `playerDetail.build(1)` (worker), which then builds it once more.
+  Raw results, with each shot's SHA-256: [`ACCIDENT-same.json`](images/3158-worker-window/ACCIDENT-same.json).
+- **Result**: the worker-built and page-built shots are byte-identical at all five ticks, and differ from the classic ones at four.
+  The window crosses as 72.3 MB of vertex, index and outline words plus 43.8 MB of `postcard` tables.
+  Worker, two builds of the window: build 1.51-1.67 s, plan 0.28-0.33 s, encode 62-87 ms, worker wasm heap 530 MiB; the first load of the film in the worker took 2.2 s.
+  Page: decode (with the facing shapes and extents) 69-85 ms, install 2 ms, impacts 89-132 ms.
+- **Verdict**: the hand-over works.
+  Decode, install and impacts run in one call, at least 176 and 203 ms in the two builds, over the 100 ms task bar on this software GPU, so the cut-boundary swap has to measure them on a hardware GPU and may have to split or shrink them.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-worker.ts`.

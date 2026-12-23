@@ -37,6 +37,7 @@ pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] 
 /// `SCENERY_PROP`), indices into them, and the shape's rank sphere, if it has one, in shape
 /// space.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SharedMesh {
     /// Resource ID of the shape.
     pub shape: u16,
@@ -50,6 +51,7 @@ pub struct SharedMesh {
 
 /// One node of the world's IR whose geometry is a [`SharedMesh`] at a placement.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UnbakedNode {
     /// The node, whose mesh window is empty and sits where the geometry would be.
     pub node: NodeId,
@@ -66,6 +68,7 @@ pub struct UnbakedNode {
 
 /// The gated props a shared build keeps out of its mesh, and the meshes they share.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UnbakedProps {
     /// The shared meshes, each drawn by one or more of [`Self::nodes`].
     pub meshes: Vec<SharedMesh>,

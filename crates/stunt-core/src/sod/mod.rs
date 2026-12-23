@@ -87,6 +87,7 @@ impl SodStop {
 
 /// Errors that can occur during .SOD display-list parsing or transpilation.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodError {
     /// The input buffer was smaller than expected for reading a header or opcode payload.
     #[error("unexpected EOF: expected at least {expected} bytes, found {actual}")]

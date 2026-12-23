@@ -45,7 +45,7 @@ const previewsStrip = $<HTMLDivElement>("previews-strip");
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
 /** `?detail=dev` (#2494 P0): the modern look loads at classic detail and `window.playerDetail`
- *  installs or measures a detail window's world, for the bench. */
+ *  installs a detail window's world, built on the page or in a worker, for the bench. */
 const detailDev = new URLSearchParams(location.search).get("detail") === "dev";
 /** Under `?detail=dev`, the fitted open models and the playing script, which a worker copies. */
 let devModels: Uint8Array | null = null;
