@@ -10,6 +10,7 @@ use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::post::post;
 use crate::prelude::*;
+use crate::recipes::pole::PYLON_WHITE;
 use crate::solid::{rod, taper_box};
 
 /// The signboard recipe.
@@ -116,9 +117,10 @@ const FERRY_CAR: Colour = swatch::BLACK;
 const FERRY_FUNNEL: Colour = swatch::RED;
 /// The ferry pictogram's pale blue wave.
 const FERRY_WAVE: Colour = swatch::BLUE;
-/// The call box's pale rim, symbol and housing.
-const CALL_PALE: Colour = Colour::rgb(0xd4, 0xd4, 0xd0);
-/// The call box housing's dark recess.
+/// The call box's pale rim, symbol and housing: the pylon's white, as `swatch::WHITE` blooms
+/// at dusk.
+const CALL_PALE: Colour = PYLON_WHITE;
+/// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
 
 impl Recipe for Signboard {

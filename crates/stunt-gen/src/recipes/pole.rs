@@ -305,7 +305,7 @@ const PYLON_FOOT: Colour = STREET_BASE;
 /// The race pylon's marker red, brighter than `swatch::RED`.
 const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
 /// The race pylon's white, short of `swatch::WHITE`, which blooms at dusk.
-const PYLON_WHITE: Colour = Colour::rgb(0xd4, 0xd4, 0xd0);
+pub(crate) const PYLON_WHITE: Colour = Colour::rgb(0xd4, 0xd4, 0xd0);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
 fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
