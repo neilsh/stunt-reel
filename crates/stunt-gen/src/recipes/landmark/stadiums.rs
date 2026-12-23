@@ -257,8 +257,9 @@ fn pavilion(b: Box3, side: f32, budget: &mut Budget, m: &mut Model) {
             CONCRETE,
         );
     }
-    // The hexagonal scoreboard: a frame and its darker screen, facing home.
-    let (cx, z) = (0.20, 0.955);
+    // The hexagonal scoreboard: a frame and its darker screen, facing home. It stands over the
+    // pavilion's inner end, since films put a camera at the rim above its outer end.
+    let (cx, z) = (0.145, 0.955);
     let hexagon = |half: f32, y: [f32; 2], z: f32| {
         let mid = f32::midpoint(y[0], y[1]);
         let at = |dx: f32, y: f32| b.point_at([x(cx) + dx * half, y, z]);
@@ -274,11 +275,11 @@ fn pavilion(b: Box3, side: f32, budget: &mut Budget, m: &mut Model) {
         }
         face
     };
-    add(m, budget, hexagon(0.085, [0.68, 0.98], z), STUCCO);
+    add(m, budget, hexagon(0.062, [0.68, 0.98], z), STUCCO);
     add(
         m,
         budget,
-        hexagon(0.066, [0.72, 0.94], z - 0.004),
+        hexagon(0.048, [0.72, 0.94], z - 0.004),
         swatch::NAVY_GREY,
     );
     for dx in [-0.04, 0.04] {

@@ -39,7 +39,8 @@ fn add_taper(
 
 /// Union Station, Los Angeles (`b` is x-long, its front and loggia on `+z`, the clock tower
 /// at the `+x` end): long low halls of cream stucco under red clay-tile roofs, a taller
-/// waiting room in the middle and an arcaded loggia along the patio front.
+/// waiting room in the middle and an arcaded loggia along the patio front, all in the back part
+/// of the box: films run a train and a camera along the front of it.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
@@ -47,9 +48,23 @@ pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.03, 1.0],
+        [1.0, 0.03, 0.66],
         swatch::CONCRETE.lighter(0.1),
     );
+    // A walk out to the front of the box, low enough for the train to pass over.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.64, 0.0, 0.66],
+        [0.74, 0.005, 1.0],
+        swatch::CONCRETE.lighter(0.1),
+    );
+    // Every piece below is placed in a box moved back by 0.30 of the depth.
+    let back = |[x, y, z]: [f32; 3]| [x, y, z - 0.30 * b.length()];
+    let Ok(b) = Box3::try_new(back(b.min()), back(b.max())) else {
+        return;
+    };
     add_box(m, budget, b, [0.0, 0.03, 0.30], [0.74, 0.30, 0.80], CREAM);
     add_taper(
         m,

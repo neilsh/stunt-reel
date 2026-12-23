@@ -764,6 +764,57 @@ mod tests {
         );
     }
 
+    /// The nearest triangle of `mesh` on the ray from `eye` along `dir`: its distance in lengths of
+    /// `dir`, and whether its front faces the eye, since the renderer draws no back faces.
+    fn first_hit(
+        mesh: &stunt_core::world::OpenModelMesh,
+        eye: [f32; 3],
+        dir: [f32; 3],
+        backs: bool,
+    ) -> Option<(f32, bool)> {
+        use crate::solid::{cross, dot, facet};
+        let sub = |p: [f32; 3], q: [f32; 3]| [0, 1, 2].map(|k| p[k] - q[k]);
+        mesh.triangles
+            .iter()
+            .filter_map(|&([a, b, c], _)| {
+                let normal = facet([a, b, c]);
+                let slope = dot(normal, dir);
+                if slope.abs() < 1e-9 || (slope > 0.0 && !backs) {
+                    return None;
+                }
+                let t = dot(normal, sub(a, eye)) / slope;
+                let p = [0, 1, 2].map(|k| eye[k] + t * dir[k]);
+                let inside = [[a, b], [b, c], [c, a]]
+                    .iter()
+                    .all(|&[q, r]| dot(cross(sub(r, q), sub(p, q)), normal) >= 0.0);
+                (t > 1e-4 && inside).then_some((t, slope < 0.0))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// The point at the shares `at` of a mesh's box of `size`.
+    fn spot(size: [f32; 3], [x, y, z]: [f32; 3]) -> [f32; 3] {
+        [(x - 0.5) * size[0], y * size[1], (z - 0.5) * size[2]]
+    }
+
+    /// The unit direction `yaw` degrees from `+z` toward `+x`, `pitch` degrees up.
+    fn toward(yaw: f32, pitch: f32) -> [f32; 3] {
+        let ((s, c), (up, level)) = (yaw.to_radians().sin_cos(), pitch.to_radians().sin_cos());
+        [s * level, up, c * level]
+    }
+
+    /// A grid of directions `yaw` and `pitch` degrees either side of a middle one.
+    fn fan([yaw, pitch]: [f32; 2], [dy, dp]: [f32; 2]) -> impl Iterator<Item = [f32; 3]> {
+        (-10i8..=10).flat_map(move |i| {
+            (-10i8..=10).map(move |k| {
+                toward(
+                    yaw + dy * f32::from(i) / 10.0,
+                    pitch + dp * f32::from(k) / 10.0,
+                )
+            })
+        })
+    }
+
     #[test]
     fn the_sphinx_faces_plus_z_with_forepaws_stretched_out() {
         let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
@@ -1396,6 +1447,23 @@ mod tests {
     }
 
     #[test]
+    fn the_station_leaves_its_trackside_clear() {
+        let mesh = built(UNION_STATION, UNION_STATION_SIZE, 1680);
+        let [_, h, l] = UNION_STATION_SIZE;
+        let over = corners(&mesh).find(|c| c[2] > 0.2 * l && c[1] > 0.01 * h);
+        assert!(over.is_none(), "{over:?} stands on the track side");
+        // The cameras of TRIP 840 and 1130.
+        for (at, yaw, spread) in [
+            ([0.27, 0.05, 0.71], 44.0, 30.0),
+            ([0.30, 0.06, 0.92], 270.0, 15.0),
+        ] {
+            let hit = fan([yaw, 5.0], [spread, 5.0])
+                .find_map(|dir| first_hit(&mesh, spot(UNION_STATION_SIZE, at), dir, false));
+            assert!(hit.is_none(), "{hit:?} from {at:?}");
+        }
+    }
+
+    #[test]
     fn the_clock_tower_is_the_tallest_and_stands_at_the_plus_x_end() {
         let mesh = built(UNION_STATION, UNION_STATION_SIZE, 1680);
         let [w, h, _] = UNION_STATION_SIZE;
@@ -1502,6 +1570,18 @@ mod tests {
         );
         let over = corners(&mesh).find(|c| c[1] > 0.4 * h && c[0].abs() < 0.08 * w && c[2] > 0.0);
         assert!(over.is_none(), "{over:?} stands over the outfield centre");
+    }
+
+    #[test]
+    fn the_ballpark_keeps_its_scoreboards_out_of_the_rim_cameras_view() {
+        let mesh = built(DODGER, DODGER_SIZE, 2000);
+        // The two cameras of ID5 (18300, 18500), each looking across the field.
+        for (at, yaw) in [([0.2, 0.83, 1.0], 137.0), ([0.86, 1.0, 1.04], 230.0)] {
+            for dir in fan([yaw, -4.0], [15.0, 4.0]) {
+                let hit = first_hit(&mesh, spot(DODGER_SIZE, at), dir, false);
+                assert!(hit.is_none_or(|(t, _)| t > 20.0), "{hit:?} from {at:?}");
+            }
+        }
     }
 
     #[test]
