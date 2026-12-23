@@ -113,7 +113,7 @@
 0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
 0x0386 = "channel reads right beside the game's shape for the flat, stadium shapes it replaces (#2918)"
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
-0x03DE = "far is a classical tower with a pale cap, unsure on the blind sheet: the game's far shape is a plain tan square pillar, and the sheet does not show its height (#3070)"
+0x03DE = "far is a classical tower with a pale cap, which graded ok on the final sheet; its near 0x03DD is a turret, and a copy of that turret graded wrong-look (#3070)"
 0x03EC = "scenery:ramp reads right beside the game's shape for the scenery:slab shapes it replaces (#2918)"
 0x03FA = "far is a brown barn hall, wrong-look on the blind sheet: the game's far shape is two staggered grey sheds with sloped roofs, and the cottages and barn kinds tried did not match it (#3070)"
 0x0409 = "far is a low stepped block that reads right beside the game's own far shape, a plain grey stepped block; its near 0x03E3 is the legacy control tower, which the far shape does not copy (#3070)"
