@@ -9,6 +9,7 @@ use stunt_audio::sound::{SoundBank, pcm};
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::gtl::TimbreBank;
 use stunt_core::scene::{DrawSource, FilmScene, OverrideTarget, ShapeOverride};
+use stunt_core::world::World;
 use stunt_core::xmidi::read_song;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
@@ -97,8 +98,10 @@ pub struct Player {
     playback: Playback,
     /// The preview strip's canvases and their insets, while the strip is open.
     previews: Previews,
-    /// The `?detail=dev` hooks' state; `None` without them.
+    /// The detail hooks' state (`?detail=dev` or `stream`); `None` without them.
     detail: Option<DetailDev>,
+    /// The clock was moved by hand since the last frame.
+    jumped: bool,
 }
 
 /// The preview canvases the page handed over, the film-camera slots they pair with, and each
@@ -199,6 +202,7 @@ impl Player {
             playback: Playback::default(),
             previews: Previews::default(),
             detail: None,
+            jumped: false,
         })
     }
 
@@ -208,7 +212,11 @@ impl Player {
     pub fn load_kit_film(&mut self, name: &str, look: &str, shapes: &str) -> Result<(), JsValue> {
         let drawn = shapes_named(shapes)?;
         let (flm, all) = self.kit.film(name).map_err(js_error)?;
-        self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
+        self.load(
+            FilmBytes::with_archive(flm, all, drawn),
+            look_named(look)?,
+            None,
+        )
     }
 
     /// The actor shapes the kit film `name` draws, as [`film_actor_shapes`] lists them.
@@ -227,7 +235,11 @@ impl Player {
         shapes: &str,
     ) -> Result<(), JsValue> {
         let drawn = shapes_named(shapes)?;
-        self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
+        self.load(
+            FilmBytes::with_archive(flm, all, drawn),
+            look_named(look)?,
+            None,
+        )
     }
 
     /// Loads a film script, its `.FLM` bytes alone, in `look` on `shapes` (`game` or `open`)
@@ -235,13 +247,14 @@ impl Player {
     /// open models over, which both draw with.
     pub fn load_script(&mut self, flm: Vec<u8>, look: &str, shapes: &str) -> Result<(), JsValue> {
         let film = FilmBytes::script(flm, shapes_named(shapes)?).map_err(js_error)?;
-        self.load(film, look_named(look)?)
+        self.load(film, look_named(look)?, None)
     }
 
     /// Keeps the game folder's `RES` file `bytes`, named `name` in messages; whether it holds
     /// shapes. A file that is not a `RES` file, or holds shapes under the index of a shape
     /// file kept, is refused.
     pub fn add_game_file(&mut self, name: &str, bytes: Vec<u8>) -> Result<bool, JsValue> {
+        self.retire_world();
         self.game.add(name, bytes).map_err(js_error)
     }
 
@@ -254,6 +267,7 @@ impl Player {
     /// Forgets the game folder's files, sound files included; the film playing keeps its
     /// shapes and sounds until it reloads.
     pub fn clear_game_files(&mut self) {
+        self.retire_world();
         self.game.clear();
     }
 
@@ -278,6 +292,8 @@ impl Player {
     /// and a pick made before go.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         let models = decode_open_models(bytes).map_err(js_error)?;
+        self.stop_stream();
+        self.retire_world();
         if replace_open_models(&mut self.open_models, models, self.scene.as_mut())
             && let (Some(renderer), Some(scene)) = (self.renderer.as_mut(), self.scene.as_ref())
         {
@@ -310,7 +326,7 @@ impl Player {
         };
         let tick = self.clock.tick();
         let look = self.look;
-        self.load(film, look)?;
+        self.load(film, look, None)?;
         self.clock.seek(tick);
         Ok(())
     }
@@ -323,7 +339,7 @@ impl Player {
         };
         let tick = self.clock.tick();
         let look = self.look;
-        self.load(film, look)?;
+        self.load(film, look, None)?;
         self.clock.seek(tick);
         Ok(())
     }
@@ -362,7 +378,8 @@ impl Player {
         let Some(film) = self.film.take() else {
             return Ok(());
         };
-        let result = self.load(film, look);
+        let reuse = self.reusable_world();
+        let result = self.load(film, look, reuse);
         self.clock.seek(tick);
         result
     }
@@ -379,7 +396,8 @@ impl Player {
             return Ok(());
         };
         let look = self.look;
-        let result = self.load(film, look);
+        let reuse = self.reusable_world();
+        let result = self.load(film, look, reuse);
         if result.is_err() {
             self.quality = previous;
         }
@@ -397,9 +415,13 @@ impl Player {
 
     /// Advances `seconds` of wall-clock time (unless paused) at the playback speed, and draws.
     pub fn frame(&mut self, seconds: f32) {
+        let mut jumped = std::mem::take(&mut self.jumped);
         if !self.paused {
+            let before = self.clock.tick();
             self.clock.advance(seconds * self.speed);
+            jumped |= self.clock.tick() < before;
         }
+        self.stream_detail(jumped);
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
         };
@@ -666,6 +688,7 @@ impl Player {
     /// Jumps to film-clock `tick`.
     pub fn seek(&mut self, tick: f32) {
         self.clock.seek(tick);
+        self.jumped = true;
         self.stop_sound();
     }
 
@@ -829,6 +852,7 @@ impl Player {
     pub fn step(&mut self, ticks: i32) {
         self.clock
             .seek(stepped(self.clock.tick(), ticks, self.total_ticks()));
+        self.jumped = true;
         self.stop_sound();
     }
 
@@ -871,6 +895,7 @@ impl Player {
         };
         #[expect(clippy::cast_precision_loss, reason = "a film tick")]
         self.clock.seek(tick as f32);
+        self.jumped = true;
         self.stop_sound();
         true
     }
@@ -883,14 +908,22 @@ impl Player {
 
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
     /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
-    fn load(&mut self, film: FilmBytes, look: PlayerLook) -> Result<(), JsValue> {
+    fn load(
+        &mut self,
+        film: FilmBytes,
+        look: PlayerLook,
+        reuse: Option<World>,
+    ) -> Result<(), JsValue> {
         self.restore_base();
-        let windowed = self.detail.is_some();
+        let windowed = self
+            .detail
+            .as_ref()
+            .is_some_and(|detail| detail.windows_a_load(&film));
         let built = film
             .shapes(self.open_models.as_ref(), &self.game)
             .and_then(|shapes| {
                 let (scene, source) = if windowed {
-                    self.kit.detail_scene(&film.flm, shapes, look)?
+                    self.kit.detail_scene(&film.flm, shapes, look, reuse)?
                 } else {
                     (self.kit.scene(&film.flm, shapes, look)?, None)
                 };

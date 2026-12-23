@@ -75,13 +75,13 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
 | [`recipes/channel.rs`](src/recipes/channel.rs) | Channel-shaped ground features, such as a ditch between two sloped banks. |
 | [`recipes/monument.rs`](src/recipes/monument.rs) | Monument props, such as a tank on a chequered base. |
-| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as low platforms and highway pieces on grass banks. |
+| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as highway pieces on grass banks. |
 | [`recipes/balloon.rs`](src/recipes/balloon.rs) | Hot-air balloons: a shaded patterned envelope over a basket. |
 | [`recipes/bin.rs`](src/recipes/bin.rs) | Bin props, such as trash cans. |
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
-| [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
+| [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign and the emergency call box. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign, the emergency call box and the give-way sign. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
@@ -89,19 +89,27 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
 | [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from closed solids. |
 | [`recipes/bridge_arched.rs`](src/recipes/bridge_arched.rs) | Arched footbridge and trestle-bent geometry for `bridge`, built from the shared `curved_band` part. |
-| [`recipes/flat_tile.rs`](src/recipes/flat_tile.rs) | Flat ground tiles, painted in layers with `Canvas`. |
+| [`recipes/flat_tile/`](src/recipes/flat_tile/mod.rs) | Flat ground tiles, painted in layers with `Canvas`, and bending roads. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
+| [`recipes/tent.rs`](src/recipes/tent.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
+| [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
+| [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
+| [`recipes/barrier.rs`](src/recipes/barrier.rs) | Barrier arms, such as a lowered crossing arm. |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
-| [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks and the far airport tiles. |
-| [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
+| [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks, the far airport tiles and the rock mouth of a road tunnel. |
+| [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures such as slides, sandboxes and picnic tables. |
 | [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
+| [`recipes/hedge.rs`](src/recipes/hedge.rs) | Clipped hedges, a straight run or a corner, as lightly lumpy bodies. |
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
+| [`recipes/suspension_bridge.rs`](src/recipes/suspension_bridge.rs) | The red suspension bridge: towers, deck spans and main cable spans in real metres, so that neighbouring pieces meet. |
 | [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras and a gallows. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
+| [`recipes/canyon/`](src/recipes/canyon/mod.rs) | Desert canyon tiles of flat-topped rock, ramps and shards, with dry pans and one natural rock arch. |
 
 ## Arched bridge pilot (#2637)
 

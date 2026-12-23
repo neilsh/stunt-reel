@@ -85,7 +85,7 @@ generator = "building:gable:grey"
 [[prop]]
 id = 0x03FB
 solid = true
-generator = "building:gable:grey"
+generator = "scenery:complex:2"
 
 [[prop]]
 id = 0x03FD

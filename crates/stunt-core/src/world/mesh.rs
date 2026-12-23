@@ -102,6 +102,7 @@ const SPLIT_NODE: &str = "WORLD_SPLIT";
 /// Each placed prop mesh appends its own vertices, so every prop vertex of the world mesh lies
 /// in exactly one run and no other vertex lies in any (`World::prop_runs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PropRun {
     /// The run's first vertex in the world mesh.
     pub first: u32,

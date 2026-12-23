@@ -1,5 +1,5 @@
 //! Signboard props: a scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign
-//! (#2869), an airport sign and an emergency call box (#3086).
+//! (#2869), an airport sign and an emergency call box (#3086), a give-way sign (#2949).
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -34,6 +34,8 @@ pub enum Kind {
     Ferry,
     /// An emergency call box: a blue telephone board on one round post.
     CallBox,
+    /// A thin post under a flat warm triangle with its point down.
+    YieldSign,
 }
 
 /// A feature some signboard kinds add.
@@ -139,6 +141,7 @@ impl Recipe for Signboard {
             Kind::AirportSign => airport_sign(bounds, &mut budget, m),
             Kind::Ferry => ferry(bounds, &mut budget, m),
             Kind::CallBox => call_box(bounds, &mut budget, m, p.front.unwrap_or(Side::W)),
+            Kind::YieldSign => yield_sign(bounds, &mut budget, m),
         }
     }
 
@@ -721,6 +724,35 @@ fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The give-way sign's grey post.
+const YIELD_POST: Colour = swatch::CHROME;
+/// The give-way sign's face.
+const YIELD_FACE: Colour = swatch::SIGNAL_ORANGE;
+
+/// Builds the give-way sign into `m`: the post, then the triangle across the box's long side `z`.
+fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.0, 0.47]),
+        at(bounds, [1.0, 0.75, 0.53]),
+        YIELD_POST,
+    );
+    // The `(y, z)` corners of the triangle, its point down on the post.
+    let corners = [[0.73, 0.5], [1.0, 0.0], [1.0, 1.0]].map(|[y, z]| {
+        let point = at(bounds, [0.0, y, z]);
+        [point[1], point[2]]
+    });
+    let [lo, hi] = [0.0, 1.0].map(|x| at(bounds, [x, 0.0, 0.0])[0]);
+    if let Ok(profile) = Profile::poly(&corners)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, lo..hi, Caps::Both)
+    {
+        let mut child = Model::new();
+        child.add(solid, YIELD_FACE, Look::Flat);
+        add(m, budget, child);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,6 +764,7 @@ mod tests {
     const SCOREBOARD_PLAIN_ROW: &str = r#"{ kind = "scoreboard" }"#;
     const GANTRY_ROW: &str = r#"{ kind = "gantry" }"#;
     const FERRY_ROW: &str = r#"{ kind = "ferry" }"#;
+    const YIELD_ROW: &str = r#"{ kind = "yield_sign" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -778,6 +811,7 @@ mod tests {
             case("ferry", FERRY_ROW),
             case("call-box", r#"{ kind = "call_box", front = "w" }"#),
             case("call-box", r#"{ kind = "call_box", front = "e" }"#),
+            case("yield-sign", YIELD_ROW),
         ];
         check_recipe::<Signboard>(
             &cases,
@@ -789,6 +823,7 @@ mod tests {
                 (14, 1),
                 (28, 0),
                 (28, 0),
+                (30, 1),
             ],
             CheckOpts {
                 fit: Signboard::FIT,
@@ -810,6 +845,28 @@ mod tests {
             let err = check_row(Signboard::NAME, row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Signboard::NAME), "{bad}: {err}");
         }
+    }
+
+    #[test]
+    fn the_give_way_sign_points_down() {
+        let size = [0.06, 4.0, 1.0];
+        let mesh =
+            build_row(Signboard::NAME, row(YIELD_ROW), &site(size, 300)).expect("sign builds");
+        let corners = corners_with(&mesh, YIELD_FACE.into());
+        let low = corners.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let high = corners
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let widest = |y: f32| {
+            corners
+                .iter()
+                .filter(|p| (p[1] - y).abs() < 1e-3)
+                .map(|p| p[2].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(widest(low) < 0.01 * size[2], "a point at the bottom");
+        assert!(widest(high) > 0.45 * size[2], "a flat edge at the top");
     }
 
     #[test]

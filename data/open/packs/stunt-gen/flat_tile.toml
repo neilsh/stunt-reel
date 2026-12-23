@@ -17,6 +17,96 @@ yaw = 2
 params = { kind = "farmland" }
 
 [[recipe]]
+id = 0x041D                    # road across the tile, far copy of 0x041E (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e24-48", "w24 s5"], features = ["straight"] }
+
+[[recipe]]
+id = 0x041E                    # road across the tile (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e24-48", "w24 s5"], features = ["straight"] }
+
+[[recipe]]
+id = 0x041F                    # road bending into the highway with a stub, far (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n43 e32", "s10 5,16", "w24-40"] }
+
+[[recipe]]
+id = 0x0420                    # road bending into the highway, with a stub to the cross road (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n43 e32", "s10 5,16", "w24-40"] }
+
+[[recipe]]
+id = 0x0421                    # straight road with a stub, far copy of 0x0422 (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight", "flare"] }
+
+[[recipe]]
+id = 0x0422                    # straight road with a stub (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight", "flare"] }
+
+[[recipe]]
+id = 0x042E                    # straight plain road across the tile (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w2 s3", "n43-48"], features = ["straight", "plain"] }
+
+[[recipe]]
+id = 0x042F                    # straight plain road across the tile (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n0-5", "e0-6"], features = ["straight", "plain"] }
+
+[[recipe]]
+id = 0x0430                    # two straight plain roads (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-4", "n9-15", "n20-26", "s44-48"], features = ["straight", "plain"] }
+
+[[recipe]]
+id = 0x0439                    # road curving into the west road of a pair (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-24", "n24 e43"] }
+
+[[recipe]]
+id = 0x043A                    # road curving into the west road of a pair, with a stub (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }
+
+[[recipe]]
+id = 0x043B                    # straight road with a stub to the west road (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n36-48", "s20 12,6", "w12-24"], features = ["straight", "flare"] }
+
+[[recipe]]
+id = 0x0459                    # straight plain roads, far view of 0x042C and 0x042E-0x0430 (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"], features = ["straight", "plain"] }
+
+[[recipe]]
+id = 0x045A                    # farther view of 0x0459 (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"], features = ["straight", "plain"] }
+
+[[recipe]]
+id = 0x045B                    # farthest view of 0x0459 (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"], features = ["straight", "plain"] }
+
+[[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
 recipe = "flat_tile"
 yaw = 0
@@ -27,6 +117,30 @@ id = 0x04D2                    # the airport's road loop (#2950)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road_loop" }
+
+[[recipe]]
+id = 0x055A                    # a road bending gently across its tile (#3093)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }
+
+[[recipe]]
+id = 0x055B                    # a road bending gently across its tile (#3093)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }
+
+[[recipe]]
+id = 0x055C                    # a road bending gently across its tile (#3093)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }
+
+[[recipe]]
+id = 0x055D                    # a road bending gently across its tile (#3093)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant", "plain"] }
 
 [[recipe]]
 id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)

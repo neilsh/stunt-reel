@@ -2637,16 +2637,16 @@ mod tests {
         assert_eq!(dropped[0].plane, None);
     }
 
-    /// The tunnel portal's dress row stands its cave on the generator's open face, and on no
-    /// pack model ordered ahead of `generated`.
+    /// A dress row stands its cave on a generator's mesh, and on no pack model ordered ahead of
+    /// `generated`.
     #[test]
     fn a_dress_row_applies_only_over_a_generated_mesh() {
         let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
         let police = "kenney/Car Kit/Models/GLB format/police.glb";
         let dress = format!(
-            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
+            "[[asset]]\nid = 0x05E6\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
         );
-        let row = format!("[[asset]]\nid = 0x05F1\nmodels = [\"{police}\"]\n");
+        let row = format!("[[asset]]\nid = 0x05E6\nmodels = [\"{police}\"]\n");
         let source = mem_source(
             &[
                 ("open/prop_assets.toml", &dress),
@@ -2658,13 +2658,13 @@ mod tests {
                 "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
             ],
         );
-        let portal = || vec![car(0x05F1, generator_mesh("tunnel:portal"))];
-        let generated = applied(&source, "generated,other", portal()).expect("applies");
+        let hill = || vec![car(0x05E6, generator_mesh("tunnel:hill"))];
+        let generated = applied(&source, "generated,other", hill()).expect("applies");
         assert!(
             generated[0].dressing.is_some(),
-            "the cave stands on the portal"
+            "the cave stands on the hill"
         );
-        let other = applied(&source, "other,generated", portal()).expect("applies");
+        let other = applied(&source, "other,generated", hill()).expect("applies");
         assert!(
             other[0].dressing.is_none(),
             "no cave on another pack's model"
@@ -3341,7 +3341,7 @@ mod tests {
                 0x4014u16,
                 "building:flat:brick",
                 "building",
-                "garage",
+                "car_wash",
                 16404u32,
                 1570u32,
             ),
@@ -3382,9 +3382,9 @@ mod tests {
             (
                 0x06F9,
                 "building:flat:tan",
-                "ramp",
-                "low_platform",
-                1785,
+                "building",
+                "twin_pavilion",
+                1784,
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
@@ -4508,8 +4508,7 @@ mod tests {
         }
     }
 
-    /// The committed corner hedge 0x3F15 (`hedge:ell`, `yaw = 2`) stands its arms on the game's
-    /// +x and -z sides, not the -x and +z sides its unturned generator draws: halfway along each
+    /// The corner hedge 0x3F15 stands its arms on the game's +x and -z sides: halfway along each
     /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
     /// -x and +z sides are not.
     #[test]
@@ -4520,7 +4519,7 @@ mod tests {
             .iter()
             .find(|p| p.id == 0x3F15)
             .expect("0x3F15 is a committed prop");
-        let mesh = prop.mesh.as_ref().expect("0x3F15 draws its hedge:ell mesh");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
         let placed = mesh.fitted(prop.min, prop.max);
         let [x0, _, z0] = prop.min;
         let [x1, _, z1] = prop.max;

@@ -22,7 +22,7 @@ use stunt_core::scene::{
 };
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::{SceneryTree, scenery_shape_ids};
+use stunt_core::world::{SceneryTree, World, scenery_shape_ids};
 
 use crate::island_features::{OpenModels, Role};
 
@@ -97,6 +97,9 @@ pub struct SceneFiles<'a> {
     pub paint_actors: bool,
     /// Keeps a [`DetailSource`] for window worlds up to this scenery detail level.
     pub source_detail: Option<u8>,
+    /// A world an earlier assembly of these files built at `scenery_detail`, drawn instead of
+    /// building it again; only read with a `source_detail`.
+    pub reuse_world: Option<World>,
 }
 
 /// What assembly reports as it goes, in the order it happens.
@@ -234,6 +237,7 @@ pub fn assemble(
         scenery_detail,
         paint_actors,
         source_detail,
+        reuse_world,
     } = files;
     if let ShapeFiles::Single(loose) = &shapes {
         let model = decode_loose_model(loose.as_ref(), paint_actors)?;
@@ -305,7 +309,7 @@ pub fn assemble(
     };
 
     let (scene, report, detail) = match source_detail {
-        Some(detail) => FilmScene::load_with_detail_source(timeline, &inputs, detail, None)
+        Some(detail) => FilmScene::load_with_detail_source(timeline, &inputs, detail, reuse_world)
             .map(|(scene, report, source)| (scene, report, Some(source))),
         None => FilmScene::load_with_timeline(timeline, &inputs)
             .map(|(scene, report)| (scene, report, None)),
@@ -554,6 +558,7 @@ mod tests {
                 scenery_detail: 1,
                 paint_actors: false,
                 source_detail,
+                reuse_world: None,
             };
             assemble(files, &mut Quiet).unwrap().detail.is_some()
         };

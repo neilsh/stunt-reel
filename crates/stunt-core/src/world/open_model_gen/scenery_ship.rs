@@ -40,14 +40,6 @@ const LOW: &[[f32; 2]] = &[[0.0, 0.0], [1.0, 0.0], [1.0, 0.5], [0.0, 0.5]];
 /// Generator names and their sections.
 const TABLE: &[(&str, Section)] = &[
     (
-        "ship:bow:0",
-        Section {
-            plan: trapezoid!(0.07, 0.93, 0.2, 0.8),
-            hull: &[[0.0, 0.9], [0.45, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-            island: None,
-        },
-    ),
-    (
         "ship:stern:0",
         Section {
             plan: trapezoid!(0.2, 0.8, 0.05, 0.95),

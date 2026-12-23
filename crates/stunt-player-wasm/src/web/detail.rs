@@ -1,12 +1,16 @@
-//! `?detail=dev` (#2494 P0): loads that keep what builds the film's detail windows, one window
-//! installed on the page's thread, and one built in a worker, each timed for the bench. None of
-//! it runs unless the page calls [`Player::enable_detail_dev`] or [`measure_window_build`].
+//! Detail windows (#2494, #3158): loads that keep what builds the film's windows, and windows
+//! installed, built on the page's thread or in a worker ([`DetailBuilder`]). Under
+//! `?detail=dev` the page installs one by hand and times it for the bench; under
+//! `?detail=stream` a [`DetailStream`] installs them as the film plays (ADR 0077). None of it
+//! runs unless the page calls [`Player::enable_detail_dev`] or
+//! [`Player::enable_detail_stream`], or makes a builder.
 
 use std::fmt::Write as _;
 
-use stunt_core::scene::{DetailSource, DetailWindow, FilmScene, detail_windows};
+use stunt_core::scene::{DetailSource, DetailWindow, DetailWorld, FilmScene, detail_windows};
 use stunt_core::world::World;
-use stunt_render::PlannedWorld;
+use stunt_player::detail::{DetailStream, Swap};
+use stunt_render::{PlannedWorld, WindowBytes};
 use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
 
@@ -16,7 +20,7 @@ use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook};
 /// The fewest ticks a window spans, the film's last aside.
 const WINDOW_MIN_TICKS: u32 = 500;
 
-/// The dev hooks' state: the loaded film's windows and what builds them, and the classic
+/// The hooks' state: the loaded film's windows and what builds them, and the classic
 /// world set aside while a window's world draws.
 #[derive(Debug, Default)]
 pub(super) struct DetailDev {
@@ -29,18 +33,47 @@ pub(super) struct DetailDev {
     /// a window is installed.
     base_bytes: usize,
     window_bytes: usize,
+    /// Whether the loaded scene's world is what a load of the same film and shapes would
+    /// build: false once the open models or game files changed under it.
+    reusable: bool,
+    /// `?detail=stream`: the windows install themselves as the film plays.
+    streaming: bool,
+    stream: DetailStream,
+    /// The built window [`DetailStream::ready`] names.
+    held: Option<(usize, DetailWorld, PlannedWorld)>,
+    /// How many loads the stream has taken up, and how many windows it has installed.
+    generation: u32,
+    installs: u32,
 }
 
 impl DetailDev {
     /// Takes up a film just loaded, `scene` and its `source`.
     pub(super) fn loaded(&mut self, scene: &FilmScene, source: Option<DetailSource>) {
+        let windows = source.as_ref().map_or_else(Vec::new, |_| {
+            detail_windows(scene.timeline(), WINDOW_MIN_TICKS)
+        });
+        let generation = self.generation.wrapping_add(1);
+        let streamed = if self.streaming {
+            windows.clone()
+        } else {
+            Vec::new()
+        };
         *self = Self {
-            windows: source.as_ref().map_or_else(Vec::new, |_| {
-                detail_windows(scene.timeline(), WINDOW_MIN_TICKS)
-            }),
+            stream: DetailStream::new(streamed, generation),
+            windows,
             source,
+            reusable: true,
+            streaming: self.streaming,
+            generation,
+            installs: self.installs,
             ..Self::default()
         };
+    }
+
+    /// Whether this load of a film is to keep what builds its windows: a stream needs a worker
+    /// to build them, which takes a script on the open models alone.
+    pub(super) fn windows_a_load(&self, film: &FilmBytes) -> bool {
+        !self.streaming || (film.drawn == Drawn::Open && film.all.is_none())
     }
 }
 
@@ -57,9 +90,69 @@ impl Player {
         self.detail = Some(DetailDev::default());
     }
 
+    /// Makes later modern-look loads of a script on the open models play at classic detail at
+    /// once, and draws each detail window's world from a cut, seek, step or wrap once
+    /// [`Self::detail_built`] has given it.
+    pub fn enable_detail_stream(&mut self) {
+        self.detail = Some(DetailDev {
+            streaming: true,
+            ..DetailDev::default()
+        });
+    }
+
+    /// The window the stream wants built now, as `[generation, index]`; `None` while one
+    /// builds or none is wanted.
+    pub fn detail_request(&mut self) -> Option<Vec<u32>> {
+        let dev = self.detail.as_mut()?;
+        let index = dev.stream.take_build()?;
+        Some(vec![dev.stream.generation(), u32::try_from(index).ok()?])
+    }
+
+    /// Takes the window a [`DetailBuilder`] built for [`Self::detail_request`], to install at
+    /// the next boundary; one no longer wanted is dropped unread.
+    pub fn detail_built(
+        &mut self,
+        generation: u32,
+        index: usize,
+        meta: Vec<u8>,
+        vertices: Vec<u32>,
+        indices: Vec<u32>,
+        edges: Vec<u32>,
+    ) -> Result<(), JsValue> {
+        let Some(dev) = self.detail.as_mut() else {
+            return Ok(());
+        };
+        if !dev.stream.wants(generation, index) {
+            dev.stream.built(generation, index);
+            return Ok(());
+        }
+        // An error leaves the build running, for [`Self::detail_failed`] to end.
+        let (world, planned) = PlannedWorld::from_window(WindowBytes {
+            meta,
+            vertices,
+            indices,
+            edges,
+        })
+        .map_err(js_error)?;
+        let Some(source) = dev.source.as_ref() else {
+            return Err(js_error("the loaded film has no detail windows"));
+        };
+        dev.held = Some((index, source.complete(world), planned));
+        dev.stream.built(generation, index);
+        Ok(())
+    }
+
+    /// The build [`Self::detail_request`] asked for failed; whether it was still wanted by
+    /// this load, so worth reporting.
+    pub fn detail_failed(&mut self, generation: u32, index: usize) -> bool {
+        self.detail
+            .as_mut()
+            .is_some_and(|dev| dev.stream.failed(generation, index))
+    }
+
     /// The loaded film's windows and resident detail bytes, as JSON: `windows` (tick ranges),
-    /// `installed`, `baseBytes`, `windowBytes` and `sourceBytes`; `None` without the dev
-    /// hooks.
+    /// `installed`, `installs` (the stream's since it was enabled), `baseBytes`,
+    /// `windowBytes` and `sourceBytes`; `None` without the hooks.
     #[must_use]
     pub fn detail_stats(&self) -> Option<String> {
         let dev = self.detail.as_ref()?;
@@ -73,8 +166,9 @@ impl Player {
             .installed
             .map_or_else(|| "null".to_owned(), |index| index.to_string());
         Some(format!(
-            r#"{{"windows":[{}],"installed":{installed},"baseBytes":{},"windowBytes":{},"sourceBytes":{}}}"#,
+            r#"{{"windows":[{}],"installed":{installed},"installs":{},"baseBytes":{},"windowBytes":{},"sourceBytes":{}}}"#,
             windows.join(","),
+            dev.installs,
             dev.base_bytes,
             dev.window_bytes,
             dev.source.as_ref().map_or(0, DetailSource::retained_bytes),
@@ -85,6 +179,102 @@ impl Player {
     /// ground impacts a swap drops, which the next modern frame would. The times, as JSON:
     /// `buildMs`, `planMs`, `installMs`, `impactsMs`, `bytes` and `props`.
     pub fn dev_install_window(&mut self, index: usize) -> Result<String, JsValue> {
+        let (source, window) = self.window(index)?;
+        let started = now();
+        let mut built = self
+            .kit
+            .window_world(source, window)
+            .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
+        let build = now() - started;
+        let started = now();
+        let planned = PlannedWorld::take_from(&mut built.world);
+        let plan = now() - started;
+        self.install_window(
+            index,
+            built,
+            planned,
+            &[("buildMs", build), ("planMs", plan)],
+        )
+    }
+
+    /// Installs window `index` as a [`DetailBuilder`] built it from this film: its
+    /// [`BuiltWindow`]'s `meta`, `vertices`, `indices` and `edges`. The times, as JSON:
+    /// `decodeMs`, `installMs`, `impactsMs`, `bytes` and `props`.
+    pub fn dev_adopt_window(
+        &mut self,
+        index: usize,
+        meta: Vec<u8>,
+        vertices: Vec<u32>,
+        indices: Vec<u32>,
+        edges: Vec<u32>,
+    ) -> Result<String, JsValue> {
+        let started = now();
+        let (world, planned) = PlannedWorld::from_window(WindowBytes {
+            meta,
+            vertices,
+            indices,
+            edges,
+        })
+        .map_err(js_error)?;
+        let (source, _) = self.window(index)?;
+        let built = source.complete(world);
+        let decode = now() - started;
+        self.install_window(index, built, planned, &[("decodeMs", decode)])
+    }
+}
+
+impl Player {
+    /// The loaded film's detail source and its window `index`.
+    fn window(&self, index: usize) -> Result<(&DetailSource, &DetailWindow), JsValue> {
+        let Some(dev) = self.detail.as_ref() else {
+            return Err(js_error("no film is loaded with the detail hooks"));
+        };
+        match (dev.source.as_ref(), dev.windows.get(index)) {
+            (Some(source), Some(window)) => Ok((source, window)),
+            _ => Err(js_error(format!("no detail window {index} in this look"))),
+        }
+    }
+
+    /// Makes the stream's swap for the frame about to be sampled, if it has one.
+    pub(super) fn stream_detail(&mut self, jumped: bool) {
+        let paused = self.paused;
+        let tick = self.clock.tick();
+        let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) else {
+            return;
+        };
+        let swap = dev.stream.on_frame(tick, jumped, paused);
+        let ready = dev.stream.ready();
+        let held = match swap {
+            Some(Swap::Install(index)) => dev.held.take().filter(|held| held.0 == index),
+            _ => {
+                if dev.held.as_ref().is_some_and(|held| Some(held.0) != ready) {
+                    dev.held = None;
+                }
+                None
+            }
+        };
+        match (swap, held) {
+            (Some(Swap::Install(_)), Some((index, built, planned))) => {
+                if let Err(error) = self.install_window(index, built, planned, &[]) {
+                    web_sys::console::error_1(&error);
+                } else if let Some(dev) = self.detail.as_mut() {
+                    dev.installs = dev.installs.saturating_add(1);
+                }
+            }
+            (Some(_), _) => self.restore_base(),
+            (None, _) => {}
+        }
+    }
+
+    /// Swaps window `index`'s world into the scene and renderer, keeping the classic one the
+    /// first time; `times` lead the JSON [`Self::dev_install_window`] describes.
+    fn install_window(
+        &mut self,
+        index: usize,
+        built: DetailWorld,
+        planned: PlannedWorld,
+        times: &[(&str, f64)],
+    ) -> Result<String, JsValue> {
         let (Some(dev), Some(scene), Some(renderer)) = (
             self.detail.as_mut(),
             self.scene.as_mut(),
@@ -92,19 +282,7 @@ impl Player {
         ) else {
             return Err(js_error("no film is loaded with the detail hooks"));
         };
-        let (Some(source), Some(window)) = (dev.source.as_ref(), dev.windows.get(index)) else {
-            return Err(js_error(format!("no detail window {index} in this look")));
-        };
-        let started = now();
-        let mut built = self
-            .kit
-            .window_world(source, window)
-            .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
-        let build = now() - started;
         let props = built.world.props_placed;
-        let started = now();
-        let planned = PlannedWorld::take_from(&mut built.world);
-        let plan = now() - started;
         let bytes = planned.source_bytes();
         // The inspector's swap goes: it may name an occurrence of the world replaced.
         if scene.active_override().is_some() {
@@ -129,16 +307,44 @@ impl Player {
         dev.installed = Some(index);
         dev.window_bytes = bytes;
         self.clear_pick();
-        let mut out = String::new();
+        let mut out = String::from("{");
+        for (name, ms) in times {
+            let _ = write!(out, r#""{name}":{ms},"#);
+        }
         let _ = write!(
             out,
-            r#"{{"buildMs":{build},"planMs":{plan},"installMs":{install},"impactsMs":{impacts},"bytes":{bytes},"props":{props}}}"#
+            r#""installMs":{install},"impactsMs":{impacts},"bytes":{bytes},"props":{props}}}"#
         );
         Ok(out)
     }
-}
 
-impl Player {
+    /// A copy of the classic world for reloading the same film under another look or quality,
+    /// so the load skips the world build; `None` without the detail hooks or once it is stale.
+    pub(super) fn reusable_world(&mut self) -> Option<World> {
+        if !self.detail.as_ref()?.reusable {
+            return None;
+        }
+        self.restore_base();
+        self.scene.as_ref()?.world().cloned()
+    }
+
+    /// Puts the classic world back and installs no further window until the next load: the
+    /// windows and their builder no longer match what the page holds.
+    pub(super) fn stop_stream(&mut self) {
+        self.restore_base();
+        if let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) {
+            dev.stream = DetailStream::default();
+            dev.held = None;
+        }
+    }
+
+    /// The loaded scene's world no longer matches what a load would build.
+    pub(super) fn retire_world(&mut self) {
+        if let Some(detail) = self.detail.as_mut() {
+            detail.reusable = false;
+        }
+    }
+
     /// Puts the classic world back under the scene and renderer: a picked placement and a
     /// renderer reopened on the scene both need it.
     pub(super) fn restore_base(&mut self) {
@@ -150,7 +356,15 @@ impl Player {
         };
         dev.installed = None;
         dev.window_bytes = 0;
+        dev.stream.restored();
         if let Some(scene) = self.scene.as_mut() {
+            // The inspector's swap goes: it may name an occurrence of the window's world.
+            if scene.active_override().is_some() {
+                scene.set_override(None);
+                if let Some(renderer) = self.renderer.as_mut() {
+                    renderer.set_override(scene);
+                }
+            }
             drop(scene.swap_world(world));
             if let (Some(renderer), Some(plan)) = (self.renderer.as_mut(), plan) {
                 drop(renderer.swap_world(scene, plan));
@@ -160,95 +374,111 @@ impl Player {
     }
 }
 
-/// What [`measure_window_build`] measured in a worker.
+/// A film's detail windows, built away from the page: a worker holds one for as long as its
+/// film plays.
 #[wasm_bindgen]
 #[derive(Debug)]
-pub struct WindowMeasure {
-    /// Reading the inputs and loading the scene that keeps the detail source.
-    #[wasm_bindgen(readonly, js_name = loadMs)]
-    pub load_ms: f64,
+pub struct DetailBuilder {
+    kit: Kit,
+    source: DetailSource,
+    windows: Vec<DetailWindow>,
+}
+
+/// What [`DetailBuilder::build`] gave, for [`Player::dev_adopt_window`] or [`Player::detail_built`], and its times.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct BuiltWindow {
     /// Building the window's world.
     #[wasm_bindgen(readonly, js_name = buildMs)]
     pub build_ms: f64,
     /// Planning it for the stream.
     #[wasm_bindgen(readonly, js_name = planMs)]
     pub plan_ms: f64,
-    /// The wasm heap once the window's world is built, the scene dropped before the build.
-    #[wasm_bindgen(readonly, js_name = heapBuildBytes)]
-    pub heap_build_bytes: f64,
-    /// The planned world's bytes, of which the arrays below are a part.
+    /// Encoding it to cross to the page.
+    #[wasm_bindgen(readonly, js_name = encodeMs)]
+    pub encode_ms: f64,
+    /// The planned world's bytes.
     #[wasm_bindgen(readonly, js_name = sourceBytes)]
     pub source_bytes: f64,
-    vertices: Vec<u8>,
-    indices: Vec<u8>,
+    bytes: WindowBytes,
 }
 
 #[wasm_bindgen]
-impl WindowMeasure {
-    /// Moves the vertex bytes out.
+impl BuiltWindow {
+    /// Moves the encoded tables out.
+    #[wasm_bindgen(js_name = takeMeta)]
+    pub fn take_meta(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.bytes.meta)
+    }
+
+    /// Moves the vertex words out.
     #[wasm_bindgen(js_name = takeVertices)]
-    pub fn take_vertices(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.vertices)
+    pub fn take_vertices(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.bytes.vertices)
     }
 
-    /// Moves the index bytes out.
+    /// Moves the indices out.
     #[wasm_bindgen(js_name = takeIndices)]
-    pub fn take_indices(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.indices)
+    pub fn take_indices(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.bytes.indices)
+    }
+
+    /// Moves the outline indices out.
+    #[wasm_bindgen(js_name = takeEdges)]
+    pub fn take_edges(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.bytes.edges)
     }
 }
 
-/// Builds and plans window `index` of the film script `flm` on the open models `models`, with
-/// no device, as a worker would, and keeps the plan's vertex and index bytes for it to post.
 #[wasm_bindgen]
-pub fn measure_window_build(
-    kit_zip: &[u8],
-    flm: Vec<u8>,
-    models: &[u8],
-    index: usize,
-) -> Result<WindowMeasure, JsValue> {
-    let started = now();
-    let kit = Kit::from_zip(kit_zip).map_err(js_error)?;
-    let models = decode_open_models(models).map_err(js_error)?;
-    let film = FilmBytes::script(flm, Drawn::Open).map_err(js_error)?;
-    let game = GameFiles::default();
-    let shapes = film.shapes(Some(&models), &game).map_err(js_error)?;
-    let (scene, source) = kit
-        .detail_scene(&film.flm, shapes, PlayerLook::Modern)
-        .map_err(js_error)?;
-    let windows = detail_windows(scene.timeline(), WINDOW_MIN_TICKS);
-    drop(scene);
-    let load_ms = now() - started;
-    let (Some(source), Some(window)) = (source, windows.get(index)) else {
-        return Err(js_error(format!("no detail window {index}")));
-    };
-    let started = now();
-    let mut built = kit
-        .window_world(&source, window)
-        .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
-    let build_ms = now() - started;
-    let heap_build_bytes = (core::arch::wasm32::memory_size(0) as f64) * 65536.0;
-    let started = now();
-    let planned = PlannedWorld::take_from(&mut built.world);
-    let plan_ms = now() - started;
-    let [vertices, indices] = planned.geometry_bytes();
-    #[expect(clippy::cast_precision_loss, reason = "a byte count")]
-    let source_bytes = planned.source_bytes() as f64;
-    Ok(WindowMeasure {
-        load_ms,
-        build_ms,
-        plan_ms,
-        heap_build_bytes,
-        source_bytes,
-        vertices,
-        indices,
-    })
-}
+impl DetailBuilder {
+    /// Reads what the page loaded the film script `flm` from, on the open models `models`,
+    /// and keeps what builds each of its windows.
+    #[wasm_bindgen(constructor)]
+    pub fn new(kit_zip: &[u8], flm: Vec<u8>, models: &[u8]) -> Result<DetailBuilder, JsValue> {
+        let kit = Kit::from_zip(kit_zip).map_err(js_error)?;
+        let models = decode_open_models(models).map_err(js_error)?;
+        let film = FilmBytes::script(flm, Drawn::Open).map_err(js_error)?;
+        let game = GameFiles::default();
+        let shapes = film.shapes(Some(&models), &game).map_err(js_error)?;
+        let (scene, source) = kit
+            .detail_scene(&film.flm, shapes, PlayerLook::Modern, None)
+            .map_err(js_error)?;
+        let windows = detail_windows(scene.timeline(), WINDOW_MIN_TICKS);
+        let source = source.ok_or_else(|| js_error("the film has no detail windows"))?;
+        Ok(Self {
+            kit,
+            source,
+            windows,
+        })
+    }
 
-/// Copies a window's vertex and index bytes into this module's memory, for the page to time
-/// the copy a worker's hand-over would make; returns how many it copied.
-#[wasm_bindgen]
-#[must_use]
-pub fn dev_copy_detail_bytes(vertices: Vec<u8>, indices: Vec<u8>) -> usize {
-    std::hint::black_box(&vertices).len() + std::hint::black_box(&indices).len()
+    /// Builds and plans window `index`'s world, with no device.
+    pub fn build(&self, index: usize) -> Result<BuiltWindow, JsValue> {
+        let window = self
+            .windows
+            .get(index)
+            .ok_or_else(|| js_error(format!("no detail window {index}")))?;
+        let started = now();
+        let mut built = self
+            .kit
+            .window_world(&self.source, window)
+            .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
+        let build_ms = now() - started;
+        let started = now();
+        let planned = PlannedWorld::take_from(&mut built.world);
+        let plan_ms = now() - started;
+        #[expect(clippy::cast_precision_loss, reason = "a byte count")]
+        let source_bytes = planned.source_bytes() as f64;
+        let started = now();
+        let bytes = planned.into_window(&built.world).map_err(js_error)?;
+        let encode_ms = now() - started;
+        Ok(BuiltWindow {
+            build_ms,
+            plan_ms,
+            encode_ms,
+            source_bytes,
+            bytes,
+        })
+    }
 }

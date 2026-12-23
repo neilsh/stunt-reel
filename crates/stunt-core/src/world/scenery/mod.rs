@@ -97,6 +97,7 @@ impl Placement {
 
 /// A node of `SCENERY.scn`, by its word index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnNode(pub u32);
 
 impl ScnNode {
@@ -120,6 +121,7 @@ impl ScnNode {
 
 /// What a partition node splits on, with its words as the tree stores them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Split {
     /// `SP_2NODE`: the draw walk sends actors only to the second child.
     Pair,
@@ -160,6 +162,7 @@ pub enum Split {
 /// One partition node on the way from the tree's root to a placement, and the child the
 /// placement lies under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PartitionStep {
     /// The node.
     pub node: ScnNode,
@@ -256,6 +259,7 @@ pub(crate) struct GroundNode {
 
 /// Why a `SCENERY.scn` walk was cut short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ScnStopReason {
     /// A pointer led back to a node the walk was still inside, so following it would never
     /// end (a list that contains itself, or a chain that loops).
@@ -287,6 +291,7 @@ impl std::fmt::Display for ScnStopReason {
 /// Modelled on the shape decode record's `SodStop`. A stop that ends the walk (cycle, budget) is
 /// the one reported; otherwise the first skipped subtree or malformed node (depth, malformed) is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnStop {
     /// Byte offset in `SCENERY.scn` of the node the stop is charged to: the one whose visit was
     /// refused, or, for [`ScnStopReason::Malformed`], the one holding the bad operand or pointer.

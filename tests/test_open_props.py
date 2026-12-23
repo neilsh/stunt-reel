@@ -100,6 +100,18 @@ BOX_EXCEPTIONS = {
     0x0107: "sprite, no shapes.csv box",
     0x010E: "tiny actor sized by hand",
     0x010F: "tiny actor sized by hand",
+    **dict.fromkeys(
+        [*range(0x0272, 0x0282), *range(0x02E8, 0x02F8), 0x0295, 0x0296, 0x0306],
+        "far row of the red bridge, drawn in its near row's box (#3027)",
+    ),
+    **dict.fromkeys(
+        [*range(0x02B4, 0x02B8), *range(0x02BB, 0x02C7)],
+        "cable span of the red bridge, its box turned about x so the cable meets its tower (#3027)",
+    ),
+    **dict.fromkeys(
+        [0x0292, 0x0293, 0x0294, 0x0303, 0x0304, 0x0305, 0x03CF, 0x03D8, 0x03D9],
+        "red bridge deck, widened so that its cables' hangers land on it (#3027)",
+    ),
     0x0215: "far stand-in of 0x0214, drawn in its box so it keeps its size at the swap (#3120)",
     0x0241: "far stand-in of 0x023E, drawn in its box so it keeps its size at the swap (#3120)",
     0x0247: "far stand-in of 0x0246, drawn in its box so it keeps its size at the swap (#3120)",
@@ -107,8 +119,6 @@ BOX_EXCEPTIONS = {
     0x0254: "far stand-in of 0x0255, drawn in its box so it keeps its size at the swap (#3120)",
     0x0256: "far stand-in of 0x0257, drawn in its box so it keeps its size at the swap (#3120)",
     0x0258: "far stand-in of 0x0259, drawn in its box so it keeps its size at the swap (#3120)",
-    0x0293: "drawn in its far stand-in 0x0304's box, the thin band its deck shows in (#2353)",
-    0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
     0x0311: "far stand-in of 0x0310, drawn in its box so it keeps its size at the swap (#3120)",
     0x0317: "far stand-in of 0x0316 with no depth, drawn in its box (#3070)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
@@ -123,13 +133,19 @@ BOX_EXCEPTIONS = {
     0x03B3: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
     0x03B4: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
     0x03DF: "far stand-in of 0x03E0, drawn in its box so it keeps its size at the swap (#3120)",
+    0x03F2: "far stand-in of 0x03F5 with no depth, drawn with its thickness (#3136)",
     0x040C: "far stand-in of 0x040B, drawn in its box so it keeps its size at the swap (#3120)",
     0x040D: "far stand-in of 0x040B, drawn in its box so it keeps its size at the swap (#3120)",
     0x0451: "far stand-in of 0x0450, drawn in its box so it keeps its size at the swap (#3109)",
     0x0453: "far stand-in of 0x0452, drawn in its box so it keeps its size at the swap (#3109)",
+    0x0578: "oil rig: a derrick 0.6 m above the platform box and a crane 1 m past it (#2338)",
+    0x0579: "far stand-in of 0x0578, drawn in its box so it does not jump at the swap (#2338)",
     0x0590: "far stand-in of 0x058E, drawn in its box so it keeps its size at the swap (#3120)",
     0x0591: "far stand-in of 0x058F, drawn in its box so it keeps its size at the swap (#3120)",
     0x05A9: "far stand-in of 0x05A8, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05B0: "far pole row with no depth, drawn in a pole-wide box (#3133)",
+    0x05B1: "far pole row with no depth, drawn in a pole-wide box (#3133)",
+    0x05B2: "far pole row with no depth, drawn in a pole-wide box (#3133)",
     0x05BC: "far stand-in of 0x05BB, drawn in its box so it keeps its size at the swap (#3120)",
     0x05DA: "far stand-in of 0x05D9, drawn in its box so it keeps its size at the swap (#3109)",
     0x05E1: "far stand-in of 0x05E0, drawn in its box so it keeps its size at the swap (#3109)",
@@ -199,6 +215,7 @@ BOX_EXCEPTIONS = {
     0x3CB3: "letter absent from shapes.csv; box set by hand",
     0x3CB4: "letter absent from shapes.csv; box set by hand",
     0x3D2D: "tiny actor sized by hand",
+    0x4050: "the same oil rig as 0x0578 (#2338)",
     0x411E: "hand box kept until #2523 replaces the row",
     0x411F: "hand box kept until #2523 replaces the row",
     0x416A: "hand box kept until #2523 replaces the row",
@@ -342,7 +359,7 @@ def _skipped_ids() -> list[int]:
 
 def test_skipped_ids_have_no_prop_row() -> None:
     ids = _skipped_ids()
-    assert len(ids) == 30, f"expected 30 skipped ids, got {len(ids)}"
+    assert len(ids) == 26, f"expected 26 skipped ids, got {len(ids)}"
     assert len(ids) == len(set(ids)), "skipped ids repeat"
     prop_ids = {
         row["id"]
@@ -353,10 +370,6 @@ def test_skipped_ids_have_no_prop_row() -> None:
     assert not offenders, "skipped ids that also have a prop row:\n" + "\n".join(
         f"{ident:#06x}" for ident in offenders
     )
-
-
-#: Far power lines still drawn as boxes until #3133 gives them a row.
-STILL_DRAWN_AS_BOXES = frozenset({0x05AC, 0x05B0, 0x05B1, 0x05B2})
 
 
 def test_skipped_ids_draw_no_more_than_a_line() -> None:
@@ -370,7 +383,7 @@ def test_skipped_ids_draw_no_more_than_a_line() -> None:
         sizes = sorted(float(shape[f"max_{a}"]) - float(shape[f"min_{a}"]) for a in "xyz")
         if sizes[1] > 0.0:
             boxed.add(ident)
-    assert boxed == STILL_DRAWN_AS_BOXES, sorted(f"{i:#06x}" for i in boxed)
+    assert not boxed, sorted(f"{i:#06x}" for i in boxed)
 
 
 def test_skipped_ids_are_sorted() -> None:

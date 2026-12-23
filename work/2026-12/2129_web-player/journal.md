@@ -830,3 +830,53 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: adopted.
   A swap stays on its own record: while the other level draws, the highlight hides and the other level draws as the film has it.
 - **Lives in**: `crates/stunt-render/src/scene_renderer.rs`.
+
+## 2026-12-23: The switch profiled, and the scene kept (#3158)
+
+- **Question**: where do the `?detail=dev` prototype's 5 s go on a hardware GPU, and how much of it can go without changing a pixel?
+- **Method**: `browser-bench/detail-stream.cjs profile` at 868cba1a0 (a CDP CPU profile and a Chrome trace of one switch, after one unprofiled switch), headed Chrome 159 on an RTX 4070 laptop with `--force_high_performance_gpu`, the player built locally.
+  The change was then checked with [`browser-bench/switch-frames.cjs`](browser-bench/switch-frames.cjs) in headless Chromium on SwiftShader, the build before it against the build with it, on `ACCIDENT`: Modern, Classic and Modern again, paused at ticks 100, 1500 and 4000.
+  In [`images/2494-switch-profile/`](images/2494-switch-profile/): the raw SwiftShader results, and an extract of the hardware runs' printed rows; their full JSON and traces are on the maintainer's machine, in `stunt-reel.data\bench\2494-switch-profile-rtx4070-20261223`.
+- **Result**: hardware, profiled (plain) switch: `ACCIDENT` 6.0 (6.6) s, `BACKSTAB` 5.1 (4.9) s; renderer open 3.1 and 2.9 s, scene build 2.8 and 2.1 s; 33 pipelines took 2.8 and 2.7 s in `APICreateRenderPipeline`, inside which fell 2,741 of 2,776 ms and 2,650 of 2,653 ms of the page's `WaitForToken`.
+  Software GPU: all 9 frames identical; first Modern switch over three runs 8.9-10.7 s before and 7.1-7.9 s after, the other switches too noisy to quote.
+- **Verdict**: keep the resident world on a look or quality change.
+  Pipeline compiles alone take 2.7-2.8 s, more than a classic load: the [hardware baseline](https://github.com/neilsh/stunt-reel/issues/2494#issuecomment-7983079678) puts 5.2-5.7 s at 2.8-3.0 times it, about 1.9 s; where to move them is the maintainer's call.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: A window built in a worker and installed on the page (#3158)
+
+- **Question**: can a detail window be built and planned off the page's thread and still draw what a page-thread build draws, and what does the page then pay?
+- **Method**: `browser-bench/detail-stream.cjs same` at 9bb2a1f, `?detail=dev` on a local build, headless Chromium 159 on SwiftShader, `ACCIDENT`, window 1, paused at ticks 664, 826, 957, 1087 and 1249: canvas shots at classic detail, after `playerDetail.install(1)` (page thread), and, after installing window 2, after `playerDetail.build(1)` (worker), which then builds it once more.
+  Raw results, with each shot's SHA-256: [`ACCIDENT-same.json`](images/3158-worker-window/ACCIDENT-same.json).
+- **Result**: the worker-built and page-built shots are byte-identical at all five ticks, and differ from the classic ones at four.
+  The window crosses as 72.3 MB of vertex, index and outline words plus 43.8 MB of `postcard` tables.
+  Worker, two builds of the window: build 1.51-1.67 s, plan 0.28-0.33 s, encode 62-87 ms, worker wasm heap 530 MiB; the first load of the film in the worker took 2.2 s.
+  Page: decode (with the facing shapes and extents) 69-85 ms, install 2 ms, impacts 89-132 ms.
+- **Verdict**: the hand-over works.
+  Decode, install and impacts run in one call, at least 176 and 203 ms in the two builds, over the 100 ms task bar on this software GPU, so the cut-boundary swap has to measure them on a hardware GPU and may have to split or shrink them.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-worker.ts`.
+
+## 2026-12-23: Windows swapped in as the film plays (#3158)
+
+- **Question**: under `?detail=stream`, do built windows install at cuts during play, and not while paused?
+- **Method**: [`browser-bench/stream-swaps.cjs`](browser-bench/stream-swaps.cjs) on the branch of this entry, a local build, headless Chromium on SwiftShader, `ACCIDENT` on the open models in Modern: seek to tick 1200 and play, pause, seek to 100, resume and seek to 1700.
+  Raw output: [`ACCIDENT-run.txt`](images/3158-stream/ACCIDENT-run.txt).
+- **Result**: window 2 installed once the clock passed its cut at 1282, and window 3 past 1792; the paused seek to tick 100 put the classic world back and installed nothing.
+  A window's planned bytes were 109 and 116 MB; the 688 MiB wasm heap the script prints was recorded at the switch to Modern, before any window was built.
+  This software GPU took seconds a frame with a window drawing, and in places with the classic world while a window built.
+- **Verdict**: the swaps work.
+  The acceptance bars (time to a moving picture, the 100 ms task cap, the heap cap) are not measured here.
+- **Lives in**: [ADR 0077](../../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md), [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player/src/detail.rs`.
+
+## 2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)
+
+- **Question**: can the ground impacts survive a world swap, and what else does the frame that swaps spend its time on?
+- **Change**: the part of the impacts no terrain enters (each tick's motions, sampled off the timeline and the actors' shape extents) is now kept across `FilmScene::swap_world`; the swap only asks the new ground under each motion.
+  `Impacts::new` is that part followed by that question, so a world's impacts are what they were.
+- **Method**: [`browser-bench/detail-stream.cjs swaps`](browser-bench/detail-stream.cjs) on the branch of this entry before its first commit (the JSON's `commit` is therefore the parent's), `mise run site`, headless Chromium 159 on SwiftShader, `ACCIDENT` on the open models, 150 s of play under `?detail=stream` with a CDP CPU profile, its samples cut to the frames that swapped.
+  Times, and the profile's totals cut to the rows about the swap frame: [`ACCIDENT-swaps.json`](images/3158-swaps/ACCIDENT-swaps.json).
+- **Result**: two swapping frames, 207 ms and 4,403 ms of JavaScript, 4,569 ms under the profiler between them.
+  4,473 ms of that is in `WorldInstances::partition`, the new world's first instanced frame, nearly all of it inside `writeBuffer`; `FilmScene::blast_cache` is 40 ms; no function of the impact build shows above 3 ms.
+- **Verdict**: the impacts no longer cost the swap frame a film-wide pass.
+  The arena upload is what is left on this software GPU, where a `writeBuffer` also waits for the frames in flight (`[Hypothesis]`), so the figure says little about a hardware GPU.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-core/src/scene/impact.rs`.

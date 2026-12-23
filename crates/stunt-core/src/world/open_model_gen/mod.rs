@@ -108,13 +108,10 @@ pub const GENERATORS: &[&str] = &[
     "lot:small:corner:br",
     "lot:small:trapezoid",
     "building:compound:three",
-    "building:diamond",
     "building:tower:pyramid",
     "building:tower:wings:diamond",
     "building:tower:wings:oval",
     "building:compound:mast:dark",
-    "building:compound:mast:pale",
-    "building:compound:low",
     "pylon",
     "pylon:lattice",
     "crane:tower",
@@ -127,22 +124,16 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "lighthouse",
     "tower:bridge",
-    "tower:bridge:road",
     "billboard",
     "landmark:pyramid",
     "landmark:tower:dome",
     "landmark:observatory",
     "landmark:pagoda",
-    "landmark:platform:oil",
-    "stadium:hall",
-    "stadium:hall:plain",
     "stadium:seats",
     "stadium:field",
     "scenery:tower:suspension",
     "scenery:canopy:octagon",
-    "scenery:canopy:square",
     "scenery:plaza:figures",
-    "scenery:plant:flat:0",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:statue:plinth",
@@ -155,7 +146,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:yard:lines",
     "scenery:pad:cables",
     "scenery:rail:yard",
-    "scenery:rail:outline",
     "scenery:wall:stepped",
     "prop:boombox",
     "prop:callbox",
@@ -190,14 +180,12 @@ pub const GENERATORS: &[&str] = &[
     "scenery:ramp:slant",
     "scenery:rubble:olive",
     "scenery:blocks:pair",
-    "scenery:pennant:orange",
     "scenery:pennant:float",
     "scenery:block:brown",
     "scenery:rocket:cone",
     "scenery:sign:board:sage",
     "scenery:sign:board:green",
     "scenery:trailer:flat",
-    "scenery:trailer:legs",
     "scenery:crate:red",
     "scenery:post:crossbar",
     "scenery:lamp:street",
@@ -211,7 +199,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
-    "scenery:pennant:orange:z",
     "scenery:posts:pair:z",
     "scenery:ramp:diag:z",
     "scenery:ramp:dogleg:z",
@@ -222,9 +209,7 @@ pub const GENERATORS: &[&str] = &[
     "scenery:sign:board:sage:z",
     "scenery:sign:frame:z",
     "scenery:trailer:flat:z",
-    "scenery:trailer:legs:z",
     "scenery:truss:twin:z",
-    "ship:bow:0",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -267,11 +252,8 @@ pub const GENERATORS: &[&str] = &[
     "scenery:roads:sparse:2",
     "scenery:patches:scrub",
     "scenery:roundabout",
-    "scenery:roundabout:wide",
-    "scenery:roads:diamond",
     "scenery:roads:pair",
     "scenery:roads:bend",
-    "scenery:roads:bend:thin",
     "scenery:road:kink",
     "scenery:road:diagonal",
     "scenery:lawn:road",
@@ -339,13 +321,10 @@ pub const GENERATORS: &[&str] = &[
     "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
-    "tunnel:portal",
     "tunnel:hill",
     "tunnel:wall:slate:1",
     "tunnel:wall:slate:3:bent",
     "tunnel:block",
-    "tunnel:booth",
-    "tunnel:wing",
     "tunnel:portal:arched",
     "billboard:red:red:3",
     "billboard:maroon:red:3",
@@ -383,7 +362,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:notch:sand",
     "hill:crag:stone:0",
     "hill:tunnel:stone:0",
-    "hill:tunnel:stone:1",
     "hill:tunnel:stone:2",
     "hill:crag:stone:slope",
     "hill:crag:stone:wedge",
@@ -401,8 +379,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:crag:brown:flat:z",
     "hill:crag:brown:blade",
     "hill:crag:brown:steep",
-    "hill:crag:brown:low",
-    "hill:crag:brown:low:pad",
     "hill:wedge:olive:road",
     "hill:wedge:olive:road:2",
     "hill:wedge:stone:corner",
@@ -426,18 +402,7 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:2:z",
     "hill:patch:olive:3",
     "hill:patch:olive:4",
-    "hill:canyon:0",
-    "hill:canyon:1",
-    "hill:canyon:1:z",
-    "hill:canyon:2",
-    "hill:canyon:2:z",
-    "hill:canyon:3",
-    "hill:canyon:3:z",
-    "hill:canyon:4",
     "hill:canyon:water",
-    "hill:canyon:bridge",
-    "hill:canyon:bridge:z",
-    "hill:canyon:5",
     "prop:slide:water",
     "prop:slide:water:z",
     "crater",
@@ -501,21 +466,21 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
+    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
+    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
-    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
+    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
@@ -531,9 +496,9 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:khaki@186-306",
     "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
+    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -648,7 +613,6 @@ pub const GENERATORS: &[&str] = &[
     "ferris_wheel",
     "windmill",
     "blank",
-    "sign",
     "sign:diamond:navy-white:block-white",
     "sign:diamond:gold-black:wiggle-black",
     "sign:bare-diamond:gold-black:wiggle-black",
@@ -677,7 +641,6 @@ pub const GENERATORS: &[&str] = &[
     "marker:race-flag:red-black",
     "marker:race-flag:hex",
     "marker:billboard:logo",
-    "marker:triangle:orange",
     "flag:bands-h:black-red-yellow",
     "flag:bands-h:green-yellow-red",
     "flag:bands-h:red-white",
@@ -705,12 +668,7 @@ pub const GENERATORS: &[&str] = &[
     "flag:hoist:blue-white-red",
     "flag:hoist:red-green-black",
     "flag:hoist:white-red",
-    "flag:plain:blue",
-    "flag:plain:green",
-    "flag:plain:navy",
     "flag:plain:red",
-    "flag:plain:white",
-    "flag:plain:yellow",
     "flag:pennant:olive",
     "flag:pennant:red",
     "flag:pennant:gold",
@@ -979,7 +937,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
-        "tower:bridge:road" => Some(tower_bridge_road()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -2012,35 +1969,15 @@ fn lighthouse() -> OpenModelMesh {
     mesh
 }
 
-/// A bridge tower's two red legs and three cross beams, in a unit box.
-fn tower_bridge_frame() -> OpenModelMesh {
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
     cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
     for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
         cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
     }
-    mesh
-}
-
-/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
-fn tower_bridge() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
     cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
-    mesh
-}
-
-/// The Golden Gate tower (0x0248-0x024B) as the bridge tower's legs and beams carrying the road
-/// through: an 8 m deck along `z` between the legs at the game shape's height, so the bridge's
-/// road pieces either side meet it rather than a plate below them.
-fn tower_bridge_road() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
-    cuboid(
-        &mut mesh,
-        [0.25, 0.39, 0.0],
-        [0.75, 0.42, 1.0],
-        nature::ROADBED,
-    );
     mesh
 }
 
@@ -2437,7 +2374,6 @@ mod tests {
             "tower:water",
             "lighthouse",
             "tower:bridge",
-            "tower:bridge:road",
             "billboard",
         ];
         for name in names {
@@ -2694,9 +2630,9 @@ mod tests {
         // Each name with the palette indices of its faces that stay unmarked.
         let paved: &[(&str, &[u8])] = &[
             ("flat:fill:grey", &[]),
-            ("flat:road", &[63]),
-            ("flat:road:4m", &[63]),
-            ("flat:highway", &[63, 196]),
+            ("flat:road", &[47]),
+            ("flat:road:4m", &[47]),
+            ("flat:highway", &[47, 196]),
             ("flat:tile:grey:olive@69-75+165-171", &[178]),
             ("flat:apron:stands:48x80:2", &[63, 84]),
             (

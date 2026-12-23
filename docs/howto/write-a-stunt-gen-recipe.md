@@ -195,7 +195,7 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Run the budget gate above.
 - [ ] Delete the family only when the replacement rows cover every affected id.
 
-The house, tower, car and boat ports also delete their sand3d rows, GLBs, `assets/packs/sand3d/HASHES.tsv` entries, `assets/packs/CREDITS.md` and `NOTICE.md` lines and the `tests/test_sand3d_parts.py` coupling (#2514 step 3 and its comments).
+The house, tower, car and boat ports also delete their sand3d rows, GLBs, `assets/packs/sand3d/HASHES.tsv` entries, `assets/packs/CREDITS.md` lines and the `tests/test_sand3d_parts.py` coupling, and update their `NOTICE.md` lines (#2514 step 3 and its comments).
 
 ## 11. What a plan must contain
 

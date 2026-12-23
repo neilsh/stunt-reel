@@ -8,8 +8,8 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, GRASS, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN,
-    WALL_WHITE, area_squared, cuboid, tri,
+    CREAM, GRASS, OpenModelMesh, Paint, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, area_squared,
+    cuboid, tri,
 };
 
 /// The mesh for the landmark generator `name`, or `None` for another name.
@@ -21,7 +21,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:tower:dome" => dome_tower(m),
         "landmark:observatory" => observatory(m),
         "landmark:pagoda" => pagoda(m),
-        "landmark:platform:oil" => oil_platform(m),
         _ => return None,
     }
     Some(mesh)
@@ -154,19 +153,6 @@ fn pagoda(mesh: &mut OpenModelMesh) {
     pyramid(mesh, [0.22, 0.84, 0.22], [0.78, 1.0, 0.78], GRASS);
 }
 
-/// The oil platform: four legs under a deck, with a derrick and a block of quarters on top.
-fn oil_platform(mesh: &mut OpenModelMesh) {
-    for x in [0.08, 0.92] {
-        for z in [0.1, 0.9] {
-            frustum(mesh, (x, z), (0.06, 0.06), (0.0, 0.45), 8, 0.0, ROOF_DARK);
-        }
-    }
-    cuboid(mesh, [0.0, 0.45, 0.0], [1.0, 0.52, 1.0], WALL_GREY);
-    cuboid(mesh, [0.05, 0.52, 0.1], [0.4, 0.68, 0.55], WALL_WHITE);
-    pyramid_frustum(mesh, [0.55, 0.52, 0.35], [0.85, 0.96, 0.65], 0.4, STEEL_RED);
-    cuboid(mesh, [0.69, 0.96, 0.49], [0.71, 1.0, 0.51], STEEL_RED);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,17 +199,6 @@ mod tests {
             let (lo, hi) = bounds(&mesh(name).expect("landmark"));
             assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
         }
-    }
-
-    #[test]
-    fn the_oil_platform_stands_on_legs() {
-        let mesh = mesh("landmark:platform:oil").expect("oil platform");
-        let under_middle = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .any(|c| (0.2..0.8).contains(&c[0]) && (0.2..0.8).contains(&c[2]) && c[1] < 0.44);
-        assert!(!under_middle, "open below the deck between its legs");
     }
 
     #[test]

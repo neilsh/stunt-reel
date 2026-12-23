@@ -3,7 +3,7 @@
 import init, { Player, default_packs, film_actor_shapes } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
-import { exposeDetailHooks } from "./detail-dev";
+import { exposeDetailHooks, streamDetail } from "./detail-dev";
 import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
@@ -45,9 +45,14 @@ const previewsStrip = $<HTMLDivElement>("previews-strip");
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
 /** `?detail=dev` (#2494 P0): the modern look loads at classic detail and `window.playerDetail`
- *  installs or measures a detail window's world, for the bench. */
+ *  installs a detail window's world, built on the page or in a worker, for the bench. */
 const detailDev = new URLSearchParams(location.search).get("detail") === "dev";
-/** Under `?detail=dev`, the fitted open models and the playing script, which a worker copies. */
+/** `?detail=stream` (#3158, ADR 0077): a script on the open models opens in Modern at classic
+ *  detail and each detail window's world swaps in at a cut, seek, step or wrap. */
+const detailStream = new URLSearchParams(location.search).get("detail") === "stream";
+/** Asks for the window the stream wants next; `null` without `?detail=stream`. */
+let pumpDetail: (() => void) | null = null;
+/** Under either `?detail`, the fitted open models and the playing script, which a worker copies. */
 let devModels: Uint8Array | null = null;
 let devFlm: Uint8Array | null = null;
 /** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
@@ -457,7 +462,7 @@ async function load(): Promise<boolean> {
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
   awaitMoving(0);
-  if (detailDev) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
+  if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   // Which film the figures above are for, for the load bench (#2510).
   document.body.dataset.loadedFilm = film;
@@ -564,7 +569,7 @@ function takeOpenModels(bytes: Uint8Array) {
     return;
   }
   stats.decodeMs = performance.now() - started;
-  if (detailDev) devModels = bytes;
+  if (detailDev || detailStream) devModels = bytes;
   mark("openOnPage");
   stats.modelsBytes = bytes.byteLength;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
@@ -1246,6 +1251,7 @@ function tick(now: number) {
   fitCanvas();
   const seconds = (now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
+  pumpDetail?.();
   last = now;
   if (movingFrom !== null && player.tick() > movingFrom) {
     movingFrom = null;
@@ -1324,6 +1330,12 @@ async function main() {
   if (detailDev) {
     player.enable_detail_dev();
     exposeDetailHooks(player, { module, kit, models: () => devModels, flm: () => devFlm });
+  } else if (detailStream) {
+    player.enable_detail_stream();
+    pumpDetail = streamDetail(player, { module, kit, models: () => devModels, flm: () => devFlm }, (error) => {
+      console.error(`a detail window could not build, so its stretch stays at classic detail: ${error}`);
+      stats.detailFailed = 1;
+    });
   }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);

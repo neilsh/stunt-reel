@@ -264,6 +264,36 @@ pub(super) fn gable(
     }
 }
 
+/// A shed roof over the box, falling to the `low` side; whether the box could hold one.
+pub(super) fn shed_roof(
+    out: &mut Model,
+    p: &Placed,
+    [u, v, t]: [[f32; 2]; 3],
+    low: Side,
+    roof_colour: Colour,
+    gable_colour: Colour,
+) -> bool {
+    let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
+    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+    let Ok(bounds) = Box3::try_new(lo, hi) else {
+        return false;
+    };
+    let ridge_x = matches!(low, Side::S | Side::N);
+    let built = roof(
+        bounds,
+        Roof::Shed,
+        Plan::Rect,
+        ridge_x,
+        low,
+        roof_colour,
+        gable_colour,
+        2,
+    );
+    out.push(built.model);
+    true
+}
+
 /// A window `[s0, t0, s1, t1]` of a wall.
 pub(super) const fn window(rect: [f32; 4]) -> Patch {
     Patch::new(rect, PANE).with_window(WindowMode::Glass)
@@ -551,22 +581,9 @@ fn store(out: &mut Model, p: &Placed, fine: bool) {
     }
     painted(out, p, shell, Face::Back, p.wall.darker(0.12), &back);
     // A shed roof rising to the front.
-    let (a, b) = (p.at(0.0, v[0] - 0.06, 0.76), p.at(1.0, v[1], 1.0));
-    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
-    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
-    if let Ok(bounds) = Box3::try_new(lo, hi) {
-        let back = Frame { front: p.front }.back();
-        let built = roof(
-            bounds,
-            Roof::Shed,
-            Plan::Rect,
-            true,
-            back,
-            swatch::ROOF_BROWN,
-            p.wall,
-            2,
-        );
-        out.push(built.model);
+    let under = Frame { front: p.front }.back();
+    let top = [[0.0, 1.0], [v[0] - 0.06, v[1]], [0.76, 1.0]];
+    if shed_roof(out, p, top, under, swatch::ROOF_BROWN, p.wall) {
         // The overhang's underside.
         let ring = [
             p.at(0.0, v[0] - 0.06, 0.76),

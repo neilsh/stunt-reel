@@ -96,6 +96,29 @@ A worker hands the page at least the window's vertex and index arrays, 62 to 76%
 `[Bounded Observation]`, one 4-core cloud container, headless Chromium 159; no hardware GPU.
 _Source: [2026-12-22: Detail windows in the browser (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-in-the-browser-baseline-and-one-prototype-swap-2494)._
 
+On an RTX 4070 laptop (headed Chrome 159, one profiled switch a film) the `?detail=dev` switch took 6.0 s on `ACCIDENT` and 5.1 s on `BACKSTAB`: 3.1 and 2.9 s opening the Modern renderer and 2.8 and 2.1 s rebuilding the scene.
+In both traces about 99% of the page's `WaitForToken` time (2.8 and 2.7 s) falls inside the GPU process's `APICreateRenderPipeline` events (33 calls, D3D12 shader compiles): the page's uploads wait behind the compiles.
+A look or quality change under `?detail=dev` now redraws the resident classic world rather than building it again (#3158), with 9 of 9 compared frames (`ACCIDENT`, two Modern switches and one Classic) identical on SwiftShader; the hardware time after that change is not measured.
+`[Bounded Observation]`, one laptop, one run a film.
+_Source: [2026-12-23: The switch profiled, and the scene kept (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-switch-profiled-and-the-scene-kept-3158)._
+
+The `?detail=dev` player can build and plan a window in a worker and install it on the page: `ACCIDENT`'s window 1 drew byte-identical canvas shots to the page-thread build at five paused ticks.
+That window crosses as 72.3 MB of vertex, index and outline words and 43.8 MB of `postcard` tables; over two builds the page paid 69-85 ms to decode, 2 ms to install and 89-132 ms for the ground impacts, the first frame after the swap not measured.
+The three run in one call, so the page's task was at least 176 and 203 ms, over a 100 ms task in both builds.
+`[Bounded Observation]`, one window of one film, headless Chromium 159 on SwiftShader; no hardware GPU.
+_Source: [2026-12-23: A window built in a worker and installed on the page (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-window-built-in-a-worker-and-installed-on-the-page-3158)._
+
+Under `?detail=stream` the player swaps windows in itself ([ADR 0077](../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md)).
+On `ACCIDENT` it installed windows 2 and 3 once the clock passed their cuts, and a paused seek out of an installed window put the classic world back.
+The load bars of #3158 are not measured under it.
+`[Bounded Observation]`, one film, headless Chromium on SwiftShader, no hardware GPU.
+_Source: [2026-12-23: Windows swapped in as the film plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-windows-swapped-in-as-the-film-plays-3158)._
+
+A swap no longer reads the whole film again for the impacts: their motions, read off the timeline and the actors' shape extents with no terrain, are kept, and only the new ground is asked under each.
+On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly all their time, between them, uploading the new world's instance arena (`WorldInstances::partition`, 4.5 of 4.6 s under the profiler); that says little about a hardware GPU, which is not measured.
+`[Bounded Observation]`, one film, one run, headless Chromium 159 on SwiftShader.
+_Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:

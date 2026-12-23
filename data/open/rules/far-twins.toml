@@ -4,29 +4,9 @@
 
 # The open issue that fixes each id.
 [todo]
-0x0214 = 2949
-0x021C = 2949
 0x023A = 2345
 0x0251 = 2345
-0x0295 = 3027
-0x0296 = 3027
-0x02F0 = 3027
-0x02F2 = 3027
-0x0303 = 3027
 0x035C = 2345
-0x03FC = 2949
-0x0459 = 2886
-0x0472 = 2870
-0x048B = 2332
-0x048E = 2332
-0x04A7 = 2333
-0x0579 = 2338
-0x05A5 = 2949
-0x05F4 = 2949
-0x06C2 = 2970
-0x06CB = 3060
-0x06CC = 3060
-0x06F9 = 3060
 
 # Looked at and kept, with the reason.
 [waived]
@@ -36,21 +16,13 @@
 0x023B = "flat reads right beside the game's shape for the bridge shapes it replaces (#2918)"
 0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
 0x0261 = "far draws the game's own far shape, a plain grey cube (Neil, #2361), unlike the bar 0x0260 it replaces (#2869)"
-0x0293 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D8 it replaces (#2353)"
-0x0294 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D9 it replaces (#2353)"
 0x02A2 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
 0x02A3 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
 0x02A4 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
-0x02EC = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0276 draws its denser bridge:hangers (#2353)"
-0x02ED = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0277 draws its denser bridge:hangers (#2353)"
-0x02EE = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0278 draws its denser bridge:hangers (#2353)"
 0x02F9 = "flat reads right beside the game's shape for the building, hangar, town_block shapes it replaces (#2918)"
 0x02FA = "scenery:park reads right beside the game's shape for the building, fence, flat, scenery:lawn shapes it replaces (#2918)"
 0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
 0x0302 = "scenery:plant reads right beside the game's shape for the building, dock, scenery:ramp, scenery:slab, town_block shapes it replaces (#2918)"
-0x0304 = "far draws the game's own far shape, the deck's two edges as bare lines (#2353)"
-0x0305 = "far draws the game's own far shape, the deck's two edges as bare lines (#2353)"
-0x0306 = "flat reads right beside the game's shape for the scenery:tower shapes it replaces (#2918)"
 0x0319 = "scenery:lot reads right beside the game's shape for the fence shapes it replaces (#2918)"
 0x031A = "scenery:lot draws the game's far shape, a fenced pen with white dots for the goats; the near shapes are the fences and the goats themselves (#3120)"
 0x031D = "far draws the game's own far shape, two light bays on the same concrete"
@@ -84,14 +56,14 @@
 0x047F = "far draws the game's own far shape, the same lake and banks without the dam of the near 0x047E (#3070)"
 0x04B9 = "scenery:yard reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x04D2 = "flat_tile draws the whole road loop its flat shapes make up (#2950)"
-0x04E4 = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
+0x04E4 = "same road with less paint: grey dashes where the near taxiway draws doubled orange lines"
 0x04E5 = "same road and as many lines, drawn solid where the near tile dashes them"
 0x04E6 = "same road as the near tile with fewer markings"
-0x04E8 = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
+0x04E8 = "same road with less paint: grey dashes where the near taxiway draws doubled orange lines"
 0x04E9 = "same road and as many lines, drawn solid where the near tile dashes them"
-0x04EC = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
+0x04EC = "same road with less paint: grey dashes where the near taxiway draws doubled orange lines"
 0x04ED = "same road and as many lines, drawn solid where the near tile dashes them"
-0x04F0 = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
+0x04F0 = "same road with less paint: grey dashes where the near taxiway draws doubled orange lines"
 0x04F1 = "same road as the near tile with fewer markings"
 0x04F6 = "far draws the game's own far shape, one plain field, without the path and palms of the near 0x04F7 (#3070)"
 0x0516 = "scenery:blocks reads right beside the game's shape for the flat shapes it replaces (#2918)"
@@ -115,7 +87,9 @@
 0x057D = "far draws the game's own far shape, the lawn's flat plan with its grey corner, without the trees and road of the near 0x057C (#3070)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
+0x05AC = "line draws the pole and cables where the near shapes are separate wires and a pylon (#3133)"
 0x05AD = "the game's far shape is one A-frame pole and its cable, which line's power_span draws; the near 0x05B8 it replaces is a lattice pylon (#2353)"
+0x05AE = "the end pole alone, where the near 0x05AC adds the cable, as 0x05AF is waived (#3133)"
 0x05AF = "the game's far shape is the end pole alone, which line's end_pole draws; the near 0x05AD adds the cable to the next pole (#2353)"
 0x05CE = "one slanted water line along the course of the 0x05CF water strip it replaces, without the strip width (#2933)"
 0x05D0 = "one slanted water line along the course of the 0x05D1 water strip it replaces, without the strip width (#2933)"
@@ -123,12 +97,12 @@
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D9 = "the same two-leg bent in the same tan without the arch between the legs, which the game's far shape drops from the near 0x05D8 too (#3070)"
 0x05E7 = "far draws the game's own far shape, the bare hill top, in sand where the near 0x05E6 is olive, and without the tunnel under it (#3070)"
-0x065D = "scenery:posts reads right beside the game's shape for the sign shape it replaces (#2918)"
+0x065D = "scenery:posts reads right beside the game's shape for the barrier it replaces (#2918)"
 0x0669 = "town_block reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x066A = "town_block reads right beside the game's shape for the building, flat, lot, tree shapes it replaces (#2918)"
 0x066B = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066C = "town_block reads right beside the game's shape for the building, flat, ramp shapes it replaces (#2918)"
-0x066D = "town_block reads right beside the game's shape for the building, flat, marker, scenery:rocket shapes it replaces (#2918)"
+0x066D = "town_block reads right beside the game's shape for the building, flat, signboard, scenery:rocket shapes it replaces (#2918)"
 0x066E = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066F = "town_block reads right beside the game's shape for the building, flat, scenery:complex, tree shapes it replaces (#2918)"
 0x06C7 = "scenery:lines reads right beside the game's shape for the flat, scenery:ramp, town_block shapes it replaces (#2918)"

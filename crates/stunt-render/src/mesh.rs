@@ -7,7 +7,8 @@
 //! A shape is uploaded unchanged as one vertex/index buffer pair. The static world, the one
 //! model that can outgrow a buffer (a `--sidata` world can need 500 MB of vertices), is not
 //! uploaded: [`GpuModel::plan_outlined`] plans its nodes, slices and outline on the CPU, and the
-//! scene renderer streams the slices a frame draws (`crate::world_stream`).
+//! scene renderer streams the slices a frame draws (`crate::world_stream`), or, in the modern
+//! look, draws repeated props instanced (`crate::world_instances`).
 
 use std::ops::Range;
 
@@ -77,7 +78,7 @@ pub(crate) fn mark_terrain(stream: &mut [ApexVertex], range: Range<usize>, runs:
 }
 
 /// Cached node data inside GPU model representation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuNode {
     /// Arena identifier matching the source `SodNode`.
     pub(crate) id: NodeId,
@@ -99,7 +100,7 @@ pub(crate) struct GpuNode {
 }
 
 /// An axis-aligned box in a model's space, the unit of the view-frustum cull.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NodeBounds {
     /// Corner holding the smallest value on every axis.
     pub(crate) min: Vec3,
@@ -299,7 +300,7 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
 /// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
     pub(crate) index_offset: u32,
@@ -334,7 +335,7 @@ pub(crate) struct WorldSlices {
 
 /// Where the world stream finds the un-baked props of a planned world
 /// ([`GpuModel::plan_outlined`]): each shared mesh's outline, and each un-baked node's slice.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct UnbakedSlices {
     /// The outline of each of [`UnbakedProps::meshes`], two indices into its vertices an edge.
     pub(crate) outlines: Vec<Vec<u32>>,
@@ -361,7 +362,7 @@ impl UnbakedSlices {
 #[derive(Debug)]
 pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
-    /// and drawn from the world stream.
+    /// and drawn from the world stream and the instanced props' arena.
     pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
     pub(crate) vertex_count: u32,
@@ -535,8 +536,8 @@ impl GpuModel {
     ///
     /// Each slice's outline is every edge exactly one of its triangles uses, so it costs eight
     /// bytes an edge; triangles with a corner `outlined` rejects are left out. A shared mesh's
-    /// outline is computed once, for every node drawing it. An un-baked node streams its own
-    /// slice from its shared mesh.
+    /// outline is computed once, for every node drawing it. An un-baked node's slice is
+    /// streamed or instanced from its shared mesh.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
         unbaked: &UnbakedProps,

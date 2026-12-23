@@ -45,6 +45,18 @@ id = 0x020F
 id = 0x0210
 
 [[prop]]
+id = 0x021A
+solid = true
+
+[[prop]]
+id = 0x021B
+solid = true
+
+[[prop]]
+id = 0x021C
+solid = true
+
+[[prop]]
 id = 0x021D
 min = [-30.0, 0.0, -30.0]
 max = [30.0, 0.0, 30.0]
@@ -276,6 +288,8 @@ flat = true
 
 [[prop]]
 id = 0x03F2
+min = [-20.0, 0.0, -0.4]
+max = [20.0, 2.0, 0.4]
 generator = "hedge"
 
 [[prop]]
@@ -420,6 +434,30 @@ id = 0x0472
 generator = "ground:ridge:olive"
 
 [[prop]]
+id = 0x048B
+solid = true
+
+[[prop]]
+id = 0x048D
+solid = true
+
+[[prop]]
+id = 0x0490
+solid = true
+
+[[prop]]
+id = 0x0492
+solid = true
+
+[[prop]]
+id = 0x049A
+solid = true
+
+[[prop]]
+id = 0x049C
+solid = true
+
+[[prop]]
 id = 0x04FA
 generator = "ground:ridge:olive"
 
@@ -430,7 +468,6 @@ generator = "ground:slab:stone"
 [[prop]]
 id = 0x05A5
 solid = true
-generator = "marker:triangle:orange"
 
 [[prop]]
 id = 0x05A8
@@ -454,12 +491,27 @@ id = 0x05D9
 solid = true
 
 [[prop]]
+id = 0x05F3
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
+id = 0x05F4
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
 id = 0x05F8
 solid = true
 
 [[prop]]
 id = 0x0607
 generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x065C
 
 [[prop]]
 id = 0x0669
@@ -1406,8 +1458,10 @@ generator = "seesaw"
 
 [[prop]]
 id = 0x4050
+# As 0x0578: the platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x4055
