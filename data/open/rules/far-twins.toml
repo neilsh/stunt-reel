@@ -4,6 +4,8 @@
 
 # The open issue that fixes each id.
 [todo]
+0x03E8 = "sample pier: its far-rung members are bound after the owner's go (#3202)"
+0x03EB = "copy the sample 0x03EA after the owner's go (#3202)"
 
 # Looked at and kept, with the reason.
 [waived]
