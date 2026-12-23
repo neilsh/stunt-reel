@@ -397,7 +397,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.32, 0.56, 0.44],
         [0.68, 0.84, 0.56],
-        [0.1, 0.1, 0.5, 0.0],
+        [0.05, 0.05, 0.5, 0.0],
         rock.darker(0.08),
     );
     // The face: broad brow and cheeks over a narrower jaw, a blunt stub where the nose was
