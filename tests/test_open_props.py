@@ -95,7 +95,6 @@ def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
 
 # Rows whose box departs from shapes.csv, id to reason.
 BOX_EXCEPTIONS = {
-    0x0101: "tiny actor sized by hand",
     0x0105: "sprite, no shapes.csv box",
     0x0106: "sprite, no shapes.csv box",
     0x0107: "sprite, no shapes.csv box",
@@ -207,6 +206,23 @@ def test_each_box_matches_its_shapes_row() -> None:
             wrong.append(f"{ident:#06x} in {path.name}: expected {expected}")
     assert not wrong, "box departs from shapes.csv:\n" + "\n".join(wrong)
     assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"
+
+
+def test_a_flat_tile_at_ground_height_is_not_sunk_below_it() -> None:
+    """A flat model stands on its box's floor, and the ground hides one over 0.1 m under it."""
+    shapes = open_props.read_shapes(OPEN)
+    sunk = []
+    for _, row in open_props.read_rows(OPEN):
+        shape = shapes.get(row["id"])
+        if shape is None or not shape["min_y"] or shape["min_y"] != shape["max_y"]:
+            continue
+        height = float(shape["min_y"]) + float(shape["lift"] or 0)
+        box = _expected_box(shape)
+        assert box is not None
+        floor = row["min"][1] if "min" in row else box[0][1]
+        if abs(height) <= 0.1 and floor < -0.1:
+            sunk.append(f"{row['id']:#06x}")
+    assert not sunk, f"give these a min and max with a floor within 0.1 m of the ground: {sunk}"
 
 
 def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:

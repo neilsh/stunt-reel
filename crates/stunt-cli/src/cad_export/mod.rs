@@ -110,8 +110,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     let argv = std::iter::once("stuntreel cad-export".to_string()).chain(args);
     let options = Options::try_parse_from(argv).unwrap_or_else(|e| e.exit());
     let dir = options.open_models.clone().unwrap_or_else(default_dir);
-    let open = read_open_models(&dir, &options.packs.clone().unwrap_or_default())?;
+    // Refused before the open models load, which takes seconds.
     refuse_weapons(&dir, &options.ids)?;
+    let open = read_open_models(&dir, &options.packs.clone().unwrap_or_default())?;
     let palette = open
         .palette
         .as_ref()
