@@ -8,8 +8,8 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, GRASS, ISLAND_ROCK, OpenModelMesh, Paint, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
-    area_squared, cuboid, tri,
+    CREAM, GRASS, OpenModelMesh, Paint, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, area_squared,
+    cuboid, tri,
 };
 
 /// The mesh for the landmark generator `name`, or `None` for another name.
@@ -21,7 +21,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:tower:dome" => dome_tower(m),
         "landmark:observatory" => observatory(m),
         "landmark:pagoda" => pagoda(m),
-        "landmark:stones" => stones(m),
         _ => return None,
     }
     Some(mesh)
@@ -152,13 +151,6 @@ fn pagoda(mesh: &mut OpenModelMesh) {
     pyramid_frustum(mesh, [0.12, 0.62, 0.12], [0.88, 0.74, 0.88], 0.3, GRASS);
     cuboid(mesh, [0.35, 0.74, 0.35], [0.65, 0.84, 0.65], GRASS);
     pyramid(mesh, [0.22, 0.84, 0.22], [0.78, 1.0, 0.78], GRASS);
-}
-
-/// The standing stones: three upright slabs along `x`.
-fn stones(mesh: &mut OpenModelMesh) {
-    for (x0, x1, top) in [(0.0, 0.28, 0.85), (0.36, 0.64, 1.0), (0.72, 1.0, 0.75)] {
-        cuboid(mesh, [x0, 0.0, 0.0], [x1, top, 1.0], ISLAND_ROCK);
-    }
 }
 
 #[cfg(test)]

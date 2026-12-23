@@ -163,7 +163,7 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "markers"
     if kind == "hill":
         return "hills"
-    if kind in {"tunnel", "stadium", "stonehenge"}:
+    if kind in {"tunnel", "stadium"}:
         return "structures"
     if cls == "train":
         return "vehicles-rail"

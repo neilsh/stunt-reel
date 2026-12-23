@@ -75,6 +75,22 @@ id = 0x0251
 solid = true
 
 [[prop]]
+id = 0x025A
+solid = true
+
+[[prop]]
+id = 0x025B
+solid = true
+
+[[prop]]
+id = 0x025D
+solid = true
+
+[[prop]]
+id = 0x025E
+solid = true
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -270,12 +286,84 @@ solid = true
 generator = "landmark:pyramid"
 
 [[prop]]
-id = 0x0451
-generator = "ground:slab:stone"
+id = 0x0415
+solid = true
 
 [[prop]]
-id = 0x0453
-generator = "ground:slab:stone"
+id = 0x0416
+solid = true
+
+[[prop]]
+id = 0x0418
+solid = true
+
+[[prop]]
+id = 0x0419
+solid = true
+
+[[prop]]
+id = 0x041B
+solid = true
+
+[[prop]]
+id = 0x0425
+solid = true
+
+[[prop]]
+id = 0x0426
+solid = true
+
+[[prop]]
+id = 0x0428
+solid = true
+
+[[prop]]
+id = 0x0431
+solid = true
+
+[[prop]]
+id = 0x0432
+solid = true
+
+[[prop]]
+id = 0x0434
+solid = true
+
+[[prop]]
+id = 0x0435
+solid = true
+
+[[prop]]
+id = 0x0437
+solid = true
+
+[[prop]]
+id = 0x043E
+solid = true
+
+[[prop]]
+id = 0x043F
+solid = true
+
+[[prop]]
+id = 0x0441
+solid = true
+
+[[prop]]
+id = 0x0454
+solid = true
+
+[[prop]]
+id = 0x0455
+solid = true
+
+[[prop]]
+id = 0x045C
+solid = true
+
+[[prop]]
+id = 0x045D
+solid = true
 
 [[prop]]
 id = 0x0463
@@ -319,13 +407,15 @@ max = [4.0, 8.2, 4.0]
 generator = "transformer"
 
 [[prop]]
-id = 0x05C4
-generator = "ground:slab:olive"
+id = 0x05A9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "transformer"
 
 [[prop]]
-id = 0x05C9
-solid = true
-generator = "hedge"
+id = 0x05C4
+generator = "ground:slab:olive"
 
 [[prop]]
 id = 0x05D9
@@ -528,6 +618,58 @@ generator = "sphere"
 id = 0x079B
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x07C7
+solid = true
+
+[[prop]]
+id = 0x07C8
+solid = true
+
+[[prop]]
+id = 0x07CA
+solid = true
+
+[[prop]]
+id = 0x07D5
+solid = true
+
+[[prop]]
+id = 0x07D7
+solid = true
+
+[[prop]]
+id = 0x07D8
+solid = true
+
+[[prop]]
+id = 0x07DC
+solid = true
+
+[[prop]]
+id = 0x07E0
+solid = true
+
+[[prop]]
+id = 0x07E1
+solid = true
+
+[[prop]]
+id = 0x07E5
+solid = true
+
+[[prop]]
+id = 0x07E9
+solid = true
+
+[[prop]]
+id = 0x07EA
+solid = true
+
+[[prop]]
+id = 0x07EC
+solid = true
 
 [[prop]]
 id = 0x3A26
@@ -1004,6 +1146,7 @@ generator = "cloud:bank"
 id = 0x3F15
 solid = true
 generator = "hedge:ell"
+yaw = 2
 
 [[prop]]
 id = 0x3F1A
@@ -1286,7 +1429,6 @@ solid = true
 [[prop]]
 id = 0x407B
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x407C
@@ -1295,7 +1437,6 @@ solid = true
 [[prop]]
 id = 0x407D
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080
