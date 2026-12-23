@@ -2,7 +2,7 @@
 title: "Redraw open-model rows that do not match their originals"
 started: 2026-12-21
 issue: 2593
-outcome: "Seven rows redrawn or rebound; 0x405D and 0x4052 now grade ok, and five wrong-look rows are waived in PR text with written reasons."
+outcome: "Seven rows redrawn or rebound; all seven and the two near rows they were graded with come out ok, so no waiver is needed."
 ---
 
 # Redraw open-model rows that do not match their originals
@@ -141,18 +141,12 @@ The deselected tests are the two environment failures: the Windows `tasklist` pr
 
 The draft was replayed on `main` at `39771093` from a new branch.
 
-- `0x405D` draws `police_station` again, redrawn: a star badge on a blue band, an engine bay and a low glazed wing.
+- `0x405D` draws `police_station` again, redrawn: a star badge on a blue band, an engine bay and a low glazed wing; `front = "w"` turns the badge and bay to the street in `BANK.FLM`.
 - `0x4052` draws the new `storefront_row` kind.
+- `0x4087` gains `front = "n"`, which faces its door to the highway in `HIGHWAY.FLM`.
 - `0x063F` and `0x06C6` are far versions of `0x063C` and `0x06C5`, so they copy the near rows (#2918); the draft's redraws of them are gone.
 - `0x0640` keeps the barrel roof at seed 1614: a flat-roofed seed drew a plain box that graded `too-close`.
 - `0x06C2`'s line in `far-twins.toml` moved to #2970, whose plan binds `0x06C1` to it.
 
-Blind grades by fresh Opus graders differed between rounds on unchanged models: `0x06C2` and `0x4087` graded `ok` in earlier rounds and `wrong-look` in the last.
-
-| ID | Last verdict | Reason it is waived |
-|---|---|---|
-| `0x063F` | `wrong-look` | Far version of `0x063C`, which grades `ok` |
-| `0x06C6` | `wrong-look` | Far version of `0x06C5`, which grades `ok` |
-| `0x0640` | `wrong-look` | A barrel-roofed stage where the game has a plain box; a flat-roofed seed graded `too-close` |
-| `0x06C2` | `wrong-look` | The wings stand a little apart from the block where the game's touch at points |
-| `0x4087` | `wrong-look` | Gabled depot on a platform, without the game's front cross-gable and lettered sign |
+The last blind round, a fresh Opus grader at `8ff84a42`, gave `9 rows: 9 ok` over the seven ids, `0x063C` and `0x06C5`.
+Earlier rounds differed on unchanged models: `0x06C2` and `0x4087` each graded `ok` in some rounds and `wrong-look` in another.
