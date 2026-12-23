@@ -95,7 +95,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 | [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
-| [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, each wing jointed on the wing-phase word. |
+| [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras and a gallows. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
 

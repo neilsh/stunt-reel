@@ -56,7 +56,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         ],
     );
     add(m, budget, beak, ARM, Look::Flat);
-    wings(b, budget, m, [0.465, 0.45, 0.56], |right| wing(b, right));
+    wings(budget, m, |right| wing(b, right));
     feet(b, budget, m);
     let outline = [
         [0.730, 0.800],

@@ -1,7 +1,8 @@
 //! Flying creatures (#2869): a raptor and a pterosaur.
 //!
 //! Each kind builds in the final box orientation in box shares, head at `+z`, feet on the floor.
-//! Each wing is a joint on the wing-phase word, so a film flaps it.
+//! The wings are still: the game bird's `0x1A` word swings its legs, not its wings
+//! (`research/playone-exe/angle-bank.md` § 5.1), and holds them at a right angle in flight.
 
 use serde::Deserialize;
 
@@ -10,9 +11,6 @@ use crate::solid::SideShading;
 
 mod pterosaur;
 mod raptor;
-
-/// The bank word whose value is a bird's wing phase, the one the generated bird's wings turn on.
-const WING: u16 = 0x1A;
 
 /// The flyer recipe.
 #[derive(Clone, Copy, Debug)]
@@ -101,29 +99,11 @@ fn blade(b: Box3, right: bool, stations: &[[f32; 5]]) -> Solid {
     Solid::loft(&rings, Caps::Both, SideShading::Faceted).unwrap_or_default()
 }
 
-/// Adds the two wings `wing` builds (`false` the `-x` one) as joints flapping about their
-/// shoulders, when `budget` can pay for both.
-fn wings(
-    b: Box3,
-    budget: &mut Budget,
-    m: &mut Model,
-    [x, y, z]: [f32; 3],
-    wing: impl Fn(bool) -> Model,
-) {
-    let [low, high] = [wing(false), wing(true)];
-    if !budget.spend(low.tris() + high.tris()) {
-        return;
-    }
-    for (child, x, axis) in [(low, x, 1.0), (high, 1.0 - x, -1.0)] {
-        let joint = Joint {
-            pivot: b.point_at([x, y, z]),
-            axis: [0.0, 0.0, axis],
-            operand: WING,
-        };
-        // A wing has no lamps or joints of its own and a principal axis, so this cannot fail.
-        let added = m.add_joint(joint, child);
-        debug_assert!(added.is_ok(), "wing joint refused");
-    }
+/// Adds the two wings `wing` builds (`false` the `-x` one), when `budget` can pay for both.
+fn wings(budget: &mut Budget, m: &mut Model, wing: impl Fn(bool) -> Model) {
+    let mut both = wing(false);
+    both.push(wing(true));
+    m.try_add(budget, both);
 }
 
 #[cfg(test)]
@@ -163,19 +143,15 @@ mod tests {
         );
     }
 
+    /// A wing turned by the game's `0x1A` word would stand upright in flight.
     #[test]
-    fn each_wing_flaps_about_its_shoulder_on_the_wing_word() {
+    fn the_wings_are_still_and_span_the_box() {
         for row in [RAPTOR_ROW, PTEROSAUR_ROW] {
             let mesh = built(row, Flyer::FLOOR);
-            let [low, high] = mesh.joints.as_slice() else {
-                panic!("two wings, got {:?}", mesh.joints);
-            };
-            assert_eq!(low.axis, [0.0, 0.0, 1.0], "{row}");
-            assert_eq!(high.axis, [0.0, 0.0, -1.0], "{row}");
-            assert!(low.pivot[0] < 0.0 && high.pivot[0] > 0.0, "{row}");
-            for (joint, side) in [(low, -1.0f32), (high, 1.0)] {
-                assert_eq!(joint.operand, WING, "{row}");
-                let tip = mesh.triangles[joint.triangles.clone()]
+            assert!(mesh.joints.is_empty(), "{row}: {:?}", mesh.joints);
+            for side in [-1.0f32, 1.0] {
+                let tip = mesh
+                    .triangles
                     .iter()
                     .flat_map(|(corners, _)| corners.iter())
                     .fold(0.0f32, |far, p| far.max(p[0] * side));

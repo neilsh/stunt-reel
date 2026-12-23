@@ -34,7 +34,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         ],
     );
     add(m, budget, body, BODY, Look::Flat);
-    wings(b, budget, m, [0.445, 0.50, 0.55], |right| wing(b, right));
+    wings(budget, m, |right| wing(b, right));
     let head = limb(
         b,
         0.5,
