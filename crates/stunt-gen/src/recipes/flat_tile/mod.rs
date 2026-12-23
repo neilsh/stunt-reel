@@ -48,6 +48,8 @@ pub enum Feature {
     Plain,
     /// A `road` whose sides run straight from cut to cut, with no bend.
     Straight,
+    /// A stubbed `road` whose stub widens into the road on one side.
+    Flare,
 }
 
 /// What a flat tile row says.
@@ -134,7 +136,8 @@ impl Recipe for FlatTile {
             Kind::Road => {
                 let plain = p.features.contains(&Feature::Plain);
                 let straight = p.features.contains(&Feature::Straight);
-                m.push(road::paint(bounds, &p.road, plain, straight));
+                let flare = p.features.contains(&Feature::Flare);
+                m.push(road::paint(bounds, &p.road, plain, straight, flare));
             }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
@@ -154,6 +157,9 @@ impl Recipe for FlatTile {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
         if p.kind == Kind::Road {
+            if p.features.contains(&Feature::Flare) && p.road.len() != 3 {
+                return refuse("a flare road names three ends");
+            }
             if p.features.contains(&Feature::Straight) {
                 if !matches!(p.road.len(), 2 | 3 | 4 | 6) {
                     return refuse("a straight road names two, three, four or six ends");
@@ -793,7 +799,12 @@ mod tests {
     /// The ends, features and box of the `road` rows and their far copies;
     /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's and 0x0421 repeats 0x0422's.
     const ROADS: [RoadRow; 10] = [
-        (0x041E, &["e24-48", "w24 s5"], &[], [18.0, 0.0, 8.0]),
+        (
+            0x041E,
+            &["e24-48", "w24 s5"],
+            &[Feature::Straight],
+            [18.0, 0.0, 8.0],
+        ),
         (
             0x0420,
             &["n43 e32", "s10 5,16", "w24-40"],
@@ -803,7 +814,7 @@ mod tests {
         (
             0x0422,
             &["w0-12", "e28 42,36", "n24-36"],
-            &[Feature::Straight],
+            &[Feature::Straight, Feature::Flare],
             [16.0, 0.0, 24.0],
         ),
         (
@@ -834,7 +845,7 @@ mod tests {
         (
             0x043B,
             &["n36-48", "s20 12,6", "w12-24"],
-            &[Feature::Straight],
+            &[Feature::Straight, Feature::Flare],
             [24.0, 0.0, 16.0],
         ),
         (
@@ -902,6 +913,46 @@ mod tests {
     }
 
     #[test]
+    fn flares_pave_their_gore() {
+        // The flare triangles in 48ths: 0x0421/0x0422 run (24, 297/7), (24, 180/7), (0, 12);
+        // 0x043B runs (39/7, 24), (156/7, 24), (36, 48). Test each at its centroid.
+        let mut rows: Vec<RoadRow> = ROADS
+            .iter()
+            .filter(|&&(_, _, features, _)| features.contains(&Feature::Flare))
+            .copied()
+            .collect();
+        // 0x0421 repeats 0x0422's ends, features and box.
+        rows.push((
+            0x0421,
+            &["w0-12", "e28 42,36", "n24-36"],
+            &[Feature::Straight, Feature::Flare],
+            [16.0, 0.0, 24.0],
+        ));
+        for (id, ends, features, size) in rows {
+            let params = road_with(ends, features);
+            let site = Site {
+                size,
+                seed: u32::from(id),
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&params, &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let bounds = site.box3().expect("a box");
+            let (u, v) = match id {
+                0x0421 | 0x0422 => (16.0 / 48.0, (187.0 / 7.0) / 48.0),
+                0x043B => ((149.0 / 7.0) / 48.0, 32.0 / 48.0),
+                _ => panic!("unexpected flare row 0x{id:04X}"),
+            };
+            assert_eq!(
+                colour_at(&mesh, at(bounds, u, v)),
+                swatch::ROAD.0,
+                "0x{id:04X} flare gore"
+            );
+        }
+    }
+
+    #[test]
     fn check_counts_road_ends_by_straight() {
         let ends = ["w0-12", "e28 42,36", "n24-36", "s0-4", "n9-15", "w24 s5"];
         for n in [2, 3, 4, 6] {
@@ -919,6 +970,17 @@ mod tests {
         for n in [0, 1, 4, 5, 6] {
             let params = road_with(&ends[..n], &[]);
             assert!(FlatTile::check(&params).is_err(), "bent with {n} ends");
+        }
+        for features in [
+            &[Feature::Flare][..],
+            &[Feature::Straight, Feature::Flare][..],
+        ] {
+            let params = road_with(&ends[..3], features);
+            assert!(FlatTile::check(&params).is_ok(), "flare with 3 ends");
+            for n in [0, 1, 2, 4, 5, 6] {
+                let params = road_with(&ends[..n], features);
+                assert!(FlatTile::check(&params).is_err(), "flare with {n} ends");
+            }
         }
     }
 

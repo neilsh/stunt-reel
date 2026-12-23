@@ -74,6 +74,8 @@ const INSET: f32 = 0.06;
 const DASH_M: f32 = 1.5;
 /// How many straight pieces a bend is drawn with.
 const PIECES: u8 = 6;
+/// Share of the way from a stub's cut to the main road where a flare leaves its side.
+const FLARE_FROM: f32 = 0.25;
 
 type P = [f32; 2];
 
@@ -400,10 +402,89 @@ fn stub_sides(cut: [P; 2], main: &Sides) -> Sides {
     }
 }
 
+/// Whether `p` lies on the polyline `line`.
+fn on_polyline(p: P, line: &[P]) -> bool {
+    line.windows(2).any(|w| {
+        let &[a, b] = w else { return false };
+        let d = sub(b, a);
+        let len2 = dot(d, d).max(1e-12);
+        let t = (dot(sub(p, a), d) / len2).clamp(0.0, 1.0);
+        let near = add(a, scale(d, t));
+        dot(sub(p, near), sub(p, near)) <= 1e-6
+    })
+}
+
+/// Whether `p` is inside the polygon `poly`.
+fn inside(poly: &[P], p: P) -> bool {
+    let mut found = false;
+    for (&a, &b) in poly.iter().zip(poly.iter().skip(1).chain(poly.first())) {
+        if (a[1] > p[1]) == (b[1] > p[1]) {
+            continue;
+        }
+        let x = a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+        if p[0] < x {
+            found = !found;
+        }
+    }
+    found
+}
+
+/// The gore triangle on the obtuse side between `stub` and `main`, if there is one: from a
+/// point partway along a stub side, to where that side meets the main road's near side, to
+/// that side's end on the same side of the stub as the gore. Sharing both edges keeps it off
+/// the stub and the main road.
+fn flare_triangle(main: &Sides, stub: &Sides) -> Option<[P; 3]> {
+    let polygon = |s: &Sides| {
+        s.left
+            .iter()
+            .copied()
+            .chain(s.right.iter().rev().copied())
+            .collect::<Vec<_>>()
+    };
+    let (main_poly, stub_poly) = (polygon(main), polygon(stub));
+    let stub_lines = [&stub.left, &stub.right];
+    let mut best: Option<(f32, [P; 3])> = None;
+    for (side, line) in stub_lines.iter().enumerate() {
+        let (Some(&cut), Some(&far)) = (line.first(), line.last()) else {
+            continue;
+        };
+        let a = add(cut, scale(sub(far, cut), FLARE_FROM));
+        let dir = sub(far, cut);
+        let other = stub_lines
+            .get(1 - side)
+            .and_then(|line| line.first())
+            .copied()
+            .unwrap_or(cut);
+        for main_line in [&main.left, &main.right] {
+            if !on_polyline(far, main_line) {
+                continue;
+            }
+            for &c in [main_line.first(), main_line.last()].into_iter().flatten() {
+                if cross(dir, sub(c, cut)) * cross(dir, sub(other, cut)) >= 0.0 {
+                    continue;
+                }
+                let (va, vc) = (sub(a, far), sub(c, far));
+                if dot(va, vc) >= 0.0 {
+                    continue;
+                }
+                let centroid = scale(add(add(a, far), c), 1.0 / 3.0);
+                if inside(&main_poly, centroid) || inside(&stub_poly, centroid) {
+                    continue;
+                }
+                let cos = dot(va, vc) / (dot(va, va).sqrt() * dot(vc, vc).sqrt()).max(1e-12);
+                if best.is_none_or(|(held, _)| cos < held) {
+                    best = Some((cos, [a, far, c]));
+                }
+            }
+        }
+    }
+    best.map(|(_, tri)| tri)
+}
+
 /// Paints the road between the first two `ends`, with edge lines and a centre dash unless
 /// `plain`: bent, or straight from cut to cut when `straight`. A third end is a stub to that
 /// road; further ends are taken in pairs as separate roads of the same kind.
-pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool) -> Model {
+pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool, flare: bool) -> Model {
     let mut c = Paving {
         bounds,
         slabs: Vec::new(),
@@ -420,7 +501,11 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool) -> 
     };
     let main = road(a, b);
     if let [stub] = rest {
-        stub_sides(stub.cut(bounds), &main).paint(&mut c, plain, false);
+        let stub = stub_sides(stub.cut(bounds), &main);
+        stub.paint(&mut c, plain, false);
+        if flare && let Some([a, b, d]) = flare_triangle(&main, &stub) {
+            c.quad([a, b, d, d], swatch::ROAD);
+        }
     } else {
         for [x, y] in rest.as_chunks::<2>().0 {
             road(x, y).paint(&mut c, plain, true);

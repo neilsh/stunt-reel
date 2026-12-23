@@ -20,13 +20,13 @@ params = { kind = "farmland" }
 id = 0x041D                    # road across the tile, far copy of 0x041E (#2886)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["e24-48", "w24 s5"] }
+params = { kind = "road", road = ["e24-48", "w24 s5"], features = ["straight"] }
 
 [[recipe]]
 id = 0x041E                    # road across the tile (#2886)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["e24-48", "w24 s5"] }
+params = { kind = "road", road = ["e24-48", "w24 s5"], features = ["straight"] }
 
 [[recipe]]
 id = 0x041F                    # road bending into the highway with a stub, far (#2886)
@@ -44,13 +44,13 @@ params = { kind = "road", road = ["n43 e32", "s10 5,16", "w24-40"] }
 id = 0x0421                    # straight road with a stub, far copy of 0x0422 (#2886)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight"] }
+params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight", "flare"] }
 
 [[recipe]]
 id = 0x0422                    # straight road with a stub (#2886)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight"] }
+params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight", "flare"] }
 
 [[recipe]]
 id = 0x042E                    # straight plain road across the tile (#2886)
@@ -86,7 +86,7 @@ params = { kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }
 id = 0x043B                    # straight road with a stub to the west road (#2886)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["n36-48", "s20 12,6", "w12-24"], features = ["straight"] }
+params = { kind = "road", road = ["n36-48", "s20 12,6", "w12-24"], features = ["straight", "flare"] }
 
 [[recipe]]
 id = 0x0459                    # straight plain roads, far view of 0x042C and 0x042E-0x0430 (#2886)
