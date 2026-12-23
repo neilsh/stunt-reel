@@ -1560,6 +1560,11 @@ impl CameraGpuResources {
         }
     }
 
+    /// The time of day the next [`Self::upload_look`] writes.
+    pub(crate) fn set_sun(&mut self, sun: SunPreset) {
+        self.effects.sun = sun;
+    }
+
     /// Uploads updated camera uniform data to the GPU buffer.
     pub(crate) fn upload(&self, queue: &wgpu::Queue, uniform: &CameraUniform) {
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(uniform));

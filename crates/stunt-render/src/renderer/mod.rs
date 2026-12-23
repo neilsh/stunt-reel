@@ -321,6 +321,60 @@ pub enum SunPreset {
     Dusk,
 }
 
+impl SunPreset {
+    /// Every preset, in the order menus list them.
+    pub const ALL: [Self; 4] = [Self::Film, Self::Dawn, Self::Afternoon, Self::Dusk];
+
+    /// The name [`FromStr`](std::str::FromStr) reads.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Film => "film",
+            Self::Dawn => "dawn",
+            Self::Afternoon => "afternoon",
+            Self::Dusk => "dusk",
+        }
+    }
+}
+
+impl fmt::Display for SunPreset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl std::str::FromStr for SunPreset {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|sun| sun.name() == name)
+            .ok_or_else(|| format!("unknown sun {name:?}"))
+    }
+}
+
+#[cfg(test)]
+mod sun_preset_tests {
+    use super::SunPreset;
+
+    #[test]
+    fn every_preset_reads_back_from_its_name() {
+        for sun in SunPreset::ALL {
+            assert_eq!(sun.name().parse(), Ok(sun));
+            assert_eq!(sun.to_string(), sun.name());
+        }
+        assert_eq!(
+            "noon".parse::<SunPreset>(),
+            Err("unknown sun \"noon\"".to_owned())
+        );
+        let mut names: Vec<_> = SunPreset::ALL.map(SunPreset::name).to_vec();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SunPreset::ALL.len());
+    }
+}
+
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sparks {
@@ -659,7 +713,8 @@ pub struct Renderer {
     sun_depth: Option<SunDepthPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
-    /// The options the renderer was opened with, which each inset's post chain follows.
+    /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
+    /// it; each inset follows them.
     options: RenderOptions,
     /// The open film-camera insets, addressed by [`InsetId`].
     insets: Vec<Inset>,
@@ -1143,6 +1198,19 @@ impl Renderer {
     pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
         self.scene_pass
             .swap_world(&self.device, &self.queue, scene, next)
+    }
+
+    /// Changes the modern look's time of day from the next frame, on the main view and every
+    /// inset, open or later; the other looks ignore it.
+    pub fn set_sun(&mut self, sun: SunPreset) {
+        if self.options.look != Look::Modern {
+            return;
+        }
+        self.options.effects.sun = sun;
+        self.camera_resources.set_sun(sun);
+        for inset in &mut self.insets {
+            inset.camera_resources.set_sun(sun);
+        }
     }
 
     /// Draws the frame, exactly once, to the destination fixed at open.
