@@ -572,7 +572,6 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
-generator = "vehicle:missile_up:grey"
 
 [[prop]]
 id = 0x0411
