@@ -1879,7 +1879,7 @@ mod tests {
         }
     }
 
-    /// The house and lot rows' `params` as #2520 added them.
+    /// The house and lot rows' `params` (#2520, #3083).
     const HOUSE_LOT_ROWS: [&str; 25] = [
         r#"{ kind = "barn" }"#,
         r#"{ kind = "barn", features = ["lawn"] }"#,
