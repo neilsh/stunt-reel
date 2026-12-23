@@ -1,7 +1,7 @@
 //! The bin recipe (#2576): a tan trash can, a red drum and a grey street bin.
 //!
-//! The can has a domed lid, a swing flap and a crate sign; the drum two ribs, two dark steel hoops
-//! and a gear plate on both `z` sides; the street bin a sloped hood (#2362, #3062).
+//! The can has a domed lid, a swing flap and a crate sign; the drum a dark foot, two ribs and a gear
+//! plate on both `z` sides; the street bin a sloped hood (#2362, #3062).
 
 use serde::Deserialize;
 
@@ -21,7 +21,7 @@ pub struct Bin;
 pub enum Kind {
     /// A small octagonal tan bin with a domed lid, a swing flap and a crate sign.
     TrashCan,
-    /// A red drum with two ribs, two dark steel hoops and a gear plate on both `z` sides.
+    /// A red drum on a dark foot, with two ribs and a gear plate on both `z` sides.
     Drum,
     /// A grey street bin with a sloped hood and a dark opening facing `+z`.
     HoodedBin,
@@ -105,7 +105,8 @@ fn fallback(bounds: Box3, budget: &mut Budget, colour: Colour, m: &mut Model) {
     }
 }
 
-/// A red drum with two ribs, two bowed steel hoops, a sunk lid and a gear plate on both `z` sides.
+/// A red drum on a dark foot: two ribs, a sunk grey lid with two bungs and a gear plate on both `z`
+/// sides.
 fn drum(site: &Site, m: &mut Model) {
     let Ok(bounds) = site.box3() else {
         return;
@@ -113,23 +114,29 @@ fn drum(site: &Site, m: &mut Model) {
     let mut budget = site.budget();
     let [width, height, length] = bounds.size();
     let half = [width / 2.0, length / 2.0];
+    let foot = turned(
+        12,
+        half,
+        height,
+        &[(0.0, 1.0), (0.03, 1.0), (0.045, 0.90), (0.285, 0.90)],
+        Caps::Start,
+        SideShading::Faceted,
+    );
+    m.try_add(&mut budget, single(foot, swatch::NAVY_GREY, Look::Flat));
     let body = turned(
         12,
         half,
         height,
         &[
-            (0.0, 1.0),
-            (0.03, 1.0),
-            (0.045, 0.95),
-            (0.285, 0.95),
+            (0.285, 0.90),
             (0.31, 1.0),
-            (0.335, 0.95),
-            (0.665, 0.95),
+            (0.335, 0.90),
+            (0.665, 0.90),
             (0.69, 1.0),
-            (0.715, 0.95),
-            (0.955, 0.95),
+            (0.715, 0.90),
+            (0.955, 0.90),
         ],
-        Caps::Start,
+        Caps::Neither,
         SideShading::Faceted,
     );
     m.try_add(&mut budget, single(body, swatch::RED, Look::Flat));
@@ -138,29 +145,30 @@ fn drum(site: &Site, m: &mut Model) {
         half,
         height,
         &[
-            (0.955, 0.95),
+            (0.955, 0.90),
             (0.97, 1.0),
             (1.0, 1.0),
             (1.0, 0.90),
-            (0.98, 0.90),
+            (0.96, 0.90),
         ],
         Caps::End,
         SideShading::Faceted,
     );
-    m.try_add(&mut budget, single(lid, swatch::DARK_RED, Look::Flat));
-    let mut hoops = Model::new();
-    for y in [0.18, 0.76] {
-        let hoop = turned(
-            12,
-            half,
-            height,
-            &[(y, 0.95), (y + 0.03, 0.985), (y + 0.06, 0.95)],
-            Caps::Neither,
-            SideShading::Smooth,
-        );
-        hoops.push(single(hoop, swatch::NAVY_GREY, Look::Gouraud));
+    m.try_add(&mut budget, single(lid, swatch::GREY, Look::Flat));
+    // Two bungs off the lid's centre, at `(x, z)` shares of the half extents.
+    for ([x, z], r) in [([0.40, 0.20], 0.14), ([-0.35, -0.35], 0.08)] {
+        let rings: Vec<Vec<[f32; 3]>> = [0.96, 0.99]
+            .into_iter()
+            .map(|y| {
+                ring(8, half, y * height, r)
+                    .into_iter()
+                    .map(|p| [p[0] + x * half[0], p[1], p[2] + z * half[1]])
+                    .collect()
+            })
+            .collect();
+        let bung = Solid::loft(&rings, Caps::End, SideShading::Faceted).ok();
+        m.try_add(&mut budget, single(bung, swatch::NAVY_GREY, Look::Flat));
     }
-    m.try_add(&mut budget, hoops);
     for (face, z, proud) in [
         (BoxFace::N, [0.88, 0.985], 0.995),
         (BoxFace::S, [0.015, 0.12], 0.005),
@@ -462,28 +470,26 @@ mod tests {
     }
 
     #[test]
-    fn the_drum_has_two_hoops() {
+    fn the_drum_stands_on_a_dark_foot() {
         let size = [2.0, 2.0, 2.0];
         let mesh = drum_mesh(size);
-        let steel = swatch::NAVY_GREY.0;
-        let mut hoops = [0usize; 2];
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (p, colour) in corners.iter().zip(colours) {
-                if *colour != steel {
-                    continue;
-                }
-                let f = p[1] / size[1];
-                if (0.18 - 1e-4..=0.24 + 1e-4).contains(&f) {
-                    hoops[0] += 1;
-                } else if (0.76 - 1e-4..=0.82 + 1e-4).contains(&f) {
-                    hoops[1] += 1;
-                } else {
-                    panic!("steel vertex at y fraction {f} outside the two hoops");
-                }
-            }
-        }
-        assert!(hoops[0] > 0, "the lower hoop is painted");
-        assert!(hoops[1] > 0, "the upper hoop is painted");
+        let foot = painted(&mesh, swatch::NAVY_GREY);
+        let low = foot
+            .iter()
+            .filter(|p| p[1] <= 0.285 * size[1] + 1e-4)
+            .count();
+        let bungs = foot
+            .iter()
+            .filter(|p| p[1] >= 0.96 * size[1] - 1e-4)
+            .count();
+        assert!(low > 0, "the foot is painted");
+        assert!(bungs > 0, "the lid has bungs");
+        assert_eq!(low + bungs, foot.len(), "nothing dark between foot and lid");
+        assert!(
+            painted(&mesh, swatch::RED)
+                .iter()
+                .all(|p| p[1] >= 0.285 * size[1] - 1e-4)
+        );
     }
 
     #[test]

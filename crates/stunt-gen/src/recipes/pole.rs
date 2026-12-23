@@ -26,7 +26,7 @@ pub enum Kind {
     SignalHead,
     /// A lit lantern on a dark pedestal with a crossbar.
     LanternLamp,
-    /// A slim square spire with one blue face on its `+z` point and optional guy lines.
+    /// A slim two-stage mast with a blue point, at the box's `+z` end, with optional guy lines.
     Spire,
     /// A globe lamp on a dark pedestal.
     GlobeLamp,
@@ -104,9 +104,9 @@ const UTILITY_TRANSFORMER: Colour = Colour::rgb(0x8c, 0x90, 0x94);
 const LANTERN_DARK: Colour = Colour::rgb(0x3c, 0x4c, 0x44);
 /// The lantern lamp's night-lit glow.
 const LANTERN_GLOW: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
-/// The spire's grey shaft and point.
-const SPIRE_STONE: Colour = swatch::GREY;
-/// The blue face on the spire's point.
+/// The spire's pale upper mast.
+const SPIRE_MAST: Colour = swatch::WHITE;
+/// The spire's blue point.
 const SPIRE_BLUE: Colour = Colour::hex(0x28_4a80);
 /// The spire's grey guy lines.
 const SPIRE_GUY: Colour = Colour::rgb(0x40, 0x40, 0x40);
@@ -357,13 +357,12 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// A square prism of half-width `half` about `(x, z)` from height `y0` to `y1`, its top
-/// `top_radius` of its foot.
-fn square(x: f32, z: f32, half: f32, y0: f32, y1: f32, top_radius: f32) -> Solid {
+/// A six-sided prism of half width `half` at `(x, z)` from `y0` to `y1`.
+fn hexagon(x: f32, z: f32, half: f32, y0: f32, y1: f32, top_radius: f32) -> Solid {
     prism(PrismSpec {
-        sides: 4,
+        sides: 6,
         top_radius,
-        phase_radians: std::f32::consts::FRAC_PI_4,
+        phase_radians: 0.0,
         side_shading: SideShading::Faceted,
         bottom_cap: BottomCap::Capped,
     })
@@ -381,41 +380,23 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
         child.add(solid, colour, Look::Flat);
         child
     };
-    add(
-        m,
-        budget,
-        solid(
-            square(cx, cz, 0.12 * side, y(0.05), y(0.82), 0.85),
-            SPIRE_STONE,
-        ),
-    );
-    add(
-        m,
-        budget,
-        solid(
-            square(cx, cz, 0.15 * side, y0, y(0.07), 0.8),
-            swatch::NAVY_GREY,
-        ),
-    );
-    let tip = 0.135 * side;
-    add(
-        m,
-        budget,
-        solid(square(cx, cz, tip, y(0.80), y(1.0), 0.0), SPIRE_STONE),
-    );
-    // The blue face stands just proud of the point's `+z` side.
-    let proud = 0.012 * side;
-    let base = vec![
-        [cx - tip, y(0.80), cz + tip + proud],
-        [cx + tip, y(0.80), cz + tip + proud],
-        [cx, y(0.80), cz + proud],
+    let stages = [
+        (0.15, y0, y(0.38), 0.11 / 0.15, swatch::NAVY_GREY),
+        (0.075, y(0.38), y(0.74), 0.055 / 0.075, SPIRE_MAST),
     ];
-    let apex = vec![[cx, y(1.0), cz + proud]; 3];
-    if let Ok(face) = Solid::loft(&[base, apex], Caps::Both, SideShading::Faceted) {
-        let mut child = solid(face, SPIRE_BLUE);
-        child.ground(GroundKind::Plain, |c| c == SPIRE_BLUE.0);
-        add(m, budget, child);
+    for (half, low, high, taper, colour) in stages {
+        add(
+            m,
+            budget,
+            solid(hexagon(cx, cz, half * side, low, high, taper), colour),
+        );
     }
+    let mut point = solid(
+        hexagon(cx, cz, 0.10 * side, y(0.74), y(1.0), 0.0),
+        SPIRE_BLUE,
+    );
+    point.ground(GroundKind::Plain, |c| c == SPIRE_BLUE.0);
+    add(m, budget, point);
     if guys {
         let peg = 0.012 * height;
         let [x0, _, z0] = bounds.min();
@@ -443,13 +424,13 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
             );
         }
     }
-    let collar = 0.135 * side;
-    add_box(
+    add(
         m,
         budget,
-        [cx - collar, y(0.68), cz - collar],
-        [cx + collar, y(0.71), cz + collar],
-        swatch::NAVY_GREY,
+        solid(
+            hexagon(cx, cz, 0.11 * side, y(0.69), y(0.74), 1.0),
+            swatch::NAVY_GREY,
+        ),
     );
 }
 
@@ -1198,19 +1179,15 @@ mod tests {
     }
 
     #[test]
-    fn the_spire_has_one_blue_face_on_plus_z() {
+    fn the_spire_has_a_blue_point_over_a_pale_mast() {
         let size = [0.22, 0.40, 0.13];
         let mesh = build_row(Pole::NAME, row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
         let blue = corners_with(&mesh, SPIRE_BLUE.0);
         assert!(!blue.is_empty());
-        assert!(blue.iter().all(|p| p[1] > 0.75 * size[1] && p[2] > 0.0));
-        let front = |colour: [u8; 3]| {
-            corners_with(&mesh, colour)
-                .iter()
-                .map(|p| p[2])
-                .fold(f32::MIN, f32::max)
-        };
-        assert!(front(SPIRE_BLUE.0) > front(SPIRE_STONE.0));
+        assert!(blue.iter().all(|p| p[1] > 0.73 * size[1]));
+        assert!(blue.iter().any(|p| p[2] > 0.0));
+        let mast = corners_with(&mesh, SPIRE_MAST.0);
+        assert!(!mast.is_empty(), "the upper mast is painted");
     }
 
     #[test]
