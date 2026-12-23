@@ -42,28 +42,12 @@ id = 0x4130
 generator = "balloon"
 
 [[prop]]
-id = 0x4160
-generator = "vehicle:ufo:grey"
-
-[[prop]]
 id = 0x4163
 generator = "vehicle:zeppelin:white"
 
 [[prop]]
 id = 0x4164
 generator = "vehicle:zeppelin:grey"
-
-[[prop]]
-id = 0x4172
-generator = "vehicle:ufo:black"
-
-[[prop]]
-id = 0x4173
-generator = "vehicle:ufo:black"
-
-[[prop]]
-id = 0x4174
-generator = "vehicle:ufo:black"
 
 [[prop]]
 id = 0x7F08

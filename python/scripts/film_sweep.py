@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run film-sweep [--jobs N] [--timeout S] [--films ID[,ID]] [--no-build] [--out DIR]
+    mise run open-model:film-sweep [--jobs N] [--timeout S] [--films ID[,ID]] [--no-build] [--out DIR]
 
 The films are the rows of ``data/films/catalogue.csv`` whose source is ``community``, that read,
 have actors and bind no custom shape. Each plays headless on the kit island with
@@ -198,7 +198,7 @@ def head_commit() -> str:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """The ``film-sweep`` arguments."""
+    """The ``open-model:film-sweep`` arguments."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

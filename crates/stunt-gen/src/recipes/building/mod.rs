@@ -13,11 +13,13 @@ mod facade;
 mod gabled;
 mod ground;
 mod landmark;
+mod lots;
 mod masses;
 mod trim;
 mod variants;
 
 pub use crate::space::Axis;
+pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 pub use trim::Trim;
@@ -68,7 +70,8 @@ pub enum Kind {
     Office,
     /// A tower: a tall stepped or slab block, often on a base.
     Tower,
-    /// A compact city block: seven adjoining masses of varied heights split at staggered depths (#2522).
+    /// A compact city block: seven adjoining masses of varied heights split at staggered depths
+    /// (#2522), or separate buildings round open ground with [`Feature::Street`].
     CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
@@ -149,6 +152,18 @@ pub enum Kind {
     SpiredHall,
     /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
     Rotunda,
+    /// A long single-storey pharmacy, its short end the shopfront, under a tall cross sign (#2819).
+    Pharmacy,
+    /// Three pumps under an awning on the front side, open ground, then a store facing them (#2819).
+    GasStation,
+    /// An asphalt yard with three gabled works sheds (#2819).
+    WorksYard,
+    /// A low-rise industrial block packed with unlike buildings, a tank and a stack (#2819).
+    IndustrialBlock,
+    /// Three joined buildings with a ramp from the ground to the middle one's roof (#2819).
+    RampHall,
+    /// A low building and a control tower on an asphalt apron (#2819).
+    TowerYard,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -207,9 +222,12 @@ pub enum Feature {
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
     NarrowTop,
-    /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front;
-    /// other kinds draw it as before.
+    /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front; a
+    /// shopfront is an open news-stand; other kinds draw it as before.
     OpenFront,
+    /// A city block stands as separate low buildings and one dark tower on flat paving, an open
+    /// lot and a street running through it (#3052); other kinds draw it as before.
+    Street,
 }
 
 /// What a kind-based row says.
@@ -388,7 +406,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::LowBlock => low_block(f, site, &mut r),
         Kind::Office => block::office(f, site, &mut r),
         Kind::Tower => block::tower(f, site, &mut r),
-        Kind::CityBlock => block::city_block(f, site, &mut r),
+        Kind::CityBlock => {
+            let street = p.features.contains(&Feature::Street);
+            block::city_block(f, street, site, &mut r)
+        }
         Kind::Compound => block::compound(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
@@ -408,6 +429,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
+        // `open_front` makes a shopfront a news-stand (#2819).
+        Kind::Shopfront if p.features.contains(&Feature::OpenFront) => lots::newsstand(f),
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
         Kind::Cafe => facade::cafe(f, site, &mut r),
         Kind::Castle => facade::castle(f, site, &mut r),
@@ -423,6 +446,12 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Rotunda => landmark::rotunda(f),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
+        Kind::Pharmacy => lots::pharmacy(f),
+        Kind::GasStation => lots::gas_station(f),
+        Kind::WorksYard => lots::works_yard(f),
+        Kind::IndustrialBlock => lots::industrial_block(f),
+        Kind::RampHall => lots::ramp_hall(f),
+        Kind::TowerYard => lots::tower_yard(f),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -671,7 +700,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::NarrowTop
         | Feature::Lawn
         | Feature::Plaza
-        | Feature::OpenFront => 0.0,
+        | Feature::OpenFront
+        | Feature::Street => 0.0,
     }
 }
 
@@ -1590,7 +1620,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 43] = [
+    const KINDS: [Kind; 49] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1634,10 +1664,25 @@ mod tests {
         Kind::Plant,
         Kind::Garage,
         Kind::LeanTo,
+        Kind::Pharmacy,
+        Kind::GasStation,
+        Kind::WorksYard,
+        Kind::IndustrialBlock,
+        Kind::RampHall,
+        Kind::TowerYard,
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 2] = [Kind::Garage, Kind::LeanTo];
+    const FIXED_KINDS: [Kind; 8] = [
+        Kind::Garage,
+        Kind::LeanTo,
+        Kind::Pharmacy,
+        Kind::GasStation,
+        Kind::WorksYard,
+        Kind::IndustrialBlock,
+        Kind::RampHall,
+        Kind::TowerYard,
+    ];
 
     const STYLES: [Option<Style>; 8] = [
         None,
@@ -1650,7 +1695,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 17] = [
+    const FEATURES: [Feature; 18] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1668,6 +1713,7 @@ mod tests {
         Feature::PyramidTop,
         Feature::NarrowTop,
         Feature::OpenFront,
+        Feature::Street,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -1922,7 +1968,7 @@ mod tests {
         r#"{ kind = "arcade_hall", front = "n" }"#,
         r#"{ kind = "bar", front = "n" }"#,
         r#"{ kind = "firehouse", front = "n" }"#,
-        r#"{ kind = "city_block", front = "s", features = ["tower"] }"#,
+        r#"{ kind = "city_block", front = "s", features = ["street"] }"#,
         r#"{ kind = "church", front = "s" }"#,
         r#"{ kind = "church", front = "s", features = ["tower"] }"#,
         r#"{ kind = "church", front = "n", features = ["tower"] }"#,

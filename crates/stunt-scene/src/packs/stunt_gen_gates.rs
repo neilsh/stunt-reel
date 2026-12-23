@@ -335,7 +335,7 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
 }
 
 /// Every vehicle `Paint` colour is inside the palette bar, avoids the blue-snap entries unless
-/// it is a blue paint, and the 23 paints snap to at least 18 distinct island entries.
+/// it is a blue paint, and the 24 paints snap to at least 18 distinct island entries.
 #[test]
 fn every_vehicle_paint_is_inside_the_palette_bar_and_covers_island_entries() {
     use stunt_gen::parts::paint::Paint;

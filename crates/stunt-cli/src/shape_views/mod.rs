@@ -34,7 +34,8 @@ use stunt_core::scene::{
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_render::{
-    CameraController, Look, Offscreen, Projection, RenderError, RenderOptions, Renderer,
+    Atmosphere, CameraController, Look, ModernEffects, Offscreen, Projection, RenderError,
+    RenderOptions, Renderer,
 };
 
 use crate::page_slot::PageSlot;
@@ -67,7 +68,7 @@ struct Options {
     #[arg(long, value_name = "PX", default_value_t = 256, value_parser = clap::value_parser!(u32).range(16..=4096))]
     tile: u32,
     /// How the views are shaded; modern is bare, with none of the film's finishes (no
-    /// grade, vignette, detail, antialias or bloom)
+    /// grade, vignette, detail, antialias, bloom, fog or haze)
     #[arg(long, value_name = "LOOK", default_value = "mode13h")]
     look: LookArg,
     /// Directory searched first for ANCHORPT.DAT
@@ -117,14 +118,23 @@ enum LookArg {
     Modern,
 }
 
-/// The renderer options `--look` selects, every modern finish off.
+/// The renderer options `--look` selects, every modern finish off. A view's eye sits 100 bounding
+/// radii from its shape, so the film's fog and haze would fade a shape past 80 m whole (#3046):
+/// a modern view has its atmosphere off, as a sheet has no distance to fade over.
 fn render_options(look: LookArg) -> RenderOptions {
-    let look = match look {
-        LookArg::Mode13h => Look::Mode13h,
-        LookArg::Modern => Look::Modern,
+    let (look, effects) = match look {
+        LookArg::Mode13h => (Look::Mode13h, ModernEffects::default()),
+        LookArg::Modern => (
+            Look::Modern,
+            ModernEffects {
+                atmosphere: Atmosphere::Off,
+                ..ModernEffects::default()
+            },
+        ),
     };
     RenderOptions {
         look,
+        effects,
         ..RenderOptions::default()
     }
 }

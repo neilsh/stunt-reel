@@ -167,8 +167,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:rail:outline",
     "scenery:lawn:triangle",
     "scenery:wall:stepped",
-    "scenery:strip:maroon",
-    "scenery:plank",
     "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
@@ -231,7 +229,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
     "scenery:pennant:orange:z",
-    "scenery:plank:z",
     "scenery:posts:pair:z",
     "scenery:posts:wires:t",
     "scenery:ramp:diag:z",
@@ -328,8 +325,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
-    "flat:road:bend",
-    "flat:road:bend2",
     "flat:runways",
     "flat:coast",
     "flat:lake",
@@ -410,7 +405,6 @@ pub const GENERATORS: &[&str] = &[
     "bridge:truss",
     "bridge:overpass",
     "ramp",
-    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -759,7 +753,6 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
     "dock:basin",
-    "dock:pier",
     "dock:basin:flat",
 ];
 
@@ -790,8 +783,8 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (1.00, 0.53, 0.01, 0.01),
 ];
 
-/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
-/// (`stuntreel sod-census --rot`).
+/// The bank operand the generated bird flaps its wings on; the game's `FLYDUCK` turns its legs
+/// with it (`research/playone-exe/angle-bank.md` § 5.1).
 const WING_OPERAND: u16 = 0x1A;
 
 /// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
@@ -1101,8 +1094,7 @@ fn canopy_height(i: usize) -> f32 {
 }
 
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
-/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
-/// `ROTX` turns its own (`stuntreel sod-census --rot`).
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`.
 fn bird() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);

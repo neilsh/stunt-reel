@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
+    mise run render:variants -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
         [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>]
 
 Every panel is one headless ``stuntreel`` render of the same film tick: ``game`` plays the
@@ -137,7 +137,7 @@ def draw_sheet(pngs: list[Path], labels: list[str], out: Path) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """The ``scene-compare`` arguments, with the extra stuntreel args in ``args.extra``."""
+    """The ``render:variants`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = split_argv(argv)
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
