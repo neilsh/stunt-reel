@@ -668,7 +668,8 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         Look::Flat,
     );
     m.try_add(budget, foot);
-    let (half, spring, rise) = (0.24 * w, 0.24 * h, 0.12 * h);
+    // The lining sits 0.004 of the width inside the opening, so the dark mouth is half the box.
+    let (half, spring, rise) = (0.254 * w, 0.24 * h, 0.12 * h);
     if let Ok(block) = Solid::arch_opening(
         0.86 * w,
         0.475 * h,
@@ -719,7 +720,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         Look::Flat,
     );
     m.try_add(budget, mouth);
-    for x in [[0.085f32, 0.215], [0.785, 0.915]] {
+    for x in [[0.075f32, 0.205], [0.795, 0.925]] {
         let p = |y: f32, z: f32| {
             let q = b.point_at([0.0, y, z]);
             [q[1], q[2]]
@@ -764,7 +765,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap),
         PORTAL_CAP,
     );
-    for x in [[0.07f32, 0.23], [0.77, 0.93]] {
+    for x in [[0.06f32, 0.22], [0.78, 0.94]] {
         let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
         let ys = [0.835f32, 0.515].map(|f| b.point_at([0.0, f, 0.0])[1]);
         let coping = Solid::sloped_slab(SlopeAxis::Z, [z_at(0.52), z_at(0.935)], xs, ys, 0.03 * h);
@@ -1352,7 +1353,8 @@ mod tests {
                 .map(|z| z_fraction(z, size[2]))
                 .filter(|z| *z < 0.7)
                 .fold(0.0, f32::max);
-            for f in [[0.5, 0.55], [0.5, 0.8], [0.32, 0.6], [0.68, 0.6]] {
+            // The last two stand just inside an opening half the box wide.
+            for f in [[0.5, 0.55], [0.5, 0.8], [0.26, 0.55], [0.74, 0.55]] {
                 let mut origin = bounds.point_at([f[0], f[1], 1.0]);
                 origin[2] += 1.0;
                 let (distance, colour, t) = hit(origin, [0.0, 0.0, -1.0]);

@@ -2,16 +2,14 @@
 //! legs (#2341), a road-sign gantry (#2353) and an airport sign (#3086).
 //!
 //! Each kind builds from closed flat-shaded boxes in the final box orientation, the first two on
-//! [`post`] legs; the airport sign adds extruded plates and [`symbols`] as closed boxes, and
-//! tapered footings. The scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
+//! [`post`] legs; the airport sign adds extruded plates for its marks and tapered footings. The
+//! scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
 //! feature makes the board and its bars and grid glow at night.
 
 use serde::Deserialize;
 use stunt_core::contracts::EmissiveMaterial;
 
-use crate::parts::bands::runs;
 use crate::parts::post::post;
-use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
 use crate::solid::taper_box;
 
@@ -30,7 +28,7 @@ pub enum Kind {
     /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
     /// hung over the road.
     Gantry,
-    /// A green board on two posts with an aeroplane and a struck-through cup (#3086).
+    /// A green board on two posts with an aeroplane and an up arrow (#3086).
     AirportSign,
 }
 
@@ -281,9 +279,43 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
 }
 
-/// Builds the airport sign into `m`: the board, posts, roundel, marks and back stiffeners.
+/// An aeroplane seen from above, nose up, within one unit of its middle; typed by hand.
+const AEROPLANE: [[f32; 2]; 20] = [
+    [0.0, 1.0],
+    [0.08, 0.92],
+    [0.12, 0.78],
+    [0.12, 0.28],
+    [0.95, -0.14],
+    [0.95, -0.32],
+    [0.12, -0.08],
+    [0.09, -0.60],
+    [0.40, -0.82],
+    [0.40, -0.98],
+    [0.0, -0.87],
+    [-0.40, -0.98],
+    [-0.40, -0.82],
+    [-0.09, -0.60],
+    [-0.12, -0.08],
+    [-0.95, -0.32],
+    [-0.95, -0.14],
+    [-0.12, 0.28],
+    [-0.12, 0.78],
+    [-0.08, 0.92],
+];
+/// An arrow pointing up, within one unit of its middle.
+const UP_ARROW: [[f32; 2]; 7] = [
+    [0.0, 1.0],
+    [0.72, 0.20],
+    [0.24, 0.20],
+    [0.24, -1.0],
+    [-0.24, -1.0],
+    [-0.24, 0.20],
+    [-0.72, 0.20],
+];
+
+/// Builds the airport sign into `m`: the board, posts, aeroplane, arrow and back stiffeners.
 fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let [w, h, _] = b.size();
+    let [_, h, _] = b.size();
     let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
         add_box(m, budget, at(b, lo), at(b, hi), colour);
     };
@@ -293,52 +325,11 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
     for [x0, x1] in [[0.13f32, 0.17], [0.83, 0.87]] {
         part([x0, 0.0, 0.10], [x1, 0.93, 0.38], GANTRY_POST);
     }
-    let r = (0.15 * w).min(0.22 * h);
-    let centre = [0.755f32, 0.68];
-    let disc = |r: f32| -> Vec<[f32; 2]> {
-        (0..12)
-            .map(|k| {
-                let a = std::f32::consts::TAU * (k as f32 + 0.5) / 12.0;
-                [r * a.cos(), r * a.sin()]
-            })
-            .collect()
-    };
-    add_plate(m, budget, b, centre, &disc(r), [0.68, 0.80], PENNANT_RED);
-    add_plate(
-        m,
-        budget,
-        b,
-        centre,
-        &disc(0.8 * r),
-        [0.78, 0.88],
-        GANTRY_BORDER,
-    );
-    add_symbol(
-        m,
-        budget,
-        b,
-        Symbol::Plane,
-        [0.08, 0.41, 0.44, 0.95],
-        [0.68, 0.84],
-        GANTRY_BORDER,
-    );
-    let (sx, sy) = (0.65 * r / w, 0.65 * r / h);
-    let cup = [
-        centre[0] - sx,
-        centre[1] - sy,
-        centre[0] + sx,
-        centre[1] + sy,
-    ];
-    add_symbol(m, budget, b, Symbol::Cup, cup, [0.86, 0.94], GANTRY_BEAM);
-    // The slash runs from the upper left to the lower right, its ends inside the ring.
-    let (c, d) = (0.62 * r, 0.045 * r);
-    let slash = [
-        [-c - d, c - d],
-        [c - d, -c - d],
-        [c + d, -c + d],
-        [-c + d, c + d],
-    ];
-    add_plate(m, budget, b, centre, &slash, [0.92, 1.0], PENNANT_RED);
+    let reach = 0.23 * h;
+    for (x, outline) in [(0.30f32, &AEROPLANE[..]), (0.72, &UP_ARROW[..])] {
+        let points: Vec<_> = outline.iter().map(|p| p.map(|c| c * reach)).collect();
+        add_plate(m, budget, b, [x, 0.68], &points, [0.68, 1.0], GANTRY_BORDER);
+    }
     for y in [0.50f32, 0.82] {
         add_box(
             m,
@@ -385,32 +376,6 @@ fn add_plate(
         child.add(solid, colour, Look::Flat);
         add(m, budget, child);
     }
-}
-
-/// Adds `symbol` in `ink` over the face fractions `rect` as one child of closed boxes, one per
-/// run of a row, each lapping under the row below so that no two share an edge.
-fn add_symbol(
-    m: &mut Model,
-    budget: &mut Budget,
-    b: Box3,
-    symbol: Symbol,
-    rect: [f32; 4],
-    z: [f32; 2],
-    ink: Colour,
-) {
-    let [w, h, _] = b.size();
-    let lap = 0.001;
-    let mut child = Model::new();
-    let ground = ink.contrast();
-    for ([s0, t0, s1, t1], colour, _) in runs(ground, &symbols(symbol, 1, ink, rect, [w, h])) {
-        if colour != Some(ink) {
-            continue;
-        }
-        if let Ok(cell) = Box3::try_new(at(b, [s0, t0 - lap, z[0]]), at(b, [s1, t1, z[1]])) {
-            child.add(Solid::box_(cell), ink, Look::Flat);
-        }
-    }
-    add(m, budget, child);
 }
 
 /// Builds the notice board into `m`.
@@ -599,11 +564,6 @@ mod tests {
             &site(size, 650),
         )
         .expect("airport sign builds");
-        for ink in [PENNANT_RED, GANTRY_BEAM] {
-            let marks = corners_with(&mesh, ink.into());
-            assert!(!marks.is_empty(), "{ink:?} drawn");
-            assert!(marks.iter().all(|p| p[2] > 0.0), "{ink:?} in front only");
-        }
         // The border's own corners lie on the box's sides; every other pale corner is a mark's.
         let pale = corners_with(&mesh, GANTRY_BORDER.into());
         let marks: Vec<_> = pale
@@ -616,7 +576,7 @@ mod tests {
         );
         assert!(
             marks.iter().any(|p| p[0] > 0.0),
-            "the roundel is on the right"
+            "the arrow is on the right"
         );
         assert!(marks.iter().all(|p| p[2] > 0.0), "pale marks in front only");
         let steel = corners_with(&mesh, GANTRY_POST.into());
