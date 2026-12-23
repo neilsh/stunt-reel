@@ -1,6 +1,11 @@
 # Gravestones (#2870), our own designs.
 
 [[recipe]]
+id = 0x3F45                    # squat dark cross
+recipe = "gravestone"
+params = { kind = "cross", stone = "dark" }
+
+[[recipe]]
 id = 0x3F46                    # ringed cross on a pillar
 recipe = "gravestone"
 params = { kind = "cross", features = ["ring"] }
@@ -14,3 +19,8 @@ params = { kind = "shield" }
 id = 0x3F48                    # dark grey slant marker with a brass plaque
 recipe = "gravestone"
 params = { kind = "slant" }
+
+[[recipe]]
+id = 0x3F49                    # pale grey shield slab
+recipe = "gravestone"
+params = { kind = "shield", stone = "light" }

@@ -30,6 +30,16 @@ pub enum Feature {
     Ring,
 }
 
+/// The stone a cross or a shield is cut from.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Stone {
+    /// Dark grey, or black on a shield.
+    Dark,
+    /// Warm rock on a cross, pale grey on a shield.
+    Light,
+}
+
 /// What a gravestone row says.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -39,6 +49,9 @@ pub struct Params {
     /// The extra features its kind draws.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// The stone; a cross is light and a shield dark when not named.
+    #[serde(default)]
+    pub stone: Option<Stone>,
 }
 
 /// Lays out shares of the row's box: `x` across, `y` up from the floor, `z` from back to front.
@@ -99,11 +112,39 @@ const CROSS: [[f32; 2]; 12] = [
     [0.43, 0.785],
 ];
 
-/// A flared cross on a tapered pillar and a sloped foot, with a ring behind it when `ring`.
-fn cross(cx: Cx, ring: bool, budget: &mut Budget, m: &mut Model) {
-    let main = swatch::ROCK.darker(0.15);
-    let pale = swatch::ROCK.lighter(0.25);
-    let arms: Vec<[f32; 2]> = CROSS
+/// The arms of a cross without a ring: shorter in the upright, on a taller pillar.
+const SQUAT_CROSS: [[f32; 2]; 12] = [
+    [0.35, 1.0],
+    [0.65, 1.0],
+    [0.57, 0.797],
+    [0.92, 0.838],
+    [0.92, 0.682],
+    [0.57, 0.723],
+    [0.67, 0.495],
+    [0.33, 0.495],
+    [0.43, 0.723],
+    [0.08, 0.682],
+    [0.08, 0.838],
+    [0.43, 0.797],
+];
+
+/// A flared cross on a tapered pillar and a sloped foot, with a ring behind it when `ring`;
+/// without one the pillar is broader and taller.
+fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
+    let (arms_colour, pillar_colour, foot_colour) = match stone {
+        Stone::Light => (
+            swatch::ROCK.lighter(0.25),
+            swatch::ROCK.darker(0.15),
+            swatch::ROCK.darker(0.15),
+        ),
+        Stone::Dark => (
+            swatch::GREY.darker(0.30),
+            swatch::GREY.darker(0.55),
+            swatch::GREY.darker(0.30),
+        ),
+    };
+    let outline = if ring { CROSS } else { SQUAT_CROSS };
+    let arms: Vec<[f32; 2]> = outline
         .iter()
         .map(|&[x, y]| {
             let p = cx.p(x, y, 0.0);
@@ -114,9 +155,13 @@ fn cross(cx: Cx, ring: bool, budget: &mut Budget, m: &mut Model) {
         let span = cx.p(0.0, 0.0, 0.39)[2]..cx.p(0.0, 0.0, 0.61)[2];
         Solid::extrude(&profile, Axis::Z, span, Caps::Both).ok()
     });
-    add(m, budget, solid, pale);
-    let pillar = cx.taper([0.27, 0.73], [0.14, 0.46], [0.27, 0.73], [0.16; 4]);
-    add(m, budget, pillar, main);
+    add(m, budget, solid, arms_colour);
+    let pillar = if ring {
+        cx.taper([0.27, 0.73], [0.14, 0.46], [0.27, 0.73], [0.16; 4])
+    } else {
+        cx.taper([0.22, 0.78], [0.14, 0.50], [0.22, 0.78], [0.12; 4])
+    };
+    add(m, budget, pillar, pillar_colour);
     let square = |inset: f32, y: f32| {
         vec![
             cx.p(inset, y, inset),
@@ -131,9 +176,9 @@ fn cross(cx: Cx, ring: bool, budget: &mut Budget, m: &mut Model) {
         SideShading::Faceted,
     )
     .ok();
-    add(m, budget, foot, main);
+    add(m, budget, foot, foot_colour);
     if ring {
-        add(m, budget, Some(hoop(cx)), main);
+        add(m, budget, Some(hoop(cx)), pillar_colour);
     }
 }
 
@@ -185,24 +230,36 @@ const SHIELD: [[f32; 2]; 5] = [
 ];
 
 /// A shield-shaped slab with a bevelled face, a sloped base and a pale diamond inlay.
-fn shield(cx: Cx, budget: &mut Budget, m: &mut Model) {
+fn shield(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
+    let (slab_colour, base_colour, diamond_colour) = match stone {
+        Stone::Dark => (
+            swatch::BLACK,
+            swatch::GREY.darker(0.45),
+            swatch::GREY.darker(0.15),
+        ),
+        Stone::Light => (
+            swatch::GREY.darker(0.15),
+            swatch::GREY.lighter(0.20),
+            swatch::GREY.darker(0.45),
+        ),
+    };
     let bevel = SHIELD.map(|[x, y]| [0.5 + (x - 0.5) * 0.80, 0.60 + (y - 0.60) * 0.80]);
     let slab = cx.loft_xy(&[(&SHIELD, 0.30), (&SHIELD, 0.56), (&bevel, 0.72)]);
-    add(m, budget, slab, swatch::BLACK);
+    add(m, budget, slab, slab_colour);
     let base = cx.taper(
         [0.0, 1.0],
         [0.0, 0.20],
         [0.0, 1.0],
         [0.13, 0.13, 0.20, 0.14],
     );
-    add(m, budget, base, swatch::GREY.darker(0.45));
+    add(m, budget, base, base_colour);
     let diamond = cx.front_decal(&[
         [0.5, 0.74, 0.73],
         [0.60, 0.62, 0.73],
         [0.5, 0.50, 0.73],
         [0.40, 0.62, 0.73],
     ]);
-    add(m, budget, Some(diamond), swatch::GREY.darker(0.15));
+    add(m, budget, Some(diamond), diamond_colour);
 }
 
 /// The slant stone's outline, as `(x, y)` shares.
@@ -289,8 +346,14 @@ impl Recipe for Gravestone {
         let cx = Cx { b };
         let mut budget = site.budget();
         match p.kind {
-            Kind::Cross => cross(cx, p.features.contains(&Feature::Ring), &mut budget, m),
-            Kind::Shield => shield(cx, &mut budget, m),
+            Kind::Cross => cross(
+                cx,
+                p.features.contains(&Feature::Ring),
+                p.stone.unwrap_or(Stone::Light),
+                &mut budget,
+                m,
+            ),
+            Kind::Shield => shield(cx, p.stone.unwrap_or(Stone::Dark), &mut budget, m),
             Kind::Slant => slant(cx, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
@@ -299,6 +362,9 @@ impl Recipe for Gravestone {
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.features.contains(&Feature::Ring) && p.kind != Kind::Cross {
             return Err(RecipeError::invalid("a ring is only for a cross"));
+        }
+        if p.stone.is_some() && p.kind == Kind::Slant {
+            return Err(RecipeError::invalid("a slant stone has one colour"));
         }
         Ok(())
     }
@@ -313,8 +379,9 @@ mod tests {
     fn gravestones_fill_their_boxes_within_their_budgets() {
         let cases = [
             recipe_case("ring-cross", r#"{ kind = "cross", features = ["ring"] }"#),
-            recipe_case("plain-cross", r#"{ kind = "cross" }"#),
+            recipe_case("dark-cross", r#"{ kind = "cross", stone = "dark" }"#),
             recipe_case("shield", r#"{ kind = "shield" }"#),
+            recipe_case("light-shield", r#"{ kind = "shield", stone = "light" }"#),
             recipe_case("slant", r#"{ kind = "slant" }"#),
         ];
         check_recipe::<Gravestone>(
@@ -333,6 +400,17 @@ mod tests {
         let params = Params {
             kind: Kind::Shield,
             features: vec![Feature::Ring],
+            stone: None,
+        };
+        assert!(Gravestone::check(&params).is_err());
+    }
+
+    #[test]
+    fn a_slant_stone_takes_no_stone() {
+        let params = Params {
+            kind: Kind::Slant,
+            features: Vec::new(),
+            stone: Some(Stone::Light),
         };
         assert!(Gravestone::check(&params).is_err());
     }

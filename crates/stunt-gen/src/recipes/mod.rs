@@ -1,6 +1,7 @@
 //! Built-in recipes by family.
 
 pub mod animal;
+pub mod barrier;
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
