@@ -154,16 +154,6 @@ solid = true
 generator = "scenery:complex:3"
 
 [[prop]]
-id = 0x0456
-solid = true
-generator = "scenery:roads:sparse"
-
-[[prop]]
-id = 0x045E
-solid = true
-generator = "scenery:roads:sparse:2"
-
-[[prop]]
 id = 0x0464
 solid = true
 generator = "scenery:rubble:olive:t"
@@ -356,36 +346,6 @@ generator = "scenery:tank:round"
 id = 0x06B8
 solid = true
 generator = "scenery:statue:gold"
-
-[[prop]]
-id = 0x06C7
-solid = true
-generator = "scenery:lines:grid"
-
-[[prop]]
-id = 0x06C8
-solid = true
-generator = "scenery:lines:grid:2"
-
-[[prop]]
-id = 0x0738
-solid = true
-generator = "scenery:rail:bands"
-
-[[prop]]
-id = 0x0739
-solid = true
-generator = "scenery:rail:yard"
-
-[[prop]]
-id = 0x073D
-solid = true
-generator = "scenery:rail:yard"
-
-[[prop]]
-id = 0x0741
-solid = true
-generator = "scenery:rail:bands"
 
 [[prop]]
 id = 0x0780

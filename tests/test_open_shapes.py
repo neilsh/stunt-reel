@@ -18,6 +18,11 @@ SLACK = 0.21
 # bridge's far cable spans and towers, drawn in their near version's box, its near cable spans, their boxes
 # turned about x, and its decks, widened under the cables (#3027).
 HAND_BOXES = {
+    0x0456,
+    0x045E,
+    0x0739,
+    0x073D,
+    0x0741,
     *range(0x0272, 0x0282),
     *range(0x02B4, 0x02B8),
     *range(0x02BB, 0x02C7),

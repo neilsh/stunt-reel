@@ -57,6 +57,13 @@ recipe = "interchange"
 yaw = 0
 params = { kind = "slip_quadrant" }
 
+# the far version of 0x0455, in its box
+[[recipe]]
+id = 0x0456
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
 # z-long slip quadrant: the x-long design reflected across the box's anti-diagonal
 [[recipe]]
 id = 0x045C
@@ -67,6 +74,13 @@ params = { kind = "slip_quadrant" }
 # z-long slip quadrant, the tighter-budget twin
 [[recipe]]
 id = 0x045D
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# the far version of 0x045D, in its box
+[[recipe]]
+id = 0x045E
 recipe = "interchange"
 yaw = 0
 params = { kind = "slip_quadrant" }

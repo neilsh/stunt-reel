@@ -132,7 +132,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:complex:3" => complex_3(m),
         "scenery:yard:lines" => yard_lines(m),
         "scenery:pad:cables" => cable_pad(m),
-        "scenery:rail:yard" => rail_yard(m),
         _ => return None,
     }
     Some(mesh)
@@ -534,20 +533,4 @@ fn cable_pad(mesh: &mut OpenModelMesh) {
             CREAM,
         );
     }
-}
-
-/// The rail yard: track along `x`, a tall station hall at one end, a low tan shed row and a
-/// signal gantry at the far end.
-fn rail_yard(mesh: &mut OpenModelMesh) {
-    for z in [0.3, 0.34, 0.47, 0.51] {
-        line(mesh, [0.0, z], [1.0, z], 0.004, ROOF_DARK);
-    }
-    block(mesh, [0.0, 0.39], [1.0, 0.43], 0.05, WALL_GREY);
-    line(mesh, [0.0, 0.08], [0.85, 0.08], 0.004, ROOF_DARK);
-    block(mesh, [0.0, 0.25], [0.1, 0.6], 1.0, WALL_GREY);
-    block(mesh, [0.1, 0.58], [0.55, 0.72], 0.35, WALL_TAN);
-    for z in [0.22, 0.58] {
-        block(mesh, [0.94, z], [0.96, z + 0.03], 0.6, ROOF_DARK);
-    }
-    cuboid(mesh, [0.94, 0.6, 0.22], [0.96, 0.65, 0.61], ROOF_DARK);
 }
