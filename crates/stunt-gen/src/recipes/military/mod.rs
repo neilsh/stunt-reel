@@ -64,8 +64,6 @@ pub enum Kind {
     RailMissile,
     /// A missile standing on end.
     StandingMissile,
-    /// A missile lying on two display stands.
-    DisplayMissile,
     /// A flat landmine.
     Mine,
     /// A round in flight, pointed at the nose, glowing by day and night.
@@ -340,7 +338,6 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Missile => "missile",
         Kind::RailMissile => "rail_missile",
         Kind::StandingMissile => "standing_missile",
-        Kind::DisplayMissile => "display_missile",
         Kind::Mine => "mine",
         Kind::Bullet => "bullet",
         Kind::Bunker => "bunker",
@@ -403,9 +400,6 @@ impl Recipe for Military {
             Kind::RailMissile => ordnance::rail_missile(p, local_box, &mut budget, &mut local),
             Kind::StandingMissile => {
                 ordnance::standing_missile(p, local_box, &mut budget, &mut local);
-            }
-            Kind::DisplayMissile => {
-                ordnance::display_missile(p, local_box, &mut budget, &mut local);
             }
             Kind::Mine => ordnance::mine(p, local_box, &mut budget, &mut local),
             Kind::Bullet => ordnance::bullet(p, local_box, &mut budget, &mut local),
@@ -629,10 +623,6 @@ mod tests {
 
     /// The other ordnance rows, one per id, as committed.
     const ORDNANCE_ROWS: &[(&str, &str)] = &[
-        (
-            "display-missile-040B",
-            r#"{ kind = "display_missile", paint = "white", trim = "green" }"#,
-        ),
         (
             "bomb-3E08",
             r#"{ kind = "bomb", paint = "grey", trim = "red", features = ["red_fins"] }"#,

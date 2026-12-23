@@ -81,6 +81,36 @@ solid = true
 generator = "bridge:truss"
 
 [[prop]]
+id = 0x0252
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0254
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x0256
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0258
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
 id = 0x0272
 solid = true
 generator = "bridge:hangers"
