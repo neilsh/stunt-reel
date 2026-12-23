@@ -420,8 +420,9 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    /// The 0x0449 and 0x044A box, and 0x044B's.
+    /// 0x044B's row.
     const HIGH_ROW: &str = r#"{ kind = "crossing", high_road = true }"#;
+    /// The 0x0449 and 0x044A box, and 0x044B's.
     const BOX: [f32; 3] = [128.0, 16.0, 128.0];
     const LOW_BOX: [f32; 3] = [128.0, 12.0, 128.0];
 
