@@ -1,5 +1,5 @@
-//! Tents (#2870): a low ridge tent, a round striped pavilion with a porch and a painted tipi, all of
-//! our own design and facing `+z`.
+//! Tents (#2870): a low ridge tent, a round striped pavilion with a porch, a broad sixteen-sided
+//! big top with quarter-pole pennons and a painted tipi, all of our own design and facing `+z`.
 
 use serde::Deserialize;
 
@@ -18,6 +18,8 @@ pub enum Kind {
     Ridge,
     /// A round twelve-panel tent with a swept roof and a gabled porch.
     Pavilion,
+    /// A broad, low sixteen-panel big top with a king pole and quarter-pole pennons.
+    BigTop,
     /// A ten-sided hide cone on crossed poles.
     Tipi,
 }
@@ -290,6 +292,175 @@ fn porch_slope(cx: Cx, eave: f32) -> Solid {
     .unwrap_or_default()
 }
 
+/// The corner `i` of the big top's sixteen-sided ring at height `y`, `r` a share of the diameter;
+/// the face from corner 0 to 1 faces `+z`.
+fn bigtop_corner(i: u8, y: f32, r: f32) -> [f32; 3] {
+    let a = (78.75 + 22.5 * f32::from(i)).to_radians();
+    let flat = 11.25f32.to_radians().cos();
+    [
+        0.5 + 0.5 * r * a.cos() / flat,
+        y,
+        0.5 + 0.5 * r * a.sin() / flat,
+    ]
+}
+
+/// A broad, low big top: red and white swept panels over a pointed valance, a king pole and four
+/// quarter poles with pennons through the roof, a tan flap porch on `+z` and guy rods to the edges.
+/// The king pole, the tall poles and the first guys go in early so a floor budget still fills the box.
+fn big_top(cx: Cx, budget: &mut Budget, m: &mut Model) {
+    let cloths = [swatch::RED, swatch::WHITE];
+    let peak = [0.5, 0.74, 0.5];
+    for (first, colour) in (0u8..).zip(cloths) {
+        let (mut walls, mut roof, mut valance) =
+            (Solid::default(), Solid::default(), Solid::default());
+        for i in (first..16).step_by(2) {
+            let mid = (90.0 + 22.5 * f32::from(i)).to_radians();
+            let out = [mid.cos(), 0.0, mid.sin()];
+            let up = [mid.cos(), 1.0, mid.sin()];
+            let c = |y: f32, r: f32| [bigtop_corner(i, y, r), bigtop_corner(i + 1, y, r)];
+            let ([g0, g1], [w0, w1], [e0, e1], [k0, k1]) =
+                (c(0.0, 0.72), c(0.28, 0.72), c(0.30, 0.78), c(0.52, 0.34));
+            walls.append(cx.face(&[g0, g1, w1, w0], out));
+            walls.append(cx.face(&[w0, w1, e1, e0], up));
+            roof.append(cx.face(&[e0, e1, k1, k0], up));
+            roof.append(cx.face(&[k0, k1, peak], up));
+            let drop = [
+                f32::midpoint(e0[0], e1[0]),
+                0.20,
+                f32::midpoint(e0[2], e1[2]),
+            ];
+            valance.append(cx.sheet(&[e0, e1, drop], out));
+        }
+        add(m, budget, walls, colour);
+        add(m, budget, roof, colour);
+        add(m, budget, valance, colour);
+    }
+    add(
+        m,
+        budget,
+        cx.bar([0.5, 0.02, 0.5], [0.5, 0.95, 0.5], 0.012),
+        swatch::DARK_WOOD,
+    );
+    // (angle, top, pennon colour): the two front quarter poles reach the top of the box.
+    let quarters = [
+        (45.0f32, 1.0f32, swatch::GOLD),
+        (135.0, 1.0, swatch::RED),
+        (225.0, 0.88, swatch::GOLD),
+        (315.0, 0.92, swatch::RED),
+    ];
+    let quarter_at = |angle: f32, y: f32| {
+        let a = angle.to_radians();
+        [0.5 + 0.20 * a.cos(), y, 0.5 + 0.20 * a.sin()]
+    };
+    for &(angle, top, _) in quarters.iter().take(2) {
+        add(
+            m,
+            budget,
+            cx.bar(quarter_at(angle, 0.40), quarter_at(angle, top), 0.008),
+            swatch::WOOD,
+        );
+    }
+    // Eight guys from the eave to pegs on the box's edges, none straight ahead of the porch.
+    for k in 0..8u8 {
+        let a = (22.5 + 45.0 * f32::from(k)).to_radians();
+        let (cos, sin) = (a.cos(), a.sin());
+        let reach = 0.496 / cos.abs().max(sin.abs());
+        let anchor = [0.5 + 0.39 * cos, 0.30, 0.5 + 0.39 * sin];
+        let foot = [0.5 + reach * cos, 0.015, 0.5 + reach * sin];
+        add(m, budget, cx.bar(anchor, foot, 0.003), swatch::SAND);
+        add(
+            m,
+            budget,
+            cx.bar([foot[0], 0.0, foot[2]], [foot[0], 0.05, foot[2]], 0.005),
+            swatch::DARK_WOOD,
+        );
+    }
+    for &(angle, top, colour) in &quarters {
+        if top < 1.0 {
+            add(
+                m,
+                budget,
+                cx.bar(quarter_at(angle, 0.40), quarter_at(angle, top), 0.008),
+                swatch::WOOD,
+            );
+        }
+        let a = angle.to_radians();
+        let head = quarter_at(angle, top);
+        let pennon = cx.sheet(
+            &[
+                head,
+                [head[0], top - 0.075, head[2]],
+                [
+                    head[0] + 0.13 * a.cos(),
+                    top - 0.025,
+                    head[2] + 0.13 * a.sin(),
+                ],
+            ],
+            [0.0, 0.0, 1.0],
+        );
+        add(m, budget, pennon, colour);
+    }
+    let king_pennon = cx.sheet(
+        &[[0.5, 0.95, 0.5], [0.5, 0.88, 0.5], [0.66, 0.915, 0.46]],
+        [0.0, 0.0, 1.0],
+    );
+    add(m, budget, king_pennon, swatch::GOLD);
+    let door = cx.face(
+        &[
+            [0.44, 0.0, 0.863],
+            [0.56, 0.0, 0.863],
+            [0.56, 0.20, 0.863],
+            [0.5, 0.26, 0.863],
+            [0.44, 0.20, 0.863],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    add(m, budget, door, swatch::BLACK);
+    let tan = swatch::SAND.darker(0.10);
+    let mut porch = Solid::default();
+    porch.append(cx.sheet(
+        &[
+            [0.39, 0.28, 0.82],
+            [0.5, 0.38, 0.82],
+            [0.5, 0.34, 0.99],
+            [0.39, 0.24, 0.99],
+        ],
+        [0.0, 1.0, 0.0],
+    ));
+    porch.append(cx.sheet(
+        &[
+            [0.5, 0.38, 0.82],
+            [0.61, 0.28, 0.82],
+            [0.61, 0.24, 0.99],
+            [0.5, 0.34, 0.99],
+        ],
+        [0.0, 1.0, 0.0],
+    ));
+    porch.append(cx.sheet(
+        &[[0.39, 0.24, 0.99], [0.61, 0.24, 0.99], [0.5, 0.12, 0.99]],
+        [0.0, 0.0, 1.0],
+    ));
+    for side in [-1.0f32, 1.0] {
+        porch.append(cx.sheet(
+            &[
+                [0.5 + 0.06 * side, 0.22, 0.863],
+                [0.5 + 0.06 * side, 0.0, 0.863],
+                [0.5 + 0.12 * side, 0.02, 0.93],
+            ],
+            [0.0, 0.0, 1.0],
+        ));
+    }
+    add(m, budget, porch, tan);
+    for x in [0.40f32, 0.60] {
+        add(
+            m,
+            budget,
+            cx.bar([x, 0.0, 0.98], [x, 0.24, 0.98], 0.005),
+            swatch::WOOD,
+        );
+    }
+}
+
 /// The height share where the tipi's hide ends and its poles stand clear.
 const TIPI_TOP: f32 = 0.84;
 
@@ -394,6 +565,7 @@ impl Recipe for Tent {
         match p.kind {
             Kind::Ridge => ridge(cx, p.features.contains(&Feature::Guys), &mut budget, m),
             Kind::Pavilion => pavilion(cx, p.stripes.unwrap_or(Stripes::RedWhite), &mut budget, m),
+            Kind::BigTop => big_top(cx, &mut budget, m),
             Kind::Tipi => tipi(cx, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
@@ -444,11 +616,12 @@ mod tests {
                 "pavilion",
                 r#"{ kind = "pavilion", stripes = "red_white" }"#,
             ),
+            recipe_case("big-top", r#"{ kind = "big_top" }"#),
             recipe_case("tipi", r#"{ kind = "tipi" }"#),
         ];
         check_recipe::<Tent>(
             &cases,
-            &[(16, 8), (88, 0), (47, 0)],
+            &[(16, 8), (88, 0), (47, 0), (355, 0)],
             CheckOpts {
                 fit: Tent::FIT,
                 closed_solids: false,
@@ -462,6 +635,7 @@ mod tests {
         for row in [
             r#"kind = "ridge""#,
             r#"kind = "pavilion""#,
+            r#"kind = "big_top""#,
             r#"kind = "tipi""#,
         ] {
             let door = corners(row, swatch::BLACK);
@@ -476,6 +650,20 @@ mod tests {
         assert!(corners(row, swatch::RED).is_empty());
         assert!(!corners(row, swatch::GREEN).is_empty());
         assert!(!corners(r#"kind = "pavilion""#, swatch::RED).is_empty());
+    }
+
+    #[test]
+    fn the_big_top_flies_pennons_and_pegs_its_guys_to_every_edge() {
+        let row = r#"kind = "big_top""#;
+        for colour in [swatch::RED, swatch::WHITE] {
+            assert!(!corners(row, colour).is_empty(), "{colour:?}");
+        }
+        assert!(corners(row, swatch::GOLD).iter().any(|p| p[1] > 0.95));
+        let ropes = corners(row, swatch::SAND);
+        for axis in [0, 2] {
+            assert!(ropes.iter().any(|p| p[axis] < -0.48), "axis {axis}");
+            assert!(ropes.iter().any(|p| p[axis] > 0.48), "axis {axis}");
+        }
     }
 
     #[test]

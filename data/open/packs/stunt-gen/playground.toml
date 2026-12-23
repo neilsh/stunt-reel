@@ -9,3 +9,9 @@ id = 0x3F3D                    # playground slide: ladder, platform, red chute (
 recipe = "playground"
 yaw = 0
 params = { kind = "slide" }
+
+[[recipe]]
+id = 0x3F53                    # picnic table: plank top and benches on trestles
+recipe = "playground"
+yaw = 0
+params = { kind = "picnic_table" }

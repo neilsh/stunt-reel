@@ -1,6 +1,6 @@
 """Towers on their city lots: a paved slab, its low wings and the windowed tower over them.
 
-The sand3d pack's tower family (rows/tower.toml; docs/howto/write-a-sand3d-family-template.md).
+The sand3d pack's tower family (docs/howto/write-a-sand3d-family-template.md).
 The game's tower shapes are as varied as its houses: a slab tower on a plaza, a wedge or
 hexagonal tower over a podium, a pair of slim towers, a stepped monument, an arch. So a row
 lists its pieces, as house's rows do, and adds two kinds of its own: `tower`, a shaft with

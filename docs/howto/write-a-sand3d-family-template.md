@@ -27,8 +27,8 @@ Look at the right half of each sheet cell (the game shape) and write one line pe
 Those lines become your styles and parameters.
 Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
 Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): see [Open models § Provenance](../open-models/provenance.md).
-When the ids share no handful of styles (the tower lots: plazas, wedge towers, gravestones, tents), copy `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
-The committed tower rows' earlier face-dump provenance is recorded in NOTICE.md.
+When the ids share no handful of styles (as the tower lots did: plazas, wedge towers, gravestones, tents), copy `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
+The deleted tower rows' face-dump provenance is recorded in NOTICE.md.
 The old boat rows were drafted from face dumps before this rule, but have since been removed; do not copy that method.
 
 ## 3. Pick a reference template
@@ -143,4 +143,4 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 [`templates/car.py`](../../assets/packs/sand3d/templates/car.py) holds nine styles; every id it drew has moved to `stunt-gen` (#2523), so it keeps no rows and stays as the worked example.
 `STYLES` holds each style's numbers: wheel size and axles, the lower body's side outline, the cabin's trapezoid, trim blocks (a truck's cargo box, a racer's wing) and the lamps' band.
 `car()` cuts the box into the vehicle and a band above it for a roof item, then calls `wheels`, `lower_body`, `cabin`, `trim_block`, `lamps`, `side_band`, `patches`, `emblems` and `roof_items`, each filling a box cut from the vehicle's; the whole turns a half turn so its front faces -Y.
-Its rows were the parameters a picture decided for each id, one `[[row]]` per id in `rows/car.toml`; see `rows/tower.toml` for a live family's.
+Its rows were the parameters a picture decided for each id, one `[[row]]` per id in `rows/car.toml`.

@@ -16,6 +16,22 @@ recipe = "tent"
 params = { kind = "pavilion", stripes = "red_white" }
 
 [[recipe]]
+id = 0x4012                    # green-and-white round pavilion with a porch
+recipe = "tent"
+params = { kind = "pavilion", stripes = "green_white" }
+
+[[recipe]]
+id = 0x4013                    # green-and-tan round pavilion with a porch
+recipe = "tent"
+params = { kind = "pavilion", stripes = "green_tan" }
+
+[[recipe]]
+id = 0x401D                    # broad red-and-white big top with pennons
+recipe = "tent"
+yaw = 0
+params = { kind = "big_top" }
+
+[[recipe]]
 id = 0x4083                    # painted hide tipi
 recipe = "tent"
 params = { kind = "tipi" }
