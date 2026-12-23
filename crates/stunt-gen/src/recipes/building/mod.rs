@@ -2630,11 +2630,11 @@ mod tests {
         let teal = [0u8, 160, 128];
         let board: Vec<_> = mesh
             .iter()
-            .filter(|t| t.2 == teal && t.0[1] > 0.7)
+            .filter(|t| t.2 == teal && t.0[1] > 0.65)
             .collect();
         let awning: Vec<_> = mesh
             .iter()
-            .filter(|t| t.2 == teal && t.1[1] < 0.7)
+            .filter(|t| t.2 == teal && t.1[1] < 0.65)
             .collect();
         assert!(!board.is_empty(), "no board");
         assert!(!awning.is_empty(), "no awning");
@@ -2645,17 +2645,19 @@ mod tests {
     }
 
     #[test]
-    fn the_outhouse_keeps_its_door_marks_at_its_budget() {
-        let (mesh, _) = shares(
-            r#"{ kind = "outhouse", front = "n" }"#,
-            [0.8, 1.28, 0.79],
-            570,
-        );
-        let black = crate::colour::swatch::BLACK.0;
-        assert!(
-            mesh.iter().any(|t| t.2 == black),
-            "the coarse form was drawn: no crescent or hinges"
-        );
+    fn the_small_buildings_keep_their_fine_form_at_their_budgets() {
+        for (text, size, budget) in [
+            (
+                r#"{ kind = "outhouse", front = "n" }"#,
+                [0.8, 1.28, 0.79],
+                570,
+            ),
+            (r#"{ kind = "salon", front = "n" }"#, [3.66, 1.53, 2.2], 300),
+        ] {
+            let (_, built) = shares(text, size, budget);
+            let (_, unbounded) = shares(text, size, 2000);
+            assert_eq!(built, unbounded, "{text}: the coarse form was drawn");
+        }
     }
 
     #[test]

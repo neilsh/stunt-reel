@@ -11,8 +11,8 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::front::awning;
-use crate::parts::symbol::{Symbol, symbols};
-use crate::solid::facing;
+use crate::solid::{Face as Tri, Solid, facing};
+use crate::space::FaceFrame;
 
 /// One small authored building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +75,7 @@ fn hut(out: &mut Model, p: &Placed, fine: bool) {
     let door = wood.lighter(0.35);
 
     // The front in three panels, so the door's marks do not split the battens beside it: a
-    // lighter door with a crescent cut-out, two hinges and a latch.
+    // lighter door with a moon and star cut-out, two hinges and a latch.
     let [u, v, t] = SHELL;
     let jamb = [
         u[0] + DOOR[0] * (u[1] - u[0]),
@@ -92,14 +92,14 @@ fn hut(out: &mut Model, p: &Placed, fine: bool) {
     }
     let mut leaf = vec![Patch::new([0.0, 0.88, 1.0, 1.0], wood)];
     if fine {
-        for t in [0.18, 0.62] {
+        for t in [0.18, 0.5] {
             leaf.push(Patch::new([0.0, t, 0.15, t + 0.05], swatch::BLACK));
         }
         leaf.push(Patch::new([0.76, 0.4, 0.92, 0.46], swatch::CHROME));
     }
     painted(out, p, [jamb, v, t], Face::Front, door, &leaf);
     if fine {
-        crescent(out, p, jamb, v[0] - 0.008, 0.68 * t[1]);
+        moon_and_star(out, p, jamb, v[0] - 0.008, 0.7 * t[1]);
     }
 
     // The sides: battens and a small vent slot high up. The back keeps its battens.
@@ -165,36 +165,203 @@ fn hut(out: &mut Model, p: &Placed, fine: bool) {
     );
 }
 
-/// The crescent cut through the door: a faceted moon just proud of the leaf, horns toward
-/// the hinges, between `jamb` at depth `v` with its middle at height `t`.
-fn crescent(out: &mut Model, p: &Placed, jamb: [f32; 2], v: f32, t: f32) {
-    // Outer and inner arcs, as shares of the door's width from its middle and of the box's
-    // height from `t`.
-    const OUTER: [[f32; 2]; 6] = [
-        [-0.04, 0.085],
-        [0.12, 0.065],
-        [0.22, 0.025],
-        [0.22, -0.025],
-        [0.12, -0.065],
-        [-0.04, -0.085],
+/// The moon and star cut through the door: a faceted crescent opening to the latch side with a
+/// five-pointed star by its upper horn, just proud of the leaf, between `jamb` at depth `v`
+/// with the moon's middle at height `t`.
+fn moon_and_star(out: &mut Model, p: &Placed, jamb: [f32; 2], v: f32, t: f32) {
+    // The outer and inner edges, in the moon's radius from its middle.
+    const OUTER: [[f32; 2]; 7] = [
+        [0.6, 0.8],
+        [0.0, 1.0],
+        [-0.71, 0.71],
+        [-1.0, 0.0],
+        [-0.71, -0.71],
+        [0.0, -1.0],
+        [0.6, -0.8],
     ];
-    const INNER: [[f32; 2]; 6] = [
-        [-0.04, 0.085],
-        [0.04, 0.045],
-        [0.08, 0.015],
-        [0.08, -0.015],
-        [0.04, -0.045],
-        [-0.04, -0.085],
+    const INNER: [[f32; 2]; 7] = [
+        [0.6, 0.8],
+        [0.02, 0.68],
+        [-0.36, 0.45],
+        [-0.5, 0.0],
+        [-0.36, -0.45],
+        [0.02, -0.68],
+        [0.6, -0.8],
     ];
+    let (a, b) = (p.at(jamb[0], v, t), p.at(jamb[1], v, t));
+    let width = (b[0] - a[0]).hypot(b[2] - a[2]);
+    let radius = 0.36 * width;
     let mid = f32::midpoint(jamb[0], jamb[1]);
-    let width = jamb[1] - jamb[0];
-    let at = |[du, dt]: [f32; 2]| p.at(mid + du * 1.35 * width, v, t + dt * 0.72);
+    // Shares of the box for a metre along the wall and a metre up.
+    let along = (jamb[1] - jamb[0]) / width;
+    let up = 1.0 / (p.at(mid, v, 1.0)[1] - p.at(mid, v, 0.0)[1]);
+    let at = |[x, y]: [f32; 2]| p.at(mid + (x - 0.25) * radius * along, v, t + y * radius * up);
     let front = p.toward([0.5, 0.5, 0.0], [0.5, 0.0, 0.0]);
+    let ink = swatch::BLACK;
     for (o, i) in OUTER.windows(2).zip(INNER.windows(2)) {
         let (&[a, b], &[c, d]) = (o, i) else { continue };
         let ring = [at(a), at(b), at(d), at(c)];
-        out.add(facing(&ring, front), swatch::BLACK, Look::Flat);
+        out.add(facing(&ring, front), ink, Look::Flat);
     }
+    let centre = [0.62, 0.25];
+    let point = |k: u8| {
+        let turn = std::f32::consts::TAU * (f32::from(k) / 10.0 + 0.25);
+        let r = if k.is_multiple_of(2) { 0.5 } else { 0.21 };
+        [centre[0] + r * turn.cos(), centre[1] + r * turn.sin()]
+    };
+    for k in 0..10u8 {
+        let ring = [at(centre), at(point(k)), at(point(k + 1))];
+        out.add(facing(&ring, front), ink, Look::Flat);
+    }
+}
+
+/// The barber pole on the wall beside the door: red, white and blue spiral stripes round an
+/// upright cylinder between metal collars, under a small dome, on a bracket at each end.
+fn barber_pole(out: &mut Model, p: &Placed, fine: bool) {
+    let (u, v) = (0.048, SALON_FRONT - 0.075);
+    let [cx, _, cz] = p.at(u, v, 0.0);
+    let (left, right) = (p.at(0.0, v, 0.0), p.at(1.0, v, 0.0));
+    let radius = 0.03 * (right[0] - left[0]).hypot(right[2] - left[2]);
+    let height = |t: f32| p.at(u, v, t)[1];
+    let (y0, y1) = (height(0.14), height(0.53));
+    let sides: u8 = if fine { 5 } else { 4 };
+    let ring = |k: u8, y: f32| {
+        let turn = std::f32::consts::TAU * f32::from(k) / f32::from(sides);
+        [cx + radius * turn.cos(), y, cz + radius * turn.sin()]
+    };
+
+    // The stripes: bands a quarter of a turn's climb tall, running red, white, blue, white.
+    let turns = 1.5;
+    let band = (y1 - y0) / (4.0 * turns);
+    let climb = 4.0 * band / f32::from(sides);
+    let inks = [swatch::RED, swatch::WHITE, swatch::BLUE, swatch::WHITE];
+    let mut stripes = [Solid::default(), Solid::default(), Solid::default()];
+    for j in 0..10u8 {
+        let base = y0 + (f32::from(j) - 4.0) * band;
+        let [red, white, blue] = &mut stripes;
+        let stripe = match j % 4 {
+            0 => red,
+            2 => blue,
+            _ => white,
+        };
+        for k in 0..sides {
+            let low = [base + climb * f32::from(k), base + climb * f32::from(k + 1)];
+            let [a, b] = low.map(|y| y.clamp(y0, y1));
+            let [d, c] = low.map(|y| (y + band).clamp(y0, y1));
+            let [p0, p1, p2, p3] = [ring(k, a), ring(k + 1, b), ring(k + 1, c), ring(k, d)];
+            for (tri, tall) in [
+                ([p0, p3, p2], c - a > 1e-4 && d - a > 1e-4),
+                ([p0, p2, p1], c - b > 1e-4),
+            ] {
+                if tall {
+                    let v = tri.map(|point| vertex(stripe, point));
+                    stripe.faces.push(Tri { v, smooth: true });
+                }
+            }
+        }
+    }
+    for (stripe, ink) in stripes.into_iter().zip(inks.into_iter().take(3)) {
+        out.add(stripe, ink, Look::Gouraud);
+    }
+
+    // The collars and the dome, a little wider than the glass.
+    let metal = swatch::CHROME;
+    let wide = radius * 1.3;
+    let mut collar = |lo: f32, hi: f32, top: f32| {
+        let cut = Solid::cone(1.0, top, 1.0, usize::from(sides))
+            .fit([cx - wide, lo, cz - wide], [cx + wide, hi, cz + wide]);
+        out.add(cut, metal, Look::Gouraud);
+    };
+    collar(height(0.09), y0, 1.0);
+    collar(y1, height(0.57), 1.0);
+    collar(height(0.57), height(0.63), 0.0);
+    // The arms back to the wall.
+    for t in [[0.1, 0.13], [0.54, 0.56]] {
+        level(
+            out,
+            p,
+            [u - 0.008, u + 0.008],
+            [v, SALON_FRONT],
+            t[1],
+            metal,
+        );
+    }
+}
+
+/// The index of `point` in `solid`, adding it if it is new.
+fn vertex(solid: &mut Solid, point: [f32; 3]) -> u32 {
+    let found = solid
+        .verts
+        .iter()
+        .position(|v| v.iter().zip(point).all(|(a, b)| (a - b).abs() < 1e-5));
+    let index = found.unwrap_or_else(|| {
+        solid.verts.push(point);
+        solid.verts.len() - 1
+    });
+    u32::try_from(index).unwrap_or(0)
+}
+
+/// Open scissors of our own in the middle of `face`: two tapered blades crossing over two
+/// six-sided ring handles, just proud of the board.
+fn scissors(out: &mut Model, face: &FaceFrame, fine: bool) {
+    let [w, h] = face.size();
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    // Half the scissors' height; every point below is in this unit from the face's middle.
+    let half = 0.42 * h;
+    let normal = face.normal();
+    let length = normal.iter().map(|c| c * c).sum::<f32>().sqrt();
+    let lift = normal.map(|c| c / length);
+    let at = |[x, y]: [f32; 2], proud: f32| {
+        let point = face.point_at(0.5 + x * half / w, 0.5 + y * half / h);
+        [
+            point[0] + lift[0] * proud,
+            point[1] + lift[1] * proud,
+            point[2] + lift[2] * proud,
+        ]
+    };
+    let ink = swatch::WHITE;
+    let mut quad = |ring: [[f32; 2]; 4], proud: f32, colour: Colour| {
+        let ring = ring.map(|c| at(c, proud));
+        out.add(facing(&ring, normal), colour, Look::Flat);
+    };
+    for m in [-1.0, 1.0] {
+        // A blade from over one handle to the far tip.
+        quad(
+            [
+                [m * 0.55, -0.34],
+                [m * 0.28, -0.42],
+                [-m * 0.62, 1.0],
+                [-m * 0.42, 0.82],
+            ],
+            0.012,
+            ink,
+        );
+        let sides: u8 = if fine { 6 } else { 4 };
+        let spoke = |k: u8, r: f32| {
+            let turn = std::f32::consts::TAU * f32::from(k) / f32::from(sides);
+            [m * 0.6 + r * turn.cos(), -0.6 + r * turn.sin()]
+        };
+        for k in 0..sides {
+            quad(
+                [
+                    spoke(k, 0.4),
+                    spoke(k + 1, 0.4),
+                    spoke(k + 1, 0.22),
+                    spoke(k, 0.22),
+                ],
+                0.012,
+                ink,
+            );
+        }
+    }
+    // The pivot where the blades cross.
+    quad(
+        [[0.0, 0.3], [0.09, 0.21], [0.0, 0.12], [-0.09, 0.21]],
+        0.018,
+        TEAL,
+    );
 }
 
 /// The salon's walls' top, a share of its box; the board above it reaches the box's top.
@@ -208,8 +375,8 @@ fn shop(out: &mut Model, p: &Placed, fine: bool) {
 
     // The front: a glazed door at the low-`u` end, then two wide display windows.
     let front = vec![
-        Patch::new([0.03, 0.0, 0.23, 0.74], frame),
-        window([0.06, 0.1, 0.2, 0.68]),
+        Patch::new([0.11, 0.0, 0.28, 0.74], frame),
+        window([0.135, 0.1, 0.255, 0.68]),
         Patch::new([0.3, 0.14, 0.6, 0.7], frame),
         window([0.32, 0.16, 0.58, 0.68]),
         Patch::new([0.6, 0.14, 0.91, 0.7], frame),
@@ -235,7 +402,7 @@ fn shop(out: &mut Model, p: &Placed, fine: bool) {
         let depth = face_depth(p, SALON_FRONT);
         out.push(awning(
             &face,
-            [0.03, 0.97],
+            [0.1, 0.98],
             0.84,
             depth * 0.95,
             depth * 0.5,
@@ -252,42 +419,13 @@ fn shop(out: &mut Model, p: &Placed, fine: bool) {
         [SALON_EAVE, 1.0],
     ];
     if let Some(face) = wall_face(p, board[0], board[1], board[2], Face::Front) {
-        let patches = symbols(
-            Symbol::Scissors,
-            1,
-            swatch::WHITE,
-            [0.3, 0.08, 0.7, 0.94],
-            face.size(),
-        );
-        out.push(paint(&face, TEAL, &patches));
+        out.push(paint(&face, TEAL, &[]));
+        scissors(out, &face, fine);
     }
     for side in [Face::Back, Face::Low, Face::High] {
         painted(out, p, board, side, TEAL, &[]);
     }
     level(out, p, board[0], board[1], 1.0, TEAL.darker(0.2));
 
-    // The barber pole beside the door: a white post whose front carries red, white and
-    // blue bands between dark caps.
-    let pole = ([0.235, 0.28], [0.06, 0.13]);
-    let top = SALON_EAVE * 0.62;
-    solid_block(out, p, pole.0, pole.1, [0.0, top], swatch::WHITE);
-    let bands: &[Colour] = &[swatch::BLUE, swatch::WHITE, swatch::RED];
-    let n: u8 = if fine { 6 } else { 3 };
-    let mut patches = vec![Patch::new([0.0, 0.0, 1.0, 0.07], swatch::BLACK)];
-    for k in 0..n {
-        let ink = bands
-            .get(usize::from(k % 3))
-            .copied()
-            .unwrap_or(swatch::WHITE);
-        let t0 = 0.07 + 0.86 * f32::from(k) / f32::from(n);
-        let t1 = 0.07 + 0.86 * f32::from(k + 1) / f32::from(n);
-        patches.push(Patch::new([0.0, t0, 1.0, t1], ink));
-    }
-    patches.push(Patch::new([0.0, 0.93, 1.0, 1.0], swatch::BLACK));
-    let face_box = [
-        [pole.0[0], pole.0[1]],
-        [pole.1[0] - 0.004, pole.1[1]],
-        [0.0, top],
-    ];
-    painted(out, p, face_box, Face::Front, swatch::WHITE, &patches);
+    barber_pole(out, p, fine);
 }
