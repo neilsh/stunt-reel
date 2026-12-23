@@ -32,7 +32,7 @@ pub fn fit_window(detail: u8, bytes: usize, max: usize) -> Fit {
         return Fit::Keep;
     }
     if detail >= 32 {
-        // The share of the full-detail bytes that must go picks the step, so that one more
+        // The share of the full-detail bytes that may stay picks the step, so that one more
         // build is usually enough.
         let (bytes, max) = (bytes as u64, max as u64);
         return Fit::Retry(if max * 4 >= bytes * 3 {

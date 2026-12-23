@@ -612,14 +612,32 @@ fn the_features_island_has_no_window_worlds() {
 }
 
 #[test]
-fn a_window_built_at_a_lower_detail_places_no_more_props() {
-    let (scenery, archive) = (scenery(), archive());
-    let inputs = inputs(ShapeSource::Archive(&archive), &scenery, 1);
-    let (scene, _, source) = load(film(), &inputs, 32);
-    for window in &detail_windows(scene.timeline(), 30) {
-        let placed: Vec<_> = [2, 4, 8, 16, 32]
-            .map(|detail| build(&source, &scenery, window, detail).world.props_placed)
-            .to_vec();
-        assert!(placed.is_sorted(), "{placed:?}");
-    }
+fn a_window_built_at_a_lower_detail_places_fewer_props() {
+    let mut words = vec![0, 20, 4 * 2, 0];
+    words.extend(node(4, 0));
+    let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+    let all = archive();
+    // One still camera 3 km out: inside the node's split distance only at 8 times detail or more.
+    let shot = |tick: u32| SliceKeyframe {
+        record: TrajectoryRecord {
+            tick,
+            camera: CameraTransform {
+                eye: [-3000.0, 20.0, 0.0],
+                target: [0.0, 0.0, 0.0],
+                ..CameraTransform::default()
+            },
+            actors: Vec::new(),
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: BankVariables::default(),
+        },
+        tick,
+        tick_duration: 10,
+    };
+    let film = FilmTimeline::new(vec![shot(0), shot(10)], Vec::new());
+    let window = detail_windows(&film, 1).remove(0);
+    let (_, _, source) = load(film, &inputs(ShapeSource::Archive(&all), &scenery, 1), 32);
+    let placed = [2, 4, 8, 16, 32]
+        .map(|detail| build(&source, &scenery, &window, detail).world.props_placed);
+    assert_eq!(placed, [1, 1, 3, 3, 3]);
 }

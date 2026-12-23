@@ -950,7 +950,7 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 
 - **Question**: does capping each window's planned bytes bring the page's wasm heap within twice classic's?
 - **Change**: a window over 125 MiB (`WINDOW_MAX_BYTES`) is built again at scenery detail 16, 8, 4 or 2 (`stunt_player::detail::fit_window`), and the page asks for that detail the next time.
-- **Method**: `browser-bench/detail-stream.cjs seeks`, 20 seeks a film to the heaviest windows, headless Chromium on SwiftShader in one 4-core cloud container, one run a film on the open models, built from the branch of this entry (the raw output names its parent commit).
+- **Method**: `browser-bench/detail-stream.cjs seeks`, 20 seeks a film, twice each of ten large windows the plan chose, seven of them over the cap, headless Chromium on SwiftShader in one 4-core cloud container, one run a film on the open models, built from the branch of this entry (the raw output names its parent commit).
   Raw output: [`ACCIDENT`](images/3192-cap/ACCIDENT-seeks.json), [`BACKSTAB`](images/3192-cap/BACKSTAB-seeks.json).
 - **Result**:
 

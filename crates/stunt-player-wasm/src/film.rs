@@ -373,7 +373,7 @@ impl Kit {
     }
 
     /// [`Self::scene`] by detail windows: the scene's own world is at classic detail, and the
-    /// [`DetailSource`] builds each window's at `look`'s ([`Self::window_world`]). A look with
+    /// [`DetailSource`] builds each window's at a finer one ([`Self::window_world`]). A look with
     /// no finer detail loads as [`Self::scene`] does, with `None`.
     ///
     /// `reuse` is the classic-detail world an earlier call built for the same film, shapes

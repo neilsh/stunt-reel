@@ -13,7 +13,7 @@
 // stream    ?detail=stream (#3158's bars): three fresh contexts, cold then warm, each classic
 //           load, switch to Modern and <arg> s of play (default 60), with each frame that swapped
 //           the world: its JavaScript time and the window it put in (null: the classic world)
-// seeks     ?detail=stream (#3192): 20 seeks, each to 500 ticks before a heavy window's start,
+// seeks     ?detail=stream (#3192): 20 seeks, each to 500 ticks before a large window's start,
 //           playing until that window is in or 25 s; the page's and worker's heaps after each.
 //           <arg> (indices, comma-separated) replaces the film's windows; each is visited twice
 // swaps     ?detail=stream: one such run under a CDP CPU profile; prints where the time of the
@@ -110,6 +110,15 @@ async function rss(browser) {
   const by = {};
   for (const { id, type } of processInfo) {
     let status;
+    // Windows has no /proc: the working set and its peak, in bytes, as PowerShell reads them.
+    if (process.platform === "win32") {
+      const [now, peak] = execSync(`powershell -NoProfile -Command "$p = Get-Process -Id ${id}; $p.WorkingSet64; $p.PeakWorkingSet64"`)
+        .toString().trim().split(/\s+/).map((bytes) => Math.round(Number(bytes) / 2 ** 20));
+      const held = (by[type] ??= { rssMiB: 0, peakMiB: 0 });
+      held.rssMiB += now;
+      held.peakMiB += peak;
+      continue;
+    }
     try {
       status = fs.readFileSync(`/proc/${id}/status`, "utf8");
     } catch {
@@ -459,7 +468,7 @@ async function profile(browser, result) {
   }
 }
 
-/** `ACCIDENT`'s and `BACKSTAB`'s largest windows (#3192). */
+/** Large windows of `ACCIDENT` and `BACKSTAB` to seek to, as the #3159 plan lists them. */
 const HEAVY = { ACCIDENT: [6, 7, 9, 10, 13, 25, 26, 27, 30, 31], BACKSTAB: [1, 2, 4, 5, 8, 9, 63, 64, 71, 72] };
 
 async function seeks(browser, result) {

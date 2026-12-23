@@ -139,7 +139,7 @@ The switch time on a hardware GPU is not measured, and Classic's stutter while c
 _Source: [2026-12-23: Modern's pipelines compiled while Classic plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-moderns-pipelines-compiled-while-classic-plays-3158)._
 
 A streamed window's plan is capped at 125 MiB: a larger one is built again at scenery detail 16, 8, 4 or 2 (#3192).
-Over 20 seeks to the heaviest windows the page's wasm heap reached 1.95 times the classic load's on `ACCIDENT` and 1.69 times on `BACKSTAB`.
+Over 20 seeks (twice each of ten windows a film, seven of them over the cap) the page's wasm heap reached 1.95 times the classic load's on `ACCIDENT` and 1.69 times on `BACKSTAB`.
 The window sought was in within 25 s on only 6 of 20 seeks on `ACCIDENT`, never window 6, and 10 of 20 on `BACKSTAB`, so the figures cover what installed, and `ACCIDENT`'s heap was still growing over its last 10 seeks (801 to 915 MiB).
 `[Bounded Observation]`, one run a film, headless Chromium on SwiftShader; no hardware GPU.
 _Source: [2026-12-23: A detail window capped at 125 MiB (#3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-detail-window-capped-at-125-mib-3192)._
