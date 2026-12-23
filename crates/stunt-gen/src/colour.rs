@@ -140,6 +140,8 @@ pub mod swatch {
 
     /// White paint and trim.
     pub const WHITE: Colour = Colour::rgb(230, 235, 240);
+    /// The centre dashes of a road, softer than its white edge lines.
+    pub const ROAD_DASH: Colour = Colour::rgb(170, 176, 192);
     /// Black.
     pub const BLACK: Colour = Colour::hex(0x22_22_22);
     /// Mid grey.

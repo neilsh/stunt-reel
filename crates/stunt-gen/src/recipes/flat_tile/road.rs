@@ -64,7 +64,7 @@ impl End {
     }
 }
 
-/// The white of the edge lines and centre dashes, as on the ramps the roads join.
+/// The white of the edge lines, as on the ramps the roads join.
 const PAINT: Colour = swatch::WHITE;
 /// A marking's width, metres.
 const LINE_M: f32 = 0.19;
@@ -350,7 +350,7 @@ impl Sides {
                 if s > at {
                     self.lane(c, i, 3, (at, s), swatch::ROAD);
                 }
-                self.lane(c, i, 3, (s, e), PAINT);
+                self.lane(c, i, 3, (s, e), swatch::ROAD_DASH);
                 at = e;
             }
             if at < 1.0 {

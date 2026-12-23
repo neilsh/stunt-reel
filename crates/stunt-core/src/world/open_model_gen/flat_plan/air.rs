@@ -3,8 +3,8 @@
 
 use super::runway_glyphs::GLYPHS;
 use super::{
-    ASPHALT, Canvas, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to, is_convex,
-    offset,
+    ASPHALT, Canvas, DASH, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to,
+    is_convex, offset,
 };
 
 /// A runway edge lamp's palette entry: the warm white of the always-lit lamps (`LAMP_ENTRIES`).
@@ -55,7 +55,11 @@ pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
             "mark" | "dash" | "edge" => {
                 let line = points(shape, '-')?;
                 let length = arc_length(&line);
-                let paint = if name == "edge" { YELLOW } else { MARKING };
+                let paint = match name {
+                    "edge" => YELLOW,
+                    "dash" => DASH,
+                    _ => MARKING,
+                };
                 if name == "dash" {
                     let period = 0.12;
                     for k in 0..64u8 {

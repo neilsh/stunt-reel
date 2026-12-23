@@ -331,7 +331,7 @@ const KERB: Colour = swatch::CONCRETE;
 /// The edge lines' colour.
 const EDGE: Colour = swatch::WHITE;
 /// The centre dashes' colour.
-const DASH: Colour = swatch::WHITE;
+const DASH: Colour = swatch::ROAD_DASH;
 /// The guard rails' colour.
 const RAIL: Colour = swatch::CHROME;
 

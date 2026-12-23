@@ -209,6 +209,8 @@ const fn flat_paint(index: u8) -> Paint {
 
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
+/// A road's centre dashes, softer than its solid lines.
+const DASH: Paint = flat_paint(47);
 const LAWN: Paint = flat_paint(196);
 const APRON: Paint = flat_paint(39);
 const CONCRETE: Paint = flat_paint(43);
@@ -919,7 +921,7 @@ impl Canvas {
                 if s >= length {
                     break;
                 }
-                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), MARKING);
+                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), DASH);
             }
         };
         match style {
@@ -1232,9 +1234,9 @@ mod tests {
         }
     }
 
-    const PINNED_ROAD: (usize, f64) = (36, 44_353.619_797);
+    const PINNED_ROAD: (usize, f64) = (36, 39_361.619_797);
     const PINNED_RUNWAYS: (usize, f64) = (90, 273_475.393_191);
-    const PINNED_HIGHWAY: (usize, f64) = (58, 133_071.639_236);
+    const PINNED_HIGHWAY: (usize, f64) = (58, 121_743.639_236);
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]
