@@ -193,24 +193,28 @@ async function switchModern(page, playMs = PLAY_MS) {
   };
 }
 
-async function run(browser, page, label, dev, playMs) {
-  const classic = await loadFilm(page);
-  // Classic's play while the player compiles Modern's pipelines in the background.
-  await page.evaluate(() => {
-    window.__long.length = 0;
-    window.__frames.length = 0;
-  });
-  await sleep(8000);
-  classic.warm = await page.evaluate(() => {
-    const gaps = window.__frames.slice(1).map((f, i) => f[0] - window.__frames[i][0]);
+/** Classic's frames over the 8 s from the kit film's load, in which the player compiles Modern's
+ * pipelines: they are the player's, made once a page, so a later film shows none of it. */
+async function classicWarm(page) {
+  const from = await page.evaluate(() => window.playerStats.filmLoadedAt);
+  await sleep(Math.max(0, from + 8000 - (await page.evaluate(() => performance.now()))));
+  return page.evaluate((from) => {
+    const frames = window.__frames.filter((f) => f[0] >= from);
+    const gaps = frames.slice(1).map((f, i) => f[0] - frames[i][0]);
     return {
-      frames: gaps.length + 1,
+      frames: frames.length,
       frameMaxMs: Math.round(Math.max(0, ...gaps)),
       framesOver50: gaps.filter((g) => g > 50).length,
       stalledMs: Math.round(gaps.filter((g) => g > 50).reduce((a, b) => a + b, 0)),
-      longTasks: [...window.__long],
+      longTasks: window.__long.filter((t) => t[0] >= from),
     };
-  });
+  }, from);
+}
+
+async function run(browser, page, label, dev, playMs) {
+  const warm = await classicWarm(page);
+  const classic = await loadFilm(page);
+  classic.warm = warm;
   classic.pageHeapBytes = await heap(page);
   const modern = await switchModern(page, playMs);
   modern.pageHeapBytes = await heap(page);
