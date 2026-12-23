@@ -405,7 +405,6 @@ pub const GENERATORS: &[&str] = &[
     "bridge:truss",
     "bridge:overpass",
     "ramp",
-    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
