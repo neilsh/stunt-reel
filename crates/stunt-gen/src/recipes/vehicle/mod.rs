@@ -85,8 +85,8 @@ pub enum Kind {
     CageWagon,
     /// A flying saucer standing on its lower disc.
     Saucer,
-    /// A long-bonnet truck whose faceted cargo body peaks over its cab.
-    UtilityTruck,
+    /// A rear-loading garbage truck with a hooped compactor body and an open hopper.
+    GarbageTruck,
 }
 
 #[cfg(test)]
@@ -123,7 +123,7 @@ impl Kind {
         Self::Cart,
         Self::CageWagon,
         Self::Saucer,
-        Self::UtilityTruck,
+        Self::GarbageTruck,
     ];
 }
 
@@ -439,7 +439,7 @@ impl Recipe for Vehicle {
             | Kind::Combine
             | Kind::Backhoe => road::build(p.kind, &cx),
             Kind::Truck => truck::truck(&cx),
-            Kind::UtilityTruck => truck::utility_truck(&cx),
+            Kind::GarbageTruck => truck::garbage_truck(&cx),
             Kind::Semi => truck::semi(&cx),
             Kind::Tractor => road::tractor(&cx),
             Kind::Dozer => road::dozer(&cx),
@@ -524,7 +524,7 @@ impl Recipe for Vehicle {
             | Kind::Coach
             | Kind::Cart
             | Kind::CageWagon
-            | Kind::UtilityTruck => &[],
+            | Kind::GarbageTruck => &[],
             Kind::Locomotive => &[Feature::WedgeCab],
             Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Missile],
             Kind::Caboose => &[Feature::Stack],
@@ -861,8 +861,8 @@ mod tests {
                 r#"{ kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }"#,
             ),
             recipe_case(
-                "utility-truck",
-                r#"{ kind = "utility_truck", paint = "tan", trim = "olive" }"#,
+                "garbage-truck",
+                r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
             ),
         ];
         check_recipe::<Vehicle>(
@@ -881,6 +881,30 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn a_garbage_truck_has_white_head_lamps_and_red_tail_lamps() {
+        let params = row_params(
+            Kind::GarbageTruck,
+            Paint::Green,
+            Some(Paint::Grey),
+            Vec::new(),
+        );
+        let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
+        let z_of = |colour: [u8; 3]| -> Vec<f32> {
+            mesh.corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
+                .filter(|(c, _)| **c == colour)
+                .map(|(_, p)| p[2])
+                .collect()
+        };
+        // Mesh z is centred on the 2.6 long box.
+        assert!(z_of(swatch::WHITE.0).iter().any(|z| *z > 1.1));
+        assert!(z_of(swatch::RED.0).iter().all(|z| *z < -1.0));
+        assert!(!z_of(swatch::RED.0).is_empty());
     }
 
     /// The lamps locate the nose.
@@ -1019,7 +1043,7 @@ mod tests {
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Flatbed]),
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Lowboy]),
             row_params(
-                Kind::UtilityTruck,
+                Kind::GarbageTruck,
                 Paint::Tan,
                 Some(Paint::Olive),
                 Vec::new(),

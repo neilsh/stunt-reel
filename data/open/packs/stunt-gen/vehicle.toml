@@ -155,9 +155,9 @@ recipe = "vehicle"
 params = { kind = "formula", paint = "green" }
 
 [[recipe]]
-id = 0x4128                    # long-bonnet utility truck, its body peaked over the cab
+id = 0x4128                    # rear-loading garbage truck, ribbed body, open hopper
 recipe = "vehicle"
-params = { kind = "utility_truck", paint = "tan", trim = "olive" }
+params = { kind = "garbage_truck", paint = "green", trim = "white" }
 
 [[recipe]]
 id = 0x412B                    # blue-cab flatbed with wooden crates

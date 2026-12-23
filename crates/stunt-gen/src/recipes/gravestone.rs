@@ -1,5 +1,5 @@
-//! Gravestones (#2870): a flared-arm cross on a tapered pillar, a shield-shaped slab and a pair of
-//! leaning tablets, all of our own design.
+//! Gravestones (#2870): a flared-arm cross on a tapered pillar, a shield-shaped slab and a slant
+//! marker with a plaque, all of our own design.
 
 use serde::Deserialize;
 
@@ -18,8 +18,8 @@ pub enum Kind {
     Cross,
     /// A dark slab widening to a point, with a pale diamond inlay.
     Shield,
-    /// Two pointed tablets leaning back, with a spine between them.
-    Double,
+    /// A low wedge whose face leans back, with a plaque on it.
+    Slant,
 }
 
 /// An extra a gravestone row may add.
@@ -205,65 +205,76 @@ fn shield(cx: Cx, budget: &mut Budget, m: &mut Model) {
     add(m, budget, Some(diamond), swatch::GREY.darker(0.15));
 }
 
-/// The `-x` tablet's outline, as `(x, y)` shares; the other is its mirror.
-const TABLET: [[f32; 2]; 7] = [
-    [0.05, 0.22],
-    [0.05, 0.70],
-    [0.13, 0.90],
-    [0.27, 1.0],
-    [0.41, 0.90],
-    [0.485, 0.70],
-    [0.485, 0.22],
+/// The slant stone's outline, as `(x, y)` shares.
+const WEDGE: [[f32; 2]; 6] = [
+    [0.06, 0.32],
+    [0.94, 0.32],
+    [0.94, 0.84],
+    [0.80, 1.0],
+    [0.20, 1.0],
+    [0.06, 0.84],
 ];
 
-/// The `z` share of a tablet's leaning front at height share `y`.
-fn lean(y: f32) -> f32 {
-    0.78 - 0.28 * (y - 0.22)
+/// The plaque's outline, as `(x, y)` shares.
+const PLAQUE: [[f32; 2]; 8] = [
+    [0.18, 0.47],
+    [0.23, 0.43],
+    [0.77, 0.43],
+    [0.82, 0.47],
+    [0.82, 0.77],
+    [0.77, 0.81],
+    [0.23, 0.81],
+    [0.18, 0.77],
+];
+
+/// The `z` share of the slant stone's leaning face at height share `y`.
+fn slope(y: f32) -> f32 {
+    0.94 - 0.70 * (y - 0.32) / 0.68
 }
 
-/// Two pointed tablets leaning back over a base, a spine between them and a plaque on each.
-fn double(cx: Cx, budget: &mut Budget, m: &mut Model) {
-    for mirrored in [false, true] {
-        let x = |x: f32| if mirrored { 1.0 - x } else { x };
-        let back: Vec<[f32; 3]> = TABLET.iter().map(|&[u, v]| cx.p(x(u), v, 0.30)).collect();
-        let front: Vec<[f32; 3]> = TABLET
-            .iter()
-            .map(|&[u, v]| cx.p(x(u), v, lean(v)))
-            .collect();
-        let tablet = Solid::loft(&[back, front], Caps::Both, SideShading::Faceted).ok();
-        add(m, budget, tablet, swatch::WALL);
-    }
-    let base = cx.taper(
-        [0.0, 1.0],
-        [0.0, 0.24],
-        [0.0, 1.0],
-        [0.06, 0.06, 0.18, 0.10],
-    );
-    add(m, budget, base, swatch::GREY.darker(0.30));
-    let spine = cx.taper(
-        [0.45, 0.55],
-        [0.22, 0.82],
-        [0.36, 0.84],
-        [0.3, 0.3, 0.0, 0.45],
-    );
-    add(m, budget, spine, swatch::GREY.darker(0.30));
-    for mirrored in [false, true] {
-        let x = |x: f32| if mirrored { 1.0 - x } else { x };
-        let plaque = [
-            [0.13, 0.42],
-            [0.40, 0.42],
-            [0.40, 0.66],
-            [0.27, 0.76],
-            [0.13, 0.66],
+/// A dark wedge leaning back over a chamfered base, a brass plaque raised on its face.
+fn slant(cx: Cx, budget: &mut Budget, m: &mut Model) {
+    let stone = swatch::GREY.darker(0.50);
+    let back: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, 0.06)).collect();
+    let face: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, slope(y))).collect();
+    let wedge = Solid::loft(&[back, face], Caps::Both, SideShading::Faceted).ok();
+    add(m, budget, wedge, stone);
+    let nosing = cx.taper([0.06, 0.94], [0.13, 0.32], [0.06, 0.94], [0.0; 4]);
+    add(m, budget, nosing, stone);
+    let step = |inset: f32, y: f32| {
+        vec![
+            cx.p(inset, y, inset),
+            cx.p(1.0 - inset, y, inset),
+            cx.p(1.0 - inset, y, 1.0 - inset),
+            cx.p(inset, y, 1.0 - inset),
         ]
-        .map(|[u, v]| [x(u), v, lean(v) + 0.012]);
-        add(
-            m,
-            budget,
-            Some(cx.front_decal(&plaque)),
-            swatch::GREY.darker(0.15),
-        );
-    }
+    };
+    let base = Solid::loft(
+        &[step(0.0, 0.0), step(0.0, 0.09), step(0.05, 0.15)],
+        Caps::Both,
+        SideShading::Faceted,
+    )
+    .ok();
+    add(m, budget, base, swatch::GREY.darker(0.40));
+    // The plaque's outline shrunk about its middle, `proud` of the leaning face.
+    let on_face = |scale: f32, proud: f32| -> Vec<[f32; 3]> {
+        PLAQUE
+            .iter()
+            .map(|&[x, y]| {
+                let (x, y) = (0.5 + (x - 0.5) * scale, 0.62 + (y - 0.62) * scale);
+                cx.p(x, y, slope(y) + proud)
+            })
+            .collect()
+    };
+    let rim = Solid::loft(
+        &[on_face(1.0, -0.02), on_face(0.95, 0.05)],
+        Caps::Both,
+        SideShading::Faceted,
+    )
+    .ok();
+    add(m, budget, rim, swatch::WOOD.darker(0.20));
+    let field = facing(&on_face(0.82, 0.06), [0.0, 0.0, 1.0]);
+    add(m, budget, Some(field), swatch::GOLD.darker(0.15));
 }
 
 impl Recipe for Gravestone {
@@ -280,7 +291,7 @@ impl Recipe for Gravestone {
         match p.kind {
             Kind::Cross => cross(cx, p.features.contains(&Feature::Ring), &mut budget, m),
             Kind::Shield => shield(cx, &mut budget, m),
-            Kind::Double => double(cx, &mut budget, m),
+            Kind::Slant => slant(cx, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
     }
@@ -304,7 +315,7 @@ mod tests {
             recipe_case("ring-cross", r#"{ kind = "cross", features = ["ring"] }"#),
             recipe_case("plain-cross", r#"{ kind = "cross" }"#),
             recipe_case("shield", r#"{ kind = "shield" }"#),
-            recipe_case("double", r#"{ kind = "double" }"#),
+            recipe_case("slant", r#"{ kind = "slant" }"#),
         ];
         check_recipe::<Gravestone>(
             &cases,

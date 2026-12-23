@@ -11,6 +11,6 @@ recipe = "gravestone"
 params = { kind = "shield" }
 
 [[recipe]]
-id = 0x3F48                    # pair of pointed tablets
+id = 0x3F48                    # dark grey slant marker with a brass plaque
 recipe = "gravestone"
-params = { kind = "double" }
+params = { kind = "slant" }
