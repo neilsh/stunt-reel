@@ -2966,7 +2966,7 @@ mod tests {
     }
 
     /// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
-    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 217
+    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2976,7 +2976,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {

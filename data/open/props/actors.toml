@@ -478,6 +478,11 @@ solid = true
 generator = "lot:church"
 
 [[prop]]
+id = 0x0673
+solid = true
+generator = "lot:fire_hall"
+
+[[prop]]
 id = 0x0677
 solid = true
 generator = "lot:house:2"
