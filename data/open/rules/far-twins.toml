@@ -21,13 +21,8 @@
 0x048B = 2332
 0x048E = 2332
 0x04A7 = 2333
-0x0579 = 2338
 0x05A5 = 2949
 0x05F4 = 2949
-0x06C2 = 2970
-0x06CB = 3060
-0x06CC = 3060
-0x06F9 = 3060
 
 # Looked at and kept, with the reason.
 [waived]

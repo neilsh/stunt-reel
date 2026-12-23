@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod civic_works;
 mod facade;
 mod gabled;
 mod ground;
@@ -17,12 +18,14 @@ mod lots;
 mod masses;
 mod trim;
 mod variants;
+mod works;
 
 pub use crate::space::Axis;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 pub use trim::Trim;
+pub use works::Piece as WorksPiece;
 
 use crate::colour::Colour;
 use crate::model::Model;
@@ -146,8 +149,16 @@ pub enum Kind {
     LeanTo,
     /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
     Turret,
-    /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
+    /// An industrial plant: silos, a boiler house and steel tower, a pipe bridge and an arched hall (#3060).
     Plant,
+    /// A pale stone tower narrowing in three setbacks over a full-width base (#3060).
+    SetbackTower,
+    /// A dark-red lodge under green gables, on its own lawn (#3060).
+    Lodge,
+    /// Twin ochre pavilions round a gabled middle, a front wall strip and a paved court (#3060).
+    TwinPavilion,
+    /// Twin barrel-roofed sound stages, a flat office and a billboard on one end (#3060).
+    Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
     /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
@@ -224,6 +235,8 @@ pub enum Feature {
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
     NarrowTop,
+    /// The tallest body's top sixth is one slope, falling to its `+x` side (#3060).
+    WedgeTop,
     /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front; a
     /// shopfront is an open news-stand; other kinds draw it as before.
     OpenFront,
@@ -449,7 +462,11 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
-        Kind::Plant => block::plant(f, site, &mut r),
+        Kind::Plant => works::plant(f),
+        Kind::SetbackTower => civic_works::setback_tower(f),
+        Kind::Lodge => civic_works::lodge(f),
+        Kind::TwinPavilion => civic_works::twin_pavilion(f),
+        Kind::Studio => civic_works::studio(f),
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
@@ -707,6 +724,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::ChequerRoof
         | Feature::PyramidTop
         | Feature::NarrowTop
+        | Feature::WedgeTop
         | Feature::Lawn
         | Feature::Plaza
         | Feature::OpenFront
@@ -751,6 +769,15 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
     {
         m.roof = Roof::Cone;
         m.pitch = Some(0.14);
+    }
+    if has(Feature::WedgeTop)
+        && let Some(m) = b.masses.get_mut(main)
+        && Roof::Shed.fits(m.plan)
+    {
+        m.roof = Roof::Shed;
+        m.low = Some(Side::E);
+        // A sixth of the box, whatever the body's own height.
+        m.pitch = Some((1.0 / 6.0 / m.h).min(0.95));
     }
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
@@ -1634,7 +1661,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 50] = [
+    const KINDS: &[Kind] = &[
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1677,6 +1704,10 @@ mod tests {
         Kind::CourtOffice,
         Kind::Turret,
         Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1688,7 +1719,12 @@ mod tests {
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 8] = [
+    const FIXED_KINDS: &[Kind] = &[
+        Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1698,6 +1734,29 @@ mod tests {
         Kind::RampHall,
         Kind::TowerYard,
     ];
+
+    #[test]
+    fn the_wedge_top_falls_to_one_side() {
+        let site = Site {
+            size: [13.5, 30.0, 9.0],
+            seed: 9,
+            budget: 2000,
+        };
+        let p: KindParams =
+            row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
+                .try_into()
+                .unwrap();
+        let d = design(&p, &site);
+        let top = d
+            .masses
+            .iter()
+            .find(|m| m.roof == Roof::Shed)
+            .expect("a sloped top");
+        assert_eq!(top.low, Some(Side::E));
+        let share = top.pitch.unwrap() * top.h;
+        assert!((share - 1.0 / 6.0).abs() < 1e-3, "{share}");
+        assert!((top.y0 + top.h - 1.0).abs() < 1e-4);
+    }
 
     const STYLES: [Option<Style>; 8] = [
         None,
@@ -1710,7 +1769,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 18] = [
+    const FEATURES: [Feature; 19] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1727,6 +1786,7 @@ mod tests {
         Feature::ChequerRoof,
         Feature::PyramidTop,
         Feature::NarrowTop,
+        Feature::WedgeTop,
         Feature::OpenFront,
         Feature::Street,
     ];
@@ -2278,6 +2338,31 @@ mod tests {
         r#"{ kind = "town_hall", style = "classical" }"#,
     ];
 
+    /// PR C's row `params` (#3060) that no list above holds.
+    const WORKS_ROWS: [&str; 7] = [
+        r#"{ kind = "factory", style = "industrial" }"#,
+        r#"{ kind = "lodge" }"#,
+        r#"{ kind = "plant", front = "n" }"#,
+        r#"{ kind = "setback_tower" }"#,
+        r#"{ kind = "studio" }"#,
+        r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#,
+        r#"{ kind = "twin_pavilion", front = "e" }"#,
+    ];
+
+    #[test]
+    fn works_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
     #[test]
     fn far_rows_fill_their_box_within_budget_and_repeat() {
         let cases: Vec<_> = FAR_ROWS.iter().map(|t| case(t, t)).collect();
@@ -2294,7 +2379,7 @@ mod tests {
 
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
                 for (k, features) in feature_sets().into_iter().enumerate() {
                     for seed in 0..4 {
@@ -2330,7 +2415,7 @@ mod tests {
 
     #[test]
     fn every_style_and_feature_set_designs_within_the_mass_cap() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for style in STYLES {
                 for features in feature_sets() {
                     for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
@@ -2360,7 +2445,7 @@ mod tests {
 
     #[test]
     fn fixed_variants_keep_their_authored_layout_for_every_seed() {
-        for kind in FIXED_KINDS {
+        for &kind in FIXED_KINDS {
             let site = |seed| Site {
                 size: [16.0, 9.0, 12.0],
                 seed,
