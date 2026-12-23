@@ -1227,7 +1227,7 @@ seed = 1769
 params = { kind = "city_block", front = "s" }
 
 [[recipe]]
-id = 0x06EB                    # pale two-level block, corner tower and gabled bays (#2941)
+id = 0x06EB                    # stepped pale-green block with an L-shaped mauve-roofed wing (#2941)
 recipe = "building"
 seed = 1771
 params = { kind = "twin_block", front = "s" }
