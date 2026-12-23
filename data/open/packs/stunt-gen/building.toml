@@ -1436,7 +1436,7 @@ params = { kind = "church", front = "s", features = ["twin_spires"] }
 [[recipe]]
 id = 0x4018                    # house
 recipe = "building"
-params = { kind = "house" }
+params = { kind = "house", features = ["deep_eaves"] }
 
 [[recipe]]
 id = 0x401A                    # stone church (#2522)
