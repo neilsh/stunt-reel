@@ -1,13 +1,15 @@
-//! Playground structures (#2359): a slide with a ladder, a railed platform and a red chute.
+//! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), and
+//! a sandbox with a bucket and a shovel (#2362).
 //!
-//! The slide builds from the box's fractions in the final box orientation: `z` is the long axis
-//! from the ladder at fraction 0 to the run-out at fraction 1, `x` across and `y` up. Kind is the
-//! only row parameter.
+//! Both build from the box's fractions in the final box orientation, `x` across and `y` up. The
+//! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1. Kind is
+//! the only row parameter.
 
 use serde::Deserialize;
 
 use crate::parts::post::post;
 use crate::prelude::*;
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
 
 /// The playground recipe.
 #[derive(Clone, Copy, Debug)]
@@ -19,6 +21,8 @@ pub struct Playground;
 pub enum Kind {
     /// A slide with a ladder, a railed platform and a red chute.
     Slide,
+    /// A green-framed sandbox holding sand, a blue bucket full of it and a red shovel.
+    Sandbox,
 }
 
 /// What a playground row says.
@@ -35,6 +39,8 @@ const FRAME: Colour = Colour::rgb(52, 128, 84);
 const WOOD: Colour = Colour::rgb(160, 112, 72);
 /// The red chute, lips and run-out.
 const RED: Colour = Colour::rgb(192, 48, 48);
+/// How far the sandbox bucket's handle is lightened from the bucket's blue.
+const HANDLE_TINT: f32 = 0.45;
 
 impl Recipe for Playground {
     const NAME: &'static str = "playground";
@@ -50,6 +56,7 @@ impl Recipe for Playground {
         let mut budget = site.budget();
         match p.kind {
             Kind::Slide => slide(bounds, &mut budget, m),
+            Kind::Sandbox => sandbox(bounds, &mut budget, m),
         }
     }
 }
@@ -166,6 +173,157 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add(m, budget, run_out);
 }
 
+/// Builds the sandbox into `m`, spending from `budget` in piece order.
+///
+/// Every size and place is a share of the box chosen by eye.
+fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, length] = bounds.size();
+    let at = |fx: f32, fy: f32, fz: f32| {
+        [
+            fx.mul_add(width, bounds.min()[0]),
+            fy.mul_add(height, bounds.min()[1]),
+            fz.mul_add(length, bounds.min()[2]),
+        ]
+    };
+    // A round piece of `sides` about `(fx, fz)`, `radius` a share of the width at its wider
+    // end, from `y[0]` to `y[1]`; its top is `top` times its foot, and an apex at 0.
+    let round = |[fx, fz]: [f32; 2], radius: f32, y: [f32; 2], sides: usize, top: f32| {
+        let wide = radius * top.max(1.0);
+        let spec = PrismSpec {
+            sides,
+            top_radius: top,
+            phase_radians: 0.0,
+            side_shading: SideShading::Faceted,
+            bottom_cap: BottomCap::Open,
+        };
+        Box3::try_new(
+            at(fx - wide, y[0], fz - wide),
+            at(fx + wide, y[1], fz + wide),
+        )
+        .map(|b| prism(spec).fit_box(b))
+    };
+
+    let mut frame = Model::new();
+    for [lo, hi] in [
+        [[0.0, 0.0], [1.0, 0.08]],
+        [[0.0, 0.92], [1.0, 1.0]],
+        [[0.0, 0.08], [0.08, 0.92]],
+        [[0.92, 0.08], [1.0, 0.92]],
+    ] {
+        push_box(
+            &mut frame,
+            at(lo[0], 0.0, lo[1]),
+            at(hi[0], 0.5, hi[1]),
+            swatch::GREEN,
+        );
+    }
+    add(m, budget, frame);
+    add_box(
+        m,
+        budget,
+        at(0.08, 0.0, 0.08),
+        at(0.92, 0.34, 0.92),
+        swatch::SAND,
+    );
+
+    let bucket = [0.30, 0.66];
+    let mut pail = Model::new();
+    if let Ok(solid) = round(bucket, 0.09, [0.34, 0.78], 10, 1.35) {
+        pail.add(solid, swatch::BLUE, Look::Flat);
+    }
+    add(m, budget, pail);
+    let mut filling = Model::new();
+    if let Ok(solid) = round(bucket, 0.10, [0.79, 0.90], 10, 0.0) {
+        filling.add(solid, swatch::SAND.darker(0.08), Look::Flat);
+    }
+    add(m, budget, filling);
+
+    // The shovel stands in the sand, leaning back, under a crossbar grip.
+    let ring = |y: f32, fx: f32, fz: f32, half: [f32; 2]| {
+        vec![
+            at(fx - half[0], y, fz - half[1]),
+            at(fx + half[0], y, fz - half[1]),
+            at(fx + half[0], y, fz + half[1]),
+            at(fx - half[0], y, fz + half[1]),
+        ]
+    };
+    let mut shovel = Model::new();
+    if let Ok(blade) = Solid::loft(
+        &[
+            ring(0.30, 0.66, 0.34, [0.045, 0.012]),
+            ring(0.54, 0.70, 0.32, [0.07, 0.015]),
+        ],
+        Caps::Both,
+        SideShading::Faceted,
+    ) {
+        shovel.add(blade, swatch::RED, Look::Flat);
+    }
+    let across = [0.0, 0.0, 1.0];
+    for (from, to) in [
+        (at(0.70, 0.52, 0.32), at(0.79, 0.92, 0.28)),
+        (at(0.74, 0.92, 0.28), at(0.84, 0.92, 0.28)),
+    ] {
+        shovel.add(
+            Solid::beam(from, to, across, 0.014 * width),
+            swatch::RED,
+            Look::Flat,
+        );
+    }
+    add(m, budget, shovel);
+
+    let mut handle = Model::new();
+    let [fx, fz] = bucket;
+    let bail = [
+        at(fx - 0.12, 0.76, fz),
+        at(fx - 0.07, 0.99, fz),
+        at(fx + 0.07, 0.99, fz),
+        at(fx + 0.12, 0.76, fz),
+    ];
+    for (from, to) in bail.iter().zip(bail.iter().skip(1)) {
+        handle.add(
+            Solid::beam(*from, *to, across, 0.010 * width),
+            swatch::BLUE.lighter(HANDLE_TINT),
+            Look::Flat,
+        );
+    }
+    add(m, budget, handle);
+
+    // Corner seats on two opposite corners, and two low heaps of sand.
+    let mut seats = Model::new();
+    for [corner, along_x, along_z] in [
+        [[0.0, 0.0], [0.24, 0.0], [0.0, 0.24]],
+        [[1.0, 1.0], [0.76, 1.0], [1.0, 0.76]],
+    ] {
+        let points = [corner, along_x, along_z].map(|[fx, fz]| at(fx, 0.5, fz));
+        let lifted = points.map(|[px, _, pz]| [px, at(0.0, 0.58, 0.0)[1], pz]);
+        if let Ok(seat) = Solid::loft(
+            &[points.to_vec(), lifted.to_vec()],
+            Caps::Both,
+            SideShading::Faceted,
+        ) {
+            seats.add(seat, swatch::GREEN.lighter(0.2), Look::Flat);
+        }
+    }
+    add(m, budget, seats);
+    let mut heaps = Model::new();
+    for (centre, radius, high) in [([0.62, 0.68], 0.17, 0.47), ([0.32, 0.30], 0.14, 0.43)] {
+        if let Ok(solid) = round(centre, radius, [0.34, high], 7, 0.0) {
+            heaps.add(solid, swatch::SAND.darker(0.08), Look::Flat);
+        }
+    }
+    add(m, budget, heaps);
+
+    // Paint, so its level faces are neither lawn nor water in the modern look.
+    let paint = [
+        swatch::GREEN,
+        swatch::GREEN.lighter(0.2),
+        swatch::BLUE,
+        swatch::BLUE.lighter(HANDLE_TINT),
+        swatch::RED,
+    ];
+    m.ground(GroundKind::Plain, |rgb| paint.iter().any(|c| c.0 == rgb));
+}
+
 /// Adds `child` to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, child: Model) {
     m.try_add(budget, child);
@@ -193,6 +351,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
+    const SANDBOX_ROW: &str = r#"{ kind = "sandbox" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -233,10 +392,10 @@ mod tests {
 
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
-        let cases = [case("slide", SLIDE_ROW)];
+        let cases = [case("slide", SLIDE_ROW), case("sandbox", SANDBOX_ROW)];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0)],
+            &[(36, 0), (85, 0)],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,
@@ -284,5 +443,43 @@ mod tests {
             z_span > 3.0 * x_span,
             "z span {z_span} should be more than three times x span {x_span}"
         );
+    }
+
+    #[test]
+    fn sandbox_holds_its_sand_inside_a_green_frame_with_a_bucket_and_shovel() {
+        let size = [0.66, 0.20, 0.66];
+        let mesh = build_row(
+            Playground::NAME,
+            row(SANDBOX_ROW),
+            &site(size, budget(85, 0)),
+        )
+        .expect("sandbox builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        let corners = |colour: Colour| -> Vec<[f32; 3]> {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+                .filter(|(_, c)| **c == colour.0)
+                .map(|(p, _)| *p)
+                .collect()
+        };
+        let top = |points: &[[f32; 3]]| points.iter().fold(0.0f32, |high, p| high.max(p[1]));
+        let frame = corners(swatch::GREEN);
+        for axis in [0, 2] {
+            assert!(frame.iter().any(|p| (p[axis] - lo[axis]).abs() < 1e-4));
+            assert!(frame.iter().any(|p| (p[axis] - hi[axis]).abs() < 1e-4));
+        }
+        let sand = corners(swatch::SAND);
+        assert!(sand.iter().any(|p| p[1] < top(&frame)), "the sand bed");
+        for (name, colour) in [("bucket", swatch::BLUE), ("shovel", swatch::RED)] {
+            let points = corners(colour);
+            assert!(
+                top(&points) > top(&frame),
+                "the {name} stands over the frame"
+            );
+        }
+        let handle = corners(swatch::BLUE.lighter(HANDLE_TINT));
+        assert!((top(&handle) - hi[1]).abs() < 1e-4, "the handle is on top");
     }
 }

@@ -46,8 +46,8 @@ if TYPE_CHECKING:
 RENDER_INDEX_FILE = "frames.zst"
 #: A render's layer planes, one little-endian u16 per pixel, chunked like the index planes.
 RENDER_LAYER_FILE = "layers.zst"
-#: The shape plane, an optional plane only the Rust store writes and decodes; this store
-#: checks it when ``render.json`` lists it, never writes it, and removes a stale one from a
+#: The shape plane, an optional plane only the Rust store writes (:meth:`RenderStore.shapes`
+#: reads it); this store checks it when ``render.json`` lists it, never writes it, and removes a stale one from a
 #: directory it rewrites.
 RENDER_SHAPE_FILE = "shapes.zst"
 #: A render's distinct palettes, :data:`PALETTE_BYTES` each, as one zstd frame.
@@ -159,6 +159,21 @@ class RenderStore:
             layers=layers[position * pixels * 2 : (position + 1) * pixels * 2],
             palette=self._palettes[entry.palette_index],
         )
+
+    def shapes(self, tick: int) -> bytes:
+        """The shape plane of film tick *tick*, one little-endian u16 per pixel: ``shape id + 1``
+        where a prop drew the pixel, else 0. Raises when the render has no shape plane."""
+        slot = self.record.locate(tick)
+        listing = self.record.planes.get(RENDER_SHAPE_FILE)
+        if slot is None or listing is None:
+            raise _error("missing", f"holds no shape plane of tick {tick}", self.directory)
+        chunk, position = slot
+        size = self.record.geometry.width * self.record.geometry.height * 2
+        entry = self.record.chunks[chunk]
+        raw = self._read_chunk(
+            RENDER_SHAPE_FILE, listing.chunks[chunk], entry.second, size * entry.ticks
+        )
+        return raw[position * size : (position + 1) * size]
 
     def _decoded(self, chunk: int) -> tuple[bytes, bytes]:
         cached = self._cache.get(chunk)

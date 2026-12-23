@@ -54,7 +54,8 @@ tags = ["parity"]
 extends = "rust-build"
 run = "uv run python python/scripts/parity_frame.py"
 
-[scene-compare]
+["render:variants"]
+alias = "scene-compare"
 description = "Render one film tick in several variants and draw them side by side"
 tags = ["parity"]
 extends = "rust-build"

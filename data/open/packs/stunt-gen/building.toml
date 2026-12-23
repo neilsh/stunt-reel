@@ -41,16 +41,16 @@ seed = 726
 params = { kind = "industrial_block", front = "s" }
 
 [[recipe]]
-id = 0x02CE                    # far twin of 0x02CF with a dark tower (#2522)
+id = 0x02CE                    # far twin of 0x02CF, the same open-street plan (#3052)
 recipe = "building"
 seed = 35
-params = { kind = "city_block", front = "s", features = ["tower"] }
+params = { kind = "city_block", front = "s", features = ["street"] }
 
 [[recipe]]
-id = 0x02CF                    # city block sample (#2522)
+id = 0x02CF                    # city block with a tower, an open lot and a street (#3052)
 recipe = "building"
 seed = 35
-params = { kind = "city_block", front = "s" }
+params = { kind = "city_block", front = "s", features = ["street"] }
 
 [[recipe]]
 id = 0x02D4                    # tower (kind-based, #2565)
@@ -205,6 +205,12 @@ id = 0x0515                    # chapel with a belfry (#2522)
 recipe = "building"
 seed = 9
 params = { kind = "church", front = "s", features = ["tower"] }
+
+[[recipe]]
+id = 0x0533                    # far twin of 0x050A (#2933)
+recipe = "building"
+seed = 1290
+params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
 id = 0x057A                    # cafe (kind-based, #2565)
