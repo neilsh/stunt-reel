@@ -77,10 +77,10 @@ pub fn footprint(plan: Plan, [x0, z0, x1, z1]: [f32; 4]) -> Vec<[f32; 2]> {
         }
         Plan::Half => {
             let (w, d, zc) = (x1 - x0, (z1 - z0) / 2.0, f32::midpoint(z0, z1));
-            let arc = f32::from(u16::try_from(HALF_ARC).unwrap_or(0));
+            let arc = HALF_ARC as f32;
             let mut ring = Vec::new();
             for k in 0..=HALF_ARC {
-                let step = f32::from(u16::try_from(k).unwrap_or(0));
+                let step = k as f32;
                 let phi = -PI / 2.0 + step * PI / arc;
                 let x = if k == 0 || k == HALF_ARC {
                     x0
