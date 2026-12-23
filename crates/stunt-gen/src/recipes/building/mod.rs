@@ -461,8 +461,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
-        Kind::Garage => variants::garage(f, site, &mut r),
-        Kind::LeanTo => variants::lean_to(f, site, &mut r),
+        Kind::Garage => variants::garage(f),
+        Kind::LeanTo => variants::lean_to(f),
         Kind::Pharmacy => lots::pharmacy(f),
         Kind::GasStation => lots::gas_station(f),
         Kind::WorksYard => lots::works_yard(f),
@@ -1944,8 +1944,8 @@ mod tests {
         }
     }
 
-    /// The house and lot rows' `params` as #2520 added them.
-    const HOUSE_LOT_ROWS: [&str; 24] = [
+    /// The house and lot rows' `params` (#2520, #3083).
+    const HOUSE_LOT_ROWS: [&str; 25] = [
         r#"{ kind = "barn" }"#,
         r#"{ kind = "barn", features = ["lawn"] }"#,
         r#"{ kind = "cottages", features = ["lawn"] }"#,
@@ -1961,6 +1961,7 @@ mod tests {
         r#"{ kind = "hut", style = "modern" }"#,
         r#"{ kind = "kiosk" }"#,
         r#"{ kind = "low_block" }"#,
+        r#"{ kind = "low_block", front = "n" }"#,
         r#"{ kind = "low_block", features = ["chequer_roof"] }"#,
         r#"{ kind = "low_block", features = ["lawn", "tower"] }"#,
         r#"{ kind = "low_block", features = ["lawn"] }"#,

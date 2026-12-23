@@ -7,7 +7,7 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 
 ## 1. Where new geometry goes
 
-Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs), `open_model_vehicle.rs` or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
 `open_model_gen` keeps only three kinds of change:
 
 - **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.

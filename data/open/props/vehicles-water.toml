@@ -173,120 +173,97 @@ generator = "ship:deck:wide"
 [[prop]]
 id = 0x3E03
 class = "boat"
-generator = "vehicle:carrier:grey"
 
 [[prop]]
 id = 0x3E04
 class = "boat"
-generator = "vehicle:carrier:grey"
 
 [[prop]]
 id = 0x3E06
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E0E
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E10
 class = "boat"
 min = [-6.1, 0.0, -1.22]
 max = [9.92, 0.0, 1.22]
-generator = "vehicle:submarine:olive"
 flat = true
 
 [[prop]]
 id = 0x3E19
 class = "boat"
-generator = "vehicle:submarine:olive"
 
 [[prop]]
 id = 0x3E25
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E26
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E3C
 class = "boat"
-generator = "vehicle:hovercraft:black"
 
 [[prop]]
 id = 0x3E42
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E43
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E44
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E45
 class = "boat"
-generator = "vehicle:landing_craft:grey"
 
 [[prop]]
 id = 0x3E48
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E4A
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E4C
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E50
 class = "boat"
-generator = "vehicle:carrier:grey"
 
 [[prop]]
 id = 0x3E53
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E54
 class = "boat"
-generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x4114
 class = "boat"
-generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4115
 class = "boat"
-generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4116
 class = "boat"
-generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4117
 class = "boat"
-generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4132
@@ -307,7 +284,6 @@ class = "boat"
 [[prop]]
 id = 0x4141
 class = "boat"
-generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x414C
