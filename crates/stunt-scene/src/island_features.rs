@@ -180,6 +180,7 @@ impl OpenModels {
             class: PropClass::Other,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             // A box with no height (a road, a field) draws as its one quad.
             flat: max[1] - min[1] < FLAT_HEIGHT,
             sprite: false,
@@ -237,6 +238,7 @@ impl OpenModels {
                     class: PropClass::Other,
                     solid: false,
                     pass_through: false,
+                    hide_inside: None,
                     flat: true,
                     sprite: false,
                     plane: None,
@@ -789,6 +791,16 @@ struct PropRow {
     /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
     #[serde(default)]
     yaw: Option<u8>,
+    #[serde(default)]
+    hide_inside: Option<HideInside>,
+}
+
+/// The box a camera may stand in without the prop blocking its view, in the prop's own metres.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HideInside {
+    min: [f32; 3],
+    max: [f32; 3],
 }
 
 fn other_class() -> String {
@@ -877,6 +889,13 @@ fn props_of(
                 }
             };
             ordered(min, max, &format!("prop {:#06x}", p.id))?;
+            if let Some(inside) = &p.hide_inside {
+                ordered(
+                    inside.min,
+                    inside.max,
+                    &format!("prop {:#06x} hide_inside", p.id),
+                )?;
+            }
             if p.yaw.is_some() && p.generator.is_none() {
                 return Err(LoadError::message(format!(
                     "prop {:#06x}: yaw needs a generator",
@@ -890,6 +909,7 @@ fn props_of(
                 class: prop_class(&p.class)?,
                 solid: p.solid,
                 pass_through: p.pass_through,
+                hide_inside: p.hide_inside.map(|b| [b.min, b.max]),
                 flat: p.flat,
                 sprite: p.sprite,
                 plane: p
@@ -1336,6 +1356,20 @@ mod tests {
         assert!(err.to_string().contains("yaw needs a generator"), "{err}");
     }
 
+    #[test]
+    fn a_hide_inside_box_parses_and_a_reversed_one_is_refused() {
+        let row = |value: &str| {
+            format!("[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nhide_inside = {value}\n")
+        };
+        let props = parse_props(&row("{ min = [0, 0, 0], max = [1, 0.5, 1] }"), &[]).unwrap();
+        assert_eq!(
+            props.first().and_then(|p| p.hide_inside),
+            Some([[0.0; 3], [1.0, 0.5, 1.0]])
+        );
+        let err = parse_props(&row("{ min = [0, 0, 0], max = [1, -1, 1] }"), &[]).unwrap_err();
+        assert!(err.to_string().contains("hide_inside"), "{err}");
+    }
+
     /// One lookup, in order: a `props/` row (its model, else its box, as written), then the
     /// `shapes.csv` box in its family's colour, lifted only for scenery; a blank row draws
     /// nothing, as scenery not at all and as an actor an empty box.
@@ -1415,6 +1449,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,

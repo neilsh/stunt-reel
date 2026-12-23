@@ -380,6 +380,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         class: PropClass::Building,
                         solid: false,
                         pass_through: false,
+                        hide_inside: None,
                         flat: false,
                         sprite: false,
                         plane: None,
@@ -438,6 +439,7 @@ fn push_road_tile(
         class: PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,
@@ -971,6 +973,9 @@ pub struct PropOpenModel {
     pub scatter: Option<Scatter>,
     /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
     pub colour: Option<u8>,
+    /// Where the eye may stand to see through the model ([`SodModelIr::hide_inside`]), if
+    /// anywhere.
+    pub hide_inside: Option<[[f32; 3]; 2]>,
 }
 
 /// Models scattered over the sloped faces of a prop's mesh, kept off its top and off the
@@ -1072,6 +1077,7 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     }
     let colour = p.colour.unwrap_or_else(|| class_colour(p.class));
     let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
+    ir.hide_inside = p.hide_inside;
     let mut turns = Vec::new();
     let mut decals = None;
     if let Some(mesh) = &p.mesh {
@@ -2549,6 +2555,7 @@ mod tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane,
@@ -2629,6 +2636,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2669,6 +2677,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2741,6 +2750,7 @@ mod tests {
                 class: PropClass::Building,
                 solid: true,
                 pass_through: false,
+                hide_inside: None,
                 flat: false,
                 sprite: false,
                 plane: None,
@@ -2812,6 +2822,7 @@ mod tests {
                 class: PropClass::Other,
                 solid: true,
                 pass_through: false,
+                hide_inside: None,
                 flat: false,
                 sprite: false,
                 plane: None,
@@ -2893,6 +2904,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2977,6 +2989,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3071,6 +3084,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3211,6 +3225,7 @@ mod tests {
             class: PropClass::Building,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: true,
             sprite: false,
             plane: None,
@@ -3235,6 +3250,7 @@ mod tests {
             class: PropClass::Building,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat,
             sprite: false,
             plane: None,
@@ -3541,6 +3557,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3691,6 +3708,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3780,6 +3798,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,

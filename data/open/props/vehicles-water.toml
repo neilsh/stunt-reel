@@ -212,6 +212,7 @@ class = "boat"
 [[prop]]
 id = 0x3E42
 class = "boat"
+hide_inside = { min = [-2.0, -1.5, -23.0], max = [2.0, 1.0, -18.0] }
 
 [[prop]]
 id = 0x3E43

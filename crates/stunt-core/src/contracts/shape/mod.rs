@@ -538,6 +538,9 @@ pub struct SodModelIr {
     /// The materials its vertices' [`SodVertex::surface`] slots name; empty for a decoded shape,
     /// and for one whose slots a scene's table holds ([`MaterialTable::adopt`]).
     pub materials: MaterialTable,
+    /// The box, by its minimum and maximum corner in the shape's own space, that an actor's body
+    /// is not drawn while the eye is in; `None` for a decoded shape, which is always drawn.
+    pub hide_inside: Option<[[f32; 3]; 2]>,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
 }
@@ -627,6 +630,7 @@ impl SodModelIr {
             register_tape: RegisterTape::default(),
             paint: None,
             materials: MaterialTable::default(),
+            hide_inside: None,
             decode: None,
         }
     }

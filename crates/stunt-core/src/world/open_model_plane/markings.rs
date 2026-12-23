@@ -878,6 +878,7 @@ mod tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: Some(plane),

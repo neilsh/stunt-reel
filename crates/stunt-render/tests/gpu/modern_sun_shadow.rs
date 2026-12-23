@@ -318,6 +318,35 @@ fn a_zenith_sun_shadows_nothing_beside_the_slab() {
     });
 }
 
+/// An actor left out for the eye in its `hide_inside` box casts no sun shadow either.
+#[test]
+fn an_actor_left_out_for_the_eye_inside_casts_no_sun_shadow() {
+    common::gpu_test(|| {
+        let mut slab = square("SLAB", 1.5, SLAB_INDEX, false);
+        slab.hide_inside = Some([[-20.0; 3], [20.0; 3]]);
+        let film = film_looking_at(
+            EYE,
+            [0.0; 3],
+            vec![
+                actor(0, GROUND, [0.0; 3], false),
+                actor(1, SLAB, [0.0, HEIGHT, 0.0], false),
+            ],
+            SUN_45,
+        );
+        let ground = square("GROUND", 20.0, GROUND_INDEX, false);
+        let hidden = FilmScene::new(film, HashMap::from([(SLAB, slab), (GROUND, ground)]), None);
+        let (Some(on), Some(without)) = (
+            shoot(&hidden, Look::Modern, true),
+            shoot(&scene(false, false, SUN_45), Look::Modern, true),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        let shadowed = pixel(&hidden, &on, [x, 0.0, z]);
+        assert_share(&on, &without, shadowed, 1.0, "where the slab would shadow");
+    });
+}
+
 #[test]
 fn a_lone_ground_shadows_nothing() {
     common::gpu_test(|| {
