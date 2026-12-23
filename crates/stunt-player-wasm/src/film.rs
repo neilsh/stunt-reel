@@ -1035,6 +1035,20 @@ mod tests {
     }
 
     #[test]
+    fn a_window_source_load_builds_no_world() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        let shapes = film.shapes(Some(&models), &game).unwrap();
+        let (scene, source) = kit.window_source(&film.flm, shapes).unwrap();
+        assert!(scene.world().is_none());
+        assert_eq!(scene.world_build(), std::time::Duration::ZERO);
+        assert!(scene.timeline().total_ticks() > 0);
+        assert!(source.retained_bytes() > 0);
+    }
+
+    #[test]
     fn a_reused_world_is_drawn_without_building_it_again() {
         let kit = bare_kit();
         let models = bare_open_models();
