@@ -4,7 +4,7 @@ import init, { Player, default_packs, film_actor_shapes, sun_presets } from "../
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
-import { Library } from "./library/dialog";
+import { Library, withFilm } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import detailWorkerUrl from "./detail-worker.ts?worker&url";
 import fitWorkerUrl from "./fit-worker.ts?worker&url";
@@ -17,6 +17,7 @@ import { forPage } from "./keys";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
+import { shapesStep } from "./shapes";
 import { libraryBase } from "./remote";
 import { keepList } from "./offline";
 import { sunLabel } from "./sun";
@@ -189,6 +190,8 @@ let openError = "";
 let openBytes: Uint8Array | null = null;
 /** The film the visitor chose is waiting for the open models. */
 let waitingForModels = false;
+/** The Film menu value of the film the player holds. */
+let loadedFilm = "";
 /** The page's compiled wasm, which each fit worker instantiates. */
 let wasmModule: WebAssembly.Module | null = null;
 /** The lazy packs' zips (#2491), fetched only for a film naming one of their ids. */
@@ -473,6 +476,7 @@ async function load(): Promise<boolean> {
   if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   // Which film the figures above are for, for the load bench (#2510).
+  loadedFilm = film;
   document.body.dataset.loadedFilm = film;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
@@ -534,16 +538,27 @@ function syncShapes() {
 function changeShapes() {
   shapesChoice = shapesSelect.value;
   syncShapes();
-  if (needsOpenModels() && !player.has_open_models()) {
+  const own = ownFilm();
+  const step = shapesStep(
+    needsOpenModels() && !player.has_open_models(),
+    () => waitForLazy(filmSelect.value, own && ownScripts.get(own)),
+    loadedFilm,
+    filmSelect.value,
+  );
+  if (step === "models") {
     waitingForModels = true;
     sayOpenModelsPending();
     return;
   }
-  const own = ownFilm();
-  if (waitForLazy(filmSelect.value, own && ownScripts.get(own))) {
+  if (step === "posed") {
     // The film reloads from its start once the lazy zips are fitted.
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
+    return;
+  }
+  // The menu's film may never have loaded (it waited for the models, or they failed): load it now.
+  if (step === "load") {
+    void load();
     return;
   }
   waitingForModels = false;
@@ -1157,6 +1172,22 @@ const noCaches: CachesLike = {
   delete: () => Promise.resolve(false),
 };
 
+/** The library's id for the Film menu's film, or null for one the library does not list. */
+function listedId(): string | null {
+  const value = filmSelect.value;
+  const own = ownFilm();
+  if (own) {
+    const id = ownHeld.find((held) => held.film === own)?.id;
+    return id && library?.film(id) ? id : null;
+  }
+  return value.startsWith("lib:") ? value.slice(4) : (library?.kitFilm(value.slice(4)) ?? null);
+}
+
+/** Sets `?film=` to the Film menu's film, or clears it for one the library does not list. */
+function keepAddress() {
+  history.replaceState(null, "", withFilm(location.href, listedId()));
+}
+
 /** Plays the visitor's own copy of a library film. */
 function playOwnFromLibrary(film: Film) {
   const own = ownById.get(film.id);
@@ -1224,7 +1255,10 @@ async function takeOwnFiles(files: OwnFile[]) {
   const before = ownFilms.length;
   if (changed) {
     ownFilms = ownHeld.map((h) => h.film);
+    // Replacing the options drops the selected one; the list only grows, so its value still names it.
+    const chosen = filmSelect.value;
     ownGroup.replaceChildren(...ownFilms.map((film, i) => new Option(ownLabel(film, ownFilms), `own:${i}`)));
+    filmSelect.value = chosen;
     ownGroup.hidden = false;
     library?.setOwn(new Set(ownById.keys()));
   }
@@ -1238,6 +1272,7 @@ async function takeOwnFiles(files: OwnFile[]) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
+    keepAddress();
     await load();
     if (problems.length > 0) say(problems.join("; "), true);
     return;
@@ -1404,7 +1439,10 @@ async function main() {
   wireSteering();
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
-  filmSelect.addEventListener("change", () => void load());
+  filmSelect.addEventListener("change", () => {
+    keepAddress();
+    void load();
+  });
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
   qualitySelect.addEventListener("change", changeQuality);
