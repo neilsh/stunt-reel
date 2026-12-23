@@ -21,7 +21,7 @@ At dawn and dusk, whose light is not measured against level ground, a facet turn
 The lookup stands 2.5 texels off its facet, which keeps a facet from shadowing itself, and one lying closely under another face that the view culls.
 A lit sphere's disc looks up the point each pixel shows on the sphere, not its centre, so a shadow's edge can cross a crown (`sphere_surface_point` in `mode13h.wgsl`).
 An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows; a pre-shaded disc has no facet and takes none.
-A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), whose colour already carries the sun, darkens only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
+A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), which its paint ramp or baked colour already darkens where turned from the sun ([the relight](modern-look.md)), darkens further only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
 Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
 _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._

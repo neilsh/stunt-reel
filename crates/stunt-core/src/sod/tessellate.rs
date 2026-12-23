@@ -382,6 +382,11 @@ fn push_polygon(
                 true_colour: [0; 4],
                 smooth_normal: [0; 4],
             });
+            if let Some(ramp) = poly.ramp
+                && let Some(vertex) = ir.vertices.last_mut()
+            {
+                vertex.set_ramp(ramp);
+            }
             weld_map.insert(weld_key, new_idx);
             poly_indices.push(new_idx);
         }
