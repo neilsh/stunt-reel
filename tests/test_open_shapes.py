@@ -36,6 +36,7 @@ HAND_BOXES = {
     0x03B3,
     0x03B4,
     0x03DF,
+    0x03F2,  # a far hedge given its near version's thickness (#3136)
     0x040C,
     0x040D,
     0x0451,

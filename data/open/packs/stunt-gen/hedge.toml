@@ -1,0 +1,19 @@
+[[recipe]]
+id = 0x03F2                    # far stand-in for 0x03F5
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x03F5                    # tall straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x3F15                    # the corner hedge
+recipe = "hedge"
+params = { kind = "corner" }
+
+[[recipe]]
+id = 0x3F28                    # low straight hedge
+recipe = "hedge"
+params = { kind = "line" }

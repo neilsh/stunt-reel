@@ -123,6 +123,7 @@ BOX_EXCEPTIONS = {
     0x03B3: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
     0x03B4: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
     0x03DF: "far stand-in of 0x03E0, drawn in its box so it keeps its size at the swap (#3120)",
+    0x03F2: "far stand-in of 0x03F5 with no depth, drawn with its thickness (#3136)",
     0x040C: "far stand-in of 0x040B, drawn in its box so it keeps its size at the swap (#3120)",
     0x040D: "far stand-in of 0x040B, drawn in its box so it keeps its size at the swap (#3120)",
     0x0451: "far stand-in of 0x0450, drawn in its box so it keeps its size at the swap (#3109)",
