@@ -7,7 +7,8 @@
 //! A shape is uploaded unchanged as one vertex/index buffer pair. The static world, the one
 //! model that can outgrow a buffer (a `--sidata` world can need 500 MB of vertices), is not
 //! uploaded: [`GpuModel::plan_outlined`] plans its nodes, slices and outline on the CPU, and the
-//! scene renderer streams the slices a frame draws (`crate::world_stream`).
+//! scene renderer streams the slices a frame draws (`crate::world_stream`), or, in the modern
+//! look, draws repeated props instanced (`crate::world_instances`).
 
 use std::ops::Range;
 
@@ -361,7 +362,7 @@ impl UnbakedSlices {
 #[derive(Debug)]
 pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
-    /// and drawn from the world stream.
+    /// and drawn from the world stream and the instanced props' arena.
     pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
     pub(crate) vertex_count: u32,
@@ -535,8 +536,8 @@ impl GpuModel {
     ///
     /// Each slice's outline is every edge exactly one of its triangles uses, so it costs eight
     /// bytes an edge; triangles with a corner `outlined` rejects are left out. A shared mesh's
-    /// outline is computed once, for every node drawing it. An un-baked node streams its own
-    /// slice from its shared mesh.
+    /// outline is computed once, for every node drawing it. An un-baked node's slice is
+    /// streamed or instanced from its shared mesh.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
         unbaked: &UnbakedProps,

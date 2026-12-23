@@ -14,11 +14,15 @@ generator = "scenery:bridge:ramps"
 
 [[prop]]
 id = 0x0295
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
 solid = true
 generator = "scenery:tower:suspension"
 
 [[prop]]
 id = 0x0296
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
 solid = true
 generator = "scenery:tower:suspension"
 

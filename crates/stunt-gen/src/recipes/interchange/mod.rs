@@ -377,10 +377,10 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     }
 
     // 10. The slip road's marks, with whatever budget is left: edge lines and centre
-    // dashes, both white (gold read as planks in film frames).
+    // dashes, white and grey (gold read as planks in film frames).
     let marks = Marks {
         edge: swatch::WHITE,
-        centre: swatch::WHITE,
+        centre: swatch::ROAD_DASH,
         inset: 0.006 * s,
         width: 0.003 * s,
         dash: 0.05 * s,
