@@ -46,6 +46,8 @@ pub enum Kind {
 pub enum Feature {
     /// A `road` with no painted lines.
     Plain,
+    /// A `road` whose sides run straight from cut to cut, with no bend.
+    Straight,
 }
 
 /// What a flat tile row says.
@@ -131,7 +133,8 @@ impl Recipe for FlatTile {
             }
             Kind::Road => {
                 let plain = p.features.contains(&Feature::Plain);
-                m.push(road::paint(bounds, &p.road, plain));
+                let straight = p.features.contains(&Feature::Straight);
+                m.push(road::paint(bounds, &p.road, plain, straight));
             }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
@@ -151,7 +154,11 @@ impl Recipe for FlatTile {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
         if p.kind == Kind::Road {
-            if !(2..=3).contains(&p.road.len()) {
+            if p.features.contains(&Feature::Straight) {
+                if !matches!(p.road.len(), 2 | 3 | 4 | 6) {
+                    return refuse("a straight road names two, three, four or six ends");
+                }
+            } else if !(2..=3).contains(&p.road.len()) {
                 return refuse("a road names two ends, or three with a stub");
             }
         } else if !p.road.is_empty() || !p.features.is_empty() {
@@ -393,14 +400,19 @@ mod tests {
         }
     }
 
-    fn road(ends: &[&str]) -> Params {
+    fn road_with(ends: &[&str], features: &[Feature]) -> Params {
         Params {
             road: ends
                 .iter()
                 .map(|&e| End::try_from(e.to_owned()).expect("a valid end"))
                 .collect(),
+            features: features.to_vec(),
             ..of(Kind::Road)
         }
+    }
+
+    fn road(ends: &[&str]) -> Params {
+        road_with(ends, &[])
     }
 
     /// The mesh of `kind` in `size` at `seed` with `budget`.
@@ -508,6 +520,12 @@ mod tests {
                 label: "road",
                 params: road(&["w5 s16", "e38 32,43", "n8-24"]),
                 toml: r#"{ kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "straight-road",
+                params: road_with(&["w0-12", "e28 42,36", "n24-36"], &[Feature::Straight]),
+                toml: r#"{ kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight"] }"#,
                 flat: true,
             },
         ];
@@ -769,22 +787,69 @@ mod tests {
         );
     }
 
-    /// The ends and box of the near `road` rows; 0x041F repeats 0x0420's.
-    const ROADS: [(u16, &[&str], [f32; 3]); 3] = [
+    /// One `road` row's test data: id, ends, features and real `shapes.csv` box.
+    type RoadRow = (u16, &'static [&'static str], &'static [Feature], [f32; 3]);
+
+    /// The ends, features and box of the `road` rows and their far copies;
+    /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's and 0x0421 repeats 0x0422's.
+    const ROADS: [RoadRow; 10] = [
+        (0x041E, &["e24-48", "w24 s5"], &[], [18.0, 0.0, 8.0]),
         (
             0x0420,
             &["n43 e32", "s10 5,16", "w24-40"],
+            &[],
             [20.0, 0.0, 12.0],
         ),
-        (0x0439, &["s0-24", "n24 e43"], [8.0, 0.0, 18.0]),
-        (0x043A, &["w5 s16", "e38 32,43", "n8-24"], [12.0, 0.0, 20.0]),
+        (
+            0x0422,
+            &["w0-12", "e28 42,36", "n24-36"],
+            &[Feature::Straight],
+            [16.0, 0.0, 24.0],
+        ),
+        (
+            0x042E,
+            &["w2 s3", "n43-48"],
+            &[Feature::Straight, Feature::Plain],
+            [31.0, 0.0, 32.0],
+        ),
+        (
+            0x042F,
+            &["n0-5", "e0-6"],
+            &[Feature::Straight, Feature::Plain],
+            [32.0, 0.0, 32.0],
+        ),
+        (
+            0x0430,
+            &["s0-4", "n9-15", "n20-26", "s44-48"],
+            &[Feature::Straight, Feature::Plain],
+            [33.0, 0.0, 16.0],
+        ),
+        (0x0439, &["s0-24", "n24 e43"], &[], [8.0, 0.0, 18.0]),
+        (
+            0x043A,
+            &["w5 s16", "e38 32,43", "n8-24"],
+            &[],
+            [12.0, 0.0, 20.0],
+        ),
+        (
+            0x043B,
+            &["n36-48", "s20 12,6", "w12-24"],
+            &[Feature::Straight],
+            [24.0, 0.0, 16.0],
+        ),
+        (
+            0x0459,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [90.0, 0.0, 64.0],
+        ),
     ];
 
     #[test]
     fn roads_meet_their_ends_and_fit_the_floor_budget() {
         const EDGE: f32 = 0.015;
-        for (id, ends, size) in ROADS {
-            let params = road(ends);
+        for (id, ends, features, size) in ROADS {
+            let params = road_with(ends, features);
             let site = Site {
                 size,
                 seed: u32::from(id),
@@ -833,6 +898,27 @@ mod tests {
                     "0x{id:04X} touches a side at ({u}, {v}) outside its ends"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn check_counts_road_ends_by_straight() {
+        let ends = ["w0-12", "e28 42,36", "n24-36", "s0-4", "n9-15", "w24 s5"];
+        for n in [2, 3, 4, 6] {
+            let params = road_with(&ends[..n], &[Feature::Straight]);
+            assert!(FlatTile::check(&params).is_ok(), "straight with {n} ends");
+        }
+        for n in [0, 1, 5] {
+            let params = road_with(&ends[..n], &[Feature::Straight]);
+            assert!(FlatTile::check(&params).is_err(), "straight with {n} ends");
+        }
+        for n in [2, 3] {
+            let params = road_with(&ends[..n], &[]);
+            assert!(FlatTile::check(&params).is_ok(), "bent with {n} ends");
+        }
+        for n in [0, 1, 4, 5, 6] {
+            let params = road_with(&ends[..n], &[]);
+            assert!(FlatTile::check(&params).is_err(), "bent with {n} ends");
         }
     }
 

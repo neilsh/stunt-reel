@@ -228,6 +228,18 @@ impl Sides {
         Self { left, right }
     }
 
+    /// One straight quad from cut `a` to cut `b`, its sides paired so they do not cross: `b` is
+    /// ordered so left-to-left plus right-to-right is the shorter total.
+    fn straight(a: [P; 2], b: [P; 2]) -> Self {
+        let dist = |p: P, q: P| dot(sub(p, q), sub(p, q)).sqrt();
+        let swapped = dist(a[0], b[1]) + dist(a[1], b[0]) < dist(a[0], b[0]) + dist(a[1], b[1]);
+        let b = if swapped { [b[1], b[0]] } else { b };
+        Self {
+            left: vec![a[0], b[0]],
+            right: vec![a[1], b[1]],
+        }
+    }
+
     /// The point a `share` of the way from the left side to the right at station `i`.
     fn across(&self, i: usize, share: f32) -> Option<P> {
         let (l, r) = (*self.left.get(i)?, *self.right.get(i)?);
@@ -388,9 +400,10 @@ fn stub_sides(cut: [P; 2], main: &Sides) -> Sides {
     }
 }
 
-/// Paints the road between the first two `ends`, and the stub from a third to it, with edge
-/// lines and a centre dash unless `plain`.
-pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool) -> Model {
+/// Paints the road between the first two `ends`, with edge lines and a centre dash unless
+/// `plain`: bent, or straight from cut to cut when `straight`. A third end is a stub to that
+/// road; further ends are taken in pairs as separate roads of the same kind.
+pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool) -> Model {
     let mut c = Paving {
         bounds,
         slabs: Vec::new(),
@@ -398,9 +411,20 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool) -> Model {
     let [a, b, rest @ ..] = ends else {
         return Model::new();
     };
-    let main = Sides::bend(a.cut(bounds), b.cut(bounds));
-    for stub in rest {
+    let road = |a: &End, b: &End| {
+        if straight {
+            Sides::straight(a.cut(bounds), b.cut(bounds))
+        } else {
+            Sides::bend(a.cut(bounds), b.cut(bounds))
+        }
+    };
+    let main = road(a, b);
+    if let [stub] = rest {
         stub_sides(stub.cut(bounds), &main).paint(&mut c, plain, false);
+    } else {
+        for [x, y] in rest.as_chunks::<2>().0 {
+            road(x, y).paint(&mut c, plain, true);
+        }
     }
     main.paint(&mut c, plain, true);
     c.into_model()
