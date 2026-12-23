@@ -421,29 +421,119 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         }
     }
 
-    // The hat sign: a pale board with a dark frame, standing proud of the gable's front.
-    solid_block(out, p, [0.43, 0.93], [0.17, BAY_BACK], [0.71, 0.995], brown);
+    // The hat sign: a wood-carved plaque standing proud of the gable's front. A scalloped,
+    // chamfered board of horizontal planks with seam and grain lines, a raised border with
+    // nails, and the hat carved in relief on it: layered facets at stepping depths, a lighter
+    // top, darker shadow edges and creases, and a carved band, all in wood tones. The hat
+    // stays the darkest shape on the board so it reads from far off. Layers sit a few
+    // millimetres apart so nothing fights for the same plane (`v` runs back from the front).
+    // Only named swatches: derived shades (and some warm hexes) snap to olive or salmon.
+    let plank_light = swatch::WOOD;
+    let seam = swatch::ROOF_WOOD;
+    let hat_main = swatch::ROOF_WOOD;
+    let hat_shadow = swatch::ROOF_WOOD;
+    // The board's shaped face, with scallop bumps and pointed ears peeking out from behind its
+    // edges, over a smaller backing block that gives it thickness in the round.
+    let board = [
+        [0.455, 0.985],
+        [0.905, 0.985],
+        [0.93, 0.95],
+        [0.93, 0.75],
+        [0.905, 0.715],
+        [0.455, 0.715],
+        [0.43, 0.75],
+        [0.43, 0.95],
+    ];
+    upright(out, p, &board, 0.172, false, swatch::ROOF_WOOD);
+    for centre in [0.515, 0.635, 0.755, 0.875] {
+        let bump_top = [
+            [centre - 0.055, 0.982],
+            [centre - 0.04, 0.997],
+            [centre + 0.04, 0.997],
+            [centre + 0.055, 0.982],
+        ];
+        upright(out, p, &bump_top, 0.1728, false, swatch::ROOF_WOOD);
+        let bump_bot = [
+            [centre - 0.055, 0.718],
+            [centre - 0.04, 0.703],
+            [centre + 0.04, 0.703],
+            [centre + 0.055, 0.718],
+        ];
+        upright(out, p, &bump_bot, 0.1728, false, swatch::ROOF_WOOD);
+    }
+    for ear in [
+        [[0.928, 0.835], [0.94, 0.855], [0.928, 0.875]],
+        [[0.432, 0.835], [0.42, 0.855], [0.432, 0.875]],
+    ] {
+        upright(out, p, &ear, 0.1728, false, swatch::ROOF_WOOD);
+    }
     solid_block(
         out,
         p,
         [0.45, 0.91],
-        [0.145, BAY_BACK],
-        [0.72, 0.985],
-        swatch::WALL,
+        [0.173, BAY_BACK],
+        [0.73, 0.97],
+        swatch::ROOF_WOOD,
     );
-    // The hat itself in flat polygons standing just proud of the board: a tall crown with a
-    // creased top, a dark band round its foot, and a wide brim dipping in the middle with its
-    // ends curling up. Layered a few millimetres apart so nothing fights for the same plane.
-    let crown = [
-        [0.59, 0.815],
-        [0.605, 0.95],
-        [0.655, 0.95],
-        [0.68, 0.925],
-        [0.705, 0.95],
-        [0.755, 0.95],
-        [0.77, 0.815],
+    // Horizontal planks over the board, their ends angled to follow its chamfers, with a dark
+    // seam line between each pair.
+    let planks: [([[f32; 2]; 4], Colour); 3] = [
+        (
+            [
+                [0.452, 0.738],
+                [0.908, 0.738],
+                [0.916, 0.812],
+                [0.444, 0.812],
+            ],
+            swatch::SAND,
+        ),
+        (
+            [
+                [0.442, 0.818],
+                [0.918, 0.818],
+                [0.918, 0.896],
+                [0.442, 0.896],
+            ],
+            swatch::SAND,
+        ),
+        (
+            [
+                [0.446, 0.902],
+                [0.914, 0.902],
+                [0.904, 0.968],
+                [0.456, 0.968],
+            ],
+            swatch::SAND,
+        ),
     ];
-    upright(out, p, &crown, 0.141, false, trim);
+    for (plank, tone) in planks {
+        upright(out, p, &plank, 0.168, false, tone);
+    }
+    for [t0, t1] in [[0.812, 0.818], [0.896, 0.902]] {
+        let seam_line = [[0.442, t0], [0.918, t0], [0.918, t1], [0.442, t1]];
+        upright(out, p, &seam_line, 0.1665, false, seam);
+    }
+    // The raised border round the plaque.
+    let border = swatch::DARK_WOOD;
+    solid_block(out, p, [0.45, 0.91], [0.158, 0.174], [0.962, 0.978], border);
+    solid_block(out, p, [0.45, 0.91], [0.158, 0.174], [0.728, 0.744], border);
+    solid_block(
+        out,
+        p,
+        [0.45, 0.466],
+        [0.158, 0.174],
+        [0.728, 0.978],
+        border,
+    );
+    solid_block(
+        out,
+        p,
+        [0.894, 0.91],
+        [0.158, 0.174],
+        [0.728, 0.978],
+        border,
+    );
+
     let tips_x = [0.47, 0.575, 0.68, 0.785, 0.89];
     let tips_top = [0.85, 0.828, 0.812, 0.828, 0.85];
     let tips_bot = [0.808, 0.79, 0.775, 0.79, 0.808];
@@ -453,16 +543,100 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         .zip(tips_top.iter().zip(tips_top.iter().skip(1)))
         .zip(tips_bot.iter().zip(tips_bot.iter().skip(1)))
     {
+        // The brim as one dark carved band, with a lit strip along its top edge catching
+        // the light; kept solid so it reads at a distance.
         let seg = [[x0, t0], [x1, t1], [x1, b1], [x0, b0]];
-        upright(out, p, &seg, 0.137, false, trim);
+        upright(out, p, &seg, 0.16, false, hat_shadow);
+        let lit = [[x0, t0], [x1, t1], [x1, t1 - 0.006], [x0, t0 - 0.006]];
+        upright(out, p, &lit, 0.1593, false, plank_light);
     }
-    let band = [
-        [0.585, 0.812],
-        [0.775, 0.812],
-        [0.772, 0.842],
-        [0.588, 0.842],
+    // The crown: a tall shape with a creased top, its left facet lit, its right in shade.
+    let crown = [
+        [0.59, 0.815],
+        [0.605, 0.95],
+        [0.655, 0.95],
+        [0.68, 0.925],
+        [0.705, 0.95],
+        [0.755, 0.95],
+        [0.77, 0.815],
     ];
-    upright(out, p, &band, 0.134, false, swatch::DARK_RED);
+    upright(out, p, &crown, 0.1605, false, hat_main);
+    let facet_lit = [
+        [0.592, 0.845],
+        [0.607, 0.948],
+        [0.652, 0.948],
+        [0.668, 0.928],
+        [0.662, 0.845],
+    ];
+    upright(out, p, &facet_lit, 0.157, false, swatch::DARK_WOOD);
+    let facet_shade = [
+        [0.712, 0.845],
+        [0.708, 0.948],
+        [0.753, 0.948],
+        [0.768, 0.845],
+    ];
+    upright(out, p, &facet_shade, 0.157, false, hat_main);
+    // The carved band round the crown's foot: deep stained wood, lit along its top edge and
+    // shadowed along its foot.
+    let band = [
+        [0.585, 0.808],
+        [0.775, 0.808],
+        [0.772, 0.846],
+        [0.588, 0.846],
+    ];
+    upright(out, p, &band, 0.1555, false, swatch::DARK_RED);
+    let band_lit = [
+        [0.585, 0.841],
+        [0.775, 0.841],
+        [0.775, 0.846],
+        [0.585, 0.846],
+    ];
+    upright(out, p, &band_lit, 0.1548, false, swatch::SAND);
+    if fine {
+        // Creases running down from the crown's dent, grain strokes in the planks clear of
+        // the hat, the band's buckle, and nails through the border.
+        for crease in [
+            [[0.672, 0.922], [0.684, 0.93], [0.652, 0.88], [0.64, 0.872]],
+            [[0.688, 0.922], [0.696, 0.93], [0.72, 0.872], [0.732, 0.88]],
+        ] {
+            upright(out, p, &crease, 0.1545, false, hat_shadow);
+        }
+        let grains: [[f32; 3]; 4] = [
+            [0.47, 0.54, 0.76],
+            [0.83, 0.9, 0.755],
+            [0.475, 0.56, 0.94],
+            [0.805, 0.885, 0.935],
+        ];
+        for [x0, x1, t] in grains {
+            let grain = [[x0, t], [x1, t], [x1, t + 0.008], [x0, t + 0.008]];
+            upright(out, p, &grain, 0.166, false, seam);
+        }
+        let buckle = [[0.667, 0.82], [0.693, 0.82], [0.693, 0.842], [0.667, 0.842]];
+        upright(out, p, &buckle, 0.1542, false, swatch::DESERT);
+        let buckle_hole = [
+            [0.673, 0.827],
+            [0.687, 0.827],
+            [0.687, 0.835],
+            [0.673, 0.835],
+        ];
+        upright(out, p, &buckle_hole, 0.1538, false, hat_shadow);
+        for (u, t) in [
+            (0.458, 0.97),
+            (0.68, 0.97),
+            (0.902, 0.97),
+            (0.458, 0.736),
+            (0.68, 0.736),
+            (0.902, 0.736),
+        ] {
+            let nail = [
+                [u - 0.006, t - 0.006],
+                [u + 0.006, t - 0.006],
+                [u + 0.006, t + 0.006],
+                [u - 0.006, t + 0.006],
+            ];
+            upright(out, p, &nail, 0.155, false, swatch::CHROME);
+        }
+    }
 
     // A brick chimney through the bay roof near the back.
     solid_block(
