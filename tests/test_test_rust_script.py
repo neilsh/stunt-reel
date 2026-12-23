@@ -42,6 +42,22 @@ def test_shard_count(raw: str, expected: int) -> None:
     assert test_rust.shard_count({test_rust.SHARDS_ENV: raw}) == expected
 
 
+@pytest.mark.parametrize(
+    ("raw", "kib", "expected"), [("", 16_000_000, 1), ("", 64_000_000, 3), ("4", 16_000_000, 4)]
+)
+def test_shard_count_is_one_on_a_small_machine(
+    tmp_path: Path, raw: str, kib: int, expected: int
+) -> None:
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemTotal:       {kib} kB\nMemFree: 1 kB\n", encoding="ascii")
+    env = {test_rust.SHARDS_ENV: raw}
+    assert test_rust.shard_count(env, test_rust.default_shards(meminfo)) == expected
+
+
+def test_default_shards_where_memory_cannot_be_read(tmp_path: Path) -> None:
+    assert test_rust.default_shards(tmp_path / "none") == test_rust.DEFAULT_SHARDS
+
+
 def test_shard_count_refuses_a_non_number() -> None:
     with pytest.raises(SystemExit, match="whole number"):
         test_rust.shard_count({test_rust.SHARDS_ENV: "three"})
