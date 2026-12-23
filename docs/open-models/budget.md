@@ -5,7 +5,8 @@ Part of the [open-models brief](README.md).
 
 ## Per model
 
-A row's model may spend `stunt_gen::budget` triangles ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv): ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / near)` for a shape the island places often, and never below the game's own count.
+A row's model may spend `stunt_gen::budget` triangles ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` column of [`shapes.csv`](../../data/open/shapes.csv) and the shape's placement count: ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / count)` for a shape the island places often, and never below the game's own count.
+The placement count is `near` in `shapes.csv` plus, for a far version, its `placed` in [`far-shapes.csv`](../../data/open/far-shapes.csv).
 A recipe builds within it, and the `stunt-gen` pack's gates ([`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)) hold each row's model to it.
 
 ## Per pull request
@@ -16,6 +17,7 @@ A recipe builds within it, and the `stunt-gen` pack's gates ([`stunt_gen_gates.r
 |---|---|---|
 | open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files, every non-film pack table and any file two order zips would share, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
 | placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
+| placed far-version triangles | The same sum over far versions, by `placed` in `far-shapes.csv` | no |
 | native fit ms | The best of three `load_open_models` calls, release build | no |
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |
 | wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun` on the base and `people` zips (the default order's whole fit), best of three, and the heap after it | no |

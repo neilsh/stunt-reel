@@ -21,7 +21,7 @@ What a caller must know before writing a recipe; the [module table](#current-pub
 2. **Metres, `y` up, on the floor** ([coordinates below](#coordinates-units-and-non-goals)).
    A recipe is given `Site { size, seed, budget }` and implements `Recipe { NAME, FLOOR, FIT, Params, build, check }`.
 3. **Spend the budget explicitly.**
-   `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, near)` takes a `shapes.csv` row's `tris` and `near` columns.
+   `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, placed)` takes a `shapes.csv` row's `tris` and `near` columns, plus a far version's `placed` in `far-shapes.csv`.
 4. **Colour is true sRGB at the boundary.**
    Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading, `Look::Windows` marks upright faces for the modern look's windows, `Look::Emissive` also a [light of the face's own](../../docs/modern-look-sky.md#time-of-day), by night or always, and `Model::lamp` places an `OP_DOT` lamp.
 5. **`Recipe` is the registered whole-prop builder.**
