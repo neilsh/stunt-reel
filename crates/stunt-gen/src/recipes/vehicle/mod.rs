@@ -206,7 +206,7 @@ pub enum Feature {
     Streamlined,
     /// A stack of round logs on a flat car.
     Logs,
-    /// A canvas tilt on hoops over a horse wagon.
+    /// A canvas tilt on hoops over a horse wagon, its body weathered brown whatever the paint.
     Cover,
     /// Paired pointed rear fins on a custom coupe.
     RearFins,

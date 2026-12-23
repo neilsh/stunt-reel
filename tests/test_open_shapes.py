@@ -11,10 +11,11 @@ AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
-# 0x0353, the far pines, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
-# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109, #3120); and the red bridge's
-# far cable spans and towers, drawn in their near version's box, and its decks, widened under the
-# cables (#3027).
+# 0x0353, the far pines, light towers, chimney, pillar, bent, portal, rock, transformer, tower card,
+# hill, bridge, ramp, goat, cable and pylon stand-ins, drawn in their near version's box (#2358, #2948,
+# #3070, #3109, #3120); 0x0578 and 0x4050, an oil rig whose derrick and crane reach past the game's box,
+# with its far version 0x0579 (#2338); and the red bridge's far cable spans and towers, drawn in their
+# near version's box, and its decks, widened under the cables (#3027).
 HAND_BOXES = {
     *range(0x0272, 0x0282),
     *range(0x02B4, 0x02B8),
@@ -25,6 +26,10 @@ HAND_BOXES = {
     0x03CF,
     0x03D8,
     0x03D9,
+    0x0215,
+    0x0241,
+    0x0247,
+    0x0311,
     0x0317,
     0x0353,
     0x03A3,
@@ -37,17 +42,41 @@ HAND_BOXES = {
     0x03B0,
     0x03B3,
     0x03B4,
+    0x03DF,
+    0x040C,
+    0x040D,
     0x0451,
     0x0453,
+    0x0578,
+    0x0579,
+    0x0590,
+    0x0591,
     0x05A9,
+    0x05BC,
     0x05DA,
     0x05E1,
+    0x0611,
+    0x0614,
+    0x0617,
+    0x061A,
+    0x061D,
+    0x0620,
+    0x0622,
+    0x0625,
+    0x0628,
+    0x062B,
+    0x062E,
+    0x0631,
+    0x0634,
+    0x0637,
+    0x063A,
     0x0651,
     0x0653,
     0x0655,
     0x0656,
     0x0660,
     0x0662,
+    0x4050,
     0x411E,
     0x411F,
     0x416A,
