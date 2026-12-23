@@ -1,5 +1,20 @@
 # Canal rows (#2330): a cut channel along z between grass shelves, and the same cut under a road.
 
+[[recipe]]
+id = 0x0216                    # long far stand-in for the channel (#2933)
+recipe = "canal"
+params = { kind = "cut" }
+
+[[recipe]]
+id = 0x0218                    # far stand-in for the channel (#2933)
+recipe = "canal"
+params = { kind = "cut" }
+
+[[recipe]]
+id = 0x034C                    # far stand-in for 0x034D, 0x036D and 0x0575 (#2933)
+recipe = "canal"
+params = { kind = "cut" }
+
 # the channel under a road, long in z: the far stand-in for 0x0573 to 0x0575
 [[recipe]]
 id = 0x034D

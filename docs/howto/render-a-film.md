@@ -19,7 +19,7 @@ Sound is off at start; `M` turns the film's effects and music on and off.
 A film's sounds are its `.ALL`'s; a film without one takes the stock sounds it cues from the `--game` tree's `RES/` (`MUSIC1.XMA`, `MUSIC2.XMA`, `COMMNSND.SMP`, `SNDFX1.SMP` and `SNDFX2.SMP`), and is silent without `--game`.
 A cue on a user sound bank stays silent.
 Music needs the game's instruments, `VDATA.BIN`, searched for as `PFONT.BIN` is: from `--sidata`, the archive, the `--game` tree and the film.
-A PC-speaker effect (type 4) is silent, so CTRY's own `.ALL` plays its song only.
+A PC-speaker effect (type 4) plays as a one-bit square wave at the cue's volume; CTRY's own `.ALL` has one besides its song.
 On Linux the build needs the ALSA headers ([requirements](../development.md#requirements)); `cargo build -p stunt-cli --no-default-features` builds without sound and without them.
 
 ## Watch it on the island in `PLAYONE.EXE`
