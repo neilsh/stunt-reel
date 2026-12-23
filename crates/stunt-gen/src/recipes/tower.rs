@@ -62,7 +62,7 @@ const PAD: Colour = swatch::GRASS;
 /// The helipad's rim, a shade below its white `H`.
 const PAD_RIM: Colour = Colour::hex(0xd4_d4_d4);
 /// The hut's tan walls.
-const HUT: Colour = Colour::hex(0xaa_82_5f);
+const HUT: Colour = swatch::WOOD;
 
 /// The shares of the oil rig's box, in `y` from its floor and in `z` from its `+z` side, that hold
 /// the platform the game draws; the derrick rises above it and the crane's boom reaches past its

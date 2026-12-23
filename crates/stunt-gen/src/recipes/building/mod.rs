@@ -33,6 +33,10 @@ pub use trim::Trim;
 pub use works::Piece as WorksPiece;
 
 use crate::colour::Colour;
+use crate::colour::swatch::{
+    ASPHALT, BLUE, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, GOLD, GREEN, RED, ROAD, ROCK, SAND, WHITE,
+    WOOD,
+};
 use crate::model::Model;
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
@@ -323,22 +327,8 @@ impl Recipe for Building {
     }
 }
 
-// Colours: the open-model island's palette anchors, picked by eye (`data/open/palette.toml`).
-const WHITE: Colour = Colour::rgb(230, 235, 240);
-const SAND: Colour = Colour::rgb(230, 212, 160);
-const DIRT: Colour = Colour::rgb(210, 180, 130);
-const WOOD: Colour = Colour::rgb(170, 130, 95);
-const DARK_WOOD: Colour = Colour::rgb(130, 95, 70);
-const ROCK: Colour = Colour::rgb(150, 160, 180);
-const ROAD: Colour = Colour::rgb(110, 118, 140);
-const ASPHALT: Colour = Colour::rgb(81, 85, 102);
-const BLUE: Colour = Colour::rgb(90, 160, 220);
-const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
-const RED: Colour = Colour::rgb(200, 80, 75);
-const DARK_RED: Colour = Colour::rgb(150, 60, 60);
+/// A burnt orange no swatch names: it draws red in the classic look and brown in the modern one.
 const ORANGE: Colour = Colour::rgb(156, 84, 52);
-const GREEN: Colour = Colour::rgb(72, 150, 70);
-const GOLD: Colour = Colour::rgb(236, 200, 124);
 
 /// About how tall a storey is, in metres.
 const STOREY: f32 = 3.2;
@@ -2821,7 +2811,7 @@ mod tests {
             570,
         );
         let roof_colour = crate::colour::swatch::ROOF_WOOD.0;
-        let wall_colour = crate::colour::swatch::WOOD.0;
+        let wall_colour = WOOD.0;
         let roof: Vec<_> = mesh.iter().filter(|t| t.2 == roof_colour).collect();
         let walls: Vec<_> = mesh
             .iter()
@@ -2893,11 +2883,7 @@ mod tests {
             v.dedup();
             v
         };
-        assert_eq!(
-            colours,
-            vec![crate::colour::swatch::RED.0, crate::colour::swatch::WHITE.0],
-            "only the canopy's colours"
-        );
+        assert_eq!(colours, vec![RED.0, WHITE.0], "only the canopy's colours");
         for axis in [0, 2] {
             let lo = mesh.iter().map(|t| t.0[axis]).fold(f32::MAX, f32::min);
             let hi = mesh.iter().map(|t| t.1[axis]).fold(f32::MIN, f32::max);
