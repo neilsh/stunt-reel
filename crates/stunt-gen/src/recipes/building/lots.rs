@@ -46,6 +46,8 @@ pub enum Piece {
     TowerYard,
     /// An open-fronted news-stand under a striped awning, its shelves stocked.
     Newsstand,
+    /// Only the forecourt canopy of a far gas station: a slab and a shallow gable.
+    Canopy,
 }
 
 /// Window glass on an upright wall.
@@ -62,7 +64,16 @@ pub(super) fn pharmacy(f: Frame) -> BuildingParams {
 }
 
 /// A gas station: pumps under an awning on the front side, then open ground, then the store.
-pub(super) fn gas_station(f: Frame) -> BuildingParams {
+pub(super) fn gas_station(f: Frame, site: &crate::recipe::Site) -> BuildingParams {
+    let [w, h, l] = site.size;
+    if h < 0.5 * w.min(l) {
+        return lot(
+            f,
+            swatch::WHITE,
+            swatch::RED,
+            vec![piece(f, Piece::Canopy, [0.0, 0.0, 1.0, 1.0], 1.0)],
+        );
+    }
     lot(
         f,
         swatch::WHITE,
@@ -146,13 +157,14 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
         Piece::RampHall => ramped_hall(&mut out, p, fine),
         Piece::TowerYard => apron(&mut out, p, fine),
         Piece::Newsstand => news_stand(&mut out, p, fine),
+        Piece::Canopy => canopy(&mut out, p, fine),
     }
     out
 }
 
 /// A side of the piece as its front faces it.
 #[derive(Clone, Copy, Debug)]
-enum Face {
+pub(super) enum Face {
     Front,
     Back,
     /// At `u = 0`.
@@ -162,7 +174,13 @@ enum Face {
 }
 
 /// The upright wall on `face` of the box `u`, `v`, `t`.
-fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> Option<FaceFrame> {
+pub(super) fn wall_face(
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    face: Face,
+) -> Option<FaceFrame> {
     let frame = Frame { front: p.front };
     let side = match face {
         Face::Front => p.front,
@@ -183,7 +201,7 @@ fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> O
 }
 
 /// Paints `face` of the box in `base` with `patches`.
-fn painted(
+pub(super) fn painted(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -197,7 +215,7 @@ fn painted(
 }
 
 /// A level quad over `u`, `v` at height `t`.
-fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
+pub(super) fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
     let ring = [
         p.at(u[0], v[0], t),
         p.at(u[1], v[0], t),
@@ -207,12 +225,19 @@ fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: 
     out.add(facing(&ring, [0.0, 1.0, 0.0]), colour, Look::Flat);
 }
 
-fn solid_block(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], colour: Colour) {
+pub(super) fn solid_block(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+) {
     out.add(p.block(u, v, t), colour, Look::Flat);
 }
 
 /// A gable roof over the box, its ridge along `u` or else along `v`.
-fn gable(
+pub(super) fn gable(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -240,8 +265,22 @@ fn gable(
 }
 
 /// A window `[s0, t0, s1, t1]` of a wall.
-const fn window(rect: [f32; 4]) -> Patch {
+pub(super) const fn window(rect: [f32; 4]) -> Patch {
     Patch::new(rect, PANE).with_window(WindowMode::Glass)
+}
+
+/// A far gas station's canopy alone: a red slab with a white edge stripe under a shallow red
+/// gable, filling its box.
+fn canopy(out: &mut Model, p: &Placed, _fine: bool) {
+    let (u, v) = ([0.0, 1.0], [0.0, 1.0]);
+    for u in [[0.0, 0.04], [0.96, 1.0]] {
+        for v in [[0.0, 0.04], [0.96, 1.0]] {
+            solid_block(out, p, u, v, [0.0, 0.45], swatch::RED);
+        }
+    }
+    solid_block(out, p, u, v, [0.45, 0.62], swatch::RED);
+    solid_block(out, p, u, v, [0.62, 0.7], swatch::WHITE);
+    gable(out, p, [u, v, [0.7, 1.0]], true, swatch::RED, swatch::RED);
 }
 
 /// The white board and green cross of a pharmacy's sign, with stripes of our own below.
@@ -375,7 +414,7 @@ fn pharmacy_shop(out: &mut Model, p: &Placed, fine: bool) {
 }
 
 /// `share` of the box's depth, in metres.
-fn face_depth(p: &Placed, share: f32) -> f32 {
+pub(super) fn face_depth(p: &Placed, share: f32) -> f32 {
     let (a, b) = (p.at(0.0, 0.0, 0.0), p.at(0.0, share, 0.0));
     (b[0] - a[0]).abs() + (b[2] - a[2]).abs()
 }
@@ -698,7 +737,7 @@ fn main_shed(out: &mut Model, p: &Placed, fine: bool) {
 }
 
 /// The box over `u`, `v` and `t` as its low and high corners.
-fn corners(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> ([f32; 3], [f32; 3]) {
+pub(super) fn corners(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> ([f32; 3], [f32; 3]) {
     let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
     (
         [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])],

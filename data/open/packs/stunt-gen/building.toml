@@ -129,6 +129,12 @@ seed = 970
 params = { kind = "house", style = "victorian", features = ["chimney"] }
 
 [[recipe]]
+id = 0x03CC                    # far gas station (#3084)
+recipe = "building"
+seed = 975
+params = { kind = "gas_station", front = "w" }
+
+[[recipe]]
 id = 0x03CD                    # gas station (#2819)
 recipe = "building"
 seed = 975
@@ -1546,6 +1552,11 @@ seed = 16467
 params = { kind = "cafe", features = ["mast"] }
 
 [[recipe]]
+id = 0x4054                    # outhouse (#3084)
+recipe = "building"
+params = { kind = "outhouse", front = "n" }
+
+[[recipe]]
 id = 0x4055                    # spired hall (landmark, #2334)
 recipe = "building"
 params = { kind = "spired_hall" }
@@ -1655,6 +1666,11 @@ id = 0x4093                    # town hall (kind-based sample, #2559)
 recipe = "building"
 seed = 16531
 params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
+
+[[recipe]]
+id = 0x4095                    # salon (#3084)
+recipe = "building"
+params = { kind = "salon", front = "n" }
 
 [[recipe]]
 id = 0x4097                    # low block (kind-based, #2565)
