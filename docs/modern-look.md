@@ -62,7 +62,7 @@ Any other disc is an actor's, such as a wheel's tyre and hub: over its outer 12%
 Under a high sun a wheel, which stands upright, takes little direct light, so it shows darker than its palette colour.
 
 The game's pre-shaded polygons (`GVPOLY` planes and vehicles, `SHADE*` fills) are lit from the frame's sun, not from the light baked into them ([#3151](https://github.com/neilsh/stunt-reel/issues/3151)), under the film's own sun too.
-Each filled one keeps its paint as a run of the palette, from its `base` to the highest step its shade reaches (31 or 15, two fewer for `SHADE*` on base `0x10`, ending at entry 255), and the pixel takes the entry 0.4 of the way along it plus the rest by its lambert, between two entries and never past the run's end (`modern_ramp_paint` in `mode13h.wgsl`).
+Each filled one keeps its paint as a run of the palette, from its `base` to the highest step its shade reaches (31 or 15, two fewer for `SHADE*` on base `0x10`, ending at entry 255), and the pixel takes the entry 0.5 of the way along it plus the rest by its lambert, between two entries and never past the run's end (`modern_ramp_paint` in `mode13h.wgsl`).
 The lambert is about the corner's authored normal, or the facet where there is none, and the sun and sky fill, clouds and explosions then light it like any facet, and the highlight as above, so the sun counts twice, once in the paint and once in the light.
 Its outline is relit the same way.
 A disc, sphere, block, line or dot in a pre-shaded colour, a scenery prop and an `open_model_plane` aircraft keep their baked colour.

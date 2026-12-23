@@ -3092,7 +3092,7 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 }
 
 // The share of a pre-shaded polygon's ramp its paint keeps turned from the sun.
-const RAMP_FILL: f32 = 0.4;
+const RAMP_FILL: f32 = 0.5;
 
 // The paint of the palette ramp `c` (`is_ramp`) on a surface of unit normal `n`: the place
 // `RAMP_FILL` to 1 along it by the sun's lambert, between two entries and never past its end.
