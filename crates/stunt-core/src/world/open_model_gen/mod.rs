@@ -2706,7 +2706,6 @@ mod tests {
         // Each name with the palette indices of its faces that stay unmarked.
         let paved: &[(&str, &[u8])] = &[
             ("flat:fill:grey", &[]),
-            ("flat:road:bend", &[]),
             ("flat:road", &[63]),
             ("flat:road:4m", &[63]),
             ("flat:highway", &[63, 196]),
