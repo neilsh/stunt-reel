@@ -246,7 +246,7 @@ pub enum Feature {
     /// A warehouse stands as three gabled shops with awnings, which a `style` may re-roof,
     /// across the front half of a paved lot; other kinds draw it as before.
     ThreeBays,
-    /// A house whose walls are set back an eighth of the footprint on every side, under a roof
+    /// A house whose walls are set back 0.15 of the footprint on every side, under a roof
     /// whose eaves span the whole footprint; other kinds draw it as before.
     DeepEaves,
 }
@@ -1800,8 +1800,8 @@ mod tests {
                 let nx = v[0] / site.size[0] + 0.5;
                 let nz = v[2] / site.size[2] + 0.5;
                 assert!(
-                    (0.125 - 1e-4..=0.875 + 1e-4).contains(&nx)
-                        && (0.125 - 1e-4..=0.875 + 1e-4).contains(&nz),
+                    (0.15 - 1e-4..=0.85 + 1e-4).contains(&nx)
+                        && (0.15 - 1e-4..=0.85 + 1e-4).contains(&nz),
                     "vertex {v:?} below the roof lies in the outer ring at ({nx}, {nz})"
                 );
             }
@@ -1820,7 +1820,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 19] = [
+    const FEATURES: [Feature; 20] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1840,6 +1840,7 @@ mod tests {
         Feature::WedgeTop,
         Feature::OpenFront,
         Feature::Street,
+        Feature::DeepEaves,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.

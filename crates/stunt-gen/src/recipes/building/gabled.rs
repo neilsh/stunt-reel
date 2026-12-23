@@ -425,11 +425,11 @@ pub(super) fn barn(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
-/// A house with deep eaves ([`super::Feature::DeepEaves`]): pale walls set back an eighth of
+/// A house with deep eaves ([`super::Feature::DeepEaves`]): pale walls set back 0.15 of
 /// the footprint on every side, up to three quarters of the height, under a low dark-red hip
 /// roof whose eaves span the whole footprint. Two masses only, so it stays well within budget.
 fn deep_eaves_house(f: Frame) -> BuildingParams {
-    let mut walls = mass(f, [0.125, 0.125, 0.875, 0.875], 0.75);
+    let mut walls = mass(f, [0.15, 0.15, 0.85, 0.85], 0.75);
     walls.roof = Roof::Flat;
     walls.pitch = Some(0.0);
     walls.wall = Some(ROCK);
@@ -450,7 +450,8 @@ fn deep_eaves_house(f: Frame) -> BuildingParams {
     p
 }
 
-/// A house: a gabled volume with a lower wing, a volume with a porch, or an L of two gables.
+/// A house: a gabled volume with a lower wing, a volume with a porch, or an L of two gables;
+/// with `deep_eaves`, walls set back under wide eaves instead.
 pub(super) fn house(f: Frame, deep_eaves: bool, site: &Site, r: &mut Streams) -> BuildingParams {
     if deep_eaves {
         return deep_eaves_house(f);
