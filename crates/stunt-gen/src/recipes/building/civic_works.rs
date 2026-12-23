@@ -4,18 +4,18 @@
 use crate::colour::swatch;
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
+use crate::parts::wall::Plan;
 use crate::space::{Axis, Side};
 
 use super::{Bands, BuildingParams, Emblem, Frame, mass, params};
 
-/// A pale stone tower narrowing in three setback tiers above a full-width base, flat roofs over
-/// window bands (#3060).
+/// A warm stone tower stepping in three tiers above a full-width base with copper-green roofs,
+/// under an octagonal crown and a needle (#3060).
 pub(super) fn setback_tower(f: Frame) -> BuildingParams {
     let tiers = [
         ([0.0, 0.0, 1.0, 1.0], 0.0, 0.15, 1),
         ([0.2, 0.35, 0.65, 0.65], 0.15, 0.35, 2),
         ([0.25, 0.35, 0.55, 0.65], 0.5, 0.25, 2),
-        ([0.3, 0.35, 0.5, 0.65], 0.75, 0.25, 1),
     ];
     let mut masses = Vec::new();
     for &(uv, y0, h, storeys) in &tiers {
@@ -29,7 +29,25 @@ pub(super) fn setback_tower(f: Frame) -> BuildingParams {
         base.door = Some(swatch::GLASS);
         base.door_at = Some([0.4, 0.6, 0.9]);
     }
-    params(swatch::WALL, swatch::GREY, Some(swatch::GLASS), masses)
+    let mut crown = mass(f, [0.3, 0.35, 0.5, 0.65], 0.15);
+    crown.y0 = 0.75;
+    crown.plan = Plan::Octagon;
+    crown.roof = Roof::Cone;
+    crown.pitch = Some(0.6);
+    crown.storeys = Some(1);
+    masses.push(crown);
+    let mut needle = mass(f, [0.35, 0.45, 0.45, 0.55], 0.15);
+    needle.y0 = 0.85;
+    needle.plan = Plan::Octagon;
+    needle.roof = Roof::Cone;
+    needle.pitch = Some(0.95);
+    needle.wall = Some(swatch::GOLD);
+    needle.roof_colour = Some(swatch::GOLD);
+    needle.storeys = Some(0);
+    needle.blank = true;
+    masses.push(needle);
+    let roof = swatch::FOLIAGE_OLIVE.lighter(0.3);
+    params(swatch::SAND, roof, Some(swatch::GLASS), masses)
 }
 
 /// A dark-red lodge on its own lawn: a gabled hall whose gable ends face the front and back,
@@ -68,29 +86,41 @@ pub(super) fn lodge(f: Frame) -> BuildingParams {
 }
 
 /// A studio's sound stage: a sand-walled hall under a barrel roof, doors at front and back and a
-/// painted billboard on its `+x` end (#3060).
+/// painted billboard and a side door on its `-x` end (#3060).
 pub(super) fn studio(_f: Frame) -> BuildingParams {
     let s = Frame { front: Side::S };
     let wall = swatch::SAND;
-    let mut hall = mass(s, [0.0, 0.0, 0.95, 1.0], 1.0);
+    let mut hall = mass(s, [0.05, 0.0, 1.0, 1.0], 1.0);
     hall.roof = Roof::Barrel;
     hall.ridge = Some(Axis::X);
     hall.pitch = Some(0.3);
     hall.storeys = Some(0);
     hall.door = Some(swatch::DARK_WOOD);
     hall.door_at = Some([0.35, 0.6, 0.45]);
-    let mut board = mass(s, [0.95, 0.45, 1.0, 0.85], 0.35);
-    board.y0 = 0.35;
+    let mut board = mass(s, [0.0, 0.5, 0.05, 0.95], 0.45);
+    board.y0 = 0.3;
+    let mut step = mass(s, [0.0, 0.2, 0.05, 0.3], 0.2);
+    step.roof = Roof::Flat;
+    step.storeys = Some(0);
+    step.wall = Some(swatch::DARK_WOOD);
+    step.roof_colour = Some(swatch::DARK_WOOD);
     board.roof = Roof::Flat;
     board.storeys = Some(0);
     board.bands = Some(Bands {
-        colours: vec![swatch::GREEN, swatch::BLUE, swatch::WHITE],
-        n: 3,
+        colours: vec![
+            swatch::BLACK,
+            swatch::GREEN,
+            swatch::BLUE,
+            swatch::BLUE,
+            swatch::WHITE,
+            swatch::BLACK,
+        ],
+        n: 6,
         across: Axis::Y,
         check: false,
         rows: 0,
     });
-    params(wall, swatch::OCHRE, None, vec![hall, board])
+    params(wall, swatch::OCHRE, None, vec![hall, board, step])
 }
 
 /// Twin ochre pavilions along the `-z` and `+z` edges, a lean-to between them opening to a front
@@ -150,8 +180,8 @@ mod tests {
     #[test]
     fn the_setback_tower_narrows_twice() {
         let d = setback_tower(Frame { front: Side::S });
-        assert_eq!(d.masses.len(), 4);
-        for pair in d.masses.windows(2) {
+        assert_eq!(d.masses.len(), 5);
+        for pair in d.masses.windows(2).take(3) {
             let [below, above] = pair else { continue };
             let width = |m: &Mass| m.rect[2] - m.rect[0];
             assert!(
