@@ -98,7 +98,7 @@ _Source: [2026-12-22: Detail windows in the browser (#2494)](../../work/2026-12/
 
 On an RTX 4070 laptop (headed Chrome 159, one profiled switch a film) the `?detail=dev` switch took 6.0 s on `ACCIDENT` and 5.1 s on `BACKSTAB`: 3.1 and 2.9 s opening the Modern renderer and 2.8 and 2.1 s rebuilding the scene.
 In both traces about 99% of the page's `WaitForToken` time (2.8 and 2.7 s) falls inside the GPU process's `APICreateRenderPipeline` events (33 calls, D3D12 shader compiles): the page's uploads wait behind the compiles.
-A look or quality change under `?detail=dev` now redraws the resident classic world rather than building it again (#3158), with 9 of 9 compared frames (`ACCIDENT`, two Modern switches and one Classic) identical on SwiftShader; the hardware time after that change is not measured.
+A look or quality change under `?detail=dev` now redraws the resident classic world rather than building it again (#3158), with 9 of 9 compared frames (`ACCIDENT`, two Modern switches and one Classic) identical on SwiftShader.
 `[Bounded Observation]`, one laptop, one run a film.
 _Source: [2026-12-23: The switch profiled, and the scene kept (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-switch-profiled-and-the-scene-kept-3158)._
 
@@ -110,14 +110,21 @@ _Source: [2026-12-23: A window built in a worker and installed on the page (#315
 
 Under `?detail=stream` the player swaps windows in itself ([ADR 0077](../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md)).
 On `ACCIDENT` it installed windows 2 and 3 once the clock passed their cuts, and a paused seek out of an installed window put the classic world back.
-The load bars of #3158 are not measured under it.
 `[Bounded Observation]`, one film, headless Chromium on SwiftShader, no hardware GPU.
 _Source: [2026-12-23: Windows swapped in as the film plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-windows-swapped-in-as-the-film-plays-3158)._
 
 A swap no longer reads the whole film again for the impacts: their motions, read off the timeline and the actors' shape extents with no terrain, are kept, and only the new ground is asked under each.
-On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly all their time, between them, uploading the new world's instance arena (`WorldInstances::partition`, 4.5 of 4.6 s under the profiler); that says little about a hardware GPU, which is not measured.
+On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly all their time, between them, uploading the new world's instance arena (`WorldInstances::partition`, 4.5 of 4.6 s under the profiler); that says little about a hardware GPU.
 `[Bounded Observation]`, one film, one run, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._
+
+On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, three contexts run cold then warm) the stream has a moving Modern picture 4.2 to 7.2 s after the Look change, against 12.2 to 16.3 s for the default and 1.7 to 1.9 s for the classic load.
+The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world spent at most 88 ms in JavaScript.
+The one task over 100 ms, the page taking a built window from the worker (151-271 ms on `ACCIDENT`), is gone now that the copy and the two decodes are separate tasks.
+So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), while its load and heap bars are not met.
+The stream's p95 frame interval was longer than the default's (12 to 25 ms against 6), for a reason not yet known; the stream played 120 s and the default 10 s, so they cover different stretches of film.
+`[Bounded Observation]`, one laptop, two films.
+_Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-bars-measured-on-an-rtx-4070-and-a-window-read-over-three-tasks-3158)._
 
 ## 6. Built at load time, against decoded
 
