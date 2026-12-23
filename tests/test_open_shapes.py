@@ -15,8 +15,8 @@ SLACK = 0.21
 # hill, bridge, ramp, goat, cable and pylon stand-ins, drawn in their near version's box (#2358, #2948,
 # #3070, #3109, #3120), the far pole rows in a pole-wide box (#3133); 0x0578 and 0x4050, an oil rig
 # whose derrick and crane reach past the game's box, with its far version 0x0579 (#2338); and the red
-# bridge's far cable spans and towers, drawn in their near version's box, and its decks, widened under
-# the cables (#3027).
+# bridge's far cable spans and towers, drawn in their near version's box, its near cable spans, their boxes
+# turned about x, and its decks, widened under the cables (#3027).
 HAND_BOXES = {
     *range(0x0272, 0x0282),
     *range(0x02B4, 0x02B8),

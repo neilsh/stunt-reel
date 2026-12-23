@@ -4,8 +4,8 @@
 //! Every kind builds in [`FitMode::Exact`] metres, `z` along the bridge, from a design size the
 //! box is measured against: a box of another size scales the model to stay inside it. A cable
 //! span hangs from its box's top, so spans whose boxes start at different heights still meet.
-//! All spans lie on one parabola over the main span, so their ends join each other and the
-//! tower's saddle.
+//! The main spans lie on one parabola, so their ends join each other and the tower's saddle;
+//! the side span follows its own sagged curve up to the same height at the tower.
 //!
 //! The bridge fills the view from kilometres off, so every triangle is one an eye can meet: a face
 //! buried in another part or pressed against the next model is left out, and the shapes are facets
@@ -118,8 +118,9 @@ const fn rods(distance: Distance) -> (f32, f32) {
     }
 }
 
-/// The cable's straight pieces in every span: a 21⅓ m chord strays 0.2 m from the parabola, well
-/// inside the cable's own radius at every distance.
+/// The cable's straight pieces in every span: over the main spans a 21⅓ m chord strays about
+/// 0.2 m from the parabola, and over the side span a 61⅓ m chord strays about 0.3 m from its own
+/// curve, both inside the cable's smallest radius (0.45 m).
 const SEGMENTS: u8 = 3;
 
 /// The cable's sides.
@@ -455,9 +456,11 @@ fn centre_tie_housing(out: &mut Parts, radius: f32, half: f32) {
     let body = ring(base, hx, hz, [0.25, 0.5]);
     let shoulder_ring = ring(shoulder, hx, hz, [0.25, 0.5]);
     let cap = ring(top, 0.54, 1.28, [0.18, 0.4]);
-    out.walls(&[body, shoulder_ring.clone()], PIER);
+    out.walls(&[body.clone(), shoulder_ring.clone()], PIER);
     out.walls(&[shoulder_ring, cap.clone()], PIER.darker(0.35));
     out.face(&cap, [0.0, 1.0, 0.0], PIER.darker(0.35));
+    // The housing overhangs the kerb both sides, so its underside shows from below.
+    out.face(&body, [0.0, -1.0, 0.0], PIER);
 }
 
 /// The road's surface.
@@ -1071,8 +1074,8 @@ mod tests {
                     0
                 };
                 let cable = 2 * u32::from(cable_sides(level)) * u32::from(SEGMENTS) + caps;
-                // The centre-tie housing: two chamfered bands of eight sides and its top cap.
-                let housing = if span == Span::Lower { 38 } else { 0 };
+                // The centre-tie housing: two chamfered bands of eight sides and its caps.
+                let housing = if span == Span::Lower { 44 } else { 0 };
                 assert_eq!(
                     mesh.triangles.len(),
                     (cable + 6 * u32::from(hangers) + housing) as usize,
@@ -1155,6 +1158,11 @@ mod tests {
                 2000,
             ),
             (
+                r#"{ kind = "tower", distance = "mid" }"#.to_owned(),
+                TOWER_BOX,
+                2000,
+            ),
+            (
                 r#"{ kind = "tower", distance = "far" }"#.to_owned(),
                 TOWER_BOX,
                 200,
@@ -1165,13 +1173,28 @@ mod tests {
                 200,
             ),
             (
+                r#"{ kind = "deck", distance = "mid" }"#.to_owned(),
+                DECK_BOX,
+                200,
+            ),
+            (
                 r#"{ kind = "deck", distance = "far" }"#.to_owned(),
                 DECK_BOX,
                 200,
             ),
         ];
+        // The 384 m main deck, at every distance.
+        let main_deck = [DECK[0], DECK[1], 2.0 * HALF_MAIN];
+        for distance in ["near", "mid", "far"] {
+            rows.push((
+                format!(r#"{{ kind = "deck", distance = "{distance}" }}"#),
+                main_deck,
+                200,
+            ));
+        }
         for (span, name) in SPANS {
             rows.push((cable_row(name, "near"), span_box(span), 200));
+            rows.push((cable_row(name, "mid"), span_box(span), 200));
             rows.push((cable_row(name, "far"), span_box(span), 200));
         }
         for (row, size, budget) in rows {
@@ -1194,7 +1217,8 @@ mod tests {
     }
 
     /// The parts leave out the faces no eye meets, so from outside a face's front always hides
-    /// the backs behind it: here over a tower with the deck and cable spans that meet it.
+    /// the backs behind it: here over a tower with the deck and cable spans that meet it, and at
+    /// mid-span under the centre-tie housings the [`Span::Lower`] spans carry.
     #[test]
     fn no_eye_sees_into_the_open_parts() {
         for distance in ["near", "far"] {
@@ -1227,6 +1251,67 @@ mod tests {
                     continue;
                 }
                 let ray = back.map(|v| -v);
+                let nearest = scene
+                    .iter()
+                    .filter_map(|&t| hit(eye, ray, t))
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((far, front)) = nearest {
+                    let twin = scene
+                        .iter()
+                        .filter_map(|&t| hit(eye, ray, t))
+                        .any(|(other, front)| front && other < far + 0.02);
+                    assert!(
+                        front || twin,
+                        "{distance}: from {eye:?} the back shows at {:?}",
+                        std::array::from_fn::<f32, 3, _>(|k| eye[k] + far * ray[k])
+                    );
+                }
+            }
+        }
+        // At mid-span: the Lower spans from both towers meet there, their centre-tie housings
+        // overhanging the kerb of the main deck below them, seen from outboard and below.
+        for distance in ["near", "far"] {
+            let mut scene: Vec<[[f32; 3]; 3]> = Vec::new();
+            let mut place = |row: &str, size: [f32; 3], at: [f32; 3], turn: f32| {
+                scene.extend(build(row, size, 2000).triangles.iter().map(|(t, _)| {
+                    t.map(|[x, y, z]| [turn * x + at[0], y + at[1], turn * z + at[2]])
+                }));
+            };
+            let row = |kind: &str| format!(r#"{{ kind = "{kind}", distance = "{distance}" }}"#);
+            place(
+                &row("deck"),
+                [DECK[0], DECK[1], 2.0 * HALF_MAIN],
+                [0.0, DECK_FLOOR, 0.0],
+                1.0,
+            );
+            for end in [-1.0, 1.0] {
+                for side in [-1.0, 1.0] {
+                    let size = span_box(Span::Lower);
+                    let at = [side * CABLE_X, 20.0, end * size[2] / 2.0];
+                    place(&cable_row("lower", distance), size, at, end);
+                }
+            }
+            let mut rng = Rng::new(0, "mid-span eyes");
+            for _ in 0..4000 {
+                let mut share = |lo: f32, hi: f32| rng.range(lo, hi);
+                let pick = |share: &mut dyn FnMut(f32, f32) -> f32| {
+                    if share(0.0, 1.0) < 0.5 { -1.0 } else { 1.0 }
+                };
+                let (side, end) = (pick(&mut share), pick(&mut share));
+                // A point on a housing's underside where it overhangs the deck's edge.
+                let target = [
+                    side * (CABLE_X + share(0.5, 0.7)),
+                    KERB[2],
+                    end * 1.7 + end * share(-1.0, 1.0),
+                ];
+                let eye = [
+                    target[0] + side * share(3.0, 10.0),
+                    target[1] - share(8.0, 18.0),
+                    target[2] + share(-10.0, 10.0),
+                ];
+                let into = std::array::from_fn(|k| target[k] - eye[k]);
+                let len = into.iter().map(|v| v * v).sum::<f32>().sqrt();
+                let ray = into.map(|v| v / len);
                 let nearest = scene
                     .iter()
                     .filter_map(|&t| hit(eye, ray, t))
