@@ -1016,7 +1016,7 @@ mod tests {
     }
 
     #[test]
-    fn the_windmill_blades_reach_both_ends_with_red_tips() {
+    fn the_windmill_blades_reach_both_ends_with_coloured_tips() {
         let size = [3.32, 3.02, 1.13];
         let mesh =
             build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
