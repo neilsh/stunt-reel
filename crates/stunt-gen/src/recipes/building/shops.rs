@@ -8,7 +8,7 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
-use crate::solid::{Solid, facing};
+use crate::solid::{Solid, facing, strip};
 
 use super::lots::{Face, gable, level, painted, shed_roof, solid_block, wall_face, window};
 use super::trim::{Placed, Trim};
@@ -182,18 +182,90 @@ fn barrel(out: &mut Model, p: &Placed, u: f32, v: f32, half: f32, top: f32, fine
     }
 }
 
+/// A batwing leaf's top edge, `[s, t]` from hinge (`s` 0) to free edge (`s` 1): highest at the
+/// hinge, dipping and curving down toward the middle.
+const LEAF_TOP: [[f32; 2]; 5] = [
+    [0.0, 0.435],
+    [0.3, 0.425],
+    [0.6, 0.40],
+    [0.85, 0.37],
+    [1.0, 0.35],
+];
+/// A batwing leaf's bottom edge, `[s, t]`: clear of the ground, rising a little to the free edge.
+const LEAF_BOT: [[f32; 2]; 2] = [[0.0, 0.135], [1.0, 0.16]];
+
+/// The `t` of edge `points` at `s`, straight between its corners.
+fn leaf_at(points: &[[f32; 2]], s: f32) -> f32 {
+    for w in points.windows(2) {
+        let [[s0, t0], [s1, t1]] = *w else { continue };
+        if s <= s1 {
+            return t0 + (t1 - t0) * (s - s0) / (s1 - s0);
+        }
+    }
+    points.last().map_or(0.0, |&[_s, t]| t)
+}
+
+/// The saloon's batwing doors: two red leaves hinged at the jambs of the tall bay's doorway
+/// (`u` 0.56 and 0.78), swung ajar so the free edges stand proud of the wall and part in the
+/// middle, covering only the doorway's middle height. `fine` adds louvred slats tilted out from
+/// each leaf; the coarse form keeps one slat band a leaf.
+fn batwings(out: &mut Model, p: &Placed, fine: bool) {
+    let hinge_v = BAY_BACK - 0.004;
+    let width = 0.115;
+    let leaves: [(f32, f32, f32); 2] = [(0.56, 1.0, 0.42), (0.78, -1.0, 0.22)];
+    for (hinge_u, dir, rot) in leaves {
+        let (sinr, cosr) = rot.sin_cos();
+        let at = |s: f32, t: f32, d: f32| {
+            let u = hinge_u + dir * (s * width * cosr + d * sinr);
+            let v = hinge_v - s * width * sinr - d * cosr;
+            p.at(u, v, t)
+        };
+        let ss = [0.0, 0.3, 0.6, 0.85, 1.0];
+        let lower: Vec<_> = ss
+            .iter()
+            .map(|&s| at(s, leaf_at(&LEAF_BOT, s), 0.0))
+            .collect();
+        let upper: Vec<_> = ss
+            .iter()
+            .map(|&s| at(s, leaf_at(&LEAF_TOP, s), 0.0))
+            .collect();
+        out.add(strip(&lower, &upper), swatch::RED, Look::Flat);
+        let normal = p.toward(
+            [hinge_u, hinge_v, 0.3],
+            [hinge_u + dir * sinr, hinge_v - cosr, 0.3],
+        );
+        // Louvre bands at level heights (inside the leaf at every `s`), not scaled to its
+        // dipping top, so they read horizontal in the front view.
+        let bands: &[f32] = if fine {
+            &[0.20, 0.24, 0.28, 0.32]
+        } else {
+            &[0.26]
+        };
+        for &t in bands {
+            // A louvre blade: its top edge on the leaf, its foot kicked out from the face.
+            let blade = [
+                at(0.08, t + 0.009, 0.006),
+                at(0.92, t + 0.009, 0.006),
+                at(0.92, t - 0.009, 0.017),
+                at(0.08, t - 0.009, 0.017),
+            ];
+            out.add(facing(&blade, normal), swatch::DARK_WOOD, Look::Flat);
+        }
+    }
+}
+
 fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
     let (brown, trim) = (swatch::DARK_WOOD, swatch::DARK_WOOD);
     let wall = p.wall;
     // The boardwalk along the whole front, under the porch and before the wing.
     solid_block(out, p, [0.0, 1.0], [0.0, BAY_BACK], [0.0, 0.025], brown);
 
-    // The tall bay: swing doors off centre, windows either side, a door and windows over the
-    // balcony. Patch shares are of this bay's front (0.66 wide, 0.74 tall).
+    // The tall bay: batwing doors centred between windows either side, a door and windows over
+    // the balcony. Patch shares are of this bay's front (0.66 wide, 0.74 tall).
     let mut front = vec![
-        Patch::new([0.303, 0.0, 0.576, 0.622], swatch::GLASS),
+        Patch::new([0.32, 0.0, 0.682, 0.635], swatch::GLASS),
         window([0.106, 0.203, 0.242, 0.568]),
-        window([0.682, 0.203, 0.924, 0.568]),
+        window([0.75, 0.203, 0.924, 0.568]),
         Patch::new([0.152, 0.757, 0.288, 0.986], brown),
         window([0.424, 0.79, 0.561, 0.986]),
         window([0.727, 0.79, 0.924, 0.986]),
@@ -201,28 +273,20 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
     if fine {
         // A glazed panel in the balcony door, and a mullion down each ground-floor window.
         front.push(Patch::new([0.19, 0.82, 0.23, 0.96], swatch::WHITE));
-        for s in [0.17, 0.802] {
+        for s in [0.174, 0.837] {
             front.push(Patch::new([s, 0.203, s + 0.01, 0.568], brown));
         }
     }
     painted(out, p, BAY, Face::Front, wall, &front);
-    // The batwing swing doors: two red leaves in the dark recess, open above and below.
-    solid_block(
-        out,
-        p,
-        [0.555, 0.632],
-        [0.185, BAY_BACK],
-        [0.18, 0.42],
-        swatch::RED,
-    );
-    solid_block(
-        out,
-        p,
-        [0.648, 0.705],
-        [0.185, BAY_BACK],
-        [0.18, 0.42],
-        swatch::RED,
-    );
+    // The doorway's jambs and lintel framing the dark recess (u 0.55..0.79, t 0..0.47).
+    for jamb in [
+        [[0.542, 0.0], [0.56, 0.0], [0.56, 0.475], [0.542, 0.475]],
+        [[0.782, 0.0], [0.8, 0.0], [0.8, 0.475], [0.782, 0.475]],
+        [[0.542, 0.462], [0.8, 0.462], [0.8, 0.48], [0.542, 0.48]],
+    ] {
+        upright(out, p, &jamb, BAY_BACK - 0.008, false, brown);
+    }
+    batwings(out, p, fine);
     // The bay's outer end: windows up both storeys (one long one when coarse).
     let mut end = vec![];
     if fine {
@@ -301,7 +365,8 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         brown,
     );
     solid_block(out, p, BAY[0], [0.01, 0.05], [DECK - 0.06, DECK], trim);
-    for u in [0.345, 0.505, 0.955] {
+    // Posts at the porch's corners only: a middle post would stand before the batwing doors.
+    for u in [0.355, 0.955] {
         solid_block(
             out,
             p,
@@ -418,15 +483,16 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
     if fine {
         barrel(out, p, 0.04, 0.09, 0.03, 0.19, fine);
         barrel(out, p, 0.10, 0.93, 0.035, 0.22, fine);
-        // A bench on the porch against the wall, and a lantern hung from its beam.
-        solid_block(out, p, [0.80, 0.94], [0.15, 0.19], [0.10, 0.145], brown);
-        for u in [0.82, 0.90] {
-            solid_block(out, p, [u, u + 0.025], [0.155, 0.185], [0.025, 0.10], brown);
+        // A bench on the porch against the wall past the doorway, and a lantern hung from its
+        // beam clear of the doors.
+        solid_block(out, p, [0.83, 0.96], [0.155, 0.19], [0.10, 0.145], brown);
+        for u in [0.855, 0.93] {
+            solid_block(out, p, [u, u + 0.025], [0.16, 0.185], [0.025, 0.10], brown);
         }
         solid_block(
             out,
             p,
-            [0.735, 0.765],
+            [0.885, 0.915],
             [0.03, 0.06],
             [0.40, 0.46],
             swatch::BLACK,
@@ -434,7 +500,7 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         solid_block(
             out,
             p,
-            [0.745, 0.755],
+            [0.895, 0.905],
             [0.038, 0.052],
             [0.415, 0.445],
             swatch::YELLOW,
@@ -442,7 +508,7 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         solid_block(
             out,
             p,
-            [0.748, 0.754],
+            [0.898, 0.904],
             [0.04, 0.05],
             [0.46, 0.50],
             swatch::BLACK,
@@ -612,6 +678,46 @@ mod tests {
             mesh.iter()
                 .any(|t| t.1[1] > 0.9 && t.0[2] > 0.75 && t.0[0] > 0.4),
             "no sign reaches up the gable front"
+        );
+    }
+
+    #[test]
+    fn the_saloon_doors_are_batwings_ajar_in_a_tall_opening() {
+        // tris() gives shares of the box: `x` along the front, `y` up, `z` toward the front.
+        let mesh = tris("0x4072");
+        let doors: Vec<_> = mesh
+            .iter()
+            .filter(|t| {
+                t.0[0] > 0.555 && t.1[0] < 0.78 && t.0[1] > 0.08 && t.1[1] < 0.45 && t.0[2] > 0.75
+            })
+            .collect();
+        assert!(!doors.is_empty(), "no doors in the doorway band");
+        let (bot, top) = (
+            doors.iter().map(|t| t.0[1]).fold(f32::MAX, f32::min),
+            doors.iter().map(|t| t.1[1]).fold(0.0, f32::max),
+        );
+        // Open gaps below the knees and above the shoulders of the opening.
+        assert!(bot > 0.1 && top < 0.46, "doors span {bot}..{top}");
+        // The leaves swing ajar: they stand well proud of the wall plane behind most of them.
+        let (z0, z1) = (
+            doors.iter().map(|t| t.0[2]).fold(f32::MAX, f32::min),
+            doors.iter().map(|t| t.1[2]).fold(0.0, f32::max),
+        );
+        assert!(z1 - z0 > 0.04, "doors lie flat: z {z0}..{z1}");
+        // Tops dip toward the middle: a leaf near either jamb reaches higher than one centred.
+        let hinge_top = doors
+            .iter()
+            .filter(|t| t.1[0] < 0.62 || t.0[0] > 0.72)
+            .map(|t| t.1[1])
+            .fold(0.0, f32::max);
+        let mid_top = doors
+            .iter()
+            .filter(|t| t.0[0] > 0.64 && t.1[0] < 0.71)
+            .map(|t| t.1[1])
+            .fold(0.0, f32::max);
+        assert!(
+            hinge_top > mid_top + 0.03,
+            "tops do not dip: jamb {hinge_top}, middle {mid_top}"
         );
     }
 
