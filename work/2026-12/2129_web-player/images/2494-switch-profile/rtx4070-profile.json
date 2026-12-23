@@ -1,0 +1,130 @@
+{
+ "about": "The rows the #3158 entry quotes, copied from the profile run's printed output on an RTX 4070 laptop (headed Chrome 159, 868cba1a0, one run a film); the full JSON and traces were not committed. waitForToken's overlap was computed from each trace afterwards.",
+ "adapter": "nvidia lovelace, not a fallback",
+ "ACCIDENT": {
+  "switchMs": {
+   "plain": {
+    "look": 6575,
+    "moving": 6645
+   },
+   "profiled": {
+    "look": 5995,
+    "moving": 6077
+   }
+  },
+  "cpuTotalMs": {
+   "Player::load": 5990,
+   "open_renderer": 3088,
+   "Kit::build_scene": 2834,
+   "writeBuffer": 2820,
+   "reaches_a_pixel": 540
+  },
+  "cpuSelfTopMs": {
+   "writeBuffer": 2819,
+   "dlmalloc alloc": 1108,
+   "reaches_a_pixel": 540,
+   "(program)": 192,
+   "rdl_realloc": 144
+  },
+  "trace": [
+   {
+    "event": "Renderer WaitForToken",
+    "ms": 2776,
+    "count": 5,
+    "maxMs": 2695
+   },
+   {
+    "event": "GPU APICreateRenderPipeline",
+    "ms": 2758,
+    "count": 33,
+    "maxMs": 511
+   },
+   {
+    "event": "GPU ShaderModuleD3D12::Compile",
+    "ms": 2723,
+    "count": 64,
+    "maxMs": 367
+   },
+   {
+    "event": "GPU CompileShaderDXC",
+    "ms": 2013,
+    "count": 31,
+    "maxMs": 328
+   },
+   {
+    "event": "GPU tint::hlsl::writer::Generate",
+    "ms": 704,
+    "count": 31,
+    "maxMs": 50
+   }
+  ],
+  "waitForToken": {
+   "ms": 2776.0,
+   "insideCreateRenderPipelineMs": 2741.2,
+   "insideHandleDawnCommandsMs": 2742.7
+  }
+ },
+ "BACKSTAB": {
+  "switchMs": {
+   "plain": {
+    "look": 4895,
+    "moving": 4996
+   },
+   "profiled": {
+    "look": 5081,
+    "moving": 5194
+   }
+  },
+  "cpuTotalMs": {
+   "Player::load": 5075,
+   "open_renderer": 2895,
+   "Kit::build_scene": 2124,
+   "writeBuffer": 2661,
+   "reaches_a_pixel": 638
+  },
+  "cpuSelfTopMs": {
+   "writeBuffer": 2661,
+   "dlmalloc alloc": 811,
+   "reaches_a_pixel": 638,
+   "(program)": 203,
+   "terrain::height_on": 71
+  },
+  "trace": [
+   {
+    "event": "Renderer WaitForToken",
+    "ms": 2653,
+    "count": 1,
+    "maxMs": 2653
+   },
+   {
+    "event": "GPU APICreateRenderPipeline",
+    "ms": 2660,
+    "count": 33,
+    "maxMs": 487
+   },
+   {
+    "event": "GPU ShaderModuleD3D12::Compile",
+    "ms": 2626,
+    "count": 64,
+    "maxMs": 348
+   },
+   {
+    "event": "GPU CompileShaderDXC",
+    "ms": 1934,
+    "count": 31,
+    "maxMs": 313
+   },
+   {
+    "event": "GPU tint::hlsl::writer::Generate",
+    "ms": 685,
+    "count": 31,
+    "maxMs": 49
+   }
+  ],
+  "waitForToken": {
+   "ms": 2653.2,
+   "insideCreateRenderPipelineMs": 2650.0,
+   "insideHandleDawnCommandsMs": 2651.4
+  }
+ }
+}
