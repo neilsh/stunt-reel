@@ -88,7 +88,8 @@ def render_argv(
         str(flm),
         "--look",
         look,
-        "--no-vignette",
+        # stuntreel refuses --no-vignette under any other look.
+        *(["--no-vignette"] if look == "modern" else []),
         "--width",
         str(width),
         "--height",

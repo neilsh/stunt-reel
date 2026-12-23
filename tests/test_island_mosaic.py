@@ -160,7 +160,6 @@ def test_render_argv_for_each_variant() -> None:
         "/out/NAME.flm",
         "--look",
         "diagnostic",
-        "--no-vignette",
         "--width",
         "640",
         "--height",
