@@ -1,10 +1,11 @@
 //! Harbour props (#2358): a rubble breakwater beside a quay and basin, drawn with less detail
-//! on a smaller budget, and a flat timber jetty tile on water.
+//! on a smaller budget, a flat timber jetty tile on water, and a portal crane (#3068).
 
 use serde::Deserialize;
 
+use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, dot, facet, taper_sides};
+use crate::solid::{Caps, SideShading, dot, facet, rod, taper_sides};
 
 /// The harbour recipe.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +19,8 @@ pub enum Kind {
     Breakwater,
     /// A flat water tile with a timber jetty and head.
     JettyTile,
+    /// A fixed portal crane: splayed legs, a glazed house and a lattice jib toward `+z`.
+    PortalCrane,
 }
 
 /// What a harbour row says.
@@ -59,6 +62,7 @@ impl Recipe for Harbour {
         match p.kind {
             Kind::Breakwater => breakwater(bounds, &mut budget, m),
             Kind::JettyTile => jetty_tile(bounds, &mut budget, m),
+            Kind::PortalCrane => portal_crane(bounds, &mut budget, m),
         }
         m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
@@ -296,6 +300,182 @@ fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// A closed loft through rectangles `[x0, x1, y, z0, z1]` in shares of `b`.
+fn block(b: Box3, rings: &[[f32; 5]], colour: Colour) -> Model {
+    let rings: Vec<Vec<[f32; 3]>> = rings
+        .iter()
+        .map(|&[x0, x1, y, z0, z1]| {
+            [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+                .map(|[x, z]| b.point_at([x, y, z]))
+                .to_vec()
+        })
+        .collect();
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        model.add(solid, colour, Look::Flat);
+    }
+    model
+}
+
+/// Closed rods between share points of `b`, `radius` metres thick.
+fn members(b: Box3, ends: &[([f32; 3], [f32; 3])], radius: f32, colour: Colour) -> Model {
+    let mut model = Model::new();
+    for &(from, to) in ends {
+        let solid = rod(b.point_at(from), b.point_at(to), radius, 6);
+        if solid.tris() > 0 {
+            model.add(solid, colour, Look::Flat);
+        }
+    }
+    model
+}
+
+/// The crane's brick-red house under a grey roof, on a railed gallery, with a counterweight
+/// at the back.
+fn machinery_house(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let slab = |[x0, x1]: [f32; 2], [y0, y1]: [f32; 2], [z0, z1]: [f32; 2], colour| {
+        block(b, &[[x0, x1, y0, z0, z1], [x0, x1, y1, z0, z1]], colour)
+    };
+    let gallery = slab(
+        [0.0, 1.0],
+        [0.375, 0.395],
+        [0.04, 0.37],
+        swatch::GREY.darker(0.3),
+    );
+    m.try_add(budget, gallery);
+    let walls = slab([0.1, 0.9], [0.394, 0.55], [0.07, 0.34], swatch::BRICK);
+    m.try_add(budget, walls);
+    let band = slab([0.096, 0.904], [0.485, 0.515], [0.066, 0.344], swatch::WALL);
+    m.try_add(budget, band);
+    m.try_add(
+        budget,
+        block(
+            b,
+            &[
+                [0.06, 0.94, 0.549, 0.06, 0.35],
+                [0.42, 0.58, 0.66, 0.09, 0.32],
+            ],
+            swatch::NAVY_GREY,
+        ),
+    );
+    let weight = slab([0.22, 0.78], [0.40, 0.52], [0.0, 0.075], swatch::BLACK);
+    m.try_add(budget, weight);
+    let rails: Vec<([f32; 3], [f32; 3])> = [0.02, 0.98]
+        .into_iter()
+        .flat_map(|x| {
+            let post = |z: f32| ([x, 0.39, z], [x, 0.45, z]);
+            [
+                post(0.05),
+                post(0.205),
+                post(0.36),
+                ([x, 0.45, 0.045], [x, 0.45, 0.365]),
+            ]
+        })
+        .collect();
+    m.try_add(budget, members(b, &rails, 0.008 * b.width(), swatch::GOLD));
+}
+
+/// The portal crane: four legs, a peaked house with a cab to starboard (`-x`) and a lattice
+/// jib rising toward `+z`.
+fn portal_crane(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let grey = swatch::GREY;
+    let mut legs = Model::new();
+    for [x0, x1] in [[0.02, 0.24], [0.76, 0.98]] {
+        let inner = if x0 < 0.5 { 0.05 } else { -0.05 };
+        let (lo, hi) = (x0 + 0.06, x1 - 0.06);
+        for ([z0, z1], head) in [([0.0, 0.05], 0.10), ([0.32, 0.37], 0.27)] {
+            legs.push(block(
+                b,
+                &[[lo, hi, 0.0, z0, z1], [lo, hi, 0.17, z0, z1]],
+                grey.darker(0.3),
+            ));
+            legs.push(block(
+                b,
+                &[
+                    [lo, hi, 0.169, z0, z1],
+                    [lo + inner, hi + inner, 0.39, head - 0.025, head + 0.025],
+                ],
+                grey,
+            ));
+        }
+    }
+    m.try_add(budget, legs);
+    // A rail bogie under each foot.
+    let mut bogies = Model::new();
+    for x in [[0.03, 0.23], [0.77, 0.97]] {
+        for z in [[0.0, 0.075], [0.295, 0.395]] {
+            bogies.push(block(
+                b,
+                &[
+                    [x[0], x[1], 0.0, z[0], z[1]],
+                    [x[0], x[1], 0.04, z[0], z[1]],
+                ],
+                swatch::GOLD,
+            ));
+        }
+    }
+    m.try_add(budget, bogies);
+    let mut beams = Model::new();
+    for [z0, z1] in [[0.08, 0.12], [0.25, 0.29]] {
+        beams.push(block(
+            b,
+            &[[0.08, 0.92, 0.33, z0, z1], [0.08, 0.92, 0.385, z0, z1]],
+            grey,
+        ));
+    }
+    m.try_add(budget, beams);
+    machinery_house(b, budget, m);
+    // The glazed cab juts from the starboard front corner.
+    let mut cab = block(
+        b,
+        &[[0.0, 0.26, 0.45, 0.30, 0.40], [0.0, 0.26, 0.64, 0.30, 0.37]],
+        swatch::WALL,
+    );
+    cab.push(block(
+        b,
+        &[
+            [0.03, 0.23, 0.50, 0.385, 0.405],
+            [0.03, 0.23, 0.61, 0.360, 0.380],
+        ],
+        swatch::BLUE,
+    ));
+    // Its pane is paint, never water.
+    cab.ground(GroundKind::Plain, |c| c == swatch::BLUE.0);
+    m.try_add(budget, cab);
+    let jib = swatch::OCHRE;
+    let low = [[0.34, 0.46], [0.66, 0.54]];
+    let foot = |x: f32, lift: f32| [x, 0.50 + 0.12 * lift, 0.36];
+    let tip = |x: f32, lift: f32| [x, 0.96 + 0.035 * lift, 1.0];
+    let chords: Vec<([f32; 3], [f32; 3])> = low
+        .iter()
+        .flat_map(|&[x0, x1]| [(foot(x0, 0.0), tip(x1, 0.0)), (foot(x0, 1.0), tip(x1, 1.0))])
+        .collect();
+    let radius = 0.022 * b.width();
+    m.try_add(budget, members(b, &chords, radius, jib));
+    for [x0, x1] in low {
+        let bottom = [b.point_at(foot(x0, 0.0)), b.point_at(tip(x1, 0.0))];
+        let top = [b.point_at(foot(x0, 1.0)), b.point_at(tip(x1, 1.0))];
+        m.try_add(
+            budget,
+            truss::truss(bottom, top, 5, Pattern::Cross, 0.6 * radius, jib),
+        );
+    }
+    m.try_add(
+        budget,
+        members(
+            b,
+            &[
+                ([0.4, 0.64, 0.20], [0.46, 0.80, 0.60]),
+                ([0.6, 0.64, 0.20], [0.54, 0.80, 0.60]),
+                ([0.5, 0.985, 0.985], [0.5, 0.40, 0.985]),
+            ],
+            0.6 * radius,
+            swatch::BLACK,
+        ),
+    );
+    let block_hook = [[0.46, 0.54, 0.36, 0.96, 1.0], [0.46, 0.54, 0.42, 0.96, 1.0]];
+    m.try_add(budget, block(b, &block_hook, swatch::BLACK));
+}
+
 /// The flat jetty tile: water with a timber jetty quad and head painted over it, one layer at
 /// `y = 0`.
 fn jetty_tile(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -348,22 +528,64 @@ mod tests {
 
     #[test]
     fn harbour_closed_kinds_fill_their_boxes_within_their_budgets() {
-        let cases = [RecipeCase {
-            label: "breakwater",
-            params: Params {
-                kind: Kind::Breakwater,
+        let cases = [
+            RecipeCase {
+                label: "breakwater",
+                params: Params {
+                    kind: Kind::Breakwater,
+                },
+                toml: r#"{ kind = "breakwater" }"#,
+                flat: false,
             },
-            toml: r#"{ kind = "breakwater" }"#,
-            flat: false,
-        }];
+            RecipeCase {
+                label: "portal crane",
+                params: Params {
+                    kind: Kind::PortalCrane,
+                },
+                toml: r#"{ kind = "portal_crane" }"#,
+                flat: false,
+            },
+        ];
         check_recipe::<Harbour>(
             &cases,
-            &[(59, 0), (36, 0), (15, 0)],
+            &[(59, 0), (36, 0), (15, 0), (232, 0)],
             CheckOpts {
                 fit: Harbour::FIT,
                 closed_solids: true,
                 allow_empty: false,
             },
+        );
+    }
+
+    #[test]
+    fn the_portal_crane_jib_rises_toward_the_nose() {
+        let size = [8.0, 22.0, 28.0];
+        let mesh = mesh(Kind::PortalCrane, size);
+        let corners: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::OCHRE.0))
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .collect();
+        let top_of = |pick: fn(f32) -> bool| {
+            corners
+                .iter()
+                .filter(|p| pick(p[2]))
+                .map(|p| p[1])
+                .fold(f32::NEG_INFINITY, f32::max)
+        };
+        assert!(top_of(|z| z > 12.0) > top_of(|z| z < 0.0) + 5.0);
+        let peak = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .fold([0.0, f32::NEG_INFINITY, 0.0], |best, p| {
+                if p[1] > best[1] { *p } else { best }
+            });
+        assert!(
+            peak[2] > 12.0,
+            "the jib tip is not the highest point: {peak:?}"
         );
     }
 

@@ -184,7 +184,7 @@ fn a_plate_closes_over_an_edge_three_faces_share() {
 #[test]
 fn a_weapon_model_is_refused() {
     let out = std::env::temp_dir().join(format!("cad-export-weapon-{}", std::process::id()));
-    // A bomb, a ship's bow section, two gun-pit bunkers, a tank monument, two rockets, a car
+    // A bomb, a ship's bow section, two gun-pit bunkers, a tank monument, a rocket, a guyed spire, a car
     // with a roof gun, a far missile carrier, two tank hulls, two catapult parts and two combat aircraft.
     for id in [
         "0x3E07", "0x032F", "0x046D", "0x046E", "0x400F", "0x05AB", "0x3E1D", "0x3E13", "0x3E0C",
@@ -198,8 +198,27 @@ fn a_weapon_model_is_refused() {
 }
 
 #[test]
-fn a_rail_tank_car_is_no_weapon() {
-    assert!(!is_weapon_generator("vehicle:tank_car:grey"));
+fn only_the_gun_and_ship_families_are_weapon_generators() {
+    assert!(is_weapon_generator("prop:gun"));
+    assert!(is_weapon_generator("ship:bow"));
+    assert!(!is_weapon_generator("prop:gumball"));
     assert!(!is_weapon_generator("scenery:tank:round"));
-    assert!(is_weapon_generator("vehicle:tank:olive"));
+}
+
+/// The armoured vehicles, ordnance and warships `stunt-gen` draws, which no generator names.
+#[test]
+fn every_weapon_vehicle_is_refused_by_id() {
+    let dir = crate::test_support::workspace_root().join("data/open");
+    for id in [
+        0x040B, 0x05FB, 0x07B9, 0x07BA, 0x07BB, 0x3E02, 0x3E03, 0x3E04, 0x3E05, 0x3E06, 0x3E07,
+        0x3E08, 0x3E09, 0x3E0A, 0x3E0B, 0x3E0E, 0x3E0F, 0x3E10, 0x3E11, 0x3E15, 0x3E18, 0x3E19,
+        0x3E1A, 0x3E1B, 0x3E1C, 0x3E1F, 0x3E20, 0x3E21, 0x3E22, 0x3E23, 0x3E24, 0x3E25, 0x3E26,
+        0x3E27, 0x3E28, 0x3E29, 0x3E2B, 0x3E2C, 0x3E2D, 0x3E2E, 0x3E2F, 0x3E30, 0x3E31, 0x3E32,
+        0x3E33, 0x3E34, 0x3E35, 0x3E38, 0x3E39, 0x3E3B, 0x3E3D, 0x3E3F, 0x3E40, 0x3E42, 0x3E43,
+        0x3E44, 0x3E48, 0x3E49, 0x3E4A, 0x3E4B, 0x3E4C, 0x3E4D, 0x3E4E, 0x3E50, 0x3E51, 0x3E52,
+        0x3E53, 0x3E54, 0x3E55, 0x3E56, 0x416E,
+    ] {
+        let error = refuse_weapons(&dir, &[id]).unwrap_err();
+        assert!(error.contains("weapon"), "0x{id:04X}: {error}");
+    }
 }

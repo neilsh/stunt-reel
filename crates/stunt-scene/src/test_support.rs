@@ -95,7 +95,7 @@ pub(crate) fn default_dir() -> PathBuf {
 }
 
 /// The assets of the open-model folder `dir`, with the packs two levels above it.
-fn dir_assets(dir: &Path) -> (DirSource, String) {
+pub(crate) fn dir_assets(dir: &Path) -> (DirSource, String) {
     let root = dir.ancestors().nth(2).unwrap_or_else(|| Path::new("/"));
     let open = dir
         .strip_prefix(root)

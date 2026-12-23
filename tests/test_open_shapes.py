@@ -11,9 +11,10 @@ AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
-# 0x0353 and the far light towers, stand-ins drawn in their near version's box (#2358, #2948);
-# and the red bridge's far cable spans and towers, drawn in their near version's box, and its
-# decks, widened under the cables (#3027).
+# 0x0353, the far pines, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
+# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109, #3120); and the red bridge's
+# far cable spans and towers, drawn in their near version's box, and its decks, widened under the
+# cables (#3027).
 HAND_BOXES = {
     *range(0x0272, 0x0282),
     *range(0x02B4, 0x02B8),
@@ -24,11 +25,29 @@ HAND_BOXES = {
     0x03CF,
     0x03D8,
     0x03D9,
+    0x0317,
     0x0353,
+    0x03A3,
+    0x03A4,
+    0x03A7,
+    0x03A8,
+    0x03AB,
+    0x03AC,
+    0x03AF,
+    0x03B0,
+    0x03B3,
+    0x03B4,
+    0x0451,
+    0x0453,
+    0x05A9,
+    0x05DA,
+    0x05E1,
     0x0651,
     0x0653,
     0x0655,
     0x0656,
+    0x0660,
+    0x0662,
     0x411E,
     0x411F,
     0x416A,

@@ -18,10 +18,9 @@ yaw = 0
 params = { kind = "post_ramp" }
 
 [[recipe]]
-id = 0x023C                    # flat grey road deck with a light centre stripe and thin edge rails
+id = 0x023C                    # far twin of 0x023D: grey road deck between ochre lattice truss side panels
 recipe = "bridge"
-yaw = 0
-params = { kind = "road_deck" }
+params = { kind = "truss_deck" }
 
 [[recipe]]
 id = 0x023D                    # grey road deck between ochre lattice truss side panels
@@ -65,6 +64,11 @@ yaw = 0
 params = { kind = "cable_span" }
 
 [[recipe]]
+id = 0x03C4                    # a deck on two legs with olive knee braces
+recipe = "bridge"
+params = { kind = "braced_span" }
+
+[[recipe]]
 id = 0x03D3                    # thin pink-brown wall panel with notched top and road on top
 recipe = "bridge"
 yaw = 0
@@ -95,10 +99,10 @@ yaw = 0
 params = { kind = "footbridge" }
 
 [[recipe]]
-id = 0x058B                    # thin brown peaked plank ramp
+id = 0x058B                    # far twin of 0x058A: olive-brown humped footbridge
 recipe = "bridge"
 yaw = 0
-params = { kind = "peaked_ramp" }
+params = { kind = "footbridge" }
 
 [[recipe]]
 id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot, #2637)
@@ -113,7 +117,19 @@ yaw = 0
 params = { kind = "trestle_bent" }
 
 [[recipe]]
+id = 0x05DA                    # far twin of 0x05D9: two-leg pinkish trestle bent under a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_bent" }
+
+[[recipe]]
 id = 0x05E0                    # pinkish arched pier portal with a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "portal" }
+
+[[recipe]]
+id = 0x05E1                    # far twin of 0x05E0: pinkish arched pier portal with a cap
 recipe = "bridge"
 yaw = 0
 params = { kind = "portal" }
@@ -124,7 +140,18 @@ recipe = "bridge"
 params = { kind = "pillar_pair" }
 
 [[recipe]]
+id = 0x0660                    # far twin of 0x065F: pair of light-grey pillars standing on footing blocks
+recipe = "bridge"
+params = { kind = "pillar_pair" }
+
+[[recipe]]
 id = 0x0661                    # pair of separate light-grey pillars standing on footing blocks
+recipe = "bridge"
+yaw = 0
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x0662                    # far twin of 0x0661: pair of separate light-grey pillars standing on footing blocks
 recipe = "bridge"
 yaw = 0
 params = { kind = "pillar_pair" }

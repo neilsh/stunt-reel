@@ -5,7 +5,7 @@ use crate::parts::bands::{paint, windows};
 use crate::prelude::*;
 use crate::solid::taper_box;
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// Likeness colour: white Vermont marble.
 const MARBLE: Colour = swatch::WHITE;
@@ -96,8 +96,8 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
         GRANITE.lighter(0.15),
     );
     m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.15).0);
-    add_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
-    add_tier(
+    add_outline_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
+    add_outline_tier(
         m,
         budget,
         b,

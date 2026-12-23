@@ -152,10 +152,10 @@ seed = 868
 params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 6 }
 
 [[recipe]]
-id = 0x0365
+id = 0x0365                    # far twin of 0x0364: bush clump
 recipe = "tree"
-seed = 869
-params = { species = "round", leaf = "#607014", bark = "#4b482c", trunk = 0.05, lobes = 6 }
+seed = 868
+params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 4 }
 
 [[recipe]]
 id = 0x0366
@@ -176,6 +176,18 @@ seed = 930
 params = { species = "pine", leaf = "#384b0c", bark = "#645434", trunk = 0.25, lobes = 1 }
 
 [[recipe]]
+id = 0x03A3                    # far stand-in of 0x03A2
+recipe = "tree"
+seed = 930
+params = { species = "pine", leaf = "#384b0c", bark = "#645434", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03A4                    # far stand-in of 0x03A2, crown only
+recipe = "tree"
+seed = 930
+params = { species = "pine", leaf = "#384b0c", bark = "#645434", trunk = 0.0, lobes = 2 }
+
+[[recipe]]
 id = 0x03A5
 recipe = "tree"
 seed = 933
@@ -186,6 +198,18 @@ id = 0x03A6
 recipe = "tree"
 seed = 934
 params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03A7                    # far stand-in of 0x03A6
+recipe = "tree"
+seed = 934
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03A8                    # far stand-in of 0x03A6, crown only
+recipe = "tree"
+seed = 934
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.0, lobes = 2 }
 
 [[recipe]]
 id = 0x03A9
@@ -200,6 +224,18 @@ seed = 938
 params = { species = "pine", leaf = "#3c5010", bark = "#584b30", trunk = 0.25, lobes = 1 }
 
 [[recipe]]
+id = 0x03AB                    # far stand-in of 0x03AA
+recipe = "tree"
+seed = 938
+params = { species = "pine", leaf = "#3c5010", bark = "#584b30", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03AC                    # far stand-in of 0x03AA, crown only
+recipe = "tree"
+seed = 938
+params = { species = "pine", leaf = "#3c5010", bark = "#584b30", trunk = 0.0, lobes = 2 }
+
+[[recipe]]
 id = 0x03AD
 recipe = "tree"
 seed = 941
@@ -212,6 +248,18 @@ seed = 942
 params = { species = "pine", leaf = "#607014", bark = "#776840", trunk = 0.25, lobes = 1 }
 
 [[recipe]]
+id = 0x03AF                    # far stand-in of 0x03AE
+recipe = "tree"
+seed = 942
+params = { species = "pine", leaf = "#607014", bark = "#776840", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03B0                    # far stand-in of 0x03AE, crown only
+recipe = "tree"
+seed = 942
+params = { species = "pine", leaf = "#607014", bark = "#776840", trunk = 0.0, lobes = 2 }
+
+[[recipe]]
 id = 0x03B1
 recipe = "tree"
 seed = 945
@@ -222,6 +270,18 @@ id = 0x03B2
 recipe = "tree"
 seed = 946
 params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03B3                    # far stand-in of 0x03B2
+recipe = "tree"
+seed = 946
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03B4                    # far stand-in of 0x03B2, crown only
+recipe = "tree"
+seed = 946
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.0, lobes = 2 }
 
 [[recipe]]
 id = 0x04AE
@@ -458,6 +518,12 @@ seed = 1875
 params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.07, lobes = 5 }
 
 [[recipe]]
+id = 0x0754                    # a bush or far crown by its far-list placements (hypothesis); leaf as 0x0757's (#2869)
+recipe = "tree"
+seed = 1876
+params = { species = "round", leaf = "#384b0c", trunk = 0.0, lobes = 1 }
+
+[[recipe]]
 id = 0x0755
 recipe = "tree"
 seed = 1877
@@ -635,7 +701,7 @@ params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, l
 id = 0x3B17
 recipe = "tree"
 seed = 15127
-params = { species = "pine", leaf = "#345c20", pot = "#5c5834", bark = "#545030", trunk = 0.33, lobes = 1 }
+params = { species = "pine", leaf = "#345c20", pot = "#a04838", bark = "#545030", trunk = 0.33, lobes = 3 }
 
 [[recipe]]
 id = 0x3B28

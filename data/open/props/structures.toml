@@ -95,7 +95,7 @@ generator = "tower:bridge:road"
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:deck"
+generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
@@ -130,12 +130,10 @@ yaw = 2
 [[prop]]
 id = 0x025C
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x025F
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x0264
@@ -150,6 +148,11 @@ solid = true
 
 [[prop]]
 id = 0x0267
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
+id = 0x0268
 solid = true
 generator = "stadium:seats"
 
@@ -569,7 +572,6 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
-generator = "vehicle:missile_up:grey"
 
 [[prop]]
 id = 0x0411
@@ -1103,7 +1105,6 @@ yaw = 1
 [[prop]]
 id = 0x07CD
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07CE
@@ -1114,12 +1115,10 @@ yaw = 1
 [[prop]]
 id = 0x07CF
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07D1
 solid = true
-generator = "scenery:rocks:0"
 
 [[prop]]
 id = 0x07D3
@@ -1130,7 +1129,6 @@ yaw = 1
 [[prop]]
 id = 0x07D4
 solid = true
-generator = "stonehenge:row"
 
 [[prop]]
 id = 0x07D6
@@ -1140,7 +1138,6 @@ generator = "rock:grey"
 [[prop]]
 id = 0x07D9
 solid = true
-generator = "scenery:rocks:1"
 
 [[prop]]
 id = 0x07DA
@@ -1151,12 +1148,10 @@ yaw = 1
 [[prop]]
 id = 0x07DB
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07DD
 solid = true
-generator = "scenery:rocks:2"
 
 [[prop]]
 id = 0x07DE
@@ -1167,17 +1162,6 @@ yaw = 1
 [[prop]]
 id = 0x07DF
 solid = true
-generator = "stonehenge:trilithon"
-
-[[prop]]
-id = 0x07E0
-solid = true
-generator = "stonehenge:row"
-
-[[prop]]
-id = 0x07E1
-solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07E2
@@ -1197,12 +1181,10 @@ generator = "rock:grey"
 [[prop]]
 id = 0x07E8
 solid = true
-generator = "scenery:rocks:3"
 
 [[prop]]
 id = 0x07EB
 solid = true
-generator = "scenery:rocks:4"
 
 [[prop]]
 id = 0x07ED

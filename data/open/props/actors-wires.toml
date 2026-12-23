@@ -21,10 +21,6 @@ max = [6.9, 22.2, 92.0]
 generator = "wires"
 
 [[prop]]
-id = 0x0317
-generator = "wires"
-
-[[prop]]
 id = 0x0412
 generator = "wires"
 

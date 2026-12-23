@@ -43,6 +43,7 @@ paths = [
     "stunt_reel.hashing",
     "stunt_reel.images",
     "stunt_reel.integrity_label",
+    "stunt_reel.island_mosaic",
     "stunt_reel.link",
     "stunt_reel.mise_tasks",
     "stunt_reel.parity_artifacts",

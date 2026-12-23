@@ -1,8 +1,9 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 //!
 //! **Soft-frozen** (ADR 0072): only a data-only rebinding to an existing generator or a narrow
-//! defect fix that leaves its other users unchanged is allowed; add no new generators, families or
-//! changed shapes here.
+//! defect fix that leaves its other users unchanged is allowed, plus a ground mark
+//! ([`GroundKind`](crate::contracts::shape::GroundKind)) on faces a generator already paints that
+//! changes no geometry, colour or row; add no new generators, families or changed shapes here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
 //! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
@@ -31,18 +32,18 @@ mod scenery_misc;
 mod scenery_ship;
 mod signs;
 mod stadium;
-mod stonehenge;
 mod towers;
 mod tunnels;
 
 use super::open_model::{MeshJoint, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use crate::contracts::shape::{EmissiveMaterial, GroundKind};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -114,13 +115,6 @@ pub const GENERATORS: &[&str] = &[
     "building:compound:mast:dark",
     "building:compound:mast:pale",
     "building:compound:low",
-    "building:slab:a",
-    "building:slab:b",
-    "building:slab:c",
-    "building:slab:d",
-    "building:slab:e",
-    "building:slab:f",
-    "building:gable:board",
     "pylon",
     "pylon:lattice",
     "crane:tower",
@@ -139,14 +133,11 @@ pub const GENERATORS: &[&str] = &[
     "landmark:tower:dome",
     "landmark:observatory",
     "landmark:pagoda",
-    "landmark:stones",
     "landmark:platform:oil",
     "stadium:hall",
     "stadium:hall:plain",
     "stadium:seats",
     "stadium:field",
-    "stonehenge:trilithon",
-    "stonehenge:row",
     "scenery:tower:suspension",
     "scenery:canopy:octagon",
     "scenery:canopy:square",
@@ -165,7 +156,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:pad:cables",
     "scenery:rail:yard",
     "scenery:rail:outline",
-    "scenery:lawn:triangle",
     "scenery:wall:stepped",
     "prop:boombox",
     "prop:callbox",
@@ -203,7 +193,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:pennant:orange",
     "scenery:pennant:float",
     "scenery:block:brown",
-    "scenery:posts:wires",
     "scenery:rocket:cone",
     "scenery:sign:board:sage",
     "scenery:sign:board:green",
@@ -216,29 +205,18 @@ pub const GENERATORS: &[&str] = &[
     "scenery:posts:pair",
     "scenery:tank:round",
     "scenery:wire:diag",
-    "scenery:fence:broken",
-    "scenery:rubble:grey:0",
-    "scenery:rubble:grey:1",
-    "scenery:rubble:grey:2",
-    "scenery:rubble:grey:3",
     "scenery:sign:frame",
     "scenery:blocks:scatter:z",
-    "scenery:fence:broken:z",
     "scenery:lamp:street:z",
     "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
     "scenery:pennant:orange:z",
     "scenery:posts:pair:z",
-    "scenery:posts:wires:t",
     "scenery:ramp:diag:z",
     "scenery:ramp:dogleg:z",
     "scenery:ramp:legs:z",
     "scenery:ramp:slant:z",
-    "scenery:rubble:grey:0:t",
-    "scenery:rubble:grey:1:t",
-    "scenery:rubble:grey:2:z",
-    "scenery:rubble:grey:3:z",
     "scenery:rubble:olive:t",
     "scenery:sign:board:green:z",
     "scenery:sign:board:sage:z",
@@ -272,7 +250,6 @@ pub const GENERATORS: &[&str] = &[
     "ship:hull:boat:z",
     "ship:island:0:z",
     "ship:stern:0:z",
-    "scenery:wedge:slate",
     "scenery:camo:sand",
     "scenery:camo:khaki",
     "scenery:hedge:tree:0",
@@ -286,8 +263,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:slab:slant",
     "scenery:slab:rhomb",
     "scenery:slab:railed",
-    "scenery:hills:crossroads",
-    "scenery:hills:crossroads:2",
     "scenery:roads:sparse",
     "scenery:roads:sparse:2",
     "scenery:patches:scrub",
@@ -315,11 +290,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lines:grid",
     "scenery:lines:grid:2",
     "scenery:rail:bands",
-    "scenery:rocks:0",
-    "scenery:rocks:1",
-    "scenery:rocks:2",
-    "scenery:rocks:3",
-    "scenery:rocks:4",
     "flat:road",
     "flat:road:4m",
     "flat:highway",
@@ -405,7 +375,6 @@ pub const GENERATORS: &[&str] = &[
     "bridge:truss",
     "bridge:overpass",
     "ramp",
-    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -500,7 +469,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:cut:earth:0:50x100:0:50x100",
     "flat:cut:earth:50x100:0:50x100:0",
     "flat:cut:khaki:0:0:0:50x100",
-    "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
     "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
     "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
@@ -538,7 +506,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
     "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
     "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
@@ -625,8 +592,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
     "flat:air:paint@t26/2/0-48,0-48",
-    "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42",
-    "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
@@ -784,8 +749,8 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (1.00, 0.53, 0.01, 0.01),
 ];
 
-/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
-/// (`stuntreel sod-census --rot`).
+/// The bank operand the generated bird flaps its wings on; the game's `FLYDUCK` turns its legs
+/// with it (`research/playone-exe/angle-bank.md` § 5.1).
 const WING_OPERAND: u16 = 0x1A;
 
 /// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
@@ -941,8 +906,7 @@ const YOLK_SIDES: usize = 12;
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("vehicle:")
-        || name.starts_with("tree:lowpoly:")
+    if name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || name == "tower:chimney"
@@ -951,13 +915,13 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
             "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
-        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+        mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
 }
 
-/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
-const VEHICLE_CREASE_DEG: f32 = 40.0;
+/// The crease angle a generated model's corners round within, in degrees (#1994).
+const MODEL_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("letter:") {
@@ -1039,11 +1003,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
-            .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
-            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
@@ -1095,8 +1057,7 @@ fn canopy_height(i: usize) -> f32 {
 }
 
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
-/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
-/// `ROTX` turns its own (`stuntreel sod-census --rot`).
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`.
 fn bird() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);
@@ -2245,6 +2206,18 @@ pub(super) fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3
     mesh.triangles.push(([a, b, c], shade(normal, paint)));
 }
 
+/// Makes the modern look draw the triangles of `mesh` from `first` on as paving.
+fn mark_paving(mesh: &mut OpenModelMesh, first: usize) {
+    let paving = EmissiveMaterial {
+        ground: GroundKind::Tarmac,
+        ..Default::default()
+    };
+    for index in first..mesh.triangles.len() {
+        // A built-in slot, which the table always holds.
+        mesh.set_material(index, paving);
+    }
+}
+
 /// Appends the nonzero-area triangles of `corners` on `paint`.
 pub(super) fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
     let [a, b, c, d] = corners;
@@ -2712,5 +2685,63 @@ mod tests {
     )]
     fn round_corner(corner: [f32; 3]) -> [i32; 3] {
         corner.map(|value| (value * 10_000.0).round() as i32)
+    }
+
+    #[test]
+    fn flat_paving_is_marked_and_nothing_else_is() {
+        use crate::contracts::shape::GroundKind;
+
+        // Each name with the palette indices of its faces that stay unmarked.
+        let paved: &[(&str, &[u8])] = &[
+            ("flat:fill:grey", &[]),
+            ("flat:road", &[63]),
+            ("flat:road:4m", &[63]),
+            ("flat:highway", &[63, 196]),
+            ("flat:tile:grey:olive@69-75+165-171", &[178]),
+            ("flat:apron:stands:48x80:2", &[63, 84]),
+            (
+                "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:\
+                 grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:\
+                 red@16-20,45-48:runway@0-48,19-26",
+                &[22, 45, 63],
+            ),
+        ];
+        let plain = [
+            "flat:lake",
+            "flat:fill:lawn",
+            "flat:fill:sand",
+            "flat:footprint:l:t",
+            "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
+            "town_block:0",
+        ];
+        let faces = |name: &str| {
+            let mesh = generator_mesh(name).expect(name);
+            (0..mesh.triangles.len())
+                .map(|i| {
+                    let slot = usize::from(mesh.material_slot(i));
+                    let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                    let colour = mesh.triangles.get(i).map(|&(_, colour)| colour);
+                    (colour.expect(name), ground.expect(name))
+                })
+                .collect::<Vec<_>>()
+        };
+        for &(name, unmarked) in paved {
+            let faces = faces(name);
+            assert!(faces.iter().any(|f| f.1 == GroundKind::Tarmac), "{name}");
+            for (colour, ground) in faces {
+                let expected = if unmarked.contains(&colour) {
+                    GroundKind::ByColour
+                } else {
+                    GroundKind::Tarmac
+                };
+                assert_eq!(ground, expected, "{name}: palette {colour}");
+            }
+        }
+        for name in plain {
+            assert!(
+                faces(name).iter().all(|f| f.1 == GroundKind::ByColour),
+                "{name}"
+            );
+        }
     }
 }

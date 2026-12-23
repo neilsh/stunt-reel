@@ -1,4 +1,20 @@
 [[recipe]]
+id = 0x02B9                    # emergency call box, housing on the west side (#3086)
+recipe = "signboard"
+params = { kind = "call_box", front = "w" }
+
+[[recipe]]
+id = 0x02BA                    # emergency call box, housing on the east side (#3086)
+recipe = "signboard"
+params = { kind = "call_box", front = "e" }
+
+[[recipe]]
+id = 0x0390                    # ferry sign on one post (#2869)
+recipe = "signboard"
+yaw = 0
+params = { kind = "ferry" }
+
+[[recipe]]
 id = 0x05F7                    # dark scoreboard on two legs with pennant masts, twin of 0x3F38 (#2345)
 recipe = "signboard"
 yaw = 0
@@ -9,6 +25,11 @@ id = 0x05F8                    # far twin of 0x05F7 (#2345)
 recipe = "signboard"
 yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
+
+[[recipe]]
+id = 0x3D0A                    # green airport sign with an aeroplane and an up arrow (#3086)
+recipe = "signboard"
+params = { kind = "airport_sign" }
 
 [[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)

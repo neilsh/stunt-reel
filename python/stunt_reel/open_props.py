@@ -44,7 +44,7 @@ GROUPS: dict[str, str] = {
     "nature": "trees and bushes",
     "planes": "fixed-wing planes, the rows planes.toml dresses",
     "structures": "bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands",
-    "vehicles-air": "helicopters, balloons, airships, UFOs and the paraglider",
+    "vehicles-air": "helicopters, balloons and the paraglider",
     "vehicles-military": "tanks, missiles, guns and the rest of the MILITARY catalog",
     "vehicles-rail": "locomotives and rail cars",
     "vehicles-road": "cars, trucks, buses and other road vehicles",
@@ -93,7 +93,7 @@ WATER_GROUND = (
     "flat:tile:field:water",
     "flat:tile:none:water",
 )
-AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "paraglider", "satellite"})
+AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
 ACTOR_SPLIT_KINDS = frozenset(
     {
@@ -123,9 +123,8 @@ ACTOR_SPLIT_KINDS = frozenset(
 
 
 def _kind(generator: str) -> str:
-    """The generator's kind: ``tank`` for ``vehicle:tank:olive``, ``tree`` for ``tree:round``."""
-    parts = generator.split(":")
-    return parts[1] if parts[0] == "vehicle" and len(parts) > 1 else parts[0]
+    """The generator's kind: ``tree`` for ``tree:round``."""
+    return generator.split(":", maxsplit=1)[0]
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
@@ -163,11 +162,11 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "markers"
     if kind == "hill":
         return "hills"
-    if kind in {"tunnel", "stadium", "stonehenge"}:
+    if kind in {"tunnel", "stadium"}:
         return "structures"
     if cls == "train":
         return "vehicles-rail"
-    if cls == "car" or generator.startswith("vehicle:"):
+    if cls == "car":
         return "vehicles-road"
     if cls == "building":
         return "buildings"

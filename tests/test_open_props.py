@@ -112,14 +112,30 @@ BOX_EXCEPTIONS = {
         [0x0292, 0x0293, 0x0294, 0x0303, 0x0304, 0x0305, 0x03CF, 0x03D8, 0x03D9],
         "red bridge deck, widened so that its cables' hangers land on it (#3027)",
     ),
+    0x0317: "far stand-in of 0x0316 with no depth, drawn in its box (#3070)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
+    0x03A3: "far stand-in of 0x03A2 with no depth, drawn in its box (#3120)",
+    0x03A4: "far stand-in of 0x03A2 with no depth, drawn in its box (#3120)",
+    0x03A7: "far stand-in of 0x03A6 with no depth, drawn in its box (#3120)",
+    0x03A8: "far stand-in of 0x03A6 with no depth, drawn in its box (#3120)",
+    0x03AB: "far stand-in of 0x03AA with no depth, drawn in its box (#3120)",
+    0x03AC: "far stand-in of 0x03AA with no depth, drawn in its box (#3120)",
+    0x03AF: "far stand-in of 0x03AE with no depth, drawn in its box (#3120)",
+    0x03B0: "far stand-in of 0x03AE with no depth, drawn in its box (#3120)",
+    0x03B3: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
+    0x03B4: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
+    0x0451: "far stand-in of 0x0450, drawn in its box so it keeps its size at the swap (#3109)",
+    0x0453: "far stand-in of 0x0452, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05A9: "far stand-in of 0x05A8, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05DA: "far stand-in of 0x05D9, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05E1: "far stand-in of 0x05E0, drawn in its box so it keeps its size at the swap (#3109)",
     0x0651: "far stand-in of 0x0650 with no depth, drawn in its box (#2948)",
     0x0653: "far stand-in of 0x0652 with no depth, drawn in its box (#2948)",
     0x0655: "far stand-in of 0x0654 with no depth, drawn in its box (#2948)",
     0x0656: "far stand-in of 0x064E with no depth, drawn in its box (#2948)",
+    0x0660: "far stand-in of 0x065F with no depth, drawn in its box (#3070)",
+    0x0662: "far stand-in of 0x0661 with no depth, drawn in its box (#3070)",
     0x3D2D: "tiny actor sized by hand",
-    0x4115: "no shapes.csv box; sized like tall ship 0x4114",
-    0x4117: "no shapes.csv box; sized like tall ship 0x4114",
     0x411E: "hand box kept until #2523 replaces the row",
     0x411F: "hand box kept until #2523 replaces the row",
     0x416A: "hand box kept until #2523 replaces the row",
@@ -307,7 +323,7 @@ def _skipped_ids() -> list[int]:
 
 def test_skipped_ids_have_no_prop_row() -> None:
     ids = _skipped_ids()
-    assert len(ids) == 80, f"expected 80 skipped ids, got {len(ids)}"
+    assert len(ids) == 70, f"expected 70 skipped ids, got {len(ids)}"
     assert len(ids) == len(set(ids)), "skipped ids repeat"
     prop_ids = {
         row["id"]
