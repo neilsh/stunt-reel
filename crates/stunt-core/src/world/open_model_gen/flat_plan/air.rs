@@ -41,7 +41,7 @@ const LINE_GAP: f32 = 450.0;
 /// - `<colour>@t<lines>/<turn>/x0-x1,z0-z1`: runway designator text, lines of digits, `C`, `L`
 ///   or `R` joined by `.`, top first, each centred, in Open Runway Numbers glyphs stretched to
 ///   fill that rectangle, their up `-z` turned `turn` (0 to 3) quarter turns toward `+x`;
-/// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed white or
+/// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed grey or
 ///   solid yellow line along the points;
 /// - `none@<shape>`: any shape above but a runway or a line, cut back to bare ground.
 pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {

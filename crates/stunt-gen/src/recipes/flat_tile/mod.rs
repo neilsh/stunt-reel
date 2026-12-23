@@ -185,7 +185,7 @@ const EDGE_INSET: f32 = 0.11;
 /// A centre dash's length and the gap after it, in metres of `z`.
 const DASH_M: f32 = 1.0;
 
-/// Paints asphalt, with yellow edge lines and white centre dashes on a short box. The long far
+/// Paints asphalt, with yellow edge lines and grey centre dashes on a short box. The long far
 /// boxes stay plain, since thin lines turn a distant road bright.
 fn highway_diagonal(bounds: Box3, c: &mut Canvas) {
     let [sx, _, sz] = bounds.size();
@@ -215,7 +215,7 @@ fn highway_diagonal(bounds: Box3, c: &mut Canvas) {
     let starts = (0..u8::MAX).map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)));
     for start in starts.take_while(|start| start + DASH_M <= sz) {
         let dash = stripe(from, MARKING_M, start / sz, (start + DASH_M) / sz);
-        c.paint_convex(&dash, swatch::WHITE);
+        c.paint_convex(&dash, swatch::ROAD_DASH);
     }
 }
 

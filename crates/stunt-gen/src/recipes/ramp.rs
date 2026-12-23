@@ -726,7 +726,7 @@ impl Paving {
         }
     }
 
-    /// The paving with its middle laid as two lanes and a centre strip of seven white dashes
+    /// The paving with its middle laid as two lanes and a centre strip of seven grey dashes
     /// and road-coloured gaps, fewer and longer when `budget`, with the plain middle's
     /// triangles given back, cannot pay for seven; the plain middle when it cannot pay for one.
     fn dash(

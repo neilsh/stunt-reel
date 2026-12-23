@@ -202,6 +202,7 @@ pub mod swatch {
         ("tyre", TYRE),
         ("chrome", CHROME),
         ("white", WHITE),
+        ("road_dash", ROAD_DASH),
         ("black", BLACK),
         ("grey", GREY),
         ("red", RED),
@@ -289,7 +290,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 36);
+        assert_eq!(swatch::ALL.len(), 37);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }
