@@ -11,7 +11,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 
 - Vault actors (issue #1846): boxes rounded to 0.1 m.
 - Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (a `kenney` pack row in [`../packs/`](../packs/kenney.toml), behind the generator since ADR 0069), picked from pictures of the shape.
-- Leftover military and vehicle actors (issue #2095): seven ids with no `shapes.csv` box carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator (clippers a `tall_ship`).
+- Leftover military and vehicle actors (issue #2095): four ids still carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator.
 - Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
 - Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
 - Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Blocky Characters cover are mapped to Kenney models instead).
