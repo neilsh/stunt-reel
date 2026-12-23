@@ -118,8 +118,9 @@ const fn rods(distance: Distance) -> (f32, f32) {
     }
 }
 
-/// The cable's straight pieces in every span: a 16 m chord strays 0.1 m from the parabola.
-const SEGMENTS: u8 = 4;
+/// The cable's straight pieces in every span: a 21⅓ m chord strays 0.2 m from the parabola, well
+/// inside the cable's own radius at every distance.
+const SEGMENTS: u8 = 3;
 
 /// The cable's sides.
 const fn cable_sides(distance: Distance) -> u8 {
@@ -414,6 +415,9 @@ fn cable_span(out: &mut Parts, span: Span, distance: Distance, floor: f32) {
         Caps::Neither
     };
     cable(out, &rings, caps);
+    if span == Span::Lower {
+        centre_tie_housing(out, radius, half);
+    }
     let step = if distance == Distance::Far { 2 } else { 1 };
     // The triangle's corners sit this far from its middle.
     let reach = width / 3.0f32.sqrt();
@@ -431,6 +435,29 @@ fn cable_span(out: &mut Parts, span: Span, distance: Distance, floor: f32) {
         };
         out.walls(&[foot(floor), foot(top)], ORANGE);
     }
+}
+
+/// The centre-tie housing a [`Span::Lower`] span's cable runs into at its low end: a concrete-tan
+/// block standing on the kerb's level, its top a darker cap chamfered in above the cable, centred
+/// on the cable and clear of the row box's ends once placed at either yaw.
+fn centre_tie_housing(out: &mut Parts, radius: f32, half: f32) {
+    let base = KERB[2];
+    let top = Span::Lower.height_at(0.0) + radius + 0.38;
+    let shoulder = top - 0.42;
+    let (hx, hz) = (0.8, 1.7);
+    let zc = -half + hz;
+    let ring = |y: f32, hx: f32, hz: f32, cut: [f32; 2]| {
+        chamfered(0.0, y, hx, hz, cut)
+            .iter()
+            .map(|&[x, y, z]| [x, y, z + zc])
+            .collect::<Vec<_>>()
+    };
+    let body = ring(base, hx, hz, [0.25, 0.5]);
+    let shoulder_ring = ring(shoulder, hx, hz, [0.25, 0.5]);
+    let cap = ring(top, 0.54, 1.28, [0.18, 0.4]);
+    out.walls(&[body, shoulder_ring.clone()], PIER);
+    out.walls(&[shoulder_ring, cap.clone()], PIER.darker(0.35));
+    out.face(&cap, [0.0, 1.0, 0.0], PIER.darker(0.35));
 }
 
 /// The road's surface.
@@ -1044,10 +1071,75 @@ mod tests {
                     0
                 };
                 let cable = 2 * u32::from(cable_sides(level)) * u32::from(SEGMENTS) + caps;
+                // The centre-tie housing: two chamfered bands of eight sides and its top cap.
+                let housing = if span == Span::Lower { 38 } else { 0 };
                 assert_eq!(
                     mesh.triangles.len(),
-                    (cable + 6 * u32::from(hangers)) as usize,
+                    (cable + 6 * u32::from(hangers) + housing) as usize,
                     "{name} {distance}"
+                );
+            }
+        }
+    }
+
+    /// A [`Span::Lower`] span carries the tan centre-tie housing at its low end, between the
+    /// kerb's level (1.2 over a box starting at world 20) and just above the cable; no other
+    /// span carries that colour anywhere.
+    #[test]
+    fn lower_spans_carry_the_centre_tie_housing_at_their_low_end() {
+        let centroid = |t: &[[f32; 3]; 3]| {
+            std::array::from_fn::<f32, 3, _>(|a| t.iter().map(|c| c[a]).sum::<f32>() / 3.0)
+        };
+        let housing = [PIER.0, PIER.darker(0.35).0];
+        for (distance, level) in [
+            ("near", Distance::Near),
+            ("mid", Distance::Mid),
+            ("far", Distance::Far),
+        ] {
+            let size = span_box(Span::Lower);
+            let low_end = -size[2] / 2.0 + 4.0;
+            let mesh = build(&cable_row("lower", distance), size, 200);
+            assert_eq!(
+                mesh.corner_colours.len(),
+                mesh.triangles.len(),
+                "{distance}"
+            );
+            let colour = |i: usize| mesh.corner_colours[i][0];
+            assert!(
+                mesh.triangles
+                    .iter()
+                    .enumerate()
+                    .any(|(i, (t, _))| colour(i) == PIER.0 && centroid(t)[2] < low_end),
+                "{distance}: no housing-coloured geometry at the low end"
+            );
+            let top = CABLE_AT_MID + rods(level).0 + 0.38 - 20.0;
+            for (i, (t, _)) in mesh.triangles.iter().enumerate() {
+                let at_low_end = centroid(t)[2] < low_end;
+                assert!(
+                    !housing.contains(&colour(i)) || at_low_end,
+                    "{distance}: housing colour away from the low end {t:?}"
+                );
+                if housing.contains(&colour(i)) {
+                    for corner in t {
+                        assert!(
+                            corner[1] >= KERB[2] - 20.0 - 1e-3 && corner[1] <= top + 1e-3,
+                            "{distance}: housing corner {corner:?}"
+                        );
+                    }
+                }
+            }
+            for (span, name) in SPANS {
+                if span == Span::Lower {
+                    continue;
+                }
+                let other = build(&cable_row(name, distance), span_box(span), 200);
+                assert_eq!(other.corner_colours.len(), other.triangles.len(), "{name}");
+                assert!(
+                    other
+                        .corner_colours
+                        .iter()
+                        .all(|c| !housing.contains(&c[0])),
+                    "{distance} {name}: carries the housing colour"
                 );
             }
         }
