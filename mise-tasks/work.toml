@@ -1,0 +1,45 @@
+[pr-threads]
+description = "List, reply to or resolve a pull request's review threads"
+tags = ["work"]
+run = "uv run python python/scripts/pr_threads.py"
+
+[merge-bar]
+description = "Report whether a pull request is ready to merge unattended"
+tags = ["work"]
+run = "uv run python python/scripts/merge_bar.py"
+
+[pr-wait]
+description = "Wait for pull requests' checks and report the result"
+tags = ["work"]
+run = "uv run python python/scripts/pr_wait.py"
+
+[pr-lint]
+description = "Check a branch and its pull request body for common defects before pushing"
+tags = ["work"]
+run = "uv run python python/scripts/pr_lint.py"
+
+[pr-sections]
+extends = "rust-build"
+description = "Print an open-model PR body's generated sections and what still needs a `Waived:` line"
+tags = ["work"]
+run = "uv run python python/scripts/pr_sections.py"
+
+[labels]
+description = "Audit or sync the GitHub issue labels"
+tags = ["work"]
+run = "uv run python python/scripts/label_tool.py"
+
+[queue]
+description = "List the pull requests and issues an unattended run can work on"
+tags = ["work"]
+run = "uv run python python/scripts/work_queue.py"
+
+[work]
+description = "Start a work item's folder, or list the folders with their status"
+tags = ["work"]
+run = "uv run python python/scripts/work.py"
+
+[skill-eval]
+description = "Try a prompt in headless Claude and report which skills it loaded"
+tags = ["work"]
+run = "uv run python python/scripts/skill_eval.py"

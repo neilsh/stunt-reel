@@ -6,8 +6,8 @@ use crate::rng::Rng;
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
-    Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD,
-    grid, mass, params, pick, snap, storeys,
+    Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, Trim, WHITE,
+    WOOD, grid, mass, params, pick, snap, storeys,
 };
 
 /// An office: a bar, an L, an H or a courtyard of storeys, under flat or hipped roofs.
@@ -159,8 +159,12 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 /// A city block: seven abutting grounded masses tiling the whole box, stepped from one
 /// narrow tower-like peak through a secondary mass to very low neighbours (#2522). Muted
 /// stone and grey walls in dark grey roofs; the secondary mass alone carries a restrained
-/// brick accent and the peak a single slim glazing band.
-pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+/// brick accent and the peak a single slim glazing band. With `street`, [`street_block`]
+/// draws it instead.
+pub(super) fn city_block(f: Frame, street: bool, site: &Site, r: &mut Streams) -> BuildingParams {
+    if street {
+        return street_block(f, site, r);
+    }
     let wall = pick(
         &mut r.tone,
         &[ROCK, ROAD, SAND.darker(0.38), ROCK.darker(0.18)],
@@ -249,6 +253,93 @@ pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingPara
     p
 }
 
+/// A city block with open ground through it (#3052): one dark tower and six separate low
+/// buildings on flat paving. The front quarter at the `u = 1` end stays open, and a street
+/// runs from it to the back.
+fn street_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(
+        &mut r.tone,
+        &[ROCK, ROAD, SAND.darker(0.38), ROCK.darker(0.18)],
+    )
+    .darker(r.tone.range(0.0, 0.05));
+    let windows = pick(&mut r.tone, &[ASPHALT, ROAD.darker(0.3)]);
+    let accent = pick(&mut r.tone, &[ORANGE.darker(0.08), WOOD.darker(0.22)]);
+    let h = site.size[1];
+
+    let mut paving = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+    paving.wall = Some(ROCK.darker(0.08));
+    paving.storeys = Some(0);
+    paving.open_ground = true;
+    paving.trim = Some(Trim::Paving);
+
+    // The tower stands beside the lot, its near side on the street.
+    let tower_u = grid(&mut r.plan, 0.4, 0.45);
+    let tower_v = grid(&mut r.plan, 0.25, 0.3);
+    let mut tower = mass(f, [tower_u, 0.05, 0.65, tower_v], 1.0);
+    let dark = wall.darker(0.32);
+    tower.wall = Some(dark);
+    tower.roof = Roof::Hip;
+    tower.pitch = Some(0.08);
+    tower.roof_colour = Some(ASPHALT.darker(0.25));
+    tower.door = Some(dark.darker(0.45));
+    tower.bands = Some(Bands {
+        colours: vec![dark, dark, windows, dark, dark, windows, dark],
+        n: 7,
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
+
+    // West column, front and back; the middle column behind the tower; east of the street.
+    let west_front = [
+        0.0,
+        0.0,
+        grid(&mut r.plan, 0.25, 0.3),
+        grid(&mut r.plan, 0.35, 0.45),
+    ];
+    let west_back = [
+        0.0,
+        grid(&mut r.plan, 0.55, 0.6),
+        grid(&mut r.plan, 0.25, 0.3),
+        1.0,
+    ];
+    let lows = [
+        (west_front, Roof::Flat),
+        (west_back, Roof::Gable),
+        ([tower_u - 0.05, 0.4, 0.65, 0.65], Roof::Hip),
+        ([0.35, 0.75, 0.65, 1.0], Roof::Flat),
+        ([0.75, 0.5, 1.0, grid(&mut r.plan, 0.65, 0.75)], Roof::Flat),
+        ([0.75, 0.8, 1.0, 1.0], Roof::Shed),
+    ];
+    let mut masses = vec![paving, tower];
+    for (k, (uv, roof)) in lows.into_iter().enumerate() {
+        let low = grid(&mut r.plan, 0.15, 0.3);
+        let mut m = mass(f, uv, low);
+        let own = if k == 4 {
+            accent
+        } else {
+            wall.darker(r.tone.range(0.0, 0.1))
+        };
+        m.wall = Some(own);
+        m.roof = roof;
+        m.ridge = Some(f.ridge(k == 1));
+        m.low = Some(f.front);
+        m.roof_colour = Some(pick(
+            &mut r.tone,
+            &[ASPHALT, ASPHALT.darker(0.15), ROAD.darker(0.22)],
+        ));
+        m.storeys = Some(storeys(h * low).clamp(1, 2));
+        // Doors face the front: onto the lot, or the block's own front edge.
+        if k == 0 || k == 4 {
+            m.door = Some(own.darker(0.45));
+        }
+        masses.push(m);
+    }
+    let mut p = params(wall, ASPHALT, Some(windows), masses);
+    p.storeys = 2;
+    p
+}
+
 /// A compound: a paved lot with two or three separate blocks in a row or staggered.
 pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [
@@ -267,6 +358,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     let mut slab = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
     slab.wall = Some(paving);
     slab.storeys = Some(0);
+    slab.open_ground = true;
     masses.push(slab);
     let mut blocks = Vec::new();
     match pick(&mut r.plan, &[0, 1, 2]) {
@@ -351,89 +443,6 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     }
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = storeys(h);
-    p
-}
-
-/// A pad: a striped apron with one or two low sheds at its edge or corners.
-pub(super) fn pad(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 5] = [
-        (WHITE, ROAD),
-        (SAND, DARK_RED),
-        (ROCK, ASPHALT),
-        (WOOD, ROAD),
-        (BLUE, DARK_RED),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.1));
-    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let h = site.size[1];
-    let mut masses = Vec::new();
-    let apron_h = grid(&mut r.plan, 0.05, 0.1);
-    let mut apron = mass(f, [0.0, 0.0, 1.0, 1.0], apron_h);
-    apron.wall = Some(paving);
-    apron.roof_colour = Some(paving);
-    apron.storeys = Some(0);
-    apron.roof_bands = Some(Bands {
-        colours: vec![paving, pick(&mut r.tone, &[WHITE, GOLD])],
-        n: pick(&mut r.plan, &[5u8, 7]),
-        across: Axis::X,
-        check: false,
-        rows: 0,
-    });
-    masses.push(apron);
-    let mut blocks = Vec::new();
-    match pick(&mut r.plan, &[0, 1, 2]) {
-        // One shed at a corner.
-        0 => {
-            let w = grid(&mut r.plan, 0.5, 0.55);
-            let d = grid(&mut r.plan, 0.5, 0.6);
-            let u0 = if r.plan.chance(0.5) { 0.0 } else { 1.0 - w };
-            let v0 = if r.plan.chance(0.5) { 0.0 } else { 1.0 - d };
-            blocks.push([u0, v0, u0 + w, v0 + d]);
-        }
-        // One shed along the front edge.
-        1 => {
-            let w = grid(&mut r.plan, 0.5, 0.55);
-            let d = grid(&mut r.plan, 0.5, 0.6);
-            let u0 = grid(&mut r.plan, 0.0, 1.0 - w);
-            blocks.push([u0, 0.0, u0 + w, d]);
-        }
-        // Two sheds at the front corners.
-        _ => {
-            let w = grid(&mut r.plan, 0.25, 0.3);
-            let d = grid(&mut r.plan, 0.5, 0.6);
-            blocks.push([0.0, 0.0, w, d]);
-            blocks.push([1.0 - w, 0.0, 1.0, d]);
-        }
-    }
-    for (k, uv) in blocks.iter().enumerate() {
-        let sheds = blocks.len();
-        let block_h = if k == 0 && sheds == 1 {
-            grid(&mut r.plan, 0.35, 0.45)
-        } else {
-            grid(&mut r.plan, 0.25, 0.35)
-        };
-        let mut m = mass(f, *uv, block_h);
-        m.y0 = apron_h;
-        m.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Shed]);
-        if m.roof == Roof::Shed {
-            m.low = Some(pick(&mut r.roof, &[f.front, f.back()]));
-        }
-        m.wall = Some(if k == 0 {
-            wall
-        } else {
-            wall.darker(r.tone.range(0.1, 0.25))
-        });
-        m.storeys = Some(storeys(h * block_h));
-        if k == 0 {
-            m.door = Some(wall.darker(0.5));
-            m.door_at = Some([0.4, 0.6, 0.5]);
-        }
-        masses.push(m);
-    }
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = storeys(h * 0.4);
     p
 }
 
@@ -639,6 +648,7 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
     apron.wall = Some(ASPHALT);
     apron.roof_colour = Some(ASPHALT);
     apron.storeys = Some(0);
+    apron.open_ground = true;
     let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
     building.roof = Roof::Flat;
     building.storeys = Some(1);
@@ -685,6 +695,7 @@ pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     lot.wall = Some(ASPHALT);
     lot.roof_colour = Some(ASPHALT);
     lot.storeys = Some(0);
+    lot.open_ground = true;
     let masses = vec![hall, lot];
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = 1;
@@ -709,6 +720,7 @@ pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     lot.wall = Some(paving);
     lot.roof_colour = Some(paving);
     lot.storeys = Some(0);
+    lot.open_ground = true;
     let mut booth = mass(f, [0.35, 0.35, 0.65, 0.65], booth_h);
     booth.roof = Roof::Flat;
     booth.wall = Some(wall);
@@ -1198,9 +1210,85 @@ mod tests {
     }
 
     #[test]
+    fn a_street_city_block_keeps_its_lot_and_street_open() {
+        use crate::space::Side;
+        // The open ground, `[u0, v0, u1, v1]` from the front: a lot at one front corner and a
+        // street from it to the back.
+        const OPEN: [[f32; 4]; 2] = [[0.65, 0.0, 1.0, 0.45], [0.65, 0.0, 0.75, 1.0]];
+        let size = [36.1, 20.0, 36.1];
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            let frame = Frame { front };
+            for seed in 0..40 {
+                let what = format!("{front:?} seed {seed}");
+                let p = KindParams {
+                    kind: Kind::CityBlock,
+                    front: Some(front),
+                    style: None,
+                    features: vec![Feature::Street],
+                };
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{what}: {e}"));
+                // Every building stands clear of the next; the first mass is the paving.
+                for (i, a) in d.masses.iter().enumerate().skip(1) {
+                    for b in &d.masses[i + 1..] {
+                        let ([ax0, az0, ax1, az1], [bx0, bz0, bx1, bz1]) = (a.rect, b.rect);
+                        let gap = (bx0 - ax1).max(ax0 - bx1).max((bz0 - az1).max(az0 - bz1));
+                        let clear = gap > 0.01;
+                        assert!(clear, "{what}: two buildings touch");
+                    }
+                }
+                let tall = d.masses.iter().filter(|m| m.y0 + m.h > 0.35).count();
+                assert_eq!(tall, 1, "{what}: one tower over low buildings");
+                let mut m = Model::new();
+                Building::build(&p, &site, &mut m);
+                assert!(m.tris() <= 2000, "{what}: within budget");
+                let mesh = m.finish(size);
+                let points = || mesh.triangles.iter().flat_map(|(t, _)| t.iter());
+                let lo: [f32; 3] =
+                    std::array::from_fn(|a| points().map(|p| p[a]).fold(f32::MAX, f32::min));
+                for open in OPEN {
+                    let [x0, z0, x1, z1] = frame.rect(open);
+                    // Just inside the open ground, from just above the paving to the low roofs.
+                    let min = [lo[0] + x0 * size[0], lo[1] + 0.1, lo[2] + z0 * size[2]];
+                    let max = [
+                        lo[0] + x1 * size[0],
+                        lo[1] + 0.35 * size[1],
+                        lo[2] + z1 * size[2],
+                    ];
+                    for (t, _) in &mesh.triangles {
+                        let inside = (0..3).all(|a| {
+                            let (a0, a1) = t
+                                .iter()
+                                .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[a]), h.max(p[a])));
+                            a0 < max[a] - 0.01 && a1 > min[a] + 0.01
+                        });
+                        assert!(!inside, "{what}: a face stands in the open ground {t:?}");
+                    }
+                    // Paving lies under it.
+                    let mid = [f32::midpoint(min[0], max[0]), f32::midpoint(min[2], max[2])];
+                    let paved = mesh.triangles.iter().any(|(t, _)| {
+                        let level = t.iter().all(|p| p[1] <= lo[1] + 0.1);
+                        let side = |a: [f32; 3], b: [f32; 3]| {
+                            (b[0] - a[0]) * (mid[1] - a[2]) - (b[2] - a[2]) * (mid[0] - a[0])
+                        };
+                        let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                        level && (s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0))
+                    });
+                    assert!(paved, "{what}: the open ground is paved");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn city_block_tower_feature_adds_one_tower_within_the_mass_cap() {
         use crate::space::Side;
-        // The 0x02CE row: its box from the prop row, its seed and explicit south front.
+        // A row-sized box with a fixed seed and an explicit south front.
         assert_tower_shares_no_wall_plane();
         let site = Site {
             size: [36.1, 20.0, 36.1],

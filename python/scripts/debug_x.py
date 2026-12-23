@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from stunt_reel import dataroot, game_builds
+from stunt_reel import cli_args, dataroot, game_builds
 from stunt_reel.build_pairing import load_image, pair_images
 from stunt_reel.dbx.addr import Runtime, vm_paragraph
 from stunt_reel.dbx.boot import DOSBOX_X_VERSION, booted
@@ -45,13 +45,18 @@ DISTINCT: int = 8
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
     root = dataroot.data_root()
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--plan", type=Path, required=True, help="plan TOML (tools/dosbox-x/plans/)"
     )
     source = parser.add_mutually_exclusive_group()
     source.add_argument(
-        "--film", type=dataroot.data_path_arg, default="corpus/stisldem/VAULT/CTRY.FLM"
+        "--film",
+        type=cli_args.film_path_arg,
+        default=dataroot.DEFAULT_FILM,
+        help="the .FLM to play, or a reference film's name",
     )
     source.add_argument(
         "--stunt-set",

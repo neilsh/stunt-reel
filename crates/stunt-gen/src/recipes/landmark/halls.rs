@@ -5,7 +5,7 @@ use crate::parts::bands::{paint, windows};
 use crate::prelude::*;
 use crate::solid::taper_box;
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// Likeness colour: white Vermont marble.
 const MARBLE: Colour = swatch::WHITE;
@@ -63,6 +63,7 @@ pub(super) fn un_secretariat(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.93, 0.905, 0.97],
         GRILLE.lighter(0.2),
     );
+    m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.1).0);
 }
 
 /// The General Assembly hall's plan, `[x, z]` shares: wide at the glass front (`x` low) and
@@ -94,8 +95,9 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 0.06, 1.0],
         GRANITE.lighter(0.15),
     );
-    add_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
-    add_tier(
+    m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.15).0);
+    add_outline_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
+    add_outline_tier(
         m,
         budget,
         b,
@@ -257,6 +259,7 @@ fn add_backward_sail(
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn sydney_opera_house(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, b, [0.0, 0.0, 0.0], [1.0, YP, 0.88], GRANITE);
+    m.ground(GroundKind::Tarmac, |c| c == GRANITE.0);
     let halls: [[f32; 2]; 2] = [[0.05, 0.47], [0.53, 0.95]];
     let forward: [Sail; 3] = [
         ([0.04, 0.34], 0.12, 0.98),

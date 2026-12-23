@@ -21,9 +21,11 @@ DEFAULT_HANDLERS = "0x995C,0x9A24"
 CAPTURE = "mem:ES:SI:40"
 
 
-def parse_args(argv: list[str], prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("jsonl", type=Path)
     parser.add_argument("--handlers", default=DEFAULT_HANDLERS, help="GVPOLY handler image offsets")
     parser.add_argument("--json", type=Path, help="write every polygon here")
@@ -55,9 +57,9 @@ def polygons(
     return {es: list(polys.values()) for es, polys in by_es.items()}, len(skipped)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Print a per-object, per-base count of `GVPOLY` polygons."""
-    args = parse_args(sys.argv[1:] if argv is None else argv, prog)
+    args = parse_args(sys.argv[1:] if argv is None else argv)
     handlers = {int(h, 0) for h in args.handlers.split(",")}
     rows = [
         json.loads(line) for line in args.jsonl.read_text(encoding="utf-8").splitlines() if line

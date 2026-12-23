@@ -1,0 +1,13 @@
+# Animals drawn by recipes/animal (#2869), head toward +z.
+
+[[recipe]]
+id = 0x3B0C                    # sitting white duck (#2869)
+recipe = "animal"
+yaw = 0
+params = { kind = "duck" }
+
+[[recipe]]
+id = 0x3B10                    # standing horse (#2869)
+recipe = "animal"
+yaw = 0
+params = { kind = "horse" }

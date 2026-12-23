@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 
-use super::{add, add_box, add_tier, ellipse, upright};
+use super::{add, add_box, add_outline_tier, ellipse, upright};
 
 /// Alcatraz's cliffs: a sun-bleached tan sandstone.
 const CLIFF: Colour = Colour::hex(0xa8_a0_88);
@@ -116,8 +116,8 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
     // cell house stands on, and the south summit under the light.
     let scrub = SCRUB;
     let crest = Colour::hex(0x8c_86_70);
-    add_tier(m, budget, b, &outline, [0.0, CLIFF_TOP], [1.0, 0.97], CLIFF);
-    add_tier(
+    add_outline_tier(m, budget, b, &outline, [0.0, CLIFF_TOP], [1.0, 0.97], CLIFF);
+    add_outline_tier(
         m,
         budget,
         b,
@@ -126,7 +126,7 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         [0.97, 0.84],
         scrub,
     );
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -135,7 +135,7 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         [0.80, 0.74],
         crest,
     );
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -145,7 +145,8 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         crest,
     );
     let knoll = ellipse([0.42, 0.90], [0.19, 0.085], 10);
-    add_tier(m, budget, b, &knoll, [SLOPE_TOP, SUMMIT], [1.0, 0.4], scrub);
+    add_outline_tier(m, budget, b, &knoll, [SLOPE_TOP, SUMMIT], [1.0, 0.4], scrub);
+    m.ground(GroundKind::Grass, |c| c == scrub.0);
     lighthouse(b, [0.42, 0.90], SUMMIT, budget, m);
     // The cell house: a long three-storey block under a shallow grey skylight roof.
     add_box(
@@ -285,4 +286,5 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
             swatch::GRASS,
         );
     }
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
 }

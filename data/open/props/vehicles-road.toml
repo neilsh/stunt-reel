@@ -81,14 +81,12 @@ id = 0x411E
 min = [-0.4, 0.0, -1]
 max = [0.4, 0.7, 1]
 class = "car"
-generator = "vehicle:sports:blue"
 
 [[prop]]
 id = 0x411F
 min = [-0.4, 0.0, -1]
 max = [0.4, 0.7, 1]
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4120
@@ -140,7 +138,6 @@ generator = "vehicle:wagon:olive"
 [[prop]]
 id = 0x4131
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4133
@@ -191,12 +188,10 @@ class = "car"
 [[prop]]
 id = 0x4144
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4145
 class = "car"
-generator = "vehicle:sports:blue"
 
 [[prop]]
 id = 0x4146
@@ -248,7 +243,6 @@ id = 0x4155
 min = [-0.3, 0.0, -0.6]
 max = [0.3, 0.3, 0.5]
 class = "car"
-generator = "vehicle:sports:tan"
 
 [[prop]]
 id = 0x4156
@@ -264,7 +258,6 @@ id = 0x4158
 min = [-0.4, 0.0, -0.8]
 max = [0.4, 0.5, 0.9]
 class = "car"
-generator = "vehicle:sports:grey"
 
 [[prop]]
 id = 0x4159
@@ -296,7 +289,6 @@ generator = "vehicle:crane:tan"
 [[prop]]
 id = 0x4170
 class = "car"
-generator = "vehicle:motorcycle:black"
 
 [[prop]]
 id = 0x4171

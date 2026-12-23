@@ -8,7 +8,8 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
 use stunt_render::{
-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks, SunPreset,
+    Atmosphere, Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend,
+    Sparks, SunPreset,
 };
 
 use crate::{
@@ -165,18 +166,10 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
-    /// With --look modern: at night, up to N (1 to 16; 8 when none is given) of the lamps on
-    /// the scenery's open models light the surfaces near them, nothing blocking the light; a
-    /// film with such lamps then draws no ground pool, and by day nothing changes
-    #[arg(
-        long,
-        value_name = "N",
-        num_args = 0..=1,
-        require_equals = true,
-        default_missing_value = "8",
-        value_parser = clap::value_parser!(u8).range(1..=16)
-    )]
-    lamp_lights: Option<u8>,
+    /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
+    /// the light, in place of their ground pools; by day nothing changes
+    #[arg(long)]
+    lamp_lights: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -204,6 +197,11 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
+    /// With --look modern, headless only: draw each tick from the world of its detail window,
+    /// which is whole shots spanning at least this many ticks, built and swapped in as it is
+    /// reached; --report-timing prints each window's cost
+    #[arg(long, value_name = "MIN_TICKS", value_parser = clap::value_parser!(u32).range(1..))]
+    detail_window: Option<u32>,
     /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
     /// with no archive or game tree draws every shape as one on the kit island when the kit is
     /// found, else plays on DIR's features.toml island; with an archive or game tree, the
@@ -402,6 +400,8 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
+    /// `--detail-window`: the ticks each window world at least spans; `None` draws one world.
+    pub detail_window: Option<u32>,
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
@@ -499,6 +499,7 @@ impl CliConfig {
             sparks_over_sprites,
             spark_width,
             scenery_detail,
+            detail_window,
             open_models,
             force_open_models,
             packs,
@@ -599,6 +600,14 @@ impl CliConfig {
             );
         }
 
+        if detail_window.is_some() && !headless {
+            return Err(
+                "--detail-window applies to offscreen renders only; add --headless, -o, --out-dir \
+                 or --video"
+                    .to_string(),
+            );
+        }
+
         if let (Some(_), Some(all)) = (&game_dir, &all_path) {
             return Err(format!(
                 "--game reads the shapes in place of an archive; drop {} or --game",
@@ -662,13 +671,14 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
-            ("--lamp-lights", lamp_lights.is_some()),
+            ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
             ("--sparks-over-sprites", sparks_over_sprites),
             ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
+            ("--detail-window", detail_window.is_some()),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -735,7 +745,7 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
-                lamp_lights: lamp_lights.unwrap_or(0),
+                lamp_lights,
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
@@ -746,6 +756,7 @@ impl CliConfig {
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
                 dust: look == LookArg::Modern,
+                atmosphere: Atmosphere::Fade,
                 sun: sun.map_or(SunPreset::Film, Into::into),
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
@@ -757,6 +768,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
+            detail_window,
             open_models,
             force_open_models,
             packs,

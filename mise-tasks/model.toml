@@ -1,0 +1,138 @@
+[glb-check]
+description = "Validate one .glb model and render it to a PNG without a GPU"
+tags = ["model"]
+run = "uv run python python/scripts/glb_check.py"
+
+[letter-glbs]
+description = "Generate the 3D letter models that letter props draw as"
+tags = ["model"]
+run = "uv run python python/scripts/letter_glbs.py"
+
+[runway-glyphs]
+description = "Bake the runway number glyphs into the runway generator"
+tags = ["model"]
+run = "uv run python python/scripts/runway_glyphs.py"
+
+[bake-people]
+description = "Bake the posed people models with Blender"
+tags = ["model"]
+run = "uv run python python/scripts/bake_people.py"
+
+[bake-sand3d]
+description = "Rebuild the sand3d pack's changed 3D models with Blender"
+tags = ["model"]
+run = "uv run python python/scripts/bake_sand3d.py"
+
+[sand3d-rows]
+description = "Add rows for a sand3d model family, or list the family's prop ids"
+tags = ["model"]
+run = "uv run python python/scripts/sand3d_rows.py"
+
+[shape-diff]
+description = "Show which stock shapes a DBG_* value changes, and how"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/shape_diff.py"
+
+["open-model:film-sweep"]
+alias = "film-sweep"
+description = "Load every stock-only community film on open models and record which fail"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/film_sweep.py"
+
+[open-model-stills]
+description = "Render fixed reference film frames, game shapes beside open models"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/open_model_stills.py"
+
+[island-mosaic]
+description = "Render top-down island tiles, game shapes beside our open models"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/island_mosaic.py"
+
+[open-compare]
+description = "Draw game-versus-open-model sheets for chosen shapes at real film frames"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/open_compare.py"
+
+[prop-sheet]
+description = "Draw a contact sheet of open models beside the original shapes"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/prop_sheet.py"
+
+[shape-atlas]
+description = "Write a local HTML atlas of stock shapes, their open models and film frames"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/shape_atlas.py"
+
+[blind-sheet]
+description = "Draw blind open-model grading sheets, or join the grades back to prop ids"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/blind_sheet.py"
+
+[open-model-audit]
+description = "List the open models that draw differently since a commit, and draw blind sheets"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/open_model_audit.py"
+
+["shape:tables"]
+description = "Rewrite a committed shape table: films_create, far stand-ins or island placements"
+tags = ["model"]
+run = "uv run python python/scripts/shape_tables.py"
+
+[cad-export]
+description = "Export open models as a Claude 3D Builds project"
+tags = ["model"]
+extends = "rust-build"
+run = "cargo run --release --locked -q -p stunt-cli --bin stuntreel -- cad-export"
+
+[shape-catalog]
+description = "Catalogue every stock shape and what the retail films show of it"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/shape_catalog.py"
+
+[open-gaps]
+description = "Rank the shapes still without an open model by how much screen they fill"
+tags = ["model"]
+run = "uv run python python/scripts/open_gaps.py"
+
+[open-model-budget]
+description = "Measure the open models' load time and size, and compare with main"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/open_model_budget.py"
+
+[open-model-score]
+description = "Score each film's contacts and framing when drawn with open models"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/open_model_score.py"
+
+[sod-census]
+# The corpus is the one dataroot.corpus_root() finds, handed over in STUNT_CORPUS by
+# run_with_corpus.py rather than worked out again here; `-- --corpus DIR` names another.
+description = "List the .SOD models that stop on unimplemented opcodes"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sod-census"
+
+[shape-measure-box]
+description = "Print stock shapes' bounds and lift as CSV"
+tags = ["model"]
+extends = "rust-build"
+run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- shape-boxes --box-only"
+
+[palette-swatch]
+description = "Print the nearest permitted classic palette index (not the island palette) for an RGB colour"
+tags = ["model"]
+extends = "rust-build"
+run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- palette-nearest"

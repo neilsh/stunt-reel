@@ -617,7 +617,7 @@ def _draw_command(args: argparse.Namespace) -> int:
                 str(TILE),
                 "--seed",
                 str(batch["seed"]),
-                "--out-dir",
+                "--out",
                 str(coordinator),
             ]
             for option, value in (("--archive", args.archive), ("--sidata", args.sidata)):
@@ -640,7 +640,9 @@ def _draw_command(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """The parsed ``select`` or ``draw`` command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     choose = commands.add_parser("select", help="list the ids to regrade")

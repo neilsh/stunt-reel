@@ -3,8 +3,8 @@
 The skills speak in terms of canonical triage roles.
 This file maps those roles to the actual label strings used in this repo's issue tracker.
 Every name is prefixed — `status:`, `priority:`, `type:`, `env:`, `area:`, `model-tier:` or `model-context:` — and the canonical catalog (names, hex colors, descriptions) lives in [`python/scripts/labels.py`](../../python/scripts/labels.py).
-Run `mise run label-sync` (`-- --apply` to write) to synchronize GitHub repository labels with that catalog.
-Run `mise run label-audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
+Run `mise run labels -- sync` (`--yes` to write) to synchronize GitHub repository labels with that catalog.
+Run `mise run labels -- audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
 
 Priority claims the warm urgency arc at high saturation (`#B60205` red, `#D93F0B` orange, `#DBAB09` amber) plus muted gray (`#6E7781`) for low intensity.
 Every other prefix carries one muted color in the cool band (`status:` steel blue `#4A7BB5`, `type:` muted violet `#7A63B5`, `env:` muted teal `#3B867C`, `area:` sage green `#4E8A5C`, `model-tier:` slate teal `#4C8A9E`, `model-context:` orchid `#8A5FA8`), so high visual urgency belongs exclusively to `priority:`.
@@ -69,7 +69,7 @@ The older `type:tooling` label is retired in favor of `area:tooling` and `area:a
 | --- | --- |
 | `type:research` | Done when a `research/` note answers the question; no code fix required; the closing comment links the note |
 | `type:fidelity` | Visual parity change following [`improving-render-parity`](../../.agents/skills/improving-render-parity/SKILL.md); avoid running or merging two repinning PRs concurrently; a change only to the diagnostic look is not one, since it has no parity score |
-| `type:perf` | Performance change requiring A/B timing (`mise run ab`, which refuses concurrent `stuntreel`/`cargo` runs) and output equivalence; a CPU-side instruction-count change may gate on `mise run icount` while iterating, and a cloud session's CPU-side perf change runs the standard three-span `mise run icount-suite`, with `ab` kept for final confirmation and for memory, cache and parallelism changes and the GPU ([how-to](../howto/count-a-renders-instructions.md)) |
+| `type:perf` | Performance change requiring A/B timing (`mise run ab`, which refuses concurrent `stuntreel`/`cargo` runs) and output equivalence; a CPU-side instruction-count change may gate on `mise run icount` while iterating, and a cloud session's CPU-side perf change runs the standard three-span `mise run icount -- --suite`, with `ab` kept for final confirmation and for memory, cache and parallelism changes and the GPU ([how-to](../howto/count-a-renders-instructions.md)) |
 | `type:tracking` | A parent with no work of its own: done when every sub-issue is closed |
 
 A `type:tracking` parent carries no state, `area:`, `env:`, `model-` or other `type:` label, since its sub-issues carry those for the work; the only other label it may carry is a `priority:` the owner sets.
@@ -94,7 +94,7 @@ A `local-windows` session that finds the resource unavailable (a lapsed login, n
 ## Area roles
 
 Area labels name the primary owned subsystem(s) of an issue; apply one or more when an issue spans subsystems, and use disjoint `area:` sets to pick parallel work without reading issue bodies.
-Do not add an `area:` label for incidental updates to cross-cutting index or routing files (`research/MAP.md`, `mise.toml`, `docs/ARCHITECTURE.md`, `docs/architecture-python.md`, `docs/development.md`, `Cargo.toml`), or for `research/parity/` repins and findings attached to a `type:fidelity` or `type:perf` code change (which already carry those concurrency constraints).
+Do not add an `area:` label for incidental updates to cross-cutting index or routing files (`research/MAP.md`, `mise.toml`, `mise-tasks/`, `docs/ARCHITECTURE.md`, `docs/architecture-python.md`, `docs/development.md`, `Cargo.toml`), or for `research/parity/` repins and findings attached to a `type:fidelity` or `type:perf` code change (which already carry those concurrency constraints).
 
 | Label | Meaning |
 | --- | --- |
@@ -104,7 +104,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | `area:parity` | `crates/stunt-score/`, `stunt-parity/`, `bench`, `tac`, parity scripts, and `research/parity/`-owned work |
 | `area:re` | `research/formats/`, `research/*-exe/`, `.ksy` schemas, and RE scripts (`re_tool`, `debug_x`, `pair_builds`) |
 | `area:agents` | `.agents/`, `.claude/agents/`, `docs/agents/`, `docs/harness*`: skills, agent policy, triage workflow |
-| `area:tooling` | `gate.py`, CI workflows, `mise.toml`, worktrees, cloud setup, PR and doc scripts |
+| `area:tooling` | `gate.py`, CI workflows, `mise.toml`, `mise-tasks/`, worktrees, cloud setup, PR and doc scripts |
 | `area:docs` | `docs/` (spec, architecture, ADRs, how-tos), `AGENTS.md`, and `GLOSSARY.md` |
 | `area:site` | `site/`: research site, Starlight, and guides |
 | `area:audio` | Music and sound effects: sound and XMIDI decoding (`crates/stunt-core/src/sound.rs`, `xmidi.rs`), synthesis, playback in the web player and native app, `research/formats/audio/` and `research/playone-exe/sound.md` |
@@ -124,7 +124,7 @@ A model label says what capability an issue's implementation needs, never a mode
 | `model-context:wide` | The material will not fit a small context window |
 
 A planned issue other than a `type:tracking` parent carries exactly one `model-tier:` label, and `model-context:wide` is optional beside any tier.
-`mise run label-audit` reports a second tier but not a missing one, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
+`mise run labels -- audit` reports a second tier but not a missing one, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
 Later `model-context:` values (such as `visual`, for work that reads frames) join when a routable model lacks the capability.
 
 Both prefixes are set only once a plan or an Agent Brief exists, so they stay unset when filing and on `status:needs-triage`, `status:needs-info` and `status:needs-plan` issues; a tier found on a `status:needs-plan` issue is ignored and the planner confirms or replaces it.

@@ -15,14 +15,6 @@ id = 0x0305
 generator = "wires"
 
 [[prop]]
-id = 0x0317
-generator = "wires"
-
-[[prop]]
-id = 0x03F2
-generator = "wires"
-
-[[prop]]
 id = 0x0412
 generator = "wires"
 
@@ -48,24 +40,4 @@ generator = "wires"
 
 [[prop]]
 id = 0x05AF
-generator = "wires"
-
-[[prop]]
-id = 0x05CE
-generator = "wires"
-
-[[prop]]
-id = 0x05D0
-generator = "wires"
-
-[[prop]]
-id = 0x06CF
-generator = "wires"
-
-[[prop]]
-id = 0x07BC
-generator = "wires"
-
-[[prop]]
-id = 0x07C5
 generator = "wires"

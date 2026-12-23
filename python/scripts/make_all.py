@@ -28,7 +28,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from stunt_reel import capture_run, capture_store, dataroot, link, parity_layout, references
+from stunt_reel import (
+    capture_run,
+    capture_store,
+    cli_args,
+    dataroot,
+    link,
+    parity_layout,
+    references,
+)
 from stunt_reel.all_archive import (
     META_FILE,
     ArchiveError,
@@ -57,16 +65,26 @@ def extract_with_binary(
     link.extract_manifest(archive, flm, game, makeone_sha256, out, cwd=cwd)
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
-    """Parse *argv*, or the command line."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
-    parser.add_argument("--film", type=data_path_arg, required=True, help="the film's .FLM file")
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--film",
+        type=cli_args.film_path_arg,
+        required=True,
+        help="the film's .FLM file, or a reference film's name",
+    )
     parser.add_argument(
         "--name",
         help="the film's directory under captures/ (default: its parent folder and stem)",
     )
-    parser.add_argument(
-        "--game-root",
+    cli_args.add_renamed(
+        parser,
+        "--game",
+        old="--game-root",
+        dest="game_root",
         type=data_path_arg,
         default=None,
         help=(
@@ -96,7 +114,7 @@ def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argpar
             "no manifest is written"
         ),
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.out is not None and args.manifest_only:
         parser.error("--out and --manifest-only exclude each other: a backfill writes no archive")
     return args
@@ -189,7 +207,7 @@ def manifest_only(film: Path, game_root: Path | None, slug: str, extract: Extrac
         build = references.MAKEONE_BUILDS.get(meta.makeone_sha256)
         if build is None:
             print(
-                "[make-all] the stored archive's MAKEONE build is unknown; pass --game-root "
+                "[make-all] the stored archive's MAKEONE build is unknown; pass --game "
                 "with the tree that wrote it",
                 file=sys.stderr,
             )
@@ -303,10 +321,10 @@ def run(
     return 0
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main() -> int:
     """Run one film:archive make and terminate the emulator."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    args = parse_args(argv, prog)
+    args = parse_args()
     if dataroot.require_corpus_or_report("mise run film:archive -- make") is None:
         return 2
     return run(args)

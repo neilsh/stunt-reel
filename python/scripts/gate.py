@@ -4,7 +4,7 @@
 gave a verdict, and the quiet halves ran a shorter step list than the full gate. This script
 runs the leaf steps, prints one line per step plus a failing step's tail, writes the complete
 output to ``target/check.log``, and ends with PASS or FAIL. The commands stay defined in
-``mise.toml``: each step is executed as ``mise run <task>``, so there is no second copy of the
+``mise-tasks/``: each step is executed as ``mise run <task>``, so there is no second copy of the
 gate to drift. See [ADR 0014](../docs/adr/0014-the-gate-is-one-ordered-script.md).
 
 Steps run as *lanes*: the steps in one lane run in order, and lanes run at the same time. A lane
@@ -257,12 +257,12 @@ STEP_LANES: dict[str, str] = {
     "test-py-docs": "py-docs",
 }
 
-# The scoped task that runs each half of STEPS (mise.toml: check-rust, check-py). A failing step
+# The scoped task that runs each half of STEPS (mise-tasks/gate.toml: check-rust, check-py). A failing step
 # names the task for its own half, so membership comes from STEPS and cannot drift from the plan.
 SCOPED_TASKS: dict[str, str] = {"rust": "check-rust", "py": "check-py", "docs": "check-docs"}
 
 # Steps whose failure `mise run fix` repairs mechanically: ruff's fixable lint findings, ruff
-# format and rustfmt. The task itself is defined in mise.toml beside the steps it mirrors.
+# format and rustfmt. The task itself is defined in mise-tasks/gate.toml beside the steps it mirrors.
 FIX_TASK = "fix"
 FIXABLE_STEPS = frozenset({"fmt-check-rust", "fmt-check-py", "lint-py"})
 
@@ -300,6 +300,7 @@ GPU_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
     "mise.toml",
+    "mise-tasks/",
     "python/scripts/test_rust.py",
     "python/scripts/gate.py",
 )
@@ -795,7 +796,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if prepared is not None:
         return prepared
     # `_is_scope_argv` matches flags by exact name, so a prefix must not parse here as the flag.
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
     parser.add_argument(
         "half",
         choices=("all", "rust", "py", "docs", "scope"),

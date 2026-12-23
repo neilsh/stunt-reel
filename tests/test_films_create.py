@@ -4,7 +4,6 @@ from pathlib import Path
 
 import films_create
 import pytest
-import shape_tables
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,13 +59,13 @@ def test_main_writes_once_and_check_reports_a_difference(
 ) -> None:
     catalogue, shapes = _files(tmp_path, monkeypatch)
     catalogue.write_text(CATALOGUE)
-    assert shape_tables.main(["created", "--check"]) == 1
+    assert films_create.main(["--check"]) == 1
     assert shapes.read_bytes() == SHAPES.encode()
-    assert shape_tables.main(["created"]) == 0
+    assert films_create.main([]) == 0
     written = shapes.read_bytes()
     assert b"films_create,tris,near\r\n" in written
-    assert shape_tables.main(["created"]) == 0
-    assert shape_tables.main(["created", "--check"]) == 0
+    assert films_create.main([]) == 0
+    assert films_create.main(["--check"]) == 0
     assert shapes.read_bytes() == written
 
 
@@ -74,7 +73,7 @@ def test_a_missing_catalogue_exits_2_and_leaves_the_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, shapes = _files(tmp_path, monkeypatch)
-    assert shape_tables.main(["created"]) == 2
+    assert films_create.main([]) == 2
     assert shapes.read_bytes() == SHAPES.encode()
     assert "films-create" in capsys.readouterr().err
 

@@ -27,9 +27,11 @@ KIT_FETCH = "mise run public-assets -- fetch"
 RELATIONS = ("one", "copies", "group", "varies", "none")
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--exe",
         type=dataroot.data_path_arg,
@@ -40,9 +42,9 @@ def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argpar
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Write the CSV and print the stand-in and relation counts; 0 on success."""
-    args = parse_args(argv, prog)
+    args = parse_args(argv)
     exe = args.exe or dataroot.data_root() / DEFAULT_EXE
     data = dataroot.read_data_file_or_report("far_shapes", exe)
     if data is None:

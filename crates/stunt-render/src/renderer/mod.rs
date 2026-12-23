@@ -36,8 +36,8 @@ use crate::camera::{
 };
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
-use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
-use crate::scene_renderer::SceneRenderer;
+use crate::pipeline::{PLANE_FORMAT, PipelineKey, RenderPipelines};
+use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
 mod adapter;
@@ -236,12 +236,28 @@ pub enum Look {
     Diagnostic,
 }
 
+/// Whether the modern look fades distant fragments toward the horizon sky.
+///
+/// The fade is distance fog from 1 km to 8 km and aerial haze from 300 m, both measured from the eye.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Atmosphere {
+    /// Distance fog and aerial haze, as the film's view has them.
+    #[default]
+    Fade,
+    /// No fog and no haze: a fragment keeps its own colour however far it is from the eye. A
+    /// shape sheet's eye sits 100 bounding radii from its shape, so its distances fade it whole.
+    Off,
+}
+
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
 /// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
 /// each `stuntreel --no-<name>` turns one off.
 ///
+/// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
+///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
-/// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
+/// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
+/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
 /// post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
@@ -279,10 +295,11 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
-    /// Night lamp lights (`stuntreel --lamp-lights`): at most this many of the lamps on the
-    /// world's scenery open models light the surfaces near them, and the world then lays no ground
-    /// pool; 0 is off, and 16 the most kept. A scene with no such lamp draws as with 0.
-    pub lamp_lights: u8,
+    /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
+    /// surfaces facing them in place of their ground pools.
+    pub lamp_lights: bool,
+    /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
+    pub atmosphere: Atmosphere,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
@@ -631,6 +648,8 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
+    /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
+    lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<wgpu::RenderPipeline>,
     /// The colour format the scene pipelines were built for.
@@ -682,19 +701,13 @@ impl fmt::Debug for Renderer {
 ///
 /// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
 /// renderers opened with
-/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+/// [`Renderer::offscreen_on`] on one context make each set once, and looks and effects that
+/// build the same pipelines share one.
 pub struct GpuContext {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
-}
-
-/// What a set of offscreen scene pipelines depends on beyond the device.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct PipelineKey {
-    look: Look,
-    effects: ModernEffects,
 }
 
 impl fmt::Debug for GpuContext {
@@ -722,7 +735,7 @@ impl GpuContext {
         })
     }
 
-    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    /// Number of scene pipeline sets made on this context so far.
     pub fn pipeline_sets(&self) -> usize {
         self.pipelines
             .lock()
@@ -741,7 +754,7 @@ impl GpuContext {
         look: Look,
         effects: ModernEffects,
     ) -> Arc<RenderPipelines> {
-        let key = PipelineKey { look, effects };
+        let key = PipelineKey::new(look, effects);
         let mut cache = self
             .pipelines
             .lock()
@@ -755,8 +768,7 @@ impl GpuContext {
             DEPTH_FORMAT,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         ));
         cache.push((key, Arc::clone(&pipelines)));
         pipelines
@@ -873,6 +885,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             color_format: COLOR_FORMAT,
             options,
@@ -967,8 +980,7 @@ impl Renderer {
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
-            options.look,
-            options.effects,
+            PipelineKey::new(options.look, options.effects),
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
@@ -1006,6 +1018,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             options,
             insets: Vec::new(),
@@ -1122,6 +1135,19 @@ impl Renderer {
         &self.adapter
     }
 
+    /// Draws `next` in place of the world from the next frame on, returning the plan it
+    /// replaces; `None` if there was none.
+    ///
+    /// Call it between frames, after [`FilmScene::swap_world`] installed on `scene`, the scene
+    /// this was opened on, the world `next` was planned from: the next [`Self::draw`] and
+    /// [`Self::draw_inset`] take frames sampled after it. Shapes `scene` gained are uploaded,
+    /// an override the swap dropped from `scene` goes, open insets need nothing of their own,
+    /// and a pick finds nothing until a frame is drawn.
+    pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
+        self.scene_pass
+            .swap_world(&self.device, &self.queue, scene, next)
+    }
+
     /// Draws the frame, exactly once, to the destination fixed at open.
     ///
     /// A `camera` override replaces the frame's view but not its per-actor LOD distances.
@@ -1213,6 +1239,7 @@ impl Renderer {
             font: _,
             labels: _,
             shadow_mask,
+            lamp_image,
             sun_depth: _,
             color_format: _,
             options: _,
@@ -1336,6 +1363,7 @@ impl Renderer {
                     &mut encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     &shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1412,6 +1440,7 @@ impl Renderer {
                             encoder,
                             device,
                             pipelines,
+                            lamp_image,
                             shadow_target,
                             scene_pass,
                             camera_resources,
@@ -1549,6 +1578,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1640,6 +1670,7 @@ impl Renderer {
                     encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1664,6 +1695,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1811,6 +1843,7 @@ impl Renderer {
             &mut encoder,
             device,
             pipelines,
+            lamp_image,
             &shadow_target,
             scene_pass,
             camera_resources,

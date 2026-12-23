@@ -233,6 +233,7 @@ macro_rules! register_recipes {
 
 // One recipe per line, in name order (#2780).
 register_recipes!(
+    crate::recipes::animal::Animal,
     crate::recipes::balloon::Balloon,
     crate::recipes::bin::Bin,
     crate::recipes::bridge::Bridge,
@@ -241,8 +242,10 @@ register_recipes!(
     crate::recipes::channel::Channel,
     crate::recipes::fence::Fence,
     crate::recipes::flat_tile::FlatTile,
+    crate::recipes::flyer::Flyer,
     crate::recipes::grounds::Grounds,
     crate::recipes::harbour::Harbour,
+    crate::recipes::helicopter::Helicopter,
     crate::recipes::interchange::Interchange,
     crate::recipes::islet::Islet,
     crate::recipes::landmark::Landmark,
@@ -252,12 +255,16 @@ register_recipes!(
     crate::recipes::playground::Playground,
     crate::recipes::pole::Pole,
     crate::recipes::ramp::Ramp,
+    crate::recipes::set_piece::SetPiece,
     crate::recipes::signboard::Signboard,
     crate::recipes::stadium::Stadium,
+    crate::recipes::stonehenge::Stonehenge,
     crate::recipes::tree::Tree,
+    crate::recipes::trough::Trough,
     crate::recipes::vehicle::Vehicle,
     crate::recipes::vessel::Vessel,
     crate::recipes::wall::Wall,
+    crate::recipes::windmill::Windmill,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -438,6 +445,7 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
+                "animal",
                 "balloon",
                 "bin",
                 "bridge",
@@ -446,8 +454,10 @@ mod tests {
                 "channel",
                 "fence",
                 "flat_tile",
+                "flyer",
                 "grounds",
                 "harbour",
+                "helicopter",
                 "interchange",
                 "islet",
                 "landmark",
@@ -457,12 +467,16 @@ mod tests {
                 "playground",
                 "pole",
                 "ramp",
+                "set_piece",
                 "signboard",
                 "stadium",
+                "stonehenge",
                 "tree",
+                "trough",
                 "vehicle",
                 "vessel",
                 "wall",
+                "windmill",
             ]
         );
     }
@@ -492,7 +506,7 @@ mod tests {
             );
             assert!(
                 err.to_string()
-                    .contains("the recipes are balloon, bin, bridge, building"),
+                    .contains("the recipes are animal, balloon, bin, bridge, building"),
                 "{err}"
             );
         }

@@ -11,6 +11,7 @@ use core::ops::Range;
 use stunt_core::contracts::{EmissiveMaterial, GroundKind, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
+use crate::colour::swatch;
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, bounds, dot, facet, unit};
 use crate::space::{Axis, Box3, Frame};
@@ -63,6 +64,17 @@ pub enum Look {
     Emissive(EmissiveMaterial),
     /// As [`Self::Flat`], and the modern look draws these windows on the upright faces.
     Windows(WindowMode),
+}
+
+impl Look {
+    /// The look with `f` applied to its canopy, if it has one.
+    fn map_canopy(self, f: impl FnOnce(Canopy) -> Canopy) -> Self {
+        match self {
+            Self::Canopy(c) => Self::Canopy(f(c)),
+            Self::FlatShaded(c) => Self::FlatShaded(f(c)),
+            other => other,
+        }
+    }
 }
 
 /// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
@@ -234,6 +246,21 @@ impl Model {
         self
     }
 
+    /// [`Self::ground`] for the role colours that name a ground: [`swatch::GRASS`] as grass,
+    /// [`swatch::SAND`] and [`swatch::DIRT`] as sand, [`swatch::ROAD`] and [`swatch::ASPHALT`]
+    /// as tarmac.
+    ///
+    /// Call it only where every face in those colours is ground.
+    pub fn ground_swatches(&mut self) -> &mut Self {
+        self.ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+            .ground(GroundKind::Sand, |c| {
+                c == swatch::SAND.0 || c == swatch::DIRT.0
+            })
+            .ground(GroundKind::Tarmac, |c| {
+                c == swatch::ROAD.0 || c == swatch::ASPHALT.0
+            })
+    }
+
     /// Adds an always-lit lamp at `at` glowing in palette `index`.
     pub fn lamp(&mut self, at: [f32; 3], index: u8) -> &mut Self {
         self.lamps.push((at, index));
@@ -336,17 +363,10 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(shift);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                Look::FlatShaded(c) => Look::FlatShaded(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| Canopy {
+                centre: shift(c.centre),
+                ..c
+            });
         }
         for lamp in &mut self.lamps {
             lamp.0 = shift(lamp.0);
@@ -448,11 +468,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(rotated_canopy(c, frame)),
-                Look::FlatShaded(c) => Look::FlatShaded(rotated_canopy(c, frame)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| rotated_canopy(c, frame));
         }
         for lamp in &mut self.lamps {
             lamp.0 = frame.apply_point(lamp.0);
@@ -666,11 +682,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, scale, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, scale, scale)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, scale, scale));
         }
         for lamp in &mut self.lamps {
             lamp.0 = scale(lamp.0);
@@ -690,11 +702,7 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(point);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, point, vector)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, point, vector)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, point, vector));
         }
         for lamp in &mut self.lamps {
             lamp.0 = point(lamp.0);
@@ -729,11 +737,7 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             let solid = shaded.solid.map(settle);
-            let look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(settled(c, settle, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(settled(c, settle, scale)),
-                other => other,
-            };
+            let look = shaded.look.map_canopy(|c| settled(c, settle, scale));
             emitted += solid.faces.len();
             emit(
                 &solid,

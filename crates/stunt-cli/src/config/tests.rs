@@ -404,7 +404,7 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
-    use stunt_render::{Explosions, ModernEffects, Sparks};
+    use stunt_render::{Atmosphere, Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     let finished = ModernEffects {
         grade: true,
@@ -413,7 +413,8 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         antialias: true,
         bloom: true,
         sun_shadows: false,
-        lamp_lights: 0,
+        lamp_lights: false,
+        atmosphere: Atmosphere::Fade,
         clouds: false,
         smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
@@ -536,24 +537,17 @@ fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
 }
 
 #[test]
-fn test_lamp_lights_is_off_by_default_and_takes_a_cap_of_1_to_16() {
-    let cap = |args: &[&str]| {
+fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look() {
+    let on = |args: &[&str]| {
         parse(args)
             .expect("parses")
             .render_options()
             .effects
             .lamp_lights
     };
-    assert_eq!(cap(&["--look", "modern", "x.FLM"]), 0);
-    assert_eq!(cap(&["--look", "modern", "--lamp-lights", "x.FLM"]), 8);
-    assert_eq!(cap(&["--look", "modern", "--lamp-lights=16", "x.FLM"]), 16);
-    assert_eq!(cap(&["--look", "modern", "--lamp-lights=1", "x.FLM"]), 1);
-    for bad in ["--lamp-lights=0", "--lamp-lights=17"] {
-        parse(&["--look", "modern", bad, "x.FLM"]).expect_err(bad);
-    }
-    // With no `=` the film is not taken for the cap.
-    let film = parse(&["--look", "modern", "--lamp-lights", "x.FLM"]).expect("parses");
-    assert_eq!(film.flm_path.as_deref(), Some(Path::new("x.FLM")));
+    assert!(!on(&["--look", "modern", "x.FLM"]));
+    assert!(on(&["--look", "modern", "--lamp-lights", "x.FLM"]));
+    parse(&["--look", "modern", "--lamp-lights=8", "x.FLM"]).expect_err("takes no value");
     let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
     let message = error.to_string();
     assert!(
@@ -604,6 +598,19 @@ fn test_scenery_detail_is_thirty_two_by_default_in_the_modern_look_and_one_elsew
     assert_eq!(detail(&["x.FLM"]), 1);
     assert_eq!(detail(&["--look", "diagnostic", "x.FLM"]), 1);
     parse(&["--look", "modern", "--scenery-detail", "0", "x.FLM"]).expect_err("0 is below 1");
+}
+
+#[test]
+fn test_detail_window_needs_the_modern_look_and_an_offscreen_render() {
+    let windows = |args: &[&str]| parse(args).map(|config| config.detail_window);
+    let modern = ["--look", "modern", "--headless", "x.FLM"];
+    assert_eq!(windows(&modern).expect("parses"), None);
+    let asked = [&["--detail-window", "500"], &modern[..]].concat();
+    assert_eq!(windows(&asked).expect("parses"), Some(500));
+    windows(&["--detail-window", "500", "--headless", "x.FLM"]).expect_err("Mode 13h");
+    windows(&["--detail-window", "500", "--look", "modern", "x.FLM"]).expect_err("a window");
+    let zero = [&["--detail-window", "0"], &modern[..]].concat();
+    windows(&zero).expect_err("0 ticks");
 }
 
 #[test]

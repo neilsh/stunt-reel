@@ -61,9 +61,11 @@ class Frame:
     slots: list[Slot]
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("flm", type=data_path_arg, help="the film to sample")
     parser.add_argument("--tick", type=float, required=True, help="the 50 Hz tick to sample")
     parser.add_argument("--slot", type=int, help="walk this slot's entry through the scene tree")
@@ -263,9 +265,9 @@ def run(args: argparse.Namespace, sample: Sampler = sample_with_binary) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Entry point."""
-    return run(parse_args(argv, prog))
+    return run(parse_args(argv))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,24 @@
+[knowledge-map]
+description = "Write or check research/MAP.md, the list of research notes"
+tags = ["docs"]
+run = "uv run python python/scripts/knowledge_map.py"
+
+[doc-health]
+description = "Report docs and work items that need tidying, worst first"
+tags = ["docs"]
+run = "uv run python python/scripts/doc_health.py"
+
+[claim-words]
+description = "List over-broad words on the lines this branch adds to the docs"
+tags = ["docs"]
+run = "uv run python python/scripts/claim_words.py"
+
+[links]
+description = "Check the docs' external links with lychee; needs the network"
+tags = ["docs"]
+run = "lychee --no-progress --scheme http --scheme https ."
+
+["tasks:refs"]
+description = "Find docs and code that run a task by an old or unknown name, and rewrite the old ones"
+tags = ["docs"]
+run = "uv run python python/scripts/task_refs.py"

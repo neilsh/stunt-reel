@@ -7,9 +7,9 @@ To decide whether to promote one, score the current reference first and the cand
 
 ```
 - [ ] 1. mise run parity -- --films <film> --no-build   (renders and scores the current reference)
-- [ ] 2. Copy the stored capture to <data root>/bench/<film slug>/pinned: mise exec -- uv run python -c "import shutil; from pathlib import Path; shutil.copytree(Path(r'<data root>/captures/<film slug>/frames'), Path(r'<data root>/bench/<film slug>/pinned'))" (delete a leftover pinned first), then mise run capture-digest -- --dir <data root>/bench/<film slug>/pinned must print the row's sha256
-- [ ] 3. mise run capture-swap -- <film slug> <run>   (swaps the candidate into the store; the replaced capture is kept at <data root>/bench/<film slug>/pinned-<digest8> and the command prints the swap-back)
-- [ ] 4. mise run capture-digest -- <film slug>   (prints the sha256 and the [film] entry to paste)
+- [ ] 2. Copy the stored capture to <data root>/bench/<film slug>/pinned: mise exec -- uv run python -c "import shutil; from pathlib import Path; shutil.copytree(Path(r'<data root>/captures/<film slug>/frames'), Path(r'<data root>/bench/<film slug>/pinned'))" (delete a leftover pinned first), then mise run capture:pin -- digest --dir <data root>/bench/<film slug>/pinned must print the row's sha256
+- [ ] 3. mise run capture:pin -- swap <film slug> <run>   (swaps the candidate into the store; the replaced capture is kept at <data root>/bench/<film slug>/pinned-<digest8> and the command prints the swap-back)
+- [ ] 4. mise run capture:pin -- digest <film slug>   (prints the sha256 and the [film] entry to paste)
 - [ ] 5. Copy research/parity/references.toml to build/scratch/references.toml, then paste the entry into the working tree's copy
 - [ ] 6. mise run parity -- --films <film> --no-build   (renders and scores the candidate)
 - [ ] 7. Copy build/scratch/references.toml back over research/parity/references.toml
@@ -18,8 +18,8 @@ To decide whether to promote one, score the current reference first and the cand
 ```
 
 Step 2 keeps a copy of the pinned reference; step 3's swap also keeps the capture it replaces, at `<data root>/bench/<film slug>/pinned-<digest8>`.
-Step 3 runs before step 4's `capture-digest` because that command prints no `[film]` entry for a directory outside the store.
-If step 8 rejects the candidate, swap the pinned copy back: `mise run capture-swap -- <film slug> <data root>/bench/<film slug>/pinned`, which keeps the candidate aside as `pinned-<digest8>`.
+Step 3 runs before step 4's `capture:pin digest` because that command prints no `[film]` entry for a directory outside the store.
+If step 8 rejects the candidate, swap the pinned copy back: `mise run capture:pin -- swap <film slug> <data root>/bench/<film slug>/pinned`, which keeps the candidate aside as `pinned-<digest8>`.
 Restore from the copy rather than with `git checkout`, which would also discard any edit to the file that was there before step 5.
 Leave out `--no-render` on the second run.
 A render covers only the ticks its own capture tagged, so the `_current` tree from step 1 has no frames at the candidate's ticks.
@@ -32,9 +32,9 @@ The capture tools refuse a build the film's row does not name, and an archive th
 ```
 - [ ] 1. mise run parity -- --films <film> --no-build   (scores the current reference before the row changes)
 - [ ] 2. In references.toml, set the row's makeone and playone to the new build (drop reason if it no longer applies)
-- [ ] 3. mise run film:archive -- make --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
+- [ ] 3. mise run film:archive -- make --film corpus/stuntisl/VAULT/<FILM>.FLM --game <data root>/builds/<build>
 - [ ] 4. Set the row's all_sha256 to the one film:archive make wrote in manifests/all/<film slug>.toml
-- [ ] 5. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build> --out <data root>/bench/<film slug>/recapture
+- [ ] 5. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game <data root>/builds/<build> --out <data root>/bench/<film slug>/recapture
 - [ ] 6. Score it as a candidate: the checklist above from step 2, then re-measure the expected tables
 ```
 

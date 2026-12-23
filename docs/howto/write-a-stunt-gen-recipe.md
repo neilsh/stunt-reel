@@ -8,15 +8,15 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 ## 1. Where new geometry goes
 
 Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs), `open_model_vehicle.rs` or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
-`open_model_gen` keeps only two kinds of change:
+`open_model_gen` keeps only three kinds of change:
 
-- **Rebinding**: a `data/open/props/` row switched, as data alone, to a generator name that already exists.
-- **A narrow defect fix**: one that leaves every other user of that generator unchanged.
-  Check that with the generator's other rows before choosing it.
+- **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
+- **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
+- **A ground mark** (`GroundKind`) on painted faces, moving no geometry, colour or row.
 
-A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even when the old generator already draws that id.
-[ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule (Neil, 2026-12-17).
-That decision supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
+A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even for an id the old generator draws.
+[ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule and its dates.
+It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 
@@ -37,7 +37,7 @@ The Legacy Deletion checklist in the consolidation work folder (`work/2026-12/26
 
 ```bash
 mise run prop-sheet -- --ids <ids> --out build/scratch/F-today.png
-mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
+mise run open-compare -- --ids <ids> --out build/scratch/F-frames
 ```
 
 Both need `SUPERSET.ALL` (`mise run film:archive -- superset`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
@@ -91,6 +91,7 @@ params = { kind = "footbridge" }
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
   Add a role when a second recipe needs it.
   A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look, so mark it with `Model::ground`: `GroundKind::Water` for water, `GroundKind::Plain` for paint ([ground](../open-models/README.md#ground)).
+  Mark painted ground (grass, sand, dirt, road, paving) the same way, with `Model::ground_swatches` where every face in those colours is ground.
 
 ## 5. Write the recipe
 
@@ -151,7 +152,7 @@ The script applies only the branch's own row changes since its fork point (added
 A new family goes up as a draft PR with three rows (a common one, a mid one and an unusual one) and waits for Neil's recorded go before any other row is drafted ([three sample rows](../open-models/README.md#three-sample-rows-first), #2740).
 
 ```bash
-mise run open-compare -- --ids <three ids> --out-dir build/scratch/F-sample
+mise run open-compare -- --ids <three ids> --out build/scratch/F-sample
 ```
 
 Attach the PNGs to the issue and in the project thread; a row no film draws is listed as "not on screen in catalogued films".
@@ -207,7 +208,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 ## Consolidation
 
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
-- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked>.
+- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
 - **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.

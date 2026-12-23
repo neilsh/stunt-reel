@@ -1555,7 +1555,8 @@ struct ModernUniform {
     // xyz: the unit direction toward the sun in [I1] axes; w: the sun's strength, the share of
     // full brightness a facet facing it gains.
     sun: vec4<f32>,
-    // x, y: the fog's start and end distance from the eye in metres.
+    // x, y: the fog's start and end distance from the eye in metres; z: 1 when the atmosphere is
+    // off, with no fog and no haze, and 0 when it fades with distance.
     fog: vec4<f32>,
     // x: the sky fill's brightness on a facet facing up; y: facing down; z: how far the fill's
     // colour leans toward the sky's rather than white; w: the share by which night-lit faces glow
@@ -2470,8 +2471,12 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
 }
 
 // How much of the horizon sky the fog mixes into a fragment whose pixel shows the eye-relative
-// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`.
+// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`, and none at all
+// when the atmosphere is off (`modern.fog.z`).
 fn modern_fog_amount(surface: vec3<f32>) -> f32 {
+    if (modern.fog.z != 0.0) {
+        return 0.0;
+    }
     return clamp(
         (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
         0.0,
@@ -2487,8 +2492,12 @@ const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
 // the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
-// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed.
+// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed. Off
+// (`modern.fog.z`), the colour is left as it is.
 fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
+    if (modern.fog.z != 0.0) {
+        return colour;
+    }
     let amount = modern_fog_amount(surface);
     let d = length(surface);
     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
@@ -2946,42 +2955,6 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
-// How many lamp lights `LampLights` holds (`LAMP_LIGHTS_MAX` in `lamp_light.rs`).
-const LAMP_LIGHTS: u32 = 16u;
-
-// The frame's lamp lights (#2489): light `i`'s eye-relative position and reach at `2i`, its
-// colour times its gain at `2i + 1`; a reach of 0 ends the list.
-struct LampLights {
-    lights: array<vec4<f32>, 32>,
-};
-@group(0) @binding(6) var<uniform> lamps: LampLights;
-
-// The light the world's open-model lamps (`--lamp-lights`) cast on the eye-relative point `at`
-// of a facet whose unit normal toward the eye is `n`, to be multiplied by the facet's unlit
-// colour: as `sprite_light`, times the night share (`modern.fill.w`) and the lamps' boost. No
-// shadow or occlusion, so the light passes through walls. Zero for a zero `n` and with no lamp.
-fn lamp_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    var sum = vec3<f32>(0.0);
-    if (dot(n, n) == 0.0) {
-        return sum;
-    }
-    for (var i = 0u; i < LAMP_LIGHTS; i = i + 1u) {
-        let place = lamps.lights[2u * i];
-        if (place.w <= 0.0) {
-            break;
-        }
-        let toward = place.xyz - at;
-        let d = length(toward);
-        let r = min(d / place.w, 1.0);
-        let falloff = (1.0 - r * r) * (1.0 - r * r);
-        if (falloff > 0.0 && d > 0.0) {
-            let lambert = max(dot(n, toward / d), 0.0);
-            sum = sum + lamps.lights[2u * i + 1u].rgb * lambert * falloff;
-        }
-    }
-    return sum * modern.fill.w * modern_lamp_boost();
-}
-
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -2998,10 +2971,9 @@ fn lamp_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`) and
-// the opted-in lamps' (`lamp_light`), times the unlit colour, about the lit normal or, on a pre-shaded polygon,
-// about its facet turned toward the eye; the sum is capped at white with the highlight. A shadow and a line with
-// no facet take none.
+// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
+// the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
+// the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -3020,8 +2992,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = in.true_colour.rgb;
     }
     let unlit = base;
-    // The normal the explosions and lamps light: the lit normal, or a pre-shaded facet's turned
-    // toward the eye; zero for a shadow and a line with no facet.
+    // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
+    // eye; zero for a shadow and a line with no facet.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
     var n = modern_light_normal(in);
@@ -3083,7 +3055,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
     // below).
-    base = base + unlit * (sprite_light(surface, exploded) + lamp_light(surface, exploded));
+    base = base + unlit * sprite_light(surface, exploded);
     var specular = modern_specular(in);
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
@@ -3193,13 +3165,12 @@ struct PoolVertexOutput {
 };
 
 // A lamp corner's corner of a quad facing the view plane that covers, on the page, every point
-// a pool can light: the sphere round the pool's cylinder (`POOL_RADIUS` across, from
-// `POOL_ABOVE` above the lamp to `POOL_FADE * POOL_DROP` below it), drawn at the sphere's
-// nearest view depth and widened so that its rays enclose the sphere's. Any other vertex, a lamp
-// past `POOL_FAR` or behind the eye, and every vertex of an orthographic view lie outside the
-// clip volume. A sphere reaching the near plane takes a quad over the whole view.
-@vertex
-fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
+// a lamp can light: the sphere round its cylinder (`radius` across, from `above` metres above
+// the lamp to `POOL_FADE * POOL_DROP` below it), drawn at the sphere's nearest view depth and
+// widened so that its rays enclose the sphere's. Any other vertex, a lamp past `POOL_FAR` or
+// behind the eye, and every vertex of an orthographic view lie outside the clip volume. A sphere
+// reaching the near plane takes a quad over the whole view.
+fn lamp_patch(in: VertexInput, radius: f32, above: f32) -> PoolVertexOutput {
     var out: PoolVertexOutput;
     out.clip_position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     let m = camera.rotation_proj;
@@ -3217,9 +3188,9 @@ fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
     let up = normalize(row_y);
     let forward = vec3<f32>(m[0].w, m[1].w, m[2].w);
     let below = POOL_FADE * POOL_DROP;
-    let centre = lamp - vec3<f32>(0.0, 0.5 * (below - POOL_ABOVE), 0.0);
-    let half_height = 0.5 * (below + POOL_ABOVE);
-    let rho = sqrt(POOL_RADIUS * POOL_RADIUS + half_height * half_height);
+    let centre = lamp - vec3<f32>(0.0, 0.5 * (below - above), 0.0);
+    let half_height = 0.5 * (below + above);
+    let rho = sqrt(radius * radius + half_height * half_height);
     let z = dot(centre, forward);
     let near = m[3].z;
     if (z + rho <= near) {
@@ -3245,6 +3216,11 @@ fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
     out.lamp = lamp;
     out.palette_index = vertex_output(in).palette_index;
     return out;
+}
+
+@vertex
+fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
+    return lamp_patch(in, POOL_RADIUS, POOL_ABOVE);
 }
 
 // A lamp pool's light on the surface the main pass left at the fragment (`lamp_depth`; depth is
@@ -3273,6 +3249,133 @@ fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let fade = 1.0 - smoothstep(POOL_DROP, POOL_FADE * POOL_DROP, drop);
     let clear = 1.0 - modern_fog_amount(surface);
     let k = POOL_STRENGTH * fall * fade * clear * modern.fill.w * modern_lamp_boost();
+    let own = modern_palette(i32(in.palette_index));
+    let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
+    return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
+}
+
+// The summed light pool (`--lamp-lights`, #2489, `renderer/lamps.rs`), in the pools' place: each
+// lamp adds its patch of light to an off-screen light image by screen blending, so no sum of
+// lamps passes full, and `lamp_light.wgsl` then lays that image over the scene's own colour.
+// A patch is as a pool's, `LIGHT_RADIUS` across and `LIGHT_STRENGTH` at its centre, and also
+// whole up to half of `LIGHT_ABOVE` above the lamp, none from `LIGHT_ABOVE` up.
+const LIGHT_RADIUS: f32 = 7.0;
+const LIGHT_STRENGTH: f32 = 0.6;
+const LIGHT_ABOVE: f32 = 3.0;
+// A surface takes a lamp's light by how it faces the point `LIGHT_LIFT` metres above the lamp (a
+// lamp just off the ground would else only graze it): none from edge-on to turned away, whole
+// from a cosine of `LIGHT_FACING`. Past `LIGHT_FACING_NEAR` metres from the eye the depth is too
+// coarse to tell, and by `LIGHT_FACING_FAR` every surface takes it.
+const LIGHT_LIFT: f32 = 1.5;
+const LIGHT_FACING: f32 = 0.4;
+const LIGHT_FACING_NEAR: f32 = 150.0;
+const LIGHT_FACING_FAR: f32 = 400.0;
+// A neighbouring texel lies on the same flat facet when the depth extrapolated through it misses
+// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer; and
+// past this share of the depth a pixel, a difference is a step between surfaces, not a slope.
+const LIGHT_FLAT: f32 = 1e-4;
+const LIGHT_FLAT_STEPS: f32 = 4.0 / 16777216.0;
+const LIGHT_EDGE: f32 = 0.05;
+
+@vertex
+fn vs_modern_lamp_light(in: VertexInput) -> PoolVertexOutput {
+    return lamp_patch(in, LIGHT_RADIUS, LIGHT_ABOVE);
+}
+
+// The main pass's depth at `at`, 0 (the sky's) off the page.
+fn lamp_depth_at(at: vec2<i32>) -> f32 {
+    if (any(at < vec2<i32>(0)) || any(at >= vec2<i32>(textureDimensions(lamp_depth)))) {
+        return 0.0;
+    }
+    return textureLoad(lamp_depth, at, 0);
+}
+
+// The depth's change per pixel along `axis` of the surface at `at`, whose depth is `c`. Depth
+// (`near / w`) runs linearly across the page over a flat facet, so a side of `at` lies on its
+// facet when the texels 2 and `reach` pixels out stand on the line through `at` and the next.
+// `reach` passes the stair an outline's brush stamps leave along a facet's edge (they keep the
+// line's depth), and only such a side is read, so the stair does not read as a tilt. With no
+// such side (on the stair, or a shape narrower than `reach`) the slope between two texels far out
+// on both sides, when `at` is near their mean; at a silhouette, that of the one side that goes on;
+// else (a thin pole) the gentler difference, or level with the view past `LIGHT_EDGE`.
+fn lamp_slope(at: vec2<i32>, axis: vec2<i32>, reach: i32, c: f32) -> f32 {
+    let flat_to = max(LIGHT_FLAT * c, LIGHT_FLAT_STEPS);
+    let m2 = lamp_depth_at(at - 2 * axis);
+    let m1 = lamp_depth_at(at - axis);
+    let p1 = lamp_depth_at(at + axis);
+    let p2 = lamp_depth_at(at + 2 * axis);
+    let low = c - m1;
+    let high = p1 - c;
+    let low_miss = max(abs(c - 2.0 * low - m2), abs(c - f32(reach) * low - lamp_depth_at(at - reach * axis)));
+    let high_miss = max(abs(c + 2.0 * high - p2), abs(c + f32(reach) * high - lamp_depth_at(at + reach * axis)));
+    if (max(low_miss, high_miss) <= flat_to && abs(high - low) <= flat_to) {
+        return 0.25 * (p2 - m2);
+    }
+    if (min(low_miss, high_miss) <= flat_to) {
+        return select(high, low, low_miss < high_miss);
+    }
+    let span = 3 * reach - 1;
+    let a = lamp_depth_at(at - span * axis);
+    let b = lamp_depth_at(at + span * axis);
+    if (abs(c - 0.5 * (a + b)) <= LIGHT_EDGE * c) {
+        return (b - a) / f32(2 * span);
+    }
+    // A silhouette: the slope past the stair on the side that goes on from `at`.
+    let q1 = lamp_depth_at(at - reach * axis);
+    let q2 = lamp_depth_at(at + reach * axis);
+    let toward_low = abs(q1 - c) < abs(q2 - c);
+    let q = select(q2, q1, toward_low);
+    let end = select(b, a, toward_low);
+    if (max(abs(q - c), abs(end - q)) <= LIGHT_EDGE * c) {
+        return select(end - q, q - end, toward_low) / f32(span - reach);
+    }
+    let gentler = select(high, low, abs(low) < abs(high));
+    return select(gentler, 0.0, abs(gentler) > LIGHT_EDGE * c);
+}
+
+// One lamp's light on the surface the main pass left at the fragment, by the pool's falloff and
+// fade with height, the night share, what the fog leaves and how the surface faces the lamp, its
+// normal estimated from the depth round the pixel. Its colour is the pool's. Screened into the
+// light image; nothing over the sky.
+@fragment
+fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
+    // Derivatives first, before any branch: they need uniform control flow. `ray` is the
+    // eye-relative point at view depth 1.
+    let ray = in.ray / in.w;
+    let ray_x = dpdx(ray);
+    let ray_y = dpdy(ray);
+    let here = vec2<i32>(in.clip_position.xy);
+    let depth = lamp_depth_at(here);
+    if (depth <= 0.0 || in.w <= 0.0) {
+        discard;
+    }
+    let surface = ray * (camera.rotation_proj[3].z / depth);
+    let d = surface - in.lamp;
+    let r2 = dot(d.xz, d.xz) / (LIGHT_RADIUS * LIGHT_RADIUS);
+    let drop = -d.y;
+    if (r2 >= 1.0 || drop <= -LIGHT_ABOVE || drop >= POOL_FADE * POOL_DROP) {
+        discard;
+    }
+    // The tangents of the plane through the point, from the ray's and the depth's slopes; `reach`
+    // is two pixels past `edge_brush`'s stamps.
+    let reach = i32(max(floor(modern.view.z / raster_columns() + 0.5), 1.0)) + 2;
+    let along_x = ray_x * depth - ray * lamp_slope(here, vec2<i32>(1, 0), reach, depth);
+    let along_y = ray_y * depth - ray * lamp_slope(here, vec2<i32>(0, 1), reach, depth);
+    var n = normalize(cross(along_x, along_y));
+    if (dot(n, ray) > 0.0) {
+        n = -n;
+    }
+    let toward = normalize(in.lamp + vec3<f32>(0.0, LIGHT_LIFT, 0.0) - surface);
+    let facing = mix(
+        smoothstep(0.0, LIGHT_FACING, dot(n, toward)),
+        1.0,
+        smoothstep(LIGHT_FACING_NEAR, LIGHT_FACING_FAR, length(surface)),
+    );
+    let fall = (1.0 - r2) * (1.0 - r2);
+    let fade = (1.0 - smoothstep(POOL_DROP, POOL_FADE * POOL_DROP, drop))
+        * (1.0 - smoothstep(0.5 * LIGHT_ABOVE, LIGHT_ABOVE, -drop));
+    let clear = 1.0 - modern_fog_amount(surface);
+    let k = LIGHT_STRENGTH * fall * fade * facing * clear * modern.fill.w;
     let own = modern_palette(i32(in.palette_index));
     let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
     return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);

@@ -6,7 +6,7 @@ T3 launch settings and harness limits live in [`docs/harness.md`](../harness.md)
 
 ## Before starting
 
-Run `mise run label-audit` to see label drift before moving anything.
+Run `mise run labels -- audit` to see label drift before moving anything.
 Read the tracker's open issues and build the roster from the live tracker, not from a summary.
 
 When the workflow is new, or a cluster has an unfamiliar shape, run a pilot session first and review its packets before launching the rest.

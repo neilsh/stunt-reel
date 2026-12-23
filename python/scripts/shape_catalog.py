@@ -8,30 +8,45 @@ so it stays in the data root and is never committed (``NOTICE.md``); the committ
 
 ``--films`` adds more films beyond the ten VAULT films, one ``stuntreel`` process each, so one
 broken film cannot stop the rest: ``kit`` is ``<data root>/playone-dist/VAULT/*.FLM``, ``community``
-is every other distinct film under the corpus, ``all`` is both. Each extra film writes to
-``<out>/films/<slug>/`` and is skipped when its ``shapes.json`` already exists (resumable).
+is every other distinct film under the corpus, ``all`` is both. A set whose films are absent exits
+2. Each extra film writes to ``<out>/films/<slug>/`` and is skipped when its ``shapes.json`` was
+made from the same film, ``.RES`` files, schema and frame step (resumable); ``--jobs N`` runs N of
+them at once.
+
+Each run first removes ``out``'s fetch pin, hash record and ``provenance.toml``. A ``--films all``
+run without ``--limit`` then writes ``<out>/provenance.toml``, the record that
+``mise run cloud-assets -- pack catalog-shapes`` checks, and exits 1 when any extra film failed.
 
 Usage: ``mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR] [--data-root DIR]
-[--films vault|kit|community|all] [--limit N]``
+[--films vault|kit|community|all] [--limit N] [--jobs N]``
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
 import sys
+from concurrent import futures
 from pathlib import Path
 
-from stunt_reel import batch_films, dataroot
+from stunt_reel import batch_films, cloud_assets, dataroot
 from stunt_reel.parity_pipeline import SIDATA
 
 #: The film sets ``--films`` accepts; ``vault`` is the ten retail films alone.
 FILM_SETS = ("vault", "kit", "community", "all")
 #: The kit's own films, under the data root (its ``VAULT`` folder, as the demo kit ships it).
 KIT = Path("playone-dist/VAULT")
+#: The community films, under the corpus.
+COMMUNITY = Path("siarchive/Films")
+#: The catalog's ``schema``, as ``crates/stunt-cli/src/shape_catalog/report.rs`` writes it; a stale
+#: copy here only reruns films.
+SCHEMA = 2
+#: The provenance record, beside the catalog.
+RECORD = "provenance.toml"
 
 #: The full game, under the corpus; the demo holds two vault films, not ten.
 GAME = Path("stuntisl")
@@ -80,6 +95,28 @@ def inputs(corpus: Path) -> tuple[Path, Path, list[Path]]:
     return game, sidata, films
 
 
+def _films(directory: Path) -> list[Path]:
+    """Every ``.FLM`` under *directory*, sorted; empty when it is not one."""
+    return sorted(p for p in directory.rglob("*") if p.suffix.upper() == ".FLM")
+
+
+def _kit_films(root: Path) -> list[Path]:
+    """The ``.FLM`` files at the top of the kit folder, sorted; empty when it is not one."""
+    kit = root / KIT
+    return sorted(p for p in kit.iterdir() if p.suffix.upper() == ".FLM") if kit.is_dir() else []
+
+
+def check_corpora(root: Path, corpus: Path, which: str) -> None:
+    """Raises :class:`CatalogError` when the films ``--films which`` adds are not there."""
+    if which in ("kit", "all") and not _kit_films(root):
+        raise CatalogError(f"no films under {root / KIT} (mise run public-assets -- fetch)")
+    if which in ("community", "all") and not _films(corpus / COMMUNITY):
+        raise CatalogError(
+            f"no films under {corpus / COMMUNITY} "
+            "(mise run cloud-assets -- fetch corpus-community-films)"
+        )
+
+
 def _sha256(path: Path) -> str:
     """The SHA-256 of ``path``'s bytes."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -99,9 +136,7 @@ def extra_films(root: Path, corpus: Path, which: str) -> list[tuple[str, Path]]:
     taken = {_sha256(film) for film in vault}
     candidates: list[Path] = []
     if which in ("kit", "all"):
-        kit = root / KIT
-        if kit.is_dir():
-            candidates += sorted(p for p in kit.iterdir() if p.suffix.upper() == ".FLM")
+        candidates += _kit_films(root)
     if which in ("community", "all"):
         candidates += [film.flm for film in batch_films.discover(corpus)]
     found: list[tuple[str, Path]] = []
@@ -117,6 +152,65 @@ def extra_films(root: Path, corpus: Path, which: str) -> list[tuple[str, Path]]:
         used.add(slug)
         found.append((slug, film))
     return found
+
+
+def res_sha256(game: Path) -> dict[str, str]:
+    """The SHA-256 of every ``.RES`` file the catalog reads, by file name."""
+    directory = _find(game, "RES")
+    if directory is None:
+        return {}
+    return {
+        p.name: _sha256(p)
+        for p in directory.iterdir()
+        if p.suffix.upper() == ".RES" and p.is_file()
+    }
+
+
+def is_current(catalog: Path, film: Path, frame_step: int, res: dict[str, str]) -> bool:
+    """Whether the ``shapes.json`` at *catalog* was made from *film* and these inputs."""
+    try:
+        data = json.loads(catalog.read_text(encoding="utf-8"))
+        return (
+            data["schema"] == SCHEMA
+            and data["frame_step"] == frame_step
+            and data["res_sha256"] == res
+            and [entry["sha256"] for entry in data["films"]] == [_sha256(film)]
+        )
+    except OSError, ValueError, KeyError, TypeError:
+        return False
+
+
+def film_set_sha256(vault: list[Path], extra: list[tuple[str, Path]]) -> str:
+    """One digest of the expected films: a ``role<TAB>name<TAB>sha256`` line each, sorted."""
+    lines = [f"vault\t{film.name.upper()}\t{_sha256(film)}\n" for film in vault]
+    lines += [f"extra\t{slug}\t{_sha256(film)}\n" for slug, film in extra]
+    return hashlib.sha256(b"".join(sorted(line.encode("utf-8") for line in lines))).hexdigest()
+
+
+def write_record(
+    out: Path,
+    vault: list[Path],
+    extra: list[tuple[str, Path]],
+    failed: list[str],
+    frame_step: int,
+    commit: str | None,
+) -> None:
+    """Writes ``<out>/provenance.toml``: figures and digests, no film path or shape name."""
+    on_disk = len(list(out.glob("films/*/shapes.json")))
+    fields: dict[str, object] = {
+        "archive": "catalog-shapes",
+        "schema": SCHEMA,
+        "frame_step": frame_step,
+        "film_set_sha256": film_set_sha256(vault, extra),
+        "vault_films": len(vault),
+        "expected_films": len(vault) + len(extra),
+        "catalogued_films": len(vault) + on_disk,
+        "failed_films": sorted(failed),
+        "built_from_commit": commit or "",
+    }
+    text = "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields.items())
+    out.mkdir(parents=True, exist_ok=True)
+    (out / RECORD).write_text(text, encoding="utf-8", newline="\n")
 
 
 def _commit() -> str | None:
@@ -154,7 +248,9 @@ def command(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--frame-step", type=int, default=1, help="render every N-th tick")
     parser.add_argument("--top", type=int, default=40, help="rows of the ranking in shapes.md")
     parser.add_argument(
@@ -168,13 +264,17 @@ def main(argv: list[str] | None = None) -> int:
         help="films beyond the VAULT run: kit, community or all (default vault only)",
     )
     parser.add_argument("--limit", type=int, default=None, help="at most N extra films")
+    parser.add_argument("--jobs", type=int, default=1, help="extra films run at once (default 1)")
     args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
     root = dataroot.data_root_flag(args.data_root)
     corpus = dataroot.require_corpus_or_report("shape-catalog", root)
     if corpus is None:
         return 2
     try:
         game, sidata, films = inputs(corpus)
+        check_corpora(root, corpus, args.films)
     except CatalogError as err:
         sys.stderr.write(f"shape-catalog: {err}\n")
         return 2
@@ -186,23 +286,37 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.limit is not None:
         extra = extra[: args.limit]
+    for name in (cloud_assets.PIN_FILE, cloud_assets.HASHES_FILE, RECORD):
+        (out / name).unlink(missing_ok=True)
     commit = _commit()
     if args.films in ("vault", "all"):
         argv_run = command(game, sidata, films, out, args.frame_step, args.top, commit)
         code = _run(argv_run)
         if code != 0 or args.films == "vault":
             return code
-    failed = 0
-    for slug, film in extra:
+    res = res_sha256(game)
+
+    def catalogue(item: tuple[str, Path]) -> str | None:
+        """Catalogs one extra film unless it is current; its slug if it failed."""
+        slug, film = item
         target = out / "films" / slug
-        if (target / "shapes.json").exists():
-            continue
+        if is_current(target / "shapes.json", film, args.frame_step, res):
+            return None
+        (target / "shapes.json").unlink(missing_ok=True)
         argv_run = command(game, sidata, [film], target, args.frame_step, args.top, commit)
-        if _run(argv_run) != 0:
-            failed += 1
-            sys.stderr.write(f"shape-catalog: {slug}: failed, going on\n")
-    print(f"shape-catalog: {len(extra) - failed} of {len(extra)} extra films catalogued")
-    return 1 if extra and failed == len(extra) else 0
+        if _run(argv_run) == 0:
+            return None
+        sys.stderr.write(f"shape-catalog: {slug}: failed, going on\n")
+        return slug
+
+    with futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        failed = [slug for slug in pool.map(catalogue, extra) if slug is not None]
+    print(f"shape-catalog: {len(extra) - len(failed)} of {len(extra)} extra films catalogued")
+    if args.films == "all":
+        if args.limit is None:
+            write_record(out, films, extra, failed, args.frame_step, commit)
+        return 1 if failed else 0
+    return 1 if extra and len(failed) == len(extra) else 0
 
 
 def _run(argv_run: list[str]) -> int:

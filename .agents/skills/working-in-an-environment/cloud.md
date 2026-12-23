@@ -43,6 +43,8 @@ The proxy refuses ref deletes: push no throwaway branch.
 
 Renders run on the canonical lavapipe, the one `expected/lavapipe.toml` is pinned on: render, score, judge, adopt and repin on it, and arm the PR like any other ([ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
 No PR waits for the GPU: the class agreement batch on local-windows measures where lavapipe and the GPU differ ([`run-the-agreement-batch.md`](../../../docs/howto/run-the-agreement-batch.md)).
+A lavapipe timing is never the *sole* decider on a speed question (a go/no-go, a budget or a default), since lavapipe does the GPU's work on the CPU and can hide a cost's share of the frame.
+#2263 failed its 10% floor on lavapipe (6 to 9% of the frame) and then measured 46 to 55% on an RTX 4070 at 320x200: get a GPU timing, or evidence that does not depend on the rasteriser, before deciding.
 When a sweep's stderr ends a film's line with `check it on the GPU`, more than half of its SSIM gain sits on the batch's hot ticks, where it may fit a lavapipe quirk: say so in the PR body; the verdict stands.
 
 `gh` has no `--attach` here, so a PR's comparison pictures are committed: [`pr-evidence.md`](../improving-render-parity/pr-evidence.md) step 6 says where.

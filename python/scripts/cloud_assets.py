@@ -28,6 +28,7 @@ import argparse
 import fnmatch
 import os
 import sys
+import tomllib
 from pathlib import Path
 
 from stunt_reel import cloud_assets
@@ -38,11 +39,29 @@ from stunt_reel.references import ReferenceCaptureError
 OUT_DIR = REPO_ROOT / "target" / "cloud-assets"
 
 
+def _check_catalog(into: Path) -> None:
+    """Refuses a shape catalog whose ``provenance.toml`` does not record a complete run."""
+    record = into / "provenance.toml"
+    try:
+        data = tomllib.loads(record.read_text(encoding="utf-8"))
+        complete = data["failed_films"] == [] and data["catalogued_films"] == data["expected_films"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise cloud_assets.CloudAssetsError(f"catalog-shapes: cannot read {record}: {exc}") from exc
+    if not complete:
+        raise cloud_assets.CloudAssetsError(
+            f"catalog-shapes: {record} records an incomplete run "
+            "(rerun mise run shape-catalog -- --films all)"
+        )
+
+
 def _pack(manifest: cloud_assets.Manifest, names: list[str], root: Path) -> list[str]:
     """Packs *names* (all when empty) into OUT_DIR, rewriting the manifest after each; one line each."""
     lines = []
     for name in names or cloud_assets.default_names(manifest):
-        before = cloud_assets.archive_named(manifest, name).bytes
+        entry = cloud_assets.archive_named(manifest, name)
+        if name == "catalog-shapes":
+            _check_catalog(root / entry.into)
+        before = entry.bytes
         archive = cloud_assets.pack(manifest, name, root, OUT_DIR)
         manifest = cloud_assets.with_archive(manifest, archive)
         # Written after each archive, so a later failure keeps the pins already made.
@@ -76,7 +95,9 @@ def expand_names(manifest: cloud_assets.Manifest, patterns: list[str]) -> list[s
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--data-root", type=Path, help="data root [STUNT_DATA_ROOT]")
     parser.add_argument("command", choices=("pack", "upload", "put", "fetch", "status", "verify"))
     parser.add_argument(

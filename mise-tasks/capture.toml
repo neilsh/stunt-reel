@@ -1,0 +1,38 @@
+[play]
+description = "Play a film in PLAYONE.EXE on dosbox-automation, to watch"
+tags = ["capture"]
+run = "uv run python python/scripts/play.py"
+
+[capture-ref]
+# This and capture-video and film:archive make build the release binary that `stuntreel link` needs to
+# rebuild a film's .ALL.
+description = "Capture a film's PLAYONE.EXE frames, the reference for visual parity"
+tags = ["capture"]
+extends = "rust-build"
+run = "uv run python python/scripts/capture_playone_reference.py"
+
+[capture-video]
+description = "Record a film in PLAYONE.EXE as one video with its tick and palette log"
+tags = ["capture"]
+extends = "rust-build"
+run = "uv run python python/scripts/capture_video.py"
+
+[stream-encode]
+description = "Encode a capture-video --stream log into a lossless video"
+tags = ["capture"]
+run = "uv run python python/scripts/stream_encode.py"
+
+[video-derive]
+description = "Derive per-frame data from a video capture and check it against the pinned frames"
+tags = ["capture"]
+run = "uv run python python/scripts/video_derive.py"
+
+["capture:pin"]
+description = "Hash a capture for its reference pin, or swap a finished capture into the store"
+tags = ["capture"]
+run = "uv run python python/scripts/capture_pin.py"
+
+[capture-compare]
+description = "Compare two frame captures of one film, page by page"
+tags = ["capture"]
+run = "uv run python python/scripts/capture_compare.py"

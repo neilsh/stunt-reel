@@ -1,0 +1,8 @@
+# seed 539380416
+row,sheet,id,group,family,source,model
+1,1,0x4158,vehicles-road,car,stunt-gen,recipe:vehicle
+2,1,0x4142,vehicles-road,car,stunt-gen,recipe:vehicle
+3,1,0x4146,vehicles-road,car,stunt-gen,recipe:vehicle
+4,1,0x4144,vehicles-road,car,stunt-gen,recipe:vehicle
+5,1,0x413F,vehicles-road,car,stunt-gen,recipe:vehicle
+6,1,0x4143,vehicles-road,car,stunt-gen,recipe:vehicle

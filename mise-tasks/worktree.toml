@@ -1,0 +1,47 @@
+# init, ensure and seed run bare `python`, so they work before this checkout has a virtualenv;
+# the script re-runs itself on mise's pinned Python when the `python` PATH finds is older than
+# pyproject.toml's requires-python floor, and otherwise reports the interpreter it found and the
+# version needed (#854). "uv run" would sync .venv before the first task, which ensure must not.
+[init]
+description = "Set up this worktree now rather than at the first task"
+tags = ["worktree"]
+# Plain python, not "uv run": init runs uv sync itself, and works before any environment
+# exists. PYTHONPATH names the package source, which is all it imports.
+# STUNT_CARGO_HOME is the cache path the seed judges donors by: the one cargo tasks use.
+run = "python python/scripts/worktree_init.py init"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[ensure]
+description = "Prepare the worktree before a Rust build"
+tags = ["worktree"]
+hide = true
+quiet = true
+run = "python python/scripts/worktree_init.py ensure"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[seed]
+description = "Copy a built target/ from another checkout into this one"
+tags = ["worktree"]
+run = "python python/scripts/worktree_init.py seed"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[clean]
+description = "Report this worktree's build outputs, and remove them with --yes"
+tags = ["worktree"]
+run = "uv run python python/scripts/worktree_init.py clean"
+
+[reap]
+description = "Report worktrees whose branch has merged, and remove them with --yes"
+tags = ["worktree"]
+run = "uv run python python/scripts/worktree_init.py reap"
+
+[review-worktree]
+description = "Make a detached worktree for reviewing a pull request or commit"
+tags = ["worktree"]
+run = "uv run python python/scripts/worktree_init.py review"
+
+[build-at]
+description = "Build stunt-cli from a given git revision"
+tags = ["worktree"]
+extends = "rust-build"
+run = "uv run python python/scripts/build_at.py"

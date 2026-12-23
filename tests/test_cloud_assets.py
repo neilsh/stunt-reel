@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import tarfile
+import tomllib
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
@@ -278,6 +279,7 @@ def test_committed_manifest_names_the_spec_archives() -> None:
                 "corpus-community-sets",
                 "corpus-community-films",
                 "corpus-community-films-all",
+                CATALOG_ARCHIVE,
                 *(f"captures-video-{f}" for f in VIDEO_FILMS),
             ]
         ),
@@ -291,6 +293,7 @@ ON_DEMAND_CORPUS = (
     "corpus-community-films",
     "corpus-community-films-all",
 )
+CATALOG_ARCHIVE = "catalog-shapes"
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
 
 
@@ -330,9 +333,20 @@ def test_committed_video_archives_are_on_demand_and_pinned() -> None:
     assert not any(
         a.on_demand
         for n, a in m.archives.items()
-        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS and not _community(n)
+        if not n.startswith("captures-video-")
+        and n not in (*ON_DEMAND_CORPUS, CATALOG_ARCHIVE)
+        and not _community(n)
     )
-    assert all(m.archives[n].on_demand for n in ON_DEMAND_CORPUS)
+    assert all(m.archives[n].on_demand for n in (*ON_DEMAND_CORPUS, CATALOG_ARCHIVE))
+
+
+def test_committed_catalog_shapes_record_agrees_with_its_pin() -> None:
+    record = REPO_ROOT / "manifests" / "catalog-shapes.toml"
+    assert record.exists() == (read_manifest().archives[CATALOG_ARCHIVE].key is not None)
+    if record.exists():
+        data = tomllib.loads(record.read_text(encoding="utf-8"))
+        assert data["failed_films"] == []
+        assert data["catalogued_films"] == data["expected_films"]
 
 
 def test_committed_manifest_is_what_manifest_text_writes() -> None:
@@ -472,7 +486,7 @@ def test_pack_captures_refuses_a_capture_that_differs_from_its_reference(tmp_pat
     repo = _repo(tmp_path, "0" * 64)
     with pytest.raises(CloudAssetsError, match="ctry") as raised:
         pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
-    assert "mise run capture-digest -- --dir" in str(raised.value)
+    assert "mise run capture:pin -- digest --dir" in str(raised.value)
     assert not (tmp_path / "out").exists()
 
 
@@ -1370,3 +1384,31 @@ def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Pa
 def test_main_refuses_put_without_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert _script().main(["--data-root", str(tmp_path), "put"]) == 1
     assert "put needs archive names" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        None,
+        'failed_films = ["a"]\nexpected_films = 2\ncatalogued_films = 1\n',
+        "failed_films = []\nexpected_films = 2\ncatalogued_films = 3\n",
+        "expected_films = 2\ncatalogued_films = 2\n",
+    ],
+)
+def test_pack_refuses_a_shape_catalog_without_a_complete_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: str | None
+) -> None:
+    catalog = tmp_path / "catalog" / "shapes"
+    catalog.mkdir(parents=True)
+    if record is not None:
+        (catalog / "provenance.toml").write_text(record, encoding="utf-8")
+    monkeypatch.setattr(cloud_assets, "pack", lambda *_args: pytest.fail("packed"))
+    with pytest.raises(cloud_assets.CloudAssetsError, match="catalog-shapes"):
+        _script()._pack(read_manifest(), [CATALOG_ARCHIVE], tmp_path)
+
+
+def test_pack_takes_a_shape_catalog_with_a_complete_record(tmp_path: Path) -> None:
+    (tmp_path / "provenance.toml").write_text(
+        "failed_films = []\nexpected_films = 2\ncatalogued_films = 2\n", encoding="utf-8"
+    )
+    _script()._check_catalog(tmp_path)

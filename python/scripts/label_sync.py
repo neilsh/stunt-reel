@@ -4,7 +4,7 @@ Compares ``labels.CATALOG`` against the repository's existing labels over GitHub
 (so cloud sessions' GraphQL-blocking proxy allows it). Creates missing labels and updates
 drifted color, description, or case; never deletes extra labels already on the remote.
 
-Usage: ``mise run label-sync [-- --apply] [--repo OWNER/NAME]``.
+Usage: ``mise run labels -- sync [--yes] [--repo OWNER/NAME]``.
 Exit status: ``0`` on success, ``2`` when ``gh`` fails.
 """
 
@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Any
 
 import labels
 from gh_api import GhError, gh_json
+
+from stunt_reel import cli_args
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -131,8 +133,17 @@ def format_action(action: Action, *, apply: bool) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--apply", action="store_true", help="create and update labels on GitHub")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    cli_args.add_renamed(
+        parser,
+        "--yes",
+        old="--apply",
+        dest="apply",
+        action="store_true",
+        help="create and update labels on GitHub",
+    )
     parser.add_argument(
         "--repo",
         default="{owner}/{repo}",

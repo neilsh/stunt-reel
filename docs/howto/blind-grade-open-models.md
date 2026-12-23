@@ -21,6 +21,8 @@ Grading starts once Neil records his go.
    Each row is labelled only `row NN`, and the id captions `shape-views` draws under each view are cropped off; the key maps rows back to ids, models and sources.
    It also writes a copy of each sheet under `labelled/`, every row labelled with its number and prop id, for people to read and annotate; never give a grader those.
    It needs `SUPERSET.ALL` (`mise run film:archive -- superset`), as [`mise run prop-sheet`](render-quick-stills.md#open-model-comparison-for-a-pr) does.
+   A view can come out blank on both halves, which is no reason to read the game shape's geometry ([provenance](../open-models/provenance.md)).
+   A very thin shape, such as a bridge's hanger span, can draw nothing in its top view at tile 160, its lines being thinner than a pixel: judge it by the side view, or draw larger, for example `mise run prop-sheet -- --ids 0x0273 --views top --tile 640`.
 2. Dispatch one `sheet-grader` agent per at most 15 sheets.
    Its brief names only the sheet paths, for example `Grade these sheets: /abs/path/build/scratch/blind/blind-01.png, /abs/path/build/scratch/blind/blind-02.png.`; never name the PR, the issue, the ids, the generators or what the rows were meant to be.
    A session started before `sheet-grader.md` existed cannot dispatch it by name: dispatch a general-purpose agent on Opus instead, its brief the agent file's body below the front matter, then the sheet paths, and name that round's grader `sheet-grader (general-purpose Opus)`.

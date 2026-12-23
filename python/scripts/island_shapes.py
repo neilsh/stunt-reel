@@ -156,9 +156,11 @@ def with_near(text: str, near: dict[int, int]) -> str:
     return "".join(out)
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--scn", type=dataroot.data_path_arg, default=None, help="SCENERY.scn")
     parser.add_argument("--out", type=Path, default=WORK / "island-shapes.csv")
     parser.add_argument("--films", type=Path, default=WORK / "film-shapes.csv")
@@ -168,9 +170,9 @@ def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argpar
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Write the CSV and print the headline counts; 0 on success."""
-    args = parse_args(argv, prog)
+    args = parse_args(argv)
     scn_path = args.scn or dataroot.corpus_root() / SIDATA / "SCENERY.scn"
     data = dataroot.read_data_file_or_report("island_shapes", scn_path)
     if data is None:

@@ -10,7 +10,7 @@ use std::time::Duration;
 use crate::clock::Instant;
 
 use super::labels::ShapeNames;
-use crate::anchor::parse_anchor_table;
+use crate::anchor::{AnchorPoint, parse_anchor_table};
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
     ActorTransform, BankVariables, CameraTransform, MaterialTable, PaletteControls, ShapeExtent,
@@ -26,18 +26,19 @@ use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
     Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, World, WorldInputs, WorldMesh,
-    build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_lamps,
-    open_model_shape, place_props_among, scenery_shape_ids,
+    build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
+use super::detail::{CameraPath, DetailSource, add_placed_extents};
 use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
-    lifted, lod_spans, max_magnification, transform_point,
+    lifted, transform_point,
 };
 use super::shadow::ground_shadow;
 use super::shape_override::{ActiveOverride, FIRST_SPARE_ID, OverrideTarget};
@@ -520,6 +521,16 @@ struct FoundBlast {
 /// its column: the slot's actor id, its draw's index and the puff.
 type FoundPuff = (u32, usize, SmokePuff);
 
+/// What [`FilmScene::load_building`] built its world from, for a [`DetailSource`].
+struct BuiltFrom<'a> {
+    anchors: Vec<AnchorPoint>,
+    /// Every decoded shape, before [`FilmScene::drawn_only`] cuts them.
+    shapes: &'a HashMap<u16, SodModelIr>,
+    anchored: HashMap<u16, Vec<u8>>,
+    light: ShadeLight,
+    cameras: Vec<CameraTransform>,
+}
+
 /// A film with the shapes and static world it plays against.
 #[derive(Debug, Clone)]
 pub struct FilmScene {
@@ -527,7 +538,7 @@ pub struct FilmScene {
     pub(super) shapes: HashMap<u16, SodModelIr>,
     world: Option<World>,
     /// The indices into [`World::view_facing`] of the props whose shape is in `shapes`, in
-    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` changes.
+    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` or the world changes.
     facing: Vec<usize>,
     /// Set for a loose model bound with no actors in the film: drawn at the origin.
     origin_shape: Option<u16>,
@@ -764,7 +775,7 @@ impl FilmScene {
     }
 
     /// How long [`Self::load_with_timeline`] spent building the world: zero for a scene built
-    /// by [`Self::new`] or [`Self::with_single_model`].
+    /// by [`Self::new`] or [`Self::with_single_model`], or loaded with a resident world.
     #[must_use]
     pub fn world_build(&self) -> Duration {
         self.world_build
@@ -874,6 +885,56 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
     ) -> Result<(Self, SceneReport), SceneError> {
+        Self::load_building(timeline, inputs, inputs.scenery_detail, None, |_| ())
+            .map(|(scene, report, ())| (scene, report))
+    }
+
+    /// Like [`Self::load_with_timeline`], keeping what builds the worlds of the film's detail
+    /// windows at up to `source_detail` ([`DetailSource::build`]).
+    ///
+    /// The scene's own world is still built at `inputs.scenery_detail`, and `RES` files are
+    /// decoded for the greater of the two. `reuse` is taken as that world instead of building
+    /// one: the world, mesh and all, of a load of the same film, shapes and island; the
+    /// features island ignores it.
+    ///
+    /// # Errors
+    /// As [`Self::load_with_timeline`].
+    pub fn load_with_detail_source(
+        timeline: FilmTimeline,
+        inputs: &SceneInputs<'_>,
+        source_detail: u8,
+        reuse: Option<World>,
+    ) -> Result<(Self, SceneReport, DetailSource), SceneError> {
+        let windowed = inputs.open_models.is_none();
+        Self::load_building(
+            timeline,
+            inputs,
+            source_detail.max(inputs.scenery_detail),
+            reuse.filter(|_| windowed),
+            |built| DetailSource {
+                anchors: built.anchors,
+                shapes: if windowed {
+                    built.shapes.clone()
+                } else {
+                    HashMap::new()
+                },
+                anchored: built.anchored,
+                open_hills: inputs.open_hills.to_vec(),
+                light: built.light,
+                cameras: if windowed { built.cameras } else { Vec::new() },
+            },
+        )
+    }
+
+    /// The load behind [`Self::load_with_timeline`]: `RES` shapes are chosen at `walk_detail`,
+    /// `reuse` stands in for the world build, and `keep` takes what the build read.
+    fn load_building<T>(
+        timeline: FilmTimeline,
+        inputs: &SceneInputs<'_>,
+        walk_detail: u8,
+        reuse: Option<World>,
+        keep: impl FnOnce(BuiltFrom<'_>) -> T,
+    ) -> Result<(Self, SceneReport, T), SceneError> {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
 
         // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
@@ -891,18 +952,12 @@ impl FilmScene {
             .flat_map(|slice| &slice.record.actors)
             .map(|actor| actor.shape_id)
             .collect();
-        let eyes: Vec<[f32; 3]> = timeline
-            .slices()
-            .iter()
-            .map(|slice| slice.record.camera.eye)
-            .collect();
         let cameras: Vec<CameraTransform> = timeline
             .slices()
             .iter()
             .map(|slice| slice.record.camera)
             .collect();
-        let max_zoom = max_magnification(&cameras);
-        let lod_spans = lod_spans(&cameras);
+        let path = CameraPath::new(&cameras);
         // The scenery's placements when choosing the shapes walked it already, and how long
         // that walk took, which counts toward the world build.
         let mut placements = None;
@@ -920,10 +975,13 @@ impl FilmScene {
                     let walk_started = Instant::now();
                     let (wanted, placed) =
                         wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
-                            place_props_among(scenery, models, &lod_spans, inputs.scenery_detail)
+                            place_props_among(scenery, models, &path.lod_spans, walk_detail)
                         });
-                    placements = placed;
-                    walk_time = walk_started.elapsed();
+                    // A walk at another detail places other props than the build's.
+                    if walk_detail == inputs.scenery_detail {
+                        placements = placed;
+                        walk_time = walk_started.elapsed();
+                    }
                     wanted
                 };
                 let decoded = decode_res_shapes_among(files, &anchors, light, wanted, painted)
@@ -941,8 +999,6 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        // Each open-model scenery shape's lamps, from the row that supplied the shape.
-        let mut lamps: HashMap<u16, Vec<([f32; 3], u8)>> = HashMap::new();
         if inputs.shapes.is_none()
             && let Some(scenery) = inputs.scenery
         {
@@ -952,10 +1008,10 @@ impl FilmScene {
                 .iter()
                 .filter(|p| placed.contains(&p.id))
             {
-                if let Entry::Vacant(slot) = decoded.shapes.entry(prop.id) {
-                    slot.insert(open_model_shape(prop));
-                    lamps.insert(prop.id, open_model_lamps(prop));
-                }
+                decoded
+                    .shapes
+                    .entry(prop.id)
+                    .or_insert_with(|| open_model_shape(prop));
             }
             // A hill is placed only if it has a shared model; the world draws each placement
             // from the anchors instead (`world::OpenHill`).
@@ -976,7 +1032,10 @@ impl FilmScene {
         let mut materials = MaterialTable::default();
         let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
-        let world = if let Some(features) = inputs.open_models {
+        let reused = reuse.is_some();
+        let world = if let Some(world) = reuse {
+            Some(world)
+        } else if let Some(features) = inputs.open_models {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
             // open model building swallows a shot or an actor.
             let clear: Vec<[f32; 3]> = timeline
@@ -1003,9 +1062,9 @@ impl FilmScene {
                     anchors: &anchors,
                     map: inputs.map,
                     scenery: inputs.scenery,
-                    view_eyes: &eyes,
-                    max_zoom,
-                    lod_spans: &lod_spans,
+                    view_eyes: &path.eyes,
+                    max_zoom: path.max_zoom,
+                    lod_spans: &path.lod_spans,
                     scenery_detail: inputs.scenery_detail,
                     anchored_shapes: &decoded.anchored,
                     open_hills: inputs.open_hills,
@@ -1014,13 +1073,24 @@ impl FilmScene {
                 &decoded.shapes,
                 Bake::Shared,
                 placements,
-                &lamps,
             )
         };
-        let world_build = walk_time.saturating_add(world_started.elapsed());
+        let world_build = if reused {
+            Duration::ZERO
+        } else {
+            walk_time.saturating_add(world_started.elapsed())
+        };
+        let anchors_loaded = !anchors.is_empty();
+        let kept = keep(BuiltFrom {
+            anchors,
+            shapes: &decoded.shapes,
+            anchored: decoded.anchored,
+            light,
+            cameras,
+        });
         let report = SceneReport {
             skipped: decoded.skipped,
-            anchors_loaded: !anchors.is_empty(),
+            anchors_loaded,
             film_stop: timeline.stop_reason().copied(),
             world: world.as_ref().map(|w| WorldStats {
                 terrain_patches: w.terrain_patches,
@@ -1041,7 +1111,48 @@ impl FilmScene {
             .with_relit_shapes(relit)
             .with_world_build(world_build);
         scene.materials = materials;
-        Ok((scene, report))
+        Ok((scene, report, kept))
+    }
+
+    /// Adds a [`super::DetailWorld`]'s shapes and extents, before its world is first swapped
+    /// in; a shape already held is kept.
+    pub fn adopt_detail_shapes(
+        &mut self,
+        shapes: Vec<(u16, SodModelIr)>,
+        extents: HashMap<u16, ShapeExtent>,
+    ) {
+        for (id, shape) in shapes {
+            self.shapes.entry(id).or_insert(shape);
+        }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "filling a map; the order does not matter"
+        )]
+        for (id, extent) in extents {
+            self.placed_extents.entry(id).or_insert(extent);
+        }
+        self.index_facing();
+        self.blast_cache = OnceLock::new();
+    }
+
+    /// Plays against `world` from the next frame on, returning the world it replaces.
+    ///
+    /// `world` comes from this scene's own load or [`DetailSource::build`], its shapes already
+    /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
+    /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
+    /// its index naming the replaced world's occurrence; a slot's stays.
+    pub fn swap_world(&mut self, world: World) -> Option<World> {
+        if self
+            .overridden
+            .is_some_and(|o| !matches!(o.target, OverrideTarget::Actor(_)))
+        {
+            self.set_override(None);
+        }
+        let previous = self.world.replace(world);
+        self.index_facing();
+        self.impact_cache = OnceLock::new();
+        self.blast_cache = OnceLock::new();
+        previous
     }
 
     /// The film timeline (use `cues_between` for audio).
@@ -1089,18 +1200,8 @@ impl FilmScene {
             .flat_map(|w| &w.view_facing)
             .map(|prop| prop.shape);
         let drawn: HashSet<u16> = actors.chain(props).chain(self.origin_shape).collect();
-        let placed = self
-            .world
-            .iter()
-            .flat_map(|w| &w.placements.records)
-            .filter(|record| record.drawn)
-            .map(|record| record.shape);
-        for shape in placed {
-            if let Entry::Vacant(slot) = self.placed_extents.entry(shape)
-                && let Some(extent) = self.shapes.get(&shape).and_then(SodModelIr::extent)
-            {
-                slot.insert(extent);
-            }
+        if let Some(world) = &self.world {
+            add_placed_extents(&mut self.placed_extents, world, &self.shapes);
         }
         self.shapes.retain(|id, _| drawn.contains(id));
         self.index_facing();
@@ -2509,6 +2610,18 @@ mod tests {
         let expected = vec![(9, 1.0), (9, 3.0)];
         assert_eq!(drawn(&scene), expected);
         assert_eq!(drawn(&scene.drawn_only()), expected);
+    }
+
+    /// Swapping the world drops what was read off the old one.
+    #[test]
+    fn swapping_the_world_forgets_the_impacts_and_blasts_of_the_old_one() {
+        let mut scene = code_8_box_scene(&[(0, 0.0)]);
+        scene.impacts();
+        scene.blast_cache.get_or_init(|| scene.blast_cache());
+        let world = scene.world().expect("a world").clone();
+        scene.swap_world(world);
+        assert!(scene.impact_cache.get().is_none());
+        assert!(scene.blast_cache.get().is_none());
     }
 
     /// A drawn-only scene keeps every actor shape of every slice and every view-facing prop,

@@ -20,6 +20,7 @@ use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
     generator_mesh,
 };
+use stunt_gen::colour::swatch;
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -1074,8 +1075,14 @@ fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
     [low, high]
 }
 
-/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
-/// night-lit faces and their corner colours untouched.
+/// The palette entry of [`swatch::SIGNAL_ORANGE`], an effect colour at or above
+/// [`SNAP_ENTRIES`].
+const SIGNAL_ORANGE_ENTRY: u8 = 202;
+
+/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`.
+///
+/// Night-lit faces stay as they are. A face wholly in [`swatch::SIGNAL_ORANGE`] takes
+/// `SIGNAL_ORANGE_ENTRY` and keeps its corner colours.
 fn snap_recipe_mesh(
     mut mesh: OpenModelMesh,
     yaw: u8,
@@ -1092,6 +1099,13 @@ fn snap_recipe_mesh(
     {
         let shaded = smooth.next_if(|s| s.triangle == triangle);
         if stunt_core::world::is_night_face(*index) {
+            continue;
+        }
+        if colours.iter().all(|c| *c == swatch::SIGNAL_ORANGE.0) {
+            *index = SIGNAL_ORANGE_ENTRY;
+            if let Some(shaded) = shaded {
+                shaded.ramp = [SIGNAL_ORANGE_ENTRY; 2];
+            }
             continue;
         }
         let mean = colours
@@ -1383,6 +1397,7 @@ const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 /// Entries from 200 hold effect colours (orange, magenta, yellow), the sky gradient (224-238,
 /// which a film's night fade rewrites) and the interface's, so a texel snapped there drew orange
 /// or sky blue (issue #1928).
+/// A recipe face wholly in [`swatch::SIGNAL_ORANGE`] is the one exception (issue #2952).
 pub const SNAP_ENTRIES: usize = 200;
 
 /// The [`MODE_13H_PALETTE`] index below [`SNAP_ENTRIES`] nearest `rgb` (0-255 sRGB per channel).
@@ -1509,10 +1524,20 @@ fn snap_cost(lab: [f32; 4], rgb_lab: [f32; 4]) -> f32 {
     CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
 }
 
+/// Whether `rgb` (0-255 sRGB) is [`swatch::SIGNAL_ORANGE`].
+#[cfg(test)]
+fn is_signal_orange(rgb: [f32; 3]) -> bool {
+    rgb.map(f32::to_bits) == swatch::SIGNAL_ORANGE.0.map(|c| f32::from(c).to_bits())
+}
+
 /// How far `rgb` (0-255 sRGB) lies from the palette entry a model snaps it to: the square root
-/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`].
+/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`]; `0` for
+/// [`swatch::SIGNAL_ORANGE`], which has an entry of its own.
 #[cfg(test)]
 pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32 {
+    if is_signal_orange(rgb) {
+        return 0.0;
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -1529,6 +1554,9 @@ pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32
 /// The index among the entries a model snaps to that is nearest `rgb` (0-255 sRGB).
 #[cfg(test)]
 pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize {
+    if is_signal_orange(rgb) {
+        return usize::from(SIGNAL_ORANGE_ENTRY);
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -2889,6 +2917,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn signal_orange_alone_reaches_an_effect_entry() {
+        use stunt_core::world::SmoothTriangle;
+        use stunt_gen::colour::swatch;
+        let mut mesh = OpenModelMesh::default();
+        for &(_, colour) in swatch::ALL {
+            mesh.triangles.push(([[0.0; 3]; 3], 0));
+            mesh.corner_colours.push([colour.0; 3]);
+        }
+        let smooth_orange = mesh.triangles.len();
+        mesh.triangles.push(([[0.0; 3]; 3], 0));
+        mesh.corner_colours.push([swatch::SIGNAL_ORANGE.0; 3]);
+        mesh.smooth.push(SmoothTriangle {
+            triangle: smooth_orange,
+            normals: [[0.0, 1.0, 0.0]; 3],
+            ramp: [0; 2],
+        });
+        let island = crate::island_features::parse_palette("anchors = [[96, 178, 80]]")
+            .expect("parses")
+            .expect("has anchors");
+        let snap = island.apply(&MODE_13H_PALETTE);
+        let after = snap_recipe_mesh(mesh, 0, &snap, Some(&island));
+        assert_eq!(after.smooth[0].ramp, [SIGNAL_ORANGE_ENTRY; 2]);
+        for (&(name, colour), ((_, index), corners)) in swatch::ALL
+            .iter()
+            .zip(after.triangles.iter().zip(&after.corner_colours))
+        {
+            if colour == swatch::SIGNAL_ORANGE {
+                assert_eq!(*index, SIGNAL_ORANGE_ENTRY, "{name}");
+                assert_eq!(*corners, [colour.0; 3], "{name} keeps its colour");
+            } else {
+                assert!(usize::from(*index) < SNAP_ENTRIES, "{name} took {index}");
+            }
+        }
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(SIGNAL_ORANGE_ENTRY)],
+            swatch::SIGNAL_ORANGE.0.into()
+        );
+    }
+
     /// The ids of a pack table's rows.
     fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
         pack.asset
@@ -2898,7 +2966,7 @@ mod tests {
     }
 
     /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
+    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2908,7 +2976,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2937,8 +3005,8 @@ mod tests {
 
     /// Under the default order, a committed prop a table pack before `generated` covers draws
     /// from the first such pack covering it, every `stunt-gen` recipe row names a committed
-    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and only
-    /// the floor prop draws the floor.
+    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and no
+    /// prop draws the floor.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2976,7 +3044,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(floor, [0x0101]);
+        assert_eq!(floor, Vec::<u16>::new());
         let committed: std::collections::BTreeSet<u16> = props.iter().map(|p| p.id).collect();
         let stunt_gen = packs
             .iter()
@@ -3286,17 +3354,24 @@ mod tests {
             (
                 0x0383,
                 "building:gable:brick",
-                "channel",
-                "stepped",
+                "stadium",
+                "end_stand",
                 899,
                 200,
             ),
-            (0x0384, "building:gable:brick", "channel", "pit", 900, 580),
+            (
+                0x0384,
+                "building:gable:brick",
+                "stadium",
+                "end_stand",
+                900,
+                580,
+            ),
             (
                 0x0385,
                 "building:gable:brick",
-                "channel",
-                "trough",
+                "stadium",
+                "end_stand",
                 901,
                 200,
             ),
@@ -3409,7 +3484,35 @@ mod tests {
                     .expect("order"),
             ),
         ];
-        for &(id, generator, recipe, kind, seed, want_budget) in &cases {
+        // Loading reads every table and model, so each order reads and applies once for all cases.
+        let ordered: Vec<_> = orders
+            .iter()
+            .map(|(label, order)| {
+                let packs = read_packs(&assets, order).expect("packs read");
+                let mut loaded: Vec<PropOpenModel> = cases
+                    .iter()
+                    .map(|&(id, ..)| {
+                        props
+                            .iter()
+                            .find(|p| p.id == id)
+                            .unwrap_or_else(|| panic!("no prop {id:#06X}"))
+                            .clone()
+                    })
+                    .collect();
+                apply_prop_assets(
+                    &mut loaded,
+                    &mut base_features.clone(),
+                    &assets,
+                    order,
+                    &MODE_13H_PALETTE,
+                    None,
+                    &PropSources::default(),
+                )
+                .unwrap_or_else(|e| panic!("{label} apply_prop_assets: {e}"));
+                (*label, packs, loaded)
+            })
+            .collect();
+        for (case, &(id, generator, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
             let prop = props
                 .iter()
                 .find(|p| p.id == id)
@@ -3430,11 +3533,11 @@ mod tests {
             let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
             let mut recipe_mesh: Option<OpenModelMesh> = None;
-            for (label, order) in &orders {
-                let packs = read_packs(&assets, order).expect("packs read");
+            for (label, packs, loaded_props) in &ordered {
+                let label = *label;
                 let kenney = table_covers("kenney", id);
                 let sand3d = table_covers("sand3d", id);
-                let want = match *label {
+                let want = match label {
                     "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
                     "kenney,stunt-gen,generated" => {
                         if kenney {
@@ -3479,7 +3582,7 @@ mod tests {
                     }
                     other => panic!("unexpected order label {other}"),
                 };
-                let winner = match resolve(&packs, prop) {
+                let winner = match resolve(packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
                         assert!(
@@ -3487,7 +3590,9 @@ mod tests {
                             "stunt-gen pack keeps orientation"
                         );
                         assert_eq!(row.recipe, recipe, "{id:#06X} {label}");
-                        assert_eq!(row.seed, Some(seed), "{id:#06X} {label}");
+                        // A stadium row draws nothing from a seed, so it names none (#2689).
+                        let want_seed = (recipe != "stadium").then_some(seed);
+                        assert_eq!(row.seed, want_seed, "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert_eq!(
                             row.params.get("kind").and_then(toml::Value::as_str),
@@ -3546,19 +3651,7 @@ mod tests {
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"
                 );
-                let mut loaded_props = vec![prop.clone()];
-                let mut loaded_features = base_features.clone();
-                apply_prop_assets(
-                    &mut loaded_props,
-                    &mut loaded_features,
-                    &assets,
-                    order,
-                    &MODE_13H_PALETTE,
-                    None,
-                    &PropSources::default(),
-                )
-                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
-                let loaded = &loaded_props[0];
+                let loaded = &loaded_props[case];
                 assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
                 assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
@@ -4450,6 +4543,39 @@ mod tests {
             assert_eq!(
                 raised_triangles, 4,
                 "yaw {yaw}: the lamp's four triangles stay off the ground plane"
+            );
+        }
+    }
+
+    /// The committed corner hedge 0x3F15 (`hedge:ell`, `yaw = 2`) stands its arms on the game's
+    /// +x and -z sides, not the -x and +z sides its unturned generator draws: halfway along each
+    /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
+    /// -x and +z sides are not.
+    #[test]
+    fn the_corner_hedge_stands_on_its_games_sides() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let prop = props
+            .iter()
+            .find(|p| p.id == 0x3F15)
+            .expect("0x3F15 is a committed prop");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws its hedge:ell mesh");
+        let placed = mesh.fitted(prop.min, prop.max);
+        let [x0, _, z0] = prop.min;
+        let [x1, _, z1] = prop.max;
+        let (inset_x, inset_z) = (0.06 * (x1 - x0), 0.06 * (z1 - z0));
+        let (mid_x, mid_z) = (x0.midpoint(x1), z0.midpoint(z1));
+        let sides = [
+            ("+x", [x1 - inset_x, mid_z], true),
+            ("-z", [mid_x, z0 + inset_z], true),
+            ("-x", [x0 + inset_x, mid_z], false),
+            ("+z", [mid_x, z1 - inset_z], false),
+        ];
+        for (side, p, covered) in sides {
+            assert_eq!(
+                flat_covered_point(&placed.triangles, p),
+                covered,
+                "the {side} side at {p:?}"
             );
         }
     }

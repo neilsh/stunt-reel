@@ -1,0 +1,112 @@
+[test-site]
+description = "Run the site's TypeScript tests"
+tags = ["test"]
+dir = "{{config_root}}/site"
+run = "bun test src"
+
+[test-rust]
+description = "Run the Rust unit and integration tests"
+tags = ["test"]
+extends = "rust-build"
+run = "python python/scripts/test_rust.py"
+
+[fuzz]
+description = "Fuzz the stunt-core byte parsers; never in CI or the gate"
+tags = ["test"]
+extends = "rust-build"
+run = "uv run python python/scripts/fuzz_run.py"
+
+[test-gpu]
+description = "Run stunt-render's GPU tests"
+tags = ["test"]
+extends = "rust-build"
+run = "cargo test --locked -p stunt-render --test gpu"
+
+[cov-rust]
+description = "Measure Rust test coverage"
+tags = ["test"]
+extends = "rust-build"
+# Stable toolchain: line and region coverage, no --branch or doctests (nightly). The regex drops
+# the integration test files (crates/*/tests/) and the registry sources (CARGO_HOME sits inside
+# the checkout, where llvm-cov does not take them for dependencies) from the denominator;
+# inline #[cfg(test)] modules stay, since leaving them out needs nightly's #[coverage(off)].
+# Each `.` in the regex is a path separator of either kind, so one pattern serves both
+# platforms. The build lands in target/llvm-cov-target, apart from the gate's, so this task
+# never invalidates it.
+run = [
+  "python -c \"from pathlib import Path; d = Path('target/coverage'); d.mkdir(parents=True, exist_ok=True); (d / 'lcov.info').unlink(missing_ok=True)\"",
+  "cargo llvm-cov --locked --workspace --all-features --no-report",
+  # `gpu` has `test = false`, so the workspace run skips it; naming it runs it into the same profile.
+  "cargo llvm-cov --locked --workspace --all-features --test gpu --no-report",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
+]
+
+[cov-rust-part]
+description = "Measure one shard of Rust test coverage, for CI"
+tags = ["test"]
+extends = "rust-build"
+hide = true
+run = "python python/scripts/cov_rust_part.py"
+
+[cov-merge]
+description = "Merge the sharded Rust coverage files"
+tags = ["test"]
+hide = true
+# The three part names follow ci.yml's coverage matrix (STUNT_GPU_PART 0/2, 1/2, 2/2): a missing
+# part fails the merge instead of understating the table.
+run = "python python/scripts/lcov_merge.py target/coverage/lcov.info target/coverage/lcov-part-0.info target/coverage/lcov-part-1.info target/coverage/lcov-part-2.info"
+
+[test-py]
+description = "Run the Python tests"
+tags = ["test"]
+# A few tests run cargo: on the shared cache, they reuse what test-rust built.
+extends = "rust-build"
+run = "uv run pytest"
+
+[test]
+description = "Run all test suites (Rust and Python)"
+tags = ["test"]
+depends = ["test-rust", "test-py"]
+
+[fuzz-lock]
+description = "Rewrite fuzz/Cargo.lock from the root Cargo.lock"
+tags = ["test"]
+run = "python python/scripts/fuzz_lock.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[cov-py]
+description = "Measure Python test coverage"
+tags = ["test"]
+# As test-py: the tests that run cargo share test-rust's cache.
+extends = "rust-build"
+# [tool.coverage] in pyproject.toml holds the scope and the parallel data files; pytest-cov
+# combines them, the nine subprocess-starting test files' interpreters included.
+# The first command removes the last run's files, so a failed run leaves none for cov-summary.
+run = [
+  "python -c \"from pathlib import Path; Path('target/coverage/coverage.xml').unlink(missing_ok=True); Path('target/coverage/coverage.json').unlink(missing_ok=True)\"",
+  "uv run pytest --cov --cov-report=term-missing:skip-covered --cov-report=xml:target/coverage/coverage.xml --cov-report=json:target/coverage/coverage.json",
+]
+
+[cov-summary]
+description = "Print the coverage tables as Markdown"
+tags = ["test"]
+hide = true
+run = "python python/scripts/cov_summary.py"
+
+[test-docs]
+description = "Check documentation invariants: anchors, links and cited paths"
+tags = ["test"]
+run = "uv run pytest tests/test_doc_invariants.py -q"
+env = { STUNT_DOC_LINKS_CHANGED_WORK = "1" }
+
+[test-py-docs]
+description = "Run all the documentation tests"
+tags = ["test"]
+run = "uv run pytest -m docs"
+
+[test-corpus]
+description = "Run the Rust tests that read the game files"
+tags = ["test"]
+extends = "rust-build"
+run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -p stunt-audio -- --ignored"

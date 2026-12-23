@@ -1,8 +1,8 @@
 """Batch parity survey: every distinct corpus film through archive, capture, render and score.
 
 Usage:
-    mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score]
-        [--retry-errors] [--force STAGE,...] [--summary] [--archive-timeout S]
+    mise run batch-parity -- [--films SLUG,...] [--limit N] [--stages archive,capture,render,score]
+        [--retry-errors] [--rerun STAGE,...] [--summary] [--archive-timeout S]
         [--capture-timeout S] [--data-root DIR] [--skip SLUG,...] [--jobs N] [--max-renders M]
         [--min-free-gb G] [--no-build] [--software-only] [--community-evidence]
 
@@ -10,7 +10,7 @@ Every stage outcome is appended to the ledger under the data root (`batch_root()
 and every progress line to `batch.log` beside it, in UTF-8 whatever shell started the run. A stage
 whose latest record is ok or skipped is not repeated, so rerunning the same command resumes where
 it stopped. A film stops at its first error and the batch moves on to the next film;
-`--retry-errors` reruns the stages whose latest record is an error, and `--force` reruns the named
+`--retry-errors` reruns the stages whose latest record is an error, and `--rerun` reruns the named
 stages and every stage after them. A run that renders or scores first builds the release binary
 those stages run. The contact sheets of a scored film are copied into its frames directory.
 """
@@ -29,7 +29,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import batch_stages, cloud_assets, community_evidence, dataroot, parity_layout
+from stunt_reel import (
+    batch_stages,
+    cli_args,
+    cloud_assets,
+    community_evidence,
+    dataroot,
+    parity_layout,
+)
 from stunt_reel.batch_films import discover
 from stunt_reel.batch_ledger import STAGES, Record, append, latest, read, summarize
 from stunt_reel.parity_pipeline import REPO_ROOT, build_release, run_command
@@ -345,7 +352,7 @@ def _evidence_invocation_problem(args: argparse.Namespace) -> str | None:
     if set(_names(args.stages)) != {"render", "score"}:
         return "--community-evidence requires --stages render,score"
     if "render" not in _names(args.force):
-        return "--community-evidence requires --force render"
+        return "--community-evidence requires --rerun render"
     if args.no_build:
         return "--community-evidence refuses --no-build"
     if _names(args.skip):
@@ -359,24 +366,36 @@ def _names(value: str | None) -> list[str]:
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", default=None, help="comma list of film slugs; default: all")
-    parser.add_argument("--limit", type=int, default=None, help="at most N films, after --only")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    cli_args.add_renamed(
+        parser,
+        "--films",
+        old="--only",
+        dest="only",
+        default=None,
+        help="comma list of film slugs; default: all",
+    )
+    parser.add_argument("--limit", type=int, default=None, help="at most N films, after --films")
     parser.add_argument(
         "--stages", default=",".join(STAGES), help="comma list from archive,capture,render,score"
     )
     parser.add_argument(
         "--retry-errors", action="store_true", help="rerun stages whose latest record is an error"
     )
-    parser.add_argument(
-        "--force",
+    cli_args.add_renamed(
+        parser,
+        "--rerun",
+        old="--force",
+        dest="force",
         default=None,
         help="comma list of stages to rerun whatever their latest record, with every later stage",
     )
     parser.add_argument(
         "--summary",
         action="store_true",
-        help="print the ledger summary, or with --only one report row per film, and run nothing",
+        help="print the ledger summary, or with --films one report row per film, and run nothing",
     )
     parser.add_argument(
         "--no-build", action="store_true", help="render and score with the release binary as it is"
@@ -390,7 +409,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--community-evidence",
         action="store_true",
         help="score as community evidence (#2624): requires --software-only, "
-        "--stages render,score and --force render; refuses --no-build and --skip",
+        "--stages render,score and --rerun render; refuses --no-build and --skip",
     )
     parser.add_argument(
         "--archive-timeout",
@@ -454,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     force = frozenset(_names(args.force))
     if not stages or any(name not in STAGES for name in (*stages, *force)):
         print(
-            f"batch_parity: --stages and --force take names from {', '.join(STAGES)}",
+            f"batch_parity: --stages and --rerun take names from {', '.join(STAGES)}",
             file=sys.stderr,
         )
         return 2

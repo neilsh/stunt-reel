@@ -78,7 +78,7 @@ Nothing here is a fact about Stunt Island.
 * **A `light` or `medium` plan ends with a `## Implementer brief (dsh-ready)` section** (Neil, 2026-12-09) at the detail of [`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh), each step marked `dsh` or `Claude, not dsh` with a one-line reason, or `Claude, open: <choice>` (owner choices go to `status:plan-review`).
   The brief does not change the issue's tier.
 * **A Claude Project** (coordinator plus one thread per issue) follows [`harness/claude-projects.md`](harness/claude-projects.md).
-* No harness enforces any of this: `mise.toml` and `gate.py` enforce the gate, and the rest is reviewed.
+* No harness enforces any of this: the mise tasks and `gate.py` enforce the gate, and the rest is reviewed.
 
 ## DeepSeek Harness
 

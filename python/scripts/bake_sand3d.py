@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Bake the sand3d pack's stale rows, then rewrite its hashes, table and credits.
 
-Usage: ``mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify]
+Usage: ``mise run bake-sand3d -- [--ids 0x3F53,..] [--family NAME] [--rerun] [--verify]
 [--credits]``. Each row of ``assets/packs/sand3d/rows.toml`` and ``rows/*.toml`` whose program hash
 (``stunt_reel.sand3d_pack.program_hash``) differs from ``HASHES.tsv`` runs
 ``tools/bake-sand3d/bake.py`` under ``$BAKE_PYTHON``, handing the program its triangle budget
 (``stunt_reel.sand3d_pack.budget`` of the shape's ``data/open/shapes.csv`` row), (Python 3.13 with the bpy 5.3.1 wheel and
 sand3d 1.7.0; ``docs/howto/bake-the-sand3d-pack.md``); the GLB is checked against the prop's box
-and normalised. ``--family`` picks rows whose program is ``templates/NAME.py``; ``--force``
+and normalised. ``--family`` picks rows whose program is ``templates/NAME.py``; ``--rerun``
 rebakes unchanged rows; ``--verify`` bakes the picked rows into ``build/scratch`` and names each
 whose bytes differ from the committed GLB, writing nothing; ``--credits`` only rewrites the
 credits in ``assets/packs/CREDITS.md``.
@@ -26,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from stunt_reel import sand3d_pack
+from stunt_reel import cli_args, sand3d_pack
 lazy from stunt_reel.sand3d_pack import Row
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -156,10 +156,21 @@ def bake(args: argparse.Namespace, python: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--only", help="comma-separated ids, such as 0x3F53")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    cli_args.add_renamed(
+        parser, "--ids", old="--only", dest="only", help="comma-separated ids, such as 0x3F53"
+    )
     parser.add_argument("--family", help="rows whose program is templates/FAMILY.py")
-    parser.add_argument("--force", action="store_true", help="rebake unchanged rows")
+    cli_args.add_renamed(
+        parser,
+        "--rerun",
+        old="--force",
+        dest="force",
+        action="store_true",
+        help="rebake unchanged rows",
+    )
     parser.add_argument("--verify", action="store_true", help="compare fresh bakes, write nothing")
     parser.add_argument("--credits", action="store_true", help="only rewrite the credits")
     args = parser.parse_args(argv)

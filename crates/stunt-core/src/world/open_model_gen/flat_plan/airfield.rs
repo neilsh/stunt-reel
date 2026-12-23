@@ -5,12 +5,10 @@
 //! Markings are sized in metres, so each name carries its box's `<width>x<length>` in metres,
 //! `x` across and `z` along, and lines keep their width whatever the tile's proportions.
 
-use super::{ASPHALT, Canvas, MARKING, Paint, YELLOW, colour, flat_paint};
+use super::{ASPHALT, CONCRETE, Canvas, MARKING, Paint, SLAB_CONCRETE, YELLOW, colour, flat_paint};
 
-/// Light apron concrete.
-const CONCRETE: Paint = flat_paint(46);
 /// The joints between concrete slabs, a little darker.
-const JOINT: Paint = flat_paint(43);
+const JOINT: Paint = CONCRETE;
 /// The windsock's base, the palette's nearest to orange (as the markers' flags).
 const ORANGE: Paint = flat_paint(80);
 
@@ -113,7 +111,7 @@ pub(super) fn apron(kind: &str, size: &str, count: &str) -> Option<Canvas> {
 /// The `stands` apron of [`apron`].
 fn stands(size: Size, count: u8) -> Canvas {
     let Size { w, l } = size;
-    let mut canvas = Canvas::filled(CONCRETE);
+    let mut canvas = Canvas::filled(SLAB_CONCRETE);
     for k in 1..slabs(w) {
         size.along_z(
             &mut canvas,

@@ -1,6 +1,6 @@
 //! Dodger Stadium and the Rose Bowl (#2883).
 
-use super::{add, add_box, add_tier, ellipse, loop_at, upright};
+use super::{add, add_box, add_outline_tier, ellipse, loop_at, upright};
 use crate::prelude::*;
 use crate::solid::strip;
 
@@ -135,7 +135,7 @@ fn line(b: Box3, a: [f32; 2], c: [f32; 2], half: f32, y: f32) -> Solid {
 /// The ballpark's field: grass, clay infield, foul lines, bases, mound and warning track.
 fn diamond(b: Box3, budget: &mut Budget, m: &mut Model) {
     let h = HOME_Z;
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -144,7 +144,7 @@ fn diamond(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         CLAY,
     );
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -313,7 +313,7 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         .collect();
     grass.extend(WALL_ARC.iter().rev().copied());
     grass.extend(WALL_ARC.iter().skip(1).map(|&[x, z]| [1.0 - x, z]));
-    add_tier(m, budget, b, &grass, [0.0, 0.03], [1.0, 1.0], swatch::GRASS);
+    add_outline_tier(m, budget, b, &grass, [0.0, 0.03], [1.0, 1.0], swatch::GRASS);
     // The seat decks and the walls between them.
     // The two blue decks stop a station short of where they flatten into a walkway, since an
     // unmarked level blue face draws as water.
@@ -454,6 +454,9 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
             CHALK,
         );
     }
+    // The outfield and the diamond.
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+        .ground(GroundKind::Sand, |c| c == CLAY.0);
 }
 
 /// The Rose Bowl (`b` as given, the field along `z`, the south end at `+z` and the west side
@@ -488,7 +491,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
     let edge = [0.490, 0.488, 0.68];
     let bank = [0.470, 0.470, 0.20];
     add(m, budget, ring(bank, edge), STUCCO);
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -497,6 +500,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         swatch::GRASS,
     );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     add(m, budget, ring(front, middle), ROSE[0]);
     add(m, budget, ring(walk, rim), ROSE[1]);
     add(m, budget, ring(rim, edge), STUCCO.darker(0.12));

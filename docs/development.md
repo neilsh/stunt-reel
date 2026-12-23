@@ -26,7 +26,12 @@ mise run init  # optional: seed target/, set the hooks path and uv sync now
 ```
 
 Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sync`, which installs the `kaitaistruct==0.11` runtime for the schema checks.
-It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
+`mise run init` also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
+Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
+Each task carries one tag, its file's name, which `mise run help` groups by, and a one-sentence description.
+A Python task's usage goes in its script's docstring, or a subcommand's in that subparser's `description`, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
+A task that builds Rust takes `extends = "rust-build"`, the template in `mise.toml`.
+A new or renamed task is `family:name` or one word that is clear alone, and a renamed one keeps its old name as an `alias`, or as a hidden wrapper in `mise-tasks/old-names.toml` where it became a subcommand ([ADR 0076](adr/0076-mise-task-names-tags-and-aliases.md)).
 
 > [!NOTE]
 > The quality gate (`mise run check`) runs on Linux, macOS and Windows.
@@ -59,7 +64,7 @@ Parity scores a film against its frame capture only while the content hash [`res
 Retire a worktree the way its tool does, or an older linked one with `mise run reap -- --yes`, which unlinks the junctions before `git worktree remove` runs; `mise run clean -- --yes` only clears outputs of a checkout you are keeping.
 See [ADR 0008](adr/0008-worktrees-share-one-read-only-data-root.md) and [ADR 0018](adr/0018-reaping-unlinks-the-data-root-links-first.md).
 
-The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game-root`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
+The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
 
 ---
 
@@ -118,7 +123,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ
 - [Measure a headless render's memory](howto/measure-a-renders-memory.md): `--report-memory` prints the stage and peak resident set
 - [Time a headless render](howto/time-a-headless-render.md): `--report-timing` prints the start-up phases and the loop time
-- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount-suite` is the standard three-span check
+- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount -- --suite` is the standard three-span check
 - [Take a commit from another session's branch](howto/take-a-commit-from-another-session.md)
 - [Manage a film's captures](howto/manage-a-films-captures.md): replace, derive from and segment a stored capture
 - [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md): a stack layer or another session's open PR

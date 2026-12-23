@@ -19,7 +19,7 @@ Sound is off at start; `M` turns the film's effects and music on and off.
 A film's sounds are its `.ALL`'s; a film without one takes the stock sounds it cues from the `--game` tree's `RES/` (`MUSIC1.XMA`, `MUSIC2.XMA`, `COMMNSND.SMP`, `SNDFX1.SMP` and `SNDFX2.SMP`), and is silent without `--game`.
 A cue on a user sound bank stays silent.
 Music needs the game's instruments, `VDATA.BIN`, searched for as `PFONT.BIN` is: from `--sidata`, the archive, the `--game` tree and the film.
-A PC-speaker effect (type 4) is silent, so CTRY's own `.ALL` plays its song only.
+A PC-speaker effect (type 4) plays as a one-bit square wave at the cue's volume; CTRY's own `.ALL` has one besides its song.
 On Linux the build needs the ALSA headers ([requirements](../development.md#requirements)); `cargo build -p stunt-cli --no-default-features` builds without sound and without them.
 
 ## Watch it on the island in `PLAYONE.EXE`
@@ -90,6 +90,7 @@ Labels name the largest objects in view, in white with a black shadow: two lines
 `--game` supplies names from the game's prop `RES` files; a run with `--all`, a scenery shape (`SCENERY2 #157`) and a prop with no name string get the one `ARCHIVE #N` line.
 A label takes the film's `PFONT.BIN` (found as the credits font is, or `--font`); with none, `stuntreel` warns and draws no labels.
 At most 12 labels are drawn, one per shape on its largest object, actors first, then the larger objects; an object under 12 pixels across, one whose bounding sphere holds the eye or is taller than the view, and one whose centre is outside the view get none.
+A level of detail the frame is not drawing gets no label.
 A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / <frame height>` Mode 13h rows, as the credits are), so its glyph rows stay whole.
 The size is that of the object's bounding sphere about its origin, so a label can sit high of a shape whose origin is off its middle, and an object hidden behind another is labelled regardless.
 `--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.

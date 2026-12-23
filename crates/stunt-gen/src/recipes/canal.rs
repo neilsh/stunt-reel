@@ -173,6 +173,8 @@ fn banks(b: Shares, stations: &[(f32, Section)]) -> Model {
             ]
         }));
     }
+    // Only here: the deck and the legs share the apron's grey.
+    model.ground(GroundKind::Tarmac, |c| c == APRON.0);
     model
 }
 
@@ -392,7 +394,10 @@ impl Recipe for Canal {
                 piles(b, stations, &[1.0 / 6.0, 0.5, 5.0 / 6.0]),
             );
         }
-        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+        m.ground_swatches()
+            .ground(GroundKind::Grass, |c| c == VERGE_GRASS.0)
+            .ground(GroundKind::Sand, |c| c == EARTH.0)
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
@@ -408,9 +413,9 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    /// The box of every row but the long one.
+    /// The box of the short rows.
     const BOX: [f32; 3] = [40.0, 9.0, 16.0];
-    /// The box of 0x034D, long in `z`.
+    /// The box of 0x034C and 0x034D, long in `z`.
     const LONG: [f32; 3] = [40.0, 9.0, 80.0];
 
     #[test]
@@ -421,10 +426,22 @@ mod tests {
             recipe_case("pool-036D", r#"{ kind = "pool_crossing" }"#),
             recipe_case("cut-0575", r#"{ kind = "cut" }"#),
             recipe_case("crossing-034D", r#"{ kind = "crossing" }"#),
+            recipe_case("cut-0216", r#"{ kind = "cut" }"#),
+            recipe_case("cut-0218", r#"{ kind = "cut" }"#),
+            recipe_case("cut-034C", r#"{ kind = "cut" }"#),
         ];
         check_recipe::<Canal>(
             &cases,
-            &[(24, 66), (54, 33), (66, 1), (24, 70), (66, 0)],
+            &[
+                (24, 66),
+                (54, 33),
+                (66, 1),
+                (24, 70),
+                (66, 0),
+                (14, 0),
+                (19, 0),
+                (20, 0),
+            ],
             CheckOpts {
                 fit: Canal::FIT,
                 closed_solids: true,

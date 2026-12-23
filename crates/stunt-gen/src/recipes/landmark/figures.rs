@@ -409,6 +409,8 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         let at = [cx + rx * angle.cos(), y0, cz + rz * angle.sin()];
         add(m, budget, pine.translate(at), swatch::GRASS);
     }
+    // The grass on the summit, not the pines.
+    m.ground(GroundKind::Grass, |c| c == DRY_GRASS.0);
 }
 
 /// A moai in `b`, facing `+z`: one of the Easter Island statues, a tall head of volcanic tuff on a

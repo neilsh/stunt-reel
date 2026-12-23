@@ -837,7 +837,7 @@ fn a_four_by_three_page_is_the_whole_view() {
 #[test]
 fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
     common::gpu_test(|| {
-        let mut scene = scene_with_model(model(
+        let scene = scene_with_model(model(
             vec![
                 vertex(-1.0, -1.0, 40, 0),
                 vertex(1.0, -1.0, 40, 0),
@@ -879,24 +879,40 @@ fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
         // The first open makes the parity set and the second the modern one; the third binds
         // the cached parity set with layouts its own renderer made.
         let first = draw(open(RenderOptions::default()));
-        drop(draw(open(modern)));
+        let modern_page = draw(open(modern));
         let cached = draw(open(RenderOptions::default()));
+        // Neither effect changes a pipeline, so the modern set serves them too (#3096).
+        let graded = RenderOptions {
+            effects: stunt_render::ModernEffects {
+                grade: true,
+                vignette: true,
+                ..stunt_render::ModernEffects::default()
+            },
+            ..modern
+        };
+        let graded_page = draw(open(graded));
+        assert_ne!(
+            modern_page, graded_page,
+            "grade and vignette still change the page on the shared set"
+        );
         assert_eq!(
             context.pipeline_sets(),
             2,
-            "an equal look and effects reuses its set"
+            "looks and effects that build the same pipelines share a set"
         );
-        let sink = common::RecordingSink::default();
-        let mut own = stunt_render::Renderer::offscreen(
-            &mut scene,
-            Offscreen::default(),
-            Box::new(sink.clone()),
-            RenderOptions::default(),
-        )
-        .expect("an adapter that opened the context opens its own device");
-        own.draw(&scene.frame(0.0), None)
-            .expect("offscreen draw succeeds");
-        let fresh = sink.take();
+        let own_device = |options: RenderOptions| {
+            let sink = common::RecordingSink::default();
+            let renderer = stunt_render::Renderer::offscreen(
+                &mut scene.clone(),
+                Offscreen::default(),
+                Box::new(sink.clone()),
+                options,
+            )
+            .expect("an adapter that opened the context opens its own device");
+            draw((renderer, sink))
+        };
+        assert_eq!(graded_page, own_device(graded));
+        let fresh = own_device(RenderOptions::default());
         assert_eq!(cached, fresh);
         assert_eq!(first, fresh);
     });

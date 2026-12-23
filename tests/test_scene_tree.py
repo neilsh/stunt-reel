@@ -5,7 +5,6 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
-import exe_scene
 import pytest
 import scene_ground
 import scene_patches
@@ -167,11 +166,11 @@ def test_cli_stops_on_unknown_nodes(tmp_path: Path, capsys: pytest.CaptureFixtur
     map_path.write_bytes(
         b"\0" * (scene_tree.MAP_HEAD + scene_tree.MAP_RECORDS * scene_tree.MAP_RECORD)
     )
-    assert exe_scene.main(["ground", str(image), str(map_path)]) == 1
+    assert scene_ground.main([str(image), str(map_path)]) == 1
     assert "unknown node type 7 at 0x0000" in capsys.readouterr().err
     map_path.write_bytes(b"")
-    assert exe_scene.main(["ground", str(image), str(map_path)]) == 1
-    assert exe_scene.main(["ground", str(image), str(tmp_path / "missing.bin")]) == 2
+    assert scene_ground.main([str(image), str(map_path)]) == 1
+    assert scene_ground.main([str(image), str(tmp_path / "missing.bin")]) == 2
 
 
 def _scn(segment: bytes, links: set[int]) -> bytes:
@@ -279,7 +278,7 @@ def test_scene_patches_reports_a_patch_with_no_polygon(
     scan.mkdir()
     (scan / "SHAPE.ALL").write_bytes(struct.pack("<5H", scene_tree.OP_TAP, 0, 2, 112, 140))
     argv = [str(image_path), str(map_path), "--scn", str(scn_path), "--scan", str(scan)]
-    assert exe_scene.main(["patches", *argv]) == 0
+    assert scene_patches.main(argv) == 0
     out = capsys.readouterr().out
     assert "1 active MAP.BIN records without one" in out
     assert "5 of 8 link fields 2 higher, 0 other differences []; 2 ground polygons, the same" in out
@@ -288,7 +287,7 @@ def test_scene_patches_reports_a_patch_with_no_polygon(
     assert "OP_TAP operands naming its anchors: {4: 1, 5: 1}" in out
     assert "ground-coarse 0x007A colour 14, gleaf 0x001E colour 195" in out
     assert "shapes placed inside it: none" in out
-    assert exe_scene.main(["patches", str(image_path), str(tmp_path / "none.bin")]) == 2
+    assert scene_patches.main([str(image_path), str(tmp_path / "none.bin")]) == 2
 
 
 def test_placements_carry_the_position_above_them() -> None:

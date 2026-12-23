@@ -7,7 +7,7 @@ use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::solid::{BallTier, ball, taper_box};
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// A tower's pale silver-grey walls.
 const SILVER: Colour = Colour::hex(0xb4_b8_c0);
@@ -46,6 +46,7 @@ pub(super) fn world_trade_center(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, plaza_top, 1.0],
         swatch::CONCRETE.lighter(0.2),
     );
+    m.ground(GroundKind::Tarmac, |c| c == swatch::CONCRETE.lighter(0.2).0);
     // The antenna: a mast on a short base, on the `+x` tower only.
     add_box(
         m,
@@ -130,6 +131,7 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
         [1.0, 0.01, 1.0],
         swatch::CONCRETE.lighter(0.2),
     );
+    m.ground(GroundKind::Tarmac, |c| c == swatch::CONCRETE.lighter(0.2).0);
     // The A-shaped trusses under each face.
     let half = 0.02 * b.width();
     for (alongx, edge) in [(true, 0.74), (true, 0.26), (false, 0.74), (false, 0.26)] {
@@ -263,8 +265,8 @@ pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model
     );
     if hill {
         let earth = Colour::hex(0xa8_a0_88);
-        add_tier(m, budget, b, &HILL, [0.0, 0.10], [1.0, 0.88], earth);
-        add_tier(
+        add_outline_tier(m, budget, b, &HILL, [0.0, 0.10], [1.0, 0.88], earth);
+        add_outline_tier(
             m,
             budget,
             b,
@@ -273,6 +275,7 @@ pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model
             [0.88, 0.45],
             swatch::GRASS,
         );
+        m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
         for (x, z, y) in [
             (0.22, 0.30, 0.10),
             (0.30, 0.75, 0.10),

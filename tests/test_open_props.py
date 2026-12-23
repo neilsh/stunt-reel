@@ -95,7 +95,6 @@ def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
 
 # Rows whose box departs from shapes.csv, id to reason.
 BOX_EXCEPTIONS = {
-    0x0101: "tiny actor sized by hand",
     0x0105: "sprite, no shapes.csv box",
     0x0106: "sprite, no shapes.csv box",
     0x0107: "sprite, no shapes.csv box",
@@ -103,14 +102,20 @@ BOX_EXCEPTIONS = {
     0x010F: "tiny actor sized by hand",
     0x0293: "drawn in its far stand-in 0x0304's box, the thin band its deck shows in (#2353)",
     0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
+    0x0317: "far stand-in of 0x0316 with no depth, drawn in its box (#3070)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
+    0x0451: "far stand-in of 0x0450, drawn in its box so it keeps its size at the swap (#3109)",
+    0x0453: "far stand-in of 0x0452, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05A9: "far stand-in of 0x05A8, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05DA: "far stand-in of 0x05D9, drawn in its box so it keeps its size at the swap (#3109)",
+    0x05E1: "far stand-in of 0x05E0, drawn in its box so it keeps its size at the swap (#3109)",
     0x0651: "far stand-in of 0x0650 with no depth, drawn in its box (#2948)",
     0x0653: "far stand-in of 0x0652 with no depth, drawn in its box (#2948)",
     0x0655: "far stand-in of 0x0654 with no depth, drawn in its box (#2948)",
     0x0656: "far stand-in of 0x064E with no depth, drawn in its box (#2948)",
+    0x0660: "far stand-in of 0x065F with no depth, drawn in its box (#3070)",
+    0x0662: "far stand-in of 0x0661 with no depth, drawn in its box (#3070)",
     0x3D2D: "tiny actor sized by hand",
-    0x4115: "no shapes.csv box; sized like tall ship 0x4114",
-    0x4117: "no shapes.csv box; sized like tall ship 0x4114",
     0x411E: "hand box kept until #2523 replaces the row",
     0x411F: "hand box kept until #2523 replaces the row",
     0x416A: "hand box kept until #2523 replaces the row",
@@ -197,6 +202,23 @@ def test_each_box_matches_its_shapes_row() -> None:
             wrong.append(f"{ident:#06x} in {path.name}: expected {expected}")
     assert not wrong, "box departs from shapes.csv:\n" + "\n".join(wrong)
     assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"
+
+
+def test_a_flat_tile_at_ground_height_is_not_sunk_below_it() -> None:
+    """A flat model stands on its box's floor, and the ground hides one over 0.1 m under it."""
+    shapes = open_props.read_shapes(OPEN)
+    sunk = []
+    for _, row in open_props.read_rows(OPEN):
+        shape = shapes.get(row["id"])
+        if shape is None or not shape["min_y"] or shape["min_y"] != shape["max_y"]:
+            continue
+        height = float(shape["min_y"]) + float(shape["lift"] or 0)
+        box = _expected_box(shape)
+        assert box is not None
+        floor = row["min"][1] if "min" in row else box[0][1]
+        if abs(height) <= 0.1 and floor < -0.1:
+            sunk.append(f"{row['id']:#06x}")
+    assert not sunk, f"give these a min and max with a floor within 0.1 m of the ground: {sunk}"
 
 
 def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:

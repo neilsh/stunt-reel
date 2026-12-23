@@ -1,0 +1,86 @@
+[sweep]
+description = "Score candidate DBG_* variants on every reference film and pick a winner"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/parity_sweep.py"
+
+[judge]
+description = "Judge a candidate's parity reports against a baseline's by the adoption rule"
+tags = ["parity"]
+run = "uv run python python/scripts/parity_judge.py"
+
+[parity]
+description = "Render every reference film with the current code and print its parity scores"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/parity_run.py"
+
+[status-stills]
+description = "Redraw the parity stills on the site's status page"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/status_stills.py"
+
+[parity-repin]
+description = "Update the expected parity scores from the current reports"
+tags = ["parity"]
+run = "uv run python python/scripts/parity_repin.py"
+
+[agreement]
+description = "Measure and pin where lavapipe and the GPU draw a film differently"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/parity_agreement.py"
+
+[parity-bench]
+description = "Test the parity metrics themselves against planted faults and recapture noise"
+tags = ["parity"]
+run = "uv run python python/scripts/parity_bench.py"
+
+[parity-residue]
+description = "Count the pixels two sets of renders differ on, film by film"
+tags = ["parity"]
+run = "uv run python python/scripts/parity_residue.py"
+
+[parity-probe]
+description = "Diagnose where one capture and render pair differ"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/parity_probe.py"
+
+[frame]
+description = "Render chosen film ticks beside their reference capture frames"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/parity_frame.py"
+
+["render:variants"]
+alias = "scene-compare"
+description = "Render one film tick in several variants and draw them side by side"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/scene_compare.py"
+
+[batch-parity]
+description = "Run archive, capture, render and score over every corpus film, resumably"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/batch_parity.py"
+
+[community-parity]
+description = "Compare pixel parity across the community films, as an advisory report"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/community_parity.py"
+
+[composite-video]
+description = "Compose a labelled video of a film's capture and renders in a grid"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/composite_video.py"
+
+[readme-showcase]
+description = "Regenerate the README's showcase video"
+tags = ["parity"]
+extends = "rust-build"
+run = "uv run python python/scripts/readme_showcase.py"

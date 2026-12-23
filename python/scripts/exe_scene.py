@@ -13,10 +13,11 @@ subcommand lists its arguments.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from stunt_reel.subcommands import dispatch
 
-#: Subcommand -> the script in this folder whose ``main`` takes the arguments that follow it.
+#: Subcommand -> the script in this folder that takes the arguments after it.
 SUBCOMMANDS = {
     "ground": "scene_ground",
     "patches": "scene_patches",
@@ -27,7 +28,7 @@ SUBCOMMANDS = {
 
 def main(argv: list[str] | None = None) -> int:
     """Run the subcommand *argv* starts with; returns its exit code."""
-    return dispatch("exe_scene.py", __doc__.splitlines()[0], SUBCOMMANDS, argv)
+    return dispatch("exe_scene.py", __doc__, Path(__file__).parent, SUBCOMMANDS, argv)
 
 
 if __name__ == "__main__":
