@@ -1,5 +1,5 @@
 //! The grounds recipe: earthworks and their landscaping (#2345), parking decks, the far
-//! airport tiles (#3085) and the rock mouth of a road tunnel (#2949).
+//! airport tiles (#3085), and a road tunnel's rock mouth (#2949) and hill sides (#2345).
 //!
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
@@ -40,6 +40,8 @@ pub enum Kind {
     TerminalLoop,
     /// A faceted rock face leaning back from a stone arch, open right through.
     TunnelMouth,
+    /// The closed side of a tunnel hill: the mouth's rock leaning back over two spurs.
+    TunnelFlank,
 }
 
 /// What a grounds row says.
@@ -48,7 +50,8 @@ pub enum Kind {
 pub struct Params {
     /// Which ground it is.
     pub kind: Kind,
-    /// The side a tunnel mouth's arch faces, east (`+x`) or west (`-x`).
+    /// The side a tunnel mouth's arch faces, east (`+x`) or west (`-x`), or a tunnel flank's rock,
+    /// north (`+z`) or south (`-z`).
     #[serde(default)]
     pub front: Option<Side>,
 }
@@ -71,6 +74,7 @@ impl Recipe for Grounds {
             Kind::FieldRound => field(bounds, &mut budget, m, &FIELD_ROUND),
             Kind::PavedDeck => paved_deck(bounds, &mut budget, m),
             Kind::TunnelMouth => tunnel_mouth(bounds, &mut budget, m, p.front.unwrap_or(Side::E)),
+            Kind::TunnelFlank => tunnel_flank(bounds, &mut budget, m, p.front.unwrap_or(Side::N)),
             // These two mark their own ground: their hall roofs are in the tarmac swatch.
             Kind::TerminalPlaza => return terminal_plaza(bounds, &mut budget, m),
             Kind::TerminalLoop => return terminal_loop(bounds, &mut budget, m),
@@ -87,12 +91,18 @@ impl Recipe for Grounds {
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         match (p.kind, p.front) {
-            (Kind::TunnelMouth, Some(Side::E | Side::W)) => Ok(()),
+            (Kind::TunnelMouth, Some(Side::E | Side::W))
+            | (Kind::TunnelFlank, Some(Side::N | Side::S)) => Ok(()),
+            (Kind::TunnelFlank, _) => Err(RecipeError::invalid(
+                "a tunnel flank names the side it faces, n or s",
+            )),
             (Kind::TunnelMouth, _) => Err(RecipeError::invalid(
                 "a tunnel mouth names the side it faces, e or w",
             )),
             (_, None) => Ok(()),
-            (_, Some(_)) => Err(RecipeError::invalid("front is only for a tunnel mouth")),
+            (_, Some(_)) => Err(RecipeError::invalid(
+                "front is only for a tunnel mouth or flank",
+            )),
         }
     }
 }
@@ -831,7 +841,7 @@ fn control_building(b: Box3, budget: &mut Budget, m: &mut Model) {
     mound(m, budget, b, cab(0.058, 0.03, [0.92, 1.0], swatch::ASPHALT));
 }
 
-/// The tunnel mouth's rock, the olive brown of the tunnel hill it stands against.
+/// The rock of the tunnel mouths and flanks, the olive brown of their tunnel hill.
 const MOUTH_ROCK: Colour = Colour::rgb(112, 102, 58);
 /// The stone of the arch.
 const MOUTH_STONE: Colour = Colour::rgb(170, 150, 132);
@@ -905,13 +915,43 @@ fn tunnel_mouth(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     }
 }
 
+/// The tunnel flank's cuts, from `-x` to `+x`: the width share, then the depth shares of the foot
+/// and of the break in the slope, and the break's height share.
+const FLANK_CUTS: [[f32; 4]; 5] = [
+    [0.0, 0.16, 0.12, 0.34],
+    [0.26, 1.0, 0.58, 0.46],
+    [0.48, 0.52, 0.30, 0.60],
+    [0.74, 0.82, 0.52, 0.36],
+    [1.0, 0.14, 0.10, 0.50],
+];
+
+/// The closed side of a tunnel hill: a rock face as wide at its top as at its back, leaning back
+/// over two spurs, its slope broken part way up. Its back stands against the hill.
+fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
+    let cut = |[u, foot, lip, h]: [f32; 4]| {
+        [(0.0, 0.0), (foot, 0.0), (lip, h), (0.05, 1.0), (0.0, 1.0)]
+            .map(|(d, h)| {
+                let z = if front == Side::S { 1.0 - d } else { d };
+                b.point_at([u, h, z])
+            })
+            .to_vec()
+    };
+    let shades = [0.10, 0.0, 0.22, 0.06];
+    for (pair, shade) in FLANK_CUTS.windows(2).zip(shades) {
+        let &[from, to] = pair else { continue };
+        if let Ok(solid) = Solid::loft(&[cut(from), cut(to)], Caps::Both, SideShading::Faceted) {
+            add(m, budget, solid, MOUTH_ROCK.darker(shade));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [&str; 9] = [
+    const ROWS: [&str; 11] = [
         r#"{ kind = "mound_round" }"#,
         r#"{ kind = "berm" }"#,
         r#"{ kind = "bunker" }"#,
@@ -921,6 +961,8 @@ mod tests {
         r#"{ kind = "terminal_loop" }"#,
         r#"{ kind = "tunnel_mouth", front = "e" }"#,
         r#"{ kind = "tunnel_mouth", front = "w" }"#,
+        r#"{ kind = "tunnel_flank", front = "n" }"#,
+        r#"{ kind = "tunnel_flank", front = "s" }"#,
     ];
 
     fn site(size: [f32; 3], budget: u32) -> Site {
@@ -957,6 +999,8 @@ mod tests {
             recipe_case("terminal-loop", ROWS[6]),
             recipe_case("tunnel-mouth-e", ROWS[7]),
             recipe_case("tunnel-mouth-w", ROWS[8]),
+            recipe_case("tunnel-flank-n", ROWS[9]),
+            recipe_case("tunnel-flank-s", ROWS[10]),
         ];
         check_recipe::<Grounds>(
             &cases,
@@ -1131,10 +1175,46 @@ mod tests {
     }
 
     #[test]
-    fn a_tunnel_mouth_names_its_front() {
+    fn a_tunnel_flank_leaves_no_gap_and_leans_back_from_its_front() {
+        let size = [8.0, 12.0, 5.5];
+        for (front, sign) in [(Side::N, 1.0f32), (Side::S, -1.0)] {
+            let mut m = Model::new();
+            let params = Params {
+                kind: Kind::TunnelFlank,
+                front: Some(front),
+            };
+            Grounds::build(&params, &site(size, 200), &mut m);
+            let mesh = m.finish_with(size, Grounds::FIT);
+            let corners = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
+            let top = corners().map(|c| c[1]).fold(f32::MIN, f32::max);
+            for corner in corners().filter(|c| c[1] > top - 1e-3) {
+                assert!(sign * corner[2] < -0.4 * size[2], "{front:?}: {corner:?}");
+            }
+            // Every line of sight along `z` through the hill's side meets a face.
+            for i in 1..20u8 {
+                for j in 1..20u8 {
+                    let x = (f32::from(i) / 20.0 - 0.5) * size[0] + 0.01;
+                    let y = top - size[1] * (f32::from(j) / 20.0) + 0.01;
+                    let met = mesh.triangles.iter().any(|(t, _)| {
+                        let side = |a: [f32; 3], b: [f32; 3]| {
+                            (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+                        };
+                        let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                        s.iter().all(|&v| v > 0.0) || s.iter().all(|&v| v < 0.0)
+                    });
+                    assert!(met, "{front:?}: a gap at x {x}, y {y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tunnel_mouth_or_flank_names_its_front() {
         for bad in [
             r#"{ kind = "tunnel_mouth" }"#,
             r#"{ kind = "tunnel_mouth", front = "n" }"#,
+            r#"{ kind = "tunnel_flank" }"#,
+            r#"{ kind = "tunnel_flank", front = "e" }"#,
             r#"{ kind = "berm", front = "e" }"#,
         ] {
             let row: toml::Value = toml::from_str::<toml::Value>(&format!("p = {bad}"))

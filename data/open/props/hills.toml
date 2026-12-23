@@ -378,19 +378,9 @@ generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05EA
-generator = "hill:crag:brown:blade"
-
-[[prop]]
-id = 0x05EB
-generator = "hill:crag:brown:blade"
 
 [[prop]]
 id = 0x05EC
-generator = "hill:crag:brown:steep"
-
-[[prop]]
-id = 0x05ED
-generator = "hill:crag:brown:steep"
 
 [[prop]]
 id = 0x05EE
