@@ -1,9 +1,9 @@
-//! Landmark building kinds (#2334): a domed hall, a spired hall and a rotunda.
+//! Landmark building kinds (#2334): a domed hall and a rotunda.
 
 use crate::colour::{Colour, swatch};
 use crate::parts::wall::Plan;
 
-use super::{Bands, BuildingParams, Frame, Roof, mass, params};
+use super::{BuildingParams, Frame, Roof, mass, params};
 
 /// The domed hall's walls: a pale wall warmed toward pink.
 const HALL_WALL: Colour = Colour::hex(0xd8_c4_bc);
@@ -37,41 +37,6 @@ pub(super) fn domed_hall(f: Frame) -> BuildingParams {
         HALL_WALL.darker(0.2),
         Some(band),
         vec![hall, entrance, rim, dome],
-    )
-}
-
-/// An olive-tan hall under a hipped roof with a low colonnaded front, and a side wing carrying a
-/// tall needle spire.
-pub(super) fn spired_hall(f: Frame) -> BuildingParams {
-    let wall = swatch::OCHRE;
-    let roof = swatch::FOLIAGE_OLIVE;
-    let mut hall = mass(f, [0.0, 0.2, 0.7, 1.0], 0.55);
-    hall.roof = Roof::Hip;
-    hall.pitch = Some(0.3);
-    hall.storeys = Some(1);
-    let mut porch = mass(f, [0.1, 0.0, 0.6, 0.2], 0.25);
-    porch.roof = Roof::Flat;
-    porch.storeys = Some(0);
-    porch.bands = Some(Bands {
-        colours: vec![wall.lighter(0.2), swatch::GLASS],
-        n: 11,
-        across: f.ridge(true),
-        check: false,
-        rows: 0,
-    });
-    let mut wing = mass(f, [0.7, 0.3, 1.0, 0.9], 0.45);
-    wing.roof = Roof::Flat;
-    wing.storeys = Some(1);
-    let mut spire = mass(f, [0.8, 0.45, 0.9, 0.75], 0.55);
-    spire.y0 = 0.45;
-    spire.roof = Roof::Cone;
-    spire.pitch = Some(0.95);
-    spire.storeys = Some(0);
-    params(
-        wall,
-        roof,
-        Some(swatch::GLASS),
-        vec![hall, porch, wing, spire],
     )
 }
 

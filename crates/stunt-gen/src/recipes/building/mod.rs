@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod civic;
 mod civic_works;
 mod facade;
 mod gabled;
@@ -21,6 +22,7 @@ mod trim;
 mod works;
 
 pub use crate::space::Axis;
+pub use civic::Piece as CivicPiece;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
@@ -62,6 +64,24 @@ pub enum Kind {
     Warehouse,
     /// A civic hall: a taller centre or front tower with a clock, lower wings.
     TownHall,
+    /// A bank as a courthouse: brick or stone wings behind a four-column portico, its pediment
+    /// holding a round clock above the columns (#3061).
+    Bank,
+    /// A gabled mill with a paddle wheel on one side (#3061).
+    Watermill,
+    /// A hotel of three terraces with pools, stepping down to the front (#3061).
+    TerraceHotel,
+    /// A wide dark-red facade slab with cornice and centre pediment and a bed board, over a
+    /// grey gabled body behind it (#3061).
+    FrontHotel,
+    /// A jail: a long red-brick cell block under a green gable roof, in a walled yard with a
+    /// barred gate and a brick octagonal watchtower at one corner (#3061).
+    Jail,
+    /// An inn: a pale two-storey body with a gabled porch and a tall end chimney (#3061).
+    Inn,
+    /// A tower hotel: a flat-roofed octagonal high-rise with horizontal green bands, a rooftop
+    /// helipad and flag, L-shaped low wings round a pool court (#3061).
+    TowerHotel,
     /// A theatre or cinema: an auditorium behind a lit front with a marquee.
     Theatre,
     /// A shop: one or two units, awnings, a sign.
@@ -81,7 +101,7 @@ pub enum Kind {
     Compound,
     /// A station: a low hall with a canopy or a small control tower.
     Station,
-    /// A hospital: a white slab with a wing and an H sign.
+    /// A hospital: an H plan of two wards behind a central tower with a blue H sign (#3061).
     Hospital,
     /// A barn: a tall roofed shed with a big door, round or gabled.
     Barn,
@@ -179,7 +199,7 @@ pub enum Kind {
     Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
-    /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
+    /// A wide low hipped hall with an offset bay carrying three gold spires (#2334, #3061).
     SpiredHall,
     /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
     Rotunda,
@@ -442,6 +462,13 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
             warehouse(f, three_bays, &mut r)
         }
         Kind::TownHall => town_hall(f, site, &mut r),
+        Kind::Bank => civic::bank(f, &mut r),
+        Kind::Watermill => civic::watermill(f),
+        Kind::TerraceHotel => civic::terrace_hotel(f),
+        Kind::FrontHotel => civic::front_hotel(f),
+        Kind::Jail => civic::jail(f),
+        Kind::Inn => civic::inn(f),
+        Kind::TowerHotel => civic::tower_hotel(f),
         Kind::Theatre => theatre(f, site, &mut r),
         Kind::Store => store(f, site, &mut r),
         Kind::Hotel => hotel(f, site, &mut r),
@@ -454,7 +481,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         }
         Kind::Compound => block::compound(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
-        Kind::Hospital => block::hospital(f, site, &mut r),
+        Kind::Hospital => civic::hospital(f),
         Kind::Barn => gabled::barn(f, site, &mut r),
         Kind::Hangar => {
             let open = p.features.contains(&Feature::OpenFront);
@@ -497,7 +524,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::TwinPavilion => civic_works::twin_pavilion(f),
         Kind::Studio => civic_works::studio(f),
         Kind::DomedHall => landmark::domed_hall(f),
-        Kind::SpiredHall => landmark::spired_hall(f),
+        Kind::SpiredHall => civic::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
         Kind::CarWash => shops::car_wash(f),
         Kind::Laundromat => shops::laundromat(f),
@@ -1705,6 +1732,12 @@ mod tests {
     const KINDS: &[Kind] = &[
         Kind::Warehouse,
         Kind::TownHall,
+        Kind::Watermill,
+        Kind::TerraceHotel,
+        Kind::FrontHotel,
+        Kind::Jail,
+        Kind::Inn,
+        Kind::TowerHotel,
         Kind::Theatre,
         Kind::Store,
         Kind::Hotel,
@@ -1787,6 +1820,13 @@ mod tests {
         Kind::ArrowStore,
         Kind::Supermarket,
         Kind::TwinBlock,
+        Kind::Watermill,
+        Kind::TerraceHotel,
+        Kind::FrontHotel,
+        Kind::Hospital,
+        Kind::Jail,
+        Kind::Inn,
+        Kind::TowerHotel,
     ];
 
     #[test]
