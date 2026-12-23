@@ -732,7 +732,7 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// An original mourning angel in `b`, facing `+x` as the gold statue does: a white figure on a
+/// An original mourning angel in `b`, facing `+x`: a white figure on a
 /// plinth and lawn, head bowed into both hands, in a fluted robe, its wings spread behind.
 /// Spends `budget` in the order below, so the last pieces (the upper arms) drop first.
 pub(super) fn mourning_angel(b: Box3, budget: &mut Budget, m: &mut Model) {
