@@ -6,7 +6,7 @@ use crate::parts::bands::{paint, windows};
 use crate::prelude::*;
 use crate::solid::{strip, taper_box};
 
-use super::{add, add_box, add_tier, ellipse, loop_at, part, upright};
+use super::{add, add_box, add_outline_tier, ellipse, loop_at, part, upright};
 
 /// Likeness colour: cream stucco.
 const CREAM: Colour = Colour::hex(0xd8_cc_b0);
@@ -207,7 +207,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     // The curved south portico, with its flared roof slab.
     let bow = ellipse([0.5, 0.30], [0.12, 0.10], 12);
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -216,7 +216,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         white.darker(0.04),
     );
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -250,7 +250,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// arches carrying the Olympic torch.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
-    add_tier(
+    add_outline_tier(
         m,
         budget,
         b,

@@ -2,7 +2,7 @@
 //! trees and bushes, fences and walls, tunnel portals and bridges, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
@@ -276,11 +276,15 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 
 /// Appends the upward quad over `x0..x1` by `z0..z1` on `y = 0`.
 fn ground(mesh: &mut OpenModelMesh, [x0, z0]: [f32; 2], [x1, z1]: [f32; 2], paint: Paint) {
+    let first = mesh.triangles.len();
     quad(
         mesh,
         [[x0, 0.0, z0], [x0, 0.0, z1], [x1, 0.0, z1], [x1, 0.0, z0]],
         paint,
     );
+    if paint == ASPHALT {
+        mark_paving(mesh, first);
+    }
 }
 
 /// Appends the upward triangle `a b c` on `y = 0`, whichever way its corners run.
@@ -288,10 +292,14 @@ fn ground_tri(mesh: &mut OpenModelMesh, a: [f32; 2], b: [f32; 2], c: [f32; 2], p
     let cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     let [a, b, c] = [a, b, c].map(|[x, z]| [x, 0.0, z]);
     // Upward means the corners run from +x toward +z seen from above, a negative cross here.
+    let first = mesh.triangles.len();
     if cross < 0.0 {
         tri(mesh, a, b, c, paint);
     } else {
         tri(mesh, a, c, b, paint);
+    }
+    if paint == ASPHALT {
+        mark_paving(mesh, first);
     }
 }
 

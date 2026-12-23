@@ -6,7 +6,7 @@ use crate::prelude::*;
 use crate::solid::Face;
 
 use super::figures::{add_front, add_taper};
-use super::monuments::add_tier;
+use super::monuments::add_square_tier;
 use super::{add, add_box, part};
 
 /// The Gateway Arch's stainless steel.
@@ -252,7 +252,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
     let first = if granite { 4 } else { 0 };
     let last = if cap { 11 } else { COURSES };
     if granite {
-        add_tier(
+        add_square_tier(
             m,
             budget,
             b,
@@ -263,7 +263,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
     }
     for i in first..last {
         let top = (slope(i + 1) + LEDGE).min(slope(i));
-        add_tier(
+        add_square_tier(
             m,
             budget,
             b,
@@ -273,7 +273,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
         );
     }
     if cap {
-        add_tier(
+        add_square_tier(
             m,
             budget,
             b,

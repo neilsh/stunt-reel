@@ -93,8 +93,36 @@ solid = true
 generator = "tree:lowpoly:pine"
 
 [[prop]]
+id = 0x03A3
+solid = true
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 10.0, 2.0]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A4
+solid = true
+min = [-2.0, 2.5, -2.0]
+max = [2.0, 10.0, 2.0]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
 id = 0x03A6
 solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A7
+solid = true
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 8.7, 2.0]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A8
+solid = true
+min = [-2.0, 2.17, -2.0]
+max = [2.0, 8.7, 2.0]
 generator = "tree:lowpoly:pine"
 
 [[prop]]
@@ -103,13 +131,55 @@ solid = true
 generator = "tree:lowpoly:pine"
 
 [[prop]]
+id = 0x03AB
+solid = true
+min = [-1.5, 0.0, -1.5]
+max = [1.5, 7.5, 1.5]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AC
+solid = true
+min = [-1.5, 1.88, -1.5]
+max = [1.5, 7.5, 1.5]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
 id = 0x03AE
 solid = true
 generator = "tree:lowpoly:pine"
 
 [[prop]]
+id = 0x03AF
+solid = true
+min = [-1.5, 0.0, -1.5]
+max = [1.5, 6.2, 1.5]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B0
+solid = true
+min = [-1.5, 1.55, -1.5]
+max = [1.5, 6.2, 1.5]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
 id = 0x03B2
 solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B3
+solid = true
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 5.0, 1.0]
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B4
+solid = true
+min = [-1.0, 1.25, -1.0]
+max = [1.0, 5.0, 1.0]
 generator = "tree:lowpoly:pine"
 
 [[prop]]

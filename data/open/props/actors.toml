@@ -1,4 +1,4 @@
-# Vault and actor shapes that are no vehicle: eggs, birds, the camera rig, plates, spheres.
+# Vault and actor shapes with no vehicle class: eggs, birds, the camera rig, plates, spheres, airships, a crane.
 # How rows are placed and what each key means: README.md beside this file.
 group = "actors"
 
@@ -350,6 +350,14 @@ id = 0x0441
 solid = true
 
 [[prop]]
+id = 0x0449
+solid = true
+
+[[prop]]
+id = 0x044A
+solid = true
+
+[[prop]]
 id = 0x0454
 solid = true
 
@@ -468,6 +476,11 @@ generator = "town_block:sparse:6:z"
 id = 0x0671
 solid = true
 generator = "lot:church"
+
+[[prop]]
+id = 0x0673
+solid = true
+generator = "lot:fire_hall"
 
 [[prop]]
 id = 0x0677
@@ -1479,6 +1492,15 @@ generator = "mast:radio"
 
 [[prop]]
 id = 0x4160
+
+[[prop]]
+id = 0x4163
+
+[[prop]]
+id = 0x4164
+
+[[prop]]
+id = 0x416F
 
 [[prop]]
 id = 0x4172

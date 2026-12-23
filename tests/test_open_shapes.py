@@ -11,15 +11,25 @@ AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
-# 0x0353, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
-# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109); 0x0293 and 0x0294,
-# deck spans drawn in their far stand-ins' thin box (#2353); and 0x0578 and 0x4050, an oil rig
-# whose derrick and crane reach past the game's box, with its far version 0x0579 (#2338).
+# 0x0353, the far pines, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
+# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109, #3120); 0x0293 and 0x0294,
+# deck spans drawn in their far stand-ins' thin box (#2353); and 0x0578 and 0x4050, an oil rig whose
+# derrick and crane reach past the game's box, with its far version 0x0579 (#2338).
 HAND_BOXES = {
     0x0293,
     0x0294,
     0x0317,
     0x0353,
+    0x03A3,
+    0x03A4,
+    0x03A7,
+    0x03A8,
+    0x03AB,
+    0x03AC,
+    0x03AF,
+    0x03B0,
+    0x03B3,
+    0x03B4,
     0x0451,
     0x0453,
     0x0578,

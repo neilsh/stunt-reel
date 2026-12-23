@@ -24,7 +24,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--no-grade`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | grade: more saturation and contrast, a warm shift |
 | [`--no-vignette`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | vignette: darker corners |
 | [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
-| [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family or the kind a recipe names; ripples, a sun glint and a sky reflection on water; glass and window grids on the building walls that ask for them |
+| [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family or the kind an open model names; ripples, a sun glint and a sky reflection on water; glass and window grids on the building walls that ask for them |
 | [`--clouds`](../modern-look.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun`](../modern-look.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
