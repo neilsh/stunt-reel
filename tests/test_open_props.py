@@ -95,7 +95,6 @@ def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
 
 # Rows whose box departs from shapes.csv, id to reason.
 BOX_EXCEPTIONS = {
-    0x0101: "tiny actor sized by hand",
     0x0105: "sprite, no shapes.csv box",
     0x0106: "sprite, no shapes.csv box",
     0x0107: "sprite, no shapes.csv box",

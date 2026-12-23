@@ -22,6 +22,7 @@ pub mod pole;
 pub mod ramp;
 pub mod signboard;
 pub mod stadium;
+pub mod stonehenge;
 pub mod tree;
 pub mod trough;
 pub mod vehicle;
