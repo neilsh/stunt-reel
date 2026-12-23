@@ -1,6 +1,6 @@
 //! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! spikes, rock scatters, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of pieces laid out as the top-view sheet
-//! shows the original (see [`super::scenery::turn`]).
+//! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, PERIWINKLE, SAGE, SLAB, line, turn};
 use super::{
