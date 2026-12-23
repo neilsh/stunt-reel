@@ -54,8 +54,8 @@ These run once each, so they show what happened, not how long it took.
   Every backend had `surface_open` 1353.7 ms.
   One run each.
   The Vulkan-first run was the first launch of the newly unpacked driver.
-  It was 1.7 s slower, above the plan's estimate of up to about 1 s for an extra attempt, and this single run does not separate that cost from driver loading.
-  The device also ran a Vulkan-first start with loader logging, filtered to errors: the loader found the lavapipe manifest and logged no error, and that filter did not show llvmpipe listed as a device.
+  It was 1.7 s slower than every backend, above the plan's estimate of up to about 1 s for an extra attempt, and this single run does not separate that cost from driver loading.
+  The device also ran a Vulkan-first start with loader logging, read through a filter: the loader found the lavapipe manifest, searched for `vulkan_lvp.dll`, and logged no line containing ERROR; that filter did not show llvmpipe listed as a device.
   So the listing of lavapipe as a device was not confirmed.
   Neither run presented on lavapipe: both named the AMD adapter, so the lavapipe presentation path is not exercised here.
   The plan's cloud run under Xvfb is the only evidence for it.
@@ -69,7 +69,8 @@ Headless rendering is unchanged by this PR, so the only numbers here are the win
 
 Adopted on the window timing: the stop rule is met (median open saving 359 ms, at least 300 ms; Vulkan first faster in 12 of 12 pairs, at least 10).
 The margin is thin in the lower cluster, where the median saving is 312 ms.
-The check with Vulkan limited to the lavapipe manifest ends on the same adapter in both variants, which meets the plan's criterion; its Vulkan-first open was 1.7 s slower than the plan's estimate, which this single run cannot explain, and the plan says these figures do not decide the PR.
+The check with Vulkan limited to the lavapipe manifest ends on the same adapter in both variants, which meets the plan's criterion.
+Its Vulkan-first open was 1.7 s slower than every backend, above the plan's estimate of up to about 1 s, and this single run does not explain why; the plan says these figures do not decide the PR.
 
 **Lives in.**
 
