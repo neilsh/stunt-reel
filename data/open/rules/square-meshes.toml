@@ -344,7 +344,6 @@ names = [
     "tile:towel:diag",
     "tile:towel:quarters",
     "tower:bridge",
-    "tower:bridge:road",
     "tower:control:annex",
     "tower:control:terminal",
     "tower:water",

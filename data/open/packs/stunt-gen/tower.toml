@@ -8,6 +8,12 @@ yaw = 0
 params = { kind = "oil_rig" }
 
 [[recipe]]
+id = 0x0579                    # far version of 0x0578, drawn with less detail
+recipe = "tower"
+yaw = 0
+params = { kind = "oil_rig" }
+
+[[recipe]]
 id = 0x4050                    # the same platform as 0x0578
 recipe = "tower"
 yaw = 0

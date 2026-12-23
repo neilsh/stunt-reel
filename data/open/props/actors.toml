@@ -1210,7 +1210,6 @@ id = 0x4050
 min = [-16.79, 0.0, -12.88]
 max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x4055

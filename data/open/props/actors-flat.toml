@@ -480,6 +480,9 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x0579
+# The far version of 0x0578, drawn in its box so the rig does not move at the swap (#2338).
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 generator = "flat:fill:grey"
 
 [[prop]]

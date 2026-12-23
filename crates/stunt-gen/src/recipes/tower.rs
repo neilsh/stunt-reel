@@ -16,6 +16,7 @@ use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::Plan;
 use crate::prelude::*;
 use crate::solid::{cross, facing, strip, unit};
+use crate::space::DetailTier;
 
 /// The structural tower recipe.
 #[derive(Clone, Copy, Debug)]
@@ -29,7 +30,8 @@ pub enum Kind {
     /// and a plain blue triangle on each side, on four braced legs.
     WaterTank,
     /// An offshore platform: a deck on thick red legs with a stout derrick, a small crane, a hut,
-    /// a helipad and a flag.
+    /// a helipad and a flag. A far version's low budget draws the same masses without the finer
+    /// pieces.
     OilRig,
 }
 
@@ -80,9 +82,10 @@ impl Recipe for Tower {
             return;
         };
         let mut budget = site.budget();
+        let far = site.detail().tier == DetailTier::Low;
         match p.kind {
             Kind::WaterTank => water_tank(bounds, &mut budget, m),
-            Kind::OilRig => oil_rig(bounds, &mut budget, m),
+            Kind::OilRig => oil_rig(bounds, far, &mut budget, m),
         }
     }
 }
@@ -313,16 +316,22 @@ fn emblems(b: Box3, tank: f32, tank_y: [f32; 2], budget: &mut Budget, m: &mut Mo
 /// flag.
 ///
 /// Everything a film meets on the deck keeps its place on the platform ([`PLATFORM`]); only the
-/// derrick rises above it and only the crane reaches past it.
-fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
+/// derrick rises above it and only the crane reaches past it. `far` keeps every mass in its place
+/// and reach, so nothing moves when the near version takes over.
+fn oil_rig(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
     let low = b.point_at([0.0, 0.0, 1.0 - PLATFORM[1]]);
     let Ok(p) = Box3::try_new(low, b.point_at([1.0, PLATFORM[0], 1.0])) else {
         return;
     };
     rig_deck(p, budget, m);
-    derrick(p, budget, m);
-    rig_legs(p, budget, m);
-    helipad(p, DECK_Y[1], budget, m);
+    derrick(p, far, budget, m);
+    rig_legs(p, far, budget, m);
+    helipad(p, DECK_Y[1], far, budget, m);
+    if far {
+        far_hut(p, DECK_Y[1], budget, m);
+        crane(p, b.min()[2], far, budget, m);
+        return;
+    }
     hut(p, DECK_Y[1], budget, m);
     let width = p.width();
     let pole = bar(
@@ -340,7 +349,7 @@ fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
     let mut flag = facing(&pennant, [1.0, 0.0, 0.0]);
     flag.append(facing(&pennant, [-1.0, 0.0, 0.0]));
     add(m, budget, flag, swatch::DARK_RED);
-    crane(p, b.min()[2], budget, m);
+    crane(p, b.min()[2], far, budget, m);
 }
 
 /// The deck slab, its upper edge a yellow band.
@@ -358,28 +367,42 @@ fn rig_deck(p: Box3, budget: &mut Budget, m: &mut Model) {
     add(m, budget, band, swatch::YELLOW);
 }
 
-/// Six thick red legs with grey collars, and diagonal braces between them on all four sides.
-fn rig_legs(p: Box3, budget: &mut Budget, m: &mut Model) {
+/// The open sides of an upright `N`-sided post of radius `r` metres at the platform shares `x` and
+/// `z`, over the height shares `y`.
+fn post<const N: usize>(p: Box3, [x, z]: [f32; 2], y: [f32; 2], r: f32) -> Solid {
+    let ring = |y: f32| -> [[f32; 3]; N] {
+        let c = p.point_at([x, y, z]);
+        core::array::from_fn(|k| {
+            let a = TAU * k as f32 / N as f32;
+            [c[0] + r * a.cos(), c[1], c[2] + r * a.sin()]
+        })
+    };
+    skin(ring(y[0]), ring(y[1]), p.point_at([x, 0.0, z]))
+}
+
+/// Six thick red legs with grey collars, and diagonal braces between them on all four sides; `far`
+/// keeps the legs alone, three-sided.
+fn rig_legs(p: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
     const X: [f32; 3] = [0.04, 0.5, 0.96];
     const Z: [f32; 2] = [0.06, 0.94];
     /// Where a leg's red gives way to its collar.
     const COLLAR: f32 = 0.235;
     let width = p.width();
-    let leg = |x: f32, z: f32, y: [f32; 2], r: f32| {
-        let ring = |y: f32| -> [[f32; 3]; 6] {
-            let c = p.point_at([x, y, z]);
-            core::array::from_fn(|k| {
-                let a = TAU * k as f32 / 6.0;
-                [c[0] + r * a.cos(), c[1], c[2] + r * a.sin()]
-            })
-        };
-        skin(ring(y[0]), ring(y[1]), p.point_at([x, 0.0, z]))
-    };
+    if far {
+        let mut red = Solid::default();
+        for x in X {
+            for z in Z {
+                red.append(post::<3>(p, [x, z], [0.0, DECK_Y[0]], width * 0.022));
+            }
+        }
+        add(m, budget, red, swatch::RED);
+        return;
+    }
     let (mut red, mut collars) = (Solid::default(), Solid::default());
     for x in X {
         for z in Z {
-            red.append(leg(x, z, [0.0, COLLAR], width * 0.017));
-            collars.append(leg(x, z, [COLLAR, DECK_Y[0]], width * 0.021));
+            red.append(post::<6>(p, [x, z], [0.0, COLLAR], width * 0.017));
+            collars.append(post::<6>(p, [x, z], [COLLAR, DECK_Y[0]], width * 0.021));
         }
     }
     add(m, budget, red, swatch::RED);
@@ -404,8 +427,9 @@ fn rig_legs(p: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// The derrick: a stout lattice narrowing upward, crossed in every bay, with a yellow band, a red
-/// one near the top and a crown block, over a drill string that runs down to the sea.
-fn derrick(p: Box3, budget: &mut Budget, m: &mut Model) {
+/// one near the top and a crown block, over a drill string that runs down to the sea. `far` draws
+/// straight legs, one cross a side, and the bands and crown.
+fn derrick(p: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
     /// The foot's middle and half size on the platform. Films place the foot: ACT1, FLASH, PREVW
     /// and HISTOFLY stand cameras where the game's derrick is and film toward `-x`, so ours stands
     /// behind them; FLYARCH pans past its `-x`, `-z` leg, and PITJET3B flies a biplane close past
@@ -435,21 +459,58 @@ fn derrick(p: Box3, budget: &mut Budget, m: &mut Model) {
         [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
             .map(|[x, z]| p.point_at([CENTRE[0] + x * HALF[0] * s, y, CENTRE[1] + z * HALF[1] * s]))
     };
-    // A closed square collar around the lattice from `t[0]` to `t[1]`.
+    // A square collar around the lattice from `t[0]` to `t[1]`, closed but when `far`.
     let collar = |t: [f32; 2], grow: f32| {
         let (low, high) = (ring(t[0], grow), ring(t[1], grow));
         let mut out = skin(low, high, axis);
-        out.append(facing(&low, [0.0, -1.0, 0.0]));
-        out.append(facing(&high, [0.0, 1.0, 0.0]));
+        if !far {
+            out.append(facing(&low, [0.0, -1.0, 0.0]));
+            out.append(facing(&high, [0.0, 1.0, 0.0]));
+        }
         out
     };
+    let bands = [
+        ([LEVELS[1], LEVELS[1] + BAND], 1.2, swatch::YELLOW),
+        (
+            [LEVELS[2] - BAND / 2.0, LEVELS[2] + BAND / 2.0],
+            1.2,
+            swatch::RED,
+        ),
+        ([LEVELS[3], 1.0], 1.25, DERRICK),
+    ];
+    let faces = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
+    if far {
+        let (low, high) = (ring(0.0, 1.0), ring(LEVELS[3], 1.0));
+        let mut lattice = Solid::default();
+        for (k, [x, z]) in faces.into_iter().enumerate() {
+            let next = (k + 1) % 4;
+            // Each leg faces out from its corner.
+            let out = [low[k][0] - axis[0], 0.0, low[k][2] - axis[2]];
+            lattice.append(ribbon(low[k], high[k], unit(out), width * 0.006));
+            for (a, c) in [(low[k], high[next]), (low[next], high[k])] {
+                let side = unit(cross(along(c, a, -1.0), [x, 0.0, z]));
+                let w = width * 0.0045;
+                let quad = [
+                    along(a, side, w),
+                    along(c, side, w),
+                    along(c, side, -w),
+                    along(a, side, -w),
+                ];
+                lattice.append(facing(&quad, [x, 0.0, z]));
+            }
+        }
+        add(m, budget, lattice, DERRICK);
+        for (t, grow, colour) in bands {
+            add(m, budget, collar(t, grow), colour);
+        }
+        return;
+    }
     let mut lattice = Solid::default();
     for t in [[LEVELS[0], LEVELS[1]], [LEVELS[1], LEVELS[3]]] {
         for (foot, head) in ring(t[0], 1.0).into_iter().zip(ring(t[1], 1.0)) {
             lattice.append(bar(foot, head, width * 0.0055));
         }
     }
-    let faces = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]];
     for (bay, (&low, &high)) in LEVELS.iter().zip(LEVELS.iter().skip(1)).enumerate() {
         let (low, high) = (ring(low, 1.0), ring(high, 1.0));
         for (k, [x, z]) in faces.into_iter().enumerate() {
@@ -474,11 +535,9 @@ fn derrick(p: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     add(m, budget, lattice, DERRICK);
-    let yellow = collar([LEVELS[1], LEVELS[1] + BAND], 1.2);
-    add(m, budget, yellow, swatch::YELLOW);
-    let red = collar([LEVELS[2] - BAND / 2.0, LEVELS[2] + BAND / 2.0], 1.2);
-    add(m, budget, red, swatch::RED);
-    add(m, budget, collar([LEVELS[3], 1.0], 1.25), DERRICK);
+    for (t, grow, colour) in bands {
+        add(m, budget, collar(t, grow), colour);
+    }
     let string = bar(
         p.point_at([CENTRE[0], 0.0, CENTRE[1]]),
         p.point_at([CENTRE[0], 1.0, CENTRE[1]]),
@@ -489,8 +548,9 @@ fn derrick(p: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The crane by the `-z` side, behind the derrick from the helipad: a cab on a pedestal, and a
 /// yellow lattice boom leaning out over the `+x`, `-z` corner with a hook on its cable. `edge` is
-/// how far toward `-z` it reaches. Films park on and fly over the deck's other sides.
-fn crane(p: Box3, edge: f32, budget: &mut Budget, m: &mut Model) {
+/// how far toward `-z` it reaches. Films park on and fly over the deck's other sides. `far` draws
+/// the cab, a solid boom, its cable and the block at its tip.
+fn crane(p: Box3, edge: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     /// The pedestal's middle on the platform.
     const AT: [f32; 2] = [0.875, 0.062];
     /// The cab's floor and roof.
@@ -508,7 +568,8 @@ fn crane(p: Box3, edge: f32, budget: &mut Budget, m: &mut Model) {
     };
     let base = at(0.0, 0.0, 0.0);
     let reach = (base[2] - edge) / (width * FRAC_1_SQRT_2) - 2.0 * BLOCK[0];
-    // A closed block turned with the boom, from `f[0]` to `f[1]` and half `half` wide.
+    // A block turned with the boom, from `f[0]` to `f[1]` and half `half` wide, closed but when
+    // `far`.
     let block = |f: [f32; 2], y: [f32; 2], half: f32| {
         let ring = |y: f32| {
             [
@@ -520,10 +581,28 @@ fn crane(p: Box3, edge: f32, budget: &mut Budget, m: &mut Model) {
         };
         let (low, high) = (ring(y[0]), ring(y[1]));
         let mut out = skin(low, high, at(f32::midpoint(f[0], f[1]), 0.0, 0.0));
-        out.append(facing(&low, [0.0, -1.0, 0.0]));
-        out.append(facing(&high, [0.0, 1.0, 0.0]));
+        if !far {
+            out.append(facing(&low, [0.0, -1.0, 0.0]));
+            out.append(facing(&high, [0.0, 1.0, 0.0]));
+        }
         out
     };
+    let tip = at(reach, 0.91, 0.0);
+    if far {
+        let cab = block([-0.03, 0.024], [DECK_Y[1], CAB_Y[1]], 0.024);
+        add(m, budget, cab, swatch::YELLOW);
+        let boom = bar(at(0.01, CAB_Y[1], 0.0), tip, width * 0.007);
+        add(m, budget, boom, swatch::YELLOW);
+        let cable = ribbon(at(reach, 0.66, 0.0), tip, aside, width * 0.0022);
+        add(m, budget, cable, swatch::BLACK);
+        let head = block(
+            [reach - BLOCK[0], reach + BLOCK[0]],
+            [0.897, 0.922],
+            BLOCK[0],
+        );
+        add(m, budget, head, swatch::RED);
+        return;
+    }
     let pedestal = bar(
         at(0.0, DECK_Y[1], 0.0),
         at(0.0, CAB_Y[0], 0.0),
@@ -537,7 +616,6 @@ fn crane(p: Box3, edge: f32, budget: &mut Budget, m: &mut Model) {
         swatch::YELLOW,
     );
     // The boom: two chords a side, wide at the foot and closing on the tip, braced in a zigzag.
-    let tip = at(reach, 0.91, 0.0);
     let mut boom = Solid::default();
     for side in [-1.0, 1.0] {
         let end = along(tip, aside, side * width * 0.0045);
@@ -580,7 +658,8 @@ fn crane(p: Box3, edge: f32, budget: &mut Budget, m: &mut Model) {
 /// The helipad toward `-x`: an octagonal green pad with a pale rim, a yellow circle and a white `H`.
 ///
 /// Rim and pad share a level without overlapping; the circle and the `H` lie one step above it.
-fn helipad(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
+/// `far` drops the rim's edge and draws the circle eight-sided.
+fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     const CENTRE: [f32; 2] = [0.13, 0.74];
     /// The octagon's and the green's circumradius, as shares of the width.
     const RIM: [f32; 2] = [0.13, 0.115];
@@ -609,15 +688,21 @@ fn helipad(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     };
     let (pad, paint) = (deck + 0.004, deck + 0.006);
     let mut rim = annulus(octagon(RIM[1], pad), octagon(RIM[0], pad), true);
-    rim.append(skin(
-        octagon(RIM[0], deck),
-        octagon(RIM[0], pad),
-        at(0.0, deck, 0.0),
-    ));
+    if !far {
+        rim.append(skin(
+            octagon(RIM[0], deck),
+            octagon(RIM[0], pad),
+            at(0.0, deck, 0.0),
+        ));
+    }
     add(m, budget, rim, PAD_RIM);
     let green = facing(&octagon(RIM[1], pad), [0.0, 1.0, 0.0]);
     add(m, budget, green, PAD);
-    let ring = annulus(circle(CIRCLE[0], paint), circle(CIRCLE[1], paint), true);
+    let ring = if far {
+        annulus(octagon(CIRCLE[0], paint), octagon(CIRCLE[1], paint), true)
+    } else {
+        annulus(circle(CIRCLE[0], paint), circle(CIRCLE[1], paint), true)
+    };
     add(m, budget, ring, swatch::YELLOW);
     // The two legs of the `H` run along `x`, its bar along `z`.
     let [x, z] = LETTER;
@@ -652,19 +737,42 @@ fn stripe(from: [f32; 3], to: [f32; 3], half: f32) -> Solid {
     facing(&ring, [0.0, 1.0, 0.0])
 }
 
+/// The hut's walls on the platform, its eaves and its ridge.
+const HUT_X: [f32; 2] = [0.25, 0.37];
+const HUT_Z: [f32; 2] = [0.03, 0.24];
+const HUT_Y: [f32; 2] = [0.57, 0.66];
+
+/// The hut from far off: tan walls under a pyramid roof.
+fn far_hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
+    let ring =
+        |y: f32| [[0, 0], [1, 0], [1, 1], [0, 1]].map(|[x, z]| b.point_at([HUT_X[x], y, HUT_Z[z]]));
+    let axis = b.point_at([
+        f32::midpoint(HUT_X[0], HUT_X[1]),
+        HUT_Y[1],
+        f32::midpoint(HUT_Z[0], HUT_Z[1]),
+    ]);
+    let eaves = ring(HUT_Y[0]);
+    add(m, budget, skin(ring(deck), eaves, axis), HUT);
+    let mut cap = Solid::default();
+    for (&p, &q) in eaves.iter().zip(eaves.iter().cycle().skip(1)) {
+        cap.append(facing(&[p, q, axis], [0.0, 1.0, 0.0]));
+    }
+    add(m, budget, cap, swatch::ROOF_WOOD);
+}
+
 /// The hut: tan walls under a gable, with a door and a window to `+z` and two windows on each
 /// long side.
 fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
-    const X: [f32; 2] = [0.25, 0.37];
-    const Z: [f32; 2] = [0.03, 0.24];
-    const EAVES: f32 = 0.57;
+    const X: [f32; 2] = HUT_X;
+    const Z: [f32; 2] = HUT_Z;
+    const EAVES: f32 = HUT_Y[0];
     /// How far a window stands off its wall, as a share.
     const PROUD: f32 = 0.0015;
     let (lo, hi) = ([X[0], deck, Z[0]], [X[1], EAVES, Z[1]]);
     add_box(m, budget, b, lo, hi, HUT);
     if let Ok(top) = Box3::try_new(
         b.point_at([X[0] - 0.01, EAVES, Z[0] - 0.01]),
-        b.point_at([X[1] + 0.01, 0.66, Z[1] + 0.01]),
+        b.point_at([X[1] + 0.01, HUT_Y[1], Z[1] + 0.01]),
     ) {
         let gable = roof(
             top,
@@ -703,6 +811,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::world::OpenModelMesh;
 
     fn site(size: [f32; 3]) -> Site {
         Site {
@@ -733,7 +842,7 @@ mod tests {
         ];
         check_recipe::<Tower>(
             &cases,
-            &[(58, 0), (79, 0), (79, 4)],
+            &[(10, 0), (58, 0), (79, 0), (79, 4)],
             CheckOpts {
                 fit: Tower::FIT,
                 closed_solids: false,
@@ -747,6 +856,7 @@ mod tests {
         for (kind, size, tris, near) in [
             (Kind::OilRig, RIG, 79, 4),
             (Kind::OilRig, RIG, 79, 0),
+            (Kind::OilRig, RIG, 10, 0),
             (Kind::WaterTank, TANK, 58, 0),
         ] {
             let count = |budget| {
@@ -763,7 +873,14 @@ mod tests {
                 m.tris()
             };
             let row = budget(tris, near);
-            assert_eq!(count(row), count(100_000), "{kind:?} is over its {row}");
+            // A low-detail row draws the far form, so its whole is that form's.
+            let whole = if Detail::from_budget(row).tier == DetailTier::Low {
+                299
+            } else {
+                100_000
+            };
+            assert_eq!(count(row), count(whole), "{kind:?} is over its {row}");
+            eprintln!("{kind:?} {row}: {} tris", count(row));
         }
     }
 
@@ -789,6 +906,46 @@ mod tests {
 
     /// The deck, pad and hut stand where they stood before the box grew for the derrick and the
     /// crane: films land on, park on and film from them.
+    #[test]
+    fn the_far_rig_keeps_the_near_rigs_reach_and_masses() {
+        let mesh = |tris, near| {
+            let mut m = Model::new();
+            let site = Site {
+                size: RIG,
+                seed: 0,
+                budget: budget(tris, near),
+            };
+            Tower::build(&Params { kind: Kind::OilRig }, &site, &mut m);
+            // Unstretched, so a mass that falls short of the near rig's reach shows.
+            m.finish_with(RIG, FitMode::Exact)
+        };
+        let (close, far) = (mesh(79, 4), mesh(10, 0));
+        assert!(far.triangles.len() <= budget(10, 0) as usize);
+        let points = |mesh: &OpenModelMesh, colour: Colour| -> Vec<[f32; 3]> {
+            let wanted = mesh.triangles.iter().zip(&mesh.corner_colours);
+            wanted
+                .filter(|(_, c)| c[0] == colour.0)
+                .flat_map(|((t, _), _)| *t)
+                .collect()
+        };
+        for colour in [
+            swatch::RED,
+            swatch::YELLOW,
+            swatch::WHITE,
+            PAD,
+            DERRICK,
+            DECK,
+        ] {
+            let [a, b] = [&close, &far].map(|mesh| span(&points(mesh, colour)));
+            for end in 0..2 {
+                for axis in 0..3 {
+                    let off = (a[end][axis] - b[end][axis]).abs();
+                    assert!(off < 0.8, "{colour:?} moved {off} m on axis {axis}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_platform_keeps_its_size_in_metres() {
         let left = -RIG[0] / 2.0;

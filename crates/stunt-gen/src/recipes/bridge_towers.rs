@@ -8,6 +8,7 @@ use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::profile::Profile;
+use crate::recipes::bridge::Feature;
 use crate::solid::Caps;
 
 // Per-prop likeness colours, by eye; no role names them.
@@ -129,37 +130,65 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
     }
 }
 
-/// A tower wall: a solid tapered base up to the road, the road over it through two pointed
-/// openings with a slim pier between them, a tapered buttress pier at each end and a dark cap.
-pub(super) fn tower_wall(b: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
+/// A tower wall: a solid tapered base up to the road and the road over it. `opening` shapes what
+/// stands on the base: two pointed openings between buttress piers under a dark cap, one square
+/// window between the same piers, or a bare tapered horn at each end of a notch.
+pub(super) fn tower_wall(
+    b: Box3,
+    opening: Feature,
+    detail: Detail,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
     /// The road surface, level with the adjoining spans' decks.
     const ROAD_Y: f32 = 0.50;
     const BASE_TOP: f32 = 0.49;
     let foot = [[0.0, 1.0], [0.0, 1.0]];
     let shelf = [[0.03, 0.97], [0.10, 0.90]];
     add_taper(m, budget, b, [0.0, BASE_TOP], [foot, shelf], OLIVE_BASE);
-    let spec = Arcade {
-        openings: 2,
-        opening_share: 0.88,
-        spring: 0.57,
-        head: Head::Pointed,
-        sill: 0.0,
-    };
-    // Its foot is inside the base, so the openings start below the road.
-    if let Ok(wall) = Box3::try_new(
-        b.point_at([0.12, BASE_TOP - 0.01, 0.27]),
-        b.point_at([0.88, 0.96, 0.73]),
-    ) {
-        m.try_add(budget, arcade(wall, Axis::X, spec, detail, OLIVE_STONE));
+    if opening == Feature::Notch {
+        for [low, high] in [[[0.03, 0.18], [0.03, 0.07]], [[0.82, 0.97], [0.93, 0.97]]] {
+            let (low, high) = ([low, [0.14, 0.86]], [high, [0.25, 0.75]]);
+            add_taper(
+                m,
+                budget,
+                b,
+                [BASE_TOP - 0.01, 1.0],
+                [low, high],
+                OLIVE_STONE,
+            );
+        }
+    } else {
+        if opening == Feature::TwinArches {
+            let spec = Arcade {
+                openings: 2,
+                opening_share: 0.88,
+                spring: 0.57,
+                head: Head::Pointed,
+                sill: 0.0,
+            };
+            // Its foot is inside the base, so the openings start below the road.
+            if let Ok(wall) = Box3::try_new(
+                b.point_at([0.12, BASE_TOP - 0.01, 0.27]),
+                b.point_at([0.88, 0.96, 0.73]),
+            ) {
+                m.try_add(budget, arcade(wall, Axis::X, spec, detail, OLIVE_STONE));
+            }
+        }
+        for [out, mid] in [[0.04, 0.142], [0.96, 0.858]] {
+            let x = [f32::min(out, mid), f32::max(out, mid)];
+            let (low, high) = ([x, [0.14, 0.86]], [x, [0.25, 0.75]]);
+            let y = [BASE_TOP - 0.01, 0.97];
+            add_taper(m, budget, b, y, [low, high], OLIVE_STONE);
+        }
+        if opening == Feature::Window {
+            // The lintel over the window, its ends inside the piers.
+            let (lo, hi) = ([0.13, 0.86, 0.27], [0.87, 0.96, 0.73]);
+            add_box(m, budget, b, lo, hi, OLIVE_STONE);
+        }
+        let (lo, hi) = ([0.02, 0.955, 0.18], [0.98, 1.0, 0.82]);
+        add_box(m, budget, b, lo, hi, OLIVE_CAP);
     }
-    for [out, mid] in [[0.04, 0.142], [0.96, 0.858]] {
-        let x = [f32::min(out, mid), f32::max(out, mid)];
-        let (low, high) = ([x, [0.14, 0.86]], [x, [0.25, 0.75]]);
-        let y = [BASE_TOP - 0.01, 0.97];
-        add_taper(m, budget, b, y, [low, high], OLIVE_STONE);
-    }
-    let (lo, hi) = ([0.02, 0.955, 0.18], [0.98, 1.0, 0.82]);
-    add_box(m, budget, b, lo, hi, OLIVE_CAP);
     let (lo, hi) = ([0.13, BASE_TOP - 0.005, 0.0], [0.87, ROAD_Y - 0.003, 1.0]);
     add_box(m, budget, b, lo, hi, swatch::ROAD);
     let (lo, hi) = ([0.473, ROAD_Y - 0.004, 0.0], [0.527, ROAD_Y, 1.0]);

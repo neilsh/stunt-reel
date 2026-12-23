@@ -90,7 +90,7 @@ id = 0x024A
 min = [-8.0, 0.0, -4.0]
 max = [8.0, 19.1, 4.0]
 solid = true
-generator = "tower:bridge:road"
+generator = "tower:bridge"
 
 [[prop]]
 id = 0x024E
@@ -740,7 +740,6 @@ id = 0x0578
 min = [-16.79, 0.0, -12.88]
 max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x058A

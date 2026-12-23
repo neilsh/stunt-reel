@@ -78,7 +78,7 @@ pub enum Kind {
     Strip,
     /// A grey A-frame pylon with crossbeams; `deck` and `stays` add to it.
     PylonFrame,
-    /// An olive tower wall pierced high up, with buttresses on both faces.
+    /// An olive tower wall on a solid tapered base, opened high up.
     TowerWall,
     /// A grey viaduct section along `z`: a thin deck on many posts and splayed braces.
     Viaduct,
@@ -94,6 +94,17 @@ pub enum Feature {
     Stays,
     /// Two pointed openings in a tower wall.
     TwinArches,
+    /// One square window in a tower wall.
+    Window,
+    /// A wide notch down to the road in a tower wall, leaving a horn at each end.
+    Notch,
+}
+
+impl Feature {
+    /// Whether it says how a tower wall is opened.
+    fn opens_a_wall(self) -> bool {
+        matches!(self, Self::TwinArches | Self::Window | Self::Notch)
+    }
 }
 
 /// What a bridge row says.
@@ -408,7 +419,11 @@ impl Recipe for Bridge {
                 &mut budget,
                 m,
             ),
-            Kind::TowerWall => bridge_towers::tower_wall(bounds, site.detail(), &mut budget, m),
+            Kind::TowerWall => {
+                if let Some(&opening) = p.features.iter().find(|f| f.opens_a_wall()) {
+                    bridge_towers::tower_wall(bounds, opening, site.detail(), &mut budget, m);
+                }
+            }
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
         }
         // Each piece in these greys is a road deck, or the slab one rests on.
@@ -419,7 +434,7 @@ impl Recipe for Bridge {
         for feature in &p.features {
             let kind = match feature {
                 Feature::Deck | Feature::Stays => Kind::PylonFrame,
-                Feature::TwinArches => Kind::TowerWall,
+                Feature::TwinArches | Feature::Window | Feature::Notch => Kind::TowerWall,
             };
             if p.kind != kind {
                 return Err(RecipeError::invalid(
@@ -427,8 +442,9 @@ impl Recipe for Bridge {
                 ));
             }
         }
-        if p.kind == Kind::TowerWall && !p.features.contains(&Feature::TwinArches) {
-            return Err(RecipeError::invalid("a tower_wall names its opening"));
+        let openings = p.features.iter().filter(|f| f.opens_a_wall()).count();
+        if p.kind == Kind::TowerWall && openings != 1 {
+            return Err(RecipeError::invalid("a tower_wall names one opening"));
         }
         Ok(())
     }
@@ -1518,10 +1534,13 @@ mod tests {
     const PYLON_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck", "stays"] }"#;
     const TOWER_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["twin_arches"] }"#;
     const VIADUCT_ROW: &str = r#"{ kind = "viaduct" }"#;
+    const PYLON_DECK_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck"] }"#;
+    const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
+    const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
     const STRIP_ROW: &str = r#"{ kind = "strip" }"#;
 
-    const ALL_ROWS: [&str; 25] = [
+    const ALL_ROWS: [&str; 28] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1547,6 +1566,9 @@ mod tests {
         PYLON_ROW,
         TOWER_WALL_ROW,
         VIADUCT_ROW,
+        PYLON_DECK_ROW,
+        WINDOW_WALL_ROW,
+        NOTCH_WALL_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1738,6 +1760,9 @@ mod tests {
             case("pylon", PYLON_ROW),
             case("tower-wall", TOWER_WALL_ROW),
             case("viaduct", VIADUCT_ROW),
+            case("pylon-deck", PYLON_DECK_ROW),
+            case("window-wall", WINDOW_WALL_ROW),
+            case("notch-wall", NOTCH_WALL_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1768,6 +1793,9 @@ mod tests {
                 (112, 2),
                 (145, 2),
                 (92, 0),
+                (18, 0),
+                (30, 0),
+                (12, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -2510,10 +2538,16 @@ mod tests {
     }
 
     #[test]
-    fn the_sample_kinds_drop_no_piece_at_their_rows_budgets() {
+    fn the_tower_kinds_drop_no_piece_at_their_rows_budgets() {
         for (text, size, tris, near) in [
             (PYLON_ROW, [16.0, 19.06, 8.0], 145, 2),
+            (PYLON_ROW, [16.0, 19.0, 8.0], 70, 0),
+            (PYLON_ROW, [16.0, 19.0, 8.0], 32, 0),
+            (PYLON_DECK_ROW, [16.0, 19.0, 8.0], 18, 0),
             (TOWER_WALL_ROW, [11.98, 15.98, 2.0], 112, 2),
+            (TOWER_WALL_ROW, [12.0, 16.0, 2.0], 72, 0),
+            (WINDOW_WALL_ROW, [12.0, 16.0, 2.0], 30, 0),
+            (NOTCH_WALL_ROW, [12.0, 16.0, 2.0], 12, 0),
             (VIADUCT_ROW, [4.02, 6.9, 17.24], 92, 0),
         ] {
             let params: Params = row(text).try_into().expect("params");
@@ -2522,11 +2556,19 @@ mod tests {
                 let mut m = Model::new();
                 let b = Box3::try_new([0.0; 3], size).expect("box");
                 let detail = Detail::from_budget(budget(tris, near));
+                let has = |f| params.features.contains(&f);
                 match params.kind {
-                    Kind::PylonFrame => {
-                        bridge_towers::pylon_frame(b, true, true, &mut left, &mut m);
+                    Kind::PylonFrame => bridge_towers::pylon_frame(
+                        b,
+                        has(Feature::Deck),
+                        has(Feature::Stays),
+                        &mut left,
+                        &mut m,
+                    ),
+                    Kind::TowerWall => {
+                        let opening = params.features[0];
+                        bridge_towers::tower_wall(b, opening, detail, &mut left, &mut m);
                     }
-                    Kind::TowerWall => bridge_towers::tower_wall(b, detail, &mut left, &mut m),
                     _ => bridge_towers::viaduct(b, &mut left, &mut m),
                 }
                 assert_eq!(before - left.left(), m.tris(), "{text}");
@@ -2534,6 +2576,25 @@ mod tests {
             };
             let at = |budget| site(size, budget).budget();
             assert_eq!(count(at(budget(tris, near))), count(at(100_000)), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_far_walls_open_as_their_shapes_do() {
+        let size = [12.0, 16.0, 2.0];
+        let through =
+            |mesh: &OpenModelMesh, x: f32, y: f32| segment_hits(mesh, [x, y, -2.0], [x, y, 2.0]);
+        let window = built(WINDOW_WALL_ROW, size);
+        for x in [-4.0, 0.0, 4.0] {
+            assert!(!through(&window, x, 11.0), "the window is blocked at x {x}");
+        }
+        assert!(through(&window, 0.0, 14.6), "the window has no lintel");
+        let notch = built(NOTCH_WALL_ROW, size);
+        for y in [8.3, 11.0, 14.6, 15.8] {
+            assert!(!through(&notch, 0.0, y), "the notch is blocked at y {y}");
+        }
+        for x in [-5.3, 5.3] {
+            assert!(through(&notch, x, 15.8), "no horn at x {x}");
         }
     }
 
@@ -2629,6 +2690,8 @@ mod tests {
             r#"{ kind = "viaduct", features = ["deck"] }"#,
             r#"{ kind = "pylon_frame", features = ["twin_arches"] }"#,
             r#"{ kind = "tower_wall" }"#,
+            r#"{ kind = "tower_wall", features = ["window", "notch"] }"#,
+            r#"{ kind = "pylon_frame", features = ["window"] }"#,
         ] {
             assert!(check_row(Bridge::NAME, row(bad)).is_err(), "{bad}");
         }

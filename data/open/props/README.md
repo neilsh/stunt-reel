@@ -78,6 +78,9 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   `0x4094` is the data-only rebind `scenery:block:olive`.
   The broken-wall ids `0x07D2` and `0x07E0` and the diagonal wall `0x07E1` are Stonehenge liths and moved to #2769.
   `0x03C4` is a deck on legs and moved to the bridges cluster (#2330).
+- Structural and bridge towers (issue #2338), picked by eye from pictures of the shapes: `0x408D`, `0x4050`, `0x0578` and `0x0579` draw the `tower` recipe, and `0x0242`-`0x0245`, `0x0248`-`0x024B` and `0x407F` the `bridge` recipe's `tower_wall`, `pylon_frame` and `viaduct` kinds; the far versions `0x0242`, `0x0243`, `0x0245`, `0x0248`, `0x0249`, `0x024B` and `0x0579` follow their near shapes.
+  The oil rig's three rows name a box that holds its derrick and crane.
+  This retired `landmark:platform:oil` and `tower:bridge:road`.
 - Fountain (issue #2338): `0x3F4F` is the data-only rebind `scenery:fountain:tiers` (it drew `tower:water`), picked by eye from pictures of the shape.
 - Landmark fixes (issue #2334): `0x3F4A` draws the `bin` recipe's `drum` kind (a red drum with two pale hoops; the game's emblem left out), and `0x0410`, an olive square pyramid, is the data-only rebind `landmark:pyramid`.
 - Ruins (issue #2334, `recipes/wall.rs`), picked by eye from pictures of the shapes: `0x406E`/`0x406F` (on a lawn), `0x4070` (`dark`) and `0x4071` (`brown`) draw `wall` `ruin_shell` (a roofless gabled shell with window holes, built along the box's long axis), `0x406C` `ruin_arch` (a round-headed doorway; the game's is square), `0x406D` `ruin_wall` and `0x406B` `ruin_chimney`; this retired `landmark:ruin:0`-`6`.

@@ -104,6 +104,7 @@ BOX_EXCEPTIONS = {
     0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
     0x0578: "oil rig: a derrick 0.6 m above the platform box and a crane 1 m past it (#2338)",
+    0x0579: "far stand-in of 0x0578, drawn in its box so it does not jump at the swap (#2338)",
     0x0651: "far stand-in of 0x0650 with no depth, drawn in its box (#2948)",
     0x0653: "far stand-in of 0x0652 with no depth, drawn in its box (#2948)",
     0x0655: "far stand-in of 0x0654 with no depth, drawn in its box (#2948)",
