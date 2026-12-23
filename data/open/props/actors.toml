@@ -631,6 +631,58 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x07C7
+solid = true
+
+[[prop]]
+id = 0x07C8
+solid = true
+
+[[prop]]
+id = 0x07CA
+solid = true
+
+[[prop]]
+id = 0x07D5
+solid = true
+
+[[prop]]
+id = 0x07D7
+solid = true
+
+[[prop]]
+id = 0x07D8
+solid = true
+
+[[prop]]
+id = 0x07DC
+solid = true
+
+[[prop]]
+id = 0x07E0
+solid = true
+
+[[prop]]
+id = 0x07E1
+solid = true
+
+[[prop]]
+id = 0x07E5
+solid = true
+
+[[prop]]
+id = 0x07E9
+solid = true
+
+[[prop]]
+id = 0x07EA
+solid = true
+
+[[prop]]
+id = 0x07EC
+solid = true
+
+[[prop]]
 id = 0x3A26
 min = [-0.1, 0.0, -0.3]
 max = [0.1, 0.4, 0.3]
@@ -1386,7 +1438,6 @@ solid = true
 [[prop]]
 id = 0x407B
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x407C
@@ -1395,7 +1446,6 @@ solid = true
 [[prop]]
 id = 0x407D
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080
