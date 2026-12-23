@@ -37,8 +37,10 @@ if TYPE_CHECKING:
 SHARDS_ENV = "STUNT_GPU_SHARDS"
 PART_ENV = "STUNT_GPU_PART"
 DEFAULT_SHARDS = 3
-# The gpu binary's memory grows as it runs, to 9 GB for all its tests in one process on lavapipe,
-# and three processes beside the gate's other lanes ran a 16 GB machine out of memory.
+# The gpu binary's memory grew as it ran: all its tests in one process peaked at 9 GiB on lavapipe
+# before #3096 keyed the pipeline sets on what they depend on, and at about 3 GiB since. Three
+# processes beside the gate's other lanes ran a 16 GB machine out of memory, so one shard stays
+# the default under this limit until three are measured again beside those lanes.
 SHARDING_MIN_KIB = 24 * 1024 * 1024
 CARGO = ["cargo", "test", "--locked", "--workspace", "--all-features"]
 PACKAGE_DIR = Path("crates") / "stunt-render"
