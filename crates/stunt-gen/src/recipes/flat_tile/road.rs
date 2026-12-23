@@ -124,14 +124,22 @@ fn inward(cut: [P; 2], toward: P) -> P {
 ///
 /// A [`Canvas`] would cut each quad along every later one's edges, many times over the budget
 /// for a marked bend.
-struct Paving {
+pub(super) struct Paving {
     bounds: Box3,
     slabs: Vec<(Colour, Solid)>,
 }
 
 impl Paving {
+    /// Bare ground in `bounds`.
+    pub(super) const fn new(bounds: Box3) -> Self {
+        Self {
+            bounds,
+            slabs: Vec::new(),
+        }
+    }
+
     /// Adds the convex quad `corners`, kept inside the box, facing up.
-    fn quad(&mut self, corners: [P; 4], colour: Colour) {
+    pub(super) fn quad(&mut self, corners: [P; 4], colour: Colour) {
         let (min, max) = (self.bounds.min(), self.bounds.max());
         let corners = corners.map(|p| [p[0].clamp(min[0], max[0]), p[1].clamp(min[2], max[2])]);
         let index = self.slabs.iter().position(|(c, _)| *c == colour);
@@ -171,7 +179,7 @@ impl Paving {
         }
     }
 
-    fn into_model(self) -> Model {
+    pub(super) fn into_model(self) -> Model {
         let mut model = Model::new();
         for (colour, solid) in self.slabs {
             if !solid.faces.is_empty() {
@@ -544,10 +552,7 @@ fn flare_triangle(main: &Sides, stub: &Sides) -> Option<[P; 3]> {
 /// `plain`, running as `run` says. A third end is a stub to that
 /// road; further ends are taken in pairs as separate roads of the same kind.
 pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bool) -> Model {
-    let mut c = Paving {
-        bounds,
-        slabs: Vec::new(),
-    };
+    let mut c = Paving::new(bounds);
     let [a, b, rest @ ..] = ends else {
         return Model::new();
     };

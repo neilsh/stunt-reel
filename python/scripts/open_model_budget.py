@@ -1,7 +1,7 @@
 """Print the open models' load and size budget, and compare it with main's (#2510).
 
 The figures (``docs/open-models/budget.md``): the open-assets base zip's bytes, the island's placed
-triangles, the native fit's best of three loads in ms and the process's peak resident memory;
+triangles, near and far apart, the native fit's best of three loads in ms and the process's peak resident memory;
 with ``--wasm`` also the player's wasm fit and heap after it. ``--baseline`` names main's
 figures, as ``--save`` wrote them, and the table then shows each change. ``--gate`` fails when a
 figure ``data/open/rules/budget.toml`` gates grows past its threshold, unless the body
@@ -44,6 +44,7 @@ GATED = dict(zip(BUDGET_FIGURES, ("zip_bytes", "placed_triangles"), strict=True)
 LABELS = {
     "zip_bytes": "open-assets base zip bytes",
     "placed_triangles": "placed island triangles",
+    "placed_far_triangles": "placed far-version triangles",
     "fit_ms": "native fit ms (best of 3)",
     "peak_rss_bytes": "native peak memory bytes",
     "wasm_fit_ms": "wasm fit ms (best of 3)",

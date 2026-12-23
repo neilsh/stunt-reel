@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
-use crate::test_support::{read_props, workspace_root};
+use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
+use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
@@ -120,15 +120,9 @@ fn the_palette_bar_is_the_worst_trial_colour() {
     assert!((PALETTE_BAR - (far[0].0 * 1000.0).ceil() / 1000.0).abs() < 1e-6);
 }
 
-/// Each prop id's `(tris, near)` from `data/open/shapes.csv`, rows with no `tris` skipped.
+/// Each prop id's `(tris, placed)` as the loader budgets it, rows with no `tris` skipped.
 fn budget_inputs() -> HashMap<u16, (u32, u32)> {
-    let path = workspace_root().join("data/open/shapes.csv");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    crate::island_features::parse_shapes(&text)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-        .into_iter()
-        .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
-        .collect()
+    shape_budgets(&repo_assets(&repo_source())).expect("the shape tables read")
 }
 
 /// The least and greatest corner over every triangle corner of `mesh`.
@@ -183,8 +177,8 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
 }
 
 fn stunt_gen_pack() -> PackFile {
-    let source = crate::test_support::repo_source();
-    super::read_pack(&crate::test_support::repo_assets(&source), "stunt-gen")
+    let source = repo_source();
+    super::read_pack(&repo_assets(&source), "stunt-gen")
         .expect("the stunt-gen pack parses")
         .expect("the stunt-gen pack is committed")
 }
@@ -210,10 +204,10 @@ fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
                 .iter()
                 .find(|p| p.id == row.id)
                 .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
-            let &(tris, near) = budgets
+            let &(tris, placed) = budgets
                 .get(&row.id)
                 .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
-            let budget = stunt_gen::budget(tris, near);
+            let budget = stunt_gen::budget(tris, placed);
             let mesh = build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
                 .unwrap_or_else(|e| panic!("{e}"));
             (prop.clone(), budget, mesh)
@@ -636,10 +630,10 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
                 .iter()
                 .find(|p| p.id == row.id)
                 .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
-            let &(tris, near) = budgets
+            let &(tris, placed) = budgets
                 .get(&row.id)
                 .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
-            let budget = stunt_gen::budget(tris, near);
+            let budget = stunt_gen::budget(tris, placed);
             let mesh = build_recipe(row, prop, budget, &snap, None)
                 .unwrap_or_else(|e| panic!("{e}"))
                 .fitted(prop.min, prop.max);

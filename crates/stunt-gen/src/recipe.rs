@@ -379,19 +379,19 @@ where
     Ok(m.finish_with(site.size, T::FIT))
 }
 
-/// The triangle budget of a shape of `tris` triangles with `near` near island placements.
+/// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
 ///
-/// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / near)`
-/// when `near` is not 0, never below `tris` (#2406's D4b).
+/// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / placed)`
+/// when `placed` is not 0, never below `tris` (#2406's D4b).
 #[must_use]
-pub fn budget(tris: u32, near: u32) -> u32 {
+pub fn budget(tris: u32, placed: u32) -> u32 {
     const SCALE: u32 = 10;
     const FLOOR: u32 = 200;
     const CEILING: u32 = 2000;
     const SHARE: u32 = 100_000;
     const SHARE_FLOOR: u32 = 60;
     let mut full = SCALE.saturating_mul(tris).clamp(FLOOR, CEILING);
-    if let Some(share) = SHARE.checked_div(near) {
+    if let Some(share) = SHARE.checked_div(placed) {
         full = full.min(share.max(SHARE_FLOOR));
     }
     full.max(tris)

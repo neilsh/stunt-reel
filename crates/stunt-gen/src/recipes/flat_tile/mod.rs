@@ -132,7 +132,9 @@ impl Recipe for FlatTile {
                 }
             }
             Kind::Farmland => farmland(bounds, m),
-            Kind::HighwayDiagonal => highway_diagonal(bounds, &mut c),
+            Kind::HighwayDiagonal => {
+                m.push(highway_diagonal(bounds));
+            }
             Kind::RoadLoop => road_loop(&mut c, bounds, (0.0, 1.0)),
             Kind::AirfieldLoop => {
                 road_loop(&mut c, bounds, (0.375, 0.625));
@@ -208,7 +210,7 @@ const DASH_M: f32 = 1.0;
 
 /// Paints asphalt, with yellow edge lines and grey centre dashes on a short box. The long far
 /// boxes stay plain, since thin lines turn a distant road bright.
-fn highway_diagonal(bounds: Box3, c: &mut Canvas) {
+fn highway_diagonal(bounds: Box3) -> Model {
     let [sx, _, sz] = bounds.size();
     // A box no wider than it is long leaves no width to derive: keep the road visible.
     let width = if sx > sz { sx - sz } else { 0.6 * sx };
@@ -223,21 +225,39 @@ fn highway_diagonal(bounds: Box3, c: &mut Canvas) {
             corner(from, v1),
         ]
     };
-    c.paint_convex(&stripe(0.0, width, 0.0, 1.0), swatch::ASPHALT);
+    let mut c = road::Paving::new(bounds);
     if sz > MARKED_UP_TO_M {
-        return;
+        c.quad(stripe(0.0, width, 0.0, 1.0), swatch::ASPHALT);
+        return c.into_model();
     }
-    for from in [EDGE_INSET, 1.0 - EDGE_INSET] {
-        let from = from * width - 0.5 * MARKING_M;
-        c.paint_convex(&stripe(from, MARKING_M, 0.0, 1.0), swatch::YELLOW);
+    // The stripes lie side by side, so that no piece lies on another.
+    let line = 0.5 * MARKING_M;
+    let [left, right] = [EDGE_INSET, 1.0 - EDGE_INSET].map(|at| at * width);
+    let middle = 0.5 * width;
+    let mut lay = |[from, to]: [f32; 2], [z0, z1]: [f32; 2], colour| {
+        c.quad(stripe(from, to - from, z0 / sz, z1 / sz), colour);
+    };
+    for (lane, colour) in [
+        ([0.0, left - line], swatch::ASPHALT),
+        ([left - line, left + line], swatch::YELLOW),
+        ([left + line, middle - line], swatch::ASPHALT),
+        ([middle + line, right - line], swatch::ASPHALT),
+        ([right - line, right + line], swatch::YELLOW),
+        ([right + line, width], swatch::ASPHALT),
+    ] {
+        lay(lane, [0.0, sz], colour);
     }
-    let from = 0.5 * (width - MARKING_M);
+    let centre = [middle - line, middle + line];
     // Half a gap at each end, so the spacing carries across a chain of tiles.
     let starts = (0..u8::MAX).map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)));
+    let mut bare = 0.0;
     for start in starts.take_while(|start| start + DASH_M <= sz) {
-        let dash = stripe(from, MARKING_M, start / sz, (start + DASH_M) / sz);
-        c.paint_convex(&dash, swatch::ROAD_DASH);
+        lay(centre, [bare, start], swatch::ASPHALT);
+        bare = start + DASH_M;
+        lay(centre, [start, bare], swatch::ROAD_DASH);
     }
+    lay(centre, [bare, sz], swatch::ASPHALT);
+    c.into_model()
 }
 
 /// A farmland patch as `[left, top, right, bottom]` in fourteenths of the box.
@@ -408,12 +428,12 @@ mod tests {
     use crate::testing::{CheckOpts, RecipeCase, check_recipe};
     use stunt_core::world::OpenModelMesh;
 
-    /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, near)`.
+    /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
     const ROWS: [(Kind, u16, [f32; 3], u32); 9] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
-        (Kind::HighwayDiagonal, 0x0568, [18.0, 0.0, 12.0], 200),
+        (Kind::HighwayDiagonal, 0x0568, [18.0, 0.0, 12.0], 99),
         (Kind::HighwayDiagonal, 0x0569, [66.0, 0.0, 60.0], 200),
         (Kind::HighwayDiagonal, 0x056A, [245.91, 0.0, 240.0], 200),
         (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
