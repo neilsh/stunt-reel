@@ -63,7 +63,19 @@ id = 0x023E
 solid = true
 
 [[prop]]
+id = 0x0241
+min = [-4.0, 0.0, -66.0]
+max = [4.0, 16.0, 66.0]
+solid = true
+
+[[prop]]
 id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x0247
+min = [-8.0, 0.0, -72.0]
+max = [8.0, 16.0, 72.0]
 solid = true
 
 [[prop]]
@@ -279,6 +291,18 @@ generator = "hedge"
 [[prop]]
 id = 0x03F8
 solid = true
+
+[[prop]]
+id = 0x040C
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
+
+[[prop]]
+id = 0x040D
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
 
 [[prop]]
 id = 0x0410
@@ -650,6 +674,26 @@ generator = "lot:house"
 id = 0x0754
 solid = true
 generator = "sphere"
+
+[[prop]]
+id = 0x0778
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0798
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0799
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x079A
+solid = true
+generator = "hedge"
 
 [[prop]]
 id = 0x079B
@@ -1386,8 +1430,10 @@ generator = "seesaw"
 
 [[prop]]
 id = 0x4050
+# As 0x0578: the platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x4055

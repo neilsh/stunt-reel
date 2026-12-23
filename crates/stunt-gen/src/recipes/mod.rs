@@ -1,9 +1,11 @@
 //! Built-in recipes by family.
 
 pub mod animal;
+pub mod balloon;
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
+mod bridge_towers;
 pub mod building;
 pub mod canal;
 pub mod canyon;
@@ -27,6 +29,7 @@ pub mod set_piece;
 pub mod signboard;
 pub mod stadium;
 pub mod stonehenge;
+pub mod tower;
 pub mod tree;
 pub mod trough;
 pub mod vehicle;
