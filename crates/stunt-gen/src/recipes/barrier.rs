@@ -185,6 +185,19 @@ mod tests {
     }
 
     #[test]
+    fn a_boxed_arm_fills_its_box_within_budget() {
+        check_recipe::<Barrier>(
+            &[recipe_case("boxed-arm", r#"{ kind = "boxed_arm" }"#)],
+            &[(34, 20)],
+            CheckOpts {
+                fit: Barrier::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
     fn the_arm_runs_to_plus_x_in_red_and_white_from_a_cabinet_at_minus_x() {
         let mut model = Model::new();
         let site = Site {
