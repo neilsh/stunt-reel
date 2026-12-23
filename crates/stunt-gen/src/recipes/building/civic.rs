@@ -30,9 +30,9 @@ pub enum Piece {
 /// A bank: brick or stone, by the seed.
 pub(super) fn bank(f: Frame, r: &mut Streams) -> BuildingParams {
     let wall = pick(&mut r.tone, &[swatch::BRICK, swatch::WALL]);
-    // A shade darker, or the brick snaps to a bright salmon red in the palette.
+    // Browner than `swatch::BRICK`, which the island palette draws red.
     let wall = if wall == swatch::BRICK {
-        wall.darker(0.3)
+        Colour::hex(0xa5_69_4a) // brick
     } else {
         wall
     };
@@ -486,15 +486,15 @@ fn bank_portico_top(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
     }
 }
 
-/// The clock: a round white face in a dark rim, its hands shortly after ten.
+/// The clock: a round white face in a dark rim, its hands at 10:04.
 fn clock(out: &mut Model, p: &Placed, fine: bool) {
     let (cu, ct) = (0.5, 0.875);
     let seg = if fine { 20 } else { 12 };
     disc(out, p, cu, ct, 0.48, 0.048, seg, swatch::BLACK);
     disc(out, p, cu, ct, 0.44, 0.040, seg, swatch::WHITE);
-    // The hour hand toward ten, the minute hand toward one.
-    hand(out, p, cu, ct, (-0.866, 0.5), -0.03, 0.27, 0.042, 0.030);
-    hand(out, p, cu, ct, (0.5, 0.866), -0.03, 0.355, 0.032, 0.024);
+    // Clockwise from twelve: the hour hand at 302 degrees, the minute hand at 24.
+    hand(out, p, cu, ct, (-0.848, 0.530), -0.03, 0.27, 0.042, 0.030);
+    hand(out, p, cu, ct, (0.407, 0.914), -0.03, 0.355, 0.032, 0.024);
     disc(
         out,
         p,
