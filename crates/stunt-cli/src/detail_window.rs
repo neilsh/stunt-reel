@@ -111,8 +111,8 @@ impl DetailRender {
         let install = started.elapsed();
         self.installed = Some(index);
         if self.report {
-            // A swap drops the scene's ground impacts, which every Modern frame reads; they
-            // are computed over the whole film again, as the next frame would.
+            // A swap drops the scene's ground impacts, which every Modern frame reads; the new
+            // ground is asked for them here, as the next frame would.
             let started = Instant::now();
             std::hint::black_box(scene.impacts());
             let impacts = started.elapsed();
