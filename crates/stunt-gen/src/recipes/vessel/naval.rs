@@ -533,15 +533,22 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     }
     let paint = p.paint.colour();
     let starboard_island = has(p, Feature::StarboardIsland);
+    // The deck's top, where the films park aircraft.
+    let top = if has(p, Feature::HighDeck) {
+        0.495
+    } else {
+        0.45
+    };
+    let under = top - 0.04;
     let hull = [
-        sec(0.0, 0.0, 0.10, 0.40, 0.34, 0.86, 0.90),
-        sec(0.12, 0.0, 0.08, 0.40, 0.78, 1.0, 1.0),
-        sec(0.82, 0.0, 0.08, 0.40, 0.78, 1.0, 1.0),
-        sec(1.0, 0.04, 0.12, 0.42, 0.0, 0.0, 0.0),
+        sec(0.0, 0.0, 0.10, under, 0.34, 0.86, 0.90),
+        sec(0.12, 0.0, 0.08, under, 0.78, 1.0, 1.0),
+        sec(0.82, 0.0, 0.08, under, 0.78, 1.0, 1.0),
+        sec(1.0, 0.04, 0.12, under + 0.02, 0.0, 0.0, 0.0),
     ];
     built.try_add(budget, body::body(b, &hull, paint));
     // No underside: a camera in the hull below looks up through the deck.
-    let deck = [0.02, 0.98, 0.40, 0.44, 0.04, 0.96];
+    let deck = [0.02, 0.98, under, top, 0.04, 0.96];
     built.try_add(budget, painted_box(b, deck, paint.darker(0.06), &[]));
     let island_colour = swatch::WHITE.darker(0.1);
     let island_band = p.trim.map_or(swatch::BLACK, Paint::colour);
@@ -556,7 +563,7 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         budget,
         painted_box(
             b,
-            [island_x0, island_x1, 0.44, 0.78, 0.48, 0.69],
+            [island_x0, island_x1, top, 0.78, 0.48, 0.69],
             island_colour,
             &island_patches,
         ),
@@ -580,10 +587,10 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         [0.82, 0.84, 0.58, 0.80],
     ] {
         let face = [
-            at(b, x0, 0.445, z0),
-            at(b, x1, 0.445, z0),
-            at(b, x1, 0.445, z1),
-            at(b, x0, 0.445, z1),
+            at(b, x0, top + 0.005, z0),
+            at(b, x1, top + 0.005, z0),
+            at(b, x1, top + 0.005, z1),
+            at(b, x0, top + 0.005, z1),
         ];
         marks.push(single(facing(&face, [0.0, 1.0, 0.0]), swatch::WHITE));
     }
