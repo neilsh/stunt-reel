@@ -36,7 +36,9 @@ use crate::camera::{
 };
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
-use crate::pipeline::{PLANE_FORMAT, PipelineKey, RenderPipelines};
+use crate::pipeline::{
+    PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
+};
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
@@ -650,8 +652,8 @@ pub struct Renderer {
     shadow_mask: Option<ShadowMask>,
     /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
     lamp_image: Option<lamps::LampImage>,
-    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
-    sun_depth: Option<wgpu::RenderPipeline>,
+    /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<SunDepthPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
     /// The options the renderer was opened with, which each inset's post chain follows.
@@ -674,8 +676,8 @@ struct Inset {
     target: InsetTarget,
     /// Camera uniforms and sun maps sized for the inset's page height.
     camera_resources: CameraGpuResources,
-    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
-    sun_depth: Option<wgpu::RenderPipeline>,
+    /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<SunDepthPipelines>,
 }
 
 /// Where one inset presents: its own surface, or a native offscreen target (for tests and native
@@ -849,13 +851,10 @@ impl Renderer {
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &device,
-                &sun.layout,
-                &pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
         let rows = view_rows(target.frame()[3], target.viewport_rows);
         let labels = LabelPass::open(
             &device,
@@ -979,13 +978,10 @@ impl Renderer {
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &device,
-                &sun.layout,
-                &pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
         let labels = LabelPass::open(
             &device,
             surface_target.config.format,
@@ -1083,13 +1079,10 @@ impl Renderer {
             page_height,
             self.camera_resources.materials.clone(),
         );
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &self.device,
-                &sun.layout,
-                &self.pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&self.device, &sun.layout, &self.pipelines));
         let id = self.next_inset_id;
         self.next_inset_id = InsetId(
             id.0.checked_add(1)
@@ -1862,16 +1855,17 @@ fn encode_sun_map(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     camera_resources: &CameraGpuResources,
-    pipeline: Option<&wgpu::RenderPipeline>,
+    pipelines: Option<&SunDepthPipelines>,
     scene: &SceneRenderer,
 ) {
-    let (Some(sun), Some(pipeline)) = (camera_resources.casting_sun(), pipeline) else {
+    let (Some(sun), Some(pipelines)) = (camera_resources.casting_sun(), pipelines) else {
         return;
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("stunt_sun_map_encoder"),
     });
-    for ((view, bind_group), clip) in sun.views.iter().zip(&sun.bind_groups).zip(sun.clips()) {
+    let maps = sun.views.iter().zip(&sun.bind_groups).zip(sun.clips());
+    for (map, ((view, bind_group), clip)) in maps.enumerate() {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_sun_map_pass"),
             color_attachments: &[],
@@ -1887,7 +1881,7 @@ fn encode_sun_map(
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        scene.draw_sun_depth(&mut rpass, pipeline, bind_group, clip);
+        scene.draw_sun_depth(&mut rpass, pipelines, bind_group, map, clip);
     }
     queue.submit(std::iter::once(encoder.finish()));
 }

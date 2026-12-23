@@ -110,7 +110,7 @@ pub(crate) struct NodeBounds {
 
 impl NodeBounds {
     /// The box around a slice's vertex positions, or `None` when there are none.
-    fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
+    pub(crate) fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
         let mut box_: Option<Self> = None;
         for position in positions {
             let point = Vec3::from_array(position);

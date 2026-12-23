@@ -4,15 +4,18 @@
 //! Each frame [`WorldInstances`] takes the eligible un-baked props' slices out of the world
 //! draw's base list before the stream stages it. Each shared mesh then draws once from the
 //! arena, with one [`PropInstance`] a visible copy, and the vertex shader places the vertices
-//! by the bake's own sum.
+//! by the bake's own sum. When the sun casts, each of its maps draws the copies whose box
+//! touches it, from the same buffers.
 
 use std::ops::Range;
 
+use glam::{Mat4, Vec3};
 use stunt_core::contracts::{SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index};
 use stunt_core::world::SharedMesh;
 
+use crate::camera::SUN_CASCADES;
 use crate::gouraud::GpuCorner;
-use crate::mesh::GpuMeshSlice;
+use crate::mesh::{GpuMeshSlice, NodeBounds, frustum_keeps};
 use crate::world_stream::WorldSource;
 
 /// One visible copy of a shared mesh, as `PropInstance` in `mode13h.wgsl`.
@@ -122,6 +125,8 @@ struct PropBatches {
     instances: Vec<PropInstance>,
     /// The groups, in the order the walk first meets each mesh.
     groups: Vec<PropGroup>,
+    /// Each sun map's casters, near to far: runs of [`Self::instances`] of one mesh.
+    casters: [Vec<PropGroup>; SUN_CASCADES],
     /// Scratch: each mesh's group, plus 1; 0 while it has none.
     group_of: Vec<u32>,
     /// Scratch: the taken slices' groups and instances, in walk order.
@@ -135,9 +140,54 @@ impl PropBatches {
     fn clear(&mut self) {
         self.instances.clear();
         self.groups.clear();
+        self.casters.iter_mut().for_each(Vec::clear);
         self.taken.clear();
         self.kept.clear();
         self.group_of.fill(0);
+    }
+
+    /// Lists each sun map's casters, `matrices` taking the instances' space to each map's clip
+    /// space, near to far, and `bounds` holding each mesh's box.
+    ///
+    /// Each map lies inside the next one (`camera.rs`), so a copy a map rejects is in no
+    /// nearer map either.
+    fn cull_casters(&mut self, bounds: &[Option<NodeBounds>], matrices: &[Mat4; SUN_CASCADES]) {
+        self.casters.iter_mut().for_each(Vec::clear);
+        for group in &self.groups {
+            let Some(Some(mesh)) = bounds.get(group.mesh as usize) else {
+                continue;
+            };
+            let end = group.first.saturating_add(group.count);
+            for at in group.first..end {
+                let Some(instance) = self.instances.get(at as usize) else {
+                    continue;
+                };
+                let pos = Vec3::from_array(instance.pos);
+                let lift = Vec3::new(0.0, instance.base_y, 0.0);
+                let placed = NodeBounds {
+                    min: mesh.min + pos + lift,
+                    max: mesh.max + pos + lift,
+                };
+                for (runs, &matrix) in self.casters.iter_mut().zip(matrices).rev() {
+                    if !frustum_keeps(matrix, placed) {
+                        break;
+                    }
+                    match runs.last_mut() {
+                        Some(run)
+                            if run.mesh == group.mesh
+                                && run.first.saturating_add(run.count) == at =>
+                        {
+                            run.count = run.count.saturating_add(1);
+                        }
+                        _ => runs.push(PropGroup {
+                            mesh: group.mesh,
+                            first: at,
+                            count: 1,
+                        }),
+                    }
+                }
+            }
+        }
     }
 
     /// Takes every slice of `base` that is an un-baked node's, of a mesh `eligible` marks, out
@@ -306,6 +356,8 @@ struct InstanceBuffer {
 pub(crate) struct WorldInstances {
     /// Which shared meshes may be instanced.
     eligible: Vec<bool>,
+    /// Each shared mesh's box about its own origin.
+    bounds: Vec<Option<NodeBounds>>,
     /// Uploaded at the first frame with a prop to instance, so a run that has none spends no
     /// memory on it.
     arena: Option<Arena>,
@@ -332,8 +384,15 @@ impl WorldInstances {
         let limit = limits
             .max_storage_buffer_binding_size
             .min(limits.max_buffer_size);
+        let bounds = source
+            .unbaked
+            .meshes
+            .iter()
+            .map(|mesh| NodeBounds::around(mesh.vertices.iter().map(|v| v.position)))
+            .collect();
         Some(Self {
             eligible,
+            bounds,
             arena: None,
             layout: layout.clone(),
             instances: None,
@@ -345,6 +404,7 @@ impl WorldInstances {
     /// Takes the eligible props out of `base` and writes their instances, replacing the last
     /// frame's. `base` is left whole when they pass the device's storage binding limit, or when
     /// the arena passes its buffer limit, which is reported once and turns instancing off.
+    /// `sun` is each sun map's clip matrix from the instances' space when the frame casts.
     #[expect(
         clippy::print_stderr,
         reason = "the renderer has no logger; a path switched off must show in the run's output"
@@ -355,6 +415,7 @@ impl WorldInstances {
         queue: &wgpu::Queue,
         source: &WorldSource<'_>,
         base: &mut Vec<GpuMeshSlice>,
+        sun: Option<&[Mat4; SUN_CASCADES]>,
     ) {
         self.batches.clear();
         if self.arena.is_none()
@@ -381,6 +442,9 @@ impl WorldInstances {
         }
         let most = usize::try_from(self.limit / STRIDE).unwrap_or(usize::MAX);
         self.batches.partition(source, &self.eligible, most, base);
+        if let Some(matrices) = sun {
+            self.batches.cull_casters(&self.bounds, matrices);
+        }
         self.upload_instances(device, queue);
     }
 
@@ -450,15 +514,30 @@ impl WorldInstances {
         self.draw(rpass, |mesh| mesh.edges.clone(), stamps);
     }
 
-    fn draw(
-        &self,
-        rpass: &mut wgpu::RenderPass<'_>,
-        range: impl Fn(&ArenaMesh) -> Range<u32>,
-        stamps: u32,
-    ) {
+    /// Draws sun map `map`'s casters' triangles; the depth pipeline and groups 0 and 2 must be
+    /// set, and group 3 is set here.
+    pub(crate) fn draw_casters(&self, rpass: &mut wgpu::RenderPass<'_>, map: usize) {
+        let Some(runs) = self.batches.casters.get(map) else {
+            return;
+        };
+        let Some((arena, _)) = self.bind(rpass) else {
+            return;
+        };
+        for run in runs {
+            let Some(Some(mesh)) = arena.meshes.get(run.mesh as usize) else {
+                continue;
+            };
+            let end = run.first.saturating_add(run.count);
+            rpass.draw_indexed(mesh.indices.clone(), mesh.base_vertex, run.first..end);
+        }
+    }
+
+    /// Sets group 3 and the arena's buffers, giving the arena and the instances the buffer
+    /// holds; `None`, setting nothing, when the frame draws no instance.
+    fn bind(&self, rpass: &mut wgpu::RenderPass<'_>) -> Option<(&Arena, u32)> {
         let (false, Some(arena), Some(instances)) = (self.is_empty(), &self.arena, &self.instances)
         else {
-            return;
+            return None;
         };
         let len = u32::try_from(instances.buffer.size() / STRIDE).unwrap_or(u32::MAX);
         rpass.set_bind_group(3, &instances.bind_group, &[]);
@@ -467,6 +546,18 @@ impl WorldInstances {
             arena.buffer.slice(arena.index_offset..),
             wgpu::IndexFormat::Uint32,
         );
+        Some((arena, len))
+    }
+
+    fn draw(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        range: impl Fn(&ArenaMesh) -> Range<u32>,
+        stamps: u32,
+    ) {
+        let Some((arena, len)) = self.bind(rpass) else {
+            return;
+        };
         for group in &self.batches.groups {
             let Some(Some(mesh)) = arena.meshes.get(group.mesh as usize) else {
                 continue;
@@ -650,5 +741,74 @@ mod tests {
         assert!(batches.instances.is_empty() && batches.groups.is_empty());
         batches.partition(&source, &marks, 2, &mut base);
         assert_eq!((base.len(), batches.instances.len()), (1, 2));
+    }
+
+    /// A box matrix keeping `x` within `-half..half`, and `y` and `z` within reach.
+    fn slab(half: f32) -> Mat4 {
+        Mat4::from_cols_array(&[
+            1.0 / half,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.01,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.001,
+            0.0,
+            0.0,
+            0.0,
+            0.5,
+            1.0,
+        ])
+    }
+
+    #[test]
+    fn each_map_casts_the_copies_it_touches_in_runs_of_one_mesh() {
+        // Each node stands at `x` = its place: mesh 0 holds places 0, 1, 2 and 7, mesh 1 holds 3.
+        let (props, slices) = world(&[0, 0, 0, 1, 2, 2, 2, 0], None);
+        let source = source(&props, &slices);
+        let marks = eligibility(&props.meshes);
+        let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
+        let mut batches = PropBatches::default();
+        batches.partition(&source, &marks, usize::MAX, &mut base);
+        let mut bounds = vec![None; marks.len()];
+        let point = |x: f32| NodeBounds {
+            min: Vec3::new(x, 0.0, 0.0),
+            max: Vec3::new(x, 0.0, 0.0),
+        };
+        bounds[0] = Some(point(0.0));
+        bounds[1] = Some(point(0.0));
+        // Move the second copy of mesh 0 out of every map but the far one.
+        batches.instances[1].pos[0] = 50.0;
+        batches.cull_casters(&bounds, &[slab(2.5), slab(5.0), slab(100.0)]);
+        let run = |mesh, first, count| PropGroup { mesh, first, count };
+        assert_eq!(
+            batches.casters,
+            [
+                vec![run(0, 0, 1), run(0, 2, 1)],
+                vec![run(0, 0, 1), run(0, 2, 1), run(1, 4, 1)],
+                vec![run(0, 0, 4), run(1, 4, 1)],
+            ]
+        );
+        // A copy no map holds.
+        batches.instances[0].pos[0] = 500.0;
+        batches.cull_casters(&bounds, &[slab(2.5), slab(5.0), slab(100.0)]);
+        assert_eq!(batches.casters[2], [run(0, 1, 3), run(1, 4, 1)]);
+        batches.clear();
+        assert!(batches.casters.iter().all(Vec::is_empty));
+    }
+
+    #[test]
+    fn a_frame_that_casts_nothing_lists_no_casters() {
+        let (props, slices) = world(&[0], None);
+        let source = source(&props, &slices);
+        let marks = eligibility(&props.meshes);
+        let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
+        let mut batches = PropBatches::default();
+        batches.partition(&source, &marks, usize::MAX, &mut base);
+        assert!(batches.casters.iter().all(Vec::is_empty));
     }
 }

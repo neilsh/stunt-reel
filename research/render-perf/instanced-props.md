@@ -1,5 +1,5 @@
 ---
-summary: "Instanced props in the modern look (#3139): dense SZ3 frames 36 to 95% faster in Chrome WebGPU on an RTX 4070 laptop; peak memory and page differences on lavapipe."
+summary: "Instanced props in the modern look (#3139): without sun shadows, dense SZ3 frames 36 to 95% faster in Chrome on an RTX 4070; with them (#3150), maps, memory and pages on lavapipe."
 ---
 # Render Perf: Instanced Props in the Modern Look
 
@@ -38,10 +38,64 @@ The differing pixels are inferred to be equal-depth ties; they were not traced.
 Mode 13h render stores were byte-identical on `SZ3` ticks 100 and 8600 (10 each) and on `CTRY` and `LOCATION` ticks 100 to 400 without open models.
 _Source: [PR 3144](https://github.com/neilsh/stunt-reel/pull/3144)._
 
+## 3. With sun shadows
+
+With `--sun-shadows` ([#3150](https://github.com/neilsh/stunt-reel/issues/3150)) each sun map draws the instanced copies whose box touches it.
+`SZ3`, modern look at detail 32 with `--force-open-models`, headless on canonical lavapipe, main `9a85867c` against the #3150 change.
+No GPU or browser frame time is recorded yet.
+
+* All three sun maps hashed the same as a build that streams every prop, on ticks 100, 660, 1860, 2460 and 2500 at 320x200, 100, 660 and 2460 at 1280x720, and 3500 and 8600 at 320x200 under `--sun dawn`.
+* The film's sun is too low to cast on ticks 3500, 4300 and 8600, where no map is drawn.
+* Mode 13h render stores were byte-identical on `SZ3` ticks 100 to 109 and 8600 to 8609, and on `CTRY` and `LOCATION` every 20th tick from 100 to 400 without open models.
+
+| Tick (10 frames, 320x200) | Peak RSS MiB, main → #3150 |
+|---|---|
+| 100 | 1575 → 1405 |
+| 2460 | 2782 → 1495 |
+| 3500 | 1813 → 1440 |
+| 4300 (nothing instanced) | 1315 → 1316 |
+
+| Size | Pages compared | Ticks whose pages differ | Pixels, at most |
+|---|---|---|---|
+| 320x200, film's sun | 24 | 2460, 8600 | 32 |
+| 1280x720, film's sun | 5 | 100, 660, 2460, 8600 | 286 |
+| 320x200, `--sun dawn` | 2 | 8600 | 29 |
+
+The same ticks differ between the instanced and streamed draws without sun shadows.
+With the maps equal, the differences come from the main pass; they are inferred to be equal-depth ties and were not traced.
+Some differing pixels with shadows are not among those without them.
+
 ## Ruled out
 
-None yet.
+### A fog cull of far nodes
+
+Planned on [#3105](https://github.com/neilsh/stunt-reel/issues/3105#issuecomment-7986754154) and not built: an estimated, not GPU-timed, saving of at most about 1.3 ms a frame at 1280x720, on 6 of 89 frames.
+
+The rule skipped a node when every point of its box is at least 8,000 m from the eye and the box's top is no higher than the sky's horizon line, testing in `VisibleWalk::walk`:
+
+    let near = eye.clamp(bounds.min, bounds.max) - eye;
+    near.length() >= ModernUniform::FOG_END
+        && bounds.max.y - eye.y <= SKY_HORIZON_TAN * near.x.hypot(near.z)
+
+`SKY_HORIZON_TAN` is 0.017857.
+`GROUND_NODE` nodes and every group holding one have to stay: skipping ground changed up to 529 pixels.
+It would be off with the atmosphere off, for an orthographic camera, and while the viewer swaps a placement.
+
+What the cull changes, counted over 89 stills at 320x240, open models, `--scenery-detail 32`, at `f4ec8f55`:
+
+| film | bytes streamed, instancing off | instances | instanced triangles | instanced triangles with #3077 | bytes still streamed |
+|---|--:|--:|--:|--:|--:|
+| SZ3 | -26.5% | -10.1% | -27.3% | -15.2% | -15.1% |
+| LOCATION | -24.8% | -21.2% | -26.0% | -19.8% | -5.3% |
+| INTRO | -17.3% | -6.5% | -18.8% | -8.0% | -0.1% |
+| BACKSTAB | -37.5% | -19.5% | -39.0% | -21.2% | -14.2% |
+| ACCIDENT | -9.2% | -23.3% | -9.1% | -7.9% | -13.0% |
+| all | -24.6% | -17.5% | -25.5% | -15.5% | -11.6% |
+
+9 of the 89 stills changed, by at most 164 pixels at the horizon; with prop outlines off none did.
 
 ## Open questions
 
-* Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced.
+* Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced (without sun shadows, `f4ec8f55`; with them on the #3150 change it did not rise).
+* A far prop's outline covers pixels of the horizon row that are otherwise drawn too clear: `modern_surface_point` measures fog where the pixel's ray meets the facet's plane, which can be far nearer than the pixel's interpolated position.
+  Reading the fog from the interpolated position stopped 6 of the 9 changed stills above from changing.

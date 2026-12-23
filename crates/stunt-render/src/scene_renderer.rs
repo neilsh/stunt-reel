@@ -60,7 +60,8 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
-    CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
+    CameraController, CameraGpuResources, Projection, SUN_CASCADES, eye_relative_matrix,
+    terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
@@ -71,7 +72,7 @@ use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
 use crate::pick::PickedObject;
 use crate::pipeline::{
-    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
+    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines, SunDepthPipelines,
 };
 use crate::renderer::{Look, ModernEffects, UploadTimes};
 use crate::rotors::{Rotors, leave_out, rotor_spin};
@@ -131,8 +132,8 @@ struct StreamedWorld {
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
-    /// The instanced props; `None` outside the modern look, with sun shadows, or when no
-    /// shared mesh can be instanced.
+    /// The instanced props; `None` outside the modern look, or when no shared mesh can be
+    /// instanced.
     instanced: Option<WorldInstances>,
     /// Whether a bug in the slice lists has been reported.
     reported: bool,
@@ -952,13 +953,7 @@ impl SceneRenderer {
             })
             .collect();
         let shapes_time = shapes_started.elapsed();
-        // The sun maps' depth pass draws the world's base slices as casters, so with
-        // `--sun-shadows` every prop stays on the stream.
-        let prop_layout = pipelines
-            .instanced
-            .as_ref()
-            .filter(|_| !effects.sun_shadows)
-            .map(|p| p.layout.clone());
+        let prop_layout = pipelines.instanced.as_ref().map(|p| p.layout.clone());
         let world_started = Instant::now();
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
@@ -1647,7 +1642,13 @@ impl SceneRenderer {
                     .line_half_ndc
                     .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
             });
-        self.stream_world(device, queue, eye_clip);
+        // Each sun map's matrix from the world's space, when the frame draws the maps.
+        let sun_clips = camera_resources.casting_sun().map(|sun| {
+            let world =
+                Mat4::from_cols_array(&eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array()));
+            sun.clips().map(|clip| clip * world)
+        });
+        self.stream_world(device, queue, eye_clip, sun_clips);
         self.uniforms.upload(device, queue, &self.model_layout);
         self.paint.upload(device, queue);
     }
@@ -1669,6 +1670,7 @@ impl SceneRenderer {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         eye_clip: Option<EyeClip>,
+        sun_clips: Option<[Mat4; SUN_CASCADES]>,
     ) {
         let Some(streamed) = &mut self.world else {
             return;
@@ -1679,7 +1681,13 @@ impl SceneRenderer {
             instanced.clear();
             for draw in &mut self.prepared {
                 if matches!(draw.target, Target::World { .. }) {
-                    instanced.partition(device, queue, &streamed.source.source(), &mut draw.base);
+                    instanced.partition(
+                        device,
+                        queue,
+                        &streamed.source.source(),
+                        &mut draw.base,
+                        sun_clips.as_ref(),
+                    );
                 }
             }
         }
@@ -2203,17 +2211,19 @@ impl SceneRenderer {
     }
 
     /// Encodes the modern look's sun shadow casters into `rpass`, the sun map's depth pass
-    /// (`--sun-shadows`), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
-    /// and decal slices the last [`Self::prepare`] chose, the world's (culled to the view), the
-    /// props' and the actors'; no ground shadow or sprite.
+    /// (`--sun-shadows`) of map `map`, through `pipelines` with `sun_bind_group` at `@group(0)`:
+    /// the base and decal slices the last [`Self::prepare`] chose, the world's (culled to the
+    /// view), the props' and the actors', and the instanced props the map touches; no ground
+    /// shadow or sprite.
     pub(crate) fn draw_sun_depth(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
+        pipelines: &SunDepthPipelines,
         sun_bind_group: &wgpu::BindGroup,
+        map: usize,
         sun_clip: Mat4,
     ) {
-        rpass.set_pipeline(pipeline);
+        rpass.set_pipeline(&pipelines.streamed);
         rpass.set_bind_group(0, sun_bind_group, &[]);
         let casts = |draw: &&PreparedDraw| {
             !draw.shadow
@@ -2234,6 +2244,19 @@ impl SceneRenderer {
                 self.encode_slices(rpass, draw, &draw.base);
                 self.encode_slices(rpass, draw, &draw.decals);
             }
+        }
+        // The instanced props, placed by the world draw's model uniform.
+        let world = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::World { .. }))
+            .and_then(|draw| self.resolve(draw.target));
+        if let (Some(instanced), Some(pipeline), Some((_, bind_group, offset))) =
+            (self.instanced(), &pipelines.instanced, world)
+        {
+            rpass.set_pipeline(pipeline);
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            instanced.draw_casters(rpass, map);
         }
     }
 
