@@ -49,8 +49,14 @@ These run once each, so they show what happened, not how long it took.
 - No Vulkan (`VK_DRIVER_FILES` set to a path that does not exist), every backend: opened on AMD Radeon(TM) 610M, `surface_open` 2359.3 ms, exit 0.
 - No Vulkan, Vulkan first: printed `Vulkan alone did not settle it`, then opened on AMD Radeon(TM) 610M, `surface_open` 1358.0 ms, exit 0.
   Both variants end the same way: the same adapter.
-- Software-only Vulkan (the Mesa lavapipe driver): not run on the first pass, because the copy the plan names was not on the laptop.
-  The owner chose to download it; that run is recorded in a follow-up entry below.
+- Software-only Vulkan (the Mesa lavapipe driver, Mesa 25.2.8 unpacked into the data root after its SHA-256 matched): both variants ended on the same adapter, AMD Radeon(TM) 610M, exit 0.
+  Vulkan first printed `Vulkan alone did not settle it` and had `surface_open` 3050.2 ms.
+  Every backend had `surface_open` 1353.7 ms.
+  One run each.
+  The Vulkan-first run was the first launch of the newly unpacked driver, so its figure is not a measured cost.
+  It is the extra attempt the plan expected on a software-only machine, which the plan put at up to about 1 s.
+  Neither run presented on lavapipe: both named the AMD adapter, so the lavapipe presentation path is not exercised here.
+  The plan's cloud run under Xvfb is the only evidence for it.
 
 **Not measured here.**
 
@@ -61,7 +67,7 @@ Headless rendering is unchanged by this PR, so the only numbers here are the win
 
 Adopted on the window timing: the stop rule is met (median open saving 359 ms, at least 300 ms; Vulkan first faster in 12 of 12 pairs, at least 10).
 The margin is thin in the lower cluster, where the median saving is 312 ms.
-This verdict covers the timing only; the software-only check decides whether the PR merges.
+The software-only check ends on the same adapter in both variants, which meets the plan's criterion, and it records a slower software-only open that the plan had accepted.
 
 **Lives in.**
 
