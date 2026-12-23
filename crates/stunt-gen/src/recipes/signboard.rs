@@ -671,6 +671,10 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         budget,
         handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0, kx, CALL_PALE),
     );
+    // Its level blue and pale faces are paint, not water.
+    m.ground(GroundKind::Plain, |c| {
+        [swatch::DARK_BLUE.0, CALL_PALE.0, GANTRY_POST.0].contains(&c)
+    });
 }
 
 /// Builds the notice board into `m`.
