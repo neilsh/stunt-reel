@@ -70,7 +70,7 @@ pub(crate) fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodMod
 }
 
 /// The least share of the parity colour's brightness a facet turned from the sun keeps: the
-/// fill alone, about half of what level ground takes.
+/// fill alone, about three fifths of what level ground takes.
 const LIT_SHARE: f64 = 0.5;
 
 /// Renders `ir` seen from `distance` metres in `look`, or `None` without a GPU adapter.
