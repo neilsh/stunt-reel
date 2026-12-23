@@ -1073,7 +1073,7 @@ seed = 13
 params = { kind = "court_office", front = "w" }
 
 [[recipe]]
-id = 0x06BB                    # H-plan store with a chevron board (#2941)
+id = 0x06BB                    # courtyard store with a tower and a chevron board (#2941)
 recipe = "building"
 seed = 1723
 params = { kind = "arrow_store", front = "n" }
@@ -1192,7 +1192,7 @@ seed = 1761
 params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
-id = 0x06E3                    # fast food with a wide red roof and twin cup boards (#2941)
+id = 0x06E3                    # fast food: gabled hall, flat kitchen, round cup sign on a pylon (#2941)
 recipe = "building"
 seed = 1763
 params = { kind = "fast_food", front = "s" }
@@ -1239,7 +1239,7 @@ seed = 1771
 params = { kind = "twin_block", front = "s" }
 
 [[recipe]]
-id = 0x06ED                    # supermarket behind a paved lot with a triangle sign (#2941)
+id = 0x06ED                    # supermarket behind a paved lot with a round pole sign (#2941)
 recipe = "building"
 seed = 1773
 params = { kind = "supermarket", front = "w" }
@@ -1620,7 +1620,7 @@ seed = 12
 params = { kind = "pavilion", front = "s" }
 
 [[recipe]]
-id = 0x4072                    # Old West saloon with a curved false front (#2941)
+id = 0x4072                    # Old West saloon with a porch, balcony and hat sign (#2941)
 recipe = "building"
 seed = 16498
 params = { kind = "saloon", front = "n" }

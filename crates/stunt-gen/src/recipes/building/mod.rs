@@ -125,9 +125,11 @@ pub enum Kind {
     /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
     /// sign on a corner pylon, and umbrella tables outside (#2941).
     FastFood,
-    /// A big-box store or supermarket: a wide single-storey hall on an asphalt lot.
+    /// A big-box store: a low glazed hall with a raised entrance portal and a taller block at
+    /// one end (#2941).
     BigBox,
-    /// A boarded saloon with a porch under a curved false front (#2941).
+    /// A two-storey saloon: a gabled bay with a porch, balcony and hat sign beside a lower wing
+    /// (#2941).
     Saloon,
     /// A brown gabled hall with a longhorn head on its gable (#2941).
     Roadhouse,
@@ -2357,8 +2359,7 @@ mod tests {
     }
 
     /// The changed far rows' `params` (#2930) that no list above holds.
-    const FAR_ROWS: [&str; 12] = [
-        r#"{ kind = "big_box", style = "modern" }"#,
+    const FAR_ROWS: [&str; 11] = [
         r#"{ kind = "big_box", front = "n" }"#,
         r#"{ kind = "castle" }"#,
         r#"{ kind = "cottages", style = "rustic" }"#,

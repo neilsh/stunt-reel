@@ -1,4 +1,4 @@
-//! Authored shop designs (#2941): a big-box store, an Old West saloon and a roadhouse.
+//! Authored shop, food and roadside designs (#2941), one per `Piece`.
 //!
 //! Each piece is a [`Trim`] drawn over the whole box, in shares of it: `u` along the front, `v`
 //! back from it and `t` up. The coarse form (`fine` false) is the same layout with fewer small
@@ -9,6 +9,7 @@ use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
 use crate::solid::{Solid, facing, strip};
+use stunt_core::contracts::GroundKind;
 
 use super::lots::{Face, gable, level, painted, shed_roof, solid_block, wall_face, window};
 use super::trim::{Placed, Trim};
@@ -179,6 +180,7 @@ fn store_hall(out: &mut Model, p: &Placed, fine: bool) {
     }
     solid_block(out, p, upper[0], upper[1], [0.94, 1.0], brown);
     level(out, p, [0.0, 0.38], [0.55, 1.0], 0.015, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
 
     // A thin red stripe along the top, and an entrance portal standing proud of the front with
     // a cart on a square board.
@@ -1065,7 +1067,7 @@ fn arrow_store_hall(out: &mut Model, p: &Placed, fine: bool) {
         [0.0, 0.3],
         wall.darker(0.08),
     );
-    level(out, p, [0.7, 0.95], [0.38, 0.55], 0.33, olive.darker(0.1));
+    level(out, p, [0.7, 0.95], [0.38, 0.55], 0.3, olive.darker(0.1));
     // The court between them, paved, with crates and a barrel when fine.
     level(
         out,
@@ -1075,6 +1077,7 @@ fn arrow_store_hall(out: &mut Model, p: &Placed, fine: bool) {
         0.02,
         swatch::GREY.darker(0.2),
     );
+    out.ground(GroundKind::Tarmac, |c| c == swatch::GREY.darker(0.2).0);
     if fine {
         solid_block(
             out,
@@ -1142,6 +1145,9 @@ fn fast_food_hall(out: &mut Model, p: &Placed, fine: bool) {
     );
     level(out, p, [0.6, 1.0], [0.0, 0.2], 0.02, swatch::ASPHALT);
     level(out, p, [0.86, 1.0], [0.2, 0.68], 0.02, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| {
+        c == swatch::GREY.darker(0.2).0 || c == swatch::ASPHALT.0
+    });
     if fine {
         for u in [0.66, 0.78, 0.9] {
             level(out, p, [u, u + 0.05], [0.08, 0.11], 0.022, swatch::WHITE);
@@ -1390,6 +1396,7 @@ fn supermarket_hall(out: &mut Model, p: &Placed, fine: bool) {
         [0.0, 0.03],
         swatch::GREY.darker(0.12),
     );
+    out.ground(GroundKind::Tarmac, |c| c == swatch::GREY.darker(0.12).0);
     if fine {
         for u in [0.08, 0.2] {
             level(out, p, [u, u + 0.08], [0.06, 0.09], 0.032, swatch::WHITE);
@@ -1556,6 +1563,7 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
             swatch::GREY.darker(0.18),
         );
     }
+    out.ground(GroundKind::Tarmac, |c| c == swatch::GREY.darker(0.18).0);
     // One connected building. The main body is the pale-green two-level block across the
     // back, its upper level offset back and in from the lower one's front, with a small
     // penthouse on its roof reaching the box top.
@@ -1695,6 +1703,7 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
     );
     // The planted court the wing wraps, crossed by the path from the entrance.
     level(out, p, [0.32, 0.62], [0.28, 0.48], 0.04, swatch::GRASS);
+    out.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     level(
         out,
         p,
@@ -1703,6 +1712,7 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
         0.045,
         swatch::GREY.darker(0.1),
     );
+    out.ground(GroundKind::Tarmac, |c| c == swatch::GREY.darker(0.1).0);
     if fine {
         for u in [[0.34, 0.39], [0.55, 0.6]] {
             solid_block(out, p, u, [0.3, 0.36], [0.04, 0.17], swatch::FOLIAGE_DARK);
@@ -1728,6 +1738,7 @@ fn kiosk_counter(out: &mut Model, p: &Placed, fine: bool) {
         [0.0, 0.03],
         swatch::GREY.darker(0.15),
     );
+    out.ground(GroundKind::Tarmac, |c| c == swatch::GREY.darker(0.15).0);
     // The low square counter ring: red and white blocks all round, a pale rim on top, and a
     // dark floor inside the ring.
     let mut block = |u: [f32; 2], v: [f32; 2], red: bool| {
@@ -1876,6 +1887,9 @@ fn car_wash_tunnel(out: &mut Model, p: &Placed, fine: bool) {
         [0.025, 0.045],
         swatch::ASPHALT,
     );
+    out.ground(GroundKind::Tarmac, |c| {
+        c == swatch::OLIVE_DRAB.darker(0.1).0 || c == swatch::ASPHALT.0
+    });
     if fine {
         // Bay lines on the lot.
         for u in [0.58, 0.73, 0.88] {
@@ -2047,7 +2061,7 @@ fn car_wash_tunnel(out: &mut Model, p: &Placed, fine: bool) {
     }
 }
 
-/// A flat round door of radius `rt` (a share of the height) at `[cu, tc]` on the front face
+/// A flat round disc (machine door or sign face) of radius `rt` (a share of the height) at `[cu, tc]` on the front face
 /// plane `v`: `sides` chords round it, round in metres whatever the box.
 #[expect(
     clippy::too_many_arguments,
