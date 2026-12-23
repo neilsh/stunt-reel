@@ -16,14 +16,15 @@ mod ground;
 mod landmark;
 mod lots;
 mod masses;
+mod shops;
 mod trim;
-mod variants;
 mod works;
 
 pub use crate::space::Axis;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
+pub use shops::Piece as ShopPiece;
 pub use trim::Trim;
 pub use works::Piece as WorksPiece;
 
@@ -89,8 +90,8 @@ pub enum Kind {
     /// A gabled nave with lower side aisles and a door under a diamond; `tower` or `spire` stands
     /// a belfry or a spired tower at its front end.
     Church,
-    /// A gable roof on two solid long walls, open at both ends, some with a cupola and a lean-to
-    /// on posts (#2522).
+    /// A gable roof on two solid long walls, open at both ends, some with a cupola and a side
+    /// wing on posts (#2522).
     OpenShed,
     /// A railed octagonal platform with a central post under an open ogee dome of ribs, without a
     /// roof (#2522).
@@ -121,11 +122,27 @@ pub enum Kind {
     Hut,
     /// A castle: a walled keep with battlements and corner towers.
     Castle,
-    /// A fast-food restaurant: a low box with a large sign on the roof and street space in front.
+    /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
+    /// sign on a corner pylon, and umbrella tables outside (#2941).
     FastFood,
-    /// A big-box store or supermarket: a wide single-storey hall on an asphalt lot.
+    /// A big-box store: a low glazed hall with a raised entrance portal and a taller block at
+    /// one end (#2941).
     BigBox,
-    /// A kiosk with a canopy: a small booth under a flat roof on posts.
+    /// A two-storey saloon: a gabled bay with a porch, balcony and hat sign beside a lower wing
+    /// (#2941).
+    Saloon,
+    /// A brown gabled hall with a longhorn head on its gable (#2941).
+    Roadhouse,
+    /// A courtyard store: olive-roofed hall, wing and tower around a paved court, with a
+    /// chevron board at the court's opening (#2941).
+    ArrowStore,
+    /// A supermarket: a green barrel-vaulted hall behind a paved lot, with an entrance porch,
+    /// a cart bay and a round sign on a pole (#2941).
+    Supermarket,
+    /// One connected building: a stepped pale-green two-level main body and a continuous
+    /// L-shaped low wing with mauve-brown pitched roofs wrapping a planted court (#2941).
+    TwinBlock,
+    /// A kiosk: a low red-and-white counter ring under a long red gable roof on two posts (#2941).
     Kiosk,
     /// A soundstage: a tall plain box shed with a big door on one end.
     Soundstage,
@@ -143,10 +160,11 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
-    /// A garage beside a low slab and a red sign plate (#2576).
-    Garage,
-    /// A small lean-to on a pale pad (#2576).
-    LeanTo,
+    /// A car wash: a maroon tunnel open at both ends beside an olive lot with a drop sign (#2941).
+    CarWash,
+    /// A laundromat: a dark flat-roofed box with pale windows and round machine doors on its
+    /// olive front board (#2941).
+    Laundromat,
     /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
     Turret,
     /// An industrial plant: silos, a boiler house and steel tower, a pipe bridge and an arched hall (#3060).
@@ -456,9 +474,14 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
         Kind::Cafe => facade::cafe(f, site, &mut r),
         Kind::Castle => facade::castle(f, site, &mut r),
-        Kind::FastFood => block::fast_food(f, site, &mut r),
-        Kind::BigBox => block::big_box(f, site, &mut r),
-        Kind::Kiosk => block::kiosk(f, site, &mut r),
+        Kind::FastFood => shops::fast_food(f),
+        Kind::BigBox => shops::big_box(f),
+        Kind::Saloon => shops::saloon(f),
+        Kind::Roadhouse => shops::roadhouse(f),
+        Kind::ArrowStore => shops::arrow_store(f),
+        Kind::Supermarket => shops::supermarket(f),
+        Kind::TwinBlock => shops::twin_block(f),
+        Kind::Kiosk => shops::kiosk(f),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
@@ -470,8 +493,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
-        Kind::Garage => variants::garage(f),
-        Kind::LeanTo => variants::lean_to(f),
+        Kind::CarWash => shops::car_wash(f),
+        Kind::Laundromat => shops::laundromat(f),
         Kind::Pharmacy => lots::pharmacy(f),
         Kind::GasStation => lots::gas_station(f),
         Kind::WorksYard => lots::works_yard(f),
@@ -1704,6 +1727,11 @@ mod tests {
         Kind::Castle,
         Kind::FastFood,
         Kind::BigBox,
+        Kind::Saloon,
+        Kind::Roadhouse,
+        Kind::ArrowStore,
+        Kind::Supermarket,
+        Kind::TwinBlock,
         Kind::Kiosk,
         Kind::Soundstage,
         Kind::PoliceStation,
@@ -1715,12 +1743,12 @@ mod tests {
         Kind::CourtOffice,
         Kind::Turret,
         Kind::Plant,
+        Kind::CarWash,
+        Kind::Laundromat,
         Kind::SetbackTower,
         Kind::Lodge,
         Kind::TwinPavilion,
         Kind::Studio,
-        Kind::Garage,
-        Kind::LeanTo,
         Kind::Pharmacy,
         Kind::GasStation,
         Kind::WorksYard,
@@ -1731,19 +1759,27 @@ mod tests {
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
     const FIXED_KINDS: &[Kind] = &[
+        Kind::Kiosk,
+        Kind::CarWash,
+        Kind::Laundromat,
         Kind::Plant,
         Kind::SetbackTower,
         Kind::Lodge,
         Kind::TwinPavilion,
         Kind::Studio,
-        Kind::Garage,
-        Kind::LeanTo,
         Kind::Pharmacy,
         Kind::GasStation,
         Kind::WorksYard,
         Kind::IndustrialBlock,
         Kind::RampHall,
         Kind::TowerYard,
+        Kind::BigBox,
+        Kind::Saloon,
+        Kind::Roadhouse,
+        Kind::FastFood,
+        Kind::ArrowStore,
+        Kind::Supermarket,
+        Kind::TwinBlock,
     ];
 
     #[test]
@@ -2334,12 +2370,11 @@ mod tests {
     }
 
     /// The changed far rows' `params` (#2930) that no list above holds.
-    const FAR_ROWS: [&str; 12] = [
-        r#"{ kind = "big_box", style = "modern" }"#,
-        r#"{ kind = "big_box", style = "modern", features = ["roof_sign"] }"#,
+    const FAR_ROWS: [&str; 11] = [
+        r#"{ kind = "big_box", front = "n" }"#,
         r#"{ kind = "castle" }"#,
         r#"{ kind = "cottages", style = "rustic" }"#,
-        r#"{ kind = "fast_food", style = "modern", features = ["roof_sign"] }"#,
+        r#"{ kind = "fast_food", front = "s" }"#,
         r#"{ kind = "hotel", front = "w", style = "victorian" }"#,
         r#"{ kind = "low_block", style = "modern" }"#,
         r#"{ kind = "office", style = "modern" }"#,
