@@ -3068,7 +3068,7 @@ const SPRITE_LIGHTS: u32 = 8u;
 // The light the frame's explosions (#1715) cast on the eye-relative point `at` of a facet whose
 // unit normal toward the eye is `n`, to be multiplied by the facet's unlit colour: each light's
 // colour by the lambert toward it and a falloff `(1 - (d / reach)^2)^2` that is 1 at the light
-// and 0 from its reach on. Zero for a zero `n` (a shadow, a line with no facet). No shadow.
+// and 0 from its reach on. Zero for a zero `n` (a shadow, a line with neither facet nor ramp). No shadow.
 fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     if (dot(n, n) == 0.0) {

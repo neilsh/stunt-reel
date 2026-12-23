@@ -813,7 +813,7 @@ fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
 #[test]
 fn a_paint_ramp_welds_as_no_ramp_does() {
     let model = |ramp| {
-        let square = |x0: f32, x1: f32| RawPolygon {
+        let square = |x0: f32, x1: f32, ramp| RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
             ramp,
@@ -831,7 +831,7 @@ fn a_paint_ramp_welds_as_no_ramp_does() {
             visibility: VisibilityCondition::Always,
             sphere: false,
         };
-        let polygons = [square(0.0, 1.0), square(1.0, 2.0)];
+        let polygons = [square(0.0, 1.0, ramp), square(1.0, 2.0, None)];
         let ir = crate::sod::tessellate::build_sod_model_ir("RAMP", &polygons);
         (ir.vertices.len(), ir.indices)
     };
