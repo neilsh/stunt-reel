@@ -152,6 +152,11 @@ solid = true
 generator = "stadium:seats"
 
 [[prop]]
+id = 0x0268
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
 id = 0x026C
 solid = true
 
@@ -567,7 +572,6 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
-generator = "vehicle:missile_up:grey"
 
 [[prop]]
 id = 0x0411

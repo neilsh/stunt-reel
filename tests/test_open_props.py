@@ -104,6 +104,16 @@ BOX_EXCEPTIONS = {
     0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
     0x0317: "far stand-in of 0x0316 with no depth, drawn in its box (#3070)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
+    0x03A3: "far stand-in of 0x03A2 with no depth, drawn in its box (#3120)",
+    0x03A4: "far stand-in of 0x03A2 with no depth, drawn in its box (#3120)",
+    0x03A7: "far stand-in of 0x03A6 with no depth, drawn in its box (#3120)",
+    0x03A8: "far stand-in of 0x03A6 with no depth, drawn in its box (#3120)",
+    0x03AB: "far stand-in of 0x03AA with no depth, drawn in its box (#3120)",
+    0x03AC: "far stand-in of 0x03AA with no depth, drawn in its box (#3120)",
+    0x03AF: "far stand-in of 0x03AE with no depth, drawn in its box (#3120)",
+    0x03B0: "far stand-in of 0x03AE with no depth, drawn in its box (#3120)",
+    0x03B3: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
+    0x03B4: "far stand-in of 0x03B2 with no depth, drawn in its box (#3120)",
     0x0451: "far stand-in of 0x0450, drawn in its box so it keeps its size at the swap (#3109)",
     0x0453: "far stand-in of 0x0452, drawn in its box so it keeps its size at the swap (#3109)",
     0x05A9: "far stand-in of 0x05A8, drawn in its box so it keeps its size at the swap (#3109)",
@@ -303,7 +313,7 @@ def _skipped_ids() -> list[int]:
 
 def test_skipped_ids_have_no_prop_row() -> None:
     ids = _skipped_ids()
-    assert len(ids) == 80, f"expected 80 skipped ids, got {len(ids)}"
+    assert len(ids) == 70, f"expected 70 skipped ids, got {len(ids)}"
     assert len(ids) == len(set(ids)), "skipped ids repeat"
     prop_ids = {
         row["id"]
