@@ -1,0 +1,27 @@
+round,variant,open_ms,wall_ms,adapter
+0,vulkan_first,1958.5,2806.8,NVIDIA GeForce RTX 4070 Laptop GPU
+0,every,1538.6,1902.0,NVIDIA GeForce RTX 4070 Laptop GPU
+1,every,888.4,1232.4,NVIDIA GeForce RTX 4070 Laptop GPU
+1,vulkan_first,589.7,961.1,NVIDIA GeForce RTX 4070 Laptop GPU
+2,vulkan_first,596.9,961.6,NVIDIA GeForce RTX 4070 Laptop GPU
+2,every,985.1,1348.7,NVIDIA GeForce RTX 4070 Laptop GPU
+3,every,846.9,1202.7,NVIDIA GeForce RTX 4070 Laptop GPU
+3,vulkan_first,641.2,1004.9,NVIDIA GeForce RTX 4070 Laptop GPU
+4,vulkan_first,639.3,1005.6,NVIDIA GeForce RTX 4070 Laptop GPU
+4,every,951.2,1328.0,NVIDIA GeForce RTX 4070 Laptop GPU
+5,every,976.6,1351.0,NVIDIA GeForce RTX 4070 Laptop GPU
+5,vulkan_first,647.3,1029.7,NVIDIA GeForce RTX 4070 Laptop GPU
+6,vulkan_first,744.1,1108.0,NVIDIA GeForce RTX 4070 Laptop GPU
+6,every,969.6,1342.7,NVIDIA GeForce RTX 4070 Laptop GPU
+7,every,1602.0,1967.5,NVIDIA GeForce RTX 4070 Laptop GPU
+7,vulkan_first,768.9,1148.2,NVIDIA GeForce RTX 4070 Laptop GPU
+8,vulkan_first,756.8,1119.8,NVIDIA GeForce RTX 4070 Laptop GPU
+8,every,1568.0,1919.8,NVIDIA GeForce RTX 4070 Laptop GPU
+9,every,1557.5,1927.3,NVIDIA GeForce RTX 4070 Laptop GPU
+9,vulkan_first,755.9,1133.0,NVIDIA GeForce RTX 4070 Laptop GPU
+10,vulkan_first,792.7,1172.9,NVIDIA GeForce RTX 4070 Laptop GPU
+10,every,1595.6,1962.8,NVIDIA GeForce RTX 4070 Laptop GPU
+11,every,1594.1,1948.2,NVIDIA GeForce RTX 4070 Laptop GPU
+11,vulkan_first,766.0,1149.0,NVIDIA GeForce RTX 4070 Laptop GPU
+12,vulkan_first,711.3,1066.7,NVIDIA GeForce RTX 4070 Laptop GPU
+12,every,1024.5,1400.4,NVIDIA GeForce RTX 4070 Laptop GPU
