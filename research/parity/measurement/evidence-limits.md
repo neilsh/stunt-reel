@@ -67,7 +67,7 @@ Terms are those of [`GLOSSARY.md`](../../../GLOSSARY.md).
   A GL-only instance picked the integrated GPU.
   _Source: [2026-11-06](../../../work/2026-11/distill-method/journal.md#2026-11-06-render-start-up-parallel-runs-and-the-references-archive)._
 * **Window start-up on Vulkan first (`[Bounded Observation]`, 2026-12-23, one Windows machine, RTX 4070 Laptop GPU, one film).**
-  `Renderer::surface` took a median 359 ms less with Vulkan first than with every backend, taken as the median of the twelve per-pair differences; the variant medians are 1005 and 728 ms, per-pair savings run from 206 to 833 ms, and the median saving in the lower cluster (rounds 1 to 6 and 12) is 312 ms.
+  `Renderer::surface` took a median 359 ms less with Vulkan first than with every backend, taken as the median of the twelve per-pair differences; the variant medians are 1005 and 728 ms, per-pair savings run from 206 to 833 ms, and the every-backend opens fall into two clusters, whose median savings are 312 ms (rounds 1 to 6 and 12) and 811 ms (rounds 7 to 11).
   _Source: [window start-up timing on Legion](../../../work/2026-12/3138_window-start-up/journal.md#2026-12-23-window-start-up-timing-on-legion)._
 * **Parallel parity runs are GPU-bound (`[Bounded Observation]`, 2026-11-06, `48f5d49`, 16 threads, RTX 4070 Laptop GPU).**
   A render cost about 300 MiB of RAM and 200 MiB of VRAM whatever the film's length (`BOMB.FLM` and `LOCATION.FLM` as much as CTRY); LOCATION's world has grown about eightfold since, and its render's memory with it, from 258 to 1,004 MiB on lavapipe ([`lavapipe-render-workers.md` § 3](../../render-perf/lavapipe-render-workers.md#3-memory-per-worker)).
