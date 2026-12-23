@@ -245,11 +245,13 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     model
 }
 
-/// Weathered plank brown, redder than a darkened wood swatch, which snaps to olive here.
+/// The covered wagon's own plank colour, a greyed brown no paint or swatch names; the island
+/// draws it on its warm stone anchor.
 const WEATHERED: Colour = Colour::rgb(100, 72, 66);
 
 /// The covered wagon: a deep plank body raked out at both ends under a scalloped canvas tilt
-/// on five hoops, big rear wheels, a tail ladder and the tongue out the front.
+/// on five hoops, big rear wheels, a tail ladder and the tongue out the front. The body is
+/// [`WEATHERED`] whatever the row's paint.
 fn covered_wagon(cx: &Cx) -> Vec<Model> {
     let wood = WEATHERED;
     let (y_foot, y_rim) = (0.24, 0.53);
@@ -261,7 +263,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
         [0.05, 0.57],
         wood,
     )];
-    // Side planks flaring out and raked out at the ends; the middle plank keeps the base shade.
+    // Side planks flaring out and raked out at the ends; the bottom plank keeps the base shade.
     for (side, x_foot) in [(-1.0f32, 0.14f32), (1.0, 0.86)] {
         for (i, &(lo, hi)) in [(y_foot, 0.337), (0.337, 0.433), (0.433, y_rim)]
             .iter()
