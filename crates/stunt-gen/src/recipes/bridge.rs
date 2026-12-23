@@ -2351,8 +2351,24 @@ mod tests {
         }
         assert!(through(&window, 0.0, 14.6), "the window has no lintel");
         let notch = built(NOTCH_WALL_ROW, size);
-        for y in [8.3, 11.0, 14.6, 15.8] {
-            assert!(!through(&notch, 0.0, y), "the notch is blocked at y {y}");
+        // The notch stays open above the beam; the beam (y 14.56..) and the thin centre
+        // post on the centre line, carried from the beam down to the road, meet a probe
+        // at x 0 from just above the road surface up to the beam.
+        assert!(
+            !through(&notch, 0.0, 15.8),
+            "the notch is blocked at y 15.8"
+        );
+        for y in [8.3, 11.0, 11.8, 14.6] {
+            assert!(through(&notch, 0.0, y), "no beam or centre post at y {y}");
+        }
+        for (x, y) in [-2.0, 2.0]
+            .into_iter()
+            .flat_map(|x| [8.3, 11.0, 14.0].map(|y| (x, y)))
+        {
+            assert!(
+                !through(&notch, x, y),
+                "the notch is blocked at x {x}, y {y}"
+            );
         }
         for x in [-5.3, 5.3] {
             assert!(through(&notch, x, 15.8), "no horn at x {x}");

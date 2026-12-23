@@ -132,7 +132,10 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
 
 /// A tower wall: a solid tapered base up to the road and the road over it. `opening` shapes what
 /// stands on the base: two pointed openings between buttress piers under a dark cap, one square
-/// window between the same piers, or a bare tapered horn at each end of a notch.
+/// window between the same piers, or a tapered horn at each end of a notch closed by a top beam
+/// on a thin centre post carried down to the road. The opened walls carry our own cornice blocks
+/// under the cap, a string course at deck height on their piers, and cutwater ribs on the base
+/// faces where it meets the water.
 pub(super) fn tower_wall(
     b: Box3,
     opening: Feature,
@@ -158,6 +161,13 @@ pub(super) fn tower_wall(
                 OLIVE_STONE,
             );
         }
+        // A thin top beam joining the horn tips, on a thin centre post on the centre
+        // line carried from the beam all the way down into the road surface (0.50),
+        // its foot tucked a hair into the road slab so the two solids overlap.
+        let (lo, hi) = ([0.02, 0.91, 0.40], [0.98, 0.98, 0.60]);
+        add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        let (lo, hi) = ([0.475, BASE_TOP - 0.002, 0.44], [0.525, 0.915, 0.56]);
+        add_box(m, budget, b, lo, hi, OLIVE_CAP);
     } else {
         if opening == Feature::TwinArches {
             let spec = Arcade {
@@ -188,6 +198,39 @@ pub(super) fn tower_wall(
         }
         let (lo, hi) = ([0.02, 0.955, 0.18], [0.98, 1.0, 0.82]);
         add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        // Our own detail on the piers only, so no opening is crossed: a projecting cornice
+        // block under the cap and a string course at deck height, both proud of the pier
+        // faces in `z` yet inside the cap's and the base shelf's projections. The centre
+        // pier block is there only between the twin openings.
+        let pier_x: &[[f32; 2]] = if opening == Feature::TwinArches {
+            &[[0.03, 0.155], [0.465, 0.535], [0.845, 0.97]]
+        } else {
+            &[[0.03, 0.155], [0.845, 0.97]]
+        };
+        for &[x0, x1] in pier_x {
+            let (lo, hi) = ([x0, 0.895, 0.18], [x1, 0.935, 0.82]);
+            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+            let (lo, hi) = ([x0, 0.515, 0.12], [x1, 0.555, 0.88]);
+            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        }
+        // Cutwater ribs on the base's two long faces: centred tapers that stand proud of
+        // the sloping face as it falls back, narrowing upward inside the footprint.
+        add_taper(
+            m,
+            budget,
+            b,
+            [0.03, 0.40],
+            [[[0.41, 0.59], [0.90, 1.0]], [[0.475, 0.525], [0.88, 0.95]]],
+            OLIVE_CAP,
+        );
+        add_taper(
+            m,
+            budget,
+            b,
+            [0.03, 0.40],
+            [[[0.41, 0.59], [0.0, 0.10]], [[0.475, 0.525], [0.05, 0.12]]],
+            OLIVE_CAP,
+        );
     }
     let (lo, hi) = ([0.13, BASE_TOP - 0.005, 0.0], [0.87, ROAD_Y - 0.003, 1.0]);
     add_box(m, budget, b, lo, hi, swatch::ROAD);
@@ -196,7 +239,9 @@ pub(super) fn tower_wall(
 }
 
 /// A viaduct section: a thin deck with a centre line on posts of uneven depth along both edges,
-/// with one flat brace a side arching from foot to foot of its longest posts.
+/// with one flat brace a side arching from foot to foot of its longest posts. Our own detail:
+/// light stone pier caps on the longest posts, a contrasting stone band under both deck edges,
+/// and a low parapet rail with posts along the deck top edges.
 pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
     const DECK_Y: f32 = 0.955;
     const DECK_TOP: f32 = 0.99;
@@ -243,4 +288,30 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let (lo, hi) = ([0.48, DECK_TOP - 0.001, 0.0], [0.52, 1.0, 1.0]);
     add_box(m, budget, b, lo, hi, swatch::WALL);
+    // Pier caps on the longest posts (foot at the ground), wider than the post and the
+    // stone band in `x`, sitting between the brace head and the deck underside.
+    for z in [0.15, 0.85] {
+        for [x0, x1] in [[0.0, 0.095], [0.905, 1.0]] {
+            let (lo, hi) = ([x0, 0.885, z - 0.06], [x1, DECK_Y + 0.005, z + 0.06]);
+            add_box(m, budget, b, lo, hi, swatch::GREY);
+        }
+    }
+    // A contrasting stone band under both deck edges, the full length. Each new piece
+    // overlaps its neighbour a hair, so no two solids share an edge endpoint pair.
+    for [x0, x1] in [[0.0, 0.045], [0.955, 1.0]] {
+        let (lo, hi) = ([x0, 0.915, 0.002], [x1, DECK_Y + 0.004, 0.998]);
+        add_box(m, budget, b, lo, hi, swatch::GREY);
+    }
+    // A low parapet along the deck top edges: a rail flush with its top, with short
+    // posts standing slightly wider at intervals; both stay inside the box.
+    for [x0, x1] in [[0.0, 0.04], [0.96, 1.0]] {
+        let (lo, hi) = ([x0, DECK_TOP - 0.004, 0.002], [x1, 1.0, 0.998]);
+        add_box(m, budget, b, lo, hi, STRUT_GREY);
+    }
+    for z in [0.125, 0.375, 0.625, 0.875] {
+        for [x0, x1] in [[0.0, 0.055], [0.945, 1.0]] {
+            let (lo, hi) = ([x0, DECK_TOP - 0.004, z - 0.02], [x1, 1.0, z + 0.02]);
+            add_box(m, budget, b, lo, hi, STRUT_GREY);
+        }
+    }
 }
