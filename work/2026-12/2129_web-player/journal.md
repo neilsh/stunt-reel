@@ -855,3 +855,15 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: the hand-over works.
   Decode, install and impacts run in one call, at least 176 and 203 ms in the two builds, over the 100 ms task bar on this software GPU, so the cut-boundary swap has to measure them on a hardware GPU and may have to split or shrink them.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-worker.ts`.
+
+## 2026-12-23: Windows swapped in as the film plays (#3158)
+
+- **Question**: under `?detail=stream`, do built windows install at cuts during play, and not while paused?
+- **Method**: [`browser-bench/stream-swaps.cjs`](browser-bench/stream-swaps.cjs) on the branch of this entry, a local build, headless Chromium on SwiftShader, `ACCIDENT` on the open models in Modern: seek to tick 1200 and play, pause, seek to 100, resume and seek to 1700.
+  Raw output: [`ACCIDENT-run.txt`](images/3158-stream/ACCIDENT-run.txt).
+- **Result**: window 2 installed once the clock passed its cut at 1282, and window 3 past 1792; the paused seek to tick 100 put the classic world back and installed nothing.
+  A window's planned bytes were 109 and 116 MB; the 688 MiB wasm heap the script prints was recorded at the switch to Modern, before any window was built.
+  This software GPU took seconds a frame with a window drawing, and in places with the classic world while a window built.
+- **Verdict**: the swaps work.
+  The acceptance bars (time to a moving picture, the 100 ms task cap, the heap cap) are not measured here.
+- **Lives in**: [ADR 0077](../../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md), [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player/src/detail.rs`.

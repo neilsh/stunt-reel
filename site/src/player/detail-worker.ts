@@ -1,4 +1,5 @@
-// The `?detail=dev` window builder (#2494, #3158): a worker that loads the playing film once
+// The `?detail=dev` and `?detail=stream` window builder (#2494, #3158): a worker that loads
+// the playing film once
 // with the page's own wasm module, holding its own copy of the inputs, and builds and plans the
 // windows it is asked for. Each window's arrays are transferred back for the page to install.
 import init, { DetailBuilder } from "../wasm/player/stunt_player_wasm.js";
