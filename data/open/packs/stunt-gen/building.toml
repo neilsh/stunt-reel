@@ -962,19 +962,19 @@ params = { kind = "court_office", front = "e", style = "victorian" }
 id = 0x06CB                    # far version of 0x06D2
 recipe = "building"
 seed = 1746
-params = { kind = "plant" }
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
 id = 0x06CC                    # far version of 0x06D2
 recipe = "building"
 seed = 1746
-params = { kind = "plant" }
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
 id = 0x06D2                    # works: tank tower, hopper and pipes (#3060)
 recipe = "building"
 seed = 1746
-params = { kind = "plant" }
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
 id = 0x06DE                    # house on half lawn, half paving

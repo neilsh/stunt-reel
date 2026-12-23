@@ -148,7 +148,7 @@ pub enum Kind {
     LeanTo,
     /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
     Turret,
-    /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
+    /// An industrial plant: silos, a boiler house and steel tower, a pipe bridge and an arched hall (#3060).
     Plant,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
