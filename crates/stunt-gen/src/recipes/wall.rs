@@ -111,7 +111,7 @@ const RUIN_BROWN: Colour = Colour::hex(0x6a_5a_5a);
 const RUIN_DARK: Colour = Colour::hex(0x3c_34_34);
 /// The ruin shell's floor.
 const RUIN_FLOOR: Colour = swatch::ROOF_WOOD;
-/// The darkest tone of the portal house's mouth lining (`LINING`); its only remaining use.
+/// The darkest tone of the portal house's mouth lining.
 const HOLE: Colour = swatch::BLACK;
 /// The lawn under a ruin shell.
 const LAWN: Colour = swatch::GRASS;
