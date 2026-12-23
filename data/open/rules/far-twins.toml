@@ -62,7 +62,6 @@
 0x0554 = 3070
 0x055E = 3070
 0x055F = 3070
-0x056B = 2888
 0x056D = 3070
 0x0579 = 2338
 0x057D = 3070
@@ -159,6 +158,8 @@
 0x054D = "same road as the near tile with fewer markings"
 0x0552 = "same road as the near tile with fewer markings"
 0x0557 = "scenery:roads reads right beside the game's shape for the flat shapes it replaces (#2918)"
+0x0568 = "flat_tile reads right beside the game's shape for the flat shapes it replaces: one diagonal road like 0x0567's (#2888)"
+0x056B = "scenery:road:diagonal reads right beside the game's shape for the flat_tile road it replaces, its slight kink left as it is (#2888)"
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
