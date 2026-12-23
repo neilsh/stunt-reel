@@ -15,7 +15,7 @@ use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::{Inspection, Swap};
 use stunt_render::pick::{Pick, PickedObject};
-use stunt_render::{InsetId, Renderer};
+use stunt_render::{InsetId, Renderer, SunPreset};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -78,6 +78,8 @@ pub struct Player {
     credits_changed: bool,
     look: PlayerLook,
     quality: Quality,
+    /// The modern look's time of day, kept across films, looks and qualities.
+    sun: SunPreset,
     camera: PlayerCamera,
     /// The camera restarts from the film's view at the next frame (a film or look just loaded).
     reseed_camera: bool,
@@ -188,6 +190,7 @@ impl Player {
             credits_changed: false,
             look: PlayerLook::Classic,
             quality: Quality::default(),
+            sun: SunPreset::default(),
             camera: PlayerCamera::default(),
             reseed_camera: false,
             camera_choice: CameraChoice::Film,
@@ -403,6 +406,16 @@ impl Player {
         }
         self.clock.seek(tick);
         result
+    }
+
+    /// Sets the modern look's time of day, one of [`sun_presets`], from the next frame; the
+    /// film, clock and renderer stay.
+    pub fn set_sun(&mut self, name: &str) -> Result<(), JsValue> {
+        self.sun = name.parse().map_err(js_error)?;
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.set_sun(self.sun);
+        }
+        Ok(())
     }
 
     /// The canvas's drawing size in pixels changed.
@@ -1047,7 +1060,7 @@ impl Player {
             &self.adapter,
             self.device.clone(),
             self.queue.clone(),
-            look.options(self.quality),
+            look.options(self.quality, self.sun),
         )
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
@@ -1178,6 +1191,13 @@ pub fn pack_names(zips: Vec<js_sys::Uint8Array>) -> Result<Vec<String>, JsValue>
 #[must_use]
 pub fn default_packs() -> Vec<String> {
     stunt_scene::PackOrder::default().names().to_vec()
+}
+
+/// The modern look's time-of-day presets by name, the film's own first.
+#[wasm_bindgen]
+#[must_use]
+pub fn sun_presets() -> Vec<String> {
+    SunPreset::ALL.map(|sun| sun.name().to_owned()).to_vec()
 }
 
 /// The actor shapes the film script `flm` draws, sorted, without the empty `0`: the page
