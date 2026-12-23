@@ -7,7 +7,7 @@ use crate::parts::roof::Roof;
 use crate::parts::wall::Plan;
 use crate::space::{Axis, Side};
 
-use super::{Bands, BuildingParams, Emblem, Frame, mass, params};
+use super::{Awning, Bands, BuildingParams, Emblem, Frame, mass, params};
 
 /// A warm stone tower stepping in three tiers above a full-width base with copper-green roofs,
 /// under an octagonal crown and a needle (#3060).
@@ -85,25 +85,28 @@ pub(super) fn lodge(f: Frame) -> BuildingParams {
     params(wall, roof, Some(swatch::GLASS), masses)
 }
 
-/// A studio's sound stage: a sand-walled hall under a barrel roof, doors at front and back and a
-/// painted billboard and a side door on its `-x` end (#3060).
+/// A studio's twin sound stages: two sand-walled vaults side by side under brown barrel roofs,
+/// beside a low office that carries a painted billboard (#3060).
 pub(super) fn studio(_f: Frame) -> BuildingParams {
     let s = Frame { front: Side::S };
-    let wall = swatch::SAND;
-    let mut hall = mass(s, [0.05, 0.0, 1.0, 1.0], 1.0);
-    hall.roof = Roof::Barrel;
-    hall.ridge = Some(Axis::X);
-    hall.pitch = Some(0.3);
-    hall.storeys = Some(0);
-    hall.door = Some(swatch::DARK_WOOD);
-    hall.door_at = Some([0.35, 0.6, 0.45]);
-    let mut board = mass(s, [0.0, 0.5, 0.05, 0.95], 0.45);
-    board.y0 = 0.3;
-    let mut step = mass(s, [0.0, 0.2, 0.05, 0.3], 0.2);
-    step.roof = Roof::Flat;
-    step.storeys = Some(0);
-    step.wall = Some(swatch::DARK_WOOD);
-    step.roof_colour = Some(swatch::DARK_WOOD);
+    let mut masses = Vec::new();
+    for uv in [[0.2, 0.0, 0.6, 1.0], [0.6, 0.0, 1.0, 1.0]] {
+        let mut stage = mass(s, uv, 1.0);
+        stage.roof = Roof::Barrel;
+        stage.ridge = Some(Axis::Z);
+        stage.pitch = Some(0.35);
+        stage.storeys = Some(0);
+        stage.door = Some(swatch::DARK_WOOD);
+        stage.door_at = Some([0.25, 0.75, 0.6]);
+        masses.push(stage);
+    }
+    let mut office = mass(s, [0.0, 0.15, 0.2, 0.85], 0.35);
+    office.roof = Roof::Flat;
+    office.storeys = Some(1);
+    office.door = Some(swatch::DARK_WOOD);
+    masses.push(office);
+    let mut board = mass(s, [0.0, 0.3, 0.05, 0.7], 0.4);
+    board.y0 = 0.35;
     board.roof = Roof::Flat;
     board.storeys = Some(0);
     board.bands = Some(Bands {
@@ -120,7 +123,13 @@ pub(super) fn studio(_f: Frame) -> BuildingParams {
         check: false,
         rows: 0,
     });
-    params(wall, swatch::OCHRE, None, vec![hall, board, step])
+    masses.push(board);
+    params(
+        swatch::SAND,
+        swatch::ROOF_BROWN,
+        Some(swatch::GLASS),
+        masses,
+    )
 }
 
 /// Twin ochre pavilions along the `-z` and `+z` edges, a lean-to between them opening to a front
@@ -131,18 +140,30 @@ pub(super) fn twin_pavilion(_f: Frame) -> BuildingParams {
     let pavilion_roof = swatch::FOLIAGE_OLIVE.lighter(0.3);
     let mut masses = Vec::new();
     for uv in [[0.0, 0.0, 0.75, 0.25], [0.0, 0.75, 0.75, 1.0]] {
-        let mut pavilion = mass(s, uv, 1.0);
-        pavilion.roof = Roof::Gable;
-        pavilion.ridge = Some(Axis::X);
-        pavilion.pitch = Some(0.45);
+        let mut pavilion = mass(s, uv, 0.75);
+        pavilion.roof = Roof::Hip;
+        pavilion.pitch = Some(0.35);
         pavilion.wall = Some(swatch::OCHRE);
         pavilion.roof_colour = Some(pavilion_roof);
         pavilion.storeys = Some(1);
         masses.push(pavilion);
+        // A cupola on each pavilion.
+        let [x0, z0, _, _] = uv;
+        let near = z0 + 0.05;
+        let mut cupola = mass(s, [x0 + 0.3, near, x0 + 0.45, near + 0.1], 0.3);
+        cupola.y0 = 0.7;
+        cupola.plan = Plan::Octagon;
+        cupola.roof = Roof::Cone;
+        cupola.pitch = Some(0.6);
+        cupola.wall = Some(swatch::WALL);
+        cupola.roof_colour = Some(pavilion_roof);
+        cupola.storeys = Some(0);
+        cupola.blank = true;
+        masses.push(cupola);
     }
-    let mut lean_to = mass(s, [0.0, 0.25, 0.5, 0.75], 0.7);
-    lean_to.roof = Roof::Shed;
-    lean_to.low = Some(Side::E);
+    let mut lean_to = mass(s, [0.0, 0.25, 0.5, 0.75], 0.6);
+    lean_to.roof = Roof::Gable;
+    lean_to.ridge = Some(Axis::Z);
     lean_to.wall = Some(swatch::WALL);
     lean_to.roof_colour = Some(swatch::ROOF_BROWN);
     lean_to.storeys = Some(1);
@@ -155,6 +176,12 @@ pub(super) fn twin_pavilion(_f: Frame) -> BuildingParams {
     strip.blank = true;
     strip.door = Some(swatch::GLASS);
     strip.door_at = Some([0.1, 0.9, 0.9]);
+    strip.awning = Some(Awning {
+        colours: vec![swatch::RED, swatch::WHITE],
+        stripes: 8,
+        depth: 0.2,
+        at: 0.9,
+    });
     masses.push(strip);
     let mut paving = mass(s, [0.75, 0.0, 1.0, 1.0], 0.05);
     paving.roof = Roof::Flat;
