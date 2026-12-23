@@ -86,10 +86,10 @@ impl Recipe for Hedge {
         let mut rng = site.rng("leaves");
         for &(lo, hi, along_z) in arms {
             let (a, b) = (at(lo), at(hi));
-            let long = if along_z { 2 } else { 0 };
+            let length = if along_z { b[2] - a[2] } else { b[0] - a[0] };
             // A segment per `SEGMENT_M` of the arm, no more than its share of the budget buys.
             let segments = (1..most)
-                .find(|&n| (n as f32 + 0.5) * SEGMENT_M > (b[long] - a[long]).abs())
+                .find(|&n| (n as f32 + 0.5) * SEGMENT_M > length.abs())
                 .unwrap_or(most);
             if segments > 0 {
                 m.try_add(&mut budget, arm(a, b, along_z, segments, &mut rng));
@@ -101,7 +101,7 @@ impl Recipe for Hedge {
 /// One length of hedge from corner `a` to corner `b`: its outline nudged in and out from ring to
 /// ring, mostly one green with a few darker facets.
 fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) -> Model {
-    let (long, across) = if along_z { (2, 0) } else { (0, 2) };
+    let mix = |from: f32, to: f32, share: f32| from + (to - from) * share;
     let mut verts = Vec::new();
     for ring in 0..=segments {
         let inner = ring > 0 && ring < segments;
@@ -112,14 +112,15 @@ fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) ->
         for [u, v] in OUTLINE {
             let u = 0.5 + (u - 0.5) * (1.0 - rng.range(0.0, deep));
             let v = v * (1.0 - rng.range(0.0, deep * 0.8));
-            let mut p = a;
-            p[long] = a[long] + (b[long] - a[long]) * along;
-            p[across] = a[across] + (b[across] - a[across]) * u;
-            p[1] = a[1] + (b[1] - a[1]) * v;
-            verts.push(p);
+            let [x, y, z] = if along_z {
+                [u, v, along]
+            } else {
+                [along, v, u]
+            };
+            verts.push([mix(a[0], b[0], x), mix(a[1], b[1], y), mix(a[2], b[2], z)]);
         }
     }
-    let width = OUTLINE.len() as u32;
+    let width = u32::try_from(OUTLINE.len()).unwrap_or(u32::MAX);
     let strips = width - 1;
     let mut faces = Vec::new();
     for ring in 0..segments {
@@ -139,15 +140,12 @@ fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) ->
             f.swap(1, 2);
         }
     }
-    let mut tones = [Vec::new(), Vec::new()];
-    for v in faces {
-        tones[usize::from(rng.unit() < 0.2)].push(Face { v, smooth: false });
-    }
-    let mut model = Model::new();
-    for (faces, tone) in tones
+    let (dark, mid): (Vec<Face>, Vec<Face>) = faces
         .into_iter()
-        .zip([swatch::FOLIAGE, swatch::FOLIAGE_DARK])
-    {
+        .map(|v| Face { v, smooth: false })
+        .partition(|_| rng.unit() < 0.2);
+    let mut model = Model::new();
+    for (faces, tone) in [(mid, swatch::FOLIAGE), (dark, swatch::FOLIAGE_DARK)] {
         let solid = Solid {
             verts: verts.clone(),
             faces,
