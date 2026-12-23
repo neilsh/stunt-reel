@@ -53,3 +53,35 @@ export async function prune(cache: CacheLike, keep: ReadonlySet<string>, base: s
   }
   return dropped;
 }
+
+/** The player page's data attributes that name the files it may fetch. */
+export interface PageFiles {
+  kitUrl?: string;
+  catalogueUrl?: string;
+  openUrl?: string;
+  openLazy?: string;
+  openOrder?: string;
+}
+
+/**
+ * What the page asks the offline worker to keep, as full URLs against *page*: `urls`, fetched if
+ * not cached, are *page* itself (which the first visit loaded before the worker was there), the
+ * files this load used (*loaded*) and those it may not have fetched yet (the
+ * kit, the catalogue, the open zip and `workers.named`); `retain` are fetched only on demand
+ * (the lazy and order zips, `workers.onDemand`): kept when cached, never fetched ahead. Every
+ * other hashed entry is dropped.
+ */
+export function keepList(
+  files: PageFiles,
+  workers: { named: readonly string[]; onDemand: readonly string[] },
+  loaded: readonly string[],
+  page: string,
+): { urls: string[]; retain: string[] } {
+  const absolute = (url: string) => new URL(url, page).href;
+  const named = [files.kitUrl, files.catalogueUrl, files.openUrl, ...workers.named];
+  const zips = [files.openLazy, files.openOrder].flatMap((json) => JSON.parse(json || "[]") as { url: string }[]);
+  return {
+    urls: [...new Set([page, ...loaded, ...named.filter((url) => url !== undefined && url !== "").map((url) => absolute(url!))])],
+    retain: [...zips.map((zip) => zip.url), ...workers.onDemand].map(absolute),
+  };
+}

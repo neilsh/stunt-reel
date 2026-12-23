@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { isHashed, prune, route, type Route } from "./offline";
+import { isHashed, keepList, prune, route, type Route } from "./offline";
 import type { CacheLike } from "./library/cache";
 
 /** An in-memory Cache Storage: the URLs it holds, and responses it never reads. */
@@ -113,4 +113,45 @@ test("the service worker's own copy of route and prune agrees with offline.ts", 
   const keep = new Set([`${BASE}_astro/new.js`]);
   expect(await worker.prune(theirs, keep, BASE)).toBe(await prune(mine, keep, BASE));
   expect([...theirs.store]).toEqual([...mine.store]);
+});
+
+test("the service worker fetches the page and the build files it lacks, the page without its query", async () => {
+  const source = readFileSync(new URL("../../public/player/sw.js", import.meta.url), "utf8");
+  const self = { location: { href: `${BASE}player/sw.js` }, addEventListener() {} };
+  const cache = fakeCache(`${BASE}_astro/have.js`);
+  const fetched: string[] = [];
+  const fetchStub = async (url: string) => (fetched.push(url), new Response());
+  const worker = new Function("self", "caches", "fetch", `${source}\nreturn { keep };`)(self, { open: async () => cache }, fetchStub);
+  await worker.keep([`${BASE}player/?film=x`, `${BASE}_astro/have.js`, `${BASE}_astro/new.js`, `${BASE}research/`], []);
+  expect(fetched).toEqual([`${BASE}player/?film=x`, `${BASE}_astro/new.js`]);
+  expect([...cache.store].sort()).toEqual([`${BASE}_astro/have.js`, `${BASE}_astro/new.js`, `${BASE}player/`]);
+});
+
+test("the keep list names the workers' scripts, and keeps the on-demand files without fetching them", () => {
+  const files = {
+    kitUrl: "/stunt-reel/kit/v1/a.zip",
+    catalogueUrl: `/stunt-reel/films/catalogue-${ID}.json`,
+    openUrl: "/stunt-reel/open/base.zip",
+    openLazy: JSON.stringify([{ url: "/stunt-reel/open/people.zip" }]),
+    openOrder: "",
+  };
+  const workers = { named: ["/stunt-reel/_astro/fit.js", `${BASE}_astro/music.js`], onDemand: ["/stunt-reel/_astro/detail.js"] };
+  const loaded = [`${BASE}_astro/app.js`, `${BASE}_astro/fit.js`];
+  const { urls, retain } = keepList(files, workers, loaded, `${BASE}player/?film=x`);
+  expect(urls).toEqual([
+    `${BASE}player/?film=x`,
+    `${BASE}_astro/app.js`,
+    `${BASE}_astro/fit.js`,
+    `${BASE}kit/v1/a.zip`,
+    `${BASE}films/catalogue-${ID}.json`,
+    `${BASE}open/base.zip`,
+    `${BASE}_astro/music.js`,
+  ]);
+  expect(retain).toEqual([`${BASE}open/people.zip`, `${BASE}_astro/detail.js`]);
+});
+
+test("an empty or absent file attribute names nothing", () => {
+  const { urls, retain } = keepList({ openUrl: "" }, { named: [], onDemand: [] }, [], `${BASE}player/`);
+  expect(urls).toEqual([`${BASE}player/`]);
+  expect(retain).toEqual([]);
 });

@@ -6,6 +6,9 @@ import { readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
 import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
+import detailWorkerUrl from "./detail-worker.ts?worker&url";
+import fitWorkerUrl from "./fit-worker.ts?worker&url";
+import musicWorkerUrl from "./music-worker.ts?worker&url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
@@ -14,9 +17,11 @@ import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { libraryBase } from "./remote";
+import { keepList } from "./offline";
 import { sunLabel } from "./sun";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
+import { startWorker, type StartedWorker } from "./worker-start";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -198,7 +203,7 @@ const fits = new FitGeneration();
 /** Whether any fit's models have landed on the page. */
 let modelsLanded = false;
 /** The fit worker running. */
-let running: { worker: Worker } | null = null;
+let running: { worker: StartedWorker } | null = null;
 /** The order zips (#2403), fetched only for a non-default Shape packs order holding their pack. */
 const orderList: OrderZip[] = JSON.parse(document.body.dataset.openOrder || "[]");
 /** The packs this build offers, from the manifest. */
@@ -327,7 +332,7 @@ function toggleSound() {
       master = audio.createGain();
       audioOut = audio.createMediaStreamDestination();
       limit = limiter(audio, audio.destination, audioOut);
-      const worker = new Worker(new URL("./music-worker.ts", import.meta.url), { type: "module" });
+      const worker = startWorker(musicWorkerUrl);
       music = new Music(audio, master, worker, player, wasmModule!, Player.music_gain());
       music.setSpeed(Number(speedSelect.value));
     }
@@ -616,7 +621,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
   mark(lazyFit ? "lazyFitSpawn" : "fitSpawn", started);
   // An older fit would only be dropped: stop it rather than fit twice at once.
   running?.worker.terminate();
-  const worker = new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" });
+  const worker = startWorker(fitWorkerUrl);
   running = { worker };
   const failed = (error: string) => {
     if (!fits.isCurrent(generation)) return;
@@ -1338,6 +1343,7 @@ async function main() {
     return;
   }
   mark("main");
+  startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   const kitBytes = fetchKit();
   const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
@@ -1358,13 +1364,15 @@ async function main() {
   stats.clipDistances = player.clip_distances() ? 1 : 0;
   if (detailDev) {
     player.enable_detail_dev();
-    exposeDetailHooks(player, { module, kit, models: () => devModels, flm: () => devFlm });
+    exposeDetailHooks(player, { module, kit, models: () => devModels, flm: () => devFlm }, () => startWorker(detailWorkerUrl));
   } else if (detailStream) {
     player.enable_detail_stream();
-    pumpDetail = streamDetail(player, { module, kit, models: () => devModels, flm: () => devFlm }, (error) => {
+    const inputs = { module, kit, models: () => devModels, flm: () => devFlm };
+    const failed = (error: unknown) => {
       console.error(`a detail window could not build, so its stretch stays at classic detail: ${error}`);
       stats.detailFailed = 1;
-    });
+    };
+    pumpDetail = streamDetail(player, inputs, failed, () => startWorker(detailWorkerUrl));
   }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);
@@ -1508,17 +1516,9 @@ async function enableOffline() {
   try {
     const registration = await navigator.serviceWorker.register(`${base}player/sw.js`, { scope: `${base}player/` });
     const worker = (await navigator.serviceWorker.ready).active ?? registration.active;
-    const data = document.body.dataset;
-    // Files the page's own workers fetch are not in its resource list, so name them here. The
-    // lazy and order zips are fetched only when a film or the pack order needs them: kept when
-    // cached, never fetched ahead.
-    const named = [data.kitUrl, data.catalogueUrl, data.openUrl];
-    const onDemand = [data.openLazy, data.openOrder].flatMap((json) => JSON.parse(json ?? "[]") as { url: string }[]).map((zip) => zip.url);
-    const absolute = (url: string) => new URL(url, location.href).href;
-    const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name));
-    for (const url of named) if (url) urls.add(absolute(url));
-    const retain = onDemand.map(absolute);
-    worker?.postMessage({ type: "keep", urls: [...urls], retain });
+    const loaded = performance.getEntriesByType("resource").map((entry) => entry.name);
+    const workers = { named: [fitWorkerUrl, musicWorkerUrl], onDemand: [detailWorkerUrl] };
+    worker?.postMessage({ type: "keep", ...keepList(document.body.dataset, workers, loaded, location.href) });
   } catch (error) {
     console.warn(`offline play is unavailable: ${error}`);
   }
