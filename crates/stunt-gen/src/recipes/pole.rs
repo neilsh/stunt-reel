@@ -92,7 +92,7 @@ const STREET_STEEL: Colour = Colour::rgb(0x8c, 0x90, 0x94);
 /// The street lamp's night-lit head.
 const STREET_HEAD: Colour = Colour::rgb(0xf0, 0xec, 0xd8);
 /// The utility pole's brown pole and step bolts.
-const UTILITY_WOOD: Colour = Colour::rgb(0x68, 0x40, 0x2c);
+const UTILITY_WOOD: Colour = Colour::rgb(0x74, 0x4a, 0x32);
 /// The utility pole's brown crossarms.
 const UTILITY_ARM: Colour = Colour::rgb(0x7a, 0x48, 0x34);
 /// The utility pole's pale insulators.

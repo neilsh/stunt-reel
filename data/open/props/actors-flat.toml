@@ -250,7 +250,7 @@ generator = "flat:link:edges:180-216:72-108"
 
 [[prop]]
 id = 0x04EA
-generator = "flat:road:bend"
+generator = "flat:link:edges:180-216:72-108"
 
 [[prop]]
 id = 0x04EC
@@ -262,7 +262,7 @@ generator = "flat:link:edges:120-156:36-72"
 
 [[prop]]
 id = 0x04EE
-generator = "flat:road:bend"
+generator = "flat:link:edges:120-156:36-72"
 
 [[prop]]
 id = 0x04F0
@@ -274,7 +274,7 @@ generator = "flat:link:plain:84-120:168-204"
 
 [[prop]]
 id = 0x04F2
-generator = "flat:road:bend"
+generator = "flat:link:plain:84-120:168-204"
 
 [[prop]]
 id = 0x04F6
@@ -414,15 +414,15 @@ generator = "flat:curve:top-to-corner:mirror:lines"
 
 [[prop]]
 id = 0x055B
-generator = "flat:road:bend"
+generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055C
-generator = "flat:road:bend"
+generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055D
-generator = "flat:road:bend"
+generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055F

@@ -41,16 +41,16 @@ seed = 711
 params = { kind = "compound" }
 
 [[recipe]]
-id = 0x02CE                    # far twin of 0x02CF with a dark tower (#2522)
+id = 0x02CE                    # far twin of 0x02CF, the same open-street plan (#3052)
 recipe = "building"
 seed = 35
-params = { kind = "city_block", front = "s", features = ["tower"] }
+params = { kind = "city_block", front = "s", features = ["street"] }
 
 [[recipe]]
-id = 0x02CF                    # city block sample (#2522)
+id = 0x02CF                    # city block with a tower, an open lot and a street (#3052)
 recipe = "building"
 seed = 35
-params = { kind = "city_block", front = "s" }
+params = { kind = "city_block", front = "s", features = ["street"] }
 
 [[recipe]]
 id = 0x02D4                    # tower on a low podium (#3059)
