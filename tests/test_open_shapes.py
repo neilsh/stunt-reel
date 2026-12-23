@@ -11,9 +11,9 @@ AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
-# 0x0353, the far light towers and the far chimney and pillar stand-ins, drawn in their near
-# version's box (#2358, #2948, #3070); and 0x0293 and 0x0294, deck spans drawn in their far
-# stand-ins' thin box (#2353).
+# 0x0353, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
+# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109); and 0x0293 and
+# 0x0294, deck spans drawn in their far stand-ins' thin box (#2353).
 HAND_BOXES = {
     0x0293,
     0x0294,
