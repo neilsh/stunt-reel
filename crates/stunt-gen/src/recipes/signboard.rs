@@ -27,7 +27,8 @@ pub enum Kind {
     /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
     /// hung over the road.
     Gantry,
-    /// A two-faced sign on one post: a car ferry pictogram on `-z`, plain blue on `+z`.
+    /// A two-faced sign on one footed white post: a car ferry pictogram on `-z`, a framed blue
+    /// panel on `+z`.
     Ferry,
 }
 
@@ -90,8 +91,10 @@ const GANTRY_GREEN: Colour = Colour::rgb(0x1c, 0x6a, 0x48);
 /// The gantry board's off-white border, short of the white that blooms at dusk in the modern look.
 const GANTRY_BORDER: Colour = Colour::rgb(0xc4, 0xc8, 0xcc);
 
-/// The ferry sign's dark wood post and crossbar.
-const FERRY_POST: Colour = swatch::DARK_WOOD;
+/// The ferry sign's white painted post and crossbar.
+const FERRY_POST: Colour = Colour::rgb(0xd8, 0xdc, 0xe0);
+/// The ferry sign's concrete footing.
+const FERRY_FOOTING: Colour = swatch::CONCRETE;
 /// The ferry sign's pale taupe face.
 const FERRY_FACE: Colour = Colour::rgb(0xac, 0x94, 0x88);
 /// The ferry sign's blue back, which the pictogram's hull and windows repeat.
@@ -314,7 +317,8 @@ fn slab(bounds: Box3, outline: &[[f32; 2]], z: [f32; 2], colour: Colour) -> Mode
     child
 }
 
-/// Builds the ferry sign into `m`: the post, the taupe face, the blue back, then the car ferry
+/// Builds the ferry sign into `m`: the post and its footing, the taupe face, the blue panel
+/// framed by it, then the car ferry
 /// pictogram on the face (hull, cabin, funnel, car, wave, windows) and the bar under the board.
 fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut post = Model::new();
@@ -329,6 +333,13 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
+        at(bounds, [0.30, 0.0, 0.10]),
+        at(bounds, [0.70, 0.07, 1.0]),
+        FERRY_FOOTING,
+    );
+    add_box(
+        m,
+        budget,
         at(bounds, [0.0, 0.66, 0.15]),
         at(bounds, [1.0, 0.90, 0.32]),
         FERRY_FACE,
@@ -336,8 +347,8 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        at(bounds, [0.015, 0.67, 0.30]),
-        at(bounds, [0.985, 0.89, 0.45]),
+        at(bounds, [0.10, 0.695, 0.30]),
+        at(bounds, [0.90, 0.865, 0.45]),
         FERRY_BACK,
     );
     let hull = [[0.23, 0.715], [0.77, 0.715], [0.86, 0.768], [0.14, 0.768]];
@@ -617,6 +628,8 @@ mod tests {
         let car = corners_with(&mesh, FERRY_CAR.into());
         assert!(!car.is_empty(), "the car fits the row's budget");
         assert!(car.iter().all(|p| p[2] < 0.0), "car on -z");
+        let footing = corners_with(&mesh, FERRY_FOOTING.into());
+        assert!(!footing.is_empty(), "the footing fits the row's budget");
         for (index, colours) in mesh.corner_colours.iter().enumerate() {
             if colours[0] == FERRY_BACK.0 || colours[0] == FERRY_WAVE.0 {
                 let slot = usize::from(mesh.material_slot(index));
