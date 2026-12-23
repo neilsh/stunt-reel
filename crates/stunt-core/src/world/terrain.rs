@@ -404,6 +404,7 @@ pub(super) fn push_terrain(
 /// One terrain patch's vertices in the world mesh: a run of its corners, in the order of its
 /// `MAP.BIN` area's anchors.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TerrainRun {
     /// The patch's first vertex in the world mesh; its corners follow it.
     pub first_vertex: u32,
@@ -465,6 +466,7 @@ const GRID_CELL: f32 = 128.0;
 
 /// Terrain triangle indices bucketed by plan-space cell, for [`TerrainSurface`]'s point queries.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct TerrainGrid {
     /// The xz corner of cell (0, 0).
     origin: [f32; 2],
@@ -622,6 +624,7 @@ fn cell_position(value: f32, origin: f32, count: usize) -> Option<usize> {
 /// Each `MAP.BIN` patch is fanned from its first corner, as `push_terrain` draws it. The default
 /// has no triangles, so no point is over terrain.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TerrainSurface {
     triangles: Vec<[[f32; 3]; 3]>,
     /// Each triangle's patch: its `MAP.BIN` area and its colour, a palette index.

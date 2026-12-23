@@ -12,6 +12,7 @@ use super::scenery::Placement;
 
 /// Why a placed `OP_TAP` shape was drawn partly or not at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TapFailureReason {
     /// An anchor less the placement does not fit a 16-bit word; the placement is not drawn.
     AnchorOutOfRange {
@@ -26,6 +27,7 @@ pub enum TapFailureReason {
 
 /// A placed `OP_TAP` shape that [`crate::world::build_world`] drew partly or not at all.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TapFailure {
     /// The shape's resource ID.
     pub shape_id: u16,

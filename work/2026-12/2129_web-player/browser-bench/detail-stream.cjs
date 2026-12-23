@@ -5,7 +5,7 @@
 // baseline  three fresh contexts, cold then warm: classic load, switch to Modern, 10 s of play
 // dev       the same with ?detail=dev, where Modern loads at classic detail
 // windows   ?detail=dev: builds, plans and installs every window on the page's thread
-// worker    ?detail=dev: builds the windows in <arg> (indices, comma-separated) in a worker
+// worker    ?detail=dev: builds the windows in <arg> (indices, comma-separated) in a worker and installs each
 // profile   ?detail=dev: one switch to Modern under a CDP CPU profile and a Chrome trace, after
 //           one unprofiled switch in its own context; prints where the time goes
 // BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
@@ -262,7 +262,7 @@ async function worker(browser, result) {
   const page = await devPage(browser);
   result.measured = [];
   for (const index of arg.split(",").map(Number)) {
-    const one = await page.evaluate((index) => window.playerDetail.measure(index), index);
+    const one = await page.evaluate((index) => window.playerDetail.build(index), index);
     result.measured.push({ index, ...one });
     console.error(name, "worker", index, JSON.stringify(one));
   }

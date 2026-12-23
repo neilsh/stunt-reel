@@ -155,9 +155,9 @@ impl StreamedWorld {
 /// A world planned for the stream, which [`crate::Renderer::swap_world`] installs.
 #[derive(Debug)]
 pub struct PlannedWorld {
-    model: GpuModel,
-    source: StreamSource,
-    placements: WorldPlacements,
+    pub(crate) model: GpuModel,
+    pub(crate) source: StreamSource,
+    pub(crate) placements: WorldPlacements,
 }
 
 impl PlannedWorld {
@@ -184,20 +184,6 @@ impl PlannedWorld {
         ]
         .into_iter()
         .fold(0, usize::saturating_add)
-    }
-
-    /// Copies of the plan's vertex and index arrays as raw bytes, the un-baked meshes' after
-    /// the model's own: what a worker handing this world to a page would have to carry at least.
-    #[must_use]
-    pub fn geometry_bytes(&self) -> [Vec<u8>; 2] {
-        let meshes = &self.source.unbaked.meshes;
-        let mut vertices = bytemuck::cast_slice::<_, u8>(&self.source.vertices).to_vec();
-        let mut indices = bytemuck::cast_slice::<_, u8>(&self.source.indices).to_vec();
-        for mesh in meshes {
-            vertices.extend_from_slice(bytemuck::cast_slice(&mesh.vertices));
-            indices.extend_from_slice(bytemuck::cast_slice(&mesh.indices));
-        }
-        [vertices, indices]
     }
 }
 
@@ -242,8 +228,8 @@ struct PlacedSprite<'a> {
 }
 
 /// Where the world mesh holds each placement, for drawing some apart from the rest.
-#[derive(Debug, Default)]
-struct WorldPlacements {
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct WorldPlacements {
     /// The `WORLD_BASE` node, whose one slice holds the ungated props' base triangles, and
     /// its index run (`stunt_core::world` builds both).
     base: Option<(NodeId, ArenaSpan)>,
