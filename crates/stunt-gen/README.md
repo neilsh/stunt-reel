@@ -89,7 +89,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
 | [`recipes/military/`](src/recipes/military/) | Military ground vehicles, guns, ordnance and installations, built nose on `+z` in the box's own orientation. |
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
-| [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from closed solids. |
+| [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from solids; the Sphinx leaves out faces no one sees from outside. |
 | [`recipes/bridge_arched.rs`](src/recipes/bridge_arched.rs) | Arched footbridge and trestle-bent geometry for `bridge`, built from the shared `curved_band` part. |
 | [`recipes/flat_tile/`](src/recipes/flat_tile/mod.rs) | Flat ground tiles, painted in layers with `Canvas`, and bending roads. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |

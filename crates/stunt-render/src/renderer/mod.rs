@@ -39,6 +39,7 @@ use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{
     PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
 };
+use crate::prewarm::Prewarm;
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
@@ -67,7 +68,7 @@ use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
-use post::PostChain;
+pub(crate) use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
 
@@ -89,7 +90,7 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Depth format of the offscreen and surface passes. Depth is reversed (nearer is larger) in a
 /// 24-bit fixed-point buffer: with `Depth32Float` the GPU and lavapipe disagreed on more pixels
 /// (`docs/adr/0054-depth-is-reversed-and-infinite.md`).
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 
 /// The depth a pass clears to: 0, the far plane under reversed depth.
 const DEPTH_CLEAR: f32 = 0.0;
@@ -321,6 +322,60 @@ pub enum SunPreset {
     /// An orange sun 10 degrees up toward `-x`, keeping the film sun's `z`, with lit windows and
     /// brighter lamps.
     Dusk,
+}
+
+impl SunPreset {
+    /// Every preset, in the order menus list them.
+    pub const ALL: [Self; 4] = [Self::Film, Self::Dawn, Self::Afternoon, Self::Dusk];
+
+    /// The name [`FromStr`](std::str::FromStr) reads.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Film => "film",
+            Self::Dawn => "dawn",
+            Self::Afternoon => "afternoon",
+            Self::Dusk => "dusk",
+        }
+    }
+}
+
+impl fmt::Display for SunPreset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl std::str::FromStr for SunPreset {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|sun| sun.name() == name)
+            .ok_or_else(|| format!("unknown sun {name:?}"))
+    }
+}
+
+#[cfg(test)]
+mod sun_preset_tests {
+    use super::SunPreset;
+
+    #[test]
+    fn every_preset_reads_back_from_its_name() {
+        for sun in SunPreset::ALL {
+            assert_eq!(sun.name().parse(), Ok(sun));
+            assert_eq!(sun.to_string(), sun.name());
+        }
+        assert_eq!(
+            "noon".parse::<SunPreset>(),
+            Err("unknown sun \"noon\"".to_owned())
+        );
+        let mut names: Vec<_> = SunPreset::ALL.map(SunPreset::name).to_vec();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SunPreset::ALL.len());
+    }
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
@@ -661,7 +716,8 @@ pub struct Renderer {
     sun_depth: Option<SunDepthPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
-    /// The options the renderer was opened with, which each inset's post chain follows.
+    /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
+    /// it; each inset follows them.
     options: RenderOptions,
     /// The open film-camera insets, addressed by [`InsetId`].
     insets: Vec<Inset>,
@@ -1127,6 +1183,13 @@ impl Renderer {
         &self.adapter
     }
 
+    /// The pipelines a renderer of `options` on this one's device and surface format will
+    /// need, to compile ahead in parts ([`Prewarm::step`]).
+    #[must_use]
+    pub fn prewarm(&self, options: RenderOptions) -> Prewarm {
+        Prewarm::new(&self.device, self.color_format, options)
+    }
+
     /// Draws `next` in place of the world from the next frame on, returning the plan it
     /// replaces; `None` if there was none.
     ///
@@ -1138,6 +1201,19 @@ impl Renderer {
     pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
         self.scene_pass
             .swap_world(&self.device, &self.queue, scene, next)
+    }
+
+    /// Changes the modern look's time of day from the next frame, on the main view and every
+    /// inset, open or later; the other looks ignore it.
+    pub fn set_sun(&mut self, sun: SunPreset) {
+        if self.options.look != Look::Modern {
+            return;
+        }
+        self.options.effects.sun = sun;
+        self.camera_resources.set_sun(sun);
+        for inset in &mut self.insets {
+            inset.camera_resources.set_sun(sun);
+        }
     }
 
     /// Draws the frame, exactly once, to the destination fixed at open.

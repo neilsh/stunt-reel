@@ -20,7 +20,7 @@ use stunt_core::scene::{
 };
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree, World};
-use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
+use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke, SunPreset};
 use stunt_scene::assemble::{
     AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film_within,
 };
@@ -715,9 +715,9 @@ impl PlayerLook {
 
     /// The render options: the modern look's finish as `stuntreel --look modern` defaults it,
     /// without its opt-in sun shadows and clouds. `quality` changes only the modern look's
-    /// effects; the classic and diagnostic looks ignore it.
+    /// effects, and `sun` its time of day; the classic and diagnostic looks ignore both.
     #[must_use]
-    pub fn options(self, quality: Quality) -> RenderOptions {
+    pub fn options(self, quality: Quality, sun: SunPreset) -> RenderOptions {
         let modern = self == Self::Modern;
         let mut options = RenderOptions {
             look: match self {
@@ -742,6 +742,7 @@ impl PlayerLook {
                     Explosions::Cels
                 },
                 dust: modern,
+                sun: if modern { sun } else { SunPreset::Film },
                 ..ModernEffects::default()
             },
             labels: self == Self::Diagnostic,
@@ -800,43 +801,65 @@ mod tests {
 
     #[test]
     fn only_the_modern_look_takes_the_finish_and_detail() {
-        let modern = PlayerLook::Modern.options(Quality::Standard);
+        let modern = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
         assert_eq!(modern.look, Look::Modern);
         assert!(modern.effects.bloom && modern.effects.antialias && !modern.effects.sun_shadows);
         assert_eq!(modern.effects.smoke, Smoke::Billboards);
         assert_eq!(PlayerLook::Modern.scenery_detail(), MODERN_SCENERY_DETAIL);
         for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
             assert_eq!(
-                look.options(Quality::Standard).effects,
+                look.options(Quality::Standard, SunPreset::Film).effects,
                 ModernEffects::default()
             );
             assert_eq!(look.scenery_detail(), 1);
         }
-        assert!(PlayerLook::Diagnostic.options(Quality::Standard).labels);
-        assert!(!PlayerLook::Classic.options(Quality::Standard).labels);
+        assert!(
+            PlayerLook::Diagnostic
+                .options(Quality::Standard, SunPreset::Film)
+                .labels
+        );
+        assert!(
+            !PlayerLook::Classic
+                .options(Quality::Standard, SunPreset::Film)
+                .labels
+        );
     }
 
     #[test]
     fn classic_and_diagnostic_ignore_the_quality() {
         for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
-            let low = look.options(Quality::Low);
-            assert_eq!(low, look.options(Quality::Standard));
-            assert_eq!(low, look.options(Quality::High));
+            let low = look.options(Quality::Low, SunPreset::Film);
+            assert_eq!(low, look.options(Quality::Standard, SunPreset::Film));
+            assert_eq!(low, look.options(Quality::High, SunPreset::Film));
         }
     }
 
     #[test]
     fn high_adds_the_modern_looks_sun_shadows_and_clouds() {
-        let standard = PlayerLook::Modern.options(Quality::Standard);
-        let high = PlayerLook::Modern.options(Quality::High);
+        let standard = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let high = PlayerLook::Modern.options(Quality::High, SunPreset::Film);
         assert!(!standard.effects.sun_shadows && !standard.effects.clouds);
         assert!(high.effects.sun_shadows && high.effects.clouds);
     }
 
     #[test]
+    fn only_the_modern_look_takes_the_sun_and_no_preset_changes_the_shadows() {
+        for quality in [Quality::Low, Quality::Standard, Quality::High] {
+            for sun in SunPreset::ALL {
+                let modern = PlayerLook::Modern.options(quality, sun);
+                assert_eq!(modern.effects.sun, sun);
+                assert_eq!(modern.effects.sun_shadows, quality == Quality::High);
+                for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
+                    assert_eq!(look.options(quality, sun).effects.sun, SunPreset::Film);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn low_turns_off_the_modern_looks_detail_bloom_and_antialias() {
-        let mut standard = PlayerLook::Modern.options(Quality::Standard);
-        let low = PlayerLook::Modern.options(Quality::Low);
+        let mut standard = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let low = PlayerLook::Modern.options(Quality::Low, SunPreset::Film);
         assert!(!low.effects.detail && !low.effects.bloom && !low.effects.antialias);
         standard.effects.detail = false;
         standard.effects.bloom = false;

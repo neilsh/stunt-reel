@@ -15,7 +15,7 @@ use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::{Inspection, Swap};
 use stunt_render::pick::{Pick, PickedObject};
-use stunt_render::{InsetId, Renderer};
+use stunt_render::{InsetId, Prewarm, Renderer, SunPreset};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -63,6 +63,8 @@ pub struct Player {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: Option<Renderer>,
+    /// Modern's pipelines, compiled while Classic plays and held for the switch to reuse.
+    modern_pipelines: Option<(Quality, Prewarm)>,
     scene: Option<FilmScene>,
     /// The loaded film's seek-bar events, sorted by tick.
     events: Vec<FilmEvent>,
@@ -78,6 +80,8 @@ pub struct Player {
     credits_changed: bool,
     look: PlayerLook,
     quality: Quality,
+    /// The modern look's time of day, kept across films, looks and qualities.
+    sun: SunPreset,
     camera: PlayerCamera,
     /// The camera restarts from the film's view at the next frame (a film or look just loaded).
     reseed_camera: bool,
@@ -103,6 +107,10 @@ pub struct Player {
     /// The clock was moved by hand since the last frame.
     jumped: bool,
 }
+
+/// How many of Modern's pipelines a frame of Classic compiles: each holds that frame up, so
+/// one.
+const PIPELINES_A_FRAME: usize = 1;
 
 /// The preview canvases the page handed over, the film-camera slots they pair with, and each
 /// canvas's open inset on the current renderer; `next` is the slot the next frame draws.
@@ -178,6 +186,7 @@ impl Player {
             device,
             queue,
             renderer: None,
+            modern_pipelines: None,
             scene: None,
             events: Vec::new(),
             film: None,
@@ -188,6 +197,7 @@ impl Player {
             credits_changed: false,
             look: PlayerLook::Classic,
             quality: Quality::default(),
+            sun: SunPreset::default(),
             camera: PlayerCamera::default(),
             reseed_camera: false,
             camera_choice: CameraChoice::Film,
@@ -405,6 +415,16 @@ impl Player {
         result
     }
 
+    /// Sets the modern look's time of day, one of [`sun_presets`], from the next frame; the
+    /// film, clock and renderer stay.
+    pub fn set_sun(&mut self, name: &str) -> Result<(), JsValue> {
+        self.sun = name.parse().map_err(js_error)?;
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.set_sun(self.sun);
+        }
+        Ok(())
+    }
+
     /// The canvas's drawing size in pixels changed.
     pub fn resize(&mut self, width: u32, height: u32) {
         self.size = (width.max(1), height.max(1));
@@ -422,6 +442,7 @@ impl Player {
             jumped |= self.clock.tick() < before;
         }
         self.stream_detail(jumped);
+        self.prewarm_modern();
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
         };
@@ -989,6 +1010,24 @@ impl Player {
         }
     }
 
+    /// Compiles a few more of Modern's pipelines while Classic plays, to shorten a later switch
+    /// (#3158); a change of quality starts again.
+    fn prewarm_modern(&mut self) {
+        if self.look != PlayerLook::Classic {
+            return;
+        }
+        let Some(renderer) = self.renderer.as_ref() else {
+            return;
+        };
+        if !matches!(&self.modern_pipelines, Some((quality, _)) if *quality == self.quality) {
+            let options = PlayerLook::Modern.options(self.quality, self.sun);
+            self.modern_pipelines = Some((self.quality, renderer.prewarm(options)));
+        }
+        if let Some((_, pipelines)) = self.modern_pipelines.as_mut() {
+            pipelines.step(PIPELINES_A_FRAME);
+        }
+    }
+
     /// (Re)opens an inset on each stored preview canvas against the current renderer, paired
     /// with the loaded film's camera slots. A film whose camera count differs from the stored
     /// canvases (the strip refreshes them next) leaves no insets open; with no renderer or
@@ -1047,7 +1086,7 @@ impl Player {
             &self.adapter,
             self.device.clone(),
             self.queue.clone(),
-            look.options(self.quality),
+            look.options(self.quality, self.sun),
         )
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
@@ -1178,6 +1217,13 @@ pub fn pack_names(zips: Vec<js_sys::Uint8Array>) -> Result<Vec<String>, JsValue>
 #[must_use]
 pub fn default_packs() -> Vec<String> {
     stunt_scene::PackOrder::default().names().to_vec()
+}
+
+/// The modern look's time-of-day presets by name, the film's own first.
+#[wasm_bindgen]
+#[must_use]
+pub fn sun_presets() -> Vec<String> {
+    SunPreset::ALL.map(|sun| sun.name().to_owned()).to_vec()
 }
 
 /// The actor shapes the film script `flm` draws, sorted, without the empty `0`: the page

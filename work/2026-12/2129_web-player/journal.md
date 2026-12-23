@@ -908,3 +908,21 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   The default stays off.
   Why play under the stream has a longer p95 frame than the default is not known; the default's play is 10 s and the stream's 120 s, so their frame, task and heap figures cover different stretches of film.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: Modern's pipelines compiled while Classic plays (#3158)
+
+- **Question**: does making Modern's pipelines under Classic shorten the switch?
+- **Change**: while Classic plays the player makes one of them a frame (`Renderer::prewarm`, `Prewarm::step`), sun depth passes included at High; the renderer the switch opens asks for equal descriptors.
+- **Method**: [`warm.cjs`](images/3158-prewarm/warm.cjs), `mise run site` on the branch of this entry, headless Chromium 159 on SwiftShader, the page's kit film: switch to Modern as soon as the film loads, or 90 s later, each twice, timing from the change to two animation frames and `onSubmittedWorkDone`.
+  The control is the same build with the player's `prewarm_modern` call commented out.
+  Raw output: [`run.txt`](images/3158-prewarm/run.txt), [`control.txt`](images/3158-prewarm/control.txt).
+- **Result**: 90 s after the load, the switch took 7.0 and 6.6 s with the preparation and 10.5 and 13.0 s without it.
+  At once it took 14.5 and 16.8 s with and 16.5 and 18.0 s without.
+  `createRenderPipeline` calls before the late switch: 49 with, 14 without (Classic's own).
+  A run of the build before the credits overlay's pipeline joined the preparation gave 6.7 and 5.6 s late and 18.5 and 20.5 s at once ([`run-without-credits.txt`](images/3158-prewarm/run-without-credits.txt)).
+- **Verdict**: on this software GPU the preparation shortens a switch made after it has finished; waiting alone shortens it too.
+  The calls do not show what the browser reuses.
+  A switch made at once was slower than the control in one of the two builds and faster in the other, so these runs do not say what the preparation does to it.
+  The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded anywhere yet.
+  Each step rebuilds the shader modules and layouts to make its one pipeline; that cost is not measured.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/prewarm.rs`.

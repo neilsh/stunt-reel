@@ -1,0 +1,4 @@
+wait 0 made before switch 15 after 51 distinct 36 switchMs 18533
+wait 90000 made before switch 48 after 83 distinct 36 switchMs 6741
+wait 0 made before switch 15 after 51 distinct 36 switchMs 20509
+wait 90000 made before switch 48 after 83 distinct 36 switchMs 5591

@@ -782,6 +782,27 @@ fn test_the_sun_is_the_films_by_default_and_a_preset_reaches_the_render_options(
 }
 
 #[test]
+fn test_sun_takes_every_preset_by_name_and_a_bad_value_lists_them() {
+    for sun in SunPreset::ALL {
+        let args = [
+            "--look",
+            "modern",
+            "--sun",
+            sun.name(),
+            "-o",
+            "s.png",
+            "x.FLM",
+        ];
+        let cfg = parse(&args).expect("parses");
+        assert_eq!(cfg.render_options().effects.sun, sun);
+    }
+    let err = parse(&["--look", "modern", "--sun", "noon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    for sun in SunPreset::ALL {
+        assert!(err.to_string().contains(sun.name()), "{err}");
+    }
+}
+
+#[test]
 fn test_force_open_models_never_looks_up_the_films_archive() {
     let fixture_flm =
         crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
