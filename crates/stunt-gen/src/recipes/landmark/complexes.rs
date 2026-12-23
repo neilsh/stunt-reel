@@ -103,7 +103,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
     .ground(GroundKind::Tarmac, |c| c == PLAZA.0);
     // Five radial corridors on the vertex directions, widened by ±0.02 shares across.
     let inner = pent(0.49);
-    let outer = pent(0.90);
+    let outer = pent(0.93);
     for (k, (&inn, &out)) in inner.iter().zip(outer.iter()).enumerate() {
         let a = TAU * k as f32 / 5.0;
         let perp = [a.sin(), -a.cos()];
