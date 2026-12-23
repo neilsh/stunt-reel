@@ -49,7 +49,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`lib.rs`](src/lib.rs) | Re-exports `Canvas`, `LAMP_HEIGHT_M`, `Colour`, `swatch`, `Canopy`, `FitMode`, `Joint`, `JointError`, `Look`, `Model`, `Profile`, `ProfileError`, `Budget`, `RECIPES`, `Recipe`, `RecipeError`, `Site`, `budget`, `build_row`, `check_row`, `Rng`, `mix`, `BallTier`, `Caps`, `ExtrudeError`, `LoftError`, `SlopeAxis`, `Solid`, the `space` types (`Axis`, `Box3`, `BoxError`, `BoxFace`, `Detail`, `DetailTier`, `FaceFrame`, `Frame`, `Layout`, `Path`, `PathSample`, `Side`) and the `recipes::{building, tree}` module paths; declares the top-level modules below. |
 | [`prelude.rs`](src/prelude.rs) | `use stunt_gen::prelude::*;` re-exports every item in the `lib.rs` row above except the `recipes::{building, tree}` module paths. |
 | [`solid.rs`](src/solid.rs) | `Solid { verts, faces }`, `Face { v, smooth }`, `Axis::{X, Y, Z}`, `SideShading::{Faceted, Smooth}`, `BottomCap::{Open, Capped}`, `Caps`, `ExtrudeError`, `LoftError`, `PrismSpec`, `TaperSides`, `BallTier::{Ring, Ico, Fine}` (`ALL`, `tris`); constructors `ball`, `prism(PrismSpec)`, `tube`, `strip`, `taper_sides`, `taper_box`, `facing`, `rod`; methods `tris`, `corners`, `bounds`, `map`, `reflect`, `fit`, `yaw`, `lumpy`, `append`, `extrude`, `loft`; helpers `cross`, `dot`, `unit`, `facet`, `bounds`. |
-| [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), lamp(at, index), push(other), try_add(budget, child), place(child, frame), place_each(child, frames), add_joint(joint, child), ground(kind, matches_colour), ground_swatches, recolour_level(from, to), tris, finish(size), finish_with(size, mode) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Gouraud, Canopy, FlatShaded, NightLit, Emissive(EmissiveMaterial), Windows(WindowMode)}`; `Joint { pivot, axis, operand }`, `JointError`, `FitMode::{Stretch, Exact}`; `GroundKind::{ByColour, Plain, Grass, Sand, Tarmac, Water}`, what the modern look draws a face past upright as; `finish` stretches solids to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
+| [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), add_painted(solid, colours, look), lamp(at, index), push(other), try_add(budget, child), place(child, frame), place_each(child, frames), add_joint(joint, child), ground(kind, matches_colour), ground_swatches, recolour_level(from, to), tris, finish(size), finish_with(size, mode) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Gouraud, Canopy, FlatShaded, NightLit, Emissive(EmissiveMaterial), Windows(WindowMode)}`; `Joint { pivot, axis, operand }`, `JointError`, `FitMode::{Stretch, Exact}`; `GroundKind::{ByColour, Plain, Grass, Sand, Tarmac, Water}`, what the modern look draws a face past upright as; `finish` stretches solids to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
 | [`canvas.rs`](src/canvas.rs) | 2D layered metre-scale XZ ground painter: `Canvas { blank, filled, paint_rect, paint_profile, paint_convex, overpaint, strip, dashed_strip, lamp, into_model }` and `LAMP_HEIGHT_M`, clipping concave ear-clipped profiles into pairwise non-overlapping convex pieces under bounds with independent lamps. |
 | [`recipe.rs`](src/recipe.rs) | `Site { size, seed, budget }` (`box3`, `detail`, `budget`, `rng`); `Recipe { NAME, FLOOR, FIT, Params, build, check }`; `register_recipes!` generates `RECIPES`, `build_row` and `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` `parse_hex` used by `Colour`. |
 | [`rng.rs`](src/rng.rs) | Deterministic `Rng` seeded by `(seed, stream name)` with `mix`; recipes draw from named streams so new streams never reshuffle existing ones. |
@@ -75,12 +75,13 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
 | [`recipes/channel.rs`](src/recipes/channel.rs) | Channel-shaped ground features, such as a ditch between two sloped banks. |
 | [`recipes/monument.rs`](src/recipes/monument.rs) | Monument props, such as a tank on a chequered base. |
-| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as low platforms and highway pieces on grass banks. |
+| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as highway pieces on grass banks. |
+| [`recipes/balloon.rs`](src/recipes/balloon.rs) | Hot-air balloons: a shaded patterned envelope over a basket. |
 | [`recipes/bin.rs`](src/recipes/bin.rs) | Bin props, such as trash cans. |
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
 | [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, and the two-faced ferry sign. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign and the emergency call box. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
@@ -91,6 +92,10 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/flat_tile/`](src/recipes/flat_tile/mod.rs) | Flat ground tiles, painted in layers with `Canvas`, and bending roads. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
+| [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
+| [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
+| [`recipes/barrier.rs`](src/recipes/barrier.rs) | Barrier arms, such as a lowered crossing arm. |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks and the far airport tiles. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
@@ -101,6 +106,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras and a gallows. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
+| [`recipes/canyon/`](src/recipes/canyon/mod.rs) | Desert canyon tiles of flat-topped rock, ramps and shards, with dry pans and one natural rock arch. |
 
 ## Arched bridge pilot (#2637)
 

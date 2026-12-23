@@ -43,7 +43,7 @@ pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -127,13 +127,11 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "lighthouse",
     "tower:bridge",
-    "tower:bridge:road",
     "billboard",
     "landmark:pyramid",
     "landmark:tower:dome",
     "landmark:observatory",
     "landmark:pagoda",
-    "landmark:platform:oil",
     "stadium:hall",
     "stadium:hall:plain",
     "stadium:seats",
@@ -426,18 +424,7 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:2:z",
     "hill:patch:olive:3",
     "hill:patch:olive:4",
-    "hill:canyon:0",
-    "hill:canyon:1",
-    "hill:canyon:1:z",
-    "hill:canyon:2",
-    "hill:canyon:2:z",
-    "hill:canyon:3",
-    "hill:canyon:3:z",
-    "hill:canyon:4",
     "hill:canyon:water",
-    "hill:canyon:bridge",
-    "hill:canyon:bridge:z",
-    "hill:canyon:5",
     "prop:slide:water",
     "prop:slide:water:z",
     "crater",
@@ -501,21 +488,21 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
+    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
+    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
-    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
+    "flat:tile:none:grey@75-163:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
@@ -531,9 +518,9 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:khaki@186-306",
     "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
+    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -906,8 +893,7 @@ const YOLK_SIDES: usize = 12;
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("vehicle:")
-        || name.starts_with("tree:lowpoly:")
+    if name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || name == "tower:chimney"
@@ -916,13 +902,13 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
             "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
-        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+        mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
 }
 
-/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
-const VEHICLE_CREASE_DEG: f32 = 40.0;
+/// The crease angle a generated model's corners round within, in degrees (#1994).
+const MODEL_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("letter:") {
@@ -980,7 +966,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
-        "tower:bridge:road" => Some(tower_bridge_road()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -1007,7 +992,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
-            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
@@ -2014,35 +1998,15 @@ fn lighthouse() -> OpenModelMesh {
     mesh
 }
 
-/// A bridge tower's two red legs and three cross beams, in a unit box.
-fn tower_bridge_frame() -> OpenModelMesh {
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
     cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
     for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
         cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
     }
-    mesh
-}
-
-/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
-fn tower_bridge() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
     cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
-    mesh
-}
-
-/// The Golden Gate tower (0x0248-0x024B) as the bridge tower's legs and beams carrying the road
-/// through: an 8 m deck along `z` between the legs at the game shape's height, so the bridge's
-/// road pieces either side meet it rather than a plate below them.
-fn tower_bridge_road() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
-    cuboid(
-        &mut mesh,
-        [0.25, 0.39, 0.0],
-        [0.75, 0.42, 1.0],
-        nature::ROADBED,
-    );
     mesh
 }
 
@@ -2439,7 +2403,6 @@ mod tests {
             "tower:water",
             "lighthouse",
             "tower:bridge",
-            "tower:bridge:road",
             "billboard",
         ];
         for name in names {

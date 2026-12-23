@@ -17,16 +17,8 @@
 0x03CC = 3056
 0x03FC = 2949
 0x0472 = 2870
-0x048B = 2332
-0x048E = 2332
-0x04A7 = 2333
-0x0579 = 2338
 0x05A5 = 2949
 0x05F4 = 2949
-0x06C2 = 2970
-0x06CB = 3060
-0x06CC = 3060
-0x06F9 = 3060
 
 # Looked at and kept, with the reason.
 [waived]
@@ -52,6 +44,7 @@
 0x0305 = "far draws the game's own far shape, the deck's two edges as bare lines (#2353)"
 0x0306 = "flat reads right beside the game's shape for the scenery:tower shapes it replaces (#2918)"
 0x0319 = "scenery:lot reads right beside the game's shape for the fence shapes it replaces (#2918)"
+0x031A = "scenery:lot draws the game's far shape, a fenced pen with white dots for the goats; the near shapes are the fences and the goats themselves (#3120)"
 0x031D = "far draws the game's own far shape, two light bays on the same concrete"
 0x0327 = "dock reads right beside the game's shape for the arch, flat, tower, wall shapes it replaces (#2918)"
 0x0351 = "harbour reads right beside the game's shape for the hill, scenery:plant shapes it replaces (#2918)"
@@ -114,7 +107,9 @@
 0x057D = "far draws the game's own far shape, the lawn's flat plan with its grey corner, without the trees and road of the near 0x057C (#3070)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
+0x05AC = "line draws the pole and cables where the near shapes are separate wires and a pylon (#3133)"
 0x05AD = "the game's far shape is one A-frame pole and its cable, which line's power_span draws; the near 0x05B8 it replaces is a lattice pylon (#2353)"
+0x05AE = "the end pole alone, where the near 0x05AC adds the cable, as 0x05AF is waived (#3133)"
 0x05AF = "the game's far shape is the end pole alone, which line's end_pole draws; the near 0x05AD adds the cable to the next pole (#2353)"
 0x05CE = "one slanted water line along the course of the 0x05CF water strip it replaces, without the strip width (#2933)"
 0x05D0 = "one slanted water line along the course of the 0x05D1 water strip it replaces, without the strip width (#2933)"
@@ -135,9 +130,12 @@
 0x06CD = "same track bed and ties as the near tile, without the rails"
 0x0739 = "scenery:rail reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x073D = "scenery:rail reads right beside the game's shape for the flat shapes it replaces (#2918)"
+0x0778 = "far draws the game's own far shape, one plain hedge, where the near 0x077B is a row of round crowns (#3120)"
 0x0780 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x0784 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x0788 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x078C = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
+0x0798 = "far draws the game's own far shape, one hedge line, without the trees of the shapes it replaces (#3120)"
+0x0799 = "far draws the game's own far shape, one hedge line, without the trees of the shapes it replaces (#3120)"
 0x079B = "hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x079C = "scenery:wire reads right beside the game's shape for the scenery:hedge, tree shapes it replaces (#2918)"

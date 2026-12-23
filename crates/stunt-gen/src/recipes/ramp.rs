@@ -1,5 +1,4 @@
-//! The ramp recipe (#2576, #2336): a low patchwork-topped block with a ramp up its side and a low
-//! pad, and the pieces of a highway built on grass banks.
+//! The ramp recipe (#2576, #2336): the pieces of a highway built on grass banks.
 //!
 //! A highway piece is a road with edge lines and a dashed centre painted flush into it, on a
 //! two-facet grass bank ([`crate::parts::ramp`]), built straight along local `+z` and then warped
@@ -8,16 +7,13 @@
 //! face, so the road meets the next piece's road where the game's does: `straight` rises from
 //! one face to the opposite one, sheared when its two crossings sit at different places, and
 //! `overpass` crosses the box level over a deck with an open corridor beneath it.
-//! `low_platform` keeps its filled-embankment masses design.
 
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
 use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
-use crate::parts::roof::Roof;
 use crate::prelude::*;
-use crate::recipes::building::{Bands, BuildingParams, MASSES, Mass, build_masses, check_up_to};
 use crate::solid::{Face, cross, dot, facet};
 
 /// The ramp recipe.
@@ -28,8 +24,6 @@ pub struct Ramp;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A ramp up to a low patchwork-topped block beside a low pad.
-    LowPlatform,
     /// A road on a grass bank rising from its first crossing to its second, on the opposite face.
     Straight,
     /// A level road on grass banks over a deck with an open corridor beneath, between crossings
@@ -191,7 +185,6 @@ impl Recipe for Ramp {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         match p.kind {
-            Kind::LowPlatform => build_masses(&low_platform(), site, m),
             Kind::Straight => ramp(p, site, m),
             Kind::Overpass => overpass(p, site, m),
             Kind::Deck => deck(p, site, m),
@@ -211,12 +204,6 @@ impl Recipe for Ramp {
             && p.rise.is_none()
             && p.features.is_empty();
         match p.kind {
-            Kind::LowPlatform => {
-                if !bare || p.front.is_some() {
-                    return refuse("a low_platform ramp takes no other key");
-                }
-                return check_up_to(&low_platform(), MASSES).map_err(RecipeError::from);
-            }
             Kind::DirtBank | Kind::DirtKicker => {
                 if !bare || p.front.is_none() {
                     return refuse("a dirt ramp takes front and no other key");
@@ -1581,47 +1568,6 @@ fn dirt(p: &Params, site: &Site, m: &mut Model) {
     m.try_add(&mut budget, out);
 }
 
-/// A low pad, the sloped ramp mass and the patchwork-topped platform block.
-fn low_platform() -> BuildingParams {
-    let wall = Colour::hex(0x8c_8458);
-    let roof = Colour::hex(0x8c_8080);
-    let ramp_roof = Colour::hex(0xb0_9860);
-    let patchwork = [
-        Colour::hex(0x90_a884),
-        Colour::hex(0x8c_5c3c),
-        Colour::hex(0x90_a884),
-    ];
-    let masses = vec![
-        Mass {
-            rect: [0.0, 0.0, 0.25, 1.0],
-            h: 0.05,
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.25, 0.0, 0.5, 1.0],
-            h: 1.0,
-            roof: Roof::Shed,
-            low: Some(Side::W),
-            pitch: Some(0.95),
-            roof_colour: Some(ramp_roof),
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.5, 0.0, 1.0, 1.0],
-            h: 1.0,
-            roof_bands: Some(Bands {
-                colours: patchwork.to_vec(),
-                n: 3,
-                across: Axis::Z,
-                check: false,
-                rows: 0,
-            }),
-            ..Mass::default()
-        },
-    ];
-    BuildingParams::authored(wall, Side::S, masses).with_roof_colour(roof)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1641,8 +1587,7 @@ mod tests {
     const BANKED: &str = r#"{ kind = "dirt_bank", front = "s" }"#;
     const KICKER: &str = r#"{ kind = "dirt_kicker", front = "n" }"#;
 
-    const CASES: [(&str, &str); 15] = [
-        ("low-platform", r#"{ kind = "low_platform" }"#),
+    const CASES: [(&str, &str); 14] = [
         (
             "straight",
             r#"{ kind = "straight", road = ["s16-32", "n16-32"] }"#,
@@ -1718,11 +1663,6 @@ mod tests {
                 allow_empty: false,
             },
         );
-    }
-
-    #[test]
-    fn ramp_design_validates_under_the_masses_cap() {
-        check_up_to(&low_platform(), MASSES).unwrap();
     }
 
     #[test]
@@ -1820,8 +1760,8 @@ mod tests {
     #[test]
     fn an_overpass_leaves_its_corridor_open() {
         for (text, size, axis, from, to) in [
-            (TURN, [16.0, 3.38, 14.0], 0, 2.0 / 3.0, 4.0),
-            (THROUGH, [14.0, 3.0, 16.0], 2, -4.0, -2.0 / 3.0),
+            (TURN, [16.0, 3.38, 14.0], 0, 0.0, 4.0),
+            (THROUGH, [14.0, 3.0, 16.0], 2, -4.0, 0.0),
         ] {
             let mesh = mesh(text, size, 440);
             let inside = |p: &[f32; 3]| p[axis] > from + 1e-3 && p[axis] < to - 1e-3;
@@ -1864,10 +1804,10 @@ mod tests {
         // 0x0415, 0x0416, 0x0431 and 0x0432 at their boxes and shapes.csv tris (near 0).
         let far_turn = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z24-36" }"#;
         for (text, size, tris, axis, from, to) in [
-            (far_turn, [16.0, 3.0, 14.0], 18, 0, 2.0 / 3.0, 4.0),
-            (TURN, [16.0, 3.38, 14.0], 25, 0, 2.0 / 3.0, 4.0),
-            (THROUGH, [14.0, 3.0, 16.0], 18, 2, -4.0, -2.0 / 3.0),
-            (THROUGH, [14.0, 3.0, 16.0], 25, 2, -4.0, -2.0 / 3.0),
+            (far_turn, [16.0, 3.0, 14.0], 18, 0, 0.0, 4.0),
+            (TURN, [16.0, 3.38, 14.0], 25, 0, 0.0, 4.0),
+            (THROUGH, [14.0, 3.0, 16.0], 18, 2, -4.0, 0.0),
+            (THROUGH, [14.0, 3.0, 16.0], 25, 2, -4.0, 0.0),
         ] {
             let mesh = mesh(text, size, budget(tris, 0));
             let deck = mesh
@@ -1941,7 +1881,6 @@ mod tests {
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "q0-8" }"#,
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["raised"] }"#,
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["walled"] }"#,
-            r#"{ kind = "low_platform", road = ["e0-16", "w0-16"] }"#,
             r#"{ kind = "straight", road = ["q0-16", "w0-16"] }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z0-20" }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "x0-48" }"#,
@@ -1953,7 +1892,6 @@ mod tests {
             r#"{ kind = "overpass", road = ["e0-16", "s20-30", "w0-16"], under = "x30-40" }"#,
             r#"{ kind = "straight", road = [] }"#,
             r#"{ kind = "straight" }"#,
-            r#"{ kind = "low_platform", under = "x0-8" }"#,
         ] {
             let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
             let params = value.get("params").cloned().unwrap();
@@ -2363,9 +2301,8 @@ mod tests {
         // 0x0417 (its pack row) at its catalog box and budget: its exit crossing s0-18 hugs the
         // west face, and west of the slanting exit leg the grass runs from the road's edge down
         // to the ground on that face, leaving no bare wedge.
-        let text = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z23-37", rise = 38, features = ["rails"] }"#;
         let size = [16.0, 3.38, 14.0];
-        let mesh = mesh(text, size, budget(44, 2));
+        let mesh = mesh(TURN, size, budget(44, 2));
         for q in [
             [-5.0, -1.0],
             [-6.0, -2.0],

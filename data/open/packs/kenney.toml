@@ -503,7 +503,7 @@ models = [
 ]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
-# of the vehicle and military shapes draw props/ `vehicle:` generators.
+# draw `stunt-gen` rows or their props/ generator.
 
 [[asset]]
 id = 0x4120
