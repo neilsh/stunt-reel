@@ -458,7 +458,7 @@ seed = 1875
 params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.07, lobes = 5 }
 
 [[recipe]]
-id = 0x0754
+id = 0x0754                    # a bush or far crown by its far-list placements (hypothesis); leaf as 0x0757's (#2869)
 recipe = "tree"
 seed = 1876
 params = { species = "round", leaf = "#384b0c", trunk = 0.0, lobes = 1 }

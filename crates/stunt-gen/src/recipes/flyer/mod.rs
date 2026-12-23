@@ -1,8 +1,9 @@
 //! Flying creatures (#2869): a raptor and a pterosaur.
 //!
 //! Each kind builds in the final box orientation in box shares, head at `+z`, feet on the floor.
-//! The wings are still: the game bird's `0x1A` word swings its legs, not its wings
-//! (`research/playone-exe/angle-bank.md` § 5.1), and holds them at a right angle in flight.
+//! The wings are still: the game's word `0x1A` swings `FLYDUCK`'s legs, not its wings
+//! (`research/playone-exe/angle-bank.md` § 5.1), and a film may hold it at a right angle
+//! (§ 1, `INTRO`).
 
 use serde::Deserialize;
 
@@ -143,7 +144,8 @@ mod tests {
         );
     }
 
-    /// A wing turned by the game's `0x1A` word would stand upright in flight.
+    /// A wing turned by the game's `0x1A` word would stand upright where a film holds it at a
+    /// right angle.
     #[test]
     fn the_wings_are_still_and_span_the_box() {
         for row in [RAPTOR_ROW, PTEROSAUR_ROW] {
