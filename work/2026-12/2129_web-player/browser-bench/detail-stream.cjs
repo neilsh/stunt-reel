@@ -144,7 +144,7 @@ async function loadFilm(page) {
   };
 }
 
-/** Switches to Modern, waits for a moving picture, then plays `PLAY_MS`. */
+/** Switches to Modern, waits for a moving picture, then plays `playMs`. */
 async function switchModern(page, playMs = PLAY_MS) {
   const changed = await page.evaluate(() => {
     window.__long.length = 0;

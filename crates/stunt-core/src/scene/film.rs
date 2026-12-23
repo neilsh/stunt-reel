@@ -707,6 +707,8 @@ impl FilmScene {
     }
 
     /// The timeline's impact motions, built once: each tick of the film is sampled for them.
+    /// They stay true across a world swap because every actor shape they took an extent from is
+    /// held as it was ([`Self::adopt_detail_shapes`] replaces none).
     fn impact_motions(&self) -> &ImpactMotions {
         self.impact_motions.get_or_init(|| {
             // Every actor of every tick asks for its shape's extent, so each shape's extent is
@@ -2618,8 +2620,8 @@ mod tests {
         assert_eq!(drawn(&scene.drawn_only()), expected);
     }
 
-    /// Swapping the world drops what was read off the old one; the impact motions, read off the
-    /// timeline alone, stay.
+    /// Swapping the world drops what was read off the old one; the impact motions, which no
+    /// terrain enters, stay.
     #[test]
     fn swapping_the_world_forgets_the_impacts_and_blasts_of_the_old_one() {
         let mut scene = code_8_box_scene(&[(0, 0.0)]);

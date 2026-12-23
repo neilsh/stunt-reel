@@ -6,7 +6,8 @@
 //! is at least halved over the tick after, and its velocity changes by [`IMPACT_CHANGE_MPS`] or
 //! more across the tick; a slot faster than [`IMPACT_JUMP_MPS`] either side jumped (a cut or a
 //! reused slot) rather than moved. Everything is a pure
-//! function of the timeline sampled once a whole tick (`[I4]`), built once a scene.
+//! function of the timeline sampled once a whole tick (`[I4]`), the shapes' extents and the
+//! ground: the part without the ground is built once a scene, the rest once a world.
 
 use std::collections::{BTreeMap, HashMap};
 

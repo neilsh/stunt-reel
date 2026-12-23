@@ -114,7 +114,7 @@ The load bars of #3158 are not measured under it.
 `[Bounded Observation]`, one film, headless Chromium on SwiftShader, no hardware GPU.
 _Source: [2026-12-23: Windows swapped in as the film plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-windows-swapped-in-as-the-film-plays-3158)._
 
-A swap no longer reads the whole film again for the impacts: their motions, read off the timeline alone, are kept, and only the new ground is asked under each.
+A swap no longer reads the whole film again for the impacts: their motions, read off the timeline and the actors' shape extents with no terrain, are kept, and only the new ground is asked under each.
 On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly all their time, between them, uploading the new world's instance arena (`WorldInstances::partition`, 4.5 of 4.6 s under the profiler); that says little about a hardware GPU, which is not measured.
 `[Bounded Observation]`, one film, one run, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._

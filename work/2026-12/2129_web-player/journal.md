@@ -871,9 +871,9 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 ## 2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)
 
 - **Question**: can the ground impacts survive a world swap, and what else does the frame that swaps spend its time on?
-- **Change**: the part of the impacts no terrain enters (each tick's motions, sampled off the timeline) is now kept across `FilmScene::swap_world`; the swap only asks the new ground under each motion.
+- **Change**: the part of the impacts no terrain enters (each tick's motions, sampled off the timeline and the actors' shape extents) is now kept across `FilmScene::swap_world`; the swap only asks the new ground under each motion.
   `Impacts::new` is that part followed by that question, so a world's impacts are what they were.
-- **Method**: [`browser-bench/detail-stream.cjs swaps`](browser-bench/detail-stream.cjs) on the branch of this entry, `mise run site`, headless Chromium 159 on SwiftShader, `ACCIDENT` on the open models, 150 s of play under `?detail=stream` with a CDP CPU profile, its samples cut to the frames that swapped.
+- **Method**: [`browser-bench/detail-stream.cjs swaps`](browser-bench/detail-stream.cjs) on the branch of this entry before its first commit (the JSON's `commit` is therefore the parent's), `mise run site`, headless Chromium 159 on SwiftShader, `ACCIDENT` on the open models, 150 s of play under `?detail=stream` with a CDP CPU profile, its samples cut to the frames that swapped.
   Times, and the profile's totals cut to the rows about the swap frame: [`ACCIDENT-swaps.json`](images/3158-swaps/ACCIDENT-swaps.json).
 - **Result**: two swapping frames, 207 ms and 4,403 ms of JavaScript, 4,569 ms under the profiler between them.
   4,473 ms of that is in `WorldInstances::partition`, the new world's first instanced frame, nearly all of it inside `writeBuffer`; `FilmScene::blast_cache` is 40 ms; no function of the impact build shows above 3 ms.
