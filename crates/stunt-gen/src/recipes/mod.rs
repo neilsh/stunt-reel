@@ -25,6 +25,7 @@ pub mod ramp;
 pub mod set_piece;
 pub mod signboard;
 pub mod stadium;
+pub mod stonehenge;
 pub mod tree;
 pub mod trough;
 pub mod vehicle;

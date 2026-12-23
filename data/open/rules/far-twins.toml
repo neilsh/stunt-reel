@@ -65,9 +65,6 @@
 0x048B = 2332
 0x048E = 2332
 0x04A7 = 2333
-0x04EA = 3070
-0x04EE = 3070
-0x04F2 = 3070
 0x04F6 = 3070
 0x04FA = 3070
 0x0521 = 3070
@@ -77,7 +74,6 @@
 0x054A = 3070
 0x054F = 3070
 0x0554 = 3070
-0x055B = 3070
 0x055E = 3070
 0x055F = 3070
 0x056B = 2888
@@ -118,26 +114,6 @@
 0x0751 = 3070
 0x07B5 = 3070
 0x07B8 = 3070
-0x07C7 = 2769
-0x07C8 = 2769
-0x07CA = 2769
-0x07CC = 2769
-0x07CE = 2769
-0x07D0 = 2769
-0x07D2 = 2769
-0x07D3 = 2769
-0x07D5 = 2769
-0x07D8 = 2769
-0x07DA = 2769
-0x07DC = 2769
-0x07DE = 2769
-0x07E1 = 2769
-0x07E3 = 2769
-0x07E5 = 2769
-0x07E7 = 2769
-0x07EA = 2769
-0x07EC = 2769
-0x07EE = 2769
 
 # Looked at and kept, with the reason.
 [waived]
@@ -183,6 +159,7 @@
 0x0477 = "hill reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x0478 = "scenery:patches reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x04B9 = "scenery:yard reads right beside the game's shape for the flat shapes it replaces (#2918)"
+0x04D2 = "flat_tile draws the whole road loop its flat shapes make up (#2950)"
 0x04E4 = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
 0x04E5 = "same road and as many lines, drawn solid where the near tile dashes them"
 0x04E6 = "same road as the near tile with fewer markings"
