@@ -60,6 +60,8 @@ run = "python python/scripts/lcov_merge.py target/coverage/lcov.info target/cove
 [test-py]
 description = "Run the Python tests"
 tags = ["test"]
+# A few tests run cargo: on the shared cache, they reuse what test-rust built.
+extends = "rust-build"
 run = "uv run pytest"
 
 [test]
@@ -76,6 +78,8 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [cov-py]
 description = "Measure Python test coverage"
 tags = ["test"]
+# As test-py: the tests that run cargo share test-rust's cache.
+extends = "rust-build"
 # [tool.coverage] in pyproject.toml holds the scope and the parallel data files; pytest-cov
 # combines them, the nine subprocess-starting test files' interpreters included.
 # The first command removes the last run's files, so a failed run leaves none for cov-summary.

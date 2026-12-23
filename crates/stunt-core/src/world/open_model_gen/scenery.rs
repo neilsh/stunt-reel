@@ -133,7 +133,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:yard:lines" => yard_lines(m),
         "scenery:pad:cables" => cable_pad(m),
         "scenery:rail:yard" => rail_yard(m),
-        "scenery:lawn:triangle" => lawn_triangle(m),
         _ => return None,
     }
     Some(mesh)
@@ -510,22 +509,4 @@ fn rail_yard(mesh: &mut OpenModelMesh) {
         block(mesh, [0.94, z], [0.96, z + 0.03], 0.6, ROOF_DARK);
     }
     cuboid(mesh, [0.94, 0.6, 0.22], [0.96, 0.65, 0.61], ROOF_DARK);
-}
-
-/// A right-triangle lawn slab, its right angle at `x = 1, z = 0`, drawn unturned.
-fn lawn_triangle(mesh: &mut OpenModelMesh) {
-    hexahedron(
-        mesh,
-        |i, j, k| {
-            // A sliver at the far end keeps the slab a closed hexahedron.
-            let x = match (i, k) {
-                (true, _) => 1.0,
-                (false, false) => 0.0,
-                (false, true) => 0.998,
-            };
-            let z = if k { 1.0 } else { 0.0 };
-            [x, if j { SLAB } else { 0.0 }, z]
-        },
-        LAWN,
-    );
 }

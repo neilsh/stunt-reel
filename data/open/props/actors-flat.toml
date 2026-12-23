@@ -302,7 +302,7 @@ generator = "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171
 
 [[prop]]
 id = 0x0521
-generator = "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170"
+generator = "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24"
 
 [[prop]]
 id = 0x0523
@@ -426,7 +426,7 @@ generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055F
-generator = "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42"
+generator = "flat:road:4m"
 yaw = 1
 
 [[prop]]
@@ -463,8 +463,7 @@ generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x056D
-generator = "flat:plan:grey@0-48,0-48:mark@44,0-44,48"
-yaw = 1
+generator = "flat:road:4m"
 
 [[prop]]
 id = 0x056E
@@ -480,6 +479,9 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x0579
+# The far version of 0x0578, drawn in its box so the rig does not move at the swap (#2338).
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 generator = "flat:fill:grey"
 
 [[prop]]
@@ -499,6 +501,12 @@ id = 0x0583
 generator = "flat:fill:lawn"
 
 [[prop]]
+id = 0x0585
+solid = true
+generator = "flat:triangle:grass"
+yaw = 3
+
+[[prop]]
 id = 0x0587
 generator = "flat:triangle:olive"
 
@@ -508,6 +516,8 @@ generator = "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6
 
 [[prop]]
 id = 0x05DA
+min = [-1.5, 0.0, -6.0]
+max = [1.5, 10.0, 6.0]
 generator = "flat:fill:grey"
 
 [[prop]]
@@ -516,7 +526,7 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06CA
-generator = "flat:fill:lawn"
+generator = "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27"
 
 [[prop]]
 id = 0x06CD
@@ -569,7 +579,8 @@ generator = "flat:air:grey@20-23,1-8:grey@20-48,8-12:grey@25-28,8-46:grey@28-48,
 
 [[prop]]
 id = 0x07B5
-generator = "flat:cut:khaki:0:0:0:100"
+generator = "flat:triangle:olive"
+yaw = 3
 
 [[prop]]
 id = 0x07BC

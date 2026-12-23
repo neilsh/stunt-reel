@@ -4,20 +4,20 @@
 //! along the length: the truss deck runs along `z` with two Warren truss panels either side of the
 //! slab, the pillar pair stands two separate posts on footings at the `z` ends, and the rope
 //! footbridge hangs separate boards on a sagging curve between four corner posts with two hand
-//! ropes. The remaining kinds are flat road and plank decks, sloping ramp decks, a peaked plank
-//! ramp, an approach ramp on a two-leg bent, a braced span, a trestle bent, a notched pier wall,
-//! a pier block, a stepped abutment with an arch opening, an arched pier portal, a humped
-//! footbridge and an arched two-leg trestle bent. The newer kinds add post, pier and trestle
-//! ramps, a bowstring deck and a cable span. Kind is the only row parameter.
+//! ropes. The remaining kinds are plank decks, sloping ramp decks, an approach ramp on a two-leg
+//! bent, a braced span, a trestle bent, a notched pier wall, a pier block, a stepped abutment
+//! with an arch opening, an arched pier portal, a humped footbridge and an arched two-leg
+//! trestle bent. The newer kinds add post, pier and trestle ramps, a bowstring deck and a cable
+//! span. The towers and the viaduct are in `bridge_towers`. A row names its kind, and a tower
+//! kind also names its features.
 
 use serde::Deserialize;
 
-use super::bridge_arched;
+use super::{bridge_arched, bridge_towers};
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
 use crate::parts::post::{post, post_row};
-use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::ramp;
 use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
@@ -37,14 +37,10 @@ pub enum Kind {
     PillarPair,
     /// A brown plank footbridge sagging between four corner posts with two hand ropes.
     RopeFootbridge,
-    /// A flat grey road deck with a light centre stripe and thin edge rails.
-    RoadDeck,
     /// A flat brown wooden deck of boards running the full length.
     PlankDeck,
     /// A thin grey ramp deck sloping up along `z` with a light centre strip.
     RampDeck,
-    /// A thin brown plank ramp rising to a mid-length peak and falling again.
-    PeakedRamp,
     /// A sloping road deck running up to a two-leg bent with a cap beam at the high end.
     Approach,
     /// A deck on two legs with four olive knee braces splaying out to the deck underside.
@@ -75,14 +71,46 @@ pub enum Kind {
     CableSpan,
     /// A bare grey-brown deck with maroon edges along `z`, filling its box.
     Strip,
+    /// A grey A-frame pylon with crossbeams; `deck` and `stays` add to it.
+    PylonFrame,
+    /// An olive tower wall on a solid tapered base, opened high up.
+    TowerWall,
+    /// A grey viaduct section along `z`: a thin deck on many posts and splayed braces.
+    Viaduct,
+}
+
+/// A feature a tower kind adds.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A road stub through a pylon.
+    Deck,
+    /// Four stay cables from a pylon's head.
+    Stays,
+    /// Two pointed openings in a tower wall.
+    TwinArches,
+    /// One square window in a tower wall.
+    Window,
+    /// A wide notch down to the road in a tower wall, leaving a horn at each end.
+    Notch,
+}
+
+impl Feature {
+    /// Whether it says how a tower wall is opened.
+    fn opens_a_wall(self) -> bool {
+        matches!(self, Self::TwinArches | Self::Window | Self::Notch)
+    }
 }
 
 /// What a bridge row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which bridge structure it is.
     pub kind: Kind,
+    /// The features of a pylon or a tower wall; a tower wall names its opening.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 /// The truss deck's grey road slab.
@@ -155,10 +183,8 @@ const ROPE_CABLE_HALF: f32 = 0.02;
 /// The new deck and stone colours.
 const ROAD_GREY: Colour = Colour::rgb(124, 124, 124);
 const STRIPE: Colour = Colour::rgb(205, 205, 195);
-const RAIL: Colour = Colour::rgb(88, 88, 88);
 const KERB: Colour = Colour::rgb(104, 104, 104);
 const PLANK: Colour = Colour::rgb(140, 100, 60);
-const CROSS_BOARD: Colour = Colour::rgb(158, 116, 72);
 const OLIVE: Colour = Colour::rgb(110, 110, 60);
 const PINK_BROWN: Colour = Colour::rgb(176, 130, 120);
 const PINK_BROWN_CAP: Colour = Colour::rgb(150, 108, 100);
@@ -176,18 +202,6 @@ const STRIP_INSET: f32 = 0.02;
 /// The shared ramp part's greatest slab thickness, in metres.
 const RAMP_PART_THICK: f32 = 0.1;
 
-/// Road deck slab, stripe and edge rail extents, as shares of width, height and length.
-const ROAD_SLAB_TOP: f32 = 0.50;
-const ROAD_STRIPE_X0: f32 = 0.46;
-const ROAD_STRIPE_X1: f32 = 0.54;
-const ROAD_STRIPE_TOP: f32 = 0.54;
-const ROAD_RAIL_X0: f32 = 0.04;
-const ROAD_RAIL_X1: f32 = 0.96;
-const ROAD_RAIL_HEIGHT: f32 = 0.50;
-const ROAD_RAIL_SPACING: f32 = 0.50;
-const ROAD_RAIL_POST_HALF: f32 = 0.015;
-const ROAD_RAIL_RAIL_HALF: f32 = 0.012;
-
 /// Plank deck board count and gap, the gap as a share of width.
 const PLANK_COUNT: usize = 8;
 const PLANK_GAP: f32 = 0.03;
@@ -195,15 +209,6 @@ const PLANK_GAP: f32 = 0.03;
 /// Ramp deck centre stripe width and raise, as shares of width and height.
 const RAMP_STRIPE_WIDTH: f32 = 0.08;
 const RAMP_RAISE: f32 = 0.005;
-
-/// Peaked ramp mid-peak share of length, and cross board extents as shares of the box.
-const PEAK_MID: f32 = 0.50;
-const PEAK_OVERLAP: f32 = 0.01;
-const PEAK_BOARD_Z: [f32; 3] = [0.25, 0.50, 0.75];
-const PEAK_BOARD_X0: f32 = 0.04;
-const PEAK_BOARD_X1: f32 = 0.96;
-const PEAK_BOARD_HALF_L: f32 = 0.02;
-const PEAK_BOARD_HEIGHT: f32 = 0.04;
 
 /// Approach cap, legs and kerb extents, as shares of the box.
 const APPROACH_CAP_X0: f32 = 0.08;
@@ -360,10 +365,8 @@ impl Recipe for Bridge {
             Kind::TrussDeck => truss_deck(bounds, &mut budget, m),
             Kind::PillarPair => pillar_pair(bounds, &mut budget, m),
             Kind::RopeFootbridge => rope_footbridge(bounds, site.detail(), &mut budget, m),
-            Kind::RoadDeck => road_deck(bounds, &mut budget, m),
             Kind::PlankDeck => plank_deck(bounds, &mut budget, m),
             Kind::RampDeck => ramp_deck(bounds, &mut budget, m),
-            Kind::PeakedRamp => peaked_ramp(bounds, &mut budget, m),
             Kind::Approach => approach(bounds, &mut budget, m),
             Kind::BracedSpan => braced_span(bounds, site.detail(), &mut budget, m),
             Kind::TrestleBent => trestle_bent(bounds, &mut budget, m),
@@ -379,9 +382,41 @@ impl Recipe for Bridge {
             Kind::Bowstring => bowstring(bounds, &mut budget, m),
             Kind::CableSpan => cable_span(bounds, &mut budget, m),
             Kind::Strip => strip(bounds, &mut budget, m),
+            Kind::PylonFrame => bridge_towers::pylon_frame(
+                bounds,
+                p.features.contains(&Feature::Deck),
+                p.features.contains(&Feature::Stays),
+                &mut budget,
+                m,
+            ),
+            Kind::TowerWall => {
+                if let Some(&opening) = p.features.iter().find(|f| f.opens_a_wall()) {
+                    bridge_towers::tower_wall(bounds, opening, site.detail(), &mut budget, m);
+                }
+            }
+            Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
         }
         // Each piece in these greys is a road deck, or the slab one rests on.
         m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        for feature in &p.features {
+            let kind = match feature {
+                Feature::Deck | Feature::Stays => Kind::PylonFrame,
+                Feature::TwinArches | Feature::Window | Feature::Notch => Kind::TowerWall,
+            };
+            if p.kind != kind {
+                return Err(RecipeError::invalid(
+                    "a bridge feature is on the wrong kind",
+                ));
+            }
+        }
+        let openings = p.features.iter().filter(|f| f.opens_a_wall()).count();
+        if p.kind == Kind::TowerWall && openings != 1 {
+            return Err(RecipeError::invalid("a tower_wall names one opening"));
+        }
+        Ok(())
     }
 }
 
@@ -524,15 +559,11 @@ fn truss_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             LATTICE,
         )
     };
-    let mut chosen = None;
-    for bays in (0..=PANEL_BAYS).rev() {
+    let chosen = (0..=PANEL_BAYS).rev().find_map(|bays| {
         let left = build_panel(left_x, bays);
         let right = build_panel(right_x, bays);
-        if left.tris() + right.tris() <= budget.left() {
-            chosen = Some((left, right));
-            break;
-        }
-    }
+        (left.tris() + right.tris() <= budget.left()).then_some((left, right))
+    });
     if let Some((left, right)) = chosen {
         m.try_add(budget, left);
         m.try_add(budget, right);
@@ -644,63 +675,6 @@ fn rope_footbridge(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Mo
     }
 }
 
-/// Slab, stripe and edge rail path points of a road deck.
-#[derive(Clone, Copy, Debug)]
-struct RoadDeckLayout {
-    slab: Box3,
-    stripe: Box3,
-    edges: [[[f32; 3]; 2]; 2],
-}
-
-/// The pure layout of a road deck inside `bounds`.
-fn road_deck_layout(bounds: Box3) -> RoadDeckLayout {
-    let box_of = |x: [f32; 2], y: [f32; 2], z: [f32; 2]| {
-        let (lo, hi) = sub_box(bounds, x, y, z);
-        Box3::try_new(lo, hi).unwrap_or(bounds)
-    };
-    let slab = box_of([0.0, 1.0], [0.0, ROAD_SLAB_TOP], [0.0, 1.0]);
-    let stripe = box_of(
-        [ROAD_STRIPE_X0, ROAD_STRIPE_X1],
-        [ROAD_SLAB_TOP, ROAD_STRIPE_TOP],
-        [0.0, 1.0],
-    );
-    let min = bounds.min();
-    let max = bounds.max();
-    let y = min[1] + bounds.height() * ROAD_SLAB_TOP;
-    let x0 = min[0] + bounds.width() * ROAD_RAIL_X0;
-    let x1 = min[0] + bounds.width() * ROAD_RAIL_X1;
-    RoadDeckLayout {
-        slab,
-        stripe,
-        edges: [
-            [[x0, y, min[2]], [x0, y, max[2]]],
-            [[x1, y, min[2]], [x1, y, max[2]]],
-        ],
-    }
-}
-
-/// Builds the road deck: slab, light stripe, then the two optional edge rails.
-fn road_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let layout = road_deck_layout(bounds);
-    if !add_box(m, budget, layout.slab.min(), layout.slab.max(), ROAD_GREY) {
-        return;
-    }
-    add_box(m, budget, layout.stripe.min(), layout.stripe.max(), STRIPE);
-    let [width, height, length] = bounds.size();
-    let spec = Railing {
-        height: height * ROAD_RAIL_HEIGHT,
-        post_spacing: length * ROAD_RAIL_SPACING,
-        rails: 1,
-        post_half: width * ROAD_RAIL_POST_HALF,
-        rail_half: width * ROAD_RAIL_RAIL_HALF,
-    };
-    let left = layout.edges[0];
-    let right = layout.edges[1];
-    let mut rails = railing(Path::new(&left), spec, RAIL);
-    rails.push(railing(Path::new(&right), spec, RAIL));
-    m.try_add(budget, rails);
-}
-
 /// Builds the plank deck: separate boards running the full length.
 fn plank_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let gap = bounds.width() * PLANK_GAP;
@@ -759,78 +733,6 @@ fn ramp_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             STRIPE,
         ),
     );
-}
-
-/// End points of a peaked ramp's two sloping slabs.
-#[derive(Clone, Copy, Debug)]
-struct PeakedRampPoints {
-    left_from: [f32; 3],
-    left_to: [f32; 3],
-    right_from: [f32; 3],
-    right_to: [f32; 3],
-}
-
-/// The pure end points of a peaked ramp inside `bounds`.
-fn peaked_ramp_points(bounds: Box3) -> PeakedRampPoints {
-    let min = bounds.min();
-    let max = bounds.max();
-    let cx = bounds.center()[0];
-    let mid_z = min[2] + bounds.length() * PEAK_MID;
-    let overlap = bounds.length() * PEAK_OVERLAP / 2.0;
-    PeakedRampPoints {
-        left_from: [cx, min[1], min[2]],
-        left_to: [cx, max[1], mid_z + overlap],
-        right_from: [cx, min[1], max[2]],
-        right_to: [cx, max[1], mid_z - overlap],
-    }
-}
-
-/// The pure walking-surface height of a peaked ramp at `z`.
-fn peaked_ramp_top(bounds: Box3, z: f32) -> f32 {
-    let min = bounds.min();
-    let max = bounds.max();
-    let mid_z = min[2] + bounds.length() * PEAK_MID;
-    let half = mid_z - min[2];
-    let t = if half <= 0.0 {
-        1.0
-    } else {
-        (1.0 - (z - mid_z).abs() / half).clamp(0.0, 1.0)
-    };
-    let thick = RAMP_PART_THICK.min(bounds.height());
-    let low_top = min[1] + thick;
-    low_top + (max[1] - low_top) * t
-}
-
-/// Builds the peaked ramp: two slabs meeting at the mid peak, then three cross boards.
-fn peaked_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let points = peaked_ramp_points(bounds);
-    let width = bounds.width();
-    if !m.try_add(budget, ramp(points.left_from, points.left_to, width, PLANK)) {
-        return;
-    }
-    m.try_add(
-        budget,
-        ramp(points.right_from, points.right_to, width, PLANK),
-    );
-    let min = bounds.min();
-    let max = bounds.max();
-    let [box_width, height, length] = bounds.size();
-    for share in PEAK_BOARD_Z {
-        let z = min[2] + length * share;
-        let board_height = height * PEAK_BOARD_HEIGHT;
-        let top = (peaked_ramp_top(bounds, z) + board_height).min(max[1]);
-        let lo = [
-            min[0] + box_width * PEAK_BOARD_X0,
-            top - board_height,
-            z - length * PEAK_BOARD_HALF_L,
-        ];
-        let hi = [
-            min[0] + box_width * PEAK_BOARD_X1,
-            top,
-            z + length * PEAK_BOARD_HALF_L,
-        ];
-        add_box(m, budget, lo, hi, CROSS_BOARD);
-    }
 }
 
 /// The pure slope end points of an approach road.
@@ -1448,10 +1350,8 @@ mod tests {
     const TRUSS_DECK_ROW: &str = r#"{ kind = "truss_deck" }"#;
     const PILLAR_PAIR_ROW: &str = r#"{ kind = "pillar_pair" }"#;
     const ROPE_FOOTBRIDGE_ROW: &str = r#"{ kind = "rope_footbridge" }"#;
-    const ROAD_DECK_ROW: &str = r#"{ kind = "road_deck" }"#;
     const PLANK_DECK_ROW: &str = r#"{ kind = "plank_deck" }"#;
     const RAMP_DECK_ROW: &str = r#"{ kind = "ramp_deck" }"#;
-    const PEAKED_RAMP_ROW: &str = r#"{ kind = "peaked_ramp" }"#;
     const APPROACH_ROW: &str = r#"{ kind = "approach" }"#;
     const BRACED_SPAN_ROW: &str = r#"{ kind = "braced_span" }"#;
     const TRESTLE_BENT_ROW: &str = r#"{ kind = "trestle_bent" }"#;
@@ -1466,17 +1366,21 @@ mod tests {
     const TRESTLE_RAMP_ROW: &str = r#"{ kind = "trestle_ramp" }"#;
     const BOWSTRING_ROW: &str = r#"{ kind = "bowstring" }"#;
     const CABLE_SPAN_ROW: &str = r#"{ kind = "cable_span" }"#;
+    const PYLON_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck", "stays"] }"#;
+    const TOWER_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["twin_arches"] }"#;
+    const VIADUCT_ROW: &str = r#"{ kind = "viaduct" }"#;
+    const PYLON_DECK_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck"] }"#;
+    const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
+    const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
     const STRIP_ROW: &str = r#"{ kind = "strip" }"#;
 
-    const ALL_ROWS: [&str; 22] = [
+    const ALL_ROWS: [&str; 26] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
-        ROAD_DECK_ROW,
         PLANK_DECK_ROW,
         RAMP_DECK_ROW,
-        PEAKED_RAMP_ROW,
         APPROACH_ROW,
         BRACED_SPAN_ROW,
         TRESTLE_BENT_ROW,
@@ -1492,6 +1396,12 @@ mod tests {
         BOWSTRING_ROW,
         CABLE_SPAN_ROW,
         STRIP_ROW,
+        PYLON_ROW,
+        TOWER_WALL_ROW,
+        VIADUCT_ROW,
+        PYLON_DECK_ROW,
+        WINDOW_WALL_ROW,
+        NOTCH_WALL_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1661,10 +1571,8 @@ mod tests {
             case("truss-deck", TRUSS_DECK_ROW),
             case("pillar-pair", PILLAR_PAIR_ROW),
             case("rope-footbridge", ROPE_FOOTBRIDGE_ROW),
-            case("road-deck", ROAD_DECK_ROW),
             case("plank-deck", PLANK_DECK_ROW),
             case("ramp-deck", RAMP_DECK_ROW),
-            case("peaked-ramp", PEAKED_RAMP_ROW),
             case("approach", APPROACH_ROW),
             case("braced-span", BRACED_SPAN_ROW),
             case("trestle-bent", TRESTLE_BENT_ROW),
@@ -1680,6 +1588,12 @@ mod tests {
             case("bowstring", BOWSTRING_ROW),
             case("cable-span", CABLE_SPAN_ROW),
             case("strip", STRIP_ROW),
+            case("pylon", PYLON_ROW),
+            case("tower-wall", TOWER_WALL_ROW),
+            case("viaduct", VIADUCT_ROW),
+            case("pylon-deck", PYLON_DECK_ROW),
+            case("window-wall", WINDOW_WALL_ROW),
+            case("notch-wall", NOTCH_WALL_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1707,6 +1621,12 @@ mod tests {
                 (12, 0),
                 (20, 0),
                 (36, 0),
+                (112, 2),
+                (145, 2),
+                (92, 0),
+                (18, 0),
+                (30, 0),
+                (12, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -1923,50 +1843,6 @@ mod tests {
     }
 
     #[test]
-    fn road_deck_is_flat_with_a_centre_stripe_and_edge_rails() {
-        let size = [4.0, 1.0, 8.0];
-        let bounds = Box3::from_size(size).expect("a box");
-        let layout = road_deck_layout(bounds);
-        assert!(layout.slab.min()[1].abs() < 1e-5, "slab on the floor");
-        assert!(
-            (layout.slab.max()[1] - size[1] * ROAD_SLAB_TOP).abs() < 1e-5,
-            "slab flat at {}",
-            layout.slab.max()[1]
-        );
-        assert!(
-            (layout.stripe.min()[1] - layout.slab.max()[1]).abs() < 1e-5,
-            "stripe sits on the slab top"
-        );
-        assert!(
-            layout.stripe.max()[1] > layout.stripe.min()[1]
-                && layout.stripe.max()[1] <= bounds.max()[1] + 1e-5
-        );
-        assert!(
-            (layout.stripe.min()[0] - (bounds.min()[0] + size[0] * ROAD_STRIPE_X0)).abs() < 1e-5
-                && (layout.stripe.max()[0] - (bounds.min()[0] + size[0] * ROAD_STRIPE_X1)).abs()
-                    < 1e-5,
-            "stripe x range {:?}..{:?}",
-            layout.stripe.min(),
-            layout.stripe.max()
-        );
-        let top = layout.slab.max()[1];
-        for edge in layout.edges {
-            for point in edge {
-                assert!((point[1] - top).abs() < 1e-5, "rail base on slab top");
-            }
-            assert!(
-                (edge[0][2] - bounds.min()[2]).abs() < 1e-5
-                    && (edge[1][2] - bounds.max()[2]).abs() < 1e-5,
-                "rail runs the full length"
-            );
-        }
-        assert!(
-            layout.edges[0][0][0] < layout.edges[1][0][0],
-            "rails on opposite long edges"
-        );
-    }
-
-    #[test]
     fn ramp_deck_slopes_up_along_z_with_a_narrow_centre_stripe() {
         let bounds = Box3::from_size([4.0, 6.0, 10.0]).expect("a box");
         let points = ramp_deck_points(bounds);
@@ -2039,36 +1915,6 @@ mod tests {
                 && kerbs[1] - kerb_half <= bounds.center()[0] + road_half + 1e-4,
             "kerbs and road overlap without a gap"
         );
-    }
-
-    #[test]
-    fn peaked_ramp_rises_to_a_mid_peak_and_falls() {
-        let bounds = Box3::from_size([2.0, 4.0, 12.0]).expect("a box");
-        let points = peaked_ramp_points(bounds);
-        let mid_z = bounds.center()[2];
-        assert!(
-            points.left_to[2] >= mid_z
-                && points.right_to[2] <= mid_z
-                && (points.left_to[2] - points.right_to[2]).abs() < bounds.length() * 0.05,
-            "both slabs meet around the mid peak"
-        );
-        assert!(
-            points.left_from[1] < points.left_to[1] && points.left_from[2] < points.left_to[2],
-            "left slab rises up +z to the peak"
-        );
-        assert!(
-            points.right_from[1] < points.right_to[1] && points.right_from[2] > points.right_to[2],
-            "right slab rises up -z to the peak"
-        );
-        let low = peaked_ramp_top(bounds, bounds.min()[2]);
-        let peak = peaked_ramp_top(bounds, mid_z);
-        let high = peaked_ramp_top(bounds, bounds.max()[2]);
-        assert!(
-            peak > low && peak > high,
-            "peak {peak} over ends {low}, {high}"
-        );
-        assert!((low - high).abs() < 1e-4, "both ends at the same height");
-        assert!(PEAK_BOARD_Z.is_sorted_by(|a, b| a < b));
     }
 
     #[test]
@@ -2349,6 +2195,7 @@ mod tests {
         Bridge::build(
             &Params {
                 kind: Kind::Footbridge,
+                features: Vec::new(),
             },
             &site([4.0, 6.0, 4.0], 440),
             &mut footbridge,
@@ -2378,6 +2225,7 @@ mod tests {
         Bridge::build(
             &Params {
                 kind: Kind::PierBent,
+                features: Vec::new(),
             },
             &site([4.0, 6.0, 4.0], 440),
             &mut bent,
@@ -2421,7 +2269,10 @@ mod tests {
         for kind in [Kind::Footbridge, Kind::PierBent] {
             for size in [[1.0, 2.0, 10.0], [3.0, 10.3, 12.0]] {
                 for budget in [Bridge::FLOOR, 200, 440, 1740, 2000] {
-                    let params = Params { kind };
+                    let params = Params {
+                        kind,
+                        features: Vec::new(),
+                    };
                     let site = site(size, budget);
                     let mut m = Model::new();
                     Bridge::build(&params, &site, &mut m);
@@ -2433,6 +2284,189 @@ mod tests {
                     assert!(closed_and_outward(&mesh), "{kind:?} {budget}");
                 }
             }
+        }
+    }
+
+    fn built(text: &'static str, size: [f32; 3]) -> OpenModelMesh {
+        let params: Params = row(text).try_into().expect("params");
+        let mut m = Model::new();
+        Bridge::build(&params, &site(size, 1500), &mut m);
+        m.finish_with(size, FitMode::Stretch)
+    }
+
+    #[test]
+    fn the_tower_kinds_drop_no_piece_at_their_rows_budgets() {
+        for (text, size, tris, near) in [
+            (PYLON_ROW, [16.0, 19.06, 8.0], 145, 2),
+            (PYLON_ROW, [16.0, 19.0, 8.0], 70, 0),
+            (PYLON_ROW, [16.0, 19.0, 8.0], 32, 0),
+            (PYLON_DECK_ROW, [16.0, 19.0, 8.0], 18, 0),
+            (TOWER_WALL_ROW, [11.98, 15.98, 2.0], 112, 2),
+            (TOWER_WALL_ROW, [12.0, 16.0, 2.0], 72, 0),
+            (WINDOW_WALL_ROW, [12.0, 16.0, 2.0], 30, 0),
+            (NOTCH_WALL_ROW, [12.0, 16.0, 2.0], 12, 0),
+            (VIADUCT_ROW, [4.02, 6.9, 17.24], 92, 0),
+        ] {
+            let params: Params = row(text).try_into().expect("params");
+            let count = |mut left: Budget| {
+                let before = left.left();
+                let mut m = Model::new();
+                let b = Box3::try_new([0.0; 3], size).expect("box");
+                let detail = Detail::from_budget(budget(tris, near));
+                let has = |f| params.features.contains(&f);
+                match params.kind {
+                    Kind::PylonFrame => bridge_towers::pylon_frame(
+                        b,
+                        has(Feature::Deck),
+                        has(Feature::Stays),
+                        &mut left,
+                        &mut m,
+                    ),
+                    Kind::TowerWall => {
+                        let opening = params.features[0];
+                        bridge_towers::tower_wall(b, opening, detail, &mut left, &mut m);
+                    }
+                    _ => bridge_towers::viaduct(b, &mut left, &mut m),
+                }
+                assert_eq!(before - left.left(), m.tris(), "{text}");
+                m.tris()
+            };
+            let at = |budget| site(size, budget).budget();
+            assert_eq!(count(at(budget(tris, near))), count(at(100_000)), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_far_walls_open_as_their_shapes_do() {
+        let size = [12.0, 16.0, 2.0];
+        let through =
+            |mesh: &OpenModelMesh, x: f32, y: f32| segment_hits(mesh, [x, y, -2.0], [x, y, 2.0]);
+        let window = built(WINDOW_WALL_ROW, size);
+        for x in [-4.0, 0.0, 4.0] {
+            assert!(!through(&window, x, 11.0), "the window is blocked at x {x}");
+        }
+        assert!(through(&window, 0.0, 14.6), "the window has no lintel");
+        let notch = built(NOTCH_WALL_ROW, size);
+        // The notch stays open above the beam; the beam (y 14.56..) and the thin centre
+        // post on the centre line, carried from the beam down to the road, meet a probe
+        // at x 0 from just above the road surface up to the beam.
+        assert!(
+            !through(&notch, 0.0, 15.8),
+            "the notch is blocked at y 15.8"
+        );
+        for y in [8.3, 11.0, 11.8, 14.6] {
+            assert!(through(&notch, 0.0, y), "no beam or centre post at y {y}");
+        }
+        for (x, y) in [-2.0, 2.0]
+            .into_iter()
+            .flat_map(|x| [8.3, 11.0, 14.0].map(|y| (x, y)))
+        {
+            assert!(
+                !through(&notch, x, y),
+                "the notch is blocked at x {x}, y {y}"
+            );
+        }
+        for x in [-5.3, 5.3] {
+            assert!(through(&notch, x, 15.8), "no horn at x {x}");
+        }
+    }
+
+    #[test]
+    fn the_twin_arches_are_open_down_to_the_road() {
+        let size = [12.0, 16.0, 2.0];
+        let mesh = built(TOWER_WALL_ROW, size);
+        let through = |x: f32, y: f32| segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]);
+        for x in [-4.0, -2.6, -0.5, 0.5, 2.6, 4.0] {
+            assert!(!through(x, 8.05), "a sill or pier blocks the road at x {x}");
+        }
+        for x in [-2.6, 2.6] {
+            assert!(!through(x, 11.0), "the opening at x {x} is blocked");
+            assert!(
+                segment_hits(&mesh, [x, 8.1, -0.98], [x, 7.9, -0.98]),
+                "no road at the wall's face"
+            );
+            assert!(
+                segment_hits(&mesh, [x, 8.1, 0.0], [x, 7.9, 0.0]),
+                "no road under the arch"
+            );
+        }
+        assert!(
+            through(0.05, 11.0),
+            "the pier between the openings is missing"
+        );
+    }
+
+    #[test]
+    fn the_tower_walls_ends_are_solid() {
+        let mesh = built(TOWER_WALL_ROW, [12.0, 16.0, 2.0]);
+        let end = |y: f32| segment_hits(&mesh, [-7.0, y, 0.01], [-5.4, y, 0.01]);
+        assert!(end(1.0) && end(4.0) && end(7.0), "a slot runs up the end");
+    }
+
+    #[test]
+    fn the_pylons_stays_meet_the_next_spans_and_clear_the_road() {
+        let size = [16.0, 19.06, 8.0];
+        let mesh = built(PYLON_ROW, size);
+        // No piece crosses the traffic: the road is clear up to 4.5 m, but for the legs' lean.
+        for x in [-3.0, -2.0, 0.0, 2.0, 3.0] {
+            for y in [8.3, 10.0, 12.5] {
+                assert!(
+                    !segment_hits(&mesh, [x, y, -4.1], [x, y, 4.1]),
+                    "the road is blocked at x {x}, y {y}"
+                );
+            }
+        }
+        // The adjoining cables start 16 m up over both road edges.
+        for x in [-4.0f32, 4.0] {
+            for z in [-3.98, 3.98] {
+                assert!(
+                    segment_hits(&mesh, [x, 16.3, z], [x, 15.7, z]),
+                    "no stay end at x {x}, z {z}"
+                );
+            }
+        }
+        // The road ends level with the adjoining decks and no wider than them.
+        assert!(segment_hits(&mesh, [2.0, 8.1, 3.9], [2.0, 7.9, 3.9]));
+        assert!(!segment_hits(&mesh, [4.3, 9.0, 3.9], [4.3, 7.0, 3.9]));
+    }
+
+    #[test]
+    fn the_viaduct_is_open_between_its_posts() {
+        let size = [4.0, 6.9, 17.2];
+        let mesh = built(VIADUCT_ROW, size);
+        let across = |z: f32| segment_hits(&mesh, [-3.0, 2.0, z], [3.0, 2.0, z]);
+        assert!(!across(0.0), "the middle span is blocked");
+        assert!(across(-6.0) && across(6.0), "a long post is missing");
+    }
+
+    #[test]
+    fn the_viaducts_braces_stand_on_the_ground_inside_its_posts() {
+        let size = [4.0, 6.9, 17.2];
+        let mesh = built(VIADUCT_ROW, size);
+        // A brace's corners at ground level, told from a post's by their x.
+        let feet: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| *corners)
+            .filter(|p| p[1] < 0.01 && (p[0].abs() - 1.968).abs() < 0.005)
+            .collect();
+        assert!(!feet.is_empty(), "no brace reaches the ground");
+        for foot in feet {
+            let along = foot[2].abs() - 0.35 * size[2];
+            assert!(along.abs() <= 0.025 * size[2], "a foot is outside its post");
+        }
+    }
+
+    #[test]
+    fn a_bridge_feature_belongs_to_its_kind() {
+        for bad in [
+            r#"{ kind = "viaduct", features = ["deck"] }"#,
+            r#"{ kind = "pylon_frame", features = ["twin_arches"] }"#,
+            r#"{ kind = "tower_wall" }"#,
+            r#"{ kind = "tower_wall", features = ["window", "notch"] }"#,
+            r#"{ kind = "pylon_frame", features = ["window"] }"#,
+        ] {
+            assert!(check_row(Bridge::NAME, row(bad)).is_err(), "{bad}");
         }
     }
 }

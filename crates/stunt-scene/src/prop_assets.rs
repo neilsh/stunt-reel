@@ -2965,8 +2965,8 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 217
+    /// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
+    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2976,7 +2976,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2986,10 +2986,13 @@ mod tests {
                 .and_then(|p| p.mesh.as_ref())
                 .is_some()
         };
-        assert!(
-            people.iter().chain(&picks).all(generator),
-            "each people and picks id has a generator"
-        );
+        let bare: Vec<u16> = people
+            .iter()
+            .chain(&picks)
+            .copied()
+            .filter(|id| !generator(id))
+            .collect();
+        assert_eq!(bare, [0x3E29], "people and picks ids with no generator");
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
@@ -3379,64 +3382,22 @@ mod tests {
             (
                 0x06F9,
                 "building:flat:tan",
-                "ramp",
-                "low_platform",
-                1785,
+                "building",
+                "twin_pavilion",
+                1784,
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (
-                0x3E04,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15876,
-                670,
-            ),
-            (
-                0x3E19,
-                "vehicle:submarine:olive",
-                "vessel",
-                "submarine",
-                15897,
-                2000,
-            ),
-            (
-                0x3E25,
-                "vehicle:warship:grey",
-                "vessel",
-                "warship",
-                15909,
-                480,
-            ),
-            (
-                0x3E26,
-                "vehicle:warship:grey",
-                "vessel",
-                "gunboat",
-                15910,
-                2000,
-            ),
-            (
-                0x3E50,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15952,
-                760,
-            ),
+            (0x3E04, "", "vessel", "carrier", 15876, 670),
+            (0x3E19, "", "vessel", "submarine", 15897, 2000),
+            (0x3E25, "", "vessel", "warship", 15909, 480),
+            (0x3E26, "", "vessel", "gunboat", 15910, 2000),
+            (0x3E50, "", "vessel", "carrier", 15952, 760),
             (0x4132, "", "vessel", "junk", 16754, 690),
             (0x413B, "", "vessel", "liner", 16763, 950),
             (0x413C, "", "vessel", "tanker", 16764, 880),
             (0x413E, "", "vessel", "riverboat", 16766, 2000),
-            (
-                0x4141,
-                "vehicle:tall_ship:brown",
-                "vessel",
-                "brigantine",
-                16769,
-                1370,
-            ),
+            (0x4141, "", "vessel", "brigantine", 16769, 1370),
             (0x414C, "", "vessel", "rowboat", 16780, 680),
             (0x414D, "", "vessel", "sailboat", 16781, 520),
             (0x414E, "", "vessel", "sailboat", 16782, 500),
@@ -3484,7 +3445,35 @@ mod tests {
                     .expect("order"),
             ),
         ];
-        for &(id, generator, recipe, kind, seed, want_budget) in &cases {
+        // Loading reads every table and model, so each order reads and applies once for all cases.
+        let ordered: Vec<_> = orders
+            .iter()
+            .map(|(label, order)| {
+                let packs = read_packs(&assets, order).expect("packs read");
+                let mut loaded: Vec<PropOpenModel> = cases
+                    .iter()
+                    .map(|&(id, ..)| {
+                        props
+                            .iter()
+                            .find(|p| p.id == id)
+                            .unwrap_or_else(|| panic!("no prop {id:#06X}"))
+                            .clone()
+                    })
+                    .collect();
+                apply_prop_assets(
+                    &mut loaded,
+                    &mut base_features.clone(),
+                    &assets,
+                    order,
+                    &MODE_13H_PALETTE,
+                    None,
+                    &PropSources::default(),
+                )
+                .unwrap_or_else(|e| panic!("{label} apply_prop_assets: {e}"));
+                (*label, packs, loaded)
+            })
+            .collect();
+        for (case, &(id, generator, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
             let prop = props
                 .iter()
                 .find(|p| p.id == id)
@@ -3505,11 +3494,11 @@ mod tests {
             let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
             let mut recipe_mesh: Option<OpenModelMesh> = None;
-            for (label, order) in &orders {
-                let packs = read_packs(&assets, order).expect("packs read");
+            for (label, packs, loaded_props) in &ordered {
+                let label = *label;
                 let kenney = table_covers("kenney", id);
                 let sand3d = table_covers("sand3d", id);
-                let want = match *label {
+                let want = match label {
                     "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
                     "kenney,stunt-gen,generated" => {
                         if kenney {
@@ -3554,7 +3543,7 @@ mod tests {
                     }
                     other => panic!("unexpected order label {other}"),
                 };
-                let winner = match resolve(&packs, prop) {
+                let winner = match resolve(packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
                         assert!(
@@ -3623,19 +3612,7 @@ mod tests {
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"
                 );
-                let mut loaded_props = vec![prop.clone()];
-                let mut loaded_features = base_features.clone();
-                apply_prop_assets(
-                    &mut loaded_props,
-                    &mut loaded_features,
-                    &assets,
-                    order,
-                    &MODE_13H_PALETTE,
-                    None,
-                    &PropSources::default(),
-                )
-                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
-                let loaded = &loaded_props[0];
+                let loaded = &loaded_props[case];
                 assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
                 assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
@@ -4527,6 +4504,38 @@ mod tests {
             assert_eq!(
                 raised_triangles, 4,
                 "yaw {yaw}: the lamp's four triangles stay off the ground plane"
+            );
+        }
+    }
+
+    /// The corner hedge 0x3F15 stands its arms on the game's +x and -z sides: halfway along each
+    /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
+    /// -x and +z sides are not.
+    #[test]
+    fn the_corner_hedge_stands_on_its_games_sides() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let prop = props
+            .iter()
+            .find(|p| p.id == 0x3F15)
+            .expect("0x3F15 is a committed prop");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
+        let placed = mesh.fitted(prop.min, prop.max);
+        let [x0, _, z0] = prop.min;
+        let [x1, _, z1] = prop.max;
+        let (inset_x, inset_z) = (0.06 * (x1 - x0), 0.06 * (z1 - z0));
+        let (mid_x, mid_z) = (x0.midpoint(x1), z0.midpoint(z1));
+        let sides = [
+            ("+x", [x1 - inset_x, mid_z], true),
+            ("-z", [mid_x, z0 + inset_z], true),
+            ("-x", [x0 + inset_x, mid_z], false),
+            ("+z", [mid_x, z1 - inset_z], false),
+        ];
+        for (side, p, covered) in sides {
+            assert_eq!(
+                flat_covered_point(&placed.triangles, p),
+                covered,
+                "the {side} side at {p:?}"
             );
         }
     }

@@ -1,4 +1,4 @@
-# Vault and actor shapes that are no vehicle: eggs, birds, the camera rig, plates, spheres.
+# Vault and actor shapes with no vehicle class: eggs, birds, the camera rig, plates, spheres, airships, a crane.
 # How rows are placed and what each key means: README.md beside this file.
 group = "actors"
 
@@ -75,7 +75,19 @@ id = 0x023E
 solid = true
 
 [[prop]]
+id = 0x0241
+min = [-4.0, 0.0, -66.0]
+max = [4.0, 16.0, 66.0]
+solid = true
+
+[[prop]]
 id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x0247
+min = [-8.0, 0.0, -72.0]
+max = [8.0, 16.0, 72.0]
 solid = true
 
 [[prop]]
@@ -84,6 +96,22 @@ solid = true
 
 [[prop]]
 id = 0x0251
+solid = true
+
+[[prop]]
+id = 0x025A
+solid = true
+
+[[prop]]
+id = 0x025B
+solid = true
+
+[[prop]]
+id = 0x025D
+solid = true
+
+[[prop]]
+id = 0x025E
 solid = true
 
 [[prop]]
@@ -260,6 +288,8 @@ flat = true
 
 [[prop]]
 id = 0x03F2
+min = [-20.0, 0.0, -0.4]
+max = [20.0, 2.0, 0.4]
 generator = "hedge"
 
 [[prop]]
@@ -277,17 +307,109 @@ id = 0x03F8
 solid = true
 
 [[prop]]
+id = 0x040C
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
+
+[[prop]]
+id = 0x040D
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
+
+[[prop]]
 id = 0x0410
 solid = true
 generator = "landmark:pyramid"
 
 [[prop]]
-id = 0x0451
-generator = "ground:slab:stone"
+id = 0x0415
+solid = true
 
 [[prop]]
-id = 0x0453
-generator = "ground:slab:stone"
+id = 0x0416
+solid = true
+
+[[prop]]
+id = 0x0418
+solid = true
+
+[[prop]]
+id = 0x0419
+solid = true
+
+[[prop]]
+id = 0x041B
+solid = true
+
+[[prop]]
+id = 0x0425
+solid = true
+
+[[prop]]
+id = 0x0426
+solid = true
+
+[[prop]]
+id = 0x0428
+solid = true
+
+[[prop]]
+id = 0x0431
+solid = true
+
+[[prop]]
+id = 0x0432
+solid = true
+
+[[prop]]
+id = 0x0434
+solid = true
+
+[[prop]]
+id = 0x0435
+solid = true
+
+[[prop]]
+id = 0x0437
+solid = true
+
+[[prop]]
+id = 0x043E
+solid = true
+
+[[prop]]
+id = 0x043F
+solid = true
+
+[[prop]]
+id = 0x0441
+solid = true
+
+[[prop]]
+id = 0x0449
+solid = true
+
+[[prop]]
+id = 0x044A
+solid = true
+
+[[prop]]
+id = 0x0454
+solid = true
+
+[[prop]]
+id = 0x0455
+solid = true
+
+[[prop]]
+id = 0x045C
+solid = true
+
+[[prop]]
+id = 0x045D
+solid = true
 
 [[prop]]
 id = 0x0463
@@ -312,6 +434,30 @@ id = 0x0472
 generator = "ground:ridge:olive"
 
 [[prop]]
+id = 0x048B
+solid = true
+
+[[prop]]
+id = 0x048D
+solid = true
+
+[[prop]]
+id = 0x0490
+solid = true
+
+[[prop]]
+id = 0x0492
+solid = true
+
+[[prop]]
+id = 0x049A
+solid = true
+
+[[prop]]
+id = 0x049C
+solid = true
+
+[[prop]]
 id = 0x04FA
 generator = "ground:ridge:olive"
 
@@ -330,13 +476,15 @@ max = [4.0, 8.2, 4.0]
 generator = "transformer"
 
 [[prop]]
-id = 0x05C4
-generator = "ground:slab:olive"
+id = 0x05A9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "transformer"
 
 [[prop]]
-id = 0x05C9
-solid = true
-generator = "hedge"
+id = 0x05C4
+generator = "ground:slab:olive"
 
 [[prop]]
 id = 0x05D9
@@ -404,6 +552,11 @@ generator = "town_block:sparse:6:z"
 id = 0x0671
 solid = true
 generator = "lot:church"
+
+[[prop]]
+id = 0x0673
+solid = true
+generator = "lot:fire_hall"
 
 [[prop]]
 id = 0x0677
@@ -551,9 +704,81 @@ solid = true
 generator = "sphere"
 
 [[prop]]
+id = 0x0778
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0798
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0799
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x079A
+solid = true
+generator = "hedge"
+
+[[prop]]
 id = 0x079B
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x07C7
+solid = true
+
+[[prop]]
+id = 0x07C8
+solid = true
+
+[[prop]]
+id = 0x07CA
+solid = true
+
+[[prop]]
+id = 0x07D5
+solid = true
+
+[[prop]]
+id = 0x07D7
+solid = true
+
+[[prop]]
+id = 0x07D8
+solid = true
+
+[[prop]]
+id = 0x07DC
+solid = true
+
+[[prop]]
+id = 0x07E0
+solid = true
+
+[[prop]]
+id = 0x07E1
+solid = true
+
+[[prop]]
+id = 0x07E5
+solid = true
+
+[[prop]]
+id = 0x07E9
+solid = true
+
+[[prop]]
+id = 0x07EA
+solid = true
+
+[[prop]]
+id = 0x07EC
+solid = true
 
 [[prop]]
 id = 0x3A26
@@ -1030,6 +1255,7 @@ generator = "cloud:bank"
 id = 0x3F15
 solid = true
 generator = "hedge:ell"
+yaw = 2
 
 [[prop]]
 id = 0x3F1A
@@ -1232,8 +1458,10 @@ generator = "seesaw"
 
 [[prop]]
 id = 0x4050
+# As 0x0578: the platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x4055
@@ -1310,7 +1538,6 @@ solid = true
 [[prop]]
 id = 0x407B
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x407C
@@ -1319,7 +1546,6 @@ solid = true
 [[prop]]
 id = 0x407D
 solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080
@@ -1362,6 +1588,15 @@ generator = "mast:radio"
 
 [[prop]]
 id = 0x4160
+
+[[prop]]
+id = 0x4163
+
+[[prop]]
+id = 0x4164
+
+[[prop]]
+id = 0x416F
 
 [[prop]]
 id = 0x4172

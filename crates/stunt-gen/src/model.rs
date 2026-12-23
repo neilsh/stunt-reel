@@ -66,6 +66,17 @@ pub enum Look {
     Windows(WindowMode),
 }
 
+impl Look {
+    /// The look with `f` applied to its canopy, if it has one.
+    fn map_canopy(self, f: impl FnOnce(Canopy) -> Canopy) -> Self {
+        match self {
+            Self::Canopy(c) => Self::Canopy(f(c)),
+            Self::FlatShaded(c) => Self::FlatShaded(f(c)),
+            other => other,
+        }
+    }
+}
+
 /// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
 /// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window. Only a face past it takes
 /// [`Model::ground`]'s kind.
@@ -144,6 +155,9 @@ pub enum FitMode {
 struct ShadedSolid {
     solid: Solid,
     rgb: [u8; 3],
+    /// One colour and ground per face, in the faces' order, or empty when every face takes
+    /// `rgb` and `ground`.
+    face_paint: Vec<([u8; 3], GroundKind)>,
     look: Look,
     ground: GroundKind,
 }
@@ -189,6 +203,23 @@ impl Model {
         self.solids.push(ShadedSolid {
             solid,
             rgb: colour.into(),
+            face_paint: Vec::new(),
+            look,
+            ground: GroundKind::ByColour,
+        });
+        self
+    }
+
+    /// Adds `solid` with one of `colours` for each face, in order, so smooth normals blend
+    /// across the colour changes; a face past the end of `colours` takes the first.
+    pub fn add_painted(&mut self, solid: Solid, colours: Vec<[u8; 3]>, look: Look) -> &mut Self {
+        self.solids.push(ShadedSolid {
+            solid,
+            rgb: colours.first().copied().unwrap_or_default(),
+            face_paint: colours
+                .into_iter()
+                .map(|rgb| (rgb, GroundKind::ByColour))
+                .collect(),
             look,
             ground: GroundKind::ByColour,
         });
@@ -196,7 +227,8 @@ impl Model {
     }
 
     /// Makes the modern look draw as `kind` the level and sloped faces (`|normal.y|` above
-    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`.
+    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`; a solid added with
+    /// [`Self::add_painted`] is matched face by face.
     pub fn ground(
         &mut self,
         kind: GroundKind,
@@ -205,6 +237,11 @@ impl Model {
         for shaded in &mut self.solids {
             if matches_colour(shaded.rgb) {
                 shaded.ground = kind;
+            }
+            for (rgb, ground) in &mut shaded.face_paint {
+                if matches_colour(*rgb) {
+                    *ground = kind;
+                }
             }
         }
         self
@@ -327,17 +364,10 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(shift);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                Look::FlatShaded(c) => Look::FlatShaded(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| Canopy {
+                centre: shift(c.centre),
+                ..c
+            });
         }
         for lamp in &mut self.lamps {
             lamp.0 = shift(lamp.0);
@@ -439,11 +469,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(rotated_canopy(c, frame)),
-                Look::FlatShaded(c) => Look::FlatShaded(rotated_canopy(c, frame)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| rotated_canopy(c, frame));
         }
         for lamp in &mut self.lamps {
             lamp.0 = frame.apply_point(lamp.0);
@@ -466,6 +492,7 @@ impl Model {
     /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
     /// to draw an unmarked level face in a water-ramp blue as water. A solid holding level and
     /// other faces is split in two over the same vertices; the solid count and joint ranges follow.
+    /// A solid added with [`Self::add_painted`] is repainted face by face and never split.
     /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
     /// blending across the cut; use it on `Look::Flat` solids.
     #[must_use]
@@ -473,8 +500,18 @@ impl Model {
         let (from, to) = (from.into(), to.into());
         let old = core::mem::take(&mut self.solids);
         let mut starts = Vec::with_capacity(old.len() + 1);
-        for shaded in old {
+        for mut shaded in old {
             starts.push(self.solids.len());
+            if !shaded.face_paint.is_empty() {
+                for (face, (rgb, _)) in shaded.solid.faces.iter().zip(&mut shaded.face_paint) {
+                    let normal = unit(facet(shaded.solid.corners(*face)));
+                    if *rgb == from && normal[1].abs() >= LEVEL_COS {
+                        *rgb = to;
+                    }
+                }
+                self.solids.push(shaded);
+                continue;
+            }
             let level = |face: &Face| {
                 let normal = unit(facet(shaded.solid.corners(*face)));
                 normal[1].abs() >= LEVEL_COS
@@ -501,6 +538,7 @@ impl Model {
                         faces: rest,
                     },
                     rgb: from,
+                    face_paint: Vec::new(),
                     look,
                     ground,
                 });
@@ -511,6 +549,7 @@ impl Model {
                     faces: flat,
                 },
                 rgb: to,
+                face_paint: Vec::new(),
                 look,
                 ground,
             });
@@ -539,13 +578,20 @@ impl Model {
         for shaded in &mut self.solids {
             let mut solid = core::mem::take(&mut shaded.solid).map(&f);
             let faces = core::mem::take(&mut solid.faces);
-            solid.faces = faces
-                .into_iter()
-                .filter(|face| {
+            let kept: Vec<bool> = faces
+                .iter()
+                .map(|face| {
                     let n = facet(solid.corners(*face));
                     dot(n, n) > 1e-12
                 })
                 .collect();
+            let mut keep = kept.iter();
+            solid.faces = faces
+                .into_iter()
+                .filter(|_| keep.next() == Some(&true))
+                .collect();
+            let mut keep = kept.iter();
+            shaded.face_paint.retain(|_| keep.next() == Some(&true));
             shaded.solid = solid;
         }
         self.solids.retain(|shaded| !shaded.solid.faces.is_empty());
@@ -638,11 +684,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, scale, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, scale, scale)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, scale, scale));
         }
         for lamp in &mut self.lamps {
             lamp.0 = scale(lamp.0);
@@ -662,11 +704,7 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(point);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, point, vector)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, point, vector)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, point, vector));
         }
         for lamp in &mut self.lamps {
             lamp.0 = point(lamp.0);
@@ -701,13 +739,16 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             let solid = shaded.solid.map(settle);
-            let look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(settled(c, settle, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(settled(c, settle, scale)),
-                other => other,
-            };
+            let look = shaded.look.map_canopy(|c| settled(c, settle, scale));
             emitted += solid.faces.len();
-            emit(&solid, shaded.rgb, look, shaded.ground, &mut mesh);
+            emit(
+                &solid,
+                shaded.rgb,
+                &shaded.face_paint,
+                look,
+                shaded.ground,
+                &mut mesh,
+            );
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, settle);
@@ -738,6 +779,7 @@ impl Model {
             emit(
                 &shaded.solid,
                 shaded.rgb,
+                &shaded.face_paint,
                 shaded.look,
                 shaded.ground,
                 &mut mesh,
@@ -903,10 +945,24 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
     true
 }
 
-/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `ground`.
-fn emit(solid: &Solid, rgb: [u8; 3], look: Look, ground: GroundKind, mesh: &mut OpenModelMesh) {
+/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `ground`, or in each face's
+/// own `face_paint`.
+fn emit(
+    solid: &Solid,
+    rgb: [u8; 3],
+    face_paint: &[([u8; 3], GroundKind)],
+    look: Look,
+    ground: GroundKind,
+    mesh: &mut OpenModelMesh,
+) {
     let smooth = smooth_normals(solid);
-    for (face, vertex_normals) in solid.faces.iter().zip(face_normals(solid, &smooth)) {
+    for (at, (face, vertex_normals)) in solid
+        .faces
+        .iter()
+        .zip(face_normals(solid, &smooth))
+        .enumerate()
+    {
+        let (rgb, ground) = face_paint.get(at).copied().unwrap_or((rgb, ground));
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
@@ -1106,6 +1162,30 @@ mod tests {
             4,
             "the blue cuboid's top and bottom"
         );
+    }
+
+    #[test]
+    fn ground_marks_a_painted_solids_faces_by_their_own_colour() {
+        let slab = Solid::cuboid(1.0, 1.0, 1.0);
+        let colours: Vec<[u8; 3]> = (0..slab.faces.len())
+            .map(|i| if i % 2 == 0 { [200, 0, 0] } else { BLUE })
+            .collect();
+        let mut m = Model::new();
+        m.add_painted(slab, colours.clone(), Look::Flat);
+        m.ground(GroundKind::Water, |c| c == BLUE);
+        let marked: Vec<bool> = materials_of(m)
+            .into_iter()
+            .map(|(level, m)| level && m.ground == GroundKind::Water)
+            .collect();
+        let mut plain = cuboid_in(BLUE, Look::Flat);
+        plain.ground(GroundKind::Water, |c| c == BLUE);
+        let want: Vec<bool> = materials_of(plain)
+            .into_iter()
+            .zip(colours)
+            .map(|((level, _), c)| level && c == BLUE)
+            .collect();
+        assert!(want.iter().any(|w| *w), "a level blue face to mark");
+        assert_eq!(marked, want);
     }
 
     #[test]
@@ -1377,7 +1457,14 @@ mod tests {
             [[0.0, 1.0, 0.0]; 3],
         ];
         let mut smooth = OpenModelMesh::default();
-        emit(&solid, rgb, Look::Smooth, GroundKind::ByColour, &mut smooth);
+        emit(
+            &solid,
+            rgb,
+            &[],
+            Look::Smooth,
+            GroundKind::ByColour,
+            &mut smooth,
+        );
         assert_eq!(smooth.triangles.len(), solid.faces.len());
         assert_eq!(smooth.corner_normals, want_normals.to_vec());
         assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
@@ -1387,6 +1474,7 @@ mod tests {
         emit(
             &solid,
             rgb,
+            &[],
             Look::Canopy(canopy),
             GroundKind::ByColour,
             &mut shaded_mesh,
@@ -1780,6 +1868,7 @@ mod tests {
         emit(
             &near_top,
             rgb,
+            &[],
             Look::Canopy(c),
             GroundKind::ByColour,
             &mut mesh,

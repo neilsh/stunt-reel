@@ -1,5 +1,4 @@
-//! The ramp recipe (#2576, #2336): a low patchwork-topped block with a ramp up its side and a low
-//! pad, and the pieces of a highway built on grass banks.
+//! The ramp recipe (#2576, #2336): the pieces of a highway built on grass banks.
 //!
 //! A highway piece is a road with edge lines and a dashed centre painted flush into it, on a
 //! two-facet grass bank ([`crate::parts::ramp`]), built straight along local `+z` and then warped
@@ -8,15 +7,13 @@
 //! face, so the road meets the next piece's road where the game's does: `straight` rises from
 //! one face to the opposite one, sheared when its two crossings sit at different places, and
 //! `overpass` crosses the box level over a deck with an open corridor beneath it.
-//! `low_platform` keeps its filled-embankment masses design.
 
 use serde::Deserialize;
 
+use crate::parts::cable::strut;
 use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
-use crate::parts::roof::Roof;
 use crate::prelude::*;
-use crate::recipes::building::{Bands, BuildingParams, MASSES, Mass, build_masses, check_up_to};
 
 /// The ramp recipe.
 #[derive(Clone, Copy, Debug)]
@@ -26,8 +23,6 @@ pub struct Ramp;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A ramp up to a low patchwork-topped block beside a low pad.
-    LowPlatform,
     /// A road on a grass bank rising from its first crossing to its second, on the opposite face.
     Straight,
     /// A level road on grass banks over a deck with an open corridor beneath, between crossings
@@ -58,6 +53,9 @@ pub enum Feature {
     Raised,
     /// No painted lines: one plain slab of road.
     Plain,
+    /// Low guard rails along both road edges for the whole of a `straight` ramp, leaving the road
+    /// where it is: near the high end they run level at the box's top and meet the road.
+    LowRails,
 }
 
 impl Feature {
@@ -71,7 +69,7 @@ impl Feature {
                     Kind::Straight | Kind::Overpass | Kind::Deck | Kind::Merge
                 )
             }
-            Self::Walled | Self::Raised => matches!(kind, Kind::Straight),
+            Self::Walled | Self::Raised | Self::LowRails => matches!(kind, Kind::Straight),
         }
     }
 }
@@ -186,7 +184,6 @@ impl Recipe for Ramp {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         match p.kind {
-            Kind::LowPlatform => build_masses(&low_platform(), site, m),
             Kind::Straight => ramp(p, site, m),
             Kind::Overpass => overpass(p, site, m),
             Kind::Deck => deck(p, site, m),
@@ -206,12 +203,6 @@ impl Recipe for Ramp {
             && p.rise.is_none()
             && p.features.is_empty();
         match p.kind {
-            Kind::LowPlatform => {
-                if !bare || p.front.is_some() {
-                    return refuse("a low_platform ramp takes no other key");
-                }
-                return check_up_to(&low_platform(), MASSES).map_err(RecipeError::from);
-            }
             Kind::DirtBank | Kind::DirtKicker => {
                 if !bare || p.front.is_none() {
                     return refuse("a dirt ramp takes front and no other key");
@@ -225,6 +216,9 @@ impl Recipe for Ramp {
         }
         if p.has(Feature::Rails) && p.rise.is_none_or(|r| r == 0) {
             return refuse("rails stand in a rise: give rise in centimetres");
+        }
+        if p.has(Feature::Rails) && p.has(Feature::LowRails) {
+            return refuse("a ramp takes rails or low_rails, not both");
         }
         if p.kind != Kind::Deck && p.wedge.is_some() {
             return refuse("wedge is only for a deck");
@@ -787,32 +781,79 @@ fn rails(points: &[[f32; 3]], height: f32, spacing: f32, budget: &mut Budget) ->
         rails: 1,
         ..Railing::new(height)
     };
-    let side = |sign: f32, inset: f32| -> Vec<[f32; 3]> {
-        points
-            .iter()
-            .map(|p| [sign * (p[0] - inset), p[1], p[2]])
-            .collect()
-    };
     let mut out = Model::new();
     let mut railings = Model::new();
     for sign in [-1.0, 1.0] {
-        railings.push(railing(Path::new(&side(sign, spec.post_half)), spec, RAIL));
+        let line = mirrored(points, sign, spec.post_half);
+        railings.push(railing(Path::new(&line), spec, RAIL));
     }
     if out.try_add(budget, railings) {
         return out;
     }
-    let mut parapets = Model::new();
+    out.try_add(budget, parapets(points, height));
+    out
+}
+
+/// `points` moved `inset` toward the centreline, on its `sign` side.
+fn mirrored(points: &[[f32; 3]], sign: f32, inset: f32) -> Vec<[f32; 3]> {
+    points
+        .iter()
+        .map(|p| [sign * (p[0] - inset), p[1], p[2]])
+        .collect()
+}
+
+/// The thin solid parapets [`rails`] falls back to.
+fn parapets(points: &[[f32; 3]], height: f32) -> Model {
+    let half = Railing::new(height).rail_half;
+    let mut out = Model::new();
     for sign in [-1.0, 1.0] {
-        let path: Vec<Station> = side(sign, spec.rail_half)
+        let path: Vec<Station> = mirrored(points, sign, half)
             .iter()
             .map(|p| Station {
                 at: [p[0], p[2]],
                 top: p[1],
             })
             .collect();
-        parapets.push(road(&path, spec.rail_half, height, RAIL));
+        out.push(road(&path, half, height, RAIL));
     }
-    out.try_add(budget, parapets);
+    out
+}
+
+/// A low guard rail's height over the road, in metres.
+const LOW_RAIL: f32 = 1.2;
+/// A low guard rail's and its posts' half-width, in metres.
+const LOW_RAIL_HALF: f32 = 0.15;
+
+/// Low guard rails along both edges of a road `half` wide either side on `route`, which climbs
+/// evenly from `ends[0]` to `ends[1]`: the bars first, then their posts, as `budget` pays. A bar
+/// stands [`LOW_RAIL`] over the road until it reaches the box top `top`, then runs level.
+fn low_rails(route: &Route, half: f32, ends: [f32; 2], top: f32, budget: &mut Budget) -> Model {
+    let end = route.length();
+    let r = LOW_RAIL_HALF;
+    let height = LOW_RAIL.min(0.3 * top);
+    let [start, finish] = ends;
+    let cap = top - r;
+    let knee = ((cap - height - start) / (finish - start).max(1e-6)).clamp(0.0, 1.0);
+    let surface = |f: f32| start + f * (finish - start);
+    let bar = |f: f32| (surface(f) + height).min(cap);
+    let mut out = Model::new();
+    let mut bars = Model::new();
+    for x in [r - half, half - r] {
+        let point = |f: f32| [x, bar(f), (f * end).clamp(r, end - r)];
+        bars.push(strut(point(0.0), point(knee), r, RAIL));
+        bars.push(strut(point(knee), point(1.0), r, RAIL));
+    }
+    out.try_add(budget, bars);
+    let mut posts = Model::new();
+    for x in [r - half, half - r] {
+        for f in [0.02, 0.18, 0.34, 0.50, 0.66] {
+            let z = f * end;
+            if let Ok(post) = Box3::try_new([x - r, surface(f), z - r], [x + r, bar(f), z + r]) {
+                posts.add(Solid::box_(post), RAIL, Look::Flat);
+            }
+        }
+    }
+    out.try_add(budget, posts);
     out
 }
 
@@ -901,6 +942,10 @@ fn ramp(p: &Params, site: &Site, m: &mut Model) {
     if p.has(Feature::Rails) {
         let points = [0.45, 1.0].map(|a| [half, route.top_at(a * end) + t.thick, a * end]);
         local.push(rails(&points, rise(p), 2.0, &mut budget));
+    }
+    if p.has(Feature::LowRails) {
+        let ends = [low + t.thick, high + t.thick];
+        local.push(low_rails(&route, half, ends, t.h, &mut budget));
     }
     local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
     m.push(route.lay(local, site.size, None));
@@ -1006,9 +1051,57 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
     let end = route.length();
     let thin = 0.02 * end;
     let mut budget = site.budget();
-    let spec = section.bank(level, t.lip, Flanks::Both);
-    // Each bank, with its concrete abutment slice facing the gap, stays on its own side of the
-    // corridor.
+    let under_deck = t.h * DECK_UNDER;
+    let deck = road(
+        &route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck)),
+        section.half_top(),
+        level - under_deck,
+        KERB,
+    );
+    let rail_points: Option<Vec<[f32; 3]>> = p.has(Feature::Rails).then(|| {
+        route
+            .stations(half, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
+            .iter()
+            .map(|s| [s.at[0], s.top, s.at[1]])
+            .collect()
+    });
+    let reserve = rail_points
+        .as_deref()
+        .map_or(0, |points| parapets(points, rise(p)).tris());
+    let plain_road = road(
+        &route.stations(0.0, 0.0, end, 0.0, None),
+        half,
+        t.thick,
+        ROAD,
+    )
+    .tris();
+    // Each bank, with its concrete abutment slice facing the gap.
+    let banks = |spec: Bank| {
+        [(0.0, g0 - thin, g0), (g1 + thin, end, g1)].map(|(from, to, abut)| {
+            let (a, b) = if abut < from {
+                (abut, from)
+            } else {
+                (to, abut)
+            };
+            [
+                bank(&route.stations(0.0, from, to, 0.0, None), spec, BANK),
+                bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
+            ]
+        })
+    };
+    let kneed = section.bank(level, t.lip, Flanks::Both);
+    let mut sides = banks(kneed);
+    let least =
+        sides.iter().flatten().map(Model::tris).sum::<u32>() + deck.tris() + reserve + plain_road;
+    // A budget too short for the deck, parapets and road over kneed banks drops the knees.
+    if least > budget.left() {
+        sides = banks(Bank {
+            knee: 0.0,
+            knee_run: 0.0,
+            ..kneed
+        });
+    }
+    // Each bank stays on its own side of the corridor.
     let wall = |at: [f32; 2]| {
         let side = (corridor.normal[0].mul_add(at[0], corridor.normal[1] * at[1])
             - corridor.centre)
@@ -1019,26 +1112,17 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
             side,
         }
     };
-    for (from, to, abut, at) in [
-        (0.0, g0 - thin, g0, entry.at),
-        (g1 + thin, end, g1, exit.at),
-    ] {
+    for ([grass, abutment], at) in sides.into_iter().zip([entry.at, exit.at]) {
         let mut side = Model::new();
-        side.try_add(
-            &mut budget,
-            bank(&route.stations(0.0, from, to, 0.0, None), spec, BANK),
-        );
-        let (a, b) = if abut < from {
-            (abut, from)
-        } else {
-            (to, abut)
-        };
-        side.try_add(
-            &mut budget,
-            bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
-        );
+        side.try_add(&mut budget, grass);
+        side.try_add(&mut budget, abutment);
         m.push(route.lay(side, site.size, Some(wall(at))));
     }
+    // The deck, then the paving with the parapets' cost held back: a short budget plains
+    // the road before it drops either.
+    let mut local = Model::new();
+    local.try_add(&mut budget, deck);
+    let held = budget.spend(reserve);
     let paving = Paving::lay(
         &route,
         (0.0, end),
@@ -1047,19 +1131,10 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
         p.has(Feature::Plain),
         &mut budget,
     );
-    let mut local = Model::new();
-    let under_deck = t.h * DECK_UNDER;
-    let deck = route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck));
-    local.try_add(
-        &mut budget,
-        road(&deck, section.half_top(), level - under_deck, KERB),
-    );
-    if p.has(Feature::Rails) {
-        let points: Vec<[f32; 3]> = route
-            .stations(half, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
-            .iter()
-            .map(|s| [s.at[0], s.top, s.at[1]])
-            .collect();
+    if held {
+        budget.0 += reserve;
+    }
+    if let Some(points) = rail_points {
         local.push(rails(&points, rise(p), 4.0, &mut budget));
     }
     local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
@@ -1329,47 +1404,6 @@ fn dirt(p: &Params, site: &Site, m: &mut Model) {
     m.try_add(&mut budget, out);
 }
 
-/// A low pad, the sloped ramp mass and the patchwork-topped platform block.
-fn low_platform() -> BuildingParams {
-    let wall = Colour::hex(0x8c_8458);
-    let roof = Colour::hex(0x8c_8080);
-    let ramp_roof = Colour::hex(0xb0_9860);
-    let patchwork = [
-        Colour::hex(0x90_a884),
-        Colour::hex(0x8c_5c3c),
-        Colour::hex(0x90_a884),
-    ];
-    let masses = vec![
-        Mass {
-            rect: [0.0, 0.0, 0.25, 1.0],
-            h: 0.05,
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.25, 0.0, 0.5, 1.0],
-            h: 1.0,
-            roof: Roof::Shed,
-            low: Some(Side::W),
-            pitch: Some(0.95),
-            roof_colour: Some(ramp_roof),
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.5, 0.0, 1.0, 1.0],
-            h: 1.0,
-            roof_bands: Some(Bands {
-                colours: patchwork.to_vec(),
-                n: 3,
-                across: Axis::Z,
-                check: false,
-                rows: 0,
-            }),
-            ..Mass::default()
-        },
-    ];
-    BuildingParams::authored(wall, Side::S, masses).with_roof_colour(roof)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1379,6 +1413,8 @@ mod tests {
     /// The sample rows' params and their game boxes (w, h, l).
     const STRAIGHT: &str =
         r#"{ kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }"#;
+    const LOW_RAILS: &str =
+        r#"{ kind = "straight", road = ["s12-36", "n12-36"], features = ["plain", "low_rails"] }"#;
     const SHEARED: &str = r#"{ kind = "straight", road = ["s0-16", "n21-37"] }"#;
     const TURN: &str = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", rise = 38, features = ["rails"] }"#;
     const THROUGH: &str = r#"{ kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }"#;
@@ -1388,7 +1424,6 @@ mod tests {
     const KICKER: &str = r#"{ kind = "dirt_kicker", front = "n" }"#;
 
     const CASES: [(&str, &str); 14] = [
-        ("low-platform", r#"{ kind = "low_platform" }"#),
         (
             "straight",
             r#"{ kind = "straight", road = ["s16-32", "n16-32"] }"#,
@@ -1403,6 +1438,7 @@ mod tests {
             r#"{ kind = "straight", road = ["n16-32", "s16-32"], rise = 30, features = ["walled", "rails"] }"#,
         ),
         ("sheared", SHEARED),
+        ("straight-low-rails", LOW_RAILS),
         ("overpass-turn", TURN),
         ("overpass-through", THROUGH),
         (
@@ -1463,11 +1499,6 @@ mod tests {
                 allow_empty: false,
             },
         );
-    }
-
-    #[test]
-    fn ramp_design_validates_under_the_masses_cap() {
-        check_up_to(&low_platform(), MASSES).unwrap();
     }
 
     #[test]
@@ -1605,6 +1636,34 @@ mod tests {
     }
 
     #[test]
+    fn a_far_overpass_keeps_its_deck_at_its_short_budget() {
+        // 0x0415, 0x0416, 0x0431 and 0x0432 at their boxes and shapes.csv tris (near 0).
+        let far_turn = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36" }"#;
+        for (text, size, tris, axis, from, to) in [
+            (far_turn, [16.0, 3.0, 14.0], 18, 0, 2.0 / 3.0, 4.0),
+            (TURN, [16.0, 3.38, 14.0], 25, 0, 2.0 / 3.0, 4.0),
+            (THROUGH, [14.0, 3.0, 16.0], 18, 2, -4.0, -2.0 / 3.0),
+            (THROUGH, [14.0, 3.0, 16.0], 25, 2, -4.0, -2.0 / 3.0),
+        ] {
+            let mesh = mesh(text, size, budget(tris, 0));
+            let deck = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, cs)| cs[0] == KERB.0)
+                .any(|((c, _), _)| {
+                    let mid = (c[0][axis] + c[1][axis] + c[2][axis]) / 3.0;
+                    mid > from + 1e-3 && mid < to - 1e-3
+                });
+            assert!(deck, "{text} at {tris} tris: no deck over the corridor");
+            assert!(
+                !corners_of(&mesh, &[ROAD]).is_empty(),
+                "{text} at {tris} tris: no road"
+            );
+        }
+    }
+
+    #[test]
     fn stripes_are_flush_with_the_road() {
         // The overpass's road is level: every stripe corner lies within the road's own heights.
         let mesh = mesh(TURN, [16.0, 3.38, 14.0], 440);
@@ -1627,6 +1686,27 @@ mod tests {
     }
 
     #[test]
+    fn low_rails_line_both_edges_without_lowering_the_road() {
+        let size = [32.0, 4.0, 56.0];
+        let railed = mesh(LOW_RAILS, size, 200);
+        let rail = corners_of(&railed, &[RAIL]);
+        for side in [-1.0, 1.0] {
+            assert!(
+                rail.iter()
+                    .any(|p| side * p[0] > 7.5 && p[2] < -0.45 * size[2])
+            );
+            assert!(
+                rail.iter()
+                    .any(|p| side * p[0] > 7.5 && p[2] > 0.45 * size[2])
+            );
+        }
+        assert!(rail.iter().all(|p| p[1] <= size[1] + 1e-3));
+        let road = corners_of(&railed, &[ROAD]);
+        let top = road.iter().map(|p| p[1]).fold(0.0, f32::max);
+        assert!((top - size[1]).abs() < 1e-3, "road top {top}");
+    }
+
+    #[test]
     fn rows_that_do_not_fit_their_kind_are_refused() {
         for text in [
             r#"{ kind = "straight", road = ["e0-16"] }"#,
@@ -1637,7 +1717,6 @@ mod tests {
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "q0-8" }"#,
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["raised"] }"#,
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["walled"] }"#,
-            r#"{ kind = "low_platform", road = ["e0-16", "w0-16"] }"#,
             r#"{ kind = "straight", road = ["q0-16", "w0-16"] }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z0-20" }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "x0-48" }"#,
@@ -1649,7 +1728,6 @@ mod tests {
             r#"{ kind = "overpass", road = ["e0-16", "s20-30", "w0-16"], under = "x30-40" }"#,
             r#"{ kind = "straight", road = [] }"#,
             r#"{ kind = "straight" }"#,
-            r#"{ kind = "low_platform", under = "x0-8" }"#,
         ] {
             let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
             let params = value.get("params").cloned().unwrap();
@@ -1745,6 +1823,7 @@ mod tests {
     fn rails_stand_in_pairs_under_the_box_top() {
         for (text, size, budget) in [
             (TURN, [16.0, 3.38, 14.0], budget(44, 2)),
+            (TURN, [16.0, 3.38, 14.0], budget(25, 0)),
             (
                 r#"{ kind = "straight", road = ["s16-32", "n16-32"], rise = 38, features = ["rails"] }"#,
                 [32.0, 4.0, 56.0],

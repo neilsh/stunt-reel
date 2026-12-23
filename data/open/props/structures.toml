@@ -74,12 +74,12 @@ id = 0x024A
 min = [-8.0, 0.0, -4.0]
 max = [8.0, 19.1, 4.0]
 solid = true
-generator = "tower:bridge:road"
+generator = "tower:bridge"
 
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:deck"
+generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
@@ -114,12 +114,10 @@ yaw = 2
 [[prop]]
 id = 0x025C
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x025F
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x0264
@@ -134,6 +132,11 @@ solid = true
 
 [[prop]]
 id = 0x0267
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
+id = 0x0268
 solid = true
 generator = "stadium:seats"
 
@@ -545,6 +548,10 @@ solid = true
 generator = "scenery:slab:railed"
 
 [[prop]]
+id = 0x03EF
+generator = "wall:stone"
+
+[[prop]]
 id = 0x03F5
 min = [-4.9, 0.0, -0.4]
 max = [4.9, 2.0, 0.4]
@@ -553,7 +560,7 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
-generator = "vehicle:missile_up:grey"
+generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411
@@ -720,8 +727,10 @@ solid = true
 
 [[prop]]
 id = 0x0578
+# The platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x058A
@@ -1065,7 +1074,6 @@ yaw = 1
 [[prop]]
 id = 0x07CD
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07CE
@@ -1076,12 +1084,10 @@ yaw = 1
 [[prop]]
 id = 0x07CF
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07D1
 solid = true
-generator = "scenery:rocks:0"
 
 [[prop]]
 id = 0x07D3
@@ -1092,7 +1098,6 @@ yaw = 1
 [[prop]]
 id = 0x07D4
 solid = true
-generator = "stonehenge:row"
 
 [[prop]]
 id = 0x07D6
@@ -1102,7 +1107,6 @@ generator = "rock:grey"
 [[prop]]
 id = 0x07D9
 solid = true
-generator = "scenery:rocks:1"
 
 [[prop]]
 id = 0x07DA
@@ -1113,12 +1117,10 @@ yaw = 1
 [[prop]]
 id = 0x07DB
 solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07DD
 solid = true
-generator = "scenery:rocks:2"
 
 [[prop]]
 id = 0x07DE
@@ -1129,17 +1131,6 @@ yaw = 1
 [[prop]]
 id = 0x07DF
 solid = true
-generator = "stonehenge:trilithon"
-
-[[prop]]
-id = 0x07E0
-solid = true
-generator = "stonehenge:row"
-
-[[prop]]
-id = 0x07E1
-solid = true
-generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07E2
@@ -1159,12 +1150,10 @@ generator = "rock:grey"
 [[prop]]
 id = 0x07E8
 solid = true
-generator = "scenery:rocks:3"
 
 [[prop]]
 id = 0x07EB
 solid = true
-generator = "scenery:rocks:4"
 
 [[prop]]
 id = 0x07ED

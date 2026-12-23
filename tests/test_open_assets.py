@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from cargo_bins import cargo_test_binary
+from stunt_reel import open_assets
 from stunt_reel.open_assets import OpenAssetsError, Split, build, credits_markdown, split
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -271,11 +273,12 @@ def test_no_file_is_in_two_zips(tmp_path: Path) -> None:
     assert len(everything) == len(set(everything))
 
 
-def test_sample_orders_fit_from_the_zips_they_fetch() -> None:
+def test_sample_orders_fit_from_the_zips_they_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
     """For sample orders of the committed checkout, with and without the film zips fetched, every
     file the fit reads is in the base, the film zips fetched or the order zips the order needs."""
     from stunt_reel.open_assets import fit_files, split_checkout  # noqa: PLC0415
 
+    monkeypatch.setattr(open_assets, "FIT_FILES", [str(cargo_test_binary("stunt-open-assets"))])
     parts = split_checkout(ROOT, ["people"])
     people = set(parts.film["people"])
     base = set(parts.base)

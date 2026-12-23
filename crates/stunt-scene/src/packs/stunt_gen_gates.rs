@@ -6,7 +6,9 @@
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
 use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
+use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, WindowMode};
+use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
 /// How far a stunt-gen model may stray outside its local box, in metres.
@@ -227,7 +229,8 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and `pole`, `signboard` and `islet` recipe colour is within the palette bar and
+/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and `canyon`, `pole`,
+/// `signboard` and `islet` recipe colour is within the palette bar and
 /// snaps to a palette entry that stays in its own hue family after the island recolouring,
 /// avoiding the dark-brown and olive entries that snap blue.
 #[test]
@@ -252,7 +255,12 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let kind = row.params.get("kind").and_then(toml::Value::as_str);
         let bridge = row.recipe == "bridge" && matches!(kind, Some("footbridge" | "pier_bent"));
-        if !bridge && !matches!(row.recipe.as_str(), "pole" | "signboard" | "islet") {
+        if !bridge
+            && !matches!(
+                row.recipe.as_str(),
+                "canyon" | "pole" | "signboard" | "islet"
+            )
+        {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();
@@ -272,6 +280,58 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     }
     assert!(far.is_empty(), "{}", far.join("\n"));
     assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
+}
+
+/// The scene brightness, in 64ths, of the darkest dusk in a film that draws a canyon tile
+/// (`RETURN.FLM`).
+const DUSK: u16 = 41;
+/// The `OKLab` hues, in degrees, of tan, brown and olive: red lies below them, green above.
+const ROCK_HUES: std::ops::RangeInclusive<f32> = 45.0..=115.0;
+
+/// The brightness, in 64ths, at which palette entry `index` first draws off [`ROCK_HUES`] as a
+/// film darkens from full light to [`DUSK`]; `None` when it stays rock-coloured throughout.
+fn leaves_rock_hue(index: usize) -> Option<u16> {
+    let island = island_palette();
+    (DUSK..=64).rev().find(|&level| {
+        let film = PaletteControls {
+            brightness: level * (PALETTE_CONTROL_FULL / 64),
+            ..PaletteControls::default()
+        };
+        let (r, g, b) = island.apply(&film.film_palette())[index];
+        let [_, a, b] = oklab([r, g, b].map(f32::from));
+        a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
+    })
+}
+
+/// A film draws a scenery face by its palette entry and takes the island's hue after darkening
+/// it, so an entry can change hue as the light falls: every canyon colour, the bridge's
+/// included, stays tan, brown or olive down to dusk.
+#[test]
+fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
+    // A slate, the two rusts that are brown in full light, and a blue-grey.
+    for index in [64, 134, 135, 157] {
+        assert!(leaves_rock_hue(index).is_some(), "entry {index} passes");
+    }
+    let snap = island_snap();
+    let pack = stunt_gen_pack();
+    let mut entries = std::collections::BTreeMap::new();
+    for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        if row.recipe == "canyon" {
+            for corner in mesh.corner_colours.iter().flatten() {
+                entries.insert(snap_index(corner.map(f32::from), &snap), prop.id);
+            }
+        }
+    }
+    assert!(!entries.is_empty(), "no canyon colours");
+    let failures: Vec<String> = entries
+        .iter()
+        .filter_map(|(&index, id)| {
+            leaves_rock_hue(index).map(|level| {
+                format!("prop {id:#06X}: entry {index} leaves the rock hues at {level}/64 light")
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Every vehicle `Paint` colour is inside the palette bar, avoids the blue-snap entries unless
@@ -413,15 +473,19 @@ const WATER_RAMP: std::ops::RangeInclusive<usize> = 136..=143;
 /// `WATER_LEVEL_COS`.
 const WATER_LEVEL_COS: f32 = 0.95;
 
-/// The island-recoloured snap palette the loader snaps pack models against
-/// (`island_features.rs`): `data/open/palette.toml` applied to the mode 13h palette.
-fn island_snap() -> [(u8, u8, u8); 256] {
+/// The committed island palette (`data/open/palette.toml`).
+fn island_palette() -> IslandPalette {
     let path = workspace_root().join("data/open/palette.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     crate::island_features::parse_palette(&text)
         .expect("data/open/palette.toml parses")
         .expect("data/open/palette.toml defines anchors")
-        .apply(&MODE_13H_PALETTE)
+}
+
+/// The island-recoloured snap palette the loader snaps pack models against
+/// (`island_features.rs`): the island palette applied to the mode 13h palette.
+fn island_snap() -> [(u8, u8, u8); 256] {
+    island_palette().apply(&MODE_13H_PALETTE)
 }
 
 /// The pack's models built as the loader builds them, snapped to the island palette and fitted
@@ -499,6 +563,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("bridge", &[Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
+        ("canyon", &[Sand]),
         ("channel", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),
         ("grounds", &[Grass, Sand, Tarmac]),
@@ -507,7 +572,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("landmark", &[Grass, Sand, Tarmac]),
         ("ramp", &[Grass, Sand, Tarmac]),
         ("stadium", &[Grass, Sand]),
-        ("wall", &[Grass]),
+        ("wall", &[Grass, Sand]),
     ]
 };
 
@@ -589,8 +654,8 @@ fn near_grey_swatches_draw_distinct_greys() {
     let greys: Vec<(&str, stunt_gen::colour::Colour, usize)> = stunt_gen::colour::swatch::ALL
         .iter()
         .filter(|(_, c)| {
-            let [_, a, b] = stunt_core::island_palette::oklab(c.0.map(f32::from));
-            a.hypot(b) <= stunt_core::island_palette::GREY_CHROMA
+            let [_, a, b] = oklab(c.0.map(f32::from));
+            a.hypot(b) <= GREY_CHROMA
         })
         .map(|&(name, c)| (name, c, snap_index(c.0.map(f32::from), &snap)))
         .collect();

@@ -1,9 +1,12 @@
 //! Parts that recipes share (#2519).
 //!
-//! Each is a plain function over [`crate::space::Box3`], [`crate::space::FaceFrame`] and
-//! [`crate::colour::Colour`] returning [`crate::model::Model`] (or a small typed struct such as
-//! [`roof::RoofModel`]). A part enters here when a recipe uses it, or when a decided plan names the
-//! recipes that will (the structural parts, #2755).
+//! Each is a plain function over plain numbers and crate types, such as [`crate::space::Box3`],
+//! [`crate::space::FaceFrame`], [`crate::colour::Colour`], [`bands::Patch`], [`wall::Plan`] and
+//! [`roof::Roof`].
+//! It returns a [`crate::model::Model`], a typed value or a list of values, such as a list of
+//! [`bands::Patch`]es or [`crate::space::FaceFrame`]s, or a [`roof::RoofModel`].
+//! A part enters here when a recipe uses it, or when a decided plan names the recipes that will
+//! (the structural parts, #2755).
 
 pub mod arcade;
 pub mod bands;
@@ -11,6 +14,7 @@ pub mod body;
 pub mod cable;
 pub mod curved_band;
 pub mod front;
+pub mod limb;
 pub mod paint;
 pub mod planks;
 pub mod post;
