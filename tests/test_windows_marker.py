@@ -55,8 +55,8 @@ _COVERED_ELSEWHERE = {
     ),
     "stunt_reel.link": (
         "binary_path and binary_locked branch on os.name; test_link runs them on Windows, while "
-        "test_flight_sets only calls ensure_binary, whose cargo release build would take the "
-        "Windows smoke job, which builds no Rust, about five minutes"
+        "test_flight_sets stubs ensure_binary with a cargo build, which would take the Windows "
+        "smoke job, which builds no Rust, minutes"
     ),
     "stunt_reel.parity_pipeline": (
         "physical_memory branches on sys.platform; test_parity_pipeline runs it on Windows, while "
