@@ -296,7 +296,7 @@ pub(super) fn add_box(
 /// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
 /// `scale[0]` at the share `y[0]` of the height and by `scale[1]` at `y[1]`, as a closed solid
 /// when `budget` can pay.
-pub(super) fn add_tier(
+pub(super) fn add_outline_tier(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,

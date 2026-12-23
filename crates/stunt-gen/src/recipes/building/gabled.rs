@@ -549,9 +549,8 @@ pub(super) fn cottages(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
             cuts.push(grid(&mut r.plan, 0.72, 0.78));
         }
         cuts.push(1.0);
-        for k in 0..count {
-            let u0 = cuts.get(k).copied().unwrap_or(0.0);
-            let u1 = cuts.get(k + 1).copied().unwrap_or(1.0);
+        for (k, w) in cuts.windows(2).enumerate() {
+            let &[u0, u1] = w else { continue };
             let v0 = if setback && k % 2 == 1 {
                 grid(&mut r.plan, 0.1, 0.2)
             } else {
