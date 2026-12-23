@@ -655,18 +655,23 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.975, 1.0],
         swatch::RED,
     ));
-    // Two windscreens lying on the cab slope, or one trim band wrapping the streamlined cab.
+    // Two windscreens lying on the cab slope, or a split trim band wrapping the streamlined cab.
     if streamlined {
-        pieces.push(body(
-            cx.at([0.115, 0.885], [0.0, 1.0], [0.81, 0.895]),
-            &[
-                section(0.0, 0.83, 0.905, 1.0),
-                section(1.0, 0.68, 0.755, 1.0),
-            ],
-            cx.trim,
-        ));
+        for x in [[0.115, 0.48], [0.52, 0.885]] {
+            pieces.push(body(
+                cx.at(x, [0.0, 1.0], [0.81, 0.895]),
+                &[
+                    section(0.0, 0.83, 0.905, 1.0),
+                    section(1.0, 0.68, 0.755, 1.0),
+                ],
+                cx.trim,
+            ));
+        }
         for x in [[0.108, 0.124], [0.876, 0.892]] {
-            pieces.push(box_piece(cx, x, [0.64, 0.74], [0.60, 0.82], cx.trim));
+            pieces.push(box_piece(cx, x, [0.64, 0.74], [0.68, 0.82], cx.trim));
+            // A broad low stripe in two steps, rising toward the nose.
+            pieces.push(box_piece(cx, x, [0.32, 0.42], [0.04, 0.70], cx.trim));
+            pieces.push(box_piece(cx, x, [0.38, 0.48], [0.70, 0.94], cx.trim));
         }
     } else {
         for x in [[0.25, 0.47], [0.53, 0.75]] {
@@ -684,9 +689,24 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         if !streamlined {
             pieces.push(box_piece(cx, x, [0.64, 0.76], [0.74, 0.80], swatch::GLASS));
         }
-        // Radiator louvres high on the hood.
-        for z in [0.10, 0.18, 0.26, 0.34] {
-            pieces.push(box_piece(cx, x, [0.66, 0.80], [z, z + 0.06], swatch::GREY));
+        if streamlined {
+            // Round portholes along the hood.
+            let [face, proud] = if x[0] < 0.5 { [x[1], x[0]] } else { x };
+            for z in [0.10, 0.21, 0.32, 0.43, 0.54] {
+                pieces.push(rod_piece(
+                    cx,
+                    [face, 0.68, z],
+                    [proud, 0.68, z],
+                    0.075 * cx.b.height(),
+                    10,
+                    swatch::GLASS,
+                ));
+            }
+        } else {
+            // Radiator louvres high on the hood.
+            for z in [0.10, 0.18, 0.26, 0.34] {
+                pieces.push(box_piece(cx, x, [0.66, 0.80], [z, z + 0.06], swatch::GREY));
+            }
         }
     }
     if streamlined {

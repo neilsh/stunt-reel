@@ -202,8 +202,8 @@ fn faceted_loft(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
     model
 }
 
-/// A short tall streetcar: angled ends with windows, a skirt band, a raised round roof and a
-/// head lamp.
+/// A short tall streetcar: angled ends with windows, skirt and waist bands, a raised round roof,
+/// a trolley pole and a head lamp.
 pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
     let ends = |b: Box3, colour: Colour| {
         let ring = |at: f32, half: f32| section(at, [0.0, 1.0], 0.5, [half; 3]);
@@ -228,7 +228,7 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
                 [-0.45, 1.0],
                 [-0.86, 0.55],
             ]
-            .map(|[x, y]| cx.pt(0.5 + 0.40 * scale * x, 0.84 + 0.16 * scale * y, z))
+            .map(|[x, y]| cx.pt(0.5 + 0.40 * scale * x, 0.78 + 0.13 * scale * y, z))
             .to_vec()
         };
         faceted_loft(
@@ -242,9 +242,10 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
         )
     };
     let mut pieces = vec![
-        ends(cx.at([0.02, 0.98], [0.16, 0.84], [0.004, 0.996]), cx.paint),
+        ends(cx.at([0.02, 0.98], [0.16, 0.78], [0.004, 0.996]), cx.paint),
         roof,
         ends(cx.at([0.012, 0.988], [0.16, 0.22], [0.0, 1.0]), cx.trim),
+        ends(cx.at([0.012, 0.988], [0.37, 0.40], [0.0, 1.0]), cx.trim),
     ];
     let wheel = cx.wheel(0.09, 0.14, 0.4);
     for z in [[0.10, 0.34], [0.66, 0.90]] {
@@ -256,9 +257,9 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
             swatch::CHROME,
         ));
     }
-    for z in [[0.24, 0.40], [0.42, 0.58], [0.60, 0.76]] {
+    for z in [0.17, 0.31, 0.45, 0.59, 0.73] {
         for x in [[0.012, 0.02], [0.98, 0.988]] {
-            pieces.push(box_piece(cx, x, [0.44, 0.70], z, swatch::GLASS));
+            pieces.push(box_piece(cx, x, [0.45, 0.68], [z, z + 0.10], swatch::GLASS));
         }
     }
     // A wide window on each end, with a narrow one on each angled corner beside it.
@@ -267,7 +268,7 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
         pieces.push(box_piece(
             cx,
             [0.36, 0.64],
-            [0.44, 0.72],
+            [0.45, 0.70],
             [z[0].min(z[1]), z[0].max(z[1])],
             swatch::GLASS,
         ));
@@ -281,7 +282,7 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
                     end - out * (u * 0.0992 - 0.003),
                 )
             };
-            let ring = [at(0.2, 0.44), at(0.8, 0.44), at(0.8, 0.72), at(0.2, 0.72)];
+            let ring = [at(0.2, 0.45), at(0.8, 0.45), at(0.8, 0.70), at(0.2, 0.70)];
             windows.add(facing(&ring, [side, 0.0, out]), swatch::GLASS, Look::Flat);
         }
         pieces.push(windows);
@@ -298,10 +299,28 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
         Look::NightLit,
     );
     pieces.push(lamp);
+    // The trolley pole trails back from its base on the roof.
+    let thin = 0.014 * cx.b.width();
+    pieces.push(box_piece(
+        cx,
+        [0.42, 0.58],
+        [0.90, 0.93],
+        [0.56, 0.66],
+        swatch::GREY,
+    ));
+    pieces.push(rod_piece(
+        cx,
+        [0.5, 0.92, 0.61],
+        [0.5, 1.0, 0.12],
+        thin,
+        4,
+        swatch::GREY,
+    ));
     pieces
 }
 
-/// A domed round tank with straps, a hatch and an end ladder on a tapered frame and two bogies.
+/// A domed round tank with straps, a middle dome with a railed walkway and side ladders, on a
+/// tapered frame and two bogies.
 pub(super) fn tank_car(cx: &Cx) -> Vec<Model> {
     let tank = |stations: &[[f32; 2]], swell: f32, colour: Colour| {
         round_piece(
@@ -342,33 +361,63 @@ pub(super) fn tank_car(cx: &Cx) -> Vec<Model> {
             shade(cx.paint, 0.2),
         ));
     }
-    pieces.push(stack_piece(
+    pieces.push(box_piece(
         cx,
-        [0.5, 0.88],
-        &[[0.90, 0.13], [0.96, 0.13], [1.0, 0.06]],
-        10,
+        [0.32, 0.68],
+        [0.94, 0.955],
+        [0.30, 0.70],
         swatch::GREY,
     ));
+    pieces.push(stack_piece(
+        cx,
+        [0.5, 0.50],
+        &[[0.93, 0.17], [1.01, 0.17], [1.05, 0.08]],
+        10,
+        cx.paint,
+    ));
     let thin = 0.012 * cx.b.width();
-    for x in [0.42, 0.58] {
+    for x in [0.32, 0.68] {
         pieces.push(rod_piece(
             cx,
-            [x, 0.28, 0.99],
-            [x, 0.92, 0.99],
+            [x, 1.02, 0.30],
+            [x, 1.02, 0.70],
             thin,
             4,
             swatch::GREY,
         ));
+        for z in [0.30, 0.70] {
+            pieces.push(rod_piece(
+                cx,
+                [x, 0.95, z],
+                [x, 1.02, z],
+                thin,
+                4,
+                swatch::GREY,
+            ));
+        }
     }
-    for y in [0.36, 0.48, 0.60, 0.72, 0.84] {
-        pieces.push(rod_piece(
-            cx,
-            [0.42, y, 0.99],
-            [0.58, y, 0.99],
-            thin,
-            4,
-            swatch::GREY,
-        ));
+    // A ladder up each side to the walkway.
+    for x in [0.10, 0.90] {
+        for z in [0.45, 0.55] {
+            pieces.push(rod_piece(
+                cx,
+                [x, 0.28, z],
+                [x, 0.82, z],
+                thin,
+                4,
+                swatch::GREY,
+            ));
+        }
+        for y in [0.40, 0.52, 0.64, 0.76] {
+            pieces.push(rod_piece(
+                cx,
+                [x, y, 0.45],
+                [x, y, 0.55],
+                thin,
+                4,
+                swatch::GREY,
+            ));
+        }
     }
     pieces
 }
