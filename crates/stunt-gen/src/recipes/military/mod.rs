@@ -116,6 +116,8 @@ pub enum Feature {
     Tube,
     /// A short fat standing missile with a flared fin skirt.
     Skirt,
+    /// An open well in a tank hull's deck.
+    OpenTop,
 }
 
 /// What a military row says.
@@ -412,6 +414,7 @@ impl Recipe for Military {
             (Feature::Pit, Kind::StandingMissile, "pit"),
             (Feature::Tube, Kind::StandingMissile, "tube"),
             (Feature::Skirt, Kind::StandingMissile, "skirt"),
+            (Feature::OpenTop, Kind::TankHull, "open_top"),
         ] {
             if let Some(err) = misplaced(feature, only, name) {
                 return Err(err);
@@ -444,7 +447,7 @@ mod tests {
     const LAUNCHER_ROW: &str =
         r#"{ kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }"#;
     /// The 0x3E2A tank hull row.
-    const HULL_ROW: &str = r#"{ kind = "tank_hull", paint = "brown", trim = "olive" }"#;
+    const HULL_ROW: &str = r#"{ kind = "tank_hull", paint = "olive", features = ["open_top"] }"#;
     /// The 0x3E4E stationary fortress gun row.
     const EMPLACED_ROW: &str = r#"{ kind = "emplaced_gun", paint = "grey" }"#;
     /// The 0x3E0C catapult carriage row.
@@ -613,7 +616,7 @@ mod tests {
             recipe_case::<Params>("apc-3E3F", r#"{ kind = "apc", paint = "brown" }"#),
             recipe_case::<Params>(
                 "apc-3E40",
-                r#"{ kind = "apc", paint = "desert", features = ["turret"] }"#,
+                r#"{ kind = "apc", paint = "olive", trim = "khaki", features = ["turret"] }"#,
             ),
             recipe_case::<Params>(
                 "tracked-launcher-3E56",
@@ -760,6 +763,58 @@ mod tests {
             }
         }
         assert!(sum[1] > 0.0 && sum[2] > 0.0, "the face looks along {sum:?}");
+    }
+
+    /// The height where a vertical ray down at `[x, z]` first meets `mesh`, if any.
+    fn ray_down(mesh: &OpenModelMesh, at: [f32; 2]) -> Option<f32> {
+        let mut hit: Option<f32> = None;
+        for (corners, _) in &mesh.triangles {
+            let [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]] = *corners;
+            let det = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0);
+            if det.abs() < 1e-12 {
+                continue;
+            }
+            let px = at[0] - x0;
+            let pz = at[1] - z0;
+            let u = (px * (z2 - z0) - (x2 - x0) * pz) / det;
+            let v = ((x1 - x0) * pz - px * (z1 - z0)) / det;
+            if u < -1e-6 || v < -1e-6 || u + v > 1.0 + 1e-6 {
+                continue;
+            }
+            let y = y0 + u * (y1 - y0) + v * (y2 - y0);
+            if hit.is_none_or(|top| y > top) {
+                hit = Some(y);
+            }
+        }
+        hit
+    }
+
+    #[test]
+    fn an_open_top_hull_has_a_well_in_its_deck() {
+        let size = [1.22, 0.55, 1.83];
+        let mut open = row(Kind::TankHull, &[Feature::OpenTop]);
+        open.paint = Paint::Olive;
+        let mut closed = open.clone();
+        closed.features.clear();
+        let open_mesh = mesh_of(&open, size, 3000, FitMode::Exact);
+        let closed_mesh = mesh_of(&closed, size, 3000, FitMode::Exact);
+        let middle = [0.0, 0.0];
+        let well_stop =
+            ray_down(&open_mesh, middle).expect("the open hull has a face in its middle");
+        assert!(
+            well_stop < 0.5 * size[1],
+            "the open well stops the ray at {well_stop}, above half the box height"
+        );
+        let deck =
+            ray_down(&closed_mesh, middle).expect("the closed deck covers the hull's middle");
+        assert!(
+            (deck - 0.78 * size[1]).abs() < 0.01 * size[1],
+            "the closed hull's deck is at {deck}, not 0.78 of the box height"
+        );
+        assert!(
+            deck > well_stop,
+            "the deck {deck} stands above the well stop {well_stop}"
+        );
     }
 
     #[test]

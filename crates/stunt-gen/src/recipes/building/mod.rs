@@ -1871,7 +1871,7 @@ mod tests {
     }
 
     /// The house and lot rows' `params` as #2520 added them.
-    const HOUSE_LOT_ROWS: [&str; 24] = [
+    const HOUSE_LOT_ROWS: [&str; 25] = [
         r#"{ kind = "barn" }"#,
         r#"{ kind = "barn", features = ["lawn"] }"#,
         r#"{ kind = "cottages", features = ["lawn"] }"#,
@@ -1887,6 +1887,7 @@ mod tests {
         r#"{ kind = "hut", style = "modern" }"#,
         r#"{ kind = "kiosk" }"#,
         r#"{ kind = "low_block" }"#,
+        r#"{ kind = "low_block", front = "n" }"#,
         r#"{ kind = "low_block", features = ["chequer_roof"] }"#,
         r#"{ kind = "low_block", features = ["lawn", "tower"] }"#,
         r#"{ kind = "low_block", features = ["lawn"] }"#,
