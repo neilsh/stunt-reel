@@ -1654,6 +1654,43 @@ mod tests {
     }
 
     #[test]
+    fn a_wagon_wheels_tread_faces_away_from_its_hub() {
+        let mesh = mesh_for(
+            &row_params(Kind::HorseWagon, Paint::Wood, None, Vec::new()),
+            [2.0, 1.6, 4.0],
+            600,
+        );
+        let tyre: Vec<_> = mesh
+            .corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .filter(|(colours, _)| colours[0] == swatch::TYRE.0)
+            .map(|(_, (corners, _))| *corners)
+            .collect();
+        assert_eq!(tyre.len() % 4, 0);
+        let mut treads = 0;
+        // Four wheels, each built whole before the next.
+        for wheel in tyre.chunks(tyre.len() / 4) {
+            let corners = wheel.iter().flatten();
+            let count = corners.clone().count() as f32;
+            let hub = [1, 2].map(|k| corners.clone().map(|p| p[k]).sum::<f32>() / count);
+            for [a, b, c] in wheel {
+                let u = [0, 1, 2].map(|k| b[k] - a[k]);
+                let v = [0, 1, 2].map(|k| c[k] - a[k]);
+                let normal = [u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+                // The rim's two flat sides have no part of their normal in the wheel's plane.
+                if normal[0].hypot(normal[1]) < 1e-6 {
+                    continue;
+                }
+                let out = [a[1] - hub[0], a[2] - hub[1]];
+                assert!(normal[0] * out[0] + normal[1] * out[1] > 0.0, "{a:?}");
+                treads += 1;
+            }
+        }
+        assert_eq!(treads, 4 * 8 * 2);
+    }
+
+    #[test]
     fn a_dragster_has_huge_rear_wheels() {
         let mesh = mesh_for(
             &row_params(Kind::Dragster, Paint::Maroon, None, Vec::new()),

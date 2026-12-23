@@ -27,6 +27,16 @@ recipe = "landmark"
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x06B7                    # mourning angel statue
+recipe = "landmark"
+params = { kind = "mourning_angel" }
+
+[[recipe]]
+id = 0x06B8                    # mourning angel statue
+recipe = "landmark"
+params = { kind = "mourning_angel" }
+
+[[recipe]]
 id = 0x0703                    # United Nations General Assembly
 recipe = "landmark"
 params = { kind = "un_general_assembly" }

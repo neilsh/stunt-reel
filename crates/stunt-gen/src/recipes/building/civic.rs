@@ -720,9 +720,9 @@ fn prism(
     let ba = [mid, v[1], apex_t];
     poly(out, p, &[fl, fr, fa], front);
     poly(out, p, &[br, bl, ba], front);
-    poly(out, p, &[fl, bl, ba, fa], slope);
-    poly(out, p, &[fa, ba, br, fr], slope);
-    poly(out, p, &[fr, br, bl, fl], slope.darker(0.2));
+    poly(out, p, &[fl, fa, ba, bl], slope);
+    poly(out, p, &[fr, br, ba, fa], slope);
+    poly(out, p, &[fl, bl, br, fr], slope.darker(0.2));
 }
 
 /// An arched window on a front wall at `v`, framed in `trim`, pedimented when asked.

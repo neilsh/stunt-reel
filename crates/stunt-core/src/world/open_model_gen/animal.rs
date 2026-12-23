@@ -139,7 +139,7 @@ fn limb(
         .zip(&t)
         .zip(t.iter().cycle().skip(1))
     {
-        super::quad(mesh, [b0, b1, t1, t0], paint);
+        super::quad(mesh, [b0, t0, t1, b1], paint);
     }
     super::quad(mesh, [t0, t3, t2, t1], paint);
     super::quad(mesh, [b0, b1, b2, b3], paint);

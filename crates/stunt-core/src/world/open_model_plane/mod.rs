@@ -22,7 +22,7 @@ pub use spec::{
 };
 
 use super::open_model::{
-    FLAGS_TWO_SIDED, OpenModelBox, PropOpenModel, box_faces, face_normal, push_quad,
+    FLAGS_TWO_SIDED, OpenModelBox, PropOpenModel, box_faces, face_normal, push_quad, push_triangle,
 };
 use crate::contracts::arena_index;
 use crate::contracts::shape::{GouraudPolygon, SodModelIr, SodVertex, VERTEX_FLAG_DISC};
@@ -272,12 +272,19 @@ pub(super) fn push_smooth(
     let first = arena_index(ir.vertices.len());
     let fan = arena_index(ir.indices.len());
     push_lit(ir, quad, paint);
+    // Three corners where `push_lit` stored a triangle.
+    let end = arena_index(ir.vertices.len());
     let normals = drawn_order(normals);
+    let count = end.saturating_sub(first) as usize;
     ir.gouraud.push(GouraudPolygon {
-        corners: (first..first.saturating_add(4)).collect(),
-        values: normals.iter().map(|&n| shade_8_8(n, paint)).collect(),
-        normals: normals.to_vec(),
-        indices: fan..fan.saturating_add(6),
+        corners: (first..end).collect(),
+        values: normals
+            .iter()
+            .take(count)
+            .map(|&n| shade_8_8(n, paint))
+            .collect(),
+        normals: normals.iter().take(count).copied().collect(),
+        indices: fan..arena_index(ir.indices.len()),
     });
 }
 
@@ -326,16 +333,23 @@ fn drawn_order<T>([a, b, c, d]: [T; 4]) -> [T; 4] {
 /// Appends `quad`, given anticlockwise seen from outside, on `paint`'s ramp by its facing, which
 /// the Mode 13h look draws as is; left unmarked as pre-shaded so the modern look lights it by its
 /// normal too. It is stored wound clockwise, the side the pipeline draws, its normal outward.
+///
+/// A quad whose last corner repeats a neighbour is stored as one triangle: the outline pass draws
+/// the edges of a triangle with no area unlit and from both sides (#3186).
+#[expect(
+    clippy::float_cmp,
+    reason = "a repeated corner is the same computed value"
+)]
 pub(super) fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4], paint: Paint) {
     let normal = face_normal(quad);
-    push_quad(
-        ir,
-        drawn_order(quad),
-        normal,
-        shade(normal, paint),
-        FLAGS_TWO_SIDED,
-        0,
-    );
+    let colour = shade(normal, paint);
+    let drawn = drawn_order(quad);
+    let [a, b, c, d] = drawn;
+    if d == a || d == c {
+        push_triangle(ir, [a, b, c], normal, colour, FLAGS_TWO_SIDED, 0);
+    } else {
+        push_quad(ir, drawn, normal, colour, FLAGS_TWO_SIDED, 0);
+    }
 }
 
 /// Appends `corners` as a closed slab swept by `offset`, so it fills from every side as a box
@@ -441,8 +455,9 @@ mod tests {
         let lowest = u16::from(BODY.base + BODY.dim) << 8;
         let highest = u16::from(BODY.base + BODY.bright) << 8;
         for polygon in &ir.gouraud {
-            assert_eq!(polygon.corners.len(), 4);
-            assert_eq!(polygon.indices.len(), 6);
+            // A segment that ends in a point is one triangle, so none has a zero-area half.
+            assert_eq!(polygon.corners.len(), 3);
+            assert_eq!(polygon.indices.len(), 3);
             for &value in &polygon.values {
                 assert!((lowest..=highest).contains(&value), "{value:#x}");
             }
