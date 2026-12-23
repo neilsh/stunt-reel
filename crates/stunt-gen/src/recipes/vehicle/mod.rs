@@ -4,10 +4,12 @@
 //! The recipe decides the rest, in shares of the local box.
 
 mod car;
+mod freight;
 mod rail;
 mod road;
 mod special;
 mod truck;
+mod wagon;
 
 use serde::Deserialize;
 
@@ -15,7 +17,7 @@ use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{Solid, rod, taper_box};
+use crate::solid::{Caps, SideShading, Solid, rod, taper_box};
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -73,6 +75,10 @@ pub enum Kind {
     BoxCar,
     /// A caboose with an off-centre cupola and railed end platforms.
     Caboose,
+    /// A steam engine with its coupled open tender.
+    SteamLocomotive,
+    /// An elongated airship with tail fins and no gondola.
+    Airship,
     /// A needle-nosed dragster with huge rear wheels.
     Dragster,
     /// An open-wheel formula car.
@@ -90,7 +96,7 @@ pub enum Kind {
 #[cfg(test)]
 impl Kind {
     /// Every vehicle kind, for the palette and wheel checks.
-    const ALL: [Self; 30] = [
+    const ALL: [Self; 32] = [
         Self::Sedan,
         Self::Wagon,
         Self::Limo,
@@ -115,6 +121,8 @@ impl Kind {
         Self::Coach,
         Self::BoxCar,
         Self::Caboose,
+        Self::SteamLocomotive,
+        Self::Airship,
         Self::Dragster,
         Self::Formula,
         Self::Motorcycle,
@@ -162,6 +170,10 @@ pub enum Feature {
     Mixer,
     /// A low trailer deck.
     Lowboy,
+    /// A round tank behind a truck's cab, in trim.
+    Tank,
+    /// An orange line and a fire diamond on each side of a truck's tank.
+    Hazard,
     /// Paired pointed rear fins on a custom coupe.
     RearFins,
     /// A white side panel bearing a red cross.
@@ -355,6 +367,70 @@ pub(super) fn rod_piece(
     model
 }
 
+/// A Gouraud-shaded round part lying lengthwise about `centre` (width and height shares), of
+/// `half` widths and heights, lofted through `[length share, radius share]` stations.
+pub(super) fn round_piece(
+    cx: &Cx,
+    centre: [f32; 2],
+    half: [f32; 2],
+    stations: &[[f32; 2]],
+    sides: usize,
+    colour: Colour,
+) -> Model {
+    let step = std::f32::consts::TAU / sides as f32;
+    let rings: Vec<Vec<[f32; 3]>> = stations
+        .iter()
+        .map(|&[z, share]| {
+            (0..sides)
+                .map(|k| {
+                    let angle = step * (k as f32 + 0.5);
+                    cx.pt(
+                        centre[0] + share * half[0] * angle.cos(),
+                        centre[1] + share * half[1] * angle.sin(),
+                        z,
+                    )
+                })
+                .collect()
+        })
+        .collect();
+    gouraud_loft(&rings, colour)
+}
+
+/// A Gouraud-shaded upright round part at `[x, z]` shares, lofted through `[height share,
+/// radius share of the width]` stations.
+pub(super) fn stack_piece(
+    cx: &Cx,
+    at: [f32; 2],
+    stations: &[[f32; 2]],
+    sides: usize,
+    colour: Colour,
+) -> Model {
+    let step = std::f32::consts::TAU / sides as f32;
+    let rings: Vec<Vec<[f32; 3]>> = stations
+        .iter()
+        .map(|&[y, share]| {
+            let [x, y, z] = cx.pt(at[0], y, at[1]);
+            let radius = share * cx.b.width();
+            (0..sides)
+                .map(|k| {
+                    let angle = step * k as f32;
+                    [x + radius * angle.cos(), y, z + radius * angle.sin()]
+                })
+                .collect()
+        })
+        .collect();
+    gouraud_loft(&rings, colour)
+}
+
+/// The capped, smooth-sided loft of `rings`, empty when the loft refuses them.
+fn gouraud_loft(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Smooth) {
+        model.add(solid, colour, Look::Gouraud);
+    }
+    model
+}
+
 /// White head lamps at the nose and red tail lamps at the tail, both at height shares `y`.
 ///
 /// White head lamps are night-lit; flat red tail lamps keep their colour in film renders.
@@ -447,6 +523,8 @@ impl Recipe for Vehicle {
             Kind::Coach => rail::coach(&cx),
             Kind::BoxCar => rail::box_car(&cx),
             Kind::Caboose => rail::caboose(&cx),
+            Kind::SteamLocomotive => freight::steam_locomotive(&cx),
+            Kind::Airship => wagon::airship(&cx),
             Kind::Dragster => special::dragster(&cx),
             Kind::Formula => special::formula(&cx),
             Kind::Motorcycle => special::motorcycle(&cx),
@@ -508,6 +586,8 @@ impl Recipe for Vehicle {
                 Feature::Mixer,
                 Feature::Lowboy,
                 Feature::Mark,
+                Feature::Tank,
+                Feature::Hazard,
             ],
             Kind::Sports => &[Feature::RearFins],
             Kind::MonsterTruck | Kind::Wagon => &[Feature::LightBar],
@@ -522,7 +602,9 @@ impl Recipe for Vehicle {
             | Kind::Backhoe
             | Kind::Coach
             | Kind::Cart
-            | Kind::CageWagon => &[],
+            | Kind::CageWagon
+            | Kind::SteamLocomotive
+            | Kind::Airship => &[],
             Kind::Locomotive => &[Feature::WedgeCab],
             Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Missile],
             Kind::Caboose => &[Feature::Stack],
@@ -545,6 +627,21 @@ impl Recipe for Vehicle {
         }
         if p.features.contains(&Feature::SlopedRoof) && !p.features.contains(&Feature::Box) {
             return Err(RecipeError::invalid("a sloped roof needs a box body"));
+        }
+        if p.features.contains(&Feature::Hazard) && !p.features.contains(&Feature::Tank) {
+            return Err(RecipeError::invalid("hazard marks need a tank"));
+        }
+        let loads = [
+            Feature::Box,
+            Feature::Flatbed,
+            Feature::Crates,
+            Feature::Canvas,
+            Feature::Mixer,
+            Feature::Lowboy,
+            Feature::Tank,
+        ];
+        if p.features.iter().filter(|f| loads.contains(f)).count() > 1 {
+            return Err(RecipeError::invalid("a truck carries one load"));
         }
         Ok(())
     }
@@ -749,6 +846,15 @@ mod tests {
                 "lowboy-truck",
                 r#"{ kind = "truck", paint = "olive", features = ["lowboy"] }"#,
             ),
+            recipe_case(
+                "gas-truck",
+                r#"{ kind = "truck", paint = "red", trim = "white", features = ["tank", "hazard"] }"#,
+            ),
+            recipe_case(
+                "steam-engine",
+                r#"{ kind = "steam_locomotive", paint = "black", trim = "grey" }"#,
+            ),
+            recipe_case("white-airship", r#"{ kind = "airship", paint = "white" }"#),
             recipe_case("plain-van", r#"{ kind = "van", paint = "white" }"#),
             recipe_case(
                 "postal-van",
@@ -1046,6 +1152,18 @@ mod tests {
                 vec![Feature::Ribs, Feature::Door, Feature::Missile],
             ),
             row_params(Kind::Caboose, Paint::Maroon, None, vec![Feature::Stack]),
+            row_params(
+                Kind::SteamLocomotive,
+                Paint::Black,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            row_params(
+                Kind::Truck,
+                Paint::Red,
+                Some(Paint::White),
+                vec![Feature::Tank, Feature::Hazard],
+            ),
             row_params(Kind::Dragster, Paint::Maroon, None, vec![Feature::Wing]),
             row_params(Kind::Formula, Paint::Green, None, Vec::new()),
             row_params(Kind::Motorcycle, Paint::Black, None, vec![Feature::Rider]),
@@ -1169,6 +1287,59 @@ mod tests {
             highest[2] < lowest[2],
             "boom top {highest:?} sits at a lower z than boom foot {lowest:?}"
         );
+    }
+
+    #[test]
+    fn the_airship_envelope_has_pointed_ends() {
+        let size = [4.0, 4.0, 12.0];
+        let mesh = mesh_for(
+            &row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            size,
+            2000,
+        );
+        let points = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
+        let nose = points().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+        for p in points().filter(|p| p[2] > nose - 1e-3) {
+            let off = (p[0] * p[0] + (p[1] - 0.43 * size[1]).powi(2)).sqrt();
+            assert!(off < 0.35 * 0.40 * size[0], "a blunt nose at {p:?}");
+        }
+        for p in points().filter(|p| p[1] < 0.05 * size[1]) {
+            assert!(
+                p[0].abs() <= 0.41 * size[0],
+                "something hangs below the envelope at {p:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_steam_engine_has_a_separate_tender() {
+        let size = [1.0, 1.2, 4.0];
+        let mesh = mesh_for(
+            &row_params(
+                Kind::SteamLocomotive,
+                Paint::Black,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            size,
+            2000,
+        );
+        let z_at = |share: f32| (share - 0.5) * size[2];
+        for (corners, _) in &mesh.triangles {
+            let low = corners.iter().map(|p| p[2]).fold(f32::INFINITY, f32::min);
+            let high = corners
+                .iter()
+                .map(|p| p[2])
+                .fold(f32::NEG_INFINITY, f32::max);
+            if low < z_at(0.36) && high > z_at(0.33) {
+                for p in corners {
+                    assert!(
+                        p[0].abs() <= 0.05 * size[0],
+                        "more than the coupling joins the tender at {p:?}"
+                    );
+                }
+            }
+        }
     }
 
     /// No level face is water blue in the unsnapped swatches.
@@ -1428,6 +1599,6 @@ mod tests {
             vec![Feature::Lights, Feature::Pilot, Feature::Fins],
         ))
         .unwrap_or_else(|err| panic!("saucer with its own features: {err}"));
-        assert_eq!(Kind::ALL.len(), 30);
+        assert_eq!(Kind::ALL.len(), 32);
     }
 }

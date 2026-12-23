@@ -1,12 +1,12 @@
 //! Utility, tow, semi, and monster-truck kinds of the vehicle recipe.
 
-use super::{Cx, Feature, box_piece, lamps_at, rod_piece, tapered_piece};
+use super::{Cx, Feature, box_piece, lamps_at, rod_piece, round_piece, tapered_piece};
 use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body, cab};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::axle;
 use crate::prelude::*;
-use crate::solid::Solid;
+use crate::solid::{Solid, facing};
 use crate::space::BoxFace;
 
 /// A red cross on a white ambulance panel: two equal arms about 0.8 of the panel's height.
@@ -103,8 +103,125 @@ pub(super) fn tow_truck(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
+/// A tank truck: a tapered chassis, a round tank with dished ends behind a cab and bonnet, and
+/// with `hazard` an orange line and a fire diamond on each side of the tank.
+fn tanker(cx: &Cx) -> Vec<Model> {
+    let tank = |stations: &[[f32; 2]], swell: f32, colour: Colour| {
+        round_piece(
+            cx,
+            [0.5, 0.60],
+            [0.46 * swell, 0.27 * swell],
+            stations,
+            12,
+            colour,
+        )
+    };
+    let mut pieces = vec![
+        tapered_piece(
+            cx,
+            [0.16, 0.84],
+            [0.20, 0.34],
+            [0.01, 0.97],
+            [0.0; 4],
+            swatch::BLACK,
+        ),
+        tank(
+            &[[0.0, 0.65], [0.035, 1.0], [0.565, 1.0], [0.60, 0.65]],
+            1.0,
+            cx.trim,
+        ),
+        cab(
+            cx.at([0.08, 0.92], [0.24, 0.82], [0.62, 0.90]),
+            0.28,
+            cx.paint,
+            swatch::GLASS,
+        ),
+        tapered_piece(
+            cx,
+            [0.08, 0.92],
+            [0.22, 0.52],
+            [0.86, 1.0],
+            [0.02, 0.02, 0.0, 0.16],
+            cx.paint,
+        ),
+    ];
+    let wheel = cx.wheel(0.18, 0.16, 0.42);
+    for z in [0.13, 0.25, 0.85] {
+        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::GREY));
+    }
+    for z in [0.19, 0.40] {
+        pieces.push(tank(&[[z, 1.0], [z + 0.015, 1.0]], 1.02, swatch::GREY));
+    }
+    pieces.push(box_piece(
+        cx,
+        [0.38, 0.62],
+        [0.86, 0.93],
+        [0.26, 0.34],
+        swatch::GREY,
+    ));
+    if cx.has(Feature::Hazard) {
+        pieces.push(hazard_marks(cx));
+    }
+    pieces.push(lamps_at(cx, [0.27, 0.34], 0.02));
+    pieces
+}
+
+/// The orange line and the fire diamond (white rim, red field, three-tongue flame) on each side
+/// of the tank, each layer a hair proud of the one under it.
+fn hazard_marks(cx: &Cx) -> Model {
+    let [width, height, length] = cx.b.size();
+    let mut model = Model::new();
+    for (side, out) in [(0.962, 1.0f32), (0.038, -1.0)] {
+        // `s` metres along the length and `t` metres up from the diamond's centre.
+        let at = |s: f32, t: f32, layer: f32| {
+            cx.pt(
+                side + out * layer * 0.006 / width,
+                0.60 + t / height,
+                0.30 + s / length,
+            )
+        };
+        let mut plate = |points: &[[f32; 2]], layer: f32, colour: Colour| {
+            let ring: Vec<[f32; 3]> = points.iter().map(|&[s, t]| at(s, t, layer)).collect();
+            model.add(facing(&ring, [out, 0.0, 0.0]), colour, Look::Flat);
+        };
+        let line = |from: f32, to: f32| {
+            let (s0, s1) = ((from - 0.30) * length, (to - 0.30) * length);
+            let (t0, t1) = (-0.028 * height, 0.028 * height);
+            [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]
+        };
+        plate(&line(0.04, 0.56), 0.0, swatch::SIGNAL_ORANGE);
+        let d = 0.20 * height;
+        let diamond = |r: f32| [[0.0, -r], [r, 0.0], [0.0, r], [-r, 0.0]];
+        plate(&diamond(d), 1.0, swatch::WHITE);
+        plate(&diamond(0.82 * d), 2.0, cx.paint);
+        let u = d / 0.20;
+        let tongue = |points: [[f32; 2]; 3]| points.map(|[s, t]| [s * u, t * u]);
+        plate(
+            &[
+                [-0.050 * u, -0.090 * u],
+                [0.050 * u, -0.090 * u],
+                [0.075 * u, -0.030 * u],
+                [-0.075 * u, -0.030 * u],
+            ],
+            3.0,
+            swatch::YELLOW,
+        );
+        for points in [
+            [[-0.075, -0.030], [-0.020, -0.030], [-0.065, 0.050]],
+            [[-0.042, -0.030], [0.042, -0.030], [0.004, 0.105]],
+            [[0.020, -0.030], [0.075, -0.030], [0.062, 0.062]],
+        ] {
+            plate(&tongue(points), 3.0, swatch::YELLOW);
+        }
+    }
+    model
+}
+
 /// A utility truck with a cab and one of its supported cargo bodies.
 pub(super) fn truck(cx: &Cx) -> Vec<Model> {
+    if cx.has(Feature::Tank) {
+        return tanker(cx);
+    }
     let lowboy = cx.has(Feature::Lowboy);
     let chassis_z = if lowboy { [0.68, 0.98] } else { [0.02, 0.98] };
     let chassis_y = if lowboy { [0.24, 0.36] } else { [0.12, 0.24] };

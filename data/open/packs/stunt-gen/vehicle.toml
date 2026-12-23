@@ -160,6 +160,11 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
 
 [[recipe]]
+id = 0x412A                    # gas truck: red cab, white tank, orange line and fire diamond
+recipe = "vehicle"
+params = { kind = "truck", paint = "red", trim = "white", features = ["tank", "hazard"] }
+
+[[recipe]]
 id = 0x412B                    # blue-cab flatbed with wooden crates
 recipe = "vehicle"
 params = { kind = "truck", paint = "blue", features = ["crates"] }
@@ -310,9 +315,19 @@ recipe = "vehicle"
 params = { kind = "saucer", paint = "grey", features = ["lights"] }
 
 [[recipe]]
+id = 0x4163                    # white airship, tail fins, no gondola
+recipe = "vehicle"
+params = { kind = "airship", paint = "white" }
+
+[[recipe]]
 id = 0x4165                    # red caboose, blue windows
 recipe = "vehicle"
 params = { kind = "caboose", paint = "red", trim = "blue" }
+
+[[recipe]]
+id = 0x4166                    # steam engine with its coupled open tender
+recipe = "vehicle"
+params = { kind = "steam_locomotive", paint = "black", trim = "grey" }
 
 [[recipe]]
 id = 0x4169                    # pinkish-tan coach
