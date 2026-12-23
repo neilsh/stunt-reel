@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod civic_works;
 mod facade;
 mod gabled;
 mod ground;
@@ -150,6 +151,14 @@ pub enum Kind {
     Turret,
     /// An industrial plant: silos, a boiler house and steel tower, a pipe bridge and an arched hall (#3060).
     Plant,
+    /// A pale stone tower narrowing in three setbacks over a full-width base (#3060).
+    SetbackTower,
+    /// A dark-red lodge under green gables, on the rows' lawn (#3060).
+    Lodge,
+    /// Twin ochre pavilions round a lean-to, a front wall strip and a paved court (#3060).
+    TwinPavilion,
+    /// A barrel-roofed sound stage with a billboard on one end (#3060).
+    Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
     /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
@@ -454,6 +463,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
         Kind::Plant => works::plant(f),
+        Kind::SetbackTower => civic_works::setback_tower(f),
+        Kind::Lodge => civic_works::lodge(f),
+        Kind::TwinPavilion => civic_works::twin_pavilion(f),
+        Kind::Studio => civic_works::studio(f),
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
@@ -1691,6 +1704,10 @@ mod tests {
         Kind::CourtOffice,
         Kind::Turret,
         Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1704,6 +1721,10 @@ mod tests {
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
     const FIXED_KINDS: &[Kind] = &[
         Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
