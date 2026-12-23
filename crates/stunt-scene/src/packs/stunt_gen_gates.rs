@@ -775,9 +775,9 @@ fn only_upright_building_faces_ask_for_windows() {
     );
 }
 
-/// Sheen is opt-in (#3152): only these two samples name one; #3208 adds the rest.
+/// Sheen is opt-in (#3152): only these rows name one; #3208 adds the rest.
 #[test]
-fn only_the_two_samples_name_a_sheen() {
+fn only_the_listed_rows_name_a_sheen() {
     let mut found = Vec::new();
     for (prop, (_, mesh)) in stunt_gen_pack()
         .recipe
@@ -809,6 +809,8 @@ fn only_the_two_samples_name_a_sheen() {
     assert_eq!(
         found,
         [
+            (0x3E12, vec![Sheen::Glass]),
+            (0x3E3E, vec![Sheen::Glass]),
             (0x3E57, vec![Sheen::Glass]),
             (0x4142, vec![Sheen::Metal, Sheen::Glass, Sheen::Paint]),
         ]

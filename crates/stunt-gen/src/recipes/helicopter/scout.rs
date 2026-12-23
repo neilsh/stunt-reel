@@ -78,13 +78,15 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.892, 0.290, 0.430, 0.036],
         ],
     );
-    m.try_add_solid(budget, glass, GLASS, Look::Flat);
+    // Smooth, so the canopy shows a streak and not hard triangles.
+    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
 
     skids(b, budget, m, k);
     tail(b, budget, m, k);
     engine(b, budget, m, k);
     doors(b, budget, m, k);
-    m.ground(GroundKind::Plain, |c| c == GLASS.0);
+    m.ground(GroundKind::Plain, |c| c == GLASS.0)
+        .sheen(Sheen::Glass, |c| c == GLASS.0);
 }
 
 /// Adds the two runners with upturned toes and their splayed struts.
