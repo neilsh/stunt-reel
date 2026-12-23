@@ -19,6 +19,12 @@ id = 0x05F9
 recipe = "military"
 params = { kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }
 
+# Far version of 0x05F9: the same armoured car without the split cab and missile features.
+[[recipe]]
+id = 0x05FA
+recipe = "military"
+params = { kind = "armoured_car", paint = "olive" }
+
 # Olive eight-wheeled missile carrier: two cab blocks at the nose corners and a missile between them.
 [[recipe]]
 id = 0x05FB

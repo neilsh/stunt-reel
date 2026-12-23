@@ -95,7 +95,7 @@ generator = "tower:bridge:road"
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:deck"
+generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253

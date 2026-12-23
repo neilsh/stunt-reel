@@ -147,7 +147,15 @@ id = 0x0450
 generator = "hill:crag:stone:slope"
 
 [[prop]]
+id = 0x0451
+generator = "hill:crag:stone:slope"
+
+[[prop]]
 id = 0x0452
+generator = "hill:wedge:stone:corner"
+
+[[prop]]
+id = 0x0453
 generator = "hill:wedge:stone:corner"
 
 [[prop]]
@@ -198,7 +206,7 @@ generator = "hill:canyon:0"
 [[prop]]
 id = 0x047A
 solid = true
-generator = "rock:grey"
+generator = "hill:crag:brown:flat:z"
 
 [[prop]]
 id = 0x047B
