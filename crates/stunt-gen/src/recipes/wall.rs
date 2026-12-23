@@ -1,5 +1,5 @@
 //! The wall recipe (#2576, #2348, #2334): painted backdrops, flats and mural stages, and ruins
-//! (a roofless house shell, an arched wall, a chimney, a broken L).
+//! (a roofless house shell, an arched wall, a chimney breast, a broken L).
 //!
 //! Each kind paints or stacks simple boxes and prisms in the site box's fractions.
 
@@ -8,8 +8,9 @@ use core::f32::consts::PI;
 use serde::Deserialize;
 
 use crate::parts::arcade::{Arcade, Head, arcade};
+use crate::parts::cable::strut;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+use crate::solid::{BottomCap, PrismSpec, SideShading, facing, prism, taper_box};
 
 /// The wall recipe.
 #[derive(Clone, Copy, Debug)]
@@ -29,7 +30,7 @@ pub enum Kind {
     RuinShell,
     /// A ruined wall with a round-headed doorway and a stepped return.
     RuinArch,
-    /// A brick chimney stack with a fireplace on a hearth beside a low broken wall.
+    /// A brick chimney breast and stack with a fireplace, on a scorched pad with fallen bricks.
     RuinChimney,
     /// An L of broken wall stepping down from a high corner, with fallen blocks.
     RuinWall,
@@ -57,6 +58,8 @@ pub enum Style {
 pub enum Feature {
     /// A green lawn under the whole box.
     Lawn,
+    /// Two charred roof beams fallen across the shell.
+    Beams,
 }
 
 /// What a wall row says.
@@ -68,7 +71,7 @@ pub struct Params {
     /// The flat's canvas colour or the ruin shell's wall colour; required for `flat`, optional for `ruin_shell`, rejected for other kinds.
     #[serde(default)]
     pub style: Option<Style>,
-    /// Ground features; only `ruin_shell` takes `lawn`.
+    /// Features; only `ruin_shell` takes `lawn` and `beams`.
     #[serde(default)]
     pub features: Vec<Feature>,
 }
@@ -113,16 +116,16 @@ const LAWN: Colour = swatch::GRASS;
 const ARCH_WALL: Colour = swatch::ROOF_WOOD;
 /// Loose rubble at the foot of the ruined arch.
 const RUBBLE: Colour = Colour::hex(0x7a_5a_48);
-/// The chimney stack and pot.
-const CHIMNEY: Colour = swatch::ROOF_WOOD;
+/// The chimney ruin's red brick.
+const RUIN_BRICK: Colour = Colour::hex(0x8f_4433);
+/// The burnt ground under the chimney ruin.
+const SCORCHED: Colour = Colour::hex(0x6b_4a34);
+/// A fallen, charred roof beam; darker would snap to the blue of the walls.
+const CHARRED: Colour = Colour::hex(0x5c_4030);
 /// A lighter course across the chimney stack.
 const CHIMNEY_COURSE: Colour = Colour::hex(0x93_6f_55);
 /// The dark fireplace opening.
 const FIREPLACE: Colour = Colour::hex(0x2c_20_20);
-/// The hearth slab under the chimney.
-const HEARTH: Colour = Colour::hex(0x93_6f_55);
-/// The low broken wall beside the chimney.
-const LOW_WALL: Colour = Colour::hex(0x8a_6a_58);
 
 /// One painted layer's thickness, in metres.
 const SCENE_THICKNESS: f32 = 0.005;
@@ -166,8 +169,12 @@ impl Recipe for Wall {
             Kind::RuinShell => {
                 let style = p.style.unwrap_or(Style::Grey);
                 let lawn = p.features.contains(&Feature::Lawn);
+                let beams = p.features.contains(&Feature::Beams);
                 turned_z_long(bounds, m, |b, child| {
                     ruin_shell(b, style, lawn, &mut budget, child);
+                    if beams {
+                        fallen_beams(b, &mut budget, child);
+                    }
                 });
             }
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
@@ -215,9 +222,7 @@ impl Recipe for Wall {
                 }
             }
         }
-        if !p.features.is_empty()
-            && (p.kind != Kind::RuinShell || !p.features.iter().all(|f| matches!(f, Feature::Lawn)))
-        {
+        if !p.features.is_empty() && p.kind != Kind::RuinShell {
             return Err(RecipeError::invalid("features are only for ruin_shell"));
         }
         Ok(())
@@ -627,75 +632,148 @@ fn ruin_arch(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds a brick chimney stack on a hearth beside a low broken wall.
+/// Two charred roof beams fallen across the z-long shell, drawn over it.
+fn fallen_beams(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let half = 0.025 * bounds.height();
+    let beam =
+        |a: [f32; 3], b: [f32; 3]| strut(bounds.point_at(a), bounds.point_at(b), half, CHARRED);
+    let mut child = beam([0.40, 0.78, 0.14], [0.77, 0.535, 0.52]);
+    child.push(beam([0.235, 0.54, 0.46], [0.70, 0.055, 0.72]));
+    m.try_add(budget, child);
+}
+
+/// The four corners of the level rectangle over box fractions `x` and `z` at fraction `y`.
+fn level_ring(bounds: Box3, x: [f32; 2], z: [f32; 2], y: f32) -> Vec<[f32; 3]> {
+    [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]]
+        .iter()
+        .map(|&[fx, fz]| bounds.point_at([fx, y, fz]))
+        .collect()
+}
+
+/// Adds the closed loft through `rings` when `budget` can pay it.
+fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) {
+    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) {
+        add_solid(m, budget, solid, colour);
+    }
+}
+
+/// The closed box over box fractions `lo` to `hi`, when it has volume.
+fn boxed(bounds: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Solid> {
+    Box3::from_min_max(bounds.point_at(lo), bounds.point_at(hi))
+        .ok()
+        .map(Solid::box_)
+}
+
+/// A squat pyramid frustum over box fractions `lo` to `hi` with no floor.
+fn heap(bounds: Box3, lo: [f32; 3], hi: [f32; 3], phase: f32) -> Solid {
+    prism(PrismSpec {
+        sides: 5,
+        top_radius: 0.6,
+        phase_radians: phase,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Open,
+    })
+    .fit(bounds.point_at(lo), bounds.point_at(hi))
+}
+
+/// Builds a fallen house's chimney: a brick breast with a `+z` fireplace, its shoulders and
+/// stack, on a scorched pad with stepped heaps and loose bricks.
 fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    add_box(
+    // Breast, shoulders and stack.
+    add_loft(
         m,
         budget,
-        bounds,
-        [0.62, 0.0, 0.30],
-        [0.80, 0.96, 0.70],
-        CHIMNEY,
+        &[
+            level_ring(bounds, [0.24, 0.56], [0.25, 0.60], 0.0),
+            level_ring(bounds, [0.24, 0.56], [0.25, 0.60], 0.27),
+            level_ring(bounds, [0.33, 0.47], [0.28, 0.56], 0.38),
+            level_ring(bounds, [0.34, 0.46], [0.29, 0.55], 0.90),
+        ],
+        RUIN_BRICK,
     );
-    add_box(
+    let pad = prism(PrismSpec {
+        sides: 8,
+        top_radius: 0.94,
+        phase_radians: PI / 8.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Open,
+    })
+    .fit(
+        bounds.point_at([0.0, 0.0, 0.0]),
+        bounds.point_at([1.0, 0.02, 1.0]),
+    );
+    add_solid(m, budget, pad, SCORCHED);
+    m.ground(GroundKind::Sand, |c| c == SCORCHED.0);
+    // The broken crown, its top tilted down towards `+x`.
+    let (x0, x1) = (0.31, 0.49);
+    let top_y = |x: f32| 1.0 - 0.05 * (x - x0) / (x1 - x0);
+    let top = [[x0, 0.25], [x1, 0.25], [x1, 0.59], [x0, 0.59]]
+        .iter()
+        .map(|&[x, z]| bounds.point_at([x, top_y(x), z]))
+        .collect();
+    add_loft(
         m,
         budget,
-        bounds,
-        [0.55, 0.0, 0.25],
-        [0.88, 0.12, 0.75],
-        HEARTH,
+        &[
+            level_ring(bounds, [0.345, 0.455], [0.30, 0.54], 0.87),
+            level_ring(bounds, [x0, x1], [0.25, 0.59], 0.91),
+            top,
+        ],
+        RUIN_BRICK,
     );
-    add_box(
-        m,
-        budget,
-        bounds,
-        [0.66, 0.96, 0.40],
-        [0.76, 1.0, 0.60],
-        CHIMNEY,
-    );
-    let low_wall = [(0.05, 0.25, 0.18), (0.25, 0.42, 0.10), (0.42, 0.62, 0.14)];
-    for &(x0, x1, top) in &low_wall {
-        add_box(
-            m,
-            budget,
-            bounds,
-            [x0, 0.0, 0.40],
-            [x1, top, 0.55],
-            LOW_WALL,
-        );
+    let flue = [[0.345, 0.30], [0.455, 0.30], [0.455, 0.54], [0.345, 0.54]]
+        .map(|[x, z]| bounds.point_at([x, top_y(x) + 0.004, z]));
+    add_solid(m, budget, facing(&flue, [0.0, 1.0, 0.0]), FIREPLACE);
+    let proud = |x: f32, y: f32| {
+        let [x, y, z] = bounds.point_at([x, y, 0.60]);
+        [x, y, z + 0.005]
+    };
+    let mouth = [
+        proud(0.32, 0.05),
+        proud(0.48, 0.05),
+        proud(0.48, 0.21),
+        proud(0.32, 0.21),
+    ];
+    add_solid(m, budget, facing(&mouth, [0.0, 0.0, 1.0]), FIREPLACE);
+    let mut jambs = Model::new();
+    for [x0, x1] in [[0.28, 0.32], [0.48, 0.52]] {
+        if let Some(jamb) = boxed(bounds, [x0, 0.02, 0.60], [x1, 0.21, 0.66]) {
+            jambs.add(jamb, RUIN_BRICK, Look::Flat);
+        }
     }
-    let stack_x0 = 0.62;
-    let stack_x1 = 0.80;
-    let fx0 = stack_x0 + 0.20 * (stack_x1 - stack_x0);
-    let fx1 = stack_x0 + 0.80 * (stack_x1 - stack_x0);
-    let [x0, _, _] = bounds.point_at([fx0, 0.0, 0.0]);
-    let [x1, _, _] = bounds.point_at([fx1, 0.0, 0.0]);
-    let [_, y0, _] = bounds.point_at([0.0, 0.12, 0.0]);
-    let [_, y1, _] = bounds.point_at([0.0, 0.30, 0.0]);
-    let [_, _, z] = bounds.point_at([0.0, 0.0, 0.70]);
-    add_box_m(m, budget, [x0, y0, z], [x1, y1, z + 0.005], FIREPLACE);
-    let [sx0, _, _] = bounds.point_at([stack_x0, 0.0, 0.0]);
-    let [sx1, _, _] = bounds.point_at([stack_x1, 0.0, 0.0]);
-    let [_, _, zneg] = bounds.point_at([0.0, 0.0, 0.30]);
-    let [_, _, zpos] = bounds.point_at([0.0, 0.0, 0.70]);
-    let course = 0.02 * bounds.height();
-    for y in [0.24f32, 0.36, 0.48, 0.60, 0.72, 0.84] {
-        let [_, ya, _] = bounds.point_at([0.0, y, 0.0]);
-        add_box_m(
-            m,
-            budget,
-            [sx0, ya, zneg - 0.005],
-            [sx1, ya + course, zneg],
-            CHIMNEY_COURSE,
-        );
-        add_box_m(
-            m,
-            budget,
-            [sx0, ya, zpos],
-            [sx1, ya + course, zpos + 0.005],
-            CHIMNEY_COURSE,
-        );
+    m.try_add(budget, jambs);
+    let lintel = [[0.26, 0.21], [0.54, 0.21], [0.52, 0.26], [0.28, 0.26]];
+    add_gable(m, budget, bounds, &lintel, 0.60, 0.68, CHIMNEY_COURSE);
+    let mut heaps = Model::new();
+    for (lo, hi, phase, colour) in [
+        ([0.05, 0.0, 0.22], [0.24, 0.17, 0.62], 0.0, RUIN_BRICK),
+        ([0.02, 0.0, 0.36], [0.16, 0.09, 0.72], 0.5, RUBBLE),
+        ([0.56, 0.0, 0.24], [0.76, 0.13, 0.64], 0.9, RUIN_BRICK),
+        ([0.72, 0.0, 0.34], [0.92, 0.07, 0.74], 1.3, RUBBLE),
+    ] {
+        heaps.add(heap(bounds, lo, hi, phase), colour, Look::Flat);
     }
+    m.try_add(budget, heaps);
+    let mut courses = Model::new();
+    for y in [0.52, 0.70] {
+        if let Some(course) = boxed(bounds, [0.32, y, 0.27], [0.48, y + 0.02, 0.57]) {
+            courses.add(course, CHIMNEY_COURSE, Look::Flat);
+        }
+    }
+    m.try_add(budget, courses);
+    let [width, height, _] = bounds.size();
+    let mut bricks = Model::new();
+    for ([x, z], yaw) in [
+        ([0.34, 0.80], 20.0),
+        ([0.62, 0.88], 65.0),
+        ([0.84, 0.20], 110.0),
+    ] {
+        let brick = Solid::cuboid(0.06 * width, 0.03 * height, 0.03 * width)
+            .yaw_deg(yaw)
+            .at(bounds.point_at([x, 0.02, z]));
+        bricks.add(brick, RUIN_BRICK, Look::Flat);
+    }
+    m.try_add(budget, bricks);
 }
 
 #[cfg(test)]
@@ -887,6 +965,10 @@ mod tests {
             ),
             recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
             recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
+            recipe_case(
+                "ruin-shell-beams",
+                r#"{ kind = "ruin_shell", style = "dark", features = ["beams"] }"#,
+            ),
             recipe_case("ruin-wall", r#"{ kind = "ruin_wall" }"#),
             recipe_case(
                 "ruin-shell-brown",
@@ -941,6 +1023,7 @@ mod tests {
     fn ruin_params_are_checked() {
         for bad in [
             r#"{ kind = "ruin_arch", features = ["lawn"] }"#,
+            r#"{ kind = "ruin_arch", features = ["beams"] }"#,
             r#"{ kind = "flat", style = "dark" }"#,
             r#"{ kind = "ruin_shell", style = "olive" }"#,
         ] {
@@ -1052,16 +1135,31 @@ mod tests {
         }
     }
 
+    /// The unstretched mesh of a `kind` ruin with no style or features, in a box `size`.
+    fn ruin(kind: Kind, features: Vec<Feature>, size: [f32; 3]) -> OpenModelMesh {
+        let params = Params {
+            kind,
+            style: None,
+            features,
+        };
+        exact_mesh(&params, &site(size))
+    }
+
+    /// The corners of `mesh` painted `colour`.
+    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+            .filter(|(_, c)| **c == colour.0)
+            .map(|(p, _)| *p)
+            .collect()
+    }
+
     #[test]
     fn the_chimney_is_the_tallest_part() {
         let size = [10.0, 6.0, 4.0];
-        let params = Params {
-            kind: Kind::RuinChimney,
-            style: None,
-            features: Vec::new(),
-        };
-        let site = site(size);
-        let mesh = exact_mesh(&params, &site);
+        let mesh = ruin(Kind::RuinChimney, Vec::new(), size);
         let bounds = Box3::from_size(size).expect("a valid box");
         let mut tall = 0;
         for &(corners, _) in &mesh.triangles {
@@ -1070,12 +1168,62 @@ mod tests {
                     tall += 1;
                     let fx = fraction(p, bounds, 0);
                     assert!(
-                        (0.62 - 1e-3..=0.80 + 1e-3).contains(&fx),
+                        (0.30..=0.50).contains(&fx),
                         "tall vertex {p:?} at x fraction {fx}"
                     );
                 }
             }
         }
         assert!(tall > 0, "the chimney rises above half the box height");
+    }
+
+    #[test]
+    fn the_chimney_shoulders_are_wider_than_its_stack() {
+        let size = [10.0, 6.0, 4.0];
+        let mesh = ruin(Kind::RuinChimney, Vec::new(), size);
+        let brick = painted(&mesh, RUIN_BRICK);
+        let span = |y: f32| {
+            let xs = brick
+                .iter()
+                .filter(|p| (p[1] - y * size[1]).abs() < 1e-3)
+                .map(|p| p[0]);
+            xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
+        };
+        // The breast's top (0.27) against the stack's foot (0.38).
+        assert!(
+            span(0.27) > 2.0 * span(0.38),
+            "{} {}",
+            span(0.27),
+            span(0.38)
+        );
+    }
+
+    #[test]
+    fn the_fireplace_opens_on_plus_z() {
+        let size = [10.0, 6.0, 4.0];
+        let mesh = ruin(Kind::RuinChimney, Vec::new(), size);
+        let mouth = painted(&mesh, FIREPLACE);
+        assert!(!mouth.is_empty());
+        // The flue on top is the only other fireplace face.
+        assert!(
+            mouth
+                .iter()
+                .filter(|p| p[1] < 0.5 * size[1])
+                .all(|p| p[2] > 0.0),
+            "{mouth:?}"
+        );
+    }
+
+    #[test]
+    fn beams_only_where_asked_and_inside_the_shell() {
+        let size = [6.0, 4.0, 10.0];
+        let with = ruin(Kind::RuinShell, vec![Feature::Beams], size);
+        let without = ruin(Kind::RuinShell, Vec::new(), size);
+        assert!(!painted(&with, CHARRED).is_empty());
+        assert!(painted(&without, CHARRED).is_empty());
+        let bounds = |mesh: &OpenModelMesh| {
+            crate::solid::bounds(mesh.triangles.iter().flat_map(|(c, _)| c.iter().copied()))
+        };
+        assert_eq!(bounds(&with), bounds(&without));
     }
 }
