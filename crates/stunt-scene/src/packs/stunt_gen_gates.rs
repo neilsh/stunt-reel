@@ -781,7 +781,7 @@ fn only_upright_building_faces_ask_for_windows() {
     );
 }
 
-/// Sheen is opt-in (#3152): only these two samples name one until the owner has seen them.
+/// Sheen is opt-in (#3152): only these two samples name one; #3208 adds the rest.
 #[test]
 fn only_the_two_samples_name_a_sheen() {
     let mut found = Vec::new();

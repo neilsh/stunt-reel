@@ -59,7 +59,7 @@ pub enum Sheen {
     Matt,
     /// Reflects most light, tinted by the face's colour.
     Metal,
-    /// A darkened pane with a sharp highlight, reflecting more at a grazing angle.
+    /// A pane with a sharp highlight, reflecting more at a grazing angle.
     Glass,
     /// Glossy paint: the reflection lies over the colour and never darkens it.
     Paint,
