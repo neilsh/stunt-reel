@@ -1068,7 +1068,13 @@ params = { kind = "low_block", style = "modern" }
 id = 0x06F4                    # warehouse (kind-based, #2565)
 recipe = "building"
 seed = 1780
-params = { kind = "warehouse", front = "n", style = "industrial" }
+params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
+
+[[recipe]]
+id = 0x06F5                    # far version of 0x06F4
+recipe = "building"
+seed = 1780
+params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
 
 [[recipe]]
 id = 0x06F6                    # store (kind-based sample, #2559)
