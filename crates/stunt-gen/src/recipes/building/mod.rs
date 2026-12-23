@@ -230,8 +230,8 @@ pub enum Feature {
     /// A city block stands as separate low buildings and one dark tower on flat paving, an open
     /// lot and a street running through it (#3052); other kinds draw it as before.
     Street,
-    /// A warehouse stands as three gable sheds, which a `style` may re-roof, across the back
-    /// half of a paved lot; other kinds draw it as before.
+    /// A warehouse stands as three gabled shops with awnings, which a `style` may re-roof,
+    /// across the front half of a paved lot; other kinds draw it as before.
     ThreeBays,
 }
 
@@ -1248,7 +1248,7 @@ fn warehouse(f: Frame, three_bays: bool, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
-/// Three gable sheds across the back half of a paved lot, the yard last.
+/// Three gabled shops with awnings across the front half of a paved lot, the yard last.
 fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
     let mut yard = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
     yard.roof = Roof::Flat;
@@ -1257,8 +1257,13 @@ fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
     yard.storeys = Some(0);
     yard.open_ground = true;
     let mut masses = Vec::new();
-    for (u0, u1) in [(0.0, 0.35), (0.35, 0.65), (0.65, 1.0)] {
-        let mut shed = mass(f, [u0, 0.5, u1, 1.0], 0.95);
+    let bays = [
+        (0.0, 0.35, GREEN),
+        (0.35, 0.65, GOLD),
+        (0.65, 1.0, DARK_BLUE),
+    ];
+    for (u0, u1, ink) in bays {
+        let mut shed = mass(f, [u0, 0.0, u1, 0.5], 0.95);
         shed.y0 = 0.05;
         shed.roof = Roof::Gable;
         shed.ridge = Some(f.ridge(false));
@@ -1266,6 +1271,12 @@ fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
         shed.door = Some(door);
         shed.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
         shed.storeys = Some(0);
+        shed.awning = Some(Awning {
+            colours: vec![ink, WHITE],
+            stripes: 4,
+            depth: 0.25,
+            at: 0.9,
+        });
         masses.push(shed);
     }
     masses.push(yard);
@@ -2438,20 +2449,16 @@ mod tests {
     }
 
     /// Whether `m` lies in the back half of `d`, as its front faces.
-    fn in_back_half(d: &BuildingParams, m: &Mass) -> bool {
-        Frame { front: d.front }.uv(m.rect)[1] >= 0.5 - 1e-4
+    fn gables(d: &BuildingParams) -> Vec<&Mass> {
+        d.masses.iter().filter(|m| m.roof == Roof::Gable).collect()
     }
 
-    /// The gable-roofed masses in the back half of `d`.
-    fn back_gables(d: &BuildingParams) -> Vec<&Mass> {
-        d.masses
-            .iter()
-            .filter(|m| in_back_half(d, m) && m.roof == Roof::Gable)
-            .collect()
+    fn in_front_half(d: &BuildingParams, m: &Mass) -> bool {
+        Frame { front: d.front }.uv(m.rect)[3] <= 0.5 + 1e-4
     }
 
     #[test]
-    fn a_warehouse_without_three_bays_never_draws_three_back_sheds() {
+    fn a_warehouse_without_three_bays_never_draws_three_sheds() {
         let p = KindParams {
             kind: Kind::Warehouse,
             front: None,
@@ -2464,13 +2471,13 @@ mod tests {
                 seed,
                 budget: 2000,
             };
-            let sheds = back_gables(&design(&p, &site)).len();
-            assert!(sheds < 3, "seed {seed}: {sheds} gable sheds at the back");
+            let sheds = gables(&design(&p, &site)).len();
+            assert!(sheds < 3, "seed {seed}: {sheds} gable sheds");
         }
     }
 
     #[test]
-    fn warehouse_three_bays_build_gable_sheds_in_the_back_half() {
+    fn warehouse_three_bays_build_gable_shops_with_awnings_in_front() {
         let p = KindParams {
             kind: Kind::Warehouse,
             front: None,
@@ -2484,9 +2491,11 @@ mod tests {
         };
         let seed = 0;
         let d = design(&p, &site(seed));
-        let sheds = back_gables(&d);
+        let sheds = gables(&d);
         assert_eq!(sheds.len(), 3, "a row of three gable sheds");
         for m in &sheds {
+            assert!(in_front_half(&d, m), "seed {seed}: across the front half");
+            assert!(m.awning.is_some(), "seed {seed}: an awning");
             assert_eq!(m.ridge, Some(Axis::Z), "seed {seed}: front-to-back ridges");
             let w = m.rect[2] - m.rect[0];
             assert!((0.25..=0.4).contains(&w), "seed {seed}: bay width {w}");
@@ -2502,21 +2511,21 @@ mod tests {
     }
 
     #[test]
-    fn the_06f4_row_builds_three_gable_sheds_in_the_back_half() {
+    fn the_06f4_row_builds_three_shops_with_awnings_of_their_own() {
         let p = KindParams {
             kind: Kind::Warehouse,
-            front: None,
+            front: Some(Side::S),
             style: Some(Style::Industrial),
             features: vec![Feature::ThreeBays],
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
             seed: 1780,
-            budget: 2000,
+            budget: 260,
         };
         let d = design(&p, &site);
         check_up_to(&d, DESIGN_MASSES).unwrap();
-        let sheds = back_gables(&d);
+        let sheds = gables(&d);
         assert_eq!(sheds.len(), 3, "0x06F4 is a row of three gable sheds");
         let wall = |m: &Mass| m.wall.unwrap_or(d.wall);
         let mut walls = sheds.iter().map(|m| wall(m));
@@ -2526,6 +2535,14 @@ mod tests {
                 "0x06F4's sheds share a wall colour"
             );
         }
+        let inks: Vec<_> = sheds
+            .iter()
+            .filter_map(|m| m.awning.as_ref()?.colours.first())
+            .collect();
+        assert!(
+            matches!(inks[..], [a, b, c] if a != b && b != c && a != c),
+            "0x06F4: one awning colour to a shop, got {inks:?}"
+        );
         let mut m = Model::new();
         Building::build(&p, &site, &mut m);
         assert!(m.tris() <= site.budget, "0x06F4 within budget");
@@ -2557,7 +2574,7 @@ mod tests {
                     let sheds = d
                         .masses
                         .iter()
-                        .filter(|m| in_back_half(&d, m) && m.h > 0.5)
+                        .filter(|m| in_front_half(&d, m) && m.h > 0.5)
                         .count();
                     assert_eq!(sheds, 3, "seed {seed} size {size:?} front {front:?}");
                 }
