@@ -2,7 +2,7 @@
 //!
 //! Each kind builds in the box's own orientation from closed solids: a grey rocky outcrop (two
 //! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, or a
-//! square stone tower on a grass island ringed by a moat.
+//! square stone tower with a flat roof on a grass island ringed by a moat.
 
 use core::f32::consts::{FRAC_PI_4, TAU};
 
@@ -22,7 +22,7 @@ pub struct Islet;
 pub enum Kind {
     /// A grey rocky outcrop with a white lighthouse, a red band and a lit lantern.
     Lighthouse,
-    /// A square grey tower with a red roof and a pennant on a grass island ringed by a moat.
+    /// A square grey tower with a flat roof and a pennant on a grass island ringed by a moat.
     MoatTower,
 }
 
@@ -230,12 +230,12 @@ const TOWER_STONE: Colour = swatch::CONCRETE;
 
 /// The tower's footprint as shares of the box: `[x0, z0, x1, z1]`.
 const TOWER: [f32; 4] = [0.35, 0.34, 0.65, 0.66];
-/// The tower's wall top and roof apex heights, shares of the box height.
-const TOWER_Y: (f32, f32) = (0.8, 0.94);
+/// The tower's wall top, and 0.02 above the foot of its mast, shares of the box height.
+const TOWER_Y: (f32, f32) = (0.79, 0.81);
 
 /// A blue moat ring round a grass island, a square grey tower with a darker parapet, arrow
-/// slits on every face, a dark door toward `+z` with a plank bridge over the moat, a red pyramid
-/// roof and a green pennant.
+/// slits on every face, a dark door toward `+z` with a plank bridge over the moat, a flat wooden
+/// roof with low blocks round it and a green pennant.
 fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     let reach = 0.5 * b.width().min(b.length());
     add(
@@ -269,8 +269,33 @@ fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         [x1 + lip, wall_top, z1 + lip],
         TOWER_STONE.darker(0.2),
     );
-    if let Ok(piece) = Box3::try_new(b.point_at([x0, wall_top, z0]), b.point_at([x1, apex, z1])) {
-        add(m, budget, square_pyramid().fit_box(piece), swatch::RED);
+    // The roof people stand on.
+    add_box(
+        m,
+        budget,
+        b,
+        [x0 + lip, wall_top, z0 + lip],
+        [x1 - lip, wall_top + 0.004, z1 - lip],
+        swatch::WOOD,
+    );
+    // Low blocks on the lip: a corner and a side middle, seven by three hundredths in plan.
+    let (xm, zm) = (f32::midpoint(x0, x1), f32::midpoint(z0, z1));
+    let (long, across) = (0.07, 0.03);
+    let [west, east] = [x0 - lip, x1 + lip];
+    let [north, south] = [z0 - lip, z1 + lip];
+    let along_x = [west, xm - 0.5 * long, east - long]
+        .into_iter()
+        .flat_map(|x| [north, south - across].map(|z| ([x, z], [long, across])));
+    let along_z = [west, east - across].map(|x| ([x, zm - 0.5 * long], [across, long]));
+    for ([x, z], [dx, dz]) in along_x.chain(along_z) {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, wall_top, z],
+            [x + dx, wall_top + 0.03, z + dz],
+            TOWER_STONE.darker(0.2),
+        );
     }
     add_box(
         m,
@@ -337,17 +362,6 @@ fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// A unit square pyramid, apex up, its base square to the axes.
-fn square_pyramid() -> Solid {
-    prism(PrismSpec {
-        sides: 4,
-        top_radius: 0.0,
-        phase_radians: FRAC_PI_4,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Capped,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,6 +404,29 @@ mod tests {
             .filter(|(_, c)| **c == colour.0)
             .map(|(p, _)| p[1])
             .fold(f32::NEG_INFINITY, f32::max)
+    }
+
+    #[test]
+    fn the_moat_tower_has_a_flat_roof_people_can_stand_on() {
+        let size = [13.2, 19.2, 13.9];
+        let m = mesh(r#"{ kind = "moat_tower" }"#, size, 1);
+        let [x0, z0, x1, z1] = TOWER;
+        let inner = |p: &[f32; 3]| {
+            let from = |v: f32, side: f32, a: f32, b: f32| {
+                (v / side + 0.5 - f32::midpoint(a, b)).abs() < 0.25 * (b - a)
+            };
+            from(p[0], size[0], x0, x1) && from(p[2], size[2], z0, z1)
+        };
+        for ((tri, _), colours) in m.triangles.iter().zip(&m.corner_colours) {
+            for (p, c) in tri.iter().zip(colours) {
+                if p[1] > TOWER_Y.0 * size[1] + 1e-3 && inner(p) {
+                    assert!(
+                        *c == swatch::GREY.0 || *c == swatch::GREEN.0,
+                        "{p:?} stands on the roof"
+                    );
+                }
+            }
+        }
     }
 
     const LIGHTHOUSE: &str = r#"{ kind = "lighthouse" }"#;

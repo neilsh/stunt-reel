@@ -67,11 +67,11 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GRASS.darker(0.1),
     );
     for (out, inn) in [
-        (1.00, 0.90),
-        (0.85, 0.76),
-        (0.71, 0.62),
-        (0.57, 0.48),
-        (0.43, 0.34),
+        (1.00, 0.93),
+        (0.89, 0.82),
+        (0.78, 0.71),
+        (0.67, 0.60),
+        (0.56, 0.49),
     ] {
         let (outer, inner) = (pent(out), pent(inn));
         let top_outer = closed_loop(b, &outer, 1.0);
@@ -91,7 +91,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        &pent(0.34),
+        &pent(0.49),
         [0.08, 0.10],
         [1.0, 1.0],
         swatch::GRASS.lighter(0.1),
@@ -102,8 +102,8 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
     })
     .ground(GroundKind::Tarmac, |c| c == PLAZA.0);
     // Five radial corridors on the vertex directions, widened by ±0.02 shares across.
-    let inner = pent(0.34);
-    let outer = pent(0.90);
+    let inner = pent(0.49);
+    let outer = pent(0.93);
     for (k, (&inn, &out)) in inner.iter().zip(outer.iter()).enumerate() {
         let a = TAU * k as f32 / 5.0;
         let perp = [a.sin(), -a.cos()];
@@ -387,21 +387,22 @@ pub(super) fn tower_bridge(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    // The high-level walkways between the towers, in white over blue girders.
+    // The high-level walkway between the towers: a dark deck, its top where the films stand
+    // people, over girders with blue sides.
     add_box(
         m,
         budget,
         b,
-        [0.10, 0.62, 0.33],
-        [0.90, 0.70, 0.67],
-        swatch::WHITE.darker(0.1),
+        [0.10, 0.58, 0.33],
+        [0.90, 0.63, 0.67],
+        swatch::ASPHALT,
     );
     add_girder(
         m,
         budget,
         b,
-        [0.10, 0.58, 0.33],
-        [0.90, 0.62, 0.67],
+        [0.10, 0.54, 0.33],
+        [0.90, 0.58, 0.67],
         swatch::WHITE.darker(0.1),
     );
     // The bascule roadway girders between the towers.

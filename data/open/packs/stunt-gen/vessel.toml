@@ -117,7 +117,7 @@ params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "tower
 id = 0x3E50
 recipe = "vessel"
 seed = 15952
-params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island"] }
+params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island", "high_deck"] }
 
 # 0x3E53: slim warship with a blue bridge stripe.
 [[recipe]]

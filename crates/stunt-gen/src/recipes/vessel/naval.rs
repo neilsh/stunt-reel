@@ -12,7 +12,7 @@ use crate::parts::railing::{self, Railing};
 use crate::parts::tiers;
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
-use crate::solid::tube;
+use crate::solid::{facing, tube};
 
 /// A grey-green gunboat with a low bridge, funnel, mast, two turrets and rails.
 pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
@@ -533,17 +533,23 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     }
     let paint = p.paint.colour();
     let starboard_island = has(p, Feature::StarboardIsland);
+    // The deck's top, where the films park aircraft.
+    let top = if has(p, Feature::HighDeck) {
+        0.495
+    } else {
+        0.45
+    };
+    let under = top - 0.04;
     let hull = [
-        sec(0.0, 0.0, 0.10, 0.40, 0.34, 0.86, 0.90),
-        sec(0.12, 0.0, 0.08, 0.40, 0.78, 1.0, 1.0),
-        sec(0.82, 0.0, 0.08, 0.40, 0.78, 1.0, 1.0),
-        sec(1.0, 0.04, 0.12, 0.42, 0.0, 0.0, 0.0),
+        sec(0.0, 0.0, 0.10, under, 0.34, 0.86, 0.90),
+        sec(0.12, 0.0, 0.08, under, 0.78, 1.0, 1.0),
+        sec(0.82, 0.0, 0.08, under, 0.78, 1.0, 1.0),
+        sec(1.0, 0.04, 0.12, under + 0.02, 0.0, 0.0, 0.0),
     ];
     built.try_add(budget, body::body(b, &hull, paint));
-    built.try_add(
-        budget,
-        box_piece(b, 0.02, 0.98, 0.40, 0.44, 0.04, 0.96, paint.darker(0.06)),
-    );
+    // No underside: a camera in the hull below looks up through the deck.
+    let deck = [0.02, 0.98, under, top, 0.04, 0.96];
+    built.try_add(budget, painted_box(b, deck, paint.darker(0.06), &[]));
     let island_colour = swatch::WHITE.darker(0.1);
     let island_band = p.trim.map_or(swatch::BLACK, Paint::colour);
     let island_patches = [Patch::new([0.0, 0.32, 1.0, 0.43], island_band)];
@@ -557,7 +563,7 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         budget,
         painted_box(
             b,
-            [island_x0, island_x1, 0.44, 0.78, 0.48, 0.69],
+            [island_x0, island_x1, top, 0.78, 0.48, 0.69],
             island_colour,
             &island_patches,
         ),
@@ -573,16 +579,21 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     );
     let mast = [(at(b, island_x, 0.85, 0.56), at(b, island_x, 0.96, 0.56))];
     built.try_add(budget, rods_piece(&mast, 0.008 * b.width(), swatch::BLACK));
-    let marks = [
-        box_piece(b, 0.16, 0.18, 0.44, 0.45, 0.20, 0.80, swatch::WHITE),
-        box_piece(b, 0.82, 0.84, 0.44, 0.45, 0.20, 0.42, swatch::WHITE),
-        box_piece(b, 0.82, 0.84, 0.44, 0.45, 0.58, 0.80, swatch::WHITE),
-    ]
-    .into_iter()
-    .fold(Model::new(), |mut model, mark| {
-        model.push(mark);
-        model
-    });
+    // Flat faces just above the deck, so they too have no underside.
+    let mut marks = Model::new();
+    for [x0, x1, z0, z1] in [
+        [0.16, 0.18, 0.20, 0.80],
+        [0.82, 0.84, 0.20, 0.42],
+        [0.82, 0.84, 0.58, 0.80],
+    ] {
+        let face = [
+            at(b, x0, top + 0.005, z0),
+            at(b, x1, top + 0.005, z0),
+            at(b, x1, top + 0.005, z1),
+            at(b, x0, top + 0.005, z1),
+        ];
+        marks.push(single(facing(&face, [0.0, 1.0, 0.0]), swatch::WHITE));
+    }
     built.try_add(budget, marks);
 }
 
