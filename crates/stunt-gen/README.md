@@ -93,6 +93,8 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
+| [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
+| [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 | [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |

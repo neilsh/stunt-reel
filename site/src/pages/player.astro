@@ -277,7 +277,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         A film with no <code>.ALL</code>, such as a community film from the library, plays the stock effects and music it cues from your game folder once you open it with Your files; a sound from a user's own bank stays silent.
         A seek starts the song that would be playing where it would be.
         The music is our version of the game's AdLib driver on an emulated chip.
-        The demo's CTRY and INTRO films have music and no effects, since their archives keep no digital samples; drop a film built with digital sound to hear effects.</p>
+        The demo's CTRY and INTRO films have music and a few PC-speaker effects, since their archives keep no digital samples; drop a film built with digital sound to hear sampled effects.</p>
       <p><strong>Browsers:</strong> needs WebGPU; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
         Where WebGPU lacks the <code>clip-distances</code> feature, as Firefox 162 did on a Windows laptop tested, the player switches to a shader variant that does without it, so Firefox on Windows should run it (not yet checked there) (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); <code>?noclip</code> in the address forces that variant.
         On Linux Firefox ran it on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.

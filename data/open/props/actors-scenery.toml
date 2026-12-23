@@ -8,16 +8,6 @@ solid = true
 generator = "scenery:wall:stepped"
 
 [[prop]]
-id = 0x0216
-solid = true
-generator = "scenery:plank:z"
-
-[[prop]]
-id = 0x0218
-solid = true
-generator = "scenery:strip:maroon"
-
-[[prop]]
 id = 0x0250
 solid = true
 generator = "scenery:bridge:ramps"
@@ -281,6 +271,14 @@ generator = "scenery:rocket:cone"
 id = 0x05CA
 solid = true
 generator = "scenery:sign:board:sage:z"
+
+[[prop]]
+id = 0x05CE
+generator = "scenery:line:water:2"
+
+[[prop]]
+id = 0x05D0
+generator = "scenery:line:water:1"
 
 [[prop]]
 id = 0x05D2
