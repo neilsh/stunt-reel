@@ -194,16 +194,16 @@ seed = 1021
 params = { kind = "stilt_huts" }
 
 [[recipe]]
-id = 0x040A                    # far version of 0x040E
+id = 0x040A                    # far version of 0x040E (#3061)
 recipe = "building"
 seed = 1038
-params = { kind = "hotel", front = "w", style = "victorian" }
+params = { kind = "front_hotel", front = "w" }
 
 [[recipe]]
-id = 0x040E                    # hotel (kind-based sample, #2559)
+id = 0x040E                    # front-slab hotel (#3061)
 recipe = "building"
 seed = 1038
-params = { kind = "hotel", front = "w", style = "victorian" }
+params = { kind = "front_hotel", front = "w" }
 
 [[recipe]]
 id = 0x040F                    # hut (kind-based, #2565)
@@ -1498,10 +1498,10 @@ seed = 38
 params = { kind = "hangar", front = "n" }
 
 [[recipe]]
-id = 0x403E                    # hospital (kind-based, #2565)
+id = 0x403E                    # hospital with an H board and a roof pad (#3061)
 recipe = "building"
 seed = 16446
-params = { kind = "hospital", style = "modern", features = ["mast"] }
+params = { kind = "hospital", front = "n" }
 
 [[recipe]]
 id = 0x403F                    # hotel (kind-based sample, #2559)
@@ -1515,10 +1515,10 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
-id = 0x4041                    # town hall (kind-based, #2565)
+id = 0x4041                    # brick jail between stepped gables (#3061)
 recipe = "building"
 seed = 16449
-params = { kind = "town_hall", style = "art_deco" }
+params = { kind = "jail", front = "s" }
 
 [[recipe]]
 id = 0x4042                    # hut (kind-based, #2565)
@@ -1527,9 +1527,9 @@ seed = 16450
 params = { kind = "hut" }
 
 [[recipe]]
-id = 0x4047                    # two-storey manor with a chimney
+id = 0x4047                    # two-storey inn with a porch and a tall chimney (#3061)
 recipe = "building"
-params = { kind = "house", style = "classical", features = ["chimney"] }
+params = { kind = "inn", front = "n" }
 
 [[recipe]]
 id = 0x4048                    # chapel with a belfry (#2522)
@@ -1573,15 +1573,15 @@ seed = 16467
 params = { kind = "cafe", features = ["mast"] }
 
 [[recipe]]
-id = 0x4055                    # spired hall (landmark, #2334)
+id = 0x4055                    # spired hall with three gold spires (#3061)
 recipe = "building"
-params = { kind = "spired_hall" }
+params = { kind = "spired_hall", front = "n" }
 
 [[recipe]]
-id = 0x4057                    # hotel with flagpole (#2521)
+id = 0x4057                    # striped tower hotel with a flag (#3061)
 recipe = "building"
 seed = 3
-params = { kind = "hotel", style = "classical", features = ["mast"] }
+params = { kind = "tower_hotel", front = "n" }
 
 [[recipe]]
 id = 0x4058                    # theatre (kind-based sample, #2559)

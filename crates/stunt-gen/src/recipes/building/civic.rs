@@ -1,4 +1,5 @@
-//! Authored civic and lodging designs (#3061): a bank, a watermill and a terraced hotel.
+//! Authored civic and lodging designs (#3061): a bank, a watermill, a terraced hotel and six
+//! more civic pieces, each a place of its kind in our own massing.
 //!
 //! Each piece is a [`Trim`] drawn over the whole box, in shares of it: `u` along the front, `v`
 //! back from it and `t` up. The coarse form (`fine` false) is the same layout with fewer small
@@ -25,6 +26,18 @@ pub enum Piece {
     Watermill,
     /// Three terraces stepping down to the front, pools on the upper two.
     TerraceHotel,
+    /// A dark-red front slab, taller than the grey gabled body behind it, with a bed board.
+    FrontHotel,
+    /// A white block with green bands, a blue H board, a low entrance block and a roof pad.
+    Hospital,
+    /// A red-brick block between stepped parapet gables, barred windows on its long sides.
+    Jail,
+    /// A pale two-storey inn with a gabled porch and a tall chimney at one end.
+    Inn,
+    /// A wide low hall under a shallow hip, an offset bay with three gold spires.
+    SpiredHall,
+    /// A striped tower with a flag over a lower wing with dark bands.
+    TowerHotel,
 }
 
 /// A bank: brick or stone, by the seed.
@@ -49,6 +62,36 @@ pub(super) fn terrace_hotel(f: Frame) -> BuildingParams {
     whole(f, Piece::TerraceHotel, swatch::SAND, swatch::DARK_WOOD)
 }
 
+/// A front-slab hotel: the slab stands at the front's low-u end, the body behind the high-u half.
+pub(super) fn front_hotel(f: Frame) -> BuildingParams {
+    whole(f, Piece::FrontHotel, swatch::DARK_RED, swatch::GREEN)
+}
+
+/// A hospital: a white block across the back, its entrance block at the front's high-u corner.
+pub(super) fn hospital(f: Frame) -> BuildingParams {
+    whole(f, Piece::Hospital, swatch::WHITE, swatch::GREY)
+}
+
+/// A jail: brick between stepped gables, its door off-centre on the long front.
+pub(super) fn jail(f: Frame) -> BuildingParams {
+    whole(f, Piece::Jail, swatch::BRICK, swatch::GREEN)
+}
+
+/// An inn: a pale block whose low section sits at the high-u end, porch off-centre.
+pub(super) fn inn(f: Frame) -> BuildingParams {
+    whole(f, Piece::Inn, swatch::WALL, swatch::ROOF_BROWN)
+}
+
+/// A spired hall: a wide low hall, its spired bay pushed to the high-u third.
+pub(super) fn spired_hall(f: Frame) -> BuildingParams {
+    whole(f, Piece::SpiredHall, swatch::SAND, swatch::OLIVE_DRAB)
+}
+
+/// A tower hotel: the tower at the back of the low-u half, the wing forward at high u.
+pub(super) fn tower_hotel(f: Frame) -> BuildingParams {
+    whole(f, Piece::TowerHotel, swatch::WHITE, swatch::GREY)
+}
+
 fn whole(f: Frame, piece: Piece, wall: Colour, roof: Colour) -> BuildingParams {
     let mass = Mass {
         rect: f.rect([0.0, 0.0, 1.0, 1.0]),
@@ -66,6 +109,12 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
         Piece::Bank => bank_front(&mut out, p, fine),
         Piece::Watermill => mill(&mut out, p, fine),
         Piece::TerraceHotel => terraces(&mut out, p, fine),
+        Piece::FrontHotel => front_hotel_hall(&mut out, p, fine),
+        Piece::Hospital => hospital_block(&mut out, p, fine),
+        Piece::Jail => jail_block(&mut out, p, fine),
+        Piece::Inn => inn_house(&mut out, p, fine),
+        Piece::SpiredHall => spired_hall_hall(&mut out, p, fine),
+        Piece::TowerHotel => tower_hotel_block(&mut out, p, fine),
     }
     out
 }
@@ -1047,6 +1096,659 @@ fn terraces(out: &mut Model, p: &Placed, fine: bool) {
     out.ground(GroundKind::Water, |c| c == swatch::WATER.0);
 }
 
+/// Window patches for one row of `n` across a face: separate panes when fine, one band when not.
+fn panes(n: u8, t: [f32; 2], half: f32, fine: bool) -> Vec<Patch> {
+    if fine {
+        (0..n)
+            .map(|k| {
+                let c = (f32::from(k) + 0.5) / f32::from(n);
+                window([c - half, t[0], c + half, t[1]])
+            })
+            .collect()
+    } else {
+        vec![window([0.06, t[0], 0.94, t[1]])]
+    }
+}
+
+fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
+    let red = swatch::DARK_RED;
+    let slate = swatch::NAVY_GREY;
+    let slab = [[0.04, 0.54], [0.0, 0.30], [0.0, 0.78]];
+    let mut front = Vec::new();
+    for t in [[0.20, 0.34], [0.46, 0.60], [0.72, 0.86]] {
+        // `t` here is a share of the slab's height.
+        front.extend(panes(3, t, 0.075, fine));
+    }
+    if fine {
+        // Cream sills under the lowest row.
+        for k in 0..3u8 {
+            let c = (f32::from(k) + 0.5) / 3.0;
+            front.push(Patch::new([c - 0.10, 0.16, c + 0.10, 0.20], swatch::WALL));
+        }
+    }
+    painted(out, p, slab, Face::Front, red, &front);
+    painted(
+        out,
+        p,
+        slab,
+        Face::Low,
+        red.darker(0.08),
+        &panes(2, [0.30, 0.52], 0.10, fine),
+    );
+    painted(out, p, slab, Face::High, red.darker(0.08), &[]);
+    painted(out, p, slab, Face::Back, red.darker(0.14), &[]);
+    // The stepped flat parapet: five steps rising to the middle of the slab.
+    solid_block(
+        out,
+        p,
+        [0.04, 0.54],
+        [0.0, 0.30],
+        [0.78, 0.81],
+        red.darker(0.18),
+    );
+    for (u, top) in [
+        ([0.04, 0.14], 0.85),
+        ([0.14, 0.24], 0.93),
+        ([0.24, 0.34], 1.0),
+        ([0.34, 0.44], 0.93),
+        ([0.44, 0.54], 0.85),
+    ] {
+        solid_block(out, p, u, [0.0, 0.09], [0.81, top], red);
+    }
+    // Our bed board across the slab's front, between the lower rows when fine.
+    if fine && let Some(face) = wall_face(p, [0.19, 0.39], [-0.03, 0.0], [0.58, 0.71], Face::Front)
+    {
+        let size = face.size();
+        let ink = symbols(
+            Symbol::Bed,
+            1,
+            swatch::DARK_BLUE,
+            [0.0, 0.0, 1.0, 1.0],
+            size,
+        );
+        out.push(paint(&face, swatch::WHITE, &ink));
+    } else {
+        solid_block(
+            out,
+            p,
+            [0.19, 0.39],
+            [-0.025, 0.0],
+            [0.58, 0.71],
+            swatch::WHITE,
+        );
+    }
+    // The slate body behind the slab's high-u half, under a green gable running back.
+    let body = [[0.46, 0.98], [0.26, 1.0], [0.0, 0.55]];
+    painted(
+        out,
+        p,
+        body,
+        Face::Front,
+        slate,
+        &panes(3, [0.35, 0.62], 0.07, fine),
+    );
+    painted(
+        out,
+        p,
+        body,
+        Face::High,
+        slate.darker(0.08),
+        &panes(3, [0.35, 0.62], 0.07, fine),
+    );
+    painted(out, p, body, Face::Low, slate.darker(0.08), &[]);
+    painted(
+        out,
+        p,
+        body,
+        Face::Back,
+        slate.darker(0.16),
+        &panes(3, [0.35, 0.62], 0.07, fine),
+    );
+    gable(
+        out,
+        p,
+        [[0.46, 0.98], [0.26, 1.0], [0.55, 0.82]],
+        false,
+        swatch::GREEN,
+        slate,
+    );
+    // A low link with the door, joining slab to body along the front.
+    let link = [[0.54, 0.78], [0.0, 0.26], [0.0, 0.30]];
+    painted(
+        out,
+        p,
+        link,
+        Face::Front,
+        slate.lighter(0.15),
+        &[Patch::new([0.38, 0.0, 0.62, 0.82], swatch::BLACK)],
+    );
+    painted(out, p, link, Face::High, slate, &[]);
+    level(out, p, [0.54, 1.0], [0.0, 0.26], 0.012, swatch::GRASS);
+    out.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
+}
+
+fn hospital_block(out: &mut Model, p: &Placed, fine: bool) {
+    let white = swatch::WHITE;
+    let green = swatch::GREEN.darker(0.12);
+    let main = [[0.02, 0.98], [0.38, 1.0], [0.0, 0.80]];
+    let mut front = panes(4, [0.16, 0.32], 0.06, fine);
+    front.extend(panes(4, [0.58, 0.74], 0.06, fine));
+    painted(out, p, main, Face::Front, white, &front);
+    // Three green bands round the sides and back, mullioned when fine.
+    let bands: Vec<Patch> = [[0.16, 0.32], [0.44, 0.60], [0.72, 0.88]]
+        .iter()
+        .map(|&t| Patch::new([0.04, t[0], 0.96, t[1]], green))
+        .collect();
+    for face in [Face::Low, Face::High, Face::Back] {
+        let mut patches = bands.clone();
+        if fine {
+            for k in 0..5u8 {
+                let s = 0.08 + 0.18 * f32::from(k);
+                for t in [[0.10, 0.38], [0.38, 0.66], [0.66, 0.94]] {
+                    patches.push(Patch::new([s, t[0], s + 0.015, t[1]], white));
+                }
+            }
+        }
+        let tone = if matches!(face, Face::Back) {
+            white.darker(0.10)
+        } else {
+            white.darker(0.05)
+        };
+        painted(out, p, main, face, tone, &patches);
+    }
+    level(out, p, main[0], main[1], 0.80, swatch::GREY);
+    // The blue H on its white board, across the front's low-u half.
+    solid_block(out, p, [0.07, 0.51], [0.345, 0.38], [0.52, 0.80], white);
+    if let Some(face) = wall_face(p, [0.07, 0.51], [0.335, 0.345], [0.52, 0.80], Face::Front) {
+        let size = face.size();
+        if fine {
+            let ink = symbols(Symbol::H, 1, swatch::BLUE, [0.05, 0.05, 0.95, 0.95], size);
+            out.push(paint(&face, white, &ink));
+        } else {
+            let ink = vec![
+                Patch::new([0.18, 0.12, 0.34, 0.88], swatch::BLUE),
+                Patch::new([0.66, 0.12, 0.82, 0.88], swatch::BLUE),
+                Patch::new([0.18, 0.42, 0.82, 0.58], swatch::BLUE),
+            ];
+            out.push(paint(&face, white, &ink));
+        }
+    }
+    // The lower entrance block at the front's high-u corner, green door facing out.
+    level(out, p, [0.52, 1.0], [0.0, 0.38], 0.012, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
+    let entry = [[0.60, 0.97], [0.05, 0.39], [0.0, 0.34]];
+    let mut entry_front = vec![Patch::new([0.58, 0.0, 0.84, 0.78], green)];
+    if fine {
+        entry_front.push(window([0.08, 0.30, 0.42, 0.78]));
+        entry_front.push(Patch::new([0.68, 0.30, 0.74, 0.62], swatch::WHITE));
+    }
+    painted(out, p, entry, Face::Front, white, &entry_front);
+    painted(
+        out,
+        p,
+        entry,
+        Face::High,
+        white.darker(0.06),
+        &panes(2, [0.35, 0.70], 0.09, fine),
+    );
+    painted(out, p, entry, Face::Low, white.darker(0.06), &[]);
+    painted(out, p, entry, Face::Back, white.darker(0.12), &[]);
+    level(out, p, entry[0], entry[1], 0.34, swatch::GREY.darker(0.1));
+    // A blue pad and the lift house on the main roof, at opposite corners.
+    level(out, p, [0.07, 0.36], [0.64, 0.92], 0.806, swatch::BLUE);
+    solid_block(
+        out,
+        p,
+        [0.68, 0.90],
+        [0.68, 0.94],
+        [0.80, 1.0],
+        white.darker(0.04),
+    );
+    solid_block(
+        out,
+        p,
+        [0.76, 0.82],
+        [0.655, 0.68],
+        [0.84, 0.97],
+        swatch::GLASS,
+    );
+    if fine {
+        solid_block(
+            out,
+            p,
+            [0.44, 0.56],
+            [0.44, 0.56],
+            [0.80, 0.88],
+            swatch::GREY,
+        );
+    }
+}
+
+fn jail_block(out: &mut Model, p: &Placed, fine: bool) {
+    let brick = swatch::BRICK;
+    let body = [[0.06, 0.94], [0.12, 0.96], [0.0, 0.60]];
+    // Five narrow barred windows on each long side.
+    let barred = |patches: &mut Vec<Patch>| {
+        for k in 0..5u8 {
+            let c = 0.11 + 0.195 * f32::from(k);
+            patches.push(if fine {
+                window([c - 0.035, 0.38, c + 0.035, 0.74])
+            } else {
+                Patch::new([c - 0.035, 0.38, c + 0.035, 0.74], swatch::GLASS)
+            });
+            if fine {
+                for d in [-0.012, 0.012] {
+                    patches.push(Patch::new(
+                        [c + d - 0.006, 0.38, c + d + 0.006, 0.74],
+                        swatch::BLACK,
+                    ));
+                }
+            }
+        }
+    };
+    let mut front_patches = Vec::new();
+    barred(&mut front_patches);
+    front_patches.push(Patch::new([0.68, 0.0, 0.82, 0.44], swatch::BLACK));
+    if fine {
+        for s in [0.70, 0.74, 0.78] {
+            front_patches.push(Patch::new([s, 0.30, s + 0.012, 0.44], swatch::GREY));
+        }
+    }
+    painted(out, p, body, Face::Front, brick, &front_patches);
+    let mut back_patches = Vec::new();
+    barred(&mut back_patches);
+    painted(out, p, body, Face::Back, brick.darker(0.14), &back_patches);
+    let end = if fine {
+        vec![window([0.35, 0.40, 0.65, 0.72])]
+    } else {
+        vec![]
+    };
+    painted(out, p, body, Face::Low, brick.darker(0.07), &end);
+    painted(out, p, body, Face::High, brick.darker(0.07), &end);
+    gable(
+        out,
+        p,
+        [[0.06, 0.94], [0.10, 0.98], [0.60, 0.80]],
+        true,
+        swatch::GREEN,
+        brick,
+    );
+    // Stepped parapet gables at both ends, the low-u one reaching the top.
+    for (u, top) in [([0.015, 0.075], 1.0f32), ([0.925, 0.985], 0.95)] {
+        solid_block(out, p, u, [0.16, 0.92], [0.60, 0.74], brick.darker(0.06));
+        solid_block(out, p, u, [0.32, 0.76], [0.74, 0.86], brick);
+        solid_block(out, p, u, [0.44, 0.64], [0.86, top], brick.darker(0.06));
+    }
+    level(out, p, [0.0, 1.0], [0.0, 0.12], 0.012, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
+    if fine {
+        solid_block(
+            out,
+            p,
+            [0.30, 0.48],
+            [0.02, 0.05],
+            [0.012, 0.16],
+            brick.darker(0.2),
+        );
+    }
+}
+
+fn inn_house(out: &mut Model, p: &Placed, fine: bool) {
+    let wall = swatch::WALL;
+    let brown = swatch::ROOF_BROWN;
+    let main = [[0.04, 0.68], [0.22, 1.0], [0.0, 0.58]];
+    let rows = |patches: &mut Vec<Patch>| {
+        patches.extend(panes(3, [0.18, 0.38], 0.07, fine));
+        patches.extend(panes(3, [0.60, 0.82], 0.07, fine));
+    };
+    let mut front = Vec::new();
+    rows(&mut front);
+    painted(out, p, main, Face::Front, wall, &front);
+    let mut side = Vec::new();
+    rows(&mut side);
+    painted(out, p, main, Face::Low, wall.darker(0.07), &side);
+    painted(
+        out,
+        p,
+        main,
+        Face::High,
+        wall.darker(0.07),
+        &panes(2, [0.20, 0.45], 0.09, fine),
+    );
+    let mut back = Vec::new();
+    rows(&mut back);
+    painted(out, p, main, Face::Back, wall.darker(0.14), &back);
+    gable(
+        out,
+        p,
+        [[0.04, 0.68], [0.20, 1.0], [0.58, 0.84]],
+        true,
+        brown,
+        wall,
+    );
+    // The lower section at the high-u end, set back from the front.
+    let low = [[0.68, 0.98], [0.40, 1.0], [0.0, 0.40]];
+    painted(
+        out,
+        p,
+        low,
+        Face::Front,
+        wall.darker(0.06),
+        &panes(2, [0.30, 0.62], 0.10, fine),
+    );
+    painted(
+        out,
+        p,
+        low,
+        Face::High,
+        wall.darker(0.06),
+        &panes(2, [0.30, 0.62], 0.10, fine),
+    );
+    painted(out, p, low, Face::Low, wall.darker(0.06), &[]);
+    painted(
+        out,
+        p,
+        low,
+        Face::Back,
+        wall.darker(0.16),
+        &panes(2, [0.30, 0.62], 0.10, fine),
+    );
+    gable(
+        out,
+        p,
+        [[0.68, 0.98], [0.38, 1.0], [0.40, 0.62]],
+        false,
+        brown,
+        wall,
+    );
+    // The gabled porch off-centre: two posts, an arched opening, a dark door behind it.
+    level(out, p, [0.0, 0.34], [0.0, 0.22], 0.010, swatch::GRASS);
+    level(out, p, [0.66, 1.0], [0.0, 0.40], 0.010, swatch::GRASS);
+    out.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
+    for u in [[0.375, 0.405], [0.595, 0.625]] {
+        solid_block(out, p, u, [0.0, 0.03], [0.0, 0.34], swatch::DARK_WOOD);
+    }
+    gable(
+        out,
+        p,
+        [[0.35, 0.65], [0.0, 0.25], [0.34, 0.52]],
+        false,
+        brown,
+        wall,
+    );
+    arch_window(out, p, 0.50, 0.0, 0.02, 0.24, 0.075, wall, fine, false);
+    solid_block(
+        out,
+        p,
+        [0.44, 0.56],
+        [0.19, 0.22],
+        [0.0, 0.30],
+        swatch::BLACK,
+    );
+    // The tall dark-red chimney at the low-u end, through the roof to the top.
+    solid_block(
+        out,
+        p,
+        [0.07, 0.15],
+        [0.56, 0.69],
+        [0.40, 1.0],
+        swatch::DARK_RED,
+    );
+    solid_block(
+        out,
+        p,
+        [0.055, 0.165],
+        [0.545, 0.705],
+        [0.93, 0.97],
+        swatch::DARK_RED.darker(0.25),
+    );
+}
+
+fn spired_hall_hall(out: &mut Model, p: &Placed, fine: bool) {
+    let wall = swatch::SAND;
+    let hall = [[0.02, 0.98], [0.30, 1.0], [0.0, 0.42]];
+    let mut front = panes(6, [0.30, 0.62], 0.045, fine);
+    front.push(Patch::new([0.20, 0.0, 0.28, 0.62], swatch::GLASS));
+    painted(out, p, hall, Face::Front, wall, &front);
+    painted(
+        out,
+        p,
+        hall,
+        Face::Low,
+        wall.darker(0.07),
+        &panes(4, [0.30, 0.62], 0.06, fine),
+    );
+    painted(
+        out,
+        p,
+        hall,
+        Face::High,
+        wall.darker(0.07),
+        &panes(4, [0.30, 0.62], 0.06, fine),
+    );
+    painted(
+        out,
+        p,
+        hall,
+        Face::Back,
+        wall.darker(0.14),
+        &panes(6, [0.30, 0.62], 0.045, fine),
+    );
+    level(out, p, [0.0, 1.0], [0.0, 0.30], 0.010, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
+    // A shallow hipped roof over the hall.
+    {
+        let (a, b) = (p.at(0.015, 0.28, 0.44), p.at(0.985, 1.0, 0.64));
+        let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+        let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+        if let Ok(bounds) = crate::space::Box3::try_new(lo, hi) {
+            let along_x = matches!(p.front, crate::space::Side::S | crate::space::Side::N);
+            let built = crate::parts::roof::roof(
+                bounds,
+                crate::parts::roof::Roof::Hip,
+                crate::parts::wall::Plan::Rect,
+                along_x,
+                p.front,
+                swatch::OLIVE_DRAB,
+                wall,
+                if fine { 4 } else { 2 },
+            );
+            out.push(built.model);
+        }
+    }
+    // The pale balcony band projecting along the front, railed when fine.
+    solid_block(
+        out,
+        p,
+        [0.02, 0.98],
+        [0.22, 0.32],
+        [0.34, 0.44],
+        swatch::WALL,
+    );
+    if fine {
+        solid_block(
+            out,
+            p,
+            [0.02, 0.98],
+            [0.225, 0.245],
+            [0.44, 0.50],
+            swatch::WALL.darker(0.15),
+        );
+    }
+    // The projecting bay at the high-u third, with three stacked ledges.
+    let bay = [[0.56, 0.84], [0.10, 0.34], [0.0, 0.62]];
+    let mut bay_front = panes(2, [0.55, 0.78], 0.10, fine);
+    bay_front.push(Patch::new([0.38, 0.0, 0.62, 0.52], swatch::GLASS));
+    painted(out, p, bay, Face::Front, wall.lighter(0.12), &bay_front);
+    painted(
+        out,
+        p,
+        bay,
+        Face::Low,
+        wall.darker(0.04),
+        &panes(1, [0.35, 0.65], 0.18, fine),
+    );
+    painted(
+        out,
+        p,
+        bay,
+        Face::High,
+        wall.darker(0.04),
+        &panes(1, [0.35, 0.65], 0.18, fine),
+    );
+    painted(out, p, bay, Face::Back, wall.darker(0.10), &[]);
+    for t in [[0.18, 0.22], [0.38, 0.42], [0.58, 0.62]] {
+        solid_block(out, p, [0.53, 0.87], [0.06, 0.34], t, swatch::WALL);
+    }
+    // Three gold spires on the bay, the middle tallest, unevenly spaced.
+    let gold = swatch::GOLD;
+    for (cu, base_top, tip) in [
+        (0.615f32, 0.80f32, 0.94f32),
+        (0.705, 0.86, 1.0),
+        (0.795, 0.78, 0.90),
+    ] {
+        solid_block(
+            out,
+            p,
+            [cu - 0.034, cu + 0.034],
+            [0.165, 0.275],
+            [0.62, base_top],
+            wall.darker(0.08),
+        );
+        let (lo, hi) = box_corners(p, [cu - 0.030, cu + 0.030], [0.18, 0.26], [base_top, tip]);
+        let facets = if fine { 8 } else { 5 };
+        out.add(
+            Solid::cone(1.0, 0.0, 1.0, facets).fit(lo, hi),
+            gold,
+            Look::Flat,
+        );
+    }
+}
+
+fn tower_hotel_block(out: &mut Model, p: &Placed, fine: bool) {
+    let pale = swatch::WALL;
+    let green = swatch::GREEN.darker(0.10);
+    let tower = [[0.03, 0.47], [0.18, 0.98], [0.0, 0.86]];
+    // Vertical green stripes on the pale tower; dark slots in the pale ones when fine.
+    let stripes = |patches: &mut Vec<Patch>| {
+        for s in [0.14, 0.38, 0.62, 0.86] {
+            patches.push(Patch::new([s - 0.09, 0.06, s + 0.09, 0.97], green));
+            if fine && s < 0.5 {
+                patches.push(window([s + 0.14, 0.30, s + 0.20, 0.72]));
+            }
+        }
+    };
+    let mut front = Vec::new();
+    stripes(&mut front);
+    painted(out, p, tower, Face::Front, pale, &front);
+    let mut back = Vec::new();
+    stripes(&mut back);
+    painted(out, p, tower, Face::Back, pale.darker(0.12), &back);
+    let mut low_end = Vec::new();
+    stripes(&mut low_end);
+    painted(out, p, tower, Face::Low, pale.darker(0.06), &low_end);
+    painted(
+        out,
+        p,
+        tower,
+        Face::High,
+        pale.darker(0.06),
+        &stripes_only(),
+    );
+    level(out, p, tower[0], tower[1], 0.86, swatch::GREY);
+    // Door at the tower's foot, facing the front across its podium strip.
+    solid_block(
+        out,
+        p,
+        [0.20, 0.30],
+        [0.175, 0.185],
+        [0.02, 0.22],
+        swatch::GLASS,
+    );
+    // The flag on its pole over the tower roof, the stair house beside it.
+    solid_block(
+        out,
+        p,
+        [0.215, 0.24],
+        [0.50, 0.53],
+        [0.86, 1.0],
+        swatch::CHROME,
+    );
+    quad(
+        out,
+        p,
+        [
+            [0.24, 0.515, 0.995],
+            [0.42, 0.515, 0.995],
+            [0.42, 0.515, 0.895],
+            [0.24, 0.515, 0.895],
+        ],
+        green,
+    );
+    if fine {
+        quad(
+            out,
+            p,
+            [
+                [0.24, 0.508, 0.95],
+                [0.42, 0.508, 0.95],
+                [0.42, 0.508, 0.925],
+                [0.24, 0.508, 0.925],
+            ],
+            swatch::WHITE,
+        );
+    }
+    solid_block(
+        out,
+        p,
+        [0.31, 0.45],
+        [0.66, 0.84],
+        [0.86, 0.96],
+        pale.darker(0.05),
+    );
+    solid_block(
+        out,
+        p,
+        [0.35, 0.41],
+        [0.635, 0.66],
+        [0.88, 0.94],
+        swatch::GLASS,
+    );
+    // The wing forward at high u, half the tower's height, with dark bands.
+    let wing = [[0.47, 0.98], [0.04, 0.62], [0.0, 0.48]];
+    let wing_wall = swatch::GREY.lighter(0.12);
+    let mut wing_front = Vec::new();
+    wing_front.extend(panes(5, [0.22, 0.44], 0.055, fine));
+    wing_front.extend(panes(5, [0.58, 0.80], 0.055, fine));
+    painted(out, p, wing, Face::Front, wing_wall, &wing_front);
+    let mut wing_end = Vec::new();
+    wing_end.extend(panes(2, [0.22, 0.44], 0.10, fine));
+    wing_end.extend(panes(2, [0.58, 0.80], 0.10, fine));
+    painted(out, p, wing, Face::High, wing_wall.darker(0.07), &wing_end);
+    painted(out, p, wing, Face::Low, wing_wall.darker(0.07), &[]);
+    painted(
+        out,
+        p,
+        wing,
+        Face::Back,
+        wing_wall.darker(0.14),
+        &panes(4, [0.30, 0.55], 0.06, fine),
+    );
+    level(out, p, wing[0], wing[1], 0.48, swatch::GREY.darker(0.18));
+    level(out, p, [0.58, 0.86], [0.26, 0.54], 0.486, swatch::BLUE);
+    level(out, p, [0.03, 0.47], [0.0, 0.18], 0.010, swatch::ASPHALT);
+    out.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
+}
+
+/// Green-only stripes for the tower's inner end.
+fn stripes_only() -> Vec<Patch> {
+    let green = swatch::GREEN.darker(0.10);
+    [0.20, 0.55, 0.85]
+        .iter()
+        .map(|&s| Patch::new([s - 0.10, 0.06, s + 0.10, 0.97], green))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use stunt_core::world::OpenModelMesh;
@@ -1061,7 +1763,7 @@ mod tests {
 
     const BANK: &str = r#"{ kind = "bank", front = "n" }"#;
 
-    const ROWS: [Row; 4] = [
+    const ROWS: [Row; 11] = [
         ("0x4007", 1, BANK, [8.88, 5.92, 5.92], (381, 0)),
         ("0x4093", 2, BANK, [8.88, 5.92, 5.92], (381, 0)),
         (
@@ -1077,6 +1779,55 @@ mod tests {
             r#"{ kind = "terrace_hotel", front = "n" }"#,
             [13.42, 10.78, 16.78],
             (148, 0),
+        ),
+        (
+            "0x040E",
+            1038,
+            r#"{ kind = "front_hotel", front = "w" }"#,
+            [7.82, 6.59, 3.90],
+            (232, 1),
+        ),
+        (
+            "0x040A",
+            1038,
+            r#"{ kind = "front_hotel", front = "w" }"#,
+            [5.86, 6.10, 2.92],
+            (14, 0),
+        ),
+        (
+            "0x403E",
+            16446,
+            r#"{ kind = "hospital", front = "n" }"#,
+            [6.0, 6.75, 9.0],
+            (191, 0),
+        ),
+        (
+            "0x4041",
+            16449,
+            r#"{ kind = "jail", front = "s" }"#,
+            [2.04, 2.29, 3.26],
+            (159, 0),
+        ),
+        (
+            "0x4047",
+            1,
+            r#"{ kind = "inn", front = "n" }"#,
+            [2.98, 1.65, 1.89],
+            (134, 0),
+        ),
+        (
+            "0x4055",
+            1,
+            r#"{ kind = "spired_hall", front = "n" }"#,
+            [18.32, 8.54, 10.37],
+            (180, 0),
+        ),
+        (
+            "0x4057",
+            3,
+            r#"{ kind = "tower_hotel", front = "n" }"#,
+            [14.64, 16.48, 7.32],
+            (78, 0),
         ),
     ];
 
@@ -1186,5 +1937,82 @@ mod tests {
         };
         let [back, middle, front] = [top(0.0, 0.37), top(0.4, 0.61), top(0.65, 0.83)];
         assert!(back > middle && middle > front, "{back} {middle} {front}");
+    }
+
+    /// Each new row at its own far budget: drawn, not the barest box fallback.
+    #[test]
+    fn the_new_rows_fit_their_far_budget_without_the_box_fallback() {
+        for &(id, seed, text, size, (t, near)) in &ROWS[4..] {
+            let p: KindParams = toml_row(text).try_into().unwrap();
+            let site = Site {
+                size,
+                seed,
+                budget: budget(t, near),
+            };
+            let mut m = Model::new();
+            Building::build(&p, &site, &mut m);
+            let mesh: OpenModelMesh = m.finish_with(size, Building::FIT);
+            let mut colours: Vec<[u8; 3]> = mesh.corner_colours.iter().flatten().copied().collect();
+            colours.sort_unstable();
+            colours.dedup();
+            assert!(
+                mesh.triangles.len() > 40 && colours.len() > 4,
+                "{id}: {} tris, {} colours at budget {}",
+                mesh.triangles.len(),
+                colours.len(),
+                site.budget
+            );
+            assert!(
+                u32::try_from(mesh.triangles.len()).unwrap_or(u32::MAX) <= site.budget,
+                "{id}: over its far budget {}",
+                site.budget
+            );
+        }
+    }
+
+    #[test]
+    fn the_new_pieces_reach_their_marks() {
+        // The front slab stands tall at the front (`-x`): dark red reaching the top.
+        let mesh = tris("0x040E");
+        assert!(
+            mesh.iter()
+                .any(|t| t.2 == swatch::DARK_RED.0 && t.1[1] > 0.95 && t.1[0] < 0.25),
+            "front_hotel: no tall red slab at the front"
+        );
+        // The hospital's blue H is high on its front (`+z` here is the back; front `n` is `-z`):
+        // blue high up, away from the roof pad's low corner.
+        let mesh = tris("0x403E");
+        assert!(
+            mesh.iter().any(|t| t.2 == swatch::BLUE.0
+                && t.1[1] > 0.55
+                && t.1[1] < 0.85
+                && t.0[2] > 0.6
+                && t.1[2] < 0.75),
+            "hospital: no blue H board on the front"
+        );
+        // The inn's chimney is dark red at the low-u (`-x`) end, reaching the top.
+        let mesh = tris("0x4047");
+        assert!(
+            mesh.iter()
+                .any(|t| t.2 == swatch::DARK_RED.0 && t.1[1] > 0.95 && t.1[0] < 0.25),
+            "inn: no tall chimney at the -x end"
+        );
+        // Three gold spires, the middle (by x) the tallest.
+        let mesh = tris("0x4055");
+        let gold: Vec<_> = mesh
+            .iter()
+            .filter(|t| t.2 == swatch::GOLD.0 && t.1[1] > 0.75)
+            .collect();
+        assert!(
+            gold.len() >= 3,
+            "spired_hall: only {} gold spire faces",
+            gold.len()
+        );
+        // The tower hotel's green stripes and flag reach high on the low-u half.
+        let mesh = tris("0x4057");
+        assert!(
+            mesh.iter().any(|t| t.1[1] > 0.95 && t.1[0] < 0.5),
+            "tower_hotel: nothing reaches the top on the tower half"
+        );
     }
 }

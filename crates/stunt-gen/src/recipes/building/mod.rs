@@ -71,6 +71,14 @@ pub enum Kind {
     Watermill,
     /// A hotel of three terraces with pools, stepping down to the front (#3061).
     TerraceHotel,
+    /// A dark-red front slab with a stepped parapet and a bed board, over a grey gabled body (#3061).
+    FrontHotel,
+    /// A jail: red-brown brick between stepped parapet gables, barred windows on its long sides (#3061).
+    Jail,
+    /// An inn: a pale two-storey body with a gabled porch and a tall end chimney (#3061).
+    Inn,
+    /// A tower hotel: a striped tower with a flag over a lower wing with dark bands (#3061).
+    TowerHotel,
     /// A theatre or cinema: an auditorium behind a lit front with a marquee.
     Theatre,
     /// A shop: one or two units, awnings, a sign.
@@ -451,6 +459,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Bank => civic::bank(f, &mut r),
         Kind::Watermill => civic::watermill(f),
         Kind::TerraceHotel => civic::terrace_hotel(f),
+        Kind::FrontHotel => civic::front_hotel(f),
+        Kind::Jail => civic::jail(f),
+        Kind::Inn => civic::inn(f),
+        Kind::TowerHotel => civic::tower_hotel(f),
         Kind::Theatre => theatre(f, site, &mut r),
         Kind::Store => store(f, site, &mut r),
         Kind::Hotel => hotel(f, site, &mut r),
@@ -463,7 +475,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         }
         Kind::Compound => block::compound(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
-        Kind::Hospital => block::hospital(f, site, &mut r),
+        Kind::Hospital => civic::hospital(f),
         Kind::Barn => gabled::barn(f, site, &mut r),
         Kind::Hangar => {
             let open = p.features.contains(&Feature::OpenFront);
@@ -503,7 +515,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::TwinPavilion => civic_works::twin_pavilion(f),
         Kind::Studio => civic_works::studio(f),
         Kind::DomedHall => landmark::domed_hall(f),
-        Kind::SpiredHall => landmark::spired_hall(f),
+        Kind::SpiredHall => civic::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
         Kind::CarWash => shops::car_wash(f),
         Kind::Laundromat => shops::laundromat(f),
@@ -1712,6 +1724,10 @@ mod tests {
         Kind::TownHall,
         Kind::Watermill,
         Kind::TerraceHotel,
+        Kind::FrontHotel,
+        Kind::Jail,
+        Kind::Inn,
+        Kind::TowerHotel,
         Kind::Theatre,
         Kind::Store,
         Kind::Hotel,
@@ -1796,6 +1812,11 @@ mod tests {
         Kind::TwinBlock,
         Kind::Watermill,
         Kind::TerraceHotel,
+        Kind::FrontHotel,
+        Kind::Hospital,
+        Kind::Jail,
+        Kind::Inn,
+        Kind::TowerHotel,
     ];
 
     #[test]
