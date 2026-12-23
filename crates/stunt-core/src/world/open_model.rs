@@ -1542,11 +1542,14 @@ fn push_coast(ir: &mut SodModelIr, coast: &Coast) {
     }
 }
 
-/// Appends a box's faces, each with its outward normal.
+/// Appends a box's faces, each with its outward normal and wound clockwise seen from outside, the
+/// side the pipeline draws.
 pub(super) fn push_box_shape(ir: &mut SodModelIr, b: &OpenModelBox, scenery_class: u8) {
     for face in box_faces(b) {
         let normal = face_normal(face);
-        push_quad(ir, face, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
+        let [p0, p1, p2, p3] = face;
+        let drawn = [p0, p3, p2, p1];
+        push_quad(ir, drawn, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
     }
 }
 
@@ -1569,6 +1572,22 @@ pub(super) fn push_quad(
     }
     ir.indices
         .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+}
+
+/// Appends one triangle with an explicit normal, wound as given.
+pub(super) fn push_triangle(
+    ir: &mut SodModelIr,
+    corners: [[f32; 3]; 3],
+    normal: [f32; 3],
+    colour: u8,
+    flags: u8,
+    scenery_class: u8,
+) {
+    let start = arena_index(ir.vertices.len());
+    for position in corners {
+        push_vertex(ir, position, normal, colour, flags, scenery_class);
+    }
+    ir.indices.extend(start..start.saturating_add(3));
 }
 
 /// Appends one vertex with the fields an open model leaves zero.

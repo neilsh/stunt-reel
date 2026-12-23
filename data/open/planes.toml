@@ -1599,6 +1599,7 @@ radius = 0.24
 kind = "star"
 colours = ["red"]
 on = "wings"
+span = 0.85  # outboard of the outer engines, which hid it at 0.7
 
 [[plane]]
 id = 0x7F2D
