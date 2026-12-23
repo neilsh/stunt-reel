@@ -81,7 +81,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
 | [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, and the two-faced ferry sign. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign and the emergency call box. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
