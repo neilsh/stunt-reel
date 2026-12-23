@@ -3,7 +3,7 @@
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
 //! listed so later pieces drop first when the budget is short.
-//! The side spans of the two terminal tiles repeat the flat `flat:air` rows of 0x04C4 and
+//! The two terminal tiles repeat the layout of the `flat:air` rows of 0x04C4 and
 //! 0x04D0.
 
 use serde::Deserialize;
