@@ -702,7 +702,7 @@ pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> Building
     bay.roof_colour = Some(DARK_BLUE);
     let mut wing = mass(f, span(0.0, 0.55, split, 1.0), grid(&mut r.plan, 0.45, 0.5));
     wing.storeys = Some(1);
-    wing.windows = Some(BLUE.lighter(0.35));
+    wing.windows = Some(BLUE);
     wing.wall = Some(wall.darker(0.1));
     let mut p = params(wall, roof, Some(ASPHALT), vec![block, bay, wing]);
     p.storeys = levels;
