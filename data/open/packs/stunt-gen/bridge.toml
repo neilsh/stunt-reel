@@ -52,7 +52,7 @@ yaw = 0
 params = { kind = "tower_wall", features = ["window"] }
 
 [[recipe]]
-id = 0x0243                    # far version of 0x0244, drawn as it
+id = 0x0243                    # far version of 0x0244: the same wall with coarser arches
 recipe = "bridge"
 yaw = 0
 params = { kind = "tower_wall", features = ["twin_arches"] }

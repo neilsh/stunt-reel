@@ -904,8 +904,7 @@ mod tests {
         assert!((got - want).abs() < 0.05, "{what}: {got}, not {want}");
     }
 
-    /// The deck, pad and hut stand where they stood before the box grew for the derrick and the
-    /// crane: films land on, park on and film from them.
+    /// The far rig's masses stand where the near rig's do, so nothing moves at the swap.
     #[test]
     fn the_far_rig_keeps_the_near_rigs_reach_and_masses() {
         let mesh = |tris, near| {
@@ -946,6 +945,8 @@ mod tests {
         }
     }
 
+    /// The deck, pad and hut stand where they stood before the box grew for the derrick and the
+    /// crane: films land on, park on and film from them.
     #[test]
     fn the_platform_keeps_its_size_in_metres() {
         let left = -RIG[0] / 2.0;
