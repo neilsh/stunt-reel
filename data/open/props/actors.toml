@@ -4,8 +4,6 @@ group = "actors"
 
 [[prop]]
 id = 0x0101
-min = [0.0, 0.0, 0.0]
-max = [0.2, 0.2, 0.7]
 
 [[prop]]
 id = 0x0105
@@ -74,6 +72,22 @@ solid = true
 
 [[prop]]
 id = 0x0251
+solid = true
+
+[[prop]]
+id = 0x025A
+solid = true
+
+[[prop]]
+id = 0x025B
+solid = true
+
+[[prop]]
+id = 0x025D
+solid = true
+
+[[prop]]
+id = 0x025E
 solid = true
 
 [[prop]]
@@ -272,12 +286,92 @@ solid = true
 generator = "landmark:pyramid"
 
 [[prop]]
+id = 0x0415
+solid = true
+
+[[prop]]
+id = 0x0416
+solid = true
+
+[[prop]]
+id = 0x0418
+solid = true
+
+[[prop]]
+id = 0x0419
+solid = true
+
+[[prop]]
+id = 0x041B
+solid = true
+
+[[prop]]
+id = 0x0425
+solid = true
+
+[[prop]]
+id = 0x0426
+solid = true
+
+[[prop]]
+id = 0x0428
+solid = true
+
+[[prop]]
+id = 0x0431
+solid = true
+
+[[prop]]
+id = 0x0432
+solid = true
+
+[[prop]]
+id = 0x0434
+solid = true
+
+[[prop]]
+id = 0x0435
+solid = true
+
+[[prop]]
+id = 0x0437
+solid = true
+
+[[prop]]
+id = 0x043E
+solid = true
+
+[[prop]]
+id = 0x043F
+solid = true
+
+[[prop]]
+id = 0x0441
+solid = true
+
+[[prop]]
 id = 0x0451
 generator = "ground:slab:stone"
 
 [[prop]]
 id = 0x0453
 generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x0454
+solid = true
+
+[[prop]]
+id = 0x0455
+solid = true
+
+[[prop]]
+id = 0x045C
+solid = true
+
+[[prop]]
+id = 0x045D
+solid = true
 
 [[prop]]
 id = 0x0463

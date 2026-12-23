@@ -55,11 +55,13 @@ pub enum Paint {
     Desert,
     /// Muted purple-mauve.
     Mauve,
+    /// Signal orange ([`swatch::SIGNAL_ORANGE`]).
+    Orange,
 }
 
 impl Paint {
     /// Every paint, in enum order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::White,
         Self::Grey,
         Self::Silver,
@@ -83,6 +85,7 @@ impl Paint {
         Self::NavyGrey,
         Self::Desert,
         Self::Mauve,
+        Self::Orange,
     ];
 
     /// The paint's swatch colour.
@@ -114,6 +117,7 @@ impl Paint {
             Self::Desert => swatch::DESERT,
             // No swatch role is purple, so mauve mixes two.
             Self::Mauve => mix(swatch::RED, swatch::BLUE),
+            Self::Orange => swatch::SIGNAL_ORANGE,
         }
     }
 
@@ -144,6 +148,7 @@ impl Paint {
             Self::NavyGrey => "navy_grey",
             Self::Desert => "desert",
             Self::Mauve => "mauve",
+            Self::Orange => "orange",
         }
     }
 }
@@ -181,7 +186,7 @@ mod tests {
             );
             assert!(names.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(names.len(), 23);
+        assert_eq!(names.len(), 24);
     }
 
     #[test]
@@ -210,13 +215,14 @@ mod tests {
             Paint::NavyGrey,
             Paint::Desert,
             Paint::Mauve,
+            Paint::Orange,
         ];
-        assert_eq!(Paint::ALL.len(), 23);
-        assert_eq!(variants.len(), 23);
+        assert_eq!(Paint::ALL.len(), 24);
+        assert_eq!(variants.len(), 24);
         for paint in variants {
             assert!(Paint::ALL.contains(&paint), "{paint:?}");
         }
         let colours: HashSet<Colour> = Paint::ALL.iter().map(|paint| paint.colour()).collect();
-        assert_eq!(colours.len(), 23, "every paint colour is distinct");
+        assert_eq!(colours.len(), 24, "every paint colour is distinct");
     }
 }
