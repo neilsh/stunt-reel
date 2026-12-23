@@ -58,7 +58,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
          .fill class pins it to the viewport instead, hiding the page chrome behind it. */
       /* Fills the body but never shrinks below its controls and stage (#2988): in a short window the
          page scrolls to the footer, rather than the footer lying over the controls. */
-      #player { display: flex; flex-direction: column; flex: 1 0 auto; }
+      /* At least the first screen: the help text starts below it, so the picture gets the height. */
+      #player { display: flex; flex-direction: column; flex: 1 0 auto; min-height: 100vh; min-height: 100dvh; }
       #player:fullscreen { background: #000; height: 100%; }
       #player.fill { position: fixed; inset: 0; z-index: 10; background: #000; }
       #player:fullscreen header, #player.fill header { padding-top: 6px; }
@@ -119,6 +120,13 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
+      /* Fullscreen: controls taller than the window (previews, Shape packs) scroll. In a short
+         window, such as a phone held sideways, the picture gets the title's and legend's room. */
+      :is(#player:fullscreen, #player.fill) { overflow-y: auto; }
+      @media (max-height: 500px) {
+        :is(#player:fullscreen, #player.fill) :is(h1, #legend, #status:not(.error)) { display: none; }
+        :is(#player:fullscreen, #player.fill) #stage { min-height: 120px; }
+      }
       /* The film library (#2415): a modal list of every film, by collection. */
       #library { width: min(1100px, 94vw); max-height: 88vh; padding: 0; background: #1b1b22; color: #eee; border: 1px solid #556; border-radius: 6px; }
       #library::backdrop { background: rgb(0 0 0 / 60%); }
