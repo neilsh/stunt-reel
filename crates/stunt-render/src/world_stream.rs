@@ -132,7 +132,7 @@ impl StreamSource {
 
 impl WorldSource<'_> {
     /// The un-baked node `slice` is the whole slice of, if it is one.
-    fn unbaked_node(&self, slice: GpuMeshSlice) -> Option<&UnbakedNode> {
+    pub(crate) fn unbaked_node(&self, slice: GpuMeshSlice) -> Option<&UnbakedNode> {
         let slices = &self.unbaked_slices.slices;
         let at = slices
             .binary_search_by_key(&slice.index_offset, |(planned, _)| planned.index_offset)

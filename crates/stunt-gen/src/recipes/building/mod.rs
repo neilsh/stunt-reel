@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod civic_works;
 mod facade;
 mod gabled;
 mod ground;
@@ -17,12 +18,14 @@ mod lots;
 mod masses;
 mod trim;
 mod variants;
+mod works;
 
 pub use crate::space::Axis;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 pub use trim::Trim;
+pub use works::Piece as WorksPiece;
 
 use crate::colour::Colour;
 use crate::model::Model;
@@ -146,8 +149,16 @@ pub enum Kind {
     LeanTo,
     /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
     Turret,
-    /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
+    /// An industrial plant: silos, a boiler house and steel tower, a pipe bridge and an arched hall (#3060).
     Plant,
+    /// A pale stone tower narrowing in three setbacks over a full-width base (#3060).
+    SetbackTower,
+    /// A dark-red lodge under green gables, on its own lawn (#3060).
+    Lodge,
+    /// Twin ochre pavilions round a gabled middle, a front wall strip and a paved court (#3060).
+    TwinPavilion,
+    /// Twin barrel-roofed sound stages, a flat office and a billboard on one end (#3060).
+    Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
     /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
@@ -224,14 +235,16 @@ pub enum Feature {
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
     NarrowTop,
+    /// The tallest body's top sixth is one slope, falling to its `+x` side (#3060).
+    WedgeTop,
     /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front; a
     /// shopfront is an open news-stand; other kinds draw it as before.
     OpenFront,
     /// A city block stands as separate low buildings and one dark tower on flat paving, an open
     /// lot and a street running through it (#3052); other kinds draw it as before.
     Street,
-    /// A warehouse stands as three gable sheds, which a `style` may re-roof, across the back
-    /// half of a paved lot; other kinds draw it as before.
+    /// A warehouse stands as three gabled shops with awnings, which a `style` may re-roof,
+    /// across the front half of a paved lot; other kinds draw it as before.
     ThreeBays,
 }
 
@@ -449,7 +462,11 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
-        Kind::Plant => block::plant(f, site, &mut r),
+        Kind::Plant => works::plant(f),
+        Kind::SetbackTower => civic_works::setback_tower(f),
+        Kind::Lodge => civic_works::lodge(f),
+        Kind::TwinPavilion => civic_works::twin_pavilion(f),
+        Kind::Studio => civic_works::studio(f),
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
@@ -707,6 +724,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::ChequerRoof
         | Feature::PyramidTop
         | Feature::NarrowTop
+        | Feature::WedgeTop
         | Feature::Lawn
         | Feature::Plaza
         | Feature::OpenFront
@@ -751,6 +769,15 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
     {
         m.roof = Roof::Cone;
         m.pitch = Some(0.14);
+    }
+    if has(Feature::WedgeTop)
+        && let Some(m) = b.masses.get_mut(main)
+        && Roof::Shed.fits(m.plan)
+    {
+        m.roof = Roof::Shed;
+        m.low = Some(Side::E);
+        // A sixth of the box, whatever the body's own height.
+        m.pitch = Some((1.0 / 6.0 / m.h).min(0.95));
     }
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
@@ -1248,7 +1275,7 @@ fn warehouse(f: Frame, three_bays: bool, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
-/// Three gable sheds across the back half of a paved lot, the yard last.
+/// Three gabled shops with awnings across the front half of a paved lot, the yard last.
 fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
     let mut yard = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
     yard.roof = Roof::Flat;
@@ -1257,8 +1284,13 @@ fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
     yard.storeys = Some(0);
     yard.open_ground = true;
     let mut masses = Vec::new();
-    for (u0, u1) in [(0.0, 0.35), (0.35, 0.65), (0.65, 1.0)] {
-        let mut shed = mass(f, [u0, 0.5, u1, 1.0], 0.95);
+    let bays = [
+        (0.0, 0.35, GREEN),
+        (0.35, 0.65, GOLD),
+        (0.65, 1.0, DARK_BLUE),
+    ];
+    for (u0, u1, ink) in bays {
+        let mut shed = mass(f, [u0, 0.0, u1, 0.5], 0.95);
         shed.y0 = 0.05;
         shed.roof = Roof::Gable;
         shed.ridge = Some(f.ridge(false));
@@ -1266,6 +1298,12 @@ fn three_bay_sheds(f: Frame, door: Colour, r: &mut Streams) -> Vec<Mass> {
         shed.door = Some(door);
         shed.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
         shed.storeys = Some(0);
+        shed.awning = Some(Awning {
+            colours: vec![ink, WHITE],
+            stripes: 4,
+            depth: 0.25,
+            at: 0.9,
+        });
         masses.push(shed);
     }
     masses.push(yard);
@@ -1634,7 +1672,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 50] = [
+    const KINDS: &[Kind] = &[
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1677,6 +1715,10 @@ mod tests {
         Kind::CourtOffice,
         Kind::Turret,
         Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1688,7 +1730,12 @@ mod tests {
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
-    const FIXED_KINDS: [Kind; 8] = [
+    const FIXED_KINDS: &[Kind] = &[
+        Kind::Plant,
+        Kind::SetbackTower,
+        Kind::Lodge,
+        Kind::TwinPavilion,
+        Kind::Studio,
         Kind::Garage,
         Kind::LeanTo,
         Kind::Pharmacy,
@@ -1698,6 +1745,29 @@ mod tests {
         Kind::RampHall,
         Kind::TowerYard,
     ];
+
+    #[test]
+    fn the_wedge_top_falls_to_one_side() {
+        let site = Site {
+            size: [13.5, 30.0, 9.0],
+            seed: 9,
+            budget: 2000,
+        };
+        let p: KindParams =
+            row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
+                .try_into()
+                .unwrap();
+        let d = design(&p, &site);
+        let top = d
+            .masses
+            .iter()
+            .find(|m| m.roof == Roof::Shed)
+            .expect("a sloped top");
+        assert_eq!(top.low, Some(Side::E));
+        let share = top.pitch.unwrap() * top.h;
+        assert!((share - 1.0 / 6.0).abs() < 1e-3, "{share}");
+        assert!((top.y0 + top.h - 1.0).abs() < 1e-4);
+    }
 
     const STYLES: [Option<Style>; 8] = [
         None,
@@ -1710,7 +1780,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 18] = [
+    const FEATURES: [Feature; 19] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1727,6 +1797,7 @@ mod tests {
         Feature::ChequerRoof,
         Feature::PyramidTop,
         Feature::NarrowTop,
+        Feature::WedgeTop,
         Feature::OpenFront,
         Feature::Street,
     ];
@@ -2278,6 +2349,31 @@ mod tests {
         r#"{ kind = "town_hall", style = "classical" }"#,
     ];
 
+    /// PR C's row `params` (#3060) that no list above holds.
+    const WORKS_ROWS: [&str; 7] = [
+        r#"{ kind = "factory", style = "industrial" }"#,
+        r#"{ kind = "lodge" }"#,
+        r#"{ kind = "plant", front = "n" }"#,
+        r#"{ kind = "setback_tower" }"#,
+        r#"{ kind = "studio" }"#,
+        r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#,
+        r#"{ kind = "twin_pavilion", front = "e" }"#,
+    ];
+
+    #[test]
+    fn works_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
     #[test]
     fn far_rows_fill_their_box_within_budget_and_repeat() {
         let cases: Vec<_> = FAR_ROWS.iter().map(|t| case(t, t)).collect();
@@ -2294,7 +2390,7 @@ mod tests {
 
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
                 for (k, features) in feature_sets().into_iter().enumerate() {
                     for seed in 0..4 {
@@ -2330,7 +2426,7 @@ mod tests {
 
     #[test]
     fn every_style_and_feature_set_designs_within_the_mass_cap() {
-        for kind in KINDS {
+        for &kind in KINDS {
             for style in STYLES {
                 for features in feature_sets() {
                     for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
@@ -2360,7 +2456,7 @@ mod tests {
 
     #[test]
     fn fixed_variants_keep_their_authored_layout_for_every_seed() {
-        for kind in FIXED_KINDS {
+        for &kind in FIXED_KINDS {
             let site = |seed| Site {
                 size: [16.0, 9.0, 12.0],
                 seed,
@@ -2437,21 +2533,18 @@ mod tests {
         }
     }
 
-    /// Whether `m` lies in the back half of `d`, as its front faces.
-    fn in_back_half(d: &BuildingParams, m: &Mass) -> bool {
-        Frame { front: d.front }.uv(m.rect)[1] >= 0.5 - 1e-4
+    /// The gable-roofed masses of `d`.
+    fn gables(d: &BuildingParams) -> Vec<&Mass> {
+        d.masses.iter().filter(|m| m.roof == Roof::Gable).collect()
     }
 
-    /// The gable-roofed masses in the back half of `d`.
-    fn back_gables(d: &BuildingParams) -> Vec<&Mass> {
-        d.masses
-            .iter()
-            .filter(|m| in_back_half(d, m) && m.roof == Roof::Gable)
-            .collect()
+    /// Whether `m` lies in the front half of `d`.
+    fn in_front_half(d: &BuildingParams, m: &Mass) -> bool {
+        Frame { front: d.front }.uv(m.rect)[3] <= 0.5 + 1e-4
     }
 
     #[test]
-    fn a_warehouse_without_three_bays_never_draws_three_back_sheds() {
+    fn a_warehouse_without_three_bays_never_draws_three_sheds() {
         let p = KindParams {
             kind: Kind::Warehouse,
             front: None,
@@ -2464,13 +2557,13 @@ mod tests {
                 seed,
                 budget: 2000,
             };
-            let sheds = back_gables(&design(&p, &site)).len();
-            assert!(sheds < 3, "seed {seed}: {sheds} gable sheds at the back");
+            let sheds = gables(&design(&p, &site)).len();
+            assert!(sheds < 3, "seed {seed}: {sheds} gable sheds");
         }
     }
 
     #[test]
-    fn warehouse_three_bays_build_gable_sheds_in_the_back_half() {
+    fn warehouse_three_bays_build_gable_shops_with_awnings_in_front() {
         let p = KindParams {
             kind: Kind::Warehouse,
             front: None,
@@ -2484,9 +2577,11 @@ mod tests {
         };
         let seed = 0;
         let d = design(&p, &site(seed));
-        let sheds = back_gables(&d);
+        let sheds = gables(&d);
         assert_eq!(sheds.len(), 3, "a row of three gable sheds");
         for m in &sheds {
+            assert!(in_front_half(&d, m), "seed {seed}: across the front half");
+            assert!(m.awning.is_some(), "seed {seed}: an awning");
             assert_eq!(m.ridge, Some(Axis::Z), "seed {seed}: front-to-back ridges");
             let w = m.rect[2] - m.rect[0];
             assert!((0.25..=0.4).contains(&w), "seed {seed}: bay width {w}");
@@ -2502,21 +2597,21 @@ mod tests {
     }
 
     #[test]
-    fn the_06f4_row_builds_three_gable_sheds_in_the_back_half() {
+    fn the_06f4_row_builds_three_shops_with_awnings_of_their_own() {
         let p = KindParams {
             kind: Kind::Warehouse,
-            front: None,
+            front: Some(Side::S),
             style: Some(Style::Industrial),
             features: vec![Feature::ThreeBays],
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
             seed: 1780,
-            budget: 2000,
+            budget: 260,
         };
         let d = design(&p, &site);
         check_up_to(&d, DESIGN_MASSES).unwrap();
-        let sheds = back_gables(&d);
+        let sheds = gables(&d);
         assert_eq!(sheds.len(), 3, "0x06F4 is a row of three gable sheds");
         let wall = |m: &Mass| m.wall.unwrap_or(d.wall);
         let mut walls = sheds.iter().map(|m| wall(m));
@@ -2526,6 +2621,14 @@ mod tests {
                 "0x06F4's sheds share a wall colour"
             );
         }
+        let inks: Vec<_> = sheds
+            .iter()
+            .filter_map(|m| m.awning.as_ref()?.colours.first())
+            .collect();
+        assert!(
+            matches!(inks[..], [a, b, c] if a != b && b != c && a != c),
+            "0x06F4: one awning colour to a shop, got {inks:?}"
+        );
         let mut m = Model::new();
         Building::build(&p, &site, &mut m);
         assert!(m.tris() <= site.budget, "0x06F4 within budget");
@@ -2557,7 +2660,7 @@ mod tests {
                     let sheds = d
                         .masses
                         .iter()
-                        .filter(|m| in_back_half(&d, m) && m.h > 0.5)
+                        .filter(|m| in_front_half(&d, m) && m.h > 0.5)
                         .count();
                     assert_eq!(sheds, 3, "seed {seed} size {size:?} front {front:?}");
                 }

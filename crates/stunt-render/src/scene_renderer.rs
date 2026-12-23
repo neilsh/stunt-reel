@@ -78,6 +78,7 @@ use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
+use crate::world_instances::WorldInstances;
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::island_palette::IslandPalette;
@@ -130,6 +131,9 @@ struct StreamedWorld {
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
+    /// The instanced props; `None` outside the modern look, with sun shadows, or when no
+    /// shared mesh can be instanced.
+    instanced: Option<WorldInstances>,
     /// Whether a bug in the slice lists has been reported.
     reported: bool,
 }
@@ -142,6 +146,7 @@ impl StreamedWorld {
             source,
             stream: WorldStream::default(),
             buffers: StreamBuffers::default(),
+            instanced: None,
             reported: false,
         }
     }
@@ -800,6 +805,8 @@ pub(crate) struct SceneRenderer {
     cels: HashMap<u16, CelCounts>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
+    /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
+    prop_layout: Option<wgpu::BindGroupLayout>,
     /// The cap on each world stream buffer, for a world installed later.
     stream_cap: Option<u64>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
@@ -945,12 +952,23 @@ impl SceneRenderer {
             })
             .collect();
         let shapes_time = shapes_started.elapsed();
+        // The sun maps' depth pass draws the world's base slices as casters, so with
+        // `--sun-shadows` every prop stays on the stream.
+        let prop_layout = pipelines
+            .instanced
+            .as_ref()
+            .filter(|_| !effects.sun_shadows)
+            .map(|p| p.layout.clone());
         let world_started = Instant::now();
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken);
-            (placements, Some(StreamedWorld::new(model, source)))
+            let mut world = StreamedWorld::new(model, source);
+            world.instanced = prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
+            (placements, Some(world))
         });
         let world_time = if world.is_some() {
             world_started.elapsed()
@@ -964,6 +982,7 @@ impl SceneRenderer {
             particles,
             cels,
             world,
+            prop_layout,
             stream_cap: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
@@ -1013,6 +1032,11 @@ impl SceneRenderer {
         let placements = std::mem::replace(&mut self.placements, placements);
         let previous = if let Some(world) = &mut self.world {
             world.reported = false;
+            // The arena is the old world's meshes.
+            world.instanced = self
+                .prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &source.source(), layout));
             Some(PlannedWorld {
                 model: std::mem::replace(&mut world.model, model),
                 source: std::mem::replace(&mut world.source, source),
@@ -1021,6 +1045,10 @@ impl SceneRenderer {
         } else {
             let mut world = StreamedWorld::new(model, source);
             world.buffers.set_cap(self.stream_cap);
+            world.instanced = self
+                .prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
             self.world = Some(world);
             None
         };
@@ -1626,11 +1654,12 @@ impl SceneRenderer {
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream. The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
-    /// is `Some` ([`EyeClip`]); the walk steps' props are not.
+    /// the stream. The props drawn instanced leave the world draw's base list first
+    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
-    /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
-    /// frame draws no world, and the failure is reported once.
+    /// A slice outside the source is a bug: the frame draws no world, instanced props included,
+    /// and the failure is reported once.
     #[expect(
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
@@ -1644,6 +1673,16 @@ impl SceneRenderer {
         let Some(streamed) = &mut self.world else {
             return;
         };
+        // Take the instanced props out of the world draw's base list before the stream stages
+        // it; the walk steps' props stay on the stream.
+        if let Some(instanced) = &mut streamed.instanced {
+            instanced.clear();
+            for draw in &mut self.prepared {
+                if matches!(draw.target, Target::World { .. }) {
+                    instanced.partition(device, queue, &streamed.source.source(), &mut draw.base);
+                }
+            }
+        }
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
         let mut clips = Vec::new();
         for draw in &mut self.prepared {
@@ -1662,6 +1701,9 @@ impl SceneRenderer {
         }
         for list in lists {
             list.clear();
+        }
+        if let Some(instanced) = &mut streamed.instanced {
+            instanced.clear();
         }
         if !streamed.reported {
             streamed.reported = true;
@@ -1985,7 +2027,18 @@ impl SceneRenderer {
                 } else {
                     &pipelines.base_pipeline
                 };
-                self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
+                let instanced = matches!(draw.target, Target::World { .. })
+                    .then(|| self.instanced())
+                    .flatten();
+                self.encode(
+                    rpass,
+                    pipelines,
+                    draw,
+                    decal_pass,
+                    base,
+                    edge_instances,
+                    instanced,
+                );
             }
         }
         // The explosions' spheres, opaque in true depth, before what the walk places: a prop,
@@ -2014,6 +2067,7 @@ impl SceneRenderer {
                         false,
                         &pipelines.sprite_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -2026,6 +2080,7 @@ impl SceneRenderer {
                         decal_pass,
                         &pipelines.base_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -2235,7 +2290,17 @@ impl SceneRenderer {
         model.draw_slices(rpass, meshes);
     }
 
-    /// What the world draws from: its stream's buffer.
+    /// The frame's instanced props, with their pipelines' draws still to make; `None` when
+    /// the frame has none.
+    fn instanced(&self) -> Option<&WorldInstances> {
+        self.world
+            .as_ref()?
+            .instanced
+            .as_ref()
+            .filter(|instanced| !instanced.is_empty())
+    }
+
+    /// What the world's streamed slices draw from: the stream's buffer.
     fn world_drawable(&self) -> Option<Drawable<'_>> {
         self.world
             .as_ref()
@@ -2303,7 +2368,13 @@ impl SceneRenderer {
     }
 
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
-    /// with the world's outlines in `edge_instances` brush stamps after its slices.
+    /// with the world's outlines in `edge_instances` brush stamps after its slices. `instanced`
+    /// are the props taken out of those base slices, drawn with them: every fill before every
+    /// outline, streamed before instanced.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the pass, the draw and how this pass takes it"
+    )]
     fn encode(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -2312,6 +2383,7 @@ impl SceneRenderer {
         decal_pass: bool,
         base: &wgpu::RenderPipeline,
         edge_instances: u32,
+        instanced: Option<&WorldInstances>,
     ) {
         if let Some(runs) = &draw.paint_runs {
             if !decal_pass {
@@ -2320,7 +2392,11 @@ impl SceneRenderer {
             return;
         }
         let meshes = if decal_pass { &draw.decals } else { &draw.base };
-        if meshes.is_empty() {
+        // A frame whose base slices were all taken has an empty list and still draws them.
+        let instanced = instanced
+            .filter(|_| !decal_pass)
+            .zip(pipelines.instanced.as_ref());
+        if meshes.is_empty() && instanced.is_none() {
             return;
         }
         let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
@@ -2355,10 +2431,19 @@ impl SceneRenderer {
         }
         rpass.set_pipeline(base);
         model.draw_slices(rpass, meshes);
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.fill);
+            instanced.draw_fills(rpass);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+        }
         // Only the world has an outline list.
         if world {
             rpass.set_pipeline(&pipelines.edge_pipeline);
             model.draw_edges(rpass, meshes, edge_instances);
+        }
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.edge);
+            instanced.draw_edges(rpass, edge_instances);
         }
     }
 }

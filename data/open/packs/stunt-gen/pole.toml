@@ -62,3 +62,8 @@ id = 0x4091                    # windmill with two yellow-tipped blades, nose to
 recipe = "pole"
 yaw = 0
 params = { kind = "windmill" }
+
+[[recipe]]
+id = 0x4098                    # tall banded chimney
+recipe = "pole"
+params = { kind = "smokestack" }

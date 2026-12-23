@@ -90,7 +90,7 @@ id = 0x024A
 min = [-8.0, 0.0, -4.0]
 max = [8.0, 19.1, 4.0]
 solid = true
-generator = "tower:bridge:road"
+generator = "tower:bridge"
 
 [[prop]]
 id = 0x024E
@@ -175,30 +175,30 @@ generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B4
-min = [-2.0, 20.0, -92.0]
-max = [1.0, 79.0, 92.0]
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
 solid = true
 generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02B5
-min = [-1.0, 20.0, -92.0]
-max = [2.0, 79.0, 92.0]
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
 solid = true
 generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
 id = 0x02B6
-min = [-1.0, 20.0, -92.0]
-max = [2.0, 79.0, 92.0]
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
 solid = true
 generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02B7
-min = [-2.0, 20.0, -92.0]
-max = [1.0, 79.0, 92.0]
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
 solid = true
 generator = "bridge:hangers"
 yaw = 2
@@ -215,21 +215,6 @@ generator = "prop:signpost:round"
 
 [[prop]]
 id = 0x02BB
-min = [-2.0, 19.8, -32.0]
-max = [1.0, 78.6, 32.0]
-solid = true
-generator = "bridge:hangers"
-yaw = 2
-
-[[prop]]
-id = 0x02BC
-min = [-1.0, 20.0, -32.0]
-max = [2.0, 78.6, 32.0]
-solid = true
-generator = "bridge:hangers"
-
-[[prop]]
-id = 0x02BD
 min = [-1.0, 19.8, -32.0]
 max = [2.0, 78.6, 32.0]
 solid = true
@@ -237,59 +222,59 @@ generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
-id = 0x02BE
+id = 0x02BC
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 78.6, 32.0]
 solid = true
 generator = "bridge:hangers"
 
 [[prop]]
+id = 0x02BD
+min = [-2.0, 19.8, -32.0]
+max = [1.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BE
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
 id = 0x02BF
-min = [-2.0, 20.0, -32.0]
-max = [1.0, 50.6, 32.0]
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
 solid = true
 generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
 id = 0x02C0
-min = [-1.0, 20.0, -32.0]
-max = [2.0, 50.6, 32.0]
-solid = true
-generator = "bridge:hangers"
-
-[[prop]]
-id = 0x02C1
-min = [-1.0, 20.0, -32.0]
-max = [2.0, 50.6, 32.0]
-solid = true
-generator = "bridge:hangers"
-yaw = 2
-
-[[prop]]
-id = 0x02C2
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 50.6, 32.0]
 solid = true
 generator = "bridge:hangers"
 
 [[prop]]
-id = 0x02C3
+id = 0x02C1
 min = [-2.0, 20.0, -32.0]
-max = [1.1, 32.5, 32.0]
+max = [1.0, 50.6, 32.0]
 solid = true
 generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
-id = 0x02C4
+id = 0x02C2
 min = [-1.0, 20.0, -32.0]
-max = [2.0, 32.5, 32.0]
+max = [2.0, 50.6, 32.0]
 solid = true
 generator = "bridge:hangers"
 
 [[prop]]
-id = 0x02C5
+id = 0x02C3
 min = [-1.1, 20.0, -32.0]
 max = [2.0, 32.5, 32.0]
 solid = true
@@ -297,9 +282,24 @@ generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
-id = 0x02C6
+id = 0x02C4
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C5
 min = [-2.0, 20.0, -32.0]
 max = [1.1, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C6
+min = [-1.1, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
 solid = true
 generator = "bridge:hangers"
 
@@ -487,8 +487,8 @@ generator = "tower:castle"
 
 [[prop]]
 id = 0x03CF
-min = [-4.0, 18.6, -192.4]
-max = [4.0, 21.1, 192.4]
+min = [-6.9, 18.5, -192.0]
+max = [6.9, 22.2, 192.0]
 solid = true
 generator = "bridge:deck"
 
@@ -498,15 +498,15 @@ solid = true
 
 [[prop]]
 id = 0x03D8
-min = [-4.0, 18.5, -92.0]
-max = [4.0, 21.0, 92.0]
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
 solid = true
 generator = "bridge:deck"
 
 [[prop]]
 id = 0x03D9
-min = [-4.0, 18.5, -92.0]
-max = [4.0, 21.0, 92.0]
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
 solid = true
 generator = "bridge:deck"
 
@@ -564,6 +564,10 @@ solid = true
 generator = "scenery:slab:railed"
 
 [[prop]]
+id = 0x03EF
+generator = "wall:stone"
+
+[[prop]]
 id = 0x03F5
 min = [-4.9, 0.0, -0.4]
 max = [4.9, 2.0, 0.4]
@@ -572,6 +576,7 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
+generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411
@@ -738,8 +743,10 @@ solid = true
 
 [[prop]]
 id = 0x0578
+# The platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
 solid = true
-generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x058A

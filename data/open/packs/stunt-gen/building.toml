@@ -410,6 +410,12 @@ seed = 1
 params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
 
 [[recipe]]
+id = 0x0611                    # far card of 0x0610 (#3132)
+recipe = "building"
+seed = 1
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
 id = 0x0612                    # skyscraper on a base (#2521)
 recipe = "building"
 seed = 26
@@ -417,6 +423,12 @@ params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
 id = 0x0613                    # far version of 0x0612
+recipe = "building"
+seed = 26
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0614                    # far card of 0x0613 (#3132)
 recipe = "building"
 seed = 26
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
@@ -434,28 +446,49 @@ seed = 22
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
-id = 0x0618                    # tall slab (#2521)
+id = 0x0617                    # far card of 0x0616 (#3132)
+recipe = "building"
+seed = 22
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0618                    # tall slab with a sloped top (#3060)
 recipe = "building"
 seed = 9
-params = { kind = "tower", style = "modern" }
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
 
 [[recipe]]
 id = 0x0619                    # far version of 0x0618
 recipe = "building"
 seed = 9
-params = { kind = "tower", style = "modern" }
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
 
 [[recipe]]
-id = 0x061B                    # tall slab (#2521)
+id = 0x061A                    # far card of 0x0619 (#3132)
 recipe = "building"
-seed = 4
-params = { kind = "tower", style = "modern" }
+seed = 9
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
 
 [[recipe]]
-id = 0x061C                    # far version of 0x061B
+id = 0x061B                    # tall slab with a wedge top (#3060)
 recipe = "building"
 seed = 4
-params = { kind = "tower", style = "modern" }
+yaw = 2
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
+
+[[recipe]]
+id = 0x061C                    # far version of 0x061B (#3060)
+recipe = "building"
+seed = 4
+yaw = 2
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
+
+[[recipe]]
+id = 0x061D                    # far card of 0x061C (#3132)
+recipe = "building"
+seed = 4
+yaw = 2
+params = { kind = "tower", style = "modern", features = ["wedge_top"] }
 
 [[recipe]]
 id = 0x061E                    # needle tower (#2521)
@@ -470,7 +503,19 @@ seed = 30
 params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
 
 [[recipe]]
+id = 0x0620                    # far card of 0x061F (#3132)
+recipe = "building"
+seed = 30
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
 id = 0x0621                    # far version of 0x060E
+recipe = "building"
+seed = 5
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0622                    # far card of 0x0621 (#3132)
 recipe = "building"
 seed = 5
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
@@ -488,16 +533,28 @@ seed = 2
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
-id = 0x0626                    # stepped tower (#2521)
+id = 0x0625                    # far card of 0x0624 (#3132)
 recipe = "building"
-seed = 3
+seed = 2
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
-id = 0x0627                    # far version of 0x0626
+id = 0x0626                    # setback tower (#3060)
 recipe = "building"
-seed = 3
-params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+seed = 1574
+params = { kind = "setback_tower" }
+
+[[recipe]]
+id = 0x0627                    # far version of 0x0626 (#3060)
+recipe = "building"
+seed = 1574
+params = { kind = "setback_tower" }
+
+[[recipe]]
+id = 0x0628                    # far card of 0x0627 (#3132)
+recipe = "building"
+seed = 1574
+params = { kind = "setback_tower" }
 
 [[recipe]]
 id = 0x0629                    # tower on a base (#2521)
@@ -507,6 +564,12 @@ params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
 id = 0x062A                    # far version of 0x0629
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x062B                    # far card of 0x062A (#3132)
 recipe = "building"
 seed = 12
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
@@ -524,6 +587,12 @@ seed = 1580
 params = { kind = "tower", style = "art_deco" }
 
 [[recipe]]
+id = 0x062E                    # far card of 0x062D (#3132)
+recipe = "building"
+seed = 1580
+params = { kind = "tower", style = "art_deco" }
+
+[[recipe]]
 id = 0x062F                    # tower on a base (#2521)
 recipe = "building"
 seed = 6
@@ -536,12 +605,24 @@ seed = 6
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
+id = 0x0631                    # far card of 0x0630 (#3132)
+recipe = "building"
+seed = 6
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
 id = 0x0632                    # tower with a pyramid top (#2521)
 recipe = "building"
 params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
 
 [[recipe]]
 id = 0x0633                    # far version of 0x0632
+recipe = "building"
+seed = 1586
+params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
+
+[[recipe]]
+id = 0x0634                    # far card of 0x0633 (#3132)
 recipe = "building"
 seed = 1586
 params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
@@ -559,6 +640,12 @@ seed = 28
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
+id = 0x0637                    # far card of 0x0636 (#3132)
+recipe = "building"
+seed = 28
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
 id = 0x0638                    # tower on a wide base (#2521)
 recipe = "building"
 seed = 10
@@ -571,10 +658,21 @@ seed = 10
 params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
+id = 0x063A                    # far card of 0x0639 (#3132)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
 id = 0x063C                    # tall yellow shed (#2522)
 recipe = "building"
 seed = 257
 params = { kind = "barn", front = "n" }
+
+[[recipe]]
+id = 0x063D                    # studio sound stage with a billboard (#3060)
+recipe = "building"
+params = { kind = "studio" }
 
 [[recipe]]
 id = 0x063E                    # tall brown shed (#2522)
@@ -595,15 +693,16 @@ seed = 1614
 params = { kind = "soundstage" }
 
 [[recipe]]
-id = 0x0665                    # long barn filling its lot
-recipe = "building"
-params = { kind = "barn" }
-
-[[recipe]]
-id = 0x0666                    # far version of 0x0665
+id = 0x0665                    # lodge on a lawn (#3060)
 recipe = "building"
 seed = 1637
-params = { kind = "barn" }
+params = { kind = "lodge" }
+
+[[recipe]]
+id = 0x0666                    # far version of 0x0665 (#3060)
+recipe = "building"
+seed = 1637
+params = { kind = "lodge" }
 
 [[recipe]]
 id = 0x0674                    # ridge tent with an open flap (#3059)
@@ -1011,10 +1110,10 @@ seed = 1
 params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
-id = 0x06C1                    # office (kind-based, #2565)
+id = 0x06C1                    # factory (#3060)
 recipe = "building"
-seed = 1729
-params = { kind = "office", style = "classical" }
+seed = 1730
+params = { kind = "factory", style = "industrial" }
 
 [[recipe]]
 id = 0x06C2                    # factory (kind-based, #2565)
@@ -1047,21 +1146,22 @@ seed = 1733
 params = { kind = "court_office", front = "e", style = "victorian" }
 
 [[recipe]]
-id = 0x06CB                    # tower on a base (#2521)
+id = 0x06CB                    # far version of 0x06D2
 recipe = "building"
-seed = 17
-params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+seed = 1746
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
-id = 0x06CC                    # tower on a base (#2521)
+id = 0x06CC                    # far version of 0x06D2
 recipe = "building"
-seed = 2
-params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+seed = 1746
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
-id = 0x06D2                    # industrial plant (#2521)
+id = 0x06D2                    # works: silos, steel tower and arched hall (#3060)
 recipe = "building"
-params = { kind = "plant" }
+seed = 1746
+params = { kind = "plant", front = "n" }
 
 [[recipe]]
 id = 0x06DE                    # house on half lawn, half paving
@@ -1161,13 +1261,13 @@ params = { kind = "low_block", style = "modern" }
 id = 0x06F4                    # warehouse (kind-based, #2565)
 recipe = "building"
 seed = 1780
-params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
+params = { kind = "warehouse", front = "s", style = "industrial", features = ["three_bays"] }
 
 [[recipe]]
 id = 0x06F5                    # far version of 0x06F4
 recipe = "building"
 seed = 1780
-params = { kind = "warehouse", front = "n", style = "industrial", features = ["three_bays"] }
+params = { kind = "warehouse", front = "s", style = "industrial", features = ["three_bays"] }
 
 [[recipe]]
 id = 0x06F6                    # store (kind-based sample, #2559)
@@ -1182,10 +1282,16 @@ seed = 1782
 params = { kind = "store", front = "w", style = "modern" }
 
 [[recipe]]
-id = 0x06F8                    # warehouse (kind-based, #2565)
+id = 0x06F8                    # twin pavilions (#3060)
 recipe = "building"
 seed = 1784
-params = { kind = "warehouse", style = "industrial" }
+params = { kind = "twin_pavilion", front = "e" }
+
+[[recipe]]
+id = 0x06F9                    # far version of 0x06F8 (#3060)
+recipe = "building"
+seed = 1784
+params = { kind = "twin_pavilion", front = "e" }
 
 [[recipe]]
 id = 0x06FA                    # works yard (#2819)

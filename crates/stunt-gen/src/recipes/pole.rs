@@ -1,17 +1,18 @@
 //! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
-//! globe lamp, a windmill, a street lamp, a utility pole and an air-race pylon (#3086).
+//! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag), a
-//! beam, rods and [`strut`]s; `features` add the
-//! utility pole's transformer, the traffic light's flared foot and the spire's guy lines.
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
+//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat), a beam,
+//! rods and [`strut`]s; `features` add the utility pole's transformer, the traffic light's flared
+//! foot and the spire's guy lines.
 
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, rod};
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, rod, taper_box};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -38,6 +39,8 @@ pub enum Kind {
     StreetLamp,
     /// A utility pole with two crossarms and an optional transformer.
     UtilityPole,
+    /// A round banded chimney with a flared crown, a gallery and a sloped plinth.
+    Smokestack,
     /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
     RacePylon,
 }
@@ -141,6 +144,7 @@ impl Recipe for Pole {
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
             Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
+            Kind::Smokestack => smokestack(bounds, &mut budget, m),
         }
     }
 
@@ -590,6 +594,92 @@ fn traffic_light_face(
     }
 }
 
+/// The corners of a level ten-sided ring at height share `y`, `r` a share of the half-width.
+fn stack_ring(b: Box3, y: f32, r: f32) -> Vec<[f32; 3]> {
+    (0..10)
+        .map(|k| {
+            let a = (18.0 + 36.0 * k as f32).to_radians();
+            at(b, [0.5 + 0.5 * r * a.cos(), y, 0.5 + 0.5 * r * a.sin()])
+        })
+        .collect()
+}
+
+/// The consecutive corner pairs round the closed `ring`.
+fn edges(ring: &[[f32; 3]]) -> impl Iterator<Item = ([f32; 3], [f32; 3])> {
+    ring.iter()
+        .copied()
+        .zip(ring.iter().copied().cycle().skip(1))
+}
+
+/// Adds the open, smooth-shaded wall between two rings.
+fn stack_wall(
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    lo: (f32, f32),
+    hi: (f32, f32),
+    colour: Colour,
+) {
+    let rings = [stack_ring(b, lo.0, lo.1), stack_ring(b, hi.0, hi.1)];
+    let Ok(solid) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) else {
+        return;
+    };
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Gouraud);
+    add(m, budget, child);
+}
+
+/// A round brick-red chimney with two pale bands, a dark flared crown, a gallery and a plinth.
+fn smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let band = swatch::WALL.lighter(0.30);
+    let dark = swatch::GREY.darker(0.45);
+    for (lo, hi, colour) in [
+        ((0.13, 0.62), (0.56, 0.47), swatch::BRICK),
+        ((0.56, 0.47), (0.64, 0.45), band),
+        ((0.64, 0.45), (0.72, 0.435), swatch::BRICK),
+        ((0.72, 0.435), (0.80, 0.42), band),
+        ((0.80, 0.42), (0.93, 0.40), swatch::BRICK),
+    ] {
+        stack_wall(b, budget, m, lo, hi, colour);
+    }
+    if let Ok(plinth) = Box3::from_min_max(b.min(), at(b, [1.0, 0.13, 1.0])) {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.17; 4], true).fit_box(plinth),
+            swatch::GREY.darker(0.15),
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    // The crown is three separate walls, so smooth normals do not blur its edges.
+    stack_wall(b, budget, m, (0.93, 0.40), (0.955, 0.56), dark);
+    stack_wall(b, budget, m, (0.955, 0.56), (1.0, 0.56), dark);
+    let (outer, inner) = (stack_ring(b, 1.0, 0.56), stack_ring(b, 1.0, 0.44));
+    let floor = stack_ring(b, 0.985, 0.42);
+    let centre = at(b, [0.5, 0.985, 0.5]);
+    let mut lip_solid = Solid::default();
+    let mut throat_solid = Solid::default();
+    for (((o0, o1), (i0, i1)), (f0, f1)) in edges(&outer).zip(edges(&inner)).zip(edges(&floor)) {
+        lip_solid.append(facing(&[o0, o1, i1, i0], [0.0, 1.0, 0.0]));
+        let inward = [centre[0] - i0[0], 0.0, centre[2] - i0[2]];
+        throat_solid.append(facing(&[i0, i1, f1, f0], inward));
+    }
+    throat_solid.append(facing(&floor, [0.0, 1.0, 0.0]));
+    let mut lip = Model::new();
+    lip.add(lip_solid, dark, Look::Flat);
+    add(m, budget, lip);
+    let mut throat = Model::new();
+    throat.add(throat_solid, swatch::BLACK, Look::Flat);
+    add(m, budget, throat);
+    let gallery = [stack_ring(b, 0.525, 0.70), stack_ring(b, 0.535, 0.70)];
+    if let Ok(solid) = Solid::loft(&gallery, Caps::Both, SideShading::Faceted) {
+        let mut child = Model::new();
+        child.add(solid, dark, Look::Flat);
+        add(m, budget, child);
+    }
+    m.ground(GroundKind::Plain, |_| true);
+}
+
 /// Builds the globe lamp into `m`.
 fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
@@ -1032,6 +1122,41 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn the_smokestack_row_fills_its_box() {
+        check_recipe::<Pole>(
+            &[case("smokestack", r#"{ kind = "smokestack" }"#)],
+            &[(84, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_smokestack_fills_its_box_within_budget_and_is_banded() {
+        let size = [4.0, 30.0, 4.0];
+        let mesh = build_row(
+            Pole::NAME,
+            row(r#"{ kind = "smokestack" }"#),
+            &site(size, 840),
+        )
+        .expect("smokestack builds");
+        assert!(mesh.triangles.len() <= 840);
+        let (lo, hi) = mesh_bounds(&mesh);
+        assert!(lo[1].abs() < 1e-3 && (hi[1] - size[1]).abs() < 1e-3);
+        assert!(
+            (hi[0] - lo[0] - size[0]).abs() < 1e-3,
+            "plinth spans the box"
+        );
+        assert!(!corners_with(&mesh, swatch::BRICK.0).is_empty());
+        let bands = corners_with(&mesh, swatch::WALL.lighter(0.30).0);
+        assert!(bands.iter().all(|p| p[1] > 0.5 * size[1]), "bands sit high");
+        assert!(!bands.is_empty());
     }
 
     #[test]

@@ -342,7 +342,7 @@ fn marks(frame: &Frame, max_tris: u32) -> Model {
     let s = frame.short;
     let marks = Marks {
         edge: swatch::WHITE,
-        centre: swatch::WHITE,
+        centre: swatch::ROAD_DASH,
         inset: 0.006 * s,
         width: 0.003 * s,
         dash: 0.0,
