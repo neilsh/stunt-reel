@@ -230,9 +230,9 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     let colours = [
         PYLON_FOOT,
         PYLON_RED,
-        PYLON_WHITE,
+        swatch::WALL,
         PYLON_RED,
-        PYLON_WHITE,
+        swatch::WALL,
         PYLON_RED,
     ];
     let mut shaft = Model::new();
@@ -262,7 +262,7 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     let mut flag = Model::new();
     for (y_out, lap, half, colour) in [
         ([0.985f32, 0.975, 0.98, 0.955], 0.0, 0.010 * w, PYLON_RED),
-        ([0.795, 0.785, 0.79, 0.765], 0.002, 0.008 * w, PYLON_WHITE),
+        ([0.795, 0.785, 0.79, 0.765], 0.002, 0.008 * w, swatch::WALL),
     ] {
         // Stations from the hoist to the tail: outer edge x, middle edge x, sideways wave.
         let stations = [
@@ -304,8 +304,6 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
 const PYLON_FOOT: Colour = STREET_BASE;
 /// The race pylon's marker red, brighter than `swatch::RED`.
 const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
-/// The race pylon's white, short of `swatch::WHITE`, which blooms at dusk.
-pub(crate) const PYLON_WHITE: Colour = Colour::rgb(0xd4, 0xd4, 0xd0);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
 fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
@@ -1367,7 +1365,7 @@ mod tests {
         .expect("race pylon builds");
         let shaft_top = 0.62 * size[1];
         let mut levels: Vec<(f32, f32)> = Vec::new();
-        for colour in [PYLON_FOOT, PYLON_RED, PYLON_WHITE] {
+        for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
             for p in corners_with(&mesh, colour.into()) {
                 if p[1] > shaft_top + 1e-3 {
                     continue;
@@ -1403,9 +1401,9 @@ mod tests {
         let want = [
             PYLON_FOOT,
             PYLON_RED,
-            PYLON_WHITE,
+            swatch::WALL,
             PYLON_RED,
-            PYLON_WHITE,
+            swatch::WALL,
             PYLON_RED,
         ];
         assert_eq!(
