@@ -103,7 +103,8 @@ A look or quality change under `?detail=dev` now redraws the resident classic wo
 _Source: [2026-12-23: The switch profiled, and the scene kept (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-switch-profiled-and-the-scene-kept-3158)._
 
 The `?detail=dev` player can build and plan a window in a worker and install it on the page: `ACCIDENT`'s window 1 drew byte-identical canvas shots to the page-thread build at five paused ticks.
-That window crosses as 72.3 MB of vertex, index and outline words and 43.8 MB of `postcard` tables; over two builds the page paid 69-85 ms to decode, 2 ms to install and 89-132 ms for the ground impacts, the first frame after the swap not measured, so decode and impacts are near or over a 100 ms task.
+That window crosses as 72.3 MB of vertex, index and outline words and 43.8 MB of `postcard` tables; over two builds the page paid 69-85 ms to decode, 2 ms to install and 89-132 ms for the ground impacts, the first frame after the swap not measured.
+The three run in one call, so the page's task was at least 176 and 203 ms, over a 100 ms task in both builds.
 `[Bounded Observation]`, one window of one film, headless Chromium 159 on SwiftShader; no hardware GPU.
 _Source: [2026-12-23: A window built in a worker and installed on the page (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-window-built-in-a-worker-and-installed-on-the-page-3158)._
 
