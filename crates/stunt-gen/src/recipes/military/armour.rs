@@ -18,15 +18,9 @@ pub(super) fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
     Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()
 }
 
-/// The tank flank colour: `Paint::Brown` snaps to maroon in the island palette, but a hull's
-/// lower flank reads as orange-brown, so `Brown` takes this local likeness colour; every other
-/// paint darkens a third.
-fn flank(paint: Colour, brown: bool) -> Colour {
-    if brown {
-        Colour::rgb(142, 84, 32)
-    } else {
-        paint.darker(0.3)
-    }
+/// The tank flank colour: every paint darkens a third.
+fn flank(paint: Colour) -> Colour {
+    paint.darker(0.3)
 }
 
 /// The unit-box `solid` (a [`solid::taper_sides`] side) carried into `b`.
@@ -47,6 +41,11 @@ pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colo
 /// Adds the box `b` in `colour` to `m`, when `budget` can pay for it.
 pub(super) fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, colour: Colour) {
     add(m, budget, Solid::box_(b), colour);
+}
+
+/// A flat rectangle from `x0..x1` and `z0..z1` at height `y`.
+fn flat_rect(x0: f32, x1: f32, z0: f32, z1: f32, y: f32) -> [[f32; 3]; 4] {
+    [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
 }
 
 /// The metres of share `s` along `axis` (0 is x, 1 is y, anything else is z) of `b`.
@@ -289,7 +288,7 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     }
 }
 
-/// The tank hull: painted track runs, a sloped hull, a striped deck and tow hooks.
+/// The tank hull: painted track runs, a sloped hull, a striped deck or open well and tow hooks.
 pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
 
@@ -298,7 +297,7 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     let belt = if p.kind == Kind::Tank {
         swatch::BLACK.lighter(0.08)
     } else {
-        flank(paint, p.paint == Paint::Brown)
+        flank(paint)
     };
     for (lo, hi, outer) in [
         ([0.0, 0.0, 0.0], [0.24, 0.50, 1.0], Side::W),
@@ -323,32 +322,36 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         }
     }
 
-    // 4. The deck: an engine-grille patch on the hull top and two hatch boxes.
-    if let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) {
-        let [hx0, _, hz0] = hull.min();
-        let [hw, _, hl] = hull.size();
-        let top = FaceFrame {
-            o: [hx0 + 0.04 * hw, hull.max()[1], hz0 + 0.18 * hl],
-            u: [0.0, 0.0, (1.0 - 0.18 - 0.34) * hl],
-            v: [(1.0 - 2.0 * 0.04) * hw, 0.0, 0.0],
-        };
-        m.try_add(
-            budget,
-            bands::paint(
-                &top,
-                trim,
-                &[Patch::new([0.06, 0.22, 0.34, 0.78], trim.darker(0.45))],
-            ),
-        );
-    }
-    for hatch in [
-        share_box(b, [0.34, 0.74, 0.26], [0.44, 0.84, 0.40]),
-        share_box(b, [0.56, 0.74, 0.26], [0.66, 0.84, 0.40]),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        add_box(m, budget, hatch, trim.darker(0.15));
+    // 4. The deck: an engine-grille patch on the hull top and two hatch boxes, or an open well.
+    if has(p, Feature::OpenTop) {
+        open_top(b, trim, budget, m);
+    } else {
+        if let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) {
+            let [hx0, _, hz0] = hull.min();
+            let [hw, _, hl] = hull.size();
+            let top = FaceFrame {
+                o: [hx0 + 0.04 * hw, hull.max()[1], hz0 + 0.18 * hl],
+                u: [0.0, 0.0, (1.0 - 0.18 - 0.34) * hl],
+                v: [(1.0 - 2.0 * 0.04) * hw, 0.0, 0.0],
+            };
+            m.try_add(
+                budget,
+                bands::paint(
+                    &top,
+                    trim,
+                    &[Patch::new([0.06, 0.22, 0.34, 0.78], trim.darker(0.45))],
+                ),
+            );
+        }
+        for hatch in [
+            share_box(b, [0.34, 0.74, 0.26], [0.44, 0.84, 0.40]),
+            share_box(b, [0.56, 0.74, 0.26], [0.66, 0.84, 0.40]),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            add_box(m, budget, hatch, trim.darker(0.15));
+        }
     }
 
     // Camouflage, where the row asks for it, on the hull's exposed upper sides.
@@ -410,6 +413,105 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     .flatten()
     {
         add_box(m, budget, hook, swatch::BLACK);
+    }
+}
+
+/// The open well of an `open_top` tank hull: a rim of four flat strips round the hull top,
+/// four inward walls down to a dark floor, a bench strip along each side and one crossbar.
+fn open_top(b: Box3, trim: Colour, budget: &mut Budget, m: &mut Model) {
+    let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) else {
+        return;
+    };
+    let [hx0, _, hz0] = hull.min();
+    let [hw, _, hl] = hull.size();
+    let x0 = hx0 + 0.04 * hw;
+    let x1 = hx0 + 0.96 * hw;
+    let z0 = hz0 + 0.18 * hl;
+    let z1 = hz0 + 0.66 * hl;
+    let top = hull.max()[1];
+    let floor = at(b, 1, 0.45);
+    let rim_x = 0.1 * (x1 - x0);
+    let rim_z = 0.1 * (z1 - z0);
+    let (ix0, ix1) = (x0 + rim_x, x1 - rim_x);
+    let (iz0, iz1) = (z0 + rim_z, z1 - rim_z);
+
+    // The rim, walls and floor are the largest faces of the well and are spent together.
+    let mut well = Model::new();
+    for strip in [
+        flat_rect(x0, x1, z0, iz0, top),
+        flat_rect(x0, x1, iz1, z1, top),
+        flat_rect(x0, ix0, iz0, iz1, top),
+        flat_rect(ix1, x1, iz0, iz1, top),
+    ] {
+        well.add(solid::facing(&strip, [0.0, 1.0, 0.0]), trim, Look::Flat);
+    }
+    let walls = [
+        (
+            [
+                [ix0, floor, iz0],
+                [ix1, floor, iz0],
+                [ix1, top, iz0],
+                [ix0, top, iz0],
+            ],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [
+                [ix0, floor, iz1],
+                [ix1, floor, iz1],
+                [ix1, top, iz1],
+                [ix0, top, iz1],
+            ],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [
+                [ix0, floor, iz0],
+                [ix0, floor, iz1],
+                [ix0, top, iz1],
+                [ix0, top, iz0],
+            ],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [
+                [ix1, floor, iz0],
+                [ix1, floor, iz1],
+                [ix1, top, iz1],
+                [ix1, top, iz0],
+            ],
+            [-1.0, 0.0, 0.0],
+        ),
+    ];
+    for (ring, inward) in walls {
+        well.add(solid::facing(&ring, inward), trim.darker(0.45), Look::Flat);
+    }
+    well.add(
+        solid::facing(&flat_rect(ix0, ix1, iz0, iz1, floor), [0.0, 1.0, 0.0]),
+        swatch::BLACK,
+        Look::Flat,
+    );
+    m.try_add(budget, well);
+
+    // The benches and crossbar sit low in the well; the crossbar goes last.
+    let bench = 0.12 * (ix1 - ix0);
+    let seat = floor + 0.1 * (top - floor);
+    for box_ in [
+        Box3::try_new([ix0, floor, iz0], [ix0 + bench, seat, iz1]),
+        Box3::try_new([ix1 - bench, floor, iz0], [ix1, seat, iz1]),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        add_box(m, budget, box_, trim.darker(0.25));
+    }
+    let z_mid = f32::midpoint(iz0, iz1);
+    let bar = 0.04 * (iz1 - iz0);
+    if let Ok(crossbar) = Box3::try_new(
+        [ix0 + bench, floor, z_mid - bar],
+        [ix1 - bench, seat, z_mid + bar],
+    ) {
+        add_box(m, budget, crossbar, trim.darker(0.15));
     }
 }
 
