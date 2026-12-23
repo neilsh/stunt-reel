@@ -1,11 +1,15 @@
 //! Desert canyon tiles (#2332): broad flat-topped rock mesas that fill a wide, low tile, with
 //! open V gorges between them.
 //!
-//! Each kind is a table of mesas, each a run of stations across a prop sheet's top view:
-//! `p` runs left to right and `q` bottom to top, so `x = 1 - p` and `z = q`.
+//! Each kind is a table of pieces drawn across a prop sheet's top view: `p` runs left to right
+//! and `q` bottom to top, so `x = 1 - p` and `z = q`.
 //! Heights are shares of the box height, and every value is chosen by eye.
 
+mod tiles;
+
 use serde::Deserialize;
+
+use tiles::Mass;
 
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
@@ -24,6 +28,24 @@ pub enum Kind {
     TwinRidge,
     /// Two buttes, one with a falling tail, joined over a gap by a natural rock arch.
     NaturalBridge,
+    /// A ramp of rock rising to a broad finger, with a thinner finger beside it.
+    Fork,
+    /// A high neck of rock and a lower head that slopes away.
+    Headland,
+    /// One broad mesa over most of its tile.
+    Tableland,
+    /// A mesa curving round a bay with a dry pan.
+    Horseshoe,
+    /// A ridge, a big wedge and a low block, all apart.
+    Broken,
+    /// A ramp of rock from a point to a cliff.
+    Wedge,
+    /// A C of low mesa round a dry pan, with a block apart.
+    PlayaRing,
+    /// A bar that hooks over, and apart from it a ramp rising to a cliff.
+    Hook,
+    /// Two long shards side by side and a broad block across their end.
+    Shards,
 }
 
 /// What a canyon row says.
@@ -36,7 +58,7 @@ pub struct Params {
 
 impl Recipe for Canyon {
     const NAME: &'static str = "canyon";
-    /// What the largest kind draws, and under every sample row's budget.
+    /// What the largest kind draws.
     const FLOOR: u32 = 330;
     type Params = Params;
 
@@ -70,6 +92,10 @@ enum Piece {
     /// A worn rock arch through its ribs, from the lowest `p` to the highest. The first and last
     /// rib stand inside the rock either side, so the arch has no ends.
     Arch(&'static [Rib]),
+    /// A rock mass of any outline.
+    Mass(Mass),
+    /// A dry pan inside these corners, each `[p, q]`.
+    Pan(&'static [[f32; 2]]),
 }
 
 /// The pieces of `kind`.
@@ -198,6 +224,36 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 Rib([0.745, 1.00], [0.715, 0.00], [0.594, 0.730], [0.606, 0.716]),
             ]),
         ],
+        Kind::Fork => &[
+            Piece::Mass(tiles::FORK_BASE),
+            Piece::Mass(tiles::FORK_FINGER),
+        ],
+        Kind::Headland => &[
+            Piece::Mass(tiles::HEADLAND_NECK),
+            Piece::Mass(tiles::HEADLAND_HEAD),
+        ],
+        Kind::Tableland => &[Piece::Mass(tiles::TABLELAND)],
+        Kind::Horseshoe => &[
+            Piece::Mass(tiles::HORSESHOE),
+            Piece::Pan(&tiles::HORSESHOE_PAN),
+        ],
+        Kind::Broken => &[
+            Piece::Mass(tiles::BROKEN_WEDGE),
+            Piece::Mass(tiles::BROKEN_WALL),
+            Piece::Mass(tiles::BROKEN_BLOCK),
+        ],
+        Kind::Wedge => &[Piece::Mass(tiles::WEDGE)],
+        Kind::PlayaRing => &[
+            Piece::Mass(tiles::RING),
+            Piece::Pan(&tiles::RING_PAN),
+            Piece::Mass(tiles::RING_OUTLIER),
+        ],
+        Kind::Hook => &[Piece::Mass(tiles::HOOK_BAR), Piece::Mass(tiles::HOOK_RAMP)],
+        Kind::Shards => &[
+            Piece::Mass(tiles::SHARDS_RIGHT),
+            Piece::Mass(tiles::SHARDS_LEFT),
+            Piece::Mass(tiles::SHARDS_BLOCK),
+        ],
     }
 }
 
@@ -261,6 +317,8 @@ impl Piece {
         match self {
             Self::Mesa(cuts) => mesa(b, cuts, rng),
             Self::Arch(ribs) => arch(b, ribs, rng),
+            Self::Mass(mass) => tiles::mass(b, &mass, rng),
+            Self::Pan(ring) => tiles::pan(b, ring),
         }
     }
 }
@@ -438,10 +496,56 @@ mod tests {
     use crate::model::FitMode;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
-    /// The box every sample row fills, or nearly: 512 x 100 x 512 m.
+    /// The box most rows fill, or nearly: 512 x 100 x 512 m.
     const TILE: [f32; 3] = [512.0, 100.0, 512.0];
 
-    const KINDS: [Kind; 3] = [Kind::Quartered, Kind::TwinRidge, Kind::NaturalBridge];
+    /// The kinds drawn from runs of cuts.
+    const SAMPLES: [Kind; 3] = [Kind::Quartered, Kind::TwinRidge, Kind::NaturalBridge];
+
+    /// Every kind.
+    const KINDS: [Kind; 12] = [
+        Kind::Quartered,
+        Kind::TwinRidge,
+        Kind::NaturalBridge,
+        Kind::Fork,
+        Kind::Headland,
+        Kind::Tableland,
+        Kind::Horseshoe,
+        Kind::Broken,
+        Kind::Wedge,
+        Kind::PlayaRing,
+        Kind::Hook,
+        Kind::Shards,
+    ];
+
+    /// Each row's id, kind, seed, and the `tris` and `near` of its `shapes.csv` line.
+    const ROWS: [(u32, Kind, u32, (u32, u32)); 25] = [
+        (0x0479, Kind::Quartered, 0x0479, (68, 1)),
+        (0x048A, Kind::TwinRidge, 0x048A, (59, 1)),
+        (0x048B, Kind::TwinRidge, 0x048A, (60, 0)),
+        (0x048C, Kind::Fork, 0x048C, (31, 1)),
+        (0x048D, Kind::Fork, 0x048C, (27, 0)),
+        (0x048E, Kind::Quartered, 0x0479, (61, 0)),
+        (0x048F, Kind::Headland, 0x048F, (34, 1)),
+        (0x0490, Kind::Headland, 0x048F, (31, 0)),
+        (0x0491, Kind::Tableland, 0x0491, (55, 1)),
+        (0x0492, Kind::Tableland, 0x0491, (34, 0)),
+        (0x0493, Kind::Horseshoe, 0x0493, (56, 1)),
+        (0x0494, Kind::Horseshoe, 0x0493, (39, 0)),
+        (0x0499, Kind::NaturalBridge, 0x0499, (78, 1)),
+        (0x049A, Kind::NaturalBridge, 0x0499, (47, 0)),
+        (0x049B, Kind::Broken, 0x049B, (47, 1)),
+        (0x049C, Kind::Broken, 0x049B, (39, 0)),
+        (0x049D, Kind::Wedge, 0x049D, (8, 1)),
+        (0x049E, Kind::Wedge, 0x049D, (4, 0)),
+        (0x04A2, Kind::PlayaRing, 0x04A2, (111, 0)),
+        (0x04A3, Kind::PlayaRing, 0x04A2, (55, 0)),
+        (0x04A4, Kind::PlayaRing, 0x04A2, (55, 0)),
+        (0x04A5, Kind::Hook, 0x04A5, (66, 0)),
+        (0x04A6, Kind::Hook, 0x04A5, (37, 0)),
+        (0x04A7, Kind::Shards, 0x04A7, (77, 0)),
+        (0x04A8, Kind::Shards, 0x04A7, (31, 0)),
+    ];
 
     /// `kind`'s triangles at `seed`, unstretched: `x` and `z` about the centre.
     fn triangles(kind: Kind, seed: u32) -> Vec<[[f32; 3]; 3]> {
@@ -486,13 +590,23 @@ mod tests {
 
     #[test]
     fn canyon_fills_its_box_within_its_budget() {
+        let cases = [
+            recipe_case("quartered", "{ kind = \"quartered\" }"),
+            recipe_case("twin_ridge", "{ kind = \"twin_ridge\" }"),
+            recipe_case("natural_bridge", "{ kind = \"natural_bridge\" }"),
+            recipe_case("fork", "{ kind = \"fork\" }"),
+            recipe_case("headland", "{ kind = \"headland\" }"),
+            recipe_case("tableland", "{ kind = \"tableland\" }"),
+            recipe_case("horseshoe", "{ kind = \"horseshoe\" }"),
+            recipe_case("broken", "{ kind = \"broken\" }"),
+            recipe_case("wedge", "{ kind = \"wedge\" }"),
+            recipe_case("playa_ring", "{ kind = \"playa_ring\" }"),
+            recipe_case("hook", "{ kind = \"hook\" }"),
+            recipe_case("shards", "{ kind = \"shards\" }"),
+        ];
         check_recipe::<Canyon>(
-            &[
-                recipe_case("0x0479", "{ kind = \"quartered\" }"),
-                recipe_case("0x048A", "{ kind = \"twin_ridge\" }"),
-                recipe_case("0x0499", "{ kind = \"natural_bridge\" }"),
-            ],
-            &[(68, 1), (59, 1), (78, 1)],
+            &cases,
+            &ROWS.map(|(.., budget)| budget),
             CheckOpts {
                 fit: FitMode::Stretch,
                 closed_solids: false,
@@ -502,14 +616,125 @@ mod tests {
     }
 
     #[test]
+    fn every_row_can_pay_for_every_piece() {
+        for (id, kind, seed, (tris, near)) in ROWS {
+            let budget = budget(tris, near);
+            let count = |budget| {
+                let site = Site {
+                    size: TILE,
+                    seed,
+                    budget,
+                };
+                let mut m = Model::new();
+                Canyon::build(&Params { kind }, &site, &mut m);
+                m.finish_with(TILE, FitMode::Exact).triangles.len()
+            };
+            assert_eq!(
+                count(budget),
+                count(100_000),
+                "{id:#06X} drops a piece of {kind:?} at {budget}"
+            );
+        }
+    }
+
+    /// Twice the plan area of the ring or triangle `corners`, without its sign.
+    fn area(corners: &[[f32; 3]]) -> f32 {
+        corners
+            .iter()
+            .zip(corners.iter().cycle().skip(1))
+            .map(|(a, c)| a[0] * c[2] - c[0] * a[2])
+            .sum::<f32>()
+            .abs()
+    }
+
+    #[test]
+    fn every_mass_has_a_whole_roof() {
+        let b = Box3::from_size(TILE).expect("a valid box");
+        for kind in KINDS {
+            for seed in (0..200).chain(ROWS.map(|(_, _, seed, _)| seed)) {
+                let mut rng = Rng::new(seed, "rock");
+                for piece in pieces(kind) {
+                    let Piece::Mass(mass) = piece else {
+                        piece.model(b, &mut rng);
+                        continue;
+                    };
+                    let ring = tiles::walls(b, mass, &mut rng, &mut Model::new());
+                    let roof = tiles::roof_triangles(&ring);
+                    let covered: f32 = roof.iter().map(|tri| area(tri)).sum();
+                    let whole = area(&ring);
+                    assert!(
+                        (covered - whole).abs() < 0.005 * whole,
+                        "{kind:?} at seed {seed} roofs {covered} of {whole}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pans_lie_flat() {
+        for kind in [Kind::Horseshoe, Kind::PlayaRing] {
+            let site = Site {
+                size: TILE,
+                seed: 7,
+                budget: 2000,
+            };
+            let mut m = Model::new();
+            Canyon::build(&Params { kind }, &site, &mut m);
+            let mesh = m.finish_with(TILE, FitMode::Exact);
+            let heights: Vec<f32> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, corners)| corners[0] == tiles::PLAYA.0)
+                .flat_map(|((tri, _), _)| tri.map(|c| c[1]))
+                .collect();
+            assert!(!heights.is_empty(), "{kind:?} has no pan");
+            assert!(
+                heights.iter().all(|&y| y < 0.03 * TILE[1]),
+                "{kind:?}'s pan stands up: {heights:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn ramps_rise_to_a_cliff() {
+        for (kind, low, high) in [
+            (Kind::Wedge, [0.12, 0.10], [0.85, 0.50]),
+            (Kind::Hook, [0.12, 0.05], [0.92, 0.20]),
+        ] {
+            for seed in [1, 7, 0x049D] {
+                let tris = triangles(kind, seed);
+                let [foot, top] = [low, high].map(|[p, q]| height_at(&tris, p, q));
+                assert!(foot > 0.0 && foot < 0.35, "{kind:?} starts {foot} high");
+                assert!(top > 0.85, "{kind:?} ends {top} high");
+            }
+        }
+    }
+
+    #[test]
     fn gorges_stay_open() {
-        let gaps: [(Kind, [f32; 2]); 6] = [
+        let gaps: [(Kind, [f32; 2]); 20] = [
             (Kind::Quartered, [0.505, 0.25]),
             (Kind::Quartered, [0.495, 0.83]),
             (Kind::Quartered, [0.25, 0.515]),
             (Kind::TwinRidge, [0.415, 0.52]),
             (Kind::TwinRidge, [0.405, 0.86]),
             (Kind::NaturalBridge, [0.61, 0.40]),
+            (Kind::Fork, [0.545, 0.65]),
+            (Kind::Fork, [0.85, 0.20]),
+            (Kind::Headland, [0.80, 0.20]),
+            (Kind::Tableland, [0.12, 0.15]),
+            (Kind::Tableland, [0.90, 0.10]),
+            (Kind::Horseshoe, [0.07, 0.10]),
+            (Kind::Horseshoe, [0.90, 0.10]),
+            (Kind::Broken, [0.27, 0.34]),
+            (Kind::Broken, [0.45, 0.75]),
+            (Kind::Wedge, [0.10, 0.70]),
+            (Kind::PlayaRing, [0.26, 0.73]),
+            (Kind::Hook, [0.30, 0.45]),
+            (Kind::Shards, [0.712, 0.45]),
+            (Kind::Shards, [0.20, 0.40]),
         ];
         for seed in [1, 7, 0x0479] {
             for (kind, [p, q]) in gaps {
@@ -582,7 +807,7 @@ mod tests {
 
     #[test]
     fn walls_are_broken_into_facets_of_every_tone() {
-        for (kind, seed) in KINDS.into_iter().zip([0x0479, 0x048A, 0x0499]) {
+        for (kind, seed) in SAMPLES.into_iter().zip([0x0479, 0x048A, 0x0499]) {
             let site = Site {
                 size: TILE,
                 seed,
@@ -703,8 +928,8 @@ mod tests {
     }
 
     #[test]
-    fn a_small_budget_keeps_every_mass() {
-        for kind in KINDS {
+    fn a_small_budget_keeps_every_mesa() {
+        for kind in SAMPLES {
             let mut m = Model::new();
             let site = Site {
                 size: TILE,
