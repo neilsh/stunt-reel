@@ -765,7 +765,8 @@ mod tests {
     }
 
     /// The nearest triangle of `mesh` on the ray from `eye` along `dir`: its distance in lengths of
-    /// `dir`, and whether its front faces the eye, since the renderer draws no back faces.
+    /// `dir`, and whether its front faces the eye. Back faces count only with `backs`, since the
+    /// renderer draws none.
     fn first_hit(
         mesh: &stunt_core::world::OpenModelMesh,
         eye: [f32; 3],
@@ -813,6 +814,54 @@ mod tests {
                 )
             })
         })
+    }
+
+    #[test]
+    fn the_sphinx_hides_nothing_from_the_cameras_films_put_in_it() {
+        let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
+        // Straight up from inside the head, wider across the box than along it (END3 11170).
+        let up = (-10i8..=10).flat_map(|i| {
+            (-10i8..=10).map(move |k| [0.065 * f32::from(i), 1.0, 0.036 * f32::from(k)])
+        });
+        // Out past the left paw (END3 3230).
+        let out = fan([21.0, 10.0], [30.0, 10.0]);
+        let views = up
+            .map(|dir| ([0.62, 0.64, 0.62], dir))
+            .chain(out.map(|dir| ([0.27, 0.09, 0.98], dir)));
+        for (at, dir) in views {
+            let hit = first_hit(&mesh, spot(SPHINX_SIZE, at), dir, false);
+            assert!(hit.is_none(), "{hit:?} from {at:?} along {dir:?}");
+        }
+        // Along the floor from under it (ULTRA 9750).
+        let eye = spot(SPHINX_SIZE, [0.55, -0.13, 0.83]);
+        let hits = fan([188.0, 5.0], [30.0, 15.0])
+            .filter(|&dir| first_hit(&mesh, eye, dir, false).is_some())
+            .count();
+        assert!(hits < 25, "{hits} of 441 rays hit it from below");
+    }
+
+    #[test]
+    fn the_sphinx_shows_no_hole_from_outside() {
+        let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
+        let middle = spot(SPHINX_SIZE, [0.5, 0.55, 0.6]);
+        // Parallel rays a quarter of a metre apart round the head, from 12 sides at 3 heights.
+        for (turn, up) in (0..12u8).flat_map(|k| [0.0, 15.0, 45.0].map(|up| (k, up))) {
+            let yaw = 30.0 * f32::from(turn);
+            let (out, right) = (toward(yaw, up), toward(yaw + 90.0, 0.0));
+            let above = toward(yaw + 180.0, 90.0 - up);
+            for (i, k) in (-48i8..=48).flat_map(|i| (-36i8..=36).map(move |k| (i, k))) {
+                let (u, v) = (0.25 * f32::from(i), 0.25 * f32::from(k));
+                let eye =
+                    [0, 1, 2].map(|a| middle[a] + 60.0 * out[a] + u * right[a] + v * above[a]);
+                if eye[1] < 0.0 {
+                    continue;
+                }
+                if let Some((t, front)) = first_hit(&mesh, eye, out.map(|c| -c), true) {
+                    let at = [0, 1, 2].map(|a| eye[a] - t * out[a]);
+                    assert!(front, "the inside shows at {at:?} from {turn} {up}");
+                }
+            }
+        }
     }
 
     #[test]
