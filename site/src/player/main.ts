@@ -4,7 +4,7 @@ import init, { Player, default_packs, film_actor_shapes, sun_presets } from "../
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
-import { Library } from "./library/dialog";
+import { Library, withFilm } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import detailWorkerUrl from "./detail-worker.ts?worker&url";
 import fitWorkerUrl from "./fit-worker.ts?worker&url";
@@ -13,9 +13,11 @@ import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { forPage } from "./keys";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
+import { shapesStep } from "./shapes";
 import { libraryBase } from "./remote";
 import { keepList } from "./offline";
 import { sunLabel } from "./sun";
@@ -188,6 +190,8 @@ let openError = "";
 let openBytes: Uint8Array | null = null;
 /** The film the visitor chose is waiting for the open models. */
 let waitingForModels = false;
+/** The Film menu value of the film the player holds. */
+let loadedFilm = "";
 /** The page's compiled wasm, which each fit worker instantiates. */
 let wasmModule: WebAssembly.Module | null = null;
 /** The lazy packs' zips (#2491), fetched only for a film naming one of their ids. */
@@ -472,6 +476,7 @@ async function load(): Promise<boolean> {
   if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   // Which film the figures above are for, for the load bench (#2510).
+  loadedFilm = film;
   document.body.dataset.loadedFilm = film;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
@@ -533,16 +538,27 @@ function syncShapes() {
 function changeShapes() {
   shapesChoice = shapesSelect.value;
   syncShapes();
-  if (needsOpenModels() && !player.has_open_models()) {
+  const own = ownFilm();
+  const step = shapesStep(
+    needsOpenModels() && !player.has_open_models(),
+    () => waitForLazy(filmSelect.value, own && ownScripts.get(own)),
+    loadedFilm,
+    filmSelect.value,
+  );
+  if (step === "models") {
     waitingForModels = true;
     sayOpenModelsPending();
     return;
   }
-  const own = ownFilm();
-  if (waitForLazy(filmSelect.value, own && ownScripts.get(own))) {
+  if (step === "posed") {
     // The film reloads from its start once the lazy zips are fitted.
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
+    return;
+  }
+  // The menu's film may never have loaded (it waited for the models, or they failed): load it now.
+  if (step === "load") {
+    void load();
     return;
   }
   waitingForModels = false;
@@ -781,8 +797,17 @@ function showTime(force = false) {
   const t = player.tick();
   if (force || !seeking) seek.value = String(Math.round(t));
   time.textContent = `${(t / Player.ticks_per_second()).toFixed(paused ? 2 : 1)} s`;
+  const now = performance.now();
+  if (force || paused || now - spokenAt >= 1000) {
+    if (seek.getAttribute("aria-valuetext") !== time.textContent) seek.setAttribute("aria-valuetext", time.textContent);
+    spokenAt = now;
+  }
 }
 
+/** Whether a key press is for the page's shortcuts (`forPage`). */
+const pageKey = (event: KeyboardEvent) => forPage(event.target as HTMLElement | null, $<HTMLDialogElement>("library").open);
+
+let spokenAt = 0;
 function setPaused(on: boolean) {
   paused = on;
   player.set_paused(paused);
@@ -800,13 +825,8 @@ function setFps(on: boolean, show = on) {
 
 /** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
 function wireSeekKeys() {
-  const ignored = (event: KeyboardEvent) => {
-    const target = event.target;
-    if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return true;
-    return target instanceof HTMLInputElement && target.type !== "range";
-  };
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || ignored(event)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault(); // also stops a focused seek bar's own step
       if (!paused) setPaused(true);
@@ -820,7 +840,7 @@ function wireSeekKeys() {
     } else {
       return;
     }
-    showTime(true); // a focused seek bar counts as held until keyup
+    showTime(true);
   });
 }
 
@@ -917,7 +937,6 @@ function changeCamera() {
     say(`Could not switch the camera: ${error}`, true);
     return;
   }
-  cameraSelect.blur(); // so the movement keys reach the page, not the picker
   const steering = steerable();
   frameBox.classList.toggle("steerable", steering);
   if (!steering) {
@@ -986,10 +1005,10 @@ function wireSteering() {
   );
   // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
   const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
-  const typing = (event: KeyboardEvent) =>
-    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+  // The Camera menu passes them on too: no camera's name starts with one, and the keyboard's choice of Free stays on it.
+  const flying = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
   document.addEventListener("keydown", (event) => {
-    if (cameraSelect.value !== "free" || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (cameraSelect.value !== "free" || !flying(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf[event.code];
     if (key) held.add(key);
     if (event.shiftKey) held.add("shift");
@@ -1153,6 +1172,22 @@ const noCaches: CachesLike = {
   delete: () => Promise.resolve(false),
 };
 
+/** The library's id for the Film menu's film, or null for one the library does not list. */
+function listedId(): string | null {
+  const value = filmSelect.value;
+  const own = ownFilm();
+  if (own) {
+    const id = ownHeld.find((held) => held.film === own)?.id;
+    return id && library?.film(id) ? id : null;
+  }
+  return value.startsWith("lib:") ? value.slice(4) : (library?.kitFilm(value.slice(4)) ?? null);
+}
+
+/** Sets `?film=` to the Film menu's film, or clears it for one the library does not list. */
+function keepAddress() {
+  history.replaceState(null, "", withFilm(location.href, listedId()));
+}
+
 /** Plays the visitor's own copy of a library film. */
 function playOwnFromLibrary(film: Film) {
   const own = ownById.get(film.id);
@@ -1220,7 +1255,10 @@ async function takeOwnFiles(files: OwnFile[]) {
   const before = ownFilms.length;
   if (changed) {
     ownFilms = ownHeld.map((h) => h.film);
+    // Replacing the options drops the selected one; the list only grows, so its value still names it.
+    const chosen = filmSelect.value;
     ownGroup.replaceChildren(...ownFilms.map((film, i) => new Option(ownLabel(film, ownFilms), `own:${i}`)));
+    filmSelect.value = chosen;
     ownGroup.hidden = false;
     library?.setOwn(new Set(ownById.keys()));
   }
@@ -1234,6 +1272,7 @@ async function takeOwnFiles(files: OwnFile[]) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
+    keepAddress();
     await load();
     if (problems.length > 0) say(problems.join("; "), true);
     return;
@@ -1400,7 +1439,10 @@ async function main() {
   wireSteering();
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
-  filmSelect.addEventListener("change", () => void load());
+  filmSelect.addEventListener("change", () => {
+    keepAddress();
+    void load();
+  });
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
   qualitySelect.addEventListener("change", changeQuality);
@@ -1410,14 +1452,15 @@ async function main() {
     music?.setSpeed(Number(speedSelect.value));
   });
   setUpSun();
-  for (const select of [filmSelect, shapesSelect, lookSelect, qualitySelect, speedSelect, sunSelect]) {
+  for (const select of [filmSelect, shapesSelect, lookSelect, qualitySelect, speedSelect, sunSelect, cameraSelect]) {
     blurAfterPointerChoice(select);
   }
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
-  for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));
-  for (const done of ["pointerup", "pointercancel", "keyup", "change"]) seek.addEventListener(done, () => (seeking = false));
+  // Only a pointer holds the bar: a key's step seeks at once, through `input`.
+  seek.addEventListener("pointerdown", () => (seeking = true));
+  for (const done of ["pointerup", "pointercancel", "change", "blur"]) seek.addEventListener(done, () => (seeking = false));
   seek.addEventListener("input", () => player.seek(Number(seek.value)));
   stage.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -1494,11 +1537,11 @@ document.addEventListener("fullscreenchange", () => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-  if (event.target instanceof HTMLSelectElement && event.key !== "Escape") return;
+  if (event.key !== "Escape" && !pageKey(event)) return;
   if (event.key === "f" || event.key === "F") {
     event.preventDefault();
     toggleFullscreen();
-  } else if (event.key === "Escape" && filling) {
+  } else if (event.key === "Escape" && filling && !$<HTMLDialogElement>("library").open) {
     setFill(false);
   }
 });
