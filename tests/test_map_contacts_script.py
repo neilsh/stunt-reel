@@ -63,6 +63,13 @@ def test_vault_only_drops_the_archive_film(tmp_path: Path) -> None:
     assert [film.name for film in films] == ["CTRY.FLM"]
 
 
+def test_films_replaces_the_discovered_list(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path)
+    extra = corpus / "siarchive" / "Films" / "EXTRA.FLM"
+    _, _, films = map_contacts.inputs(corpus, films=[extra])
+    assert films == [extra]
+
+
 def test_limit_keeps_the_first_films(tmp_path: Path) -> None:
     corpus = _corpus(tmp_path)
     _, _, films = map_contacts.inputs(corpus, limit=1)
