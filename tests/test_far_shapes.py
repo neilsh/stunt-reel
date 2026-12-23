@@ -22,7 +22,7 @@ from stunt_reel import far_shapes, open_packs, open_props, scene_tree  # noqa: E
 
 ROOT = Path(__file__).resolve().parent.parent
 OPEN_DIR = ROOT / "data/open"
-RULES_PATH = OPEN_DIR / "rules/far-twins.toml"
+RULES_DIR = OPEN_DIR / "rules/far-twins"
 CSV_PATH = OPEN_DIR / "far-shapes.csv"
 
 
@@ -111,6 +111,12 @@ def _exempt(open_dir: Path) -> set[int]:
     ids = {int(shape_id) for shape_id in skip["ids"]}
     ids.update(int(hill["id"]) for hill in hills["hill"])
     return ids
+
+
+def _rules_file(model: far_shapes.Model | None) -> str:
+    """The ``far-twins/`` file that lists a mismatched far id drawing ``model``."""
+    family = far_shapes.family(model) or "other"
+    return f"{family.split(':')[0]}.toml"
 
 
 def _load_script() -> ModuleType:
@@ -376,19 +382,27 @@ def test_committed_mismatches_are_listed() -> None:
     rows = far_shapes.from_csv(CSV_PATH.read_text(encoding="utf-8"))
     mismatches = far_shapes.mismatches(rows, models, _exempt(OPEN_DIR))
 
-    rules = tomllib.loads(RULES_PATH.read_text(encoding="utf-8"))
-    todo = rules.get("todo", {})
-    waived = rules.get("waived", {})
-    todo_ids = {int(key, 16) for key in todo}
-    waived_ids = {int(key, 16) for key in waived}
-    assert not (todo_ids & waived_ids), "ids are in both [todo] and [waived]"
-    for name, table in (("todo", todo), ("waived", waived)):
-        written = [int(key, 16) for key in table]
-        assert written == sorted(written), f"[{name}] keys are not sorted ascending"
+    listed: dict[int, str] = {}
+    failure: list[str] = []
+    for path in sorted(RULES_DIR.glob("*.toml")):
+        rules = tomllib.loads(path.read_text(encoding="utf-8"))
+        assert set(rules) <= {"todo", "waived"}, f"{path.name}: unknown table"
+        for name, table in rules.items():
+            written = [int(key, 16) for key in table]
+            assert written == sorted(written), f"{path.name} [{name}] keys are not sorted ascending"
+            for far in written:
+                if far in listed:
+                    failure.append(f"0x{far:04X}: in both {listed[far]} and {path.name}")
+                listed[far] = path.name
 
-    listed = todo_ids | waived_ids
-    unlisted = sorted(set(mismatches) - listed)
-    passed = sorted(listed - set(mismatches))
-    failure = [mismatches[far] for far in unlisted]
-    failure += [f"0x{far:04X}: listed but now passes" for far in passed]
+    for far, message in mismatches.items():
+        expected = _rules_file(models.get(far))
+        if far not in listed:
+            failure.append(f"{message} (or waive it in far-twins/{expected})")
+        elif listed[far] != expected:
+            failure.append(f"0x{far:04X}: listed in {listed[far]}, belongs in {expected}")
+    failure += [
+        f"0x{far:04X}: listed in {listed[far]} but now passes"
+        for far in sorted(set(listed) - set(mismatches))
+    ]
     assert not failure, "\n".join(failure)

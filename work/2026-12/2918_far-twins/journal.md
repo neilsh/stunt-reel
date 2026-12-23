@@ -16,4 +16,4 @@
   The families named in their reasons are those of our models for the replaced ids.
 - **Owners**: each open issue the plan's text search named was read for whether its scope changes the far row or redraws the near one; otherwise the id is under #2918.
 - **Verdict**: adopted.
-- **Lives in**: [`scenery.md` § 3.1](../../../research/formats/auxiliary/scenery.md), [`data/open/rules/far-twins.toml`](../../../data/open/rules/far-twins.toml).
+- **Lives in**: [`scenery.md` § 3.1](../../../research/formats/auxiliary/scenery.md), [`data/open/rules/far-twins/README.md`](../../../data/open/rules/far-twins/README.md).
