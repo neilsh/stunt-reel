@@ -16,7 +16,8 @@ SLACK = 0.21
 # #3070, #3109, #3120), the far pole rows in a pole-wide box (#3133); 0x0578 and 0x4050, an oil rig
 # whose derrick and crane reach past the game's box, with its far version 0x0579 (#2338); and the red
 # bridge's far cable spans and towers, drawn in their near version's box, its near cable spans, their boxes
-# turned about x, and its decks, widened under the cables (#3027).
+# turned about x, and its decks, widened under the cables (#3027); the far slip roads and the far
+# airfield, drawn in their near versions' boxes or laid flat on the ground (#3198).
 HAND_BOXES = {
     0x0456,
     0x045E,

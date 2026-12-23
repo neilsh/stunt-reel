@@ -1,7 +1,8 @@
 //! The interchange recipe: slip quadrants, diagonal hill fragments and a whole crossing.
 //!
 //! The slip quadrant (#2337) is a slip road climbing a grass bank to a railed bridge over a
-//! local road, with a branch bank peeling away and flat edge roads on the ground. The
+//! local road, with flat edge roads on the ground and, on a budget of `LEAN_BELOW` or more,
+//! a branch bank peeling away. The
 //! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap. The crossing
 //! (#2345, in `crossing`) is the whole interchange seen as one piece.
 //!
@@ -246,6 +247,7 @@ fn mitred_road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model
 
 /// Builds the slip quadrant into `m`, spending from `budget` in piece order: the banks
 /// and the slip and branch roads, then the parapets, then the flat roads, then the marks.
+/// Under [`LEAN_BELOW`] the slip road is [`LEAN_SLIP`] and there is no branch.
 fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let s = frame.short;
     let h = frame.height;
@@ -256,7 +258,8 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     // plateau height, both flanks sloping with no knee.
     let spec = Bank {
         half_top: 0.05 * s,
-        run: 0.07 * s / (PLATEAU * h),
+        // A lean bank runs straight past the bend, closer to the local road, so it spreads less.
+        run: if lean { 0.06 } else { 0.07 } * s / (PLATEAU * h),
         knee: 0.0,
         knee_run: 0.0,
         flanks: Flanks::Both,
@@ -687,6 +690,8 @@ mod tests {
             (X_LONG, tight),
             (Z_LONG, wide),
             (Z_LONG, tight),
+            (X_LONG, 200),
+            (Z_LONG, 200),
             (X_LONG, 2000),
             (Z_LONG, 2000),
         ] {
@@ -816,18 +821,20 @@ mod tests {
         // 0.63, a few millimetres above it in the last few centimetres.
         for size in [X_LONG, Z_LONG] {
             let h = size[1];
-            let mesh = exact_mesh(size, budget(35, 0));
-            for step in 31..97u16 {
-                let z = f32::from(step) / 100.0;
-                for off in -5..=5i16 {
-                    let across = f32::from(off) * 0.0033;
-                    let at = plan_of(size, (LOCAL_X + across, z, 0.0));
-                    let height = surface_height(&mesh, swatch::GRASS, at) / h;
-                    assert!(
-                        height <= FLAT_THICK + 1e-4,
-                        "grass {height} H over the local road at z share {z}, x share \
-                         {across} off its centre, in {size:?}"
-                    );
+            for limit in [budget(35, 0), 200] {
+                let mesh = exact_mesh(size, limit);
+                for step in 31..97u16 {
+                    let z = f32::from(step) / 100.0;
+                    for off in -5..=5i16 {
+                        let across = f32::from(off) * 0.0033;
+                        let at = plan_of(size, (LOCAL_X + across, z, 0.0));
+                        let height = surface_height(&mesh, swatch::GRASS, at) / h;
+                        assert!(
+                            height <= FLAT_THICK + 1e-4,
+                            "grass {height} H over the local road at z share {z}, x share \
+                         {across} off its centre at budget {limit}, in {size:?}"
+                        );
+                    }
                 }
             }
         }
