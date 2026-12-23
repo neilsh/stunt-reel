@@ -1,0 +1,6 @@
+# A hen's egg lying on its side, designed from its description by eye.
+
+[[recipe]]
+id = 0x010E
+recipe = "egg"
+params = { kind = "hen" }
