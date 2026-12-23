@@ -81,6 +81,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
 | [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
+| [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
 | [`recipes/military/`](src/recipes/military/) | Military ground vehicles, guns, ordnance and installations, built nose on `+z` in the box's own orientation. |
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
