@@ -39,7 +39,7 @@ mkdir -p build/gltf_output
 ```
 
 Observed: 1,130 nodes, 880 meshes, 1.4 MB.
-`--shape 0x0408`, which [`export-a-film.md`](export-a-film.md) gives as an example, did not export on 2026-11-26 (`CTRY.ALL`, default options): the shape stopped at opcode `0x022E` (`missing anchor table`) and the model had no vertices.
+`--shape 0x0408`, which [`export-a-film.md`](export-a-film.md) gives as an example, needs `--sidata` too: without it the shape stops at opcode `0x022E` (`missing anchor table`) and the model has no vertices.
 
 ## 4. Check and render
 
