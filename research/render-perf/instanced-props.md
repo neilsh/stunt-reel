@@ -60,6 +60,7 @@ Chrome 159, WebGPU, RTX 4070 Laptop GPU, `?quality=high` (which also turns cloud
 Tick 2160 missed the plan's bar of at most 0.2 ms slower, and a repeat read 5.95 → 6.68 at 1280x960 and 5.90 → 6.04 at 569x427 (median of rounds).
 Both builds read near 5.7 ms in some rounds and near 6.8 ms in others, so this is inferred to be run-to-run variation; no run of main against itself tested that.
 The native loop read 5.68 → 5.66 ms at 320x200 and 21.49 → 21.40 ms at 1280x720 on that span.
+The owner accepted the miss and chose to merge (2026-12-23).
 _Source: [the GPU timing on PR 3172](https://github.com/neilsh/stunt-reel/pull/3172#issuecomment-7991276141), with the p95 figures and the native table._
 
 
