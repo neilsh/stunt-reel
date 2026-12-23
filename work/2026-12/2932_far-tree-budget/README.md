@@ -16,7 +16,8 @@ Before and after, on `origin/main` at `f9e52bf`:
 
 ![Changed shapes before and after](images/sheet-far-shapes-before-after.png)
 
+The owner approved the pictures in the project thread on 2026-12-23.
+
 ## Left to do
 
-- The owner looks at the pictures before the PR merges.
 - GPU frame time is not measured; see the issue's plan for the check to run on the RTX 4070 laptop.
