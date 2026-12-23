@@ -8,7 +8,7 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
-use crate::solid::facing;
+use crate::solid::{Solid, facing};
 
 use super::lots::{Face, gable, level, painted, shed_roof, solid_block, wall_face, window};
 use super::trim::{Placed, Trim};
@@ -19,7 +19,7 @@ use super::{BuildingParams, Frame, Mass};
 pub enum Piece {
     /// A low hall with a red entrance portal and a taller block set back on it.
     BigBox,
-    /// A porch and swing doors under a curved false front.
+    /// A tall gabled bay with a porch, balcony and hat sign, beside a lower wing.
     Saloon,
     /// A gabled hall with a porch and a longhorn head mounted on its gable.
     Roadhouse,
@@ -30,9 +30,9 @@ pub(super) fn big_box(f: Frame) -> BuildingParams {
     whole(f, Piece::BigBox, swatch::WALL, swatch::DARK_WOOD)
 }
 
-/// A saloon: a boarded front with a porch and a curved false front.
+/// A saloon: a tall gabled bay with a porch and balcony, and a lower wing projecting beside it.
 pub(super) fn saloon(f: Frame) -> BuildingParams {
-    whole(f, Piece::Saloon, swatch::OCHRE, swatch::GOLD)
+    whole(f, Piece::Saloon, swatch::WOOD, swatch::DARK_WOOD)
 }
 
 /// A roadhouse: a brown gabled hall with a longhorn head on its gable.
@@ -138,77 +138,315 @@ fn store_hall(out: &mut Model, p: &Placed, fine: bool) {
     }
 }
 
-/// How far back the saloon's wall stands behind its porch posts.
-const PORCH: f32 = 0.33;
+/// How far back the saloon's tall bay stands behind its porch posts.
+const BAY_BACK: f32 = 0.20;
+/// The tall bay's `[u, v, t]` box: its right-hand mass, walls to its eave.
+const BAY: [[f32; 2]; 3] = [[0.34, 1.0], [BAY_BACK, 1.0], [0.0, 0.74]];
+/// The lower wing's `[u, v, t]` box: it projects past the bay's front, and stops short of the back.
+const WING: [[f32; 2]; 3] = [[0.0, 0.36], [0.12, 0.86], [0.0, 0.48]];
+/// The porch roof over the bay's front, which is also the balcony's floor, and the bay's eave.
+const DECK: f32 = 0.52;
+const EAVE: f32 = 0.74;
 
-/// The stepped false front above the porch roof: each tier's width and its bottom and top.
-const TIERS: [([f32; 2], [f32; 2]); 3] = [
-    ([0.0, 1.0], [0.68, 0.8]),
-    ([0.14, 0.86], [0.8, 0.91]),
-    ([0.34, 0.66], [0.91, 1.0]),
-];
+/// A tapered barrel standing at `[u, v]`, `half` wide in `u`, up to `top`.
+fn barrel(out: &mut Model, p: &Placed, u: f32, v: f32, half: f32, top: f32, fine: bool) {
+    let half_v = half * 0.8;
+    let (a, b) = (
+        p.at(u - half, v - half_v, 0.02),
+        p.at(u + half, v + half_v, top),
+    );
+    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+    let facets = if fine { 8 } else { 6 };
+    out.add(
+        Solid::cylinder(1.0, 1.0, facets).fit(lo, hi),
+        swatch::WOOD,
+        Look::Flat,
+    );
+    if fine {
+        // A dark hoop round the staves.
+        let t = 0.45;
+        let (a, b) = (
+            p.at(u - half * 1.02, v - half_v * 1.02, t * top),
+            p.at(u + half * 1.02, v + half_v * 1.02, t * top + 0.025),
+        );
+        let (lo, hi) = (
+            [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])],
+            [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])],
+        );
+        out.add(
+            Solid::cylinder(1.0, 1.0, facets).fit(lo, hi),
+            swatch::DARK_WOOD,
+            Look::Flat,
+        );
+    }
+}
 
 fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
-    let (sand, trim) = (p.wall, p.roof);
-    let brown = swatch::DARK_WOOD;
-    let body = [[0.0, 1.0], [PORCH, 1.0], [0.0, 0.62]];
+    let (brown, trim) = (swatch::DARK_WOOD, swatch::DARK_WOOD);
+    let wall = p.wall;
+    // The boardwalk along the whole front, under the porch and before the wing.
+    solid_block(out, p, [0.0, 1.0], [0.0, BAY_BACK], [0.0, 0.025], brown);
+
+    // The tall bay: swing doors off centre, windows either side, a door and windows over the
+    // balcony. Patch shares are of this bay's front (0.66 wide, 0.74 tall).
     let mut front = vec![
-        Patch::new([0.46, 0.0, 0.72, 0.8], brown),
-        window([0.1, 0.32, 0.36, 0.68]),
+        Patch::new([0.303, 0.0, 0.576, 0.622], swatch::GLASS),
+        window([0.106, 0.203, 0.242, 0.568]),
+        window([0.682, 0.203, 0.924, 0.568]),
+        Patch::new([0.152, 0.757, 0.288, 0.986], brown),
+        window([0.424, 0.79, 0.561, 0.986]),
+        window([0.727, 0.79, 0.924, 0.986]),
     ];
     if fine {
-        // Two slatted leaves of the swing doors, and the window's frame and bars.
-        front.push(Patch::new([0.485, 0.18, 0.58, 0.64], trim));
-        front.push(Patch::new([0.6, 0.18, 0.695, 0.64], trim));
-        for u in [0.53, 0.645] {
-            front.push(Patch::new([u, 0.24, u + 0.01, 0.58], brown));
+        // A glazed panel in the balcony door, and a mullion down each ground-floor window.
+        front.push(Patch::new([0.19, 0.82, 0.23, 0.96], swatch::WHITE));
+        for s in [0.17, 0.802] {
+            front.push(Patch::new([s, 0.203, s + 0.01, 0.568], brown));
         }
-        front.push(Patch::new([0.225, 0.32, 0.235, 0.68], brown));
-        front.push(Patch::new([0.1, 0.5, 0.36, 0.52], brown));
     }
-    painted(out, p, body, Face::Front, sand, &front);
-    for side in [Face::Low, Face::High] {
-        painted(out, p, body, side, sand, &[]);
-    }
-    painted(out, p, body, Face::Back, sand.darker(0.3), &[]);
-    // The porch roof, carried on two square posts.
+    painted(out, p, BAY, Face::Front, wall, &front);
+    // The batwing swing doors: two red leaves in the dark recess, open above and below.
     solid_block(
         out,
         p,
-        [0.0, 1.0],
-        [0.0, 1.0],
-        [0.62, 0.68],
-        swatch::ROOF_WOOD,
+        [0.555, 0.632],
+        [0.185, BAY_BACK],
+        [0.18, 0.42],
+        swatch::RED,
     );
-    for u in [0.0, 0.39, 0.95] {
-        solid_block(out, p, [u, u + 0.05], [0.0, 0.07], [0.0, 0.62], trim);
-    }
-    for (u, t) in TIERS {
-        solid_block(out, p, u, [0.0, 0.05], t, sand);
-        solid_block(out, p, u, [0.0, 0.07], [t[1] - 0.025, t[1]], trim);
-    }
-    if let Some(face) = wall_face(p, [0.4, 0.6], [-0.006, 0.0], [0.7, 0.89], Face::Front) {
-        let size = face.size();
-        let cup = symbols(Symbol::Cup, 1, swatch::DARK_RED, [0.0, 0.0, 1.0, 1.0], size);
-        out.push(paint(&face, swatch::WHITE, &cup));
-    }
-    level(out, p, [0.0, 1.0], [0.0, PORCH], 0.012, sand.lighter(0.15));
+    solid_block(
+        out,
+        p,
+        [0.648, 0.705],
+        [0.185, BAY_BACK],
+        [0.18, 0.42],
+        swatch::RED,
+    );
+    // The bay's outer end: windows up both storeys (one long one when coarse).
+    let mut end = vec![];
     if fine {
-        // A bench against the wall, a barrel by the post and a board hung from the porch.
-        solid_block(out, p, [0.74, 0.92], [0.19, 0.31], [0.09, 0.13], brown);
-        solid_block(out, p, [0.74, 0.92], [0.29, 0.32], [0.13, 0.24], brown);
-        for u in [0.76, 0.87] {
-            solid_block(out, p, [u, u + 0.03], [0.2, 0.3], [0.012, 0.09], brown);
+        end.push(window([0.18, 0.35, 0.38, 0.65]));
+        end.push(window([0.58, 0.35, 0.78, 0.65]));
+        end.push(window([0.38, 0.68, 0.62, 0.9]));
+    } else {
+        end.push(window([0.2, 0.4, 0.8, 0.65]));
+    }
+    painted(out, p, BAY, Face::High, wall, &end);
+    painted(
+        out,
+        p,
+        BAY,
+        Face::Low,
+        wall,
+        &[window([0.45, 0.84, 0.75, 0.97])],
+    );
+    // The back of the bay, with its own door and windows.
+    let mut back = vec![
+        Patch::new([0.42, 0.0, 0.58, 0.55], swatch::GLASS),
+        window([0.12, 0.45, 0.3, 0.75]),
+        window([0.7, 0.45, 0.88, 0.75]),
+    ];
+    if fine {
+        back.push(window([0.44, 0.62, 0.56, 0.85]));
+    }
+    painted(out, p, BAY, Face::Back, wall.darker(0.18), &back);
+    // Its gable rises to the box top, ridge front to back.
+    gable(out, p, [BAY[0], BAY[1], [EAVE, 1.0]], false, trim, wall);
+
+    // The lower wing projecting past the bay: a big window and a side door in its front,
+    // windows along its outer end, and a shed roof climbing to the back.
+    let wing_wall = swatch::OCHRE;
+    let mut wing_front = vec![
+        window([0.139, 0.354, 0.639, 0.792]),
+        Patch::new([0.75, 0.0, 0.917, 0.708], brown),
+    ];
+    if fine {
+        wing_front.push(Patch::new([0.381, 0.354, 0.395, 0.792], brown));
+        wing_front.push(Patch::new([0.139, 0.56, 0.639, 0.585], brown));
+        wing_front.push(Patch::new([0.82, 0.45, 0.85, 0.65], swatch::WHITE));
+    }
+    painted(out, p, WING, Face::Front, wing_wall, &wing_front);
+    let mut wing_end = vec![];
+    if fine {
+        wing_end.push(window([0.15, 0.35, 0.4, 0.75]));
+        wing_end.push(window([0.55, 0.35, 0.8, 0.75]));
+        for s in [0.27, 0.67] {
+            wing_end.push(Patch::new([s, 0.35, s + 0.015, 0.75], brown));
+        }
+    } else {
+        wing_end.push(window([0.2, 0.4, 0.75, 0.7]));
+    }
+    painted(out, p, WING, Face::Low, wing_wall, &wing_end);
+    painted(out, p, WING, Face::High, wing_wall, &[]);
+    let wing_back = vec![window([0.3, 0.4, 0.7, 0.75])];
+    painted(out, p, WING, Face::Back, wing_wall.darker(0.15), &wing_back);
+    shed_roof(
+        out,
+        p,
+        [WING[0], WING[1], [0.48, 0.62]],
+        p.front,
+        swatch::ROOF_WOOD,
+        wing_wall,
+    );
+
+    // The porch over the bay's front on posts, its roof serving as the balcony floor, with a
+    // railing round the balcony's open edges.
+    solid_block(
+        out,
+        p,
+        BAY[0],
+        [0.0, BAY_BACK + 0.01],
+        [DECK, DECK + 0.05],
+        brown,
+    );
+    solid_block(out, p, BAY[0], [0.01, 0.05], [DECK - 0.06, DECK], trim);
+    for u in [0.345, 0.505, 0.955] {
+        solid_block(
+            out,
+            p,
+            [u, u + 0.035],
+            [0.015, 0.055],
+            [0.025, DECK - 0.06],
+            brown,
+        );
+    }
+    let rail = swatch::WALL;
+    solid_block(out, p, [0.345, 0.995], [0.005, 0.035], [0.66, 0.695], rail);
+    solid_block(
+        out,
+        p,
+        [0.965, 0.995],
+        [0.005, BAY_BACK],
+        [0.66, 0.695],
+        rail,
+    );
+    solid_block(
+        out,
+        p,
+        [0.345, 0.375],
+        [0.005, BAY_BACK],
+        [0.66, 0.695],
+        rail,
+    );
+    if fine {
+        // Balusters as flat quads: two triangles each, on the front and both open ends.
+        let front_way = p.toward([0.5, 0.5, 0.0], [0.5, 0.0, 0.0]);
+        for k in 0..9u8 {
+            let u = 0.39 + 0.07 * f32::from(k);
+            let quad = [
+                p.at(u, 0.02, DECK + 0.05),
+                p.at(u + 0.014, 0.02, DECK + 0.05),
+                p.at(u + 0.014, 0.02, 0.66),
+                p.at(u, 0.02, 0.66),
+            ];
+            out.add(facing(&quad, front_way), rail, Look::Flat);
+        }
+        for (u, uu) in [(0.977, 1.0), (0.35, 0.0)] {
+            let way = p.toward([0.5, 0.5, 0.0], [uu, 0.5, 0.0]);
+            for v in [0.06, 0.12, 0.18] {
+                let quad = [
+                    p.at(u, v, DECK + 0.05),
+                    p.at(u, v + 0.014, DECK + 0.05),
+                    p.at(u, v + 0.014, 0.66),
+                    p.at(u, v, 0.66),
+                ];
+                out.add(facing(&quad, way), rail, Look::Flat);
+            }
+        }
+    }
+
+    // The hat sign: a pale board with a dark frame, standing proud of the gable's front.
+    solid_block(out, p, [0.43, 0.93], [0.17, BAY_BACK], [0.71, 0.995], brown);
+    solid_block(
+        out,
+        p,
+        [0.45, 0.91],
+        [0.145, BAY_BACK],
+        [0.72, 0.985],
+        swatch::WALL,
+    );
+    // The hat itself in flat polygons standing just proud of the board: a tall crown with a
+    // creased top, a dark band round its foot, and a wide brim dipping in the middle with its
+    // ends curling up. Layered a few millimetres apart so nothing fights for the same plane.
+    let crown = [
+        [0.59, 0.815],
+        [0.605, 0.95],
+        [0.655, 0.95],
+        [0.68, 0.925],
+        [0.705, 0.95],
+        [0.755, 0.95],
+        [0.77, 0.815],
+    ];
+    upright(out, p, &crown, 0.141, false, trim);
+    let tips_x = [0.47, 0.575, 0.68, 0.785, 0.89];
+    let tips_top = [0.85, 0.828, 0.812, 0.828, 0.85];
+    let tips_bot = [0.808, 0.79, 0.775, 0.79, 0.808];
+    for (((&x0, &x1), (&t0, &t1)), (&b0, &b1)) in tips_x
+        .iter()
+        .zip(tips_x.iter().skip(1))
+        .zip(tips_top.iter().zip(tips_top.iter().skip(1)))
+        .zip(tips_bot.iter().zip(tips_bot.iter().skip(1)))
+    {
+        let seg = [[x0, t0], [x1, t1], [x1, b1], [x0, b0]];
+        upright(out, p, &seg, 0.137, false, trim);
+    }
+    let band = [
+        [0.585, 0.812],
+        [0.775, 0.812],
+        [0.772, 0.842],
+        [0.588, 0.842],
+    ];
+    upright(out, p, &band, 0.134, false, swatch::DARK_RED);
+
+    // A brick chimney through the bay roof near the back.
+    solid_block(
+        out,
+        p,
+        [0.78, 0.88],
+        [0.72, 0.82],
+        [0.80, 0.97],
+        swatch::GREY.darker(0.35),
+    );
+
+    // Before the wing: a hitching rail on posts, barrels by its corner, and a barrel behind.
+    for u in [0.05, 0.17, 0.29] {
+        solid_block(out, p, [u, u + 0.025], [0.02, 0.05], [0.025, 0.165], brown);
+    }
+    solid_block(out, p, [0.035, 0.325], [0.022, 0.052], [0.13, 0.165], brown);
+    barrel(out, p, 0.345, 0.09, 0.033, 0.24, fine);
+    if fine {
+        barrel(out, p, 0.04, 0.09, 0.03, 0.19, fine);
+        barrel(out, p, 0.10, 0.93, 0.035, 0.22, fine);
+        // A bench on the porch against the wall, and a lantern hung from its beam.
+        solid_block(out, p, [0.80, 0.94], [0.15, 0.19], [0.10, 0.145], brown);
+        for u in [0.82, 0.90] {
+            solid_block(out, p, [u, u + 0.025], [0.155, 0.185], [0.025, 0.10], brown);
         }
         solid_block(
             out,
             p,
-            [0.12, 0.23],
-            [0.14, 0.26],
-            [0.012, 0.21],
-            swatch::WOOD,
+            [0.735, 0.765],
+            [0.03, 0.06],
+            [0.40, 0.46],
+            swatch::BLACK,
         );
-        solid_block(out, p, [0.2, 0.42], [0.03, 0.05], [0.5, 0.59], brown);
+        solid_block(
+            out,
+            p,
+            [0.745, 0.755],
+            [0.038, 0.052],
+            [0.415, 0.445],
+            swatch::YELLOW,
+        );
+        solid_block(
+            out,
+            p,
+            [0.748, 0.754],
+            [0.04, 0.05],
+            [0.46, 0.50],
+            swatch::BLACK,
+        );
     }
 }
 
@@ -357,14 +595,23 @@ mod tests {
     }
 
     #[test]
-    fn the_saloon_front_rises_above_the_porch_roof() {
+    fn the_saloon_gable_rises_above_the_balcony_over_the_tall_bay_only() {
         let mesh = tris("0x4072");
         let top = mesh.iter().map(|t| t.1[1]).fold(0.0, f32::max);
-        assert!(top > 0.99, "the false front reaches the box top: {top}");
-        // Only the front slice stands above the porch roof's level.
+        assert!(top > 0.99, "the gable reaches the box top: {top}");
+        // Only the tall bay (the right-hand mass) rises above the balcony rail.
         assert!(
-            mesh.iter().filter(|t| t.1[1] > 0.7).all(|t| t.0[2] > 0.85),
-            "nothing behind the false front rises above it"
+            mesh.iter().filter(|t| t.1[1] > 0.75).all(|t| t.0[0] > 0.33),
+            "the low wing stays below the balcony: {:?}",
+            mesh.iter()
+                .filter(|t| t.1[1] > 0.75 && t.0[0] <= 0.33)
+                .count()
+        );
+        // The hat sign stands near the gable's front, well above the rail.
+        assert!(
+            mesh.iter()
+                .any(|t| t.1[1] > 0.9 && t.0[2] > 0.75 && t.0[0] > 0.4),
+            "no sign reaches up the gable front"
         );
     }
 
