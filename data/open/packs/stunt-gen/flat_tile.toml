@@ -140,7 +140,7 @@ params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }
 id = 0x055D                    # a road bending gently across its tile (#3093)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }
+params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant", "plain"] }
 
 [[recipe]]
 id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)
