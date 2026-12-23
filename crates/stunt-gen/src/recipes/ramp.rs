@@ -12,6 +12,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::cable::strut;
 use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
 use crate::parts::roof::Roof;
@@ -58,6 +59,9 @@ pub enum Feature {
     Raised,
     /// No painted lines: one plain slab of road.
     Plain,
+    /// Low guard rails along both road edges for the whole of a `straight` ramp, leaving the road
+    /// where it is: near the high end they run level at the box's top and meet the road.
+    LowRails,
 }
 
 impl Feature {
@@ -71,7 +75,7 @@ impl Feature {
                     Kind::Straight | Kind::Overpass | Kind::Deck | Kind::Merge
                 )
             }
-            Self::Walled | Self::Raised => matches!(kind, Kind::Straight),
+            Self::Walled | Self::Raised | Self::LowRails => matches!(kind, Kind::Straight),
         }
     }
 }
@@ -225,6 +229,9 @@ impl Recipe for Ramp {
         }
         if p.has(Feature::Rails) && p.rise.is_none_or(|r| r == 0) {
             return refuse("rails stand in a rise: give rise in centimetres");
+        }
+        if p.has(Feature::Rails) && p.has(Feature::LowRails) {
+            return refuse("a ramp takes rails or low_rails, not both");
         }
         if p.kind != Kind::Deck && p.wedge.is_some() {
             return refuse("wedge is only for a deck");
@@ -816,6 +823,44 @@ fn rails(points: &[[f32; 3]], height: f32, spacing: f32, budget: &mut Budget) ->
     out
 }
 
+/// A low guard rail's height over the road, in metres.
+const LOW_RAIL: f32 = 1.2;
+/// A low guard rail's and its posts' half-width, in metres.
+const LOW_RAIL_HALF: f32 = 0.15;
+
+/// Low guard rails along both edges of a road `half` wide either side on `route`, which climbs
+/// evenly from `ends[0]` to `ends[1]`: the bars first, then their posts, as `budget` pays. A bar
+/// stands [`LOW_RAIL`] over the road until it reaches the box top `top`, then runs level.
+fn low_rails(route: &Route, half: f32, ends: [f32; 2], top: f32, budget: &mut Budget) -> Model {
+    let end = route.length();
+    let r = LOW_RAIL_HALF;
+    let height = LOW_RAIL.min(0.3 * top);
+    let [start, finish] = ends;
+    let cap = top - r;
+    let knee = ((cap - height - start) / (finish - start).max(1e-6)).clamp(0.0, 1.0);
+    let surface = |f: f32| start + f * (finish - start);
+    let bar = |f: f32| (surface(f) + height).min(cap);
+    let mut out = Model::new();
+    let mut bars = Model::new();
+    for x in [r - half, half - r] {
+        let point = |f: f32| [x, bar(f), (f * end).clamp(r, end - r)];
+        bars.push(strut(point(0.0), point(knee), r, RAIL));
+        bars.push(strut(point(knee), point(1.0), r, RAIL));
+    }
+    out.try_add(budget, bars);
+    let mut posts = Model::new();
+    for x in [r - half, half - r] {
+        for f in [0.02, 0.18, 0.34, 0.50, 0.66] {
+            let z = f * end;
+            if let Ok(post) = Box3::try_new([x - r, surface(f), z - r], [x + r, bar(f), z + r]) {
+                posts.add(Solid::box_(post), RAIL, Look::Flat);
+            }
+        }
+    }
+    out.try_add(budget, posts);
+    out
+}
+
 /// A bank along `route` and the paving on it, built locally, spending `budget` on the bank and
 /// then the paving with a plain centre (one plain slab with `plain`): a grass bank, or with
 /// `walled` a straight-sided concrete one.
@@ -901,6 +946,10 @@ fn ramp(p: &Params, site: &Site, m: &mut Model) {
     if p.has(Feature::Rails) {
         let points = [0.45, 1.0].map(|a| [half, route.top_at(a * end) + t.thick, a * end]);
         local.push(rails(&points, rise(p), 2.0, &mut budget));
+    }
+    if p.has(Feature::LowRails) {
+        let ends = [low + t.thick, high + t.thick];
+        local.push(low_rails(&route, half, ends, t.h, &mut budget));
     }
     local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
     m.push(route.lay(local, site.size, None));
@@ -1379,6 +1428,8 @@ mod tests {
     /// The sample rows' params and their game boxes (w, h, l).
     const STRAIGHT: &str =
         r#"{ kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }"#;
+    const LOW_RAILS: &str =
+        r#"{ kind = "straight", road = ["s12-36", "n12-36"], features = ["plain", "low_rails"] }"#;
     const SHEARED: &str = r#"{ kind = "straight", road = ["s0-16", "n21-37"] }"#;
     const TURN: &str = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", rise = 38, features = ["rails"] }"#;
     const THROUGH: &str = r#"{ kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }"#;
@@ -1387,7 +1438,7 @@ mod tests {
     const BANKED: &str = r#"{ kind = "dirt_bank", front = "s" }"#;
     const KICKER: &str = r#"{ kind = "dirt_kicker", front = "n" }"#;
 
-    const CASES: [(&str, &str); 14] = [
+    const CASES: [(&str, &str); 15] = [
         ("low-platform", r#"{ kind = "low_platform" }"#),
         (
             "straight",
@@ -1403,6 +1454,7 @@ mod tests {
             r#"{ kind = "straight", road = ["n16-32", "s16-32"], rise = 30, features = ["walled", "rails"] }"#,
         ),
         ("sheared", SHEARED),
+        ("straight-low-rails", LOW_RAILS),
         ("overpass-turn", TURN),
         ("overpass-through", THROUGH),
         (
@@ -1624,6 +1676,27 @@ mod tests {
             white.iter().any(|p| (p[1] - top).abs() < 1e-4),
             "stripes reach the road's top"
         );
+    }
+
+    #[test]
+    fn low_rails_line_both_edges_without_lowering_the_road() {
+        let size = [32.0, 4.0, 56.0];
+        let railed = mesh(LOW_RAILS, size, 200);
+        let rail = corners_of(&railed, &[RAIL]);
+        for side in [-1.0, 1.0] {
+            assert!(
+                rail.iter()
+                    .any(|p| side * p[0] > 7.5 && p[2] < -0.45 * size[2])
+            );
+            assert!(
+                rail.iter()
+                    .any(|p| side * p[0] > 7.5 && p[2] > 0.45 * size[2])
+            );
+        }
+        assert!(rail.iter().all(|p| p[1] <= size[1] + 1e-3));
+        let road = corners_of(&railed, &[ROAD]);
+        let top = road.iter().map(|p| p[1]).fold(0.0, f32::max);
+        assert!((top - size[1]).abs() < 1e-3, "road top {top}");
     }
 
     #[test]
