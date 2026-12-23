@@ -153,11 +153,11 @@ pub enum Kind {
     Plant,
     /// A pale stone tower narrowing in three setbacks over a full-width base (#3060).
     SetbackTower,
-    /// A dark-red lodge under green gables, on the rows' lawn (#3060).
+    /// A dark-red lodge under green gables, on its own lawn (#3060).
     Lodge,
-    /// Twin ochre pavilions round a lean-to, a front wall strip and a paved court (#3060).
+    /// Twin ochre pavilions round a gabled middle, a front wall strip and a paved court (#3060).
     TwinPavilion,
-    /// A barrel-roofed sound stage with a billboard on one end (#3060).
+    /// Twin barrel-roofed sound stages, a flat office and a billboard on one end (#3060).
     Studio,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
@@ -2337,6 +2337,31 @@ mod tests {
         r#"{ kind = "store", style = "modern", features = ["blade_sign", "chimney"] }"#,
         r#"{ kind = "town_hall", style = "classical" }"#,
     ];
+
+    /// PR C's row `params` (#3060) that no list above holds.
+    const WORKS_ROWS: [&str; 7] = [
+        r#"{ kind = "factory", style = "industrial" }"#,
+        r#"{ kind = "lodge" }"#,
+        r#"{ kind = "plant", front = "n" }"#,
+        r#"{ kind = "setback_tower" }"#,
+        r#"{ kind = "studio" }"#,
+        r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#,
+        r#"{ kind = "twin_pavilion", front = "e" }"#,
+    ];
+
+    #[test]
+    fn works_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
 
     #[test]
     fn far_rows_fill_their_box_within_budget_and_repeat() {

@@ -1,5 +1,5 @@
 //! Civic and pavilion building kinds (#3060): a setback tower of pale stone, a dark-red lodge
-//! under green gables, and twin ochre pavilions joined by a lean-to.
+//! under green gables, twin ochre pavilions joined by a gabled middle, and a sound studio.
 
 use crate::colour::swatch;
 use crate::parts::front::Shape;
@@ -132,7 +132,7 @@ pub(super) fn studio(_f: Frame) -> BuildingParams {
     )
 }
 
-/// Twin ochre pavilions along the `-z` and `+z` edges, a lean-to between them opening to a front
+/// Twin ochre pavilions along the `-z` and `+z` edges, a gabled middle between them opening to a front
 /// wall strip and a paved court (#3060). Drawn in raw `x`/`z` shares whatever the row's front:
 /// the frame here stays south, so `[x0, z0, x1, z1]` is the row's shares as given.
 pub(super) fn twin_pavilion(_f: Frame) -> BuildingParams {

@@ -1067,7 +1067,7 @@ seed = 1746
 params = { kind = "plant", front = "n" }
 
 [[recipe]]
-id = 0x06D2                    # works: tank tower, hopper and pipes (#3060)
+id = 0x06D2                    # works: silos, steel tower and arched hall (#3060)
 recipe = "building"
 seed = 1746
 params = { kind = "plant", front = "n" }
