@@ -1,13 +1,13 @@
 {
- "zip_bytes": 1708781,
- "placed_triangles": 8186837,
- "fit_ms": 359.1,
- "peak_rss_bytes": null,
+ "zip_bytes": 1034081,
+ "placed_triangles": 8490014,
+ "placed_far_triangles": 4959662,
+ "fit_ms": 491,
+ "peak_rss_bytes": 144105472,
  "_provenance": {
-  "measured_on": "2026-12-17",
-  "platform": "Windows (local)",
-  "source": "local `mise run open-model-budget -- --save` on branch neilsh/2656-docs-only-pr at 7ce7ea8f42560cfae6bf553b601ae977cee15d51, the commit that introduced this file; the gated figures were re-measured at that commit during review with the same zip bytes and placed triangles",
-  "bootstrap": "initial baseline for #2656, measured on the #2656 branch rather than committed from main; a later baseline is committed from main by an owner-approved bootstrap from a measured artifact of main",
-  "owner_confirmation": "pending maintainer confirmation of the figures before merge"
+  "measured_on": "2026-12-23",
+  "platform": "Linux (GitHub Actions)",
+  "source": "`Open-model budget` run 51445001521 (push) on main at 9a8f0a7e743876c2a3747f696ab7e03e299edcd3; figures from the run's log, where fit_ms is rounded",
+  "owner_confirmation": "pending neilsh's yes on the figures (#3223) before merge"
  }
 }
