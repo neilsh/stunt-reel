@@ -2,7 +2,7 @@
 title: "Far versions get a bigger triangle budget than the near shapes they replace"
 started: 2026-12-23
 issue: 2932
-outcome: ""
+outcome: "PR 3207 budgets far versions by their own placements; ten far trees and 0x0568 build with fewer triangles"
 ---
 
 # Far versions get a bigger triangle budget than the near shapes they replace
