@@ -4539,3 +4539,6 @@ into = "catalog/shapes"
 include = ["**"]
 exclude = []
 on_demand = true
+key = "v2/catalog-shapes-1ab49be9dd7945e9.tar.zst"
+sha256 = "1ab49be9dd7945e9b810d560a7df36959b5527502ae9eceff36470ab3a355168"
+bytes = 6835368

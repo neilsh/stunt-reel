@@ -58,8 +58,7 @@ mise run open-gaps -- --top 20
 
 ## Pinned catalog
 
-One catalog of every film is meant for the private cloud archive `catalog-shapes`, so a session need not rebuild it.
-Until its first pack is committed, the fetch refuses it as having no pin.
+One catalog of every film is kept in the private cloud archive `catalog-shapes`, so a session need not rebuild it.
 Fetch it by name, into `<data root>/catalog/shapes/`:
 
 ```sh
