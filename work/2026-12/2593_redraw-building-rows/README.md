@@ -2,7 +2,7 @@
 title: "Redraw open-model rows that do not match their originals"
 started: 2026-12-21
 issue: 2593
-outcome: "Seven rows redrawn or rebound; all seven and the two near rows they were graded with come out ok, so no waiver is needed."
+outcome: "Seven rows redrawn or rebound; all seven and the two near rows they were graded with come out ok, so no blind-grade waiver is needed."
 ---
 
 # Redraw open-model rows that do not match their originals

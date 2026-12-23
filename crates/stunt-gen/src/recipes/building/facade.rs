@@ -768,8 +768,8 @@ pub(super) fn factory(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
 }
 
 /// The end-wing factory: a low central block with a narrower, flat-roofed tapered wing at each
-/// end along the front axis (`u`), the low-end wing tapering its `x0` side and the high-end
-/// wing its `x1` side, so the pair reads from the top whichever way the front runs.
+/// end along the front axis (`u`). A wing tapers along `x` only, so its outer end is the narrow
+/// one under a south or north front, and it tapers sideways under an east or west one.
 fn end_wings(
     f: Frame,
     wall: Colour,
