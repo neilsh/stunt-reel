@@ -5,8 +5,8 @@
 //! slab, the pillar pair stands two separate posts on footings at the `z` ends, and the rope
 //! footbridge hangs separate boards on a sagging curve between four corner posts with two hand
 //! ropes. The remaining kinds are plank decks, sloping ramp decks, an approach ramp on a two-leg
-//! bent, a braced span, a trestle bent, a notched pier wall, a pier block, a stepped abutment
-//! with an arch opening, an arched pier portal, a humped footbridge and an arched two-leg
+//! bent, a braced span, a trestle bent, an open deck on two thin end walls, a pier block, a gate
+//! pier over a road ledge, an arched pier portal, a humped footbridge and an arched two-leg
 //! trestle bent. The newer kinds add post, pier and trestle ramps, a bowstring deck and a cable
 //! span. The towers and the viaduct are in `bridge_towers`. A row names its kind, and a tower
 //! kind also names its features.
@@ -21,7 +21,8 @@ use crate::parts::post::{post, post_row};
 use crate::parts::ramp::ramp;
 use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
-use crate::solid::taper_box;
+use crate::profile::Profile;
+use crate::solid::{Caps, taper_box};
 
 /// The bridge recipe.
 #[derive(Clone, Copy, Debug)]
@@ -47,11 +48,11 @@ pub enum Kind {
     BracedSpan,
     /// A two-leg trestle bent under a wide cap.
     TrestleBent,
-    /// A pink-brown wall panel with raised end blocks, a notched top and pilaster strips.
+    /// A road deck with balustrades on one thin arched wall at each `z` end, open between.
     PierWall,
     /// A pink-brown block pillar with a darker cap course and a grey top slab.
     PierBlock,
-    /// A pinkish stepped abutment with two side piers and an arch opening.
+    /// A battered pier under a gabled, pointed-arch gate, with a short road ledge on its `-z` side.
     Abutment,
     /// A pinkish arched pier portal: two legs, an arch band and a cap.
     Portal,
@@ -232,17 +233,27 @@ const TRESTLE_FOOT_HALF_W: f32 = 0.42;
 const TRESTLE_FOOT_TOP: f32 = 0.08;
 const TRESTLE_FOOT_HALF_D: f32 = 0.10;
 
-/// Pier wall slab, end blocks, deck and pilaster extents, as shares of the box.
-const WALL_TOP: f32 = 0.85;
-const WALL_X0: f32 = 0.04;
-const WALL_X1: f32 = 0.96;
-const WALL_BLOCK_Z0: f32 = 0.15;
-const WALL_BLOCK_Z1: f32 = 0.85;
-const WALL_OVERLAP: f32 = 0.01;
-const WALL_DECK_TOP: f32 = 0.88;
-const WALL_PILASTER_Z: [f32; 3] = [0.18, 0.50, 0.82];
-const WALL_PILASTER_HALF_Z: f32 = 0.05;
-const WALL_PILASTER_DEPTH: f32 = 0.05;
+/// The open deck's end walls: their length, wall top and end post width, then the arch through
+/// each wall, as shares of the box.
+const WALL_DEPTH: f32 = 0.03;
+const WALL_TOP: f32 = 0.845;
+const WALL_POST: f32 = 0.13;
+const WALL_ARCH_WIDTH: f32 = 0.56;
+const WALL_ARCH_SPRING: f32 = 0.45;
+const WALL_ARCH_CROWN: f32 = 0.70;
+/// The open deck's slab, road, edge beam and parapet, as `p` and height shares.
+const DECK_SLAB_P: [f32; 2] = [0.11, 0.89];
+const DECK_SLAB_T: [f32; 2] = [0.84, 0.915];
+const DECK_ROAD_P: [f32; 2] = [0.26, 0.74];
+const DECK_BEAM_P: [f32; 2] = [0.085, 0.13];
+const DECK_BEAM_T: [f32; 2] = [0.825, 0.92];
+const DECK_RAIL_P: [f32; 2] = [0.135, 0.17];
+const DECK_RAIL_T: [f32; 2] = [0.955, 0.975];
+/// The balusters along each parapet.
+const DECK_RAIL_POSTS: u8 = 4;
+/// The braces from each end wall up to the deck: their reach along the length and foot height.
+const DECK_BRACE_REACH: f32 = 0.11;
+const DECK_BRACE_FOOT: f32 = 0.56;
 
 /// Pier block courses, as shares of height, and upper-course insets as shares of width/length.
 const BLOCK_TOP: f32 = 0.85;
@@ -250,18 +261,13 @@ const BLOCK_CAP_TOP: f32 = 0.93;
 const BLOCK_CAP_INSET: f32 = 0.04;
 const BLOCK_DECK_INSET: f32 = 0.08;
 
-/// Abutment arch, side piers and stepped courses, as shares of the box.
-const ABUT_ARCH_TOP: f32 = 0.36;
-const ABUT_ARCH_THICK: f32 = 0.08;
-const ABUT_ARCH_Z0: f32 = 0.18;
-const ABUT_ARCH_Z1: f32 = 0.82;
-const ABUT_PIER_TOP: f32 = 0.38;
-const ABUT_PIER_Z: [f32; 2] = [0.0, 0.78];
-const ABUT_PIER_WIDTH: f32 = 0.22;
-const ABUT_STEP_Z0: [f32; 3] = [0.0, 0.10, 0.20];
-const ABUT_STEP_Z1: [f32; 3] = [1.0, 0.90, 0.80];
-const ABUT_STEP_TOPS: [f32; 3] = [0.56, 0.78, 1.0];
-const ABUT_STEP_BOTTOM: f32 = 0.34;
+/// The gate pier's road level, gate depth, arch springing, arch apex and eaves, as shares of the
+/// box.
+const GATE_ROAD_T: f32 = 0.66;
+const GATE_Z: [f32; 2] = [0.52, 0.97];
+const GATE_SPRING_T: f32 = 0.81;
+const GATE_CROWN_T: f32 = 0.89;
+const GATE_EAVES_T: f32 = 0.925;
 
 /// The five newer kinds' ramp, post, truss and rib shares.
 const POST_RAMP_DECK_T: f32 = 1.0;
@@ -360,7 +366,7 @@ impl Recipe for Bridge {
             Kind::TrestleBent => trestle_bent(bounds, &mut budget, m),
             Kind::PierWall => pier_wall(bounds, &mut budget, m),
             Kind::PierBlock => pier_block(bounds, &mut budget, m),
-            Kind::Abutment => abutment(bounds, site.detail(), &mut budget, m),
+            Kind::Abutment => abutment(bounds, &mut budget, m),
             Kind::Portal => portal(bounds, site.detail(), &mut budget, m),
             Kind::Footbridge => bridge_arched::footbridge(bounds, site.detail(), &mut budget, m),
             Kind::PierBent => bridge_arched::pier_bent(bounds, site.detail(), &mut budget, m),
@@ -885,60 +891,107 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds the pier wall: wall slab, raised end blocks, notch deck, then pilasters.
+/// Builds the open deck: its slab, road and edge beams, the two arched end walls with their end
+/// posts, the balustrades, then the braces.
 fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let [width, height, length] = bounds.size();
-    let min = bounds.min();
-    let max = bounds.max();
-    let (lo, hi) = sub_box(bounds, [WALL_X0, WALL_X1], [0.0, WALL_TOP], [0.0, 1.0]);
-    if !add_box(m, budget, lo, hi, PINK_BROWN) {
+    let mirrored = |[a, b]: [f32; 2]| [[a, b], [1.0 - b, 1.0 - a]];
+    let z = [0.0, 1.0];
+    if !add_e(m, budget, bounds, DECK_SLAB_P, z, DECK_SLAB_T, swatch::WALL) {
         return;
     }
-    let wall_top = min[1] + height * WALL_TOP;
-    for (z0, z1) in [(0.0, WALL_BLOCK_Z0), (WALL_BLOCK_Z1, 1.0)] {
-        add_box(
+    let road_t = [DECK_SLAB_T[1] - 0.008, DECK_SLAB_T[1] + 0.01];
+    add_e(
+        m,
+        budget,
+        bounds,
+        DECK_ROAD_P,
+        [0.002, 0.998],
+        road_t,
+        ROAD_GREY,
+    );
+    for p in mirrored(DECK_BEAM_P) {
+        add_e(
             m,
             budget,
-            [min[0], wall_top, min[2] + length * z0],
-            [max[0], max[1], min[2] + length * z1],
+            bounds,
+            p,
+            [0.001, 0.999],
+            DECK_BEAM_T,
             PINK_BROWN_CAP,
         );
     }
-    add_box(
-        m,
-        budget,
-        [
-            min[0],
-            wall_top,
-            min[2] + length * (WALL_BLOCK_Z0 - WALL_OVERLAP),
-        ],
-        [
-            max[0],
-            min[1] + height * WALL_DECK_TOP,
-            min[2] + length * (WALL_BLOCK_Z1 + WALL_OVERLAP),
-        ],
-        ROAD_GREY,
-    );
-    let y1 = wall_top;
-    let depth = width * WALL_PILASTER_DEPTH;
-    for share in WALL_PILASTER_Z {
-        let z = min[2] + length * share;
-        let z0 = z - length * WALL_PILASTER_HALF_Z;
-        let z1 = z + length * WALL_PILASTER_HALF_Z;
-        add_box(
+    let [width, height, length] = bounds.size();
+    let depth = length * WALL_DEPTH;
+    for q in mirrored([0.0, WALL_DEPTH]) {
+        if let Ok(wall) = Solid::arch_opening(
+            width * 0.98,
+            height * WALL_TOP,
+            width * WALL_ARCH_WIDTH,
+            height * WALL_ARCH_CROWN,
+            height * WALL_ARCH_SPRING,
+            depth,
+            4,
+        ) {
+            let foot = [
+                bounds.center()[0],
+                bounds.min()[1],
+                frame_z(bounds, q[0]) + depth / 2.0,
+            ];
+            let mut child = Model::new();
+            child.add(wall.at(foot), PINK_BROWN, Look::Flat);
+            m.try_add(budget, child);
+        }
+        for p in mirrored([0.0, WALL_POST]) {
+            let t = [WALL_TOP - 0.01, 1.0];
+            add_e(m, budget, bounds, p, q, t, PINK_BROWN_CAP);
+        }
+    }
+    for p in mirrored(DECK_RAIL_P) {
+        add_e(
             m,
             budget,
-            [min[0], min[1], z0],
-            [min[0] + depth, y1, z1],
-            PINK_BROWN_CAP,
+            bounds,
+            p,
+            [0.02, 0.98],
+            DECK_RAIL_T,
+            swatch::WALL,
         );
-        add_box(
-            m,
-            budget,
-            [max[0] - depth, min[1], z0],
-            [max[0], y1, z1],
-            PINK_BROWN_CAP,
-        );
+        for i in 0..DECK_RAIL_POSTS {
+            let q = 0.1 + 0.8 * f32::from(i) / f32::from(DECK_RAIL_POSTS - 1);
+            let t = [DECK_SLAB_T[1] - 0.005, DECK_RAIL_T[0] + 0.005];
+            let inset = [p[0] + 0.005, p[1] - 0.005];
+            add_e(
+                m,
+                budget,
+                bounds,
+                inset,
+                [q - 0.01, q + 0.01],
+                t,
+                swatch::WALL,
+            );
+        }
+    }
+    let ends = [
+        [WALL_DEPTH - 0.005, DECK_BRACE_REACH],
+        [1.0 - WALL_DEPTH + 0.005, 1.0 - DECK_BRACE_REACH],
+    ];
+    for [foot_q, head_q] in ends {
+        for p in [0.2, 0.8] {
+            let x = frame_x(bounds, p);
+            let from = [x, frame_y(bounds, DECK_BRACE_FOOT), frame_z(bounds, foot_q)];
+            let to = [
+                x,
+                frame_y(bounds, DECK_SLAB_T[0] + 0.01),
+                frame_z(bounds, head_q),
+            ];
+            let mut brace = Model::new();
+            brace.add(
+                Solid::beam(from, to, [1.0, 0.0, 0.0], width * 0.025),
+                PINK_BROWN_CAP,
+                Look::Flat,
+            );
+            m.try_add(budget, brace);
+        }
     }
 }
 
@@ -956,56 +1009,98 @@ fn pier_block(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, lo, hi, ROAD_GREY);
 }
 
-/// The three stepped courses of an abutment and their colours.
-fn abutment_steps(bounds: Box3) -> [(Box3, Colour); 3] {
-    let [z0_a, z0_b, z0_c] = ABUT_STEP_Z0;
-    let [z1_a, z1_b, z1_c] = ABUT_STEP_Z1;
-    let [top_a, top_b, top_c] = ABUT_STEP_TOPS;
-    let step = |y0: f32, y1: f32, z0: f32, z1: f32, colour: Colour| {
-        let (lo, hi) = sub_box(bounds, [0.0, 1.0], [y0, y1], [z0, z1]);
-        (Box3::try_new(lo, hi).unwrap_or(bounds), colour)
+/// Builds the gate pier: the battered pier, the pointed gate over it, its gabled roof, the road
+/// ledge, then the courses, buttresses and slit windows.
+fn abutment(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, length] = bounds.size();
+    let (lo, hi) = sub_box(bounds, [0.02, 0.98], [0.0, GATE_ROAD_T], [0.0, 1.0]);
+    let Ok(foot) = Box3::try_new(lo, hi) else {
+        return;
     };
-    [
-        step(ABUT_STEP_BOTTOM, top_a, z0_a, z1_a, PINK_BROWN),
-        step(top_a, top_b, z0_b, z1_b, PINK_BROWN),
-        step(top_b, top_c, z0_c, z1_c, PINK_BROWN_CAP),
-    ]
-}
-
-/// Builds the abutment: three stepped courses, two side piers, then the arch band.
-fn abutment(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
-    let [_width, height, length] = bounds.size();
-    let min = bounds.min();
-    let max = bounds.max();
-    for (step, colour) in abutment_steps(bounds) {
-        add_box(m, budget, step.min(), step.max(), colour);
+    let mut pier = Model::new();
+    let batter = [0.03, 0.03, 0.06, 0.06];
+    pier.add(
+        taper_box(batter, true).fit_box(foot),
+        PINK_BROWN,
+        Look::Flat,
+    );
+    if !m.try_add(budget, pier) {
+        return;
     }
-    for z0 in ABUT_PIER_Z {
-        let z1 = z0 + ABUT_PIER_WIDTH;
-        add_box(
-            m,
-            budget,
-            [min[0], min[1], min[2] + length * z0],
-            [
-                max[0],
-                min[1] + height * ABUT_PIER_TOP,
-                min[2] + length * z1,
-            ],
-            PINK_BROWN,
-        );
+    let base = GATE_ROAD_T - 0.003;
+    let depth = length * (GATE_Z[1] - GATE_Z[0]);
+    // Two chords make the crown a point.
+    if let Ok(gate) = Solid::arch_opening(
+        width * 0.86,
+        height * (GATE_EAVES_T - base),
+        width * 0.5,
+        height * (GATE_CROWN_T - base),
+        height * (GATE_SPRING_T - base),
+        depth,
+        2,
+    ) {
+        let foot = [
+            bounds.center()[0],
+            frame_y(bounds, base),
+            frame_z(bounds, GATE_Z[0]) + depth / 2.0,
+        ];
+        let mut child = Model::new();
+        child.add(gate.at(foot), PINK_BROWN, Look::Flat);
+        m.try_add(budget, child);
     }
-    let (lo, hi) = sub_box(
+    let eaves = frame_y(bounds, GATE_EAVES_T - 0.004);
+    let (near, far) = (frame_z(bounds, 0.48), frame_z(bounds, 1.0));
+    let gable = [
+        [eaves, near],
+        [eaves, far],
+        [frame_y(bounds, 1.0), f32::midpoint(near, far)],
+    ];
+    let (x0, x1) = (frame_x(bounds, 0.96), frame_x(bounds, 0.04));
+    if let Ok(profile) = Profile::poly(&gable)
+        && let Ok(roof) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
+    {
+        let mut child = Model::new();
+        child.add(roof, swatch::ROOF_BROWN, Look::Flat);
+        m.try_add(budget, child);
+    }
+    let road_t = [GATE_ROAD_T - 0.006, GATE_ROAD_T + 0.012];
+    add_e(
+        m,
+        budget,
+        bounds,
+        [0.25, 0.75],
+        [0.002, 0.998],
+        road_t,
+        ROAD_GREY,
+    );
+    for p in [[0.07, 0.25], [0.75, 0.93]] {
+        let kerb = [GATE_ROAD_T - 0.004, GATE_ROAD_T + 0.04];
+        for q in [0.05, 0.2, 0.35] {
+            add_e(m, budget, bounds, p, [q, q + 0.09], kerb, swatch::WALL);
+        }
+    }
+    let course = [GATE_ROAD_T - 0.035, GATE_ROAD_T - 0.01];
+    add_e(
+        m,
+        budget,
         bounds,
         [0.0, 1.0],
-        [0.0, ABUT_ARCH_TOP],
-        [ABUT_ARCH_Z0, ABUT_ARCH_Z1],
+        [0.005, 0.995],
+        course,
+        swatch::WALL,
     );
-    if let Ok(arch) = Box3::try_new(lo, hi) {
-        let thickness = height * ABUT_ARCH_THICK;
-        let rise = arch.height() - thickness;
-        m.try_add(
+    for p in [[0.0, 0.12], [0.88, 1.0]] {
+        add_e(m, budget, bounds, p, [0.0, 1.0], [0.0, 0.2], PINK_BROWN_CAP);
+    }
+    for p in [[0.3, 0.36], [0.64, 0.7]] {
+        add_e(
+            m,
             budget,
-            curved_band(arch, rise, thickness, detail, PINK_BROWN),
+            bounds,
+            p,
+            [0.02, 0.98],
+            [0.34, 0.5],
+            swatch::GLASS,
         );
     }
 }
@@ -2303,6 +2398,59 @@ mod tests {
             };
             let at = |budget| site(size, budget).budget();
             assert_eq!(count(at(budget(tris, near))), count(at(100_000)), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_pier_wall_is_open_under_its_deck() {
+        let size = [16.0, 22.5, 48.0];
+        let mesh = built(PIER_WALL_ROW, size);
+        let across = |y: f32, z: f32| segment_hits(&mesh, [-9.0, y, z], [9.0, y, z]);
+        for z in [-17.0, -7.1, 0.3, 13.0, 17.0] {
+            for y in [2.0, 10.0, 17.0] {
+                assert!(!across(y, z), "blocked at y {y}, z {z}");
+            }
+        }
+        assert!(
+            across(10.0, -23.5) && across(10.0, 23.5),
+            "an end wall is missing"
+        );
+        assert!(
+            segment_hits(&mesh, [0.3, 23.0, 0.3], [0.3, 17.0, 0.3]),
+            "no deck"
+        );
+    }
+
+    #[test]
+    fn the_abutment_arch_is_open_at_road_level() {
+        let size = [16.0, 31.88, 8.0];
+        let mesh = built(ABUTMENT_ROW, size);
+        let along = |x: f32, y: f32| segment_hits(&mesh, [x, y, -5.0], [x, y, 5.0]);
+        for x in [-3.0, -0.3, 0.3, 3.0] {
+            assert!(!along(x, 23.0), "the gate is blocked at x {x}");
+        }
+        assert!(along(-6.0, 26.0) && along(6.0, 26.0), "a jamb is missing");
+        assert!(along(0.3, 29.5), "the arch has no head");
+        assert!(along(0.3, 10.0), "the pier is open");
+        assert!(
+            segment_hits(&mesh, [1.3, 24.0, -2.0], [1.3, 20.0, -2.0]),
+            "no road ledge"
+        );
+    }
+
+    #[test]
+    fn the_bridge_piers_drop_no_piece_at_their_rows_budgets() {
+        for (text, size, tris) in [
+            (PIER_WALL_ROW, [16.0, 22.5, 48.0], 36),
+            (ABUTMENT_ROW, [16.0, 31.88, 8.0], 64),
+        ] {
+            let count = |budget| {
+                build_row(Bridge::NAME, row(text), &site(size, budget))
+                    .expect("builds")
+                    .triangles
+                    .len()
+            };
+            assert_eq!(count(budget(tris, 1)), count(100_000), "{text}");
         }
     }
 
