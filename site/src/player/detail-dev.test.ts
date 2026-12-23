@@ -73,6 +73,28 @@ test("a stream ends its worker once the film playing has no windows", async () =
   expect(workers[0]!.terminated).toBe(true);
 });
 
+test("a pump stopped while a window builds hands it to no one", async () => {
+  let built = 0;
+  const player = {
+    on_open_models: () => true,
+    detail_streams: () => true,
+    detail_request: () => [1, 0],
+    detail_built: () => built++,
+    detail_decode: () => false,
+    detail_failed: () => built++,
+  } as unknown as Player;
+  const { inputs, spawn, workers } = fake(1, player);
+  (globalThis as { window?: unknown }).window ??= {};
+  const pump = streamDetail(player, inputs, () => {}, spawn);
+  const building = pump();
+  pump.stop();
+  await building;
+  await pump();
+  expect(built).toBe(0);
+  expect(workers).toHaveLength(1);
+  expect(workers[0]!.terminated).toBe(true);
+});
+
 test("the detail a window was built at is asked for again until another film plays", async () => {
   // Every reply over the heap limit, so each build starts a new worker.
   const { build, workers, film, details } = fake(WORKER_KEEP_BYTES + 1, undefined, () => 8);
