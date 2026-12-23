@@ -1351,7 +1351,7 @@ params = { kind = "theatre", front = "n", style = "art_deco", features = ["twin_
 id = 0x405D                    # police station (kind-based, #2565)
 recipe = "building"
 seed = 16477
-params = { kind = "police_station", front = "n", style = "modern" }
+params = { kind = "police_station", front = "w", style = "modern" }
 
 [[recipe]]
 id = 0x4066                    # Quonset hangar (#2522)
