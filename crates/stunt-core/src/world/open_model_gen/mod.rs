@@ -776,8 +776,8 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (1.00, 0.53, 0.01, 0.01),
 ];
 
-/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
-/// (`stuntreel sod-census --rot`).
+/// The bank operand the generated bird flaps its wings on; the game's `FLYDUCK` turns its legs
+/// with it (`research/playone-exe/angle-bank.md` § 5.1).
 const WING_OPERAND: u16 = 0x1A;
 
 /// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
@@ -1087,8 +1087,7 @@ fn canopy_height(i: usize) -> f32 {
 }
 
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
-/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
-/// `ROTX` turns its own (`stuntreel sod-census --rot`).
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`.
 fn bird() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);
