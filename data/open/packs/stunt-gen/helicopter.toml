@@ -1,0 +1,19 @@
+# Helicopters drawn by recipes/helicopter (#2869), nose toward +z.
+
+[[recipe]]
+id = 0x3E12                    # tandem-rotor transport (#2869)
+recipe = "helicopter"
+yaw = 0
+params = { kind = "tandem" }
+
+[[recipe]]
+id = 0x3E3E                    # light scout on skids (#2869)
+recipe = "helicopter"
+yaw = 0
+params = { kind = "scout" }
+
+[[recipe]]
+id = 0x3E57                    # Black Hawk (#2869)
+recipe = "helicopter"
+yaw = 0
+params = { kind = "black_hawk" }

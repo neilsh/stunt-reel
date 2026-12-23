@@ -150,7 +150,8 @@ hide = true
 # `cargo check` prefix compiled the same no-default-features library a second time for no extra
 # coverage. The private directory keeps this build from invalidating the all-features
 # artifacts in target/ and lets it run beside the other lanes.
-run = "cargo test --locked -p stunt-core --no-default-features"
+# Unoptimised here: these tests run in seconds either way, and level 1 doubles their compile.
+run = "cargo test --config profile.dev.package.stunt-core.opt-level=0 --locked -p stunt-core --no-default-features"
 env = { CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
 
 [check-wasm]

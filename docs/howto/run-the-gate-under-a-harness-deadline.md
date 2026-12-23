@@ -17,6 +17,6 @@ For a full `mise run check`, use the harness's documented long-running or backgr
 Where no verified long-running path is documented for a harness, the scoped command is the default route.
 
 On local Windows, run one gate at a time, and set `STUNT_GPU_SHARDS=1`, under contention or GPU watchdog trouble.
-The documented default stays 3 shards ([GPU tests](../quality-gate.md#gpu-tests)), unchanged by that advice.
+The documented default ([GPU tests](../quality-gate.md#gpu-tests)) is unchanged by that advice.
 
 Why the gate's own step limit does not protect a run from the harness: [Gate duration and harness timeouts](../quality-gate.md#gate-duration-and-harness-timeouts).

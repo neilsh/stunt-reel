@@ -47,6 +47,12 @@ tags = ["model"]
 extends = "rust-build"
 run = "uv run python python/scripts/open_model_stills.py"
 
+[island-mosaic]
+description = "Render top-down island tiles, game shapes beside our open models"
+tags = ["model"]
+extends = "rust-build"
+run = "uv run python python/scripts/island_mosaic.py"
+
 [open-compare]
 description = "Draw game-versus-open-model sheets for chosen shapes at real film frames"
 tags = ["model"]
