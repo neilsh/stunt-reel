@@ -109,8 +109,6 @@ BOX_EXCEPTIONS = {
     0x0655: "far stand-in of 0x0654 with no depth, drawn in its box (#2948)",
     0x0656: "far stand-in of 0x064E with no depth, drawn in its box (#2948)",
     0x3D2D: "tiny actor sized by hand",
-    0x4115: "no shapes.csv box; sized like tall ship 0x4114",
-    0x4117: "no shapes.csv box; sized like tall ship 0x4114",
     0x411E: "hand box kept until #2523 replaces the row",
     0x411F: "hand box kept until #2523 replaces the row",
     0x416A: "hand box kept until #2523 replaces the row",

@@ -5,7 +5,7 @@ use crate::parts::bands::{self, Patch};
 use crate::parts::body::Section;
 use crate::parts::paint::Paint;
 use crate::prelude::*;
-use crate::solid::{SideShading, facing, rod, taper_box};
+use crate::solid::{SideShading, ball, facet, facing, rod, taper_box};
 
 /// One hull section as shares of the local box.
 pub(super) const fn sec(
@@ -79,6 +79,74 @@ pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -
     };
     model.add(solid, colour, Look::Gouraud);
     model
+}
+
+/// A lofted piece in `colour`, faceted.
+#[must_use]
+pub(super) fn lofted(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
+    Solid::loft(rings, Caps::Both, SideShading::Faceted)
+        .map_or_else(|_| Model::new(), |solid| single(solid, colour))
+}
+
+/// A two-sided flat polygon through share points of `b`.
+#[must_use]
+pub(super) fn sheet(b: Box3, corners: &[[f32; 3]], colour: Colour) -> Model {
+    let points: Vec<[f32; 3]> = corners.iter().map(|&[x, y, z]| at(b, x, y, z)).collect();
+    let normal = facet([
+        points.first().copied().unwrap_or_default(),
+        points.get(1).copied().unwrap_or_default(),
+        points.get(2).copied().unwrap_or_default(),
+    ]);
+    let mut solid = facing(&points, normal);
+    solid.append(facing(&points, normal.map(|v| -v)));
+    single(solid, colour)
+}
+
+/// A rectangle in plan `[x0, x1, z0, z1]` with cut corners at share height `y`, pulled in by
+/// the share `pull` on each side.
+#[must_use]
+pub(super) fn cut_ring(
+    b: Box3,
+    [x0, x1, z0, z1]: [f32; 4],
+    y: f32,
+    pull: [f32; 2],
+) -> Vec<[f32; 3]> {
+    const CUT: f32 = 0.26;
+    let [px, pz] = [pull[0] * (x1 - x0), pull[1] * (z1 - z0)];
+    let (x0, x1, z0, z1) = (x0 + px, x1 - px, z0 + pz, z1 - pz);
+    let (cx, cz) = (CUT * (x1 - x0), CUT * (z1 - z0));
+    [
+        [x0 + cx, z0],
+        [x1 - cx, z0],
+        [x1, z0 + cz],
+        [x1, z1 - cz],
+        [x1 - cx, z1],
+        [x0 + cx, z1],
+        [x0, z1 - cz],
+        [x0, z0 + cz],
+    ]
+    .map(|[x, z]| at(b, x, y, z))
+    .to_vec()
+}
+
+/// A faceted ball of `radius` metres about share `(x, y, z)`, Gouraud shaded.
+#[must_use]
+pub(super) fn knob(b: Box3, [x, y, z]: [f32; 3], radius: f32, colour: Colour) -> Model {
+    let mut model = Model::new();
+    let solid = ball(BallTier::Ico)
+        .scale([radius; 3])
+        .translate(at(b, x, y, z));
+    model.add(solid, colour, Look::Gouraud);
+    model
+}
+
+/// `pieces` as one model, so a budget takes all of them or none.
+#[must_use]
+pub(super) fn together(pieces: impl IntoIterator<Item = Model>) -> Model {
+    pieces.into_iter().fold(Model::new(), |mut model, piece| {
+        model.push(piece);
+        model
+    })
 }
 
 /// A plain box in the share sub-box of `b`.

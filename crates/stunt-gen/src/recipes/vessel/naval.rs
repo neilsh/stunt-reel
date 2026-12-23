@@ -1,8 +1,8 @@
 //! Military vessels and carriers.
 
 use super::common::{
-    at, box_piece, has, marked_pad, painted_box, rods_piece, sec, share_box, single, taper_piece,
-    trim_colour,
+    at, box_piece, cut_ring, has, knob, lofted, marked_pad, painted_box, rods_piece, sec,
+    share_box, sheet, single, taper_piece, together, trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::bands::Patch;
@@ -10,6 +10,7 @@ use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::railing::{self, Railing};
 use crate::parts::tiers;
+use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
 use crate::solid::tube;
 
@@ -119,41 +120,62 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     built.try_add(budget, body::body(b, &hull, paint));
     built.try_add(
         budget,
-        box_piece(b, 0.10, 0.90, 0.18, 0.20, 0.06, 0.92, swatch::GREY),
-    );
-    built.try_add(
-        budget,
-        taper_piece(
+        box_piece(
             b,
-            0.27,
-            0.73,
-            0.27,
-            0.42,
-            0.45,
-            0.72,
-            [0.22, 0.22, 0.18, 0.18],
-            swatch::GREY,
+            0.10,
+            0.90,
+            0.18,
+            0.20,
+            0.06,
+            0.92,
+            trim_colour(p, swatch::GREY),
         ),
     );
-    built.try_add(
-        budget,
-        taper_piece(
-            b,
-            0.36,
-            0.64,
-            0.42,
-            0.48,
-            0.49,
-            0.67,
-            [0.1, 0.1, 0.12, 0.12],
-            swatch::GREY,
-        ),
-    );
-    let mast = [(at(b, 0.5, 0.48, 0.58), at(b, 0.5, 0.74, 0.58))];
-    built.try_add(
-        budget,
-        rods_piece(&mast, 0.009 * b.width(), swatch::GREY.darker(0.12)),
-    );
+    // The hull's own top hides the plate above, so a named deck colour lies on that top.
+    if p.trim.is_some() {
+        built.try_add(budget, deck_top(b, trim_colour(p, swatch::GREY)));
+    }
+    if has(p, Feature::Stepped) {
+        built.try_add(budget, stepped_house(b));
+    } else {
+        built.try_add(
+            budget,
+            taper_piece(
+                b,
+                0.27,
+                0.73,
+                0.27,
+                0.42,
+                0.45,
+                0.72,
+                [0.22, 0.22, 0.18, 0.18],
+                swatch::GREY,
+            ),
+        );
+        built.try_add(
+            budget,
+            taper_piece(
+                b,
+                0.36,
+                0.64,
+                0.42,
+                0.48,
+                0.49,
+                0.67,
+                [0.1, 0.1, 0.12, 0.12],
+                swatch::GREY,
+            ),
+        );
+    }
+    masts(p, b, budget, built);
+    let masted = [Feature::TallMast, Feature::LatticeMast, Feature::TowerMast];
+    if masted.iter().any(|&f| has(p, f)) {
+        let slope = [0.14, 0.14, 0.10, 0.10];
+        built.try_add(
+            budget,
+            taper_piece(b, 0.28, 0.72, 0.27, 0.38, 0.27, 0.43, slope, swatch::GREY),
+        );
+    }
     let gun = taper_piece(
         b,
         0.35,
@@ -178,6 +200,205 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             budget,
             marked_pad(b, swatch::BLACK, swatch::RED.lighter(0.5)),
         );
+    }
+    if has(p, Feature::Foredeck) {
+        // Above the gunwale, so the bow's own facets never hide it.
+        let deck = [
+            [0.14, 0.314, 0.66],
+            [0.86, 0.314, 0.66],
+            [0.78, 0.314, 0.84],
+            [0.5, 0.314, 0.93],
+            [0.22, 0.314, 0.84],
+        ];
+        built.try_add(budget, sheet(b, &deck, swatch::NAVY_GREY.darker(0.2)));
+    }
+    if has(p, Feature::BridgeBand) {
+        built.try_add(budget, bridge_band(b));
+    }
+}
+
+/// The hull's top, a rim in from each side.
+fn deck_top(b: Box3, colour: Colour) -> Model {
+    // `(z, half width, height)` shares along the warship's hull sections.
+    let outline = [
+        (0.0, 0.38, 0.284),
+        (0.56, 0.46, 0.274),
+        (0.88, 0.37, 0.294),
+        (0.985, 0.02, 0.302),
+    ];
+    together(outline.windows(2).filter_map(|pair| {
+        let &[(z0, w0, y0), (z1, w1, y1)] = pair else {
+            return None;
+        };
+        let corners = [
+            [0.5 - w0, y0, z0],
+            [0.5 + w0, y0, z0],
+            [0.5 + w1, y1, z1],
+            [0.5 - w1, y1, z1],
+        ];
+        Some(sheet(b, &corners, colour))
+    }))
+}
+
+/// Three tapered tiers and a flared funnel, in place of the plain superstructure.
+fn stepped_house(b: Box3) -> Model {
+    let grey = swatch::GREY;
+    let slope = [0.14, 0.14, 0.06, 0.22];
+    together([
+        taper_piece(b, 0.18, 0.82, 0.27, 0.42, 0.22, 0.74, slope, grey),
+        taper_piece(
+            b,
+            0.24,
+            0.76,
+            0.42,
+            0.58,
+            0.30,
+            0.66,
+            slope,
+            grey.lighter(0.12),
+        ),
+        taper_piece(b, 0.32, 0.68, 0.58, 0.70, 0.42, 0.58, slope, grey),
+        lofted(
+            &[
+                cut_ring(b, [0.37, 0.63, 0.32, 0.40], 0.58, [0.05, 0.05]),
+                cut_ring(b, [0.37, 0.63, 0.30, 0.40], 0.76, [0.0, 0.0]),
+            ],
+            swatch::NAVY_GREY,
+        ),
+    ])
+}
+
+/// A blue stripe on the sloped front and sides of the upper bridge tier.
+fn bridge_band(b: Box3) -> Model {
+    // The upper tier's left, right, back, front and height at height share `t`, a hair proud.
+    let at_height = |t: f32| {
+        let pull = 0.1 * 0.28 * t - 0.004;
+        let back = 0.49 + 0.12 * 0.18 * t;
+        let front = 0.67 - 0.12 * 0.18 * t + 0.003;
+        [0.36 + pull, 0.64 - pull, back, front, 0.42 + 0.06 * t]
+    };
+    let [ax0, ax1, az0, az1, ay] = at_height(0.2);
+    let [bx0, bx1, bz0, bz1, by] = at_height(0.8);
+    let blue = swatch::BLUE;
+    together([
+        sheet(
+            b,
+            &[
+                [ax0, ay, az1],
+                [ax1, ay, az1],
+                [bx1, by, bz1],
+                [bx0, by, bz1],
+            ],
+            blue,
+        ),
+        sheet(
+            b,
+            &[
+                [ax0, ay, az0],
+                [ax0, ay, az1],
+                [bx0, by, bz1],
+                [bx0, by, bz0],
+            ],
+            blue,
+        ),
+        sheet(
+            b,
+            &[
+                [ax1, ay, az0],
+                [ax1, ay, az1],
+                [bx1, by, bz1],
+                [bx1, by, bz0],
+            ],
+            blue,
+        ),
+    ])
+}
+
+/// A lattice mast over the plan `[x0, x1, z0, z1]` from `y0` to `y1`, a radar plate on a stem.
+fn lattice_mast(b: Box3, [x0, x1, z0, z1]: [f32; 4], y0: f32, y1: f32) -> Model {
+    let steel = swatch::NAVY_GREY.lighter(0.1);
+    let tower = share_box(b, x0, x1, y0, y1, z0, z1).map_or_else(Model::new, |s| {
+        truss::lattice_tower(s, 0.4, 3, Pattern::Cross, 0.014 * b.width(), steel)
+    });
+    let z = f32::midpoint(z0, z1);
+    let top = y1 + 0.12 * (y1 - y0);
+    let plate = [x0 - 0.02, x1 + 0.02, z - 0.012, z + 0.012];
+    together([
+        tower,
+        rods_piece(
+            &[(at(b, 0.5, y1 - 0.02, z), at(b, 0.5, top, z))],
+            0.012 * b.width(),
+            steel,
+        ),
+        lofted(
+            &[
+                cut_ring(b, plate, top - 0.015, [0.0, 0.0]),
+                cut_ring(b, plate, top + 0.015, [0.0, 0.0]),
+            ],
+            swatch::GREY.lighter(0.15),
+        ),
+    ])
+}
+
+/// The masts a warship row names, or its one plain pole.
+fn masts(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
+    let pole = |y0: f32, y1: f32, z: f32, radius: f32| {
+        rods_piece(
+            &[(at(b, 0.5, y0, z), at(b, 0.5, y1, z))],
+            radius * b.width(),
+            swatch::GREY.darker(0.12),
+        )
+    };
+    if has(p, Feature::TallMast) {
+        let tower = taper_piece(
+            b,
+            0.38,
+            0.62,
+            0.46,
+            0.74,
+            0.51,
+            0.61,
+            [0.25; 4],
+            swatch::GREY,
+        );
+        built.try_add(budget, together([tower, pole(0.72, 1.0, 0.56, 0.024)]));
+    } else if has(p, Feature::LatticeMast) {
+        built.try_add(
+            budget,
+            lattice_mast(b, [0.28, 0.72, 0.52, 0.62], 0.46, 0.89),
+        );
+        if has(p, Feature::SecondMast) {
+            built.try_add(
+                budget,
+                lattice_mast(b, [0.35, 0.65, 0.32, 0.40], 0.20, 0.62),
+            );
+        }
+    } else if has(p, Feature::TowerMast) {
+        let dark = swatch::BLACK.lighter(0.1);
+        let tower = taper_piece(
+            b,
+            0.30,
+            0.70,
+            0.46,
+            0.84,
+            0.50,
+            0.62,
+            [0.32, 0.32, 0.25, 0.25],
+            dark,
+        );
+        let arms = [(0.80, 0.30), (0.90, 0.20), (0.97, 0.12)].map(|(y, half)| {
+            rods_piece(
+                &[(at(b, 0.5 - half, y, 0.56), at(b, 0.5 + half, y, 0.56))],
+                0.016 * b.width(),
+                dark,
+            )
+        });
+        built.try_add(
+            budget,
+            together([tower, pole(0.82, 1.0, 0.56, 0.02), together(arms)]),
+        );
+    } else {
+        built.try_add(budget, pole(0.48, 0.74, 0.58, 0.009));
     }
 }
 
@@ -250,6 +471,19 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
         let mut guns = mounts;
         guns.push(rods_piece(&barrels, 0.018 * b.width(), swatch::BLACK));
         built.try_add(budget, guns);
+    }
+    if has(p, Feature::Buoys) {
+        let radius = 0.12 * b.width();
+        let floats = [0.12, 0.88].map(|x| knob(b, [x, 0.22, 0.42], radius, swatch::RED));
+        let barrels = [(0.32, 0.16), (0.68, 0.84)].map(|(from, to)| {
+            rods_piece(
+                &[(at(b, from, 0.33, 0.62), at(b, to, 0.46, 0.70))],
+                0.022 * b.width(),
+                swatch::BLACK,
+            )
+        });
+        built.try_add(budget, together(floats));
+        built.try_add(budget, together(barrels));
     }
 }
 
@@ -367,14 +601,6 @@ fn slab(b: Box3, plan: &[[f32; 2]], y0: f32, y1: f32, colour: Colour) -> Model {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Y, lo..hi, Caps::Both).ok())
         .map_or_else(Model::new, |s| single(s, colour))
-}
-
-/// `pieces` as one model, so a budget takes all of them or none.
-fn together(pieces: impl IntoIterator<Item = Model>) -> Model {
-    pieces.into_iter().fold(Model::new(), |mut model, piece| {
-        model.push(piece);
-        model
-    })
 }
 
 /// A carrier with a diagonal landing strip, its island on an outrigger to starboard (`-x`).

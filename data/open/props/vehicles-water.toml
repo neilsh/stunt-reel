@@ -275,8 +275,6 @@ generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4115
-min = [-7.81, -3.42, -15.62]
-max = [7.81, 21.0, 19.53]
 class = "boat"
 generator = "vehicle:tall_ship:brown"
 
@@ -287,8 +285,6 @@ generator = "vehicle:tall_ship:brown"
 
 [[prop]]
 id = 0x4117
-min = [-7.81, -3.42, -15.62]
-max = [7.81, 21.0, 19.53]
 class = "boat"
 generator = "vehicle:tall_ship:brown"
 
