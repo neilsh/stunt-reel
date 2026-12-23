@@ -220,8 +220,8 @@ struct VertexInput {
     // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
     // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
     @location(7) terrain_edge: u32,
-    // `SodVertex::true_colour`: an open model's sRGB corner colour that the modern look draws in
-    // place of the palette index; alpha 0 for none.
+    // `SodVertex::true_colour`: a palette ramp (`is_ramp`), or an open model's sRGB corner colour
+    // that the modern look draws in place of the palette index; alpha 0 for none.
     @location(8) true_colour: vec4<f32>,
     // `SodVertex::smooth_normal`: `xyz` the corner normal the modern look lights `true_colour` by,
     // zero to light by the facet; `w` the face's material slot over 127 (`with_material`).
@@ -1738,7 +1738,8 @@ struct ModernVertexOutput {
     // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
     // disc and a line with no facet.
     @location(11) @interpolate(flat) facet: vec3<f32>,
-    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none.
+    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none, 1/255 for a
+    // palette ramp.
     @location(12) @interpolate(perspective) true_colour: vec4<f32>,
     // `VertexInput::smooth_normal` turned eye-relative, interpolated; zero for none.
     @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
@@ -3116,8 +3117,10 @@ fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
 // (`sphere_rim`).
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
-// disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
-// a line with no facet (a ZLINETO) have a zero normal: no sun, no fill, their ramp smoothed; an actor's grey or steel
+// disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
+// is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
+// normal or facet. Any other pre-shaded fill, a shadow and a line with no facet (a ZLINETO) have
+// no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
