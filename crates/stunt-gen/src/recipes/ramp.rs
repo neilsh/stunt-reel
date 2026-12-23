@@ -1664,6 +1664,10 @@ mod tests {
                     mid > from + 1e-3 && mid < to - 1e-3
                 });
             assert!(deck, "{text} at {tris} tris: no deck over the corridor");
+            assert!(
+                !corners_of(&mesh, &[ROAD]).is_empty(),
+                "{text} at {tris} tris: no road"
+            );
         }
     }
 
