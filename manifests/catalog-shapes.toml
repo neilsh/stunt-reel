@@ -1,0 +1,9 @@
+archive = "catalog-shapes"
+schema = 2
+frame_step = 5
+film_set_sha256 = "e0fae1372a1db4ee1f6eec6e990b4cba6b2b47b97e1aab72b0419bbcbf442fe1"
+vault_films = 10
+expected_films = 407
+catalogued_films = 407
+failed_films = []
+built_from_commit = "969b0ba03ee8d9d9f707045662a8fa00c4a1e279"
