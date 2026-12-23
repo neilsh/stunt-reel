@@ -332,7 +332,9 @@ fn round(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lobe
 }
 
 fn pine(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, tiers: u8) {
-    trunk(m, b, bounds, t, bare + 0.15 * (1.0 - bare));
+    if bare > 0.0 {
+        trunk(m, b, bounds, t, bare + 0.15 * (1.0 - bare));
+    }
     // Never four: a square tier is the game's own conifer (#2956).
     let sides: u32 = if b.left() >= 600 { 8 } else { 6 };
     let cost = 2 * sides - 2;
@@ -548,12 +550,13 @@ mod tests {
         }
     }
 
-    const ROWS: [&str; 5] = [
+    const ROWS: [&str; 6] = [
         r##"{ species = "round", leaf = "#647718" }"##,
         r##"{ species = "pine", leaf = "#546814", lobes = 5 }"##,
         r##"{ species = "poplar", leaf = "#607014" }"##,
         r##"{ species = "clump", leaf = "#4b6014", lobes = 4 }"##,
         r##"{ species = "palm", leaf = "#607014", bark = "#8a7a5a", pot = "#8a7a5a" }"##,
+        r##"{ species = "pine", leaf = "#546814", trunk = 0.0, lobes = 1 }"##,
     ];
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
@@ -566,6 +569,7 @@ mod tests {
             case("poplar", ROWS[2]),
             case("clump", ROWS[3]),
             case("palm", ROWS[4]),
+            case("bare-less pine", ROWS[5]),
         ];
         check_recipe::<Tree>(
             &cases,
@@ -634,6 +638,22 @@ mod tests {
             let leafy = c.0.iter().zip(leaf.0).all(|(v, l)| *v <= l);
             let woody = c.0.iter().zip(bark.0).all(|(v, l)| *v <= l) && c.0[2] > c.0[1] / 2;
             assert!(leafy || woody, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_pine_with_no_trunk_draws_none() {
+        let site = Site {
+            size: [4.0, 7.5, 4.0],
+            seed: 930,
+            budget: 200,
+        };
+        let text = r##"{ species = "pine", leaf = "#384b0c", trunk = 0.0, lobes = 1 }"##;
+        let mesh = build_row("tree", row(text), &site).unwrap();
+        assert_eq!(mesh.triangles.len(), 10, "one six-sided tier");
+        let bark = bark();
+        for c in mesh.corner_colours.iter().flatten() {
+            assert!(c[2] <= c[1] / 2, "a bark colour: {c:?} (bark {bark:?})");
         }
     }
 

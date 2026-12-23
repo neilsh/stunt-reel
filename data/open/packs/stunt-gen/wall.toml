@@ -1,4 +1,19 @@
 [[recipe]]
+id = 0x0641                    # stone portal house with a deep dark mouth (#3086)
+recipe = "wall"
+params = { kind = "portal_house" }
+
+[[recipe]]
+id = 0x0642                    # the same portal house (#3086)
+recipe = "wall"
+params = { kind = "portal_house" }
+
+[[recipe]]
+id = 0x0643                    # far version of 0x0642 (#3086)
+recipe = "wall"
+params = { kind = "portal_house" }
+
+[[recipe]]
 id = 0x07B7                    # painted sky-and-mountains backdrop on a timber back frame
 recipe = "wall"
 params = { kind = "backdrop" }
