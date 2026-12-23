@@ -183,11 +183,11 @@ id = 0x3E22
 recipe = "military"
 params = { kind = "missile", paint = "white", trim = "dark_red", features = ["flame", "banded"] }
 
-# Brown three-stage finless missile standing upright.
+# Dark grey three-stage finless missile standing upright, with a dark red band.
 [[recipe]]
 id = 0x3E23
 recipe = "military"
-params = { kind = "standing_missile", paint = "brown", features = ["finless", "staged"] }
+params = { kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless", "staged"] }
 
 # Red-brown rocket with a glowing exhaust flame.
 [[recipe]]
@@ -195,7 +195,7 @@ id = 0x3E24
 recipe = "military"
 params = { kind = "missile", paint = "dark_red", trim = "grey", features = ["flame"] }
 
-# Olive wedge-bowed tank with an eight-sided turret and a short stub gun.
+# Olive wedge-bowed tank with skirted tracks, a set-back turret and a short gun.
 [[recipe]]
 id = 0x3E27
 recipe = "military"
@@ -255,11 +255,11 @@ id = 0x3E30
 recipe = "military"
 params = { kind = "standing_missile", paint = "olive" }
 
-# Brown finless upright missile with a plain tapered tip.
+# Dark grey finless upright missile with a dark red band and a plain tapered tip.
 [[recipe]]
 id = 0x3E31
 recipe = "military"
-params = { kind = "standing_missile", paint = "brown", features = ["finless"] }
+params = { kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless"] }
 
 # Olive launcher truck carrying two missiles on cradles.
 [[recipe]]
@@ -273,11 +273,11 @@ id = 0x3E33
 recipe = "military"
 params = { kind = "tank", paint = "olive" }
 
-# Olive low tracked personnel carrier.
+# Olive tracked carrier with a stepped front, a raised casemate and two thin guns.
 [[recipe]]
 id = 0x3E34
 recipe = "military"
-params = { kind = "apc", paint = "olive" }
+params = { kind = "apc", paint = "olive", features = ["casemate"] }
 
 # Grey tracked self-propelled howitzer with a raised barrel and rear spade.
 [[recipe]]
@@ -303,11 +303,11 @@ id = 0x3E39
 recipe = "military"
 params = { kind = "launcher_truck", paint = "olive", features = ["missile"] }
 
-# Olive tank with a faceted turret and long gun.
+# Olive tank with a broad faceted turret and an overhanging gun.
 [[recipe]]
 id = 0x3E3B
 recipe = "military"
-params = { kind = "tank", paint = "olive" }
+params = { kind = "tank", paint = "olive", features = ["long_gun"] }
 
 # Short fat grey missile with a red cone and a fin skirt.
 [[recipe]]
@@ -345,11 +345,11 @@ id = 0x3E49
 recipe = "military"
 params = { kind = "mine", paint = "black", trim = "mauve" }
 
-# Olive tank with a long gun.
+# Olive tank with a broad turret and an overhanging gun.
 [[recipe]]
 id = 0x3E4B
 recipe = "military"
-params = { kind = "tank", paint = "olive" }
+params = { kind = "tank", paint = "olive", features = ["long_gun"] }
 
 # Olive tracked twin-gun carrier with two raised barrels and a rear radar dish.
 [[recipe]]
@@ -369,11 +369,11 @@ id = 0x3E51
 recipe = "military"
 params = { kind = "apc", paint = "olive", features = ["roof_gun"] }
 
-# Olive tank with a long gun.
+# Olive tank with a broad turret and an overhanging gun.
 [[recipe]]
 id = 0x3E52
 recipe = "military"
-params = { kind = "tank", paint = "olive" }
+params = { kind = "tank", paint = "olive", features = ["long_gun"] }
 
 # White straight-winged cruise missile.
 [[recipe]]

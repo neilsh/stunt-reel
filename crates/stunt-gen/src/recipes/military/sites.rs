@@ -8,7 +8,9 @@ use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 use crate::space::{BoxFace, FaceFrame};
 
-use super::armour::{add, at, cut_ring, round_bar, share_box, share_rod, slab, tapered_box};
+use super::armour::{
+    add, add_box, at, cut_ring, round_bar, share_box, share_rod, slab, tapered_box,
+};
 use super::ordnance::add_round;
 use super::{Feature, Params, colours, has};
 
@@ -216,45 +218,84 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The hipped tent: leaning walls, a roof with its ridge along the length, an open door at the
-/// nose, four guy lines and, for `medic`, a white patch with a red cross on both long slopes.
+/// The ridge tent: leaning walls with side windows, a gabled roof whose ridge pole runs along the
+/// length, an entrance awning on two poles at the nose, four guy lines and, for `medic`, a white
+/// patch with a red cross on both roof slopes.
 pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (canvas, _) = colours(p);
-    let (rx, rz) = ([0.235, 0.765], [0.155, 0.845]);
-    if let Some(walls) = share_box(b, [0.25, 0.0, 0.17], [0.75, 0.50, 0.83]) {
+    let (rx, rz) = ([0.235, 0.765], [0.16, 0.78]);
+    let (eave, apex) = (0.46, 1.0);
+    if let Some(walls) = share_box(b, [0.25, 0.0, 0.17], [0.75, eave + 0.02, 0.77]) {
+        // The ends stay upright, so the door lies flat on the front one.
         add(
             m,
             budget,
-            // The ends stay upright, so the door lies flat on the front one.
             tent_taper(walls, [0.03, 0.03, 0.0, 0.0]),
             canvas.darker(0.2),
         );
     }
-    // The roof overhangs the walls a little.
-    if let Some(roof) = share_box(b, [rx[0], 0.48, rz[0]], [rx[1], 1.0, rz[1]]) {
+    let gable = |z: f32| vec![[rx[0], eave, z], [rx[1], eave, z], [0.5, apex - 0.02, z]];
+    if let Some(roof) = slab(b, &[gable(rz[0]), gable(rz[1])]) {
+        add(m, budget, roof, canvas);
+    }
+    // The ridge pole shows past both gables.
+    add(
+        m,
+        budget,
+        solid::rod(
+            b.point_at([0.5, apex - 0.02, rz[0] - 0.03]),
+            b.point_at([0.5, apex - 0.02, rz[1] + 0.03]),
+            0.006 * b.width(),
+            6,
+        ),
+        swatch::DARK_WOOD,
+    );
+    // The entrance awning, sloping down from the front gable to two poles.
+    let awning = |y: f32, z: f32| {
+        vec![
+            [0.36, y, z],
+            [0.64, y, z],
+            [0.64, y + 0.035, z],
+            [0.36, y + 0.035, z],
+        ]
+    };
+    if let Some(sheet) = slab(b, &[awning(0.52, 0.77), awning(0.40, 0.94)]) {
+        add(m, budget, sheet, canvas.lighter(0.12));
+    }
+    for x in [0.37, 0.63] {
         add(
             m,
             budget,
-            tent_taper(roof, [0.46, 0.46, 0.24, 0.24]),
-            canvas,
+            solid::rod(
+                b.point_at([x, 0.0, 0.93]),
+                b.point_at([x, 0.43, 0.93]),
+                0.005 * b.width(),
+                4,
+            ),
+            swatch::DARK_WOOD,
         );
     }
     if has(p, Feature::Medic) {
         for side in [1.0, -1.0] {
             let edge = if side > 0.0 { rx[1] } else { rx[0] };
-            let run = -side * 0.46 * (rx[1] - rx[0]);
-            let slope = |t: f32, z: f32| [edge + run * t + side * 0.004, 0.48 + 0.52 * t, z];
-            let (z0, z1) = if side > 0.0 {
-                (0.57, 0.43)
-            } else {
-                (0.43, 0.57)
+            let slope = |t: f32, z: f32| {
+                [
+                    edge + (0.5 - edge) * t + side * 0.006,
+                    eave + (apex - 0.02 - eave) * t + 0.004,
+                    z,
+                ]
             };
-            let o = b.point_at(slope(0.22, z0));
+            let (z0, z1) = if side > 0.0 {
+                (0.54, 0.40)
+            } else {
+                (0.40, 0.54)
+            };
+            let o = b.point_at(slope(0.24, z0));
             let from = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
             let face = FaceFrame {
                 o,
-                u: from(b.point_at(slope(0.22, z1))),
-                v: from(b.point_at(slope(0.70, z0))),
+                u: from(b.point_at(slope(0.24, z1))),
+                v: from(b.point_at(slope(0.76, z0))),
             };
             m.try_add(
                 budget,
@@ -270,8 +311,8 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    // The open door: a dark gap between two flaps folded back.
-    if let Some(gap) = share_box(b, [0.43, 0.0, 0.82], [0.57, 0.42, 0.832]) {
+    // The open door: a dark gap on the front wall.
+    if let Some(gap) = share_box(b, [0.43, 0.0, 0.76], [0.57, 0.40, 0.772]) {
         add(
             m,
             budget,
@@ -279,19 +320,19 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::BLACK,
         );
     }
-    for (x, fold) in [
-        ([0.57, 0.63], [0.0, 0.8, 0.0, 0.0]),
-        ([0.37, 0.43], [0.8, 0.0, 0.0, 0.0]),
-    ] {
-        if let Some(flap) = share_box(b, [x[0], 0.0, 0.828], [x[1], 0.42, 0.836]) {
-            add(m, budget, tent_taper(flap, fold), canvas.lighter(0.15));
+    // Two rolled-up windows in each side wall.
+    for x in [[0.249, 0.262], [0.738, 0.751]] {
+        for z in [[0.27, 0.37], [0.55, 0.65]] {
+            if let Some(pane) = share_box(b, [x[0], 0.20, z[0]], [x[1], 0.32, z[1]]) {
+                add_box(m, budget, pane, swatch::GLASS);
+            }
         }
     }
     let radius = 0.0035 * b.width();
     for (sx, sz) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
         let from = [
             rx[0] + sx * (rx[1] - rx[0]),
-            0.49,
+            eave,
             rz[0] + sz * (rz[1] - rz[0]),
         ];
         add(
@@ -317,24 +358,14 @@ pub(super) fn gun_mount(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     }
 }
 
-/// A mortar on a base plate and bipod, with three dark ammunition crates and their shells.
+/// A mortar on a round base plate and bipod, ringed by a horseshoe of sandbags open at the rear,
+/// with an ammunition box and three shells lying beside it.
 fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     let w = b.width();
-
-    let base = [
-        cut_ring([0.0, 0.0], [1.0, 1.0], 0.0, 0.14, [0.0; 2]),
-        cut_ring([0.0, 0.0], [1.0, 1.0], 0.05, 0.14, [0.02, 0.02]),
-    ];
-    if let Some(base) = slab(b, &base) {
-        add(m, budget, base, paint.darker(0.35));
-    }
-    let mount = [
-        cut_ring([0.32, 0.08], [0.68, 0.36], 0.05, 0.28, [0.0; 2]),
-        cut_ring([0.32, 0.08], [0.68, 0.36], 0.14, 0.28, [0.15, 0.15]),
-    ];
-    if let Some(mount) = slab(b, &mount) {
-        add(m, budget, mount, swatch::BLACK);
+    let plate = |y: f32| cut_ring([0.30, 0.08], [0.70, 0.36], y, 0.29, [0.0; 2]);
+    if let Some(plate) = slab(b, &[plate(0.0), plate(0.07)]) {
+        add(m, budget, plate, swatch::BLACK);
     }
 
     let tube_at = |t: f32| [0.5, 0.10 + 0.86 * t, 0.22 + 0.50 * t];
@@ -357,42 +388,52 @@ fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         round_bar(point(0.58), point(0.68), 0.081 * w, 12),
         paint.darker(0.3),
     );
-    for x in [0.26, 0.74] {
+    for x in [0.30, 0.70] {
         add_round(
             m,
             budget,
-            round_bar(point(0.63), b.point_at([x, 0.05, 0.80]), 0.021 * w, 6),
+            round_bar(point(0.63), b.point_at([x, 0.02, 0.74]), 0.021 * w, 6),
             paint.darker(0.3),
         );
     }
-    add_round(
+    // The sandbags: two courses round the front and sides, the upper one staggered.
+    let spot = |deg: f32, y: f32| {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        b.point_at([0.5 + 0.42 * sin, y, 0.52 + 0.42 * cos])
+    };
+    for (course, y, first, count) in [(0, 0.07, -122.0, 7), (1, 0.19, -104.0, 6)] {
+        for k in 0..count {
+            let from = first + 35.0 * k as f32;
+            let tone = if (k + course) % 2 == 0 { 0.30 } else { 0.40 };
+            add_round(
+                m,
+                budget,
+                round_bar(spot(from, y), spot(from + 31.0, y), 0.065 * w, 6),
+                swatch::DESERT.darker(tone),
+            );
+        }
+    }
+    tapered_box(
         m,
         budget,
-        round_bar(
-            b.point_at([0.31, 0.22, 0.76]),
-            b.point_at([0.69, 0.22, 0.76]),
-            0.014 * w,
-            6,
-        ),
-        swatch::BLACK,
+        b,
+        [[0.58, 0.0, 0.34], [0.76, 0.14, 0.50]],
+        [0.08; 4],
+        swatch::DARK_WOOD,
+        true,
     );
-    for (x, z) in [(0.80, 0.80), (0.80, 0.55), (0.04, 0.82)] {
-        tapered_box(
+    for z in [0.54, 0.60, 0.66] {
+        add_round(
             m,
             budget,
-            b,
-            [[x, 0.05, z], [x + 0.16, 0.24, z + 0.15]],
-            [0.06; 4],
-            swatch::DARK_WOOD,
-            true,
+            round_bar(
+                b.point_at([0.62, 0.05, z]),
+                b.point_at([0.76, 0.05, z]),
+                0.026 * w,
+                6,
+            ),
+            swatch::OCHRE,
         );
-        for dz in [0.045, 0.105] {
-            let a = b.point_at([x + 0.08, 0.22, z + dz]);
-            let c = b.point_at([x + 0.08, 0.36, z + dz]);
-            let height = c[1] - a[1];
-            let shell = Solid::cone(0.043 * w, 0.005 * w, height, 8).translate(a);
-            add_round(m, budget, shell, swatch::OCHRE);
-        }
     }
 }
 

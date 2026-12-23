@@ -142,6 +142,10 @@ pub enum Feature {
     Staged,
     /// A tank's wedge bow hull with a short stub gun.
     Wedge,
+    /// A tank's gun overhanging the hull from a broad turret with a cupola and roof gun.
+    LongGun,
+    /// An APC's raised sloped superstructure behind a stepped front, with two thin guns.
+    Casemate,
 }
 
 /// What a military row says.
@@ -464,6 +468,8 @@ impl Recipe for Military {
             (Feature::Finless, &[Kind::StandingMissile], "finless"),
             (Feature::Staged, &[Kind::StandingMissile], "staged"),
             (Feature::Wedge, &[Kind::Tank], "wedge"),
+            (Feature::LongGun, &[Kind::Tank], "long_gun"),
+            (Feature::Casemate, &[Kind::Apc], "casemate"),
         ] {
             if let Some(err) = misplaced(feature, only, name) {
                 return Err(err);
@@ -529,6 +535,24 @@ impl Recipe for Military {
             }
             if has(p, Feature::Mark) {
                 return Err(RecipeError::invalid("wedge and mark cannot join on a tank"));
+            }
+        }
+        if has(p, Feature::LongGun) {
+            for (other, name) in [
+                (Feature::Wedge, "wedge"),
+                (Feature::TwinGun, "twin_gun"),
+                (Feature::Mark, "mark"),
+            ] {
+                if has(p, other) {
+                    return Err(RecipeError::invalid(format!("long_gun cannot join {name}")));
+                }
+            }
+        }
+        if has(p, Feature::Casemate) {
+            for (other, name) in [(Feature::Turret, "turret"), (Feature::RoofGun, "roof_gun")] {
+                if has(p, other) {
+                    return Err(RecipeError::invalid(format!("casemate cannot join {name}")));
+                }
             }
         }
         if p.kind == Kind::SpGun && has(p, Feature::Radar) && !has(p, Feature::TwinGun) {
@@ -804,7 +828,7 @@ mod tests {
             ),
             recipe_case::<Params>(
                 "standing-missile-3E23",
-                r#"{ kind = "standing_missile", paint = "brown", features = ["finless", "staged"] }"#,
+                r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless", "staged"] }"#,
             ),
             recipe_case::<Params>(
                 "tank-3E27",
@@ -816,15 +840,24 @@ mod tests {
             ),
             recipe_case::<Params>(
                 "standing-missile-3E31",
-                r#"{ kind = "standing_missile", paint = "brown", features = ["finless"] }"#,
+                r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless"] }"#,
             ),
-            recipe_case::<Params>("apc-3E34", r#"{ kind = "apc", paint = "olive" }"#),
+            recipe_case::<Params>(
+                "apc-3E34",
+                r#"{ kind = "apc", paint = "olive", features = ["casemate"] }"#,
+            ),
             recipe_case::<Params>(
                 "launcher-truck-3E39",
                 r#"{ kind = "launcher_truck", paint = "olive", features = ["missile"] }"#,
             ),
-            recipe_case::<Params>("tank-3E3B", r#"{ kind = "tank", paint = "olive" }"#),
-            recipe_case::<Params>("tank-3E4B", r#"{ kind = "tank", paint = "olive" }"#),
+            recipe_case::<Params>(
+                "tank-3E3B",
+                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            ),
+            recipe_case::<Params>(
+                "tank-3E4B",
+                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            ),
             recipe_case::<Params>(
                 "sp-gun-3E4D",
                 r#"{ kind = "sp_gun", paint = "olive", features = ["twin_gun", "radar"] }"#,
@@ -833,7 +866,10 @@ mod tests {
                 "apc-3E51",
                 r#"{ kind = "apc", paint = "olive", features = ["roof_gun"] }"#,
             ),
-            recipe_case::<Params>("tank-3E52", r#"{ kind = "tank", paint = "olive" }"#),
+            recipe_case::<Params>(
+                "tank-3E52",
+                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            ),
             recipe_case::<Params>(
                 "cruise-missile-3E55",
                 r#"{ kind = "cruise_missile", paint = "white" }"#,
@@ -1352,6 +1388,29 @@ mod tests {
     }
 
     #[test]
+    fn a_long_gun_overhangs_the_hull() {
+        let size = [1.72, 1.2, 4.26];
+        let mesh = mesh_of(
+            &row(Kind::Tank, &[Feature::LongGun]),
+            size,
+            2000,
+            FitMode::Exact,
+        );
+        // The hull and tracks stop at 0.74 of the length; only the gun goes on to the nose.
+        let beyond: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| *corners)
+            .filter(|p| p[2] > -size[2] / 2.0 + 0.75 * size[2])
+            .collect();
+        assert!(!beyond.is_empty(), "the gun passes the hull");
+        assert!(
+            beyond.iter().all(|p| p[0].abs() <= 0.06 * size[0]),
+            "only the gun passes the hull"
+        );
+    }
+
+    #[test]
     fn a_raised_rack_rises_toward_the_nose() {
         let size = [0.96, 3.64, 6.36];
         let raised = row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Camo]);
@@ -1638,6 +1697,8 @@ mod tests {
             (row(Kind::Tank, &[Feature::Finless]), "finless"),
             (row(Kind::Tank, &[Feature::Staged]), "staged"),
             (row(Kind::TankHull, &[Feature::Wedge]), "wedge"),
+            (row(Kind::TankHull, &[Feature::LongGun]), "long_gun"),
+            (row(Kind::Tank, &[Feature::Casemate]), "casemate"),
         ] {
             let err = Military::check(&params).expect_err("the feature must be refused");
             assert!(err.to_string().contains(name), "{name} refusal says: {err}");
@@ -1659,6 +1720,14 @@ mod tests {
         }
         for (params, names) in [
             (row(Kind::GunMount, &[]), &["launch_rail", "mortar"][..]),
+            (
+                row(Kind::Apc, &[Feature::Casemate, Feature::Turret]),
+                &["casemate", "turret"][..],
+            ),
+            (
+                row(Kind::Apc, &[Feature::Casemate, Feature::RoofGun]),
+                &["casemate", "roof_gun"][..],
+            ),
             (
                 row(Kind::GunMount, &[Feature::LaunchRail, Feature::Mortar]),
                 &["launch_rail", "mortar"][..],
