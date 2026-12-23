@@ -407,23 +407,74 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             6,
             cx.trim,
         ));
-    } else if cx.has(Feature::Compactor) {
-        compactor(cx, &mut pieces);
     } else if cx.has(Feature::Box) {
-        pieces.push(box_piece(
-            cx,
-            [0.07, 0.93],
-            [0.23, 0.87],
-            [0.06, 0.68],
-            cx.paint,
-        ));
-        pieces.push(box_piece(
-            cx,
-            [0.44, 0.56],
-            [0.30, 0.80],
-            [0.02, 0.06],
-            cx.paint.darker(0.15),
-        ));
+        if cx.has(Feature::SlopedRoof) {
+            pieces.push(body(
+                cx.at([0.07, 0.93], [0.23, 0.87], [0.06, 0.68]),
+                &[
+                    Section {
+                        at: 0.0,
+                        y0: 0.0,
+                        belt: 0.48,
+                        y1: 0.58,
+                        bottom: 0.92,
+                        shoulder: 0.92,
+                        top: 0.80,
+                    },
+                    Section {
+                        at: 0.18,
+                        y0: 0.0,
+                        belt: 0.48,
+                        y1: 0.82,
+                        bottom: 0.92,
+                        shoulder: 0.92,
+                        top: 0.80,
+                    },
+                    Section {
+                        at: 1.0,
+                        y0: 0.0,
+                        belt: 0.48,
+                        y1: 0.82,
+                        bottom: 0.92,
+                        shoulder: 0.92,
+                        top: 0.80,
+                    },
+                ],
+                cx.paint,
+            ));
+            pieces.push(box_piece(
+                cx,
+                [0.28, 0.72],
+                [0.42, 0.60],
+                [0.05, 0.067],
+                cx.paint.darker(0.45),
+            ));
+            pieces.push(rod_piece(
+                cx,
+                [0.07, 0.45, 0.67],
+                [0.07, 0.84, 0.67],
+                0.014,
+                6,
+                swatch::GREY,
+            ));
+        } else {
+            pieces.push(box_piece(
+                cx,
+                [0.07, 0.93],
+                [0.23, 0.87],
+                [0.06, 0.68],
+                cx.paint,
+            ));
+        }
+        if !cx.has(Feature::SlopedRoof) {
+            pieces.push(box_piece(
+                cx,
+                [0.44, 0.56],
+                [0.30, 0.80],
+                [0.02, 0.06],
+                cx.paint.darker(0.15),
+            ));
+        }
         if cx.has(Feature::Mark) {
             let panel_box = cx.at([0.06, 0.94], [0.34, 0.73], [0.20, 0.53]);
             for face in [BoxFace::E, BoxFace::W] {
@@ -635,55 +686,4 @@ pub(super) fn monster_truck(cx: &Cx) -> Vec<Model> {
         ));
     }
     pieces
-}
-
-/// A refuse body: a faceted ribbed bin, a rounded tailgate with its hopper mouth and a tall stack.
-fn compactor(cx: &Cx, pieces: &mut Vec<Model>) {
-    let section = |at, y0, y1, shoulder| Section {
-        at,
-        y0,
-        belt: 0.50,
-        y1,
-        bottom: 0.90 * shoulder,
-        shoulder,
-        top: 0.66 * shoulder,
-    };
-    pieces.push(body(
-        cx.at([0.07, 0.93], [0.25, 0.90], [0.24, 0.68]),
-        &[section(0.0, 0.0, 1.0, 1.0), section(1.0, 0.0, 1.0, 1.0)],
-        cx.trim,
-    ));
-    pieces.push(body(
-        cx.at([0.07, 0.93], [0.23, 0.92], [0.03, 0.24]),
-        &[
-            section(0.0, 0.30, 0.64, 0.82),
-            section(0.45, 0.05, 0.92, 0.98),
-            section(1.0, 0.0, 1.0, 1.0),
-        ],
-        cx.trim.darker(0.15),
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.22, 0.78],
-        [0.30, 0.48],
-        [0.015, 0.04],
-        swatch::BLACK,
-    ));
-    for z in [0.31, 0.44, 0.57] {
-        pieces.push(box_piece(
-            cx,
-            [0.055, 0.945],
-            [0.27, 0.62],
-            [z, z + 0.025],
-            cx.trim.darker(0.3),
-        ));
-    }
-    pieces.push(rod_piece(
-        cx,
-        [0.10, 0.35, 0.70],
-        [0.10, 1.0, 0.70],
-        0.03 * cx.b.width(),
-        6,
-        swatch::GREY,
-    ));
 }

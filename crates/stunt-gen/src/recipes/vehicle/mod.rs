@@ -152,8 +152,8 @@ pub enum Feature {
     Flatbed,
     /// An enclosed truck body.
     Box,
-    /// A refuse truck's ribbed bin and rounded tailgate.
-    Compactor,
+    /// A cargo body whose roof slopes down toward the rear.
+    SlopedRoof,
     /// Crates on a truck deck.
     Crates,
     /// A canvas-covered truck bed.
@@ -501,7 +501,7 @@ impl Recipe for Vehicle {
             Kind::Truck => &[
                 Feature::LightBar,
                 Feature::Box,
-                Feature::Compactor,
+                Feature::SlopedRoof,
                 Feature::Flatbed,
                 Feature::Crates,
                 Feature::Canvas,
@@ -542,6 +542,9 @@ impl Recipe for Vehicle {
                 return Err(RecipeError::invalid("a feature cannot repeat"));
             }
             seen.push(*feature);
+        }
+        if p.features.contains(&Feature::SlopedRoof) && !p.features.contains(&Feature::Box) {
+            return Err(RecipeError::invalid("a sloped roof needs a box body"));
         }
         Ok(())
     }
@@ -716,11 +719,7 @@ mod tests {
             ),
             recipe_case(
                 "box-truck",
-                r#"{ kind = "truck", paint = "tan", features = ["box"] }"#,
-            ),
-            recipe_case(
-                "refuse-truck",
-                r#"{ kind = "truck", paint = "tan", trim = "sage", features = ["compactor"] }"#,
+                r#"{ kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }"#,
             ),
             recipe_case(
                 "rescue-truck",
@@ -1013,12 +1012,11 @@ mod tests {
                 Some(Paint::Black),
                 vec![Feature::Stripes],
             ),
-            row_params(Kind::Truck, Paint::Tan, None, vec![Feature::Box]),
             row_params(
                 Kind::Truck,
                 Paint::Tan,
-                Some(Paint::Sage),
-                vec![Feature::Compactor],
+                None,
+                vec![Feature::Box, Feature::SlopedRoof],
             ),
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Flatbed]),
             row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Lowboy]),
@@ -1239,6 +1237,11 @@ mod tests {
         assert!(
             Vehicle::check(&misplaced).is_err(),
             "a kind-incompatible feature"
+        );
+        let incomplete = row_params(Kind::Truck, Paint::Tan, None, vec![Feature::SlopedRoof]);
+        assert!(
+            Vehicle::check(&incomplete).is_err(),
+            "sloped roof without box"
         );
     }
 
