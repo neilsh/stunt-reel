@@ -45,3 +45,20 @@ test("a lost device stops the loop before the frame runs", () => {
   expect(reports).toEqual([[]]);
   expect(asked).toHaveLength(0);
 });
+
+test("a report that throws is not made a second time", () => {
+  let reports = 0;
+  const asked: ((now: number) => void)[] = [];
+  runFrames(
+    () => {},
+    () => true,
+    () => {
+      reports++;
+      throw new Error("the report failed");
+    },
+    (step) => asked.push(step),
+  );
+  expect(() => asked.shift()!(0)).toThrow("the report failed");
+  expect(reports).toBe(1);
+  expect(asked).toHaveLength(0);
+});

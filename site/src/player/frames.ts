@@ -10,13 +10,19 @@ export function runFrames(
   request: (step: (now: number) => void) => void = (step) => requestAnimationFrame(step),
 ) {
   const step = (now: number) => {
+    let ended = false;
+    let thrown: unknown;
     try {
-      if (lost()) return stopped();
-      frame(now);
+      if (lost()) ended = true;
+      else frame(now);
     } catch (error) {
-      return stopped(error);
+      ended = true;
+      thrown = error;
     }
-    request(step);
+    // Outside the `try`, so a `stopped` that throws is not called a second time.
+    if (!ended) request(step);
+    else if (thrown === undefined) stopped();
+    else stopped(thrown);
   };
   request(step);
 }

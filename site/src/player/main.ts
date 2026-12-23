@@ -62,7 +62,7 @@ const detailDev = new URLSearchParams(location.search).get("detail") === "dev";
  *  detail and each detail window's world swaps in at a cut, seek, step or wrap. */
 const detailStream = new URLSearchParams(location.search).get("detail") === "stream";
 /** Asks for the window the stream wants next; `null` without `?detail=stream`. */
-let pumpDetail: (() => void) | null = null;
+let pumpDetail: ReturnType<typeof streamDetail> | null = null;
 /** Under either `?detail`, the fitted open models and the playing script, which a worker copies. */
 let devModels: Uint8Array | null = null;
 let devFlm: Uint8Array | null = null;
@@ -448,7 +448,7 @@ async function load(): Promise<boolean> {
       say(`Could not read ${chosen.flm.path}: ${error}`, true);
       return false;
     }
-    if (count !== loadCount) return false; // another film was chosen meanwhile
+    if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
   }
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
   syncShapes();
@@ -654,7 +654,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
   const worker = startWorker(fitWorkerUrl);
   running = { worker };
   const failed = (error: string) => {
-    if (!fits.isCurrent(generation)) return;
+    if (stopped || !fits.isCurrent(generation)) return;
     if (running?.worker === worker) running = null;
     if (lazyFit) {
       console.warn(`the lazy open models could not load, so their shapes draw as their generators: ${error}`);
@@ -978,7 +978,7 @@ function sendMove() {
 /** One pointer drags (the mouse, or one finger); two fingers pinch, which scales the orbit's
  *  distance or moves the free camera. The wheel does the same; Free also flies with WASD. */
 function wireSteering() {
-  const steering = steerable;
+  const steering = () => !stopped && steerable();
   frameBox.addEventListener("pointerdown", (event) => {
     if (!steering()) return;
     frameBox.setPointerCapture(event.pointerId);
@@ -1235,6 +1235,7 @@ async function takeOwnFiles(files: OwnFile[]) {
     const readAll = (list: OwnFile[]) =>
       Promise.all(list.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
     const [readRes, readSounds] = await Promise.all([readAll(res), readAll(sounds)]);
+    if (stopped) return;
     // A folder's RES files replace everything held; sound files alone replace only the sounds.
     soundsChanged ||= player.has_game_sounds();
     if (res.length > 0) player.clear_game_files();
@@ -1268,6 +1269,7 @@ async function takeOwnFiles(files: OwnFile[]) {
       problems.push(`${film.flm.path}: ${error}`);
     }
   }
+  if (stopped) return;
   const before = ownFilms.length;
   if (changed) {
     ownFilms = ownHeld.map((h) => h.film);
@@ -1391,6 +1393,8 @@ function stopPlaying(error?: unknown) {
   if (error !== undefined) console.error(error);
   soundOn = false;
   stopVoices();
+  music?.setOn(false); // a song rendered later would ask the player what sounds now
+  pumpDetail?.stop();
   syncAudio();
   if (recorder) stopRecording(); // before the message: it says its own
   stopped = true;
