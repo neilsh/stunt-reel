@@ -8,8 +8,9 @@ use crate::parts::body::{self, Section};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{self, Wheel};
 use crate::prelude::*;
-use crate::solid::{self, taper_sides};
+use crate::solid::{self, Caps, SideShading, Solid, taper_sides};
 
+use super::ordnance::{Axle, add_round, spindle};
 use super::{Feature, Kind, Panel, Params, camo_slabs, camo_slabs_with_slope, colours, has};
 
 /// The sub-box of `b` between shares `lo` and `hi` (`[x, y, z]`), if it is a real box.
@@ -17,15 +18,9 @@ pub(super) fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
     Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()
 }
 
-/// The tank flank colour: `Paint::Brown` snaps to maroon in the island palette, but a hull's
-/// lower flank reads as orange-brown, so `Brown` takes this local likeness colour; every other
-/// paint darkens a third.
-fn flank(paint: Colour, brown: bool) -> Colour {
-    if brown {
-        Colour::rgb(142, 84, 32)
-    } else {
-        paint.darker(0.3)
-    }
+/// The tank flank colour: every paint darkens a third.
+fn flank(paint: Colour) -> Colour {
+    paint.darker(0.3)
 }
 
 /// The unit-box `solid` (a [`solid::taper_sides`] side) carried into `b`.
@@ -48,6 +43,11 @@ pub(super) fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, colour: Colou
     add(m, budget, Solid::box_(b), colour);
 }
 
+/// A flat rectangle from `x0..x1` and `z0..z1` at height `y`.
+fn flat_rect(x0: f32, x1: f32, z0: f32, z1: f32, y: f32) -> [[f32; 3]; 4] {
+    [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]
+}
+
 /// The metres of share `s` along `axis` (0 is x, 1 is y, anything else is z) of `b`.
 pub(super) fn at(b: Box3, axis: usize, s: f32) -> f32 {
     let point = match axis {
@@ -61,6 +61,40 @@ pub(super) fn at(b: Box3, axis: usize, s: f32) -> f32 {
         1 => y,
         _ => z,
     }
+}
+
+/// Adds a roof gun's receiver, barrel and bore: `receiver` is its share box in `b`, and
+/// `barrel` holds the y, tail z and nose z shares of the barrel line; `radii` are the barrel and
+/// bore radii in metres.
+fn roof_gun_parts(
+    m: &mut Model,
+    budget: &mut Budget,
+    site: &Site,
+    b: Box3,
+    receiver: [[f32; 3]; 2],
+    barrel: [f32; 3],
+    radii: [f32; 2],
+) {
+    let [radius, bore] = radii;
+    if let Some(receiver) = share_box(b, receiver[0], receiver[1]) {
+        add_box(m, budget, receiver, swatch::BLACK);
+    }
+    let line = |z: f32| [0.0, at(b, 1, barrel[0]), at(b, 2, z)];
+    let from = line(barrel[1]);
+    let tip = line(barrel[2]);
+    add(
+        m,
+        budget,
+        solid::rod(from, tip, radius, site.detail().facets),
+        swatch::BLACK,
+    );
+    let bore = solid::rod(
+        [tip[0], tip[1], tip[2] - 0.016 * b.length()],
+        [tip[0], tip[1], tip[2] + 0.004 * b.length()],
+        bore,
+        site.detail().facets,
+    );
+    add(m, budget, bore, swatch::GREY.darker(0.55));
 }
 
 /// The humvee: a lofted body, a raked cabin, two axles, camouflage, a roof gun and shield, a bull bar, a spare tyre and a grille.
@@ -185,24 +219,15 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             0.0,
         );
         add(m, budget, ring, swatch::BLACK);
-        if let Some(receiver) = share_box(b, [0.44, 0.875, 0.44], [0.56, 0.935, 0.58]) {
-            add_box(m, budget, receiver, swatch::BLACK);
-        }
-        let barrel = solid::rod(
-            [0.0, at(b, 1, 0.92), at(b, 2, 0.50)],
-            [0.0, at(b, 1, 0.92), at(b, 2, 0.80)],
-            0.02 * b.width(),
-            site.detail().facets,
+        roof_gun_parts(
+            m,
+            budget,
+            site,
+            b,
+            [[0.44, 0.875, 0.44], [0.56, 0.935, 0.58]],
+            [0.92, 0.50, 0.80],
+            [0.02 * b.width(), 0.021 * b.width()],
         );
-        add(m, budget, barrel, swatch::BLACK);
-        let tip = [0.0, at(b, 1, 0.92), at(b, 2, 0.80)];
-        let bore = solid::rod(
-            [tip[0], tip[1], tip[2] - 0.016 * b.length()],
-            [tip[0], tip[1], tip[2] + 0.004 * b.length()],
-            0.021 * b.width(),
-            site.detail().facets,
-        );
-        add(m, budget, bore, swatch::GREY.darker(0.55));
         if let Some(shield) = share_box(b, [0.37, 0.88, 0.64], [0.63, 1.0, 0.67]) {
             add_box(m, budget, shield, paint.darker(0.30));
         }
@@ -263,7 +288,7 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     }
 }
 
-/// The tank hull: painted track runs, a sloped hull, a striped deck and tow hooks.
+/// The tank hull: painted track runs, a sloped hull, a striped deck or open well and tow hooks.
 pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
 
@@ -272,7 +297,7 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     let belt = if p.kind == Kind::Tank {
         swatch::BLACK.lighter(0.08)
     } else {
-        flank(paint, p.paint == Paint::Brown)
+        flank(paint)
     };
     for (lo, hi, outer) in [
         ([0.0, 0.0, 0.0], [0.24, 0.50, 1.0], Side::W),
@@ -297,32 +322,36 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         }
     }
 
-    // 4. The deck: an engine-grille patch on the hull top and two hatch boxes.
-    if let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) {
-        let [hx0, _, hz0] = hull.min();
-        let [hw, _, hl] = hull.size();
-        let top = FaceFrame {
-            o: [hx0 + 0.04 * hw, hull.max()[1], hz0 + 0.18 * hl],
-            u: [0.0, 0.0, (1.0 - 0.18 - 0.34) * hl],
-            v: [(1.0 - 2.0 * 0.04) * hw, 0.0, 0.0],
-        };
-        m.try_add(
-            budget,
-            bands::paint(
-                &top,
-                trim,
-                &[Patch::new([0.06, 0.22, 0.34, 0.78], trim.darker(0.45))],
-            ),
-        );
-    }
-    for hatch in [
-        share_box(b, [0.34, 0.74, 0.26], [0.44, 0.84, 0.40]),
-        share_box(b, [0.56, 0.74, 0.26], [0.66, 0.84, 0.40]),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        add_box(m, budget, hatch, trim.darker(0.15));
+    // 4. The deck: an engine-grille patch on the hull top and two hatch boxes, or an open well.
+    if has(p, Feature::OpenTop) {
+        open_top(b, trim, budget, m);
+    } else {
+        if let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) {
+            let [hx0, _, hz0] = hull.min();
+            let [hw, _, hl] = hull.size();
+            let top = FaceFrame {
+                o: [hx0 + 0.04 * hw, hull.max()[1], hz0 + 0.18 * hl],
+                u: [0.0, 0.0, (1.0 - 0.18 - 0.34) * hl],
+                v: [(1.0 - 2.0 * 0.04) * hw, 0.0, 0.0],
+            };
+            m.try_add(
+                budget,
+                bands::paint(
+                    &top,
+                    trim,
+                    &[Patch::new([0.06, 0.22, 0.34, 0.78], trim.darker(0.45))],
+                ),
+            );
+        }
+        for hatch in [
+            share_box(b, [0.34, 0.74, 0.26], [0.44, 0.84, 0.40]),
+            share_box(b, [0.56, 0.74, 0.26], [0.66, 0.84, 0.40]),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            add_box(m, budget, hatch, trim.darker(0.15));
+        }
     }
 
     // Camouflage, where the row asks for it, on the hull's exposed upper sides.
@@ -387,8 +416,239 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     }
 }
 
+/// The open well of an `open_top` tank hull: a rim of four flat strips round the hull top,
+/// four inward walls down to a dark floor, a bench strip along each side and one crossbar.
+fn open_top(b: Box3, trim: Colour, budget: &mut Budget, m: &mut Model) {
+    let Some(hull) = share_box(b, [0.20, 0.18, 0.02], [0.80, 0.78, 0.98]) else {
+        return;
+    };
+    let [hx0, _, hz0] = hull.min();
+    let [hw, _, hl] = hull.size();
+    let x0 = hx0 + 0.04 * hw;
+    let x1 = hx0 + 0.96 * hw;
+    let z0 = hz0 + 0.18 * hl;
+    let z1 = hz0 + 0.66 * hl;
+    let top = hull.max()[1];
+    let floor = at(b, 1, 0.45);
+    let rim_x = 0.1 * (x1 - x0);
+    let rim_z = 0.1 * (z1 - z0);
+    let (ix0, ix1) = (x0 + rim_x, x1 - rim_x);
+    let (iz0, iz1) = (z0 + rim_z, z1 - rim_z);
+
+    // The rim, walls and floor are the largest faces of the well and are spent together.
+    let mut well = Model::new();
+    for strip in [
+        flat_rect(x0, x1, z0, iz0, top),
+        flat_rect(x0, x1, iz1, z1, top),
+        flat_rect(x0, ix0, iz0, iz1, top),
+        flat_rect(ix1, x1, iz0, iz1, top),
+    ] {
+        well.add(solid::facing(&strip, [0.0, 1.0, 0.0]), trim, Look::Flat);
+    }
+    let walls = [
+        (
+            [
+                [ix0, floor, iz0],
+                [ix1, floor, iz0],
+                [ix1, top, iz0],
+                [ix0, top, iz0],
+            ],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [
+                [ix0, floor, iz1],
+                [ix1, floor, iz1],
+                [ix1, top, iz1],
+                [ix0, top, iz1],
+            ],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [
+                [ix0, floor, iz0],
+                [ix0, floor, iz1],
+                [ix0, top, iz1],
+                [ix0, top, iz0],
+            ],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [
+                [ix1, floor, iz0],
+                [ix1, floor, iz1],
+                [ix1, top, iz1],
+                [ix1, top, iz0],
+            ],
+            [-1.0, 0.0, 0.0],
+        ),
+    ];
+    for (ring, inward) in walls {
+        well.add(solid::facing(&ring, inward), trim.darker(0.45), Look::Flat);
+    }
+    well.add(
+        solid::facing(&flat_rect(ix0, ix1, iz0, iz1, floor), [0.0, 1.0, 0.0]),
+        swatch::BLACK,
+        Look::Flat,
+    );
+    m.try_add(budget, well);
+
+    // The benches and crossbar sit low in the well; the crossbar goes last.
+    let bench = 0.12 * (ix1 - ix0);
+    let seat = floor + 0.1 * (top - floor);
+    for box_ in [
+        Box3::try_new([ix0, floor, iz0], [ix0 + bench, seat, iz1]),
+        Box3::try_new([ix1 - bench, floor, iz0], [ix1, seat, iz1]),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        add_box(m, budget, box_, trim.darker(0.25));
+    }
+    let z_mid = f32::midpoint(iz0, iz1);
+    let bar = 0.04 * (iz1 - iz0);
+    if let Ok(crossbar) = Box3::try_new(
+        [ix0 + bench, floor, z_mid - bar],
+        [ix1 - bench, seat, z_mid + bar],
+    ) {
+        add_box(m, budget, crossbar, trim.darker(0.15));
+    }
+}
+
+/// The five-axle missile carrier: a low bed, one long missile down the middle and a split cab.
+fn missile_carrier(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let dark = paint.darker(0.12);
+
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.14, 0.20, 0.02], [0.86, 0.36, 0.96]],
+        [0.0, 0.0, 0.02, 0.02],
+        swatch::BLACK,
+        true,
+    );
+    let wheel = Wheel::for_detail(0.20 * b.height(), 0.20 * b.width(), 0.5, site.detail());
+    for z in [0.11, 0.30, 0.49, 0.72, 0.90] {
+        m.try_add(
+            budget,
+            wheel::axle(b, z, wheel, swatch::TYRE, paint.darker(0.3)),
+        );
+    }
+    if let Some(bed_box) = share_box(b, [0.0, 0.0, 0.01], [1.0, 1.0, 1.0]) {
+        let bed = [
+            Section {
+                at: 0.0,
+                y0: 0.34,
+                belt: 0.42,
+                y1: 0.50,
+                bottom: 0.80,
+                shoulder: 0.94,
+                top: 0.86,
+            },
+            Section {
+                at: 0.74,
+                y0: 0.34,
+                belt: 0.42,
+                y1: 0.50,
+                bottom: 0.80,
+                shoulder: 0.94,
+                top: 0.86,
+            },
+        ];
+        m.try_add(budget, body::body(bed_box, &bed, dark));
+    }
+
+    // The missile and its dark nose, a twelve-sided Gouraud spindle down the bed.
+    let centre = b.point_at([0.5, 0.71, 0.0]);
+    let axle = Axle {
+        centre: [centre[0], centre[1]],
+        radius: [b.width(), b.height()],
+    };
+    if let Some(body) = spindle(
+        b,
+        axle,
+        &[[0.02, 0.18], [0.05, 0.27], [0.74, 0.27], [0.83, 0.21]],
+        12,
+    ) {
+        add_round(m, budget, body, paint.lighter(0.12));
+    }
+    if let Some(nose) = spindle(b, axle, &[[0.83, 0.205], [0.91, 0.14], [0.975, 0.035]], 12) {
+        add_round(m, budget, nose, swatch::NAVY_GREY.darker(0.4));
+    }
+    for z in [0.16, 0.42, 0.66] {
+        if let Some(band) = spindle(b, axle, &[[z, 0.285], [z + 0.02, 0.285]], 12) {
+            add_round(m, budget, band, paint.darker(0.35));
+        }
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[0.12, 0.48, z - 0.02], [0.88, 0.60, z + 0.04]],
+            [0.12, 0.12, 0.1, 0.1],
+            paint.darker(0.3),
+            true,
+        );
+    }
+
+    // The split cab and its joining nose.
+    if let Some(nose_box) = share_box(b, [0.0, 0.28, 0.79], [1.0, 0.56, 1.0]) {
+        let nose = [
+            Section {
+                at: 0.0,
+                y0: 0.0,
+                belt: 0.5,
+                y1: 1.0,
+                bottom: 0.92,
+                shoulder: 1.0,
+                top: 0.96,
+            },
+            Section {
+                at: 0.72,
+                y0: 0.0,
+                belt: 0.5,
+                y1: 1.0,
+                bottom: 0.92,
+                shoulder: 1.0,
+                top: 0.96,
+            },
+            Section {
+                at: 1.0,
+                y0: 0.14,
+                belt: 0.45,
+                y1: 0.72,
+                bottom: 0.80,
+                shoulder: 0.92,
+                top: 0.84,
+            },
+        ];
+        m.try_add(budget, body::body(nose_box, &nose, dark));
+    }
+    for x in [[0.02, 0.28], [0.72, 0.98]] {
+        if let Some(cab) = share_box(b, [x[0], 0.54, 0.79], [x[1], 0.88, 0.965]) {
+            m.try_add(budget, body::cab(cab, 0.38, dark, swatch::GLASS));
+        }
+    }
+    for x in [[0.08, 0.20], [0.80, 0.92]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.36, 0.97], [x[1], 0.43, 1.006]],
+            [0.1; 4],
+            swatch::YELLOW,
+            true,
+        );
+    }
+}
+
 /// The launcher truck: chassis, cab and wheels, then the hinged rack, its cell ends and rams.
 pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    if has(p, Feature::Missile) {
+        missile_carrier(p, site, b, budget, m);
+        return;
+    }
     let (paint, _) = colours(p);
     let trailer = has(p, Feature::TrailerRail);
     let pods = has(p, Feature::Pods);
@@ -640,7 +900,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
 }
 
 /// Adds the sides of a faceted body box, optionally leaving its top open.
-fn tapered_box(
+pub(super) fn tapered_box(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -659,7 +919,7 @@ fn tapered_box(
 }
 
 /// Adds a rod between shares of `b`.
-fn share_rod(
+pub(super) fn share_rod(
     m: &mut Model,
     budget: &mut Budget,
     site: &Site,
@@ -681,11 +941,30 @@ fn share_rod(
     );
 }
 
+/// [`share_rod`] with smooth, Gouraud-shaded sides.
+fn share_bar(
+    m: &mut Model,
+    budget: &mut Budget,
+    site: &Site,
+    b: Box3,
+    endpoints: [[f32; 3]; 2],
+    radius: f32,
+    colour: Colour,
+) {
+    let [from, to] = endpoints.map(|p| b.point_at(p));
+    add_round(
+        m,
+        budget,
+        round_bar(from, to, radius, site.detail().facets),
+        colour,
+    );
+}
+
 /// A gun barrel from `endpoints[0]` to its muzzle `endpoints[1]`, capped there by a black bore.
 ///
 /// A short black collar a little wider than the barrel ends a hair past the muzzle, so the
 /// barrel's end reads as a black circle.
-fn gun_barrel(
+pub(super) fn gun_barrel(
     m: &mut Model,
     budget: &mut Budget,
     site: &Site,
@@ -841,8 +1120,164 @@ pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget
     }
 }
 
+/// A wedge-bowed tank with skirted tracks, a six-sided turret set back on the hull, a short gun
+/// with a muzzle brake, a snorkel and a log across the stern.
+fn wedge_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let dark = paint.darker(0.22);
+    let hull = [
+        Section {
+            at: 0.0,
+            y0: 0.30,
+            belt: 0.50,
+            y1: 0.66,
+            bottom: 0.70,
+            shoulder: 0.90,
+            top: 0.72,
+        },
+        Section {
+            at: 0.12,
+            y0: 0.06,
+            belt: 0.46,
+            y1: 0.76,
+            bottom: 0.72,
+            shoulder: 1.0,
+            top: 0.76,
+        },
+        Section {
+            at: 0.72,
+            y0: 0.06,
+            belt: 0.46,
+            y1: 0.76,
+            bottom: 0.72,
+            shoulder: 1.0,
+            top: 0.76,
+        },
+        Section {
+            at: 1.0,
+            y0: 0.50,
+            belt: 0.53,
+            y1: 0.56,
+            bottom: 0.62,
+            shoulder: 0.74,
+            top: 0.62,
+        },
+    ];
+    m.try_add(budget, body::body(b, &hull, dark));
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.10], [0.16, 0.40, 0.78], Side::W),
+        ([0.84, 0.0, 0.10], [1.0, 0.40, 0.78], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                wheel::track_run(track, 6, outer, swatch::TYRE, paint.darker(0.45)),
+            );
+        }
+    }
+    // Armoured side skirts over the upper run of each track.
+    for x in [[0.0, 0.17], [0.83, 1.0]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.24, 0.08], [x[1], 0.56, 0.82]],
+            [0.02, 0.02, 0.05, 0.10],
+            paint,
+            true,
+        );
+    }
+    // A six-sided turret set back over the hull, with a stowage bustle behind it.
+    let turret = |y: f32, pull: f32| -> Vec<[f32; 3]> {
+        [
+            [0.36, 0.30],
+            [0.64, 0.30],
+            [0.76, 0.42],
+            [0.60, 0.60],
+            [0.40, 0.60],
+            [0.24, 0.42],
+        ]
+        .map(|[x, z]| [x + (0.5 - x) * pull, y, z + (0.45 - z) * pull])
+        .to_vec()
+    };
+    if let Some(turret) = slab(b, &[turret(0.75, 0.0), turret(0.98, 0.25)]) {
+        add(m, budget, turret, paint.lighter(0.1));
+    }
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.32, 0.76, 0.20], [0.68, 0.92, 0.31]],
+        [0.08; 4],
+        paint.darker(0.3),
+        true,
+    );
+    let w = b.width();
+    let gun = swatch::NAVY_GREY.darker(0.35);
+    add_round(
+        m,
+        budget,
+        round_bar(
+            b.point_at([0.5, 0.87, 0.55]),
+            b.point_at([0.5, 0.88, 0.80]),
+            0.032 * w,
+            8,
+        ),
+        gun,
+    );
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.43, 0.82, 0.78], [0.57, 0.94, 0.83]],
+        [0.1; 4],
+        swatch::BLACK,
+        true,
+    );
+    // A snorkel tube and an unditching log lashed across the stern.
+    share_bar(
+        m,
+        budget,
+        site,
+        b,
+        [[0.30, 0.92, 0.36], [0.30, 1.0, 0.14]],
+        0.022 * w,
+        swatch::BLACK,
+    );
+    add_round(
+        m,
+        budget,
+        round_bar(
+            b.point_at([0.20, 0.70, 0.05]),
+            b.point_at([0.80, 0.70, 0.05]),
+            0.04 * w,
+            8,
+        ),
+        swatch::DARK_WOOD,
+    );
+    for x in [[0.20, 0.27], [0.73, 0.80]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.56, 0.88], [x[1], 0.66, 0.92]],
+            [0.1; 4],
+            swatch::YELLOW,
+            true,
+        );
+    }
+}
+
 /// A tank hull carrying a faceted turret and one or two long guns.
 pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    if has(p, Feature::Wedge) {
+        wedge_tank(p, site, b, budget, m);
+        return;
+    }
+    if has(p, Feature::LongGun) {
+        long_gun_tank(p, site, b, budget, m);
+        return;
+    }
     tank_hull(p, site, b, budget, m);
     let (paint, trim) = colours(p);
     tapered_box(
@@ -933,6 +1368,64 @@ pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
     }
 }
 
+/// A tank whose hull stops short of the nose, under a broad two-tier turret with a cupola, a roof
+/// gun and a long overhanging main gun.
+fn long_gun_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    if let Some(hull) = share_box(b, [0.0, 0.0, 0.0], [1.0, 0.72, 0.74]) {
+        tank_hull(p, site, hull, budget, m);
+    }
+    let ring = |y: f32, pull: [f32; 2]| cut_ring([0.16, 0.12], [0.84, 0.60], y, 0.30, pull);
+    for (rings, ink) in [
+        (
+            [ring(0.54, [0.04, 0.04]), ring(0.66, [0.0, 0.0])],
+            paint.darker(0.28),
+        ),
+        (
+            [ring(0.66, [0.0, 0.0]), ring(0.86, [0.16, 0.14])],
+            paint.darker(0.08),
+        ),
+    ] {
+        if let Some(part) = slab(b, &rings) {
+            add(m, budget, part, ink);
+        }
+    }
+    let cupola = |y: f32, pull: f32| cut_ring([0.30, 0.18], [0.52, 0.32], y, 0.30, [pull, pull]);
+    if let Some(part) = slab(b, &[cupola(0.86, 0.0), cupola(0.93, 0.12)]) {
+        add(m, budget, part, paint.lighter(0.08));
+    }
+    share_bar(
+        m,
+        budget,
+        site,
+        b,
+        [[0.60, 0.86, 0.30], [0.60, 0.98, 0.30]],
+        0.018 * b.width(),
+        swatch::BLACK,
+    );
+    share_bar(
+        m,
+        budget,
+        site,
+        b,
+        [[0.60, 0.98, 0.24], [0.60, 0.98, 0.54]],
+        0.024 * b.width(),
+        swatch::BLACK,
+    );
+    if let Some(mantlet) = share_box(b, [0.40, 0.66, 0.56], [0.60, 0.80, 0.63]) {
+        add_box(m, budget, mantlet, trim.darker(0.30));
+    }
+    gun_barrel(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.73, 0.60], [0.5, 0.73, 1.0]],
+        0.038 * b.width(),
+        trim.lighter(0.06),
+    );
+}
+
 /// A standalone turret on its ring, with a small hatch and a gun in trim.
 pub(super) fn turret(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
@@ -958,6 +1451,32 @@ pub(super) fn turret(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         paint,
         true,
     );
+    if has(p, Feature::Mark) {
+        let rear_z = |y: f32| 0.24 + 0.15 * 0.51 * (y - 0.36) / (0.77 - 0.36);
+        let point = |x: f32, y: f32| b.point_at([x, y, rear_z(y)]);
+        let (x0, x1, y0, y1) = (0.42, 0.58, 0.48, 0.66);
+        let origin = point(x0, y1);
+        let across = {
+            let p = point(x1, y1);
+            [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]]
+        };
+        let down = {
+            let p = point(x0, y0);
+            [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]]
+        };
+        let normal = solid::unit(solid::cross(across, down));
+        let proud = 0.002 * b.width();
+        let face = FaceFrame {
+            o: [
+                origin[0] + proud * normal[0],
+                origin[1] + proud * normal[1],
+                origin[2] + proud * normal[2],
+            ],
+            u: across,
+            v: down,
+        };
+        m.try_add(budget, bands::paint(&face, swatch::RED, &[]));
+    }
     if let Some(hatch) = share_box(b, [0.39, 0.75, 0.43], [0.61, 0.80, 0.60]) {
         add_box(m, budget, hatch, swatch::OCHRE.darker(0.2));
     }
@@ -990,9 +1509,15 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
     } else {
         paint.darker(0.42)
     };
+    // A casemate sits on a lower hull, so it stands clear of the deck.
+    let (track_top, deck) = if has(p, Feature::Casemate) {
+        (0.36, 0.70)
+    } else {
+        (0.46, 1.0)
+    };
     for (lo, hi, outer) in [
-        ([0.0, 0.0, 0.0], [0.24, 0.46, 1.0], Side::W),
-        ([0.76, 0.0, 0.0], [1.0, 0.46, 1.0], Side::E),
+        ([0.0, 0.0, 0.0], [0.24, track_top, 1.0], Side::W),
+        ([0.76, 0.0, 0.0], [1.0, track_top, 1.0], Side::E),
     ] {
         if let Some(track) = share_box(b, lo, hi) {
             m.try_add(
@@ -1039,8 +1564,16 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
             top: 0.74,
         },
     ];
+    let sections = sections.map(|s| Section {
+        y0: s.y0 * deck,
+        belt: s.belt * deck,
+        y1: s.y1 * deck,
+        ..s
+    });
     m.try_add(budget, body::body(b, &sections, paint));
-    if has(p, Feature::Turret) {
+    if has(p, Feature::Casemate) {
+        casemate(p, site, b, budget, m);
+    } else if has(p, Feature::Turret) {
         tapered_box(
             m,
             budget,
@@ -1061,6 +1594,44 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
             [[0.5, 0.86, 0.62], [0.5, 0.86, 0.94]],
             0.028 * b.width(),
             trim.darker(0.24),
+        );
+    } else if has(p, Feature::RoofGun) {
+        let radius = 0.16 * b.width();
+        let centre = b.point_at([0.5, 0.0, 0.55]);
+        let (low, high) = (at(b, 1, 0.80), at(b, 1, 0.87));
+        let ring = |y: f32| -> Vec<[f32; 3]> {
+            (0..8)
+                .map(|k| {
+                    let angle = std::f32::consts::TAU * (k as f32 + 0.5) / 8.0;
+                    [
+                        centre[0] + radius * angle.cos(),
+                        y,
+                        centre[2] + radius * angle.sin(),
+                    ]
+                })
+                .collect()
+        };
+        if let Ok(cupola) = Solid::loft(&[ring(low), ring(high)], Caps::Both, SideShading::Faceted)
+        {
+            add(
+                m,
+                budget,
+                cupola,
+                if brown_apc {
+                    paint.darker(0.22)
+                } else {
+                    trim.darker(0.15)
+                },
+            );
+        }
+        roof_gun_parts(
+            m,
+            budget,
+            site,
+            b,
+            [[0.44, 0.87, 0.48], [0.56, 0.93, 0.62]],
+            [0.915, 0.55, 0.85],
+            [0.02 * b.width(), 0.021 * b.width()],
         );
     } else if let Some(cupola) = share_box(b, [0.40, 0.76, 0.42], [0.60, 0.84, 0.58]) {
         add_box(
@@ -1132,8 +1703,145 @@ fn rounded_track(b: Box3, road_wheels: usize, outer: Side, belt: Colour, wheel: 
     model
 }
 
+/// The tracked twin-gun carrier: a sloped hull, tracks, an eight-sided turret with two thick
+/// raised barrels, and a radar dish at the tail when `radar` asks for one.
+fn twin_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let dark = paint.darker(0.12);
+    let hull = [
+        Section {
+            at: 0.0,
+            y0: 0.16,
+            belt: 0.30,
+            y1: 0.40,
+            bottom: 0.45,
+            shoulder: 0.86,
+            top: 0.72,
+        },
+        Section {
+            at: 0.08,
+            y0: 0.10,
+            belt: 0.30,
+            y1: 0.45,
+            bottom: 0.5,
+            shoulder: 1.0,
+            top: 0.84,
+        },
+        Section {
+            at: 0.72,
+            y0: 0.10,
+            belt: 0.30,
+            y1: 0.45,
+            bottom: 0.5,
+            shoulder: 1.0,
+            top: 0.84,
+        },
+        Section {
+            at: 0.86,
+            y0: 0.22,
+            belt: 0.27,
+            y1: 0.31,
+            bottom: 0.45,
+            shoulder: 0.80,
+            top: 0.70,
+        },
+    ];
+    m.try_add(budget, body::body(b, &hull, dark));
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.02], [0.23, 0.32, 0.84], Side::W),
+        ([0.77, 0.0, 0.02], [1.0, 0.32, 0.84], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                wheel::track_run(track, 7, outer, swatch::TYRE, swatch::GREY.darker(0.4)),
+            );
+        }
+    }
+    let turret = [
+        cut_ring([0.09, 0.08], [0.91, 0.68], 0.45, 0.22, [0.0; 2]),
+        cut_ring([0.09, 0.08], [0.91, 0.68], 0.60, 0.22, [0.12, 0.09]),
+    ];
+    if let Some(turret) = slab(b, &turret) {
+        add(m, budget, turret, paint.lighter(0.05));
+    }
+    let mantlet = [
+        cut_ring([0.36, 0.38], [0.64, 0.52], 0.60, 0.3, [0.0; 2]),
+        cut_ring([0.36, 0.38], [0.64, 0.52], 0.65, 0.3, [0.12, 0.12]),
+    ];
+    if let Some(mantlet) = slab(b, &mantlet) {
+        add(m, budget, mantlet, paint.darker(0.2));
+    }
+    let w = b.width();
+    let gun = swatch::NAVY_GREY.darker(0.3);
+    for x in [0.24, 0.76] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x - 0.10, 0.40, 0.60], [x + 0.10, 0.58, 0.74]],
+            [0.15, 0.15, 0.1, 0.4],
+            paint.darker(0.25),
+            true,
+        );
+        let tail = b.point_at([x, 0.50, 0.64]);
+        let muzzle = b.point_at([x, 0.71, 0.99]);
+        add_round(m, budget, round_bar(tail, muzzle, 0.0375 * w, 12), gun);
+        let jacket_end = b.point_at([x, 0.59, 0.79]);
+        add_round(
+            m,
+            budget,
+            round_bar(tail, jacket_end, 0.0567 * w, 12),
+            gun.lighter(0.1),
+        );
+        let collar_start = b.point_at([x, 0.692, 0.96]);
+        let collar_end = b.point_at([x, 0.716, 1.0]);
+        add_round(
+            m,
+            budget,
+            round_bar(collar_start, collar_end, 0.05 * w, 12),
+            swatch::BLACK,
+        );
+    }
+    if has(p, Feature::Radar) {
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[0.5, 0.58, 0.14], [0.5, 0.82, 0.14]],
+            0.025 * w,
+            swatch::BLACK,
+        );
+        dish(
+            m,
+            budget,
+            b.point_at([0.5, 0.83, 0.13]),
+            0.164 * b.height(),
+            20.0,
+            12,
+            swatch::GREY.lighter(0.2),
+        );
+    }
+    for x in [[0.14, 0.24], [0.76, 0.86]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.33, 0.78], [x[1], 0.39, 0.82]],
+            [0.1; 4],
+            swatch::YELLOW,
+            true,
+        );
+    }
+}
+
 /// A tracked self-propelled howitzer with an open mount, raised barrel and rear spade.
 pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    if has(p, Feature::TwinGun) {
+        twin_gun(p, site, b, budget, m);
+        return;
+    }
     let (paint, trim) = colours(p);
     for (lo, hi, outer) in [
         ([0.0, 0.0, 0.14], [0.24, 0.38, 1.0], Side::W),
@@ -1628,6 +2336,444 @@ pub(super) fn tracked_launcher(
             0.005 * b.width(),
         ) {
             m.try_add(budget, slab.model);
+        }
+    }
+}
+
+/// A [`solid::rod`] of `sides` corners whose sides shade smoothly and whose ends stay flat.
+pub(super) fn round_bar(a: [f32; 3], b: [f32; 3], radius: f32, sides: usize) -> Solid {
+    let mut bar = solid::rod(a, b, radius, sides);
+    for face in bar.faces.iter_mut().take(2 * sides) {
+        face.smooth = true;
+    }
+    bar
+}
+
+/// A faceted loft through `rings` of `[x, y, z]` shares of `b`, capped, their corners in the same
+/// order.
+pub(super) fn slab(b: Box3, rings: &[Vec<[f32; 3]>]) -> Option<Solid> {
+    let rings: Vec<Vec<[f32; 3]>> = rings
+        .iter()
+        .map(|ring| ring.iter().map(|&p| b.point_at(p)).collect())
+        .collect();
+    Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+}
+
+/// The eight-cornered plan of a flat slab from `lo` to `hi` at height `y`, each corner cut by
+/// `cut` of the plan and the whole pulled in by `pull` (`[x, z]` shares of the plan).
+pub(super) fn cut_ring(
+    lo: [f32; 2],
+    hi: [f32; 2],
+    y: f32,
+    cut: f32,
+    pull: [f32; 2],
+) -> Vec<[f32; 3]> {
+    [
+        [cut, 0.0],
+        [1.0 - cut, 0.0],
+        [1.0, cut],
+        [1.0, 1.0 - cut],
+        [1.0 - cut, 1.0],
+        [cut, 1.0],
+        [0.0, 1.0 - cut],
+        [0.0, cut],
+    ]
+    .map(|[u, w]| {
+        let u = pull[0] + u * (1.0 - 2.0 * pull[0]);
+        let w = pull[1] + w * (1.0 - 2.0 * pull[1]);
+        [lo[0] + u * (hi[0] - lo[0]), y, lo[1] + w * (hi[1] - lo[1])]
+    })
+    .to_vec()
+}
+
+/// Adds a dish of `radius` metres at `centre`, tilted `tilt` degrees above level and facing
+/// toward `+z`, with a hub closing its open back and a dark horn.
+fn dish(
+    m: &mut Model,
+    budget: &mut Budget,
+    centre: [f32; 3],
+    radius: f32,
+    tilt: f32,
+    sides: usize,
+    colour: Colour,
+) {
+    let turn = |s: Solid| s.rotate_deg(Axis::X, 90.0 - tilt).translate(centre);
+    let dish = solid::tube(
+        &[
+            ([0.0, 0.0, 0.0], 0.35 * radius),
+            ([0.0, 0.22 * radius, 0.0], 0.8 * radius),
+            ([0.0, 0.34 * radius, 0.0], radius),
+        ],
+        sides,
+        0.0,
+    );
+    add_round(m, budget, turn(dish), colour);
+    // The tube is open at the bottom, so a hub closes the dish's back.
+    let hub = solid::rod(
+        [0.0, 0.0, 0.0],
+        [0.0, 0.08 * radius, 0.0],
+        0.4 * radius,
+        sides,
+    );
+    add(m, budget, turn(hub), swatch::GREY.darker(0.2));
+    let horn = solid::rod(
+        [0.0, 0.3 * radius, 0.0],
+        [0.0, 0.8 * radius, 0.0],
+        0.08 * radius,
+        4,
+    );
+    add(m, budget, turn(horn), swatch::BLACK);
+}
+
+/// The anti-air vehicle: a low sloped hull, a wide many-sided turret, four slim raised barrels
+/// two over two, a radar dish on a post behind them and tracks. At a small budget it draws a
+/// sloped running-gear band instead of tracks, four-sided barrels and a six-sided dish, and the
+/// farthest tier draws one barrel pair.
+pub(super) fn aa_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let far = budget.left() < 500;
+    let farthest = budget.left() < 250;
+    let (paint, _) = colours(p);
+    let section = |at, y: [f32; 3], half: [f32; 3]| Section {
+        at,
+        y0: y[0],
+        belt: y[1],
+        y1: y[2],
+        bottom: half[0],
+        shoulder: half[1],
+        top: half[2],
+    };
+    let hull = [
+        section(0.0, [0.17, 0.27, 0.36], [0.42, 0.70, 0.60]),
+        section(0.10, [0.09, 0.27, 0.41], [0.50, 0.96, 0.80]),
+        section(0.76, [0.09, 0.27, 0.41], [0.50, 0.96, 0.80]),
+        section(1.0, [0.20, 0.25, 0.28], [0.42, 0.70, 0.62]),
+    ];
+    m.try_add(budget, body::body(b, &hull, paint.darker(0.1)));
+    if far {
+        // The running gear as one dark sloped band under the hull.
+        let gear = [
+            section(0.02, [0.12, 0.20, 0.26], [0.86, 0.94, 0.90]),
+            section(0.14, [0.0, 0.18, 0.26], [0.90, 1.0, 0.94]),
+            section(0.86, [0.0, 0.18, 0.26], [0.90, 1.0, 0.94]),
+            section(0.98, [0.12, 0.20, 0.26], [0.86, 0.94, 0.90]),
+        ];
+        m.try_add(budget, body::body(b, &gear, swatch::TYRE.lighter(0.08)));
+    }
+
+    // The turret: wide, low and eight-sided, over most of the hull.
+    let turret = [
+        cut_ring([0.10, 0.10], [0.90, 0.66], 0.41, 0.24, [0.0, 0.0]),
+        cut_ring([0.10, 0.10], [0.90, 0.66], 0.60, 0.24, [0.13, 0.11]),
+    ];
+    if let Some(turret) = slab(b, &turret) {
+        add(m, budget, turret, paint.lighter(0.12));
+    }
+
+    // Four barrels, two over two, each with a cooling jacket and a muzzle collar.
+    let gun = swatch::NAVY_GREY.darker(0.35);
+    let w = b.width();
+    let pairs: &[(f32, f32)] = if farthest {
+        &[(0.0, 0.0)]
+    } else {
+        &[(0.0, 0.0), (0.12, -0.035)]
+    };
+    let sides = if far { 4 } else { 8 };
+    let radius_share = if farthest { 0.045 } else { 0.022 };
+    let barrels = pairs
+        .iter()
+        .flat_map(|&(up, back)| [0.33, 0.67].map(|x| (x, up, back)));
+    for (x, up, back) in barrels.clone() {
+        let along = |t: f32| b.point_at([x, 0.46 + up + 0.38 * t, 0.54 + back + 0.445 * t]);
+        add_round(
+            m,
+            budget,
+            round_bar(along(0.0), along(1.0), radius_share * w, sides),
+            gun,
+        );
+    }
+
+    // The radar dish on its post at the turret's tail.
+    add(
+        m,
+        budget,
+        solid::rod(
+            b.point_at([0.5, 0.56, 0.20]),
+            b.point_at([0.5, 0.78, 0.20]),
+            0.03 * w,
+            4,
+        ),
+        paint.darker(0.35),
+    );
+    let radius = 0.155 * b.height();
+    let dish_sides = if far { 6 } else { site.detail().facets.max(12) };
+    dish(
+        m,
+        budget,
+        b.point_at([0.5, 0.80, 0.19]),
+        radius,
+        25.0,
+        dish_sides,
+        swatch::GREY.lighter(0.25),
+    );
+    if far {
+        return;
+    }
+
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.03], [0.25, 0.31, 0.97], Side::W),
+        ([0.75, 0.0, 0.03], [1.0, 0.31, 0.97], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                rounded_track(
+                    track,
+                    6,
+                    outer,
+                    swatch::TYRE.lighter(0.08),
+                    paint.darker(0.3),
+                ),
+            );
+        }
+    }
+
+    // The gun cradle: two cheeks and a sloped block between the pairs.
+    for x in [[0.20, 0.28], [0.72, 0.80]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.42, 0.48], [x[1], 0.72, 0.66]],
+            [0.0, 0.0, 0.25, 0.35],
+            paint.darker(0.2),
+            true,
+        );
+    }
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.41, 0.42, 0.48], [0.59, 0.68, 0.67]],
+        [0.15, 0.15, 0.1, 0.55],
+        paint.darker(0.12),
+        true,
+    );
+    for (x, up, back) in barrels {
+        let along = |t: f32| b.point_at([x, 0.46 + up + 0.38 * t, 0.54 + back + 0.445 * t]);
+        add_round(
+            m,
+            budget,
+            round_bar(along(0.0), along(0.45), 0.037 * w, 8),
+            gun.lighter(0.12),
+        );
+        add_round(
+            m,
+            budget,
+            round_bar(along(0.93), along(1.0), 0.030 * w, 8),
+            swatch::BLACK,
+        );
+    }
+    let hatch = [
+        cut_ring([0.40, 0.31], [0.60, 0.45], 0.60, 0.3, [0.0, 0.0]),
+        cut_ring([0.40, 0.31], [0.60, 0.45], 0.635, 0.3, [0.1, 0.1]),
+    ];
+    if let Some(hatch) = slab(b, &hatch) {
+        add(m, budget, hatch, paint.darker(0.2));
+    }
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.30, 0.35, 0.02], [0.70, 0.41, 0.09]],
+        [0.1; 4],
+        swatch::BLACK,
+        true,
+    );
+    for x in [[0.22, 0.30], [0.70, 0.78]] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x[0], 0.28, 0.94], [x[1], 0.34, 0.985]],
+            [0.1; 4],
+            swatch::YELLOW,
+            true,
+        );
+    }
+}
+
+/// The radar carrier: two tracks, a low hull, a cab at the nose, two generator drums at the tail
+/// and a three-facet reflector on two leaning legs.
+pub(super) fn radar_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    for (lo, hi, outer) in [
+        ([0.0, 0.0, 0.0], [0.24, 0.32, 1.0], Side::W),
+        ([0.76, 0.0, 0.0], [1.0, 0.32, 1.0], Side::E),
+    ] {
+        if let Some(track) = share_box(b, lo, hi) {
+            m.try_add(
+                budget,
+                rounded_track(track, 5, outer, swatch::BLACK.lighter(0.08), paint),
+            );
+        }
+    }
+    let section = |at, y0, bottom, top| Section {
+        at,
+        y0,
+        belt: 0.30,
+        y1: 0.36,
+        bottom,
+        shoulder: 0.80,
+        top,
+    };
+    if let Some(hull) = share_box(b, [0.0, 0.0, 0.02], [1.0, 1.0, 0.98]) {
+        let sections = [
+            section(0.0, 0.24, 0.52, 0.66),
+            section(0.08, 0.18, 0.56, 0.74),
+            section(0.90, 0.18, 0.56, 0.74),
+            section(1.0, 0.25, 0.52, 0.64),
+        ];
+        m.try_add(budget, body::body(hull, &sections, paint.darker(0.1)));
+    }
+    if let Some(cab) = share_box(b, [0.04, 0.34, 0.68], [0.96, 0.64, 1.0]) {
+        m.try_add(budget, body::cab(cab, 0.35, paint, swatch::GLASS));
+    }
+    // Two generator drums lying across the rear deck.
+    for z in [0.10, 0.23] {
+        add_round(
+            m,
+            budget,
+            round_bar(
+                b.point_at([0.10, 0.45, z]),
+                b.point_at([0.90, 0.45, z]),
+                0.09 * b.height(),
+                12,
+            ),
+            paint.darker(0.2),
+        );
+    }
+
+    // Two legs leaning forward to the back of the reflector, joined by a cross bar.
+    let strut = |x0, x1, y, z0, z1| vec![[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
+    for (foot_x, head_x) in [(0.24, 0.36), (0.68, 0.56)] {
+        if let Some(leg) = slab(
+            b,
+            &[
+                strut(foot_x, foot_x + 0.08, 0.34, 0.30, 0.40),
+                strut(head_x, head_x + 0.08, 0.78, 0.50, 0.53),
+            ],
+        ) {
+            add(m, budget, leg, paint.darker(0.3));
+        }
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.30, 0.55, 0.43], [0.70, 0.55, 0.43]],
+        0.022 * b.width(),
+        swatch::BLACK,
+    );
+
+    // The reflector: a middle facet leaning back and two wings angled toward the nose.
+    let (foot, head) = ([0.58, 0.60], [1.0, 0.48]);
+    let face_z = |y: f32| foot[1] + (y - foot[0]) * (head[1] - foot[1]) / (head[0] - foot[0]);
+    // `[x, forward shift]` at each facet's two edges.
+    let facets = [
+        ([0.02, 0.07], [0.30, 0.0]),
+        ([0.30, 0.0], [0.70, 0.0]),
+        ([0.70, 0.0], [0.98, 0.07]),
+    ];
+    for (i, ([x0, s0], [x1, s1])) in facets.into_iter().enumerate() {
+        let (low, high) = if i == 1 { (0.58, 1.0) } else { (0.64, 0.94) };
+        let ring = |lift: f32| {
+            vec![
+                [x0, low, face_z(low) + s0 + lift],
+                [x1, low, face_z(low) + s1 + lift],
+                [x1, high, face_z(high) + s1 + lift],
+                [x0, high, face_z(high) + s0 + lift],
+            ]
+        };
+        if let Some(facet) = slab(b, &[ring(-0.02), ring(0.0)]) {
+            let ink = if i == 1 { paint } else { paint.darker(0.18) };
+            add(m, budget, facet, ink);
+        }
+    }
+    // Three raised ribs on the middle facet.
+    for k in 0..3 {
+        let y = 0.66 + 0.11 * k as f32;
+        let rib = |lift: f32| {
+            vec![
+                [0.33, y, face_z(y) + lift],
+                [0.67, y, face_z(y) + lift],
+                [0.67, y + 0.035, face_z(y + 0.035) + lift],
+                [0.33, y + 0.035, face_z(y + 0.035) + lift],
+            ]
+        };
+        if let Some(rib) = slab(b, &[rib(-0.002), rib(0.012)]) {
+            add(m, budget, rib, paint.lighter(0.1));
+        }
+    }
+    // The feed horn on its boom, out in front of the reflector.
+    let horn = [0.5, 0.64, 0.66];
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.60, face_z(0.60)], horn],
+        0.016 * b.width(),
+        swatch::BLACK,
+    );
+    add_round(
+        m,
+        budget,
+        round_bar(
+            b.point_at(horn),
+            b.point_at([0.5, 0.65, 0.625]),
+            0.06 * b.width(),
+            8,
+        ),
+        swatch::GREY.lighter(0.2),
+    );
+}
+
+/// The APC's raised casemate: a sloped superstructure toward the tail, a step down to the nose and
+/// two thin raised guns.
+fn casemate(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let house = |y: f32, z0: f32, z1: f32, x: f32| {
+        vec![[x, y, z0], [1.0 - x, y, z0], [1.0 - x, y, z1], [x, y, z1]]
+    };
+    for (rings, ink) in [
+        (
+            [house(0.52, 0.04, 0.80, 0.02), house(0.68, 0.06, 0.74, 0.04)],
+            paint.darker(0.14),
+        ),
+        (
+            [house(0.68, 0.06, 0.70, 0.04), house(1.0, 0.14, 0.52, 0.22)],
+            paint.darker(0.06),
+        ),
+    ] {
+        if let Some(part) = slab(b, &rings) {
+            add(m, budget, part, ink);
+        }
+    }
+    for x in [0.34, 0.66] {
+        share_bar(
+            m,
+            budget,
+            site,
+            b,
+            [[x, 0.80, 0.62], [x, 0.99, 0.90]],
+            0.022 * b.width(),
+            swatch::BLACK,
+        );
+    }
+    for x in [[0.22, 0.34], [0.66, 0.78]] {
+        if let Some(slit) = share_box(b, [x[0], 0.84, 0.58], [x[1], 0.89, 0.62]) {
+            add_box(m, budget, slit, swatch::GLASS);
         }
     }
 }

@@ -108,6 +108,8 @@ generator = "building:compound:three:t"
 
 [[prop]]
 id = 0x05E1
+min = [-1.5, 7.5, -2.0]
+max = [1.5, 10.3, 2.0]
 solid = true
 generator = "building:flat:grey"
 
@@ -404,11 +406,6 @@ generator = "building:tower:grey"
 id = 0x0751
 solid = true
 generator = "building:flat:tan"
-
-[[prop]]
-id = 0x07B8
-solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x07E3
