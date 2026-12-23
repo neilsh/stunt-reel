@@ -48,6 +48,7 @@ Regrade notes (the first two from the #2272 spot check, which found these misses
 - A road tile whose outline differs (a curve for an S-jog, a straight strip for a fork) is `wrong-look`.
 - On an aircraft, vehicle or ship, another paint scheme, camouflage, badge or pattern is `ok` unless it tells what the object is (a red cross), and so is a slimmer body.
   A different set of parts is `wrong-look`: the number of wings, fins or engines, a straight wing for a swept one, a missing tail, a propeller for a jet.
+  Count the fins on both halves in the front view, end plates on a tail plane included, and see whether they stand upright or lean out: two fins for one, or upright fins for a V tail, is a different set.
 - A missing notable detail of the game shape (a clock on top, a tower, a spire, a marquee) is `wrong-look`.
 - A different colour, layout or roof is not `wrong-look` when the kind reads the same; colour matters only when it makes the kind (a red cross, a green field).
 
