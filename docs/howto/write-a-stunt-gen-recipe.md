@@ -130,7 +130,7 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
 A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
-`tests/test_far_shapes.py` fails until [`far-twins.toml`](../../data/open/rules/far-twins.toml) lists exactly the ids that do not match, so remove the lines you fix.
+`tests/test_far_shapes.py` fails until [`far-twins/`](../../data/open/rules/far-twins/README.md) lists exactly the ids that do not match, so remove the lines you fix; the failure names the family file each id belongs in.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
 
@@ -190,7 +190,7 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen/<recipe>.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
 - [ ] Verify `dress` and `split` behaviour both when `stunt-gen` wins and when `generated` wins, including scene shapes that stand on a mesh face.
 - [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
-- [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml` and `data/open/rules/*.toml` checks.
+- [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
 - [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
 - [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`, `ANIMAL_KINDS`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
 - [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
