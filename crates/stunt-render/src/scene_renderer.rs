@@ -1654,7 +1654,8 @@ impl SceneRenderer {
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream. The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
+    /// the stream. The props drawn instanced leave the world draw's base list first
+    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
     /// is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
@@ -2299,7 +2300,7 @@ impl SceneRenderer {
             .filter(|instanced| !instanced.is_empty())
     }
 
-    /// What the world draws from: its stream's buffer.
+    /// What the world's streamed slices draw from: the stream's buffer.
     fn world_drawable(&self) -> Option<Drawable<'_>> {
         self.world
             .as_ref()

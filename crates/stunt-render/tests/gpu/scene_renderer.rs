@@ -1951,7 +1951,7 @@ fn a_cut_stream_is_written_whole_each_frame() {
     });
 }
 
-/// Where the instanced fixtures' props stand: a local height of 3 m lands one ulp apart here
+/// Where the instanced fixtures' props stand: a local height of 4 m lands one ulp apart here
 /// under `(3 + 5.1) + 0.1`, the bake's order, and `3 + (5.1 + 0.1)`.
 const INSTANCED_POS_Y: f32 = 5.1;
 
