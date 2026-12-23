@@ -7,7 +7,7 @@ outcome: ""
 
 # Far versions get a bigger triangle budget than the near shapes they replace
 
-A far version has no `near` placement, so its triangle budget kept the 200 floor, and some far trees drew more triangles than the near shapes they replace.
+The far trees have no `near` placement, so their triangle budget kept the 200 floor, and some drew more triangles than the near shapes they replace.
 The fix counts a far version's own `placed` placements in `far-shapes.csv` (see [budget.md](../../../docs/open-models/budget.md)).
 
 Before and after, on `origin/main` at `f9e52bf`:

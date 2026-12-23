@@ -5,7 +5,7 @@ Walks ``SCENERY.scn`` (FreeFlight's ``SIDATA``, the same tree as ``PLAYONE.EXE``
 near and far placement counts, the ``CELL``-unit grid cells it sits in, its ``shapes.csv``
 family and category, whether ``data/open/props/*.toml`` or ``prop_assets.toml`` has a row for it,
 and the film counts from the ``film-shapes`` census. Ids and counts only (``NOTICE.md``).
-With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, the triangle budget's
+With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, part of the triangle budget's
 placement count (``stunt_gen::budget``), and leaves its other bytes as they were.
 Evidence: ``work/2026-12/1928_playone-island-models/island-census.md``.
 

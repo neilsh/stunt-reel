@@ -769,7 +769,7 @@ pub fn apply_prop_assets(
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
     };
-    // Each prop id's `(tris, near)` from `shapes.csv`, read once the first recipe row needs it.
+    // Each prop id's `(tris, placed)` ([`shape_budgets`]), read once the first recipe row needs it.
     let mut budgets: Option<HashMap<u16, (u32, u32)>> = None;
     let mut origins = Vec::with_capacity(props.len());
     for p in props.iter_mut() {
@@ -872,8 +872,8 @@ pub fn apply_prop_assets(
                     Some(b) => b,
                     None => budgets.insert(shape_budgets(assets)?),
                 };
-                let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
-                let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, near), snap, island)
+                let (tris, placed) = budgets.get(&p.id).copied().unwrap_or((0, 0));
+                let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, placed), snap, island)
                     .map_err(|e| LoadError::at(pack.row_key(name, row), e))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
@@ -2903,7 +2903,7 @@ mod tests {
         );
     }
 
-    /// A far version, which has no `near` placement, is budgeted by its own placements.
+    /// A far version with no `near` placement is budgeted by its own placements.
     #[test]
     fn a_far_row_is_budgeted_by_its_own_placements() {
         let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}");

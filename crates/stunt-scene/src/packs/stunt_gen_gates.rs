@@ -204,10 +204,10 @@ fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
                 .iter()
                 .find(|p| p.id == row.id)
                 .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
-            let &(tris, near) = budgets
+            let &(tris, placed) = budgets
                 .get(&row.id)
                 .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
-            let budget = stunt_gen::budget(tris, near);
+            let budget = stunt_gen::budget(tris, placed);
             let mesh = build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
                 .unwrap_or_else(|e| panic!("{e}"));
             (prop.clone(), budget, mesh)
@@ -630,10 +630,10 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
                 .iter()
                 .find(|p| p.id == row.id)
                 .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
-            let &(tris, near) = budgets
+            let &(tris, placed) = budgets
                 .get(&row.id)
                 .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
-            let budget = stunt_gen::budget(tris, near);
+            let budget = stunt_gen::budget(tris, placed);
             let mesh = build_recipe(row, prop, budget, &snap, None)
                 .unwrap_or_else(|e| panic!("{e}"))
                 .fitted(prop.min, prop.max);
