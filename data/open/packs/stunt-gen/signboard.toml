@@ -1,4 +1,14 @@
 [[recipe]]
+id = 0x02B9                    # emergency call box, housing on the west side (#3086)
+recipe = "signboard"
+params = { kind = "call_box", front = "w" }
+
+[[recipe]]
+id = 0x02BA                    # emergency call box, housing on the east side (#3086)
+recipe = "signboard"
+params = { kind = "call_box", front = "e" }
+
+[[recipe]]
 id = 0x0390                    # ferry sign on one post (#2869)
 recipe = "signboard"
 yaw = 0
