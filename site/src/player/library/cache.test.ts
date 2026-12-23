@@ -53,12 +53,22 @@ test("keeps, lists, prunes and clears films", async () => {
 test("Recent puts the newest first, once, and forgets past its limit", () => {
   const data = new Map<string, string>();
   const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
-  expect(recentFilms(storage)).toEqual([]);
-  rememberFilm(storage, A);
-  rememberFilm(storage, B);
-  expect(rememberFilm(storage, A)).toEqual([A, B]);
-  for (let i = 0; i < RECENT_LIMIT + 5; i++) rememberFilm(storage, String(i).padStart(16, "0"));
-  expect(recentFilms(storage)).toHaveLength(RECENT_LIMIT);
+  expect(recentFilms(() => storage)).toEqual([]);
+  rememberFilm(() => storage, A);
+  rememberFilm(() => storage, B);
+  expect(rememberFilm(() => storage, A)).toEqual([A, B]);
+  for (let i = 0; i < RECENT_LIMIT + 5; i++) rememberFilm(() => storage, String(i).padStart(16, "0"));
+  expect(recentFilms(() => storage)).toHaveLength(RECENT_LIMIT);
   data.set("stunt-reel-recent-films", "not json");
-  expect(recentFilms(storage)).toEqual([]);
+  expect(recentFilms(() => storage)).toEqual([]);
+});
+
+test("Recent is empty, and forgets, when storage cannot be named or used", () => {
+  const refuse = (): never => {
+    throw new DOMException("Access is denied", "SecurityError");
+  };
+  for (const storage of [refuse, () => ({ getItem: refuse, setItem: refuse })]) {
+    expect(recentFilms(storage)).toEqual([]);
+    expect(rememberFilm(storage, A)).toEqual([A]);
+  }
 });

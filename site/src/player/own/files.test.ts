@@ -104,3 +104,15 @@ test("holds one entry per script and archive", async () => {
   expect(await holdFilm(held, "h", other)).toEqual({ entry: other, changed: true });
   expect(held.map((h) => h.film)).toEqual([bare, other]);
 });
+
+test("never moves an entry already held, so own:<i> keeps naming its film", async () => {
+  const held: Held[] = [];
+  const bare = (name: string): OwnFilm => ({ name, flm: file(name), all: null });
+  const first = bare("ONE.FLM");
+  const second = bare("TWO.FLM");
+  await holdFilm(held, "1", first);
+  await holdFilm(held, "2", second);
+  await holdFilm(held, "1", { ...bare("ONE.FLM"), all: file("ONE.ALL", "archive") });
+  await holdFilm(held, "3", bare("THREE.FLM"));
+  expect(held.slice(0, 2).map((h) => h.film)).toEqual([first, second]);
+});
