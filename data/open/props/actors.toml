@@ -422,6 +422,30 @@ id = 0x0472
 generator = "ground:ridge:olive"
 
 [[prop]]
+id = 0x048B
+solid = true
+
+[[prop]]
+id = 0x048D
+solid = true
+
+[[prop]]
+id = 0x0490
+solid = true
+
+[[prop]]
+id = 0x0492
+solid = true
+
+[[prop]]
+id = 0x049A
+solid = true
+
+[[prop]]
+id = 0x049C
+solid = true
+
+[[prop]]
 id = 0x04FA
 generator = "ground:ridge:olive"
 

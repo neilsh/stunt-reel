@@ -217,7 +217,6 @@ generator = "hill:patch:olive:4"
 [[prop]]
 id = 0x0479
 solid = true
-generator = "hill:canyon:0"
 
 [[prop]]
 id = 0x047A
@@ -286,42 +285,18 @@ generator = "rock:grey"
 [[prop]]
 id = 0x048A
 solid = true
-generator = "hill:canyon:1"
-
-[[prop]]
-id = 0x048B
-solid = true
-generator = "hill:canyon:1:z"
 
 [[prop]]
 id = 0x048C
 solid = true
-generator = "hill:canyon:2:z"
-
-[[prop]]
-id = 0x048D
-solid = true
-generator = "hill:canyon:2:z"
 
 [[prop]]
 id = 0x048F
 solid = true
-generator = "hill:canyon:3:z"
-
-[[prop]]
-id = 0x0490
-solid = true
-generator = "hill:canyon:3:z"
 
 [[prop]]
 id = 0x0491
 solid = true
-generator = "hill:canyon:4"
-
-[[prop]]
-id = 0x0492
-solid = true
-generator = "hill:canyon:4"
 
 [[prop]]
 id = 0x0493
@@ -341,22 +316,10 @@ generator = "rock:grey"
 [[prop]]
 id = 0x0499
 solid = true
-generator = "hill:canyon:bridge:z"
-
-[[prop]]
-id = 0x049A
-solid = true
-generator = "hill:canyon:bridge:z"
 
 [[prop]]
 id = 0x049B
 solid = true
-generator = "hill:canyon:5"
-
-[[prop]]
-id = 0x049C
-solid = true
-generator = "hill:canyon:5"
 
 [[prop]]
 id = 0x049D

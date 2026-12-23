@@ -13,9 +13,9 @@ SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
 # 0x0353, the far pines, light towers, chimney, pillar, bent, portal, rock, transformer, tower card,
 # hill, bridge, ramp, goat, cable and pylon stand-ins, drawn in their near version's box (#2358, #2948,
-# #3070, #3109, #3120); 0x0293 and 0x0294, deck spans drawn in their far stand-ins' thin box (#2353);
-# 0x0578 and 0x4050, an oil rig whose derrick and crane reach past the game's box, with its far
-# version 0x0579 (#2338); and 0x03F2, a far hedge given its near version's thickness (#3136).
+# #3070, #3109, #3120), the far pole rows in a pole-wide box (#3133); 0x0293 and 0x0294, deck spans
+# drawn in their far stand-ins' thin box (#2353); and 0x0578 and 0x4050, an oil rig whose derrick and
+# crane reach past the game's box, with its far version 0x0579 (#2338).
 HAND_BOXES = {
     0x0215,
     0x0241,
@@ -36,7 +36,7 @@ HAND_BOXES = {
     0x03B3,
     0x03B4,
     0x03DF,
-    0x03F2,
+    0x03F2,  # a far hedge given its near version's thickness (#3136)
     0x040C,
     0x040D,
     0x0451,
@@ -46,6 +46,9 @@ HAND_BOXES = {
     0x0590,
     0x0591,
     0x05A9,
+    0x05B0,
+    0x05B1,
+    0x05B2,
     0x05BC,
     0x05DA,
     0x05E1,
