@@ -95,7 +95,7 @@ generator = "tower:bridge:road"
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:deck"
+generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
@@ -148,6 +148,11 @@ solid = true
 
 [[prop]]
 id = 0x0267
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
+id = 0x0268
 solid = true
 generator = "stadium:seats"
 
@@ -559,6 +564,10 @@ solid = true
 generator = "scenery:slab:railed"
 
 [[prop]]
+id = 0x03EF
+generator = "wall:stone"
+
+[[prop]]
 id = 0x03F5
 min = [-4.9, 0.0, -0.4]
 max = [4.9, 2.0, 0.4]
@@ -567,7 +576,7 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
-generator = "vehicle:missile_up:grey"
+generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411

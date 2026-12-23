@@ -243,6 +243,7 @@ generator = "flat:triangle:olive"
 [[prop]]
 id = 0x07B6
 generator = "flat:triangle:olive"
+yaw = 3
 
 [[prop]]
 id = 0x07C6

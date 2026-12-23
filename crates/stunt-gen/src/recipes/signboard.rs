@@ -1,5 +1,5 @@
-//! Signboard props: a green scoreboard on two tall legs, a framed notice board on three tall
-//! legs (#2341), a road-sign gantry (#2353) and a ferry sign on one post (#2869).
+//! Signboard props: a scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign
+//! (#2869), an airport sign and an emergency call box (#3086).
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -10,7 +10,7 @@ use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::taper_box;
+use crate::solid::{rod, taper_box};
 
 /// The signboard recipe.
 #[derive(Clone, Copy, Debug)]
@@ -27,9 +27,13 @@ pub enum Kind {
     /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
     /// hung over the road.
     Gantry,
+    /// A green board on two posts with an aeroplane and an up arrow (#3086).
+    AirportSign,
     /// A two-faced sign on one footed white post: a car ferry pictogram on `-z`, a framed blue
     /// panel on `+z`.
     Ferry,
+    /// An emergency call box: a blue telephone board on one round post.
+    CallBox,
 }
 
 /// A feature some signboard kinds add.
@@ -52,6 +56,9 @@ pub struct Params {
     /// The extra features its kind draws.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// The side a call box's telephone housing faces; absent means `w`.
+    #[serde(default)]
+    pub front: Option<Side>,
 }
 
 /// The scoreboard's green legs.
@@ -88,6 +95,8 @@ const GANTRY_POST: Colour = Colour::rgb(0x8c, 0x90, 0x94);
 const GANTRY_BEAM: Colour = swatch::NAVY_GREY;
 /// The gantry board's highway green, bluer than the scoreboard's.
 const GANTRY_GREEN: Colour = Colour::rgb(0x1c, 0x6a, 0x48);
+/// The airport sign's green, lighter than the gantry's, whose classic snap is an olive.
+const AIRPORT_GREEN: Colour = Colour::rgb(0x3a, 0x78, 0x3c);
 /// The gantry board's off-white border, short of the white that blooms at dusk in the modern look.
 const GANTRY_BORDER: Colour = Colour::rgb(0xc4, 0xc8, 0xcc);
 
@@ -107,6 +116,10 @@ const FERRY_CAR: Colour = swatch::BLACK;
 const FERRY_FUNNEL: Colour = swatch::RED;
 /// The ferry pictogram's pale blue wave.
 const FERRY_WAVE: Colour = swatch::BLUE;
+/// The call box's pale rim, symbol and housing.
+const CALL_PALE: Colour = swatch::WALL;
+/// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
+const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
 
 impl Recipe for Signboard {
     const NAME: &'static str = "signboard";
@@ -123,7 +136,9 @@ impl Recipe for Signboard {
             Kind::Scoreboard => scoreboard(bounds, &mut budget, m, &p.features),
             Kind::Notice => notice(bounds, &mut budget, m),
             Kind::Gantry => gantry(bounds, &mut budget, m),
+            Kind::AirportSign => airport_sign(bounds, &mut budget, m),
             Kind::Ferry => ferry(bounds, &mut budget, m),
+            Kind::CallBox => call_box(bounds, &mut budget, m, p.front.unwrap_or(Side::W)),
         }
     }
 
@@ -132,6 +147,12 @@ impl Recipe for Signboard {
             return Err(RecipeError::invalid(
                 "pennants and lit are only for a scoreboard",
             ));
+        }
+        if p.front.is_some() && p.kind != Kind::CallBox {
+            return Err(RecipeError::invalid("front is only for a call box"));
+        }
+        if matches!(p.front, Some(Side::N | Side::S)) {
+            return Err(RecipeError::invalid("front must be w or e for a call box"));
         }
         Ok(())
     }
@@ -294,6 +315,84 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
 }
 
+/// An aeroplane seen from above, nose up, within one unit of its middle; typed by hand.
+const AEROPLANE: [[f32; 2]; 20] = [
+    [0.0, 1.0],
+    [0.08, 0.92],
+    [0.12, 0.78],
+    [0.12, 0.28],
+    [0.95, -0.14],
+    [0.95, -0.32],
+    [0.12, -0.08],
+    [0.09, -0.60],
+    [0.40, -0.82],
+    [0.40, -0.98],
+    [0.0, -0.87],
+    [-0.40, -0.98],
+    [-0.40, -0.82],
+    [-0.09, -0.60],
+    [-0.12, -0.08],
+    [-0.95, -0.32],
+    [-0.95, -0.14],
+    [-0.12, 0.28],
+    [-0.12, 0.78],
+    [-0.08, 0.92],
+];
+/// An arrow pointing up, within one unit of its middle.
+const UP_ARROW: [[f32; 2]; 7] = [
+    [0.0, 1.0],
+    [0.72, 0.20],
+    [0.24, 0.20],
+    [0.24, -1.0],
+    [-0.24, -1.0],
+    [-0.24, 0.20],
+    [-0.72, 0.20],
+];
+
+/// Builds the airport sign into `m`: the board, posts, aeroplane, arrow and back stiffeners.
+fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [w, h, _] = b.size();
+    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
+        add_box(m, budget, at(b, lo), at(b, hi), colour);
+    };
+    part([0.0, 0.36, 0.46], [1.0, 1.0, 0.62], GANTRY_BORDER);
+    part([0.02, 0.39, 0.60], [0.98, 0.97, 0.70], AIRPORT_GREEN);
+    part([0.02, 0.39, 0.36], [0.98, 0.97, 0.48], AIRPORT_GREEN);
+    for [x0, x1] in [[0.13f32, 0.17], [0.83, 0.87]] {
+        part([x0, 0.0, 0.10], [x1, 0.93, 0.38], GANTRY_POST);
+    }
+    let reach = 0.23 * h;
+    for (x, outline) in [(0.30f32, &AEROPLANE[..]), (0.72, &UP_ARROW[..])] {
+        let shares: Vec<_> = outline
+            .iter()
+            .map(|&[dx, dy]| [x + dx * reach / w, 0.68 + dy * reach / h])
+            .collect();
+        add(m, budget, slab(b, &shares, [0.68, 1.0], GANTRY_BORDER));
+    }
+    for y in [0.50f32, 0.82] {
+        add_box(
+            m,
+            budget,
+            at(b, [0.06, y, 0.20]),
+            at(b, [0.94, y + 0.05, 0.38]),
+            GANTRY_POST,
+        );
+    }
+    for x in [0.15f32, 0.85] {
+        let Ok(foot) = Box3::try_new(at(b, [x - 0.05, 0.0, 0.0]), at(b, [x + 0.05, 0.06, 0.48]))
+        else {
+            continue;
+        };
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.2, 0.2, 0.15, 0.15], true).fit_box(foot),
+            GANTRY_FOOTING,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+}
+
 /// A closed flat-shaded solid whose `[x, y]` outline, in box shares, runs from `z[0]` to `z[1]`.
 fn slab(bounds: Box3, outline: &[[f32; 2]], z: [f32; 2], colour: Colour) -> Model {
     let points: Vec<[f32; 2]> = outline
@@ -412,6 +511,172 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     });
 }
 
+/// A telephone handset seen from the side, its two cups joined by an arched handle:
+/// `[across, along]`, cups toward `+across`, earpiece at `+along`; typed by hand.
+const HANDSET: [[f32; 2]; 12] = [
+    [-0.20, 1.00],
+    [-0.55, 0.45],
+    [-0.55, -0.45],
+    [-0.20, -1.00],
+    [0.31, -0.90],
+    [0.31, -0.52],
+    [-0.13, -0.45],
+    [-0.27, -0.20],
+    [-0.27, 0.20],
+    [-0.13, 0.45],
+    [0.31, 0.52],
+    [0.31, 0.90],
+];
+
+/// A [`HANDSET`] outline centred at the `y`/`z` fractions, its length turned `angle_deg` from
+/// `+z` toward `+y`, extruded along `x` over `x` fractions.
+fn handset(
+    bounds: Box3,
+    centre: [f32; 2],
+    half_length: f32,
+    angle_deg: f32,
+    x: [f32; 2],
+    colour: Colour,
+) -> Model {
+    let c = at(bounds, [0.5, centre[0], centre[1]]);
+    let (sin, cos) = angle_deg.to_radians().sin_cos();
+    let points: Vec<[f32; 2]> = HANDSET
+        .iter()
+        .map(|&[across, along]| {
+            let dz = (along * cos - across * sin) * half_length;
+            let dy = (along * sin + across * cos) * half_length;
+            [c[1] + dy, c[2] + dz]
+        })
+        .collect();
+    let (x0, x1) = (
+        at(bounds, [x[0], 0.0, 0.0])[0],
+        at(bounds, [x[1], 0.0, 0.0])[0],
+    );
+    let mut child = Model::new();
+    let Ok(profile) = Profile::poly(&points) else {
+        return child;
+    };
+    if let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both) {
+        child.add(solid, colour, Look::Flat);
+    }
+    child
+}
+
+/// Builds the emergency call box into `m`: the round post on its foot, the blue board under its
+/// peaked cap with a handset on both faces, then the housing on `front`.
+fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
+    let size = bounds.size();
+    let east = front == Side::E;
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.0, 0.30]),
+        at(bounds, [1.0, 0.07, 0.70]),
+        SCORE_LEG,
+    );
+    let mut post_model = Model::new();
+    post_model.add(
+        rod(
+            at(bounds, [0.5, 0.03, 0.5]),
+            at(bounds, [0.5, 0.72, 0.5]),
+            0.09 * size[2],
+            6,
+        ),
+        SCORE_LEG,
+        Look::Flat,
+    );
+    add(m, budget, post_model);
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.18, 0.68, 0.08]),
+        at(bounds, [0.82, 0.95, 0.92]),
+        CALL_PALE,
+    );
+    for x in [[0.12f32, 0.24], [0.76, 0.88]] {
+        add_box(
+            m,
+            budget,
+            at(bounds, [x[0], 0.70, 0.16]),
+            at(bounds, [x[1], 0.93, 0.84]),
+            swatch::DARK_BLUE,
+        );
+    }
+    if let Ok(cap) = Box3::try_new(at(bounds, [0.04, 0.94, 0.0]), at(bounds, [0.96, 1.0, 1.0])) {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.0, 0.0, 0.3, 0.3], true).fit_box(cap),
+            GANTRY_POST,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    let half_length = 0.36 * size[2];
+    for x in [[0.10f32, 0.20], [0.80, 0.90]] {
+        add(
+            m,
+            budget,
+            handset(bounds, [0.815, 0.5], half_length, 45.0, x, CALL_PALE),
+        );
+    }
+    // The housing, its rounded hood, dark recess and handset, on the front side only.
+    let (hx, rx, kx) = if east {
+        ([0.48f32, 0.94], [0.90, 0.98], [0.95f32, 1.0])
+    } else {
+        ([0.06, 0.52], [0.02, 0.10], [0.0, 0.05])
+    };
+    add_box(
+        m,
+        budget,
+        at(bounds, [hx[0], 0.30, 0.18]),
+        at(bounds, [hx[1], 0.53, 0.82]),
+        CALL_PALE,
+    );
+    let arch: Vec<[f32; 2]> = [
+        [0.52, 0.14],
+        [0.56, 0.17],
+        [0.595, 0.30],
+        [0.61, 0.50],
+        [0.595, 0.70],
+        [0.56, 0.83],
+        [0.52, 0.86],
+    ]
+    .iter()
+    .map(|&[y, z]| {
+        let p = at(bounds, [0.0, y, z]);
+        [p[1], p[2]]
+    })
+    .collect();
+    let hood = if east { [0.46, 1.0] } else { [0.0, 0.54] };
+    if let Ok(profile) = Profile::poly(&arch) {
+        let (x0, x1) = (
+            at(bounds, [hood[0], 0.0, 0.0])[0],
+            at(bounds, [hood[1], 0.0, 0.0])[0],
+        );
+        if let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both) {
+            let mut child = Model::new();
+            child.add(solid, GANTRY_POST, Look::Flat);
+            add(m, budget, child);
+        }
+    }
+    add_box(
+        m,
+        budget,
+        at(bounds, [rx[0], 0.33, 0.27]),
+        at(bounds, [rx[1], 0.50, 0.73]),
+        CALL_RECESS,
+    );
+    add(
+        m,
+        budget,
+        handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0, kx, CALL_PALE),
+    );
+    // Its level blue and pale faces are paint, not water.
+    m.ground(GroundKind::Plain, |c| {
+        [swatch::DARK_BLUE.0, CALL_PALE.0, GANTRY_POST.0].contains(&c)
+    });
+}
+
 /// Builds the notice board into `m`.
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
@@ -509,11 +774,22 @@ mod tests {
             case("scoreboard-pennants", SCOREBOARD_ROW),
             case("notice", NOTICE_ROW),
             case("gantry", GANTRY_ROW),
+            case("airport-sign", r#"{ kind = "airport_sign" }"#),
             case("ferry", FERRY_ROW),
+            case("call-box", r#"{ kind = "call_box", front = "w" }"#),
+            case("call-box", r#"{ kind = "call_box", front = "e" }"#),
         ];
         check_recipe::<Signboard>(
             &cases,
-            &[(56, 0), (56, 0), (24, 8), (14, 1)],
+            &[
+                (56, 0),
+                (56, 0),
+                (24, 8),
+                (65, 0),
+                (14, 1),
+                (28, 0),
+                (28, 0),
+            ],
             CheckOpts {
                 fit: Signboard::FIT,
                 closed_solids: true,
@@ -590,6 +866,38 @@ mod tests {
         }
     }
 
+    /// Seen from behind, the airport sign shows its green board, border and steel and no mark.
+    #[test]
+    fn the_airport_sign_back_is_plain() {
+        let size = [3.3, 2.2, 0.27];
+        let mesh = build_row(
+            Signboard::NAME,
+            row(r#"{ kind = "airport_sign" }"#),
+            &site(size, 650),
+        )
+        .expect("airport sign builds");
+        // The border's own corners lie on the box's sides; every other pale corner is a mark's.
+        let pale = corners_with(&mesh, GANTRY_BORDER.into());
+        let marks: Vec<_> = pale
+            .iter()
+            .filter(|p| p[0].abs() < 0.49 * size[0])
+            .collect();
+        assert!(
+            marks.iter().any(|p| p[0] < 0.0),
+            "the aeroplane is on the left"
+        );
+        assert!(
+            marks.iter().any(|p| p[0] > 0.0),
+            "the arrow is on the right"
+        );
+        assert!(marks.iter().all(|p| p[2] > 0.0), "pale marks in front only");
+        let steel = corners_with(&mesh, GANTRY_POST.into());
+        assert!(
+            steel.iter().any(|p| p[2] < 0.0 && p[1] > 0.8 * size[1]),
+            "posts and stiffeners stand behind the board"
+        );
+    }
+
     #[test]
     fn the_pennants_stand_above_the_board() {
         let size = [8.3, 18.3, 1.46];
@@ -641,6 +949,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_call_box_faces_the_side_its_row_names() {
+        let size = [0.06f32, 0.98, 0.20];
+        let build = |front| {
+            build_row(
+                Signboard::NAME,
+                row(&format!(r#"{{ kind = "call_box", front = "{front}" }}"#)),
+                &site(size, 280),
+            )
+            .expect("call box builds")
+        };
+        let west = build("w");
+        let east = build("e");
+        // The housing is the pale work below the board; the board's pale rim sits above it.
+        let housing = |mesh: &OpenModelMesh| -> Vec<[f32; 3]> {
+            corners_with(mesh, CALL_PALE.into())
+                .into_iter()
+                .filter(|p| p[1] < 0.62 * size[1])
+                .collect()
+        };
+        let (hw, he) = (housing(&west), housing(&east));
+        assert!(!hw.is_empty() && !he.is_empty(), "housing corners");
+        assert!(
+            hw.iter().all(|p| p[0] < 0.2 * size[0]),
+            "west housing on -x: {hw:?}"
+        );
+        assert!(
+            hw.iter().any(|p| p[0] < -0.3 * size[0]),
+            "west housing reaches -x: {hw:?}"
+        );
+        assert!(
+            he.iter().all(|p| p[0] > -0.2 * size[0]),
+            "east housing on +x: {he:?}"
+        );
+        assert!(
+            he.iter().any(|p| p[0] > 0.3 * size[0]),
+            "east housing reaches +x: {he:?}"
+        );
+        assert_eq!(
+            west.triangles.len(),
+            east.triangles.len(),
+            "mirror twins in x"
+        );
+        for mesh in [&west, &east] {
+            let pale = corners_with(mesh, CALL_PALE.into())
+                .into_iter()
+                .filter(|p| p[1] > 0.71 * size[1] && p[1] < 0.92 * size[1])
+                .collect::<Vec<_>>();
+            assert!(
+                pale.iter().any(|p| p[0] < -0.325 * size[0]),
+                "handset on the -x board face"
+            );
+            assert!(
+                pale.iter().any(|p| p[0] > 0.325 * size[0]),
+                "handset on the +x board face"
+            );
+        }
+        let err = check_row(Signboard::NAME, row(r#"{ kind = "ferry", front = "w" }"#))
+            .expect_err("front on a ferry");
+        assert!(err.to_string().contains(Signboard::NAME), "{err}");
     }
 
     /// `lit` makes the board and its figures, and nothing else, glow at night, and changes no

@@ -7,16 +7,16 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 
 ## 1. Where new geometry goes
 
-Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs), `open_model_vehicle.rs` or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
-`open_model_gen` keeps only two kinds of change:
+Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+`open_model_gen` keeps only three kinds of change:
 
-- **Rebinding**: a `data/open/props/` row switched, as data alone, to a generator name that already exists.
-- **A narrow defect fix**: one that leaves every other user of that generator unchanged.
-  Check that with the generator's other rows before choosing it.
+- **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
+- **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
+- **A ground mark** (`GroundKind`) on painted faces, moving no geometry, colour or row.
 
-A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even when the old generator already draws that id.
-[ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule (Neil, 2026-12-17).
-That decision supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
+A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even for an id the old generator draws.
+[ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule and its dates.
+It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 
@@ -208,7 +208,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 ## Consolidation
 
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
-- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked>.
+- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
 - **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.

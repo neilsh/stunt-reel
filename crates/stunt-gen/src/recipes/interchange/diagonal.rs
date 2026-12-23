@@ -19,17 +19,17 @@ use crate::prelude::*;
 use crate::solid::SideShading;
 
 /// The knolls' darker grass.
-const KNOLL: Colour = Colour::rgb(46, 92, 44);
+pub(super) const KNOLL: Colour = Colour::rgb(46, 92, 44);
 /// The hill's outer faces on the box's edges, the inward flanks beside the gap face, the gap
 /// face and the top.
-const OUTER: Colour = Colour::rgb(52, 104, 50);
-const FLANK: Colour = Colour::rgb(78, 136, 62);
-const INNER: Colour = swatch::GRASS;
-const CROWN: Colour = Colour::rgb(92, 146, 66);
+pub(super) const OUTER: Colour = Colour::rgb(52, 104, 50);
+pub(super) const FLANK: Colour = Colour::rgb(78, 136, 62);
+pub(super) const INNER: Colour = swatch::GRASS;
+pub(super) const CROWN: Colour = Colour::rgb(92, 146, 66);
 /// The parapets' red-oxide steel: a pale or gold lattice reads as a sandy deck from the air.
 const STEEL: Colour = swatch::DARK_RED;
 /// The onramp banks.
-const BANK: Colour = Colour::rgb(50, 98, 46);
+pub(super) const BANK: Colour = Colour::rgb(50, 98, 46);
 
 /// The hills' greens other than `swatch::GRASS`.
 pub(super) const GREENS: [Colour; 5] = [KNOLL, OUTER, FLANK, CROWN, BANK];
@@ -376,8 +376,8 @@ pub(super) fn draw(kind: Kind, frame: &Frame, budget: &mut Budget, m: &mut Model
                 m.try_add(budget, marks(frame, budget.left()));
             }
         }
-        // The slip quadrant is the parent module's.
-        Kind::SlipQuadrant => {}
+        // The slip quadrant is the parent module's, the crossing `crossing`'s.
+        Kind::SlipQuadrant | Kind::Crossing => {}
     }
 }
 
@@ -420,7 +420,14 @@ mod tests {
             budget,
         };
         let mut m = Model::new();
-        Interchange::build(&Params { kind }, &site, &mut m);
+        Interchange::build(
+            &Params {
+                kind,
+                high_road: false,
+            },
+            &site,
+            &mut m,
+        );
         m.finish_with(size, FitMode::Exact)
     }
 
