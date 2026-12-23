@@ -3,7 +3,7 @@
 //! Each kind builds in the final box orientation in box shares, head at `+z`, feet on the floor.
 //! The wings are still: the game's word `0x1A` swings `FLYDUCK`'s legs, not its wings
 //! (`research/playone-exe/angle-bank.md` § 5.1), and a film may hold it at a right angle
-//! (§ 1, `INTRO`).
+//! (§ 2, `INTRO`).
 
 use serde::Deserialize;
 
