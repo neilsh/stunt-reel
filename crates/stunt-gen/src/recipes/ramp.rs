@@ -794,32 +794,41 @@ fn rails(points: &[[f32; 3]], height: f32, spacing: f32, budget: &mut Budget) ->
         rails: 1,
         ..Railing::new(height)
     };
-    let side = |sign: f32, inset: f32| -> Vec<[f32; 3]> {
-        points
-            .iter()
-            .map(|p| [sign * (p[0] - inset), p[1], p[2]])
-            .collect()
-    };
     let mut out = Model::new();
     let mut railings = Model::new();
     for sign in [-1.0, 1.0] {
-        railings.push(railing(Path::new(&side(sign, spec.post_half)), spec, RAIL));
+        let line = mirrored(points, sign, spec.post_half);
+        railings.push(railing(Path::new(&line), spec, RAIL));
     }
     if out.try_add(budget, railings) {
         return out;
     }
-    let mut parapets = Model::new();
+    out.try_add(budget, parapets(points, height));
+    out
+}
+
+/// `points` moved `inset` toward the centreline, on its `sign` side.
+fn mirrored(points: &[[f32; 3]], sign: f32, inset: f32) -> Vec<[f32; 3]> {
+    points
+        .iter()
+        .map(|p| [sign * (p[0] - inset), p[1], p[2]])
+        .collect()
+}
+
+/// The thin solid parapets [`rails`] falls back to.
+fn parapets(points: &[[f32; 3]], height: f32) -> Model {
+    let half = Railing::new(height).rail_half;
+    let mut out = Model::new();
     for sign in [-1.0, 1.0] {
-        let path: Vec<Station> = side(sign, spec.rail_half)
+        let path: Vec<Station> = mirrored(points, sign, half)
             .iter()
             .map(|p| Station {
                 at: [p[0], p[2]],
                 top: p[1],
             })
             .collect();
-        parapets.push(road(&path, spec.rail_half, height, RAIL));
+        out.push(road(&path, half, height, RAIL));
     }
-    out.try_add(budget, parapets);
     out
 }
 
@@ -1055,9 +1064,57 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
     let end = route.length();
     let thin = 0.02 * end;
     let mut budget = site.budget();
-    let spec = section.bank(level, t.lip, Flanks::Both);
-    // Each bank, with its concrete abutment slice facing the gap, stays on its own side of the
-    // corridor.
+    let under_deck = t.h * DECK_UNDER;
+    let deck = road(
+        &route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck)),
+        section.half_top(),
+        level - under_deck,
+        KERB,
+    );
+    let rail_points: Option<Vec<[f32; 3]>> = p.has(Feature::Rails).then(|| {
+        route
+            .stations(half, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
+            .iter()
+            .map(|s| [s.at[0], s.top, s.at[1]])
+            .collect()
+    });
+    let reserve = rail_points
+        .as_deref()
+        .map_or(0, |points| parapets(points, rise(p)).tris());
+    let plain_road = road(
+        &route.stations(0.0, 0.0, end, 0.0, None),
+        half,
+        t.thick,
+        ROAD,
+    )
+    .tris();
+    // Each bank, with its concrete abutment slice facing the gap.
+    let banks = |spec: Bank| {
+        [(0.0, g0 - thin, g0), (g1 + thin, end, g1)].map(|(from, to, abut)| {
+            let (a, b) = if abut < from {
+                (abut, from)
+            } else {
+                (to, abut)
+            };
+            [
+                bank(&route.stations(0.0, from, to, 0.0, None), spec, BANK),
+                bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
+            ]
+        })
+    };
+    let kneed = section.bank(level, t.lip, Flanks::Both);
+    let mut sides = banks(kneed);
+    let least =
+        sides.iter().flatten().map(Model::tris).sum::<u32>() + deck.tris() + reserve + plain_road;
+    // A budget too short for the deck, parapets and road over kneed banks drops the knees.
+    if least > budget.left() {
+        sides = banks(Bank {
+            knee: 0.0,
+            knee_run: 0.0,
+            ..kneed
+        });
+    }
+    // Each bank stays on its own side of the corridor.
     let wall = |at: [f32; 2]| {
         let side = (corridor.normal[0].mul_add(at[0], corridor.normal[1] * at[1])
             - corridor.centre)
@@ -1068,26 +1125,17 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
             side,
         }
     };
-    for (from, to, abut, at) in [
-        (0.0, g0 - thin, g0, entry.at),
-        (g1 + thin, end, g1, exit.at),
-    ] {
+    for ([grass, abutment], at) in sides.into_iter().zip([entry.at, exit.at]) {
         let mut side = Model::new();
-        side.try_add(
-            &mut budget,
-            bank(&route.stations(0.0, from, to, 0.0, None), spec, BANK),
-        );
-        let (a, b) = if abut < from {
-            (abut, from)
-        } else {
-            (to, abut)
-        };
-        side.try_add(
-            &mut budget,
-            bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
-        );
+        side.try_add(&mut budget, grass);
+        side.try_add(&mut budget, abutment);
         m.push(route.lay(side, site.size, Some(wall(at))));
     }
+    // The deck, then the paving with the parapets' cost held back: a short budget plains
+    // the road before it drops either.
+    let mut local = Model::new();
+    local.try_add(&mut budget, deck);
+    let held = budget.spend(reserve);
     let paving = Paving::lay(
         &route,
         (0.0, end),
@@ -1096,19 +1144,10 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
         p.has(Feature::Plain),
         &mut budget,
     );
-    let mut local = Model::new();
-    let under_deck = t.h * DECK_UNDER;
-    let deck = route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck));
-    local.try_add(
-        &mut budget,
-        road(&deck, section.half_top(), level - under_deck, KERB),
-    );
-    if p.has(Feature::Rails) {
-        let points: Vec<[f32; 3]> = route
-            .stations(half, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
-            .iter()
-            .map(|s| [s.at[0], s.top, s.at[1]])
-            .collect();
+    if held {
+        budget.0 += reserve;
+    }
+    if let Some(points) = rail_points {
         local.push(rails(&points, rise(p), 4.0, &mut budget));
     }
     local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
@@ -1657,6 +1696,34 @@ mod tests {
     }
 
     #[test]
+    fn a_far_overpass_keeps_its_deck_at_its_short_budget() {
+        // 0x0415, 0x0416, 0x0431 and 0x0432 at their boxes and shapes.csv tris (near 0).
+        let far_turn = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36" }"#;
+        for (text, size, tris, axis, from, to) in [
+            (far_turn, [16.0, 3.0, 14.0], 18, 0, 2.0 / 3.0, 4.0),
+            (TURN, [16.0, 3.38, 14.0], 25, 0, 2.0 / 3.0, 4.0),
+            (THROUGH, [14.0, 3.0, 16.0], 18, 2, -4.0, -2.0 / 3.0),
+            (THROUGH, [14.0, 3.0, 16.0], 25, 2, -4.0, -2.0 / 3.0),
+        ] {
+            let mesh = mesh(text, size, budget(tris, 0));
+            let deck = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, cs)| cs[0] == KERB.0)
+                .any(|((c, _), _)| {
+                    let mid = (c[0][axis] + c[1][axis] + c[2][axis]) / 3.0;
+                    mid > from + 1e-3 && mid < to - 1e-3
+                });
+            assert!(deck, "{text} at {tris} tris: no deck over the corridor");
+            assert!(
+                !corners_of(&mesh, &[ROAD]).is_empty(),
+                "{text} at {tris} tris: no road"
+            );
+        }
+    }
+
+    #[test]
     fn stripes_are_flush_with_the_road() {
         // The overpass's road is level: every stripe corner lies within the road's own heights.
         let mesh = mesh(TURN, [16.0, 3.38, 14.0], 440);
@@ -1818,6 +1885,7 @@ mod tests {
     fn rails_stand_in_pairs_under_the_box_top() {
         for (text, size, budget) in [
             (TURN, [16.0, 3.38, 14.0], budget(44, 2)),
+            (TURN, [16.0, 3.38, 14.0], budget(25, 0)),
             (
                 r#"{ kind = "straight", road = ["s16-32", "n16-32"], rise = 38, features = ["rails"] }"#,
                 [32.0, 4.0, 56.0],
