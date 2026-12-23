@@ -8,7 +8,7 @@ use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 use crate::space::{BoxFace, FaceFrame};
 
-use super::armour::{add, at, share_box};
+use super::armour::{add, at, cut_ring, round_bar, share_box, share_rod, slab, tapered_box};
 use super::ordnance::add_round;
 use super::{Feature, Params, colours, has};
 
@@ -306,4 +306,190 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
 /// [`solid::taper_box`] with `insets` carried into `b`.
 fn tent_taper(b: Box3, insets: [f32; 4]) -> Solid {
     solid::taper_box(insets, true).fit_box(b)
+}
+
+/// A static gun mount: a mortar, or an empty launch rail raised toward the nose.
+pub(super) fn gun_mount(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    if has(p, Feature::Mortar) {
+        mortar(p, b, budget, m);
+    } else {
+        static_launcher(p, site, b, budget, m);
+    }
+}
+
+/// A mortar on a base plate and bipod, with three dark ammunition crates and their shells.
+fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let w = b.width();
+
+    let base = [
+        cut_ring([0.0, 0.0], [1.0, 1.0], 0.0, 0.14, [0.0; 2]),
+        cut_ring([0.0, 0.0], [1.0, 1.0], 0.05, 0.14, [0.02, 0.02]),
+    ];
+    if let Some(base) = slab(b, &base) {
+        add(m, budget, base, paint.darker(0.35));
+    }
+    let mount = [
+        cut_ring([0.32, 0.08], [0.68, 0.36], 0.05, 0.28, [0.0; 2]),
+        cut_ring([0.32, 0.08], [0.68, 0.36], 0.14, 0.28, [0.15, 0.15]),
+    ];
+    if let Some(mount) = slab(b, &mount) {
+        add(m, budget, mount, swatch::BLACK);
+    }
+
+    let tube_at = |t: f32| [0.5, 0.10 + 0.86 * t, 0.22 + 0.50 * t];
+    let point = |t: f32| b.point_at(tube_at(t));
+    add_round(
+        m,
+        budget,
+        round_bar(point(0.0), point(1.0), 0.062 * w, 12),
+        paint,
+    );
+    add_round(
+        m,
+        budget,
+        round_bar(point(0.93), point(1.02), 0.074 * w, 12),
+        swatch::BLACK,
+    );
+    add_round(
+        m,
+        budget,
+        round_bar(point(0.58), point(0.68), 0.081 * w, 12),
+        paint.darker(0.3),
+    );
+    for x in [0.26, 0.74] {
+        add_round(
+            m,
+            budget,
+            round_bar(point(0.63), b.point_at([x, 0.05, 0.80]), 0.021 * w, 6),
+            paint.darker(0.3),
+        );
+    }
+    add_round(
+        m,
+        budget,
+        round_bar(
+            b.point_at([0.31, 0.22, 0.76]),
+            b.point_at([0.69, 0.22, 0.76]),
+            0.014 * w,
+            6,
+        ),
+        swatch::BLACK,
+    );
+    for (x, z) in [(0.80, 0.80), (0.80, 0.55), (0.04, 0.82)] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[x, 0.05, z], [x + 0.16, 0.24, z + 0.15]],
+            [0.06; 4],
+            swatch::DARK_WOOD,
+            true,
+        );
+        for dz in [0.045, 0.105] {
+            let a = b.point_at([x + 0.08, 0.22, z + dz]);
+            let c = b.point_at([x + 0.08, 0.36, z + dz]);
+            let height = c[1] - a[1];
+            let shell = Solid::cone(0.043 * w, 0.005 * w, height, 8).translate(a);
+            add_round(m, budget, shell, swatch::OCHRE);
+        }
+    }
+}
+
+/// An empty launch rail raised toward the nose on a four-footed wooden mount.
+fn static_launcher(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let dark = paint.darker(0.4);
+    let pale = swatch::WHITE.darker(0.15);
+
+    for (a, end) in [
+        ([0.5, 0.03, 0.5], [0.5, 0.0, 0.0]),
+        ([0.5, 0.03, 0.5], [0.5, 0.0, 1.0]),
+        ([0.5, 0.03, 0.5], [0.0, 0.0, 0.5]),
+        ([0.5, 0.03, 0.5], [1.0, 0.0, 0.5]),
+    ] {
+        let (a, end): ([f32; 3], [f32; 3]) = (a, end);
+        let long = (end[0] - a[0]).abs() < 1e-6;
+        let wide = if long { [0.10, 0.0] } else { [0.0, 0.07] };
+        let slim = [wide[0] * 0.4, wide[1] * 0.4];
+        let ring = |point: [f32; 3], w: [f32; 2], y0: f32, y1: f32| -> Vec<[f32; 3]> {
+            [
+                [point[0] - w[0], y0, point[2] - w[1]],
+                [point[0] + w[0], y0, point[2] + w[1]],
+                [point[0] + w[0], y1, point[2] + w[1]],
+                [point[0] - w[0], y1, point[2] - w[1]],
+            ]
+            .into_iter()
+            .map(|q| b.point_at(q))
+            .collect()
+        };
+        if let Ok(foot) = Solid::loft(
+            &[ring(a, slim, 0.0, 0.12), ring(end, wide, 0.0, 0.035)],
+            Caps::Both,
+            SideShading::Faceted,
+        ) {
+            add(m, budget, foot, swatch::DARK_WOOD);
+        }
+    }
+    let pedestal = [
+        cut_ring([0.38, 0.42], [0.62, 0.58], 0.05, 0.28, [0.0; 2]),
+        cut_ring([0.38, 0.42], [0.62, 0.58], 0.22, 0.28, [0.15, 0.15]),
+    ];
+    if let Some(pedestal) = slab(b, &pedestal) {
+        add(m, budget, pedestal, swatch::DARK_WOOD.lighter(0.1));
+    }
+    let base = [
+        cut_ring([0.26, 0.26], [0.74, 0.74], 0.20, 0.22, [0.0; 2]),
+        cut_ring([0.26, 0.26], [0.74, 0.74], 0.40, 0.22, [0.12, 0.06]),
+    ];
+    if let Some(base) = slab(b, &base) {
+        add(m, budget, base, paint);
+    }
+
+    let point = |t: f32, x: f32, up: f32| [x, 0.40 + 0.52 * t + up, 0.24 + 0.54 * t];
+    let bar = |t: [f32; 2], x: [f32; 2], up: [f32; 2]| -> Option<Solid> {
+        let end = |t: f32| -> Vec<[f32; 3]> {
+            [
+                point(t, x[0], up[0]),
+                point(t, x[1], up[0]),
+                point(t, x[1], up[1]),
+                point(t, x[0], up[1]),
+            ]
+            .to_vec()
+        };
+        slab(b, &[end(t[0]), end(t[1])])
+    };
+    let parts = [
+        (bar([0.0, 1.0], [0.42, 0.58], [0.0, 0.03]), pale),
+        (bar([0.0, 1.0], [0.40, 0.435], [-0.02, 0.075]), dark),
+        (bar([0.0, 1.0], [0.565, 0.60], [-0.02, 0.075]), dark),
+        (bar([0.0, 0.05], [0.40, 0.60], [0.02, 0.12]), dark),
+        (bar([0.40, 0.45], [0.38, 0.62], [-0.05, -0.005]), dark),
+    ];
+    for (part, ink) in parts {
+        if let Some(part) = part {
+            add(m, budget, part, ink);
+        }
+    }
+    for x in [0.36, 0.64] {
+        let top = if x < 0.5 { 0.42 } else { 0.58 };
+        share_rod(
+            m,
+            budget,
+            site,
+            b,
+            [[x, 0.38, 0.66], point(0.66, top, -0.01)],
+            0.0175 * b.width(),
+            dark,
+        );
+    }
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [point(0.0, 0.34, 0.0), point(0.0, 0.66, 0.0)],
+        0.032 * b.width(),
+        dark,
+    );
 }

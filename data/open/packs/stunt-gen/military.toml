@@ -31,6 +31,20 @@ id = 0x07B9
 recipe = "military"
 params = { kind = "aa_tank", paint = "olive", front = "s" }
 
+# Far anti-air vehicle: the same olive hull with its sloped running-gear band at the far budget.
+[[recipe]]
+id = 0x07BA
+recipe = "military"
+seed = 1977
+params = { kind = "aa_tank", paint = "olive", front = "s" }
+
+# Farthest anti-air vehicle: one barrel pair over the same olive hull.
+[[recipe]]
+id = 0x07BB
+recipe = "military"
+seed = 1977
+params = { kind = "aa_tank", paint = "olive", front = "s" }
+
 # Thin grey finned missile with a glowing exhaust flame.
 [[recipe]]
 id = 0x3E02
@@ -54,6 +68,12 @@ params = { kind = "bomb", paint = "grey", trim = "red" }
 id = 0x3E08
 recipe = "military"
 params = { kind = "bomb", paint = "grey", trim = "red", features = ["red_fins"] }
+
+# Grey free-fall bomb with a red nose tip.
+[[recipe]]
+id = 0x3E09
+recipe = "military"
+params = { kind = "bomb", paint = "grey", trim = "red" }
 
 # Grey bomb with an olive band.
 [[recipe]]
@@ -79,6 +99,12 @@ id = 0x3E0D
 recipe = "military"
 params = { kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }
 
+# Grey missile with a glowing exhaust flame and a staged booster.
+[[recipe]]
+id = 0x3E0F
+recipe = "military"
+params = { kind = "missile", paint = "grey", trim = "brown", features = ["flame", "booster"] }
+
 # Maroon missile in flight, tilted nose-up, with grey fins.
 [[recipe]]
 id = 0x3E11
@@ -91,6 +117,12 @@ id = 0x3E13
 recipe = "military"
 params = { kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }
 
+# Ochre empty launch rail raised toward the nose on a four-footed mount.
+[[recipe]]
+id = 0x3E15
+recipe = "military"
+params = { kind = "gun_mount", paint = "ochre", features = ["launch_rail"] }
+
 # Olive medic tent: hipped roof, guy lines and a red cross on a white patch.
 [[recipe]]
 id = 0x3E16
@@ -102,6 +134,12 @@ params = { kind = "tent", paint = "olive", front = "n", features = ["medic"] }
 id = 0x3E18
 recipe = "military"
 params = { kind = "rail_missile", paint = "red", trim = "tan" }
+
+# Olive mortar tube on a bipod with dark wooden ammunition crates.
+[[recipe]]
+id = 0x3E1A
+recipe = "military"
+params = { kind = "gun_mount", paint = "olive", features = ["mortar"] }
 
 # Desert-camouflage launcher truck with its rack stowed.
 [[recipe]]
@@ -139,11 +177,29 @@ id = 0x3E21
 recipe = "military"
 params = { kind = "bomb", paint = "olive", trim = "tan", features = ["upright"] }
 
+# White missile with a dark-red nose, a flame and three trim bands.
+[[recipe]]
+id = 0x3E22
+recipe = "military"
+params = { kind = "missile", paint = "white", trim = "dark_red", features = ["flame", "banded"] }
+
+# Brown three-stage finless missile standing upright.
+[[recipe]]
+id = 0x3E23
+recipe = "military"
+params = { kind = "standing_missile", paint = "brown", features = ["finless", "staged"] }
+
 # Red-brown rocket with a glowing exhaust flame.
 [[recipe]]
 id = 0x3E24
 recipe = "military"
 params = { kind = "missile", paint = "dark_red", trim = "grey", features = ["flame"] }
+
+# Olive wedge-bowed tank with an eight-sided turret and a short stub gun.
+[[recipe]]
+id = 0x3E27
+recipe = "military"
+params = { kind = "tank", paint = "olive", features = ["wedge"] }
 
 # Desert tank with an offset red bar across the sloped rear turret face and roof.
 [[recipe]]
@@ -162,6 +218,12 @@ params = { kind = "tank", paint = "grey", features = ["twin_gun"] }
 id = 0x3E2A
 recipe = "military"
 params = { kind = "tank_hull", paint = "brown", trim = "olive" }
+
+# Olive standalone turret with a red square mark on its rear slope.
+[[recipe]]
+id = 0x3E2B
+recipe = "military"
+params = { kind = "turret", paint = "olive", features = ["mark"] }
 
 # Olive straight-winged cruise missile with a grey nose.
 [[recipe]]
@@ -193,6 +255,12 @@ id = 0x3E30
 recipe = "military"
 params = { kind = "standing_missile", paint = "olive" }
 
+# Brown finless upright missile with a plain tapered tip.
+[[recipe]]
+id = 0x3E31
+recipe = "military"
+params = { kind = "standing_missile", paint = "brown", features = ["finless"] }
+
 # Olive launcher truck carrying two missiles on cradles.
 [[recipe]]
 id = 0x3E32
@@ -204,6 +272,12 @@ params = { kind = "launcher_truck", paint = "olive", features = ["pods"] }
 id = 0x3E33
 recipe = "military"
 params = { kind = "tank", paint = "olive" }
+
+# Olive low tracked personnel carrier.
+[[recipe]]
+id = 0x3E34
+recipe = "military"
+params = { kind = "apc", paint = "olive" }
 
 # Grey tracked self-propelled howitzer with a raised barrel and rear spade.
 [[recipe]]
@@ -222,6 +296,18 @@ params = { kind = "radar_truck", paint = "olive" }
 id = 0x3E38
 recipe = "military"
 params = { kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }
+
+# Olive five-axle launcher truck carrying one long missile between split cabs.
+[[recipe]]
+id = 0x3E39
+recipe = "military"
+params = { kind = "launcher_truck", paint = "olive", features = ["missile"] }
+
+# Olive tank with a faceted turret and long gun.
+[[recipe]]
+id = 0x3E3B
+recipe = "military"
+params = { kind = "tank", paint = "olive" }
 
 # Short fat grey missile with a red cone and a fin skirt.
 [[recipe]]
@@ -259,11 +345,41 @@ id = 0x3E49
 recipe = "military"
 params = { kind = "mine", paint = "black", trim = "mauve" }
 
+# Olive tank with a long gun.
+[[recipe]]
+id = 0x3E4B
+recipe = "military"
+params = { kind = "tank", paint = "olive" }
+
+# Olive tracked twin-gun carrier with two raised barrels and a rear radar dish.
+[[recipe]]
+id = 0x3E4D
+recipe = "military"
+params = { kind = "sp_gun", paint = "olive", features = ["twin_gun", "radar"] }
+
 # Stationary fortress gun: a mauve-brown base plate with a crew booth, grey barrel raised toward the nose.
 [[recipe]]
 id = 0x3E4E
 recipe = "military"
 params = { kind = "emplaced_gun", paint = "grey" }
+
+# Olive tracked personnel carrier with an eight-sided roof cupola and gun.
+[[recipe]]
+id = 0x3E51
+recipe = "military"
+params = { kind = "apc", paint = "olive", features = ["roof_gun"] }
+
+# Olive tank with a long gun.
+[[recipe]]
+id = 0x3E52
+recipe = "military"
+params = { kind = "tank", paint = "olive" }
+
+# White straight-winged cruise missile.
+[[recipe]]
+id = 0x3E55
+recipe = "military"
+params = { kind = "cruise_missile", paint = "white" }
 
 # Desert tracked launcher with a camouflaged six-cell rack angled toward the nose.
 [[recipe]]
