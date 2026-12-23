@@ -39,6 +39,7 @@ use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{
     PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
 };
+use crate::prewarm::Prewarm;
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
@@ -67,7 +68,7 @@ use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
-use post::PostChain;
+pub(crate) use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
 
@@ -89,7 +90,7 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Depth format of the offscreen and surface passes. Depth is reversed (nearer is larger) in a
 /// 24-bit fixed-point buffer: with `Depth32Float` the GPU and lavapipe disagreed on more pixels
 /// (`docs/adr/0054-depth-is-reversed-and-infinite.md`).
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 
 /// The depth a pass clears to: 0, the far plane under reversed depth.
 const DEPTH_CLEAR: f32 = 0.0;
@@ -1120,6 +1121,13 @@ impl Renderer {
     #[must_use]
     pub fn adapter(&self) -> &AdapterIdentity {
         &self.adapter
+    }
+
+    /// The pipelines a renderer of `options` on this one's device and surface format will need
+    /// for `scene`, to compile ahead in parts ([`Prewarm::step`]).
+    #[must_use]
+    pub fn prewarm(&self, scene: &FilmScene, options: RenderOptions) -> Prewarm {
+        Prewarm::new(&self.device, &self.queue, self.color_format, scene, options)
     }
 
     /// Draws `next` in place of the world from the next frame on, returning the plan it

@@ -195,7 +195,22 @@ async function switchModern(page, playMs = PLAY_MS) {
 
 async function run(browser, page, label, dev, playMs) {
   const classic = await loadFilm(page);
-  await sleep(3000);
+  // Classic's play while the player compiles Modern's pipelines in the background.
+  await page.evaluate(() => {
+    window.__long.length = 0;
+    window.__frames.length = 0;
+  });
+  await sleep(8000);
+  classic.warm = await page.evaluate(() => {
+    const gaps = window.__frames.slice(1).map((f, i) => f[0] - window.__frames[i][0]);
+    return {
+      frames: gaps.length + 1,
+      frameMaxMs: Math.round(Math.max(0, ...gaps)),
+      framesOver50: gaps.filter((g) => g > 50).length,
+      stalledMs: Math.round(gaps.filter((g) => g > 50).reduce((a, b) => a + b, 0)),
+      longTasks: [...window.__long],
+    };
+  });
   classic.pageHeapBytes = await heap(page);
   const modern = await switchModern(page, playMs);
   modern.pageHeapBytes = await heap(page);

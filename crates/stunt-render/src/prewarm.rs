@@ -1,0 +1,165 @@
+//! The scene pipelines of a look compiled a few at a time, ahead of the renderer that needs
+//! them (#3158).
+//!
+//! A browser compiles a pipeline as it is made, in the process that also draws the page, and
+//! gives back the same one for an equal descriptor while the first is held. So [`Prewarm`]
+//! makes them in parts and holds them, and the renderer opened later finds them made.
+
+use std::cell::RefCell;
+
+use stunt_core::scene::FilmScene;
+
+use crate::camera::{CameraGpuResources, material_buffer};
+use crate::palette::PaletteLut;
+use crate::pipeline::{PipelineKey, RenderPipelines};
+use crate::renderer::{DEPTH_FORMAT, PostChain, RenderOptions};
+
+thread_local! {
+    /// The pipelines of the part being made on this thread; `None` outside [`Parts::part`].
+    static MAKING: RefCell<Option<Parts<wgpu::RenderPipeline>>> = const { RefCell::new(None) };
+}
+
+/// What a build repeated in parts has made: each pass asks for the same things in the same
+/// order.
+#[derive(Debug)]
+struct Parts<T> {
+    made: Vec<T>,
+    /// How many the pass under way has asked for.
+    asked: usize,
+    /// The first it asks for that it may not make.
+    end: usize,
+}
+
+impl<T: Clone> Parts<T> {
+    /// The pass's next thing: as made before, or made now while the pass may, else any one made
+    /// before, which the pass's result is dropped with.
+    fn next(&mut self, make: impl FnOnce() -> T) -> T {
+        let at = self.asked;
+        self.asked = at.saturating_add(1);
+        if let Some(made) = self.made.get(at) {
+            return made.clone();
+        }
+        if at >= self.end
+            && let Some(any) = self.made.first()
+        {
+            return any.clone();
+        }
+        let made = make();
+        self.made.push(made.clone());
+        made
+    }
+}
+
+/// `device`'s pipeline for `descriptor`, or what the part under way gives in its place.
+pub(crate) fn render_pipeline(
+    device: &wgpu::Device,
+    descriptor: &wgpu::RenderPipelineDescriptor<'_>,
+) -> wgpu::RenderPipeline {
+    let make = || device.create_render_pipeline(descriptor);
+    MAKING.with_borrow_mut(|parts| match parts {
+        Some(parts) => parts.next(make),
+        None => make(),
+    })
+}
+
+/// A look's pipelines being compiled ahead. Only the browser compiles them in parts: a native
+/// build makes them on threads of its own, all at the first [`Self::step`].
+#[derive(Debug)]
+pub struct Prewarm {
+    device: wgpu::Device,
+    format: wgpu::TextureFormat,
+    options: RenderOptions,
+    camera: CameraGpuResources,
+    palette: PaletteLut,
+    made: Vec<wgpu::RenderPipeline>,
+    done: bool,
+}
+
+impl Prewarm {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        scene: &FilmScene,
+        options: RenderOptions,
+    ) -> Self {
+        let materials = material_buffer(device, scene.materials());
+        Self {
+            device: device.clone(),
+            format,
+            options,
+            camera: CameraGpuResources::new(
+                device,
+                options.look,
+                options.effects,
+                u32::MAX,
+                materials,
+            ),
+            palette: PaletteLut::new(device, queue, None),
+            made: Vec::new(),
+            done: false,
+        }
+    }
+
+    /// Compiles up to `count` more pipelines; `true` while some are left.
+    pub fn step(&mut self, count: usize) -> bool {
+        if self.done {
+            return false;
+        }
+        let made = std::mem::take(&mut self.made);
+        let end = made.len().saturating_add(count.max(1));
+        MAKING.set(Some(Parts {
+            made,
+            asked: 0,
+            end,
+        }));
+        let post = PostChain::open(&self.device, self.format, self.options);
+        let pipelines = RenderPipelines::new(
+            &self.device,
+            self.format,
+            DEPTH_FORMAT,
+            &self.camera.bind_group_layout,
+            &self.palette.bind_group_layout,
+            PipelineKey::new(self.options.look, self.options.effects),
+        );
+        drop((post, pipelines));
+        if let Some(parts) = MAKING.take() {
+            self.done = parts.asked <= parts.made.len();
+            self.made = parts.made;
+        }
+        !self.done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_build_repeated_in_parts_makes_each_thing_once() {
+        let mut made: Vec<u32> = Vec::new();
+        let mut makes = 0;
+        for pass in 1.. {
+            let mut parts = Parts {
+                end: made.len() + 2,
+                made: std::mem::take(&mut made),
+                asked: 0,
+            };
+            let built: Vec<u32> = (0..5)
+                .map(|at| {
+                    parts.next(|| {
+                        makes += 1;
+                        at
+                    })
+                })
+                .collect();
+            let done = parts.asked <= parts.made.len();
+            made = parts.made;
+            if done {
+                assert_eq!((pass, built), (3, vec![0, 1, 2, 3, 4]));
+                break;
+            }
+        }
+        assert_eq!((makes, made), (5, vec![0, 1, 2, 3, 4]));
+    }
+}

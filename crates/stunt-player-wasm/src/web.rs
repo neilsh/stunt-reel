@@ -15,7 +15,7 @@ use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::{Inspection, Swap};
 use stunt_render::pick::{Pick, PickedObject};
-use stunt_render::{InsetId, Renderer};
+use stunt_render::{InsetId, Prewarm, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -63,6 +63,8 @@ pub struct Player {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: Option<Renderer>,
+    /// Modern's pipelines, compiled while Classic plays and held for the switch.
+    modern_pipelines: Option<(Quality, Prewarm)>,
     scene: Option<FilmScene>,
     /// The loaded film's seek-bar events, sorted by tick.
     events: Vec<FilmEvent>,
@@ -103,6 +105,10 @@ pub struct Player {
     /// The clock was moved by hand since the last frame.
     jumped: bool,
 }
+
+/// How many of Modern's pipelines a frame of Classic compiles: each holds that frame up, so
+/// one.
+const PIPELINES_A_FRAME: usize = 1;
 
 /// The preview canvases the page handed over, the film-camera slots they pair with, and each
 /// canvas's open inset on the current renderer; `next` is the slot the next frame draws.
@@ -178,6 +184,7 @@ impl Player {
             device,
             queue,
             renderer: None,
+            modern_pipelines: None,
             scene: None,
             events: Vec::new(),
             film: None,
@@ -422,6 +429,7 @@ impl Player {
             jumped |= self.clock.tick() < before;
         }
         self.stream_detail(jumped);
+        self.prewarm_modern();
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
         };
@@ -986,6 +994,24 @@ impl Player {
                 }
                 Err(error)
             }
+        }
+    }
+
+    /// Compiles a few more of Modern's pipelines while Classic plays, so that a switch finds
+    /// them made (#3158); a change of quality starts again.
+    fn prewarm_modern(&mut self) {
+        if self.look != PlayerLook::Classic {
+            return;
+        }
+        let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_ref()) else {
+            return;
+        };
+        if !matches!(&self.modern_pipelines, Some((quality, _)) if *quality == self.quality) {
+            let options = PlayerLook::Modern.options(self.quality);
+            self.modern_pipelines = Some((self.quality, renderer.prewarm(scene, options)));
+        }
+        if let Some((_, pipelines)) = self.modern_pipelines.as_mut() {
+            pipelines.step(PIPELINES_A_FRAME);
         }
     }
 
