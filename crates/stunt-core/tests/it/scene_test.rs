@@ -594,6 +594,7 @@ fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
         class: stunt_core::world::PropClass::Other,
         solid: true,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,
@@ -631,6 +632,29 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
     assert!(scene.shape(0x0103).is_none());
     let actor = scene.shape(0x0104).expect("the actor's open model");
     assert_eq!(actor.extent().map(|e| e.max[1]), Some(1.0));
+}
+
+/// An open model takes its row's `hide_inside` box; the film's own decoded shape of the same id
+/// never does, so the game's shapes always draw.
+#[test]
+fn only_an_open_model_takes_its_rows_hide_inside_box() {
+    let film = film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]);
+    let inside = Some([[-0.5; 3], [0.5; 3]]);
+    let mut row = open_box(7, 1.0, 26);
+    row.hide_inside = inside;
+    let rows = [row];
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let load = |shapes| {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            shapes,
+            open_model_props: Some(&rows),
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        scene.shape(7).expect("a shape").hide_inside
+    };
+    assert_eq!(load(None), inside);
+    assert_eq!(load(Some(ShapeSource::Archive(&all))), None);
 }
 
 /// An actor with no model draws the 1 m box whenever actor models are given, even none of

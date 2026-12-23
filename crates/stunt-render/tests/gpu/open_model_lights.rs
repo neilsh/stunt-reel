@@ -30,6 +30,7 @@ fn prop(mesh: OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> PropOpenModel {
         class: PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,

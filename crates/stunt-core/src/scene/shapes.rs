@@ -401,6 +401,7 @@ mod posable_tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: Some(PlaneKind::spec(plane)),

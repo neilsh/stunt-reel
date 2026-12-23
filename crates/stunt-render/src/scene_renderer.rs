@@ -1407,6 +1407,7 @@ impl SceneRenderer {
             };
             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
+            let hidden = model.hidden_from(local_eye);
             let view = model_view(&to_model, frame);
             // An actor's facing gates take their verdicts from `PLAYONE`'s integer registers of
             // this draw where its register tape models them.
@@ -1482,7 +1483,9 @@ impl SceneRenderer {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
             }
-            if actor.shadow_only {
+            // The game's closed shapes hide their near faces from an eye inside them, so films
+            // put the camera there; an open model's parts would fill the view instead.
+            if actor.shadow_only || hidden {
                 continue;
             }
             let original = self.original_shape(shape_id);

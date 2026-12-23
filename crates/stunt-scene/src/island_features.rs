@@ -180,6 +180,7 @@ impl OpenModels {
             class: PropClass::Other,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             // A box with no height (a road, a field) draws as its one quad.
             flat: max[1] - min[1] < FLAT_HEIGHT,
             sprite: false,
@@ -237,6 +238,7 @@ impl OpenModels {
                     class: PropClass::Other,
                     solid: false,
                     pass_through: false,
+                    hide_inside: None,
                     flat: true,
                     sprite: false,
                     plane: None,
@@ -789,6 +791,16 @@ struct PropRow {
     /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
     #[serde(default)]
     yaw: Option<u8>,
+    #[serde(default)]
+    hide_inside: Option<HideInside>,
+}
+
+/// The box a camera may stand in without the prop blocking its view, in the prop's own metres.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HideInside {
+    min: [f32; 3],
+    max: [f32; 3],
 }
 
 fn other_class() -> String {
@@ -877,6 +889,13 @@ fn props_of(
                 }
             };
             ordered(min, max, &format!("prop {:#06x}", p.id))?;
+            if let Some(inside) = &p.hide_inside {
+                ordered(
+                    inside.min,
+                    inside.max,
+                    &format!("prop {:#06x} hide_inside", p.id),
+                )?;
+            }
             if p.yaw.is_some() && p.generator.is_none() {
                 return Err(LoadError::message(format!(
                     "prop {:#06x}: yaw needs a generator",
@@ -890,6 +909,7 @@ fn props_of(
                 class: prop_class(&p.class)?,
                 solid: p.solid,
                 pass_through: p.pass_through,
+                hide_inside: p.hide_inside.map(|b| [b.min, b.max]),
                 flat: p.flat,
                 sprite: p.sprite,
                 plane: p
@@ -1024,6 +1044,7 @@ fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, 
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, dir_assets, read_open_models, read_props};
+    use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC};
 
     #[test]
     fn the_committed_files_parse() {
@@ -1282,6 +1303,94 @@ mod tests {
         assert!(err.to_string().contains("twice"), "{err}");
     }
 
+    /// The signed volume of each closed part of `shape`'s undecalled mesh, in emission order:
+    /// a part ends where every edge has been walked once each way. Wheel discs are no solid.
+    fn part_volumes(shape: &SodModelIr) -> Vec<f32> {
+        let index_count = shape
+            .nodes
+            .iter()
+            .find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    index_count,
+                    is_decal: false,
+                    ..
+                } => Some(index_count),
+                _ => None,
+            })
+            .expect("a mesh node");
+        let mut open = HashMap::new();
+        let mut volume = 0.0;
+        let mut parts = Vec::new();
+        for triangle in shape.indices[..index_count as usize].as_chunks::<3>().0 {
+            let corners = triangle.map(|i| &shape.vertices[i as usize]);
+            if corners.iter().any(|v| v.flags & VERTEX_FLAG_DISC != 0) {
+                continue;
+            }
+            let [a, b, c] = corners.map(|v| v.position);
+            let key = |p: [f32; 3]| p.map(|v| (v * 1e4).round().to_bits());
+            let [ka, kb, kc] = [a, b, c].map(key);
+            if ka == kb || kb == kc || kc == ka {
+                continue;
+            }
+            for (from, to) in [(ka, kb), (kb, kc), (kc, ka)] {
+                let (edge, step) = if from < to {
+                    ((from, to), 1)
+                } else {
+                    ((to, from), -1)
+                };
+                let walked = open.entry(edge).or_insert(0);
+                *walked += step;
+                if *walked == 0 {
+                    open.remove(&edge);
+                }
+            }
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.0;
+            if open.is_empty() {
+                parts.push(volume);
+                volume = 0.0;
+            }
+        }
+        assert!(open.is_empty(), "{}: a part never closes", shape.name);
+        parts
+    }
+
+    /// The renderer keeps faces wound clockwise seen from outside, so an outward-facing part's
+    /// signed volume is negative.
+    #[test]
+    fn every_plane_part_faces_outward() {
+        let open_model = read_open_models(&default_dir()).expect("committed open models load");
+        let planes: Vec<_> = open_model
+            .props
+            .iter()
+            .filter(|p| p.plane.is_some())
+            .cloned()
+            .collect();
+        // The presets stand in for a plane with no row.
+        let presets = [PlaneKind::Prop, PlaneKind::Jet].map(|kind| {
+            let mut p = planes[0].clone();
+            p.plane = Some(kind.spec());
+            p
+        });
+        let mut parts = 0;
+        for p in planes.iter().chain(&presets) {
+            let volumes = part_volumes(&stunt_core::world::open_model_shape(p));
+            // A tail of no chord is flat and encloses nothing.
+            let inside_out = volumes.iter().filter(|&&v| v > 1e-7).count();
+            assert_eq!(
+                inside_out,
+                0,
+                "{:#06x}: {inside_out} of {} parts are inside out",
+                p.id,
+                volumes.len()
+            );
+            parts += volumes.len();
+        }
+        assert!(parts >= 400, "{parts}");
+    }
+
     #[test]
     fn every_committed_plane_fits_its_box() {
         let open_model = read_open_models(&default_dir()).expect("committed open models load");
@@ -1293,9 +1402,24 @@ mod tests {
         assert!(planes.len() >= 45, "{}", planes.len());
         for p in planes {
             let shape = stunt_core::world::open_model_shape(p);
-            for v in &shape.vertices {
-                let inside = (0..3)
-                    .all(|i| p.min[i] - 1e-3 <= v.position[i] && v.position[i] <= p.max[i] + 1e-3);
+            let decals = shape.nodes.iter().find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    vertex_offset,
+                    is_decal: true,
+                    ..
+                } => Some(vertex_offset as usize),
+                _ => None,
+            });
+            for (at, v) in shape.vertices.iter().enumerate() {
+                // Markings stand 1 cm off their part, so they may reach that far out.
+                let slack = if decals.is_some_and(|d| at >= d) {
+                    0.011
+                } else {
+                    1e-3
+                };
+                let inside = (0..3).all(|i| {
+                    p.min[i] - slack <= v.position[i] && v.position[i] <= p.max[i] + slack
+                });
                 assert!(
                     inside,
                     "{:#06x}: {:?} outside {:?}..{:?}",
@@ -1334,6 +1458,20 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.to_string().contains("yaw needs a generator"), "{err}");
+    }
+
+    #[test]
+    fn a_hide_inside_box_parses_and_a_reversed_one_is_refused() {
+        let row = |value: &str| {
+            format!("[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nhide_inside = {value}\n")
+        };
+        let props = parse_props(&row("{ min = [0, 0, 0], max = [1, 0.5, 1] }"), &[]).unwrap();
+        assert_eq!(
+            props.first().and_then(|p| p.hide_inside),
+            Some([[0.0; 3], [1.0, 0.5, 1.0]])
+        );
+        let err = parse_props(&row("{ min = [0, 0, 0], max = [1, -1, 1] }"), &[]).unwrap_err();
+        assert!(err.to_string().contains("hide_inside"), "{err}");
     }
 
     /// One lookup, in order: a `props/` row (its model, else its box, as written), then the
@@ -1415,6 +1553,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,

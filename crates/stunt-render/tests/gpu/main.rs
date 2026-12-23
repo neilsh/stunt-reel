@@ -36,6 +36,7 @@ mod modern_sprite_light;
 mod modern_sun_shadow;
 mod open_model_lights;
 mod pick;
+mod plane;
 mod renderer;
 mod scene_renderer;
 mod shape_override;

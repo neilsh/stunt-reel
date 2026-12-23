@@ -175,6 +175,7 @@ impl WindowDecode {
                 corners: None,
                 register_tape: RegisterTape::default(),
                 paint: None,
+                hide_inside: None,
             },
             source: StreamSource {
                 vertices,

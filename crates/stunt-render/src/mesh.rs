@@ -388,6 +388,8 @@ pub(crate) struct GpuModel {
     /// The order its triangles are painted in, for a shape decoded painted
     /// ([`SodModelIr::paint`]); `None` for the world and every other shape.
     pub(crate) paint: Option<crate::paint::PaintOrder>,
+    /// Where an eye keeps an actor's body from drawing ([`SodModelIr::hide_inside`]).
+    pub(crate) hide_inside: Option<NodeBounds>,
 }
 
 /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
@@ -416,6 +418,12 @@ impl GpuModel {
         shape: &Outlined,
     ) -> Self {
         Self::upload(device, queue, &shape.ir, &shape.apex, &shape.word)
+    }
+
+    /// Whether `eye`, in the model's space, is where it keeps an actor's body from drawing.
+    pub(crate) fn hidden_from(&self, eye: Vec3) -> bool {
+        self.hide_inside
+            .is_some_and(|b| eye.cmpge(b.min).all() && eye.cmple(b.max).all())
     }
 
     /// This model with the corner buffer `corners`, which its vertices' shape words name, bound
@@ -526,6 +534,10 @@ impl GpuModel {
             corners: None,
             register_tape: ir.register_tape.clone(),
             paint,
+            hide_inside: ir.hide_inside.map(|[min, max]| NodeBounds {
+                min: Vec3::from_array(min),
+                max: Vec3::from_array(max),
+            }),
         };
         (model, edges, unbaked_slices)
     }
@@ -1808,6 +1820,7 @@ mod tests {
             corners: None,
             register_tape: stunt_core::contracts::RegisterTape::default(),
             paint: None,
+            hide_inside: None,
         }
     }
 

@@ -13,7 +13,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (a `kenney` pack row in [`../packs/`](../packs/kenney.toml), behind the generator since ADR 0069), picked from pictures of the shape.
 - Leftover military and vehicle actors (issue #2095): four ids still carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a `stunt-gen` recipe.
 - Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
-- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `stunt-gen` recipe or a Kenney model, except boats on `ship:` generators, balloons and the paraglider.
+- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `stunt-gen` recipe or a Kenney model, except boats on `ship:` generators.
 - Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Blocky Characters cover are mapped to Kenney models instead).
 - Infrastructure actors (issue #2053): boxes from `shapes.csv`, the hangar doors' zero-thickness axis widened to 0.1 m; new `ferris_wheel` and `windmill` generators (`bridge:draw` was retired for the `bridge` recipe, #2331), the rest older generators (no Kenney model fits these boxes within the 1.5x stretch guard); the hangar id is left to the Kenney survey (PR 2064).
 - Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal:<kind>:<colour>` generator, the kind from the box and the colour from a picture of the shape.
@@ -129,6 +129,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 | `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
 | `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
 | `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
+| `hide_inside` | none | `{ min, max }`, a box in the shape's own metres: an actor's body is not drawn, nor casts a sun shadow, while the eye that draws is in it; its flat shadow stays. For a shape whose own parts would fill a film's view from inside (issue #3175); keep the box small, since a free camera sees the prop vanish in it. Only an open model takes it. |
 
 A row leaves out a key that holds its default.
 

@@ -28,6 +28,8 @@ Choose family names and visual values by eye, never a part's place or size; no s
 
 The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv) ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 
+A prop whose parts would fill a film's view from inside can leave the view while the eye is in its `hide_inside` box ([Keys](../../data/open/props/README.md#keys)).
+
 ## Colour
 
 Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).

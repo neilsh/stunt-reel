@@ -501,6 +501,100 @@ fn a_shadow_casting_actor_skips_its_perfdisk_discs_in_the_shadow() {
     });
 }
 
+/// An actor's body is left out while the eye that draws is in its shape's `hide_inside` box,
+/// whatever eye the frame was sampled from; its flat shadow stays.
+#[test]
+fn an_actor_is_left_out_only_while_the_drawing_eye_is_in_its_box() {
+    common::gpu_test(|| {
+        let near = [[-1.0, -1.0, 5.0], [1.0, 1.0, 10.0]];
+        let far = [[-1.0, -1.0, 15.0], [1.0, 1.0, 25.0]];
+        // The film's eye is at z = 8, the free camera's at z = 20.
+        let mut free = CameraController::default();
+        free.set_authored_transform(ViewCamera {
+            eye: [0.0, 0.0, 20.0],
+            target: [0.0, 0.0, 0.0],
+            ..ViewCamera::default()
+        });
+        let body = |hide_inside, camera: Option<&CameraController>| {
+            let mut shape = triangle("TRI", VisibilityCondition::Always);
+            shape.hide_inside = hide_inside;
+            let shapes = HashMap::from([(SHAPE_ID, shape)]);
+            let scene = FilmScene::new(timeline(vec![actor_at(0.0, 0)]), shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw_with(&scene.frame(0.0), camera);
+            let drawn = page.layers().iter().filter(|&&l| l != LAYER_NONE);
+            Some(drawn.count())
+        };
+        let Some(unlisted) = body(None, None) else {
+            return;
+        };
+        assert!(unlisted > 100, "no box: {unlisted}");
+        assert_eq!(body(Some(near), None), Some(0), "the film's eye is inside");
+        assert_eq!(body(Some(far), None), Some(unlisted), "and here outside");
+        let outside = body(Some(near), Some(&free)).expect("adapter");
+        assert!(outside > 10, "the free camera is outside: {outside}");
+        assert_eq!(body(Some(far), Some(&free)), Some(0), "and here inside");
+    });
+}
+
+/// An actor left out for the eye in its box keeps its flat shadow.
+#[test]
+fn an_actor_left_out_for_the_eye_inside_keeps_its_flat_shadow() {
+    common::gpu_test(|| {
+        let counts = |hide_inside| {
+            let mut floor = triangle("FLOOR", VisibilityCondition::Always);
+            for (v, [x, z]) in floor
+                .vertices
+                .iter_mut()
+                .zip([[-3.0, 0.0], [3.0, 0.0], [0.0, -6.0]])
+            {
+                v.position = [x, 0.0, z];
+                v.normal = [0.0, 1.0, 0.0];
+            }
+            floor.indices = vec![0, 1, 2, 0, 2, 1];
+            if let Some(NodeKind::Mesh { index_count, .. }) =
+                floor.nodes.first_mut().map(|n| &mut n.kind)
+            {
+                *index_count = 6;
+            }
+            floor.hide_inside = hide_inside;
+            let mut actor = actor_at(0.0, 0);
+            actor.casts_shadow = true;
+            actor.position_meters = [0.0, 3.0, 0.0];
+            let above = common::still_timeline(CameraTransform {
+                eye: [0.0, 10.0, 10.0],
+                target: [0.0, 0.0, 0.0],
+                fov_degrees: 45.0,
+                ..Default::default()
+            });
+            let mut slice = above.slices().first().cloned()?;
+            slice.record.actors = vec![actor];
+            let film = FilmTimeline::new(vec![slice], Vec::new());
+            let shapes = HashMap::from([(SHAPE_ID, floor)]);
+            let scene = FilmScene::new(film, shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw(&scene.frame(0.0));
+            let of = |shadow: bool| {
+                page.indices()
+                    .iter()
+                    .zip(page.layers())
+                    .filter(|&(&index, &layer)| {
+                        layer == LAYER_FIRST_ACTOR && (index == 0) == shadow
+                    })
+                    .count()
+            };
+            Some((of(true), of(false)))
+        };
+        let Some((_, drawn)) = counts(None) else {
+            return;
+        };
+        assert!(drawn > 100, "the body draws: {drawn}");
+        let (shadow, body) = counts(Some([[-20.0; 3], [20.0; 3]])).expect("adapter");
+        assert_eq!(body, 0, "the body is left out");
+        assert!(shadow > 100, "its shadow stays: {shadow}");
+    });
+}
+
 /// A scene with a world draws it even with no actors.
 #[test]
 fn world_is_drawn_when_present() {

@@ -25,11 +25,12 @@ pub struct PlaneMesh {
     pub joints: Vec<f32>,
 }
 
-/// The share of the box's diagonal a marking is lifted off the face it paints.
+/// The share of the box's diagonal a marking is lifted further off the face it paints, on top of
+/// the lift the model gives it.
 const DECAL_LIFT: f32 = 0.002;
 
-/// Lifts each decal node's vertices off the face it paints along their normals, since the web
-/// viewer has no ordered decal pass (`[I5]`) to draw coplanar markings over their faces.
+/// Lifts each decal node's vertices further off the face it paints along their normals, since the
+/// web viewer has no ordered decal pass (`[I5]`) to draw markings over their faces.
 fn lift_decals(ir: &mut SodModelIr, min: [f32; 3], max: [f32; 3]) {
     let diagonal = min
         .iter()
@@ -142,6 +143,7 @@ pub fn plane_mesh(
         class: PropClass::Plane,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: Some(spec.clone()),

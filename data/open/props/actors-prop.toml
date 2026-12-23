@@ -41,6 +41,7 @@ generator = "prop:post:basin:z:t"
 id = 0x3F27
 solid = true
 generator = "prop:haystack"
+hide_inside = { min = [-0.3, -0.3, -0.3], max = [0.3, 0.4, 0.3] }
 
 [[prop]]
 id = 0x3F29
