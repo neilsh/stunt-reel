@@ -87,7 +87,7 @@ The windows are static, so a tick renders the same every time.
 ### Sheen
 
 An open-model face can name a sheen, `Sheen::Metal`, `Glass` or `Paint` (glossy paint), on its `MaterialTable` slot ([#3152](https://github.com/neilsh/stunt-reel/issues/3152)); every other face is matt ([ground](open-models/README.md#sheen)).
-It needs no surface detail, so `--no-detail` keeps it (`modern_sheen` and the `SHEEN*`, `GLASS_BODY`, `METAL_NEUTRAL` and `GLINT_WHITE` constants in `mode13h.wgsl`).
+It needs no surface detail, so `--no-detail` keeps it (`modern_sheen` and the `SHEEN*`, `GLASS_BODY`, `METAL_NEUTRAL`, `PAINT_TINT` and `GLINT_WHITE` constants in `mode13h.wgsl`).
 The face mixes toward the sky along its reflected ray, by Schlick's share from the head-on value at a right angle to the eye to the grazing one.
 The reflection has the sky's time of day and clouds but no sun glow and no objects, and below the horizon it fades to 0.5 of the horizon colour at that time of day.
 
@@ -98,6 +98,7 @@ The reflection has the sky's time of day and clouds but no sun glow and no objec
 | Glossy paint | 0.08 | 0.60 | 0.50 | 60 |
 
 Metal takes the reflection three quarters of the way to grey and tints it by its own colour, glass mixes from 0.95 of its colour, and glossy paint lays the reflection over the paint without darkening it.
+Glossy paint tints that reflection by its own colour in proportion to the paint's chroma, so a blue-white sky does not turn red paint pink, and white and black paint keep the sky's own colour.
 The sun highlight is Blinn-Phong, in the sun's colour mixed toward white; it goes where the face turns from the sun, in a cast shadow under `--sun-shadows`, and as the sun drops to the horizon, and dims under a cloud.
 A face with a sheen takes no ground pattern, never draws as water and takes no actor highlight of its own (`modern_specular`).
 Fog and haze go over it.

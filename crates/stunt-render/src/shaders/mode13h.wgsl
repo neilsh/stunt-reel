@@ -3127,6 +3127,9 @@ const GLASS_BODY: f32 = 0.95;
 // How far metal's reflection goes toward grey of the same brightness, so bare metal under a blue
 // sky still reads as metal.
 const METAL_NEUTRAL: f32 = 0.75;
+// How far glossy paint tints its reflection with its own colour, per unit of the paint's chroma,
+// so red paint stays red and white and black paint reflect the sky's own colour.
+const PAINT_TINT: f32 = 2.0;
 // How far a highlight's colour goes from the sun's entry to white of the same brightness.
 const GLINT_WHITE: f32 = 0.7;
 
@@ -3165,7 +3168,10 @@ fn modern_sheen(
     } else if (kind == SHEEN_GLASS) {
         colour = mix(lit * GLASS_BODY, world, share);
     } else {
-        colour = lit + share * world * (1.0 - lit);
+        let peak = max(max(paint.r, max(paint.g, paint.b)), 0.05);
+        let chroma = peak - min(paint.r, min(paint.g, paint.b));
+        let tint = mix(vec3<f32>(1.0), paint / peak, clamp(PAINT_TINT * chroma, 0.0, 1.0));
+        colour = lit + share * world * tint * (1.0 - lit);
     }
     let up = smoothstep(0.0, 0.1, modern.sun.y);
     if (dot(n, modern.sun.xyz) > 0.0 && up > 0.0) {

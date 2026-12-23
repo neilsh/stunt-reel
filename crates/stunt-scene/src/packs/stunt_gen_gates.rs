@@ -2,7 +2,7 @@
 //! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
@@ -441,7 +441,7 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
     }
     let snap = island_snap();
     let pack = stunt_gen_pack();
-    let mut entries = std::collections::BTreeMap::new();
+    let mut entries = BTreeMap::new();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         if row.recipe == "canyon" {
             for corner in mesh.corner_colours.iter().flatten() {
@@ -707,8 +707,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
 
 #[test]
 fn each_recipe_marks_the_ground_it_paints_and_no_other_recipe_marks_any() {
-    let mut found: std::collections::BTreeMap<String, Vec<GroundKind>> =
-        std::collections::BTreeMap::default();
+    let mut found: BTreeMap<String, Vec<GroundKind>> = BTreeMap::default();
     let asphalt = stunt_gen::colour::swatch::ASPHALT.0;
     for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
         let slots: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
@@ -775,17 +774,36 @@ fn only_upright_building_faces_ask_for_windows() {
     );
 }
 
-/// Sheen is opt-in (#3152): only these two samples name one; #3208 adds the rest.
+/// The kinds that name a sheen (#3208), with every sheen their civilian rows name between them.
+/// Farm, wooden and military vehicles, freight cars and coaches are not here: they stay matt.
+const SHEEN_KINDS: &[(&str, &[Sheen])] = {
+    const GLASS: &[Sheen] = &[Sheen::Glass];
+    const ALL: &[Sheen] = &[Sheen::Metal, Sheen::Glass, Sheen::Paint];
+    &[
+        ("helicopter/black_hawk", GLASS),
+        ("vehicle/dragster", ALL),
+        ("vehicle/formula", ALL),
+        ("vehicle/limo", ALL),
+        ("vehicle/motorcycle", &[Sheen::Metal, Sheen::Paint]),
+        ("vehicle/sedan", ALL),
+        ("vehicle/sports", ALL),
+        ("vehicle/supercar", ALL),
+        ("vehicle/wagon", ALL),
+    ]
+};
+
+/// Sheen is opt-in (#3152): only the listed kinds name one, an olive (military) row names none,
+/// and no night-lit face has one.
 #[test]
-fn only_the_two_samples_name_a_sheen() {
-    let mut found = Vec::new();
-    for (prop, (_, mesh)) in stunt_gen_pack()
+fn only_the_listed_kinds_name_a_sheen() {
+    let mut found: BTreeMap<String, BTreeSet<u8>> = BTreeMap::new();
+    for (row, (prop, mesh)) in stunt_gen_pack()
         .recipe
         .iter()
         .zip(stunt_gen_island_models())
     {
+        let text = |key: &str| row.params.get(key).and_then(toml::Value::as_str);
         let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
-        let mut named = Vec::new();
         for (i, (_, paint)) in mesh.triangles.iter().enumerate() {
             let sheen = slots[usize::from(mesh.material_slot(i))];
             if sheen == Sheen::Matt {
@@ -796,23 +814,26 @@ fn only_the_two_samples_name_a_sheen() {
                 "{:#06X}: a night-lit face has a sheen",
                 prop.id
             );
-            if !named.contains(&sheen) {
-                named.push(sheen);
-            }
-        }
-        if !named.is_empty() {
-            named.sort_by_key(|&s| s as u8);
-            found.push((prop.id, named));
+            assert_ne!(
+                text("paint"),
+                Some("olive"),
+                "{:#06X}: a military row has a sheen",
+                prop.id
+            );
+            let kind = format!("{}/{}", row.recipe, text("kind").unwrap_or_default());
+            found.entry(kind).or_default().insert(sheen as u8);
         }
     }
-    found.sort_by_key(|&(id, _)| id);
-    assert_eq!(
-        found,
-        [
-            (0x3E57, vec![Sheen::Glass]),
-            (0x4142, vec![Sheen::Metal, Sheen::Glass, Sheen::Paint]),
-        ]
-    );
+    let want: BTreeMap<String, BTreeSet<u8>> = SHEEN_KINDS
+        .iter()
+        .map(|&(kind, sheens)| {
+            (
+                kind.to_owned(),
+                sheens.iter().map(|&sheen| sheen as u8).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(found, want);
 }
 
 /// The patrol sedan is marked before its light bar and lamps, which share its paints.

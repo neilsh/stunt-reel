@@ -151,6 +151,8 @@ pub(super) fn dragster(cx: &Cx) -> Vec<Model> {
         [0.2, 0.2, 0.1, 0.6],
         swatch::GLASS,
     ));
+    // Before the driver, whose skin is a car paint.
+    cx.shine(&mut pieces, &[cx.paint, wing], swatch::GLASS);
     pieces.push(ball_piece(
         cx,
         [0.465, 0.535],
@@ -233,6 +235,12 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
         [0.30, 0.40],
         shade(cx.paint, 0.12),
     ));
+    // Before the driver, whose skin is a car paint.
+    cx.shine(
+        &mut pieces,
+        &[cx.paint, shade(cx.paint, 0.12)],
+        swatch::GLASS,
+    );
     pieces.push(ball_piece(
         cx,
         [0.455, 0.545],
@@ -278,6 +286,7 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
         ));
     }
     pieces.push(box_piece(cx, [0.22, 0.78], wing_y, [0.0, 0.10], cx.trim));
+    cx.shine(&mut pieces, &[cx.trim], swatch::GLASS);
     pieces
 }
 
@@ -464,6 +473,8 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
         ],
         cx.paint,
     ));
+    // Before the tail lamp and the rider.
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     pieces.push(box_piece(
         cx,
         [0.44, 0.56],
