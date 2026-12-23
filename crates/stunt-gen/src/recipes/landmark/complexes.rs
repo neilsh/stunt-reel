@@ -388,7 +388,7 @@ pub(super) fn tower_bridge(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The high-level walkway between the towers: a dark deck, its top where the films stand
-    // people, over white girders.
+    // people, over girders with blue sides.
     add_box(
         m,
         budget,
