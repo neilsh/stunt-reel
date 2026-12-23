@@ -6,7 +6,8 @@
 //! is at least halved over the tick after, and its velocity changes by [`IMPACT_CHANGE_MPS`] or
 //! more across the tick; a slot faster than [`IMPACT_JUMP_MPS`] either side jumped (a cut or a
 //! reused slot) rather than moved. Everything is a pure
-//! function of the timeline sampled once a whole tick (`[I4]`), built once a scene.
+//! function of the timeline sampled once a whole tick (`[I4]`), the shapes' extents and the
+//! ground: the part without the ground is built once a scene, the rest once a world.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -82,71 +83,7 @@ impl Impacts {
         ground: impl Fn([f32; 3]) -> Option<f32>,
         body: impl Fn(&ActorTransform) -> Option<(f32, f32)>,
     ) -> Self {
-        type Slots = HashMap<u32, ([f32; 3], u16, Option<(f32, f32)>)>;
-        let slots_at = |tick: u32| -> Slots {
-            #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]
-            let record = timeline.sample(tick as f32);
-            record.map_or_default(|r| {
-                (r.actors.iter())
-                    .filter(|a| !a.view && a.shape_id != 0)
-                    .map(|a| (a.actor_id, (a.position_meters, a.shape_id, body(a))))
-                    .collect()
-            })
-        };
-        let total = timeline.total_ticks();
-        let mut list = Vec::new();
-        let mut last: BTreeMap<u32, u32> = BTreeMap::new();
-        if total < 2 {
-            return Self { list };
-        }
-        let mut window = [slots_at(0), slots_at(1), Slots::new()];
-        for tick in 1..total {
-            window[2] = slots_at(tick.saturating_add(1));
-            let [before, now, after] = &window;
-            let mut found: Vec<Impact> = now
-                .iter()
-                .filter_map(|(&slot, &(p, shape, body))| {
-                    let (a, ..) = before.get(&slot)?;
-                    let (c, ..) = after.get(&slot)?;
-                    let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
-                    let v0 = scale(sub(p, *a), TIMELINE_HZ);
-                    let v1 = scale(sub(*c, p), TIMELINE_HZ);
-                    let moved = -v0[1] >= IMPACT_FALL_MPS
-                        && -v1[1] <= -0.5 * v0[1]
-                        && length(sub(v1, v0)) >= IMPACT_CHANGE_MPS
-                        && length(v0) <= IMPACT_JUMP_MPS
-                        && length(v1) <= IMPACT_JUMP_MPS;
-                    if !moved {
-                        return None;
-                    }
-                    // The terrain is looked up only for the few slots that moved so.
-                    let height = ground(p)?;
-                    let impact = Impact {
-                        slot,
-                        shape,
-                        radius,
-                        clearance: lowest - height,
-                        tick,
-                        at: [p[0], height, p[2]],
-                        before: v0,
-                        after: v1,
-                    };
-                    (lowest - height <= IMPACT_NEAR_METRES).then_some(impact)
-                })
-                .collect();
-            found.sort_by_key(|i| i.slot);
-            for impact in found {
-                let rested = last
-                    .get(&impact.slot)
-                    .is_none_or(|&t| tick.saturating_sub(t) >= IMPACT_REST_TICKS);
-                last.insert(impact.slot, tick);
-                if rested {
-                    list.push(impact);
-                }
-            }
-            window.rotate_left(1);
-        }
-        Self { list }
+        ImpactMotions::new(timeline, body).over(ground)
     }
 
     /// Every impact, in tick order.
@@ -165,6 +102,120 @@ impl Impacts {
             let life = IMPACT_LIFE_TICKS as f32;
             (0.0..life).contains(&age)
         })
+    }
+}
+
+/// The motions of a timeline that are impacts wherever ground lies near under them: the part of
+/// [`Impacts::new`] no terrain enters, so it outlives a world swap.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct ImpactMotions {
+    /// In tick then slot order.
+    list: Vec<Motion>,
+}
+
+/// One such motion: an [`Impact`] before the ground under `p` is known.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Motion {
+    slot: u32,
+    shape: u16,
+    radius: f32,
+    /// The height of the shape's lowest corner.
+    lowest: f32,
+    tick: u32,
+    /// The slot's origin at `tick`.
+    p: [f32; 3],
+    before: [f32; 3],
+    after: [f32; 3],
+}
+
+impl ImpactMotions {
+    /// The motions of `timeline`, `body` as in [`Impacts::new`].
+    pub(super) fn new(
+        timeline: &FilmTimeline,
+        body: impl Fn(&ActorTransform) -> Option<(f32, f32)>,
+    ) -> Self {
+        type Slots = HashMap<u32, ([f32; 3], u16, Option<(f32, f32)>)>;
+        let slots_at = |tick: u32| -> Slots {
+            #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]
+            let record = timeline.sample(tick as f32);
+            record.map_or_default(|r| {
+                (r.actors.iter())
+                    .filter(|a| !a.view && a.shape_id != 0)
+                    .map(|a| (a.actor_id, (a.position_meters, a.shape_id, body(a))))
+                    .collect()
+            })
+        };
+        let total = timeline.total_ticks();
+        let mut list = Vec::new();
+        if total < 2 {
+            return Self { list };
+        }
+        let mut window = [slots_at(0), slots_at(1), Slots::new()];
+        for tick in 1..total {
+            window[2] = slots_at(tick.saturating_add(1));
+            let [before, now, after] = &window;
+            let mut found: Vec<Motion> = now
+                .iter()
+                .filter_map(|(&slot, &(p, shape, body))| {
+                    let (a, ..) = before.get(&slot)?;
+                    let (c, ..) = after.get(&slot)?;
+                    let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
+                    let v0 = scale(sub(p, *a), TIMELINE_HZ);
+                    let v1 = scale(sub(*c, p), TIMELINE_HZ);
+                    let moved = -v0[1] >= IMPACT_FALL_MPS
+                        && -v1[1] <= -0.5 * v0[1]
+                        && length(sub(v1, v0)) >= IMPACT_CHANGE_MPS
+                        && length(v0) <= IMPACT_JUMP_MPS
+                        && length(v1) <= IMPACT_JUMP_MPS;
+                    moved.then_some(Motion {
+                        slot,
+                        shape,
+                        radius,
+                        lowest,
+                        tick,
+                        p,
+                        before: v0,
+                        after: v1,
+                    })
+                })
+                .collect();
+            found.sort_by_key(|m| m.slot);
+            list.append(&mut found);
+            window.rotate_left(1);
+        }
+        Self { list }
+    }
+
+    /// The impacts of these motions over `ground`, as in [`Impacts::new`].
+    pub(super) fn over(&self, ground: impl Fn([f32; 3]) -> Option<f32>) -> Impacts {
+        let mut list = Vec::new();
+        let mut last: BTreeMap<u32, u32> = BTreeMap::new();
+        for m in &self.list {
+            let Some(height) = ground(m.p) else {
+                continue;
+            };
+            let clearance = m.lowest - height;
+            if clearance > IMPACT_NEAR_METRES {
+                continue;
+            }
+            let rested = last
+                .get(&m.slot)
+                .is_none_or(|&t| m.tick.saturating_sub(t) >= IMPACT_REST_TICKS);
+            last.insert(m.slot, m.tick);
+            if rested {
+                list.push(Impact {
+                    slot: m.slot,
+                    shape: m.shape,
+                    radius: m.radius,
+                    clearance,
+                    tick: m.tick,
+                    at: [m.p[0], height, m.p[2]],
+                    before: m.before,
+                    after: m.after,
+                });
+            }
+        }
+        Impacts { list }
     }
 }
 
@@ -309,6 +360,19 @@ mod tests {
             [x, y.max(10.0), z]
         };
         assert!(impacts(&film(0..=200, roof)).all().is_empty());
+    }
+
+    #[test]
+    fn motions_read_once_give_each_ground_its_own_impacts() {
+        let motions =
+            ImpactMotions::new(&film(0..=200, drop), |a| Some((a.position_meters[1], 1.0)));
+        assert_eq!(
+            motions.over(|_| Some(0.0)),
+            impacts(&film(0..=200, drop)),
+            "level ground at 0"
+        );
+        assert!(motions.over(|_| Some(-10.0)).all().is_empty(), "far below");
+        assert!(motions.over(|_| None).all().is_empty(), "off the map");
     }
 
     #[test]

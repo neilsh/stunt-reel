@@ -78,7 +78,7 @@ pub(crate) fn mark_terrain(stream: &mut [ApexVertex], range: Range<usize>, runs:
 }
 
 /// Cached node data inside GPU model representation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuNode {
     /// Arena identifier matching the source `SodNode`.
     pub(crate) id: NodeId,
@@ -100,7 +100,7 @@ pub(crate) struct GpuNode {
 }
 
 /// An axis-aligned box in a model's space, the unit of the view-frustum cull.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NodeBounds {
     /// Corner holding the smallest value on every axis.
     pub(crate) min: Vec3,
@@ -110,7 +110,7 @@ pub(crate) struct NodeBounds {
 
 impl NodeBounds {
     /// The box around a slice's vertex positions, or `None` when there are none.
-    fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
+    pub(crate) fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
         let mut box_: Option<Self> = None;
         for position in positions {
             let point = Vec3::from_array(position);
@@ -300,7 +300,7 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
 /// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
     pub(crate) index_offset: u32,
@@ -335,7 +335,7 @@ pub(crate) struct WorldSlices {
 
 /// Where the world stream finds the un-baked props of a planned world
 /// ([`GpuModel::plan_outlined`]): each shared mesh's outline, and each un-baked node's slice.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct UnbakedSlices {
     /// The outline of each of [`UnbakedProps::meshes`], two indices into its vertices an edge.
     pub(crate) outlines: Vec<Vec<u32>>,

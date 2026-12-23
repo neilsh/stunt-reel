@@ -1,15 +1,15 @@
-//! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), and
-//! a sandbox with a bucket and a shovel (#2362).
+//! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), a
+//! sandbox with a bucket and a shovel (#2362), and a picnic table on two trestles.
 //!
-//! Both build from the box's fractions in the final box orientation, `x` across and `y` up. The
-//! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1. Kind is
-//! the only row parameter.
+//! All build from the box's fractions in the final box orientation, `x` across and `y` up. The
+//! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1, and the
+//! picnic table's long axis is also `z`. Kind is the only row parameter.
 
 use serde::Deserialize;
 
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
 /// The playground recipe.
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +23,8 @@ pub enum Kind {
     Slide,
     /// A green-framed sandbox holding sand, a blue bucket full of it and a red shovel.
     Sandbox,
+    /// A plank-topped picnic table on two splayed trestles, benches either side.
+    PicnicTable,
 }
 
 /// What a playground row says.
@@ -57,6 +59,7 @@ impl Recipe for Playground {
         match p.kind {
             Kind::Slide => slide(bounds, &mut budget, m),
             Kind::Sandbox => sandbox(bounds, &mut budget, m),
+            Kind::PicnicTable => picnic_table(bounds, &mut budget, m),
         }
     }
 }
@@ -324,6 +327,122 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.ground(GroundKind::Plain, |rgb| paint.iter().any(|c| c.0 == rgb));
 }
 
+/// Builds the picnic table into `m`, spending from `budget` in piece order.
+///
+/// The table top is five planks with chamfered ends and chamfered end boards under them; two
+/// benches of two planks each flank it. Each end stands on a splayed trestle — a tapered centre
+/// post between a foot beam and a seat beam — never crossed legs, and a ridge brace runs along
+/// `z` below the top. The outer bench planks, one top plank and the foot beams go in first, so a
+/// floor budget still fills the box on every axis.
+fn picnic_table(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let at = |fx: f32, fy: f32, fz: f32| {
+        let [width, height, length] = bounds.size();
+        [
+            fx.mul_add(width, bounds.min()[0]),
+            fy.mul_add(height, bounds.min()[1]),
+            fz.mul_add(length, bounds.min()[2]),
+        ]
+    };
+    let bench_colour = swatch::WOOD.darker(0.18);
+    // The box extremes first: both outer bench planks, the middle top plank and the foot beams.
+    add_taper(
+        m,
+        budget,
+        at(0.0, 0.52, 0.04),
+        at(0.095, 0.60, 0.96),
+        [0.0, 0.0, 0.10, 0.10],
+        bench_colour,
+    );
+    add_taper(
+        m,
+        budget,
+        at(0.905, 0.52, 0.04),
+        at(1.0, 0.60, 0.96),
+        [0.0, 0.0, 0.10, 0.10],
+        bench_colour,
+    );
+    let plank_w = 0.094f32;
+    let pitch = (0.52 - plank_w) / 4.0;
+    let top_lo = |i: u32| 0.24 + pitch * i as f32;
+    add_taper(
+        m,
+        budget,
+        at(top_lo(2), 0.90, 0.04),
+        at(top_lo(2) + plank_w, 1.0, 0.96),
+        [0.0, 0.0, 0.10, 0.10],
+        swatch::WOOD,
+    );
+    for (z0, z1) in [(0.0f32, 0.10f32), (0.90, 1.0)] {
+        add_taper(
+            m,
+            budget,
+            at(0.08, 0.0, z0),
+            at(0.92, 0.10, z1),
+            [0.15, 0.15, 0.0, 0.0],
+            swatch::DARK_WOOD,
+        );
+    }
+    // One tapered centre post per end, splayed wider at its foot, carrying a seat beam.
+    for (z0, z1) in [(0.01f32, 0.09f32), (0.91, 0.99)] {
+        let mut post = Model::new();
+        post.add(
+            taper_box([0.25; 4], true).fit(at(0.44, 0.10, z0), at(0.56, 0.90, z1)),
+            swatch::DARK_WOOD,
+            Look::Flat,
+        );
+        add(m, budget, post);
+        add_taper(
+            m,
+            budget,
+            at(0.02, 0.44, z0),
+            at(0.98, 0.52, z1),
+            [0.15, 0.15, 0.0, 0.0],
+            swatch::DARK_WOOD,
+        );
+    }
+    add_taper(
+        m,
+        budget,
+        at(0.46, 0.80, 0.05),
+        at(0.54, 0.90, 0.95),
+        [0.0, 0.0, 0.20, 0.20],
+        swatch::DARK_WOOD,
+    );
+    for (z0, z1) in [(0.02f32, 0.08f32), (0.92, 0.98)] {
+        add_taper(
+            m,
+            budget,
+            at(0.22, 0.84, z0),
+            at(0.78, 0.90, z1),
+            [0.18, 0.18, 0.0, 0.0],
+            swatch::DARK_WOOD,
+        );
+    }
+    for i in 0..5u32 {
+        if i == 2 {
+            continue;
+        }
+        add_taper(
+            m,
+            budget,
+            at(top_lo(i), 0.90, 0.04),
+            at(top_lo(i) + plank_w, 1.0, 0.96),
+            [0.0, 0.0, 0.10, 0.10],
+            swatch::WOOD,
+        );
+    }
+    for (x0, x1) in [(0.105f32, 0.20f32), (0.80, 0.905)] {
+        add_taper(
+            m,
+            budget,
+            at(x0, 0.52, 0.04),
+            at(x1, 0.60, 0.96),
+            [0.0, 0.0, 0.10, 0.10],
+            bench_colour,
+        );
+    }
+}
+
 /// Adds `child` to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, child: Model) {
     m.try_add(budget, child);
@@ -335,6 +454,21 @@ fn push_box(model: &mut Model, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
         return;
     };
     model.add(Solid::box_(bounds), colour, Look::Flat);
+}
+
+/// Adds a closed tapered box (its top pulled in by `insets`) from `lo` to `hi` when
+/// `budget` can pay for it, so planks and beams get chamfered ends instead of plain box ends.
+fn add_taper(
+    m: &mut Model,
+    budget: &mut Budget,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    insets: [f32; 4],
+    colour: Colour,
+) {
+    let mut child = Model::new();
+    child.add(taper_box(insets, true).fit(lo, hi), colour, Look::Flat);
+    add(m, budget, child);
 }
 
 /// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
@@ -352,6 +486,7 @@ mod tests {
 
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
     const SANDBOX_ROW: &str = r#"{ kind = "sandbox" }"#;
+    const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -392,10 +527,14 @@ mod tests {
 
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
-        let cases = [case("slide", SLIDE_ROW), case("sandbox", SANDBOX_ROW)];
+        let cases = [
+            case("slide", SLIDE_ROW),
+            case("sandbox", SANDBOX_ROW),
+            case("picnic-table", PICNIC_ROW),
+        ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0)],
+            &[(36, 0), (85, 0), (64, 0)],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,
@@ -481,5 +620,59 @@ mod tests {
         }
         let handle = corners(swatch::BLUE.lighter(HANDLE_TINT));
         assert!((top(&handle) - hi[1]).abs() < 1e-4, "the handle is on top");
+    }
+
+    #[test]
+    fn picnic_table_puts_its_top_over_two_benches_on_dark_trestles() {
+        let size = [0.80, 0.40, 1.12];
+        let mesh =
+            build_row(Playground::NAME, row(PICNIC_ROW), &site(size, 640)).expect("table builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        let corners = |colour: Colour| -> Vec<[f32; 3]> {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+                .filter(|(_, c)| **c == colour.0)
+                .map(|(p, _)| *p)
+                .collect()
+        };
+        let top = corners(swatch::WOOD);
+        assert!(!top.is_empty(), "the table top");
+        assert!(
+            top.iter().all(|p| p[1] > lo[1] + 0.85 * (hi[1] - lo[1])),
+            "the top sits high: {:?}",
+            top.iter().map(|p| p[1]).fold(0.0f32, f32::max)
+        );
+        assert!((top.iter().map(|p| p[1]).fold(0.0f32, f32::max) - hi[1]).abs() < 1e-4);
+        let benches = corners(swatch::WOOD.darker(0.18));
+        assert!(!benches.is_empty(), "the benches");
+        for p in &benches {
+            let fy = (p[1] - lo[1]) / (hi[1] - lo[1]);
+            assert!(
+                (0.50..=0.62).contains(&fy),
+                "bench plank out of its band at y share {fy}: {p:?}"
+            );
+        }
+        assert!(
+            benches.iter().any(|p| (p[0] - lo[0]).abs() < 1e-4),
+            "a bench reaches the left edge"
+        );
+        assert!(
+            benches.iter().any(|p| (p[0] - hi[0]).abs() < 1e-4),
+            "a bench reaches the right edge"
+        );
+        let frame = corners(swatch::DARK_WOOD);
+        assert!(!frame.is_empty(), "the trestle frame");
+        assert!(
+            frame.iter().any(|p| (p[1] - lo[1]).abs() < 1e-4),
+            "the trestles stand on the floor"
+        );
+        assert!(
+            frame
+                .iter()
+                .any(|p| (p[0] - lo[0]) < 0.1 * size[0] && (p[2] - lo[2]).abs() < 1e-4),
+            "a trestle foot beam at the back end"
+        );
     }
 }

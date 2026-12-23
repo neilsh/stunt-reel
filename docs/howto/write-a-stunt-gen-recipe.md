@@ -125,7 +125,7 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 
 ## 7. Bind the rows
 
-`stunt-gen` is first in `PackOrder::DEFAULT` (then `sand3d`, `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
+`stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
 A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
@@ -195,8 +195,6 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Run the budget gate above.
 - [ ] Delete the family only when the replacement rows cover every affected id.
 
-The house, tower, car and boat ports also delete their sand3d rows, GLBs, `assets/packs/sand3d/HASHES.tsv` entries, `assets/packs/CREDITS.md` and `NOTICE.md` lines and the `tests/test_sand3d_parts.py` coupling (#2514 step 3 and its comments).
-
 ## 11. What a plan must contain
 
 This applies to the plan of every open-model issue labelled `status:needs-plan` after the #2627 consolidation (the #2330-#2362 audit fixes, #2520-#2525, #2591 and #2593).
@@ -217,7 +215,6 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
 - **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts from `print_default_order_pack_counts` in the PR body>.
 - **Legacy retired:** <generator names, dispatcher entries, tie lines and `GENERATORS` entries removed, with the checklist of § 10 run, or none>.
-- **sand3d deleted:** <rows, GLBs, `HASHES`, `CREDITS.md`, `NOTICE.md` lines, `tests/test_sand3d_parts.py` coupling, or none; counts updated>.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds <Haiku xhigh | dsh | none>.
 - **Evidence:** prop sheet, `open-model-stills` and game-vs-ours film frames attached as PNGs.
 - **Budget:** `mise run wasm-player` first; `mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.json --gate`.

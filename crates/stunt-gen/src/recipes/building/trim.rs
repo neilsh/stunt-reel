@@ -11,7 +11,7 @@ use crate::parts::wall::{Plan, footprint};
 use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
 use crate::space::{Axis, Box3, Detail, Path, Side};
 
-use super::{lots, shops, works};
+use super::{civic, lots, shops, smalls, works};
 
 /// What a mass draws in its box in place of walls and a roof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,8 @@ pub enum Trim {
     Ribs,
     /// A railing round an octagon, open at the front.
     Railing,
+    /// A small authored building.
+    Small(smalls::Piece),
     /// A porch against a wall behind it: an arcade across its outer side and an arch in each end.
     ArchedPorch {
         /// Its outer side, whichever way the building faces.
@@ -38,6 +40,8 @@ pub enum Trim {
     /// A dark board on two brackets, square to the front, with a neon cocktail glass on both its
     /// faces; the wall it hangs from is behind its box.
     CocktailSign,
+    /// An authored civic or lodging building.
+    Civic(civic::Piece),
     /// A ridge tent: canvas walls and a sagging roof, its front flaps folded back from a dark
     /// opening.
     Tent {
@@ -115,7 +119,9 @@ pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
         Trim::ArchedPorch { out, arches } => arched_porch(&facing(out), arches, fine),
         Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
         Trim::CocktailSign => cocktail_sign(p, fine),
+        Trim::Civic(piece) => civic::draw(piece, p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
+        Trim::Small(piece) => smalls::draw(piece, p, fine),
         Trim::Works(piece) => works::draw(piece, p, fine),
         Trim::Lot(piece) => lots::draw(piece, p, fine),
         Trim::Shop(piece) => shops::draw(piece, p, fine),

@@ -2989,6 +2989,17 @@ fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
 // map, so their triangles are clipped).
 @vertex
 fn vs_sun_depth(in: VertexInput) -> @builtin(position) vec4<f32> {
+    return sun_depth_vertex(in);
+}
+
+// `vs_sun_depth` for a shared mesh's vertex, one instance a copy.
+@vertex
+fn vs_sun_depth_instanced(v: SharedVertexInput, @builtin(instance_index) instance: u32) -> @builtin(position) vec4<f32> {
+    return sun_depth_vertex(placed_input(v, prop_instances[instance]));
+}
+
+// `vs_sun_depth`'s work.
+fn sun_depth_vertex(in: VertexInput) -> vec4<f32> {
     let flags = in.attr.y;
     if ((flags & FLAG_LINE) != 0u || (flags & FLAG_DISC) != 0u || model.layer.y != 0u) {
         return vec4<f32>(0.0, 0.0, -1.0, 1.0);

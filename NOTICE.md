@@ -80,9 +80,6 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
   `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
   The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
-- `assets/packs/sand3d/rows/tower.toml` (#2406): the tower rows' pieces, each a kind of piece, a box in fractions of the prop's box and a colour, were drafted from dumps of the game shapes' faces (`stuntreel export-gltf`, each face's extent and colour as box fractions) and then corrected by eye on the sheets.
-  The owner approved listing the tower values here (2026-12-12); the port to `stunt-gen` (#2514) redrafts the rows by kind and box.
-  The `car` rows' styles and colours were chosen by eye from the sheets. _Source: [#2507 provenance check](work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
 
 Which values an open-model row may read from a game shape, and how a new one is approved and listed here, is the [provenance rule](docs/open-models/provenance.md) (#2507).
 
@@ -150,6 +147,6 @@ Key credits:
 
 `assets/packs/` holds third-party 3D models and images, and meshes made here from a third-party font, all made independently of the game, that the open-model island can draw in place of missing game shapes and sprite cels; [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md) lists each pack, its source, licence and authors.
 
-As a policy, packs are added only under CC0, CC-BY (each author credited in [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md)), the SIL Open Font License 1.1 for meshes made from a font, or the repository's own licences for programs and models made here, never under a NonCommercial or NoDerivs licence (CI checks only the sand3d pack's adapted rows, allowing CC0-1.0 or CC-BY-4.0 for a source and CC-BY-4.0 for a dataset); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
+As a policy, packs are added only under CC0, CC-BY (each author credited in [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md)), the SIL Open Font License 1.1 for meshes made from a font, or the repository's own licences for programs and models made here, never under a NonCommercial or NoDerivs licence (CI does not check this); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

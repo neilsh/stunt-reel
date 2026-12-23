@@ -23,7 +23,7 @@ What a caller must know before writing a recipe; the [module table](#current-pub
 3. **Spend the budget explicitly.**
    `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, near)` takes a `shapes.csv` row's `tris` and `near` columns.
 4. **Colour is true sRGB at the boundary.**
-   Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading, `Look::Windows` marks upright faces for the modern look's windows, `Look::Emissive` also a [light of the face's own](../../docs/modern-look.md#time-of-day), by night or always, and `Model::lamp` places an `OP_DOT` lamp.
+   Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading, `Look::Windows` marks upright faces for the modern look's windows, `Look::Emissive` also a [light of the face's own](../../docs/modern-look-sky.md#time-of-day), by night or always, and `Model::lamp` places an `OP_DOT` lamp.
 5. **`Recipe` is the registered whole-prop builder.**
    A `[[recipe]]` row names one in `RECIPES`, while `parts/` helpers return a `Model`, a typed value or a list of them and are not registered; internally a `Model` holds `ShadedSolid`s and an `OpenModelMesh` holds `MeshJoint`s (#2657).
 6. **Composition flattens a child model.**
@@ -93,12 +93,13 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
 | [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
+| [`recipes/tent.rs`](src/recipes/tent.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
 | [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
 | [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
 | [`recipes/barrier.rs`](src/recipes/barrier.rs) | Barrier arms, such as a lowered crossing arm. |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks, the far airport tiles and the rock mouth of a road tunnel. |
-| [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
+| [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures such as slides, sandboxes and picnic tables. |
 | [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
 | [`recipes/hedge.rs`](src/recipes/hedge.rs) | Clipped hedges, a straight run or a corner, as lightly lumpy bodies. |
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |

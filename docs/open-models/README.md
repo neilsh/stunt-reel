@@ -48,7 +48,7 @@ So a colour can land on another hue than the one drafted.
   A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look unless its recipe names another ground for it ([ground](#ground)).
   Add a role when a second recipe needs it.
 
-A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
+A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look-sky.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
 A `stunt-gen` recipe gives it with `Look::Emissive`; a pack's `[[asset]]` row names the materials of its `.glb` that glow, each in the file's `emissiveFactor` or the row's own sRGB `colour`:
 
 ```toml
@@ -105,4 +105,4 @@ Each rule above and where it was decided or proved:
 - **Three sample rows:** retro 2026-12-17 item 3 (Neil chose "sample three rows first"), [#2740](https://github.com/neilsh/stunt-reel/issues/2740); the counter-example is PRs 2546 and 2549, 99 block-building rows merged before Neil saw their sheets, redone in #2559.
 - **Go relay and waiting sample:** project retro 2026-12-21, [#2915](https://github.com/neilsh/stunt-reel/issues/2915): PR 2874 got Neil's go on its samples and its branch had no new commit for about ten hours after.
 
-What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, a final Opus grade, with Haiku or dsh allowed on earlier rounds and Sonnet never (#2509, #2739)) is in [Write a stunt-gen recipe family § 9](../howto/write-a-stunt-gen-recipe.md#9-grade-blind-then-attach-the-evidence), and for a sand3d family in [Write a sand3d family template § 10](../howto/write-a-sand3d-family-template.md#10-grade-and-evidence); the grade itself is blind, by [Blind-grade an open-model PR](../howto/blind-grade-open-models.md), and the reviewer blocks a pull request without it, except a new family's three-row sample on a draft PR with no recorded go (deferred, § Three sample rows first).
+What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, a final Opus grade, with Haiku or dsh allowed on earlier rounds and Sonnet never (#2509, #2739)) is in [Write a stunt-gen recipe family § 9](../howto/write-a-stunt-gen-recipe.md#9-grade-blind-then-attach-the-evidence); the grade itself is blind, by [Blind-grade an open-model PR](../howto/blind-grade-open-models.md), and the reviewer blocks a pull request without it, except a new family's three-row sample on a draft PR with no recorded go (deferred, § Three sample rows first).

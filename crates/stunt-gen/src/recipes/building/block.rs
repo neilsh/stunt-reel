@@ -573,62 +573,6 @@ fn gas_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// A hospital: a tall slab with a lower wing and an H sign over its front.
-pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    let pairs = [
-        (WHITE, ROAD),
-        (SAND, ROAD),
-        (WHITE.darker(0.04), ROAD),
-        (SAND.darker(0.04), ROAD),
-        (WHITE.darker(0.08), ROAD),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &pairs);
-    let wall = wall.darker(r.tone.range(0.0, 0.05));
-    let windows = pick(&mut r.tone, &[DARK_BLUE, GREEN]);
-    let h = site.size[1];
-    let mut masses = Vec::new();
-    let depth = grid(&mut r.plan, 0.45, 0.65);
-    let main_h = grid(&mut r.plan, 0.75, 1.0);
-    let mut main = mass(f, [0.0, 1.0 - depth, 1.0, 1.0], main_h);
-    main.roof = Roof::Flat;
-    main.storeys = Some(storeys(h * main_h).clamp(3, 5));
-    main.sign = Some(WHITE);
-    main.symbol = Some(Symbol::H);
-    main.ink = Some(RED);
-    main.sign_at = Some([0.4, 0.82, 0.6, 0.97]);
-    masses.push(main);
-    let wing_h = grid(&mut r.plan, 0.45, 0.65);
-    let mut wing = match pick(&mut r.plan, &[0, 1, 2]) {
-        0 => mass(
-            f,
-            [0.0, 0.0, grid(&mut r.plan, 0.25, 0.4), 1.0 - depth + 0.05],
-            wing_h,
-        ),
-        1 => {
-            let w = grid(&mut r.plan, 0.25, 0.4);
-            mass(f, [1.0 - w, 0.0, 1.0, 1.0 - depth + 0.05], wing_h)
-        }
-        _ => mass(f, [0.0, 0.0, 1.0, 1.0 - depth + 0.05], wing_h),
-    };
-    wing.roof = Roof::Flat;
-    wing.wall = Some(wall.darker(0.08));
-    wing.storeys = Some(storeys(h * wing_h).clamp(1, 3));
-    wing.door = Some(wall.darker(0.45));
-    wing.door_at = Some([0.35, 0.65, 0.45]);
-    if r.tone.chance(0.3) {
-        wing.awning = Some(Awning {
-            colours: vec![pick(&mut r.tone, &[DARK_BLUE, GREEN, ROAD])],
-            stripes: 1,
-            depth: 0.12,
-            at: 0.55,
-        });
-    }
-    masses.push(wing);
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = storeys(h * main_h).clamp(3, 5);
-    p
-}
-
 /// A notched office: three storeys on a square plan with one quadrant cut away.
 pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [

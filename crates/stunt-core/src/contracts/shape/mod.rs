@@ -94,6 +94,7 @@ pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 /// with `bytemuck::Pod` and `bytemuck::Zeroable` without padding gaps.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodVertex {
     /// Vertex position in metric units `[x, y, z]` per `[I1]`.
     pub position: [f32; 3],
@@ -354,6 +355,7 @@ pub struct SodHeader {
 
 /// Why a decode stopped before the end of the bytecode stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodStopReason {
     /// The opcode is outside the decoded table.
     UnknownOpcode,
@@ -381,6 +383,7 @@ impl fmt::Display for SodStopReason {
 
 /// Location, opcode, and reason of a bytecode stream that stopped early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodStop {
     /// Byte offset of the stopping opcode within the model payload.
     pub offset: usize,
@@ -429,6 +432,7 @@ pub struct DecodeRecord {
 
 /// Axis-aligned extent of a shape's vertices in `[I1]` metres, plus its bounding radius.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShapeExtent {
     /// Smallest vertex coordinate on each of `X`, `Y`, `Z`.
     pub min: [f32; 3],
@@ -567,6 +571,7 @@ pub struct SortBranches {
 /// further per rank, so the shape's polygons cover each other in display-list order as
 /// `PLAYONE` paints them (`docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md`).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RankSphere {
     /// The vertices it covers, as indices into [`SodModelIr::vertices`].
     pub vertices: std::ops::Range<u32>,

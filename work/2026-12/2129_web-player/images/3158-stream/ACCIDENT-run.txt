@@ -1,0 +1,22 @@
+windows [[0,631],[631,1282],[1282,1792],[1792,2402],[2402,3155],[3155,3697],[3697,4301],[4301,4819],[4819,6042],[6042,6691],[6691,7602],[7602,8135],[8135,8889],[8889,9478],[9478,9991],[9991,10607],[10607,11452],[11452,11992],[11992,12599],[12599,13117],[13117,13642],[13642,14633],[14633,16105],[16105,16731],[16731,17264],[17264,17865],[17865,18403],[18403,18921],[18921,19438],[19438,20070],[20070,20657],[20657,20998]]
+seek1200 3.8 tick 1201 installed null installs 0 failed 0 winMB 0
+seek1200 12.0 tick 1239 installed null installs 0 failed 0 winMB 0
+seek1200 20.2 tick 1277 installed null installs 0 failed 0 winMB 0
+seek1200 26.1 tick 1289 installed 2 installs 1 failed 0 winMB 109
+seek1200 34.3 tick 1314 installed 2 installs 1 failed 0 winMB 109
+seek1200 42.4 tick 1339 installed 2 installs 1 failed 0 winMB 109
+pause
+paused 54.3 tick 1377 installed 2 installs 1 failed 0 winMB 109
+paused 62.4 tick 1377 installed 2 installs 1 failed 0 winMB 109
+paused-seek 66.5 tick 100 installed null installs 1 failed 0 winMB 0
+paused-seek 74.6 tick 100 installed null installs 1 failed 0 winMB 0
+paused-seek 82.7 tick 100 installed null installs 1 failed 0 winMB 0
+resume
+seek1700 90.9 tick 1722 installed null installs 1 failed 0 winMB 0
+seek1700 99.0 tick 1785 installed null installs 1 failed 0 winMB 0
+seek1700 103.1 tick 1797 installed 3 installs 2 failed 0 winMB 116
+seek1700 111.3 tick 1810 installed 3 installs 2 failed 0 winMB 116
+seek1700 119.4 tick 1835 installed 3 installs 2 failed 0 winMB 116
+seek1700 127.5 tick 1847 installed 3 installs 2 failed 0 winMB 116
+heapMiB 688
+

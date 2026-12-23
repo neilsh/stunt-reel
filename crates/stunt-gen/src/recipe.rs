@@ -264,6 +264,7 @@ register_recipes!(
     crate::recipes::stadium::Stadium,
     crate::recipes::stonehenge::Stonehenge,
     crate::recipes::suspension_bridge::SuspensionBridge,
+    crate::recipes::tent::Tent,
     crate::recipes::tower::Tower,
     crate::recipes::tree::Tree,
     crate::recipes::trough::Trough,
@@ -379,7 +380,7 @@ where
 /// The triangle budget of a shape of `tris` triangles with `near` near island placements.
 ///
 /// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / near)`
-/// when `near` is not 0, never below `tris` (#2406's D4b; `stunt_reel.sand3d_pack.budget`).
+/// when `near` is not 0, never below `tris` (#2406's D4b).
 #[must_use]
 pub fn budget(tris: u32, near: u32) -> u32 {
     const SCALE: u32 = 10;
@@ -440,6 +441,29 @@ mod tests {
     }
 
     #[test]
+    fn the_budget_holds_its_clamp_share_and_floor() {
+        // (tris, near, budget)
+        for (tris, near, want) in [
+            (31, 0, 310),
+            (5, 0, 200),
+            (300, 0, 2000),
+            (2676, 0, 2676),
+            (31, 499, 200),
+            (31, 500, 200),
+            (100, 50, 1000),
+            (300, 50, 2000),
+            (5, 1400, 71),
+            (32, 1814, 60),
+            (1500, 1400, 1500),
+            (0, 0, 200),
+            (0, 500, 200),
+            (0, 2000, 60),
+        ] {
+            assert_eq!(budget(tris, near), want, "budget({tris}, {near})");
+        }
+    }
+
+    #[test]
     fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
         let err = check_row("not_a_recipe", value).unwrap_err();
@@ -482,6 +506,7 @@ mod tests {
                 "stadium",
                 "stonehenge",
                 "suspension_bridge",
+                "tent",
                 "tower",
                 "tree",
                 "trough",

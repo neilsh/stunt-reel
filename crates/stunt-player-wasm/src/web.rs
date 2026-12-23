@@ -98,8 +98,10 @@ pub struct Player {
     playback: Playback,
     /// The preview strip's canvases and their insets, while the strip is open.
     previews: Previews,
-    /// The `?detail=dev` hooks' state; `None` without them.
+    /// The detail hooks' state (`?detail=dev` or `stream`); `None` without them.
     detail: Option<DetailDev>,
+    /// The clock was moved by hand since the last frame.
+    jumped: bool,
 }
 
 /// The preview canvases the page handed over, the film-camera slots they pair with, and each
@@ -200,6 +202,7 @@ impl Player {
             playback: Playback::default(),
             previews: Previews::default(),
             detail: None,
+            jumped: false,
         })
     }
 
@@ -289,6 +292,7 @@ impl Player {
     /// and a pick made before go.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         let models = decode_open_models(bytes).map_err(js_error)?;
+        self.stop_stream();
         self.retire_world();
         if replace_open_models(&mut self.open_models, models, self.scene.as_mut())
             && let (Some(renderer), Some(scene)) = (self.renderer.as_mut(), self.scene.as_ref())
@@ -411,9 +415,13 @@ impl Player {
 
     /// Advances `seconds` of wall-clock time (unless paused) at the playback speed, and draws.
     pub fn frame(&mut self, seconds: f32) {
+        let mut jumped = std::mem::take(&mut self.jumped);
         if !self.paused {
+            let before = self.clock.tick();
             self.clock.advance(seconds * self.speed);
+            jumped |= self.clock.tick() < before;
         }
+        self.stream_detail(jumped);
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
         };
@@ -680,6 +688,7 @@ impl Player {
     /// Jumps to film-clock `tick`.
     pub fn seek(&mut self, tick: f32) {
         self.clock.seek(tick);
+        self.jumped = true;
         self.stop_sound();
     }
 
@@ -843,6 +852,7 @@ impl Player {
     pub fn step(&mut self, ticks: i32) {
         self.clock
             .seek(stepped(self.clock.tick(), ticks, self.total_ticks()));
+        self.jumped = true;
         self.stop_sound();
     }
 
@@ -885,6 +895,7 @@ impl Player {
         };
         #[expect(clippy::cast_precision_loss, reason = "a film tick")]
         self.clock.seek(tick as f32);
+        self.jumped = true;
         self.stop_sound();
         true
     }
@@ -904,7 +915,10 @@ impl Player {
         reuse: Option<World>,
     ) -> Result<(), JsValue> {
         self.restore_base();
-        let windowed = self.detail.is_some();
+        let windowed = self
+            .detail
+            .as_ref()
+            .is_some_and(|detail| detail.windows_a_load(&film));
         let built = film
             .shapes(self.open_models.as_ref(), &self.game)
             .and_then(|shapes| {

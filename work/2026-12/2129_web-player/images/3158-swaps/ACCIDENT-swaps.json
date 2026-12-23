@@ -1,0 +1,89 @@
+{
+ "commit": "2ba97c7",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "swaps": [
+  {
+   "atMs": 8888.9,
+   "jsMs": 207.3,
+   "installed": 1
+  },
+  {
+   "atMs": 137200.7,
+   "jsMs": 4403.3,
+   "installed": 2
+  }
+ ],
+ "totalMsInSwapFrames": [
+  [
+   4568.6,
+   "<stunt_player_wasm::web::Player>::frame"
+  ],
+  [
+   4479.8,
+   "__wbg_writeBuffer_9e17fa50d69736ec"
+  ],
+  [
+   4472.9,
+   "<stunt_render::world_instances::WorldInstances>::partition"
+  ],
+  [
+   158.2,
+   "<wgpu::backend::webgpu::webgpu_sys::gen_GpuQueue::GpuQueue>::write_buffer_with_f64_and_u8_slice_and_f64_and_f64::__wbg_writeBuffer_9e17fa50d69736ec externref sh"
+  ],
+  [
+   39.5,
+   "<stunt_core::scene::film::FilmScene>::blast_cache"
+  ],
+  [
+   39.5,
+   "<std::sys::sync::once::no_threads::Once>::call::<<std::sync::once::Once>::call_once_force<<std::sync::once_lock::OnceLock<stunt_core::scene::film::BlastCache>>:"
+  ],
+  [
+   39.5,
+   "<std::sync::once_lock::OnceLock<stunt_core::scene::film::BlastCache>>::initialize::<<std::sync::once_lock::OnceLock<stunt_core::scene::film::BlastCache>>::get_o"
+  ],
+  [
+   31.6,
+   "<stunt_core::scene::blast::BlastWords>::new::<<stunt_core::scene::film::FilmScene>::blast_cache::{closure#0}>"
+  ],
+  [
+   9.5,
+   "<stunt_player_wasm::web::Player>::install_window"
+  ],
+  [
+   2.9,
+   "<alloc::vec::into_iter::IntoIter<stunt_core::scene::impact::Impact> as core[6a51abefd5362b2]::iter::traits::iterator::Iterator>::fold::<(), core[6a51abefd5362b2"
+  ],
+  [
+   2.9,
+   "<alloc::vec::Vec<stunt_core::scene::impact::ImpactDraw> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<stunt_core::scene::impact::ImpactDraw, core[6a5"
+  ],
+  [
+   2.3,
+   "<alloc::vec::Vec<core[6a51abefd5362b2]::option::Option<f32>> as alloc::vec::spec_from_iter::SpecFromIter<core[6a51abefd5362b2]::option::Option<f32>, core[6a51ab"
+  ],
+  [
+   2.3,
+   "<core[6a51abefd5362b2]::iter::adapters::map::Map<alloc::collections::btree::map::IntoIter<(u32, u16), alloc::vec::Vec<core[6a51abefd5362b2]::option::Option<u16>"
+  ],
+  [
+   2.3,
+   "<alloc::collections::btree::map::BTreeMap<(u32, u16), (u32, alloc::vec::Vec<core[6a51abefd5362b2]::option::Option<f32>>)> as core[6a51abefd5362b2]::iter::traits"
+  ],
+  [
+   2.3,
+   "<&mut <stunt_core::scene::blast::BlastWords>::new<<stunt_core::scene::film::FilmScene>::blast_cache::{closure#0}>::{closure#0} as core[6a51abefd5362b2]::ops::fu"
+  ],
+  [
+   2.3,
+   "<alloc::vec::Vec<(u32, u16)> as alloc::vec::spec_from_iter::SpecFromIter<(u32, u16), core[6a51abefd5362b2]::iter::adapters::map::Map<core[6a51abefd5362b2]::iter"
+  ]
+ ]
+}

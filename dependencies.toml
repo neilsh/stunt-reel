@@ -400,6 +400,22 @@ baseline = true
 
 [[admission]]
 ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "postcard"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "a detail window's tables, handed from the web worker"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "derives for a detail window's tables"
+
+[[admission]]
+ecosystem = "rust"
 manifest = "crates/stunt-scene/Cargo.toml"
 name = "flate2"
 category = "runtime"

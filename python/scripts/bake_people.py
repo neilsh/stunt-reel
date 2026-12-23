@@ -5,6 +5,11 @@ Usage: ``mise run bake-people -- [--ids 0x3B02,..] [--fit]``. Runs
 ``tools/bake-people/pose_people.py`` under ``$BAKE_PYTHON`` (a Python with the bpy 5.3.1 wheel)
 or else ``blender -b``; ``--fit`` only prints pose values and writes nothing.
 
+To set that Python up::
+
+    mise exec -- uv run python python/scripts/bake_env.py
+    export BAKE_PYTHON=$PWD/build/bpy-venv/bin/python
+
 Exit status: the bake's; 2 when neither ``$BAKE_PYTHON`` nor ``blender`` is found.
 
 The people go to ``assets/packs/quaternius/posed/<id>.glb``, posed from the Modular rigs by
@@ -55,7 +60,10 @@ def main(argv: list[str]) -> int:
         return 0
     cmd = command(argv)
     if cmd is None:
-        print("bake-people: set BAKE_PYTHON to a python with bpy 5.3.1, or put blender on PATH")
+        print(
+            "bake-people: set BAKE_PYTHON to a python with bpy 5.3.1, or put blender on PATH "
+            "(python/scripts/bake_env.py makes build/bpy-venv/bin/python)"
+        )
         return 2
     code = subprocess.run(cmd, check=False).returncode  # noqa: S603 - our own script and Blender
     if code == 0 and "--fit" not in argv:

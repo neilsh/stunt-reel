@@ -31,3 +31,17 @@ The plan's constants, with the film's sun, afternoon, and dawn and dusk:
 | Sun colour | white | 1.0, 0.96, 0.88 | the preset's |
 
 The plan's clipping and shade counts were not recomputed here: its debug switch was not available, so no `switches/DBG_LIGHT.diff` is kept.
+
+## 2026-12-23: the owner picks the softer walls
+
+- **Question:** which of the clips' looks does the owner want?
+- **Method:** the clips and the decision card in the project thread; Opus judged stills and Ember (`muse-ember-1.1`) the videos as second opinions, and the flagged shadows were rendered again.
+- **Result:**
+  - Neil chose the rebalance with softer walls: sun 0.35, fill 0.65 up and 0.55 down, so a wall under a high sun takes 0.60 where the clips' main panels showed 0.55.
+    The afternoon sun stays as shown, toward `-x`, with its own fill of 0.60 and 0.50.
+  - The road shadow Ember and Opus flagged in `BOMB` is cast by a building behind the car, seen from a raised camera.
+  - The level ground's gain with the sun's height stays 0.4, apart from the sun's strength.
+- **Verdict:** adopted by the owner's pick (decision card, 2026-12-23).
+- **Lives in:** [`docs/modern-look.md`](../../../docs/modern-look.md#lighting-and-fog).
+
+The figures in the earlier entry are of the 0.55 walls.

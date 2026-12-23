@@ -1687,41 +1687,79 @@ pub(crate) fn bloom_pipelines(
     })
 }
 
-/// The modern look's sun shadow map pass (`--sun-shadows`): `vs_sun_depth` into a
-/// [`crate::camera::SUN_MAP_FORMAT`] target with no colour, nearer the sun winning, no face
-/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the cascade's matrix alone
-/// (binding 4); `@group(2)` the per-draw model uniform.
-pub(crate) fn sun_depth_pipeline(
+/// The modern look's sun shadow map passes (`--sun-shadows`).
+#[derive(Debug)]
+pub(crate) struct SunDepthPipelines {
+    /// Draws streamed slices and shapes, through `vs_sun_depth`.
+    pub(crate) streamed: wgpu::RenderPipeline,
+    /// Draws the instanced props, through `vs_sun_depth_instanced`; `None` when
+    /// [`RenderPipelines::instanced`] is.
+    pub(crate) instanced: Option<wgpu::RenderPipeline>,
+}
+
+/// The [`SunDepthPipelines`], each into a [`crate::camera::SUN_MAP_FORMAT`] target with no
+/// colour, nearer the sun winning, no face culled so an open shape still casts. `@group(0)` is
+/// `sun_layout`, the cascade's matrix alone (binding 4); `@group(2)` the per-draw model uniform;
+/// the instanced pipeline's `@group(3)` the instanced props' layout.
+pub(crate) fn sun_depth_pipelines(
     device: &wgpu::Device,
     sun_layout: &wgpu::BindGroupLayout,
-    model_layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("stunt_sun_depth_pipeline_layout"),
-        bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
-        immediate_size: 0,
-    });
+    pipelines: &RenderPipelines,
+) -> SunDepthPipelines {
     let shader = crate::shader::mode13h_module(device);
-    let buffers = [
-        Some(RenderPipelines::vertex_buffer_layout()),
-        Some(RenderPipelines::apex_buffer_layout()),
-    ];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_sun_depth_pipeline"),
-        layout: Some(&layout),
-        vertex: vertex_state(&shader, "vs_sun_depth", &buffers),
-        fragment: None,
-        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        depth_stencil: Some(depth_stencil(
-            crate::camera::SUN_MAP_FORMAT,
-            true,
-            wgpu::CompareFunction::Less,
-            wgpu::DepthBiasState::default(),
-        )),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    let model_layout = &pipelines.model_bind_group_layout;
+    let make = |label: &str,
+                entry: &str,
+                buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+                groups: &[Option<&wgpu::BindGroupLayout>]| {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        });
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: vertex_state(&shader, entry, buffers),
+            fragment: None,
+            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+            depth_stencil: Some(depth_stencil(
+                crate::camera::SUN_MAP_FORMAT,
+                true,
+                wgpu::CompareFunction::Less,
+                wgpu::DepthBiasState::default(),
+            )),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    let streamed = make(
+        "stunt_sun_depth_pipeline",
+        "vs_sun_depth",
+        &[
+            Some(RenderPipelines::vertex_buffer_layout()),
+            Some(RenderPipelines::apex_buffer_layout()),
+        ],
+        &[Some(sun_layout), None, Some(model_layout)],
+    );
+    let instanced = pipelines.instanced.as_ref().map(|instanced| {
+        make(
+            "stunt_instanced_sun_depth_pipeline",
+            "vs_sun_depth_instanced",
+            &[Some(RenderPipelines::vertex_buffer_layout())],
+            &[
+                Some(sun_layout),
+                None,
+                Some(model_layout),
+                Some(&instanced.layout),
+            ],
+        )
+    });
+    SunDepthPipelines {
+        streamed,
+        instanced,
+    }
 }
 
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass

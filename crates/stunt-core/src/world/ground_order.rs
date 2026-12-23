@@ -19,6 +19,7 @@ use super::slot_order::{far_child, high};
 /// The walk's Ground polygons matched to the world's `MAP.BIN` areas, and the partition
 /// steps their paths are made of.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GroundOrder {
     /// The scenery walk's partition steps, which the paths index.
     steps: Vec<PartitionStep>,
@@ -30,6 +31,7 @@ pub struct GroundOrder {
 
 /// One Ground polygon of a [`GroundOrder`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct OrderedLeaf {
     /// Its steps from the root, as indices into [`GroundOrder::steps`].
     path: Vec<u32>,

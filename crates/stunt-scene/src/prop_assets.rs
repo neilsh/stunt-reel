@@ -2556,7 +2556,7 @@ mod tests {
         let kept = format!("[pack]\nkeep_orientation = true\n\n{row}");
         let source = mem_source(
             &[
-                ("open/packs/sand3d.toml", &kept),
+                ("open/packs/oriented.toml", &kept),
                 ("open/packs/kenney.toml", &row),
             ],
             &[
@@ -2564,7 +2564,7 @@ mod tests {
                 "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
             ],
         );
-        for (order, want) in [("sand3d", true), ("kenney", false)] {
+        for (order, want) in [("oriented", true), ("kenney", false)] {
             let after = applied(&source, order, vec![car(0x0102, None)]).expect("applies");
             let mesh = after[0].mesh.as_ref().expect("a pack mesh");
             assert_eq!(mesh.keep_orientation, want, "{order}");
@@ -3434,13 +3434,13 @@ mod tests {
             ),
             (
                 "reverse-default",
-                "kenney,generated,picks,people,sand3d,stunt-gen"
+                "kenney,generated,picks,people,stunt-gen"
                     .parse()
                     .expect("order"),
             ),
             (
                 "alternate",
-                "people,kenney,sand3d,picks,generated,stunt-gen"
+                "people,kenney,picks,generated,stunt-gen"
                     .parse()
                     .expect("order"),
             ),
@@ -3497,7 +3497,6 @@ mod tests {
             for (label, packs, loaded_props) in &ordered {
                 let label = *label;
                 let kenney = table_covers("kenney", id);
-                let sand3d = table_covers("sand3d", id);
                 let want = match label {
                     "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
                     "kenney,stunt-gen,generated" => {
@@ -3521,20 +3520,9 @@ mod tests {
                             "stunt-gen"
                         }
                     }
-                    "kenney,generated,stunt-gen" | "reverse-default" => {
+                    "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
                         if kenney {
                             "kenney"
-                        } else if prop.mesh.is_some() {
-                            "generated"
-                        } else {
-                            "stunt-gen"
-                        }
-                    }
-                    "alternate" => {
-                        if kenney {
-                            "kenney"
-                        } else if sand3d {
-                            "sand3d"
                         } else if prop.mesh.is_some() {
                             "generated"
                         } else {
@@ -3599,10 +3587,7 @@ mod tests {
                         "generated"
                     }
                     Resolved::Table { name, .. } => {
-                        assert!(
-                            matches!(name, "kenney" | "sand3d"),
-                            "{id:#06X} {label}: table pack {name}"
-                        );
+                        assert!(name == "kenney", "{id:#06X} {label}: table pack {name}");
                         name
                     }
                     Resolved::Floor => "floor",

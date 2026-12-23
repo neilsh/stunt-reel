@@ -229,15 +229,19 @@ impl ModernUniform {
     pub const GLOW: f32 = 0.9;
     /// The share of full brightness a facet facing the film's sun gains from it, before the
     /// scaling to level ground ([`LEVEL_LOW_SUN`](Self::LEVEL_LOW_SUN)).
-    pub const SUN: f32 = 0.4;
+    pub const SUN: f32 = 0.35;
     /// The brightness the sky fill gives a facet facing straight up, before that scaling.
-    pub const FILL_UP: f32 = 0.60;
+    pub const FILL_UP: f32 = 0.65;
     /// The fill on a facet facing straight down; a wall takes the mean.
-    pub const FILL_DOWN: f32 = 0.50;
-    /// What level ground takes of its colour under a sun on the horizon; [`SUN`](Self::SUN)
-    /// times the sine of the sun's elevation is added, up to full. All light is scaled so
+    pub const FILL_DOWN: f32 = 0.55;
+    /// What level ground takes of its colour under a sun on the horizon;
+    /// [`LEVEL_SUN_GAIN`](Self::LEVEL_SUN_GAIN) times the sine of the sun's elevation is added,
+    /// up to full. All light is scaled so
     /// that level ground takes exactly this.
     pub const LEVEL_LOW_SUN: f32 = 0.92;
+    /// What a sun straight overhead adds to [`LEVEL_LOW_SUN`](Self::LEVEL_LOW_SUN), before the
+    /// cap.
+    pub const LEVEL_SUN_GAIN: f32 = 0.4;
     /// How far the fill's colour leans from white toward the sky's, `0.0..=1.0`.
     pub const FILL_TINT: f32 = 0.2;
     /// Where the fog starts, in metres.
@@ -264,7 +268,7 @@ impl ModernUniform {
                 Self::GLOW_INNER_DEGREES.to_radians().cos(),
                 Self::GLOW_OUTER_DEGREES.to_radians().cos(),
                 Self::GLOW,
-                (Self::LEVEL_LOW_SUN + Self::SUN * y.max(0.0)).min(1.0),
+                (Self::LEVEL_LOW_SUN + Self::LEVEL_SUN_GAIN * y.max(0.0)).min(1.0),
             ],
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
@@ -325,6 +329,8 @@ impl ModernUniform {
     /// Variable 13 whose sun [`SunPreset::Afternoon`] stands at, whatever the film's: 40 degrees
     /// up toward `-x`.
     pub const AFTERNOON_VARIABLE_13: u16 = 0xDC72;
+    /// The fill on a facet facing up and down in the afternoon.
+    pub const AFTERNOON_FILL: [f32; 2] = [0.60, 0.50];
     /// The strength of the afternoon sun.
     pub const AFTERNOON_SUN: f32 = 0.6;
     /// What level ground takes of its colour in the afternoon.
@@ -365,7 +371,7 @@ impl ModernUniform {
             variable_13: Self::AFTERNOON_VARIABLE_13,
         },
         strength: Self::AFTERNOON_SUN,
-        fill_up_down: [Self::FILL_UP, Self::FILL_DOWN],
+        fill_up_down: Self::AFTERNOON_FILL,
         level: Self::AFTERNOON_LEVEL,
         glow_outer: Self::GLOW_OUTER_DEGREES,
         sun: [1.0, 0.96, 0.88],
@@ -1657,6 +1663,38 @@ fn lens_unit_scales(zoom: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `world_instances` stops testing a copy against nearer maps once a map rejects it.
+    #[test]
+    fn each_sun_map_lies_inside_the_next() {
+        let shadows = SunShadows::new(720);
+        let suns = [[0.0, 1.0, 0.0], [0.7, 0.7, 0.1], [-0.5, 0.2, 0.8]];
+        let forwards = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.6, -0.8, 0.0)];
+        let eyes = [Vec3::ZERO, Vec3::new(-4_321.3, 512.7, 9_876.1)];
+        for sun in suns {
+            for forward in forwards {
+                for eye in eyes {
+                    let maps = [0, 1, 2].map(|cascade| {
+                        shadows
+                            .view_matrix(cascade, sun, eye, forward)
+                            .expect("the sun casts")
+                    });
+                    for (cascade, pair) in maps.windows(2).enumerate() {
+                        let &[near, far] = pair else {
+                            unreachable!("windows of 2")
+                        };
+                        assert!(near.row(2).abs_diff_eq(far.row(2), 1e-6), "one depth row");
+                        let (small, big) = (shadows.ranges[cascade], shadows.ranges[cascade + 1]);
+                        for axis in 0..2 {
+                            // The centres' gap and the two half widths, in metres.
+                            let gap = (near.row(axis).w * small - far.row(axis).w * big).abs();
+                            assert!(gap + small + 50.0 <= big, "{sun:?} {forward:?} {axis}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /// The effects with time of day `sun` and the surface detail, which draws the windows.
     fn at(sun: SunPreset) -> ModernEffects {

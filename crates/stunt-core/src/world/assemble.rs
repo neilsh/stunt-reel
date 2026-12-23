@@ -59,11 +59,13 @@ pub struct WorldInputs<'a> {
 
 /// The assembled static world and the counts that describe how it was built.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct World {
     /// Ocean, terrain, and props other than [`Self::view_facing`] as one identity-transformed
     /// model (`WORLD_BASE` with an optional `WORLD_DECAL` child), less the geometry of the
     /// nodes in [`Self::unbaked`]; empty once
     /// [`crate::scene::FilmScene::release_world_mesh`] has freed it.
+    #[cfg_attr(feature = "serde", serde(skip, default = "no_mesh"))]
     pub ir: SodModelIr,
     /// Terrain patches parsed from `MAP.BIN` whose vertices all index the anchor table, less
     /// the records `PLAYONE` never draws.
@@ -92,6 +94,7 @@ pub struct World {
     /// The runs of [`Self::ir`]'s vertices that its props appended, in vertex order, each with
     /// the shape it draws: every prop vertex lies in exactly one run and no other vertex in
     /// any. Emptied with the mesh by [`crate::scene::FilmScene::release_world_mesh`].
+    #[cfg_attr(feature = "serde", serde(skip))]
     pub prop_runs: Vec<PropRun>,
     /// A record of each placement the scenery walk and dedup leave, culled ones included,
     /// in walk order: its node and partition path in the tree and its shape's collision lists.
@@ -99,6 +102,7 @@ pub struct World {
     /// The gated props left out of [`Self::ir`] as empty nodes over shared meshes; a reader
     /// of their geometry reads [`Self::baked`]. Emptied with the mesh by
     /// [`crate::scene::FilmScene::release_world_mesh`].
+    #[cfg_attr(feature = "serde", serde(skip))]
     pub unbaked: UnbakedProps,
     /// Where each terrain patch's vertices lie in [`Self::ir`], with the patch across each of
     /// its edges, in vertex order.
@@ -107,8 +111,15 @@ pub struct World {
     pub ground_order: GroundOrder,
 }
 
+/// What a serialized [`World`] reads its [`World::ir`] back as: the mesh does not cross.
+#[cfg(feature = "serde")]
+fn no_mesh() -> SodModelIr {
+    SodModelIr::new("")
+}
+
 /// A prop drawn turned with the camera's heading rather than baked into the world mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FacingProp {
     /// Resource ID of the shape.
     pub shape: u16,
@@ -126,6 +137,7 @@ pub struct FacingProp {
 /// One `SP_1NODE` branch of [`World::gate_nodes`]: a [`VisibilityCondition::LodBranch`] in
 /// `[I1]`, open on a frame while it holds and its parent is open.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GateNode {
     /// The branch's gate.
     pub gate: VisibilityCondition,

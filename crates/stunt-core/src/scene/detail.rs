@@ -168,6 +168,13 @@ impl DetailSource {
             Bake::Shared,
             Some(placements),
         )?;
+        Some(self.complete(world))
+    }
+
+    /// `world`, which [`Self::build`] of an equal source gave, with what a scene lacks to draw
+    /// it: the two halves of a build split between two threads.
+    #[must_use]
+    pub fn complete(&self, world: World) -> DetailWorld {
         let facing: BTreeSet<u16> = world.view_facing.iter().map(|prop| prop.shape).collect();
         let facing_shapes = facing
             .into_iter()
@@ -175,11 +182,11 @@ impl DetailSource {
             .collect();
         let mut placed_extents = HashMap::new();
         add_placed_extents(&mut placed_extents, &world, &self.shapes);
-        Some(DetailWorld {
+        DetailWorld {
             world,
             facing_shapes,
             placed_extents,
-        })
+        }
     }
 
     /// The bytes of the tables, streams and shape geometry held, allocator overhead and decode

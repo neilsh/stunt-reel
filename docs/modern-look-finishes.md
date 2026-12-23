@@ -1,6 +1,6 @@
 # The modern look: shadows, finishes and detail
 
-How the modern look shadows, smooths, grades and details a film; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+How the modern look shadows, smooths, grades and details a film; [The modern look](modern-look.md) covers its geometry, light and fog, [The modern look: sky, time of day and lamps](modern-look-sky.md) its sky, dawn, dusk and lamps, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
 
 ## Shadows
 
@@ -14,7 +14,7 @@ The mask carries the share of the shadow the fog leaves, so a far shadow fades w
 
 `--sun-shadows` casts shadows from the film's sun, the direction film variable 13 sets ([`light.md` § 1.4](../research/playone-exe/light.md#14-how-high-the-films-set-the-sun) lists how high the vault films set it), in place of the flat shadow above: the main pass still writes an actor's flat shadow to the planes, but the mask and filter passes do not run, so it darkens nothing.
 Before each frame three square depth maps are drawn from the sun, each the power of two at or above four texels a page row, 1024 to 2048 texels across (1024 up to 256 rows, 2048 above and in a window), orthographic and reaching 30, 150 and 750 m either side of a centre half that far ahead of the camera, their texels fixed in the world so edges hold still as the camera moves (`SunShadows` in `camera.rs`, `vs_sun_depth` in `mode13h.wgsl`).
-A prop or actor without disc rims whose box lies outside a map is not drawn into it.
+A prop or actor without disc rims whose box lies outside a map is not drawn into it, and neither is an instanced prop; the world's streamed slices go into all three.
 They hold what the frame draws: the world's base and decal slices in view, props and actors; lines, discs, spheres (so a tree's round crown), blocks, sprites and the flat shadows cast nothing, and neither does a hill outside the view.
 A lit facet in a cast shadow keeps 0.6 of its light, scaled by how much the maps hide the point (a 3x3 filtered lookup in the nearest map that holds it, blended into the next over each map's outer fifth and faded out at the far map's edge) and faded in from a lambert of 0 to 0.25, so a facet turned from the sun draws as without the flag ([#3148](https://github.com/neilsh/stunt-reel/issues/3148)).
 At dawn and dusk, whose light is not measured against level ground, a facet turned from the sun darkens to the same 0.6 share.
@@ -79,7 +79,7 @@ Windows are drawn on an upright scenery prop face alone, within about 6 degrees 
 Glass is one pane over the whole face.
 A grid's panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so a grid leaves every wall below world height 4.6 m blank.
 Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the windows fade toward their mean colour, gone by about 3, so far walls do not shimmer.
-At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
+At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look-sky.md#time-of-day)).
 Glass shares the grid's cells for this, so a painted window that crosses a cell edge can light in part.
 The windows are static, so a tick renders the same every time.
 

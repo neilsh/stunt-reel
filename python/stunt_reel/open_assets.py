@@ -162,14 +162,6 @@ def _credit(pack: str, meta: dict[str, Any], used: Sequence[PurePosixPath]) -> P
         row = meta.get(name)
         if isinstance(row, dict) and name not in _CREDIT_TABLES:
             credit.entries.append(_credit_entry(name, row))
-    # sand3d credits adapted rows by shape id, the GLB's stem.
-    stems = {p.stem.lower() for p in used}
-    for key, row in sorted(meta.get("credits", {}).items()):
-        if key.lower().removeprefix("0x") in stems and isinstance(row, dict):
-            credit.notes.append(
-                f'{key}: adapted from "{row.get("title", "")}" by {row.get("author", "")} '
-                f"(<{row.get('url', '')}>), {row.get('licence', '')}; {row.get('changes', '')}"
-            )
     if isinstance(font := meta.get("font"), dict):
         credit.notes.append(f"Glyphs extruded from {font.get('file', 'the font')}; see OFL.txt")
     return credit

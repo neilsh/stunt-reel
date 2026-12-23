@@ -34,6 +34,7 @@ mod sky;
 mod sprite_atlas;
 mod sprite_light;
 mod stream_buffers;
+mod window_wire;
 mod world_instances;
 mod world_stream;
 
@@ -57,3 +58,4 @@ pub use renderer::{
 pub use scene_renderer::PlannedWorld;
 pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};
+pub use window_wire::{WindowBytes, WindowDecode};

@@ -33,6 +33,7 @@ pub mod signboard;
 pub mod stadium;
 pub mod stonehenge;
 pub mod suspension_bridge;
+pub mod tent;
 pub mod tower;
 pub mod tree;
 pub mod trough;

@@ -13,10 +13,12 @@ workspace = true
 
 [dependencies]
 thiserror.workspace = true
-stunt-core = { path = "../stunt-core", features = ["bytemuck"] }
+stunt-core = { path = "../stunt-core", features = ["bytemuck", "serde"] }
 wgpu = "31.0"
 bytemuck = { workspace = true, features = ["derive"] }
-glam.workspace = true
+glam = { workspace = true, features = ["serde"] }
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+serde.workspace = true
 pollster = "1.0"
 
 [dev-dependencies]

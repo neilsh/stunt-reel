@@ -6,7 +6,7 @@ Part of the [open-models brief](README.md).
 ## Per model
 
 A row's model may spend `stunt_gen::budget` triangles ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv): ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / near)` for a shape the island places often, and never below the game's own count.
-A recipe builds within it, and `every_sand3d_model_is_within_its_triangle_budget` ([`sand3d_gates.rs`](../../crates/stunt-scene/src/packs/sand3d_gates.rs)) holds the sand3d pack's models to it.
+A recipe builds within it, and the `stunt-gen` pack's gates ([`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)) hold each row's model to it.
 
 ## Per pull request
 

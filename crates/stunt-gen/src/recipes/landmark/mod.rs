@@ -1195,7 +1195,7 @@ mod tests {
         let farthest = high.iter().map(&radius).fold(0.0, f32::max);
         let nearest = high.iter().map(&radius).fold(f32::MAX, f32::min);
         assert!(
-            nearest >= 0.28 * farthest,
+            nearest >= 0.36 * farthest,
             "nearest high corner {nearest} against farthest {farthest}: no open courtyard"
         );
         let limestone = Colour::hex(0xb8_ac_94);
@@ -1270,6 +1270,31 @@ mod tests {
                 hall,
                 "no sandstone flanking hall on side {sx} at the platform ends"
             );
+        }
+    }
+
+    #[test]
+    fn people_stand_on_top_of_tower_bridges_walkway() {
+        let size = [3.0, 7.97, 18.02];
+        let mesh = built(TOWER_BRIDGE, size, 1000);
+        // Over the middle of the span there is only the walkway and the road: the game's films
+        // stand people at 0.63 of the height and up.
+        let top = mesh
+            .triangles
+            .iter()
+            .filter(|(t, _)| (t[0][2] + t[1][2] + t[2][2]).abs() < 0.3 * size[2])
+            .flat_map(|(t, _)| t.iter().copied())
+            .map(|p| p[1] / size[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!((0.6..=0.631).contains(&top), "walkway top at {top}");
+        for ((tri, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            let middle = (tri[0][2] + tri[1][2] + tri[2][2]).abs() < 0.3 * size[2];
+            if middle && tri.iter().all(|p| (p[1] / size[1] - top).abs() < 1e-3) {
+                assert!(
+                    colours.iter().all(|c| *c == swatch::ASPHALT.0),
+                    "the walkway's deck is not dark: {tri:?}"
+                );
+            }
         }
     }
 

@@ -87,6 +87,8 @@ pub enum Feature {
     Guns,
     /// A carrier's diagonal landing strip, with its island on an outrigger to starboard.
     AngledDeck,
+    /// A carrier's flight deck at about half its height; without it the deck stands lower.
+    HighDeck,
     /// A warship's broad three-tier superstructure with a funnel.
     Stepped,
     /// A dark deck forward of a warship's bridge.
@@ -176,6 +178,9 @@ impl Recipe for Vessel {
         if seen.contains(&Feature::AngledDeck) && !seen.contains(&Feature::StarboardIsland) {
             return Err(RecipeError::invalid("angled_deck needs starboard_island"));
         }
+        if seen.contains(&Feature::AngledDeck) && seen.contains(&Feature::HighDeck) {
+            return Err(RecipeError::invalid("angled_deck has its own deck height"));
+        }
         let towers = [Feature::TallMast, Feature::LatticeMast, Feature::TowerMast];
         if towers.iter().filter(|f| seen.contains(f)).count() > 1 {
             return Err(RecipeError::invalid("a warship has one main mast"));
@@ -203,7 +208,7 @@ impl Feature {
             | Self::LatticeMast
             | Self::SecondMast
             | Self::TowerMast => &[Kind::Warship],
-            Self::StarboardIsland | Self::AngledDeck => &[Kind::Carrier],
+            Self::StarboardIsland | Self::AngledDeck | Self::HighDeck => &[Kind::Carrier],
             Self::Guns | Self::Buoys => &[Kind::PatrolBoat],
         }
     }
@@ -777,6 +782,7 @@ mod tests {
             "helideck",
             "starboard_island",
             "angled_deck",
+            "high_deck",
             "stepped",
             "foredeck",
             "bridge_band",
@@ -912,6 +918,52 @@ mod tests {
                     "{label}: level face colour [{r}, {g}, {b}] is water blue"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_carrier_deck_has_no_underside_and_stands_where_aircraft_park() {
+        let size = [30.0, 20.0, 100.0];
+        // Aircraft in the game's films rest at 0.47 of `0x3E04`'s height and 0.51 to 0.52 of
+        // `0x3E50`'s.
+        for (params, paint, park) in [
+            (
+                r#"{ kind = "carrier", paint = "mauve" }"#,
+                Paint::Mauve,
+                0.47,
+            ),
+            (
+                r#"{ kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island", "high_deck"] }"#,
+                Paint::NavyGrey,
+                0.515,
+            ),
+        ] {
+            let row = crate::testing::toml_row(params);
+            let site = Site {
+                size,
+                seed: 0,
+                budget: 2000,
+            };
+            let m = build_row("vessel", row, &site).expect("carrier builds");
+            let deck = paint.colour().darker(0.06).0;
+            let mut top = f32::NEG_INFINITY;
+            for ((tri, _), colours) in m.triangles.iter().zip(&m.corner_colours) {
+                if colours.iter().all(|c| *c == deck) {
+                    assert!(facet(*tri)[1] > -1e-6, "a deck face looks down: {tri:?}");
+                    top = tri.iter().map(|p| p[1]).fold(top, f32::max);
+                }
+            }
+            let height = m
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t)
+                .map(|p| p[1])
+                .fold(f32::NEG_INFINITY, f32::max);
+            let share = top / height;
+            assert!(
+                (share - park).abs() < 0.008,
+                "deck top at {share}, not {park}"
+            );
         }
     }
 }

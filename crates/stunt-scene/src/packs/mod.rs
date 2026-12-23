@@ -56,14 +56,7 @@ pub struct PackOrder {
 
 impl PackOrder {
     /// The default order's pack names.
-    pub const DEFAULT: [&str; 6] = [
-        "stunt-gen",
-        "sand3d",
-        "people",
-        "picks",
-        GENERATED,
-        "kenney",
-    ];
+    pub const DEFAULT: [&str; 5] = ["stunt-gen", "people", "picks", GENERATED, "kenney"];
 
     /// The pack names, first wins.
     #[must_use]
@@ -310,8 +303,6 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
 #[cfg(test)]
 pub(crate) mod axis_gates;
 #[cfg(test)]
-mod sand3d_gates;
-#[cfg(test)]
 pub(crate) mod stunt_gen_gates;
 
 #[cfg(test)]
@@ -480,14 +471,14 @@ mod tests {
             open: "o/".into(),
             packs: "p/".into(),
         };
-        let order = "picks,sand3d".parse().expect("parses");
+        let order = "picks,people".parse().expect("parses");
         let Err(error) = read_packs(&assets, &order) else {
-            panic!("sand3d has no table");
+            panic!("people has no table");
         };
-        assert!(error.to_string().contains("sand3d"), "{error}");
+        assert!(error.to_string().contains("people"), "{error}");
         assert!(error.to_string().contains("generated, picks"), "{error}");
         let lenient = read_packs(&assets, &PackOrder::default())
-            .expect("the default skips sand3d and kenney");
+            .expect("the default skips the packs with no table");
         assert_eq!(lenient.len(), 2, "picks and generated");
         assert_eq!(pack_names(&assets).expect("lists"), ["generated", "picks"]);
     }

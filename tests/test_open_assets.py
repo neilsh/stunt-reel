@@ -105,15 +105,6 @@ def test_a_licence_file_must_be_pinned_too(tmp_path: Path) -> None:
         build(tmp_path, ["assets/packs/kit/Car Kit/car.glb"])
 
 
-def test_sand3d_rows_are_credited_by_their_glb_stem(tmp_path: Path) -> None:
-    toml = 'name = "kit"\nlicence = "CC-BY-4.0"\n\n[credits.0x3F53]\ntitle = "Table"\nauthor = "A. Person"\nurl = "https://example.org/t"\nlicence = "CC-BY-4.0"\nchanges = "refitted"\n'
-    _pack(tmp_path, {"glb/3f53.glb": b"g", "glb/3f54.glb": b"h"}, toml)
-    built = build(tmp_path, ["assets/packs/kit/glb/3f53.glb"])
-    assert built.credits[0].notes == [
-        '0x3F53: adapted from "Table" by A. Person (<https://example.org/t>), CC-BY-4.0; refitted'
-    ]
-
-
 def _argv(root: Path, *extra: str) -> list[str]:
     return [
         *("--root", str(root), *extra),
@@ -288,7 +279,6 @@ def test_sample_orders_fit_from_the_zips_they_fetch(monkeypatch: pytest.MonkeyPa
         "kenney": ["kenney"],
         "picks": ["picks"],
         "generated": ["generated"],
-        "sand3d": ["sand3d"],
         "stunt-gen": ["stunt-gen"],
     }
     for order, packs in orders.items():
