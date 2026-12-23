@@ -134,7 +134,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0611
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 34.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0613
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0614
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 55.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
@@ -144,7 +158,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0617
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 60.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0619
+min = [-9.0, 0.0, -9.0]
+max = [0.0, 60.0, 4.5]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x061A
 min = [-9.0, 0.0, -9.0]
 max = [0.0, 60.0, 4.5]
 solid = true
@@ -158,7 +186,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x061D
+min = [0.0, 0.0, -4.5]
+max = [9.0, 70.0, 9.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x061F
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0620
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 80.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
@@ -168,7 +210,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0622
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 36.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0624
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0625
+min = [-18.0, 0.0, -9.0]
+max = [18.0, 40.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
@@ -178,7 +234,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0628
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 42.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x062A
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x062B
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 44.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
@@ -188,7 +258,21 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x062E
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 46.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0630
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0631
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 48.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
@@ -198,12 +282,33 @@ solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0634
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 50.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0636
 solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x0637
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 52.0, 18.0]
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
 id = 0x0639
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x063A
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 38.0, 18.0]
 solid = true
 generator = "building:tower:grey"
 
