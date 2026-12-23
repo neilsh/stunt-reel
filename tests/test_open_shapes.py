@@ -129,7 +129,7 @@ def test_committed_shapes_csv_holds_every_budget_input() -> None:
     """Every measured row of ``data/open/shapes.csv`` has a triangle and a placement count."""
     with (OPEN / "shapes.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
-    assert all(r["tris"] for r in rows if r["min_x"])
+    assert {r["id"] for r in rows if r["min_x"]} == {r["id"] for r in rows if r["tris"]}
     assert all(r["near"] for r in rows)
     # some shape is placed often enough for the budget's placement share to bite
     assert any(int(r["near"]) > 50 for r in rows)
