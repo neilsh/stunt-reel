@@ -1103,6 +1103,9 @@ fn snap_recipe_mesh(
         }
         if colours.iter().all(|c| *c == swatch::SIGNAL_ORANGE.0) {
             *index = SIGNAL_ORANGE_ENTRY;
+            if let Some(shaded) = shaded {
+                shaded.ramp = [SIGNAL_ORANGE_ENTRY; 2];
+            }
             continue;
         }
         let mean = colours
@@ -1394,6 +1397,7 @@ const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 /// Entries from 200 hold effect colours (orange, magenta, yellow), the sky gradient (224-238,
 /// which a film's night fade rewrites) and the interface's, so a texel snapped there drew orange
 /// or sky blue (issue #1928).
+/// A recipe face wholly in [`swatch::SIGNAL_ORANGE`] is the one exception (issue #2952).
 pub const SNAP_ENTRIES: usize = 200;
 
 /// The [`MODE_13H_PALETTE`] index below [`SNAP_ENTRIES`] nearest `rgb` (0-255 sRGB per channel).
@@ -2915,17 +2919,27 @@ mod tests {
 
     #[test]
     fn signal_orange_alone_reaches_an_effect_entry() {
+        use stunt_core::world::SmoothTriangle;
         use stunt_gen::colour::swatch;
         let mut mesh = OpenModelMesh::default();
         for &(_, colour) in swatch::ALL {
             mesh.triangles.push(([[0.0; 3]; 3], 0));
             mesh.corner_colours.push([colour.0; 3]);
         }
+        let smooth_orange = mesh.triangles.len();
+        mesh.triangles.push(([[0.0; 3]; 3], 0));
+        mesh.corner_colours.push([swatch::SIGNAL_ORANGE.0; 3]);
+        mesh.smooth.push(SmoothTriangle {
+            triangle: smooth_orange,
+            normals: [[0.0, 1.0, 0.0]; 3],
+            ramp: [0; 2],
+        });
         let island = crate::island_features::parse_palette("anchors = [[96, 178, 80]]")
             .expect("parses")
             .expect("has anchors");
         let snap = island.apply(&MODE_13H_PALETTE);
         let after = snap_recipe_mesh(mesh, 0, &snap, Some(&island));
+        assert_eq!(after.smooth[0].ramp, [SIGNAL_ORANGE_ENTRY; 2]);
         for (&(name, colour), ((_, index), corners)) in swatch::ALL
             .iter()
             .zip(after.triangles.iter().zip(&after.corner_colours))
