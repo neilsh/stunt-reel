@@ -880,3 +880,31 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: the impacts no longer cost the swap frame a film-wide pass.
   The arena upload is what is left on this software GPU, where a `writeBuffer` also waits for the frames in flight (`[Hypothesis]`), so the figure says little about a hardware GPU.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-core/src/scene/impact.rs`.
+
+## 2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)
+
+- **Question**: how does `?detail=stream` stand against #3158's bars on a hardware GPU?
+- **Method**: [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) `stream` (120 s of play), `baseline` (no `?detail`, 10 s of play) and `swaps` on an RTX 4070 laptop, headed Chrome 159 with `--force_high_performance_gpu`, `ACCIDENT` and `BACKSTAB` on the open models, three contexts each run cold then warm.
+  First round at `91e8fcd` and `cd991cf`, the second, after the fix below, at `196adb6` on `ACCIDENT` alone.
+  Raw JSON and logs are on the maintainer's machine, under `stunt-reel.data\bench\3158-stream-20261223`.
+- **Result, first round** (ranges over the six runs of a film):
+
+  | | `ACCIDENT` stream | `ACCIDENT` default | `BACKSTAB` stream | `BACKSTAB` default |
+  |---|---|---|---|---|
+  | Classic moving, s | 1.74-1.90 | 1.66-1.82 | 1.70-1.81 | 1.66-1.77 |
+  | Modern moving, s | 4.72-7.24 | 14.73-16.30 | 4.22-4.58 | 12.19-13.19 |
+  | Classic page heap, MiB | 528-529 | 528-546 | 427-456 | 429-446 |
+  | Modern page heap, MiB | 1492-1649 | 2028-2043 | 945-1051 | 1590-1654 |
+  | Frame p95 in play, ms | 22.2-25.4 | 6.2 | 12.2-18.1 | 6.2 |
+  | Longest frame, ms | 166-291 | 36-43 | 85-97 | 11-43 |
+
+  Frames that swapped the world took 36 ms at the median, 69 at p95 and 70 at most on `ACCIDENT` (54 frames), and 23, 85 and 88 on `BACKSTAB` (42).
+  `ACCIDENT`'s every run had one task over 100 ms, 151-271 ms about 64 s into play; `BACKSTAB` and the default had none.
+  In the `swaps` run that task was 202 ms in `Player::detail_built`: 119 ms decoding the window's `postcard` tables (69 of them the `World`), the rest mostly in the page's JavaScript copying the arrays in.
+  The renderer process's peak working set, one `stream` run a film, was 3587 MiB on `ACCIDENT` (default 2879-2883) and 2304 MiB on `BACKSTAB` (default 1949-3235).
+- **Change**: the copy, the world and the plan's tables are each a task of their own (`WindowDecode`, `Player::detail_decode`).
+- **Result, second round** (`ACCIDENT`): no task over 100 ms in the `swaps` run or the six `stream` runs; Modern moving 5.37-5.76 s; page heap 1564-1660 MiB; 54 swapping frames at 33 ms median, 65 p95, 67 most; frame p95 18.3 ms, longest 79-109.
+- **Verdict**: against the bars, the 100 ms task cap held in these runs (`BACKSTAB` before the split, `ACCIDENT` after it); Modern moving is 2.3 times classic's time or more, not within 10%; the page heap is 2.1 to 3.1 times classic's, not within twice.
+  The default stays off.
+  Why play under the stream has a longer p95 frame than the default is not known.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`.
