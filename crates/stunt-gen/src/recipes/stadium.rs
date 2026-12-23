@@ -1,5 +1,6 @@
 //! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint, a
-//! floodlight tower (#2948) and the football stadium's side and end stands (#2689).
+//! floodlight tower (#2948), the football stadium's side and end stands (#2689) and a domed
+//! round hall (#2949).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
@@ -37,6 +38,9 @@ pub enum Kind {
     SideStand,
     /// Tiered seats in three banks, widest on the `front` side, inside a pale wall.
     EndStand,
+    /// A round hall under a low ribbed dome, with a glazed band and a canopy over each of four
+    /// doors.
+    Arena,
 }
 
 /// A stadium row's paint style.
@@ -189,6 +193,7 @@ impl Recipe for Stadium {
             Kind::LightTower => light_tower(p, bounds, front, &mut budget, m),
             Kind::SideStand => side_stand(p, bounds, front, painted, &mut budget, m),
             Kind::EndStand => end_stand(p, bounds, front, painted, &mut budget, m),
+            Kind::Arena => arena(bounds, &mut budget, m),
         }
         m.ground_swatches();
     }
@@ -205,7 +210,7 @@ impl Recipe for Stadium {
             ],
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
-            Kind::Stand => &[],
+            Kind::Stand | Kind::Arena => &[],
             Kind::LightTower => &[Feature::Supports],
             Kind::SideStand => &[Feature::PressBox, Feature::Doorway],
             Kind::EndStand => &[
@@ -2030,6 +2035,127 @@ fn press_masts(
     add(m, budget, masts);
 }
 
+/// The arena's maroon roof.
+const ARENA_ROOF: Colour = Colour::rgb(90, 24, 40);
+/// The corners round the arena.
+const ARENA_SIDES: u8 = 16;
+/// The arena drum's radius, a share of the box.
+const ARENA_DRUM: f32 = 0.44;
+
+/// The angle of arena corner `k` from `+x`, half a facet round so a facet faces each axis.
+fn arena_turn(k: u8) -> f32 {
+    (f32::from(k) + 0.5) * TAU / f32::from(ARENA_SIDES)
+}
+
+/// The point at radius `r` (a share of the box) and height share `h`, `turn` radians from `+x`.
+fn round_point(bounds: Box3, r: f32, h: f32, turn: f32) -> [f32; 3] {
+    let (sin, cos) = turn.sin_cos();
+    bounds.point_at([0.5 + r * cos, h, 0.5 + r * sin])
+}
+
+/// The arena's ring of corners at radius `r` and height share `h`.
+fn arena_ring(bounds: Box3, r: f32, h: f32) -> Vec<[f32; 3]> {
+    (0..ARENA_SIDES)
+        .map(|k| round_point(bounds, r, h, arena_turn(k)))
+        .collect()
+}
+
+/// The closed faceted solid through `rings`.
+fn faceted(rings: &[Vec<[f32; 3]>]) -> Model {
+    Solid::loft(rings, Caps::Both, SideShading::Faceted)
+        .map_or_else(|_| Model::new(), |solid| solid_model(solid, ARENA_ROOF))
+}
+
+/// A closed round band of radius `r` over the height shares `h`.
+fn band(bounds: Box3, r: f32, h: [f32; 2], colour: Colour, look: Look) -> Model {
+    let rings = [arena_ring(bounds, r, h[0]), arena_ring(bounds, r, h[1])];
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        model.add(solid, colour, look);
+    }
+    model
+}
+
+/// A round hall: the drum, its dome and eave, then the four doors, the glazed band and the dome's
+/// ribs, so a short budget keeps the outline.
+fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    /// The `(radius, height)` rings of the dome, from the eave up.
+    const DOME: [[f32; 2]; 3] = [[0.455, 0.62], [0.36, 0.81], [0.21, 0.93]];
+    const APEX: f32 = 0.98;
+    add(
+        m,
+        budget,
+        band(bounds, ARENA_DRUM, [0.0, 0.56], CONCRETE_COOL, Look::Flat),
+    );
+    let mut dome: Vec<_> = DOME
+        .iter()
+        .map(|&[r, h]| arena_ring(bounds, r, h))
+        .collect();
+    dome.push(vec![
+        bounds.point_at([0.5, APEX, 0.5]);
+        usize::from(ARENA_SIDES)
+    ]);
+    add(m, budget, faceted(&dome));
+    add(
+        m,
+        budget,
+        band(bounds, 0.47, [0.56, 0.62], WALL_STONE, Look::Flat),
+    );
+    // The drum's apothem, where the doors stand.
+    let wall = ARENA_DRUM * (PI / f32::from(ARENA_SIDES)).cos();
+    for front in [Side::N, Side::S, Side::E, Side::W] {
+        let plan = Plan::of_box(bounds, front);
+        // Plan shares run from the far edge (0) to the `front` edge (1).
+        let slab = |half: f32, to: f32, h: [f32; 2], colour: Colour| {
+            let from = 0.5 + wall - 0.01;
+            paint_slab(
+                plan,
+                &[
+                    [0.5 - half, from],
+                    [0.5 + half, from],
+                    [0.5 + half, to],
+                    [0.5 - half, to],
+                ],
+                h[0],
+                h[1],
+                bounds.height(),
+                colour,
+            )
+        };
+        let mut door = slab(0.06, 0.5 + wall + 0.008, [0.0, 0.24], swatch::ROOF_BROWN);
+        door.push(slab(0.085, 1.0, [0.26, 0.31], ARENA_ROOF));
+        add(m, budget, door);
+    }
+    add(
+        m,
+        budget,
+        band(
+            bounds,
+            ARENA_DRUM + 0.004,
+            [0.34, 0.48],
+            swatch::GLASS,
+            Look::Flat,
+        ),
+    );
+    // A rib up every other corner of the dome.
+    for k in (0..ARENA_SIDES).step_by(2) {
+        let angle = arena_turn(k);
+        let across = [-angle.sin(), 0.0, angle.cos()];
+        let half = 0.006 * bounds.width();
+        let mut points: Vec<[f32; 3]> = DOME
+            .iter()
+            .map(|&[r, h]| round_point(bounds, r, h + 0.01, angle))
+            .collect();
+        points.push(bounds.point_at([0.5, APEX + 0.01, 0.5]));
+        let mut rib = Model::new();
+        for pair in points.windows(2) {
+            let &[a, b] = pair else { continue };
+            rib.add(Solid::beam(a, b, across, half), CONCRETE_COOL, Look::Flat);
+        }
+        add(m, budget, rib);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2083,6 +2209,7 @@ mod tests {
     const END_LOW_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#;
     const END_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "n" }"#;
+    const ARENA_ROW: &str = r#"{ kind = "arena" }"#;
     const END_GATES_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#;
 
@@ -2291,6 +2418,25 @@ mod tests {
     }
 
     #[test]
+    fn a_short_budget_arena_keeps_its_drum_dome_and_eave() {
+        let size = [60.0, 14.64, 60.0];
+        let params = plain(Kind::Arena, Side::S);
+        let full = exact_mesh(&params, &site(size, 2000));
+        let far = exact_mesh(&params, &site(size, 220));
+        assert!(far.triangles.len() < full.triangles.len());
+        assert!(far.triangles.len() <= 220);
+        for mesh in [&full, &far] {
+            let top = mesh
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners)
+                .map(|p| p[1])
+                .fold(0.0, f32::max);
+            assert!(top > 0.95 * size[1], "the dome is drawn");
+        }
+    }
+
+    #[test]
     fn stadium_fills_its_box_within_its_budget() {
         let cases = [
             recipe_case("ballfield-0265", BALLFIELD_FLOODLIGHTS_ROW),
@@ -2317,6 +2463,7 @@ mod tests {
             recipe_case("end-stand-0383", END_LOW_ROW),
             recipe_case("end-stand-0384", END_GATES_ROW),
             recipe_case("end-stand-0385", END_ROW),
+            recipe_case("arena-0219", ARENA_ROW),
         ];
         check_recipe::<Stadium>(
             &cases,
@@ -2345,6 +2492,7 @@ mod tests {
                 (18, 0),
                 (58, 0),
                 (10, 0),
+                (226, 1),
             ],
             CheckOpts {
                 fit: Stadium::FIT,

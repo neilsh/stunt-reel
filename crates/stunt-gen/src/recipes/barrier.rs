@@ -1,4 +1,5 @@
-//! Barriers (#2870): a crossing arm on its mechanism cabinet, of our own design.
+//! Barriers: a crossing arm on its mechanism cabinet (#2870) and a banded arm on a red box
+//! (#2949), of our own designs.
 
 use serde::Deserialize;
 
@@ -15,6 +16,8 @@ pub struct Barrier;
 pub enum Kind {
     /// A lowered red-and-white arm running to `+x` from a cabinet with a counterweight.
     CrossingArm,
+    /// A red box under a long arm along `z`, banded red and white.
+    BoxedArm,
 }
 
 /// What a barrier row says.
@@ -128,6 +131,23 @@ fn crossing_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
     add(m, budget, lamp, swatch::SIGNAL_ORANGE, Look::Flat);
 }
 
+/// A red box, a grey neck and a long arm over them along `z` in red and white bands.
+fn boxed_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
+        let solid = Box3::from_min_max(b.point_at(lo), b.point_at(hi))
+            .ok()
+            .map(Solid::box_);
+        add(m, budget, solid, colour, Look::Flat);
+    };
+    part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57], swatch::DARK_RED);
+    part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52], swatch::GREY);
+    part([0.25, 0.78, 0.0], [0.75, 0.98, 1.0], swatch::RED);
+    for band in [1.0f32, 3.0, 5.0, 7.0] {
+        let z = [band, band + 1.0].map(|edge| edge / 9.0);
+        part([0.2, 0.77, z[0]], [0.8, 1.0, z[1]], swatch::WHITE);
+    }
+}
+
 impl Recipe for Barrier {
     const NAME: &'static str = "barrier";
     const FLOOR: u32 = 100;
@@ -140,6 +160,7 @@ impl Recipe for Barrier {
         let mut budget = site.budget();
         match p.kind {
             Kind::CrossingArm => crossing_arm(b, &mut budget, m),
+            Kind::BoxedArm => boxed_arm(b, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
     }
@@ -158,6 +179,19 @@ mod tests {
             CheckOpts {
                 fit: Barrier::FIT,
                 closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_boxed_arm_fills_its_box_within_budget() {
+        check_recipe::<Barrier>(
+            &[recipe_case("boxed-arm", r#"{ kind = "boxed_arm" }"#)],
+            &[(34, 20)],
+            CheckOpts {
+                fit: Barrier::FIT,
+                closed_solids: true,
                 allow_empty: false,
             },
         );
@@ -193,5 +227,30 @@ mod tests {
         assert!(cabinet.iter().all(|p| p[0] < -0.4), "{cabinet:?}");
         let lamp = corners(swatch::SIGNAL_ORANGE);
         assert!(lamp.iter().any(|p| p[1] > 0.47), "{lamp:?}");
+    }
+
+    #[test]
+    fn the_boxed_arm_is_longer_than_its_box() {
+        let mut model = Model::new();
+        let site = Site {
+            size: [1.0, 3.0, 8.0],
+            seed: 0,
+            budget: 340,
+        };
+        let params = Params {
+            kind: Kind::BoxedArm,
+        };
+        Barrier::build(&params, &site, &mut model);
+        let mesh = model.finish_with(site.size, Barrier::FIT);
+        let reach = |colour: Colour| {
+            mesh.corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
+                .filter(|(c, _)| **c == colour.0)
+                .map(|(_, p)| p[2].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(reach(swatch::WHITE) > 2.0 * reach(swatch::DARK_RED));
     }
 }

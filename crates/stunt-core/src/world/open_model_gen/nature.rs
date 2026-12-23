@@ -54,7 +54,6 @@ pub(super) const SOLID: &[&str] = &[
     "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
-    "tunnel:portal",
     "tunnel:hill",
     "bridge:deck",
     "bridge:arch",
@@ -74,8 +73,6 @@ pub(super) const SOLID: &[&str] = &[
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
-    "hill:mesa:sand",
-    "hill:mesa:steep",
     "hill:mesa:step",
     "hill:mesa:ramp",
     "hill:mesa:ramp2",
@@ -227,7 +224,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
-        "tunnel:portal" => tunnel_portal(),
         "tunnel:hill" => tunnel_hill(),
         "bridge:deck" => bridge_deck(),
         "bridge:arch" => bridge_arch(false),
@@ -246,8 +242,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:notch:sand" => hill_notch(HILL_SAND),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
-        "hill:mesa:sand" => mirror_x(mesa(HILL_SAND)),
-        "hill:mesa:steep" => mirror_x(mesa_steep(HILL_SAND)),
         "hill:mesa:step" => mirror_x(mesa_step(HILL_SAND)),
         "hill:mesa:ramp" => mirror_x(mesa_ramp(HILL_SAND)),
         "hill:mesa:ramp2" => mirror_z(mirror_x(mesa_ramp(HILL_SAND))),
@@ -711,8 +705,8 @@ fn hill_spur(paint: Paint) -> OpenModelMesh {
 }
 
 /// The through bore of [`tunnel_hill`] across `z` and up `y`, as a fraction of the hill's depth and
-/// height: in metres on 0x05E6 it matches [`tunnel_portal`]'s arch on 0x05F1/0x05F2, so the hill
-/// continues the portals either side of it.
+/// height: on 0x05E6 it is as wide as the arch of the tunnel mouths on 0x05F1/0x05F2 either side,
+/// and taller.
 const HILL_BORE: (f32, f32, f32) = (0.3, 0.7, 1.0 / 3.0);
 
 /// A rock hill whose ridge runs along `x` over a bore through it along `x` ([`HILL_BORE`]), for the
@@ -739,16 +733,6 @@ fn tunnel_hill() -> OpenModelMesh {
     slab(far, 1.0, 0.0);
     slab(near, 0.5, top);
     slab(0.5, far, top);
-    mesh
-}
-
-/// A portal wall facing `±x`: the wall across `z` with an open arch at its foot, centred.
-fn tunnel_portal() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 0.3], ROCK);
-    cuboid(&mut mesh, [0.0, 0.0, 0.7], [1.0, 1.0, 1.0], ROCK);
-    cuboid(&mut mesh, [0.0, 0.5, 0.3], [1.0, 1.0, 0.7], ROCK);
-    cuboid(&mut mesh, [0.0, 0.45, 0.28], [0.15, 0.5, 0.72], STONE);
     mesh
 }
 
@@ -1532,44 +1516,6 @@ fn road_on(mesh: &mut OpenModelMesh, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], z: 
 
 // The sand mesas take their shares off `shape-views`' top view (`x` across the page, `+z` up)
 // and side view (`z` across, `+z` right); each is mirrored in `x` by its caller.
-
-/// A flat-topped ridge across the box's depth carrying a road (0x05E9).
-fn mesa(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    extrude_z(
-        &mut mesh,
-        [[0.0, 0.0], [1.0, 0.0], [0.83, 1.0], [0.5, 1.0]],
-        [0.0, 1.0],
-        paint,
-    );
-    road_on(&mut mesh, [0.5, 1.0], [0.83, 1.0], [0.0, 1.0]);
-    mesh
-}
-
-/// A steep peak with a shoulder on one flank and a road up it (0x05DF).
-fn mesa_steep(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    extrude_z(
-        &mut mesh,
-        [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5], [0.12, 0.5]],
-        [0.0, 1.0],
-        paint,
-    );
-    extrude_z(
-        &mut mesh,
-        [[0.12, 0.5], [0.5, 0.5], [0.5, 1.0], [0.5, 1.0]],
-        [0.0, 1.0],
-        paint,
-    );
-    extrude_z(
-        &mut mesh,
-        [[0.5, 0.0], [1.0, 0.0], [0.5, 1.0], [0.5, 1.0]],
-        [0.0, 1.0],
-        paint,
-    );
-    road_on(&mut mesh, [0.25, 0.67], [0.42, 0.9], [0.0, 1.0]);
-    mesh
-}
 
 /// A peak over the low-`z` part of the box beside a half-height plateau across its depth that
 /// carries a road (0x05DD).

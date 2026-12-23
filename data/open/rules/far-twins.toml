@@ -4,16 +4,11 @@
 
 # The open issue that fixes each id.
 [todo]
-0x0214 = 2949
-0x021C = 2949
 0x023A = 2345
 0x0251 = 2345
 0x035C = 2345
 0x03CC = 3056
-0x03FC = 2949
 0x0472 = 2870
-0x05A5 = 2949
-0x05F4 = 2949
 
 # Looked at and kept, with the reason.
 [waived]
@@ -104,12 +99,12 @@
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D9 = "the same two-leg bent in the same tan without the arch between the legs, which the game's far shape drops from the near 0x05D8 too (#3070)"
 0x05E7 = "far draws the game's own far shape, the bare hill top, in sand where the near 0x05E6 is olive, and without the tunnel under it (#3070)"
-0x065D = "scenery:posts reads right beside the game's shape for the sign shape it replaces (#2918)"
+0x065D = "scenery:posts reads right beside the game's shape for the barrier it replaces (#2918)"
 0x0669 = "town_block reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x066A = "town_block reads right beside the game's shape for the building, flat, lot, tree shapes it replaces (#2918)"
 0x066B = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066C = "town_block reads right beside the game's shape for the building, flat, ramp shapes it replaces (#2918)"
-0x066D = "town_block reads right beside the game's shape for the building, flat, marker, scenery:rocket shapes it replaces (#2918)"
+0x066D = "town_block reads right beside the game's shape for the building, flat, signboard, scenery:rocket shapes it replaces (#2918)"
 0x066E = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
 0x066F = "town_block reads right beside the game's shape for the building, flat, scenery:complex, tree shapes it replaces (#2918)"
 0x06C7 = "scenery:lines reads right beside the game's shape for the flat, scenery:ramp, town_block shapes it replaces (#2918)"

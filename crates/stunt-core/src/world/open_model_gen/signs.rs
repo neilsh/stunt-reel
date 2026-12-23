@@ -1,10 +1,8 @@
-//! Generators for the signs of issues #2054 and #2340, each in a unit box: `sign`, a plate on a
-//! centred pole, `sign:[bare-]<plate>:<colours>` road signs, `sign:street` and `barricade:stop`;
+//! Generators for the signs of issues #2054 and #2340, each in a unit box: `sign:[bare-]<plate>:<colours>` road signs, `sign:street` and `barricade:stop`;
 //! also the shared paints, `mark` and the name dispatch for the flags in `flags.rs`.
 
 use super::{
-    HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, cuboid, quad,
-    tri,
+    HANGAR_OLIVE, OpenModelMesh, Paint, WALL_BRICK, WALL_GREY, WALL_TAN, cuboid, quad, tri,
 };
 
 /// The flag colour names, each on a ramp an older generator already paints with.
@@ -219,12 +217,9 @@ pub(super) const MARK_Z: (f32, f32) = (0.44, 0.56);
 const CENTRE_Z: (f32, f32) = (0.43, 0.57);
 const GLYPH_Z: (f32, f32) = (0.42, 0.58);
 
-/// The mesh for `sign`, `sign:street`, `barricade:stop`, a
+/// The mesh for `sign:street`, `barricade:stop`, a
 /// `sign:[bare-]<plate>:<colours>[:<glyph>-<colour>]` or a `flag:<pattern>:<c1>[-<c2>[-<c3>]]` name, or `None` for another name or an unknown part.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
-    if name == "sign" {
-        return Some(sign());
-    }
     if name == "sign:street" {
         return Some(street_sign());
     }
@@ -245,15 +240,6 @@ pub(super) fn colour(name: &str) -> Option<Paint> {
         .iter()
         .find(|(known, _)| *known == name)
         .map(|&(_, paint)| paint)
-}
-
-/// The road sign: a centred dark pole carrying a red plate with a white face, in a unit box.
-fn sign() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.46, 0.0, 0.47], [0.54, 0.55, 0.53], ROOF_DARK);
-    cuboid(&mut mesh, [0.0, 0.55, 0.45], [1.0, 1.0, 0.55], RED);
-    cuboid(&mut mesh, [0.12, 0.62, 0.44], [0.88, 0.93, 0.56], WHITE);
-    mesh
 }
 
 /// The road sign `sign:[bare-]<plate>:<face>[-<rim>[-<centre>]][:<glyph>-<colour>]`, or `None` for an
@@ -415,24 +401,6 @@ mod tests {
             .filter(|(_, index)| shades.contains(index))
             .flat_map(|(corners, _)| corners.iter().copied())
             .collect()
-    }
-
-    #[test]
-    fn a_sign_plate_sits_centred_on_its_pole() {
-        let mesh = sign();
-        let pole = corners_of(&mesh, ROOF_DARK);
-        assert!(pole.iter().any(|c| c[1].abs() < 1e-6));
-        let top = pole.iter().map(|c| c[1]).fold(0.0, f32::max);
-        let plate = corners_of(&mesh, RED);
-        let bottom = plate.iter().map(|c| c[1]).fold(1.0, f32::min);
-        assert!((top - bottom).abs() < 1e-6, "the plate rests on the pole");
-        let centre = |cs: &[[f32; 3]]| {
-            let (lo, hi) = cs
-                .iter()
-                .fold((1.0f32, 0.0f32), |(lo, hi), c| (lo.min(c[0]), hi.max(c[0])));
-            f32::midpoint(lo, hi)
-        };
-        assert!((centre(&pole) - 0.5).abs() < 1e-6 && (centre(&plate) - 0.5).abs() < 1e-6);
     }
 
     #[test]

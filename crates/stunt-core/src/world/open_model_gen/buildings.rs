@@ -72,13 +72,10 @@ pub(super) const NAMES: &[&str] = &[
     "lot:small:corner:br",
     "lot:small:trapezoid",
     "building:compound:three",
-    "building:diamond",
     "building:tower:pyramid",
     "building:tower:wings:diamond",
     "building:tower:wings:oval",
     "building:compound:mast:dark",
-    "building:compound:mast:pale",
-    "building:compound:low",
 ];
 
 /// Appends the box `[u0, v0]..[u1, v1]` from `low` to `high`.
@@ -281,16 +278,6 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
             block(&mut mesh, [0.82, 0.05], [1.0, 0.4], 0.0, 1.0, WALL_GREY);
             block(&mut mesh, [0.85, 0.08], [0.97, 0.37], 1.0, 1.0, ROOF_DARK);
         }
-        "building:diamond" => {
-            plan_top(
-                &mut mesh,
-                &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]],
-                0.0,
-                1.0,
-                1.0,
-                ROOF_DARK,
-            );
-        }
         "building:tower:pyramid" => {
             plan_top(
                 &mut mesh,
@@ -327,22 +314,11 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
                 round_prism(&mut mesh, (0.8, 0.5), 0.15, 0.0, 0.1, 8, GREY_GREEN);
             }
         }
-        "building:compound:mast:dark" | "building:compound:mast:pale" => {
-            let mast = if name.ends_with("dark") {
-                ROOF_DARK
-            } else {
-                WALL_WHITE
-            };
+        "building:compound:mast:dark" => {
             block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
             block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
             block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
-            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, mast);
-        }
-        "building:compound:low" => {
-            block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
-            block(&mut mesh, [0.65, 0.41], [0.67, 0.43], 0.0, 1.0, WALL_GREY);
+            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, ROOF_DARK);
         }
         _ => return None,
     }

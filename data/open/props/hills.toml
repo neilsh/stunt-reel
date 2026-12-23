@@ -6,7 +6,7 @@ group = "hills"
 id = 0x0213
 min = [-174.0, -0.1, -186.0]
 max = [192.0, 299.9, 180.0]
-generator = "hill:peak:sand"
+generator = "hill:crag:brown:capped:z"
 
 [[prop]]
 id = 0x0214
@@ -64,10 +64,12 @@ generator = "hill:wedge:stone:ridge"
 [[prop]]
 id = 0x0312
 generator = "hill:corner:olive"
+yaw = 1
 
 [[prop]]
 id = 0x0313
 generator = "hill:corner:olive"
+yaw = 1
 
 [[prop]]
 id = 0x0314

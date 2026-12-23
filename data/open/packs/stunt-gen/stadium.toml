@@ -1,5 +1,34 @@
-# Stadium rows (#2346): flat plans, bowls, a ballfield, stands, floodlight towers (#2948) and the football
-# stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689).
+# Stadium rows (#2346): flat plans, bowls, a ballfield, stands, floodlight towers (#2948), the football
+# stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689), and a domed round
+# hall with its far versions, 0x0219-0x021C (#2949).
+
+# round hall under a ribbed dome (#2949): 0x0219 and its far versions share the kind and seed
+[[recipe]]
+id = 0x0219
+recipe = "stadium"
+yaw = 0
+params = { kind = "arena" }
+
+[[recipe]]
+id = 0x021A
+recipe = "stadium"
+seed = 537
+yaw = 0
+params = { kind = "arena" }
+
+[[recipe]]
+id = 0x021B
+recipe = "stadium"
+seed = 537
+yaw = 0
+params = { kind = "arena" }
+
+[[recipe]]
+id = 0x021C
+recipe = "stadium"
+seed = 537
+yaw = 0
+params = { kind = "arena" }
 
 # bare blue flat plan
 [[recipe]]
