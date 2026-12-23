@@ -3,9 +3,12 @@
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
 //! listed so later pieces drop first when the budget is short.
+//! The side spans of the two terminal tiles repeat the flat `flat:air` rows of 0x04C4 and
+//! 0x04D0.
 
 use serde::Deserialize;
 
+use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, ball, prism, taper_box};
@@ -28,6 +31,12 @@ pub enum Kind {
     FieldRound,
     /// A raised concrete deck ringed by a brown kerb with five bay lines across it.
     PavedDeck,
+    /// A paved tile with four parking decks, two terminal halls, two lawns and a domed
+    /// landmark over a pool in the middle.
+    TerminalPlaza,
+    /// A paved road round an open L of ground, with two decks, a terminal hall and a control
+    /// building with a tower.
+    TerminalLoop,
 }
 
 /// What a grounds row says.
@@ -55,6 +64,9 @@ impl Recipe for Grounds {
             Kind::Bunker => bunker(bounds, &mut budget, m),
             Kind::FieldRound => field(bounds, &mut budget, m, &FIELD_ROUND),
             Kind::PavedDeck => paved_deck(bounds, &mut budget, m),
+            // These two mark their own ground: their hall roofs are in the tarmac swatch.
+            Kind::TerminalPlaza => return terminal_plaza(bounds, &mut budget, m),
+            Kind::TerminalLoop => return terminal_loop(bounds, &mut budget, m),
         }
         m.ground_swatches()
             .ground(GroundKind::Sand, |c| c == swatch::DIRT.darker(0.3).0);
@@ -518,18 +530,303 @@ fn paved_deck(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The paving of the terminal tiles: the colour of the flat `apron` tiles beside them, so the
+/// airport does not change colour as they swap in.
+const PAVING: Colour = Colour::rgb(98, 108, 122);
+
+/// Marks what is ground on a terminal tile, by colour.
+fn terminal_ground(m: &mut Model) {
+    m.ground(GroundKind::Tarmac, |c| {
+        c == PAVING.0 || c == swatch::CONCRETE.0
+    })
+    .ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+    .ground(GroundKind::Water, |c| c == swatch::WATER.0);
+}
+
+/// Adds the flat piece with the top-view `(p, q)` `outline`, from the ground to the height
+/// share `top`, when it is a simple polygon and `budget` can pay.
+fn plate(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    outline: &[[f32; 2]],
+    top: f32,
+    colour: Colour,
+) {
+    let points: Vec<[f32; 2]> = outline
+        .iter()
+        .map(|&[p, q]| {
+            let point = at(b, p, q, 0.0);
+            [point[0], point[2]]
+        })
+        .collect();
+    let height = at(b, 0.0, 0.0, 0.0)[1]..at(b, 0.0, 0.0, top)[1];
+    if let Ok(profile) = Profile::poly(&points)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Y, height, Caps::Both)
+    {
+        add(m, budget, solid, colour);
+    }
+}
+
+/// A parking deck on the top-view shares `p` × `q`, up to the height share `top`.
+fn deck(b: Box3, budget: &mut Budget, m: &mut Model, p: [f32; 2], q: [f32; 2], top: f32) {
+    if let Some(part) = span(b, p, q, [0.0, top]) {
+        paved_deck(part, budget, m);
+    }
+}
+
+/// A flat-roofed block on the top-view shares `p` × `q`, up to the height share `top`.
+fn block(b: Box3, budget: &mut Budget, m: &mut Model, p: [f32; 2], q: [f32; 2], top: f32) {
+    let eaves = 0.85 * top;
+    e(m, budget, b, Piece::new(p, q, eaves, swatch::WOOD));
+    e(
+        m,
+        budget,
+        b,
+        Piece::new(p, q, top, swatch::ASPHALT).between([eaves, top]),
+    );
+}
+
+/// Which edge of the tile a terminal hall stands by.
+#[derive(Clone, Copy)]
+enum Edge {
+    /// The `q = 0` edge.
+    Near,
+    /// The `q = 1` edge.
+    Far,
+}
+
+/// A terminal hall along `p` on the `q` span, up to the height share `top`, with two stubs to
+/// its `edge` and a glass band on the side facing into the tile.
+fn terminal_hall(b: Box3, budget: &mut Budget, m: &mut Model, q: [f32; 2], edge: Edge, top: f32) {
+    block(b, budget, m, [0.0, 1.0], q, top);
+    let [q0, q1] = q;
+    // A glazed monitor runs along the middle of the roof.
+    let ridge = [q0 + 0.3 * (q1 - q0), q1 - 0.3 * (q1 - q0)];
+    for (t, colour) in [
+        ([top, top + 0.05], swatch::GLASS),
+        ([top + 0.05, top + 0.065], swatch::CHROME),
+    ] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new([0.08, 0.92], ridge, t[1], colour).between(t),
+        );
+    }
+    let (band, stub) = match edge {
+        Edge::Near => ([q1, q1 + 0.006], [0.0, q0]),
+        Edge::Far => ([q0 - 0.006, q0], [q1, 1.0]),
+    };
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.02, 0.98], band, top, swatch::GLASS).between([0.35 * top, 0.7 * top]),
+    );
+    for p in [[0.21, 0.29], [0.71, 0.79]] {
+        block(b, budget, m, p, stub, 0.75 * top);
+    }
+}
+
+/// A paved tile with four parking decks, two terminal halls, two planted lawns and the
+/// landmark.
+fn terminal_plaza(b: Box3, budget: &mut Budget, m: &mut Model) {
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.0, 1.0], [0.0, 1.0], 0.02, PAVING),
+    );
+    for p in [[0.0, 0.25], [0.75, 1.0]] {
+        for q in [[0.21, 0.46], [0.54, 0.79]] {
+            deck(b, budget, m, p, q, 0.35);
+        }
+    }
+    terminal_hall(b, budget, m, [0.06, 0.13], Edge::Near, 0.37);
+    terminal_hall(b, budget, m, [0.87, 0.94], Edge::Far, 0.37);
+    for q in [[0.21, 0.35], [0.65, 0.79]] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new([0.375, 0.625], q, 0.03, swatch::GRASS).between([0.02, 0.03]),
+        );
+    }
+    plaza_landmark(b, budget, m);
+    // A row of round trees on each lawn, listed last as the first pieces to drop.
+    for q in [0.27, 0.73] {
+        for p in [0.41, 0.5, 0.59] {
+            let foot = [p - 0.028, p + 0.028];
+            if let Some(crown) = span(b, foot, [q - 0.028, q + 0.028], [0.03, 0.3]) {
+                add(
+                    m,
+                    budget,
+                    ball(BallTier::Ico).fit_box(crown),
+                    swatch::FOLIAGE,
+                );
+            }
+        }
+    }
+    terminal_ground(m);
+}
+
+/// An eight-sided pool, a dark stem, a pale saucer and two crossed arches meeting at full
+/// height.
+fn plaza_landmark(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let tier = |sides: usize, r: f32, r_top: f32, t: [f32; 2], colour: Colour| Mound {
+        centre: [0.5, 0.5],
+        sides,
+        r,
+        r_top,
+        t,
+        phase: std::f32::consts::PI / sides as f32,
+        colour,
+    };
+    mound(
+        m,
+        budget,
+        b,
+        tier(8, 0.125, 0.125, [0.02, 0.08], swatch::WATER),
+    );
+    mound(
+        m,
+        budget,
+        b,
+        tier(4, 0.02, 0.02, [0.08, 0.5], swatch::NAVY_GREY),
+    );
+    mound(
+        m,
+        budget,
+        b,
+        tier(8, 0.035, 0.065, [0.5, 0.55], swatch::CHROME),
+    );
+    mound(
+        m,
+        budget,
+        b,
+        tier(8, 0.065, 0.065, [0.55, 0.61], swatch::GLASS),
+    );
+    mound(
+        m,
+        budget,
+        b,
+        tier(8, 0.072, 0.025, [0.61, 0.68], swatch::CHROME),
+    );
+    // Each arch runs along a diagonal of the pool's square, in six straight parts.
+    let half = 0.004 * b.width();
+    let lift = half / b.height();
+    for [from, to] in [
+        [[0.375, 0.375], [0.625, 0.625]],
+        [[0.375, 0.625], [0.625, 0.375]],
+    ] {
+        let point = |step: u8| {
+            let u = f32::from(step) / 6.0;
+            at(
+                b,
+                from[0] + u * (to[0] - from[0]),
+                from[1] + u * (to[1] - from[1]),
+                lift + (1.0 - 2.0 * lift) * 4.0 * u * (1.0 - u),
+            )
+        };
+        for step in 0..6 {
+            m.try_add(
+                budget,
+                strut(point(step), point(step + 1), half, swatch::CHROME),
+            );
+        }
+    }
+}
+
+/// The paving of the terminal loop below `p = 0.5`: the tile less the open L of ground and the
+/// two cut corners on the `p = 0` side.
+const LOOP_LOW_P: [[f32; 2]; 16] = [
+    [0.0, 0.0],
+    [0.5, 0.0],
+    [0.5, 0.208],
+    [0.375, 0.208],
+    [0.375, 0.583],
+    [0.0625, 0.583],
+    [0.0625, 0.854],
+    [0.125, 0.9375],
+    [0.5, 0.9375],
+    [0.5, 1.0],
+    [0.125, 1.0],
+    [0.0, 0.854],
+    [0.0, 0.27],
+    [0.125, 0.146],
+    [0.0, 0.146],
+    [0.0, 0.0],
+];
+
+/// The paving of the terminal loop above `p = 0.5`.
+const LOOP_HIGH_P: [[f32; 2]; 8] = [
+    [0.5, 0.0],
+    [1.0, 0.0],
+    [1.0, 1.0],
+    [0.5, 1.0],
+    [0.5, 0.9375],
+    [0.625, 0.9375],
+    [0.625, 0.208],
+    [0.5, 0.208],
+];
+
+/// A paved road round an open L of ground, with two decks, a terminal hall and the control
+/// building.
+fn terminal_loop(b: Box3, budget: &mut Budget, m: &mut Model) {
+    plate(m, budget, b, &LOOP_LOW_P, 0.02, PAVING);
+    plate(m, budget, b, &LOOP_HIGH_P, 0.02, PAVING);
+    for q in [[0.24, 0.53], [0.6, 0.89]] {
+        deck(b, budget, m, [0.69, 0.94], q, 0.3);
+    }
+    terminal_hall(b, budget, m, [0.06, 0.15], Edge::Near, 0.35);
+    control_building(b, budget, m);
+    terminal_ground(m);
+}
+
+/// A paved pad with two low blocks and a square tower under a wider eight-sided glass cab.
+fn control_building(b: Box3, budget: &mut Budget, m: &mut Model) {
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.125, 0.375], [0.29, 0.57], 0.04, swatch::CONCRETE).between([0.02, 0.04]),
+    );
+    block(b, budget, m, [0.125, 0.25], [0.44, 0.57], 0.3);
+    block(b, budget, m, [0.29, 0.37], [0.44, 0.57], 0.22);
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.205, 0.265], [0.36, 0.43], 0.72, swatch::WALL),
+    );
+    let cab = |r: f32, r_top: f32, t: [f32; 2], colour: Colour| Mound {
+        centre: [0.235, 0.395],
+        sides: 8,
+        r,
+        r_top,
+        t,
+        phase: std::f32::consts::PI / 8.0,
+        colour,
+    };
+    mound(m, budget, b, cab(0.04, 0.055, [0.72, 0.92], swatch::GLASS));
+    mound(m, budget, b, cab(0.058, 0.03, [0.92, 1.0], swatch::ASPHALT));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [&str; 5] = [
+    const ROWS: [&str; 7] = [
         r#"{ kind = "mound_round" }"#,
         r#"{ kind = "berm" }"#,
         r#"{ kind = "bunker" }"#,
         r#"{ kind = "field_round" }"#,
         r#"{ kind = "paved_deck" }"#,
+        r#"{ kind = "terminal_plaza" }"#,
+        r#"{ kind = "terminal_loop" }"#,
     ];
 
     fn site(size: [f32; 3], budget: u32) -> Site {
@@ -562,6 +859,8 @@ mod tests {
             recipe_case("bunker", ROWS[2]),
             recipe_case("field-round", ROWS[3]),
             recipe_case("paved-deck", ROWS[4]),
+            recipe_case("terminal-plaza", ROWS[5]),
+            recipe_case("terminal-loop", ROWS[6]),
         ];
         check_recipe::<Grounds>(
             &cases,
@@ -575,6 +874,8 @@ mod tests {
                 (54, 8),
                 (33, 5),
                 (76, 5),
+                (142, 0),
+                (125, 0),
             ],
             CheckOpts {
                 fit: Grounds::FIT,
@@ -710,6 +1011,114 @@ mod tests {
                 }
             }
             assert!(seen, "{kind:?} field has a top");
+        }
+    }
+
+    /// Whether a face of `mesh` that is not upright lies over the top-view share `(p, q)`.
+    fn covered(mesh: &OpenModelMesh, size: [f32; 3], p: f32, q: f32) -> bool {
+        mesh.triangles.iter().any(|(corners, _)| {
+            let [a, b, c] = corners.map(|corner| {
+                let (cp, cq) = shares(corner, size);
+                [cp - p, cq - q]
+            });
+            let cross = |u: [f32; 2], v: [f32; 2]| u[0] * v[1] - u[1] * v[0];
+            let sides = [cross(a, b), cross(b, c), cross(c, a)];
+            sides.iter().all(|&side| side > 1e-7) || sides.iter().all(|&side| side < -1e-7)
+        })
+    }
+
+    /// What the modern look draws triangle `index` of `mesh` as.
+    fn ground_of(mesh: &OpenModelMesh, index: usize) -> GroundKind {
+        mesh.materials
+            .slots()
+            .nth(usize::from(mesh.material_slot(index)))
+            .map_or(GroundKind::ByColour, |material| material.ground)
+    }
+
+    const PLAZA: [f32; 3] = [128.0, 10.0, 128.0];
+    const LOOP: [f32; 3] = [128.0, 12.0, 112.0];
+
+    #[test]
+    fn the_plaza_landmark_is_its_highest_part() {
+        let mesh = mesh(Kind::TerminalPlaza, PLAZA, 1420);
+        let mut top = 0.0f32;
+        for corner in mesh.triangles.iter().flat_map(|(corners, _)| corners) {
+            top = top.max(corner[1]);
+            if corner[1] > 0.45 * PLAZA[1] {
+                let (p, q) = shares(*corner, PLAZA);
+                assert!(
+                    (p - 0.5).abs() < 0.14 && (q - 0.5).abs() < 0.14,
+                    "corner at p {p}, q {q} rises to {} outside the landmark",
+                    corner[1],
+                );
+            }
+        }
+        assert!(top > 0.98 * PLAZA[1], "the arches stop at {top}");
+    }
+
+    #[test]
+    fn the_terminal_hall_roofs_are_not_ground() {
+        for (kind, size, budget) in [
+            (Kind::TerminalPlaza, PLAZA, 1420),
+            (Kind::TerminalLoop, LOOP, 1250),
+        ] {
+            let mesh = mesh(kind, size, budget);
+            let mut roofs = 0;
+            let mut paving = 0;
+            for (i, ((corners, _), colours)) in
+                mesh.triangles.iter().zip(&mesh.corner_colours).enumerate()
+            {
+                let level = corners.iter().all(|c| (c[1] - corners[0][1]).abs() < 1e-4);
+                if colours[0] == swatch::ASPHALT.0 {
+                    roofs += 1;
+                    assert_eq!(ground_of(&mesh, i), GroundKind::ByColour, "{kind:?}");
+                }
+                if level && colours[0] == PAVING.0 && corners[0][1] > 0.0 {
+                    paving += 1;
+                    assert_eq!(ground_of(&mesh, i), GroundKind::Tarmac, "{kind:?}");
+                }
+            }
+            assert!(roofs > 0 && paving > 0, "{kind:?}: {roofs} {paving}");
+        }
+    }
+
+    #[test]
+    fn the_terminal_tiles_pave_their_sides_where_the_flat_rows_do() {
+        let plaza = mesh(Kind::TerminalPlaza, PLAZA, 1420);
+        for along in [0.03, 0.2, 0.5, 0.8, 0.97] {
+            for (p, q) in [(0.01, along), (0.99, along), (along, 0.01), (along, 0.99)] {
+                assert!(covered(&plaza, PLAZA, p, q), "plaza bare at p {p}, q {q}");
+            }
+        }
+        let road = mesh(Kind::TerminalLoop, LOOP, 1250);
+        for (p, q, paved) in [
+            (0.01, 0.03, true),
+            (0.01, 0.2, false),
+            (0.01, 0.4, true),
+            (0.01, 0.7, true),
+            (0.01, 0.95, false),
+            (0.99, 0.2, true),
+            (0.99, 0.95, true),
+            (0.3, 0.01, true),
+            (0.2, 0.99, true),
+            (0.03, 0.99, false),
+            (0.8, 0.99, true),
+        ] {
+            assert_eq!(covered(&road, LOOP, p, q), paved, "loop at p {p}, q {q}");
+        }
+    }
+
+    #[test]
+    fn the_loop_ground_is_left_open() {
+        let mesh = mesh(Kind::TerminalLoop, LOOP, 1250);
+        for (p, q) in [
+            (0.45, 0.3),
+            (0.55, 0.5),
+            (0.45, 0.8),
+            (0.2, 0.8),
+            (0.3, 0.65),
+        ] {
+            assert!(!covered(&mesh, LOOP, p, q), "loop paved at p {p}, q {q}");
         }
     }
 }

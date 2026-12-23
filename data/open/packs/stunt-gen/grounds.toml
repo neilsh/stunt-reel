@@ -54,6 +54,19 @@ yaw = 0
 params = { kind = "bunker" }
 
 [[recipe]]
+id = 0x04C4                    # far tile of the airport: decks, halls, lawns and a landmark
+recipe = "grounds"
+yaw = 0
+params = { kind = "terminal_plaza" }
+
+[[recipe]]
+id = 0x04D0                    # far tile of the airport: road loop, decks and control building
+recipe = "grounds"
+yaw = 0
+params = { kind = "terminal_loop" }
+
+
+[[recipe]]
 id = 0x04D7                    # raised concrete deck ringed by a kerb with bay lines
 recipe = "grounds"
 yaw = 0
