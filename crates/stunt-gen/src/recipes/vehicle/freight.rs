@@ -462,8 +462,8 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
             swatch::CHROME,
         ));
     }
-    // Six plank lines along the deck.
-    for k in 1..=6 {
+    // Six plank lines along a bare deck; logs would hide them.
+    for k in (1..=6).filter(|_| !logs) {
         let x = k as f32 / 7.0;
         pieces.push(box_piece(
             cx,
