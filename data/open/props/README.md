@@ -53,6 +53,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   `0x050C`, `0x050F` and `0x0512` draw `tree:lowpoly:clump:mid`.
   The trailing `<w>:<h>:<d>` is the box over its longest side (two decimals, from `shapes.csv` or the row's `min`/`max`): the mesh is drawn in those proportions, so its crowns are round once fitted and the fit does not turn it.
   `0x3F19` is a bin, not a bush, and stays on `bush:clump` until #2271.
+  The `stunt-gen` `tree` recipe's `scatter` rows now draw the lone-tree patches (#3077), so the `tree:lowpoly:scatter` rows described above are only the fallback.
 - Airfield lights (issue #2488): every `runway@` piece of a `flat:air` plan carries white (palette 219) edge lamps down both long sides, one every 8/48 of a side on a grid fixed to the tile so rows run on across tiles, and every `keys@` threshold a row of yellow (218) lamps along each of its long sides; the lamps stand 0.3 m up, in metres, since a flat tile has no height to stretch.
   The control towers (`control_towers.rs`, #2488) draw `tower:control:annex` (0x0744), `tower:control:terminal` (0x03E3), `tower:control:complex` (0x04C1) and `tower:watch` (0x4060) in place of their `picks` composites (Neil, 2026-12-12), each laid out by eye from the original's prop-sheet views; every cab, like plain `tower:control`'s, has night-lit panes in palette 213 and a red (215) beacon over its roof.
   Where and how many lights go is our own choice, not the originals' dots.
