@@ -564,6 +564,10 @@ solid = true
 generator = "scenery:slab:railed"
 
 [[prop]]
+id = 0x03EF
+generator = "wall:stone"
+
+[[prop]]
 id = 0x03F5
 min = [-4.9, 0.0, -0.4]
 max = [4.9, 2.0, 0.4]
@@ -572,6 +576,7 @@ generator = "hedge"
 
 [[prop]]
 id = 0x040B
+generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411

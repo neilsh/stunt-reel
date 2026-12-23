@@ -1039,58 +1039,6 @@ fn grid_fins(
     }
 }
 
-/// The missile on show: it lies along the box on two thin stands, with a pointed nose cone and
-/// three tail fins in the trim colour.
-pub(super) fn display_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
-    let (paint, trim) = colours(p);
-    let trim = trim.lighter(0.2);
-    let [cx, cy, _] = b.point_at([0.5, 0.52, 0.0]);
-    let [w, h, _] = b.size();
-    let axle = Axle {
-        centre: [cx, cy],
-        radius: [0.36 * w, 0.17 * h],
-    };
-    let z = |share: f32| at(b, 2, share);
-
-    // 1. The casing and nose cone.
-    if let Some(body) = spindle(b, axle, &[[0.05, 0.85], [0.10, 1.0], [0.72, 1.0]], 6) {
-        add_round(m, budget, body, paint);
-    }
-    if let Some(nose) = spindle(b, axle, &[[0.72, 1.0], [1.0, 0.0]], 6) {
-        add_round(m, budget, nose, trim);
-    }
-    // 2. The upright fin and two flat ones at the tail.
-    let upright = [
-        [cy + 0.6 * axle.radius[1], z(0.0)],
-        [at(b, 1, 1.0), z(0.05)],
-        [cy + 0.6 * axle.radius[1], z(0.30)],
-    ];
-    if let Some(solid) = fin(&upright, false, cx, 0.05 * w) {
-        add(m, budget, solid, trim);
-    }
-    for side in [1.0f32, -1.0] {
-        let points = [
-            [cx + side * 0.6 * axle.radius[0], z(0.02)],
-            [cx + side * 0.5 * w, z(0.02)],
-            [cx + side * 0.6 * axle.radius[0], z(0.26)],
-        ];
-        if let Some(solid) = fin(&points, true, cy, 0.04 * h) {
-            add(m, budget, solid, trim);
-        }
-    }
-    // 3. Two stands, each a post on a small foot.
-    for at_z in [0.22, 0.62] {
-        for (lo, hi) in [
-            ([0.42, 0.05, at_z], [0.58, 0.40, at_z + 0.04]),
-            ([0.20, 0.0, at_z - 0.02], [0.80, 0.05, at_z + 0.06]),
-        ] {
-            if let Some(part) = share_box(b, lo, hi) {
-                add_box(m, budget, part, swatch::ROCK.darker(0.2));
-            }
-        }
-    }
-}
-
 /// The bullet: a six-sided round, narrower at the back and pointed at the nose, glowing by day
 /// and night.
 pub(super) fn bullet(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
