@@ -19,7 +19,7 @@ use stunt_core::scene::{
     ShapeSource,
 };
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::{PropOpenModel, SceneryTree};
+use stunt_core::world::{PropOpenModel, SceneryTree, World};
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
 use stunt_scene::assemble::{
     AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film_within,
@@ -368,13 +368,16 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
     ) -> Result<FilmScene, PlayerError> {
-        let (scene, _source) = self.build_scene(flm, shapes, look, false)?;
+        let (scene, _source) = self.build_scene(flm, shapes, look, false, None)?;
         Ok(scene)
     }
 
     /// [`Self::scene`] by detail windows: the scene's own world is at classic detail, and the
     /// [`DetailSource`] builds each window's at `look`'s ([`Self::window_world`]). A look with
     /// no finer detail loads as [`Self::scene`] does, with `None`.
+    ///
+    /// `reuse` is the classic-detail world an earlier call built for the same film, shapes
+    /// and files, under any look; the scene then draws it instead of building it again.
     ///
     /// # Errors
     /// As [`Self::scene`].
@@ -383,8 +386,9 @@ impl Kit {
         flm: &[u8],
         shapes: FilmShapes<'_>,
         look: PlayerLook,
+        reuse: Option<World>,
     ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
-        self.build_scene(flm, shapes, look, look.scenery_detail() > 1)
+        self.build_scene(flm, shapes, look, look.scenery_detail() > 1, reuse)
     }
 
     /// The world of `window` at the modern look's scenery detail, from `source`, which
@@ -405,13 +409,16 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
         windowed: bool,
+        reuse: Option<World>,
     ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
-        let source_detail = windowed.then(|| look.scenery_detail());
+        // Only a load that keeps a detail source takes a world; its source is dropped when
+        // the look has no finer detail.
+        let source_detail = (windowed || reuse.is_some()).then(|| look.scenery_detail());
         let scenery_detail = if windowed { 1 } else { look.scenery_detail() };
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
-        let load = |timeline, inputs: &SceneInputs<'_>| match source_detail {
-            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, None)
-                .map(|(scene, _report, source)| (scene, Some(source))),
+        let load = |timeline, inputs: &SceneInputs<'_>, reuse| match source_detail {
+            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, reuse)
+                .map(|(scene, _report, source)| (scene, windowed.then_some(source))),
             None => FilmScene::load_with_timeline(timeline, inputs)
                 .map(|(scene, _report)| (scene, None)),
         };
@@ -424,7 +431,7 @@ impl Kit {
                     scenery_detail,
                     ..self.inputs(look, ShapeSource::Archive(all), None)
                 };
-                let (scene, source) = load(timeline, &inputs).map_err(|e| film_error(&e))?;
+                let (scene, source) = load(timeline, &inputs, reuse).map_err(|e| film_error(&e))?;
                 (scene.drawn_only(), source)
             }
             FilmShapes::Game { game, models } => {
@@ -445,7 +452,7 @@ impl Kit {
                     scenery_detail,
                     ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
                 };
-                let (scene, source) = load(timeline, &inputs).map_err(|e| film_error(&e))?;
+                let (scene, source) = load(timeline, &inputs, reuse).map_err(|e| film_error(&e))?;
                 let scene = scene
                     .drawn_only()
                     .with_shape_names(ShapeNames::from_regions(&regions));
@@ -474,9 +481,10 @@ impl Kit {
                     scenery_detail,
                     paint_actors: look == PlayerLook::Classic,
                     source_detail,
+                    reuse_world: reuse,
                 };
                 let assembled = assemble(files, &mut QuietLog).map_err(|e| film_error(&e))?;
-                (assembled.scene, assembled.detail)
+                (assembled.scene, assembled.detail.filter(|_| windowed))
             }
         };
         let scene = scene.with_font(self.font.clone());
@@ -976,9 +984,31 @@ mod tests {
             (PlayerLook::Diagnostic, false),
         ] {
             let shapes = film.shapes(Some(&models), &game).unwrap();
-            let (scene, source) = kit.detail_scene(&film.flm, shapes, look).unwrap();
+            let (scene, source) = kit.detail_scene(&film.flm, shapes, look, None).unwrap();
             assert_eq!(source.is_some(), keeps, "{look}");
             assert!(scene.font().is_some());
+        }
+    }
+
+    #[test]
+    fn a_reused_world_is_drawn_without_building_it_again() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        let load = |look, reuse| {
+            let shapes = film.shapes(Some(&models), &game).unwrap();
+            kit.detail_scene(&film.flm, shapes, look, reuse).unwrap()
+        };
+        let (classic, _) = load(PlayerLook::Classic, None);
+        let world = classic.world().unwrap();
+        for (look, keeps) in [(PlayerLook::Modern, true), (PlayerLook::Classic, false)] {
+            let (scene, source) = load(look, Some(world.clone()));
+            let drawn = scene.world().unwrap();
+            assert_eq!(source.is_some(), keeps, "{look}");
+            assert_eq!(scene.world_build(), std::time::Duration::ZERO, "{look}");
+            assert_eq!(drawn.bounds, world.bounds, "{look}");
+            assert_eq!(drawn.props_placed, world.props_placed, "{look}");
         }
     }
 

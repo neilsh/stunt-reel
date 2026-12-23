@@ -78,6 +78,8 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   The one corner of some cuts that lies inside the box was not taken from the game: it is the cut's face corner offset by the road's 4 m width at its 1-in-2 slant.
   The tests in `crates/stunt-gen/src/recipes/flat_tile/mod.rs` repeat these rows' ends.
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
+  `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
+  The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
 - `assets/packs/sand3d/rows/tower.toml` (#2406), since deleted with the GLBs baked from its last rows (#2870): the tower rows' pieces, each a kind of piece, a box in fractions of the prop's box and a colour, were drafted from dumps of the game shapes' faces (`stuntreel export-gltf`, each face's extent and colour as box fractions) and then corrected by eye on the sheets.
   The owner approved listing the tower values here (2026-12-12); the ports to `stunt-gen` (#2514, #2870) redraw the rows by kind and box.
   The `car` rows' styles and colours were chosen by eye from the sheets. _Source: [#2507 provenance check](work/2026-12/2507_open-model-provenance/README.md#provenance-check)._

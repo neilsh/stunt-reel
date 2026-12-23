@@ -2637,16 +2637,16 @@ mod tests {
         assert_eq!(dropped[0].plane, None);
     }
 
-    /// The tunnel portal's dress row stands its cave on the generator's open face, and on no
-    /// pack model ordered ahead of `generated`.
+    /// A dress row stands its cave on a generator's mesh, and on no pack model ordered ahead of
+    /// `generated`.
     #[test]
     fn a_dress_row_applies_only_over_a_generated_mesh() {
         let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
         let police = "kenney/Car Kit/Models/GLB format/police.glb";
         let dress = format!(
-            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
+            "[[asset]]\nid = 0x05E6\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
         );
-        let row = format!("[[asset]]\nid = 0x05F1\nmodels = [\"{police}\"]\n");
+        let row = format!("[[asset]]\nid = 0x05E6\nmodels = [\"{police}\"]\n");
         let source = mem_source(
             &[
                 ("open/prop_assets.toml", &dress),
@@ -2658,13 +2658,13 @@ mod tests {
                 "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
             ],
         );
-        let portal = || vec![car(0x05F1, generator_mesh("tunnel:portal"))];
-        let generated = applied(&source, "generated,other", portal()).expect("applies");
+        let hill = || vec![car(0x05E6, generator_mesh("tunnel:hill"))];
+        let generated = applied(&source, "generated,other", hill()).expect("applies");
         assert!(
             generated[0].dressing.is_some(),
-            "the cave stands on the portal"
+            "the cave stands on the hill"
         );
-        let other = applied(&source, "other,generated", portal()).expect("applies");
+        let other = applied(&source, "other,generated", hill()).expect("applies");
         assert!(
             other[0].dressing.is_none(),
             "no cave on another pack's model"

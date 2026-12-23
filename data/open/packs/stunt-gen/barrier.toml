@@ -1,6 +1,18 @@
 # Barriers (#2870), our own designs.
 
 [[recipe]]
+id = 0x065B                    # red box under a long red and white barrier arm (#2949)
+recipe = "barrier"
+yaw = 0
+params = { kind = "boxed_arm" }
+
+[[recipe]]
+id = 0x065C                    # far twin of 0x065B
+recipe = "barrier"
+yaw = 0
+params = { kind = "boxed_arm" }
+
+[[recipe]]
 id = 0x400D                    # crossing barrier arm with a counterweight
 recipe = "barrier"
 params = { kind = "crossing_arm" }

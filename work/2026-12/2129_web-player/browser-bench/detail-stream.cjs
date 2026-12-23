@@ -6,6 +6,10 @@
 // dev       the same with ?detail=dev, where Modern loads at classic detail
 // windows   ?detail=dev: builds, plans and installs every window on the page's thread
 // worker    ?detail=dev: builds the windows in <arg> (indices, comma-separated) in a worker
+// profile   ?detail=dev: one switch to Modern under a CDP CPU profile and a Chrome trace, after
+//           one unprofiled switch in its own context; prints where the time goes
+// BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
+// software-GPU flags) run it on a hardware GPU.
 // clip      ?detail=dev: frames across one cut boundary, window <arg> (else the one that
 //           changes the most pixels of the first 16), without and with the swap
 const { chromium } = require("playwright");
@@ -17,7 +21,8 @@ const { execSync } = require("node:child_process");
 const [mode, url, flm, outDir, arg] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: node detail-stream.cjs <mode> <player URL> <film.FLM> <out dir> [arg]");
 // The flags that give headless Chromium WebGPU on a software GPU in this container (journal, #2176).
-const args = ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
+const args = process.env.BENCH_ARGS?.split(" ").filter(Boolean)
+  ?? ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
 const PLAY_MS = 10000;
 const name = path.basename(flm).replace(/\.flm$/i, "");
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), `detail-${name}-`));
@@ -124,7 +129,7 @@ async function loadFilm(page) {
 }
 
 /** Switches to Modern, waits for a moving picture, then plays `PLAY_MS`. */
-async function switchModern(page) {
+async function switchModern(page, playMs = PLAY_MS) {
   const changed = await page.evaluate(() => {
     window.__long.length = 0;
     window.__gaps.length = 0;
@@ -147,7 +152,7 @@ async function switchModern(page) {
     window.__frames.length = 0;
     return performance.now();
   });
-  await sleep(PLAY_MS);
+  await sleep(playMs);
   const play = await page.evaluate(() => ({ long: [...window.__long], gaps: [...window.__gaps], frames: window.__frames.map((f) => f[0]) }));
   const gaps = play.frames.slice(1).map((t, i) => t - play.frames[i]).sort((a, b) => a - b);
   const at = (q) => round(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] ?? 0);
@@ -264,6 +269,106 @@ async function worker(browser, result) {
   result.pageHeapBytes = await heap(page);
 }
 
+const TRACE = ["toplevel", "devtools.timeline", "blink.user_timing", "gpu", "gpu.dawn", "disabled-by-default-gpu.dawn", "disabled-by-default-gpu.service"];
+
+/** The profile's self time by function, its time under each function, and its heaviest
+ *  stacks, in ms. A recursive function counts once a sample. */
+function summarise(profile) {
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const names = (id) => {
+    const out = [];
+    for (let at = id; at !== undefined; at = parent.get(at)) out.push(nodes.get(at).callFrame.functionName || "(anonymous)");
+    return out;
+  };
+  const self = {};
+  const total = {};
+  const stacks = {};
+  for (const [i, id] of profile.samples.entries()) {
+    const ms = (profile.timeDeltas[i + 1] ?? 0) / 1000;
+    const stack = names(id);
+    if (stack[0] === "(idle)") continue;
+    self[stack[0]] = (self[stack[0]] ?? 0) + ms;
+    for (const f of new Set(stack)) total[f] = (total[f] ?? 0) + ms;
+    const key = stack.slice(0, 8).join(" < ");
+    stacks[key] = (stacks[key] ?? 0) + ms;
+  }
+  const top = (by, n) => Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [round(v), k]);
+  return { self: top(self, 30), total: top(total, 60), stacks: top(stacks, 25) };
+}
+
+/** Time by process, thread and event name over the trace's complete and paired events, in ms. */
+function traced(events) {
+  const process = {};
+  const thread = {};
+  for (const e of events) {
+    if (e.ph !== "M") continue;
+    if (e.name === "process_name") process[e.pid] = e.args.name;
+    if (e.name === "thread_name") thread[`${e.pid}/${e.tid}`] = e.args.name;
+  }
+  const open = new Map();
+  const by = {};
+  const add = (e, us) => {
+    const key = `${process[e.pid] ?? e.pid} | ${thread[`${e.pid}/${e.tid}`] ?? e.tid} | ${e.name}`;
+    const held = (by[key] ??= { ms: 0, count: 0, maxMs: 0 });
+    held.ms += us / 1000;
+    held.count++;
+    held.maxMs = Math.max(held.maxMs, us / 1000);
+  };
+  for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
+    if (e.ph === "X") add(e, e.dur ?? 0);
+    if (e.ph !== "B" && e.ph !== "E") continue;
+    const key = `${e.pid}/${e.tid}`;
+    if (!open.has(key)) open.set(key, []);
+    if (e.ph === "B") open.get(key).push(e);
+    else if (open.get(key).length) {
+      const began = open.get(key).pop();
+      add(began, e.ts - began.ts);
+    }
+  }
+  return Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 60)
+    .map(([k, v]) => [round(v.ms), v.count, round(v.maxMs), k]);
+}
+
+async function profile(browser, result) {
+  const fresh = async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error("pageerror:", error.message));
+    await page.addInitScript(instrument);
+    await open(page, true);
+    await loadFilm(page);
+    await sleep(3000);
+    return { context, page };
+  };
+  // Unprofiled first: the profiler and the trace slow what they measure.
+  const plain = await fresh();
+  const first = await switchModern(plain.page, 500);
+  result.plain = { lookSwitchMs: first.lookSwitchMs, movingMs: first.movingMs, nextFrameMs: first.nextFrameMs };
+  await plain.context.close();
+  const { context, page } = await fresh();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 500 });
+  const trace = path.join(outDir, `${name}-switch-trace.json`);
+  await browser.startTracing(page, { path: trace, categories: TRACE });
+  await cdp.send("Profiler.start");
+  const second = await switchModern(page, 500);
+  const { profile: cpu } = await cdp.send("Profiler.stop");
+  await browser.stopTracing();
+  fs.writeFileSync(path.join(outDir, `${name}-switch.cpuprofile`), JSON.stringify(cpu));
+  result.profiled = { lookSwitchMs: second.lookSwitchMs, movingMs: second.movingMs, nextFrameMs: second.nextFrameMs };
+  result.cpu = summarise(cpu);
+  result.trace = traced(JSON.parse(fs.readFileSync(trace, "utf8")).traceEvents);
+  await context.close();
+  console.log(JSON.stringify({ plain: result.plain, profiled: result.profiled }));
+  for (const [title, rows] of [["total", result.cpu.total], ["self", result.cpu.self], ["stacks", result.cpu.stacks], ["trace: ms, count, max, where", result.trace]]) {
+    console.log(`\n## ${title}`);
+    for (const row of rows) console.log(row.join("  "));
+  }
+}
+
 const grab = async (page, tick) => {
   await seek(page, tick);
   await frames(page, 2);
@@ -337,7 +442,7 @@ async function clipOne(browser, result, index) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args });
+  const browser = await chromium.launch({ args, channel: process.env.BENCH_CHANNEL, headless: !process.env.BENCH_HEADED });
   const result = {
     mode,
     film: name,
@@ -355,7 +460,7 @@ async function clipOne(browser, result, index) {
   await probe.context().close();
   try {
     if (mode === "baseline" || mode === "dev") await bench(browser, result, mode === "dev");
-    else await { windows, worker, clip }[mode](browser, result);
+    else await { windows, worker, clip, profile }[mode](browser, result);
   } finally {
     fs.writeFileSync(path.join(outDir, `${name}-${mode}.json`), JSON.stringify(result, null, 1));
     await browser.close();

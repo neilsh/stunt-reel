@@ -830,3 +830,15 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: adopted.
   A swap stays on its own record: while the other level draws, the highlight hides and the other level draws as the film has it.
 - **Lives in**: `crates/stunt-render/src/scene_renderer.rs`.
+
+## 2026-12-23: The switch profiled, and the scene kept (#3158)
+
+- **Question**: where do the `?detail=dev` prototype's 5 s go on a hardware GPU, and how much of it can go without changing a pixel?
+- **Method**: `browser-bench/detail-stream.cjs profile` at 868cba1a0 (a CDP CPU profile and a Chrome trace of one switch, after one unprofiled switch), headed Chrome 159 on an RTX 4070 laptop with `--force_high_performance_gpu`, the player built locally.
+  The change was then checked with [`browser-bench/switch-frames.cjs`](browser-bench/switch-frames.cjs) in headless Chromium on SwiftShader, the build before it against the build with it, on `ACCIDENT`: Modern, Classic and Modern again, paused at ticks 100, 1500 and 4000.
+  In [`images/2494-switch-profile/`](images/2494-switch-profile/): the raw SwiftShader results, and an extract of the hardware runs' printed rows; their full JSON and traces are on the maintainer's machine, in `stunt-reel.data\bench\2494-switch-profile-rtx4070-20261223`.
+- **Result**: hardware, profiled (plain) switch: `ACCIDENT` 6.0 (6.6) s, `BACKSTAB` 5.1 (4.9) s; renderer open 3.1 and 2.9 s, scene build 2.8 and 2.1 s; 33 pipelines took 2.8 and 2.7 s in `APICreateRenderPipeline`, inside which fell 2,741 of 2,776 ms and 2,650 of 2,653 ms of the page's `WaitForToken`.
+  Software GPU: all 9 frames identical; first Modern switch over three runs 8.9-10.7 s before and 7.1-7.9 s after, the other switches too noisy to quote.
+- **Verdict**: keep the resident world on a look or quality change.
+  Pipeline compiles alone take 2.7-2.8 s, more than a classic load: the [hardware baseline](https://github.com/neilsh/stunt-reel/issues/2494#issuecomment-7983079678) puts 5.2-5.7 s at 2.8-3.0 times it, about 1.9 s; where to move them is the maintainer's call.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.

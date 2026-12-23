@@ -62,6 +62,18 @@ impl End {
         self.at
             .map(|p| super::at(bounds, f32::from(p[0]) / 48.0, f32::from(p[1]) / 48.0))
     }
+
+    /// The box face the cut lies along, as `(axis, face)` with axis 0 for `x` and 1 for `z` and
+    /// face 0 or 48, if both points lie on one face.
+    pub(super) fn face(self) -> Option<(usize, u8)> {
+        let [p, q] = self.at;
+        for (axis, (u, v)) in p.into_iter().zip(q).enumerate() {
+            if u == v && (u == 0 || u == 48) {
+                return Some((axis, u));
+            }
+        }
+        None
+    }
 }
 
 /// The white of the edge lines, as on the ramps the roads join.
@@ -174,10 +186,21 @@ fn cross(a: P, b: P) -> f32 {
     a[0] * b[1] - a[1] * b[0]
 }
 
+/// How a road runs from its first end to its second.
+#[derive(Clone, Copy)]
+pub(super) enum Run {
+    /// One smooth bend leaving each cut square to it.
+    Bent,
+    /// Straight from cut to cut.
+    Straight,
+    /// Leaving the first face square, then bending one way only; see [`Sides::slant`].
+    Slant,
+}
+
 /// A road's two sides, matched point for point from its first end to its second.
-struct Sides {
-    left: Vec<P>,
-    right: Vec<P>,
+pub(super) struct Sides {
+    pub(super) left: Vec<P>,
+    pub(super) right: Vec<P>,
 }
 
 impl Sides {
@@ -239,6 +262,42 @@ impl Sides {
         Self {
             left: vec![a[0], b[0]],
             right: vec![a[1], b[1]],
+        }
+    }
+
+    /// A road leaving its first face square for a quarter of the way to the opposite face, then
+    /// bending one way only on one quadratic Bezier to its end of the second cut: the control
+    /// point level with the level run's end, halfway across. The cuts lie on opposite faces, and
+    /// their points are paired by the across-face coordinate.
+    pub(super) fn slant(a: [P; 2], b: [P; 2]) -> Self {
+        // Work with `x` as the travel axis, swapping back after.
+        let flat = |[p, q]: [P; 2]| (p[0] - q[0]).abs() < 1e-6;
+        let turned = !(flat(a) && flat(b));
+        let turn = |[x, z]: P| if turned { [z, x] } else { [x, z] };
+        let across_order = |cut: [P; 2]| {
+            let [p, q] = cut.map(turn);
+            if p[1] <= q[1] { [p, q] } else { [q, p] }
+        };
+        let ([a0, a1], [b0, b1]) = (across_order(a), across_order(b));
+        let span = b0[0] - a0[0];
+        let quarter = 0.25 * span;
+        let edge = |from: P, to: P| {
+            let level = add(from, [quarter, 0.0]);
+            let control = add(from, [2.0 * quarter, 0.0]);
+            let mut points = vec![from, level];
+            for i in 1..=PIECES {
+                let t = f32::from(i) / f32::from(PIECES);
+                let u = 1.0 - t;
+                points.push(add(
+                    add(scale(level, u * u), scale(control, 2.0 * u * t)),
+                    scale(to, t * t),
+                ));
+            }
+            points.into_iter().map(turn).collect()
+        };
+        Self {
+            left: edge(a0, b0),
+            right: edge(a1, b1),
         }
     }
 
@@ -482,9 +541,9 @@ fn flare_triangle(main: &Sides, stub: &Sides) -> Option<[P; 3]> {
 }
 
 /// Paints the road between the first two `ends`, with edge lines and a centre dash unless
-/// `plain`: bent, or straight from cut to cut when `straight`. A third end is a stub to that
+/// `plain`, running as `run` says. A third end is a stub to that
 /// road; further ends are taken in pairs as separate roads of the same kind.
-pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool, flare: bool) -> Model {
+pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bool) -> Model {
     let mut c = Paving {
         bounds,
         slabs: Vec::new(),
@@ -493,10 +552,11 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, straight: bool, fla
         return Model::new();
     };
     let road = |a: &End, b: &End| {
-        if straight {
-            Sides::straight(a.cut(bounds), b.cut(bounds))
-        } else {
-            Sides::bend(a.cut(bounds), b.cut(bounds))
+        let (a, b) = (a.cut(bounds), b.cut(bounds));
+        match run {
+            Run::Bent => Sides::bend(a, b),
+            Run::Straight => Sides::straight(a, b),
+            Run::Slant => Sides::slant(a, b),
         }
     };
     let main = road(a, b);

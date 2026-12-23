@@ -264,6 +264,9 @@ pub enum Feature {
     /// A warehouse stands as three gabled shops with awnings, which a `style` may re-roof,
     /// across the front half of a paved lot; other kinds draw it as before.
     ThreeBays,
+    /// A house whose walls are set back 0.15 of the footprint on every side, under a roof
+    /// whose eaves span the whole footprint; other kinds draw it as before.
+    DeepEaves,
 }
 
 /// What a kind-based row says.
@@ -466,7 +469,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::ArcadeHall => facade::arcade_hall(f, site, &mut r),
         Kind::StorefrontRow => facade::storefront_row(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
-        Kind::House => gabled::house(f, site, &mut r),
+        Kind::House => {
+            let deep_eaves = p.features.contains(&Feature::DeepEaves);
+            gabled::house(f, deep_eaves, site, &mut r)
+        }
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
         // `open_front` makes a shopfront a news-stand (#2819).
@@ -752,7 +758,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::Plaza
         | Feature::OpenFront
         | Feature::Street
-        | Feature::ThreeBays => 0.0,
+        | Feature::ThreeBays
+        | Feature::DeepEaves => 0.0,
     }
 }
 
@@ -1805,6 +1812,39 @@ mod tests {
         assert!((top.y0 + top.h - 1.0).abs() < 1e-4);
     }
 
+    #[test]
+    fn a_deep_eaves_house_keeps_walls_out_of_the_outer_ring_below_the_roof() {
+        let site = Site {
+            size: [4.44, 2.96, 5.94],
+            seed: 0,
+            budget: 2000,
+        };
+        let p: KindParams = row(r#"{ kind = "house", features = ["deep_eaves"] }"#)
+            .try_into()
+            .unwrap();
+        let mut m = Model::new();
+        Building::build(&p, &site, &mut m);
+        let mesh = m.finish_with(site.size, crate::model::FitMode::Exact);
+        assert!(!mesh.triangles.is_empty(), "the house draws");
+        let mut below = 0;
+        for (tri, _) in &mesh.triangles {
+            for v in tri {
+                if v[1] / site.size[1] >= 0.7 {
+                    continue;
+                }
+                below += 1;
+                let nx = v[0] / site.size[0] + 0.5;
+                let nz = v[2] / site.size[2] + 0.5;
+                assert!(
+                    (0.15 - 1e-4..=0.85 + 1e-4).contains(&nx)
+                        && (0.15 - 1e-4..=0.85 + 1e-4).contains(&nz),
+                    "vertex {v:?} below the roof lies in the outer ring at ({nx}, {nz})"
+                );
+            }
+        }
+        assert!(below > 0, "walls below the roof were checked");
+    }
+
     const STYLES: [Option<Style>; 8] = [
         None,
         Some(Style::Classical),
@@ -1816,7 +1856,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 19] = [
+    const FEATURES: [Feature; 20] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1836,6 +1876,7 @@ mod tests {
         Feature::WedgeTop,
         Feature::OpenFront,
         Feature::Street,
+        Feature::DeepEaves,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.

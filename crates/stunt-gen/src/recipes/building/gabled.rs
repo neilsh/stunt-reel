@@ -425,8 +425,37 @@ pub(super) fn barn(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
-/// A house: a gabled volume with a lower wing, a volume with a porch, or an L of two gables.
-pub(super) fn house(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+/// A house with deep eaves ([`super::Feature::DeepEaves`]): pale walls set back 0.15 of
+/// the footprint on every side, up to three quarters of the height, under a low dark-red hip
+/// roof whose eaves span the whole footprint. Two masses only, so it stays well within budget.
+fn deep_eaves_house(f: Frame) -> BuildingParams {
+    let mut walls = mass(f, [0.15, 0.15, 0.85, 0.85], 0.75);
+    walls.roof = Roof::Flat;
+    walls.pitch = Some(0.0);
+    walls.wall = Some(ROCK);
+    walls.roof_colour = Some(ROCK);
+    walls.door = Some(ROCK.darker(0.45));
+    walls.door_at = Some([0.4, 0.6, 0.36]);
+    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 0.25);
+    cover.y0 = 0.75;
+    cover.roof = Roof::Hip;
+    // All roof but a thin fascia at the eave.
+    cover.pitch = Some(0.9);
+    cover.wall = Some(DARK_RED);
+    cover.roof_colour = Some(DARK_RED);
+    cover.storeys = Some(0);
+    cover.blank = true;
+    let mut p = params(ROCK, DARK_RED, Some(ASPHALT), vec![walls, cover]);
+    p.storeys = 1;
+    p
+}
+
+/// A house: a gabled volume with a lower wing, a volume with a porch, or an L of two gables;
+/// with `deep_eaves`, walls set back under wide eaves instead.
+pub(super) fn house(f: Frame, deep_eaves: bool, site: &Site, r: &mut Streams) -> BuildingParams {
+    if deep_eaves {
+        return deep_eaves_house(f);
+    }
     let (wall, roof) = pick(
         &mut r.tone,
         &[
