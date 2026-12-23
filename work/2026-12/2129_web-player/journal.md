@@ -969,3 +969,20 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   A seek's window was often not in within 25 s, on a software GPU that takes seconds a frame; no run without the cap was made to compare.
 - **Not measured**: the RTX 4070 figures of #3192 (heap after 120 s of play, long tasks, Modern's moving time, late windows, GPU process memory).
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player/src/detail.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-dev.ts`.
+
+## 2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)
+
+- **Question**: what do #3193, #3196 and #3200 do on a hardware GPU?
+- **Method**: [`detail-stream.cjs`](browser-bench/detail-stream.cjs) from build A against three builds on one RTX 4070 laptop, headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models: A = `main` 20d42ce1, B = 5ecc8791 (before all three changes), C = f9e52bfc (before #3200).
+  `baseline` on A and B; `worker` (windows 1, 6, 10 of `ACCIDENT`; 1, 2, 4 of `BACKSTAB`) on A and B; `same` window 1 on A; `stream` with 120 s of play on A and C; `seeks` on A.
+  Figures per run, extracted from the result files: [`results.json`](images/3158-rtx4070-2/results.json).
+  B and C also lack whatever else merged after them.
+- **Preparation** (A against B, six runs a film): median switch 11.7 against 15.3 s (`ACCIDENT`) and 9.3 against 13.3 s (`BACKSTAB`).
+  A made 35 pipelines, the last 5.2 to 7.0 s after the kit film loaded; Classic's frames over 50 ms summed to 5.0 to 6.8 s against 1.2 to 1.3 s, 15 to 16 such frames against 1 or 2, the worst 1.25 to 1.36 s against 1.22 to 1.34 s.
+- **Worker** (#3191): after the last reply 666 and 435 MiB (bar 768); `loadMs` 752 against 1882 ms and 691 against 2009 ms; `same` matched at 5 of 5 shots.
+- **Cap** (#3192): page heap 2.11 to 2.43 times classic's on `ACCIDENT` (C: 3.34 to 3.47) and 1.73 to 1.88 on `BACKSTAB` in `stream`; 888 of 416 MiB and 810 of 437 MiB in `seeks`, the same from the 11th seek to the 20th.
+  Median Modern moving, A against C: 2.08 against 2.50 s (`ACCIDENT`), 1.56 against 1.46 s (`BACKSTAB`, A later in 5 of 6).
+  `seeks` on `ACCIDENT` had seven tasks of 104 to 135 ms; `BACKSTAB`'s `stream` had one of 120 to 125 ms at the switch in every run, as did C.
+  One first visit a film was not in after 25 s.
+- **Verdict**: the worker bars are met; the page heap bar is met on `BACKSTAB` and not on `ACCIDENT`; the preparation shortens the switch and stalls Classic for longer.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.

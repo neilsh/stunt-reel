@@ -134,7 +134,7 @@ _Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over t
 While Classic plays the player now makes Modern's pipelines one a frame and holds them.
 On SwiftShader a switch 90 s after the load took 7.0 and 6.6 s to the GPU's last work, against 10.5 and 13.0 s for a build without the preparation.
 A switch made as soon as the film loaded was not consistently faster or slower than that control.
-The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded.
+The hardware figures are below.
 `[Bounded Observation]`, the kit film, two runs each, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Modern's pipelines compiled while Classic plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-moderns-pipelines-compiled-while-classic-plays-3158)._
 
@@ -143,6 +143,13 @@ Over 20 seeks (twice each of ten windows a film, seven of them over the cap) the
 The window sought was in within 25 s on only 6 of 20 seeks on `ACCIDENT`, never window 6, and 10 of 20 on `BACKSTAB`, so the figures cover what installed, and `ACCIDENT`'s heap was still growing over its last 10 seeks (801 to 915 MiB).
 `[Bounded Observation]`, one run a film, headless Chromium on SwiftShader; no hardware GPU.
 _Source: [2026-12-23: A detail window capped at 125 MiB (#3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-a-detail-window-capped-at-125-mib-3192)._
+
+On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, six runs a film) the build with the preparation switched in a median 11.7 and 9.3 s, against 15.3 and 13.3 s for an older `main` without it.
+Its Classic frames over 50 ms summed to 5.0 to 6.8 s after the load, against 1.2 to 1.3 s.
+In the same session the worker ended its builds at 666 and 435 MiB and loaded in 752 and 691 ms, against 1882 and 2009 ms (#3191).
+With the window cap (#3192) the streamed page's wasm heap was 2.11 to 2.43 times classic's on `ACCIDENT`, over the bar of 2 (3.34 to 3.47 without the cap), and 1.73 to 1.88 on `BACKSTAB`.
+`[Bounded Observation]`, one laptop, two films.
+_Source: [2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-preparation-the-bounded-worker-and-the-window-cap-on-an-rtx-4070-3158-3191-3192)._
 
 ## 6. Built at load time, against decoded
 
