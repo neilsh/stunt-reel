@@ -326,21 +326,20 @@ jobs:
       - name: Restore the py lane's Cargo cache
         if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
         id: cargo-cache-py
-        # #2211: the py lane's only Rust is the release `stuntreel` that test_flight_sets builds
-        # (link.ensure_binary: 215 s cold, 1 s warm). The whole-workspace entry it restored was
-        # 2.4 GB and took 36-77 s; the release build and the downloaded crates compress to about
-        # 0.3 GB. The unpacked sources (registry/src) are left out: cargo unpacks them again from
+        # #2211: the py lane's only Rust is the test-profile binaries two tests run
+        # (tests/cargo_bins.py), so it keeps its own entry, smaller than the whole-workspace one.
+        # The unpacked sources (registry/src) are left out: cargo unpacks them again from
         # registry/cache in under a second. The key's prefix is not `cargo-v3-`, so neither this
         # lane nor the rust lanes restore the other's entry. Only a push to main saves it (#1901).
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target/release
-          key: ${{ runner.os }}-cargo-py-release-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-py-release-v1-
+            ${{ runner.os }}-cargo-py-test-v1-
       - name: Name this runner's CPU for the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: cpu
@@ -398,9 +397,9 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target/release
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
           key: ${{ steps.cargo-cache-py.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}

@@ -3484,7 +3484,35 @@ mod tests {
                     .expect("order"),
             ),
         ];
-        for &(id, generator, recipe, kind, seed, want_budget) in &cases {
+        // Loading reads every table and model, so each order reads and applies once for all cases.
+        let ordered: Vec<_> = orders
+            .iter()
+            .map(|(label, order)| {
+                let packs = read_packs(&assets, order).expect("packs read");
+                let mut loaded: Vec<PropOpenModel> = cases
+                    .iter()
+                    .map(|&(id, ..)| {
+                        props
+                            .iter()
+                            .find(|p| p.id == id)
+                            .unwrap_or_else(|| panic!("no prop {id:#06X}"))
+                            .clone()
+                    })
+                    .collect();
+                apply_prop_assets(
+                    &mut loaded,
+                    &mut base_features.clone(),
+                    &assets,
+                    order,
+                    &MODE_13H_PALETTE,
+                    None,
+                    &PropSources::default(),
+                )
+                .unwrap_or_else(|e| panic!("{label} apply_prop_assets: {e}"));
+                (*label, packs, loaded)
+            })
+            .collect();
+        for (case, &(id, generator, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
             let prop = props
                 .iter()
                 .find(|p| p.id == id)
@@ -3505,11 +3533,11 @@ mod tests {
             let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
             let mut recipe_mesh: Option<OpenModelMesh> = None;
-            for (label, order) in &orders {
-                let packs = read_packs(&assets, order).expect("packs read");
+            for (label, packs, loaded_props) in &ordered {
+                let label = *label;
                 let kenney = table_covers("kenney", id);
                 let sand3d = table_covers("sand3d", id);
-                let want = match *label {
+                let want = match label {
                     "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
                     "kenney,stunt-gen,generated" => {
                         if kenney {
@@ -3554,7 +3582,7 @@ mod tests {
                     }
                     other => panic!("unexpected order label {other}"),
                 };
-                let winner = match resolve(&packs, prop) {
+                let winner = match resolve(packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
                         assert!(
@@ -3623,19 +3651,7 @@ mod tests {
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"
                 );
-                let mut loaded_props = vec![prop.clone()];
-                let mut loaded_features = base_features.clone();
-                apply_prop_assets(
-                    &mut loaded_props,
-                    &mut loaded_features,
-                    &assets,
-                    order,
-                    &MODE_13H_PALETTE,
-                    None,
-                    &PropSources::default(),
-                )
-                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
-                let loaded = &loaded_props[0];
+                let loaded = &loaded_props[case];
                 assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
                 assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
