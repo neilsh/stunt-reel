@@ -1,4 +1,4 @@
-//! A mass's walls: the vertical faces round a footprint (a rectangle, a regular octagon stretched into one, a fan or a half-ellipse), each a [`FaceFrame`] that `bands` paints with windows or stripes.
+//! A mass's walls: the vertical faces round a footprint (a rectangle, a rectangle with cut corners, a fan or a half-ellipse), each a [`FaceFrame`] that `bands` paints with windows or stripes.
 
 #![expect(
     clippy::indexing_slicing,
@@ -31,7 +31,7 @@ pub enum Plan {
     /// The rectangle.
     #[default]
     Rect,
-    /// A regular octagon stretched to the rectangle, its sides facing the axes.
+    /// The rectangle with small corners cut off, its long sides on the rectangle's edges.
     Octagon,
     /// A trapezoid: narrow along its tapered side, full width along the opposite, the tapered
     /// side inset by a fifth of the depth at each corner.
@@ -44,7 +44,7 @@ pub enum Plan {
     Half,
 }
 
-/// The share of a side an octagon's corner cuts off: `(1 - 1 / (1 + sqrt 2)) / 2`.
+/// The share of each side a corner cuts off, `(1 - 1 / sqrt 2) / 2`: half a regular octagon's cut.
 pub const OCTAGON_CUT: f32 = 0.146_446_6;
 
 /// The number of chords a half-ellipse footprint's arc uses.

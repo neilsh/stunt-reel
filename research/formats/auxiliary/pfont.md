@@ -72,7 +72,7 @@ Two checks against the capture: every frame of `vault-intro/frames/006` that sho
 5. **Credits ink and the cursor share index 255.**
    Parity's UI overlay mask keeps index 255 on ticks where the film shows credits, as the render record says, and masks it as the cursor elsewhere ([`method.md`](../../parity/measurement/method.md) § 2).
 6. **Renderer gaps, not findings.**
-   The renderer draws credits on offscreen pages only, not in the interactive window, and a render without `--viewport-rows` centres them in the page's 4:3 frame (line 1 at row 85, not 78).
+   The interactive window, and a render without `--viewport-rows`, centre credits over the whole 320x200 raster in the 4:3 frame (line 1 at row 85, not 78).
 
 ---
 
