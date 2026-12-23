@@ -1,0 +1,21 @@
+# Tents (#2870), our own designs.
+
+[[recipe]]
+id = 0x0471                    # low ridge tent with guy lines
+recipe = "tent"
+params = { kind = "ridge", features = ["guys"] }
+
+[[recipe]]
+id = 0x0472                    # far ridge tent, without the lines
+recipe = "tent"
+params = { kind = "ridge" }
+
+[[recipe]]
+id = 0x4011                    # red-and-white round pavilion with a porch
+recipe = "tent"
+params = { kind = "pavilion", stripes = "red_white" }
+
+[[recipe]]
+id = 0x4083                    # painted hide tipi
+recipe = "tent"
+params = { kind = "tipi" }

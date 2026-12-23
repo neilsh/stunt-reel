@@ -31,6 +31,7 @@ pub mod set_piece;
 pub mod signboard;
 pub mod stadium;
 pub mod stonehenge;
+pub mod tent;
 pub mod tower;
 pub mod tree;
 pub mod trough;
