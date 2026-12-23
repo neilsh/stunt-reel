@@ -39,10 +39,28 @@ yaw = 0
 params = { kind = "pier_landing" }
 
 [[recipe]]
+id = 0x03EB                # far version of 0x03EA
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier_landing" }
+
+[[recipe]]
+id = 0x03EC                # four pier lengths, the far version of 0x03ED and 0x03EE
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier", bollards = true }
+
+[[recipe]]
 id = 0x03ED                    # a length of concrete pier
 recipe = "harbour"
 yaw = 0
 params = { kind = "pier" }
+
+[[recipe]]
+id = 0x03EE                # a length of concrete pier with a bollard
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier", bollards = true }
 
 [[recipe]]
 id = 0x416F                    # fixed portal crane with a lattice jib

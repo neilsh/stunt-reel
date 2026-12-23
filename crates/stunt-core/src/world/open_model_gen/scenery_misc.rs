@@ -2,7 +2,7 @@
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
-use super::scenery::{LAWN, SAGE};
+use super::scenery::LAWN;
 use super::scenery_ship::{orient, prism, suffixes};
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE,
@@ -454,75 +454,6 @@ const TABLE: &[(&str, &[Part])] = &[
                 &[[0.35, 0.9], [0.42, 0.9], [0.42, 0.95], [0.35, 0.95]],
                 0.0,
                 0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-        ],
-    ),
-    (
-        "scenery:ramp:diag",
-        &[
-            Part(
-                &[
-                    [0.141, 0.006],
-                    [0.331, 1.006],
-                    [0.389, 0.994],
-                    [0.199, -0.006],
-                ],
-                0.0,
-                0.3,
-                1.0,
-                SAGE,
-            ),
-            Part(
-                &[[0.12, 0.0], [0.2, 0.0], [0.2, 0.06], [0.12, 0.06]],
-                0.0,
-                1.0,
-                1.0,
-                ROOF_DARK,
-            ),
-        ],
-    ),
-    (
-        "scenery:ramp:dogleg",
-        &[
-            Part(
-                &[[0.18, 0.0], [0.33, 0.0], [0.48, 0.55], [0.33, 0.55]],
-                0.0,
-                0.3,
-                1.0,
-                SAGE,
-            ),
-            Part(
-                &[[0.33, 0.55], [0.48, 0.55], [0.48, 1.0], [0.33, 1.0]],
-                0.0,
-                0.3,
-                1.0,
-                WALL_GREY,
-            ),
-            Part(
-                &[[0.25, 0.55], [0.33, 0.55], [0.33, 0.62], [0.25, 0.62]],
-                0.0,
-                0.3,
-                1.0,
-                SAGE,
-            ),
-        ],
-    ),
-    (
-        "scenery:ramp:slant",
-        &[
-            Part(
-                &[[0.08, 0.0], [0.25, 0.0], [0.62, 1.0], [0.45, 1.0]],
-                0.0,
-                0.25,
-                1.0,
-                SAGE,
-            ),
-            Part(
-                &[[0.17, 0.48], [0.2, 0.48], [0.2, 0.52], [0.17, 0.52]],
-                0.25,
-                0.4,
                 1.0,
                 ROOF_DARK,
             ),
@@ -1100,8 +1031,8 @@ mod tests {
 
     #[test]
     fn the_turn_suffixes_move_an_uneven_piece() {
-        let plain = mesh("scenery:ramp:slant").expect("known");
-        for name in ["scenery:ramp:slant:z", "scenery:ramp:slant:t"] {
+        let plain = mesh("scenery:ramp:legs").expect("known");
+        for name in ["scenery:ramp:legs:z", "scenery:ramp:legs:t"] {
             let turned = mesh(name).expect("known");
             assert_ne!(plain.triangles, turned.triangles, "{name}");
         }

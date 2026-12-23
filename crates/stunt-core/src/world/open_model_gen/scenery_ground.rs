@@ -2,7 +2,7 @@
 //! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
 //! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
-use super::scenery::{BLUE, LAWN, SAGE, SLAB, line, turn};
+use super::scenery::{BLUE, LAWN, SLAB, line, turn};
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, tri,
 };
@@ -218,20 +218,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             1.0,
             WALL_GREY,
         )],
-    ),
-    (
-        "scenery:slab:railed",
-        &[
-            Slab(
-                &[[0.0, 0.0], [0.65, 0.0], [1.0, 1.0], [0.35, 1.0]],
-                0.0,
-                0.65,
-                1.0,
-                SAGE,
-            ),
-            Line(&[[0.04, 0.02], [0.67, 0.02]], 0.01, ROOF_DARK),
-            Line(&[[0.35, 0.98], [0.98, 0.98]], 0.01, ROOF_DARK),
-        ],
     ),
     (
         "scenery:patches:scrub",

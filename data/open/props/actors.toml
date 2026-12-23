@@ -293,6 +293,18 @@ max = [80.0, 0.0, 80.0]
 flat = true
 
 [[prop]]
+id = 0x03E8
+solid = true
+
+[[prop]]
+id = 0x03EB
+solid = true
+
+[[prop]]
+id = 0x03EC
+solid = true
+
+[[prop]]
 id = 0x03F2
 min = [-20.0, 0.0, -0.4]
 max = [20.0, 2.0, 0.4]
