@@ -290,6 +290,46 @@ recipe = "tree"
 params = { species = "scatter", lobes = 27 }
 
 [[recipe]]
+id = 0x03B6
+recipe = "tree"
+params = { species = "scatter", lobes = 22 }
+
+[[recipe]]
+id = 0x03B7
+recipe = "tree"
+params = { species = "scatter", lobes = 14 }
+
+[[recipe]]
+id = 0x03B8
+recipe = "tree"
+params = { species = "scatter", lobes = 29 }
+
+[[recipe]]
+id = 0x03B9
+recipe = "tree"
+params = { species = "scatter", lobes = 21 }
+
+[[recipe]]
+id = 0x03BA
+recipe = "tree"
+params = { species = "scatter", lobes = 16 }
+
+[[recipe]]
+id = 0x03BB
+recipe = "tree"
+params = { species = "scatter", lobes = 29 }
+
+[[recipe]]
+id = 0x03BC
+recipe = "tree"
+params = { species = "scatter", lobes = 24 }
+
+[[recipe]]
+id = 0x03BD
+recipe = "tree"
+params = { species = "scatter", lobes = 14 }
+
+[[recipe]]
 id = 0x04AE
 recipe = "tree"
 seed = 1198
@@ -691,6 +731,41 @@ recipe = "tree"
 params = { species = "scatter", lobes = 3, hedge = "s" }
 
 [[recipe]]
+id = 0x0774
+recipe = "tree"
+params = { species = "scatter", lobes = 3, hedge = "e" }
+
+[[recipe]]
+id = 0x077C
+recipe = "tree"
+params = { species = "scatter", lobes = 3, hedge = "w" }
+
+[[recipe]]
+id = 0x07A1
+recipe = "tree"
+params = { species = "scatter", lobes = 8 }
+
+[[recipe]]
+id = 0x07A2
+recipe = "tree"
+params = { species = "scatter", lobes = 7 }
+
+[[recipe]]
+id = 0x07A3
+recipe = "tree"
+params = { species = "scatter", lobes = 5 }
+
+[[recipe]]
+id = 0x07A4
+recipe = "tree"
+params = { species = "scatter", lobes = 5 }
+
+[[recipe]]
+id = 0x07A5
+recipe = "tree"
+params = { species = "scatter", lobes = 5 }
+
+[[recipe]]
 id = 0x07A6
 recipe = "tree"
 seed = 1958
@@ -706,6 +781,41 @@ params = { species = "round", leaf = "#647718", trunk = 0, lobes = 1 }
 id = 0x07A8
 recipe = "tree"
 params = { species = "scatter", lobes = 9 }
+
+[[recipe]]
+id = 0x07A9
+recipe = "tree"
+params = { species = "scatter", lobes = 8 }
+
+[[recipe]]
+id = 0x07AA
+recipe = "tree"
+params = { species = "scatter", lobes = 6 }
+
+[[recipe]]
+id = 0x07AB
+recipe = "tree"
+params = { species = "scatter", lobes = 9 }
+
+[[recipe]]
+id = 0x07AC
+recipe = "tree"
+params = { species = "scatter", lobes = 7 }
+
+[[recipe]]
+id = 0x07AD
+recipe = "tree"
+params = { species = "scatter", lobes = 7 }
+
+[[recipe]]
+id = 0x07AE
+recipe = "tree"
+params = { species = "scatter", lobes = 5 }
+
+[[recipe]]
+id = 0x07AF
+recipe = "tree"
+params = { species = "scatter", lobes = 5 }
 
 [[recipe]]
 id = 0x3B13
