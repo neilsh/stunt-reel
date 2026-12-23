@@ -119,10 +119,10 @@ On SwiftShader the two swapping frames of one `ACCIDENT` run then spent nearly a
 _Source: [2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-impact-motions-kept-across-a-swap-and-the-swap-frame-profiled-3158)._
 
 On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, three contexts run cold then warm) the stream has a moving Modern picture 4.2 to 7.2 s after the Look change, against 12.2 to 16.3 s for the default and 1.7 to 1.9 s for the classic load.
-The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world took at most 88 ms.
+The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world spent at most 88 ms in JavaScript.
 The one task over 100 ms, the page taking a built window from the worker (151-271 ms on `ACCIDENT`), is gone now that the copy and the two decodes are separate tasks.
 So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), while its load and heap bars are not met.
-The stream's p95 frame in play was longer than the default's (12 to 25 ms against 6), for a reason not yet known.
+The stream's p95 frame interval was longer than the default's (12 to 25 ms against 6), for a reason not yet known; the stream played 120 s and the default 10 s, so they cover different stretches of film.
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-bars-measured-on-an-rtx-4070-and-a-window-read-over-three-tasks-3158)._
 

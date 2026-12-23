@@ -898,13 +898,13 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   | Frame p95 in play, ms | 22.2-25.4 | 6.2 | 12.2-18.1 | 6.2 |
   | Longest frame, ms | 166-291 | 36-43 | 85-97 | 11-43 |
 
-  Frames that swapped the world took 36 ms at the median, 69 at p95 and 70 at most on `ACCIDENT` (54 frames), and 23, 85 and 88 on `BACKSTAB` (42).
+  The JavaScript of frames that swapped the world took 36 ms at the median, 69 at p95 and 70 at most on `ACCIDENT` (54 frames), and 23, 85 and 88 on `BACKSTAB` (42).
   `ACCIDENT`'s every run had one task over 100 ms, 151-271 ms about 64 s into play; `BACKSTAB` and the default had none.
   In the `swaps` run that task was 202 ms in `Player::detail_built`: 119 ms decoding the window's `postcard` tables (69 of them the `World`), the rest mostly in the page's JavaScript copying the arrays in.
   The renderer process's peak working set, one `stream` run a film, was 3587 MiB on `ACCIDENT` (default 2879-2883) and 2304 MiB on `BACKSTAB` (default 1949-3235).
 - **Change**: the copy, the world and the plan's tables are each a task of their own (`WindowDecode`, `Player::detail_decode`).
-- **Result, second round** (`ACCIDENT`): no task over 100 ms in the `swaps` run or the six `stream` runs; Modern moving 5.37-5.76 s; page heap 1564-1660 MiB; 54 swapping frames at 33 ms median, 65 p95, 67 most; frame p95 18.3 ms, longest 79-109.
+- **Result, second round** (`ACCIDENT`): no task over 100 ms in the `swaps` run or the six `stream` runs; Modern moving 5.37-5.76 s; page heap 1564-1660 MiB; 54 swapping frames' JavaScript at 33 ms median, 65 p95, 67 most; frame p95 18.3 ms, longest 79-109.
 - **Verdict**: against the bars, the 100 ms task cap held in these runs (`BACKSTAB` before the split, `ACCIDENT` after it); Modern moving is 2.3 times classic's time or more, not within 10%; the page heap is 2.1 to 3.1 times classic's, not within twice.
   The default stays off.
-  Why play under the stream has a longer p95 frame than the default is not known.
+  Why play under the stream has a longer p95 frame than the default is not known; the default's play is 10 s and the stream's 120 s, so their frame, task and heap figures cover different stretches of film.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`.
