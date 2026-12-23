@@ -567,7 +567,7 @@ mod tests {
     }
 
     #[test]
-    fn the_drum_has_two_ribs_between_its_hoops() {
+    fn the_drum_has_two_ribs() {
         let size = [2.0, 2.0, 2.0];
         let red = painted(&mesh(Kind::Drum, None, size), swatch::RED);
         for rib in [0.31, 0.69] {
