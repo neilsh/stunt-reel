@@ -67,6 +67,7 @@ A new family's three-row sample ([§ Three sample rows first](../open-models/REA
    ```
 
    Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12), except a `too-close` row, which only Neil's recorded answer waives: link his comment in the `Waived:` line (#2559 D6).
+   Before you file a row on an issue, read the comment above it in `data/open/`: a waiver written there still holds while the row draws unchanged, so copy it to the `Waived:` line and file nothing.
    A far row copied from its near row can stray from the game's own far shape.
    Draw the near row on the same sheets: when it grades `ok` in that round, a far row flagged `wrong-look`, `wrong-kind`, `unsure` or `same-lettering` may be waived as `Waived: 0x.... <verdict> — far version of 0x...., which grades ok` (#2918); `too-close` still needs Neil.
    A PR that changes no row's drawing says `Blind grades: none — no prop draws differently` instead.
