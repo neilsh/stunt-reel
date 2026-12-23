@@ -72,7 +72,7 @@ enum Table {
              Tables (--table): sounds, one row per item; usage, one row per film and chunk id \
              its 0x9C cues name (needs --corpus); other, one row per distinct corpus .ALL \
              chunk in 0xBF00-0xCFFF that matches no shipped item (needs --corpus).\n\n\
-             Columns of sounds: samples is the decoded length (types 0 and 2) at 13,889 Hz; \
+             Columns of sounds: samples is the decoded length (types 0, 1, 2 and 4) at 13,889 Hz; \
              seconds is samples / 13,889 rounded to 0.01; peak_pct is the largest distance \
              from the 0x80 silence level as a percent of 128; rms_db is the RMS about the \
              sample's own mean in dB below full scale (128 = 0 dB), one decimal; dc is the \

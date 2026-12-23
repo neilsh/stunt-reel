@@ -20,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import gh_api  # noqa: E402
+import open_compare  # noqa: E402
 import shape_atlas  # noqa: E402
 
 from git_helpers import run_git  # noqa: E402
@@ -99,6 +100,11 @@ class Stuntreel:
     drawn: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
     #: The film of each frame render.
     films: list[str] = field(default_factory=list)
+    #: The film of each Mode 13h check of a candidate frame.
+    probes: list[str] = field(default_factory=list)
+    #: ``(film, side)`` whose checked page is mid-fade or lacks the shape.
+    faded: set[str] = field(default_factory=set)
+    hidden: set[str] = field(default_factory=set)
 
     def lane(self, argv: list[str]) -> str:
         if "--open-models" not in argv:
@@ -115,6 +121,10 @@ class Stuntreel:
             if self.films_fail:
                 return 1, "no adapter"
             out = Path(value("--out-dir"))
+            if "--look" not in argv:
+                self.probes.append(Path(argv[1]).name)
+                _write(out / "film", Path(argv[1]).name)
+                return 0, ""
             out.mkdir(parents=True, exist_ok=True)
             for tick in value("--at-ticks").split(","):
                 Image.new("RGB", (64, 40), (0, 99, 0)).save(out / f"tick_{int(tick):05d}.png")
@@ -198,6 +208,20 @@ class Atlas:
         return (self.out / f"{stem}.html").read_text(encoding="utf-8")
 
 
+def _probe(layer: int = 16, box: tuple[int, int, int, int] = (1, 2, 10, 12), **kwargs: Any) -> Any:
+    """A 16x16 page with one draw filling ``box``; no draw when ``layer`` is 0."""
+    x0, y0, x1, y1 = box
+    inside = [x0 <= x <= x1 and y0 <= y <= y1 for y in range(16) for x in range(16)]
+    values: dict[str, Any] = {
+        "brightness": 0x8000,
+        "width": 16,
+        "layers": [layer if hit else 0 for hit in inside],
+        "words": [0] * 256,
+        "indices": bytes([1] * 256),
+    }
+    return shape_atlas.Probe(**(values | kwargs))
+
+
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -253,6 +277,15 @@ def atlas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Atlas:
         monkeypatch.setattr(shape_atlas, name, value)
     stuntreel = Stuntreel()
     monkeypatch.setattr(parity_pipeline, "run_command", stuntreel)
+
+    def read_probe(folder: Path, _tick: int) -> Any:
+        film = (folder / "film").read_text(encoding="utf-8")
+        if film in stuntreel.faded:
+            return _probe(brightness=100)
+        gone = folder.name == "open" and film in stuntreel.hidden
+        return _probe(layer=0 if gone else 16)
+
+    monkeypatch.setattr(shape_atlas, "read_probe", read_probe)
     monkeypatch.setattr(gh_api, "gh_json", _listing)
     return Atlas(tmp_path, stuntreel)
 
@@ -360,6 +393,7 @@ def test_a_frame_is_redrawn_when_its_caption_figures_change(atlas: Atlas) -> Non
     catalogue.write_text(text.replace('"peak_tick_pixels": 50', '"peak_tick_pixels": 51'), "utf-8")
     assert atlas.run(ids="0x1100") == 0
     assert atlas.stuntreel.films == ["A.FLM", "A.FLM"]
+    assert atlas.stuntreel.probes.count("A.FLM") == 4, "checked again for the new figures"
 
 
 def test_a_rerun_redraws_only_what_changed(atlas: Atlas) -> None:
@@ -474,6 +508,65 @@ def test_the_best_frames_are_whole_first_then_biggest_one_per_film(tmp_path: Pat
     chosen, absent = shape_atlas.top_frames(seen[0x1100], 3)
     assert [pick.film.name for _, pick in chosen] == ["C.FLM", "A.FLM", "B.FLM"]
     assert absent == 1
+
+
+def test_a_faded_or_hidden_frame_is_passed_over_and_said_why(atlas: Atlas) -> None:
+    atlas.stuntreel.faded = {"A.FLM"}
+    assert atlas.run(ids="0x1100") == 0
+    assert "passed over: A.FLM tick 50: the film is mid-fade" in atlas.page("1100")
+    assert "frames/1100-0.png" in atlas.page("1100"), "B.FLM still has the shape"
+
+
+def test_no_frame_that_shows_the_shape_says_why(
+    atlas: Atlas, capsys: pytest.CaptureFixture[str]
+) -> None:
+    atlas.stuntreel.hidden = {"A.FLM", "B.FLM"}
+    assert atlas.run(ids="0x1100") == 0
+    page = atlas.page("1100")
+    assert "none of the 2 film frame(s) checked shows it: A.FLM tick 50: ours hides it" in page
+    assert "B.FLM tick 90: ours hides it" in page
+    assert "frames/1100" not in page
+    assert "lanes/1100-current.png" in page, "the views stay"
+    assert "0x1100: none of the 2 film frame(s) checked shows it" in capsys.readouterr().out
+    atlas.stuntreel.probes.clear()
+    assert atlas.run(ids="0x1100") == 0
+    assert atlas.stuntreel.probes == [], "verdicts are cached"
+
+
+def test_a_missing_film_ranked_below_the_frames_wanted_is_still_reported(atlas: Atlas) -> None:
+    atlas.stuntreel.hidden = {"A.FLM"}
+    (atlas.tmp / "films" / "B.FLM").unlink()
+    assert atlas.run("--films", "1", ids="0x1100") == 0
+    page = atlas.page("1100")
+    assert "none of the 1 film frame(s) checked shows it: A.FLM" in page
+    assert "1 film(s) are not on this machine" in page
+
+
+def test_a_page_is_matched_to_the_catalogued_shape_by_box_and_pixels() -> None:
+    pick = open_compare.Pick(Path("A.FLM"), 5, (1, 2, 10, 12), 110, True, 0)
+
+    def why(game: Any, ours: Any) -> str:
+        return shape_atlas.why_unshown(0x1100, pick, game, ours)
+
+    actor = _probe()
+    assert why(actor, actor) == ""
+    assert "mid-fade" in why(_probe(brightness=0x1FFF), actor)
+    assert why(_probe(brightness=0x2000), actor) == ""
+    assert "does not draw it" in why(_probe(box=(12, 12, 15, 15)), actor)
+    assert "ours hides it" in why(actor, _probe(layer=17))
+    assert "ours hides it" in why(actor, _probe(box=(1, 2, 10, 2)))
+    assert why(actor, _probe(box=(1, 2, 10, 3))) == ""
+    assert "ours hides it" in why(actor, _probe(indices=bytes(256))), "a shadow does not show"
+    prop = _probe(layer=3, words=[0x1101] * 256)
+    assert why(prop, prop) == ""
+    other = _probe(layer=3, words=[0x1234] * 256)
+    assert "does not draw it" in why(other, other)
+
+
+def test_draws_that_only_fit_the_box_together_are_matched() -> None:
+    draws = {(16, 0): [0, 0, 3, 3, 16], (17, 0): [8, 0, 11, 3, 16], (18, 0): [0, 8, 1, 9, 4]}
+    keys, pixels = shape_atlas.match_draws(draws, (0, 0, 11, 3), 32)
+    assert (sorted(keys), pixels) == ([(16, 0), (17, 0)], 32)
 
 
 def test_an_id_is_named_by_its_hex_spellings_not_by_plain_numbers() -> None:

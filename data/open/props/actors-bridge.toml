@@ -3,6 +3,16 @@
 group = "actors-bridge"
 
 [[prop]]
+id = 0x0216
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0218
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
 id = 0x0228
 solid = true
 generator = "bridge:cable:fall"
@@ -57,6 +67,11 @@ generator = "bridge:deck"
 
 [[prop]]
 id = 0x0240
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x024C
 solid = true
 generator = "bridge:deck"
 
@@ -257,6 +272,10 @@ yaw = 2
 id = 0x02F7
 solid = true
 generator = "bridge:hangers"
+
+[[prop]]
+id = 0x034C
+generator = "bridge:deck"
 
 [[prop]]
 id = 0x034D

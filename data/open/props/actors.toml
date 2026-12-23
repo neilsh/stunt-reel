@@ -247,6 +247,10 @@ max = [80.0, 0.0, 80.0]
 flat = true
 
 [[prop]]
+id = 0x03F2
+generator = "hedge"
+
+[[prop]]
 id = 0x03F3
 solid = true
 generator = "hedge"
