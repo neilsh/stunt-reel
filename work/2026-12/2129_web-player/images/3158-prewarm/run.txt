@@ -1,0 +1,4 @@
+wait 0 ms: pipelines made before switch 15, switch to GPU done 15175 ms
+wait 90000 ms: pipelines made before switch 48, switch to GPU done 5075 ms
+wait 0 ms: pipelines made before switch 15, switch to GPU done 16102 ms
+wait 90000 ms: pipelines made before switch 48, switch to GPU done 6608 ms

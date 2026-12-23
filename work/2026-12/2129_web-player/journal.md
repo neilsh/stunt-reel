@@ -908,3 +908,14 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   The default stays off.
   Why play under the stream has a longer p95 frame than the default is not known; the default's play is 10 s and the stream's 120 s, so their frame, task and heap figures cover different stretches of film.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: Modern's pipelines compiled while Classic plays (#3158)
+
+- **Question**: does making Modern's pipelines under Classic and holding them save their compile at the switch?
+- **Change**: while Classic plays the player makes one of them a frame (`Renderer::prewarm`, `Prewarm::step`) and holds them; the renderer the switch opens asks for equal descriptors.
+- **Method**: [`warm.cjs`](images/3158-prewarm/warm.cjs), `mise run site` on the branch of this entry, headless Chromium 159 on SwiftShader, the page's kit film: switch to Modern as soon as the film loads, or 90 s later, each twice, timing from the change to two animation frames and `onSubmittedWorkDone`.
+  Raw output: [`run.txt`](images/3158-prewarm/run.txt).
+- **Result**: 15 pipelines made before the early switch and 48 before the late one (33 more); the early switches took 15.2 and 16.1 s, the late ones 5.1 and 6.6 s.
+- **Verdict**: the browser gives the switch the pipelines already held, on this software GPU.
+  The switch time and Classic's stutter while compiling are not measured on a hardware GPU.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/prewarm.rs`.
