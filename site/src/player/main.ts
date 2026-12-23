@@ -1,6 +1,6 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
-import init, { Player, default_packs, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
+import init, { Player, default_packs, device_lost, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
@@ -14,6 +14,7 @@ import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { forPage } from "./keys";
+import { runFrames } from "./frames";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
@@ -102,6 +103,7 @@ let quality = startQuality();
 qualitySelect.value = quality;
 
 function say(text: string, error = false) {
+  if (stopped) return;
   status.textContent = text;
   status.classList.toggle("error", error);
 }
@@ -241,6 +243,8 @@ function awaitMoving(tick: number) {
 }
 
 let paused = false;
+/** The frame loop ended for good: nothing calls the player again, and its message stays. */
+let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
@@ -432,6 +436,7 @@ async function readOwn(film: OwnFilm) {
 
 /** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
 async function load(): Promise<boolean> {
+  if (stopped) return false;
   const count = ++loadCount;
   const film = filmSelect.value;
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
@@ -543,6 +548,7 @@ function syncShapes() {
 }
 
 function changeShapes() {
+  if (stopped) return;
   shapesChoice = shapesSelect.value;
   syncShapes();
   const own = ownFilm();
@@ -588,6 +594,7 @@ let shapesChoice = "own";
 
 /** Hands encoded open models to the player, then plays a film that was waiting for them. */
 function takeOpenModels(bytes: Uint8Array) {
+  if (stopped) return;
   const started = performance.now();
   try {
     player.set_open_models(bytes);
@@ -685,7 +692,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
-    if (!fits.isCurrent(generation)) return; // a later fit was started
+    if (!fits.isCurrent(generation) || stopped) return; // a later fit was started, or the player stopped
     modelsLanded = true;
     lazyFitted = new Set(asked.map((zip) => zip.url));
     if (player) {
@@ -812,7 +819,7 @@ function showTime(force = false) {
 }
 
 /** Whether a key press is for the page's shortcuts (`forPage`). */
-const pageKey = (event: KeyboardEvent) => forPage(event.target as HTMLElement | null, $<HTMLDialogElement>("library").open);
+const pageKey = (event: KeyboardEvent) => !stopped && forPage(event.target as HTMLElement | null, $<HTMLDialogElement>("library").open);
 
 let spokenAt = 0;
 function setPaused(on: boolean) {
@@ -963,6 +970,7 @@ function pointerSpan() {
 }
 
 function sendMove() {
+  if (stopped) return;
   const axis = (plus: string, minus: string) => Number(held.has(plus)) - Number(held.has(minus));
   player.set_move(axis("w", "s"), axis("d", "a"), axis("e", "q"), held.has("shift"));
 }
@@ -1210,6 +1218,7 @@ function playOwnFromLibrary(film: Film) {
  * Nothing leaves the browser.
  */
 async function takeOwnFiles(files: OwnFile[]) {
+  if (stopped) return;
   const { films, res, sounds } = sortOwnFiles(files);
   if (films.length === 0 && res.length === 0 && sounds.length === 0) {
     say("Give a film's .FLM, with its .ALL if it has one, or a folder holding the game or films.", true);
@@ -1374,7 +1383,27 @@ function tick(now: number) {
     const text = formatFps(f, paused);
     if (fpsBox.textContent !== text) fpsBox.textContent = text;
   }
-  requestAnimationFrame(tick);
+}
+
+/** Ends play for good after the graphics device is lost or a frame throws: stops the sound and a
+ *  clip recording, takes the controls away and offers a reload. */
+function stopPlaying(error?: unknown) {
+  if (error !== undefined) console.error(error);
+  soundOn = false;
+  stopVoices();
+  syncAudio();
+  if (recorder) stopRecording(); // before the message: it says its own
+  stopped = true;
+  $<HTMLDialogElement>("library").close();
+  $<HTMLDivElement>("controls").inert = true;
+  stage.inert = true;
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.textContent = "Reload";
+  reload.addEventListener("click", () => location.reload());
+  const reason = device_lost() ? "The graphics connection was lost." : "The player stopped on an error.";
+  status.replaceChildren(`${reason} Reload the page to go on. `, reload);
+  status.classList.add("error");
 }
 
 /** The raw saved Shape packs setting, or `null` for none (or unreadable storage). */
@@ -1490,7 +1519,7 @@ async function main() {
     if (ownInput.files) void takeOwnFiles(chosenFiles(ownInput.files));
     ownInput.value = ""; // choosing the same folder again fires change again
   });
-  requestAnimationFrame(tick);
+  runFrames(tick, device_lost, stopPlaying);
   await startLibrary();
 }
 
