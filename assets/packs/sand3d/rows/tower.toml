@@ -2,13 +2,6 @@
 # Each row lists its lot's pieces, drafted from dumps of the game shape's faces and fixed by eye (NOTICE.md). `mise run sand3d-rows -- --family tower` scaffolds
 # the building:tower ids, and `--ids` takes any other.
 
-# dark grey square arch (gateway) with a central opening
-[[row]]
-id = 0x07E3
-program = "templates/tower.py"
-entry = "tower"
-params = { seed = 2019, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#6c6060", [[0, 0], [0.35, 0], [0.35, 0.86], [0.65, 0.86], [0.65, 0], [1, 0], [1, 1], [0, 1]]]] }
-
 # dark gravestone: two steps, plinth and a cross on top
 [[row]]
 id = 0x3F45

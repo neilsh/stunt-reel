@@ -1,8 +1,7 @@
-//! The wall recipe (#2576, #2348, #2334): a mauve diagonal wall, painted backdrops, flats and
-//! mural stages, and ruins (a roofless house shell, an arched wall, a chimney, a broken L).
+//! The wall recipe (#2576, #2348, #2334): painted backdrops, flats and mural stages, and ruins
+//! (a roofless house shell, an arched wall, a chimney, a broken L).
 //!
-//! `diagonal` keeps the authored masses design; the other kinds paint or stack simple boxes
-//! and prisms in the site box's fractions.
+//! Each kind paints or stacks simple boxes and prisms in the site box's fractions.
 
 use core::f32::consts::PI;
 
@@ -10,9 +9,6 @@ use serde::Deserialize;
 
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::prelude::*;
-use crate::recipes::building::{
-    BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
-};
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
 /// The wall recipe.
@@ -23,8 +19,6 @@ pub struct Wall;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A diagonal wall in four stepped segments with a doorway.
-    Diagonal,
     /// A painted mountain scene on a back frame.
     Backdrop,
     /// A flat canvas on a back toggle frame with pale front trim.
@@ -71,9 +65,6 @@ pub enum Feature {
 pub struct Params {
     /// Which wall it is.
     pub kind: Kind,
-    /// The side its doorway faces; `+z` when absent.
-    #[serde(default)]
-    pub front: Option<Side>,
     /// The flat's canvas colour or the ruin shell's wall colour; required for `flat`, optional for `ruin_shell`, rejected for other kinds.
     #[serde(default)]
     pub style: Option<Style>,
@@ -160,14 +151,10 @@ const FOOTLIGHT_WIDTH: f32 = 0.04;
 
 impl Recipe for Wall {
     const NAME: &'static str = "wall";
-    const FLOOR: u32 = MASSES_FLOOR;
+    const FLOOR: u32 = 10;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
-        if p.kind == Kind::Diagonal {
-            build_masses(&design(p), site, m);
-            return;
-        }
         let Ok(bounds) = site.box3() else {
             return;
         };
@@ -186,7 +173,6 @@ impl Recipe for Wall {
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
-            Kind::Diagonal => {}
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
         // fills its box at the floor.
@@ -217,8 +203,7 @@ impl Recipe for Wall {
                     ));
                 }
             },
-            Kind::Diagonal
-            | Kind::Backdrop
+            Kind::Backdrop
             | Kind::MuralStage
             | Kind::RuinArch
             | Kind::RuinChimney
@@ -235,59 +220,8 @@ impl Recipe for Wall {
         {
             return Err(RecipeError::invalid("features are only for ruin_shell"));
         }
-        if p.kind == Kind::Diagonal {
-            check_up_to(&design(p), MASSES).map_err(RecipeError::from)
-        } else {
-            Ok(())
-        }
+        Ok(())
     }
-}
-
-/// The design of `p`.
-fn design(p: &Params) -> BuildingParams {
-    match p.kind {
-        Kind::Diagonal => diagonal(p.front.unwrap_or(Side::N)),
-        Kind::Backdrop
-        | Kind::Flat
-        | Kind::MuralStage
-        | Kind::RuinShell
-        | Kind::RuinArch
-        | Kind::RuinChimney
-        | Kind::RuinWall => {
-            unreachable!("only diagonal has a masses design")
-        }
-    }
-}
-
-/// Four stepped diagonal wall segments, the third carrying the doorway.
-fn diagonal(front: Side) -> BuildingParams {
-    let wall = Colour::hex(0xa0_9090);
-    let doorway = Colour::hex(0xd0_d0d0);
-    let masses = vec![
-        Mass {
-            rect: [0.75, 0.0, 1.0, 0.3],
-            h: 1.0,
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.5, 0.2, 0.75, 0.55],
-            h: 1.0,
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.25, 0.45, 0.5, 0.8],
-            h: 1.0,
-            door: Some(doorway),
-            door_at: Some([0.3, 0.7, 0.8]),
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.0, 0.7, 0.25, 1.0],
-            h: 1.0,
-            ..Mass::default()
-        },
-    ];
-    BuildingParams::authored(wall, front, masses)
 }
 
 /// Adds a one-solid child to `m` when `budget` can pay it.
@@ -773,8 +707,6 @@ mod tests {
     #[test]
     fn wall_fills_its_box_within_its_budget() {
         let cases = [
-            recipe_case("diagonal", r#"{ kind = "diagonal", front = "n" }"#),
-            recipe_case("diagonal-default-front", r#"{ kind = "diagonal" }"#),
             recipe_case("backdrop", r#"{ kind = "backdrop" }"#),
             recipe_case("flat-olive", r#"{ kind = "flat", style = "olive" }"#),
             recipe_case("flat-brick", r#"{ kind = "flat", style = "brick" }"#),
@@ -797,20 +729,6 @@ mod tests {
                 allow_empty: false,
             },
         );
-    }
-
-    #[test]
-    fn wall_design_validates_under_the_masses_cap() {
-        check_up_to(
-            &design(&Params {
-                kind: Kind::Diagonal,
-                front: Some(Side::N),
-                style: None,
-                features: Vec::new(),
-            }),
-            MASSES,
-        )
-        .unwrap();
     }
 
     /// A parsed TOML row value.
@@ -843,8 +761,6 @@ mod tests {
         for good in [
             r#"{ kind = "flat", style = "olive" }"#,
             r#"{ kind = "flat", style = "brick" }"#,
-            r#"{ kind = "diagonal" }"#,
-            r#"{ kind = "diagonal", front = "n" }"#,
             r#"{ kind = "backdrop" }"#,
             r#"{ kind = "mural_stage" }"#,
         ] {
@@ -852,7 +768,6 @@ mod tests {
         }
         for bad in [
             r#"{ kind = "flat" }"#,
-            r#"{ kind = "diagonal", style = "olive" }"#,
             r#"{ kind = "backdrop", style = "brick" }"#,
             r#"{ kind = "mural_stage", style = "olive" }"#,
             r#"{ kind = "flat", style = "tan" }"#,
@@ -887,7 +802,6 @@ mod tests {
         let size = [12.0, 4.68, 0.1];
         let params = Params {
             kind: Kind::Backdrop,
-            front: None,
             style: None,
             features: Vec::new(),
         };
@@ -914,7 +828,6 @@ mod tests {
         let size = [4.0, 4.0, 4.0];
         let params = Params {
             kind: Kind::MuralStage,
-            front: None,
             style: None,
             features: Vec::new(),
         };
@@ -946,7 +859,6 @@ mod tests {
         for (kind, style) in cases {
             let params = Params {
                 kind,
-                front: None,
                 style,
                 features: Vec::new(),
             };
@@ -1004,7 +916,6 @@ mod tests {
         Wall::build(
             &Params {
                 kind: Kind::RuinShell,
-                front: None,
                 style: None,
                 features: Vec::new(),
             },
@@ -1055,7 +966,6 @@ mod tests {
         let size = [6.0, 4.0, 10.0];
         let params = Params {
             kind: Kind::RuinShell,
-            front: None,
             style: None,
             features: Vec::new(),
         };
@@ -1123,7 +1033,6 @@ mod tests {
         let size = [4.0, 6.0, 10.0];
         let params = Params {
             kind: Kind::RuinArch,
-            front: None,
             style: None,
             features: Vec::new(),
         };
@@ -1148,7 +1057,6 @@ mod tests {
         let size = [10.0, 6.0, 4.0];
         let params = Params {
             kind: Kind::RuinChimney,
-            front: None,
             style: None,
             features: Vec::new(),
         };
