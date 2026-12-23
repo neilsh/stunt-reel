@@ -60,6 +60,11 @@ solid = true
 generator = "tower:chimney"
 
 [[prop]]
+id = 0x0409
+solid = true
+generator = "tower:control:terminal"
+
+[[prop]]
 id = 0x04F9
 solid = true
 generator = "tower:control"
