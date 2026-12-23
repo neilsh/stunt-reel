@@ -2,7 +2,7 @@
 //! crossbar along `x`, the rope and noose, then braces, the dropped leaf, plank seams and a
 //! ladder.
 
-use super::{add, block_of, lofted};
+use super::{block_of, lofted};
 use crate::prelude::*;
 
 /// The deck's and crossbar's timber.
@@ -74,7 +74,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         0.011 * w,
         6,
     );
-    add(m, budget, rope, ROPE, Look::Flat);
+    m.try_add_solid(budget, rope, ROPE, Look::Flat);
     let mut knees = Model::new();
     for (post, bar) in [(0.085f32, 0.230f32), (0.915, 0.770)] {
         knees.add(
@@ -90,8 +90,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     m.try_add(budget, knees);
-    add(
-        m,
+    m.try_add_solid(
         budget,
         block_of(b, [0.360, 0.195, 0.292], [0.640, 0.490, 0.320]),
         LEAF,

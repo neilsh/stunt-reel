@@ -81,7 +81,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             FRAME,
         ));
     }
-    add(m, budget, rails);
+    m.try_add(budget, rails);
 
     let mut rungs = Model::new();
     for yf in [0.2f32, 0.4, 0.6, 0.8] {
@@ -96,10 +96,9 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    add(m, budget, rungs);
+    m.try_add(budget, rungs);
 
-    add_box(
-        m,
+    m.try_add_box(
         budget,
         [x(0.08), y(0.70), z(0.04)],
         [x(0.92), y(0.74), z(0.22)],
@@ -115,7 +114,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             FRAME,
         ));
     }
-    add(m, budget, legs);
+    m.try_add(budget, legs);
 
     let mut rails = Model::new();
     push_box(
@@ -130,12 +129,12 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [x(0.92), y(0.92), z(0.22)],
         FRAME,
     );
-    add(m, budget, rails);
+    m.try_add(budget, rails);
 
     let span = [z(0.22), z(0.88)];
     let thickness = 0.03 * height;
-    let mut chute = Model::new();
-    chute.add(
+    m.try_add_solid(
+        budget,
         Solid::sloped_slab(
             SlopeAxis::Z,
             span,
@@ -146,7 +145,6 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         RED,
         Look::Flat,
     );
-    add(m, budget, chute);
 
     let mut lips = Model::new();
     for across in [[x(0.2), x(0.24)], [x(0.76), x(0.8)]] {
@@ -156,7 +154,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    add(m, budget, lips);
+    m.try_add(budget, lips);
 
     let mut run_out = Model::new();
     push_box(
@@ -173,7 +171,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             FRAME,
         ));
     }
-    add(m, budget, run_out);
+    m.try_add(budget, run_out);
 }
 
 /// Builds the sandbox into `m`, spending from `budget` in piece order.
@@ -220,9 +218,8 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::GREEN,
         );
     }
-    add(m, budget, frame);
-    add_box(
-        m,
+    m.try_add(budget, frame);
+    m.try_add_box(
         budget,
         at(0.08, 0.0, 0.08),
         at(0.92, 0.34, 0.92),
@@ -234,12 +231,12 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(solid) = round(bucket, 0.09, [0.34, 0.78], 10, 1.35) {
         pail.add(solid, swatch::BLUE, Look::Flat);
     }
-    add(m, budget, pail);
+    m.try_add(budget, pail);
     let mut filling = Model::new();
     if let Ok(solid) = round(bucket, 0.10, [0.79, 0.90], 10, 0.0) {
         filling.add(solid, swatch::SAND.darker(0.08), Look::Flat);
     }
-    add(m, budget, filling);
+    m.try_add(budget, filling);
 
     // The shovel stands in the sand, leaning back, under a crossbar grip.
     let ring = |y: f32, fx: f32, fz: f32, half: [f32; 2]| {
@@ -272,7 +269,7 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    add(m, budget, shovel);
+    m.try_add(budget, shovel);
 
     let mut handle = Model::new();
     let [fx, fz] = bucket;
@@ -289,7 +286,7 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    add(m, budget, handle);
+    m.try_add(budget, handle);
 
     // Corner seats on two opposite corners, and two low heaps of sand.
     let mut seats = Model::new();
@@ -307,14 +304,14 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             seats.add(seat, swatch::GREEN.lighter(0.2), Look::Flat);
         }
     }
-    add(m, budget, seats);
+    m.try_add(budget, seats);
     let mut heaps = Model::new();
     for (centre, radius, high) in [([0.62, 0.68], 0.17, 0.47), ([0.32, 0.30], 0.14, 0.43)] {
         if let Ok(solid) = round(centre, radius, [0.34, high], 7, 0.0) {
             heaps.add(solid, swatch::SAND.darker(0.08), Look::Flat);
         }
     }
-    add(m, budget, heaps);
+    m.try_add(budget, heaps);
 
     // Paint, so its level faces are neither lawn nor water in the modern look.
     let paint = [
@@ -384,13 +381,12 @@ fn picnic_table(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // One tapered centre post per end, splayed wider at its foot, carrying a seat beam.
     for (z0, z1) in [(0.01f32, 0.09f32), (0.91, 0.99)] {
-        let mut post = Model::new();
-        post.add(
+        m.try_add_solid(
+            budget,
             taper_box([0.25; 4], true).fit(at(0.44, 0.10, z0), at(0.56, 0.90, z1)),
             swatch::DARK_WOOD,
             Look::Flat,
         );
-        add(m, budget, post);
         add_taper(
             m,
             budget,
@@ -443,11 +439,6 @@ fn picnic_table(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
 /// Adds a closed flat-shaded box from `lo` to `hi` to `model`, ignoring an invalid box.
 fn push_box(model: &mut Model, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
     let Ok(bounds) = Box3::try_new(lo, hi) else {
@@ -466,16 +457,12 @@ fn add_taper(
     insets: [f32; 4],
     colour: Colour,
 ) {
-    let mut child = Model::new();
-    child.add(taper_box(insets, true).fit(lo, hi), colour, Look::Flat);
-    add(m, budget, child);
-}
-
-/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    let mut child = Model::new();
-    push_box(&mut child, lo, hi, colour);
-    add(m, budget, child);
+    m.try_add_solid(
+        budget,
+        taper_box(insets, true).fit(lo, hi),
+        colour,
+        Look::Flat,
+    );
 }
 
 #[cfg(test)]

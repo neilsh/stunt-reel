@@ -321,6 +321,34 @@ impl Model {
         }
     }
 
+    /// [`Self::try_add`] of one `solid` in `colour` with `look`.
+    pub fn try_add_solid(
+        &mut self,
+        budget: &mut Budget,
+        solid: Solid,
+        colour: impl Into<[u8; 3]>,
+        look: Look,
+    ) -> bool {
+        let mut child = Self::new();
+        child.add(solid, colour, look);
+        self.try_add(budget, child)
+    }
+
+    /// [`Self::try_add`] of a closed flat-shaded box from `lo` to `hi`; `false` when they make no
+    /// [`Box3`].
+    ///
+    /// A box with a zero extent is added: test [`Box3::has_volume`] first to skip it.
+    pub fn try_add_box(
+        &mut self,
+        budget: &mut Budget,
+        lo: [f32; 3],
+        hi: [f32; 3],
+        colour: impl Into<[u8; 3]>,
+    ) -> bool {
+        Box3::try_new(lo, hi)
+            .is_ok_and(|b| self.try_add_solid(budget, Solid::box_(b), colour, Look::Flat))
+    }
+
     /// Adds a transformed copy of `child` moved into `frame`.
     pub fn place(&mut self, child: &Self, frame: Frame) -> &mut Self {
         self.push(child.clone().apply(frame))
@@ -1823,6 +1851,24 @@ mod tests {
         let mut budget = Budget(2);
         assert!(m.try_add(&mut budget, jointed));
         assert_eq!(m.joints[0].solid_range, 2..3, "rebased by push");
+    }
+
+    #[test]
+    fn try_add_solid_and_box_add_what_the_budget_pays_for() {
+        let mut budget = Budget(12);
+        let mut m = Model::new();
+        assert!(m.try_add_box(&mut budget, [0.0; 3], [1.0; 3], BLUE));
+        assert_eq!((m.tris(), budget.left()), (12, 0));
+        assert!(!m.try_add_solid(&mut budget, tri(), BLUE, Look::Smooth));
+        assert_eq!(m.solids.len(), 1, "model untouched");
+
+        let mut budget = Budget(13);
+        assert!(!m.try_add_box(&mut budget, [1.0; 3], [0.0; 3], BLUE));
+        assert_eq!(budget.left(), 13, "an inverted box costs nothing");
+        assert!(m.try_add_box(&mut budget, [0.0; 3], [1.0, 0.0, 1.0], BLUE));
+        assert!(m.try_add_solid(&mut budget, tri(), BLUE, Look::Smooth));
+        assert_eq!(budget.left(), 0);
+        assert_eq!(m.solids.last().map(|s| s.look), Some(Look::Smooth));
     }
 
     #[test]

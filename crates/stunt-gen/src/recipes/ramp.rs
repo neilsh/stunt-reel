@@ -1380,9 +1380,7 @@ fn deck(p: &Params, site: &Site, m: &mut Model) {
     let k = DECK_DEPTH * t.h;
     let slab = [[0.0, lo], [k, lo], [under, hi], [under - k, hi]];
     if let Some(solid) = wedge(&slab, wide, toward) {
-        let mut ground = Model::new();
-        ground.add(solid, BANK, Look::Flat);
-        m.try_add(&mut budget, ground);
+        m.try_add_solid(&mut budget, solid, BANK, Look::Flat);
     }
     let mut local = Model::new();
     let slab = route.stations(0.0, 0.0, end, 0.0, Some(under));

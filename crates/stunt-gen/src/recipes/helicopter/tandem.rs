@@ -3,7 +3,7 @@
 //!
 //! Both rotors turn on the propeller word, and no tail rotor.
 
-use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, add, hull, lofted, scale};
+use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, hull, lofted, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -43,7 +43,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.968, 0.240, 0.400, 0.070],
         ],
     );
-    add(m, budget, fuselage, BODY, Look::Flat);
+    m.try_add_solid(budget, fuselage, BODY, Look::Flat);
     pylon(
         b,
         budget,
@@ -97,7 +97,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.978, 0.280, 0.420, 0.070],
         ],
     );
-    add(m, budget, glass, GLASS, Look::Flat);
+    m.try_add_solid(budget, glass, GLASS, Look::Flat);
     wheels(b, budget, m, k);
     sponsons(b, budget, m);
     engines(b, budget, m, k);
@@ -185,8 +185,7 @@ fn pylon(b: Box3, budget: &mut Budget, m: &mut Model, levels: &[[f32; 4]]) {
             .collect::<Vec<_>>()
         })
         .collect();
-    add(
-        m,
+    m.try_add_solid(
         budget,
         lofted(&rings, SideShading::Faceted),
         BODY,
@@ -210,7 +209,7 @@ fn portholes(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
             if let Some(window) = Profile::poly(&outline).ok().and_then(|p| {
                 Solid::extrude(&p, Axis::X, proud.min(sunk)..proud.max(sunk), Caps::Both).ok()
             }) {
-                add(m, budget, window, GLASS, Look::Flat);
+                m.try_add_solid(budget, window, GLASS, Look::Flat);
             }
         }
     }

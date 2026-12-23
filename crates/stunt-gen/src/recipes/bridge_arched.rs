@@ -79,21 +79,6 @@ pub(super) fn bent_band_bounds(bounds: Box3) -> Box3 {
     .unwrap_or(bounds)
 }
 
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
-/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    let Ok(bounds) = Box3::try_new(lo, hi) else {
-        return;
-    };
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
-    add(m, budget, child);
-}
-
 /// Builds the arched two-leg trestle bent into `m`.
 pub(super) fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
@@ -114,9 +99,8 @@ pub(super) fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &m
     let block_len = z1 - (centre[2] + leg_outer);
     let block_head = cap_base - height * BENT_BLOCK_H;
 
-    add(m, budget, bent_band(bounds, detail));
-    add_box(
-        m,
+    m.try_add(budget, bent_band(bounds, detail));
+    m.try_add_box(
         budget,
         [bounds.min()[0], cap_base, z0],
         [bounds.max()[0], y1, z1],
@@ -124,8 +108,7 @@ pub(super) fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &m
     );
     for sign in [-1.0f32, 1.0] {
         let leg_z = centre[2] + sign * leg_offset;
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             [centre[0] - leg_half_w, foot_h, leg_z - leg_half_d],
             [centre[0] + leg_half_w, cap_base, leg_z + leg_half_d],
@@ -134,8 +117,7 @@ pub(super) fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &m
     }
     for sign in [-1.0f32, 1.0] {
         let leg_z = centre[2] + sign * leg_offset;
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             [centre[0] - foot_half_w, y0, leg_z - foot_half_d],
             [centre[0] + foot_half_w, foot_h, leg_z + foot_half_d],
@@ -148,8 +130,7 @@ pub(super) fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &m
         } else {
             (z1 - block_len, z1)
         };
-        add_box(
-            m,
+        m.try_add_box(
             budget,
             [centre[0] - block_half_w, block_head, lo_z],
             [centre[0] + block_half_w, cap_base, hi_z],

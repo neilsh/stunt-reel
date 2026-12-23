@@ -143,7 +143,7 @@ impl Recipe for Tree {
                 at(bounds, [0.5 - half, 0.0, 0.5 - half]),
                 at(bounds, [0.5 + half, POT_TALL, 0.5 + half]),
             );
-            add_child(m, &mut budget, solid, pot, Look::Flat);
+            m.try_add_solid(&mut budget, solid, pot, Look::Flat);
         }
         match p.species {
             Species::Round => round(m, &mut budget, bounds, &t, bare, lobes),
@@ -197,13 +197,6 @@ fn band(bounds: Box3, y0: f32, y1: f32) -> Canopy {
             size[2] / 2.0,
         ],
     )
-}
-
-/// Adds a one-solid child to `m` when `budget` can pay its triangles.
-fn add_child(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
 }
 
 /// A row's colours and the seed that varies them.
@@ -261,7 +254,7 @@ fn trunk(m: &mut Model, budget: &mut Budget, bounds: Box3, t: &Tones, top: f32) 
         at(bounds, [0.5 + half[0], top, 0.5 + half[2]]),
     );
     let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-    add_child(m, budget, solid, t.bark(), look);
+    m.try_add_solid(budget, solid, t.bark(), look);
 }
 
 /// Each ball's tier, by index: all [`BallTier::Ring`], then the biggest (by `volumes`) one tier
@@ -324,7 +317,7 @@ fn balls(
         }
         .fit(lo, hi);
         let piece = u32::try_from(k).unwrap_or(0) + salt;
-        add_child(m, b, solid, t.leaf(piece), Look::Canopy(canopy));
+        m.try_add_solid(b, solid, t.leaf(piece), Look::Canopy(canopy));
     }
 }
 
@@ -400,8 +393,7 @@ fn pine(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, tiers
             at(bounds, [0.5 - half, y0, 0.5 - half]),
             at(bounds, [0.5 + half, y1, 0.5 + half]),
         );
-        add_child(
-            m,
+        m.try_add_solid(
             b,
             solid,
             t.leaf(u32::try_from(k).unwrap_or(0)),
@@ -509,8 +501,7 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
             })
             .collect();
         let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-        add_child(
-            m,
+        m.try_add_solid(
             b,
             tube(&rings, sides as usize, PI / sides as f32),
             t.bark(),
@@ -549,8 +540,7 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
             &[wide(top, base, -1.0), wide(mid, broad, -1.0), tip],
             &[wide(top, base, 1.0), wide(mid, broad, 1.0), tip],
         );
-        add_child(
-            m,
+        m.try_add_solid(
             b,
             leaf,
             t.leaf(u32::try_from(k).unwrap_or(0)),
@@ -574,7 +564,7 @@ fn hedge_row(m: &mut Model, b: &mut Budget, bounds: Box3, side: Side) {
         at(bounds, [lo[0], 0.0, lo[1]]),
         at(bounds, [hi[0], HEDGE_TALL, hi[1]]),
     );
-    add_child(m, b, solid, swatch::FOLIAGE, Look::Flat);
+    m.try_add_solid(b, solid, swatch::FOLIAGE, Look::Flat);
 }
 
 /// The box less the strip kept clear beside a hedge on `side`.
@@ -668,7 +658,7 @@ fn scatter(m: &mut Model, b: &mut Budget, bounds: Box3, seed: u32, lobes: u8, he
         let middle = [0, 1, 2].map(|a| f32::midpoint(lo[a], hi[a]));
         let radii = [0, 1, 2].map(|a| ((hi[a] - lo[a]) / 2.0).max(1e-3));
         let leaf = leaves[shades.next_u32() as usize % leaves.len()];
-        add_child(m, b, solid, leaf, Look::Canopy(Canopy::new(middle, radii)));
+        m.try_add_solid(b, solid, leaf, Look::Canopy(Canopy::new(middle, radii)));
     }
 }
 

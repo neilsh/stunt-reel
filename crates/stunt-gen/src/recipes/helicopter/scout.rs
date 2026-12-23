@@ -3,7 +3,7 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, add, block, hull, lofted, ring, scale};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, block, hull, lofted, ring, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -39,7 +39,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.878, 0.25, 0.43, 0.042],
         ],
     );
-    add(m, budget, pod, BODY, Look::Gouraud);
+    m.try_add_solid(budget, pod, BODY, Look::Gouraud);
 
     let radius = (b.width() / 2.0).min(0.35 * b.length());
     let rotor = Rotor {
@@ -65,7 +65,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.520, 0.350, 0.580, 0.032],
         ],
     );
-    add(m, budget, boom, BODY, Look::Gouraud);
+    m.try_add_solid(budget, boom, BODY, Look::Gouraud);
 
     let glass = hull(
         b,
@@ -78,7 +78,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.892, 0.290, 0.430, 0.036],
         ],
     );
-    add(m, budget, glass, GLASS, Look::Flat);
+    m.try_add_solid(budget, glass, GLASS, Look::Flat);
 
     skids(b, budget, m, k);
     tail(b, budget, m, k);
@@ -139,7 +139,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         ],
         SideShading::Faceted,
     );
-    add(m, budget, fin, BODY, Look::Flat);
+    m.try_add_solid(budget, fin, BODY, Look::Flat);
     let ventral = lofted(
         &[
             slab(0.004, 0.27, 0.024, 0.050),
@@ -147,7 +147,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         ],
         SideShading::Faceted,
     );
-    add(m, budget, ventral, BODY, Look::Flat);
+    m.try_add_solid(budget, ventral, BODY, Look::Flat);
     let plan = Profile::poly(
         &[
             [0.385, 0.092],
@@ -167,7 +167,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
     {
-        add(m, budget, plate, BODY, Look::Flat);
+        m.try_add_solid(budget, plate, BODY, Look::Flat);
     }
 
     let reach = (0.055 * b.length()).min(0.33 * b.height());
@@ -202,14 +202,14 @@ fn engine(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
             [0.700, 0.56, 0.65, 0.034],
         ],
     );
-    add(m, budget, hump, BODY.darker(0.25), Look::Gouraud);
+    m.try_add_solid(budget, hump, BODY.darker(0.25), Look::Gouraud);
     let exhaust = rod(
         b.point_at([0.5, 0.665, 0.430]),
         b.point_at([0.5, 0.665, 0.500]),
         0.11 * k,
         8,
     );
-    add(m, budget, exhaust, BLADE, Look::Flat);
+    m.try_add_solid(budget, exhaust, BLADE, Look::Flat);
 }
 
 /// Adds the two door windows a side and the windscreen post.
@@ -239,7 +239,7 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
                 .ok()
                 .and_then(|p| Solid::extrude(&p, Axis::X, a.min(c)..a.max(c), Caps::Both).ok())
             {
-                add(m, budget, window, GLASS, Look::Flat);
+                m.try_add_solid(budget, window, GLASS, Look::Flat);
             }
         }
     }

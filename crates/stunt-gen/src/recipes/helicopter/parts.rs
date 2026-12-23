@@ -20,13 +20,6 @@ pub(super) fn scale(b: Box3, drawn: [f32; 3]) -> f32 {
         .min(b.length() / drawn[2])
 }
 
-/// Adds `solid` in `colour` and `look` when `budget` can pay for it.
-pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
-}
-
 /// The solid of a loft through `rings`, capped at both ends; empty when it cannot be built.
 pub(super) fn lofted(rings: &[Vec<[f32; 3]>], shading: SideShading) -> Solid {
     Solid::loft(rings, Caps::Both, shading).unwrap_or_default()
@@ -211,7 +204,7 @@ pub(super) fn mast(
 ) {
     let hub = b.point_at(r.hub);
     let foot = [hub[0], b.point_at([0.0, from, 0.0])[1], hub[2]];
-    add(m, budget, rod(foot, hub, radius, 8), BLADE, Look::Flat);
+    m.try_add_solid(budget, rod(foot, hub, radius, 8), BLADE, Look::Flat);
 }
 
 /// Adds a wheel of `radius` metres standing on the floor under the shares `[x, z]`, and a strut

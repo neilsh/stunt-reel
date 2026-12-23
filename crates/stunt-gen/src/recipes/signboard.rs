@@ -166,11 +166,6 @@ fn at(b: Box3, f: [f32; 3]) -> [f32; 3] {
     b.point_at(f)
 }
 
-/// Adds `child` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, child: Model) {
-    m.try_add(budget, child);
-}
-
 /// Adds a closed flat-shaded box from `lo` to `hi` when it has volume and `budget` can pay for it.
 fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
     add_box_as(m, budget, [lo, hi], colour, Look::Flat);
@@ -187,12 +182,10 @@ fn add_box_as(
     let Ok(bounds) = Box3::try_new(lo, hi) else {
         return;
     };
-    if bounds.width() <= 0.0 || bounds.height() <= 0.0 || bounds.length() <= 0.0 {
+    if !bounds.has_volume() {
         return;
     }
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, look);
-    add(m, budget, child);
+    m.try_add_solid(budget, Solid::box_(bounds), colour, look);
 }
 
 /// Adds a flat-shaded rectangular face slab on the `+z` face of a board from `z0` to `z1`.
@@ -218,8 +211,7 @@ fn add_slab(
 fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feature]) {
     let [width, height, _] = bounds.size();
     for x in [0.3f32, 0.7] {
-        add(
-            m,
+        m.try_add(
             budget,
             post(
                 at(bounds, [x, 0.0, 0.5]),
@@ -270,8 +262,7 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feat
         for x in [0.25f32, 0.5, 0.75] {
             let base = at(bounds, [x, 0.86, 0.5]);
             let top = at(bounds, [x, 0.98, 0.5]);
-            add(
-                m,
+            m.try_add(
                 budget,
                 post(base, top[1] - base[1], 0.005 * width, PENNANT_MAST),
             );
@@ -287,13 +278,12 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feat
             ) else {
                 continue;
             };
-            let mut child = Model::new();
-            child.add(
+            m.try_add_solid(
+                budget,
                 taper_box([0.0, 1.0, 0.0, 0.0], true).fit_box(pennant_box),
                 colour,
                 Look::Flat,
             );
-            add(m, budget, child);
         }
     }
 }
@@ -370,7 +360,7 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
             .iter()
             .map(|&[dx, dy]| [x + dx * reach / w, 0.68 + dy * reach / h])
             .collect();
-        add(m, budget, slab(b, &shares, [0.68, 1.0], GANTRY_BORDER));
+        m.try_add(budget, slab(b, &shares, [0.68, 1.0], GANTRY_BORDER));
     }
     for y in [0.50f32, 0.82] {
         add_box(
@@ -386,13 +376,12 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
         else {
             continue;
         };
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            budget,
             taper_box([0.2, 0.2, 0.15, 0.15], true).fit_box(foot),
             GANTRY_FOOTING,
             Look::Flat,
         );
-        add(m, budget, child);
     }
 }
 
@@ -431,7 +420,7 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    add(m, budget, post);
+    m.try_add(budget, post);
     add_box(
         m,
         budget,
@@ -454,7 +443,7 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         FERRY_BACK,
     );
     let hull = [[0.23, 0.715], [0.77, 0.715], [0.86, 0.768], [0.14, 0.768]];
-    add(m, budget, slab(bounds, &hull, [0.0, 0.17], FERRY_BACK));
+    m.try_add(budget, slab(bounds, &hull, [0.0, 0.17], FERRY_BACK));
     add_box(
         m,
         budget,
@@ -463,7 +452,7 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         FERRY_CABIN,
     );
     let funnel = [[0.64, 0.815], [0.725, 0.815], [0.75, 0.868], [0.665, 0.868]];
-    add(m, budget, slab(bounds, &funnel, [0.03, 0.17], FERRY_FUNNEL));
+    m.try_add(budget, slab(bounds, &funnel, [0.03, 0.17], FERRY_FUNNEL));
     // A car on the open deck, its wheels the two notches below the body.
     let car = [
         [0.20, 0.782],
@@ -479,7 +468,7 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.30, 0.838],
         [0.20, 0.806],
     ];
-    add(m, budget, slab(bounds, &car, [0.02, 0.17], FERRY_CAR));
+    m.try_add(budget, slab(bounds, &car, [0.02, 0.17], FERRY_CAR));
     let wave = [
         [0.16, 0.694],
         [0.33, 0.712],
@@ -492,7 +481,7 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.33, 0.696],
         [0.16, 0.678],
     ];
-    add(m, budget, slab(bounds, &wave, [0.04, 0.17], FERRY_WAVE));
+    m.try_add(budget, slab(bounds, &wave, [0.04, 0.17], FERRY_WAVE));
     for x in [[0.61f32, 0.68], [0.70, 0.77]] {
         add_box(
             m,
@@ -577,8 +566,8 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         at(bounds, [1.0, 0.07, 0.70]),
         SCORE_LEG,
     );
-    let mut post_model = Model::new();
-    post_model.add(
+    m.try_add_solid(
+        budget,
         rod(
             at(bounds, [0.5, 0.03, 0.5]),
             at(bounds, [0.5, 0.72, 0.5]),
@@ -588,7 +577,6 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         SCORE_LEG,
         Look::Flat,
     );
-    add(m, budget, post_model);
     add_box(
         m,
         budget,
@@ -606,18 +594,16 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         );
     }
     if let Ok(cap) = Box3::try_new(at(bounds, [0.04, 0.94, 0.0]), at(bounds, [0.96, 1.0, 1.0])) {
-        let mut child = Model::new();
-        child.add(
+        m.try_add_solid(
+            budget,
             taper_box([0.0, 0.0, 0.3, 0.3], true).fit_box(cap),
             GANTRY_POST,
             Look::Flat,
         );
-        add(m, budget, child);
     }
     let half_length = 0.36 * size[2];
     for x in [[0.10f32, 0.20], [0.80, 0.90]] {
-        add(
-            m,
+        m.try_add(
             budget,
             handset(bounds, [0.815, 0.5], half_length, 45.0, x, CALL_PALE),
         );
@@ -657,9 +643,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
             at(bounds, [hood[1], 0.0, 0.0])[0],
         );
         if let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both) {
-            let mut child = Model::new();
-            child.add(solid, GANTRY_POST, Look::Flat);
-            add(m, budget, child);
+            m.try_add_solid(budget, solid, GANTRY_POST, Look::Flat);
         }
     }
     add_box(
@@ -669,8 +653,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         at(bounds, [rx[1], 0.50, 0.73]),
         CALL_RECESS,
     );
-    add(
-        m,
+    m.try_add(
         budget,
         handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0, kx, CALL_PALE),
     );
@@ -684,8 +667,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
     for x in [0.2f32, 0.5, 0.8] {
-        add(
-            m,
+        m.try_add(
             budget,
             post(
                 at(bounds, [x, 0.0, 0.5]),
@@ -747,9 +729,7 @@ fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(profile) = Profile::poly(&corners)
         && let Ok(solid) = Solid::extrude(&profile, Axis::X, lo..hi, Caps::Both)
     {
-        let mut child = Model::new();
-        child.add(solid, YIELD_FACE, Look::Flat);
-        add(m, budget, child);
+        m.try_add_solid(budget, solid, YIELD_FACE, Look::Flat);
     }
 }
 

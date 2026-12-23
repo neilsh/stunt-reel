@@ -61,13 +61,6 @@ impl Recipe for SetPiece {
     }
 }
 
-/// Adds `solid` in `colour` and `look` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
-}
-
 /// The closed flat-sided loft through `rings`; empty when it cannot be built.
 fn lofted(rings: &[Vec<[f32; 3]>]) -> Solid {
     Solid::loft(rings, Caps::Both, SideShading::Faceted).unwrap_or_default()

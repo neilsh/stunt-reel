@@ -259,9 +259,8 @@ struct Parts {
 impl Parts {
     /// Adds a solid when the budget can pay for it.
     fn add_as(&mut self, solid: Solid, colour: Colour, look: Look) {
-        let mut child = Model::new();
-        child.add(solid, colour, look);
-        self.model.try_add(&mut self.budget, child);
+        self.model
+            .try_add_solid(&mut self.budget, solid, colour, look);
     }
 
     /// Adds a flat-shaded solid when the budget can pay for it.

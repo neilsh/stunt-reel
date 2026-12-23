@@ -12,13 +12,6 @@ pub(super) const HAIR: Colour = swatch::BLACK;
 /// The hooves and eyes.
 pub(super) const HOOF: Colour = swatch::BLACK;
 
-/// Adds `solid` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
-}
-
 /// The head's sections, poll to nose.
 const HEAD: [Section; 4] = [
     s(0.785, 0.900, 0.15, 0.062),
@@ -46,7 +39,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.66, 0.610, 0.24, 0.080),
         ],
     );
-    add(m, budget, body, COAT, Look::Gouraud);
+    m.try_add_solid(budget, body, COAT, Look::Gouraud);
     for (x, fore) in LEGS {
         let sections = if fore {
             [
@@ -65,7 +58,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
                 s(0.162, 0.055, 0.075, 0.024),
             ]
         };
-        add(m, budget, limb(b, x, 6, &sections), COAT, Look::Gouraud);
+        m.try_add_solid(budget, limb(b, x, 6, &sections), COAT, Look::Gouraud);
     }
     let neck = limb(
         b,
@@ -78,8 +71,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.805, 0.895, 0.13, 0.068),
         ],
     );
-    add(m, budget, neck, COAT, Look::Gouraud);
-    add(m, budget, limb(b, 0.5, 6, &HEAD), COAT, Look::Gouraud);
+    m.try_add_solid(budget, neck, COAT, Look::Gouraud);
+    m.try_add_solid(budget, limb(b, 0.5, 6, &HEAD), COAT, Look::Gouraud);
     let mut ears = Model::new();
     let base = b.point_at([0.0, 0.925, 0.0])[1];
     for x in [0.40f32, 0.60] {
@@ -102,7 +95,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.012, 0.250, 0.03, 0.016),
         ],
     );
-    add(m, budget, tail, HAIR, Look::Gouraud);
+    m.try_add_solid(budget, tail, HAIR, Look::Gouraud);
     mane(b, budget, m);
     hooves(b, budget, m);
     face(b, budget, m);
@@ -128,7 +121,7 @@ fn mane(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
     if let Some(crest) = crest {
-        add(m, budget, crest, HAIR, Look::Flat);
+        m.try_add_solid(budget, crest, HAIR, Look::Flat);
     }
 }
 
@@ -165,7 +158,7 @@ fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
         6,
         &[s(0.945, 0.805, 0.15, 0.062), s(0.995, 0.765, 0.125, 0.052)],
     );
-    add(m, budget, muzzle, HAIR, Look::Flat);
+    m.try_add_solid(budget, muzzle, HAIR, Look::Flat);
     let mut eyes = Model::new();
     for (x, turn) in [(0.34f32, 90.0f32), (0.66, -90.0)] {
         eyes.add(

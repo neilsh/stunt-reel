@@ -16,13 +16,6 @@ const DARK: Colour = swatch::BLACK;
 /// The breast patch.
 const BREAST: Colour = swatch::DARK_WOOD;
 
-/// Adds `solid` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut child = Model::new();
-    child.add(solid, colour, look);
-    m.try_add(budget, child);
-}
-
 /// The closed loft through four-cornered `rings` of box shares.
 fn wedge(b: Box3, rings: [[[f32; 3]; 4]; 2]) -> Solid {
     let rings = rings.map(|ring| ring.map(|p| b.point_at(p)).to_vec());
@@ -47,7 +40,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.80, 0.41, 0.14, 0.14),
         ],
     );
-    add(m, budget, body, DOWN, Look::Flat);
+    m.try_add_solid(budget, body, DOWN, Look::Flat);
     let neck = limb(
         b,
         0.5,
@@ -58,7 +51,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.775, 0.82, 0.16, 0.11),
         ],
     );
-    add(m, budget, neck, DOWN, Look::Flat);
+    m.try_add_solid(budget, neck, DOWN, Look::Flat);
     let head = limb(
         b,
         0.5,
@@ -69,7 +62,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.875, 0.825, 0.15, 0.090),
         ],
     );
-    add(m, budget, head, DOWN, Look::Flat);
+    m.try_add_solid(budget, head, DOWN, Look::Flat);
     for x in [0.11f32, 0.89] {
         let wing = limb(
             b,
@@ -82,7 +75,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
                 sec(0.69, 0.40, 0.050, 0.085),
             ],
         );
-        add(m, budget, wing, WING, Look::Flat);
+        m.try_add_solid(budget, wing, WING, Look::Flat);
     }
     let cap = limb(
         b,
@@ -94,7 +87,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.872, 0.895, 0.12, 0.045),
         ],
     );
-    add(m, budget, cap, DARK, Look::Flat);
+    m.try_add_solid(budget, cap, DARK, Look::Flat);
     bill(b, budget, m);
     let tail = wedge(
         b,
@@ -113,7 +106,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             ],
         ],
     );
-    add(m, budget, tail, DOWN, Look::Flat);
+    m.try_add_solid(budget, tail, DOWN, Look::Flat);
     let mut tips = Model::new();
     for x in [0.11f32, 0.89] {
         let inward = if x < 0.5 { 0.14 } else { -0.14 };
@@ -151,7 +144,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.822, 0.398, 0.140, 0.142),
         ],
     );
-    add(m, budget, breast, BREAST, Look::Flat);
+    m.try_add_solid(budget, breast, BREAST, Look::Flat);
     let mut eyes = Model::new();
     for (inner, outer) in [(0.34f32, 0.265f32), (0.66, 0.735)] {
         let square = |x: f32, half: f32| {
@@ -192,6 +185,6 @@ fn bill(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
     {
-        add(m, budget, bill, BILL, Look::Flat);
+        m.try_add_solid(budget, bill, BILL, Look::Flat);
     }
 }

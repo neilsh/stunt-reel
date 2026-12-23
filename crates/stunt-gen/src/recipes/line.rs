@@ -70,12 +70,10 @@ fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colou
     let Ok(bounds) = Box3::try_new(lo, hi) else {
         return;
     };
-    if bounds.width() <= 0.0 || bounds.height() <= 0.0 || bounds.length() <= 0.0 {
+    if !bounds.has_volume() {
         return;
     }
-    let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, Solid::box_(bounds), colour, Look::Flat);
 }
 
 /// Builds the power span into `m`: the A-frame at the low end of the longer horizontal side, its

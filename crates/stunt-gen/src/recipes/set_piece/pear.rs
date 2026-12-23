@@ -1,7 +1,7 @@
 //! The prickly pear: flat egg-shaped pads branching from one another, red fruit on the upper
 //! rims and short spines. Drawn in metres and stretched to its box.
 
-use super::{add, lofted};
+use super::lofted;
 use crate::prelude::*;
 use crate::solid::{cross, unit};
 
@@ -89,7 +89,7 @@ pub(super) fn build(budget: &mut Budget, m: &mut Model) {
     for (k, p) in PADS.into_iter().enumerate() {
         let solid = lofted(&[p.ring(0.72, -1.0), p.ring(1.0, 0.0), p.ring(0.72, 1.0)]);
         let colour = if k % 2 == 0 { PAD.darker(0.15) } else { PAD };
-        add(m, budget, solid, colour, Look::Flat);
+        m.try_add_solid(budget, solid, colour, Look::Flat);
     }
     fruit(budget, m);
     spines(budget, m);
@@ -116,7 +116,7 @@ fn fruit(budget: &mut Budget, m: &mut Model) {
                 .collect::<Vec<_>>()
         };
         let solid = lofted(&[ring(-0.008, 0.0), ring(0.001, 0.0072), ring(0.011, 0.0)]);
-        add(m, budget, solid, FRUIT, Look::Flat);
+        m.try_add_solid(budget, solid, FRUIT, Look::Flat);
     }
 }
 
@@ -153,12 +153,12 @@ fn spines(budget: &mut Budget, m: &mut Model) {
         for [across, along] in [[1.0f32, 0.56f32], [-1.0, 0.56], [0.74, 0.90]] {
             let from = p.point(across * 0.94, 0.5 + (along - 0.5) * 0.94, 0.0);
             let to = p.point(across * 1.34, 0.5 + (along - 0.5) * 1.24, 0.0);
-            add(m, budget, spine(from, to, r), SPINE, Look::Flat);
+            m.try_add_solid(budget, spine(from, to, r), SPINE, Look::Flat);
         }
         for (across, along, side) in [(-0.35f32, 0.68f32, 1.0f32), (0.38, 0.42, -1.0)] {
             let from = p.point(across, along, side * 0.6);
             let to = p.point(across * 1.2, along + 0.06, side * 2.0);
-            add(m, budget, spine(from, to, r), SPINE, Look::Flat);
+            m.try_add_solid(budget, spine(from, to, r), SPINE, Look::Flat);
         }
     }
 }

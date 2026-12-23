@@ -1,7 +1,7 @@
 //! The movie cameras: a chamfered body under a double-hump magazine, a lens front, reel lids, a
 //! side viewfinder, a base mount, then a carry handle, crank and knobs. No tripod.
 
-use super::{add, block_of, lofted};
+use super::{block_of, lofted};
 use crate::prelude::*;
 use crate::solid::rod;
 
@@ -83,7 +83,7 @@ fn body(b: Box3, budget: &mut Budget, m: &mut Model) {
         .collect::<Vec<_>>()
     })
     .collect();
-    add(m, budget, lofted(&rings), BODY, Look::Flat);
+    m.try_add_solid(budget, lofted(&rings), BODY, Look::Flat);
 }
 
 /// Adds the magazine's two rounded humps.
@@ -115,7 +115,7 @@ fn magazine(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
     {
-        add(m, budget, solid, MAGAZINE, Look::Flat);
+        m.try_add_solid(budget, solid, MAGAZINE, Look::Flat);
     }
 }
 
@@ -126,7 +126,7 @@ fn hood(b: Box3, budget: &mut Budget, m: &mut Model) {
         ring(b, Axis::Z, [0.5, 0.30, 0.780], 0.115 * h, 6),
         ring(b, Axis::Z, [0.5, 0.30, 0.905], 0.100 * h, 6),
     ];
-    add(m, budget, lofted(&barrel), METAL, Look::Flat);
+    m.try_add_solid(budget, lofted(&barrel), METAL, Look::Flat);
     let frame = |z: f32, half: f32, tall: f32| {
         [[-1.0f32, -1.0f32], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
             .iter()
@@ -134,12 +134,12 @@ fn hood(b: Box3, budget: &mut Budget, m: &mut Model) {
             .collect::<Vec<_>>()
     };
     let flare = lofted(&[frame(0.875, 0.200, 0.105), frame(0.955, 0.335, 0.175)]);
-    add(m, budget, flare, DARK, Look::Flat);
+    m.try_add_solid(budget, flare, DARK, Look::Flat);
     let lens = [
         ring(b, Axis::Z, [0.5, 0.30, 0.945], 0.095 * h, 6),
         ring(b, Axis::Z, [0.5, 0.30, 0.978], 0.075 * h, 6),
     ];
-    add(m, budget, lofted(&lens), LENS, Look::Flat);
+    m.try_add_solid(budget, lofted(&lens), LENS, Look::Flat);
     let mut lips = Model::new();
     for (lo, hi) in [
         ([0.165, 0.447, 0.945], [0.835, 0.482, 1.000]),
@@ -194,7 +194,7 @@ fn twin(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Z, span, Caps::Both).ok())
     {
-        add(m, budget, plate, DARK, Look::Flat);
+        m.try_add_solid(budget, plate, DARK, Look::Flat);
     }
 }
 
@@ -207,7 +207,7 @@ fn reels(b: Box3, budget: &mut Budget, m: &mut Model) {
                 ring(b, Axis::X, [inner, 0.755, z], r, 10),
                 ring(b, Axis::X, [outer, 0.755, z], r * 0.92, 10),
             ]);
-            add(m, budget, lid, METAL, Look::Flat);
+            m.try_add_solid(budget, lid, METAL, Look::Flat);
             let cap = lofted(&[
                 ring(
                     b,
@@ -218,7 +218,7 @@ fn reels(b: Box3, budget: &mut Budget, m: &mut Model) {
                 ),
                 ring(b, Axis::X, [hub, 0.755, z], r * 0.24, 6),
             ]);
-            add(m, budget, cap, DARK, Look::Flat);
+            m.try_add_solid(budget, cap, DARK, Look::Flat);
         }
     }
 }
@@ -230,36 +230,35 @@ fn viewfinder(b: Box3, budget: &mut Budget, m: &mut Model) {
         ring(b, Axis::Z, [0.870, 0.420, 0.060], 0.042 * h, 8),
         ring(b, Axis::Z, [0.870, 0.420, 0.740], 0.050 * h, 8),
     ];
-    add(m, budget, lofted(&tube), FITTING, Look::Flat);
+    m.try_add_solid(budget, lofted(&tube), FITTING, Look::Flat);
     let cup = [
         ring(b, Axis::Z, [0.870, 0.420, 0.000], 0.065 * h, 8),
         ring(b, Axis::Z, [0.870, 0.420, 0.095], 0.040 * h, 8),
     ];
-    add(m, budget, lofted(&cup), DARK, Look::Flat);
+    m.try_add_solid(budget, lofted(&cup), DARK, Look::Flat);
 }
 
 /// Adds the base plate and the round mount under it.
 fn mount(b: Box3, budget: &mut Budget, m: &mut Model) {
     let plate = block_of(b, [0.230, 0.030, 0.220], [0.770, 0.105, 0.700]);
-    add(m, budget, plate, FITTING, Look::Flat);
+    m.try_add_solid(budget, plate, FITTING, Look::Flat);
     let r = 0.30 * b.width().min(b.length());
     let foot = lofted(&[
         ring(b, Axis::Y, [0.5, 0.000, 0.46], r, 8),
         ring(b, Axis::Y, [0.5, 0.045, 0.46], r * 0.8, 8),
     ]);
-    add(m, budget, foot, DARK, Look::Flat);
+    m.try_add_solid(budget, foot, DARK, Look::Flat);
 }
 
 /// Adds the carry handle over the humps, the crank on the `-x` side and two knobs.
 fn fittings(b: Box3, budget: &mut Budget, m: &mut Model) {
     let h = b.height().min(2.0 * b.width());
-    let mut handle = Model::new();
-    handle.add(
+    m.try_add_solid(
+        budget,
         block_of(b, [0.475, 0.968, 0.305], [0.525, 0.999, 0.655]),
         DARK,
         Look::Flat,
     );
-    m.try_add(budget, handle);
     let mut crank = Model::new();
     crank.add(
         rod(
@@ -299,6 +298,6 @@ fn fittings(b: Box3, budget: &mut Budget, m: &mut Model) {
             0.030 * h,
             6,
         );
-        add(m, budget, knob, DARK, Look::Flat);
+        m.try_add_solid(budget, knob, DARK, Look::Flat);
     }
 }

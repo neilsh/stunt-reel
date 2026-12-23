@@ -1,7 +1,7 @@
 //! The pterosaur: a slim body, a long neck, head and beak under a swept-back crest, membrane
 //! wings with a scalloped trailing edge and a clawed leading arm, trailing feet and a kite tail.
 
-use super::{add, blade, spar, wings};
+use super::{blade, spar, wings};
 use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 
@@ -33,7 +33,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.660, 0.48, 0.018, 0.09),
         ],
     );
-    add(m, budget, body, HIDE, Look::Flat);
+    m.try_add_solid(budget, body, HIDE, Look::Flat);
     let neck = limb(
         b,
         0.5,
@@ -45,7 +45,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             sec(0.820, 0.69, 0.020, 0.11),
         ],
     );
-    add(m, budget, neck, HIDE, Look::Flat);
+    m.try_add_solid(budget, neck, HIDE, Look::Flat);
     let beak = spar(
         b,
         Axis::Z,
@@ -55,7 +55,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.5, 0.560, 1.000, 0.001, 0.006],
         ],
     );
-    add(m, budget, beak, ARM, Look::Flat);
+    m.try_add_solid(budget, beak, ARM, Look::Flat);
     wings(budget, m, |right| wing(b, right));
     feet(b, budget, m);
     let outline = [
@@ -74,7 +74,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
     {
-        add(m, budget, crest, CREST, Look::Flat);
+        m.try_add_solid(budget, crest, CREST, Look::Flat);
     }
     tail(b, budget, m);
     let mut eyes = Model::new();
@@ -186,7 +186,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.5, 0.400, 0.330, 0.010, 0.040],
         ],
     );
-    add(m, budget, stem, HIDE, Look::Flat);
+    m.try_add_solid(budget, stem, HIDE, Look::Flat);
     let outline = [
         [0.500, 0.000],
         [0.535, 0.065],
@@ -202,6 +202,6 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         .ok()
         .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
     {
-        add(m, budget, vane, CREST, Look::Flat);
+        m.try_add_solid(budget, vane, CREST, Look::Flat);
     }
 }

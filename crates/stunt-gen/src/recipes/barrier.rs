@@ -42,9 +42,7 @@ fn taper(b: Box3, x: [f32; 2], y: [f32; 2], z: [f32; 2], insets: [f32; 4]) -> Op
 /// Adds `solid` in `colour` to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour, look: Look) {
     if let Some(solid) = solid {
-        let mut child = Model::new();
-        child.add(solid, colour, look);
-        m.try_add(budget, child);
+        m.try_add_solid(budget, solid, colour, look);
     }
 }
 
