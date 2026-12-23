@@ -262,15 +262,8 @@ path = "stunt_reel.open_coverage"
 layer = "tooling"
 depends_on = ["stunt_reel.open_packs", "stunt_reel.open_props"]
 
-# Tooling: sand3d_pack, the sand3d shape pack's rules (ADR 0069): the triangle budget, program
-# hash, box, GLB checks and credits; stdlib plus open_props (the props' boxes).
-[[modules]]
-path = "stunt_reel.sand3d_pack"
-layer = "tooling"
-depends_on = ["stunt_reel.open_props"]
-
-# Tooling: bake_env, the hash-verified build/bpy-venv setup shared by letter_glbs.py and the
-# documented sand3d bake setup (#2606); standard library only.
+# Tooling: bake_env, the hash-verified build/bpy-venv setup shared by letter_glbs.py and
+# scripts/bake_env.py (#2606); standard library only.
 [[modules]]
 path = "stunt_reel.bake_env"
 layer = "tooling"
