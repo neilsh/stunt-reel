@@ -130,12 +130,10 @@ yaw = 2
 [[prop]]
 id = 0x025C
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x025F
 solid = true
-generator = "ramp:road"
 
 [[prop]]
 id = 0x0264

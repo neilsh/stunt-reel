@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import cast
 
 import flight_sets
+lazy import pytest
 
+from cargo_bins import cargo_test_binary
 from stunt_reel import link
 
 REPO = Path(__file__).resolve().parents[1]
@@ -58,7 +60,11 @@ def _method_and_speed(path: Path) -> tuple[int, int]:
     return prop["method"], prop["speed"]
 
 
-def test_main_writes_every_variant_from_the_default_slots(tmp_path: Path) -> None:
+def test_main_writes_every_variant_from_the_default_slots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    binary = cargo_test_binary("stuntreel")
+    monkeypatch.setattr(link, "ensure_binary", lambda: binary)
     out = tmp_path / "flight-sets"
     set_path = REPO / "tests/fixtures/synthetic_prop_gap.set"
     assert flight_sets.main(["--set", str(set_path), "--out", str(out)]) == 0
