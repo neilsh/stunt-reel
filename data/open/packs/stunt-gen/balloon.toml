@@ -1,17 +1,26 @@
-# Hot-air balloons (#2355). The three sample rows; 0x412D and 0x4130 follow once the sample has
-# its go. Each row draws a pattern of our own in its own colour family, chosen by eye.
+# Hot-air balloons (#2355), each with a pattern of our own, chosen by eye.
 
 [[recipe]]
 id = 0x4106
 recipe = "balloon"
-params = { kind = "swirl", first = "olive", second = "pink" }
+params = { kind = "harlequin", first = "pink", second = "green" }
+
+[[recipe]]
+id = 0x412D
+recipe = "balloon"
+params = { kind = "swirl", first = "red", second = "green" }
 
 [[recipe]]
 id = 0x412E
 recipe = "balloon"
-params = { kind = "harlequin", first = "maroon", second = "white" }
+params = { kind = "chevron", first = "white", second = "red", trim = "red" }
 
 [[recipe]]
 id = 0x412F
 recipe = "balloon"
-params = { kind = "chevron", first = "maroon", second = "tan", trim = "pink" }
+params = { kind = "waves", first = "yellow", second = "white", trim = "red" }
+
+[[recipe]]
+id = 0x4130
+recipe = "balloon"
+params = { kind = "rainbow" }

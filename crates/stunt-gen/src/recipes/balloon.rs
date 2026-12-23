@@ -73,7 +73,7 @@ pub enum Params {
         first: Paint,
         /// The bands between those.
         second: Paint,
-        /// The top cap.
+        /// The top cap, which may repeat a band colour.
         trim: Paint,
     },
     /// An eight-pointed sun hanging from the crown.
@@ -119,8 +119,6 @@ const PINK: Colour = Colour::rgb(236, 96, 130);
 const MAROON: Colour = Colour::rgb(124, 34, 52);
 /// Tan: the fabric's warm tan, between the wood and dirt swatches.
 const TAN: Colour = Colour::rgb(196, 160, 104);
-/// Orange: no swatch is orange.
-const ORANGE: Colour = Colour::rgb(240, 140, 50);
 /// Violet: no swatch is violet; deep enough to take the island palette's one violet entry.
 const VIOLET: Colour = Colour::rgb(96, 60, 138);
 
@@ -154,7 +152,7 @@ impl Paint {
             Self::Tan => TAN,
             Self::Red => swatch::RED,
             Self::Yellow => swatch::YELLOW,
-            Self::Orange => ORANGE,
+            Self::Orange => swatch::SIGNAL_ORANGE,
             Self::Green => swatch::GREEN,
             Self::Blue => swatch::DARK_BLUE,
             Self::Violet => VIOLET,
@@ -352,13 +350,9 @@ impl Recipe for Balloon {
             Params::Swirl { first, second }
             | Params::Harlequin { first, second }
             | Params::Dots { first, second }
-            | Params::Stripes { first, second } => (first, second, None),
-            Params::Chevron {
-                first,
-                second,
-                trim,
-            }
-            | Params::Sunburst {
+            | Params::Stripes { first, second }
+            | Params::Chevron { first, second, .. } => (first, second, None),
+            Params::Sunburst {
                 first,
                 second,
                 trim,
@@ -547,15 +541,15 @@ mod tests {
     const ROWS: [(&str, &str); 8] = [
         (
             "swirl",
-            r#"{ kind = "swirl", first = "olive", second = "pink" }"#,
+            r#"{ kind = "swirl", first = "red", second = "green" }"#,
         ),
         (
             "harlequin",
-            r#"{ kind = "harlequin", first = "maroon", second = "white" }"#,
+            r#"{ kind = "harlequin", first = "pink", second = "green" }"#,
         ),
         (
             "chevron",
-            r#"{ kind = "chevron", first = "maroon", second = "tan", trim = "pink" }"#,
+            r#"{ kind = "chevron", first = "white", second = "red", trim = "red" }"#,
         ),
         (
             "sunburst",
@@ -563,7 +557,7 @@ mod tests {
         ),
         (
             "waves",
-            r#"{ kind = "waves", first = "olive", second = "white", trim = "tan" }"#,
+            r#"{ kind = "waves", first = "yellow", second = "white", trim = "red" }"#,
         ),
         (
             "dots",
@@ -614,6 +608,8 @@ mod tests {
                 .collect();
             let want = match label {
                 "rainbow" => 6,
+                // The cap repeats a band colour.
+                "chevron" => 2,
                 _ if row.contains("trim") => 3,
                 _ => 2,
             };
@@ -683,7 +679,7 @@ mod tests {
             r#"{ kind = "swirl", first = "white", second = "purple" }"#,
             r#"{ kind = "dots", first = "white", second = "olive", trim = "pink" }"#,
             r#"{ kind = "waves", first = "white", second = "olive" }"#,
-            r#"{ kind = "chevron", first = "white", second = "olive", trim = "olive" }"#,
+            r#"{ kind = "chevron", first = "white", second = "white", trim = "olive" }"#,
             r#"{ kind = "checks", first = "white", second = "olive" }"#,
             r#"{ kind = "stripes", first = "red", second = "red" }"#,
             r#"{ kind = "rainbow", first = "red" }"#,
