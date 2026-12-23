@@ -48,6 +48,7 @@ fn jet(checked: bool) -> SodModelIr {
         dressing: None,
         scatter: None,
         colour: None,
+        hide_inside: None,
     })
 }
 

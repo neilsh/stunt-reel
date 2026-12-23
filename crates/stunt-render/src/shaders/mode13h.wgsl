@@ -1622,7 +1622,8 @@ struct ModernUniform {
     // and 0 for an orthographic one, whose sky is the horizon colour throughout.
     sky_ray: array<vec4<f32>, 3>,
     // x: the cosine of the sun glow's inner angle (full strength within it); y: the cosine of its
-    // outer angle (none beyond it); z: the glow's strength at its centre.
+    // outer angle (none beyond it); z: the glow's strength at its centre; w: the light level
+    // ground takes (`modern_sun_fill`), 0 for dawn and dusk, whose light is not measured against it.
     glow: vec4<f32>,
     // The colour grade: x: saturation, y: contrast about mid-grey, z: the warm shift (red up by
     // this much, green by 0.35 of it, blue down by it); w is 1 when the grade is on, 0 when it
@@ -1649,7 +1650,7 @@ struct ModernUniform {
     // eye-relative position to each map's clip space; zero when sun shadows are off.
     sun_view: array<mat4x4<f32>, 3>,
     // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
-    // colour a facet with no direct sun keeps; z: the maps' depth per metre toward the sun; w
+    // colour a facet keeps in a cast shadow (and turned from a dawn or dusk sun); z: the maps' depth per metre toward the sun; w
     // unused.
     sun_shadow: vec4<f32>,
     // x, y, z: each sun map's texel in metres, near to far; w unused.
@@ -2084,6 +2085,53 @@ fn modern_sun_colour() -> vec3<f32> {
 // The time of day's sky fill multiplier, white for the film's own sun.
 fn modern_fill_colour() -> vec3<f32> {
     return select(vec3<f32>(1.0), modern.tod[3].rgb, modern.tod[0].w != 0.0);
+}
+
+// The sun's and the sky fill's light on a facet, kept apart: their sum, capped at 1, is what
+// the facet's colour is multiplied by.
+struct SunFill {
+    sun: vec3<f32>,
+    fill: vec3<f32>,
+}
+
+// The fill's colour on a facet `up` of the way from facing down to facing up: white leaning
+// toward the horizon and zenith sky colours.
+fn modern_sky_tint(up: f32) -> vec3<f32> {
+    return mix(
+        vec3<f32>(1.0),
+        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
+        modern.fill.z,
+    );
+}
+
+// The light on a facet of unit normal `n`. With `modern.glow.w` set, it is measured channel by
+// channel against what level ground takes, which then gets exactly `glow.w`, so slopes keep
+// distinct shades and the sky's tint does not colour the ground. At 0 (dawn and dusk) it is the
+// sun and fill as they stand, the fill tinted only when `tinted`.
+fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
+    let level = modern.glow.w;
+    let lambert = max(dot(n, modern.sun.xyz), 0.0);
+    let up = 0.5 + 0.5 * n.y;
+    var sun = modern.sun.w * lambert * modern_sun_colour();
+    var fill = vec3<f32>(mix(modern.fill.y, modern.fill.x, up));
+    if (tinted || level != 0.0) {
+        fill = fill * modern_sky_tint(up);
+    }
+    fill = fill * modern_fill_colour();
+    if (level != 0.0) {
+        let on_level = modern.sun.w * max(modern.sun.y, 0.0) * modern_sun_colour()
+            + modern.fill.x * modern_sky_tint(1.0) * modern_fill_colour();
+        let scale = level / on_level;
+        sun = sun * scale;
+        fill = fill * scale;
+    }
+    return SunFill(sun, fill);
+}
+
+// [`modern_sun_fill`]'s two parts summed and capped.
+fn modern_light(n: vec3<f32>, tinted: bool) -> vec3<f32> {
+    let light = modern_sun_fill(n, tinted);
+    return min(light.sun + light.fill, vec3<f32>(1.0));
 }
 
 // The sky or air `colour` seen along the unit `dir` under the time of day: deeper toward the
@@ -2964,11 +3012,12 @@ const SUN_TAPS: i32 = 1;
 
 // How much sun map `cascade` shadows the eye-relative point `p` on a facet of unit normal `n`
 // facing the sun, in `0..1`, and where `p` lies in the map, the larger of its clip `x` and `y`
-// magnitudes: the point is moved a texel and a half off its facet and a texel toward the sun
-// first, so a facet does not shadow itself.
+// magnitudes: the point is moved two and a half texels off its facet and a texel toward the sun
+// first, so a facet does not shadow itself, nor one close under a face the view culls and the
+// maps still hold (#3148).
 fn sun_cascade_occlusion(cascade: u32, p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
     let texel = modern.sun_texel[cascade];
-    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (1.5 * texel), 1.0);
+    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (2.5 * texel), 1.0);
     let edge = max(abs(q.x), abs(q.y));
     if (edge >= 1.0) {
         return vec2<f32>(0.0, edge);
@@ -3038,12 +3087,11 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
-// steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
-// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere and
-// darkened toward its limb (`sphere_rim`).
-// The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
-// down, tinted by the zenith and horizon sky colours; the cap keeps a facet's sun and fill no
-// brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
+// steps; an integer `s` gives exactly that entry. A facet takes `modern_light` about its
+// `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere and darkened toward its limb
+// (`sphere_rim`).
+// The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
+// horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
 // a line with no facet (a ZLINETO) have a zero normal: no sun, no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
@@ -3085,14 +3133,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (dot(n, n) > 0.0) {
         exploded = n;
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
-        let up = 0.5 + 0.5 * n.y;
-        let tint = mix(
-            vec3<f32>(1.0),
-            mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
-            modern.fill.z,
-        );
-        let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-        base = base * min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+        base = base * modern_light(n, true);
         let sphere = lit_sphere(in.disc);
         if (sphere) {
             base = base * sphere_rim(modern_disc(in.disc));
@@ -3100,9 +3141,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = base * mix(1.0, DISC_RIM_DARK, disc.rim);
         if (modern.sun_shadow.x != 0.0) {
             // The direct sun a facet takes: none turned away or in a cast shadow, all from a
-            // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
-            // sun, and the terminator is soft. A sphere's disc tests the point it shows on the
-            // sphere, not its centre, so a shadow's edge can cross a crown.
+            // lambert of 0.25 up, so the terminator is soft. A sphere's disc tests the point it
+            // shows on the sphere, not its centre, so a shadow's edge can cross a crown.
             var direct = smoothstep(0.0, 0.25, lambert);
             if (direct > 0.0) {
                 var at = surface;
@@ -3111,8 +3151,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
                 }
                 direct = direct * (1.0 - sun_occlusion(at, n));
             }
-            shadowed = 1.0 - direct;
-            base = base * mix(modern.sun_shadow.y, 1.0, direct);
+            // Light measured against level ground is dim enough on a facet turned from the
+            // sun, so only a cast shadow darkens it, as on a pre-shaded one. At dawn and dusk
+            // a facet turned away darkens as much as a shadowed one.
+            if (modern.glow.w != 0.0) {
+                shadowed = smoothstep(0.0, 0.25, lambert) - direct;
+            } else {
+                shadowed = 1.0 - direct;
+            }
+            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     } else if (dot(in.facet, in.facet) > 0.0) {
         // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) already
@@ -3813,15 +3860,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
     let tex = smoothstep(0.25, 0.75, particle_texture(tn * 2.5 + offset, seed));
     let view = normalize(-in.eye_pos);
     let facing = max(dot(n, view), 0.0);
-    let lambert = max(dot(n, modern.sun.xyz), 0.0);
-    let up = 0.5 + 0.5 * n.y;
-    let tint = mix(
-        vec3<f32>(1.0),
-        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
-        modern.fill.z,
-    );
-    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+    let light = modern_light(n, true);
     var colour: vec3<f32>;
     if (in.info.y == 0u) {
         let heat = in.look.x;
@@ -3914,15 +3953,7 @@ fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
     let seed = in.info.x;
     let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
     let tex = particle_texture(vec3<f32>(in.corner * 2.2, depth) + offset, seed);
-    let lambert = max(dot(n, modern.sun.xyz), 0.0);
-    let up = 0.5 + 0.5 * n.y;
-    let tint = mix(
-        vec3<f32>(1.0),
-        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
-        modern.fill.z,
-    );
-    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+    let light = modern_light(n, true);
     let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
     var colour = modern_atmosphere(grey * light, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
@@ -3986,10 +4017,7 @@ fn rotor_colour(in: RotorOutput) -> vec4<f32> {
     if (dot(n, -in.eye_pos) < 0.0) {
         n = -n;
     }
-    let lambert = max(dot(n, modern.sun.xyz), 0.0);
-    let up = 0.5 + 0.5 * n.y;
-    let fill = mix(modern.fill.y, modern.fill.x, up);
-    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+    let light = modern_light(n, false);
     var colour = modern_atmosphere(modern_palette(i32(in.info.x)) * light, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
     var alpha = in.alpha;

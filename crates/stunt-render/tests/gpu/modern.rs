@@ -70,8 +70,8 @@ pub(crate) fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodMod
 }
 
 /// The least share of the parity colour's brightness a facet turned from the sun keeps: the
-/// fill lifts it over the 0.51 floor the look used to take.
-const LIT_SHARE: f64 = 0.6;
+/// fill alone, about three fifths of what level ground takes.
+const LIT_SHARE: f64 = 0.5;
 
 /// Renders `ir` seen from `distance` metres in `look`, or `None` without a GPU adapter.
 fn shoot(ir: SodModelIr, distance: f32, look: Look) -> Option<RenderedPage> {
@@ -2427,13 +2427,38 @@ fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
         let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
         let (before, after) = (centre(&film), centre(&dusk));
         assert_ne!(before, pixel(&film, 0, 0), "the wall fills the centre");
-        assert!(
-            warmth(after) > warmth(before) * 1.1,
-            "{before:?} -> {after:?}"
-        );
+        assert!(warmth(after) > warmth(before), "{before:?} -> {after:?}");
         assert!(
             warmth(after) > warmth(unlit) * 1.03,
             "{unlit:?} -> {after:?}"
+        );
+    });
+}
+
+#[test]
+fn facets_tilted_further_from_level_draw_darker_under_the_films_sun() {
+    common::gpu_test(|| {
+        let shades: Vec<_> = [0.0f32, 30.0, 45.0, 60.0, 90.0]
+            .into_iter()
+            .map(|tilt| {
+                let (sin, cos) = tilt.to_radians().sin_cos();
+                let scene = FilmScene::with_single_model(
+                    film_looking_at(
+                        [0.0, 10.0, 10.0],
+                        [0.0; 3],
+                        Vec::new(),
+                        PaletteControls::default().sky,
+                    ),
+                    tilted_facet(2.0, FACET_INDEX, UNSHADED, [0.0, sin, -cos]),
+                );
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 0.0)
+                    .map(|page| brightness(centre(&page)))
+            })
+            .collect::<Option<_>>()
+            .unwrap_or_default();
+        assert!(
+            shades.windows(2).all(|pair| pair[0] > pair[1]),
+            "level to upright: {shades:?}"
         );
     });
 }

@@ -45,8 +45,12 @@ On the whole BOMB film, 8 (the old default) drew 18% slower than 1 on lavapipe a
 
 ## Lighting and fog
 
-A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
-A dawn or dusk [time of day](modern-look-sky.md#time-of-day) changes the sun's direction, strength and colour and the fill's colour.
+A facet takes its palette colour at full brightness times its light, the sun by the facet's lambert plus a sky fill, capped at 1 per channel.
+The fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky.
+The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT`, `LEVEL_LOW_SUN` and `LEVEL_SUN_GAIN` in `camera.rs`).
+Level ground takes `0.92 + 0.4 * sin(elevation)` of its colour, at most all of it, so a film's low or set sun still dims the scene.
+Under a sun nearly overhead a wall takes about three fifths of its colour.
+A dawn or dusk [time of day](modern-look-sky.md#time-of-day) is not measured against level ground: it keeps its sun and fill as they stand.
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
 Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so the sun lights nothing twice, and so do facet-less lines, which have no normal to light; a letterbox, on a page taller than 4:3, is the Mode 13h look's.
 Two exceptions: an explosion's light (below) reaches such polygons too, and an actor's Gouraud polygon in the grey/white ramp (palette 32–63) or the slate grey/steel group (144–159) also takes a highlight: Blinn–Phong against the sun about the `OP_SHADES` normals its corners were shaded by, interpolated across the polygon, in the sun's colour and capped at white, its outline along with it (`modern_specular` and its `SPECULAR_*` constants in `mode13h.wgsl`, [#1476](https://github.com/neilsh/stunt-reel/issues/1476)).
