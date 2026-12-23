@@ -649,7 +649,7 @@ seed = 11
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x067E                    # brown house on a lot (#3108)
+id = 0x067E                    # house on a lot (#3108)
 recipe = "building"
 seed = 11
 params = { kind = "house", features = ["lawn"] }
