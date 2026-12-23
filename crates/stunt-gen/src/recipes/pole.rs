@@ -1,8 +1,9 @@
 //! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
-//! globe lamp, a windmill, a street lamp, a utility pole and a smokestack.
+//! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, a loft, a beam and [`strut`]s; `features` add the
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag), a
+//! beam, rods and [`strut`]s; `features` add the
 //! utility pole's transformer, the traffic light's flared foot and the spire's guy lines.
 
 use serde::Deserialize;
@@ -10,7 +11,7 @@ use serde::Deserialize;
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, taper_box};
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, rod, taper_box};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +40,8 @@ pub enum Kind {
     UtilityPole,
     /// A round banded chimney with a flared crown, a gallery and a sloped plinth.
     Smokestack,
+    /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
+    RacePylon,
 }
 
 /// A feature some pole kinds add.
@@ -138,6 +141,7 @@ impl Recipe for Pole {
             Kind::GlobeLamp => globe_lamp(bounds, site.detail(), &mut budget, m),
             Kind::Windmill => windmill(bounds, &mut budget, m),
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
+            Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
             Kind::Smokestack => smokestack(bounds, &mut budget, m),
         }
@@ -208,6 +212,101 @@ fn add_centred_box(
         colour,
     );
 }
+
+/// Builds the race pylon into `m`: the banded shaft, ball, flag and mast.
+fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [w, h, l] = b.size();
+    let [cx, _, cz] = b.center();
+    // One straight taper from the ground, so no level is a step.
+    let ring = |y: f32| -> Vec<[f32; 3]> {
+        let share = 1.0 - 0.6 * y / 0.62;
+        let y = at(b, [0.0, y, 0.0])[1];
+        (0..6)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::FRAC_PI_6 * (2 * k + 1) as f32).sin_cos();
+                let rx = 0.5 * w / std::f32::consts::FRAC_PI_6.cos();
+                [cx + share * rx * c, y, cz + share * 0.5 * l * s]
+            })
+            .collect()
+    };
+    let levels = [0.0f32, 0.07, 0.18, 0.29, 0.40, 0.51, 0.62];
+    let colours = [
+        PYLON_FOOT,
+        PYLON_RED,
+        swatch::WALL,
+        PYLON_RED,
+        swatch::WALL,
+        PYLON_RED,
+    ];
+    let mut shaft = Model::new();
+    for (k, (pair, colour)) in levels.windows(2).zip(colours).enumerate() {
+        let &[lo, hi] = pair else { continue };
+        let caps = match k {
+            0 => Caps::Start,
+            5 => Caps::End,
+            _ => Caps::Neither,
+        };
+        if let Ok(band) = Solid::loft(&[ring(lo), ring(hi)], caps, SideShading::Faceted) {
+            shaft.add(band, colour, Look::Flat);
+        }
+    }
+    add(m, budget, shaft);
+    let r = (0.15 * w).min(0.07 * h);
+    let centre = [cx, at(b, [0.0, 0.62, 0.0])[1] + 0.8 * r, cz];
+    if let Ok(ball_box) = Box3::try_new(centre.map(|c| c - r), centre.map(|c| c + r)) {
+        let mut child = Model::new();
+        child.add(
+            ball(BallTier::Fine).fit_box(ball_box),
+            swatch::YELLOW,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    let mut flag = Model::new();
+    for (y_out, lap, half, colour) in [
+        ([0.985f32, 0.975, 0.98, 0.955], 0.0, 0.010 * w, PYLON_RED),
+        ([0.795, 0.785, 0.79, 0.765], 0.002, 0.008 * w, swatch::WALL),
+    ] {
+        // Stations from the hoist to the tail: outer edge x, middle edge x, sideways wave.
+        let stations = [
+            (0.50f32, 0.50f32, 0.0f32, 0.890f32),
+            (0.38, 0.38, 0.05, 0.880),
+            (0.27, 0.27, -0.03, 0.885),
+            (0.02, 0.15, 0.04, 0.860),
+        ];
+        let rings: Vec<_> = stations
+            .iter()
+            .zip(y_out)
+            .map(|(&(xo, xm, wave, ym), yo)| {
+                let z = cz + wave * w;
+                let [xo, yo, _] = at(b, [xo, yo, 0.0]);
+                let [xm, ym, _] = at(b, [xm, ym + lap, 0.0]);
+                vec![
+                    [xm, ym, z - half],
+                    [xm, ym, z + half],
+                    [xo, yo, z + half],
+                    [xo, yo, z - half],
+                ]
+            })
+            .collect();
+        if let Ok(half_flag) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+            flag.add(half_flag, colour, Look::Flat);
+        }
+    }
+    add(m, budget, flag);
+    let mut mast = Model::new();
+    mast.add(
+        rod(at(b, [0.5, 0.66, 0.5]), at(b, [0.5, 1.0, 0.5]), 0.02 * w, 6),
+        STREET_STEEL,
+        Look::Flat,
+    );
+    add(m, budget, mast);
+}
+
+/// The race pylon's dark foot.
+const PYLON_FOOT: Colour = STREET_BASE;
+/// The race pylon's marker red, brighter than `swatch::RED`.
+const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
 fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
@@ -1000,6 +1099,7 @@ mod tests {
             case("signal-head", SIGNAL_HEAD_ROW),
             case("lantern-lamp", LANTERN_LAMP_ROW),
             case("spire", SPIRE_ROW),
+            case("race-pylon", r#"{ kind = "race_pylon" }"#),
         ];
         check_recipe::<Pole>(
             &cases,
@@ -1360,6 +1460,71 @@ mod tests {
                 "{label}: {} triangles over a tiny budget",
                 mesh.triangles.len()
             );
+        }
+    }
+
+    /// The race pylon's shaft narrows on one straight line from the full plan to two fifths of
+    /// it, and changes colour four times above its foot.
+    #[test]
+    fn the_race_pylon_tapers_without_a_step() {
+        let size = [0.7f32, 1.47, 0.48];
+        let mesh = build_row(
+            Pole::NAME,
+            row(r#"{ kind = "race_pylon" }"#),
+            &site(size, 540),
+        )
+        .expect("race pylon builds");
+        let shaft_top = 0.62 * size[1];
+        let mut levels: Vec<(f32, f32)> = Vec::new();
+        for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
+            for p in corners_with(&mesh, colour.into()) {
+                if p[1] > shaft_top + 1e-3 {
+                    continue;
+                }
+                match levels.iter_mut().find(|(y, _)| (*y - p[1]).abs() < 1e-3) {
+                    Some((_, reach)) => *reach = reach.max(p[0].abs()),
+                    None => levels.push((p[1], p[0].abs())),
+                }
+            }
+        }
+        levels.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(levels.len(), 7, "a foot and five bands: {levels:?}");
+        // Each band's colour, from the triangle whose corners lie on its two levels.
+        let bands: Vec<[u8; 3]> = levels
+            .windows(2)
+            .map(|pair| {
+                let &[(lo, _), (hi, _)] = pair else {
+                    panic!("a pair of levels");
+                };
+                let on = |p: &[f32; 3], y: f32| (p[1] - y).abs() < 1e-3;
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .find(|((t, _), _)| {
+                        t.iter().all(|p| on(p, lo) || on(p, hi))
+                            && t.iter().any(|p| on(p, lo))
+                            && t.iter().any(|p| on(p, hi))
+                    })
+                    .map(|(_, c)| c[0])
+                    .expect("a band triangle")
+            })
+            .collect();
+        let want = [
+            PYLON_FOOT,
+            PYLON_RED,
+            swatch::WALL,
+            PYLON_RED,
+            swatch::WALL,
+            PYLON_RED,
+        ];
+        assert_eq!(
+            bands,
+            want.map(<[u8; 3]>::from),
+            "foot, then red and white in turn"
+        );
+        for &(y, reach) in &levels {
+            let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
+            assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
         }
     }
 }

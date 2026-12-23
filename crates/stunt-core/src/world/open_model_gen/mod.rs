@@ -43,7 +43,7 @@ pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -906,8 +906,7 @@ const YOLK_SIDES: usize = 12;
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("vehicle:")
-        || name.starts_with("tree:lowpoly:")
+    if name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || name == "tower:chimney"
@@ -916,13 +915,13 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
             "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
-        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+        mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
 }
 
-/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
-const VEHICLE_CREASE_DEG: f32 = 40.0;
+/// The crease angle a generated model's corners round within, in degrees (#1994).
+const MODEL_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("letter:") {
@@ -1007,7 +1006,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
-            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
