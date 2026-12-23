@@ -244,22 +244,23 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             let run = -side * 0.46 * (rx[1] - rx[0]);
             let slope = |t: f32, z: f32| [edge + run * t + side * 0.008, 0.50 + 0.52 * t, z];
             let (z0, z1) = if side > 0.0 {
-                (0.63, 0.37)
+                (0.57, 0.43)
             } else {
-                (0.37, 0.63)
+                (0.43, 0.57)
             };
-            let o = b.point_at(slope(0.14, z0));
+            let o = b.point_at(slope(0.22, z0));
             let from = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
             let face = FaceFrame {
                 o,
-                u: from(b.point_at(slope(0.14, z1))),
-                v: from(b.point_at(slope(0.82, z0))),
+                u: from(b.point_at(slope(0.22, z1))),
+                v: from(b.point_at(slope(0.70, z0))),
             };
             m.try_add(
                 budget,
                 bands::paint(
                     &face,
-                    swatch::WHITE,
+                    // Full white blooms on a roof that faces the sun.
+                    swatch::WHITE.darker(0.15),
                     &[
                         Patch::new([0.40, 0.12, 0.60, 0.88], swatch::RED),
                         Patch::new([0.12, 0.40, 0.88, 0.60], swatch::RED),
