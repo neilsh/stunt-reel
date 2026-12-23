@@ -8,6 +8,12 @@ import type { DetailReply, DetailRequest } from "./detail-worker.ts";
  *  next build starts a new one. */
 export const WORKER_KEEP_BYTES = 768 * 2 ** 20;
 
+/** The most a streamed window's planned world may hold: the page holds two of them. */
+export const WINDOW_MAX_BYTES = 125 * 2 ** 20;
+
+/** The modern look's scenery detail, `MODERN_SCENERY_DETAIL` in the wasm. */
+export const FULL_DETAIL = 32;
+
 /** What a worker's build needs: the page's wasm, and copies of what the film loaded from. */
 export interface DetailInputs {
   module: WebAssembly.Module;
@@ -31,12 +37,12 @@ export function exposeDetailHooks(player: Player, inputs: DetailInputs) {
 /** Builds the window the player wants, one at a time: call `pump` once a frame. `failed` hears
  *  of a window the loaded film will draw at classic detail. */
 export function streamDetail(player: Player, inputs: DetailInputs, failed: (error: unknown) => void, spawn?: () => Worker) {
-  const { build, drop, figures } = windowBuilder(player, inputs, spawn);
+  const { build, drop, figures, details } = windowBuilder(player, inputs, spawn);
   let busy = false;
   (window as unknown as { playerDetail: unknown }).playerDetail = {
     stats: () => {
       const stats = JSON.parse(player.detail_stats() ?? "null");
-      return stats && { ...stats, ...figures };
+      return stats && { ...stats, ...figures, details: [...details] };
     },
   };
   return async function pump() {
@@ -51,7 +57,7 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
     const [generation, index] = request;
     busy = true;
     try {
-      const { meta, vertices, indices, edges } = await build(index);
+      const { meta, vertices, indices, edges } = await build(index, WINDOW_MAX_BYTES);
       // Copying the arrays in and reading each part are tasks of their own, so a frame can be
       // drawn between them: together they pass 100 ms.
       player.detail_built(generation, index, meta, vertices, indices, edges);
@@ -72,6 +78,7 @@ const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 function adoptingBuilder(player: Player, inputs: DetailInputs) {
   const { build } = windowBuilder(player, inputs);
   return async (index: number) => {
+    // No cap: the bench compares the worker's window with the page thread's, at full detail.
     const { meta, vertices, indices, edges, sentAt, receivedAt, ok: _ok, index: _index, ...figures } = await build(index);
     const installed = JSON.parse(player.dev_adopt_window(index, meta, vertices, indices, edges));
     return {
@@ -86,18 +93,22 @@ function adoptingBuilder(player: Player, inputs: DetailInputs) {
 
 const spawnWorker = () => new Worker(new URL("./detail-worker.ts", import.meta.url), { type: "module" });
 
-/** `build(index)` gives a window's arrays from one worker, one build at a time, kept while the
+/** `build(index, maxBytes)` gives a window's arrays from one worker, one build at a time, kept while the
  *  same film and models play and its heap stays under [`WORKER_KEEP_BYTES`]; `drop()` ends it.
- *  `figures` are the workers' heap after the last reply, its peak, and the workers started. */
+ *  `figures` are the workers' heap after the last reply, its peak, and the workers started.
+ *  `details` is the detail each capped window was built at, asked for again on its next build
+ *  until another film or models play. */
 export function windowBuilder(player: Player, { module, kit, models, flm }: DetailInputs, spawn: () => Worker = spawnWorker) {
   let held: { worker: Worker; flm: Uint8Array; models: Uint8Array } | null = null;
   let busy = false;
+  const details = new Map<number, number>();
+  let detailsOf: { flm: Uint8Array; models: Uint8Array } | null = null;
   const drop = () => {
     held?.worker.terminate();
     held = null;
   };
   const figures = { workerHeapBytes: 0, workerPeakBytes: 0, workerLoads: 0 };
-  const build = async (index: number) => {
+  const build = async (index: number, maxBytes = 0) => {
     const fitted = models();
     const script = flm();
     if (!fitted || !script || !player.on_open_models()) throw new Error("no script on the open models is playing");
@@ -105,7 +116,12 @@ export function windowBuilder(player: Player, { module, kit, models, flm }: Deta
     busy = true;
     try {
       if (held && (held.flm !== script || held.models !== fitted)) drop();
-      const request: DetailRequest = { index };
+      if (detailsOf?.flm !== script || detailsOf.models !== fitted) {
+        details.clear();
+        detailsOf = { flm: script, models: fitted };
+      }
+      const detail = (maxBytes && details.get(index)) || FULL_DETAIL;
+      const request: DetailRequest = { index, detail, maxBytes };
       if (!held) {
         held = { worker: spawn(), flm: script, models: fitted };
         figures.workerLoads++;
@@ -119,6 +135,7 @@ export function windowBuilder(player: Player, { module, kit, models, flm }: Deta
       });
       const receivedAt = performance.timeOrigin + performance.now();
       if (!reply.ok) throw new Error(reply.error);
+      if (maxBytes) details.set(index, reply.detail);
       figures.workerHeapBytes = reply.heapBytes;
       figures.workerPeakBytes = Math.max(figures.workerPeakBytes, reply.heapBytes);
       if (reply.heapBytes > WORKER_KEEP_BYTES) drop();
@@ -132,5 +149,5 @@ export function windowBuilder(player: Player, { module, kit, models, flm }: Deta
       busy = false;
     }
   };
-  return { build, drop, figures };
+  return { build, drop, figures, details };
 }

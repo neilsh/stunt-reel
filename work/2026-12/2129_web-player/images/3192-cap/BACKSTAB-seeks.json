@@ -1,0 +1,628 @@
+{
+ "mode": "seeks",
+ "film": "BACKSTAB",
+ "commit": "188e141",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "classicHeapBytes": 463208448,
+ "rssBefore": {
+  "browser": {
+   "rssMiB": 122,
+   "peakMiB": 127
+  },
+  "renderer": {
+   "rssMiB": 700,
+   "peakMiB": 940
+  },
+  "GPU": {
+   "rssMiB": 264,
+   "peakMiB": 264
+  },
+  "network.mojom.NetworkService": {
+   "rssMiB": 79,
+   "peakMiB": 85
+  }
+ },
+ "seeks": [
+  {
+   "index": 1,
+   "installed": true,
+   "waitMs": 21477,
+   "pageHeapBytes": 650510336,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 2,
+   "installed": true,
+   "waitMs": 16911,
+   "pageHeapBytes": 680001536,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 4,
+   "installed": false,
+   "waitMs": 25024,
+   "pageHeapBytes": 680001536,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 5,
+   "installed": false,
+   "waitMs": 25026,
+   "pageHeapBytes": 733872128,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 8,
+   "installed": true,
+   "waitMs": 17238,
+   "pageHeapBytes": 733872128,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 9,
+   "installed": false,
+   "waitMs": 25026,
+   "pageHeapBytes": 733872128,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 63,
+   "installed": true,
+   "waitMs": 21486,
+   "pageHeapBytes": 733872128,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 64,
+   "installed": false,
+   "waitMs": 25027,
+   "pageHeapBytes": 750649344,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 71,
+   "installed": true,
+   "waitMs": 17293,
+   "pageHeapBytes": 750649344,
+   "workerHeapBytes": 594018304
+  },
+  {
+   "index": 72,
+   "installed": false,
+   "waitMs": 25034,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 1,
+   "installed": true,
+   "waitMs": 20654,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 2,
+   "installed": true,
+   "waitMs": 16785,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 4,
+   "installed": false,
+   "waitMs": 25031,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 5,
+   "installed": false,
+   "waitMs": 25027,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 8,
+   "installed": true,
+   "waitMs": 16454,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 9,
+   "installed": false,
+   "waitMs": 25027,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 63,
+   "installed": true,
+   "waitMs": 20904,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 64,
+   "installed": false,
+   "waitMs": 25024,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 71,
+   "installed": true,
+   "waitMs": 16404,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  },
+  {
+   "index": 72,
+   "installed": false,
+   "waitMs": 25028,
+   "pageHeapBytes": 784400384,
+   "workerHeapBytes": 778633216
+  }
+ ],
+ "stats": {
+  "windows": [
+   [
+    0,
+    918
+   ],
+   [
+    918,
+    1628
+   ],
+   [
+    1628,
+    2581
+   ],
+   [
+    2581,
+    3081
+   ],
+   [
+    3081,
+    3936
+   ],
+   [
+    3936,
+    5338
+   ],
+   [
+    5338,
+    5957
+   ],
+   [
+    5957,
+    7008
+   ],
+   [
+    7008,
+    7523
+   ],
+   [
+    7523,
+    8041
+   ],
+   [
+    8041,
+    8710
+   ],
+   [
+    8710,
+    9487
+   ],
+   [
+    9487,
+    10162
+   ],
+   [
+    10162,
+    10707
+   ],
+   [
+    10707,
+    11231
+   ],
+   [
+    11231,
+    12198
+   ],
+   [
+    12198,
+    12820
+   ],
+   [
+    12820,
+    13359
+   ],
+   [
+    13359,
+    13951
+   ],
+   [
+    13951,
+    14740
+   ],
+   [
+    14740,
+    19264
+   ],
+   [
+    19264,
+    20156
+   ],
+   [
+    20156,
+    20674
+   ],
+   [
+    20674,
+    21476
+   ],
+   [
+    21476,
+    22172
+   ],
+   [
+    22172,
+    22910
+   ],
+   [
+    22910,
+    23814
+   ],
+   [
+    23814,
+    24328
+   ],
+   [
+    24328,
+    24914
+   ],
+   [
+    24914,
+    26278
+   ],
+   [
+    26278,
+    27070
+   ],
+   [
+    27070,
+    27980
+   ],
+   [
+    27980,
+    28815
+   ],
+   [
+    28815,
+    29530
+   ],
+   [
+    29530,
+    30137
+   ],
+   [
+    30137,
+    30877
+   ],
+   [
+    30877,
+    31550
+   ],
+   [
+    31550,
+    32172
+   ],
+   [
+    32172,
+    32874
+   ],
+   [
+    32874,
+    33882
+   ],
+   [
+    33882,
+    35076
+   ],
+   [
+    35076,
+    36232
+   ],
+   [
+    36232,
+    36732
+   ],
+   [
+    36732,
+    37956
+   ],
+   [
+    37956,
+    38898
+   ],
+   [
+    38898,
+    40148
+   ],
+   [
+    40148,
+    41320
+   ],
+   [
+    41320,
+    43743
+   ],
+   [
+    43743,
+    44433
+   ],
+   [
+    44433,
+    45006
+   ],
+   [
+    45006,
+    45593
+   ],
+   [
+    45593,
+    46234
+   ],
+   [
+    46234,
+    46821
+   ],
+   [
+    46821,
+    47482
+   ],
+   [
+    47482,
+    48303
+   ],
+   [
+    48303,
+    49089
+   ],
+   [
+    49089,
+    49699
+   ],
+   [
+    49699,
+    50265
+   ],
+   [
+    50265,
+    51095
+   ],
+   [
+    51095,
+    51735
+   ],
+   [
+    51735,
+    52277
+   ],
+   [
+    52277,
+    53658
+   ],
+   [
+    53658,
+    54415
+   ],
+   [
+    54415,
+    55376
+   ],
+   [
+    55376,
+    55985
+   ],
+   [
+    55985,
+    56593
+   ],
+   [
+    56593,
+    57181
+   ],
+   [
+    57181,
+    57900
+   ],
+   [
+    57900,
+    58670
+   ],
+   [
+    58670,
+    59263
+   ],
+   [
+    59263,
+    60778
+   ],
+   [
+    60778,
+    61328
+   ],
+   [
+    61328,
+    62631
+   ]
+  ],
+  "installed": 71,
+  "installs": 12,
+  "baseBytes": 114001731,
+  "windowBytes": 131063749,
+  "sourceBytes": 42929060,
+  "workerHeapBytes": 778633216,
+  "workerPeakBytes": 778633216,
+  "workerLoads": 1,
+  "details": [
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    32
+   ],
+   [
+    3,
+    32
+   ],
+   [
+    4,
+    8
+   ],
+   [
+    5,
+    32
+   ],
+   [
+    8,
+    8
+   ],
+   [
+    9,
+    32
+   ],
+   [
+    63,
+    16
+   ],
+   [
+    64,
+    16
+   ],
+   [
+    71,
+    8
+   ],
+   [
+    72,
+    8
+   ]
+  ]
+ },
+ "long": [
+  [
+   38276,
+   255
+  ],
+  [
+   42361,
+   883
+  ],
+  [
+   59425,
+   751
+  ],
+  [
+   61555,
+   1478
+  ],
+  [
+   85403,
+   1720
+  ],
+  [
+   110298,
+   578
+  ],
+  [
+   126647,
+   839
+  ],
+  [
+   146726,
+   124
+  ],
+  [
+   199546,
+   1373
+  ],
+  [
+   215646,
+   708
+  ],
+  [
+   241556,
+   1283
+  ],
+  [
+   257506,
+   135
+  ],
+  [
+   261139,
+   893
+  ],
+  [
+   277870,
+   962
+  ],
+  [
+   280338,
+   1491
+  ],
+  [
+   304663,
+   1746
+  ],
+  [
+   329634,
+   548
+  ],
+  [
+   344486,
+   880
+  ],
+  [
+   364710,
+   127
+  ],
+  [
+   416678,
+   1457
+  ],
+  [
+   432015,
+   728
+  ]
+ ],
+ "rss": {
+  "browser": {
+   "rssMiB": 120,
+   "peakMiB": 127
+  },
+  "renderer": {
+   "rssMiB": 1599,
+   "peakMiB": 1809
+  },
+  "GPU": {
+   "rssMiB": 380,
+   "peakMiB": 535
+  },
+  "network.mojom.NetworkService": {
+   "rssMiB": 79,
+   "peakMiB": 85
+  }
+ }
+}

@@ -610,3 +610,16 @@ fn the_features_island_has_no_window_worlds() {
             .is_none()
     );
 }
+
+#[test]
+fn a_window_built_at_a_lower_detail_places_no_more_props() {
+    let (scenery, archive) = (scenery(), archive());
+    let inputs = inputs(ShapeSource::Archive(&archive), &scenery, 1);
+    let (scene, _, source) = load(film(), &inputs, 32);
+    for window in &detail_windows(scene.timeline(), 30) {
+        let placed: Vec<_> = [2, 4, 8, 16, 32]
+            .map(|detail| build(&source, &scenery, window, detail).world.props_placed)
+            .to_vec();
+        assert!(placed.is_sorted(), "{placed:?}");
+    }
+}

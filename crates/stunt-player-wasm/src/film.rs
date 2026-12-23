@@ -411,16 +411,17 @@ impl Kit {
         Ok((scene, source))
     }
 
-    /// The world of `window` at the modern look's scenery detail, from `source`, which
+    /// The world of `window` at scenery `detail`, from `source`, which
     /// [`Self::detail_scene`] gave; `None` as [`DetailSource::build`] says.
     #[must_use]
     pub fn window_world(
         &self,
         source: &DetailSource,
         window: &DetailWindow,
+        detail: u8,
     ) -> Option<DetailWorld> {
         let scenery = SceneryTree::Image(&self.island.tree);
-        source.build(scenery, None, window, MODERN_SCENERY_DETAIL)
+        source.build(scenery, None, window, detail)
     }
 
     fn build_scene(
