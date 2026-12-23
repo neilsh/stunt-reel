@@ -4,7 +4,7 @@ use std::f32::consts::TAU;
 
 use crate::parts::cable::strut;
 use crate::prelude::*;
-use crate::solid::{Caps, dot, facet, facing, taper_box, tube, unit};
+use crate::solid::{Caps, SideShading, dot, facet, facing, taper_box, tube, unit};
 
 use super::figures::{add_front, add_side, add_taper, side};
 use super::{add, add_box, part};
@@ -730,4 +730,122 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
         [t1 + 0.008, 0.90, 0.545],
         dark,
     );
+}
+
+/// An original mourning angel in `b`, facing `+x` as the gold statue does: a white figure on a
+/// plinth and lawn, head bowed into both hands, in a fluted robe, its wings spread behind.
+/// Spends `budget` in the order below, so the last pieces (the upper arms) drop first.
+pub(super) fn mourning_angel(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let stone = swatch::WHITE;
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.0],
+        [1.0, 0.045, 1.0],
+        swatch::GRASS,
+    );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.24, 0.045, 0.24],
+        [0.76, 0.24, 0.76],
+        [0.08; 4],
+        stone.darker(0.25),
+    );
+    // The robe: six-sided rings, every other corner pulled in at the hem for folds.
+    add_rings(
+        m,
+        budget,
+        b,
+        &[
+            (0.50, 0.24, [0.22, 0.25], 0.72),
+            (0.50, 0.46, [0.13, 0.16], 0.80),
+            (0.50, 0.63, [0.11, 0.12], 1.0),
+            (0.50, 0.76, [0.11, 0.18], 1.0),
+        ],
+        stone,
+    );
+    // The wings, spread past the shoulders so they show from the front, tips at the top.
+    let wing = [
+        [0.72, 0.43],
+        [0.95, 0.30],
+        [1.00, 0.17],
+        [0.93, 0.07],
+        [0.76, 0.04],
+        [0.30, 0.22],
+        [0.55, 0.36],
+    ];
+    for outline in [wing, wing.map(|[y, z]| [y, 1.0 - z])] {
+        add_side(m, budget, b, &outline, [0.34, 0.40], stone);
+    }
+    // The bowed head, its crown pushed forward, a tone darker than the hands.
+    add_rings(
+        m,
+        budget,
+        b,
+        &[
+            (0.51, 0.75, [0.05, 0.05], 1.0),
+            (0.55, 0.86, [0.10, 0.10], 1.0),
+            (0.55, 0.93, [0.04, 0.05], 1.0),
+        ],
+        stone.darker(0.2),
+    );
+    // Both hands over the face.
+    for z in [[0.40, 0.492], [0.508, 0.60]] {
+        add_taper(
+            m,
+            budget,
+            b,
+            [0.62, 0.76, z[0]],
+            [0.69, 0.89, z[1]],
+            [0.15; 4],
+            stone,
+        );
+    }
+    // The arms: forearms up to the hands, then upper arms from the shoulders to the elbows.
+    let half = 0.034 * b.width();
+    let elbow = |z: f32| b.point_at([0.66, 0.62, z]);
+    for (hand, joint) in [(0.45, 0.36), (0.55, 0.64)] {
+        let fore = strut(elbow(joint), b.point_at([0.65, 0.78, hand]), half, stone);
+        m.try_add(budget, fore);
+    }
+    for (shoulder, joint) in [(0.34, 0.36), (0.66, 0.64)] {
+        let upper = strut(
+            b.point_at([0.50, 0.74, shoulder]),
+            elbow(joint),
+            half,
+            stone.darker(0.05),
+        );
+        m.try_add(budget, upper);
+    }
+}
+
+/// Adds a closed six-sided loft through `rings` (the centre's `x` share, the height share, the
+/// `[x, z]` radii as shares, and the share of the radius every other corner keeps) when `budget`
+/// can pay.
+fn add_rings(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    rings: &[(f32, f32, [f32; 2], f32)],
+    colour: Colour,
+) {
+    let rings: Vec<Vec<[f32; 3]>> = rings
+        .iter()
+        .map(|&(x, y, [rx, rz], pinch)| {
+            (0..6u8)
+                .map(|k| {
+                    let angle = TAU * f32::from(k) / 6.0;
+                    let r = if k % 2 == 0 { 1.0 } else { pinch };
+                    b.point_at([x + r * rx * angle.cos(), y, 0.5 + r * rz * angle.sin()])
+                })
+                .collect()
+        })
+        .collect();
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        add(m, budget, solid, colour);
+    }
 }
