@@ -58,4 +58,4 @@ pub use renderer::{
 pub use scene_renderer::PlannedWorld;
 pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};
-pub use window_wire::WindowBytes;
+pub use window_wire::{WindowBytes, WindowDecode};

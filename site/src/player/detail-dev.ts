@@ -40,7 +40,11 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
     busy = true;
     try {
       const { meta, vertices, indices, edges } = await build(index);
+      // Copying the arrays in and reading each part are tasks of their own, with frames drawn
+      // between them: together they pass 100 ms.
       player.detail_built(generation, index, meta, vertices, indices, edges);
+      do await nextTask();
+      while (player.detail_decode(generation, index));
     } catch (error) {
       // A film picked meanwhile makes the build no one's: the player says whether it was wanted.
       if (player.detail_failed(generation, index)) failed(error);
@@ -49,6 +53,8 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
     }
   };
 }
+
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** `build(index)` for the hooks: builds in a worker and installs what it sends. */
 function adoptingBuilder(player: Player, inputs: DetailInputs) {
