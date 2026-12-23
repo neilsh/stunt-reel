@@ -80,10 +80,11 @@ export class FilmCache {
 export const RECENT_LIMIT = 20;
 const RECENT_KEY = "stunt-reel-recent-films";
 
-/** The films played most recently, newest first, from *storage* (localStorage in the page). */
-export function recentFilms(storage: Pick<Storage, "getItem">): string[] {
+/** The films played most recently, newest first, from *storage* (`() => localStorage` in the
+ *  page, since naming it throws when site data is blocked); none when it cannot be read. */
+export function recentFilms(storage: () => Pick<Storage, "getItem">): string[] {
   try {
-    const ids = JSON.parse(storage.getItem(RECENT_KEY) ?? "[]");
+    const ids = JSON.parse(storage().getItem(RECENT_KEY) ?? "[]");
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
   } catch {
     return [];
@@ -91,12 +92,12 @@ export function recentFilms(storage: Pick<Storage, "getItem">): string[] {
 }
 
 /** Puts *id* first in the Recent films, dropping the oldest past RECENT_LIMIT; the new list. */
-export function rememberFilm(storage: Pick<Storage, "getItem" | "setItem">, id: string): string[] {
+export function rememberFilm(storage: () => Pick<Storage, "getItem" | "setItem">, id: string): string[] {
   const ids = [id, ...recentFilms(storage).filter((other) => other !== id)].slice(0, RECENT_LIMIT);
   try {
-    storage.setItem(RECENT_KEY, JSON.stringify(ids));
+    storage().setItem(RECENT_KEY, JSON.stringify(ids));
   } catch {
-    // Storage full or refused (a private window): Recent just forgets.
+    // Storage blocked, full or refused (a private window): Recent just forgets.
   }
   return ids;
 }
