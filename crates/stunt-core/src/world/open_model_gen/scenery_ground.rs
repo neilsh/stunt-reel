@@ -1,6 +1,6 @@
 //! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! spikes, rock scatters, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of pieces laid out as the top-view sheet
-//! shows the original (see [`super::scenery::turn`]).
+//! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, SAGE, SLAB, line, turn};
 use super::{
@@ -19,13 +19,6 @@ const SCRUB: Paint = Paint {
     base: 96,
     dim: 10,
     bright: 20,
-};
-
-/// Brown rock: the grey ramp's darker levels.
-const ROCK: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 12,
 };
 
 /// A water channel: the sky ramp's deep end.
@@ -52,11 +45,11 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Dark brown earth: the grey ramp's dark end.
-const BROWN: Paint = Paint {
-    base: 32,
-    dim: 0,
-    bright: 6,
+/// Brown crag rock: the mountains' brown ramp levels (#2933).
+const CRAG_BROWN: Paint = Paint {
+    base: 112,
+    dim: 11,
+    bright: 15,
 };
 
 /// Bright olive scrub: the leaf ramp.
@@ -148,37 +141,29 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:strip:maroon",
-        &[
-            Slab(rect!(0.0, 0.0, 0.1, 1.0), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-            Slab(rect!(0.1, 0.0, 0.9, 1.0), 0.0, 1.0, 1.0, BROWN),
-            Slab(rect!(0.9, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-        ],
-    ),
-    (
         "scenery:spikes:0",
         &[
-            Spike([0.15, 0.2], 0.12, 1.0, 0.05, SCRUB),
-            Spike([0.8, 0.2], 0.15, 0.5, 0.4, SCRUB),
-            Spike([0.8, 0.6], 0.12, 1.0, 0.2, SCRUB),
-            Spike([0.35, 0.85], 0.14, 0.8, 0.6, SCRUB),
+            Spike([0.15, 0.2], 0.12, 1.0, 0.05, CRAG_BROWN),
+            Spike([0.8, 0.2], 0.15, 0.5, 0.4, CRAG_BROWN),
+            Spike([0.8, 0.6], 0.12, 1.0, 0.2, CRAG_BROWN),
+            Spike([0.35, 0.85], 0.14, 0.8, 0.6, CRAG_BROWN),
         ],
     ),
     (
         "scenery:spikes:1",
         &[
-            Spike([0.3, 0.2], 0.17, 0.6, 0.1, SCRUB),
-            Spike([0.7, 0.65], 0.2, 1.0, 0.5, SCRUB),
-            Spike([0.17, 0.8], 0.15, 0.55, 0.3, SCRUB),
+            Spike([0.3, 0.2], 0.17, 0.6, 0.1, CRAG_BROWN),
+            Spike([0.7, 0.65], 0.2, 1.0, 0.5, CRAG_BROWN),
+            Spike([0.17, 0.8], 0.15, 0.55, 0.3, CRAG_BROWN),
         ],
     ),
     (
         "scenery:spikes:2",
         &[
-            Spike([0.3, 0.25], 0.25, 1.0, 0.0, SCRUB),
-            Spike([0.7, 0.8], 0.18, 0.6, 0.45, SCRUB),
+            Spike([0.3, 0.25], 0.25, 1.0, 0.0, CRAG_BROWN),
+            Spike([0.7, 0.8], 0.18, 0.6, 0.45, CRAG_BROWN),
             // A pebble keeps the pair a solid's 12 triangles or more.
-            Spike([0.9, 0.15], 0.04, 0.15, 0.2, SCRUB),
+            Spike([0.9, 0.15], 0.04, 0.15, 0.2, CRAG_BROWN),
         ],
     ),
     (
@@ -542,111 +527,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             Slab(rect!(0.25, 0.7, 0.33, 0.8), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.42, 0.7, 0.8, 0.8), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.28, 0.3, 0.33, 0.38), 0.0, H, 1.0, ROAD),
-        ],
-    ),
-    (
-        "scenery:rocks:0",
-        &[
-            Slab(
-                &[
-                    [0.27, 0.05],
-                    [0.4, 0.0],
-                    [0.65, 0.25],
-                    [0.82, 0.5],
-                    [0.7, 0.6],
-                    [0.45, 0.4],
-                    [0.27, 0.15],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.27, 0.75], [0.37, 0.68], [0.47, 0.8], [0.37, 0.9]],
-                0.0,
-                0.5,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:1",
-        &[
-            Slab(octagon!(0.1, 0.5, 0.07, 0.45), 0.0, 1.0, 0.3, ROCK),
-            Slab(octagon!(0.9, 0.5, 0.07, 0.45), 0.0, 0.6, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:2",
-        &[
-            Slab(rect!(0.45, 0.2, 0.8, 0.35), 0.0, 0.6, 0.8, ROCK),
-            Slab(rect!(0.02, 0.7, 0.1, 0.85), 0.0, 1.0, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:3",
-        &[
-            Slab(
-                &[[0.02, 0.25], [0.15, 0.07], [0.45, 0.35], [0.32, 0.5]],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.62, 0.25],
-                    [0.95, 0.25],
-                    [0.95, 0.6],
-                    [0.8, 0.8],
-                    [0.62, 0.75],
-                ],
-                0.0,
-                1.0,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.13, 0.7], [0.42, 0.68], [0.5, 0.95], [0.22, 0.92]],
-                0.0,
-                0.4,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:4",
-        &[
-            Slab(
-                &[[0.18, 0.33], [0.3, 0.28], [0.38, 0.33], [0.3, 0.4]],
-                0.0,
-                0.3,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.5, 0.05],
-                    [0.78, 0.05],
-                    [0.85, 0.2],
-                    [0.78, 0.33],
-                    [0.5, 0.33],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.42, 0.7], [0.65, 0.68], [0.6, 0.95], [0.38, 0.95]],
-                0.0,
-                1.0,
-                0.6,
-                ROCK,
-            ),
         ],
     ),
     (
@@ -1134,7 +1014,6 @@ const TABLE: &[(&str, &[Piece])] = &[
 /// swapped, which lands the sheet's layout back where the original has it.
 const LONG_Z: &[&str] = &[
     "scenery:wall:stepped",
-    "scenery:strip:maroon",
     "scenery:slab:slant",
     "scenery:park:pond",
     "scenery:roads:sparse:2",
@@ -1143,8 +1022,6 @@ const LONG_Z: &[&str] = &[
     "scenery:strip:water:2",
     "scenery:strip:water:3",
     "scenery:line:water:0",
-    "scenery:rocks:0",
-    "scenery:rocks:4",
 ];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.

@@ -25,3 +25,9 @@ id = 0x03E7                    # flat water tile with a timber jetty
 recipe = "harbour"
 yaw = 0
 params = { kind = "jetty_tile" }
+
+[[recipe]]
+id = 0x416F                    # fixed portal crane with a lattice jib
+recipe = "harbour"
+yaw = 0
+params = { kind = "portal_crane" }
