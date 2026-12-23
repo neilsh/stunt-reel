@@ -68,6 +68,11 @@ solid = true
 generator = "scenery:lot:lights"
 
 [[prop]]
+id = 0x031A
+solid = true
+generator = "scenery:lot:lights"
+
+[[prop]]
 id = 0x0355
 solid = true
 generator = "scenery:slab:slant"
@@ -101,6 +106,18 @@ generator = "scenery:camo:khaki"
 id = 0x03D0
 solid = true
 generator = "scenery:truss:twin:z"
+
+[[prop]]
+id = 0x03DF
+min = [-0.24, 0.0, -1.14]
+max = [0.24, 0.62, 1.14]
+solid = true
+generator = "scenery:ramp:legs:z"
+
+[[prop]]
+id = 0x03E2
+solid = true
+generator = "scenery:blocks:scatter:z"
 
 [[prop]]
 id = 0x03E8
@@ -164,6 +181,11 @@ generator = "scenery:blocks:pair"
 
 [[prop]]
 id = 0x0517
+solid = true
+generator = "scenery:blocks:pair"
+
+[[prop]]
+id = 0x0518
 solid = true
 generator = "scenery:blocks:pair"
 
@@ -389,7 +411,23 @@ solid = true
 generator = "scenery:wire:diag"
 
 [[prop]]
+id = 0x079D
+solid = true
+generator = "scenery:hedge:line"
+yaw = 1
+
+[[prop]]
+id = 0x079E
+solid = true
+generator = "scenery:hedge:line"
+
+[[prop]]
 id = 0x079F
+solid = true
+generator = "scenery:hedge:line"
+
+[[prop]]
+id = 0x07A0
 solid = true
 generator = "scenery:hedge:line"
 

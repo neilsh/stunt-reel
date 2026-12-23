@@ -46,6 +46,12 @@ yaw = 0
 params = { kind = "ramp_deck" }
 
 [[recipe]]
+id = 0x0241                    # far line of 0x023E (#3132)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_ramp" }
+
+[[recipe]]
 id = 0x0242                    # far version of 0x0243: the wall with one square window
 recipe = "bridge"
 yaw = 0
@@ -71,6 +77,12 @@ params = { kind = "tower_wall", features = ["notch"] }
 
 [[recipe]]
 id = 0x0246                    # narrower grey ramp deck through two A-frame trestles
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x0247                    # far line of 0x0246 (#3132)
 recipe = "bridge"
 yaw = 0
 params = { kind = "trestle_ramp" }
