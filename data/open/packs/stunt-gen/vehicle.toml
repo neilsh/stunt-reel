@@ -430,9 +430,9 @@ recipe = "vehicle"
 params = { kind = "caboose", paint = "red", trim = "blue" }
 
 [[recipe]]
-id = 0x4166                    # steam engine with its coupled open tender
+id = 0x4166                    # steam engine with its coupled open tender: black, red trim, gold bands
 recipe = "vehicle"
-params = { kind = "steam_locomotive", paint = "black", trim = "grey" }
+params = { kind = "steam_locomotive", paint = "black", trim = "red" }
 
 [[recipe]]
 id = 0x4167                 # olive streamlined locomotive with a blue windscreen band
