@@ -8,3 +8,12 @@
   `0x7F2D` shows three wings, one above another, in the front view.
 - **Verdict**: adopted: the open `0x7F0C` is drawn as a red BAe Hawk and `0x7F2D` with three wings.
 - **Lives in**: [`research/formats/res.md`](../../../research/formats/res.md).
+
+## 2026-12-23: the planes before and after
+
+- **Question**: which of our planes does the change redraw, and how?
+- **Method**: our models alone, drawn by the planner on PR #3197's head `e0139e34` before and after the trial diff.
+  The shipped rows differ from the trial only in `0x7F10` and `0x7F16`, which also lose their underwing pods, and `0x7F16` gets tricycle gear.
+- **Result**: [shapes](images/ours-before-after-shape.png) and [olive paint](images/ours-before-after-olive.png).
+- **Verdict**: adopted.
+- **Lives in**: `data/open/planes.toml`.
