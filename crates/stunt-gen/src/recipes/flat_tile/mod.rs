@@ -1,12 +1,16 @@
-//! Flat ground tiles (#2354), painted in layers with [`Canvas`].
+//! Flat ground tiles (#2354), painted in layers with [`Canvas`], and bending roads.
 //!
 //! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
 //! dashes, farmland with a farmstead (#2948), two road-loop stand-ins (#2950) and the far views
-//! of the diagonal highway (#2888).
+//! of the diagonal highway (#2888), and the bending roads of the interchanges (#2886).
 
 use serde::Deserialize;
 
 use crate::prelude::*;
+
+mod road;
+
+pub use road::End;
 
 /// The flat tile recipe.
 #[derive(Clone, Copy, Debug)]
@@ -32,14 +36,30 @@ pub enum Kind {
     RoadLoop,
     /// The road loop between the ends of two airfields.
     AirfieldLoop,
+    /// A road bending from one end to another, with an optional stub.
+    Road,
+}
+
+/// Extras of a flat tile.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A `road` with no painted lines.
+    Plain,
 }
 
 /// What a flat tile row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which tile it is.
     pub kind: Kind,
+    /// A `road`'s first end, its second, and a stub's end if it has one.
+    #[serde(default)]
+    pub road: Vec<End>,
+    /// Extras, on a `road` only.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 impl Recipe for FlatTile {
@@ -109,6 +129,10 @@ impl Recipe for FlatTile {
                 road_loop(&mut c, bounds, (0.375, 0.625));
                 airfield_ends(&mut c, bounds);
             }
+            Kind::Road => {
+                let plain = p.features.contains(&Feature::Plain);
+                m.push(road::paint(bounds, &p.road, plain));
+            }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -122,6 +146,18 @@ impl Recipe for FlatTile {
             .ground(GroundKind::Grass, |c| {
                 c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
             });
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
+        if p.kind == Kind::Road {
+            if !(2..=3).contains(&p.road.len()) {
+                return refuse("a road names two ends, or three with a stub");
+            }
+        } else if !p.road.is_empty() || !p.features.is_empty() {
+            return refuse("road and features belong to the road kind");
+        }
+        Ok(())
     }
 }
 
@@ -349,11 +385,34 @@ mod tests {
         (Kind::RoadLoop, 0x04D2, [128.0, 0.0, 96.0], 200),
     ];
 
+    fn of(kind: Kind) -> Params {
+        Params {
+            kind,
+            road: Vec::new(),
+            features: Vec::new(),
+        }
+    }
+
+    fn road(ends: &[&str]) -> Params {
+        Params {
+            road: ends
+                .iter()
+                .map(|&e| End::try_from(e.to_owned()).expect("a valid end"))
+                .collect(),
+            ..of(Kind::Road)
+        }
+    }
+
     /// The mesh of `kind` in `size` at `seed` with `budget`.
     fn mesh(kind: Kind, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
         let site = Site { size, seed, budget };
         let mut m = Model::new();
-        FlatTile::build(&Params { kind }, &site, &mut m);
+        let params = Params {
+            kind,
+            road: Vec::new(),
+            features: Vec::new(),
+        };
+        FlatTile::build(&params, &site, &mut m);
         m.finish_with(size, FlatTile::FIT)
     }
 
@@ -405,58 +464,50 @@ mod tests {
         let cases = [
             RecipeCase {
                 label: "farmland",
-                params: Params {
-                    kind: Kind::Farmland,
-                },
+                params: of(Kind::Farmland),
                 toml: r#"{ kind = "farmland" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "pond-field",
-                params: Params {
-                    kind: Kind::PondField,
-                },
+                params: of(Kind::PondField),
                 toml: r#"{ kind = "pond_field" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "threshold",
-                params: Params {
-                    kind: Kind::Threshold,
-                },
+                params: of(Kind::Threshold),
                 toml: r#"{ kind = "threshold" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "highway-diagonal",
-                params: Params {
-                    kind: Kind::HighwayDiagonal,
-                },
+                params: of(Kind::HighwayDiagonal),
                 toml: r#"{ kind = "highway_diagonal" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "centre-dashes",
-                params: Params {
-                    kind: Kind::CentreDashes,
-                },
+                params: of(Kind::CentreDashes),
                 toml: r#"{ kind = "centre_dashes" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "airfield-loop",
-                params: Params {
-                    kind: Kind::AirfieldLoop,
-                },
+                params: of(Kind::AirfieldLoop),
                 toml: r#"{ kind = "airfield_loop" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "road-loop",
-                params: Params {
-                    kind: Kind::RoadLoop,
-                },
+                params: of(Kind::RoadLoop),
                 toml: r#"{ kind = "road_loop" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "road",
+                params: road(&["w5 s16", "e38 32,43", "n8-24"]),
+                toml: r#"{ kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }"#,
                 flat: true,
             },
         ];
@@ -716,5 +767,82 @@ mod tests {
             swatch::GRASS.0,
             "grass field"
         );
+    }
+
+    /// The ends and box of the near `road` rows; 0x041F repeats 0x0420's.
+    const ROADS: [(u16, &[&str], [f32; 3]); 3] = [
+        (
+            0x0420,
+            &["n43 e32", "s10 5,16", "w24-40"],
+            [20.0, 0.0, 12.0],
+        ),
+        (0x0439, &["s0-24", "n24 e43"], [8.0, 0.0, 18.0]),
+        (0x043A, &["w5 s16", "e38 32,43", "n8-24"], [12.0, 0.0, 20.0]),
+    ];
+
+    #[test]
+    fn roads_meet_their_ends_and_fit_the_floor_budget() {
+        const EDGE: f32 = 0.015;
+        for (id, ends, size) in ROADS {
+            let params = road(ends);
+            let site = Site {
+                size,
+                seed: u32::from(id),
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&params, &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let tris = mesh.triangles.len();
+            assert!(tris <= 200, "0x{id:04X} draws {tris} triangles");
+            let points: Vec<(f32, f32)> = mesh
+                .triangles
+                .iter()
+                .flat_map(|(tri, _)| tri.map(|p| share(p, size)))
+                .collect();
+            let near = |a: f32, b: f32| (a - b).abs() <= EDGE;
+            // Every end's points are reached.
+            let ends: Vec<Vec<(f32, f32)>> = params
+                .road
+                .iter()
+                .map(|end| {
+                    end.cut(site.box3().expect("a box"))
+                        .map(|p| (p[0] / size[0] + 0.5, p[1] / size[2] + 0.5))
+                        .to_vec()
+                })
+                .collect();
+            for &(u, v) in ends.iter().flatten() {
+                assert!(
+                    points.iter().any(|&(a, b)| near(a, u) && near(b, v)),
+                    "0x{id:04X} misses its end point ({u}, {v})"
+                );
+            }
+            // And the paving touches a side only within one end's cut.
+            for &(u, v) in &points {
+                let on = |a: f32| a.abs() <= 1e-3 || (a - 1.0).abs() <= 1e-3;
+                let on_side = on(u) || on(v);
+                let in_cut = ends.iter().any(|end| {
+                    let span = |f: fn(&(f32, f32)) -> f32| {
+                        let (a, b) = (f(&end[0]), f(&end[1]));
+                        a.min(b) - EDGE..=a.max(b) + EDGE
+                    };
+                    span(|p| p.0).contains(&u) && span(|p| p.1).contains(&v)
+                });
+                assert!(
+                    !on_side || in_cut,
+                    "0x{id:04X} touches a side at ({u}, {v}) outside its ends"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ends_are_two_points_with_one_on_a_face() {
+        for good in ["w24-40", "n43 e32", "s10 5,16"] {
+            assert!(End::try_from(good.to_owned()).is_ok(), "{good}");
+        }
+        for bad in ["", "w24", "x1-2", "n24-24", "5,16 6,17", "n49 e2"] {
+            assert!(End::try_from(bad.to_owned()).is_err(), "{bad}");
+        }
     }
 }

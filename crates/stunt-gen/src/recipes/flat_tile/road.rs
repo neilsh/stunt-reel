@@ -1,0 +1,407 @@
+//! A flat road that bends from one end to another, with an optional stub joining it.
+
+use serde::Deserialize;
+
+use crate::prelude::*;
+use crate::solid::Face;
+
+/// Where a road or stub meets its neighbour: the straight cut across it, as two points.
+///
+/// Written `<face><from>-<to>` for a cut along one face, or as two points, each `<face><at>` on
+/// a face or `<x>,<z>` in the box, at least one of them on a face; every number is in 48ths
+/// from the box's `-x` or `-z` end.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(try_from = "String")]
+pub struct End {
+    /// The two points as `[x, z]` in 48ths.
+    at: [[u8; 2]; 2],
+}
+
+impl TryFrom<String> for End {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let bad = || {
+            format!("{text:?} is not a face span or two points, in 48ths, with one on a box face")
+        };
+        let at = if let Some((a, b)) = text.split_once(' ') {
+            [point(a).ok_or_else(bad)?, point(b).ok_or_else(bad)?]
+        } else {
+            let (from, to) = text.split_once('-').ok_or_else(bad)?;
+            let letter = from.get(..1).ok_or_else(bad)?;
+            let to = format!("{letter}{to}");
+            [point(from).ok_or_else(bad)?, point(&to).ok_or_else(bad)?]
+        };
+        let on_face = at.iter().flatten().any(|&v| v == 0 || v == 48);
+        if at[0] == at[1] || !on_face {
+            return Err(bad());
+        }
+        Ok(Self { at })
+    }
+}
+
+/// The `[x, z]` of `<face><at>` or `<x>,<z>`, in 48ths.
+fn point(text: &str) -> Option<[u8; 2]> {
+    let number = |n: &str| n.parse::<u8>().ok().filter(|&n| n <= 48);
+    if let Some((x, z)) = text.split_once(',') {
+        return Some([number(x)?, number(z)?]);
+    }
+    let n = number(text.get(1..)?)?;
+    match text.get(..1)? {
+        "n" => Some([n, 48]),
+        "s" => Some([n, 0]),
+        "e" => Some([48, n]),
+        "w" => Some([0, n]),
+        _ => None,
+    }
+}
+
+impl End {
+    /// The cut's two points in metres of `bounds`.
+    pub(super) fn cut(self, bounds: Box3) -> [[f32; 2]; 2] {
+        self.at
+            .map(|p| super::at(bounds, f32::from(p[0]) / 48.0, f32::from(p[1]) / 48.0))
+    }
+}
+
+/// The white of the edge lines and centre dashes, as on the ramps the roads join.
+const PAINT: Colour = swatch::WHITE;
+/// A marking's width, metres.
+const LINE_M: f32 = 0.19;
+/// An edge line's inset from the road's side, as a share of the road's width.
+const INSET: f32 = 0.06;
+/// A centre dash's length and the gap after it, metres.
+const DASH_M: f32 = 1.5;
+/// How many straight pieces a bend is drawn with.
+const PIECES: u8 = 6;
+
+type P = [f32; 2];
+
+fn add(a: P, b: P) -> P {
+    [a[0] + b[0], a[1] + b[1]]
+}
+
+fn sub(a: P, b: P) -> P {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn scale(a: P, k: f32) -> P {
+    [a[0] * k, a[1] * k]
+}
+
+fn dot(a: P, b: P) -> f32 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+fn mid(cut: [P; 2]) -> P {
+    scale(add(cut[0], cut[1]), 0.5)
+}
+
+/// The unit normal of `cut` on the side of `toward`.
+fn inward(cut: [P; 2], toward: P) -> P {
+    let d = sub(cut[1], cut[0]);
+    let len = dot(d, d).sqrt().max(1e-6);
+    let n = [-d[1] / len, d[0] / len];
+    let side = dot(n, sub(toward, mid(cut)));
+    if side < 0.0 { scale(n, -1.0) } else { n }
+}
+
+/// The ground faces of a road: quads laid edge to edge, one solid for each colour.
+///
+/// A [`Canvas`] would cut each quad along every later one's edges, many times over the budget
+/// for a marked bend.
+struct Paving {
+    bounds: Box3,
+    slabs: Vec<(Colour, Solid)>,
+}
+
+impl Paving {
+    /// Adds the convex quad `corners`, kept inside the box, facing up.
+    fn quad(&mut self, corners: [P; 4], colour: Colour) {
+        let (min, max) = (self.bounds.min(), self.bounds.max());
+        let corners = corners.map(|p| [p[0].clamp(min[0], max[0]), p[1].clamp(min[2], max[2])]);
+        let index = self.slabs.iter().position(|(c, _)| *c == colour);
+        let index = index.unwrap_or_else(|| {
+            let solid = Solid {
+                verts: Vec::new(),
+                faces: Vec::new(),
+            };
+            self.slabs.push((colour, solid));
+            self.slabs.len() - 1
+        });
+        let Some((_, solid)) = self.slabs.get_mut(index) else {
+            return;
+        };
+        let [p, q, r, t] = corners;
+        for tri in [[p, q, r], [p, r, t]] {
+            let [a, b, c] = tri;
+            let turn = cross(sub(b, a), sub(c, a));
+            if turn.abs() < 2e-4 {
+                continue;
+            }
+            // Counter-clockwise in `(x, z)` winds down in 3D, so those are flipped.
+            let ordered = if turn > 0.0 { [a, c, b] } else { [a, b, c] };
+            let v = ordered.map(|[x, z]| {
+                let at = [x, 0.0, z];
+                let found = solid
+                    .verts
+                    .iter()
+                    .position(|&v| v.map(f32::to_bits) == at.map(f32::to_bits));
+                let i = found.unwrap_or_else(|| {
+                    solid.verts.push(at);
+                    solid.verts.len() - 1
+                });
+                u32::try_from(i).unwrap_or(u32::MAX)
+            });
+            solid.faces.push(Face { v, smooth: false });
+        }
+    }
+
+    fn into_model(self) -> Model {
+        let mut model = Model::new();
+        for (colour, solid) in self.slabs {
+            if !solid.faces.is_empty() {
+                model.add(solid, colour, Look::Flat);
+            }
+        }
+        model
+    }
+}
+
+fn cross(a: P, b: P) -> f32 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+/// A road's two sides, matched point for point from its first end to its second.
+struct Sides {
+    left: Vec<P>,
+    right: Vec<P>,
+}
+
+impl Sides {
+    /// One smooth bend leaving each cut square to it, its width running from one cut's length
+    /// to the other's.
+    fn bend(a: [P; 2], b: [P; 2]) -> Self {
+        let (ma, mb) = (mid(a), mid(b));
+        let (da, db) = (inward(a, mb), inward(b, ma));
+        let chord = sub(mb, ma);
+        let reach = dot(chord, chord).sqrt() / 3.0;
+        let control = [ma, add(ma, scale(da, reach)), add(mb, scale(db, reach)), mb];
+        // Left of travel: `[-z, x]` of the direction.
+        let travel_left = [-da[1], da[0]];
+        let order = |cut: [P; 2], left: P| {
+            if dot(sub(cut[0], cut[1]), left) >= 0.0 {
+                cut
+            } else {
+                [cut[1], cut[0]]
+            }
+        };
+        let [al, ar] = order(a, travel_left);
+        let [bl, br] = order(b, [db[1], -db[0]]);
+        let width = |p: P, q: P| dot(sub(p, q), sub(p, q)).sqrt();
+        let (wa, wb) = (width(al, ar), width(bl, br));
+        let mut left = vec![al];
+        let mut right = vec![ar];
+        for i in 1..PIECES {
+            let t = f32::from(i) / f32::from(PIECES);
+            let u = 1.0 - t;
+            let weights = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+            let slopes = [u * u, 2.0 * u * t, t * t];
+            let mut centre = [0.0, 0.0];
+            for (w, p) in weights.iter().zip(control) {
+                centre = add(centre, scale(p, *w));
+            }
+            let mut along = [0.0, 0.0];
+            for (w, pair) in slopes.iter().zip(control.windows(2)) {
+                if let &[p, q] = pair {
+                    along = add(along, scale(sub(q, p), *w));
+                }
+            }
+            let len = dot(along, along).sqrt().max(1e-6);
+            let side = [-along[1] / len, along[0] / len];
+            let half = 0.5 * (wb - wa).mul_add(t, wa);
+            left.push(add(centre, scale(side, half)));
+            right.push(sub(centre, scale(side, half)));
+        }
+        left.push(bl);
+        right.push(br);
+        Self { left, right }
+    }
+
+    /// The point a `share` of the way from the left side to the right at station `i`.
+    fn across(&self, i: usize, share: f32) -> Option<P> {
+        let (l, r) = (*self.left.get(i)?, *self.right.get(i)?);
+        Some(add(l, scale(sub(r, l), share)))
+    }
+
+    fn centre(&self) -> Vec<P> {
+        (0..self.left.len())
+            .filter_map(|i| self.across(i, 0.5))
+            .collect()
+    }
+
+    fn width(&self, i: usize) -> f32 {
+        self.across(i, 1.0)
+            .zip(self.across(i, 0.0))
+            .map_or(LINE_M, |(r, l)| dot(sub(r, l), sub(r, l)).sqrt())
+    }
+
+    /// Where the lanes meet at station `i`, as shares across the road: verge, edge line, lane,
+    /// centre line, lane, edge line, verge.
+    fn shares(&self, i: usize) -> [f32; 8] {
+        let line = (LINE_M / self.width(i).max(LINE_M)).min(0.2);
+        let (edge, half) = (INSET + line, 0.5 * line);
+        [
+            0.0,
+            INSET,
+            edge,
+            0.5 - half,
+            0.5 + half,
+            1.0 - edge,
+            1.0 - INSET,
+            1.0,
+        ]
+    }
+
+    /// Paints segment `i` to `i + 1` between lanes `lane` and `lane + 1`, over the shares
+    /// `span` of its length.
+    fn lane(&self, c: &mut Paving, i: usize, lane: usize, span: (f32, f32), colour: Colour) {
+        let corner = |station: usize, edge: usize| {
+            let share = *self.shares(station).get(edge)?;
+            self.across(station, share)
+        };
+        let (Some(a0), Some(a1), Some(b0), Some(b1)) = (
+            corner(i, lane),
+            corner(i + 1, lane),
+            corner(i, lane + 1),
+            corner(i + 1, lane + 1),
+        ) else {
+            return;
+        };
+        let along = |p: P, q: P, t: f32| add(p, scale(sub(q, p), t));
+        let (s, e) = span;
+        c.quad(
+            [
+                along(a0, a1, s),
+                along(a0, a1, e),
+                along(b0, b1, e),
+                along(b0, b1, s),
+            ],
+            colour,
+        );
+    }
+
+    /// Paints the road lane by lane, so that no piece lies on another, with edge lines and,
+    /// where `dashed`, a centre dash; a `plain` road gets neither.
+    fn paint(&self, c: &mut Paving, plain: bool, dashed: bool) {
+        if plain {
+            for (l, r) in self.left.windows(2).zip(self.right.windows(2)) {
+                if let (&[a, b], &[d, e]) = (l, r) {
+                    c.quad([a, b, e, d], swatch::ROAD);
+                }
+            }
+            return;
+        }
+        let centre = self.centre();
+        let length = Path::new(&centre).total_length();
+        // Half a gap at each end, so the spacing carries across a chain of pieces.
+        let dashes: Vec<(f32, f32)> = (0..u8::MAX)
+            .map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)))
+            .take_while(|&from| dashed && from + DASH_M <= length)
+            .map(|from| (from, from + DASH_M))
+            .collect();
+        let mut done = 0.0;
+        for (i, w) in centre.windows(2).enumerate() {
+            for lane in [0, 2, 4, 6] {
+                self.lane(c, i, lane, (0.0, 1.0), swatch::ROAD);
+            }
+            for lane in [1, 5] {
+                self.lane(c, i, lane, (0.0, 1.0), PAINT);
+            }
+            let &[p, q] = w else {
+                continue;
+            };
+            let step = sub(q, p);
+            let step = dot(step, step).sqrt().max(1e-6);
+            // The centre lane, split where a dash starts or stops.
+            let mut at = 0.0;
+            for &(from, to) in &dashes {
+                let (s, e) = (
+                    ((from - done) / step).max(at),
+                    ((to - done) / step).min(1.0),
+                );
+                if e <= s {
+                    continue;
+                }
+                if s > at {
+                    self.lane(c, i, 3, (at, s), swatch::ROAD);
+                }
+                self.lane(c, i, 3, (s, e), PAINT);
+                at = e;
+            }
+            if at < 1.0 {
+                self.lane(c, i, 3, (at, 1.0), swatch::ROAD);
+            }
+            done += step;
+        }
+    }
+}
+
+/// The distance from `from` along `dir` to the polyline `line`, if the ray meets it.
+fn reach_to(from: P, dir: P, line: &[P]) -> Option<f32> {
+    line.windows(2)
+        .filter_map(|w| {
+            let &[p, q] = w else {
+                return None;
+            };
+            let edge = sub(q, p);
+            let denom = cross(dir, edge);
+            if denom.abs() < 1e-6 {
+                return None;
+            }
+            let gap = sub(p, from);
+            let t = cross(gap, edge) / denom;
+            let s = cross(gap, dir) / denom;
+            (t > 0.0 && (0.0..=1.0).contains(&s)).then_some(t)
+        })
+        .reduce(f32::min)
+}
+
+/// The straight stub from `cut` to the near side of `main`, where each of its sides stops.
+fn stub_sides(cut: [P; 2], main: &Sides) -> Sides {
+    let from = mid(cut);
+    let centre = main.centre();
+    let toward = centre.get(centre.len() / 2).copied().unwrap_or(from);
+    let dir = inward(cut, toward);
+    let fallback = dot(sub(toward, from), dir).max(0.0);
+    let end = |p: P| {
+        let reach = [&main.left, &main.right]
+            .iter()
+            .filter_map(|line| reach_to(p, dir, line))
+            .reduce(f32::min)
+            .unwrap_or(fallback);
+        add(p, scale(dir, reach))
+    };
+    Sides {
+        left: vec![cut[0], end(cut[0])],
+        right: vec![cut[1], end(cut[1])],
+    }
+}
+
+/// Paints the road between the first two `ends`, and the stub from a third to it, with edge
+/// lines and a centre dash unless `plain`.
+pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool) -> Model {
+    let mut c = Paving {
+        bounds,
+        slabs: Vec::new(),
+    };
+    let [a, b, rest @ ..] = ends else {
+        return Model::new();
+    };
+    let main = Sides::bend(a.cut(bounds), b.cut(bounds));
+    for stub in rest {
+        stub_sides(stub.cut(bounds), &main).paint(&mut c, plain, false);
+    }
+    main.paint(&mut c, plain, true);
+    c.into_model()
+}

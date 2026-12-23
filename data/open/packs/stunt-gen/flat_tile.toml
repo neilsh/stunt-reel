@@ -17,6 +17,30 @@ yaw = 2
 params = { kind = "farmland" }
 
 [[recipe]]
+id = 0x041F                    # road bending into the highway with a stub, far (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n43 e32", "s10 5,16", "w24-40"] }
+
+[[recipe]]
+id = 0x0420                    # road bending into the highway, with a stub to the cross road (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["n43 e32", "s10 5,16", "w24-40"] }
+
+[[recipe]]
+id = 0x0439                    # road curving into the west road of a pair (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-24", "n24 e43"] }
+
+[[recipe]]
+id = 0x043A                    # road curving into the west road of a pair, with a stub (#2886)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }
+
+[[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
 recipe = "flat_tile"
 yaw = 0
