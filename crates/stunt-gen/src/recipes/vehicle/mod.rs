@@ -1469,23 +1469,42 @@ mod tests {
 
     #[test]
     fn the_airship_envelope_has_pointed_ends() {
-        let size = [4.0, 4.0, 12.0];
+        let size = [4.0f32, 4.0, 12.0];
         let mesh = mesh_for(
             &row_params(Kind::Airship, Paint::White, None, Vec::new()),
             size,
             2000,
         );
         let points = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
+        let low = points().map(|p| p[2]).fold(f32::INFINITY, f32::min);
         let nose = points().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
-        for p in points().filter(|p| p[2] > nose - 1e-3) {
-            let off = (p[0] * p[0] + (p[1] - 0.43 * size[1]).powi(2)).sqrt();
-            assert!(off < 0.35 * 0.40 * size[0], "a blunt nose at {p:?}");
+        let envelope = colour_points(&mesh, swatch::WHITE);
+        for (end, at) in [("tail", low), ("nose", nose)] {
+            let ring: Vec<_> = envelope
+                .iter()
+                .filter(|p| (p[2] - at).abs() < 1e-3)
+                .collect();
+            assert!(!ring.is_empty(), "no envelope at the {end}");
+            for p in ring {
+                let off = (p[0] * p[0] + (p[1] - 0.43 * size[1]).powi(2)).sqrt();
+                assert!(off < 0.35 * 0.40 * size[0], "a blunt {end} at {p:?}");
+            }
         }
-        for p in points().filter(|p| p[1] < 0.05 * size[1]) {
-            assert!(
-                p[0].abs() <= 0.41 * size[0],
-                "something hangs below the envelope at {p:?}"
-            );
+        // Only the envelope and its two rings reach the lowest twentieth, within its ellipse.
+        let skin = [swatch::WHITE, swatch::WHITE.darker(0.15)];
+        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+            for (colour, p) in colours.iter().zip(corners) {
+                if p[1] >= 0.05 * size[1] {
+                    continue;
+                }
+                assert!(
+                    skin.iter().any(|c| c.0 == *colour),
+                    "something hangs below the envelope at {p:?}"
+                );
+                let x = p[0] / (0.40 * size[0]);
+                let y = (p[1] - 0.43 * size[1]) / (0.43 * size[1]);
+                assert!(x.hypot(y) <= 1.02, "outside the envelope at {p:?}");
+            }
         }
     }
 
@@ -1500,7 +1519,7 @@ mod tests {
                 Vec::new(),
             ),
             size,
-            2000,
+            2805,
         );
         let z_at = |share: f32| (share - 0.5) * size[2];
         for (corners, _) in &mesh.triangles {
@@ -1922,13 +1941,16 @@ mod tests {
         assert!(glass.iter().all(|p| p[0] < 0.0), "glazing right of centre");
     }
 
-    /// Whether any triangle of `colour` is shaded across differing corner normals.
-    fn has_smooth_faces(mesh: &OpenModelMesh, colour: Colour) -> bool {
+    /// Whether any triangle of `colour` lying wholly under `ceiling` is shaded across differing
+    /// corner normals.
+    fn has_smooth_faces(mesh: &OpenModelMesh, colour: Colour, ceiling: f32) -> bool {
         mesh.corner_colours
             .iter()
             .zip(&mesh.corner_normals)
-            .any(|(colours, [a, b, c])| {
+            .zip(&mesh.triangles)
+            .any(|((colours, [a, b, c]), (corners, _))| {
                 colours == &[colour.0; 3]
+                    && corners.iter().all(|p| p[1] <= ceiling)
                     && (a.map(f32::to_bits) != b.map(f32::to_bits)
                         || b.map(f32::to_bits) != c.map(f32::to_bits))
             })
@@ -1936,47 +1958,54 @@ mod tests {
 
     #[test]
     fn round_vehicle_parts_are_gouraud_shaded() {
+        // Each ceiling, a height share, keeps a same-paint dome or chimney out of the check.
         let round = [
             (
                 Kind::TankCar,
                 Paint::DarkRed,
                 Vec::new(),
                 Paint::DarkRed.colour(),
+                0.85,
             ),
             (
                 Kind::SteamLocomotive,
                 Paint::Olive,
                 Vec::new(),
                 Paint::Olive.colour(),
+                0.73,
             ),
-            (Kind::Airship, Paint::White, Vec::new(), swatch::WHITE),
+            (Kind::Airship, Paint::White, Vec::new(), swatch::WHITE, 1.0),
             (
                 Kind::FlatCar,
                 Paint::DarkRed,
                 vec![Feature::Logs],
                 swatch::DARK_WOOD,
+                1.0,
             ),
         ];
-        for (kind, paint, features, colour) in round {
+        for (kind, paint, features, colour, ceiling) in round {
             let mesh = mesh_for(
                 &row_params(kind, paint, None, features),
                 [2.0, 1.5, 4.5],
                 2000,
             );
-            assert!(has_smooth_faces(&mesh, colour), "{kind:?} is faceted");
+            assert!(
+                has_smooth_faces(&mesh, colour, ceiling * 1.5),
+                "{kind:?} is faceted"
+            );
         }
         let fins = mesh_for(
             &row_params(Kind::Airship, Paint::White, None, Vec::new()),
             [2.0, 1.5, 4.5],
             2000,
         );
-        assert!(!has_smooth_faces(&fins, swatch::WHITE.darker(0.08)));
+        assert!(!has_smooth_faces(&fins, swatch::WHITE.darker(0.08), 1.5));
         let cab = mesh_for(
             &row_params(Kind::Truck, Paint::Red, None, vec![Feature::Tank]),
             [1.0, 1.0, 3.0],
             2000,
         );
-        assert!(!has_smooth_faces(&cab, swatch::GLASS));
+        assert!(!has_smooth_faces(&cab, swatch::GLASS, 1.0));
     }
 
     /// The counts were taken from the recipe as it stood before `round_roof`.

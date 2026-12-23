@@ -5,15 +5,13 @@ use super::{
     Cx, Feature, box_piece, night_box_piece, rod_piece, round_piece, shade, stack_piece,
     tapered_piece,
 };
-use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle, bogie};
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, Solid, facing, rod};
-use crate::space::BoxFace;
 
-/// A section with the same bottom, belt and top half-widths about the centre line.
+/// A section with the given bottom, belt and top half-widths about the centre line.
 fn section(at: f32, y: [f32; 2], belt: f32, widths: [f32; 3]) -> Section {
     let [bottom, shoulder, top] = widths;
     Section {
@@ -33,37 +31,51 @@ fn section(at: f32, y: [f32; 2], belt: f32, widths: [f32; 3]) -> Section {
 pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
     let (paint, trim) = (cx.paint, cx.trim);
     let width = cx.b.width();
-    let mut pieces = vec![
-        round_piece(
-            cx,
-            [0.5, 0.58],
-            [0.27, 0.20],
-            &[[0.54, 1.0], [0.89, 1.0], [0.915, 0.72], [0.925, 0.0]],
-            12,
-            paint,
-        ),
-        box_piece(cx, [0.10, 0.90], [0.22, 0.56], [0.37, 0.55], paint),
-    ];
+    let mut pieces = vec![round_piece(
+        cx,
+        [0.5, 0.58],
+        [0.27, 0.20],
+        &[[0.54, 1.0], [0.89, 1.0], [0.915, 0.72], [0.925, 0.0]],
+        12,
+        paint,
+    )];
 
-    // The cab's window level, then its curved roof of five facets.
-    let upper = cx.at([0.12, 0.88], [0.56, 0.86], [0.38, 0.54]);
+    // The cab: a body with chamfered sides, open side windows and a curved five-facet roof.
+    let shell = cx.at([0.10, 0.90], [0.22, 0.86], [0.37, 0.55]);
+    let widths = [0.86, 1.0, 0.90];
+    pieces.push(body(
+        shell,
+        &[
+            section(0.0, [0.0, 1.0], 0.53, widths),
+            section(1.0, [0.0, 1.0], 0.53, widths),
+        ],
+        paint,
+    ));
     let mut windows = Model::new();
-    for face in [BoxFace::E, BoxFace::W] {
-        windows.push(bands::paint(
-            &upper.face_frame(face),
-            paint,
-            &[
-                Patch::new([0.10, 0.10, 0.46, 0.88], swatch::GLASS),
-                Patch::new([0.54, 0.10, 0.90, 0.88], swatch::GLASS),
-            ],
-        ));
+    // Each side pane lies just proud of the leaning upper side.
+    for side in [-1.0f32, 1.0] {
+        let lean = |rise: f32, z: f32| {
+            let half = 0.40 * (1.0 - 0.10 * rise);
+            cx.pt(0.5 + side * (half + 0.004), 0.56 + 0.30 * rise, z)
+        };
+        for [near, far] in [[0.388, 0.453], [0.467, 0.532]] {
+            let quad = [
+                lean(0.12, near),
+                lean(0.12, far),
+                lean(0.86, far),
+                lean(0.86, near),
+            ];
+            windows.add(facing(&quad, [side, 0.1, 0.0]), swatch::GLASS, Look::Flat);
+        }
     }
-    for face in [BoxFace::N, BoxFace::S] {
-        windows.push(bands::paint(
-            &upper.face_frame(face),
-            paint,
-            &[Patch::new([0.12, 0.35, 0.88, 0.85], swatch::GLASS)],
-        ));
+    for (z, out) in [(0.369, -1.0f32), (0.551, 1.0)] {
+        let quad = [
+            cx.pt(0.26, 0.61, z),
+            cx.pt(0.74, 0.61, z),
+            cx.pt(0.74, 0.80, z),
+            cx.pt(0.26, 0.80, z),
+        ];
+        windows.add(facing(&quad, [0.0, 0.0, out]), swatch::GLASS, Look::Flat);
     }
     pieces.push(windows);
     let mut roof = Model::new();

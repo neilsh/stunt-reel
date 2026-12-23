@@ -7,7 +7,7 @@ use super::{
 use crate::parts::body::{Section, body, cab};
 use crate::parts::wheel::{Wheel, axle};
 use crate::prelude::*;
-use crate::solid::{facing, rod};
+use crate::solid::{Caps, SideShading, Solid, facing, rod};
 
 /// The envelope's `[length share, radius share]` stations from tail to nose.
 const ENVELOPE: [[f32; 2]; 8] = [
@@ -186,32 +186,34 @@ fn cover(cx: &Cx) -> Vec<Model> {
                 let angle = std::f32::consts::PI * f32::from(k) / 8.0;
                 let rise = angle.sin().max(0.0).powf(0.6);
                 cx.pt(
-                    0.5 - 0.47 * shrink * angle.cos(),
+                    0.5 - 0.44 * shrink * angle.cos(),
                     0.50 + 0.50 * shrink * rise,
                     z + lean * rise,
                 )
             })
             .collect()
     };
+    let lofted: Vec<Vec<[f32; 3]>> = rings.iter().map(|&at| arch(at, 1.0)).collect();
     let mut shell = Model::new();
-    for pair in rings.windows(2) {
-        let &[a, b] = pair else { continue };
-        let (near, far) = (arch(a, 1.0), arch(b, 1.0));
+    if let Ok(solid) = Solid::loft(&lofted, Caps::Neither, SideShading::Faceted) {
+        shell.add(solid, cx.trim, Look::Flat);
+    }
+    // The lining, seen through the open ends.
+    for pair in lofted.windows(2) {
+        let [near, far] = pair else { continue };
         for (k, (n, f)) in near.windows(2).zip(far.windows(2)).enumerate() {
             let (&[a, b], &[c, d]) = (n, f) else { continue };
-            let quad = [a, b, d, c];
             let angle = std::f32::consts::PI * (k as f32 + 0.5) / 8.0;
-            let out = [-angle.cos(), angle.sin(), 0.0];
-            shell.add(facing(&quad, out), cx.trim, Look::Flat);
+            let inward = [angle.cos(), -angle.sin(), 0.0];
             shell.add(
-                facing(&quad, out.map(|v| -v)),
+                facing(&[a, b, d, c], inward),
                 cx.trim.darker(0.25),
                 Look::Flat,
             );
         }
     }
     let mut pieces = vec![shell];
-    for at in [rings[0], rings[4]] {
+    for at in [rings[0], rings[2], rings[4]] {
         let hoop = arch(at, 0.97);
         let mut model = Model::new();
         for pair in hoop.windows(2) {
