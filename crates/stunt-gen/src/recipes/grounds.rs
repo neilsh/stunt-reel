@@ -1,5 +1,5 @@
 //! The grounds recipe: earthworks and their landscaping (#2345), parking decks, the far
-//! airport tiles (#3085) and the rock mouth of a road tunnel (#2949).
+//! airport tiles (#3085), and a road tunnel's rock mouth (#2949) and hill sides (#2345).
 //!
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
@@ -841,7 +841,7 @@ fn control_building(b: Box3, budget: &mut Budget, m: &mut Model) {
     mound(m, budget, b, cab(0.058, 0.03, [0.92, 1.0], swatch::ASPHALT));
 }
 
-/// The tunnel mouth's rock, the olive brown of the tunnel hill it stands against.
+/// The rock of the tunnel mouths and flanks, the olive brown of their tunnel hill.
 const MOUTH_ROCK: Colour = Colour::rgb(112, 102, 58);
 /// The stone of the arch.
 const MOUTH_STONE: Colour = Colour::rgb(170, 150, 132);
