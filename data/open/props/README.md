@@ -134,4 +134,5 @@ The loader refuses an id in two files, a file whose `group` is not its name, and
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
-0x3F15 takes `yaw = 2`, so its arms stand on the game's sides.
+0x03F2, 0x03F5, 0x3F15 and 0x3F28 are drawn by the `stunt-gen` `hedge` recipe ([`hedge.toml`](../packs/stunt-gen/hedge.toml), #3136), which stands the arms of 0x3F15 on the game's sides.
+The `yaw = 2` on its `hedge:ell` row turns only that legacy fallback.
