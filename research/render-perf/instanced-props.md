@@ -3,8 +3,8 @@ summary: "Instanced props in the modern look (#3139): dense SZ3 frames 36 to 95%
 ---
 # Render Perf: Instanced Props in the Modern Look
 
-* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop, on `SZ3` with open models.
-* **Evidence tier**: `[Bounded Observation]`: one film, one laptop GPU and one cloud container.
+* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them.
+* **Evidence tier**: `[Bounded Observation]`: one timed film, one laptop GPU and one cloud container.
 
 ## 1. Frame time in Chrome on the GPU
 
@@ -17,11 +17,13 @@ Chrome 159, WebGPU, RTX 4070 Laptop GPU, vsync off, modern look, quality Standar
 | 8600 | 152.73 → 26.98 | 150.45 → 16.35 |
 | 4300 (nothing instanced) | 1.77 → 1.73 | 1.81 → 1.60 |
 
+Main `084cb9a42` has open-model commits the instanced build lacks; the merge base `acdf4c942` timed within 2% of main on the dense spans, and 0.15 ms apart on tick 4300.
 _Source: [the timing method and p95 figures](https://github.com/neilsh/stunt-reel/pull/3144#issuecomment-7985173217)._
 
 ## 2. Memory and pages on lavapipe
 
-Headless `stuntreel` on canonical lavapipe, detail 32, `--force-open-models`, main `acdf4c94` against `f4ec8f55`, one run each.
+Headless `stuntreel` on canonical lavapipe, main `acdf4c94` against `f4ec8f55`, one run of each row.
+The table is `SZ3` in the modern look at detail 32 with `--force-open-models`.
 
 | Tick, size (pages) | Peak RSS MiB | Pages that differ |
 |---|---|---|
@@ -33,7 +35,7 @@ Headless `stuntreel` on canonical lavapipe, detail 32, `--force-open-models`, ma
 | 3500, 1280x720 (3) | 2917 → 1531 | 0 |
 
 The differing pixels are inferred to be equal-depth ties; they were not traced.
-Mode 13h render stores were byte-identical on `SZ3` ticks 100 and 8600 (10 each) and on `CTRY` and `LOCATION` ticks 100 to 400.
+Mode 13h render stores were byte-identical on `SZ3` ticks 100 and 8600 (10 each) and on `CTRY` and `LOCATION` ticks 100 to 400 without open models.
 _Source: [PR 3144](https://github.com/neilsh/stunt-reel/pull/3144)._
 
 ## Ruled out

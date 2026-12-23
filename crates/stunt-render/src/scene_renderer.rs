@@ -1655,11 +1655,11 @@ impl SceneRenderer {
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
     /// the stream. The props drawn instanced leave the world draw's base list first
-    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
-    /// is `Some` ([`EyeClip`]); the walk steps' props are not.
+    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
-    /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
-    /// frame draws no world, and the failure is reported once.
+    /// A slice outside the source is a bug: the frame draws no world, instanced props included,
+    /// and the failure is reported once.
     #[expect(
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
