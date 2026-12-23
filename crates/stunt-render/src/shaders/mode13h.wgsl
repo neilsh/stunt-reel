@@ -3121,9 +3121,12 @@ const SHEENS = array<vec4<f32>, 3>(
     vec4<f32>(0.08, 0.6, 0.5, 60.0),
 );
 // The ground a sheen reflects below the horizon, as a share of the horizon colour.
-const SHEEN_GROUND: f32 = 0.35;
+const SHEEN_GROUND: f32 = 0.5;
 // The share of its own colour a glass pane keeps.
-const GLASS_BODY: f32 = 0.7;
+const GLASS_BODY: f32 = 0.95;
+// How far metal's reflection goes toward grey of the same brightness, so bare metal under a blue
+// sky still reads as metal.
+const METAL_NEUTRAL: f32 = 0.75;
 // How far a highlight's colour goes from the sun's entry to white of the same brightness.
 const GLINT_WHITE: f32 = 0.7;
 
@@ -3156,7 +3159,9 @@ fn modern_sheen(
     var colour = lit;
     if (kind == SHEEN_METAL) {
         let peak = max(max(paint.r, max(paint.g, paint.b)), 0.05);
-        colour = mix(lit, world * mix(vec3<f32>(1.0), paint / peak, 0.9), share);
+        let grey = vec3<f32>(dot(world, vec3<f32>(0.2126, 0.7152, 0.0722)));
+        let neutral = mix(world, grey, METAL_NEUTRAL);
+        colour = mix(lit, neutral * mix(vec3<f32>(1.0), paint / peak, 0.9), share);
     } else if (kind == SHEEN_GLASS) {
         colour = mix(lit * GLASS_BODY, world, share);
     } else {
