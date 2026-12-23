@@ -103,9 +103,7 @@ fn add_box(
     ) else {
         return;
     };
-    let mut child = Model::new();
-    child.add(Solid::box_(inner), colour, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add_solid(budget, Solid::box_(inner), colour, Look::Flat);
 }
 
 /// The six tapered sides of a rubble mound from authored `a` to `end`, each placed and coloured.
