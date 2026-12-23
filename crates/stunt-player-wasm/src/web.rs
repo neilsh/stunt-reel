@@ -264,6 +264,7 @@ impl Player {
     /// Forgets the game folder's files, sound files included; the film playing keeps its
     /// shapes and sounds until it reloads.
     pub fn clear_game_files(&mut self) {
+        self.retire_world();
         self.game.clear();
     }
 

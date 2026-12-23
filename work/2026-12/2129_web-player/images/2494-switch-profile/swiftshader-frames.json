@@ -1,0 +1,77 @@
+{
+ "film": "ACCIDENT",
+ "adapter": "swiftshader",
+ "script": "browser-bench/switch-frames.cjs",
+ "switches": [
+  "to modern",
+  "to classic",
+  "to modern"
+ ],
+ "switchMs": [
+  {
+   "before": [
+    10668,
+    3118,
+    8409
+   ],
+   "after": [
+    7933,
+    5561,
+    1223
+   ]
+  },
+  {
+   "before": [
+    10404,
+    9793,
+    2780
+   ],
+   "after": [
+    7143,
+    4658,
+    1135
+   ]
+  },
+  {
+   "before": [
+    8899,
+    5642,
+    10719
+   ],
+   "after": [
+    7751,
+    2609,
+    7181
+   ]
+  }
+ ],
+ "ticks": [
+  100,
+  1500,
+  4000
+ ],
+ "framesSha256LastRun": {
+  "before": {
+   "0-modern-100": "5830cb2eb103bbabf4853806421342ae46fb54f8cc5bc988e31fe9b2f4749035",
+   "0-modern-1500": "9ae3985d3d693314d7df50e26f825109c5df01e7ca4707c4ab9dd363fbd065a6",
+   "0-modern-4000": "2cfddc566cbecd3d36489b14d31f820baeee9ef3ffd86dd6b356f30061d162f3",
+   "1-classic-100": "058a1d8c86e5ecf5155ceb964d7ae5ca52c2660dc85f006ba2fab14ded4abb6a",
+   "1-classic-1500": "3e4ad7a984727137d3bcbddd952e9ce79e7e95b3c20f26858cd8ef60d6ec044f",
+   "1-classic-4000": "03b1230fa2847f67e8c4a50d3ad9dfd983cba081155192f943926b7e5463518c",
+   "2-modern-100": "5830cb2eb103bbabf4853806421342ae46fb54f8cc5bc988e31fe9b2f4749035",
+   "2-modern-1500": "9ae3985d3d693314d7df50e26f825109c5df01e7ca4707c4ab9dd363fbd065a6",
+   "2-modern-4000": "2cfddc566cbecd3d36489b14d31f820baeee9ef3ffd86dd6b356f30061d162f3"
+  },
+  "after": {
+   "0-modern-100": "5830cb2eb103bbabf4853806421342ae46fb54f8cc5bc988e31fe9b2f4749035",
+   "0-modern-1500": "9ae3985d3d693314d7df50e26f825109c5df01e7ca4707c4ab9dd363fbd065a6",
+   "0-modern-4000": "2cfddc566cbecd3d36489b14d31f820baeee9ef3ffd86dd6b356f30061d162f3",
+   "1-classic-100": "058a1d8c86e5ecf5155ceb964d7ae5ca52c2660dc85f006ba2fab14ded4abb6a",
+   "1-classic-1500": "3e4ad7a984727137d3bcbddd952e9ce79e7e95b3c20f26858cd8ef60d6ec044f",
+   "1-classic-4000": "03b1230fa2847f67e8c4a50d3ad9dfd983cba081155192f943926b7e5463518c",
+   "2-modern-100": "5830cb2eb103bbabf4853806421342ae46fb54f8cc5bc988e31fe9b2f4749035",
+   "2-modern-1500": "9ae3985d3d693314d7df50e26f825109c5df01e7ca4707c4ab9dd363fbd065a6",
+   "2-modern-4000": "2cfddc566cbecd3d36489b14d31f820baeee9ef3ffd86dd6b356f30061d162f3"
+  }
+ }
+}

@@ -97,7 +97,7 @@ A worker hands the page at least the window's vertex and index arrays, 62 to 76%
 _Source: [2026-12-22: Detail windows in the browser (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-in-the-browser-baseline-and-one-prototype-swap-2494)._
 
 On an RTX 4070 laptop (headed Chrome 159, one profiled switch a film) the `?detail=dev` switch took 6.0 s on `ACCIDENT` and 5.1 s on `BACKSTAB`: 3.1 and 2.9 s opening the Modern renderer and 2.8 and 2.1 s rebuilding the scene.
-In both traces the page waits about as long in `WaitForToken` (2.8 and 2.7 s) as the GPU process spends in `APICreateRenderPipeline` (33 calls, D3D12 shader compiles), so the compiles are what the renderer's open costs there.
+In both traces about 99% of the page's `WaitForToken` time (2.8 and 2.7 s) falls inside the GPU process's `APICreateRenderPipeline` events (33 calls, D3D12 shader compiles): the page's uploads wait behind the compiles.
 A look or quality change under `?detail=dev` now redraws the resident classic world rather than building it again (#3158), with 9 of 9 compared frames (`ACCIDENT`, two Modern switches and one Classic) identical on SwiftShader; the hardware time after that change is not measured.
 `[Bounded Observation]`, one laptop, one run a film.
 _Source: [2026-12-23: The switch profiled, and the scene kept (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-switch-profiled-and-the-scene-kept-3158)._
