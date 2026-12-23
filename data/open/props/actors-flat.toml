@@ -74,6 +74,8 @@ generator = "flat:footprint:step:down:z"
 
 [[prop]]
 id = 0x0306
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
 generator = "flat:fill:beige"
 
 [[prop]]
