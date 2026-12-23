@@ -4547,6 +4547,39 @@ mod tests {
         }
     }
 
+    /// The committed corner hedge 0x3F15 (`hedge:ell`, `yaw = 2`) stands its arms on the game's
+    /// +x and -z sides, not the -x and +z sides its unturned generator draws: halfway along each
+    /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
+    /// -x and +z sides are not.
+    #[test]
+    fn the_corner_hedge_stands_on_its_games_sides() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let prop = props
+            .iter()
+            .find(|p| p.id == 0x3F15)
+            .expect("0x3F15 is a committed prop");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws its hedge:ell mesh");
+        let placed = mesh.fitted(prop.min, prop.max);
+        let [x0, _, z0] = prop.min;
+        let [x1, _, z1] = prop.max;
+        let (inset_x, inset_z) = (0.06 * (x1 - x0), 0.06 * (z1 - z0));
+        let (mid_x, mid_z) = (x0.midpoint(x1), z0.midpoint(z1));
+        let sides = [
+            ("+x", [x1 - inset_x, mid_z], true),
+            ("-z", [mid_x, z0 + inset_z], true),
+            ("-x", [x0 + inset_x, mid_z], false),
+            ("+z", [mid_x, z1 - inset_z], false),
+        ];
+        for (side, p, covered) in sides {
+            assert_eq!(
+                flat_covered_point(&placed.triangles, p),
+                covered,
+                "the {side} side at {p:?}"
+            );
+        }
+    }
+
     #[test]
     fn merge_keeps_each_triangles_material() {
         let glow = |r| EmissiveMaterial::night([r, 0, 0]);
