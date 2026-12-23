@@ -37,7 +37,10 @@ export class Library {
   private cached = new Map<string, number>();
   /** The ids of the films the visitor's own files hold. */
   private own = new Set<string>();
+  /** A chosen film is on its way; a second choice is ignored until it lands. */
   private busy = false;
+  /** Download all is running, which does not stop a film being chosen. */
+  private bulk = false;
 
   constructor(private readonly options: LibraryOptions) {
     this.byId = new Map(options.catalogue.films.map((f) => [f.id, f]));
@@ -96,6 +99,11 @@ export class Library {
     return this.byId.get(id);
   }
 
+  /** The id of the demo film the Film menu calls *name*, or undefined. */
+  kitFilm(name: string): string | undefined {
+    return this.options.catalogue.films.find((f) => f.status === "kit" && f.name.toUpperCase() === `${name}.FLM`)?.id;
+  }
+
   /** Downloads (or reads from the cache), checks and plays film *id*. */
   async choose(id: string): Promise<void> {
     const film = this.byId.get(id);
@@ -136,7 +144,7 @@ export class Library {
   }
 
   private played(film: Film) {
-    rememberFilm(localStorage, film.id);
+    rememberFilm(() => localStorage, film.id);
     history.replaceState(null, "", withFilm(location.href, film.id));
   }
 
@@ -154,8 +162,8 @@ export class Library {
   }
 
   private async fetchAll() {
-    if (this.busy) return;
-    this.busy = true;
+    if (this.bulk) return;
+    this.bulk = true;
     this.downloadAll.disabled = true;
     const wanted = this.options.catalogue.films.filter((f) => f.status === "hosted" && !this.cached.has(f.id));
     let done = 0;
@@ -172,7 +180,7 @@ export class Library {
     };
     // A few at a time: one HTTP/2 connection carries them, and a slow film does not stall the rest.
     await Promise.all([next(), next(), next(), next()]);
-    this.busy = false;
+    this.bulk = false;
     this.downloadAll.disabled = false;
     await this.refreshCached();
     if (failed > 0) this.options.say(`${failed} films could not be downloaded or kept.`, true);
@@ -203,7 +211,7 @@ export class Library {
     for (const button of this.collections.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.textContent === view.collection));
     }
-    const films = filmsInView(this.options.catalogue, view, recentFilms(localStorage), new Set(this.cached.keys()), this.own);
+    const films = filmsInView(this.options.catalogue, view, recentFilms(() => localStorage), new Set(this.cached.keys()), this.own);
     this.count.textContent = `${films.length} ${films.length === 1 ? "film" : "films"}`;
     this.rows.replaceChildren(...films.map((film) => this.row(film)));
   }
@@ -241,9 +249,10 @@ export class Library {
   }
 }
 
-/** *href* with `?film=` set to *id*, keeping its other parameters. */
-export function withFilm(href: string, id: string): string {
+/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters. */
+export function withFilm(href: string, id: string | null): string {
   const url = new URL(href);
-  url.searchParams.set("film", id);
+  if (id === null) url.searchParams.delete("film");
+  else url.searchParams.set("film", id);
   return url.href;
 }
