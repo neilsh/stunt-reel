@@ -49,8 +49,12 @@ On the whole BOMB film, 8 (the old default) drew 18% slower than 1 on lavapipe a
 
 ## Lighting and fog
 
-A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
-A dawn or dusk [time of day](#time-of-day) changes the sun's direction, strength and colour and the fill's colour.
+A facet takes its palette colour at full brightness times its light, the sun by the facet's lambert plus a sky fill, capped at 1 per channel.
+The fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky.
+The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT` and `LEVEL_LOW_SUN` in `camera.rs`).
+Level ground takes `0.92 + 0.4 * sin(elevation)` of its colour, at most all of it, so a film's low or set sun still dims the scene.
+Under a sun nearly overhead a wall takes a little over half its colour.
+A dawn or dusk [time of day](#time-of-day) is not measured against level ground: it keeps its sun and fill as they stand.
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
 Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so the sun lights nothing twice, and so do facet-less lines, which have no normal to light; a letterbox, on a page taller than 4:3, is the Mode 13h look's.
 Two exceptions: an explosion's light (below) reaches such polygons too, and an actor's Gouraud polygon in the grey/white ramp (palette 32–63) or the slate grey/steel group (144–159) also takes a highlight: Blinn–Phong against the sun about the `OP_SHADES` normals its corners were shaded by, interpolated across the polygon, in the sun's colour and capped at white, its outline along with it (`modern_specular` and its `SPECULAR_*` constants in `mode13h.wgsl`, [#1476](https://github.com/neilsh/stunt-reel/issues/1476)).
@@ -97,10 +101,12 @@ A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, an
 
 ### Time of day
 
-`--sun film|dawn|dusk` ([#2253](https://github.com/neilsh/stunt-reel/issues/2253)) sets the modern look's time of day; the default, `film`, keeps the film's own sun (variable 13).
+`--sun film|dawn|afternoon|dusk` ([#2253](https://github.com/neilsh/stunt-reel/issues/2253)) sets the modern look's time of day; the default, `film`, keeps the film's own sun (variable 13).
 `dawn` and `dusk` move the sun to 10 degrees up, toward `+x` at dawn and `-x` at dusk, keeping the film sun's `z` component, at strength 0.55, and colour it (pink-gold at dawn, orange at dusk); the sky fill is dimmer and bluer, the zenith deeper, and the horizon warm toward the sun's bearing, a tint the sky, the haze and the fog share so they still meet with no seam (`modern_tod_sky` in `mode13h.wgsl`).
 The sun glow reaches 12 degrees and the grade's warm shift rises (`ModernUniform::with_sun_preset`); sun shadows and the clouds' shadows follow the moved sun; the water glint stays on the camera's heading (`GLINT_ON_HEADING`).
 The palette and pre-shaded polygons keep the film's light, and the Mode 13h look is unchanged.
+`afternoon` ([#3148](https://github.com/neilsh/stunt-reel/issues/3148)) stands the sun where the film's would at variable 13 `0xDC72`, about 40 degrees up toward `-x`, in every film, at strength 0.6, slightly warm, over a neutral fill, with level ground taking 0.92 of its colour; slopes facing that sun still clip.
+It keeps the film's sky, glow and grade, and lights no windows, night-lit faces or lamp boost, even in a night film; a film already in its night colours stays dark, and keeps the night colours of palette entries 213 and 214, shaded like any face.
 At dusk 40% of window panes, hashed per cell, glow warm, and the lamps' core and glow take 1.5 times their share of white, capped at white (`LIT_WINDOWS`, `DUSK_LAMPS`); under the film's own sun the lamps rise to the same strength with the night-light share (`LAMP_NIGHT_BOOST`), and the lamps lay their night pools.
 Under the film's own sun the same share of windows lights once its night term (`|variable 13| - 0x2000`) reaches `0x2000`, where `PLAYONE` turns its lights on; a film whose sun never gets there draws its windows as before `--sun` existed.
 Neil picked these from prototype clips. _Source: [2026-12-10: prototype clips of three dusk looks and two dawn looks](../work/2026-12/2253_time-of-day/journal.md#2026-12-10-prototype-clips-of-three-dusk-looks-and-two-dawn-looks)
