@@ -41,7 +41,7 @@ _Source: [PR 3144](https://github.com/neilsh/stunt-reel/pull/3144)._
 ## 3. With sun shadows
 
 With `--sun-shadows` ([#3150](https://github.com/neilsh/stunt-reel/issues/3150)) each sun map draws the instanced copies whose box touches it.
-`SZ3`, modern look at detail 32 with `--force-open-models`, headless on canonical lavapipe, main `9a85867c` against the #3150 change.
+`SZ3`, modern look at detail 32 with `--force-open-models`, headless on canonical lavapipe, main `9a85867e` against the #3150 change.
 
 Chrome 159, WebGPU, RTX 4070 Laptop GPU, `?quality=high` (which also turns clouds on in both builds), mean ms a frame over ticks T+1 to T+100, median of 3 rounds, main `9a85867e` → #3150 `e57ac753`; method as in section 1.
 
