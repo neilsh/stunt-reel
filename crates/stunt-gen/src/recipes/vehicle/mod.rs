@@ -1504,6 +1504,8 @@ mod tests {
                 let x = p[0] / (0.40 * size[0]);
                 let y = (p[1] - 0.43 * size[1]) / (0.43 * size[1]);
                 assert!(x.hypot(y) <= 1.02, "outside the envelope at {p:?}");
+                let z = p[2] / size[2] + 0.5;
+                assert!((0.32..=0.67).contains(&z), "below a tapered end at {p:?}");
             }
         }
     }
