@@ -1067,7 +1067,7 @@ fn arrow_store_hall(out: &mut Model, p: &Placed, fine: bool) {
         [0.0, 0.3],
         wall.darker(0.08),
     );
-    level(out, p, [0.7, 0.95], [0.38, 0.55], 0.3, olive.darker(0.1));
+    level(out, p, [0.7, 0.95], [0.38, 0.55], 0.305, olive.darker(0.1));
     // The court between them, paved, with crates and a barrel when fine.
     level(
         out,
