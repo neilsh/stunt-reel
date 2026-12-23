@@ -726,7 +726,12 @@ mod tests {
 
     #[test]
     fn round_vessel_parts_are_gouraud_shaded() {
-        for (label, colour) in [("tall ship", swatch::WOOD), ("patrol buoys", swatch::RED)] {
+        // The tall ship's masts, the buoys and the red band round the hovercraft's fan ducts.
+        for (label, colour) in [
+            ("tall ship", swatch::WOOD),
+            ("patrol buoys", swatch::RED),
+            ("hovercraft", swatch::RED),
+        ] {
             let mesh = case_mesh(label, [8.0, 8.0, 16.0]);
             let smooth = mesh
                 .corner_normals
@@ -757,8 +762,35 @@ mod tests {
             r#"{ kind = "warship", paint = "grey", features = ["tall_mast", "tower_mast"] }"#,
             r#"{ kind = "warship", paint = "grey", features = ["lattice_mast", "tall_mast"] }"#,
             r#"{ kind = "warship", paint = "grey", features = ["second_mast"] }"#,
+            r#"{ kind = "warship", paint = "grey", features = ["lattice_mast", "tower_mast"] }"#,
         ] {
             assert!(check(toml).is_err(), "{toml}");
+        }
+        // A tanker takes no feature at all.
+        for feature in [
+            "rails",
+            "sails",
+            "oars",
+            "ketch",
+            "jib",
+            "gaff",
+            "helideck",
+            "starboard_island",
+            "angled_deck",
+            "stepped",
+            "foredeck",
+            "bridge_band",
+            "tall_mast",
+            "lattice_mast",
+            "second_mast",
+            "tower_mast",
+            "guns",
+            "buoys",
+        ] {
+            let toml = format!("{{ kind = 'tanker', paint = 'grey', features = ['{feature}'] }}");
+            let value = crate::testing::toml_row(&toml);
+            let params = Params::deserialize(value).expect("row");
+            assert!(Vessel::check(&params).is_err(), "{feature}");
         }
     }
 

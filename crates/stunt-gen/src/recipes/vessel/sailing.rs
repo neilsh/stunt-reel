@@ -1,4 +1,4 @@
-//! Junk, sailboat and brigantine builders.
+//! Sailing craft builders: junk, sailboat, brigantine and tall ship.
 
 use super::common::{
     at, box_piece, has, painted_box, rods_piece, round_piece, sec, sheet, single, taper_piece,

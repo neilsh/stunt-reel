@@ -1,5 +1,5 @@
 //! Harbour props (#2358): a rubble breakwater beside a quay and basin, drawn with less detail
-//! on a smaller budget, and a flat timber jetty tile on water.
+//! on a smaller budget, a flat timber jetty tile on water, and a portal crane (#3068).
 
 use serde::Deserialize;
 
@@ -576,6 +576,17 @@ mod tests {
                 .fold(f32::NEG_INFINITY, f32::max)
         };
         assert!(top_of(|z| z > 12.0) > top_of(|z| z < 0.0) + 5.0);
+        let peak = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .fold([0.0, f32::NEG_INFINITY, 0.0], |best, p| {
+                if p[1] > best[1] { *p } else { best }
+            });
+        assert!(
+            peak[2] > 12.0,
+            "the jib tip is not the highest point: {peak:?}"
+        );
     }
 
     #[test]
