@@ -1,5 +1,5 @@
 ---
-summary: "Instanced props in the modern look (#3139): without sun shadows, dense SZ3 frames 36 to 95% faster in Chrome on an RTX 4070; with them (#3150), maps, memory and pages on lavapipe."
+summary: "Instanced props in the modern look (#3139, #3150): dense SZ3 frames far faster in Chrome on an RTX 4070, with and without sun shadows; maps, memory and pages on lavapipe."
 ---
 # Render Perf: Instanced Props in the Modern Look
 
@@ -42,7 +42,26 @@ _Source: [PR 3144](https://github.com/neilsh/stunt-reel/pull/3144)._
 
 With `--sun-shadows` ([#3150](https://github.com/neilsh/stunt-reel/issues/3150)) each sun map draws the instanced copies whose box touches it.
 `SZ3`, modern look at detail 32 with `--force-open-models`, headless on canonical lavapipe, main `9a85867c` against the #3150 change.
-No GPU or browser frame time is recorded yet.
+
+Chrome 159, WebGPU, RTX 4070 Laptop GPU, `?quality=high` (which also turns clouds on in both builds), mean ms a frame over ticks T+1 to T+100, median of 3 rounds, main `9a85867e` → #3150 `e57ac753`; method as in section 1.
+
+| Tick T | 1280x960 | 569x427 |
+|---|---|---|
+| 100 | 31.55 → 8.59 | 31.63 → 8.52 |
+| 660 | 37.73 → 16.23 | 38.04 → 15.88 |
+| 1860 | 30.00 → 3.94 | 29.77 → 3.69 |
+| 2500 | 27.95 → 6.79 | 27.98 → 6.53 |
+| 3500 (no maps) | 45.95 → 6.72 | 45.96 → 6.45 |
+| 8600 (no maps) | 161.12 → 31.65 | 151.16 → 16.43 |
+| 1260 (light) | 5.31 → 3.51 | 5.22 → 2.77 |
+| 2160 (light) | 6.83 → 5.64 | 5.74 → 6.74 |
+| 4300 (nothing instanced) | 1.70 → 1.59 | 1.55 → 1.60 |
+
+Tick 2160 missed the plan's bar of at most 0.2 ms slower, and a repeat read 5.95 → 6.68 at 1280x960 and 5.90 → 6.04 at 569x427 (median of rounds).
+Both builds read near 5.7 ms in some rounds and near 6.8 ms in others, so this is inferred to be run-to-run variation; no run of main against itself tested that.
+The native loop read 5.68 → 5.66 ms at 320x200 and 21.49 → 21.40 ms at 1280x720 on that span.
+_Source: [the GPU timing on PR 3172](https://github.com/neilsh/stunt-reel/pull/3172#issuecomment-7991276141), with the p95 figures and the native table._
+
 
 * All three sun maps hashed the same as a build that streams every prop, on ticks 100, 660, 1860, 2460 and 2500 at 320x200, 100, 660 and 2460 at 1280x720, and 3500 and 8600 at 320x200 under `--sun dawn`.
 * The film's sun is too low to cast on ticks 3500, 4300 and 8600, where no map is drawn.
