@@ -66,21 +66,21 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
+    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
+    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
-    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
+    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
@@ -96,9 +96,9 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:khaki@186-306",
     "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
+    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -209,6 +209,8 @@ const fn flat_paint(index: u8) -> Paint {
 
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
+/// A road's centre dashes, softer than its solid lines.
+const DASH: Paint = flat_paint(47);
 const LAWN: Paint = flat_paint(196);
 const APRON: Paint = flat_paint(39);
 const CONCRETE: Paint = flat_paint(43);
@@ -572,9 +574,9 @@ impl Seeded {
     }
 }
 
-/// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
+/// A road's markings: `centre` a yellow centre line and dashed grey lanes, `edges` a yellow
 /// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed white centre, `three` two dashed white lines (three lanes),
+/// yellow edge lines and a dashed grey centre, `three` two dashed grey lines (three lanes),
 /// `taxiway` an airfield taxiway's solid yellow centre line between double yellow edge lines,
 /// `plain` none.
 #[derive(Clone, Copy)]
@@ -919,7 +921,7 @@ impl Canvas {
                 if s >= length {
                     break;
                 }
-                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), MARKING);
+                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), DASH);
             }
         };
         match style {
@@ -1232,9 +1234,9 @@ mod tests {
         }
     }
 
-    const PINNED_ROAD: (usize, f64) = (36, 44_353.619_797);
+    const PINNED_ROAD: (usize, f64) = (36, 39_361.619_797);
     const PINNED_RUNWAYS: (usize, f64) = (90, 273_475.393_191);
-    const PINNED_HIGHWAY: (usize, f64) = (58, 133_071.639_236);
+    const PINNED_HIGHWAY: (usize, f64) = (58, 121_743.639_236);
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]

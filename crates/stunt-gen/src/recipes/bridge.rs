@@ -69,8 +69,6 @@ pub enum Kind {
     Bowstring,
     /// A long level deck under a symmetric tied arch rib on one side, like the half-arch span.
     CableSpan,
-    /// A bare grey-brown deck with maroon edges along `z`, filling its box.
-    Strip,
     /// A grey A-frame pylon with crossbeams; `deck` and `stays` add to it.
     PylonFrame,
     /// An olive tower wall on a solid tapered base, opened high up.
@@ -188,16 +186,6 @@ const PLANK: Colour = Colour::rgb(140, 100, 60);
 const OLIVE: Colour = Colour::rgb(110, 110, 60);
 const PINK_BROWN: Colour = Colour::rgb(176, 130, 120);
 const PINK_BROWN_CAP: Colour = Colour::rgb(150, 108, 100);
-
-/// The strip's grey-brown middle and maroon edges, picked by eye for 0x0293 and 0x0294; a
-/// greyer middle takes the island palette's blue-grey.
-const STRIP: Colour = Colour::rgb(128, 104, 92);
-const STRIP_EDGE: Colour = Colour::rgb(112, 24, 40);
-/// Each strip edge's width, as a share of width.
-const STRIP_EDGE_WIDTH: f32 = 0.1;
-/// How far the strip's middle sits inside its edges above and below, as a share of height, so
-/// the three closed solids share no edge.
-const STRIP_INSET: f32 = 0.02;
 
 /// The shared ramp part's greatest slab thickness, in metres.
 const RAMP_PART_THICK: f32 = 0.1;
@@ -381,7 +369,6 @@ impl Recipe for Bridge {
             Kind::TrestleRamp => trestle_ramp(bounds, &mut budget, m),
             Kind::Bowstring => bowstring(bounds, &mut budget, m),
             Kind::CableSpan => cable_span(bounds, &mut budget, m),
-            Kind::Strip => strip(bounds, &mut budget, m),
             Kind::PylonFrame => bridge_towers::pylon_frame(
                 bounds,
                 p.features.contains(&Feature::Deck),
@@ -521,19 +508,6 @@ fn add_ramp_deck(
         frame_z(bounds, 1.0),
     ];
     m.try_add(budget, ramp(from, to, bounds.width() * width_share, colour))
-}
-
-/// Builds the strip: the middle, then its two full-height edges.
-fn strip(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let middle = [STRIP_INSET, 1.0 - STRIP_INSET];
-    for (x, y, colour) in [
-        ([STRIP_EDGE_WIDTH, 1.0 - STRIP_EDGE_WIDTH], middle, STRIP),
-        ([0.0, STRIP_EDGE_WIDTH], [0.0, 1.0], STRIP_EDGE),
-        ([1.0 - STRIP_EDGE_WIDTH, 1.0], [0.0, 1.0], STRIP_EDGE),
-    ] {
-        let (lo, hi) = sub_box(bounds, x, y, [0.0, 1.0]);
-        add_box(m, budget, lo, hi, colour);
-    }
 }
 
 /// Builds the truss deck: slab, the two side truss panels, then the optional lane strip.
@@ -1373,9 +1347,7 @@ mod tests {
     const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
     const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
-    const STRIP_ROW: &str = r#"{ kind = "strip" }"#;
-
-    const ALL_ROWS: [&str; 26] = [
+    const ALL_ROWS: [&str; 25] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1395,7 +1367,6 @@ mod tests {
         TRESTLE_RAMP_ROW,
         BOWSTRING_ROW,
         CABLE_SPAN_ROW,
-        STRIP_ROW,
         PYLON_ROW,
         TOWER_WALL_ROW,
         VIADUCT_ROW,
@@ -1587,7 +1558,6 @@ mod tests {
             case("trestle-ramp", TRESTLE_RAMP_ROW),
             case("bowstring", BOWSTRING_ROW),
             case("cable-span", CABLE_SPAN_ROW),
-            case("strip", STRIP_ROW),
             case("pylon", PYLON_ROW),
             case("tower-wall", TOWER_WALL_ROW),
             case("viaduct", VIADUCT_ROW),

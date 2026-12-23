@@ -3341,7 +3341,7 @@ mod tests {
                 0x4014u16,
                 "building:flat:brick",
                 "building",
-                "garage",
+                "car_wash",
                 16404u32,
                 1570u32,
             ),

@@ -99,6 +99,8 @@ const fn flat_paint(index: u8) -> Paint {
 
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
+/// A road's centre dashes, softer than its solid lines.
+const DASH: Paint = flat_paint(47);
 const WATER: Paint = flat_paint(208);
 const SAND: Paint = flat_paint(88);
 const LAWN: Paint = flat_paint(196);
@@ -302,7 +304,7 @@ fn flat_road() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     ground(&mut mesh, [0.0, 0.0], [1.0, 0.47], ASPHALT);
     ground(&mut mesh, [0.0, 0.53], [1.0, 1.0], ASPHALT);
-    dashes(&mut mesh, 0.47, 0.53, 8);
+    dashes(&mut mesh, 0.47, 0.53, 8, DASH);
     mesh
 }
 
@@ -318,18 +320,18 @@ fn flat_road_4m() -> OpenModelMesh {
         let x = step * f32::from(i);
         let (a, b) = (x + 0.2 * step, x + 0.8 * step);
         ground(&mut mesh, [x, z0], [a, z1], ASPHALT);
-        ground(&mut mesh, [a, z0], [b, z1], MARKING);
+        ground(&mut mesh, [a, z0], [b, z1], DASH);
         ground(&mut mesh, [b, z0], [x + step, z1], ASPHALT);
     }
     mesh
 }
 
-/// Appends `count` dashes along `x` between `z0` and `z1`, asphalt between them.
-fn dashes(mesh: &mut OpenModelMesh, z0: f32, z1: f32, count: u8) {
+/// Appends `count` dashes of `paint` along `x` between `z0` and `z1`, asphalt between them.
+fn dashes(mesh: &mut OpenModelMesh, z0: f32, z1: f32, count: u8, paint: Paint) {
     let step = 1.0 / f32::from(count);
     for i in 0..count {
         let x = step * f32::from(i);
-        ground(mesh, [x, z0], [x + step * 0.5, z1], MARKING);
+        ground(mesh, [x, z0], [x + step * 0.5, z1], paint);
         ground(mesh, [x + step * 0.5, z0], [x + step, z1], ASPHALT);
     }
 }
@@ -341,7 +343,7 @@ fn flat_highway() -> OpenModelMesh {
         let mid = z0.midpoint(z1);
         ground(&mut mesh, [0.0, z0], [1.0, mid - 0.02], ASPHALT);
         ground(&mut mesh, [0.0, mid + 0.02], [1.0, z1], ASPHALT);
-        dashes(&mut mesh, mid - 0.02, mid + 0.02, 6);
+        dashes(&mut mesh, mid - 0.02, mid + 0.02, 6, DASH);
     }
     ground(&mut mesh, [0.0, 0.42], [1.0, 0.58], LAWN);
     mesh
@@ -354,7 +356,7 @@ fn flat_runways() -> OpenModelMesh {
         let mid = z0.midpoint(z1);
         ground(&mut mesh, [0.0, z0], [1.0, mid - 0.015], ASPHALT);
         ground(&mut mesh, [0.0, mid + 0.015], [1.0, z1], ASPHALT);
-        dashes(&mut mesh, mid - 0.015, mid + 0.015, 10);
+        dashes(&mut mesh, mid - 0.015, mid + 0.015, 10, MARKING);
     }
     ground(&mut mesh, [0.0, 0.95], [1.0, 1.0], ASPHALT);
     mesh

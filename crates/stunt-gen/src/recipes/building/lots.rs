@@ -152,7 +152,7 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
 
 /// A side of the piece as its front faces it.
 #[derive(Clone, Copy, Debug)]
-enum Face {
+pub(super) enum Face {
     Front,
     Back,
     /// At `u = 0`.
@@ -162,7 +162,13 @@ enum Face {
 }
 
 /// The upright wall on `face` of the box `u`, `v`, `t`.
-fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> Option<FaceFrame> {
+pub(super) fn wall_face(
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    face: Face,
+) -> Option<FaceFrame> {
     let frame = Frame { front: p.front };
     let side = match face {
         Face::Front => p.front,
@@ -183,7 +189,7 @@ fn wall_face(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], face: Face) -> O
 }
 
 /// Paints `face` of the box in `base` with `patches`.
-fn painted(
+pub(super) fn painted(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -197,7 +203,7 @@ fn painted(
 }
 
 /// A level quad over `u`, `v` at height `t`.
-fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
+pub(super) fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: Colour) {
     let ring = [
         p.at(u[0], v[0], t),
         p.at(u[1], v[0], t),
@@ -207,12 +213,19 @@ fn level(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: f32, colour: 
     out.add(facing(&ring, [0.0, 1.0, 0.0]), colour, Look::Flat);
 }
 
-fn solid_block(out: &mut Model, p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2], colour: Colour) {
+pub(super) fn solid_block(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+) {
     out.add(p.block(u, v, t), colour, Look::Flat);
 }
 
 /// A gable roof over the box, its ridge along `u` or else along `v`.
-fn gable(
+pub(super) fn gable(
     out: &mut Model,
     p: &Placed,
     [u, v, t]: [[f32; 2]; 3],
@@ -239,8 +252,38 @@ fn gable(
     }
 }
 
+/// A shed roof over the box, falling to the `low` side; whether the box could hold one.
+pub(super) fn shed_roof(
+    out: &mut Model,
+    p: &Placed,
+    [u, v, t]: [[f32; 2]; 3],
+    low: Side,
+    roof_colour: Colour,
+    gable_colour: Colour,
+) -> bool {
+    let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
+    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+    let Ok(bounds) = Box3::try_new(lo, hi) else {
+        return false;
+    };
+    let ridge_x = matches!(low, Side::S | Side::N);
+    let built = roof(
+        bounds,
+        Roof::Shed,
+        Plan::Rect,
+        ridge_x,
+        low,
+        roof_colour,
+        gable_colour,
+        2,
+    );
+    out.push(built.model);
+    true
+}
+
 /// A window `[s0, t0, s1, t1]` of a wall.
-const fn window(rect: [f32; 4]) -> Patch {
+pub(super) const fn window(rect: [f32; 4]) -> Patch {
     Patch::new(rect, PANE).with_window(WindowMode::Glass)
 }
 
@@ -512,22 +555,9 @@ fn store(out: &mut Model, p: &Placed, fine: bool) {
     }
     painted(out, p, shell, Face::Back, p.wall.darker(0.12), &back);
     // A shed roof rising to the front.
-    let (a, b) = (p.at(0.0, v[0] - 0.06, 0.76), p.at(1.0, v[1], 1.0));
-    let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
-    let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
-    if let Ok(bounds) = Box3::try_new(lo, hi) {
-        let back = Frame { front: p.front }.back();
-        let built = roof(
-            bounds,
-            Roof::Shed,
-            Plan::Rect,
-            true,
-            back,
-            swatch::ROOF_BROWN,
-            p.wall,
-            2,
-        );
-        out.push(built.model);
+    let under = Frame { front: p.front }.back();
+    let top = [[0.0, 1.0], [v[0] - 0.06, v[1]], [0.76, 1.0]];
+    if shed_roof(out, p, top, under, swatch::ROOF_BROWN, p.wall) {
         // The overhang's underside.
         let ring = [
             p.at(0.0, v[0] - 0.06, 0.76),

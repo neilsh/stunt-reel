@@ -314,7 +314,7 @@ fn dashes(b: Shares) -> Model {
             b.at(u - 0.05, ROAD_TOP, b.road(0.496)),
             b.at(u + 0.05, ROAD_TOP + 0.004, b.road(0.504)),
         ) {
-            model.add(Solid::box_(dash), swatch::WHITE, Look::Flat);
+            model.add(Solid::box_(dash), swatch::ROAD_DASH, Look::Flat);
         }
     }
     model
