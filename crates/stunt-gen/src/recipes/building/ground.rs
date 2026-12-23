@@ -7,7 +7,7 @@
 //! dirt patch on a lawn. A design without `lawn` or `plaza` is left as it was.
 
 use super::{ASPHALT, BuildingParams, DIRT, Frame, MASSES_MAX, Mass, ROAD, ROCK, grid, pick, snap};
-use crate::colour::Colour;
+use crate::colour::{Colour, swatch};
 use crate::parts::roof::Roof;
 use crate::rng::Rng;
 use crate::space::{Axis, Side};
@@ -43,7 +43,7 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
     for m in &mut b.masses {
         fit(m, lot);
     }
-    let (top, paving) = (GRASS, pick(r, &[ROCK, ROAD]));
+    let (top, paving) = (swatch::GRASS, pick(r, &[ROCK, ROAD]));
     let mut slab = ground_mass([0.0, 0.0, 1.0, 1.0], SLAB, top);
     match ground {
         Ground::Lawn => {}
@@ -111,10 +111,6 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
         }
     }
 }
-
-/// The lawn: the island's dark grass anchor, a touch darker so a lit lawn draws like the
-/// terrain round it in the modern look (#2520, Neil 2026-12-17).
-const GRASS: Colour = Colour::rgb(57, 116, 56);
 
 /// The plan rectangle the building stands in: a share of each side, at a corner, an edge or
 /// the middle, set back from the front more often than not.
