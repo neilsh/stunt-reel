@@ -89,7 +89,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
 | [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from closed solids. |
 | [`recipes/bridge_arched.rs`](src/recipes/bridge_arched.rs) | Arched footbridge and trestle-bent geometry for `bridge`, built from the shared `curved_band` part. |
-| [`recipes/flat_tile.rs`](src/recipes/flat_tile.rs) | Flat ground tiles, painted in layers with `Canvas`. |
+| [`recipes/flat_tile/`](src/recipes/flat_tile/mod.rs) | Flat ground tiles, painted in layers with `Canvas`, and bending roads. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
 | [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
 | [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
