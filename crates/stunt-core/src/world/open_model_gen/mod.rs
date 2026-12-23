@@ -299,8 +299,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
-    "flat:road:bend",
-    "flat:road:bend2",
     "flat:runways",
     "flat:coast",
     "flat:lake",
