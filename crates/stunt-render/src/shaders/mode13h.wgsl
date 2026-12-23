@@ -2953,11 +2953,12 @@ const SUN_TAPS: i32 = 1;
 
 // How much sun map `cascade` shadows the eye-relative point `p` on a facet of unit normal `n`
 // facing the sun, in `0..1`, and where `p` lies in the map, the larger of its clip `x` and `y`
-// magnitudes: the point is moved a texel and a half off its facet and a texel toward the sun
-// first, so a facet does not shadow itself.
+// magnitudes: the point is moved two and a half texels off its facet and a texel toward the sun
+// first, so a facet does not shadow itself, nor a lower wing face the culled upper one the maps
+// still hold (#3148).
 fn sun_cascade_occlusion(cascade: u32, p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
     let texel = modern.sun_texel[cascade];
-    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (1.5 * texel), 1.0);
+    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (2.5 * texel), 1.0);
     let edge = max(abs(q.x), abs(q.y));
     if (edge >= 1.0) {
         return vec2<f32>(0.0, edge);
