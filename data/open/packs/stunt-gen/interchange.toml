@@ -13,11 +13,11 @@ id = 0x044A
 recipe = "interchange"
 params = { kind = "crossing" }
 
-# the far version of 0x044A: the budget drops only the slip roads
+# the far version of 0x044A: its road runs high, from one hill's peak to the other's
 [[recipe]]
 id = 0x044B
 recipe = "interchange"
-params = { kind = "crossing" }
+params = { kind = "crossing", high_road = true }
 
 # two corner hills joined by a raised road: the far version of 0x044D, without the lattice
 [[recipe]]

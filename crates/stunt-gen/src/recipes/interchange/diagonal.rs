@@ -420,7 +420,14 @@ mod tests {
             budget,
         };
         let mut m = Model::new();
-        Interchange::build(&Params { kind }, &site, &mut m);
+        Interchange::build(
+            &Params {
+                kind,
+                high_road: false,
+            },
+            &site,
+            &mut m,
+        );
         m.finish_with(size, FitMode::Exact)
     }
 

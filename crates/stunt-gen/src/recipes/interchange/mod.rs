@@ -53,6 +53,9 @@ pub enum Kind {
 pub struct Params {
     /// Which interchange structure it is.
     pub kind: Kind,
+    /// The crossing's road runs high, from one hill's peak to the other's, with no slip roads.
+    #[serde(default)]
+    pub high_road: bool,
 }
 
 /// A design point: box shares `(x, z)` in the conceptual x-long frame and the bank top
@@ -180,7 +183,7 @@ impl Recipe for Interchange {
             Kind::Road | Kind::TrussRoad | Kind::Cable => {
                 diagonal::draw(p.kind, &frame, &mut budget, m);
             }
-            Kind::Crossing => crossing::draw(&frame, &mut budget, m),
+            Kind::Crossing => crossing::draw(&frame, p.high_road, &mut budget, m),
         }
         // Not `ground_swatches`: the cable kind's cable is `ASPHALT`.
         m.ground(GroundKind::Grass, |c| {
@@ -190,11 +193,12 @@ impl Recipe for Interchange {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        match p.kind {
-            Kind::SlipQuadrant | Kind::Road | Kind::TrussRoad | Kind::Cable | Kind::Crossing => {
-                Ok(())
-            }
+        if p.high_road && p.kind != Kind::Crossing {
+            return Err(RecipeError::invalid(
+                "high_road is only for a crossing".to_owned(),
+            ));
         }
+        Ok(())
     }
 }
 
@@ -435,6 +439,7 @@ mod tests {
     fn exact_mesh(size: [f32; 3], budget: u32) -> OpenModelMesh {
         let params = Params {
             kind: Kind::SlipQuadrant,
+            high_road: false,
         };
         let site = site(size, budget);
         let mut m = Model::new();

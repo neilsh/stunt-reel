@@ -5,6 +5,9 @@
 //! on their own banks to the box's `x` edges beside the gap. A knoll on one hill reaches the
 //! top of the box and a lower one stands on the other.
 //!
+//! With `high_road` the knolls stand under the road and it runs from one summit to the other,
+//! high over the gap, with no slip roads: the farthest view, where only that line shows.
+//!
 //! Every value is chosen by eye from the prop's box shape; nothing is read from the game
 //! faces. Plan points are shares `(u, w)` of the box from its `-x` and `-z` edges, heights
 //! shares `v` of the box height.
@@ -71,6 +74,24 @@ const KNOLLS: [([[f32; 2]; 4], [f32; 2], f32); 2] = [
         0.76,
     ),
 ];
+
+/// The high road's knolls, under the road: as [`KNOLLS`], each summit a slab's thickness
+/// under the road's surface.
+const PEAKS: [([[f32; 2]; 4], [f32; 2], f32); 2] = [
+    (
+        [[0.36, 0.25], [0.50, 0.08], [0.64, 0.25], [0.50, 0.40]],
+        [0.50, 0.25],
+        0.95,
+    ),
+    (
+        [[0.36, 0.75], [0.50, 0.62], [0.64, 0.75], [0.50, 0.88]],
+        [0.50, 0.75],
+        0.72,
+    ),
+];
+/// The high road's stations `(w, underside)`: up to one summit, over the gap to the other,
+/// then down to the far end.
+const HIGH: [[f32; 2]; 4] = [[0.0, 0.64], [0.25, 0.95], [0.75, 0.72], [1.0, 0.55]];
 
 /// Half the road's width and half a slip road's, shares of the box width.
 const ROAD_HALF: f32 = 0.032;
@@ -156,12 +177,12 @@ fn hill(model: &mut Model, frame: &Frame, foot: &[[f32; 2]; 6], shoulder: &[[f32
     }
 }
 
-/// Both hills and their knolls.
-fn hills(frame: &Frame) -> Model {
+/// Both hills and their `knolls`.
+fn hills(frame: &Frame, knolls: [([[f32; 2]; 4], [f32; 2], f32); 2]) -> Model {
     let mut model = Model::new();
     hill(&mut model, frame, &NEAR_FOOT, &NEAR_SHOULDER);
     hill(&mut model, frame, &FAR_FOOT, &FAR_SHOULDER);
-    for (foot, [u, w], top) in KNOLLS {
+    for (foot, [u, w], top) in knolls {
         let rings = [
             foot.iter()
                 .map(|&[u, w]| at(frame, u, w, SHOULDER - SEAT))
@@ -208,14 +229,76 @@ fn highway(frame: &Frame) -> Model {
     model
 }
 
-/// A splayed pair of legs under each end of the span.
-fn piers(frame: &Frame) -> Model {
+/// The high road's underside at `w`, a height share.
+fn high_under(w: f32) -> f32 {
+    HIGH.windows(2)
+        .find_map(|pair| match pair {
+            &[[a, low], [b, high]] if w <= b => Some(low + (high - low) * (w - a) / (b - a)),
+            _ => None,
+        })
+        .unwrap_or(SHOULDER)
+}
+
+/// One slab of the high road per segment of [`HIGH`], `lift` above its underside.
+///
+/// The road is straight in plan, so each slab runs a little past its end along its own slope:
+/// two that met exactly would share edges.
+fn high_slabs(frame: &Frame, lift: f32, half: f32, thick: f32, colour: Colour) -> Model {
+    let mut model = Model::new();
+    for pair in HIGH.windows(2) {
+        let &[[a, low], [b, high]] = pair else {
+            continue;
+        };
+        // Never past the box, and never climbing, so the peak stays the top.
+        let past = if b < 1.0 { SEAT } else { 0.0 };
+        let fall = (high - low).min(0.0) * past / (b - a);
+        model.push(road(
+            &[
+                station(frame, 0.5, a, low + lift),
+                station(frame, 0.5, b + past, high + fall + lift),
+            ],
+            half,
+            thick,
+            colour,
+        ));
+    }
+    model
+}
+
+/// The high road, its piers and its centre line.
+fn high_road(frame: &Frame, budget: &mut Budget, m: &mut Model) {
+    let thick = SURFACE - SHOULDER;
+    m.try_add(
+        budget,
+        high_slabs(
+            frame,
+            0.0,
+            ROAD_HALF * frame.width,
+            thick * frame.height,
+            swatch::ROAD,
+        ),
+    );
+    m.try_add(budget, piers(frame, high_under));
+    m.try_add(
+        budget,
+        high_slabs(
+            frame,
+            thick,
+            0.002 * frame.width,
+            0.01 * frame.height,
+            swatch::WHITE,
+        ),
+    );
+}
+
+/// A splayed pair of legs under each end of the span, up to `under` the road there.
+fn piers(frame: &Frame, under: impl Fn(f32) -> f32) -> Model {
     let mut model = Model::new();
     for w in PIERS {
         for side in [-1.0, 1.0] {
             model.push(strut(
                 at(frame, 0.5 + side * 0.040, w, 0.0),
-                at(frame, 0.5 + side * 0.018, w, SHOULDER - 0.06),
+                at(frame, 0.5 + side * 0.018, w, under(w)),
                 0.006 * frame.width,
                 swatch::CONCRETE,
             ));
@@ -315,11 +398,15 @@ fn marks(frame: &Frame, max_tris: u32) -> Model {
 }
 
 /// Draws the crossing into `m`, spending from `budget`: hills, road, piers, the slip roads,
-/// kerbs, then the road's marks.
-pub(super) fn draw(frame: &Frame, budget: &mut Budget, m: &mut Model) {
-    m.try_add(budget, hills(frame));
+/// kerbs, then the road's marks. The high road takes the place of all but the hills.
+pub(super) fn draw(frame: &Frame, high: bool, budget: &mut Budget, m: &mut Model) {
+    m.try_add(budget, hills(frame, if high { PEAKS } else { KNOLLS }));
+    if high {
+        high_road(frame, budget, m);
+        return;
+    }
     m.try_add(budget, highway(frame));
-    m.try_add(budget, piers(frame));
+    m.try_add(budget, piers(frame, |_| SHOULDER - 0.06));
     m.try_add(budget, slips(frame));
     m.try_add(budget, kerbs(frame));
     m.try_add(budget, centre_line(frame));
@@ -334,6 +421,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// The 0x0449 and 0x044A box, and 0x044B's.
+    const HIGH_ROW: &str = r#"{ kind = "crossing", high_road = true }"#;
     const BOX: [f32; 3] = [128.0, 16.0, 128.0];
     const LOW_BOX: [f32; 3] = [128.0, 12.0, 128.0];
 
@@ -342,7 +430,7 @@ mod tests {
         let cases = [
             recipe_case("crossing-0449", r#"{ kind = "crossing" }"#),
             recipe_case("crossing-044A", r#"{ kind = "crossing" }"#),
-            recipe_case("crossing-044B", r#"{ kind = "crossing" }"#),
+            recipe_case("crossing-044B", HIGH_ROW),
         ];
         check_recipe::<Interchange>(
             &cases,
@@ -357,6 +445,8 @@ mod tests {
 
     /// The mesh at `size` with `budget`, unstretched.
     fn mesh(size: [f32; 3], budget: u32) -> OpenModelMesh {
+        // 0x044B alone has the low box.
+        let high_road = size[1] < BOX[1];
         let site = Site {
             size,
             seed: 0,
@@ -366,6 +456,7 @@ mod tests {
         Interchange::build(
             &Params {
                 kind: Kind::Crossing,
+                high_road,
             },
             &site,
             &mut m,
@@ -405,6 +496,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_high_road_stays_up_from_one_summit_to_the_other() {
+        let road = corners(&mesh(LOW_BOX, 200), swatch::ROAD);
+        let [_, height, length] = LOW_BOX;
+        // Nowhere between the summits does the road drop below the lower one.
+        let between = |p: &&[f32; 3]| p[2].abs() <= 0.25 * length + 0.5;
+        assert!(road.iter().filter(between).count() > 0);
+        assert!(
+            road.iter()
+                .filter(between)
+                .all(|p| p[1] >= (0.72 - 0.01) * height),
+            "the road dips between the peaks"
+        );
     }
 
     #[test]
