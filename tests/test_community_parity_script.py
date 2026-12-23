@@ -714,7 +714,7 @@ def test_collect_writes_a_sorted_deterministic_candidate(
     text1, text2 = out1.read_text(encoding="utf-8"), out2.read_text(encoding="utf-8")
     assert text1 == text2
     assert "\r" not in text1
-    measured, films = community_parity.read_scores(out1)
+    measured, films, _unscored = community_parity.read_scores(out1)
     assert measured["adapter"] == ADAPTER
     assert sorted(films) == collect_setup.slugs
     lines = text1.splitlines()
@@ -766,7 +766,6 @@ def test_collect_refuses_stale_digest_mixed_and_partial_rows(
         ("missing-scored", "no scored flag"),
         ("missing-fields", "scored means must be present"),
         ("partial", "unmatched"),
-        ("all-faded", "no finite scored SSIM"),
         ("no-advancing", "advancing ticks"),
         ("wrong-adapter", "sidecar adapter"),
         ("wrong-package", "mesa-vulkan-drivers"),
@@ -796,8 +795,6 @@ def test_collect_refuses_bad_reports(
         report_bytes = _report_bytes([(1, 7, True), (2, 9, True)], unmatched=1)
     elif kind == "no-advancing":
         report_bytes = _report_bytes([(1, 7, True), (2, 7, True)])
-    elif kind == "all-faded":
-        report_bytes = _report_bytes([(1, 7, False), (2, 9, False)], mean_ssim=None, mean_iou=None)
     elif kind == "wrong-adapter":
         sidecar["adapter"] = "some other adapter"
     elif kind == "wrong-package":
@@ -820,6 +817,136 @@ def test_collect_refuses_bad_reports(
     assert fragment in err, kind
     if kind != "dirty-pins":
         assert f"{slug}: " in err, kind
+
+
+def _rewrite_report(setup: _CollectSetup, slug: str, report_bytes: bytes) -> None:
+    report_dir = setup.data_root / parity_layout.batch_film_dir(slug) / "report"
+    (report_dir / "report.json").write_bytes(report_bytes)
+    path = report_dir / "community-evidence.json"
+    sidecar = json.loads(path.read_text(encoding="utf-8"))
+    sidecar["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
+    path.write_text(json.dumps(sidecar), encoding="utf-8")
+
+
+def _faded(*, unmatched: int = 0) -> bytes:
+    return _report_bytes(
+        [(1, 7, False), (2, 9, False)], unmatched=unmatched, mean_ssim=None, mean_iou=None
+    )
+
+
+def test_collect_writes_an_unscored_row_for_a_film_with_no_scored_frame(
+    collect_setup: _CollectSetup, tmp_path: Path
+) -> None:
+    faded, scored = collect_setup.slugs
+    _rewrite_report(collect_setup, faded, _faded())
+    out = tmp_path / "c.toml"
+    assert _collect(collect_setup, out) == 0
+    _measured_table, films, unscored = community_parity.read_scores(out)
+    assert sorted(films) == [scored]
+    assert set(unscored) == {faded}
+    assert set(unscored[faded]) == {
+        "slug",
+        "flm_sha256",
+        "all_sha256",
+        "capture_key",
+        "capture_sha256",
+        "reference_frames",
+        "reason",
+    }
+    assert unscored[faded]["reason"] == "no scored frame"
+    assert unscored[faded]["reference_frames"] == 2
+
+
+def test_collect_writes_a_candidate_of_unscored_films_only(
+    collect_setup: _CollectSetup, tmp_path: Path
+) -> None:
+    faded = collect_setup.slugs[0]
+    _rewrite_report(collect_setup, faded, _faded())
+    out = tmp_path / "c.toml"
+    assert _collect(collect_setup, out, only=(faded,)) == 0
+    _measured_table, films, unscored = community_parity.read_scores(out)
+    assert films == {}
+    assert set(unscored) == {faded}
+
+
+@pytest.mark.parametrize(
+    ("report", "fragment"),
+    [
+        (_faded(unmatched=1), "unmatched"),
+        (_report_bytes([(1, 7, False), (2, 9, False)]), "must be null when no frame scored"),
+    ],
+    ids=["unmatched", "means-without-scored-frames"],
+)
+def test_collect_still_refuses_a_bad_report_with_no_scored_frame(
+    collect_setup: _CollectSetup,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    report: bytes,
+    fragment: str,
+) -> None:
+    _rewrite_report(collect_setup, collect_setup.slugs[0], report)
+    assert _collect(collect_setup, tmp_path / "c.toml") == 1
+    assert fragment in capsys.readouterr().err
+
+
+# --- Merge -----------------------------------------------------------------------
+
+
+def _merge(tmp_path: Path, out: Path, *parts: Path) -> int:
+    return community_parity.main(
+        ["--data-root", str(tmp_path), "merge", "--out", str(out), *map(str, parts)]
+    )
+
+
+def test_merge_of_partial_candidates_equals_one_collect(
+    collect_setup: _CollectSetup, tmp_path: Path
+) -> None:
+    first, second = collect_setup.slugs
+    _rewrite_report(collect_setup, first, _faded())
+    whole, part1, part2 = tmp_path / "w.toml", tmp_path / "p1.toml", tmp_path / "p2.toml"
+    assert _collect(collect_setup, whole) == 0
+    assert _collect(collect_setup, part1, only=(first,)) == 0
+    assert _collect(collect_setup, part2, only=(second,)) == 0
+    out = tmp_path / "merged.toml"
+    assert _merge(tmp_path, out, part2, part1) == 0
+    assert out.read_bytes() == whole.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "fragment"),
+    [
+        ("measured", 1, "[measured]"),
+        ("twice", 1, "film-a is in two parts"),
+        ("scored-and-unscored", 1, "film-a is in two parts"),
+        ("baseline", 1, "refusing to write the checked-in baseline"),
+        ("bad-part", 2, "schema"),
+    ],
+)
+def test_merge_refusals(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+    status: int,
+    fragment: str,
+) -> None:
+    first, second = tmp_path / "p1.toml", tmp_path / "p2.toml"
+    out = tmp_path / "out.toml"
+    _write_scores(first, _measured(), [_film_row("film-a")])
+    _write_scores(second, _measured(), [_film_row("film-b")])
+    if kind == "measured":
+        _write_scores(second, _measured(commit="1" * 40), [_film_row("film-b")])
+    elif kind == "twice":
+        _write_scores(second, _measured(), [_film_row("film-a")])
+    elif kind == "scored-and-unscored":
+        _write_scores(second, _measured(), [], [_unscored_row("film-a")])
+    elif kind == "baseline":
+        monkeypatch.setattr(community_parity, "BASELINE_PATH", out)
+    elif kind == "bad-part":
+        second.write_text("schema = 2\n", encoding="utf-8")
+    assert _merge(tmp_path, out, first, second) == status
+    assert fragment in capsys.readouterr().err
+    assert not out.exists()
 
 
 def test_collect_refuses_the_baseline_path(
@@ -870,8 +997,63 @@ def _measured(**overrides: str) -> dict[str, str]:
     return measured
 
 
-def _write_scores(path: Path, measured: dict[str, str], films: list[dict[str, object]]) -> None:
-    path.write_text(community_parity.format_scores(measured, films), encoding="utf-8")
+def _unscored_row(slug: str, **overrides: object) -> dict[str, object]:
+    row = _film_row(slug)
+    fields = ("slug", "flm_sha256", "all_sha256", "capture_key", "capture_sha256")
+    unscored = {field: row[field] for field in fields}
+    unscored |= {"reference_frames": 3, "reason": "no scored frame"}
+    unscored.update(overrides)
+    return unscored
+
+
+def _write_scores(
+    path: Path,
+    measured: dict[str, str],
+    films: list[dict[str, object]],
+    unscored: list[dict[str, object]] | None = None,
+) -> None:
+    text = community_parity.format_scores(measured, films, unscored or [])
+    path.write_text(text, encoding="utf-8")
+
+
+def test_compare_lists_unscored_films_apart_and_lane_moves_as_not_comparable(
+    tmp_path: Path,
+) -> None:
+    baseline, candidate = tmp_path / "b.toml", tmp_path / "c.toml"
+    _write_scores(
+        baseline,
+        _measured(),
+        [_film_row("fell-film")],
+        [
+            _unscored_row("gone-film"),
+            _unscored_row("moved-film"),
+            _unscored_row("rose-film"),
+            _unscored_row("same-film"),
+        ],
+    )
+    _write_scores(
+        candidate,
+        _measured(),
+        [_film_row("rose-film")],
+        [
+            _unscored_row("fell-film"),
+            _unscored_row("moved-film", capture_sha256="9" * 64),
+            _unscored_row("new-film"),
+            _unscored_row("same-film"),
+        ],
+    )
+    lines = community_parity.compare_text(
+        community_parity.read_scores(baseline), community_parity.read_scores(candidate)
+    )
+    assert lines[3:] == [
+        "fell-film not comparable (scored -> unscored)",
+        "rose-film not comparable (unscored -> scored)",
+        "unscored films (no SSIM or IoU):",
+        "gone-film unscored removed",
+        "moved-film unscored not comparable (capture_sha256)",
+        "new-film unscored added",
+        "same-film unscored",
+    ]
 
 
 def test_compare_flags_drift_and_reports_add_remove(tmp_path: Path) -> None:

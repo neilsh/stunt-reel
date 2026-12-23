@@ -4,10 +4,14 @@ Usage:
     mise run community-parity -- --data-root <root> inventory [--mode pixel|open-model] [--films SLUG,...]
     mise run community-parity -- --data-root <root> collect --out <candidate.toml> [--films SLUG,...]
     mise run community-parity -- --data-root <root> compare --baseline <scores.toml> --candidate <candidate.toml>
+    mise run community-parity -- --data-root <root> merge --out <candidate.toml> <part.toml>...
 
 ``--data-root`` names both the corpus and captures root and the existing batch-output root.
 The command is read-only apart from an explicit candidate output path: it never fetches
 assets and never runs the emulator.
+
+A film that passes every check but has no scored frame is written as ``[[unscored]]``, with no
+SSIM or IoU. ``merge`` joins partial candidates measured alike.
 
 ``compare`` flags a film for manual review when its mean SSIM moved by at least the advisory
 0.002 trigger in either direction. The trigger is an advisory review trigger for the first
@@ -52,6 +56,7 @@ __all__ = [
     "format_scores",
     "inventory",
     "main",
+    "merge",
     "read_scores",
 ]
 
@@ -59,7 +64,7 @@ __all__ = [
 #: not a claim about statistical noise.
 SSIM_REVIEW_TRIGGER = 0.002
 
-#: The checked-in baseline path ``collect`` refuses to write; #2625 creates it.
+#: The checked-in baseline path ``collect`` and ``merge`` refuse to write; #2625 creates it.
 BASELINE_PATH = REPO_ROOT / "research" / "parity" / "community" / "scores.toml"
 
 _MEASURED_FIELDS = (
@@ -80,6 +85,21 @@ _FILM_STRINGS = (
 )
 _FILM_INTS = ("reference_frames", "scored_frames")
 _FILM_NUMBERS = ("min_fade_level", "mean_ssim_scored", "mean_iou_scored")
+_UNSCORED_STRINGS = (
+    "slug",
+    "flm_sha256",
+    "all_sha256",
+    "capture_key",
+    "capture_sha256",
+    "reason",
+)
+_UNSCORED_INTS = ("reference_frames",)
+
+#: The one reason a row is ``[[unscored]]``.
+NO_SCORED_FRAME = "no scored frame"
+
+#: A read scores file: ``[measured]``, then the scored and the unscored films by slug.
+type Scores = tuple[dict[str, str], dict[str, dict[str, object]], dict[str, dict[str, object]]]
 
 
 class ScoresError(ValueError):
@@ -170,7 +190,11 @@ def _toml_string(value: str) -> str:
     return json.dumps(value)
 
 
-def format_scores(measured: Mapping[str, object], films: Sequence[Mapping[str, object]]) -> str:
+def format_scores(
+    measured: Mapping[str, object],
+    films: Sequence[Mapping[str, object]],
+    unscored: Sequence[Mapping[str, object]] = (),
+) -> str:
     """The deterministic schema-1 scores text: UTF-8, LF endings, slugs sorted, scores at
     round-trip precision."""
     lines = ["schema = 1", "", "[measured]"]
@@ -190,10 +214,16 @@ def format_scores(measured: Mapping[str, object], films: Sequence[Mapping[str, o
         lines.append(f"scored_frame_sha256 = {_toml_string(str(film['scored_frame_sha256']))}")
         lines.append(f"mean_ssim_scored = {float(str(film['mean_ssim_scored']))!r}")
         lines.append(f"mean_iou_scored = {float(str(film['mean_iou_scored']))!r}")
+    for film in unscored:
+        lines += ["", "[[unscored]]"]
+        for field in ("slug", "flm_sha256", "all_sha256", "capture_key", "capture_sha256"):
+            lines.append(f"{field} = {_toml_string(str(film[field]))}")
+        lines.append(f"reference_frames = {int(str(film['reference_frames']))}")
+        lines.append(f"reason = {_toml_string(str(film['reason']))}")
     return "\n".join(lines) + "\n"
 
 
-def read_scores(path: Path) -> tuple[dict[str, str], dict[str, dict[str, object]]]:
+def read_scores(path: Path) -> Scores:
     """A schema-1 scores file: its ``[measured]`` table and its films by slug.
 
     Raises ScoresError on any schema violation.
@@ -204,8 +234,16 @@ def read_scores(path: Path) -> tuple[dict[str, str], dict[str, dict[str, object]
         raise ScoresError(f"cannot read {path}: {err}") from err
     except tomllib.TOMLDecodeError as err:
         raise ScoresError(f"{path} is not valid TOML: {err}") from err
-    if set(document) != {"schema", "measured", "film"} or document.get("schema") != 1:
-        raise ScoresError(f"{path} does not hold schema 1 with [measured] and [[film]] tables")
+    tables = set(document) - {"schema", "measured"}
+    if (
+        document.get("schema") != 1
+        or "measured" not in document
+        or not tables
+        or not tables <= {"film", "unscored"}
+    ):
+        raise ScoresError(
+            f"{path} does not hold schema 1 with [measured] and [[film]] or [[unscored]] tables"
+        )
     measured_raw = document["measured"]
     if not isinstance(measured_raw, dict) or set(measured_raw) != set(_MEASURED_FIELDS):
         raise ScoresError(f"{path}: [measured] must hold exactly {', '.join(_MEASURED_FIELDS)}")
@@ -215,37 +253,62 @@ def read_scores(path: Path) -> tuple[dict[str, str], dict[str, dict[str, object]
         if not isinstance(value, str) or not value:
             raise ScoresError(f"{path}: measured.{field} is not a non-empty string")
         measured[field] = value
-    raw_films = document["film"]
-    if not isinstance(raw_films, list):
-        raise ScoresError(f"{path}: film is not an array of tables")
-    films: dict[str, dict[str, object]] = {}
-    wanted = set(_FILM_STRINGS) | set(_FILM_INTS) | set(_FILM_NUMBERS) | {"sky_indices"}
-    for entry in raw_films:
+    films = _read_table(path, document, "film", _FILM_STRINGS, _FILM_INTS, _FILM_NUMBERS)
+    unscored = _read_table(path, document, "unscored", _UNSCORED_STRINGS, _UNSCORED_INTS, ())
+    both = sorted(set(films) & set(unscored))
+    if both:
+        raise ScoresError(f"{path}: film {both[0]} appears twice")
+    return measured, films, unscored
+
+
+def _read_table(
+    path: Path,
+    document: Mapping[str, object],
+    table: str,
+    strings: Sequence[str],
+    ints: Sequence[str],
+    numbers: Sequence[str],
+) -> dict[str, dict[str, object]]:
+    """The rows of *document*'s array *table* by slug, each holding exactly the named fields.
+
+    A ``[[film]]`` row also holds ``sky_indices``.
+    """
+    raw_rows = document.get(table, [])
+    if not isinstance(raw_rows, list):
+        raise ScoresError(f"{path}: {table} is not an array of tables")
+    rows: dict[str, dict[str, object]] = {}
+    wanted = set(strings) | set(ints) | set(numbers)
+    if table == "film":
+        wanted.add("sky_indices")
+    for entry in raw_rows:
         if not isinstance(entry, dict) or set(entry) != wanted:
-            raise ScoresError(f"{path}: a [[film]] table does not hold exactly its schema-1 fields")
-        for field in _FILM_STRINGS:
+            raise ScoresError(
+                f"{path}: a [[{table}]] table does not hold exactly its schema-1 fields"
+            )
+        for field in strings:
             if not isinstance(entry[field], str) or not entry[field]:
-                raise ScoresError(f"{path}: film.{field} is not a non-empty string")
-        for field in _FILM_INTS:
+                raise ScoresError(f"{path}: {table}.{field} is not a non-empty string")
+        for field in ints:
             if not isinstance(entry[field], int) or isinstance(entry[field], bool):
-                raise ScoresError(f"{path}: film.{field} is not an integer")
-        for field in _FILM_NUMBERS:
+                raise ScoresError(f"{path}: {table}.{field} is not an integer")
+        for field in numbers:
             value = entry[field]
             if isinstance(value, bool) or not isinstance(value, int | float):
-                raise ScoresError(f"{path}: film.{field} is not a number")
+                raise ScoresError(f"{path}: {table}.{field} is not a number")
             entry[field] = float(value)
-        sky = entry["sky_indices"]
-        if (
-            not isinstance(sky, list)
-            or len(sky) != 2
-            or not all(isinstance(v, int) and not isinstance(v, bool) for v in sky)
-        ):
-            raise ScoresError(f"{path}: film.sky_indices is not a pair of integers")
+        if "sky_indices" in wanted:
+            sky = entry["sky_indices"]
+            if (
+                not isinstance(sky, list)
+                or len(sky) != 2
+                or not all(isinstance(v, int) and not isinstance(v, bool) for v in sky)
+            ):
+                raise ScoresError(f"{path}: {table}.sky_indices is not a pair of integers")
         slug = str(entry["slug"])
-        if slug in films:
+        if slug in rows:
             raise ScoresError(f"{path}: film {slug} appears twice")
-        films[slug] = entry
-    return measured, films
+        rows[slug] = entry
+    return rows
 
 
 def _comparable_fields() -> list[tuple[str, bool]]:
@@ -267,18 +330,32 @@ def _comparable_fields() -> list[tuple[str, bool]]:
     ]
 
 
-def compare_text(
-    baseline: tuple[dict[str, str], dict[str, dict[str, object]]],
-    candidate: tuple[dict[str, str], dict[str, dict[str, object]]],
+def _differing(
+    base_measured: Mapping[str, str],
+    before: Mapping[str, object],
+    cand_measured: Mapping[str, str],
+    after: Mapping[str, object],
 ) -> list[str]:
+    """The comparable fields that differ; a film field only one row holds is not compared."""
+    return [
+        name
+        for name, in_measured in _comparable_fields()
+        if (in_measured or (name in before and name in after))
+        and (base_measured if in_measured else before)[name]
+        != (cand_measured if in_measured else after)[name]
+    ]
+
+
+def compare_text(baseline: Scores, candidate: Scores) -> list[str]:
     """The advisory comparison of two schema-1 scores files, one line per film.
 
     A film whose SSIM moved by at least :data:`SSIM_REVIEW_TRIGGER` in either direction is
     flagged for manual review. The trigger is advisory: it is not a CI gate and does not say
-    anything about statistical noise.
+    anything about statistical noise. Unscored films follow under their own heading; a film
+    scored in one file and unscored in the other is not comparable.
     """
-    base_measured, base_films = baseline
-    cand_measured, cand_films = candidate
+    base_measured, base_films, base_unscored = baseline
+    cand_measured, cand_films, cand_unscored = candidate
     lines = [
         f"baseline measured commit {base_measured['commit']} crates {base_measured['crates']}",
         f"candidate measured commit {cand_measured['commit']} crates {cand_measured['crates']}",
@@ -288,6 +365,12 @@ def compare_text(
         ),
     ]
     for slug in sorted(set(base_films) | set(cand_films)):
+        if slug in cand_unscored:
+            lines.append(f"{slug} not comparable (scored -> unscored)")
+            continue
+        if slug in base_unscored:
+            lines.append(f"{slug} not comparable (unscored -> scored)")
+            continue
         if slug not in cand_films:
             lines.append(f"{slug} removed")
             continue
@@ -295,12 +378,7 @@ def compare_text(
             lines.append(f"{slug} added")
             continue
         before, after = base_films[slug], cand_films[slug]
-        differing = [
-            name
-            for name, in_measured in _comparable_fields()
-            if (base_measured if in_measured else before)[name]
-            != (cand_measured if in_measured else after)[name]
-        ]
+        differing = _differing(base_measured, before, cand_measured, after)
         ssim_before, ssim_after = (
             float(str(before["mean_ssim_scored"])),
             float(str(after["mean_ssim_scored"])),
@@ -319,6 +397,23 @@ def compare_text(
         elif abs(ssim_after - ssim_before) >= SSIM_REVIEW_TRIGGER:
             line += " flagged for manual review"
         lines.append(line)
+    moved = set(base_films) | set(cand_films)
+    unscored = sorted((set(base_unscored) | set(cand_unscored)) - moved)
+    if unscored:
+        lines.append("unscored films (no SSIM or IoU):")
+    for slug in unscored:
+        line = f"{slug} unscored"
+        if slug not in cand_unscored:
+            line += " removed"
+        elif slug not in base_unscored:
+            line += " added"
+        else:
+            differing = _differing(
+                base_measured, base_unscored[slug], cand_measured, cand_unscored[slug]
+            )
+            if differing:
+                line += f" not comparable ({', '.join(differing)})"
+        lines.append(line)
     return lines
 
 
@@ -335,7 +430,10 @@ def _collect_row(
     adapter: str,
     package: str,
 ) -> tuple[dict[str, object], tuple[str, ...]]:
-    """One pixel film's scores-file row and measured tuple, or raise _CollectError."""
+    """One pixel film's scores-file row and measured tuple, or raise _CollectError.
+
+    A row with ``reason`` is an unscored one.
+    """
     slug = row.slug
     latest_render = batch_ledger.latest(list(records), slug, "render")
     if latest_render is None:
@@ -380,12 +478,11 @@ def _collect_row(
         raise _CollectError("the report holds fewer than two capture frames across advancing ticks")
     if report.unmatched != 0:
         raise _CollectError(f"the report has {report.unmatched} unmatched page(s)")
-    if (
-        report.mean_ssim_scored is None
-        or report.mean_iou_scored is None
-        or not math.isfinite(report.mean_ssim_scored)
-        or not math.isfinite(report.mean_iou_scored)
-        or report.scored_frames == 0
+    # ``report.validate`` has refused means on a report that scores no frame.
+    unscored = report.scored_frames == 0
+    if not unscored and any(
+        mean is None or not math.isfinite(mean)
+        for mean in (report.mean_ssim_scored, report.mean_iou_scored)
     ):
         raise _CollectError("the report holds no finite scored SSIM and IoU")
     if str(sidecar["adapter"]) != adapter:
@@ -412,20 +509,6 @@ def _collect_row(
     digest = hashlib.sha256(
         "".join(f"{frame.ordinal},{frame.film_tick}\n" for frame in scored).encode("ascii")
     ).hexdigest()
-    entry: dict[str, object] = {
-        "slug": slug,
-        "flm_sha256": sidecar["flm_sha256"],
-        "all_sha256": sidecar["all_sha256"],
-        "capture_key": sidecar["capture_key"],
-        "capture_sha256": sidecar["capture_sha256"],
-        "reference_frames": report.reference_frames,
-        "scored_frames": report.scored_frames,
-        "min_fade_level": report.min_fade_level,
-        "sky_indices": list(report.sky_indices),
-        "scored_frame_sha256": digest,
-        "mean_ssim_scored": report.mean_ssim_scored,
-        "mean_iou_scored": report.mean_iou_scored,
-    }
     measured = (
         str(sidecar["commit"]),
         str(sidecar["crates"]),
@@ -434,7 +517,94 @@ def _collect_row(
         str(sidecar["corpus_key"]),
         str(sidecar["freeflight_key"]),
     )
+    identity: dict[str, object] = {
+        "slug": slug,
+        "flm_sha256": sidecar["flm_sha256"],
+        "all_sha256": sidecar["all_sha256"],
+        "capture_key": sidecar["capture_key"],
+        "capture_sha256": sidecar["capture_sha256"],
+        "reference_frames": report.reference_frames,
+    }
+    if unscored:
+        return identity | {"reason": NO_SCORED_FRAME}, measured
+    entry = identity | {
+        "scored_frames": report.scored_frames,
+        "min_fade_level": report.min_fade_level,
+        "sky_indices": list(report.sky_indices),
+        "scored_frame_sha256": digest,
+        "mean_ssim_scored": report.mean_ssim_scored,
+        "mean_iou_scored": report.mean_iou_scored,
+    }
     return entry, measured
+
+
+def _is_baseline(out: Path) -> bool:
+    """Whether *out* is the checked-in baseline, after saying so."""
+    if out.resolve() != BASELINE_PATH.resolve():
+        return False
+    print(
+        f"community-parity: refusing to write the checked-in baseline {BASELINE_PATH}",
+        file=sys.stderr,
+    )
+    return True
+
+
+def _write_candidate(
+    out: Path,
+    measured: Mapping[str, object],
+    rows: Sequence[Mapping[str, object]],
+    verb: str,
+) -> int:
+    """Replace *out* atomically with *rows*; 0 on success, else 1."""
+    rows = sorted(rows, key=lambda row: str(row["slug"]))
+    films = [row for row in rows if "reason" not in row]
+    unscored = [row for row in rows if "reason" in row]
+    text = format_scores(measured, films, unscored)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    handle, tmp = tempfile.mkstemp(prefix=out.name + ".", dir=out.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as handle_out:
+            handle_out.write(text)
+        Path(tmp).replace(out)
+    except OSError as err:
+        Path(tmp).unlink(missing_ok=True)
+        print(f"community-parity: cannot write {out}: {err}", file=sys.stderr)
+        return 1
+    note = f" ({len(unscored)} unscored)" if unscored else ""
+    print(f"community-parity: {verb} {len(rows)} film(s){note} to {out}")
+    return 0
+
+
+def merge(out: Path, parts: Sequence[Path]) -> int:
+    """Join the partial candidates *parts* into *out*.
+
+    Returns 0 on success, 2 on an unreadable part, and 1 when the parts differ in
+    ``[measured]``, share a film, or *out* is the checked-in baseline.
+    """
+    if _is_baseline(out):
+        return 1
+    measured: dict[str, str] = {}
+    rows: dict[str, dict[str, object]] = {}
+    for part in parts:
+        try:
+            part_measured, films, unscored = read_scores(part)
+        except ScoresError as err:
+            print(f"community-parity: {err}", file=sys.stderr)
+            return 2
+        if measured and part_measured != measured:
+            print(
+                f"community-parity: the [measured] table of {part} differs from {parts[0]}",
+                file=sys.stderr,
+            )
+            return 1
+        measured = part_measured
+        part_rows = films | unscored
+        twice = sorted(set(rows) & set(part_rows))
+        if twice:
+            print(f"community-parity: {twice[0]} is in two parts", file=sys.stderr)
+            return 1
+        rows |= part_rows
+    return _write_candidate(out, measured, list(rows.values()), "merged")
 
 
 def collect(
@@ -451,11 +621,7 @@ def collect(
     slug and reason and returns 1 without replacing *out*.
     """
     errors: list[str] = []
-    if out.resolve() == BASELINE_PATH.resolve():
-        print(
-            f"community-parity: refusing to write the checked-in baseline {BASELINE_PATH}",
-            file=sys.stderr,
-        )
+    if _is_baseline(out):
         return 1
     manifest = manifest if manifest is not None else cloud_assets.read_manifest()
     try:
@@ -517,20 +683,7 @@ def collect(
         return 1
     measured_values = measured_set.pop()
     measured: dict[str, str] = dict(zip(_MEASURED_FIELDS, measured_values, strict=True))
-    entries.sort(key=lambda entry: str(entry["slug"]))
-    text = format_scores(measured, entries)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    handle, tmp = tempfile.mkstemp(prefix=out.name + ".", dir=out.parent)
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as handle_out:
-            handle_out.write(text)
-        Path(tmp).replace(out)
-    except OSError as err:
-        Path(tmp).unlink(missing_ok=True)
-        print(f"community-parity: cannot write {out}: {err}", file=sys.stderr)
-        return 1
-    print(f"community-parity: collected {len(entries)} film(s) to {out}")
-    return 0
+    return _write_candidate(out, measured, entries, "collected")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -565,11 +718,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     comp = commands.add_parser("compare", help="advisory comparison of a baseline and a candidate")
     comp.add_argument("--baseline", type=Path, required=True)
     comp.add_argument("--candidate", type=Path, required=True)
+    join = commands.add_parser("merge", help="join partial candidates measured alike")
+    join.add_argument("--out", type=Path, required=True, help="the candidate TOML to write")
+    join.add_argument("parts", type=Path, nargs="+", help="partial candidate TOML files")
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command == "merge":
+        return merge(args.out, args.parts)
     if args.command == "compare":
         try:
             baseline = read_scores(args.baseline)
