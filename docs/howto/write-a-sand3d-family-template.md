@@ -140,7 +140,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 
 ## 12. Worked example: `car`
 
-[`templates/car.py`](../../assets/packs/sand3d/templates/car.py) holds nine styles and draws the ids in `rows/car.toml`; others it once drew moved to `stunt-gen` (#2523).
+[`templates/car.py`](../../assets/packs/sand3d/templates/car.py) holds nine styles; every id it drew has moved to `stunt-gen` (#2523), so it keeps no rows and stays as the worked example.
 `STYLES` holds each style's numbers: wheel size and axles, the lower body's side outline, the cabin's trapezoid, trim blocks (a truck's cargo box, a racer's wing) and the lamps' band.
 `car()` cuts the box into the vehicle and a band above it for a roof item, then calls `wheels`, `lower_body`, `cabin`, `trim_block`, `lamps`, `side_band`, `patches`, `emblems` and `roof_items`, each filling a box cut from the vehicle's; the whole turns a half turn so its front faces -Y.
-Its rows, [`rows/car.toml`](../../assets/packs/sand3d/rows/car.toml), show the parameters a picture decided for each id.
+Its rows were the parameters a picture decided for each id, one `[[row]]` per id in `rows/car.toml`; see `rows/tower.toml` for a live family's.

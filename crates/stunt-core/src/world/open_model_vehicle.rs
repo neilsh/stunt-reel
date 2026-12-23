@@ -2,7 +2,7 @@
 //! cars, trucks, trains, ships, tanks, missiles and the like, each built from boxes, lathed
 //! bodies and lofted hulls in a unit box, nose toward `+z`, `y` up.
 //!
-//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sports:red`; the open-model fit
+//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:box_truck:red`; the open-model fit
 //! stretches it to the shape's measured box.
 
 use super::open_model::{OpenModelMesh, SmoothTriangle};
@@ -11,7 +11,6 @@ use super::open_model_plane::{DARK, Paint};
 
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
 pub const VEHICLE_KINDS: &[&str] = &[
-    "sports",
     "box_truck",
     "tanker_truck",
     "dump_truck",
@@ -42,10 +41,8 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "tank_car",
     "flat_car",
     "log_car",
-    "caboose",
     "hopper_car",
     "zeppelin",
-    "ufo",
     "tent",
     "crane",
     "radar",
@@ -160,7 +157,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut m = OpenModelMesh::default();
     let mesh = &mut m;
     match kind {
-        "sports" => car(mesh, p, 0.45, (0.30, 0.60)),
         "box_truck" => truck(mesh, p, Load::Box),
         "tanker_truck" => truck(mesh, p, Load::Tank),
         "dump_truck" => truck(mesh, p, Load::Bin),
@@ -191,10 +187,8 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "tank_car" => tank_car(mesh, p),
         "flat_car" => flat_car(mesh, p),
         "log_car" => log_car(mesh, p),
-        "caboose" => caboose(mesh, p),
         "hopper_car" => hopper_car(mesh, p),
         "zeppelin" => zeppelin(mesh, p),
-        "ufo" => ufo(mesh, p),
         "tent" => tent(mesh, p),
         "crane" => crane(mesh, p),
         "radar" => radar(mesh, p),
@@ -308,40 +302,6 @@ fn shell(
         0.45,
         p,
     );
-}
-
-/// The car: round wheels, a rounded body of height `body_top`, a glasshouse from `cab.0` to
-/// `cab.1` with sloped screens, and a roof.
-fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) {
-    axle(mesh, 0.18, 0.3);
-    axle(mesh, 0.82, 0.3);
-    shell(mesh, (0.0, 1.0), (0.14, body_top), 0.44, 0.04, p);
-    rounded_loft(
-        mesh,
-        &[
-            (z0, 0.39, body_top - 0.03, body_top),
-            (z0 + 0.06, 0.38, body_top - 0.03, 0.9),
-            (z1 - 0.07, 0.38, body_top - 0.03, 0.9),
-            (z1, 0.39, body_top - 0.03, body_top),
-        ],
-        0.3,
-        GLASS,
-    );
-    rbox(
-        mesh,
-        [0.13, 0.88, z0 + 0.06],
-        [0.87, 1.0, z1 - 0.07],
-        0.6,
-        p,
-    );
-    for x in [0.06, 0.92] {
-        cuboid(
-            mesh,
-            [x, body_top - 0.12, 0.985],
-            [x + 0.02, body_top - 0.05, 1.0],
-            WHITE,
-        );
-    }
 }
 
 /// Appends a rounded truck cab from `z0` to the front, with a windscreen and side windows.
@@ -931,20 +891,6 @@ fn log_car(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// The caboose: a rounded wagon with a raised, windowed cupola.
-fn caboose(mesh: &mut OpenModelMesh, p: Paint) {
-    bogies(mesh);
-    rounded_loft(mesh, &rail_body(0.78, 0.3, 0.3), 0.2, p);
-    rounded_loft(
-        mesh,
-        &[(0.35, 0.3, 0.72, 1.0), (0.65, 0.3, 0.72, 1.0)],
-        0.3,
-        p,
-    );
-    cuboid(mesh, [0.19, 0.84, 0.39], [0.81, 0.94, 0.61], GLASS);
-    side_windows(mesh, 2, (0.1, 0.3), (0.45, 0.62));
-}
-
 /// The open hopper: a rounded wagon heaped with dark ore.
 fn hopper_car(mesh: &mut OpenModelMesh, p: Paint) {
     rail_car(mesh, p, 0.85);
@@ -975,20 +921,6 @@ fn zeppelin(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.42, 0.0, 0.5], [0.58, 0.2, 0.68], DARK);
     cuboid(mesh, [0.0, 0.56, 0.04], [1.0, 0.6, 0.18], p);
     cuboid(mesh, [0.48, 0.18, 0.04], [0.52, 1.0, 0.18], p);
-}
-
-/// The flying saucer: a lathed disc under a dome.
-fn ufo(mesh: &mut OpenModelMesh, p: Paint) {
-    let profile = [
-        (0.0, 0.18),
-        (0.3, 0.5),
-        (0.42, 0.5),
-        (0.55, 0.3),
-        (0.8, 0.22),
-        (1.0, 0.06),
-    ]
-    .map(|(y, r)| (y, r, r));
-    lathe_y(mesh, (0.5, 0.5), &profile, p);
 }
 
 /// The tent: low walls under a gable roof.
@@ -1233,13 +1165,14 @@ mod tests {
     #[test]
     fn a_bad_name_has_no_mesh() {
         for name in [
-            "vehicle:sports",
-            "vehicle:sports:pink",
+            "vehicle:box_truck",
+            "vehicle:box_truck:pink",
             "vehicle:hovertank:grey",
-            "vehicle:sports:grey:x",
-            // A kind the stunt-gen vehicle recipe replaced is retired.
+            "vehicle:box_truck:grey:x",
+            // Kinds the stunt-gen vehicle recipe replaced are retired.
             "vehicle:sedan:grey",
-            "car:sports:grey",
+            "vehicle:sports:grey",
+            "car:box_truck:grey",
         ] {
             assert!(vehicle_mesh(name).is_none(), "{name}");
         }
@@ -1293,7 +1226,6 @@ mod tests {
             "steam_locomotive",
             "passenger_car",
             "tank_car",
-            "caboose",
         ] {
             let name = format!("vehicle:{kind}:red");
             let mesh = vehicle_mesh(&name).expect("a mesh");

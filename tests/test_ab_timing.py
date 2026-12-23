@@ -29,6 +29,7 @@ pytestmark = pytest.mark.windows
 
 PLANES = {plane: f"{plane}-hash" for plane in ab_timing.PLANES}
 CELL = "lavapipe-3680-3979"
+REAL_MACHINE_LOAD = ab_timing.machine_load
 
 
 def _row(
@@ -225,6 +226,8 @@ def test_other_share_subtracts_the_render_from_the_machine() -> None:
     assert ab_timing.other_share(first, last) == pytest.approx(0.1)
     assert math.isnan(ab_timing.other_share(first, first))
     assert ab_timing.other_share(first, last._replace(own=60.0)) == 0.0
+    # 161 CPU seconds busy of 160 is a rounding error past a fully loaded machine: held at 1.
+    assert ab_timing.other_share(first, last._replace(busy=171.0, own=1.0)) == 1.0
 
 
 def test_other_load_measures_a_live_process() -> None:
@@ -243,6 +246,13 @@ def test_cpu_times_come_from_the_standard_library() -> None:
         assert clock.seconds() > 0.0
     finally:
         clock.close()
+
+
+def test_machine_load_is_held_at_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    samples = iter([(10.0, 100.0), (171.0, 260.0)])
+    monkeypatch.setattr(ab_timing, "_system_seconds", lambda: next(samples))
+    # The autouse fixture replaces machine_load with a quiet stub; this measures the real one.
+    assert REAL_MACHINE_LOAD(0.0) == 1.0
 
 
 def test_other_load_refuses_a_process_it_cannot_read() -> None:

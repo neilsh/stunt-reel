@@ -36,7 +36,7 @@ use crate::camera::{
 };
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
-use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
+use crate::pipeline::{PLANE_FORMAT, PipelineKey, RenderPipelines};
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
@@ -236,12 +236,28 @@ pub enum Look {
     Diagnostic,
 }
 
+/// Whether the modern look fades distant fragments toward the horizon sky.
+///
+/// The fade is distance fog from 1 km to 8 km and aerial haze from 300 m, both measured from the eye.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Atmosphere {
+    /// Distance fog and aerial haze, as the film's view has them.
+    #[default]
+    Fade,
+    /// No fog and no haze: a fragment keeps its own colour however far it is from the eye. A
+    /// shape sheet's eye sits 100 bounding radii from its shape, so its distances fade it whole.
+    Off,
+}
+
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
 /// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
 /// each `stuntreel --no-<name>` turns one off.
 ///
+/// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
+///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
-/// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
+/// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
+/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
 /// post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
@@ -282,6 +298,8 @@ pub struct ModernEffects {
     /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
     /// surfaces facing them in place of their ground pools.
     pub lamp_lights: bool,
+    /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
+    pub atmosphere: Atmosphere,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
@@ -683,19 +701,13 @@ impl fmt::Debug for Renderer {
 ///
 /// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
 /// renderers opened with
-/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+/// [`Renderer::offscreen_on`] on one context make each set once, and looks and effects that
+/// build the same pipelines share one.
 pub struct GpuContext {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
-}
-
-/// What a set of offscreen scene pipelines depends on beyond the device.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct PipelineKey {
-    look: Look,
-    effects: ModernEffects,
 }
 
 impl fmt::Debug for GpuContext {
@@ -723,7 +735,7 @@ impl GpuContext {
         })
     }
 
-    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    /// Number of scene pipeline sets made on this context so far.
     pub fn pipeline_sets(&self) -> usize {
         self.pipelines
             .lock()
@@ -742,7 +754,7 @@ impl GpuContext {
         look: Look,
         effects: ModernEffects,
     ) -> Arc<RenderPipelines> {
-        let key = PipelineKey { look, effects };
+        let key = PipelineKey::new(look, effects);
         let mut cache = self
             .pipelines
             .lock()
@@ -756,8 +768,7 @@ impl GpuContext {
             DEPTH_FORMAT,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         ));
         cache.push((key, Arc::clone(&pipelines)));
         pipelines
@@ -969,8 +980,7 @@ impl Renderer {
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
-            options.look,
-            options.effects,
+            PipelineKey::new(options.look, options.effects),
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);

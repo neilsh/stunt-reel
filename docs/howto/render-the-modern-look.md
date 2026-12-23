@@ -2,7 +2,7 @@
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, hazes distance blue-grey and fogs it toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
 It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, except with `--at-ticks`, which writes stills instead ([Render quick stills of a film](render-quick-stills.md)).
-`stuntreel shape-views` also defaults to the Mode 13h look; its `--look modern`, and `mise run prop-sheet -- --look modern`, draw bare Modern sheets for people to compare, without the film's grade, vignette, detail, antialias or bloom, and shape views in either look are neither scored nor stored.
+`stuntreel shape-views` also defaults to the Mode 13h look; its `--look modern`, and `mise run prop-sheet -- --look modern`, draw bare Modern sheets for people to compare, without the film's grade, vignette, detail, antialias, bloom, fog or haze (a sheet's eye sits 100 bounding radii from its shape, so the film's fog would hide a shape of about 80 m radius or more, [#3046](https://github.com/neilsh/stunt-reel/issues/3046)), and shape views in either look are neither scored nor stored.
 How each part draws is in [The modern look](../modern-look.md), [its shadows, finishes and detail](../modern-look-finishes.md) and [its particles](../modern-look-particles.md).
 The film and its flags are those of [Render a film in the native engine](render-a-film.md#watch-it).
 

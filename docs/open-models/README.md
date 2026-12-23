@@ -39,6 +39,7 @@ So a colour can land on another hue than the one drafted.
 - The darkest browns and olives snap blue: entries 64-65 and 100-103 are dark and low in chroma, so their nearest anchor is the blue-grey road or asphalt; a brown, olive or bark ramp starts above them.
   The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
+- In a `stunt-gen` recipe, a face wholly in the swatch `SIGNAL_ORANGE` takes entry 202, the pennants' orange above the scene entries, and keeps its own colour in both looks ([#2952](https://github.com/neilsh/stunt-reel/issues/2952)).
 - Check every new colour on a prop sheet beside the game shape; a snap seen on a sheet but not yet tested goes on the family's issue, and joins this list with its test.
   The retro's other snaps (light olive to vivid green, grey-green, 64-67 and 102-108) have no test yet, so they are not rules here.
 - A recipe takes a role's colour from [`swatch`](../../crates/stunt-gen/src/colour.rs).

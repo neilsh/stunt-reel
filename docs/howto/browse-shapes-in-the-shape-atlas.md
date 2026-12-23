@@ -63,14 +63,19 @@ Each shape has `<ID>.html` and the card `<ID>.png`, the same content as one pict
 - **Lanes**: the game original, the current open model, one per `--ref` or `--pr` commit, and one per pack that covers the id, each in the top, side, front, back and iso views of `shape-views`.
 - An id with no `props/` row has no pack lanes, and its current lane says `box` (the `shapes.csv` catch-all) or `no open model`.
 - **Film frames**: the game beside the current open models at the catalogued page of up to `--films` films, those showing the shape whole first, then by pixels, boxed as the game shape's box.
+- A film frame is kept only if it shows the shape, checked on a Mode 13h render of both sides: the palette is at least a quarter bright, the game side draws the shape, and ours shows at least a tenth as many pixels of it.
+  A prop is found by its id; an actor, whose id a render does not record, by the catalogued box and pixel count.
+  The next film is tried instead, up to three per frame wanted, and the page names each one passed over and why.
 - **Notes**: the prop and pack rows, the stunt-gen recipe's and kind's doc comments, the census and audit figures, and the issues and pull requests whose title or body spells the id (`0x3A80`, `MODEL_3A80`, or `3A80` with a letter and a digit).
   A code offset with the same digits also matches.
 - A missing catalog, census file, audit, local name or `gh` listing shows as a note; if `gh` fails, the last listing saved in the output folder is used.
+  A catalog with a `provenance.toml` also gets a note naming the commit at its last recorded run.
 - A film frame that fails to render is a note on its shape's page, and the run exits 1.
 
 ## Rerun it
 
 A rerun compares `shape-views --hash-only` hashes of each lane with the last run's, and draws what differs; [a commit's lane](#compare-with-another-version) has its own rule.
 A frame is drawn again when the game or current lane's hashes, or its catalogued film, tick, box or pixel count, differ.
+A frame's check is redone under the same rule, and another shape's model changing what hides it needs `--redraw`.
 The hashes cover each vertex's position, normal, palette index, flags except the pre-shaded one, and scenery class, the triangle indices and nodes, and the island palette the open models snap to.
 Pass `--redraw` after any other change, such as renderer code, textures, the pre-shaded flag, the modern look's colors and smooth normals, sprites, or another shape in a film frame.

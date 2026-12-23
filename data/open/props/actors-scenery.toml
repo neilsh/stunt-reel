@@ -8,16 +8,6 @@ solid = true
 generator = "scenery:wall:stepped"
 
 [[prop]]
-id = 0x0216
-solid = true
-generator = "scenery:plank:z"
-
-[[prop]]
-id = 0x0218
-solid = true
-generator = "scenery:strip:maroon"
-
-[[prop]]
 id = 0x0250
 solid = true
 generator = "scenery:bridge:ramps"
@@ -283,6 +273,14 @@ solid = true
 generator = "scenery:sign:board:sage:z"
 
 [[prop]]
+id = 0x05CE
+generator = "scenery:line:water:2"
+
+[[prop]]
+id = 0x05D0
+generator = "scenery:line:water:1"
+
+[[prop]]
 id = 0x05D2
 solid = true
 generator = "scenery:line:water:1"
@@ -343,6 +341,11 @@ generator = "scenery:posts:pair:z"
 id = 0x0668
 solid = true
 generator = "scenery:tank:round"
+
+[[prop]]
+id = 0x06B8
+solid = true
+generator = "scenery:statue:gold"
 
 [[prop]]
 id = 0x06C7
@@ -407,33 +410,8 @@ solid = true
 generator = "scenery:hedge:line"
 
 [[prop]]
-id = 0x07C7
-solid = true
-generator = "scenery:fence:broken:z"
-
-[[prop]]
 id = 0x07D0
 generator = "scenery:blocks:pair"
-
-[[prop]]
-id = 0x07D7
-solid = true
-generator = "scenery:rubble:grey:0:t"
-
-[[prop]]
-id = 0x07DC
-solid = true
-generator = "scenery:rubble:grey:1:t"
-
-[[prop]]
-id = 0x07E9
-solid = true
-generator = "scenery:rubble:grey:2:z"
-
-[[prop]]
-id = 0x07EA
-solid = true
-generator = "scenery:rubble:grey:3:z"
 
 [[prop]]
 id = 0x3F4F

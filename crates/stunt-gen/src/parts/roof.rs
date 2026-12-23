@@ -50,7 +50,7 @@ impl Roof {
             (plan, self),
             (Plan::Rect, _)
                 | (Plan::Octagon | Plan::Half, Self::Flat | Self::Cone)
-                | (Plan::Fan, Self::Flat)
+                | (Plan::Fan { .. }, Self::Flat)
         )
     }
 }
@@ -93,7 +93,7 @@ pub fn roof(
     let rect = [x0, z0, x1, z1];
     let (w, l) = (x1 - x0, z1 - z0);
     let mut model = Model::new();
-    if matches!(plan, Plan::Octagon | Plan::Fan | Plan::Half) {
+    if matches!(plan, Plan::Octagon | Plan::Fan { .. } | Plan::Half) {
         let ring: Vec<[f32; 3]> = footprint(plan, rect)
             .iter()
             .map(|p| [p[0], y0, p[1]])
@@ -250,6 +250,7 @@ fn barrel(
 mod tests {
     use super::*;
     use crate::model::FitMode;
+    use crate::parts::wall::TaperSide;
 
     fn box3(rect: [f32; 4], y0: f32, y1: f32) -> Box3 {
         Box3::from_min_max([rect[0], y0, rect[1]], [rect[2], y1, rect[3]]).expect("a valid box")
@@ -312,7 +313,9 @@ mod tests {
         let built = roof(
             box3(rect, 3.0, 4.0),
             Roof::Flat,
-            Plan::Fan,
+            Plan::Fan {
+                taper: TaperSide::X0,
+            },
             true,
             Side::S,
             Colour([90, 80, 70]),
