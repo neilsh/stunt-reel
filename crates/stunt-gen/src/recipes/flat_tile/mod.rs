@@ -36,8 +36,8 @@ pub enum Kind {
     RoadLoop,
     /// The road loop between the ends of two airfields.
     AirfieldLoop,
-    /// A road from one end to another, bent or `straight`, with an optional stub; `straight`
-    /// also takes two or three separate roads.
+    /// A road from one end to another, bent, `straight` or `slant`, with an optional stub;
+    /// `straight` also takes two or three separate roads.
     Road,
 }
 
@@ -51,6 +51,9 @@ pub enum Feature {
     Straight,
     /// A stubbed `road` whose stub widens into the road on one side.
     Flare,
+    /// A `road` between opposite faces that leaves its first face square for a quarter of the
+    /// way across, then bends one way only to its second face.
+    Slant,
 }
 
 /// What a flat tile row says.
@@ -137,9 +140,15 @@ impl Recipe for FlatTile {
             }
             Kind::Road => {
                 let plain = p.features.contains(&Feature::Plain);
-                let straight = p.features.contains(&Feature::Straight);
                 let flare = p.features.contains(&Feature::Flare);
-                m.push(road::paint(bounds, &p.road, plain, straight, flare));
+                let run = if p.features.contains(&Feature::Straight) {
+                    road::Run::Straight
+                } else if p.features.contains(&Feature::Slant) {
+                    road::Run::Slant
+                } else {
+                    road::Run::Bent
+                };
+                m.push(road::paint(bounds, &p.road, plain, run, flare));
             }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
@@ -159,6 +168,18 @@ impl Recipe for FlatTile {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
         if p.kind == Kind::Road {
+            if p.features.contains(&Feature::Slant) {
+                if p.features.contains(&Feature::Straight) || p.features.contains(&Feature::Flare) {
+                    return refuse("a slant road is neither straight nor a flare");
+                }
+                let opposite = matches!(
+                    p.road.as_slice(),
+                    [a, b] if matches!((a.face(), b.face()), (Some((axis_a, face_a)), Some((axis_b, face_b))) if axis_a == axis_b && face_a != face_b)
+                );
+                if !opposite {
+                    return refuse("a slant road names two ends on opposite faces");
+                }
+            }
             if p.features.contains(&Feature::Flare) && p.road.len() != 3 {
                 return refuse("a flare road names three ends");
             }
@@ -800,7 +821,7 @@ mod tests {
 
     /// The ends, features and box of the `road` rows and their far copies;
     /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's and 0x0421 repeats 0x0422's.
-    const ROADS: [RoadRow; 12] = [
+    const ROADS: [RoadRow; 13] = [
         (
             0x041E,
             &["e24-48", "w24 s5"],
@@ -868,6 +889,12 @@ mod tests {
             &[Feature::Straight, Feature::Plain],
             [88.0, 0.0, 64.0],
         ),
+        (
+            0x055A,
+            &["e32-48", "w0-24"],
+            &[Feature::Slant],
+            [16.0, 0.0, 12.0],
+        ),
     ];
 
     #[test]
@@ -918,11 +945,38 @@ mod tests {
                     };
                     span(|p| p.0).contains(&u) && span(|p| p.1).contains(&v)
                 });
+                // A slant road's +z edge runs level along the +z side for its first quarter.
+                let slant_run = features.contains(&Feature::Slant)
+                    && (v - 1.0).abs() <= 1e-3
+                    && u >= 0.75 - EDGE;
                 assert!(
-                    !on_side || in_cut,
+                    !on_side || in_cut || slant_run,
                     "0x{id:04X} touches a side at ({u}, {v}) outside its ends"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_slant_bends_one_way_only() {
+        let params = road_with(&["e32-48", "w0-24"], &[Feature::Slant]);
+        let bounds = Box3::from_size([16.0, 0.0, 12.0]).expect("a box");
+        let [a, b] = [params.road[0].cut(bounds), params.road[1].cut(bounds)];
+        let sides = road::Sides::slant(a, b);
+        for (name, edge) in [("left", &sides.left), ("right", &sides.right)] {
+            let turns: Vec<f32> = edge
+                .windows(3)
+                .filter_map(|w| match *w {
+                    [a, b, c] => Some(xz_cross(a, b, c)),
+                    _ => None,
+                })
+                .filter(|&turn| turn.abs() > 1e-6)
+                .collect();
+            assert!(!turns.is_empty(), "slant {name} edge bends");
+            assert!(
+                turns.iter().all(|&turn| turn > 0.0) || turns.iter().all(|&turn| turn < 0.0),
+                "slant {name} edge bends one way only, turns {turns:?}"
+            );
         }
     }
 
@@ -995,6 +1049,32 @@ mod tests {
                 let params = road_with(&ends[..n], features);
                 assert!(FlatTile::check(&params).is_err(), "flare with {n} ends");
             }
+        }
+        let slant = road_with(&["e32-48", "w0-24"], &[Feature::Slant]);
+        assert!(
+            FlatTile::check(&slant).is_ok(),
+            "slant between opposite faces"
+        );
+        for (ends, features) in [
+            (&["e32-48"][..], &[Feature::Slant][..]),
+            (&["e32-48", "w0-24", "n0-12"][..], &[Feature::Slant][..]),
+            (
+                &["e32-48", "w0-24"][..],
+                &[Feature::Slant, Feature::Straight][..],
+            ),
+            (
+                &["e32-48", "w0-24", "n0-12"][..],
+                &[Feature::Slant, Feature::Flare][..],
+            ),
+            (&["e32-48", "e0-12"][..], &[Feature::Slant][..]),
+            (&["e32-48", "n0-12"][..], &[Feature::Slant][..]),
+            (&["n43 e32", "s10 5,16"][..], &[Feature::Slant][..]),
+        ] {
+            let params = road_with(ends, features);
+            assert!(
+                FlatTile::check(&params).is_err(),
+                "slant refuses {ends:?} {features:?}"
+            );
         }
     }
 
