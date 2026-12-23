@@ -803,12 +803,14 @@ fn push_front_facing(ir: &mut SodModelIr, [a, b, c]: [u32; 3]) {
     ir.indices.extend_from_slice(&triangle);
 }
 
-/// Appends `corners` as two-sided vertices flat on `colour`'s ramp; returns the first's index.
+/// Appends `corners`, moved [`MARKING_LIFT`] along `normal`, as two-sided vertices flat on
+/// `colour`'s ramp; returns the first's index.
 fn push_vertices(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], colour: Ramp) -> u32 {
     push_vertices_index(ir, corners, normal, shade(normal, ramp(colour)))
 }
 
-/// Appends `corners` as two-sided vertices of `palette_index`; returns the first's index.
+/// Appends `corners`, moved [`MARKING_LIFT`] along `normal`, as two-sided vertices of
+/// `palette_index`; returns the first's index.
 fn push_vertices_index(
     ir: &mut SodModelIr,
     corners: &[[f32; 3]],

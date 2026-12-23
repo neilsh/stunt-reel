@@ -175,7 +175,7 @@ fn refuse_weapons(dir: &Path, ids: &[u16]) -> Result<(), String> {
 struct Triangle {
     corners: [[f32; 3]; 3],
     colour: [u8; 3],
-    /// Whether it lies on another face, as a marking does (`[I5]`).
+    /// Whether it marks another face, as a marking does (`[I5]`).
     decal: bool,
 }
 

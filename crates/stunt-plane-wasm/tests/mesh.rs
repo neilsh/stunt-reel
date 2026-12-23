@@ -140,7 +140,8 @@ fn every_plane_row_builds_inside_its_prop_box() {
                 "plane {id:#06x} index {index} is inside {vertices} vertices"
             );
         }
-        // Markings are lifted off their faces by a fifth of a percent of the box's diagonal.
+        // Markings are lifted off their faces by 1 cm plus a fifth of a percent of the box's
+        // diagonal.
         let diagonal = (0..3)
             .map(|a| (max[a] - min[a]).powi(2))
             .sum::<f32>()
