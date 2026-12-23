@@ -1,0 +1,63 @@
+# Journal: window start-up on Vulkan first
+
+## 2026-12-23: window start-up timing on Legion
+
+**Question.**
+
+Does `Renderer::surface` open the window faster when it tries a Vulkan-only instance first (this PR's `acquire_window`) than with every backend, on the owner's Windows machine with an RTX 4070 Laptop GPU?
+The stop rule in [issue #3138](https://github.com/neilsh/stunt-reel/issues/3138) is: merge only if the median saving is at least 300 ms, and Vulkan first is faster in at least 10 of 12 pairs.
+
+**Command and build.**
+
+- Branch `claude/project-thread-euccym-3138` at commit `0be54c0`, the timed code (the docs commit that records it changes only docs), in a worktree under `E:\git\stunt-reel\.claude\worktrees\`, with a throwaway probe that is not committed.
+  The probe prints `[probe] surface_open <ms> on <adapter>` after `Renderer::surface`, exits after the first frame, and when `STUNT_PROBE_EVERY_BACKEND` is set uses every backend.
+  It prints `[probe] Vulkan alone did not settle it` when the Vulkan attempt falls through.
+- Built with `mise exec -- cargo build --release --locked -p stunt-cli` into the short target directory `E:\t3138`, because the first build failed in `zstd-sys` on the long path.
+  The binary is `E:\t3138\release\stuntreel.exe`.
+- Timing: `mise exec -- uv run python time_window.py E:\t3138\release\stuntreel.exe <CTRY.FLM> <CTRY.ALL> window.csv`.
+  The script was kept in the device's worktree at `build\scratch\3138\time_window.py` and was never committed.
+  It runs one warm-up round and 12 timed rounds, swapping the order of the two variants each round.
+- Inputs: `E:\git\stunt-reel.data\playone-dist\VAULT\CTRY.FLM` and `CTRY.ALL`.
+  The laptop was on mains power.
+  Heavy programs were to be closed first; the device did not confirm that.
+  No rerun: the script ran once to completion.
+
+**Results (12 timed pairs, round 0 excluded).**
+
+`open_ms` is `surface_open`; `wall_ms` is the whole process.
+The raw rows are in [`window.csv`](window.csv).
+
+| Variant | open median | open range | wall median | wall range |
+|---|---|---|---|---|
+| every backend | 1005 ms | 847 to 1602 | 1376 ms | 1203 to 1968 |
+| Vulkan first | 728 ms | 590 to 793 | 1087 ms | 961 to 1173 |
+
+- The saving is the median of the twelve per-pair differences (every backend minus Vulkan first), not the difference of the two medians above, which is 277 ms.
+- Open saving: median **359 ms**, positive in 12 of 12 pairs.
+  Per-pair open savings run from 206 to 833 ms.
+- Wall saving: median 360 ms, positive in 12 of 12 pairs.
+- The every-backend open times fall in two clusters.
+  Rounds 1 to 6 and 12 run 847 to 1025 ms, and rounds 7 to 11 run 1558 to 1602 ms.
+  Vulkan first stays at 590 to 793 ms throughout.
+- In the lower cluster (7 pairs) the open saving's median is 312 ms; in the upper cluster (5 pairs) it is 811 ms.
+- Adapter on every row: NVIDIA GeForce RTX 4070 Laptop GPU.
+
+**Stop rule.**
+
+Met on these figures: the median open saving is 359 ms (at least 300 ms), and Vulkan first is faster in 12 of 12 pairs (at least 10).
+The margin is thin in the lower cluster, where the median is 312 ms.
+
+**Window checks.**
+
+Each run once, so these show what happened, not how long it took.
+
+- No Vulkan (`VK_DRIVER_FILES` set to a path that does not exist), every backend: opened on AMD Radeon(TM) 610M, `surface_open` 2359.3 ms, exit 0.
+- No Vulkan, Vulkan first: printed `Vulkan alone did not settle it`, then opened on AMD Radeon(TM) 610M, `surface_open` 1358.0 ms, exit 0.
+  Both variants end the same way: the same adapter.
+- Software-only Vulkan (the Mesa lavapipe driver): **not run.**
+  The `mesa-25.2.8` lavapipe copy the plan names is not in the data root on this machine, so the check stays open (see the PR).
+
+**Not measured here.**
+
+One machine, one GPU and one film (CTRY).
+Headless rendering is unchanged by this PR, so the window's `surface_open` is the only number here.
