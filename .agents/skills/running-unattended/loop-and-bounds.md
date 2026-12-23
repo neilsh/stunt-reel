@@ -40,9 +40,8 @@ A "stop after N PRs" limit counts armed PRs: start no new item once N are armed.
 
 ## Implementing an issue and bounding rounds
 
-In a Claude Project each `area:` has its own thread working its items one after another, and that project's thread cap replaces "about two" ([`claude-projects.md`](../../../docs/harness/claude-projects.md#concurrency)).
+In a Claude Project each item has its own thread, and that project's thread cap replaces "about two" ([`claude-projects.md`](../../../docs/harness/claude-projects.md#concurrency)).
 Run about two writers at once only when their `area:` label sets are non-empty and disjoint ([`triage-labels.md`](../../../docs/agents/triage-labels.md#area-roles)), each writer in its own worktree (an unlabeled issue does not pair with another writer, while a read-only planner has no file conflict with a writer on another issue); never pair a `type:perf` item running `mise run ab` with another concurrent Rust-building worker on local-windows, and never run or merge two repinning `type:fidelity` PRs at once; if one depends on the other, start the dependent item after its parent merges, or stack it and arm it after the parent merges ([`pr-and-filing.md`](pr-and-filing.md) step 5).
-An area thread coordinates and dispatches a fresh implementer for each item.
 A Claude implementer ends when its PR opens, or earlier if its context passes about 150k tokens; a fresh worker starts from the PR and the review comment to make the fixes. dsh workers may keep their session.
 Brief every implementer from [`worker-brief.md`](worker-brief.md), and read its report, not its diff.
 For an issue with no `model-tier:` label, prefer `Opus` at `medium` to dsh for note splits, an exception to dsh-first routing (a planned note split is `model-tier:medium`): on 2026-11-14 each dsh split took three review rounds over stale mentions.
@@ -81,7 +80,7 @@ The coordinator does step 1 and any claim release (`Released claim: <why>.`, swa
 3. **Write `## Tentative plan` comment:** write the comment to `build/scratch/plan-<N>.md` stating files in scope, concrete approach, testable acceptance criteria, verification commands, any missing `area:` or `type:` updates, the `model-tier:` (exactly one) and any `model-context:` labels it recommends, and open decisions with a recommended option.
    For render-based work it names the exact render command and a control check showing the change is visible (for example a flag that must change the frame).
    It also says that identical output after an edit means stop and check the render path before another edit.
-   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the three-row sample first and waits for Neil's go (§ Three sample rows first).
+   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the blind-graded three-row sample first and waits for Neil's go (§ Three sample rows first).
    Add or fix missing `area:`/`type:` labels when needed, and never overwrite an existing `priority:` label.
    Apply the `model-tier:` and `model-context:` labels it names when posting, swapping an existing tier rather than adding a second ([`triage-labels.md`](../../../docs/agents/triage-labels.md#model-roles)).
 4. **Route by clarity and post:**

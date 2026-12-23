@@ -157,7 +157,8 @@ mise run open-compare -- --ids <three ids> --out build/scratch/F-sample
 ```
 
 Attach the PNGs to the issue and in the project thread; a row no film draws is listed as "not on screen in catalogued films".
-The PR body says `Blind grades: deferred — three-row sample, grading starts after Neil's go`.
+Blind-grade the three rows with a cheaper grader before posting them, and put the grades on the go card and in the PR body ([how-to](blind-grade-open-models.md#grade-a-new-familys-sample)).
+An approved row whose drawing changes later is shown to Neil again.
 A change request is answered with a new sample of the same three rows.
 
 ## 9. Grade blind, then attach the evidence
@@ -211,7 +212,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
 - **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.
-- **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; PR is a draft with `Blind grades: deferred` until Neil's go.
+- **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; blind-graded by a cheaper grader first; PR is a draft with its `Sample round` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
 - **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts from `print_default_order_pack_counts` in the PR body>.

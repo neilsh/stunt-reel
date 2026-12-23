@@ -5,9 +5,7 @@ The final round is always graded by a fresh Opus, and earlier rounds may be grad
 The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric, and its sheets label each row only by number.
 The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose body has no `## Blind grades` section, but never grades sheets itself: it has read the diff, so it knows which generator drew each row.
 
-A new family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) is not graded before Neil's go.
-Its PR body's `## Blind grades` section says `Blind grades: deferred — three-row sample, grading starts after Neil's go`, which the reviewer accepts only on a draft PR that draws three rows with no go recorded.
-Grading starts once Neil records his go.
+A new family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) takes one cheaper grade before Neil sees it ([below](#grade-a-new-familys-sample)); the final Opus round comes after his go, over every id the PR draws.
 
 ## Steps
 
@@ -72,6 +70,22 @@ Grading starts once Neil records his go.
    A far row copied from its near row can stray from the game's own far shape.
    Draw the near row on the same sheets: when it grades `ok` in that round, a far row flagged `wrong-look`, `wrong-kind`, `unsure` or `same-lettering` may be waived as `Waived: 0x.... <verdict> — far version of 0x...., which grades ok` (#2918); `too-close` still needs Neil.
    A PR that changes no row's drawing says `Blind grades: none — no prop draws differently` instead.
+
+## Grade a new family's sample
+
+1. Run steps 1 to 3 on the three sample ids, with Haiku at `xhigh` or dsh as the grader; Opus is allowed but not needed.
+2. Redraw a row graded `too-close`, `wrong-kind` or `wrong-look` and grade it once more, or keep it and say why.
+   Both cheaper graders flag rows that Opus passes, so a flag is a reason to look, not a verdict.
+3. Put the grades on the go card beside the pictures, and in the draft PR's `## Blind grades` section:
+
+   ```markdown
+   Sample round at 0123abc, 3 ids, grader `sheet-grader (Haiku xhigh, non-final)`:
+   3 rows: 2 ok, 0 wrong-look, 0 wrong-kind, 1 too-close, 0 same-lettering, 0 unsure
+   ```
+
+   The reviewer accepts a sample round alone only on a draft PR that draws three rows with no go recorded.
+
+An approved row whose drawing changes later goes back to Neil ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)).
 
 ## Who grades
 
