@@ -141,10 +141,10 @@ seed = 1
 params = { kind = "turret" }
 
 [[recipe]]
-id = 0x03DE                    # tall tower with a flat top, far (#3108)
+id = 0x03DE                    # turret, copy of 0x03DD (#3108)
 recipe = "building"
 seed = 1
-params = { kind = "tower", style = "classical" }
+params = { kind = "turret" }
 
 [[recipe]]
 id = 0x03F0                    # castle (kind-based, #2565)
@@ -177,9 +177,10 @@ seed = 1017
 params = { kind = "cottages", style = "victorian" }
 
 [[recipe]]
-id = 0x03FA                    # two grey sheds, sloped roofs, far (#3108)
+id = 0x03FA                    # cottages, copy of 0x03F9 (#3108)
 recipe = "building"
-params = { kind = "barn", front = "w" }
+seed = 1017
+params = { kind = "cottages", style = "victorian" }
 
 [[recipe]]
 id = 0x03FD                    # stilt huts (kind-based, #2565)
@@ -192,11 +193,6 @@ id = 0x03FE                    # far version of 0x03FD
 recipe = "building"
 seed = 1021
 params = { kind = "stilt_huts" }
-
-[[recipe]]
-id = 0x0409                    # low stepped grey block, far (#3108)
-recipe = "building"
-params = { kind = "low_block", style = "industrial" }
 
 [[recipe]]
 id = 0x040A                    # far version of 0x040E
@@ -223,14 +219,16 @@ seed = 8
 params = { kind = "hangar", front = "n" }
 
 [[recipe]]
-id = 0x0470                    # low olive box building, far (#3108)
+id = 0x0470                    # hangar, copy of 0x046F (#3108)
 recipe = "building"
-params = { kind = "warehouse", style = "industrial" }
+seed = 8
+params = { kind = "hangar", front = "n" }
 
 [[recipe]]
-id = 0x04FA                    # olive ridge tent, far (#3108)
+id = 0x04FA                    # hangar, copy of 0x05C6 (#3108)
 recipe = "building"
-params = { kind = "tent", front = "n" }
+seed = 8
+params = { kind = "hangar", front = "n" }
 
 [[recipe]]
 id = 0x050A                    # house (kind-based, #2565)
@@ -292,9 +290,10 @@ seed = 15
 params = { kind = "station", front = "s" }
 
 [[recipe]]
-id = 0x05C4                    # low olive box building, door to the east, far (#3108)
+id = 0x05C4                    # hangar, copy of 0x05C5 (#3108)
 recipe = "building"
-params = { kind = "warehouse", style = "industrial", front = "e" }
+seed = 8
+params = { kind = "hangar", front = "e" }
 
 [[recipe]]
 id = 0x05C5                    # hangar, door to the east (#3108)
@@ -1103,8 +1102,9 @@ recipe = "building"
 params = { kind = "city_block", front = "s" }
 
 [[recipe]]
-id = 0x06EA                    # block of joined shops, far (#3108)
+id = 0x06EA                    # block of joined shops, copy of 0x06E9 (#3108)
 recipe = "building"
+seed = 1769
 params = { kind = "city_block", front = "s" }
 
 [[recipe]]
