@@ -23,7 +23,6 @@ use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
 use crate::profile::Profile;
 use crate::solid::{Caps, taper_box};
-use crate::space::DetailTier;
 
 /// The bridge recipe.
 #[derive(Clone, Copy, Debug)]
@@ -234,11 +233,9 @@ const TRESTLE_FOOT_HALF_W: f32 = 0.42;
 const TRESTLE_FOOT_TOP: f32 = 0.08;
 const TRESTLE_FOOT_HALF_D: f32 = 0.10;
 
-/// The open deck's end walls: their length and footing length, footing height, wall top and end
-/// post width, then the arch through each wall, as shares of the box.
+/// The open deck's end walls: their length, wall top and end post width, then the arch through
+/// each wall, as shares of the box.
 const WALL_DEPTH: f32 = 0.03;
-const WALL_FOOT_DEPTH: f32 = 0.045;
-const WALL_FOOT_TOP: f32 = 0.07;
 const WALL_TOP: f32 = 0.845;
 const WALL_POST: f32 = 0.13;
 const WALL_ARCH_WIDTH: f32 = 0.56;
@@ -252,9 +249,8 @@ const DECK_BEAM_P: [f32; 2] = [0.085, 0.13];
 const DECK_BEAM_T: [f32; 2] = [0.825, 0.92];
 const DECK_RAIL_P: [f32; 2] = [0.135, 0.17];
 const DECK_RAIL_T: [f32; 2] = [0.955, 0.975];
-/// The balusters and the corbels under the deck's edges, along its length.
-const DECK_RAIL_POSTS: u8 = 13;
-const DECK_CORBELS: u8 = 9;
+/// The balusters along each parapet.
+const DECK_RAIL_POSTS: u8 = 4;
 /// The braces from each end wall up to the deck: their reach along the length and foot height.
 const DECK_BRACE_REACH: f32 = 0.11;
 const DECK_BRACE_FOOT: f32 = 0.56;
@@ -368,7 +364,7 @@ impl Recipe for Bridge {
             Kind::Approach => approach(bounds, &mut budget, m),
             Kind::BracedSpan => braced_span(bounds, site.detail(), &mut budget, m),
             Kind::TrestleBent => trestle_bent(bounds, &mut budget, m),
-            Kind::PierWall => pier_wall(bounds, site.detail(), &mut budget, m),
+            Kind::PierWall => pier_wall(bounds, &mut budget, m),
             Kind::PierBlock => pier_block(bounds, &mut budget, m),
             Kind::Abutment => abutment(bounds, &mut budget, m),
             Kind::Portal => portal(bounds, site.detail(), &mut budget, m),
@@ -895,9 +891,9 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds the open deck: its slab, road and edge beams, the two arched end walls, their braces,
-/// then the balustrades and corbels.
-fn pier_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
+/// Builds the open deck: its slab, road and edge beams, the two arched end walls with their end
+/// posts, the balustrades, then the braces.
+fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mirrored = |[a, b]: [f32; 2]| [[a, b], [1.0 - b, 1.0 - a]];
     let z = [0.0, 1.0];
     if !add_e(m, budget, bounds, DECK_SLAB_P, z, DECK_SLAB_T, swatch::WALL) {
@@ -925,16 +921,8 @@ fn pier_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
         );
     }
     let [width, height, length] = bounds.size();
-    let segs = if detail.tier == DetailTier::Low { 2 } else { 6 };
-    for far in [false, true] {
-        let q = |from: f32, to: f32| {
-            if far {
-                [1.0 - to, 1.0 - from]
-            } else {
-                [from, to]
-            }
-        };
-        let depth = length * WALL_DEPTH;
+    let depth = length * WALL_DEPTH;
+    for q in mirrored([0.0, WALL_DEPTH]) {
         if let Ok(wall) = Solid::arch_opening(
             width * 0.98,
             height * WALL_TOP,
@@ -942,60 +930,20 @@ fn pier_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
             height * WALL_ARCH_CROWN,
             height * WALL_ARCH_SPRING,
             depth,
-            segs,
+            4,
         ) {
-            let [near, _] = q(0.0, WALL_DEPTH);
             let foot = [
                 bounds.center()[0],
                 bounds.min()[1],
-                frame_z(bounds, near) + depth / 2.0,
+                frame_z(bounds, q[0]) + depth / 2.0,
             ];
             let mut child = Model::new();
             child.add(wall.at(foot), PINK_BROWN, Look::Flat);
             m.try_add(budget, child);
         }
         for p in mirrored([0.0, WALL_POST]) {
-            let foot = q(0.0, WALL_FOOT_DEPTH);
-            add_e(
-                m,
-                budget,
-                bounds,
-                p,
-                foot,
-                [0.0, WALL_FOOT_TOP],
-                PINK_BROWN_CAP,
-            );
-            let post = [WALL_TOP - 0.01, 0.975];
-            add_e(m, budget, bounds, p, q(0.0, WALL_DEPTH), post, PINK_BROWN);
-            add_e(m, budget, bounds, p, foot, [0.965, 1.0], PINK_BROWN_CAP);
-        }
-        for p in [0.2, 0.8] {
-            let [wall_z, _] = q(WALL_DEPTH - 0.005, 1.0 - WALL_DEPTH);
-            let [deck_z, _] = q(DECK_BRACE_REACH, 1.0 - DECK_BRACE_REACH);
-            let (wall_z, deck_z) = if far {
-                let [_, w] = q(WALL_DEPTH - 0.005, 1.0);
-                let [_, d] = q(DECK_BRACE_REACH, 1.0);
-                (w, d)
-            } else {
-                (wall_z.min(WALL_DEPTH), deck_z)
-            };
-            let from = [
-                frame_x(bounds, p),
-                frame_y(bounds, DECK_BRACE_FOOT),
-                frame_z(bounds, wall_z),
-            ];
-            let to = [
-                frame_x(bounds, p),
-                frame_y(bounds, DECK_SLAB_T[0] + 0.01),
-                frame_z(bounds, deck_z),
-            ];
-            let mut brace = Model::new();
-            brace.add(
-                Solid::beam(from, to, [1.0, 0.0, 0.0], width * 0.025),
-                PINK_BROWN_CAP,
-                Look::Flat,
-            );
-            m.try_add(budget, brace);
+            let t = [WALL_TOP - 0.01, 1.0];
+            add_e(m, budget, bounds, p, q, t, PINK_BROWN_CAP);
         }
     }
     for p in mirrored(DECK_RAIL_P) {
@@ -1009,7 +957,7 @@ fn pier_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
             swatch::WALL,
         );
         for i in 0..DECK_RAIL_POSTS {
-            let q = 0.06 + 0.88 * f32::from(i) / f32::from(DECK_RAIL_POSTS - 1);
+            let q = 0.1 + 0.8 * f32::from(i) / f32::from(DECK_RAIL_POSTS - 1);
             let t = [DECK_SLAB_T[1] - 0.005, DECK_RAIL_T[0] + 0.005];
             let inset = [p[0] + 0.005, p[1] - 0.005];
             add_e(
@@ -1017,25 +965,32 @@ fn pier_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
                 budget,
                 bounds,
                 inset,
-                [q - 0.006, q + 0.006],
+                [q - 0.01, q + 0.01],
                 t,
                 swatch::WALL,
             );
         }
     }
-    for p in mirrored([0.095, 0.14]) {
-        for i in 0..DECK_CORBELS {
-            let q = 0.14 + 0.72 * f32::from(i) / f32::from(DECK_CORBELS - 1);
-            let t = [0.795, DECK_BEAM_T[0] + 0.01];
-            add_e(
-                m,
-                budget,
-                bounds,
-                p,
-                [q - 0.008, q + 0.008],
-                t,
-                swatch::WALL,
+    let ends = [
+        [WALL_DEPTH - 0.005, DECK_BRACE_REACH],
+        [1.0 - WALL_DEPTH + 0.005, 1.0 - DECK_BRACE_REACH],
+    ];
+    for [foot_q, head_q] in ends {
+        for p in [0.2, 0.8] {
+            let x = frame_x(bounds, p);
+            let from = [x, frame_y(bounds, DECK_BRACE_FOOT), frame_z(bounds, foot_q)];
+            let to = [
+                x,
+                frame_y(bounds, DECK_SLAB_T[0] + 0.01),
+                frame_z(bounds, head_q),
+            ];
+            let mut brace = Model::new();
+            brace.add(
+                Solid::beam(from, to, [1.0, 0.0, 0.0], width * 0.025),
+                PINK_BROWN_CAP,
+                Look::Flat,
             );
+            m.try_add(budget, brace);
         }
     }
 }
@@ -2481,6 +2436,22 @@ mod tests {
             segment_hits(&mesh, [1.3, 24.0, -2.0], [1.3, 20.0, -2.0]),
             "no road ledge"
         );
+    }
+
+    #[test]
+    fn the_bridge_piers_drop_no_piece_at_their_rows_budgets() {
+        for (text, size, tris) in [
+            (PIER_WALL_ROW, [16.0, 22.5, 48.0], 36),
+            (ABUTMENT_ROW, [16.0, 31.88, 8.0], 64),
+        ] {
+            let count = |budget| {
+                build_row(Bridge::NAME, row(text), &site(size, budget))
+                    .expect("builds")
+                    .triangles
+                    .len()
+            };
+            assert_eq!(count(budget(tris, 1)), count(100_000), "{text}");
+        }
     }
 
     #[test]
