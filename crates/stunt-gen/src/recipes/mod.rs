@@ -12,6 +12,7 @@ pub mod flat_tile;
 pub mod flyer;
 pub mod grounds;
 pub mod harbour;
+pub mod hedge;
 pub mod helicopter;
 pub mod interchange;
 pub mod islet;
