@@ -96,6 +96,11 @@ export class Library {
     return this.byId.get(id);
   }
 
+  /** The id of the demo film the Film menu calls *name*, or undefined. */
+  kitFilm(name: string): string | undefined {
+    return this.options.catalogue.films.find((f) => f.status === "kit" && f.name.toUpperCase() === `${name}.FLM`)?.id;
+  }
+
   /** Downloads (or reads from the cache), checks and plays film *id*. */
   async choose(id: string): Promise<void> {
     const film = this.byId.get(id);
@@ -241,9 +246,10 @@ export class Library {
   }
 }
 
-/** *href* with `?film=` set to *id*, keeping its other parameters. */
-export function withFilm(href: string, id: string): string {
+/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters. */
+export function withFilm(href: string, id: string | null): string {
   const url = new URL(href);
-  url.searchParams.set("film", id);
+  if (id === null) url.searchParams.delete("film");
+  else url.searchParams.set("film", id);
   return url.href;
 }
