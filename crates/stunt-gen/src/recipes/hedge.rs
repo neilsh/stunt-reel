@@ -246,7 +246,7 @@ fn body(
         }
         let mut tones = [Vec::new(), Vec::new(), Vec::new()];
         for v in faces {
-            let pick = (rng.unit() * 3.0) as usize % 3;
+            let pick = usize::from(rng.unit() < 0.2);
             tones[pick].push(Face { v, smooth: false });
         }
         let mut child = Model::new();
