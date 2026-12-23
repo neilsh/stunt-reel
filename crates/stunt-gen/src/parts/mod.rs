@@ -1,6 +1,6 @@
 //! Parts that recipes share (#2519).
 //!
-//! Each is a plain function over crate types, such as [`crate::space::Box3`],
+//! Each is a plain function over plain numbers and crate types, such as [`crate::space::Box3`],
 //! [`crate::space::FaceFrame`], [`crate::colour::Colour`], [`bands::Patch`], [`wall::Plan`] and
 //! [`roof::Roof`].
 //! It returns a [`crate::model::Model`], a typed value or a list of values, such as a list of
