@@ -501,7 +501,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
     "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
     "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
