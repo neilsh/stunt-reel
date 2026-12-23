@@ -71,13 +71,16 @@ pub enum Kind {
     Watermill,
     /// A hotel of three terraces with pools, stepping down to the front (#3061).
     TerraceHotel,
-    /// A dark-red front slab with a stepped parapet and a bed board, over a grey gabled body (#3061).
+    /// A wide dark-red facade slab with cornice and centre pediment and a bed board, over a
+    /// grey gabled body behind it (#3061).
     FrontHotel,
-    /// A jail: red-brown brick between stepped parapet gables, barred windows on its long sides (#3061).
+    /// A jail: a long red-brick cell block under a green gable roof, in a walled yard with a
+    /// barred gate and a brick octagonal watchtower at one corner (#3061).
     Jail,
     /// An inn: a pale two-storey body with a gabled porch and a tall end chimney (#3061).
     Inn,
-    /// A tower hotel: a striped tower with a flag over a lower wing with dark bands (#3061).
+    /// A tower hotel: a flat-roofed octagonal high-rise with horizontal green bands, a rooftop
+    /// helipad and flag, L-shaped low wings round a pool court (#3061).
     TowerHotel,
     /// A theatre or cinema: an auditorium behind a lit front with a marquee.
     Theatre,
@@ -98,7 +101,7 @@ pub enum Kind {
     Compound,
     /// A station: a low hall with a canopy or a small control tower.
     Station,
-    /// A hospital: a white slab with a wing and an H sign.
+    /// A hospital: an H plan of two wards behind a central tower with a blue H sign (#3061).
     Hospital,
     /// A barn: a tall roofed shed with a big door, round or gabled.
     Barn,
