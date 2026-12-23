@@ -7,7 +7,7 @@ use super::{
 use crate::parts::body::{Section, body, cab};
 use crate::parts::wheel::{Wheel, axle};
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, facing, rod};
+use crate::solid::{Caps, Solid, facing, rod};
 
 /// The envelope's `[length share, radius share]` stations from tail to nose.
 const ENVELOPE: [[f32; 2]; 8] = [
@@ -170,71 +170,343 @@ fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour) -> Model {
     model
 }
 
-/// The canvas tilt: an arched shell open at both ends, its end hoops showing.
-fn cover(cx: &Cx) -> Vec<Model> {
-    // Each ring's [length share at its foot, extra lean at its crown].
-    let rings: [[f32; 2]; 5] = [
-        [0.03, -0.03],
-        [0.16, 0.0],
-        [0.29, 0.0],
-        [0.42, 0.0],
-        [0.55, 0.03],
+/// A covered-wagon wheel: a twelve-sided rim with a dark tread, eight spokes and a hub that
+/// sticks out past the rim on the outer face, its lowest rim corners on the floor.
+fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
+    let radius = radius_share * cx.b.height();
+    let base = cx.pt(x, 0.0, z);
+    let ctr = [
+        base[0],
+        base[1] + radius * (std::f32::consts::PI / 12.0).cos(),
+        base[2],
     ];
-    let arch = |[z, lean]: [f32; 2], shrink: f32| -> Vec<[f32; 3]> {
-        (0..9u8)
+    let half = 0.065 * radius;
+    let ring = |r: f32, off: f32| -> Vec<[f32; 3]> {
+        (0..12u8)
             .map(|k| {
-                let angle = std::f32::consts::PI * f32::from(k) / 8.0;
-                let rise = angle.sin().max(0.0).powf(0.6);
+                let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 12.0).sin_cos();
+                [ctr[0] + off, ctr[1] + r * s, ctr[2] + r * o]
+            })
+            .collect()
+    };
+    let rings = [
+        ring(0.80 * radius, -half),
+        ring(radius, -half),
+        ring(radius, half),
+        ring(0.80 * radius, half),
+    ];
+    let edges = |ring: &[[f32; 3]]| -> Vec<([f32; 3], [f32; 3])> {
+        ring.iter()
+            .copied()
+            .zip(ring.iter().copied().cycle().skip(1))
+            .collect()
+    };
+    let dark = swatch::DARK_WOOD.darker(0.15);
+    let mut tread = Solid::default();
+    let mut sides = Solid::default();
+    for (band, pair) in rings.windows(2).enumerate() {
+        let [near, far] = pair else { continue };
+        for ((a, b), (c, d)) in edges(near).into_iter().zip(edges(far)) {
+            let quad = [a, b, d, c];
+            let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+                [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+            });
+            // Mostly across the wheel, so the rim's sides face apart and its tread faces out.
+            let out = [
+                (mid[0] - ctr[0]) * 1000.0,
+                (mid[1] - ctr[1]) * 0.1,
+                (mid[2] - ctr[2]) * 0.1,
+            ];
+            if band == 1 {
+                tread.append(facing(&quad, out));
+            } else {
+                sides.append(facing(&quad, out));
+            }
+        }
+    }
+    let hub_r = 0.19 * radius;
+    let mut spokes = Solid::default();
+    for k in 0..8u8 {
+        let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 8.0).sin_cos();
+        let at = |r: f32| [ctr[0], ctr[1] + r * s, ctr[2] + r * o];
+        spokes.append(rod(at(0.55 * hub_r), at(0.82 * radius), 0.048 * radius, 3));
+    }
+    let outward = if x < 0.5 { -1.0 } else { 1.0 };
+    spokes.append(rod(
+        [ctr[0] - outward * 0.9 * half, ctr[1], ctr[2]],
+        [ctr[0] + outward * 2.0 * half, ctr[1], ctr[2]],
+        hub_r,
+        6,
+    ));
+    let mut model = Model::new();
+    model.add(tread, swatch::TYRE, Look::Flat);
+    model.add(sides, dark, Look::Flat);
+    model.add(spokes, dark, Look::Flat);
+    model
+}
+
+/// The covered wagon's own plank colour, a greyed brown no paint or swatch names; the island
+/// draws it on its warm stone anchor.
+const WEATHERED: Colour = Colour::rgb(100, 72, 66);
+
+/// The covered wagon: a deep plank body raked out at both ends under a scalloped canvas tilt
+/// on five hoops, big rear wheels, a tail ladder and the tongue out the front. The body is
+/// [`WEATHERED`] whatever the row's paint.
+fn covered_wagon(cx: &Cx) -> Vec<Model> {
+    let wood = WEATHERED;
+    let (y_foot, y_rim) = (0.24, 0.53);
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let mut pieces = vec![box_piece(
+        cx,
+        [0.15, 0.85],
+        [0.20, 0.27],
+        [0.05, 0.57],
+        wood,
+    )];
+    // Side planks flaring out and raked out at the ends; the bottom plank keeps the base shade.
+    for (side, x_foot) in [(-1.0f32, 0.14f32), (1.0, 0.86)] {
+        for (i, &(lo, hi)) in [(y_foot, 0.337), (0.337, 0.433), (0.433, y_rim)]
+            .iter()
+            .enumerate()
+        {
+            let (t0, t1) = (
+                (lo - y_foot) / (y_rim - y_foot),
+                (hi - y_foot) / (y_rim - y_foot),
+            );
+            let shade = match i {
+                0 => wood,
+                1 => wood.lighter(0.06),
+                _ => wood.lighter(0.12),
+            };
+            let at = |t: f32| {
+                let x = if side < 0.0 {
+                    lerp(x_foot, 0.05, t)
+                } else {
+                    lerp(x_foot, 0.95, t)
+                };
+                (x, lerp(0.065, 0.005, t), lerp(0.565, 0.595, t))
+            };
+            let (x0, z00, z01) = at(t0);
+            let (x1, z10, z11) = at(t1);
+            let quad = [
+                cx.pt(x0, lo, z00),
+                cx.pt(x0, lo, z01),
+                cx.pt(x1, hi, z11),
+                cx.pt(x1, hi, z10),
+            ];
+            pieces.push(board(quad, [side, 0.0, 0.0], shade));
+        }
+    }
+    // Tail and front boards, likewise raked out toward their rim.
+    for (fwd, (z_foot, z_rim)) in [(-1.0f32, (0.065f32, 0.005f32)), (1.0, (0.565, 0.595))] {
+        for (i, &(lo, hi)) in [(y_foot, 0.385), (0.385, y_rim)].iter().enumerate() {
+            let (t0, t1) = (
+                (lo - y_foot) / (y_rim - y_foot),
+                (hi - y_foot) / (y_rim - y_foot),
+            );
+            let shade = if i == 0 { wood } else { wood.lighter(0.08) };
+            let quad = [
+                cx.pt(lerp(0.14, 0.05, t0), lo, lerp(z_foot, z_rim, t0)),
+                cx.pt(lerp(0.86, 0.95, t0), lo, lerp(z_foot, z_rim, t0)),
+                cx.pt(lerp(0.86, 0.95, t1), hi, lerp(z_foot, z_rim, t1)),
+                cx.pt(lerp(0.14, 0.05, t1), hi, lerp(z_foot, z_rim, t1)),
+            ];
+            pieces.push(board(quad, [0.0, 0.0, fwd], shade));
+        }
+    }
+    pieces.push(box_piece(
+        cx,
+        [0.12, 0.88],
+        [0.45, 0.51],
+        [0.43, 0.53],
+        wood.lighter(0.2),
+    ));
+    // Axles to the wheels outside the body, the rear pair the larger.
+    for (z, r_share) in [(0.13f32, 0.30f32), (0.48, 0.23)] {
+        let cy = r_share * (std::f32::consts::PI / 12.0).cos();
+        pieces.push(rod_piece(
+            cx,
+            [0.03, cy, z],
+            [0.97, cy, z],
+            0.018,
+            4,
+            swatch::DARK_WOOD.darker(0.1),
+        ));
+    }
+    for x in [0.03, 0.97] {
+        pieces.push(covered_wheel(cx, x, 0.13, 0.30));
+        pieces.push(covered_wheel(cx, x, 0.48, 0.23));
+    }
+    // The tongue, with its crossbar for the harness.
+    pieces.push(rod_piece(
+        cx,
+        [0.5, 0.24, 0.52],
+        [0.5, 0.14, 1.0],
+        0.016,
+        4,
+        swatch::DARK_WOOD,
+    ));
+    pieces.push(rod_piece(
+        cx,
+        [0.28, 0.177, 0.82],
+        [0.72, 0.177, 0.82],
+        0.012,
+        3,
+        swatch::DARK_WOOD,
+    ));
+    // Canvas stations [z, width scale, hem y, crown y, crown lean]: draped over five hoops, it
+    // humps at each, creases between them, and sags toward the middle.
+    let stations: [[f32; 5]; 11] = [
+        [0.020, 1.04, 0.545, 1.000, -0.018],
+        [0.045, 1.10, 0.550, 1.000, -0.014],
+        [0.090, 0.97, 0.590, 0.915, -0.006],
+        [0.160, 1.08, 0.545, 0.955, 0.0],
+        [0.230, 0.96, 0.585, 0.880, 0.0],
+        [0.300, 1.08, 0.545, 0.935, 0.0],
+        [0.370, 0.96, 0.585, 0.880, 0.0],
+        [0.440, 1.08, 0.545, 0.955, 0.0],
+        [0.510, 0.97, 0.590, 0.915, 0.006],
+        [0.555, 1.10, 0.550, 1.000, 0.014],
+        [0.580, 1.04, 0.545, 1.000, 0.018],
+    ];
+    let arch = |st: [f32; 5]| -> Vec<[f32; 3]> {
+        let [z, scale, hem, top, lean] = st;
+        (0..=8u8)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::PI * f32::from(k) / 8.0).sin_cos();
+                let rise = s.max(0.0).powf(0.6);
                 cx.pt(
-                    0.5 - 0.44 * shrink * angle.cos(),
-                    0.50 + 0.50 * shrink * rise,
+                    0.5 - 0.42 * scale * c,
+                    hem + (top - hem) * rise,
                     z + lean * rise,
                 )
             })
             .collect()
     };
-    let lofted: Vec<Vec<[f32; 3]>> = rings.iter().map(|&at| arch(at, 1.0)).collect();
-    let mut shell = Model::new();
-    if let Ok(solid) = Solid::loft(&lofted, Caps::Neither, SideShading::Faceted) {
-        shell.add(solid, cx.trim, Look::Flat);
-    }
-    // The lining, seen through the open ends.
-    for pair in lofted.windows(2) {
+    let rings: Vec<Vec<[f32; 3]>> = stations.iter().map(|&st| arch(st)).collect();
+    let mut outer = Model::new();
+    let mut lining = Model::new();
+    for (i, pair) in rings.windows(2).enumerate() {
         let [near, far] = pair else { continue };
-        for (k, (n, f)) in near.windows(2).zip(far.windows(2)).enumerate() {
-            let (&[a, b], &[c, d]) = (n, f) else { continue };
-            let angle = std::f32::consts::PI * (k as f32 + 0.5) / 8.0;
-            let inward = [angle.cos(), -angle.sin(), 0.0];
-            shell.add(
-                facing(&[a, b, d, c], inward),
-                cx.trim.darker(0.25),
+        let (Some(&a_st), Some(&b_st)) = (stations.get(i), stations.get(i + 1)) else {
+            continue;
+        };
+        let centre = cx.pt(
+            0.5,
+            f32::midpoint(a_st[2], b_st[2]),
+            f32::midpoint(a_st[0], b_st[0]),
+        );
+        for k in 0..8usize {
+            let (Some(&a), Some(&b), Some(&c), Some(&d)) =
+                (near.get(k), near.get(k + 1), far.get(k + 1), far.get(k))
+            else {
+                continue;
+            };
+            let quad = [a, b, c, d];
+            let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+                [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+            });
+            let out = [mid[0] - centre[0], mid[1] - centre[1], 0.0];
+            outer.add(facing(&quad, out), cx.trim, Look::Flat);
+            lining.add(
+                facing(&quad, out.map(|v| -v)),
+                cx.trim.darker(0.4),
                 Look::Flat,
             );
         }
     }
-    let mut pieces = vec![shell];
-    for at in [rings[0], rings[2], rings[4]] {
-        let hoop = arch(at, 0.97);
-        let mut model = Model::new();
-        for pair in hoop.windows(2) {
-            let &[p, q] = pair else { continue };
-            model.add(rod(p, q, 0.01, 3), swatch::DARK_WOOD, Look::Flat);
+    pieces.push(outer);
+    pieces.push(lining);
+    // A darker rolled edge around each open end.
+    let mut hoops = Model::new();
+    for &idx in &[0usize, 10] {
+        let Some(&st) = stations.get(idx) else {
+            continue;
+        };
+        let near = arch([
+            st[0] - 0.007,
+            st[1] * 1.025,
+            st[2] - 0.003,
+            st[3] + 0.005,
+            st[4],
+        ]);
+        let far = arch([
+            st[0] + 0.007,
+            st[1] * 1.025,
+            st[2] - 0.003,
+            st[3] + 0.005,
+            st[4],
+        ]);
+        let centre = cx.pt(0.5, st[2], st[0]);
+        for k in 0..8usize {
+            let (Some(&a), Some(&b), Some(&c), Some(&d)) =
+                (near.get(k), near.get(k + 1), far.get(k + 1), far.get(k))
+            else {
+                continue;
+            };
+            let quad = [a, b, c, d];
+            let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+                [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+            });
+            hoops.add(
+                facing(&quad, [mid[0] - centre[0], mid[1] - centre[1], 0.0]),
+                cx.trim.darker(0.18),
+                Look::Flat,
+            );
         }
+    }
+    pieces.push(hoops);
+    // Zigzag lacing from the canvas hem at each hoop down to the body side between hoops.
+    for &(hem_x, body_x) in &[(0.035f32, 0.04f32), (0.965, 0.96)] {
+        let mut chain: Vec<[f32; 3]> = Vec::new();
+        for z in [0.02f32, 0.16, 0.30, 0.44, 0.58] {
+            chain.push(cx.pt(hem_x, 0.545, z));
+            if z < 0.58 {
+                chain.push(cx.pt(body_x, 0.45, z + 0.07));
+            }
+        }
+        let mut solid = Solid::default();
+        for pair in chain.windows(2) {
+            let &[p, q] = pair else { continue };
+            solid.append(rod(p, q, 0.007, 3));
+        }
+        let mut model = Model::new();
+        model.add(solid, swatch::SAND.darker(0.1), Look::Flat);
         pieces.push(model);
     }
+    // A short ladder leaning back from the tail floor to the ground, inside the box at the tail.
+    let ladder_col = swatch::OCHRE.lighter(0.08);
+    let mut ladder = Model::new();
+    for x in [0.32f32, 0.68] {
+        let quad = [
+            cx.pt(x, 0.0, 0.0),
+            cx.pt(x, 0.0, 0.036),
+            cx.pt(x, 0.275, 0.068),
+            cx.pt(x, 0.275, 0.032),
+        ];
+        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col));
+    }
+    for (y, zc) in [(0.07f32, 0.026f32), (0.14, 0.034), (0.21, 0.042)] {
+        ladder.push(rod_piece(
+            cx,
+            [0.32, y, zc],
+            [0.68, y, zc],
+            0.009,
+            4,
+            ladder_col,
+        ));
+    }
+    pieces.push(ladder);
     pieces
 }
 
-/// An open wooden wagon on four spoked wheels, with a seat board and a tongue out the front; with
-/// `cover`, a canvas tilt on hoops.
+/// A horse wagon: the covered wagon under `Feature::Cover`, else the open wooden wagon.
 pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
+    if cx.has(Feature::Cover) {
+        return covered_wagon(cx);
+    }
     let wood = cx.paint;
-    // Under a canvas tilt the body rides low, on smaller wheels, so the tilt stands over it.
-    let (floor, rim_y, radius) = if cx.has(Feature::Cover) {
-        (0.28, 0.54, 0.27)
-    } else {
-        (0.52, 0.94, 0.44)
-    };
+    let (floor, rim_y, radius) = (0.52, 0.94, 0.44);
     let mut pieces = vec![box_piece(
         cx,
         [0.12, 0.88],
@@ -294,9 +566,6 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
         3,
         swatch::DARK_WOOD,
     ));
-    if cx.has(Feature::Cover) {
-        pieces.extend(cover(cx));
-    }
     pieces
 }
 

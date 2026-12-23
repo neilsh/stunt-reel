@@ -52,6 +52,30 @@ yaw = 0
 params = { kind = "pier_ramp" }
 
 [[recipe]]
+id = 0x0242                    # far version of 0x0243: the wall with one square window
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["window"] }
+
+[[recipe]]
+id = 0x0243                    # far version of 0x0244: the same wall with coarser arches
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["twin_arches"] }
+
+[[recipe]]
+id = 0x0244                    # olive bridge tower wall with two pointed openings (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["twin_arches"] }
+
+[[recipe]]
+id = 0x0245                    # far version of 0x0242: horns either side of a notch
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["notch"] }
+
+[[recipe]]
 id = 0x0246                    # narrower grey ramp deck through two A-frame trestles
 recipe = "bridge"
 yaw = 0
@@ -62,6 +86,30 @@ id = 0x0247                    # far line of 0x0246 (#3132)
 recipe = "bridge"
 yaw = 0
 params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x0248                    # far version of 0x0249, drawn as 0x024A
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x0249                    # far version of 0x024A, drawn as it
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x024A                    # grey A-frame bridge pylon with a road stub and stays (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x024B                    # far version of 0x0248: the pylon and its road, no stays
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck"] }
 
 [[recipe]]
 id = 0x024F                    # long level grey deck on four corner legs under a bowstring truss
@@ -188,3 +236,9 @@ params = { kind = "plank_deck" }
 id = 0x406A                    # brown plank footbridge between four corner posts with hand ropes
 recipe = "bridge"
 params = { kind = "rope_footbridge" }
+
+[[recipe]]
+id = 0x407F                    # grey viaduct section on thin posts and braces (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "viaduct" }

@@ -3382,9 +3382,9 @@ mod tests {
             (
                 0x06F9,
                 "building:flat:tan",
-                "ramp",
-                "low_platform",
-                1785,
+                "building",
+                "twin_pavilion",
+                1784,
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
