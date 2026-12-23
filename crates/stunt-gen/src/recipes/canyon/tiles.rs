@@ -288,18 +288,21 @@ pub(super) const BROKEN_BLOCK: Mass = Mass {
     ],
 };
 
-/// 0x049D: a ramp of rock from a point to a cliff.
+/// 0x049D: one continuous slope from a narrow crest edge down to a point, with gentle sides:
+/// the feet are the old footprint, the rims stand well inside them, and the rim heights fall
+/// steadily away from the crest, so no flat top stands between them. Uncapped, so the slope
+/// is wall rock like a mesa's falling top, not the dark level top.
 pub(super) const WEDGE: Mass = Mass {
-    fold: 0.6,
-    capped: true,
+    fold: 0.35,
+    capped: false,
     cols: &[
         Col([0.00, 0.00], [0.00, 0.00], 0.02),
-        Col([0.32, 0.55], [0.36, 0.49], 0.45),
-        Col([0.34, 0.85], [0.43, 0.72], 0.70),
-        Col([0.66, 1.00], [0.68, 0.84], 1.0),
-        Col([1.00, 0.86], [0.95, 0.74], 1.0),
-        Col([1.00, 0.00], [0.91, 0.13], 0.90),
-        Col([0.56, 0.00], [0.55, 0.06], 0.45),
+        Col([0.32, 0.55], [0.43, 0.48], 0.36),
+        Col([0.34, 0.85], [0.51, 0.71], 0.63),
+        Col([0.66, 1.00], [0.72, 0.81], 0.94),
+        Col([1.00, 0.86], [0.90, 0.72], 1.0),
+        Col([1.00, 0.00], [0.81, 0.25], 0.80),
+        Col([0.56, 0.00], [0.53, 0.13], 0.40),
     ],
 };
 
