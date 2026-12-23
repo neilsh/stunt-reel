@@ -1,4 +1,5 @@
 use super::*;
+use stunt_core::contracts::SodVertex;
 
 const RED: [u8; 3] = [200, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 200];
@@ -221,4 +222,36 @@ fn every_weapon_vehicle_is_refused_by_id() {
         let error = refuse_weapons(&dir, &[id]).unwrap_err();
         assert!(error.contains("weapon"), "0x{id:04X}: {error}");
     }
+}
+
+/// A ramp tag is not a colour of its own: the face takes its palette entry's.
+#[test]
+fn a_paint_ramp_exports_the_palette_colour() {
+    let mut shape = SodModelIr::new("RAMP");
+    shape.vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        .map(|position| {
+            let mut v = SodVertex {
+                position,
+                normal: [0.0, 0.0, 1.0],
+                palette_index: 7,
+                flags: 0,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            };
+            v.set_ramp([16, 47]);
+            v
+        })
+        .to_vec();
+    shape.indices = vec![0, 1, 2];
+    let mut palette = [(0, 0, 0); 256];
+    palette[7] = (1, 2, 3);
+    let colours: Vec<[u8; 3]> = solid_triangles(&shape, &palette)
+        .iter()
+        .map(|t| t.colour)
+        .collect();
+    assert_eq!(colours, [[1, 2, 3]]);
 }

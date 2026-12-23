@@ -2734,3 +2734,30 @@ fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
     sort_branch(&mut bytes, 7, [0, 2, 4]);
     assert_eq!(sort_records(&bytes), []);
 }
+
+/// A filled pre-shaded polygon keeps the ramp its paint runs along for the modern look: `base`
+/// to the highest level its shade word reaches, two short on base `0x10` for `SHADE*`, ending
+/// at the palette's last entry. A plain fill has none.
+#[test]
+fn a_preshaded_fill_keeps_its_paint_ramp() {
+    use crate::sod::vm::{OP_GVPOLY, OP_GVPOLY16, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216};
+    let ramp = |words: &[u16]| {
+        let mut bytes = sort_prelude();
+        push_words(&mut bytes, &[0x0156, 0, 1, 0, 32767, 0]);
+        push_words(&mut bytes, words);
+        push_words(&mut bytes, &[OP_RETURN]);
+        let ir = decode(&bytes, "RAMP").expect("decode");
+        ir.vertices[0].ramp()
+    };
+    let shade = |opcode, base| ramp(&[opcode, 0, base, OP_POLYZ, 3, 0, 12, 24]);
+    let gouraud = |opcode, base: u16| ramp(&[opcode, 3, 0, 12, 24, (base << 8) | 3, 0, 0, 0]);
+    assert_eq!(shade(OP_SHADE1, 0x30), Some([0x30, 0x4F]));
+    assert_eq!(shade(OP_SHADE16, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(shade(OP_SHADE2, 0x30), Some([0x30, 0x4F]));
+    assert_eq!(shade(OP_SHADE216, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(shade(OP_SHADE1, 0x10), Some([0x10, 0x2D]));
+    assert_eq!(shade(OP_SHADE1, 0xF0), Some([0xF0, 0xFF]));
+    assert_eq!(gouraud(OP_GVPOLY, 0x10), Some([0x10, 0x2F]));
+    assert_eq!(gouraud(OP_GVPOLY16, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(ramp(&[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]), None);
+}

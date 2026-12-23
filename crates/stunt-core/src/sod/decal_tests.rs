@@ -89,6 +89,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
         let base_poly = RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
+            ramp: None,
             floor_bias: Vec::new(),
             vertices: base_verts.clone(),
             palette_index: 30,
@@ -123,6 +124,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
         let decal_poly = RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
+            ramp: None,
             floor_bias: Vec::new(),
             vertices: decal_verts.clone(),
             palette_index: 15,
@@ -170,6 +172,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
     let base = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [0.0, 0.0, 0.0],
@@ -189,6 +192,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
     let disjoint = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [50.0, 0.0, 50.0],
@@ -212,6 +216,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
     let parallel_offset = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [2.0, 0.01, 2.0],
@@ -236,6 +241,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
     let tilted = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [2.0, 0.0875, 2.0],
@@ -262,6 +268,7 @@ fn test_coplanar_decal_geometry_resolution() {
     let base = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-10.0, 0.0, -10.0],
@@ -281,6 +288,7 @@ fn test_coplanar_decal_geometry_resolution() {
     let decal = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-2.0, 0.0, -2.0],
@@ -300,6 +308,7 @@ fn test_coplanar_decal_geometry_resolution() {
     let disjoint = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [50.0, 0.0, 50.0],
@@ -319,6 +328,7 @@ fn test_coplanar_decal_geometry_resolution() {
     let skewed = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-2.0, 0.2, -2.0],
@@ -360,6 +370,7 @@ fn test_polygon_bounds_and_overlap() {
     let p = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[1.0, -2.0, 3.0], [5.0, 10.0, -1.0], [-4.0, 2.0, 8.0]],
         palette_index: 0,
@@ -396,6 +407,7 @@ fn ground_decal_matches_its_base_by_winding() {
     let poly = |vertices: Vec<[f32; 3]>| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         normal: crate::sod::vm::compute_polygon_normal(&vertices),
         vertices,
@@ -436,6 +448,7 @@ fn ground_square(x0: f32, z0: f32, s: f32, palette_index: u8) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         normal: crate::sod::vm::compute_polygon_normal(&vertices),
         vertices,
@@ -475,6 +488,7 @@ fn line(a: [f32; 3], b: [f32; 3]) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index: 50,
@@ -517,6 +531,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
         RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
+            ramp: None,
             floor_bias: Vec::new(),
             normal: crate::sod::vm::compute_polygon_normal(&vertices),
             vertices,
@@ -540,6 +555,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
     let disc = |vertices: Vec<[f32; 3]>, normal: [f32; 3]| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index: 7,
@@ -607,6 +623,7 @@ fn wall_facet(lo: [f32; 2], hi: [f32; 2], palette_index: u8) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [lo[0], hi[1], 2.0],
@@ -664,6 +681,7 @@ fn spheres_are_never_decals() {
     let floor = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-2.0, 0.0, -2.0],
@@ -800,6 +818,7 @@ fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
     let poly = |vertices: Vec<[f32; 3]>, flags: u8| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index: 0,
@@ -906,6 +925,7 @@ fn blocks_are_never_decals() {
     let floor = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-2.0, 0.0, -2.0],
@@ -953,6 +973,7 @@ fn plane_quad(y: f32, x0: f32, z0: f32, s: f32, reversed: bool) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index: 3,

@@ -129,7 +129,7 @@ pub struct SodVertex {
   The renderer draws the four corners as `0xCF39`'s screen disc or `0xBECE`'s screen square ([`sod-vm-screen-shapes.md`](../../playone-exe/sod-vm-screen-shapes.md)).
 - **Bit 7 (`0x80`) — Pre-shaded:** the vertex's palette index already carries its light, because the decoder coloured it from a `SHADE*` ramp or shaded it per vertex with `GVPOLY`/`GVPOLY16`, or because it belongs to an `OP_ANIMATE` sprite's drawn art (`VERTEX_FLAG_PRESHADED`, [`terrain-shade.md` § 3](../../playone-exe/terrain-shade.md#3-per-vertex-shade-shades-opcode-0x0156)).
   The parity look ignores it and the decoder's weld key leaves it out.
-  The viewer-only modern look draws such a vertex unlit, so its light is not applied twice.
+  The viewer-only modern look draws such a vertex unlit, so its light is not applied twice, unless it carries the ramp its paint runs along (`SodVertex::ramp`), which the look repaints and lights from its own sun ([#3151](https://github.com/neilsh/stunt-reel/issues/3151)).
 
 `decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`truncated-vertices.md` § 3](../../parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props)).
 

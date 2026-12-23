@@ -84,7 +84,8 @@ pub const fn is_block_corner(flags: u8) -> bool {
 /// the CPU (`research/playone-exe/terrain-shade.md` section 3).
 /// An `OP_ANIMATE` sprite's quads carry it too, being drawn art.
 /// The parity look ignores it.
-/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied twice.
+/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied
+/// twice, or repaints it from [`SodVertex::ramp`] and lights that.
 /// The decoder's weld key leaves it out, so it changes no weld.
 pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 
@@ -137,14 +138,41 @@ pub struct SodVertex {
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
     /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,
-    /// A true colour for the modern look, sRGB `[r, g, b, 255]`, interpolated across the
-    /// triangle in place of `palette_index`; all zero for none. Only open models set it, and
-    /// only `Look::Modern` reads it, so a scored look still draws the palette index (`[I3]`).
+    /// The modern look's own paint for the vertex, tagged by alpha, all zero for none. A true
+    /// colour, sRGB `[r, g, b, 255]`, is interpolated across the triangle in place of
+    /// `palette_index`; only open models set it. A palette ramp, `[hi, lo, 0, 1]`
+    /// ([`Self::ramp`]), is what a filled pre-shaded polygon's paint runs along. Only
+    /// `Look::Modern` reads either, so a scored look still draws the palette index (`[I3]`).
     pub true_colour: [u8; 4],
     /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
     /// 8-bit `[x, y, z]` over 127, all zero to light by the facet; then the slot of the face's
     /// material in a [`MaterialTable`], `0..=127` ([`Self::surface`]).
     pub smooth_normal: [i8; 4],
+}
+
+/// The [`SodVertex::true_colour`] alpha that tags a palette ramp.
+const RAMP_TAG: u8 = 1;
+
+impl SodVertex {
+    /// The palette ramp `[lo, hi]` the vertex's paint runs along, or `None` for none.
+    #[must_use]
+    pub const fn ramp(&self) -> Option<[u8; 2]> {
+        match self.true_colour {
+            [hi, lo, _, RAMP_TAG] => Some([lo, hi]),
+            _ => None,
+        }
+    }
+
+    /// Sets [`Self::ramp`], replacing any true colour.
+    pub const fn set_ramp(&mut self, [lo, hi]: [u8; 2]) {
+        self.true_colour = [hi, lo, 0, RAMP_TAG];
+    }
+
+    /// Whether [`Self::true_colour`] holds a colour of its own, not a ramp or nothing.
+    #[must_use]
+    pub const fn is_true_colour(&self) -> bool {
+        self.true_colour[3] == u8::MAX
+    }
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -596,7 +624,7 @@ pub struct GouraudPolygon {
     /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
     /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
     /// normal; empty when a decode wrote none.
-    /// Only the modern look reads it, for its highlight (`[I3]` exempt).
+    /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
     pub indices: std::ops::Range<u32>,

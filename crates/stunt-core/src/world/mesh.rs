@@ -1339,6 +1339,14 @@ mod tests {
         assert_eq!(sphere.radius, 3.5);
     }
 
+    /// Scenery keeps its baked shade in the modern look: a placed prop carries no paint ramp.
+    #[test]
+    fn a_placed_prop_carries_no_paint_ramp() {
+        let mut v = square_prop(None).vertices[0];
+        v.set_ramp([16, 47]);
+        assert_eq!(as_placed_prop(v).ramp(), None);
+    }
+
     #[test]
     fn a_flat_prop_with_no_terrain_below_stays_in_the_base_batch() {
         let ir = world_with(square_prop(None), [500.0, 10.0, 20.0]);

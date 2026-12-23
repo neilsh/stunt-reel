@@ -305,8 +305,11 @@ pub struct ModernEffects {
     pub atmosphere: Atmosphere,
 }
 
-/// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a dawn, afternoon or
-/// dusk sun that re-lights the modern look alone; the palette and pre-shaded polygons keep the film's.
+/// The modern look's time of day (`stuntreel --sun`).
+///
+/// It is the film's own sun, or a dawn, afternoon or dusk sun that re-lights the modern look alone,
+/// pre-shaded polygons with a paint ramp included; the palette and other baked colours keep the
+/// film's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SunPreset {
     /// The film's own sun (variable 13), as `PLAYONE` lights it.
