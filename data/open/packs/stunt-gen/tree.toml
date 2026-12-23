@@ -152,10 +152,10 @@ seed = 868
 params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 6 }
 
 [[recipe]]
-id = 0x0365
+id = 0x0365                    # far twin of 0x0364: bush clump
 recipe = "tree"
-seed = 869
-params = { species = "round", leaf = "#607014", bark = "#4b482c", trunk = 0.05, lobes = 6 }
+seed = 868
+params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 4 }
 
 [[recipe]]
 id = 0x0366
