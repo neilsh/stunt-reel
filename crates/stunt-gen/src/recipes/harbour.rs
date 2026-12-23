@@ -1,5 +1,8 @@
-//! Harbour props (#2358): a rubble breakwater beside a quay and basin, drawn with less detail
-//! on a smaller budget, a flat timber jetty tile on water, and a portal crane (#3068).
+//! Harbour props (#2358).
+//!
+//! A rubble breakwater beside a quay and basin, drawn with less detail on a smaller budget, a
+//! flat timber jetty tile on water, a portal crane (#3068), and concrete piers on timber piles:
+//! a length, the landing and the far pier with its lighthouse (#3198).
 
 use serde::Deserialize;
 
