@@ -83,16 +83,13 @@ const ROCK_SIDES: usize = 14;
 /// extents `half` at its foot, from `y[0]` to `y[1]`, its top `top` times its foot, each corner's
 /// reach drawn from `rng` between 0.8 and 1 of `half`. Open underneath.
 fn rock(b: Box3, centre: [f32; 2], half: [f32; 2], y: [f32; 2], top: f32, rng: &mut Rng) -> Solid {
-    let mut reach = [1.0f32; ROCK_SIDES];
-    for r in &mut reach {
-        *r = rng.range(0.8, 1.0);
-    }
+    let reach: [f32; ROCK_SIDES] = core::array::from_fn(|_| rng.range(0.8, 1.0));
     let unit = tube(
         &[([0.0, y[0], 0.0], 1.0), ([0.0, y[1], 0.0], top)],
         ROCK_SIDES,
         0.0,
     );
-    let step = TAU / 14.0;
+    let step = TAU / ROCK_SIDES as f32;
     unit.map(|[x, yy, z]| {
         let angle = z.atan2(x).rem_euclid(TAU);
         let mut best = (f32::INFINITY, 1.0);

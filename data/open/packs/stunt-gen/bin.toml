@@ -9,7 +9,7 @@ recipe = "bin"
 params = { kind = "hooded_bin" }
 
 [[recipe]]
-id = 0x3F4C                    # octagonal tan trash can, dark lid, sign
+id = 0x3F4C                    # octagonal tan trash can, domed olive lid, sign
 recipe = "bin"
 seed = 16204
 params = { kind = "trash_can", front = "n" }

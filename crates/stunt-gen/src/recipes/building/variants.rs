@@ -1,10 +1,10 @@
 //! Authored one-off building variants (#2576): the garage and the lean-to keep the proportions
 //! and colours drafted by eye for their rows before the kind migration.
 
-use super::{BuildingParams, Colour, Frame, Mass, Roof, Side, Site, Streams};
+use super::{BuildingParams, Colour, Frame, Mass, Roof, Side};
 
 /// An olive garage with doorways beside a maroon slab and a red sign plate.
-pub(super) fn garage(f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
+pub(super) fn garage(f: Frame) -> BuildingParams {
     BuildingParams::authored(
         Colour::hex(0x6c_6838),
         f.front,
@@ -39,7 +39,7 @@ pub(super) fn garage(f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams
 }
 
 /// A small lean-to with a brown sloped roof on a pale pad.
-pub(super) fn lean_to(f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
+pub(super) fn lean_to(f: Frame) -> BuildingParams {
     BuildingParams::authored(
         Colour::hex(0xd0_c8c8),
         f.front,

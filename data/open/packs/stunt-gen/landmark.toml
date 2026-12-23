@@ -17,6 +17,11 @@ recipe = "landmark"
 params = { kind = "alcatraz", features = ["far"] }
 
 [[recipe]]
+id = 0x0211                    # far twin of 0x0210: Alcatraz, a narrow slice of the same
+recipe = "landmark"
+params = { kind = "alcatraz", features = ["far"] }
+
+[[recipe]]
 id = 0x0212                    # Alcatraz
 recipe = "landmark"
 params = { kind = "alcatraz" }
