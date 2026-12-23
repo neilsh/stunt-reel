@@ -2,8 +2,8 @@
 //!
 //! Both build from the box's fractions in the final box orientation: `x` is the long axis, `y` up
 //! and `z` across. The wall is a panel, coping, three posts, angled wire arms, three straight
-//! strands and the top strand's barbs. The paddock is eight posts and two rails round the edge,
-//! open inside. Kind is the only row parameter.
+//! strands and the top strand's barbs. The paddock is posts and two rails round the edge with a
+//! gateway, open inside. Kind is the only row parameter.
 
 use serde::Deserialize;
 
@@ -21,7 +21,7 @@ pub struct Fence;
 pub enum Kind {
     /// A barbed-wire wall panel between posts with three straight strands.
     BarbedWall,
-    /// Posts and two rails round the edge of the box, open inside.
+    /// Posts and two rails round the edge of the box with a gateway, open inside.
     Paddock,
 }
 
@@ -156,34 +156,45 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     }
 }
 
-/// Builds the paddock into `m`: a post at each corner and side middle, then two rails a side.
+/// Builds the paddock into `m`: posts and two rails round the edge, and in the middle of the `+z`
+/// side a gate of two taller posts under a beam.
 fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, depth] = b.size();
     // Half a post's width, and its shares of the box in plan.
-    let half = 0.05 * height;
+    let half = 0.04 * height;
     let (px, pz) = (half / width, half / depth);
-    for [x, z] in [
-        [px, pz],
-        [0.5, pz],
-        [1.0 - px, pz],
-        [px, 0.5],
-        [1.0 - px, 0.5],
-        [px, 1.0 - pz],
-        [0.5, 1.0 - pz],
-        [1.0 - px, 1.0 - pz],
-    ] {
+    // Half the gateway's width, as a share of the box width.
+    let gate = 0.07;
+    let posts = [
+        ([px, pz], 0.75),
+        ([0.5, pz], 0.75),
+        ([1.0 - px, pz], 0.75),
+        ([px, 1.0 - pz], 0.75),
+        ([1.0 - px, 1.0 - pz], 0.75),
+        ([0.5 - gate, 1.0 - pz], 1.0),
+        ([0.5 + gate, 1.0 - pz], 1.0),
+    ];
+    for ([x, z], top) in posts {
         add_box(
             m,
             budget,
             b.point_at([x - px, 0.0, z - pz]),
-            b.point_at([x + px, 1.0, z + pz]),
+            b.point_at([x + px, top, z + pz]),
             swatch::WOOD,
         );
     }
     let rail = swatch::WOOD.lighter(0.15);
     // Half a rail's thickness, in the same shares.
     let (rx, rz) = (0.4 * px, 0.4 * pz);
-    for (y0, y1) in [(0.42, 0.50), (0.80, 0.88)] {
+    let beam = b.point_at([0.5 - gate, 0.86, 1.0 - pz - rz]);
+    add_box(
+        m,
+        budget,
+        beam,
+        b.point_at([0.5 + gate, 0.94, 1.0 - pz + rz]),
+        rail,
+    );
+    for (y0, y1) in [(0.32, 0.40), (0.60, 0.68)] {
         for z in [pz, 1.0 - pz] {
             let lo = b.point_at([px, y0, z - rz]);
             add_box(m, budget, lo, b.point_at([1.0 - px, y1, z + rz]), rail);

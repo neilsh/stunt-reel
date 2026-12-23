@@ -562,7 +562,21 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.7, 0.06, 0.88],
         RUBBLE,
     );
+    // What is left of the floor, broken into two slabs.
+    for (x, z) in [([0.2, 0.86], [0.14, 0.62]), ([0.46, 0.86], [0.62, 0.92])] {
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x[0], 0.0, z[0]],
+            [x[1], 0.015, z[1]],
+            FLAGSTONE,
+        );
+    }
 }
+
+/// The ruin wall's floor slabs, a dark flagstone no swatch role names.
+const FLAGSTONE: Colour = Colour::hex(0x6a_62_62);
 
 /// The portal house's stone, on the warm grey anchor, since both ruin greys snap blue-grey.
 const PORTAL_STONE: Colour = Colour::rgb(138, 118, 108);
