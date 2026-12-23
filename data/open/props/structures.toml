@@ -360,7 +360,6 @@ generator = "building:flat:brick"
 [[prop]]
 id = 0x035B
 solid = true
-generator = "scenery:statue:plinth"
 
 [[prop]]
 id = 0x036D

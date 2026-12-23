@@ -71,6 +71,12 @@ id = 0x0239
 solid = true
 
 [[prop]]
+id = 0x023A
+min = [-4.0, 0.0, -60.0]
+max = [4.0, 8.0, 60.0]
+solid = true
+
+[[prop]]
 id = 0x023E
 solid = true
 
@@ -489,6 +495,12 @@ generator = "ground:slab:olive"
 [[prop]]
 id = 0x05D9
 solid = true
+
+[[prop]]
+id = 0x05EB
+
+[[prop]]
+id = 0x05ED
 
 [[prop]]
 id = 0x05F3
