@@ -1,0 +1,22 @@
+---
+title: "Far versions get a bigger triangle budget than the near shapes they replace"
+started: 2026-12-23
+issue: 2932
+outcome: ""
+---
+
+# Far versions get a bigger triangle budget than the near shapes they replace
+
+A far version has no `near` placement, so its triangle budget kept the 200 floor, and some far trees drew more triangles than the near shapes they replace.
+The fix counts a far version's own `placed` placements in `far-shapes.csv` (see [budget.md](../../../docs/open-models/budget.md)).
+
+Before and after, on `origin/main` at `f9e52bf`:
+
+![Far trees before and after](images/sz3-backstab-far-trees-before-after.png)
+
+![Changed shapes before and after](images/sheet-far-shapes-before-after.png)
+
+## Left to do
+
+- The owner looks at the pictures before the PR merges.
+- GPU frame time is not measured; see the issue's plan for the check to run on the RTX 4070 laptop.
