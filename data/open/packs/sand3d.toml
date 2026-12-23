@@ -52,7 +52,3 @@ models = ["sand3d/glb/4013.glb"]
 [[asset]]
 id = 0x4098
 models = ["sand3d/glb/4098.glb"]
-
-[[asset]]
-id = 0x4145
-models = ["sand3d/glb/4145.glb"]

@@ -34,7 +34,8 @@ tags = ["model"]
 extends = "rust-build"
 run = "uv run python python/scripts/shape_diff.py"
 
-[film-sweep]
+["open-model:film-sweep"]
+alias = "film-sweep"
 description = "Load every stock-only community film on open models and record which fail"
 tags = ["model"]
 extends = "rust-build"

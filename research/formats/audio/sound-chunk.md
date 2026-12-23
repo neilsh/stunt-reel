@@ -16,7 +16,7 @@ It is never a file of its own.
   **How `PLAYONE.EXE` plays them:** [`../../playone-exe/sound.md`](../../playone-exe/sound.md).
 
 **Governing invariants:** [`[I4]`](../../../docs/SPEC.md#i4-discrete-simulation-ticks--cut-aware-sub-tick-interpolation) (a cue starts at its film tick) and [`[I7]`](../../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies) (sound bytes are game data, read from the corpus at run time, never committed).
-**Code:** [`sound.rs`](../../../crates/stunt-core/src/sound.rs) decodes types 0 and 2 (`decode_sample` returns `None` for types 1 and 4, so the web player plays them silent); [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py) reads synthetic chunks through the schemas.
+**Code:** [`sound.rs`](../../../crates/stunt-core/src/sound.rs) decodes types 0, 1, 2 and 4 (`decode_sample`; sound 0 of type 1, and type 4 as a 1-bit wave at the mixer's rate); [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py) reads synthetic chunks through the schemas.
 
 ---
 
@@ -91,6 +91,10 @@ Plays per step are `whole` plus the carry of the accumulated quarters.
 
 - **Stretch:** `N` times, play that many runs, the *p*-th (from 0) at `base + (p mod (last + 1)) * frame bytes`; `base` then moves to the end of the last run played.
 - **Op 5's gaps:** 2-byte descriptors read from the block stream after the block: the gap is bits 5-11 samples, bits 0-4 a signed step in half samples added per play, and one descriptor covers `16 - bits 12-15` plays.
+  The count runs on into later op-5 blocks: the next descriptor is read only when it runs out.
+  `[Established]` (static reading; no chunk checked holds op 5).
+
+  _Source: [the op-5 gap count runs on across blocks](../../../work/2026-12/2954_sound-decoders/journal.md#2026-12-22-the-op-5-gap-count-runs-on-across-blocks)._
 
 A run is a sequence of frames, bits least-significant first.
 Code 0 ends the run, and the run's end is the byte after the one holding the end code's last bit.

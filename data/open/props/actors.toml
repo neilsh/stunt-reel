@@ -249,6 +249,10 @@ max = [80.0, 0.0, 80.0]
 flat = true
 
 [[prop]]
+id = 0x03F2
+generator = "hedge"
+
+[[prop]]
 id = 0x03F3
 solid = true
 generator = "hedge"
@@ -1331,6 +1335,18 @@ generator = "crane:tower"
 id = 0x4099
 solid = true
 generator = "mast:radio"
+
+[[prop]]
+id = 0x4160
+
+[[prop]]
+id = 0x4172
+
+[[prop]]
+id = 0x4173
+
+[[prop]]
+id = 0x4174
 
 [[prop]]
 id = 0x7F0E
