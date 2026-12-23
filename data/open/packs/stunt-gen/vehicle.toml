@@ -15,6 +15,11 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["flatbed"] }
 
 [[recipe]]
+id = 0x3E3A                 # olive army truck with a canvas-covered back
+recipe = "vehicle"
+params = { kind = "truck", paint = "olive", features = ["canvas"] }
+
+[[recipe]]
 id = 0x3E47                    # olive field truck with a white panel and red cross
 recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["box", "mark"] }
@@ -58,6 +63,16 @@ params = { kind = "backhoe", paint = "ochre" }
 id = 0x4107                    # slate-blue box car
 recipe = "vehicle"
 params = { kind = "box_car", paint = "slate" }
+
+[[recipe]]
+id = 0x4108                 # brown rail van with a sliding door
+recipe = "vehicle"
+params = { kind = "box_car", paint = "brown", features = ["door", "round_roof"] }
+
+[[recipe]]
+id = 0x4109                 # grey-green rail van with no door
+recipe = "vehicle"
+params = { kind = "box_car", paint = "sage", trim = "grey", features = ["round_roof"] }
 
 [[recipe]]
 id = 0x410A                    # olive-khaki box car with a door
@@ -115,9 +130,24 @@ recipe = "vehicle"
 params = { kind = "combine", paint = "olive", trim = "grey" }
 
 [[recipe]]
+id = 0x4119                 # red flatbed stacked with four tan crates
+recipe = "vehicle"
+params = { kind = "truck", paint = "red", features = ["crate_stack"] }
+
+[[recipe]]
+id = 0x411A                 # canvas-covered wagon with a long tongue
+recipe = "vehicle"
+params = { kind = "horse_wagon", paint = "wood", trim = "white", features = ["cover"] }
+
+[[recipe]]
 id = 0x411B                    # olive panel van
 recipe = "vehicle"
 params = { kind = "van", paint = "olive" }
+
+[[recipe]]
+id = 0x411C                 # brown delivery step van
+recipe = "vehicle"
+params = { kind = "step_van", paint = "brown" }
 
 [[recipe]]
 id = 0x411D                    # green freight hood diesel, yellow sill and nose
@@ -145,9 +175,24 @@ recipe = "vehicle"
 params = { kind = "dragster", paint = "tan", trim = "red", features = ["wing"] }
 
 [[recipe]]
+id = 0x4122                 # grey-green dumper with a one-sided cab and a heaped bin
+recipe = "vehicle"
+params = { kind = "truck", paint = "sage", features = ["tipper", "half_cab"] }
+
+[[recipe]]
 id = 0x4123                    # brown cargo truck with grey canvas tilt
 recipe = "vehicle"
 params = { kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }
+
+[[recipe]]
+id = 0x4124                 # wooden deck on a sagging red underframe, x-long
+recipe = "vehicle"
+params = { kind = "flat_car", paint = "dark_red", trim = "wood" }
+
+[[recipe]]
+id = 0x4125                 # bare tan flat deck
+recipe = "vehicle"
+params = { kind = "flat_car", paint = "wood", trim = "tan" }
 
 [[recipe]]
 id = 0x4127                    # green formula car
@@ -160,6 +205,11 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
 
 [[recipe]]
+id = 0x4129                 # red tank wagon
+recipe = "vehicle"
+params = { kind = "tank_car", paint = "dark_red" }
+
+[[recipe]]
 id = 0x412A                    # gas truck: red cab, white tank, orange line and fire diamond
 recipe = "vehicle"
 params = { kind = "truck", paint = "red", trim = "white", features = ["tank", "hazard"] }
@@ -168,6 +218,11 @@ params = { kind = "truck", paint = "red", trim = "white", features = ["tank", "h
 id = 0x412B                    # blue-cab flatbed with wooden crates
 recipe = "vehicle"
 params = { kind = "truck", paint = "blue", features = ["crates"] }
+
+[[recipe]]
+id = 0x412C                 # open wooden wagon with a tongue for horses
+recipe = "vehicle"
+params = { kind = "horse_wagon", paint = "wood" }
 
 [[recipe]]
 id = 0x4131                    # deep-crimson sports coupe with pink shoulder marks and rear fins
@@ -185,6 +240,11 @@ recipe = "vehicle"
 params = { kind = "limo", paint = "black" }
 
 [[recipe]]
+id = 0x4135                 # flat deck with a stack of logs
+recipe = "vehicle"
+params = { kind = "flat_car", paint = "brown", trim = "wood", features = ["logs"] }
+
+[[recipe]]
 id = 0x4136                    # white postal van with a thin blue stripe and an abstract envelope emblem
 recipe = "vehicle"
 params = { kind = "van", paint = "white", trim = "blue", features = ["stripes", "postal_emblem"] }
@@ -195,9 +255,24 @@ recipe = "vehicle"
 params = { kind = "van", paint = "white" }
 
 [[recipe]]
+id = 0x4138                 # short tan pickup on oversized tyres
+recipe = "vehicle"
+params = { kind = "monster_truck", paint = "tan" }
+
+[[recipe]]
 id = 0x4139                    # blue monster truck with red flashes and roof light bar
 recipe = "vehicle"
 params = { kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }
+
+[[recipe]]
+id = 0x413A                 # sage rail van with a paler roof
+recipe = "vehicle"
+params = { kind = "box_car", paint = "sage", trim = "tan", features = ["door", "round_roof"] }
+
+[[recipe]]
+id = 0x413D                 # low open brown wagon with a mounded dark load, x-long
+recipe = "vehicle"
+params = { kind = "gondola_car", paint = "brown" }
 
 [[recipe]]
 id = 0x413F                    # unlettered black-and-white van with light bar
@@ -300,6 +375,21 @@ recipe = "vehicle"
 params = { kind = "sedan", paint = "white", trim = "red", features = ["stripes"] }
 
 [[recipe]]
+id = 0x4159                 # street sweeper with gutter brushes and a tail broom
+recipe = "vehicle"
+params = { kind = "street_sweeper", paint = "tan", trim = "grey" }
+
+[[recipe]]
+id = 0x415A                 # long light-grey windowed coach
+recipe = "vehicle"
+params = { kind = "coach", paint = "grey", trim = "silver", features = ["round_roof"] }
+
+[[recipe]]
+id = 0x415B                 # blue tank wagon
+recipe = "vehicle"
+params = { kind = "tank_car", paint = "blue" }
+
+[[recipe]]
 id = 0x415C                    # ochre taxi with a checker band and blank roof sign
 recipe = "vehicle"
 params = { kind = "sedan", paint = "ochre", features = ["taxi_sign", "checker"] }
@@ -310,14 +400,29 @@ recipe = "vehicle"
 params = { kind = "tractor", paint = "red" }
 
 [[recipe]]
+id = 0x415E                 # short tall red streetcar with yellow skirting
+recipe = "vehicle"
+params = { kind = "streetcar", paint = "dark_red", trim = "ochre" }
+
+[[recipe]]
 id = 0x4160                    # grey twelve-sided saucer, portholes, yellow rim and top lights
 recipe = "vehicle"
 params = { kind = "saucer", paint = "grey", features = ["lights"] }
 
 [[recipe]]
+id = 0x4161                 # tanker with a blue cab and a plain tank
+recipe = "vehicle"
+params = { kind = "truck", paint = "blue", trim = "white", features = ["tank"] }
+
+[[recipe]]
 id = 0x4163                    # white airship, tail fins, no gondola
 recipe = "vehicle"
 params = { kind = "airship", paint = "white" }
+
+[[recipe]]
+id = 0x4164                 # grey airship, no gondola
+recipe = "vehicle"
+params = { kind = "airship", paint = "grey" }
 
 [[recipe]]
 id = 0x4165                    # red caboose, blue windows
@@ -328,6 +433,16 @@ params = { kind = "caboose", paint = "red", trim = "blue" }
 id = 0x4166                    # steam engine with its coupled open tender
 recipe = "vehicle"
 params = { kind = "steam_locomotive", paint = "black", trim = "grey" }
+
+[[recipe]]
+id = 0x4167                 # olive streamlined locomotive with a blue windscreen band
+recipe = "vehicle"
+params = { kind = "locomotive", paint = "olive", trim = "blue", features = ["wedge_cab", "streamlined"] }
+
+[[recipe]]
+id = 0x4168                 # olive passenger car with a small red star
+recipe = "vehicle"
+params = { kind = "coach", paint = "olive", features = ["round_roof", "star"] }
 
 [[recipe]]
 id = 0x4169                    # pinkish-tan coach
@@ -345,6 +460,11 @@ recipe = "vehicle"
 params = { kind = "box_car", paint = "olive", features = ["ribs"] }
 
 [[recipe]]
+id = 0x416C                 # dark olive roofed rail van
+recipe = "vehicle"
+params = { kind = "box_car", paint = "olive", features = ["round_roof"] }
+
+[[recipe]]
 id = 0x416D                    # the 0x416B box car, roof doors open over a missile
 recipe = "vehicle"
 params = { kind = "box_car", paint = "olive", features = ["ribs", "missile"] }
@@ -353,6 +473,11 @@ params = { kind = "box_car", paint = "olive", features = ["ribs", "missile"] }
 id = 0x4170                    # red cruiser motorcycle with a helmeted rider
 recipe = "vehicle"
 params = { kind = "motorcycle", paint = "red", features = ["rider"] }
+
+[[recipe]]
+id = 0x4171                 # olive solo motorcycle, no rider
+recipe = "vehicle"
+params = { kind = "motorcycle", paint = "olive" }
 
 [[recipe]]
 id = 0x4172                    # brown saucer, alien pilot, blue tip fins, twin red guns

@@ -1,11 +1,16 @@
-//! Freight and steam rail stock of the vehicle recipe.
+//! Freight and steam rail stock, and the streetcar, of the vehicle recipe.
 
-use super::{Cx, box_piece, night_box_piece, rod_piece, round_piece, stack_piece};
+use super::rail::bogies;
+use super::{
+    Cx, Feature, box_piece, night_box_piece, rod_piece, round_piece, shade, stack_piece,
+    tapered_piece,
+};
 use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body};
-use crate::parts::wheel::{axle, bogie};
+use crate::parts::paint::Paint;
+use crate::parts::wheel::{Wheel, axle, bogie};
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid};
+use crate::solid::{Caps, SideShading, Solid, facing, rod};
 use crate::space::BoxFace;
 
 /// A section with the same bottom, belt and top half-widths about the centre line.
@@ -184,6 +189,336 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         [0.62, 0.72],
         [0.915, 0.94],
         swatch::WHITE,
+    ));
+    pieces
+}
+
+/// A faceted loft through `rings`, empty when the loft refuses them.
+fn faceted_loft(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) {
+        model.add(solid, colour, Look::Flat);
+    }
+    model
+}
+
+/// A short tall streetcar: angled ends with windows, a skirt band, a raised round roof and a
+/// head lamp.
+pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
+    let ends = |b: Box3, colour: Colour| {
+        let ring = |at: f32, half: f32| section(at, [0.0, 1.0], 0.5, [half; 3]);
+        body(
+            b,
+            &[
+                ring(0.0, 0.55),
+                ring(0.10, 1.0),
+                ring(0.90, 1.0),
+                ring(1.0, 0.55),
+            ],
+            colour,
+        )
+    };
+    let roof = {
+        let ring = |z: f32, scale: f32| -> Vec<[f32; 3]> {
+            [
+                [-1.0f32, 0.0],
+                [1.0, 0.0],
+                [0.86, 0.55],
+                [0.45, 1.0],
+                [-0.45, 1.0],
+                [-0.86, 0.55],
+            ]
+            .map(|[x, y]| cx.pt(0.5 + 0.40 * scale * x, 0.84 + 0.16 * scale * y, z))
+            .to_vec()
+        };
+        faceted_loft(
+            &[
+                ring(0.06, 0.62),
+                ring(0.13, 1.0),
+                ring(0.87, 1.0),
+                ring(0.94, 0.62),
+            ],
+            swatch::BLACK.lighter(0.1),
+        )
+    };
+    let mut pieces = vec![
+        ends(cx.at([0.02, 0.98], [0.16, 0.84], [0.004, 0.996]), cx.paint),
+        roof,
+        ends(cx.at([0.012, 0.988], [0.16, 0.22], [0.0, 1.0]), cx.trim),
+    ];
+    let wheel = cx.wheel(0.09, 0.14, 0.4);
+    for z in [[0.10, 0.34], [0.66, 0.90]] {
+        pieces.push(bogie(
+            cx.at([0.12, 0.88], [0.0, 0.20], z),
+            wheel,
+            swatch::BLACK,
+            swatch::TYRE,
+            swatch::CHROME,
+        ));
+    }
+    for z in [[0.24, 0.40], [0.42, 0.58], [0.60, 0.76]] {
+        for x in [[0.012, 0.02], [0.98, 0.988]] {
+            pieces.push(box_piece(cx, x, [0.44, 0.70], z, swatch::GLASS));
+        }
+    }
+    // A wide window on each end, with a narrow one on each angled corner beside it.
+    for (end, out) in [(0.996f32, 1.0f32), (0.004, -1.0)] {
+        let z = [end, end + out * 0.004];
+        pieces.push(box_piece(
+            cx,
+            [0.36, 0.64],
+            [0.44, 0.72],
+            [z[0].min(z[1]), z[0].max(z[1])],
+            swatch::GLASS,
+        ));
+        let mut windows = Model::new();
+        for side in [-1.0f32, 1.0] {
+            // `u` runs from the end face's edge to the body side.
+            let at = |u: f32, y: f32| {
+                cx.pt(
+                    0.5 + side * (0.264 + u * 0.216 + 0.004),
+                    y,
+                    end - out * (u * 0.0992 - 0.003),
+                )
+            };
+            let ring = [at(0.2, 0.44), at(0.8, 0.44), at(0.8, 0.72), at(0.2, 0.72)];
+            windows.add(facing(&ring, [side, 0.0, out]), swatch::GLASS, Look::Flat);
+        }
+        pieces.push(windows);
+    }
+    let mut lamp = Model::new();
+    lamp.add(
+        rod(
+            cx.pt(0.5, 0.32, 0.996),
+            cx.pt(0.5, 0.32, 1.006),
+            0.04 * cx.b.height(),
+            8,
+        ),
+        swatch::WHITE,
+        Look::NightLit,
+    );
+    pieces.push(lamp);
+    pieces
+}
+
+/// A domed round tank with straps, a hatch and an end ladder on a tapered frame and two bogies.
+pub(super) fn tank_car(cx: &Cx) -> Vec<Model> {
+    let tank = |stations: &[[f32; 2]], swell: f32, colour: Colour| {
+        round_piece(
+            cx,
+            [0.5, 0.62],
+            [0.38 * swell, 0.33 * swell],
+            stations,
+            12,
+            colour,
+        )
+    };
+    let mut pieces = vec![tank(
+        &[
+            [0.02, 0.55],
+            [0.05, 0.92],
+            [0.10, 1.0],
+            [0.90, 1.0],
+            [0.95, 0.92],
+            [0.98, 0.55],
+        ],
+        1.0,
+        cx.paint,
+    )];
+    // The bed spans the box, so fitting the model leaves the tank round.
+    pieces.push(tapered_piece(
+        cx,
+        [0.0, 1.0],
+        [0.20, 0.30],
+        [0.01, 0.99],
+        [0.1, 0.1, 0.03, 0.03],
+        swatch::GREY.darker(0.35),
+    ));
+    pieces.extend(bogies(cx));
+    for z in [0.20, 0.50, 0.80] {
+        pieces.push(tank(
+            &[[z, 1.0], [z + 0.015, 1.0]],
+            1.02,
+            shade(cx.paint, 0.2),
+        ));
+    }
+    pieces.push(stack_piece(
+        cx,
+        [0.5, 0.88],
+        &[[0.90, 0.13], [0.96, 0.13], [1.0, 0.06]],
+        10,
+        swatch::GREY,
+    ));
+    let thin = 0.012 * cx.b.width();
+    for x in [0.42, 0.58] {
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.28, 0.99],
+            [x, 0.92, 0.99],
+            thin,
+            4,
+            swatch::GREY,
+        ));
+    }
+    for y in [0.36, 0.48, 0.60, 0.72, 0.84] {
+        pieces.push(rod_piece(
+            cx,
+            [0.42, y, 0.99],
+            [0.58, y, 0.99],
+            thin,
+            4,
+            swatch::GREY,
+        ));
+    }
+    pieces
+}
+
+/// A flat plank deck on a fish-belly underframe and two bogies; with `logs`, a low deck under a
+/// stack of twelve round logs held by stakes.
+pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
+    let logs = cx.has(Feature::Logs);
+    // Without a load the deck is the top of the box; under logs it sits low.
+    let (ends, belly, top, deck_top, radius) = if logs {
+        (0.17, 0.08, 0.27, 0.36, 0.09)
+    } else {
+        (0.40, 0.20, 0.75, 1.0, 0.18)
+    };
+    let rail = |at: f32, y0: f32| section(at, [y0, top], f32::midpoint(y0, top), [1.0; 3]);
+    let mut pieces = vec![body(
+        cx.at([0.22, 0.78], [0.0, 1.0], [0.01, 0.99]),
+        &[
+            rail(0.0, ends),
+            rail(0.33, belly),
+            rail(0.67, belly),
+            rail(1.0, ends),
+        ],
+        cx.paint,
+    )];
+    pieces.push(tapered_piece(
+        cx,
+        [0.0, 1.0],
+        [top, deck_top - 0.01],
+        [0.0, 1.0],
+        [0.03, 0.03, 0.03, 0.03],
+        cx.trim,
+    ));
+    let [width, height, _] = cx.b.size();
+    let wheel = Wheel::for_detail(radius * height, 0.10 * width, 0.4, cx.detail);
+    for z in [[0.04, 0.30], [0.70, 0.96]] {
+        pieces.push(bogie(
+            cx.at([0.08, 0.92], [0.0, 2.6 * radius], z),
+            wheel,
+            swatch::BLACK,
+            swatch::TYRE,
+            swatch::CHROME,
+        ));
+    }
+    // Six plank lines along the deck.
+    for k in 1..=6 {
+        let x = k as f32 / 7.0;
+        pieces.push(box_piece(
+            cx,
+            [x - 0.006, x + 0.006],
+            [deck_top - 0.01, deck_top],
+            [0.04, 0.96],
+            cx.trim.darker(0.3),
+        ));
+    }
+    if logs {
+        // Rows of five, four and three logs, each log resting in the groove below it.
+        let r = (1.0 - deck_top) * height / (2.0 + 2.0 * 3f32.sqrt());
+        let mut shades = [swatch::WOOD, swatch::DARK_WOOD, Paint::Brown.colour()]
+            .into_iter()
+            .cycle();
+        for (row, count) in [5u8, 4, 3].into_iter().enumerate() {
+            let y = deck_top + r * (1.0 + 3f32.sqrt() * row as f32) / height;
+            for k in 0..count {
+                let x = 0.5 + (f32::from(k) - f32::from(count - 1) / 2.0) * 2.0 * r / width;
+                pieces.push(round_piece(
+                    cx,
+                    [x, y],
+                    [r / width, r / height],
+                    &[[0.03, 1.0], [0.97, 1.0]],
+                    8,
+                    shades.next().unwrap_or(swatch::WOOD),
+                ));
+            }
+        }
+        for z in [0.10, 0.37, 0.60, 0.87] {
+            for x in [[0.02, 0.06], [0.94, 0.98]] {
+                pieces.push(box_piece(cx, x, [deck_top, 0.86], [z, z + 0.03], cx.paint));
+            }
+        }
+    }
+    pieces
+}
+
+/// A low-sided open wagon with leaning walls, outside ribs and a heaped dark load.
+pub(super) fn gondola_car(cx: &Cx) -> Vec<Model> {
+    let dark = shade(cx.paint, 0.2);
+    let mut pieces = bogies(cx);
+    pieces.push(box_piece(
+        cx,
+        [0.16, 0.84],
+        [0.22, 0.30],
+        [0.02, 0.98],
+        cx.paint,
+    ));
+    // Side walls lean out by 0.06, with both faces drawn.
+    for (foot, lean, thick) in [(0.16f32, -0.06f32, 0.04f32), (0.84, 0.06, -0.04)] {
+        let ring = |z: f32| {
+            [
+                [foot, 0.24],
+                [foot + thick, 0.24],
+                [foot + lean + thick, 0.62],
+                [foot + lean, 0.62],
+            ]
+            .map(|[x, y]| cx.pt(x, y, z))
+            .to_vec()
+        };
+        pieces.push(faceted_loft(&[ring(0.02), ring(0.98)], cx.paint));
+    }
+    for z in [[0.02, 0.04], [0.96, 0.98]] {
+        let ring = |z: f32| {
+            [[0.16, 0.24], [0.84, 0.24], [0.90, 0.62], [0.10, 0.62]]
+                .map(|[x, y]| cx.pt(x, y, z))
+                .to_vec()
+        };
+        pieces.push(faceted_loft(&[ring(z[0]), ring(z[1])], cx.paint));
+    }
+    for i in 0..6 {
+        let z = 0.10 + 0.16 * i as f32;
+        for (foot, lean) in [(0.155f32, -0.06f32), (0.845, 0.06)] {
+            pieces.push(rod_piece(
+                cx,
+                [foot, 0.24, z],
+                [foot + lean, 0.62, z],
+                0.018 * cx.b.width(),
+                4,
+                dark,
+            ));
+        }
+    }
+    // The load meets the walls at 0.55 and ridges to the top, falling away at both ends.
+    let heap = |at: f32, y1: f32| Section {
+        at,
+        y0: 0.30,
+        belt: 0.55f32.min(y1),
+        y1,
+        bottom: 0.88,
+        shoulder: 0.96,
+        top: 0.18,
+    };
+    pieces.push(body(
+        cx.at([0.12, 0.88], [0.0, 1.0], [0.04, 0.96]),
+        &[
+            heap(0.0, 0.56),
+            heap(0.2, 1.0),
+            heap(0.5, 0.90),
+            heap(0.8, 1.0),
+            heap(1.0, 0.56),
+        ],
+        swatch::BLACK,
     ));
     pieces
 }

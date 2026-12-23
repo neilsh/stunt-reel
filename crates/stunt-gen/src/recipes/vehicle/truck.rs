@@ -1,6 +1,8 @@
 //! Utility, tow, semi, and monster-truck kinds of the vehicle recipe.
 
-use super::{Cx, Feature, box_piece, lamps_at, rod_piece, round_piece, tapered_piece};
+use super::{
+    Cx, Feature, box_piece, lamps_at, night_box_piece, rod_piece, round_piece, tapered_piece,
+};
 use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body, cab};
 use crate::parts::paint::Paint;
@@ -217,10 +219,201 @@ fn hazard_marks(cx: &Cx) -> Model {
     model
 }
 
+/// A flat deck stacked two by two with plank-sided crates, each with two dark straps.
+fn crate_stack(cx: &Cx) -> Vec<Model> {
+    let dark = swatch::DARK_WOOD;
+    let mut pieces = vec![box_piece(
+        cx,
+        [0.04, 0.96],
+        [0.23, 0.36],
+        [0.02, 0.67],
+        cx.paint.darker(0.1),
+    )];
+    for z in [0.025, 0.345] {
+        for y in [0.36, 0.68] {
+            // The upper crates sit a little inboard, so the two layers read apart.
+            let inset = if y > 0.5 { 0.11 } else { 0.09 };
+            let x = [inset, 1.0 - inset];
+            let top = y + 0.31;
+            pieces.push(tapered_piece(
+                cx,
+                x,
+                [y, top],
+                [z, z + 0.29],
+                [0.05, 0.05, 0.05, 0.05],
+                swatch::OCHRE,
+            ));
+            for k in [0.035, 0.225] {
+                pieces.push(box_piece(
+                    cx,
+                    [x[0] - 0.008, x[1] + 0.008],
+                    [y + 0.01, top - 0.012],
+                    [z + k, z + k + 0.03],
+                    dark,
+                ));
+            }
+            pieces.push(box_piece(
+                cx,
+                [x[0] - 0.004, x[1] + 0.004],
+                [y + 0.12, y + 0.18],
+                [z + 0.015, z + 0.275],
+                dark,
+            ));
+        }
+    }
+    pieces
+}
+
+/// A dump truck: a wide open bin with a heaped load behind a cab, on big wheels.
+///
+/// With `half_cab` the nose is a low hood with a small cab on its `-x` side.
+fn tipper(cx: &Cx) -> Vec<Model> {
+    let paint = cx.paint;
+    let flare = |at: f32, y0: f32| Section {
+        at,
+        y0,
+        belt: 0.62,
+        y1: 0.84,
+        bottom: 0.62,
+        shoulder: 0.85,
+        top: 0.95,
+    };
+    let mut pieces = vec![
+        tapered_piece(
+            cx,
+            [0.16, 0.84],
+            [0.22, 0.42],
+            [0.02, 0.96],
+            [0.1, 0.1, 0.0, 0.04],
+            swatch::NAVY_GREY.darker(0.3),
+        ),
+        body(
+            cx.b,
+            &[
+                flare(0.0, 0.52),
+                flare(0.10, 0.34),
+                flare(0.60, 0.34),
+                flare(0.70, 0.60),
+            ],
+            paint,
+        ),
+    ];
+    for z in [0.16, 0.84] {
+        pieces.push(axle(
+            cx.b,
+            z,
+            cx.wheel(0.30, 0.30, 0.5),
+            swatch::TYRE,
+            swatch::OCHRE,
+        ));
+    }
+    let heap = |at: f32, y1: f32, top: f32| Section {
+        at,
+        y0: 0.0,
+        belt: 0.30,
+        y1,
+        bottom: 0.84,
+        shoulder: 0.80,
+        top,
+    };
+    pieces.push(body(
+        cx.at([0.0, 1.0], [0.82, 1.0], [0.03, 0.62]),
+        &[
+            heap(0.0, 0.35, 0.60),
+            heap(0.35, 1.0, 0.30),
+            heap(0.65, 0.85, 0.42),
+            heap(1.0, 0.35, 0.60),
+        ],
+        Paint::Brown.colour().darker(0.15),
+    ));
+    for z in [0.18, 0.36, 0.54] {
+        for x in [[0.015, 0.06], [0.94, 0.985]] {
+            pieces.push(box_piece(
+                cx,
+                x,
+                [0.42, 0.84],
+                [z, z + 0.035],
+                paint.darker(0.25),
+            ));
+        }
+    }
+    if cx.has(Feature::HalfCab) {
+        // The spill guard over the hood, the low hood and the one-sided cab.
+        pieces.push(tapered_piece(
+            cx,
+            [0.10, 0.90],
+            [0.84, 0.90],
+            [0.62, 0.725],
+            [0.0, 0.0, 0.0, 0.1],
+            paint.darker(0.15),
+        ));
+        let hood = |at: f32, top: f32, half: [f32; 3]| Section {
+            at,
+            y0: 0.30,
+            belt: 0.40,
+            y1: top,
+            bottom: half[0],
+            shoulder: half[1],
+            top: half[2],
+        };
+        pieces.push(body(
+            cx.b,
+            &[
+                hood(0.70, 0.52, [0.60, 0.72, 0.64]),
+                hood(0.93, 0.50, [0.60, 0.72, 0.62]),
+                hood(1.0, 0.44, [0.52, 0.62, 0.54]),
+            ],
+            paint,
+        ));
+        pieces.push(cab(
+            cx.at([0.16, 0.46], [0.49, 0.90], [0.74, 0.95]),
+            0.36,
+            paint,
+            swatch::BLUE,
+        ));
+        pieces.push(rod_piece(
+            cx,
+            [0.78, 0.48, 0.76],
+            [0.78, 0.86, 0.76],
+            0.025 * cx.b.width(),
+            8,
+            swatch::BLACK,
+        ));
+    } else {
+        pieces.push(cab(
+            cx.at([0.14, 0.86], [0.40, 0.88], [0.70, 0.95]),
+            0.30,
+            paint,
+            swatch::GLASS,
+        ));
+        pieces.push(tapered_piece(
+            cx,
+            [0.14, 0.86],
+            [0.30, 0.54],
+            [0.92, 1.0],
+            [0.02, 0.02, 0.0, 0.16],
+            paint,
+        ));
+    }
+    for x in [0.30, 0.70] {
+        pieces.push(night_box_piece(
+            cx,
+            [x - 0.04, x + 0.04],
+            [0.355, 0.425],
+            [0.975, 1.0],
+            swatch::YELLOW,
+        ));
+    }
+    pieces
+}
+
 /// A utility truck with a cab and one of its supported cargo bodies.
 pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     if cx.has(Feature::Tank) {
         return tanker(cx);
+    }
+    if cx.has(Feature::Tipper) {
+        return tipper(cx);
     }
     let lowboy = cx.has(Feature::Lowboy);
     let chassis_z = if lowboy { [0.68, 0.98] } else { [0.02, 0.98] };
@@ -343,6 +536,8 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
                 Paint::Wood.colour(),
             ));
         }
+    } else if cx.has(Feature::CrateStack) {
+        pieces.extend(crate_stack(cx));
     } else if cx.has(Feature::Canvas) {
         pieces.push(box_piece(
             cx,
@@ -645,7 +840,11 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         0.08
     } else if cx.has(Feature::Box) {
         0.05
-    } else if cx.has(Feature::Flatbed) || cx.has(Feature::Crates) || cx.has(Feature::Canvas) {
+    } else if cx.has(Feature::Flatbed)
+        || cx.has(Feature::Crates)
+        || cx.has(Feature::CrateStack)
+        || cx.has(Feature::Canvas)
+    {
         0.04
     } else {
         0.06

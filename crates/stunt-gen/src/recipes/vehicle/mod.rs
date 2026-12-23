@@ -79,6 +79,18 @@ pub enum Kind {
     SteamLocomotive,
     /// An elongated airship with tail fins and no gondola.
     Airship,
+    /// A street sweeper with gutter brushes and a rear broom roller.
+    StreetSweeper,
+    /// A short tall streetcar with end windows and a raised roof.
+    Streetcar,
+    /// A round tank on two bogies.
+    TankCar,
+    /// A flat wooden deck on two bogies.
+    FlatCar,
+    /// A low-sided open rail wagon with a heaped load.
+    GondolaCar,
+    /// A wooden wagon on spoked wheels with a tongue for horses.
+    HorseWagon,
     /// A needle-nosed dragster with huge rear wheels.
     Dragster,
     /// An open-wheel formula car.
@@ -96,7 +108,7 @@ pub enum Kind {
 #[cfg(test)]
 impl Kind {
     /// Every vehicle kind, for the palette and wheel checks.
-    const ALL: [Self; 32] = [
+    const ALL: [Self; 38] = [
         Self::Sedan,
         Self::Wagon,
         Self::Limo,
@@ -123,6 +135,12 @@ impl Kind {
         Self::Caboose,
         Self::SteamLocomotive,
         Self::Airship,
+        Self::StreetSweeper,
+        Self::Streetcar,
+        Self::TankCar,
+        Self::FlatCar,
+        Self::GondolaCar,
+        Self::HorseWagon,
         Self::Dragster,
         Self::Formula,
         Self::Motorcycle,
@@ -174,6 +192,22 @@ pub enum Feature {
     Tank,
     /// An orange line and a fire diamond on each side of a truck's tank.
     Hazard,
+    /// A wide open bin with a heaped brown load on a truck.
+    Tipper,
+    /// A low hood with a small cab on its `-x` side, on a tipper.
+    HalfCab,
+    /// Four plank-sided crates, two by two, on a truck.
+    CrateStack,
+    /// Bevelled sides and a roof of five facets on a box car or coach.
+    RoundRoof,
+    /// A small red star on each side of a coach.
+    Star,
+    /// A wedge-cab diesel in paint, with a trim windscreen band and three roof fans.
+    Streamlined,
+    /// A stack of round logs on a flat car.
+    Logs,
+    /// A canvas tilt on hoops over a horse wagon.
+    Cover,
     /// Paired pointed rear fins on a custom coupe.
     RearFins,
     /// A white side panel bearing a red cross.
@@ -525,6 +559,12 @@ impl Recipe for Vehicle {
             Kind::Caboose => rail::caboose(&cx),
             Kind::SteamLocomotive => freight::steam_locomotive(&cx),
             Kind::Airship => wagon::airship(&cx),
+            Kind::StreetSweeper => wagon::street_sweeper(&cx),
+            Kind::Streetcar => freight::streetcar(&cx),
+            Kind::TankCar => freight::tank_car(&cx),
+            Kind::FlatCar => freight::flat_car(&cx),
+            Kind::GondolaCar => freight::gondola_car(&cx),
+            Kind::HorseWagon => wagon::horse_wagon(&cx),
             Kind::Dragster => special::dragster(&cx),
             Kind::Formula => special::formula(&cx),
             Kind::Motorcycle => special::motorcycle(&cx),
@@ -588,6 +628,9 @@ impl Recipe for Vehicle {
                 Feature::Mark,
                 Feature::Tank,
                 Feature::Hazard,
+                Feature::Tipper,
+                Feature::HalfCab,
+                Feature::CrateStack,
             ],
             Kind::Sports => &[Feature::RearFins],
             Kind::MonsterTruck | Kind::Wagon => &[Feature::LightBar],
@@ -600,13 +643,24 @@ impl Recipe for Vehicle {
             | Kind::Dozer
             | Kind::Combine
             | Kind::Backhoe
-            | Kind::Coach
             | Kind::Cart
             | Kind::CageWagon
             | Kind::SteamLocomotive
-            | Kind::Airship => &[],
-            Kind::Locomotive => &[Feature::WedgeCab],
-            Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Missile],
+            | Kind::Airship
+            | Kind::StreetSweeper
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::GondolaCar => &[],
+            Kind::Coach => &[Feature::RoundRoof, Feature::Star],
+            Kind::Locomotive => &[Feature::WedgeCab, Feature::Streamlined],
+            Kind::BoxCar => &[
+                Feature::Ribs,
+                Feature::Door,
+                Feature::Missile,
+                Feature::RoundRoof,
+            ],
+            Kind::FlatCar => &[Feature::Logs],
+            Kind::HorseWagon => &[Feature::Cover],
             Kind::Caboose => &[Feature::Stack],
             Kind::Dragster => &[Feature::Wing],
             Kind::Formula => &[Feature::HighWing],
@@ -628,8 +682,27 @@ impl Recipe for Vehicle {
         if p.features.contains(&Feature::SlopedRoof) && !p.features.contains(&Feature::Box) {
             return Err(RecipeError::invalid("a sloped roof needs a box body"));
         }
-        if p.features.contains(&Feature::Hazard) && !p.features.contains(&Feature::Tank) {
-            return Err(RecipeError::invalid("hazard marks need a tank"));
+        for (feature, needs, message) in [
+            (Feature::Hazard, Feature::Tank, "hazard marks need a tank"),
+            (
+                Feature::HalfCab,
+                Feature::Tipper,
+                "a half cab needs a tipper",
+            ),
+            (
+                Feature::Streamlined,
+                Feature::WedgeCab,
+                "a streamlined cab needs a wedge cab",
+            ),
+        ] {
+            if p.features.contains(&feature) && !p.features.contains(&needs) {
+                return Err(RecipeError::invalid(message));
+            }
+        }
+        if p.features.contains(&Feature::RoundRoof) && p.features.contains(&Feature::Missile) {
+            return Err(RecipeError::invalid(
+                "an open missile car has no round roof",
+            ));
         }
         let loads = [
             Feature::Box,
@@ -639,6 +712,8 @@ impl Recipe for Vehicle {
             Feature::Mixer,
             Feature::Lowboy,
             Feature::Tank,
+            Feature::Tipper,
+            Feature::CrateStack,
         ];
         if p.features.iter().filter(|f| loads.contains(f)).count() > 1 {
             return Err(RecipeError::invalid("a truck carries one load"));
@@ -967,6 +1042,82 @@ mod tests {
                 "pilot-saucer",
                 r#"{ kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }"#,
             ),
+            recipe_case(
+                "row-0x3e3a",
+                r#"{ kind = "truck", paint = "olive", features = ["canvas"] }"#,
+            ),
+            recipe_case(
+                "row-0x4108",
+                r#"{ kind = "box_car", paint = "brown", features = ["door", "round_roof"] }"#,
+            ),
+            recipe_case(
+                "row-0x4109",
+                r#"{ kind = "box_car", paint = "sage", trim = "grey", features = ["round_roof"] }"#,
+            ),
+            recipe_case(
+                "row-0x4119",
+                r#"{ kind = "truck", paint = "red", features = ["crate_stack"] }"#,
+            ),
+            recipe_case(
+                "row-0x411a",
+                r#"{ kind = "horse_wagon", paint = "wood", trim = "white", features = ["cover"] }"#,
+            ),
+            recipe_case("row-0x411c", r#"{ kind = "step_van", paint = "brown" }"#),
+            recipe_case(
+                "row-0x4122",
+                r#"{ kind = "truck", paint = "sage", features = ["tipper", "half_cab"] }"#,
+            ),
+            recipe_case(
+                "row-0x4124",
+                r#"{ kind = "flat_car", paint = "dark_red", trim = "wood" }"#,
+            ),
+            recipe_case(
+                "row-0x4125",
+                r#"{ kind = "flat_car", paint = "wood", trim = "tan" }"#,
+            ),
+            recipe_case("row-0x4129", r#"{ kind = "tank_car", paint = "dark_red" }"#),
+            recipe_case("row-0x412c", r#"{ kind = "horse_wagon", paint = "wood" }"#),
+            recipe_case(
+                "row-0x4135",
+                r#"{ kind = "flat_car", paint = "brown", trim = "wood", features = ["logs"] }"#,
+            ),
+            recipe_case("row-0x4138", r#"{ kind = "monster_truck", paint = "tan" }"#),
+            recipe_case(
+                "row-0x413a",
+                r#"{ kind = "box_car", paint = "sage", trim = "tan", features = ["door", "round_roof"] }"#,
+            ),
+            recipe_case("row-0x413d", r#"{ kind = "gondola_car", paint = "brown" }"#),
+            recipe_case(
+                "row-0x4159",
+                r#"{ kind = "street_sweeper", paint = "tan", trim = "grey" }"#,
+            ),
+            recipe_case(
+                "row-0x415a",
+                r#"{ kind = "coach", paint = "grey", trim = "silver", features = ["round_roof"] }"#,
+            ),
+            recipe_case("row-0x415b", r#"{ kind = "tank_car", paint = "blue" }"#),
+            recipe_case(
+                "row-0x415e",
+                r#"{ kind = "streetcar", paint = "dark_red", trim = "ochre" }"#,
+            ),
+            recipe_case(
+                "row-0x4161",
+                r#"{ kind = "truck", paint = "blue", trim = "white", features = ["tank"] }"#,
+            ),
+            recipe_case("row-0x4164", r#"{ kind = "airship", paint = "grey" }"#),
+            recipe_case(
+                "row-0x4167",
+                r#"{ kind = "locomotive", paint = "olive", trim = "blue", features = ["wedge_cab", "streamlined"] }"#,
+            ),
+            recipe_case(
+                "row-0x4168",
+                r#"{ kind = "coach", paint = "olive", features = ["round_roof", "star"] }"#,
+            ),
+            recipe_case(
+                "row-0x416c",
+                r#"{ kind = "box_car", paint = "olive", features = ["round_roof"] }"#,
+            ),
+            recipe_case("row-0x4171", r#"{ kind = "motorcycle", paint = "olive" }"#),
         ];
         check_recipe::<Vehicle>(
             &cases,
@@ -977,6 +1128,11 @@ mod tests {
                 (2000, 0),
                 (2481, 0),
                 (2587, 0),
+                (39, 0),
+                (132, 0),
+                (2050, 0),
+                (2346, 0),
+                (2805, 0),
             ],
             CheckOpts {
                 fit: Vehicle::FIT,
@@ -1066,8 +1222,8 @@ mod tests {
     }
 
     /// Every kind, built as one of its rows, stands on the floor, and each wheeled kind's tyres
-    /// reach it; the tracked dozer has tracks and the saucer stands on its disc, so neither has
-    /// tyres on the floor. The cart's wheels are tyre-coloured like the others.
+    /// reach it; the tracked dozer, the saucer and the airship have no wheels. The cart's wheels
+    /// are tyre-coloured like the others.
     #[test]
     fn every_wheel_touches_the_ground() {
         let rows = [
@@ -1170,6 +1326,28 @@ mod tests {
             row_params(Kind::Cart, Paint::Wood, None, Vec::new()),
             row_params(Kind::CageWagon, Paint::Red, Some(Paint::White), Vec::new()),
             row_params(Kind::Saucer, Paint::Grey, None, vec![Feature::Lights]),
+            row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::StreetSweeper,
+                Paint::Tan,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            row_params(
+                Kind::Streetcar,
+                Paint::DarkRed,
+                Some(Paint::Ochre),
+                Vec::new(),
+            ),
+            row_params(Kind::TankCar, Paint::DarkRed, None, Vec::new()),
+            row_params(
+                Kind::FlatCar,
+                Paint::Brown,
+                Some(Paint::Wood),
+                vec![Feature::Logs],
+            ),
+            row_params(Kind::GondolaCar, Paint::Brown, None, Vec::new()),
+            row_params(Kind::HorseWagon, Paint::Wood, None, vec![Feature::Cover]),
         ];
         for params in rows {
             let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
@@ -1185,7 +1363,7 @@ mod tests {
             }
             assert!(lowest.abs() < 1e-4, "{:?} lowest y {lowest}", params.kind);
             assert!(
-                tyre_at_floor || params.kind == Kind::Dozer || params.kind == Kind::Saucer,
+                tyre_at_floor || matches!(params.kind, Kind::Dozer | Kind::Saucer | Kind::Airship),
                 "{:?} has tyre vertices on the floor",
                 params.kind
             );
@@ -1599,6 +1777,229 @@ mod tests {
             vec![Feature::Lights, Feature::Pilot, Feature::Fins],
         ))
         .unwrap_or_else(|err| panic!("saucer with its own features: {err}"));
-        assert_eq!(Kind::ALL.len(), 32);
+        assert_eq!(Kind::ALL.len(), 38);
+    }
+
+    #[test]
+    fn check_holds_each_new_feature_to_its_kind() {
+        let owners = [
+            (Feature::Tank, vec![Kind::Truck]),
+            (Feature::Hazard, vec![Kind::Truck]),
+            (Feature::Tipper, vec![Kind::Truck]),
+            (Feature::HalfCab, vec![Kind::Truck]),
+            (Feature::CrateStack, vec![Kind::Truck]),
+            (Feature::RoundRoof, vec![Kind::BoxCar, Kind::Coach]),
+            (Feature::Star, vec![Kind::Coach]),
+            (Feature::Streamlined, vec![Kind::Locomotive]),
+            (Feature::Logs, vec![Kind::FlatCar]),
+            (Feature::Cover, vec![Kind::HorseWagon]),
+        ];
+        for (feature, kinds) in owners {
+            for kind in Kind::ALL.into_iter().filter(|k| !kinds.contains(k)) {
+                let params = row_params(kind, Paint::Grey, None, vec![feature]);
+                assert!(
+                    Vehicle::check(&params).is_err(),
+                    "{kind:?} with {feature:?}"
+                );
+            }
+        }
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Hazard]),
+            (Kind::Truck, vec![Feature::HalfCab]),
+            (Kind::Locomotive, vec![Feature::Streamlined]),
+            (Kind::BoxCar, vec![Feature::RoundRoof, Feature::Missile]),
+            (Kind::Truck, vec![Feature::Tipper, Feature::CrateStack]),
+            (Kind::Truck, vec![Feature::Tank, Feature::Box]),
+        ] {
+            let params = row_params(kind, Paint::Grey, None, features);
+            assert!(
+                Vehicle::check(&params).is_err(),
+                "{kind:?} with {:?}",
+                params.features
+            );
+        }
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Tipper, Feature::HalfCab]),
+            (Kind::Truck, vec![Feature::CrateStack]),
+            (Kind::Coach, vec![Feature::RoundRoof, Feature::Star]),
+            (
+                Kind::Locomotive,
+                vec![Feature::WedgeCab, Feature::Streamlined],
+            ),
+        ] {
+            let params = row_params(kind, Paint::Grey, None, features);
+            Vehicle::check(&params)
+                .unwrap_or_else(|err| panic!("{kind:?} with {:?}: {err}", params.features));
+        }
+    }
+
+    #[test]
+    fn a_tank_car_tank_is_round_in_section() {
+        let paint = Paint::DarkRed;
+        let mesh = mesh_for(
+            &row_params(Kind::TankCar, paint, None, Vec::new()),
+            [1.0, 1.0, 2.4],
+            2000,
+        );
+        let points = colour_points(&mesh, paint.colour());
+        let widest = points
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::NEG_INFINITY, f32::max);
+        // The ring through the first widest corner found is one full section of the tank.
+        let z = points
+            .iter()
+            .find(|p| p[0] > widest - 1e-4)
+            .expect("a tank")[2];
+        let mut ring: Vec<[f32; 2]> = Vec::new();
+        for p in points.iter().filter(|p| (p[2] - z).abs() < 1e-4) {
+            let fresh = !ring
+                .iter()
+                .any(|[x, y]| (x - p[0]).abs() + (y - p[1]).abs() < 1e-4);
+            // The end caps share the ring's z only at the dished ends, never at a full section.
+            if fresh {
+                ring.push([p[0], p[1]]);
+            }
+        }
+        assert_eq!(ring.len(), 12, "{ring:?}");
+        let span = |axis: usize| {
+            let values = ring.iter().map(|p| if axis == 0 { p[0] } else { p[1] });
+            let lo = values.clone().fold(f32::INFINITY, f32::min);
+            let hi = values.fold(f32::NEG_INFINITY, f32::max);
+            (f32::midpoint(lo, hi), (hi - lo) / 2.0)
+        };
+        let ((cx, ex), (cy, ey)) = (span(0), span(1));
+        let radii = ring
+            .iter()
+            .map(|[x, y]| ((x - cx) / ex).hypot((y - cy) / ey));
+        let lo = radii.clone().fold(f32::INFINITY, f32::min);
+        let hi = radii.fold(f32::NEG_INFINITY, f32::max);
+        assert!(hi / lo < 1.02, "radii from {lo} to {hi}");
+    }
+
+    #[test]
+    fn a_flat_car_deck_is_below_its_logs() {
+        let mesh = mesh_for(
+            &row_params(
+                Kind::FlatCar,
+                Paint::DarkRed,
+                Some(Paint::Grey),
+                vec![Feature::Logs],
+            ),
+            [1.2, 0.8, 3.0],
+            2000,
+        );
+        let deck_top = colour_points(&mesh, Paint::Grey.colour())
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        for colour in [swatch::WOOD, swatch::DARK_WOOD, Paint::Brown.colour()] {
+            let logs = colour_points(&mesh, colour);
+            assert!(!logs.is_empty(), "logs in {colour:?}");
+            for p in logs {
+                assert!(
+                    p[1] >= deck_top - 1e-4,
+                    "{p:?} under the deck at {deck_top}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_half_cab_is_on_the_minus_x_side() {
+        let mesh = mesh_for(
+            &row_params(
+                Kind::Truck,
+                Paint::Sage,
+                None,
+                vec![Feature::Tipper, Feature::HalfCab],
+            ),
+            [2.0, 1.2, 3.6],
+            2000,
+        );
+        let glass = colour_points(&mesh, swatch::BLUE);
+        assert!(!glass.is_empty(), "the cab has glazing");
+        assert!(glass.iter().all(|p| p[0] < 0.0), "glazing right of centre");
+    }
+
+    /// Whether any triangle of `colour` is shaded across differing corner normals.
+    fn has_smooth_faces(mesh: &OpenModelMesh, colour: Colour) -> bool {
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.corner_normals)
+            .any(|(colours, [a, b, c])| {
+                colours == &[colour.0; 3]
+                    && (a.map(f32::to_bits) != b.map(f32::to_bits)
+                        || b.map(f32::to_bits) != c.map(f32::to_bits))
+            })
+    }
+
+    #[test]
+    fn round_vehicle_parts_are_gouraud_shaded() {
+        let round = [
+            (
+                Kind::TankCar,
+                Paint::DarkRed,
+                Vec::new(),
+                Paint::DarkRed.colour(),
+            ),
+            (
+                Kind::SteamLocomotive,
+                Paint::Olive,
+                Vec::new(),
+                Paint::Olive.colour(),
+            ),
+            (Kind::Airship, Paint::White, Vec::new(), swatch::WHITE),
+            (
+                Kind::FlatCar,
+                Paint::DarkRed,
+                vec![Feature::Logs],
+                swatch::DARK_WOOD,
+            ),
+        ];
+        for (kind, paint, features, colour) in round {
+            let mesh = mesh_for(
+                &row_params(kind, paint, None, features),
+                [2.0, 1.5, 4.5],
+                2000,
+            );
+            assert!(has_smooth_faces(&mesh, colour), "{kind:?} is faceted");
+        }
+        let fins = mesh_for(
+            &row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            [2.0, 1.5, 4.5],
+            2000,
+        );
+        assert!(!has_smooth_faces(&fins, swatch::WHITE.darker(0.08)));
+        let cab = mesh_for(
+            &row_params(Kind::Truck, Paint::Red, None, vec![Feature::Tank]),
+            [1.0, 1.0, 3.0],
+            2000,
+        );
+        assert!(!has_smooth_faces(&cab, swatch::GLASS));
+    }
+
+    /// The counts were taken from the recipe as it stood before `round_roof`.
+    #[test]
+    fn plain_rail_cars_are_unchanged() {
+        for (kind, tris) in [(Kind::BoxCar, 812), (Kind::Coach, 1172)] {
+            let size = [1.0, 1.5, 4.0];
+            let mesh = mesh_for(
+                &row_params(kind, Paint::Olive, Some(Paint::Tan), Vec::new()),
+                size,
+                2000,
+            );
+            assert_eq!(mesh.triangles.len(), tris, "{kind:?}");
+            let mut lo = [f32::INFINITY; 3];
+            let mut hi = [f32::NEG_INFINITY; 3];
+            for p in mesh.triangles.iter().flat_map(|(corners, _)| corners) {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+            assert_eq!(lo, [-0.5, 0.0, -2.0], "{kind:?}");
+            assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
+        }
     }
 }
