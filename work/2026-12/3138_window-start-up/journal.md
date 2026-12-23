@@ -49,12 +49,14 @@ These run once each, so they show what happened, not how long it took.
 - No Vulkan (`VK_DRIVER_FILES` set to a path that does not exist), every backend: opened on AMD Radeon(TM) 610M, `surface_open` 2359.3 ms, exit 0.
 - No Vulkan, Vulkan first: printed `Vulkan alone did not settle it`, then opened on AMD Radeon(TM) 610M, `surface_open` 1358.0 ms, exit 0.
   Both variants end the same way: the same adapter.
-- Software-only Vulkan (the Mesa lavapipe driver, Mesa 25.2.8 unpacked into the data root after its SHA-256 matched): both variants ended on the same adapter, AMD Radeon(TM) 610M, exit 0.
+- Vulkan limited to the lavapipe manifest (`VK_DRIVER_FILES` set to `<data root>\tools\mesa-25.2.8\x64\lvp_icd.x86_64.json`, Mesa 25.2.8 unpacked after its SHA-256 matched): both variants ended on the same adapter, AMD Radeon(TM) 610M, exit 0.
   Vulkan first printed `Vulkan alone did not settle it` and had `surface_open` 3050.2 ms.
   Every backend had `surface_open` 1353.7 ms.
   One run each.
-  The Vulkan-first run was the first launch of the newly unpacked driver, so its figure is not a measured cost.
-  It is the extra attempt the plan expected on a software-only machine, which the plan put at up to about 1 s.
+  The Vulkan-first run was the first launch of the newly unpacked driver.
+  It was 1.7 s slower, above the plan's estimate of up to about 1 s for an extra attempt, and this single run does not separate that cost from driver loading.
+  The device also ran a Vulkan-first start with loader logging, filtered to errors: the loader found the lavapipe manifest and logged no error, and that filter did not show llvmpipe listed as a device.
+  So the listing of lavapipe as a device was not confirmed.
   Neither run presented on lavapipe: both named the AMD adapter, so the lavapipe presentation path is not exercised here.
   The plan's cloud run under Xvfb is the only evidence for it.
 
@@ -67,7 +69,7 @@ Headless rendering is unchanged by this PR, so the only numbers here are the win
 
 Adopted on the window timing: the stop rule is met (median open saving 359 ms, at least 300 ms; Vulkan first faster in 12 of 12 pairs, at least 10).
 The margin is thin in the lower cluster, where the median saving is 312 ms.
-The software-only check ends on the same adapter in both variants, which meets the plan's criterion, and it records a slower software-only open that the plan had accepted.
+The check with Vulkan limited to the lavapipe manifest ends on the same adapter in both variants, which meets the plan's criterion; its Vulkan-first open was 1.7 s slower than the plan's estimate, which this single run cannot explain, and the plan says these figures do not decide the PR.
 
 **Lives in.**
 
