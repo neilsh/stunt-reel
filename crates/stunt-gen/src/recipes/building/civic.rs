@@ -10,7 +10,7 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
-use crate::solid::{facing, rod};
+use crate::solid::{Solid, facing, rod};
 
 use super::lots::{Face, gable, level, painted, solid_block, wall_face, window};
 use super::trim::{Placed, Trim};
@@ -19,7 +19,7 @@ use super::{BuildingParams, Frame, Mass, Streams, pick};
 /// One authored civic building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// A columned front under a flat slab with a clock turret.
+    /// A courthouse front: wings either side of a four-column portico under a clock pediment.
     Bank,
     /// A gabled mill on a stone base with a paddle wheel on one side.
     Watermill,
@@ -30,6 +30,12 @@ pub enum Piece {
 /// A bank: brick or stone, by the seed.
 pub(super) fn bank(f: Frame, r: &mut Streams) -> BuildingParams {
     let wall = pick(&mut r.tone, &[swatch::BRICK, swatch::WALL]);
+    // A shade darker, or the brick snaps to a bright salmon red in the palette.
+    let wall = if wall == swatch::BRICK {
+        wall.darker(0.3)
+    } else {
+        wall
+    };
     whole(f, Piece::Bank, wall, swatch::DARK_WOOD)
 }
 
@@ -64,63 +70,783 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
     out
 }
 
+/// Where a wing ends and the portico begins, along `u`.
+const PORTICO: [f32; 2] = [0.285, 0.715];
+/// The front wall's recess behind the columns, as far back as `v`.
+const RECESS: f32 = 0.30;
+/// The wings' front wall, set back from the steps.
+const WING_FRONT: f32 = 0.14;
+/// The top of the basement and of the portico floor.
+const FLOOR_T: f32 = 0.14;
+/// The top of the wings' walls, where the cornice begins.
+const EAVE_T: f32 = 0.68;
+/// The columns' centres along `u`: four, tall, on pedestals.
+const COLUMNS: [f32; 4] = [0.335, 0.443, 0.557, 0.665];
+/// The centres along `u` of the windows in the left wing; the right wing mirrors them.
+const WING_WINDOWS: [f32; 2] = [0.07, 0.215];
+
 fn bank_front(out: &mut Model, p: &Placed, fine: bool) {
-    let (wall, roof) = (p.wall, p.roof);
-    let stone = swatch::GREY;
-    // Two steps up to the hall, which stands back behind its columns.
+    let wall = p.wall;
+    // Cream stone trim on brick; on the pale stone variant, white so it still reads.
+    let trim = if wall.is_light() {
+        swatch::WHITE
+    } else {
+        swatch::WALL
+    };
+    bank_basement(out, p, fine, trim);
+    bank_wings(out, p, fine, trim);
+    bank_centre(out, p, fine, trim);
+    bank_steps(out, p, fine, trim);
+    bank_columns(out, p, fine, trim);
+    bank_portico_top(out, p, fine, trim);
+}
+
+/// The cream basement under the wings, with its small dark windows.
+fn bank_basement(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    let base = trim;
+    for (u, side) in wing_spans() {
+        let cellar = [u, [0.12, 1.0], [0.0, FLOOR_T + 0.005]];
+        let mut front = Vec::new();
+        for cu in mirrored(WING_WINDOWS, u) {
+            let s = (cu - u[0]) / (u[1] - u[0]);
+            let half = 0.032 / (u[1] - u[0]);
+            front.push(Patch::new([s - half, 0.31, s + half, 0.66], swatch::GLASS));
+        }
+        painted(out, p, cellar, Face::Front, base, &front);
+        let mut side_patches = vec![Patch::new([0.24, 0.31, 0.34, 0.66], swatch::GLASS)];
+        if fine {
+            side_patches.push(Patch::new([0.55, 0.31, 0.65, 0.66], swatch::GLASS));
+        }
+        let (outer, inner) = match side {
+            Wing::Left => (Face::Low, Face::High),
+            Wing::Right => (Face::High, Face::Low),
+        };
+        painted(out, p, cellar, outer, base, &side_patches);
+        painted(out, p, cellar, inner, base, &[]);
+        painted(out, p, cellar, Face::Back, base.darker(0.1), &[]);
+        // The ledge the basement stands proud by, along the front.
+        solid_block(out, p, u, [0.105, 0.17], [0.135, 0.16], trim);
+        solid_block(out, p, u, [0.94, 1.0], [0.135, 0.16], trim);
+    }
+    // The centre's cellar, seen from behind under the recessed wall.
+    let cellar = [PORTICO, [RECESS, 1.0], [0.0, FLOOR_T + 0.005]];
+    painted(out, p, cellar, Face::Back, base, &[]);
+    painted(out, p, cellar, Face::Front, base, &[]);
+}
+
+/// Which wing a span is: the left at `u = 0`, the right mirrored.
+#[derive(Clone, Copy)]
+enum Wing {
+    Left,
+    Right,
+}
+
+/// The two wings' spans along `u`, left first.
+fn wing_spans() -> [([f32; 2], Wing); 2] {
+    [
+        ([0.0, PORTICO[0]], Wing::Left),
+        ([PORTICO[1], 1.0], Wing::Right),
+    ]
+}
+
+/// `centres` mirrored into `span` when it is the right wing.
+fn mirrored(centres: [f32; 2], span: [f32; 2]) -> [f32; 2] {
+    if span[0] < 0.5 {
+        centres
+    } else {
+        centres.map(|c| 1.0 - c)
+    }
+}
+
+/// Square-window patches for a face: a cream frame round dark glass at each centre.
+fn square_patches(centres: &[f32], t: [f32; 2], half: f32, trim: Colour, fine: bool) -> Vec<Patch> {
+    let mut patches = Vec::new();
+    for &s in centres {
+        patches.push(Patch::new(
+            [s - half - 0.03, t[0] - 0.04, s + half + 0.03, t[1] + 0.04],
+            trim,
+        ));
+        patches.push(Patch::new([s - half, t[0], s + half, t[1]], swatch::GLASS));
+        if fine {
+            patches.push(Patch::new([s - 0.012, t[0], s + 0.012, t[1]], trim));
+        }
+    }
+    patches
+}
+
+/// The brick wings: arched windows below, two rows of square windows above, a heavy cornice.
+fn bank_wings(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    let wall = p.wall;
+    for (u, side) in wing_spans() {
+        let body = [u, [WING_FRONT, 1.0], [FLOOR_T, EAVE_T]];
+        let centres = mirrored(WING_WINDOWS, u);
+        let frac = |c: f32| (c - u[0]) / (u[1] - u[0]);
+        let face_centres: Vec<f32> = centres.iter().map(|&c| frac(c)).collect();
+        // Shares of the body's height: the middle row, and (fine) the small top row.
+        let mut front = square_patches(&face_centres, [0.66, 0.80], 0.085, trim, fine);
+        front.extend(square_patches(
+            &face_centres,
+            [0.91, 0.97],
+            0.075,
+            trim,
+            false,
+        ));
+        painted(out, p, body, Face::Front, wall, &front);
+        let (outer, inner) = match side {
+            Wing::Left => (Face::Low, Face::High),
+            Wing::Right => (Face::High, Face::Low),
+        };
+        let side_centres = [0.26, 0.56, 0.84];
+        let mut side_patches = square_patches(&side_centres, [0.66, 0.80], 0.06, trim, fine);
+        // The ground floor on the side: a framed row under the same windows.
+        side_patches.extend(square_patches(
+            &side_centres,
+            [0.14, 0.40],
+            0.055,
+            trim,
+            fine,
+        ));
+        painted(out, p, body, outer, wall, &side_patches);
+        painted(out, p, body, inner, wall, &[]);
+        let back_centres = [0.25, 0.5, 0.75];
+        painted(
+            out,
+            p,
+            body,
+            Face::Back,
+            wall,
+            &square_patches(&back_centres, [0.66, 0.80], 0.07, trim, fine),
+        );
+        // Arched ground-floor windows on the front, each under its little pediment.
+        for cu in centres {
+            arch_window(
+                out,
+                p,
+                cu,
+                WING_FRONT - 0.008,
+                0.19,
+                0.355,
+                0.036,
+                trim,
+                fine,
+                true,
+            );
+        }
+        // The heavy cream cornice, and the flat roof set back behind it.
+        solid_block(out, p, u, [0.07, 1.0], [EAVE_T, 0.75], trim);
+        solid_block(out, p, u, [0.055, 1.0], [0.75, 0.775], trim);
+        let inset = [u[0] + 0.015, u[1] - 0.015];
+        solid_block(
+            out,
+            p,
+            inset,
+            [0.45, 0.98],
+            [0.775, 0.788],
+            swatch::GREY.darker(0.35),
+        );
+    }
+}
+
+/// The recessed centre behind the columns: the door, and an arched window either side of it.
+fn bank_centre(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    let wall = p.wall;
+    let body = [PORTICO, [RECESS, 1.0], [FLOOR_T, EAVE_T]];
+    painted(out, p, body, Face::Front, wall, &[]);
+    for side in [Face::Low, Face::High] {
+        painted(out, p, body, side, wall, &[]);
+    }
+    painted(
+        out,
+        p,
+        body,
+        Face::Back,
+        wall,
+        &square_patches(&[0.25, 0.5, 0.75], [0.66, 0.80], 0.055, trim, fine),
+    );
     solid_block(
         out,
         p,
-        [0.0, 1.0],
-        [0.0, 1.0],
-        [0.0, 0.05],
-        stone.darker(0.25),
+        [PORTICO[0] + 0.02, PORTICO[1] - 0.02],
+        [0.5, 0.98],
+        [EAVE_T, EAVE_T + 0.02],
+        swatch::GREY.darker(0.35),
     );
-    solid_block(out, p, [0.04, 0.96], [0.06, 1.0], [0.05, 0.09], stone);
-    let body = [[0.07, 0.93], [0.2, 0.96], [0.09, 0.68]];
-    let mut front = vec![
-        Patch::new([0.42, 0.0, 0.58, 0.6], swatch::GREEN.darker(0.3)),
-        window([0.08, 0.2, 0.24, 0.72]),
-        window([0.76, 0.2, 0.92, 0.72]),
-    ];
-    if fine {
-        front.push(Patch::new([0.495, 0.0, 0.505, 0.6], wall.darker(0.4)));
-    }
-    painted(out, p, body, Face::Front, wall, &front);
-    let slots = [0.12, 0.42, 0.72].map(|u| window([u, 0.25, u + 0.16, 0.7]));
-    for side in [Face::Low, Face::High, Face::Back] {
-        painted(out, p, body, side, wall.darker(0.14), &slots);
-    }
-    // Six slim columns along the front.
-    for u in [0.03, 0.2, 0.34, 0.62, 0.76, 0.93] {
-        solid_block(out, p, [u, u + 0.04], [0.07, 0.15], [0.09, 0.68], stone);
-    }
-    // The roof slab, a low attic on it.
-    solid_block(out, p, [0.0, 1.0], [0.04, 1.0], [0.68, 0.76], roof);
-    solid_block(out, p, [0.16, 0.84], [0.4, 0.92], [0.76, 0.86], wall);
-    // A square clock turret over the door, under its own cap.
-    let turret = [[0.39, 0.61], [0.08, 0.3], [0.76, 0.96]];
-    for face in [Face::Front, Face::Back, Face::Low, Face::High] {
-        painted(out, p, turret, face, wall, &[]);
-    }
-    solid_block(out, p, [0.37, 0.63], [0.06, 0.32], [0.96, 1.0], roof);
-    if let Some(face) = wall_face(p, [0.44, 0.56], [0.07, 0.1], [0.79, 0.93], Face::Front) {
-        let dial = [
-            Patch::new([0.46, 0.45, 0.54, 0.9], swatch::BLACK),
-            Patch::new([0.46, 0.45, 0.8, 0.55], swatch::BLACK),
-        ];
-        out.push(paint(&face, swatch::WHITE, &dial));
-    }
-    if let Some(face) = wall_face(p, [0.42, 0.58], [0.18, 0.25], [0.48, 0.65], Face::Front) {
-        let size = face.size();
-        let ink = symbols(
-            Symbol::Columns,
-            1,
-            swatch::DARK_BLUE,
-            [0.0, 0.0, 1.0, 1.0],
-            size,
+    for cu in [0.389, 0.611] {
+        arch_window(
+            out,
+            p,
+            cu,
+            RECESS - 0.008,
+            0.25,
+            0.38,
+            0.028,
+            trim,
+            fine,
+            false,
         );
-        out.push(paint(&face, swatch::WHITE, &ink));
+    }
+    // The wooden double door in its cream frame, under its own pediment.
+    let v = RECESS - 0.01;
+    quad(
+        out,
+        p,
+        [
+            [0.445, v, FLOOR_T],
+            [0.555, v, FLOOR_T],
+            [0.555, v, 0.42],
+            [0.445, v, 0.42],
+        ],
+        trim,
+    );
+    let door_v = v - 0.006;
+    quad(
+        out,
+        p,
+        [
+            [0.455, door_v, FLOOR_T + 0.005],
+            [0.497, door_v, FLOOR_T + 0.005],
+            [0.497, door_v, 0.395],
+            [0.455, door_v, 0.395],
+        ],
+        swatch::WOOD,
+    );
+    quad(
+        out,
+        p,
+        [
+            [0.503, door_v, FLOOR_T + 0.005],
+            [0.545, door_v, FLOOR_T + 0.005],
+            [0.545, door_v, 0.395],
+            [0.503, door_v, 0.395],
+        ],
+        swatch::WOOD,
+    );
+    quad(
+        out,
+        p,
+        [
+            [0.497, door_v - 0.004, FLOOR_T + 0.005],
+            [0.503, door_v - 0.004, FLOOR_T + 0.005],
+            [0.503, door_v - 0.004, 0.395],
+            [0.497, door_v - 0.004, 0.395],
+        ],
+        swatch::BLACK,
+    );
+    if fine {
+        for cu in [0.476, 0.524] {
+            quad(
+                out,
+                p,
+                [
+                    [cu - 0.011, door_v - 0.004, 0.31],
+                    [cu + 0.011, door_v - 0.004, 0.31],
+                    [cu + 0.011, door_v - 0.004, 0.365],
+                    [cu - 0.011, door_v - 0.004, 0.365],
+                ],
+                swatch::GLASS,
+            );
+        }
+    }
+    pediment(
+        out,
+        p,
+        [0.435, 0.565],
+        [RECESS - 0.075, RECESS + 0.005],
+        0.42,
+        trim,
+        trim,
+    );
+}
+
+/// Wide steps up between low side blocks to the portico floor.
+fn bank_steps(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    let stone = trim;
+    // The portico floor the columns and door stand on.
+    solid_block(
+        out,
+        p,
+        PORTICO,
+        [0.14, RECESS + 0.04],
+        [0.0, FLOOR_T],
+        stone,
+    );
+    // Low blocks either side of the flight.
+    for u in [[PORTICO[0], 0.345], [0.655, PORTICO[1]]] {
+        solid_block(out, p, u, [0.0, 0.20], [0.0, FLOOR_T], stone);
+        solid_block(out, p, u, [0.0, 0.20], [FLOOR_T, 0.165], trim);
+    }
+    let steps: u8 = if fine { 4 } else { 2 };
+    for k in 0..steps {
+        let frac = f32::from(k);
+        let n = f32::from(steps);
+        let v0 = 0.14 * frac / n;
+        let top = FLOOR_T * (frac + 1.0) / n;
+        solid_block(
+            out,
+            p,
+            [0.345, 0.655],
+            [v0, 0.14 * (frac + 1.0) / n],
+            [0.0, top],
+            swatch::GREY,
+        );
+    }
+}
+
+/// Four tall round columns on square pedestals, in a row before the recessed wall.
+fn bank_columns(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    let [u_len, _] = spans(p);
+    let facets = if fine { 12 } else { 8 };
+    for cu in COLUMNS {
+        // Pedestal: a wide foot, a narrower die, and a cap moulding.
+        let foot = 0.34 / u_len;
+        let die = 0.27 / u_len;
+        let depth = |w: f32| w * u_len / v_len(p);
+        solid_block(
+            out,
+            p,
+            [cu - foot, cu + foot],
+            [0.185 - depth(foot), 0.185 + depth(foot)],
+            [FLOOR_T, FLOOR_T + 0.045],
+            trim,
+        );
+        solid_block(
+            out,
+            p,
+            [cu - die, cu + die],
+            [0.185 - depth(die), 0.185 + depth(die)],
+            [FLOOR_T + 0.045, 0.225],
+            trim.darker(0.05),
+        );
+        solid_block(
+            out,
+            p,
+            [cu - foot, cu + foot],
+            [0.185 - depth(foot), 0.185 + depth(foot)],
+            [0.225, 0.245],
+            trim,
+        );
+        // The round shaft.
+        let half = 0.21 / u_len;
+        let (lo, hi) = box_corners(
+            p,
+            [cu - half, cu + half],
+            [0.185 - depth(half), 0.185 + depth(half)],
+            [0.245, 0.635],
+        );
+        let shaft = Solid::cylinder(1.0, 1.0, facets).fit(lo, hi);
+        out.add(shaft, trim, Look::Smooth);
+        // Capital: a neck ring and a wider abacus under the architrave.
+        solid_block(
+            out,
+            p,
+            [cu - die, cu + die],
+            [0.185 - depth(die), 0.185 + depth(die)],
+            [0.635, 0.655],
+            trim,
+        );
+        solid_block(
+            out,
+            p,
+            [cu - foot, cu + foot],
+            [0.185 - depth(foot), 0.185 + depth(foot)],
+            [0.655, EAVE_T],
+            trim,
+        );
+    }
+}
+
+/// The entablature over the columns, the pediment over it, and the clock in the pediment.
+fn bank_portico_top(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
+    solid_block(out, p, [0.275, 0.725], [0.02, 0.34], [EAVE_T, 0.755], trim);
+    solid_block(
+        out,
+        p,
+        [0.275, 0.725],
+        [0.012, 0.05],
+        [EAVE_T - 0.02, EAVE_T + 0.005],
+        trim.lighter(0.1),
+    );
+    solid_block(out, p, [0.265, 0.735], [0.01, 0.36], [0.755, 0.78], trim);
+    // The great pediment: its apex is the top of the box.
+    prism(
+        out,
+        p,
+        [0.28, 0.72],
+        [0.05, 0.40],
+        0.78,
+        1.0,
+        0.5,
+        p.wall,
+        trim,
+    );
+    clock(out, p, fine);
+    // A small window each side of the clock.
+    for cu in [0.41, 0.59] {
+        square_window(out, p, cu, 0.038, [0.815, 0.86], 0.020, trim, false);
+    }
+}
+
+/// The clock: a round white face in a dark rim, its hands shortly after ten.
+fn clock(out: &mut Model, p: &Placed, fine: bool) {
+    let (cu, ct) = (0.5, 0.875);
+    let seg = if fine { 20 } else { 12 };
+    disc(out, p, cu, ct, 0.48, 0.048, seg, swatch::BLACK);
+    disc(out, p, cu, ct, 0.44, 0.040, seg, swatch::WHITE);
+    // The hour hand toward ten, the minute hand toward one.
+    hand(out, p, cu, ct, (-0.866, 0.5), -0.03, 0.27, 0.042, 0.030);
+    hand(out, p, cu, ct, (0.5, 0.866), -0.03, 0.355, 0.032, 0.024);
+    disc(
+        out,
+        p,
+        cu,
+        ct,
+        0.045,
+        0.030,
+        if fine { 10 } else { 8 },
+        swatch::BLACK,
+    );
+}
+
+/// One clock hand (or tick): a tapered strip from `from` to `to` metres along `dir`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one share per corner of the hand"
+)]
+fn hand(
+    out: &mut Model,
+    p: &Placed,
+    cu: f32,
+    ct: f32,
+    dir: (f32, f32),
+    from: f32,
+    to: f32,
+    half_w: f32,
+    tip_w: f32,
+) {
+    let [u_len, t_len] = spans(p);
+    let (dx, dy) = dir;
+    let (px, py) = (-dy, dx);
+    let at = |along: f32, side: f32| {
+        [
+            cu + (dx * along + px * side) / u_len,
+            0.026,
+            ct + (dy * along + py * side) / t_len,
+        ]
+    };
+    quad(
+        out,
+        p,
+        [
+            at(from, -half_w),
+            at(to, -tip_w),
+            at(to, tip_w),
+            at(from, half_w),
+        ],
+        swatch::BLACK,
+    );
+}
+
+/// A flat disc in the `u`-`t` plane at `v`, `radius` metres across, `seg` sides.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "centre, radius and depth all name the disc"
+)]
+fn disc(
+    out: &mut Model,
+    p: &Placed,
+    cu: f32,
+    ct: f32,
+    radius: f32,
+    v: f32,
+    seg: u8,
+    colour: Colour,
+) {
+    let [u_len, t_len] = spans(p);
+    let ring: Vec<[f32; 3]> = (0..seg)
+        .map(|k| {
+            let a = f32::from(k) * std::f32::consts::TAU / f32::from(seg);
+            [
+                cu + radius * a.cos() / u_len,
+                v,
+                ct + radius * a.sin() / t_len,
+            ]
+        })
+        .collect();
+    poly(out, p, &ring, colour);
+}
+
+/// The metres one share of `u`, `v` and `t` spans in this box.
+fn spans(p: &Placed) -> [f32; 2] {
+    let along = |d: [f32; 3]| (d.map(|x| x * x).iter().sum::<f32>()).sqrt();
+    let zero = p.at(0.0, 0.0, 0.0);
+    let sub = |q: [f32; 3]| [q[0] - zero[0], q[1] - zero[1], q[2] - zero[2]];
+    [along(sub(p.at(1.0, 0.0, 0.0))), p.bounds.size()[1]]
+}
+
+/// The metres one share of `v` spans in this box.
+fn v_len(p: &Placed) -> f32 {
+    let zero = p.at(0.0, 0.0, 0.0);
+    let d = p.at(0.0, 1.0, 0.0);
+    [d[0] - zero[0], d[1] - zero[1], d[2] - zero[2]]
+        .map(|x| x * x)
+        .iter()
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// The low and high world corners of a `u`, `v`, `t` box.
+fn box_corners(p: &Placed, u: [f32; 2], v: [f32; 2], t: [f32; 2]) -> ([f32; 3], [f32; 3]) {
+    let (a, b) = (p.at(u[0], v[0], t[0]), p.at(u[1], v[1], t[1]));
+    (
+        [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])],
+        [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])],
+    )
+}
+
+fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// A flat polygon from `u`/`v`/`t` points, facing the way its corners wind.
+fn poly(out: &mut Model, p: &Placed, ring: &[[f32; 3]], colour: Colour) {
+    let pts: Vec<[f32; 3]> = ring.iter().map(|[u, v, t]| p.at(*u, *v, *t)).collect();
+    let (Some(a), Some(b), Some(c)) = (pts.first(), pts.get(1), pts.get(2)) else {
+        return;
+    };
+    let normal = cross(sub(*b, *a), sub(*c, *a));
+    out.add(facing(&pts, normal), colour, Look::Flat);
+}
+
+/// A flat quad from four `u`/`v`/`t` corners.
+fn quad(out: &mut Model, p: &Placed, ring: [[f32; 3]; 4], colour: Colour) {
+    poly(out, p, &ring, colour);
+}
+
+/// A triangular pediment: a prism over `u`, from `v`'s front to its back, its base at `base_t`
+/// and its apex at `t = 1` of its own rise (a share `rise` of the half-width, in metres).
+fn pediment(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    base_t: f32,
+    front: Colour,
+    slope: Colour,
+) {
+    let [u_len, t_len] = spans(p);
+    let mid = f32::midpoint(u[0], u[1]);
+    let half_w_m = (u[1] - u[0]) * 0.5 * u_len;
+    let apex_t = base_t + half_w_m * 0.42 / t_len;
+    prism(out, p, u, v, base_t, apex_t.min(1.0), mid, front, slope);
+}
+
+/// The pediment prism itself, apex at `apex_t` (clamped to the box top by the caller for the
+/// great pediment, whose apex is the box's top).
+#[expect(clippy::too_many_arguments, reason = "one share per edge of the prism")]
+fn prism(
+    out: &mut Model,
+    p: &Placed,
+    u: [f32; 2],
+    v: [f32; 2],
+    base_t: f32,
+    apex_t: f32,
+    mid: f32,
+    front: Colour,
+    slope: Colour,
+) {
+    let apex_t = apex_t.min(1.0);
+    let fl = [u[0], v[0], base_t];
+    let fr = [u[1], v[0], base_t];
+    let fa = [mid, v[0], apex_t];
+    let bl = [u[0], v[1], base_t];
+    let br = [u[1], v[1], base_t];
+    let ba = [mid, v[1], apex_t];
+    poly(out, p, &[fl, fr, fa], front);
+    poly(out, p, &[br, bl, ba], front);
+    poly(out, p, &[fl, bl, ba, fa], slope);
+    poly(out, p, &[fa, ba, br, fr], slope);
+    poly(out, p, &[fr, br, bl, fl], slope.darker(0.2));
+}
+
+/// An arched window on a front wall at `v`, framed in `trim`, pedimented when asked.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one share per edge of the window"
+)]
+fn arch_window(
+    out: &mut Model,
+    p: &Placed,
+    cu: f32,
+    v: f32,
+    t_bottom: f32,
+    t_spring: f32,
+    half_w: f32,
+    trim: Colour,
+    fine: bool,
+    with_pediment: bool,
+) {
+    let seg = if fine { 6 } else { 4 };
+    let ring = |hw: f32, tb: f32, vv: f32| arch_ring(p, cu, vv, tb, t_spring, hw, seg);
+    poly(
+        out,
+        p,
+        &ring(half_w + 0.010, t_bottom - 0.012, v + 0.004),
+        trim,
+    );
+    poly(out, p, &ring(half_w, t_bottom, v), swatch::GLASS);
+    if fine {
+        let [u_len, t_len] = spans(p);
+        let top = t_spring + half_w * u_len / t_len;
+        let w = 0.004;
+        quad(
+            out,
+            p,
+            [
+                [cu - w, v - 0.005, t_bottom + 0.01],
+                [cu + w, v - 0.005, t_bottom + 0.01],
+                [cu + w, v - 0.005, top - 0.015],
+                [cu - w, v - 0.005, top - 0.015],
+            ],
+            trim,
+        );
+        let mid_t = f32::midpoint(t_bottom, t_spring);
+        quad(
+            out,
+            p,
+            [
+                [cu - half_w + 0.004, v - 0.005, mid_t],
+                [cu + half_w - 0.004, v - 0.005, mid_t],
+                [cu + half_w - 0.004, v - 0.005, mid_t + 0.012],
+                [cu - half_w + 0.004, v - 0.005, mid_t + 0.012],
+            ],
+            trim,
+        );
+    }
+    if with_pediment {
+        let [u_len, t_len] = spans(p);
+        let top = t_spring + half_w * u_len / t_len;
+        let pw = half_w * 1.8;
+        let base_t = (top - 0.015).min(0.97);
+        let apex_t = base_t + pw * u_len * 0.42 / t_len;
+        prism(
+            out,
+            p,
+            [cu - pw, cu + pw],
+            [v - 0.035, v + 0.012],
+            base_t,
+            apex_t.min(1.0),
+            cu,
+            trim,
+            trim,
+        );
+    }
+}
+
+/// The outline of an arched window: straight sides under a semicircular head, in metres.
+fn arch_ring(
+    p: &Placed,
+    cu: f32,
+    v: f32,
+    t_bottom: f32,
+    t_spring: f32,
+    half_w: f32,
+    seg: u8,
+) -> Vec<[f32; 3]> {
+    let [u_len, t_len] = spans(p);
+    let rise = half_w * u_len / t_len;
+    let mut ring = vec![
+        [cu - half_w, v, t_bottom],
+        [cu + half_w, v, t_bottom],
+        [cu + half_w, v, t_spring],
+    ];
+    for k in 1..seg {
+        let a = std::f32::consts::PI * f32::from(k) / f32::from(seg);
+        ring.push([cu + half_w * a.cos(), v, t_spring + rise * a.sin()]);
+    }
+    ring.push([cu - half_w, v, t_spring]);
+    ring
+}
+
+/// A square window on a front wall at `v`: a cream frame, dark glass, a sill, and (fine) a cross.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one share per edge of the window"
+)]
+fn square_window(
+    out: &mut Model,
+    p: &Placed,
+    cu: f32,
+    v: f32,
+    t: [f32; 2],
+    half_w: f32,
+    trim: Colour,
+    fine: bool,
+) {
+    quad(
+        out,
+        p,
+        [
+            [cu - half_w - 0.008, v + 0.006, t[0] - 0.008],
+            [cu + half_w + 0.008, v + 0.006, t[0] - 0.008],
+            [cu + half_w + 0.008, v + 0.006, t[1] + 0.008],
+            [cu - half_w - 0.008, v + 0.006, t[1] + 0.008],
+        ],
+        trim,
+    );
+    quad(
+        out,
+        p,
+        [
+            [cu - half_w, v, t[0]],
+            [cu + half_w, v, t[0]],
+            [cu + half_w, v, t[1]],
+            [cu - half_w, v, t[1]],
+        ],
+        swatch::GLASS,
+    );
+    quad(
+        out,
+        p,
+        [
+            [cu - half_w - 0.014, v - 0.004, t[0] - 0.018],
+            [cu + half_w + 0.014, v - 0.004, t[0] - 0.018],
+            [cu + half_w + 0.014, v - 0.004, t[0] - 0.006],
+            [cu - half_w - 0.014, v - 0.004, t[0] - 0.006],
+        ],
+        trim,
+    );
+    if fine {
+        quad(
+            out,
+            p,
+            [
+                [cu - 0.003, v - 0.004, t[0]],
+                [cu + 0.003, v - 0.004, t[0]],
+                [cu + 0.003, v - 0.004, t[1]],
+                [cu - 0.003, v - 0.004, t[1]],
+            ],
+            trim,
+        );
+        let mid_t = f32::midpoint(t[0], t[1]);
+        quad(
+            out,
+            p,
+            [
+                [cu - half_w, v - 0.004, mid_t - 0.004],
+                [cu + half_w, v - 0.004, mid_t - 0.004],
+                [cu + half_w, v - 0.004, mid_t + 0.004],
+                [cu - half_w, v - 0.004, mid_t + 0.004],
+            ],
+            trim,
+        );
     }
 }
 
@@ -409,6 +1135,33 @@ mod tests {
             c
         };
         assert_ne!(paints("0x4007"), paints("0x4093"));
+    }
+
+    #[test]
+    fn the_clock_stands_above_the_columns() {
+        for id in ["0x4007", "0x4093"] {
+            let mesh = tris(id);
+            // The white clock face: at the front (`+z` here), straddling the middle, and
+            // every part of it above where the columns end.
+            let clock: Vec<_> = mesh
+                .iter()
+                .filter(|t| {
+                    t.2 == swatch::WHITE.0
+                        && t.1[2] > 0.94
+                        && t.0[0] < 0.5
+                        && t.1[0] > 0.5
+                        && t.1[0] - t.0[0] < 0.16
+                })
+                .collect();
+            assert!(!clock.is_empty(), "{id}: no clock face at the front");
+            let lowest = clock.iter().map(|t| t.0[1]).fold(f32::INFINITY, f32::min);
+            assert!(
+                lowest > EAVE_T,
+                "{id}: the clock bottom {lowest} is not above the columns' top {EAVE_T}"
+            );
+            let highest = clock.iter().map(|t| t.1[1]).fold(0.0, f32::max);
+            assert!(highest > 0.9, "{id}: the clock top {highest} is too low");
+        }
     }
 
     #[test]

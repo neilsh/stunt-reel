@@ -60,7 +60,8 @@ pub enum Kind {
     Warehouse,
     /// A civic hall: a taller centre or front tower with a clock, lower wings.
     TownHall,
-    /// A bank behind a row of columns, under a slab with a clock turret (#3061).
+    /// A bank as a courthouse: brick or stone wings behind a four-column portico, its pediment
+    /// holding a round clock above the columns (#3061).
     Bank,
     /// A gabled mill with a paddle wheel on one side (#3061).
     Watermill,
