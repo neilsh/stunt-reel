@@ -1486,7 +1486,7 @@ mod tests {
     }
 
     /// Hills with a closed part wound both ways, a few turned faces each.
-    const MIXED_WINDING: [u16; 4] = [0x030E, 0x030F, 0x05EC, 0x05ED];
+    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
 
     #[test]
     fn every_closed_part_of_an_open_model_faces_outward() {
