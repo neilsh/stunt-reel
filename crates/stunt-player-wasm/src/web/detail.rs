@@ -29,6 +29,9 @@ pub(super) struct DetailDev {
     /// a window is installed.
     base_bytes: usize,
     window_bytes: usize,
+    /// Whether the loaded scene's world is what a load of the same film and shapes would
+    /// build: false once the open models or game files changed under it.
+    reusable: bool,
 }
 
 impl DetailDev {
@@ -39,6 +42,7 @@ impl DetailDev {
                 detail_windows(scene.timeline(), WINDOW_MIN_TICKS)
             }),
             source,
+            reusable: true,
             ..Self::default()
         };
     }
@@ -139,6 +143,23 @@ impl Player {
 }
 
 impl Player {
+    /// A copy of the classic world for reloading the same film under another look or quality,
+    /// so the load skips the world build; `None` without the dev hooks or once it is stale.
+    pub(super) fn reusable_world(&mut self) -> Option<World> {
+        if !self.detail.as_ref()?.reusable {
+            return None;
+        }
+        self.restore_base();
+        self.scene.as_ref()?.world().cloned()
+    }
+
+    /// The loaded scene's world no longer matches what a load would build.
+    pub(super) fn retire_world(&mut self) {
+        if let Some(detail) = self.detail.as_mut() {
+            detail.reusable = false;
+        }
+    }
+
     /// Puts the classic world back under the scene and renderer: a picked placement and a
     /// renderer reopened on the scene both need it.
     pub(super) fn restore_base(&mut self) {
@@ -214,7 +235,7 @@ pub fn measure_window_build(
     let game = GameFiles::default();
     let shapes = film.shapes(Some(&models), &game).map_err(js_error)?;
     let (scene, source) = kit
-        .detail_scene(&film.flm, shapes, PlayerLook::Modern)
+        .detail_scene(&film.flm, shapes, PlayerLook::Modern, None)
         .map_err(js_error)?;
     let windows = detail_windows(scene.timeline(), WINDOW_MIN_TICKS);
     drop(scene);

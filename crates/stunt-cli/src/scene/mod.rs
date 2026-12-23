@@ -576,6 +576,7 @@ fn build_film_scene(
             scenery_detail: src.scenery_detail,
             paint_actors: src.paint_actors,
             source_detail,
+            reuse_world: None,
         },
         &mut PrintLog,
     )

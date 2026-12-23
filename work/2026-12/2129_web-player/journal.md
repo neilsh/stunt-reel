@@ -830,3 +830,14 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: adopted.
   A swap stays on its own record: while the other level draws, the highlight hides and the other level draws as the film has it.
 - **Lives in**: `crates/stunt-render/src/scene_renderer.rs`.
+
+## 2026-12-23: The switch profiled, and the scene kept (#3158)
+
+- **Question**: where do the `?detail=dev` prototype's 5 s go on a hardware GPU, and how much of it can go without changing a pixel?
+- **Method**: `browser-bench/detail-stream.cjs profile` at 868cba1a0 (a CDP CPU profile and a Chrome trace of one switch, after one unprofiled switch), headed Chrome 159 on an RTX 4070 laptop with `--force_high_performance_gpu`, the player built locally.
+  The change was then checked in headless Chromium on SwiftShader, the build before it against the build with it, on `ACCIDENT`: Modern, Classic and Modern again, paused at ticks 100, 1500 and 4000.
+- **Result**: hardware, profiled (plain) switch: `ACCIDENT` 6.0 (6.6) s, `BACKSTAB` 5.1 (4.9) s; renderer open 3.1 and 2.9 s, scene build 2.8 and 2.1 s; 33 pipelines took 2.8 and 2.7 s in `APICreateRenderPipeline`.
+  Software GPU: all 9 frames identical; first Modern switch over three runs 8.9-10.7 s before and 7.1-7.9 s after, the other switches too noisy to quote.
+- **Verdict**: keep the resident world on a look or quality change.
+  Pipeline compile alone is longer than the classic load, so meeting the switch bar needs the compiles done before the switch; how is the maintainer's call.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.
