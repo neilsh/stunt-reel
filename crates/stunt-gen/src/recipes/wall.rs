@@ -115,6 +115,8 @@ const RUIN_FLOOR: Colour = swatch::ROOF_WOOD;
 const HOLE: Colour = swatch::BLACK;
 /// The lawn under a ruin shell.
 const LAWN: Colour = swatch::GRASS;
+/// Ivy on a ruin shell pier; a foliage tone, never the lawn colour itself.
+const IVY: Colour = swatch::FOLIAGE_DARK;
 /// The ruined arch wall's stone.
 const ARCH_WALL: Colour = swatch::ROOF_WOOD;
 /// Loose rubble at the foot of the ruined arch.
@@ -465,6 +467,9 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.65, base],
         [0.80, base],
         [0.80, 0.62],
+        [0.67, 0.765],
+        [0.63, 0.71],
+        [0.60, 0.815],
         [0.50, 0.95],
         [0.20, 0.62],
     ];
@@ -476,12 +481,40 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.65, 0.50],
         [0.65, base],
         [0.80, base],
-        [0.80, 0.62],
-        [0.68, 0.74],
-        [0.32, 0.74],
-        [0.20, 0.62],
+        [0.80, 0.56],
+        [0.64, 0.56],
+        [0.60, 0.63],
+        [0.52, 0.63],
+        [0.48, 0.70],
+        [0.41, 0.70],
+        [0.37, 0.79],
+        [0.34, 0.80],
+        [0.31, 0.76],
+        [0.20, 0.72],
     ];
     add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
+    if lawn {
+        // Fallen blocks outside the `+x` long wall near the front corner, clear of the
+        // window (z 0.37..0.63) and of both doorways.
+        for (lo, hi) in [
+            ([0.82, base, 0.69], [0.94, base + 0.05, 0.80]),
+            ([0.83, base, 0.82], [0.97, base + 0.04, 0.93]),
+            ([0.81, base + 0.04, 0.76], [0.90, base + 0.10, 0.87]),
+            ([0.90, base, 0.88], [0.98, base + 0.07, 0.97]),
+            ([0.86, base + 0.05, 0.70], [0.93, base + 0.11, 0.79]),
+        ] {
+            add_box(m, budget, bounds, lo, hi, wall);
+        }
+        // Ivy on the outer face of the `-x` wall's back pier (z 0.12..0.37), clear of
+        // the window (z 0.37..0.63): three thin overlapping patches of different heights.
+        for (lo, hi) in [
+            ([0.18, 0.18, 0.15], [0.20, 0.38, 0.22]),
+            ([0.18, 0.24, 0.18], [0.20, 0.52, 0.28]),
+            ([0.18, 0.30, 0.24], [0.20, 0.58, 0.33]),
+        ] {
+            add_box(m, budget, bounds, lo, hi, IVY);
+        }
+    }
 }
 
 /// Builds `draw` z-long: straight into `m` when `bounds` is no longer in x than in z, else into
@@ -794,7 +827,7 @@ fn fallen_beams(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let half = 0.025 * bounds.height();
     let beam =
         |a: [f32; 3], b: [f32; 3]| strut(bounds.point_at(a), bounds.point_at(b), half, CHARRED);
-    let mut child = beam([0.40, 0.78, 0.14], [0.77, 0.635, 0.52]);
+    let mut child = beam([0.40, 0.74, 0.14], [0.77, 0.635, 0.52]);
     child.push(beam([0.235, 0.64, 0.46], [0.70, 0.055, 0.72]));
     m.try_add(budget, child);
 }
