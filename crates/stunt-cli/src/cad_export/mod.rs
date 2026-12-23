@@ -55,8 +55,8 @@ const WEAPON_GENERATORS: [&str; 15] = [
     "vehicle:winged_missile",
 ];
 
-/// Weapon models whose row's generator does not say so: a gun-pit bunker and its far twin, two
-/// rockets, a car with a roof gun, a missile carrier and its far version, two tank hulls, the two
+/// Weapon models whose row's generator does not say so: a gun-pit bunker and its far twin, a
+/// rocket, a guyed spire, a car with a roof gun, a missile carrier and its far version, two tank hulls, the two
 /// catapult parts, a tank monument, a warship, and the combat aircraft of
 /// `data/open/planes.toml`.
 const WEAPON_IDS: [u16; 42] = [

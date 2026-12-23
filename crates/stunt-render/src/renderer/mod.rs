@@ -36,7 +36,7 @@ use crate::camera::{
 };
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
-use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
+use crate::pipeline::{PLANE_FORMAT, PipelineKey, RenderPipelines};
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
@@ -701,19 +701,13 @@ impl fmt::Debug for Renderer {
 ///
 /// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
 /// renderers opened with
-/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+/// [`Renderer::offscreen_on`] on one context make each set once, and looks and effects that
+/// build the same pipelines share one.
 pub struct GpuContext {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
-}
-
-/// What a set of offscreen scene pipelines depends on beyond the device.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct PipelineKey {
-    look: Look,
-    effects: ModernEffects,
 }
 
 impl fmt::Debug for GpuContext {
@@ -741,7 +735,7 @@ impl GpuContext {
         })
     }
 
-    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    /// Number of scene pipeline sets made on this context so far.
     pub fn pipeline_sets(&self) -> usize {
         self.pipelines
             .lock()
@@ -760,7 +754,7 @@ impl GpuContext {
         look: Look,
         effects: ModernEffects,
     ) -> Arc<RenderPipelines> {
-        let key = PipelineKey { look, effects };
+        let key = PipelineKey::new(look, effects);
         let mut cache = self
             .pipelines
             .lock()
@@ -774,8 +768,7 @@ impl GpuContext {
             DEPTH_FORMAT,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         ));
         cache.push((key, Arc::clone(&pipelines)));
         pipelines
@@ -987,8 +980,7 @@ impl Renderer {
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
-            options.look,
-            options.effects,
+            PipelineKey::new(options.look, options.effects),
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
