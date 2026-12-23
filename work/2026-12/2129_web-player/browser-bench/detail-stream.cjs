@@ -10,6 +10,11 @@
 //           paused at five of its ticks; keeps the shots' hashes and whether they match
 // profile   ?detail=dev: one switch to Modern under a CDP CPU profile and a Chrome trace, after
 //           one unprofiled switch in its own context; prints where the time goes
+// stream    ?detail=stream (#3158's bars): three fresh contexts, cold then warm, each classic
+//           load, switch to Modern and <arg> s of play (default 60), with each frame that swapped
+//           the world: its JavaScript time and the window it put in (null: the classic world)
+// swaps     ?detail=stream: one such run under a CDP CPU profile; prints where the time of the
+//           swapping frames goes
 // BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
 // software-GPU flags) run it on a hardware GPU.
 // clip      ?detail=dev: frames across one cut boundary, window <arg> (else the one that
@@ -61,7 +66,14 @@ function instrument() {
   window.requestAnimationFrame = (cb) => raf((t) => {
     const started = performance.now();
     cb(t);
-    window.__frames.push([t, started, performance.now()]);
+    const ended = performance.now();
+    window.__frames.push([t, started, ended]);
+    // `stream` mode: the swap is made inside the player's frame.
+    if (window.__swaps) {
+      const installed = window.playerDetail?.stats?.()?.installed ?? null;
+      if (installed !== window.__installed) window.__swaps.push([started, ended - started, installed]);
+      window.__installed = installed;
+    }
     if (window.__want) {
       const done = window.__want;
       window.__want = null;
@@ -99,8 +111,9 @@ async function rss(browser) {
   return by;
 }
 
+/** `dev` is the `?detail=` value, `true` for `dev`; falsy opens the player plain. */
 async function open(page, dev) {
-  await page.goto(dev ? `${url}?detail=dev` : url);
+  await page.goto(dev ? `${url}?detail=${dev === true ? "dev" : dev}` : url);
   await ready(page);
 }
 
@@ -153,10 +166,11 @@ async function switchModern(page, playMs = PLAY_MS) {
     window.__long.length = 0;
     window.__gaps.length = 0;
     window.__frames.length = 0;
+    if (window.__swaps) window.__swaps.length = 0;
     return performance.now();
   });
   await sleep(playMs);
-  const play = await page.evaluate(() => ({ long: [...window.__long], gaps: [...window.__gaps], frames: window.__frames.map((f) => f[0]) }));
+  const play = await page.evaluate(() => ({ long: [...window.__long], gaps: [...window.__gaps], frames: window.__frames.map((f) => f[0]), swaps: [...(window.__swaps ?? [])] }));
   const gaps = play.frames.slice(1).map((t, i) => t - play.frames[i]).sort((a, b) => a - b);
   const at = (q) => round(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] ?? 0);
   return {
@@ -174,15 +188,16 @@ async function switchModern(page, playMs = PLAY_MS) {
       longOver100: play.long.filter((t) => t[1] > 100).length,
       longestMs: Math.max(0, ...play.long.map((t) => t[1])),
       gapMaxMs: Math.max(0, ...play.gaps.map((t) => t[1])),
+      swaps: play.swaps.map(([started, ms, installed]) => ({ atMs: round(started - from), jsMs: round(ms), installed })),
     },
   };
 }
 
-async function run(browser, page, label, dev) {
+async function run(browser, page, label, dev, playMs) {
   const classic = await loadFilm(page);
   await sleep(3000);
   classic.pageHeapBytes = await heap(page);
-  const modern = await switchModern(page);
+  const modern = await switchModern(page, playMs);
   modern.pageHeapBytes = await heap(page);
   const s = await stats(page);
   modern.fitWorkerHeapBytes = s.workerHeapBytes;
@@ -191,19 +206,20 @@ async function run(browser, page, label, dev) {
   return { label, classic, modern };
 }
 
-async function bench(browser, result, dev) {
+async function bench(browser, result, dev, playMs = PLAY_MS) {
   result.runs = [];
   for (let i = 0; i < 3; i++) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error("pageerror:", error.message));
     await page.addInitScript(instrument);
+    if (dev === "stream") await page.addInitScript(() => (window.__swaps = []));
     await open(page, dev);
-    result.runs.push(await run(browser, page, "cold", dev));
+    result.runs.push(await run(browser, page, "cold", dev, playMs));
     console.error(name, i, "cold", JSON.stringify([result.runs.at(-1).classic.movingMs, result.runs.at(-1).modern.movingMs]));
     await page.reload();
     await ready(page);
-    result.runs.push(await run(browser, page, "warm", dev));
+    result.runs.push(await run(browser, page, "warm", dev, playMs));
     console.error(name, i, "warm", JSON.stringify([result.runs.at(-1).classic.movingMs, result.runs.at(-1).modern.movingMs]));
     await context.close();
   }
@@ -402,6 +418,57 @@ async function profile(browser, result) {
   }
 }
 
+const streamSeconds = () => Number(arg ?? 60) * 1000;
+
+/** The profile's samples that fall in one of the `[startMs, endMs]` page-clock windows, where
+ *  `originMs` is the page's clock as the profile started. */
+function within(profile, originMs, windows) {
+  let at = 0;
+  const samples = [];
+  const timeDeltas = [0];
+  for (const [i, id] of profile.samples.entries()) {
+    at += (profile.timeDeltas[i] ?? 0) / 1000;
+    const ms = originMs + at;
+    if (!windows.some(([a, b]) => ms >= a && ms <= b)) continue;
+    samples.push(id);
+    timeDeltas.push(profile.timeDeltas[i + 1] ?? 0);
+  }
+  return { nodes: profile.nodes, samples, timeDeltas };
+}
+
+async function swaps(browser, result) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error("pageerror:", error.message));
+  await page.addInitScript(instrument);
+  await page.addInitScript(() => (window.__swaps = []));
+  await open(page, "stream");
+  await loadFilm(page);
+  await sleep(3000);
+  await switchModern(page, 0);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 500 });
+  await page.evaluate(() => (window.__swaps.length = 0));
+  // Sent together on one session, so the page's clock is read as the profile starts.
+  const [{ result: clock }] = await Promise.all([
+    cdp.send("Runtime.evaluate", { expression: "performance.now()", returnByValue: true }),
+    cdp.send("Profiler.start"),
+  ]);
+  const origin = clock.value;
+  await sleep(streamSeconds());
+  const { profile: cpu } = await cdp.send("Profiler.stop");
+  const made = await page.evaluate(() => [...window.__swaps]);
+  result.swaps = made.map(([started, ms, installed]) => ({ atMs: round(started - origin), jsMs: round(ms), installed }));
+  result.cpu = summarise(within(cpu, origin, made.map(([started, ms]) => [started, started + ms])));
+  await context.close();
+  console.log(JSON.stringify(result.swaps));
+  for (const title of ["total", "self", "stacks"]) {
+    console.log(`\n## ${title}`);
+    for (const row of result.cpu[title]) console.log(row.join("  "));
+  }
+}
+
 const grab = async (page, tick) => {
   await seek(page, tick);
   await frames(page, 2);
@@ -493,7 +560,8 @@ async function clipOne(browser, result, index) {
   await probe.context().close();
   try {
     if (mode === "baseline" || mode === "dev") await bench(browser, result, mode === "dev");
-    else await { windows, worker, same, clip, profile }[mode](browser, result);
+    else if (mode === "stream") await bench(browser, result, "stream", streamSeconds());
+    else await { windows, worker, same, clip, profile, swaps }[mode](browser, result);
   } finally {
     fs.writeFileSync(path.join(outDir, `${name}-${mode}.json`), JSON.stringify(result, null, 1));
     await browser.close();

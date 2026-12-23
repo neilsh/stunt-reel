@@ -35,7 +35,7 @@ use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
 use super::detail::{CameraPath, DetailSource, add_placed_extents};
-use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts, last_painted};
+use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, ImpactMotions, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, transform_point,
@@ -578,6 +578,8 @@ pub struct FilmScene {
     impacts: bool,
     /// The scene's ground impacts, built on the first frame that asks.
     impact_cache: OnceLock<Impacts>,
+    /// What the impacts are worked out from but the ground, kept across a world swap.
+    impact_motions: OnceLock<ImpactMotions>,
 }
 
 /// Ticks over which [`SpinClock::step`] averages var 10's change: a film's slices hold var 10
@@ -647,6 +649,7 @@ impl FilmScene {
             blast_cache: OnceLock::new(),
             impacts: false,
             impact_cache: OnceLock::new(),
+            impact_motions: OnceLock::new(),
         };
         scene.index_facing();
         scene
@@ -688,41 +691,44 @@ impl FilmScene {
         self
     }
 
-    /// The scene's ground impacts ([`Impacts::new`]), built once.
+    /// The scene's ground impacts ([`Impacts::new`]), built once a world.
     pub fn impacts(&self) -> &Impacts {
         self.impact_cache.get_or_init(|| {
+            self.impact_motions().over(|p| {
+                let [x, y, z] = p;
+                let plane = self
+                    .world
+                    .as_ref()
+                    .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y));
+                let [nx, ny, nz] = plane.normal;
+                (ny.abs() > 1e-4).then(|| (plane.offset - nx * x - nz * z) / ny)
+            })
+        })
+    }
+
+    /// The timeline's impact motions, built once: each tick of the film is sampled for them.
+    fn impact_motions(&self) -> &ImpactMotions {
+        self.impact_motions.get_or_init(|| {
             // Every actor of every tick asks for its shape's extent, so each shape's extent is
             // computed once; it is a pure function of the shape, so the output is identical.
             let extents: RefCell<HashMap<u16, Option<ShapeExtent>>> = RefCell::new(HashMap::new());
-            Impacts::new(
-                &self.timeline,
-                |p| {
-                    let [x, y, z] = p;
-                    let plane = self
-                        .world
-                        .as_ref()
-                        .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y));
-                    let [nx, ny, nz] = plane.normal;
-                    (ny.abs() > 1e-4).then(|| (plane.offset - nx * x - nz * z) / ny)
-                },
-                |actor| {
-                    let shape = self.shapes.get(&actor.shape_id)?;
-                    let extent = *extents
-                        .borrow_mut()
-                        .entry(actor.shape_id)
-                        .or_insert_with(|| shape.extent());
-                    let extent = extent?;
-                    let matrix = lifted(actor.compute_world_matrix(), shape);
-                    let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
-                    let lowest = [x0, x1]
-                        .into_iter()
-                        .flat_map(|x| [y0, y1].into_iter().map(move |y| (x, y)))
-                        .flat_map(|(x, y)| [z0, z1].into_iter().map(move |z| [x, y, z]))
-                        .map(|corner| transform_point(&matrix, corner)[1])
-                        .fold(f32::INFINITY, f32::min);
-                    Some((lowest, extent.radius))
-                },
-            )
+            ImpactMotions::new(&self.timeline, |actor| {
+                let shape = self.shapes.get(&actor.shape_id)?;
+                let extent = *extents
+                    .borrow_mut()
+                    .entry(actor.shape_id)
+                    .or_insert_with(|| shape.extent());
+                let extent = extent?;
+                let matrix = lifted(actor.compute_world_matrix(), shape);
+                let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
+                let lowest = [x0, x1]
+                    .into_iter()
+                    .flat_map(|x| [y0, y1].into_iter().map(move |y| (x, y)))
+                    .flat_map(|(x, y)| [z0, z1].into_iter().map(move |z| [x, y, z]))
+                    .map(|corner| transform_point(&matrix, corner)[1])
+                    .fold(f32::INFINITY, f32::min);
+                Some((lowest, extent.radius))
+            })
         })
     }
 
@@ -2612,7 +2618,8 @@ mod tests {
         assert_eq!(drawn(&scene.drawn_only()), expected);
     }
 
-    /// Swapping the world drops what was read off the old one.
+    /// Swapping the world drops what was read off the old one; the impact motions, read off the
+    /// timeline alone, stay.
     #[test]
     fn swapping_the_world_forgets_the_impacts_and_blasts_of_the_old_one() {
         let mut scene = code_8_box_scene(&[(0, 0.0)]);
@@ -2621,6 +2628,7 @@ mod tests {
         let world = scene.world().expect("a world").clone();
         scene.swap_world(world);
         assert!(scene.impact_cache.get().is_none());
+        assert!(scene.impact_motions.get().is_some());
         assert!(scene.blast_cache.get().is_none());
     }
 
