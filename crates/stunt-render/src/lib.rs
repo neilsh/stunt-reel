@@ -27,6 +27,7 @@ mod paint;
 mod palette;
 mod particles;
 mod pipeline;
+mod prewarm;
 mod rotors;
 mod scene_renderer;
 mod shader;
@@ -48,6 +49,7 @@ pub use palette::{
 pub use pipeline::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_OCEAN, LAYER_OVERLAY, LAYER_PROP, LAYER_TERRAIN,
 };
+pub use prewarm::Prewarm;
 pub use renderer::{
     ASPECT_CORRECTED_HEIGHT, AdapterIdentity, Atmosphere, BLOOM_FIRST_DIVISOR, BLOOM_INTENSITY,
     BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW, DEFAULT_CLEAR_PALETTE_INDEX,

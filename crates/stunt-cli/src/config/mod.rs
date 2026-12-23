@@ -3,6 +3,7 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
@@ -154,8 +155,8 @@ struct Options {
     #[arg(long)]
     clouds: bool,
     /// With --look modern: the time of day: the film's own sun (default), an afternoon sun, or a low dawn or dusk sun
-    #[arg(long, value_enum)]
-    sun: Option<SunArg>,
+    #[arg(long, value_parser = sun_parser())]
+    sun: Option<SunPreset>,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
@@ -297,24 +298,10 @@ impl From<ExplosionsArg> for Explosions {
     }
 }
 
-/// The `--sun` choices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-enum SunArg {
-    Film,
-    Dawn,
-    Afternoon,
-    Dusk,
-}
-
-impl From<SunArg> for SunPreset {
-    fn from(sun: SunArg) -> Self {
-        match sun {
-            SunArg::Film => Self::Film,
-            SunArg::Dawn => Self::Dawn,
-            SunArg::Afternoon => Self::Afternoon,
-            SunArg::Dusk => Self::Dusk,
-        }
-    }
+/// The `--sun` choices, [`SunPreset::ALL`] by name.
+fn sun_parser() -> impl TypedValueParser<Value = SunPreset> {
+    PossibleValuesParser::new(SunPreset::ALL.map(SunPreset::name))
+        .try_map(|name| name.parse::<SunPreset>())
 }
 
 /// The `--sparks` choices.
@@ -759,7 +746,7 @@ impl CliConfig {
                 },
                 dust: look == LookArg::Modern,
                 atmosphere: Atmosphere::Fade,
-                sun: sun.map_or(SunPreset::Film, Into::into),
+                sun: sun.unwrap_or_default(),
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
                     under_sprites: !sparks_over_sprites,

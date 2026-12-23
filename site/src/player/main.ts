@@ -1,6 +1,6 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
-import init, { Player, default_packs, film_actor_shapes } from "../wasm/player/stunt_player_wasm.js";
+import init, { Player, default_packs, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
@@ -14,6 +14,7 @@ import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { libraryBase } from "./remote";
+import { sunLabel } from "./sun";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
 
@@ -27,6 +28,7 @@ const lookSelect = $<HTMLSelectElement>("look");
 const qualitySelect = $<HTMLSelectElement>("quality");
 const shapesSelect = $<HTMLSelectElement>("shapes");
 const cameraSelect = $<HTMLSelectElement>("camera");
+const sunSelect = $<HTMLSelectElement>("sun");
 const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
@@ -855,6 +857,33 @@ function changeQuality() {
   say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
 }
 
+/** Shows the Sun menu only in the Modern look, the one it changes. */
+function showSunMenu() {
+  $<HTMLLabelElement>("sun-label").hidden = lookSelect.value !== "modern";
+}
+
+/** Fills the Sun menu from the player's presets and wires it; the choice lasts the visit. */
+function setUpSun() {
+  sunSelect.replaceChildren(...sun_presets().map((name) => new Option(sunLabel(name), name)));
+  // A browser can restore the menu's value across a reload; the choice is not remembered.
+  sunSelect.value = "film";
+  sunSelect.disabled = false;
+  sunSelect.addEventListener("change", () => player.set_sun(sunSelect.value));
+  lookSelect.addEventListener("change", showSunMenu);
+  showSunMenu();
+}
+
+/** Lets go of a menu once a pointer has chosen from it, so the movement keys reach the page; a
+ *  keyboard choice keeps the focus, so the arrows can go on past the first option. */
+function blurAfterPointerChoice(select: HTMLSelectElement) {
+  let pointed = false;
+  select.addEventListener("pointerdown", () => (pointed = true));
+  select.addEventListener("keydown", () => (pointed = false));
+  select.addEventListener("change", () => {
+    if (pointed) select.blur();
+  });
+}
+
 /** Lists the loaded film's own cameras under the picker's Film cameras group. A chosen camera
  *  the new film lacks falls back to the film's cuts. */
 function listFilmCameras() {
@@ -953,7 +982,7 @@ function wireSteering() {
   // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
   const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
   const typing = (event: KeyboardEvent) =>
-    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
+    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
   document.addEventListener("keydown", (event) => {
     if (cameraSelect.value !== "free" || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf[event.code];
@@ -1372,6 +1401,10 @@ async function main() {
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
     music?.setSpeed(Number(speedSelect.value));
   });
+  setUpSun();
+  for (const select of [filmSelect, shapesSelect, lookSelect, qualitySelect, speedSelect, sunSelect]) {
+    blurAfterPointerChoice(select);
+  }
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
@@ -1453,6 +1486,7 @@ document.addEventListener("fullscreenchange", () => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (event.target instanceof HTMLSelectElement && event.key !== "Escape") return;
   if (event.key === "f" || event.key === "F") {
     event.preventDefault();
     toggleFullscreen();

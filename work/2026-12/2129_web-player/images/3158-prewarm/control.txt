@@ -1,0 +1,4 @@
+wait 0 made before switch 14 after 49 distinct 36 switchMs 16530
+wait 90000 made before switch 14 after 49 distinct 36 switchMs 10517
+wait 0 made before switch 14 after 49 distinct 36 switchMs 17977
+wait 90000 made before switch 14 after 49 distinct 36 switchMs 12967
