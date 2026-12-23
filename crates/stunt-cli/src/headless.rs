@@ -24,6 +24,7 @@ use stunt_scene::clock::capture_tick;
 use crate::playback::{Playback, SampleKey, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
+use crate::video_sound::SoundTrack;
 use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 
 /// File name written under --out-dir for an evenly spaced sample; whole ticks go to the
@@ -219,16 +220,19 @@ pub(crate) fn run_headless(
     let start_tick = range.start();
     let span_seconds = range.span_seconds();
 
+    let mut sound = None;
     let mut video_writer = if let Some(video_path) = &config.video_path {
         if !FfmpegVideoWriter::is_available() {
             return Err("ffmpeg executable not found on PATH. Video export requires ffmpeg (https://ffmpeg.org). Please install ffmpeg or add it to PATH.".to_string());
         }
+        sound = SoundTrack::mix(config, scene.timeline(), range)?;
         let writer = FfmpegVideoWriter::open_with_duration(
             video_path,
             config.width,
             config.height,
             config.fps,
             Some(span_seconds),
+            sound.as_ref().map(SoundTrack::path),
         )
         .map_err(|e| format!("Failed to open video writer: {e}"))?;
         Some(writer)
@@ -385,6 +389,7 @@ pub(crate) fn run_headless(
     }
 
     sink.finish_video()?;
+    drop(sound);
     if let Some(video_path) = &config.video_path {
         let written_video_frames = sink.written_video_frames;
         println!(

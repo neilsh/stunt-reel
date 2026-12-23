@@ -257,7 +257,7 @@ def render_clip(
     argv = [
         str(binary_path()), "--headless", str(job.flm), "--all", str(archive),
         "--sidata", str(dataroot.corpus_of(job.root) / parity_pipeline.SIDATA),
-        *look_flags(look, args), "--fps", str(fps), "--video", str(out),
+        *look_flags(look, args), "--fps", str(fps), "--video", str(out), "--no-sound",
     ]  # fmt: skip
     if args.software_only:
         argv.append("--software-only")
