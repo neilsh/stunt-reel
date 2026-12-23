@@ -1,6 +1,6 @@
 //! Adapter, device and instance acquisition shared by both destinations.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use super::{RenderError, RenderOptions};
 
@@ -24,20 +24,65 @@ impl AdapterIdentity {
     }
 }
 
-/// The one acquisition policy both destinations use.
+/// What a window's renderer opens on: its surface and the adapter, device and queue chosen for it.
+pub(super) type WindowGpu = (
+    wgpu::Surface<'static>,
+    wgpu::Adapter,
+    wgpu::Device,
+    wgpu::Queue,
+);
+
+/// The acquisition policy for *window*: [`offscreen_adapter`]'s ranking over the adapters that
+/// can present to it, on a Vulkan-only instance when Vulkan settles the choice
+/// ([`settles`]), else on an every-backend one.
 ///
-/// Instance, then surface when there is one, then the best-ranked adapter that offers
-/// [`REQUIRED_FEATURES`] and is compatible with the surface (hardware before a CPU fallback),
-/// then a device built from downlevel defaults raised to the adapter's limits. A software
-/// adapter is an outcome of that ranking, not an offscreen privilege.
-pub(super) fn acquire(
-    instance: &wgpu::Instance,
-    surface: Option<&wgpu::Surface<'static>>,
+/// Nothing is configured here, so a surface the first attempt gives up has no swapchain, and it
+/// is dropped before the second attempt makes its own.
+///
+/// # Errors
+/// The every-backend attempt's: [`RenderError::SurfaceCreate`], [`RenderError::NoGpuAdapter`] or
+/// [`RenderError::DeviceRequest`].
+pub(super) fn acquire_window<W>(
+    window: &Arc<W>,
     options: RenderOptions,
-) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), RenderError> {
-    let adapter = select_adapter(instance, surface, options).ok_or(RenderError::NoGpuAdapter)?;
-    let (device, queue) = open_device(&adapter)?;
-    Ok((adapter, device, queue))
+) -> Result<WindowGpu, RenderError>
+where
+    W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
+{
+    vulkan_first(|backends| {
+        let instance = create_instance(backends);
+        let surface = instance
+            .create_surface(Arc::clone(window))
+            .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
+        let adapter = select_adapter(&instance, Some(&surface), options)
+            .filter(|adapter| {
+                let kind = adapter.get_info().device_type;
+                settles(backends, kind, options.software_only)
+            })
+            .ok_or(RenderError::NoGpuAdapter)?;
+        let (device, queue) = open_device(&adapter)?;
+        Ok((surface, adapter, device, queue))
+    })
+}
+
+/// What *open* makes of Vulkan alone, or of every backend when that fails.
+fn vulkan_first<T, E>(mut open: impl FnMut(wgpu::Backends) -> Result<T, E>) -> Result<T, E> {
+    open(wgpu::Backends::VULKAN).or_else(|_| open(wgpu::Backends::all()))
+}
+
+/// Whether an adapter of type *kind*, the best on a *backends* instance, is the best on any: always
+/// when *backends* is every backend, and for Vulkan alone when nothing else could outrank it.
+///
+/// DX12 never offers [`REQUIRED_FEATURES`], and wgpu's GL backend, listed after Vulkan, never
+/// calls its adapter discrete, so neither outranks a discrete or an integrated Vulkan GPU in
+/// [`choose_adapter`], nor a CPU one when only CPU adapters are wanted.
+fn settles(backends: wgpu::Backends, kind: wgpu::DeviceType, software_only: bool) -> bool {
+    software_only
+        || backends == wgpu::Backends::all()
+        || matches!(
+            kind,
+            wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
+        )
 }
 
 /// The instances the offscreen path tries, in order: Vulkan alone, then every backend.
@@ -247,7 +292,7 @@ pub async fn acquire_async(
     Ok((adapter, device, queue))
 }
 
-/// A renderer instance over *backends*: every backend for a window, [`OFFSCREEN_BACKENDS`] offscreen.
+/// A renderer instance over *backends*.
 pub(super) fn create_instance(backends: wgpu::Backends) -> wgpu::Instance {
     wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends,
@@ -403,5 +448,110 @@ mod tests {
             |backends| Some((backends, false)),
         );
         assert_eq!(got, Some((wgpu::Backends::VULKAN, false)));
+    }
+
+    /// The kinds Vulkan can report for one adapter, or no adapter.
+    const VULKAN_KINDS: [Option<wgpu::DeviceType>; 6] = [
+        None,
+        Some(wgpu::DeviceType::DiscreteGpu),
+        Some(wgpu::DeviceType::IntegratedGpu),
+        Some(wgpu::DeviceType::Other),
+        Some(wgpu::DeviceType::VirtualGpu),
+        Some(wgpu::DeviceType::Cpu),
+    ];
+    /// wgpu's GL backend infers the kind from the renderer's name and never says discrete.
+    const GL_KINDS: [Option<wgpu::DeviceType>; 4] = [
+        None,
+        Some(wgpu::DeviceType::IntegratedGpu),
+        Some(wgpu::DeviceType::Other),
+        Some(wgpu::DeviceType::Cpu),
+    ];
+
+    /// The choice a window makes on a machine whose Vulkan lists *vulkan* and whose DX12 and GL
+    /// list *others*, and the backends it tried.
+    fn window_pick(
+        vulkan: &[Listed],
+        others: &[Listed],
+        software_only: bool,
+    ) -> (Option<&'static str>, Vec<wgpu::Backends>) {
+        let mut tried = Vec::new();
+        let got = vulkan_first(|backends| {
+            tried.push(backends);
+            let mut listed = vulkan.to_vec();
+            if backends == wgpu::Backends::all() {
+                listed.extend_from_slice(others);
+            }
+            choose_adapter(listed, software_only, |&(_, kind, features)| {
+                (kind, features)
+            })
+            .filter(|&(_, kind, _)| settles(backends, kind, software_only))
+            .ok_or(())
+        });
+        (got.ok().map(|(name, _, _)| name), tried)
+    }
+
+    #[test]
+    fn a_window_picks_the_adapter_every_backend_would_pick() {
+        for first in VULKAN_KINDS {
+            for second in VULKAN_KINDS {
+                for gl in GL_KINDS {
+                    for software_only in [false, true] {
+                        let vulkan: Vec<Listed> = [("vulkan 1", first), ("vulkan 2", second)]
+                            .into_iter()
+                            .filter_map(|(name, kind)| Some((name, kind?, CLIP)))
+                            .collect();
+                        let mut others = vec![
+                            ("dx12 discrete", wgpu::DeviceType::DiscreteGpu, NONE),
+                            ("warp", wgpu::DeviceType::Cpu, NONE),
+                        ];
+                        others.extend(gl.map(|kind| ("gl", kind, CLIP)));
+                        let every = [vulkan.clone(), others.clone()].concat();
+                        assert_eq!(
+                            window_pick(&vulkan, &others, software_only).0,
+                            pick(every, software_only),
+                            "vulkan {first:?} {second:?}, gl {gl:?}, software only {software_only}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_tries_every_backend_only_when_vulkan_does_not_settle_it() {
+        let gpu = ("vulkan", wgpu::DeviceType::DiscreteGpu, CLIP);
+        let lavapipe = ("lavapipe", wgpu::DeviceType::Cpu, CLIP);
+        let gl = ("gl", wgpu::DeviceType::Other, CLIP);
+        let both = vec![wgpu::Backends::VULKAN, wgpu::Backends::all()];
+
+        assert_eq!(
+            window_pick(&[lavapipe, gpu], &[gl], false),
+            (Some("vulkan"), vec![wgpu::Backends::VULKAN])
+        );
+        assert_eq!(
+            window_pick(&[lavapipe], &[gl], false),
+            (Some("gl"), both.clone())
+        );
+        assert_eq!(
+            window_pick(&[lavapipe], &[], false),
+            (Some("lavapipe"), both.clone())
+        );
+        assert_eq!(window_pick(&[], &[gl], false), (Some("gl"), both.clone()));
+        assert_eq!(window_pick(&[], &[], false), (None, both));
+    }
+
+    #[test]
+    fn a_window_drops_the_first_attempt_before_the_second_and_reports_the_seconds_error() {
+        let surface = Arc::new(());
+        let got: Result<(), wgpu::Backends> = vulkan_first(|backends| {
+            assert_eq!(
+                Arc::strong_count(&surface),
+                1,
+                "no surface is left on the window"
+            );
+            let _surface = Arc::clone(&surface);
+            Err(backends)
+        });
+        assert_eq!(got, Err(wgpu::Backends::all()));
     }
 }

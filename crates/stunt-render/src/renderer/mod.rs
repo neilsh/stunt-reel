@@ -61,7 +61,7 @@ pub use post::{
 
 use crate::labels::{view_columns, view_rows};
 pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
-use adapter::{acquire, create_instance, offscreen_adapter, open_device};
+use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
@@ -911,19 +911,13 @@ impl Renderer {
     /// world is not held twice; *scene* goes on sampling frames.
     pub fn surface<W>(
         scene: &mut FilmScene,
-        window: Arc<W>,
+        window: &Arc<W>,
         options: RenderOptions,
     ) -> Result<Self, RenderError>
     where
         W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
     {
-        // A window keeps every backend: the start-up probe behind OFFSCREEN_BACKENDS did not cover
-        // presentation surfaces.
-        let instance = create_instance(wgpu::Backends::all());
-        let surface = instance
-            .create_surface(window)
-            .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
-        let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
+        let (surface, adapter, device, queue) = acquire_window(window, options)?;
         let taken = scene.take_world_mesh();
         Self::open_surface(scene, taken, surface, &adapter, device, queue, options)
     }
