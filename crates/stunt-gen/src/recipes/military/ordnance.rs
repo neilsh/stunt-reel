@@ -3,6 +3,8 @@
 //! Every share is of the local box `b` (x across, y up, z tail to nose), built into the local
 //! model the caller places by the row's heading frame.
 
+use stunt_core::contracts::{Activation, EmissiveMaterial};
+
 use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 
@@ -905,6 +907,33 @@ pub(super) fn display_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut 
                 add_box(m, budget, part, swatch::ROCK.darker(0.2));
             }
         }
+    }
+}
+
+/// The bullet: a six-sided round, narrower at the back and pointed at the nose, glowing by day
+/// and night.
+pub(super) fn bullet(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let [cx, cy, _] = b.point_at([0.5, 0.5, 0.0]);
+    let [w, h, _] = b.size();
+    let axle = Axle {
+        centre: [cx, cy],
+        radius: [w / 2.0, h / 2.0],
+    };
+    let rings: Vec<_> = [[0.0, 0.7], [0.15, 1.0], [0.6, 1.0], [1.0, 0.0]]
+        .iter()
+        .map(|&[z, share]| ring(axle, at(b, 2, z), share, 6))
+        .collect();
+    // Half strength: at full, the added green turns the orange amber.
+    let glow = EmissiveMaterial {
+        strength: 0.5,
+        activation: Activation::Always,
+        ..EmissiveMaterial::night(paint.0)
+    };
+    if let Ok(round) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        let mut child = Model::new();
+        child.add(round, paint, Look::Emissive(glow));
+        m.try_add(budget, child);
     }
 }
 

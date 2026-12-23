@@ -13,8 +13,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
-    "flat:road:bend",
-    "flat:road:bend2",
     "flat:runways",
     "flat:coast",
     "flat:lake",
@@ -200,8 +198,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:highway" => flat_highway(),
         "flat:road:diag" => flat_strip(&[[0.06, 0.06], [0.94, 0.94]], 0.16, ASPHALT),
         "flat:road:diag2" => flat_strip(&[[0.94, 0.06], [0.06, 0.94]], 0.16, ASPHALT),
-        "flat:road:bend" => flat_strip(&bend(false), 0.2, ASPHALT),
-        "flat:road:bend2" => flat_strip(&bend(true), 0.2, ASPHALT),
         "flat:runways" => flat_runways(),
         "flat:coast" => flat_bands(&[(0.4, WATER), (0.55, SAND), (1.0, LAWN)]),
         "flat:lake" => flat_lake(),
@@ -457,20 +453,6 @@ fn flat_triangle(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     ground_tri(&mut mesh, [0.0, 0.0], [1.0, 0.0], [0.0, 1.0], paint);
     mesh
-}
-
-/// The quarter-circle centre line of a bend from the middle of `z = 0` round to the middle of
-/// `x = 1`, or of `x = 0` when `mirror`.
-fn bend(mirror: bool) -> [[f32; 2]; 7] {
-    let mut points = [[0.0; 2]; 7];
-    for (i, point) in points.iter_mut().enumerate() {
-        #[expect(clippy::cast_precision_loss, reason = "i is below 7")]
-        let angle = core::f32::consts::FRAC_PI_2 * i as f32 / 6.0;
-        let (sin, cos) = angle.sin_cos();
-        let x = 1.0 - 0.5 * cos;
-        *point = [if mirror { 1.0 - x } else { x }, 0.5 * sin];
-    }
-    points
 }
 
 /// A strip of `width` along `line`, one quad per segment.

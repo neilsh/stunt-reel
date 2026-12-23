@@ -4533,3 +4533,9 @@ on_demand = true
 key = "v2/captures-video-flmonly-find-hit-ecf996aebd5d4ed5.tar.zst"
 sha256 = "ecf996aebd5d4ed5672644f82950ef1fd1f2338b3faeacea87c2951b7b002119"
 bytes = 1574083
+
+[catalog-shapes]
+into = "catalog/shapes"
+include = ["**"]
+exclude = []
+on_demand = true
