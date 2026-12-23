@@ -70,7 +70,8 @@ A `stunt-gen` recipe asks with `Model::sheen(sheen, matches_colour)`, which mark
 Call it only where every such face is that material, before adding pieces that share the colour.
 It joins a glow, a window or a ground kind; a window is drawn over it, so a building's glass keeps the window look and `Sheen::Glass` is for vehicles and aircraft.
 Each new pairing takes one of the scene's [material slots](#colour).
-Only the police sedan `0x4142` and the Black Hawk `0x3E57` name one so far ([#3208](https://github.com/neilsh/stunt-reel/issues/3208) adds the rest).
+So far the police sedan `0x4142`, the Black Hawk `0x3E57` and the bubble canopy of every `open_model_plane` plane name one ([#3208](https://github.com/neilsh/stunt-reel/issues/3208) adds the rest).
+`open_model_plane` sets the canopy's slot itself, as it has no `Model`.
 
 ## Ground
 
