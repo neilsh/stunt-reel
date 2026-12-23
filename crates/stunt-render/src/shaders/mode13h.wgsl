@@ -2029,11 +2029,7 @@ fn modern_edge_vertex(in: VertexInput, instance: u32) -> ModernEdgeVertexOutput 
     out.gloss = v.gloss;
     out.facet = v.facet;
     // An outline keeps its palette colour: its line lights by its edge's facet, not the corners'.
-    // A pre-shaded one keeps its ramp, to be relit with the face it bounds.
     out.true_colour = vec4<f32>(0.0);
-    if (is_ramp(v.true_colour)) {
-        out.true_colour = v.true_colour;
-    }
     out.smooth_normal = vec3<f32>(0.0);
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
@@ -3119,16 +3115,17 @@ fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
 // is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
-// normal or facet. Any other pre-shaded fill, a shadow and a line with no facet (a ZLINETO) have
-// no sun and no fill, their ramp smoothed; an actor's grey or steel
+// normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
+// have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
-// cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
+// cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
-// the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
+// the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
+// ramp take none.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -3165,7 +3162,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     let unlit = base;
     // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
-    // eye; zero for a shadow and a line with no facet.
+    // eye; zero for a shadow and a line with neither facet nor ramp.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
     var n = modern_light_normal(in);

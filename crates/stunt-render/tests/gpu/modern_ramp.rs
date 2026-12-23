@@ -32,6 +32,8 @@ struct Square {
     tagged: [bool; 4],
     baked: u8,
     normal: Option<[f32; 3]>,
+    /// The vertex normal every corner carries; zero leaves the square with no facet.
+    face: [f32; 3],
 }
 
 impl Square {
@@ -40,6 +42,7 @@ impl Square {
         tagged: [true; 4],
         baked: 30,
         normal: None,
+        face: [0.0, 0.0, 1.0],
     };
 
     fn ir(&self) -> SodModelIr {
@@ -47,7 +50,7 @@ impl Square {
         // Clockwise from the eye, like the SOD models.
         let corners = [[-2.0, -2.0], [-2.0, 2.0], [2.0, 2.0], [2.0, -2.0]];
         for ([x, y], tagged) in corners.into_iter().zip(self.tagged) {
-            let mut v = vertex([x, y, 0.0], [0.0, 0.0, 1.0], self.baked, 0);
+            let mut v = vertex([x, y, 0.0], self.face, self.baked, 0);
             v.flags = VERTEX_FLAG_PRESHADED;
             if let Some(ramp) = self.ramp.filter(|_| tagged) {
                 v.set_ramp(ramp);
@@ -168,6 +171,23 @@ fn a_ramp_with_no_authored_normal_is_lit_by_its_facet() {
         };
         let baked = shoot(&baked, Look::Modern, SunPreset::Dusk).expect("a GPU drew a page");
         assert_ne!(centre(&bare), centre(&baked));
+    });
+}
+
+#[test]
+fn a_ramp_with_an_authored_normal_and_no_facet_is_relit() {
+    common::gpu_test(|| {
+        let toward = |normal| Square {
+            normal: Some(normal),
+            face: [0.0; 3],
+            ..Square::RED
+        };
+        let Some(lit) = shoot(&toward(WEST), Look::Modern, SunPreset::Dusk) else {
+            return;
+        };
+        let unlit = shoot(&toward(EAST), Look::Modern, SunPreset::Dusk).expect("a GPU drew a page");
+        let (lit, unlit) = (centre(&lit), centre(&unlit));
+        assert!(lit > unlit + 30, "toward {lit}, away {unlit}");
     });
 }
 

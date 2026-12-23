@@ -2740,7 +2740,7 @@ fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
 /// at the palette's last entry. A plain fill has none.
 #[test]
 fn a_preshaded_fill_keeps_its_paint_ramp() {
-    use crate::sod::vm::{OP_GVPOLY, OP_GVPOLY16, OP_SHADE1, OP_SHADE16};
+    use crate::sod::vm::{OP_GVPOLY, OP_GVPOLY16, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216};
     let ramp = |words: &[u16]| {
         let mut bytes = sort_prelude();
         push_words(&mut bytes, &[0x0156, 0, 1, 0, 32767, 0]);
@@ -2753,6 +2753,8 @@ fn a_preshaded_fill_keeps_its_paint_ramp() {
     let gouraud = |opcode, base: u16| ramp(&[opcode, 3, 0, 12, 24, (base << 8) | 3, 0, 0, 0]);
     assert_eq!(shade(OP_SHADE1, 0x30), Some([0x30, 0x4F]));
     assert_eq!(shade(OP_SHADE16, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(shade(OP_SHADE2, 0x30), Some([0x30, 0x4F]));
+    assert_eq!(shade(OP_SHADE216, 0x30), Some([0x30, 0x3F]));
     assert_eq!(shade(OP_SHADE1, 0x10), Some([0x10, 0x2D]));
     assert_eq!(shade(OP_SHADE1, 0xF0), Some([0xF0, 0xFF]));
     assert_eq!(gouraud(OP_GVPOLY, 0x10), Some([0x10, 0x2F]));
