@@ -29,7 +29,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Unplaced stadium scenery (issue #2116): boxes from `shapes.csv`; new `stadium:*` generators (octagonal halls and bowls, stand sections, a seating slab and a marked field), picked from pictures of the shape; flat ids are not solid.
   The bowls, kit pieces and flat plans (0x021D, 0x0265, 0x0266, 0x0269, 0x026A, 0x026B, 0x026C, 0x026D, 0x026E, 0x026F, 0x0270, 0x0271, 0x0376, 0x0377) now come from the `stadium` stunt-gen recipe (#2346).
 - Stadium stands (issue #2215): the football stadium's stands, 0x0378-0x037B and their far versions 0x0380-0x0385, now come from the `side_stand` and `end_stand` kinds of the `stadium` stunt-gen recipe (#2689).
-- Standing stones (issue #2119): boxes from `shapes.csv`; new `stonehenge:trilithon` and `stonehenge:row` generators, picked from pictures of the shape.
+- Standing stones (issue #2769): 0x07C7-0x07EF are the Stonehenge site and draw from the `stonehenge` recipe.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
 - Unplaced buildings (issue #2113): each the family generator suggested by a picture of the shape, boxes from shapes.csv.

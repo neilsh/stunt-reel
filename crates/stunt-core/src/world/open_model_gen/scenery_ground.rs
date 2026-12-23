@@ -21,13 +21,6 @@ const SCRUB: Paint = Paint {
     bright: 20,
 };
 
-/// Brown rock: the grey ramp's darker levels.
-const ROCK: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 12,
-};
-
 /// A water channel: the sky ramp's deep end.
 const NAVY: Paint = Paint {
     base: 224,
@@ -565,111 +558,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:rocks:0",
-        &[
-            Slab(
-                &[
-                    [0.27, 0.05],
-                    [0.4, 0.0],
-                    [0.65, 0.25],
-                    [0.82, 0.5],
-                    [0.7, 0.6],
-                    [0.45, 0.4],
-                    [0.27, 0.15],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.27, 0.75], [0.37, 0.68], [0.47, 0.8], [0.37, 0.9]],
-                0.0,
-                0.5,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:1",
-        &[
-            Slab(octagon!(0.1, 0.5, 0.07, 0.45), 0.0, 1.0, 0.3, ROCK),
-            Slab(octagon!(0.9, 0.5, 0.07, 0.45), 0.0, 0.6, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:2",
-        &[
-            Slab(rect!(0.45, 0.2, 0.8, 0.35), 0.0, 0.6, 0.8, ROCK),
-            Slab(rect!(0.02, 0.7, 0.1, 0.85), 0.0, 1.0, 0.5, ROCK),
-        ],
-    ),
-    (
-        "scenery:rocks:3",
-        &[
-            Slab(
-                &[[0.02, 0.25], [0.15, 0.07], [0.45, 0.35], [0.32, 0.5]],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.62, 0.25],
-                    [0.95, 0.25],
-                    [0.95, 0.6],
-                    [0.8, 0.8],
-                    [0.62, 0.75],
-                ],
-                0.0,
-                1.0,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.13, 0.7], [0.42, 0.68], [0.5, 0.95], [0.22, 0.92]],
-                0.0,
-                0.4,
-                0.8,
-                ROCK,
-            ),
-        ],
-    ),
-    (
-        "scenery:rocks:4",
-        &[
-            Slab(
-                &[[0.18, 0.33], [0.3, 0.28], [0.38, 0.33], [0.3, 0.4]],
-                0.0,
-                0.3,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[
-                    [0.5, 0.05],
-                    [0.78, 0.05],
-                    [0.85, 0.2],
-                    [0.78, 0.33],
-                    [0.5, 0.33],
-                ],
-                0.0,
-                0.6,
-                0.8,
-                ROCK,
-            ),
-            Slab(
-                &[[0.42, 0.7], [0.65, 0.68], [0.6, 0.95], [0.38, 0.95]],
-                0.0,
-                1.0,
-                0.6,
-                ROCK,
-            ),
-        ],
-    ),
-    (
         "scenery:camo:sand",
         &[
             Slab(
@@ -1162,8 +1050,6 @@ const LONG_Z: &[&str] = &[
     "scenery:strip:water:2",
     "scenery:strip:water:3",
     "scenery:line:water:0",
-    "scenery:rocks:0",
-    "scenery:rocks:4",
 ];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.

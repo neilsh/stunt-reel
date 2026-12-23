@@ -405,33 +405,8 @@ solid = true
 generator = "scenery:hedge:line"
 
 [[prop]]
-id = 0x07C7
-solid = true
-generator = "scenery:fence:broken:z"
-
-[[prop]]
 id = 0x07D0
 generator = "scenery:blocks:pair"
-
-[[prop]]
-id = 0x07D7
-solid = true
-generator = "scenery:rubble:grey:0:t"
-
-[[prop]]
-id = 0x07DC
-solid = true
-generator = "scenery:rubble:grey:1:t"
-
-[[prop]]
-id = 0x07E9
-solid = true
-generator = "scenery:rubble:grey:2:z"
-
-[[prop]]
-id = 0x07EA
-solid = true
-generator = "scenery:rubble:grey:3:z"
 
 [[prop]]
 id = 0x3F4F

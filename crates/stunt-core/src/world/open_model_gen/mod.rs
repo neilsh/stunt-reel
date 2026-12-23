@@ -31,7 +31,6 @@ mod scenery_misc;
 mod scenery_ship;
 mod signs;
 mod stadium;
-mod stonehenge;
 mod towers;
 mod tunnels;
 
@@ -114,13 +113,6 @@ pub const GENERATORS: &[&str] = &[
     "building:compound:mast:dark",
     "building:compound:mast:pale",
     "building:compound:low",
-    "building:slab:a",
-    "building:slab:b",
-    "building:slab:c",
-    "building:slab:d",
-    "building:slab:e",
-    "building:slab:f",
-    "building:gable:board",
     "pylon",
     "pylon:lattice",
     "crane:tower",
@@ -139,14 +131,11 @@ pub const GENERATORS: &[&str] = &[
     "landmark:tower:dome",
     "landmark:observatory",
     "landmark:pagoda",
-    "landmark:stones",
     "landmark:platform:oil",
     "stadium:hall",
     "stadium:hall:plain",
     "stadium:seats",
     "stadium:field",
-    "stonehenge:trilithon",
-    "stonehenge:row",
     "scenery:tower:suspension",
     "scenery:canopy:octagon",
     "scenery:canopy:square",
@@ -216,14 +205,8 @@ pub const GENERATORS: &[&str] = &[
     "scenery:posts:pair",
     "scenery:tank:round",
     "scenery:wire:diag",
-    "scenery:fence:broken",
-    "scenery:rubble:grey:0",
-    "scenery:rubble:grey:1",
-    "scenery:rubble:grey:2",
-    "scenery:rubble:grey:3",
     "scenery:sign:frame",
     "scenery:blocks:scatter:z",
-    "scenery:fence:broken:z",
     "scenery:lamp:street:z",
     "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
@@ -235,10 +218,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:ramp:dogleg:z",
     "scenery:ramp:legs:z",
     "scenery:ramp:slant:z",
-    "scenery:rubble:grey:0:t",
-    "scenery:rubble:grey:1:t",
-    "scenery:rubble:grey:2:z",
-    "scenery:rubble:grey:3:z",
     "scenery:rubble:olive:t",
     "scenery:sign:board:green:z",
     "scenery:sign:board:sage:z",
@@ -315,11 +294,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lines:grid",
     "scenery:lines:grid:2",
     "scenery:rail:bands",
-    "scenery:rocks:0",
-    "scenery:rocks:1",
-    "scenery:rocks:2",
-    "scenery:rocks:3",
-    "scenery:rocks:4",
     "flat:road",
     "flat:road:4m",
     "flat:highway",
@@ -1041,7 +1015,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
-            .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
