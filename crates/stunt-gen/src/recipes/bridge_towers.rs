@@ -133,9 +133,9 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
 /// A tower wall: a solid tapered base up to the road and the road over it. `opening` shapes what
 /// stands on the base: two pointed openings between buttress piers under a dark cap, one square
 /// window between the same piers, or a tapered horn at each end of a notch closed by a top beam
-/// on a thin centre post carried down to the road. The opened walls carry our own cornice blocks
-/// under the cap, a string course at deck height on their piers, and cutwater ribs on the base
-/// faces where it meets the water.
+/// on a thin centre post carried down to the road, forking into two knee braces under the beam.
+/// All of them carry our own cornice blocks, a string course at deck height on their piers or
+/// horns, and cutwater ribs on the base faces where it meets the water.
 pub(super) fn tower_wall(
     b: Box3,
     opening: Feature,
@@ -162,12 +162,33 @@ pub(super) fn tower_wall(
             );
         }
         // A thin top beam joining the horn tips, on a thin centre post on the centre
-        // line carried from the beam all the way down into the road surface (0.50),
-        // its foot tucked a hair into the road slab so the two solids overlap.
+        // line carried down into the road surface (0.50), its foot tucked a hair into
+        // the road slab so the two solids overlap. The post forks under the beam into
+        // two knee braces meeting its underside either side of the centre line.
         let (lo, hi) = ([0.02, 0.91, 0.40], [0.98, 0.98, 0.60]);
         add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        let (lo, hi) = ([0.475, BASE_TOP - 0.002, 0.44], [0.525, 0.915, 0.56]);
+        let (lo, hi) = ([0.475, BASE_TOP - 0.002, 0.44], [0.525, 0.805, 0.56]);
         add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        let fork = b.point_at([0.5, 0.79, 0.5]);
+        for x in [0.36, 0.64] {
+            let beam_end = b.point_at([x, 0.92, 0.5]);
+            add(
+                m,
+                budget,
+                Solid::beam(fork, beam_end, [0.0, 0.0, 1.0], b.width() * 0.022),
+                OLIVE_CAP,
+            );
+        }
+        // Our own detail on the horns, as on the opened walls' piers: a projecting
+        // cornice block under the beam ends and a string block at deck height, both
+        // proud of the horn faces yet inside the base shelf's projection.
+        for ([cx0, cx1], [sx0, sx1]) in [([0.02, 0.11], [0.02, 0.19]), ([0.89, 0.98], [0.81, 0.98])]
+        {
+            let (lo, hi) = ([cx0, 0.895, 0.18], [cx1, 0.935, 0.82]);
+            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+            let (lo, hi) = ([sx0, 0.515, 0.12], [sx1, 0.555, 0.88]);
+            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        }
     } else {
         if opening == Feature::TwinArches {
             let spec = Arcade {
@@ -213,25 +234,26 @@ pub(super) fn tower_wall(
             let (lo, hi) = ([x0, 0.515, 0.12], [x1, 0.555, 0.88]);
             add_box(m, budget, b, lo, hi, OLIVE_CAP);
         }
-        // Cutwater ribs on the base's two long faces: centred tapers that stand proud of
-        // the sloping face as it falls back, narrowing upward inside the footprint.
-        add_taper(
-            m,
-            budget,
-            b,
-            [0.03, 0.40],
-            [[[0.41, 0.59], [0.90, 1.0]], [[0.475, 0.525], [0.88, 0.95]]],
-            OLIVE_CAP,
-        );
-        add_taper(
-            m,
-            budget,
-            b,
-            [0.03, 0.40],
-            [[[0.41, 0.59], [0.0, 0.10]], [[0.475, 0.525], [0.05, 0.12]]],
-            OLIVE_CAP,
-        );
     }
+    // Cutwater ribs on the base's two long faces, on every opening: centred tapers
+    // that stand proud of the sloping face as it falls back, narrowing upward
+    // inside the footprint.
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.03, 0.40],
+        [[[0.41, 0.59], [0.90, 1.0]], [[0.475, 0.525], [0.88, 0.95]]],
+        OLIVE_CAP,
+    );
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.03, 0.40],
+        [[[0.41, 0.59], [0.0, 0.10]], [[0.475, 0.525], [0.05, 0.12]]],
+        OLIVE_CAP,
+    );
     let (lo, hi) = ([0.13, BASE_TOP - 0.005, 0.0], [0.87, ROAD_Y - 0.003, 1.0]);
     add_box(m, budget, b, lo, hi, swatch::ROAD);
     let (lo, hi) = ([0.473, ROAD_Y - 0.004, 0.0], [0.527, ROAD_Y, 1.0]);
