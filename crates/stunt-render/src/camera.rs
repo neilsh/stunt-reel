@@ -126,8 +126,15 @@ pub struct ModernUniform {
 
 /// A [`SunPreset`]'s constants ([`ModernUniform::with_sun_preset`]).
 struct TimeOfDay {
-    /// The side the sun stands toward: `1` for `+x`, `-1` for `-x`.
-    side: f32,
+    place: SunPlace,
+    /// The sun's strength.
+    strength: f32,
+    /// The fill on a facet facing up, then down.
+    fill_up_down: [f32; 2],
+    /// What level ground takes, or 0 where light is not scaled to it (`modern_sun_fill`).
+    level: f32,
+    /// The sun glow's outer angle in degrees.
+    glow_outer: f32,
     sun: [f32; 3],
     zenith: [f32; 3],
     horizon: [f32; 4],
@@ -135,8 +142,17 @@ struct TimeOfDay {
     warm: f32,
     windows: f32,
     lamps: f32,
-    /// The night lights' share at least ([`night_lights`]).
-    night_lights: f32,
+    /// The night lights' share at least ([`night_lights`]), or `None` for none even at night.
+    night_lights: Option<f32>,
+}
+
+/// Where a [`TimeOfDay`]'s sun stands.
+enum SunPlace {
+    /// [`ModernUniform::PRESET_SUN_ELEVATION_DEGREES`] up toward `+x` (`side` 1) or `-x`
+    /// (`side` -1), keeping the film sun's `z`.
+    Low { side: f32 },
+    /// Where the film's sun stands at this variable 13.
+    Path { variable_13: u16 },
 }
 
 /// `PLAYONE`'s night term for `variable_13`: `|variable 13| - 0x2000`, clamped to `0..=0x4000`
@@ -210,12 +226,17 @@ impl ModernUniform {
     pub const GLOW_OUTER_DEGREES: f32 = 5.0;
     /// How far the sky colour reaches toward the sun colour (index 239) at the glow's centre.
     pub const GLOW: f32 = 0.9;
-    /// The share of full brightness a facet facing the sun gains from it.
+    /// The share of full brightness a facet facing the film's sun gains from it, before the
+    /// scaling to level ground ([`LEVEL_LOW_SUN`](Self::LEVEL_LOW_SUN)).
     pub const SUN: f32 = 0.4;
-    /// The brightness the sky fill gives a facet facing straight up, a share of full.
-    pub const FILL_UP: f32 = 0.92;
-    /// The brightness the sky fill gives a facet facing straight down; a wall takes the mean.
-    pub const FILL_DOWN: f32 = 0.72;
+    /// The brightness the sky fill gives a facet facing straight up, before that scaling.
+    pub const FILL_UP: f32 = 0.60;
+    /// The fill on a facet facing straight down; a wall takes the mean.
+    pub const FILL_DOWN: f32 = 0.50;
+    /// What level ground takes of its colour under a sun on the horizon; [`SUN`](Self::SUN)
+    /// times the sine of the sun's elevation is added, up to full. All light is scaled so
+    /// that level ground takes exactly this.
+    pub const LEVEL_LOW_SUN: f32 = 0.92;
     /// How far the fill's colour leans from white toward the sky's, `0.0..=1.0`.
     pub const FILL_TINT: f32 = 0.2;
     /// Where the fog starts, in metres.
@@ -242,7 +263,7 @@ impl ModernUniform {
                 Self::GLOW_INNER_DEGREES.to_radians().cos(),
                 Self::GLOW_OUTER_DEGREES.to_radians().cos(),
                 Self::GLOW,
-                0.0,
+                (Self::LEVEL_LOW_SUN + Self::SUN * y.max(0.0)).min(1.0),
             ],
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
@@ -297,6 +318,16 @@ impl ModernUniform {
     pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
     /// The strength of the dawn and dusk sun, in place of [`SUN`](Self::SUN).
     pub const PRESET_SUN: f32 = 0.55;
+    /// The fill on a facet facing up and down at dawn and dusk, whose light is not scaled to
+    /// level ground.
+    pub const PRESET_FILL: [f32; 2] = [0.92, 0.72];
+    /// Variable 13 whose sun [`SunPreset::Afternoon`] stands at, whatever the film's: 40 degrees
+    /// up toward `-x`.
+    pub const AFTERNOON_VARIABLE_13: u16 = 0xDC72;
+    /// The strength of the afternoon sun.
+    pub const AFTERNOON_SUN: f32 = 0.6;
+    /// What level ground takes of its colour in the afternoon.
+    pub const AFTERNOON_LEVEL: f32 = 0.92;
     /// The sun glow's outer angle in degrees at dawn and dusk, in place of
     /// [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES).
     pub const PRESET_GLOW_OUTER_DEGREES: f32 = 12.0;
@@ -312,7 +343,11 @@ impl ModernUniform {
     /// The dawn sun's colour, zenith sky and fill multipliers, warm horizon colour and its
     /// strength, and the grade's warm shift.
     const DAWN: TimeOfDay = TimeOfDay {
-        side: 1.0,
+        place: SunPlace::Low { side: 1.0 },
+        strength: Self::PRESET_SUN,
+        fill_up_down: Self::PRESET_FILL,
+        level: 0.0,
+        glow_outer: Self::PRESET_GLOW_OUTER_DEGREES,
         sun: [1.0, 0.78, 0.62],
         zenith: [0.70, 0.72, 0.92],
         horizon: [1.0, 0.72, 0.62, 0.55],
@@ -320,12 +355,35 @@ impl ModernUniform {
         warm: 0.020,
         windows: 0.0,
         lamps: 0.0,
-        night_lights: 0.0,
+        night_lights: Some(0.0),
+    };
+    /// A slightly warm sun on the game's own path with a neutral fill, the film's sky, glow and
+    /// grade, and nothing lit.
+    const AFTERNOON: TimeOfDay = TimeOfDay {
+        place: SunPlace::Path {
+            variable_13: Self::AFTERNOON_VARIABLE_13,
+        },
+        strength: Self::AFTERNOON_SUN,
+        fill_up_down: [Self::FILL_UP, Self::FILL_DOWN],
+        level: Self::AFTERNOON_LEVEL,
+        glow_outer: Self::GLOW_OUTER_DEGREES,
+        sun: [1.0, 0.96, 0.88],
+        zenith: [1.0; 3],
+        horizon: [1.0, 1.0, 1.0, 0.0],
+        fill: [1.0; 3],
+        warm: Self::GRADE_WARM,
+        windows: 0.0,
+        lamps: 0.0,
+        night_lights: None,
     };
     /// The dusk counterpart of [`DAWN`](Self::DAWN), with lit windows, brighter lamps and the
     /// night lights on.
     const DUSK: TimeOfDay = TimeOfDay {
-        side: -1.0,
+        place: SunPlace::Low { side: -1.0 },
+        strength: Self::PRESET_SUN,
+        fill_up_down: Self::PRESET_FILL,
+        level: 0.0,
+        glow_outer: Self::PRESET_GLOW_OUTER_DEGREES,
         sun: [1.0, 0.62, 0.34],
         zenith: [0.48, 0.52, 0.82],
         horizon: [1.0, 0.55, 0.28, 0.75],
@@ -333,24 +391,33 @@ impl ModernUniform {
         warm: 0.030,
         windows: Self::LIT_WINDOWS,
         lamps: Self::DUSK_LAMPS,
-        night_lights: 1.0,
+        night_lights: Some(1.0),
     };
 
-    /// This uniform under the time of day `preset`: a low sun toward `+x` or `-x` keeping the film sun's `z`, its
-    /// colour, a dimmer bluer fill, a re-tinted sky and haze, a wider glow and a warmer grade.
-    /// [`SunPreset::Film`] leaves it.
+    /// This uniform under the time of day `preset`: its sun (a low one toward `+x` or `-x`
+    /// keeping the film sun's `z`, or the afternoon's), colour, fill, sky and haze, glow, grade and
+    /// lit things. [`SunPreset::Film`] leaves it.
     #[must_use]
     pub fn with_sun_preset(mut self, preset: SunPreset) -> Self {
         let tod = match preset {
             SunPreset::Film => return self,
             SunPreset::Dawn => Self::DAWN,
+            SunPreset::Afternoon => Self::AFTERNOON,
             SunPreset::Dusk => Self::DUSK,
         };
-        let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
-        let across = tod.side * elevation.cos();
-        let (y, z) = (elevation.sin(), self.sun[2]);
-        let length = (across * across + y * y + z * z).sqrt();
-        self.sun = [across / length, y / length, z / length, Self::PRESET_SUN];
+        let [x, y, z] = match tod.place {
+            SunPlace::Low { side } => {
+                let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
+                let across = side * elevation.cos();
+                let (y, z) = (elevation.sin(), self.sun[2]);
+                let length = (across * across + y * y + z * z).sqrt();
+                [across / length, y / length, z / length]
+            }
+            SunPlace::Path { variable_13 } => ShadeLight::world(variable_13).sun_direction(),
+        };
+        self.sun = [x, y, z, tod.strength];
+        [self.fill[0], self.fill[1]] = tod.fill_up_down;
+        self.glow[3] = tod.level;
         let [r, g, b] = tod.sun;
         let [zr, zg, zb] = tod.zenith;
         let [fr, fg, fb] = tod.fill;
@@ -360,8 +427,10 @@ impl ModernUniform {
             tod.horizon,
             [fr, fg, fb, tod.lamps],
         ];
-        self.fill[3] = self.fill[3].max(tod.night_lights);
-        self.glow[1] = Self::PRESET_GLOW_OUTER_DEGREES.to_radians().cos();
+        self.fill[3] = tod
+            .night_lights
+            .map_or(0.0, |least| self.fill[3].max(least));
+        self.glow[1] = tod.glow_outer.to_radians().cos();
         if self.grade[3] != 0.0 {
             self.grade[2] = tod.warm;
         }
@@ -431,7 +500,8 @@ impl SunShadows {
     /// How far toward or away from the sun the maps hold casters and receivers, in metres either
     /// side of the eye.
     const DEPTH_RANGE: f32 = 4_000.0;
-    /// The share of the colour a facet keeps with no direct sun: in a cast shadow or turned away.
+    /// The share of the colour a facet keeps in a cast shadow, and at dawn and dusk turned away
+    /// from the sun.
     const KEEP: f32 = 0.6;
     /// The lowest sun, as the sine of its elevation, that casts: below it the maps are off.
     const LOWEST_SUN: f32 = 0.05;
@@ -1702,6 +1772,63 @@ mod tests {
         );
         let no_detail = ModernUniform::for_view(0x4000, &camera, ModernEffects::default(), 0.0);
         assert_eq!(no_detail.tod[1][3], 0.0, "no windows without the detail");
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each value is copied from a constant"
+    )]
+    fn the_afternoon_sun_stands_40_degrees_up_toward_minus_x_in_every_film_with_nothing_lit() {
+        let camera = CameraController::default();
+        let at_film = |variable_13| {
+            ModernUniform::for_view(variable_13, &camera, at(SunPreset::Afternoon), 0.0)
+        };
+        let [x, y, z, strength] = at_film(0x002D).sun;
+        let elevation = y.asin().to_degrees();
+        assert!((39.0..41.0).contains(&elevation), "{elevation}");
+        assert!(x < -0.7, "toward -x: {x}");
+        assert_eq!(strength, ModernUniform::AFTERNOON_SUN);
+        for variable_13 in [0x360B, 0x4000] {
+            let uniform = at_film(variable_13);
+            assert_eq!(uniform.sun, [x, y, z, strength], "{variable_13:#06x}");
+            assert_eq!(uniform.tod[1][3], 0.0, "no windows: {variable_13:#06x}");
+            assert!(
+                uniform.tod[3][3] <= 1.0,
+                "no lamp boost: {variable_13:#06x}"
+            );
+            assert_eq!(uniform.fill[3], 0.0, "no night faces: {variable_13:#06x}");
+        }
+    }
+
+    #[test]
+    fn dawn_and_dusk_keep_their_own_strength_fill_and_unscaled_light() {
+        for preset in [SunPreset::Dawn, SunPreset::Dusk] {
+            let uniform = ModernUniform::for_sun(0x002D).with_effects(at(preset));
+            assert_eq!(uniform.sun[3], 0.55, "{preset:?}");
+            assert_eq!(uniform.fill[..2], [0.92, 0.72], "{preset:?}");
+            assert_eq!(
+                uniform.glow[3], 0.0,
+                "{preset:?}: not scaled to level ground"
+            );
+        }
+    }
+
+    #[test]
+    #[expect(clippy::float_cmp_const, reason = "the levels are copied or capped")]
+    fn level_ground_takes_full_colour_under_a_high_sun_and_less_under_a_low_one() {
+        assert_eq!(ModernUniform::for_sun(0x002D).glow[3], 1.0, "noon");
+        assert_eq!(
+            ModernUniform::for_sun(0x4000).glow[3],
+            ModernUniform::LEVEL_LOW_SUN,
+            "the sun below the horizon"
+        );
+        assert_eq!(
+            ModernUniform::for_sun(0x002D)
+                .with_effects(at(SunPreset::Afternoon))
+                .glow[3],
+            ModernUniform::AFTERNOON_LEVEL
+        );
     }
 
     #[test]

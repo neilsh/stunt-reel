@@ -153,7 +153,7 @@ struct Options {
     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
     #[arg(long)]
     clouds: bool,
-    /// With --look modern: the time of day: the film's own sun (default), or a low dawn or dusk sun
+    /// With --look modern: the time of day: the film's own sun (default), an afternoon sun, or a low dawn or dusk sun
     #[arg(long, value_enum)]
     sun: Option<SunArg>,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
@@ -302,6 +302,7 @@ impl From<ExplosionsArg> for Explosions {
 enum SunArg {
     Film,
     Dawn,
+    Afternoon,
     Dusk,
 }
 
@@ -310,6 +311,7 @@ impl From<SunArg> for SunPreset {
         match sun {
             SunArg::Film => Self::Film,
             SunArg::Dawn => Self::Dawn,
+            SunArg::Afternoon => Self::Afternoon,
             SunArg::Dusk => Self::Dusk,
         }
     }

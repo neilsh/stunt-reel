@@ -757,6 +757,23 @@ fn test_the_sun_is_the_films_by_default_and_a_preset_reaches_the_render_options(
         sun(&["--look", "modern", "--sun", "dawn", "-o", "s.png", "x.FLM"]),
         SunPreset::Dawn
     );
+    assert_eq!(
+        sun(&[
+            "--look",
+            "modern",
+            "--sun",
+            "afternoon",
+            "-o",
+            "s.png",
+            "x.FLM"
+        ]),
+        SunPreset::Afternoon
+    );
+    let err = parse(&["--sun", "afternoon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--sun needs the modern look"),
+        "{err}"
+    );
     let err = parse(&["--sun", "dusk", "-o", "s.png", "x.FLM"]).unwrap_err();
     assert!(
         err.to_string().contains("--sun needs the modern look"),

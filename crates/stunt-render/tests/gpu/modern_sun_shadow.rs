@@ -1,4 +1,5 @@
-//! Pins the modern look's sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
+//! Pins the modern look's light on level ground, a wall turned from the sun and a culled slab,
+//! and its sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
 //! ground where the film's sun puts its shadow, darkening it to 0.6 of its colour and leaving
 //! the sunlit ground as it is, a pre-shaded ground as well as a lit one; a near-zenith sun casts nothing beside the slab; a lone ground
 //! shadows nothing (no acne); an actor's flat PLAYONE shadow, kept in the planes, darkens
@@ -388,5 +389,90 @@ fn a_sun_too_low_to_cast_leaves_the_flat_shadow() {
             on.rgba() == off.rgba(),
             "the page with --sun-shadows differs under a sun too low to cast"
         );
+    });
+}
+
+/// Variable 13 for the afternoon's sun, 40 degrees up (`SunPreset::Afternoon`).
+const SUN_40: u16 = 0xDC72;
+
+#[test]
+fn level_ground_under_the_films_sun_draws_its_palette_colour() {
+    common::gpu_test(|| {
+        for sun in [SUN_ZENITH, 0xF02D] {
+            // A pre-shaded ground takes no light: it shows the palette colour itself.
+            let (lit, palette) = (
+                scene_on(false, false, sun, false),
+                scene_on(false, false, sun, true),
+            );
+            let (Some(page), Some(flat)) = (
+                shoot(&lit, Look::Modern, false),
+                shoot(&palette, Look::Modern, false),
+            ) else {
+                return;
+            };
+            let n = pixel(&lit, &page, [0.0; 3]);
+            let (got, want) = (rgb(&page, n), rgb(&flat, n));
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() <= 1.0, "{sun:#06x}: {got:?} for {want:?}");
+            }
+        }
+    });
+}
+
+#[test]
+fn a_wall_turned_from_the_sun_is_no_darker_under_the_sun_maps() {
+    common::gpu_test(|| {
+        // An upright square facing away from the sun's bearing, and the camera on that side.
+        let [x, _, z] = ShadeLight::world(SUN_45).sun_direction();
+        let [nx, nz] = [-x / x.hypot(z), -z / x.hypot(z)];
+        let [ax, az] = [nz, -nx];
+        let at = |along: f32, up: f32| {
+            vertex([ax * along, up, az * along], [nx, 0.0, nz], GROUND_INDEX, 0)
+        };
+        let mut wall = SodModelIr::new("WALL");
+        wall.vertices = vec![at(-3.0, -3.0), at(-3.0, 3.0), at(3.0, 3.0), at(3.0, -3.0)];
+        push_mesh(&mut wall, "WALL", 4, &[0, 1, 2, 0, 2, 3], true);
+        let film = film_looking_at(
+            [10.0 * nx, 0.0, 10.0 * nz],
+            [0.0; 3],
+            vec![actor(0, GROUND, [0.0; 3], false)],
+            SUN_45,
+        );
+        let scene = FilmScene::new(film, HashMap::from([(GROUND, wall)]), None);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let n = pixel(&scene, &on, [0.0; 3]);
+        assert_share(&on, &off, n, 1.0, "a wall turned from the sun");
+    });
+}
+
+#[test]
+fn a_culled_face_close_above_does_not_shadow_the_face_below_it() {
+    common::gpu_test(|| {
+        // A wing: the face drawn at the ground, and 8 cm above it one that faces down, which the
+        // view culls and the sun maps still hold.
+        let mut wing = square("GROUND", 20.0, GROUND_INDEX, false);
+        let first = u32::try_from(wing.vertices.len()).unwrap_or(0);
+        for [x, z] in [[-20.0, 20.0], [-20.0, -20.0], [20.0, -20.0], [20.0, 20.0]] {
+            wing.vertices
+                .push(vertex([x, 0.08, z], [0.0, -1.0, 0.0], SLAB_INDEX, 0));
+        }
+        let upper = [0, 2, 1, 0, 3, 2].map(|i| first + i);
+        push_mesh(&mut wing, "UPPER", 4, &upper, false);
+        let scene = scene_over(false, false, SUN_40, wing);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        for point in [[0.0; 3], [1.0, 0.0, 1.0], [-2.0, 0.0, -1.0]] {
+            let n = pixel(&scene, &on, point);
+            assert_share(&on, &off, n, 1.0, "under the culled face");
+        }
     });
 }
