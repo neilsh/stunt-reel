@@ -1587,6 +1587,38 @@ fn lens_unit_scales(zoom: f32) -> (f32, f32) {
 mod tests {
     use super::*;
 
+    /// `world_instances` stops testing a copy against nearer maps once a map rejects it.
+    #[test]
+    fn each_sun_map_lies_inside_the_next() {
+        let shadows = SunShadows::new(720);
+        let suns = [[0.0, 1.0, 0.0], [0.7, 0.7, 0.1], [-0.5, 0.2, 0.8]];
+        let forwards = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.6, -0.8, 0.0)];
+        let eyes = [Vec3::ZERO, Vec3::new(-4_321.3, 512.7, 9_876.1)];
+        for sun in suns {
+            for forward in forwards {
+                for eye in eyes {
+                    let maps = [0, 1, 2].map(|cascade| {
+                        shadows
+                            .view_matrix(cascade, sun, eye, forward)
+                            .expect("the sun casts")
+                    });
+                    for (cascade, pair) in maps.windows(2).enumerate() {
+                        let &[near, far] = pair else {
+                            unreachable!("windows of 2")
+                        };
+                        assert!(near.row(2).abs_diff_eq(far.row(2), 1e-6), "one depth row");
+                        let (small, big) = (shadows.ranges[cascade], shadows.ranges[cascade + 1]);
+                        for axis in 0..2 {
+                            // The centres' gap and the two half widths, in metres.
+                            let gap = (near.row(axis).w * small - far.row(axis).w * big).abs();
+                            assert!(gap + small + 50.0 <= big, "{sun:?} {forward:?} {axis}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// The effects with time of day `sun` and the surface detail, which draws the windows.
     fn at(sun: SunPreset) -> ModernEffects {
         ModernEffects {
