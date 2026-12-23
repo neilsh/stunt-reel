@@ -1,6 +1,12 @@
 # Ground vehicles, guns, ordnance and installations in the military catalog (#2524), described by
 # kind, paint and features.
 
+# Short orange round, pointed at the front, glowing as it flies.
+[[recipe]]
+id = 0x0101
+recipe = "military"
+params = { kind = "bullet", paint = "orange" }
+
 # White missile lying on two display stands, pale green nose and fins.
 [[recipe]]
 id = 0x040B

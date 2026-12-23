@@ -68,6 +68,8 @@ pub enum Kind {
     DisplayMissile,
     /// A flat landmine.
     Mine,
+    /// A round in flight, pointed at the nose, glowing by day and night.
+    Bullet,
     /// A sloped bunker with slits, a door and aerials.
     Bunker,
 }
@@ -344,6 +346,7 @@ impl Recipe for Military {
                 ordnance::display_missile(p, local_box, &mut budget, &mut local);
             }
             Kind::Mine => ordnance::mine(p, local_box, &mut budget, &mut local),
+            Kind::Bullet => ordnance::bullet(p, local_box, &mut budget, &mut local),
             Kind::Bunker => sites::bunker(p, local_box, &mut budget, &mut local),
         }
         m.place(&local, frame);
@@ -384,6 +387,7 @@ impl Recipe for Military {
                         Kind::StandingMissile => "standing_missile",
                         Kind::DisplayMissile => "display_missile",
                         Kind::Mine => "mine",
+                        Kind::Bullet => "bullet",
                         Kind::Bunker => "bunker",
                     }
                 )));
@@ -514,6 +518,7 @@ mod tests {
             r#"{ kind = "standing_missile", paint = "grey", trim = "red", features = ["skirt"] }"#,
         ),
         ("bunker-3E41", r#"{ kind = "bunker", paint = "olive" }"#),
+        ("bullet-0101", r#"{ kind = "bullet", paint = "orange" }"#),
         (
             "mine-3E49",
             r#"{ kind = "mine", paint = "black", trim = "mauve" }"#,
@@ -702,6 +707,36 @@ mod tests {
             lo[1].abs() <= 1e-3,
             "humvee's lowest corner is at {}",
             lo[1]
+        );
+    }
+
+    #[test]
+    fn a_bullet_points_plus_z_and_always_glows() {
+        let params = Params {
+            paint: Paint::Orange,
+            ..row(Kind::Bullet, &[])
+        };
+        let mesh = mesh_of(&params, [0.1, 0.1, 0.73], 200, FitMode::Stretch);
+        let (lo, hi) = extents(&mesh);
+        let width_at = |z: f32| {
+            mesh.triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+                .filter(|p| (p[2] - z).abs() < 1e-4)
+                .map(|p| p[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(width_at(hi[2]) < 1e-4, "a point at the nose");
+        assert!(width_at(lo[2]) > 0.02, "a flat base at the back");
+        assert!(width_at(lo[2]) < hi[0], "narrower at the back");
+        assert!(mesh.triangles.len() <= 40, "{}", mesh.triangles.len());
+        let table: Vec<_> = mesh.materials.slots().copied().collect();
+        assert!(
+            (0..mesh.triangles.len()).all(|i| {
+                table[usize::from(mesh.material_slot(i))].activation
+                    == stunt_core::contracts::Activation::Always
+            }),
+            "every face glows day and night"
         );
     }
 
