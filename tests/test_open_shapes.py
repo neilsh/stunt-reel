@@ -12,8 +12,9 @@ AXES = ("x", "y", "z")
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
 # 0x0353, the far pines, the far light towers and the far chimney, pillar, bent, portal, rock and transformer
-# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109, #3120); and 0x0293 and
-# 0x0294, deck spans drawn in their far stand-ins' thin box (#2353).
+# stand-ins, drawn in their near version's box (#2358, #2948, #3070, #3109, #3120); 0x0293 and
+# 0x0294, deck spans drawn in their far stand-ins' thin box (#2353); and 0x03F2, a far hedge given its
+# near version's thickness (#3136).
 HAND_BOXES = {
     0x0293,
     0x0294,
@@ -29,6 +30,7 @@ HAND_BOXES = {
     0x03B0,
     0x03B3,
     0x03B4,
+    0x03F2,
     0x0451,
     0x0453,
     0x05A9,

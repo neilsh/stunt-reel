@@ -4508,8 +4508,7 @@ mod tests {
         }
     }
 
-    /// The committed corner hedge 0x3F15 (`hedge:ell`, `yaw = 2`) stands its arms on the game's
-    /// +x and -z sides, not the -x and +z sides its unturned generator draws: halfway along each
+    /// The corner hedge 0x3F15 stands its arms on the game's +x and -z sides: halfway along each
     /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
     /// -x and +z sides are not.
     #[test]
@@ -4520,7 +4519,7 @@ mod tests {
             .iter()
             .find(|p| p.id == 0x3F15)
             .expect("0x3F15 is a committed prop");
-        let mesh = prop.mesh.as_ref().expect("0x3F15 draws its hedge:ell mesh");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
         let placed = mesh.fitted(prop.min, prop.max);
         let [x0, _, z0] = prop.min;
         let [x1, _, z1] = prop.max;

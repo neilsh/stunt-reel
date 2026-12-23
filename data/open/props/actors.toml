@@ -264,6 +264,8 @@ flat = true
 
 [[prop]]
 id = 0x03F2
+min = [-20.0, 0.0, -0.4]
+max = [20.0, 2.0, 0.4]
 generator = "hedge"
 
 [[prop]]
