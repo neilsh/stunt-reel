@@ -62,7 +62,7 @@ def inputs(
 
     Raises :class:`MapContactsError` naming each one missing. ``vault_only`` takes the vault's
     films instead of :func:`stunt_reel.batch_films.discover`; ``limit`` keeps the first *limit*
-    films after that filter. *films*, when given, are taken as they are.
+    films after that filter. *films*, when given, replaces discovery and ``vault_only``.
     """
     game = corpus / GAME
     sidata = corpus / SIDATA
