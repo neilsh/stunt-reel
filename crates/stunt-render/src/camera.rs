@@ -1249,6 +1249,23 @@ pub(crate) struct SunMap {
 }
 
 impl SunMap {
+    /// [`Self::layout`], for a caller that wants the depth passes' pipelines and no maps.
+    pub(crate) fn create_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stunt_sun_depth_layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })
+    }
+
     /// Each map's matrix from eye-relative position to its clip space, near to far, as the last
     /// [`CameraGpuResources::upload_look`] wrote it.
     pub(crate) fn clips(&self) -> [Mat4; SUN_CASCADES] {
@@ -1415,19 +1432,7 @@ impl CameraGpuResources {
             ],
         });
         let sun = shadows.map(|shadows| {
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("stunt_sun_depth_layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
+            let layout = SunMap::create_layout(device);
             let buffers = [(); SUN_CASCADES].map(|()| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("stunt_sun_cascade_buffer"),

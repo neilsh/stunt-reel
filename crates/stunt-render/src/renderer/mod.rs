@@ -1123,11 +1123,11 @@ impl Renderer {
         &self.adapter
     }
 
-    /// The pipelines a renderer of `options` on this one's device and surface format will need
-    /// for `scene`, to compile ahead in parts ([`Prewarm::step`]).
+    /// The pipelines a renderer of `options` on this one's device and surface format will
+    /// need, to compile ahead in parts ([`Prewarm::step`]).
     #[must_use]
-    pub fn prewarm(&self, scene: &FilmScene, options: RenderOptions) -> Prewarm {
-        Prewarm::new(&self.device, &self.queue, self.color_format, scene, options)
+    pub fn prewarm(&self, options: RenderOptions) -> Prewarm {
+        Prewarm::new(&self.device, self.color_format, options)
     }
 
     /// Draws `next` in place of the world from the next frame on, returning the plan it

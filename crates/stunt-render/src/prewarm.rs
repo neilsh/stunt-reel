@@ -7,15 +7,13 @@
 
 use std::cell::RefCell;
 
-use stunt_core::scene::FilmScene;
-
-use crate::camera::{CameraGpuResources, material_buffer};
+use crate::camera::{CameraGpuResources, SunMap};
 use crate::palette::PaletteLut;
-use crate::pipeline::{PipelineKey, RenderPipelines};
-use crate::renderer::{DEPTH_FORMAT, PostChain, RenderOptions};
+use crate::pipeline::{PipelineKey, RenderPipelines, sun_depth_pipelines};
+use crate::renderer::{DEPTH_FORMAT, Look, PostChain, RenderOptions};
 
 thread_local! {
-    /// The pipelines of the part being made on this thread; `None` outside [`Parts::part`].
+    /// The pipelines of the part being made on this thread; `None` outside [`Prewarm::step`].
     static MAKING: RefCell<Option<Parts<wgpu::RenderPipeline>>> = const { RefCell::new(None) };
 }
 
@@ -69,8 +67,8 @@ pub struct Prewarm {
     device: wgpu::Device,
     format: wgpu::TextureFormat,
     options: RenderOptions,
-    camera: CameraGpuResources,
-    palette: PaletteLut,
+    camera: wgpu::BindGroupLayout,
+    palette: wgpu::BindGroupLayout,
     made: Vec<wgpu::RenderPipeline>,
     done: bool,
 }
@@ -78,24 +76,16 @@ pub struct Prewarm {
 impl Prewarm {
     pub(crate) fn new(
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        scene: &FilmScene,
         options: RenderOptions,
     ) -> Self {
-        let materials = material_buffer(device, scene.materials());
+        // Layouts alone: a pipeline needs no more, and a renderer's resources are large.
         Self {
             device: device.clone(),
             format,
             options,
-            camera: CameraGpuResources::new(
-                device,
-                options.look,
-                options.effects,
-                u32::MAX,
-                materials,
-            ),
-            palette: PaletteLut::new(device, queue, None),
+            camera: CameraGpuResources::create_bind_group_layout(device),
+            palette: PaletteLut::create_bind_group_layout(device),
             made: Vec::new(),
             done: false,
         }
@@ -118,11 +108,19 @@ impl Prewarm {
             &self.device,
             self.format,
             DEPTH_FORMAT,
-            &self.camera.bind_group_layout,
-            &self.palette.bind_group_layout,
+            &self.camera,
+            &self.palette,
             PipelineKey::new(self.options.look, self.options.effects),
         );
-        drop((post, pipelines));
+        let sun =
+            (self.options.look == Look::Modern && self.options.effects.sun_shadows).then(|| {
+                sun_depth_pipelines(
+                    &self.device,
+                    &SunMap::create_layout(&self.device),
+                    &pipelines,
+                )
+            });
+        drop((post, sun, pipelines));
         if let Some(parts) = MAKING.take() {
             self.done = parts.asked <= parts.made.len();
             self.made = parts.made;

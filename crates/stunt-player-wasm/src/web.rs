@@ -1003,12 +1003,12 @@ impl Player {
         if self.look != PlayerLook::Classic {
             return;
         }
-        let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_ref()) else {
+        let Some(renderer) = self.renderer.as_ref() else {
             return;
         };
         if !matches!(&self.modern_pipelines, Some((quality, _)) if *quality == self.quality) {
             let options = PlayerLook::Modern.options(self.quality);
-            self.modern_pipelines = Some((self.quality, renderer.prewarm(scene, options)));
+            self.modern_pipelines = Some((self.quality, renderer.prewarm(options)));
         }
         if let Some((_, pipelines)) = self.modern_pipelines.as_mut() {
             pipelines.step(PIPELINES_A_FRAME);
