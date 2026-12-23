@@ -134,7 +134,8 @@ pub enum Kind {
     /// A supermarket: a green barrel-vaulted hall behind a paved lot, with an entrance porch,
     /// a cart bay and a round sign on a pole (#2941).
     Supermarket,
-    /// A pale two-step block beside a low flat wing on paving (#2941).
+    /// A pale two-level block across the back with an octagonal corner tower, two low
+    /// gabled bays split by a covered walkway, and a planted court (#2941).
     TwinBlock,
     /// A kiosk: a low red-and-white counter ring under a long red gable roof on two posts (#2941).
     Kiosk,

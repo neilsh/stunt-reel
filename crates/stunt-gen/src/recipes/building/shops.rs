@@ -29,7 +29,7 @@ pub enum Piece {
     ArrowStore,
     /// A supermarket under a barrel vault, with a porch, cart bay and round sign.
     Supermarket,
-    /// A pale two-step block beside a low flat wing.
+    /// A pale two-level block with a corner tower, gabled bays and a planted court.
     TwinBlock,
     /// A kiosk: a red-and-white counter ring under a long red gable roof.
     Kiosk,
@@ -72,8 +72,8 @@ pub(super) fn supermarket(f: Frame) -> BuildingParams {
     whole(f, Piece::Supermarket, swatch::WHITE, swatch::GREEN)
 }
 
-/// A twin block: a pale two-step block in the front-low quarter beside a low flat wing over
-/// the high half, the rest paving.
+/// A twin block: a pale two-level block across the back with an octagonal corner tower, two
+/// low gabled bays split by a covered walkway, and a planted court.
 pub(super) fn twin_block(f: Frame) -> BuildingParams {
     whole(
         f,
@@ -1227,7 +1227,7 @@ fn fast_food_hall(out: &mut Model, p: &Placed, fine: bool) {
     } else {
         &[]
     };
-    let facets = 8;
+    let facets = if fine { 8 } else { 6 };
     for &(cu, cv) in settings {
         level(
             out,
@@ -1494,8 +1494,9 @@ fn supermarket_hall(out: &mut Model, p: &Placed, fine: bool) {
 
 fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
     let pale = swatch::GREEN.lighter(0.4);
-    // Paving over the whole lot, showing over the rest beside and behind the buildings.
-    // Coarse, a level quad is paving enough and saves the triangles the far row cannot pay.
+    let mauve = swatch::BRICK.darker(0.12);
+    // Paving over the whole lot. Coarse, a level quad is paving enough and saves the
+    // triangles the far row cannot pay.
     if fine {
         solid_block(
             out,
@@ -1515,184 +1516,214 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
             swatch::GREY.darker(0.18),
         );
     }
+    // The main two-level block across the back: a broad lower storey and a narrower upper
+    // storey set back on it, under a flat cap. Its front faces the court and the walkway.
+    let lower = [[0.1, 0.9], [0.64, 0.96], [0.0, 0.44]];
+    let mut lower_front = vec![
+        window([0.08, 0.25, 0.3, 0.7]),
+        window([0.68, 0.25, 0.9, 0.7]),
+        Patch::new([0.45, 0.0, 0.55, 0.68], swatch::GLASS),
+    ];
     if fine {
-        for k in 0..5u8 {
-            let v = 0.56 + 0.09 * f32::from(k);
-            level(out, p, [0.05, 0.45], [v, v + 0.02], 0.027, swatch::WHITE);
+        lower_front.push(Patch::new([0.494, 0.0, 0.506, 0.68], swatch::WHITE));
+        for s in [0.18, 0.78] {
+            lower_front.push(Patch::new([s, 0.25, s + 0.015, 0.7], pale.darker(0.3)));
         }
     }
-    // The two-step block in the low-u, front quarter: a broad foot and a narrower upper step.
-    let foot = [[0.03, 0.47], [0.03, 0.47], [0.025, 0.48]];
-    let mut foot_front = vec![
-        window([0.08, 0.35, 0.3, 0.7]),
-        window([0.7, 0.35, 0.92, 0.7]),
-        // The glazed entrance, centred low.
-        Patch::new([0.38, 0.0, 0.62, 0.62], swatch::GLASS),
-    ];
-    if fine {
-        foot_front.push(Patch::new([0.49, 0.0, 0.51, 0.62], swatch::WHITE));
-        foot_front.push(Patch::new([0.38, 0.62, 0.62, 0.68], swatch::WHITE));
-    }
-    painted(out, p, foot, Face::Front, pale, &foot_front);
+    painted(out, p, lower, Face::Front, pale, &lower_front);
     painted(
         out,
         p,
-        foot,
+        lower,
         Face::Low,
         pale.darker(0.08),
-        &[window([0.25, 0.35, 0.75, 0.7])],
+        &[window([0.3, 0.3, 0.7, 0.7])],
     );
-    painted(out, p, foot, Face::High, pale.darker(0.08), &[]);
     painted(
         out,
         p,
-        foot,
-        Face::Back,
-        pale.darker(0.14),
-        &[window([0.3, 0.4, 0.7, 0.65])],
+        lower,
+        Face::High,
+        pale.darker(0.08),
+        &[window([0.3, 0.3, 0.7, 0.7])],
     );
-    level(out, p, foot[0], foot[1], 0.48, pale.darker(0.1));
-    let step = [[0.09, 0.4], [0.1, 0.4], [0.48, 0.86]];
-    let mut step_front = vec![
-        window([0.15, 0.3, 0.4, 0.65]),
-        window([0.6, 0.3, 0.85, 0.65]),
-        window([0.2, 0.72, 0.8, 0.92]),
-    ];
+    let lower_back: &[Patch] = if fine {
+        &[
+            window([0.15, 0.3, 0.45, 0.7]),
+            window([0.55, 0.3, 0.85, 0.7]),
+        ]
+    } else {
+        &[]
+    };
+    painted(out, p, lower, Face::Back, pale.darker(0.14), lower_back);
+    level(out, p, lower[0], lower[1], 0.44, pale.darker(0.1));
+    let upper = [[0.24, 0.76], [0.7, 0.96], [0.44, 0.8]];
+    let mut upper_front = vec![window([0.08, 0.25, 0.92, 0.75])];
     if fine {
-        step_front.push(Patch::new([0.47, 0.3, 0.53, 0.65], pale.darker(0.3)));
+        for s in [0.3, 0.5, 0.7] {
+            upper_front.push(Patch::new([s, 0.25, s + 0.015, 0.75], pale.darker(0.3)));
+        }
     }
-    painted(out, p, step, Face::Front, pale, &step_front);
+    painted(out, p, upper, Face::Front, pale, &upper_front);
+    let upper_side: &[Patch] = if fine {
+        &[window([0.25, 0.3, 0.75, 0.7])]
+    } else {
+        &[]
+    };
     for side in [Face::Low, Face::High] {
-        painted(
-            out,
-            p,
-            step,
-            side,
-            pale.darker(0.07),
-            &[window([0.25, 0.35, 0.75, 0.75])],
+        painted(out, p, upper, side, pale.darker(0.07), upper_side);
+    }
+    let upper_back: &[Patch] = if fine {
+        &[window([0.2, 0.3, 0.8, 0.7])]
+    } else {
+        &[]
+    };
+    painted(out, p, upper, Face::Back, pale.darker(0.14), upper_back);
+    level(out, p, upper[0], upper[1], 0.8, swatch::GREY.darker(0.2));
+    if fine {
+        solid_block(out, p, upper[0], upper[1], [0.8, 0.84], pale.darker(0.22));
+    }
+    // The octagonal corner tower on the main block's front-left corner, pale green with a
+    // mauve pyramid cap to the box top: glazed bands round it when fine.
+    let (tu, tv, thalf) = (0.18f32, 0.68f32, 0.09f32);
+    let facets = 8;
+    let mut drum = |half: f32, t: [f32; 2], colour: Colour| {
+        let [w, _, l] = p.bounds.size();
+        let half_v = half * w / l.max(1e-6);
+        let (a, b) = (
+            p.at(tu - half, tv - half_v, t[0]),
+            p.at(tu + half, tv + half_v, t[1]),
+        );
+        let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+        let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+        out.add(
+            Solid::cylinder(1.0, 1.0, facets).fit(lo, hi),
+            colour,
+            Look::Flat,
+        );
+    };
+    drum(thalf, [0.0, 0.82], pale);
+    if fine {
+        drum(thalf * 1.03, [0.28, 0.4], swatch::GLASS);
+        drum(thalf * 1.03, [0.56, 0.68], swatch::GLASS);
+    }
+    {
+        let [w, _, l] = p.bounds.size();
+        let half_v = thalf * w / l.max(1e-6);
+        let (a, b) = (
+            p.at(tu - thalf, tv - half_v, 0.82),
+            p.at(tu + thalf, tv + half_v, 1.0),
+        );
+        let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+        let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+        out.add(
+            Solid::cone(1.0, 0.0, 1.0, facets).fit(lo, hi),
+            mauve,
+            Look::Flat,
         );
     }
-    painted(
-        out,
-        p,
-        step,
-        Face::Back,
-        pale.darker(0.14),
-        &[window([0.3, 0.4, 0.7, 0.7])],
-    );
-    // A sloped shoulder joining the foot's front edge to the step, and a flat cap with a plant box.
-    quad(
-        out,
-        p,
-        &[
-            [foot[0][0], foot[1][0], 0.48],
-            [foot[0][1], foot[1][0], 0.48],
-            [step[0][1], step[1][0], 0.62],
-            [step[0][0], step[1][0], 0.62],
-        ],
-        [0.25, 0.03, 0.48],
-        [0.25, 0.1, 0.62],
-        pale.darker(0.18),
-    );
-    level(out, p, step[0], step[1], 0.86, swatch::GREY.darker(0.2));
+    // The glazed entrance in the main block's front, under a blue canopy sloped out over the
+    // path, with a bright fascia along its outer edge.
     solid_block(
         out,
         p,
-        [0.09, 0.4],
-        [0.1, 0.4],
-        [0.86, 0.89],
-        pale.darker(0.22),
-    );
-    solid_block(
-        out,
-        p,
-        [0.32, 0.38],
-        [0.3, 0.36],
-        [0.89, 1.0],
-        swatch::CHROME,
-    );
-    // A blue canopy over the entrance: a sloped slab standing proud of the front, with a
-    // bright fascia along its outer edge.
-    solid_block(
-        out,
-        p,
-        [0.13, 0.37],
-        [-0.025, 0.045],
-        [0.3, 0.335],
+        [0.4, 0.6],
+        [0.555, 0.645],
+        [0.3, 0.345],
         swatch::DARK_BLUE,
     );
     quad(
         out,
         p,
         &[
-            [0.13, 0.045, 0.44],
-            [0.37, 0.045, 0.44],
-            [0.37, -0.025, 0.335],
-            [0.13, -0.025, 0.335],
+            [0.4, 0.645, 0.44],
+            [0.6, 0.645, 0.44],
+            [0.6, 0.555, 0.345],
+            [0.4, 0.555, 0.345],
         ],
-        [0.25, 0.03, 0.44],
-        [0.25, -0.025, 0.335],
+        [0.5, 0.64, 0.44],
+        [0.5, 0.555, 0.345],
         swatch::BLUE,
     );
     quad(
         out,
         p,
         &[
-            [0.13, -0.02, 0.3],
-            [0.37, -0.02, 0.3],
-            [0.37, -0.02, 0.34],
-            [0.13, -0.02, 0.34],
+            [0.4, 0.555, 0.27],
+            [0.6, 0.555, 0.27],
+            [0.6, 0.555, 0.3],
+            [0.4, 0.555, 0.3],
         ],
-        [0.25, -0.02, 0.32],
-        [0.25, -0.03, 0.32],
+        [0.5, 0.555, 0.285],
+        [0.5, 0.545, 0.285],
         swatch::BLUE,
     );
-    // The low flat wing along the high-u half, mauve-brown roofed.
-    let wing = [[0.52, 0.98], [0.03, 0.97], [0.025, 0.36]];
-    let mut wing_front = vec![
-        window([0.08, 0.3, 0.3, 0.7]),
-        window([0.45, 0.3, 0.68, 0.7]),
-    ];
-    if fine {
-        wing_front.push(Patch::new([0.8, 0.0, 0.92, 0.75], swatch::GLASS));
-        wing_front.push(Patch::new([0.36, 0.3, 0.39, 0.7], pale.darker(0.2)));
-    } else {
-        wing_front.push(Patch::new([0.78, 0.0, 0.94, 0.75], swatch::GLASS));
+    // The two low front bays, left and right, with mauve-brown gabled roofs and a glazed
+    // strip along each front, split by the covered walkway between them.
+    for u in [[0.1, 0.38], [0.62, 0.9]] {
+        solid_block(out, p, u, [0.1, 0.34], [0.0, 0.32], swatch::WHITE);
+        solid_block(
+            out,
+            p,
+            [u[0] + 0.06, u[1] - 0.06],
+            [0.085, 0.105],
+            [0.1, 0.24],
+            swatch::GLASS,
+        );
+        gable(
+            out,
+            p,
+            [u, [0.08, 0.36], [0.32, 0.48]],
+            true,
+            mauve,
+            swatch::WHITE,
+        );
     }
-    painted(out, p, wing, Face::Front, swatch::WHITE, &wing_front);
-    painted(
+    // The covered walkway between the bays: a flat slab at their eaves' height on two posts
+    // when fine, carrying the path from the street to the entrance.
+    solid_block(
         out,
         p,
-        wing,
-        Face::High,
-        swatch::WHITE.darker(0.06),
-        &[window([0.15, 0.3, 0.4, 0.7]), window([0.6, 0.3, 0.85, 0.7])],
+        [0.38, 0.62],
+        [0.1, 0.34],
+        [0.3, 0.345],
+        swatch::GREY.darker(0.2),
     );
-    painted(
-        out,
-        p,
-        wing,
-        Face::Back,
-        swatch::WHITE.darker(0.12),
-        &[window([0.2, 0.3, 0.8, 0.65])],
-    );
-    painted(out, p, wing, Face::Low, swatch::WHITE.darker(0.06), &[]);
-    let mauve = swatch::BRICK.darker(0.12);
-    level(out, p, wing[0], wing[1], 0.39, mauve);
     if fine {
-        solid_block(out, p, wing[0], wing[1], [0.36, 0.39], mauve.darker(0.25));
-    }
-    if fine {
-        for u in [0.62, 0.8] {
+        for u in [0.405, 0.57] {
             solid_block(
                 out,
                 p,
-                [u, u + 0.09],
-                [0.3, 0.45],
-                [0.39, 0.46],
-                swatch::CHROME,
+                [u, u + 0.025],
+                [0.12, 0.145],
+                [0.025, 0.3],
+                swatch::GREY.darker(0.3),
             );
         }
+    }
+    // The planted court between the walkway and the entrance: a grass quad crossed by the
+    // path, with hedges and a shrub when fine.
+    level(out, p, [0.4, 0.6], [0.36, 0.62], 0.04, swatch::GRASS);
+    level(
+        out,
+        p,
+        [0.44, 0.56],
+        [0.34, 0.64],
+        0.045,
+        swatch::GREY.darker(0.1),
+    );
+    if fine {
+        for u in [[0.415, 0.465], [0.535, 0.585]] {
+            solid_block(out, p, u, [0.4, 0.58], [0.04, 0.18], swatch::FOLIAGE_DARK);
+        }
+        let (a, b) = (p.at(0.47, 0.44, 0.04), p.at(0.53, 0.52, 0.3));
+        let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
+        let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
+        out.add(
+            Solid::cone(1.0, 0.45, 1.0, 6).fit(lo, hi),
+            swatch::FOLIAGE,
+            Look::Flat,
+        );
     }
 }
 
@@ -2386,6 +2417,44 @@ mod tests {
             t.2 == swatch::RED.0 && t.1[1] > 0.8 && t.0[0] > 0.35 && t.1[0] < 0.75 && t.0[2] > 0.9
         });
         assert!(board, "no chevron board at the court's opening");
+    }
+
+    #[test]
+    fn the_twin_block_tower_and_bays_wrap_a_planted_court() {
+        // Front `s`: x is along the front, z back from it, y up, in shares of the box.
+        let mesh = tris("0x06EB");
+        // The octagonal tower's cap reaches the box top at the main block's back-left corner.
+        let tower = mesh
+            .iter()
+            .any(|t| t.1[1] > 0.99 && t.0[0] < 0.3 && t.0[2] > 0.55);
+        assert!(tower, "no tower reaching the top at the back-left corner");
+        // The pale upper storey stands across the back.
+        let pale = swatch::GREEN.lighter(0.4).0;
+        let upper = mesh
+            .iter()
+            .any(|t| t.2 == pale && t.1[1] > 0.75 && t.0[2] > 0.65);
+        assert!(upper, "no pale upper storey across the back");
+        // The mauve gabled bays sit at the front, either side of the walkway.
+        let mauve = swatch::BRICK.darker(0.12).0;
+        let bays = mesh
+            .iter()
+            .any(|t| t.2 == mauve && t.1[1] > 0.4 && t.1[1] <= 0.5 && t.0[2] < 0.4);
+        assert!(bays, "no mauve gabled bays at the front");
+        // The blue entrance canopy sits on the main block's front, over the court.
+        let canopy = mesh.iter().any(|t| {
+            t.2 == swatch::BLUE.0
+                && t.0[0] > 0.35
+                && t.1[0] < 0.65
+                && t.0[1] > 0.2
+                && t.1[1] < 0.5
+                && t.0[2] > 0.45
+        });
+        assert!(canopy, "no blue canopy over the entrance");
+        // Grass planting lies in the court between walkway and entrance.
+        let grass = mesh
+            .iter()
+            .any(|t| t.2 == swatch::GRASS.0 && t.1[1] <= 0.06);
+        assert!(grass, "no planted court");
     }
 
     #[test]
