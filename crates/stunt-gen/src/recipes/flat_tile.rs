@@ -1,7 +1,8 @@
 //! Flat ground tiles (#2354), painted in layers with [`Canvas`].
 //!
 //! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
-//! dashes, farmland with a farmstead (#2948) and the far views of the diagonal highway (#2888).
+//! dashes, farmland with a farmstead (#2948), two road-loop stand-ins (#2950) and the far views
+//! of the diagonal highway (#2888).
 
 use serde::Deserialize;
 
@@ -27,6 +28,10 @@ pub enum Kind {
     /// on the two `z` sides so that tiles chain. It is as wide along `x` as the box is wider
     /// than long.
     HighwayDiagonal,
+    /// A road loop open at one side, with the pair of lanes that leaves it.
+    RoadLoop,
+    /// The road loop between the ends of two airfields.
+    AirfieldLoop,
 }
 
 /// What a flat tile row says.
@@ -99,6 +104,11 @@ impl Recipe for FlatTile {
             }
             Kind::Farmland => farmland(bounds, m),
             Kind::HighwayDiagonal => highway_diagonal(bounds, &mut c),
+            Kind::RoadLoop => road_loop(&mut c, bounds, (0.0, 1.0)),
+            Kind::AirfieldLoop => {
+                road_loop(&mut c, bounds, (0.375, 0.625));
+                airfield_ends(&mut c, bounds);
+            }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -107,6 +117,7 @@ impl Recipe for FlatTile {
         m.push(c.into_model());
         m.ground_swatches()
             .ground(GroundKind::Water, |c| c == swatch::WATER.0)
+            .ground(GroundKind::Tarmac, |c| c == FAR_ROAD.0)
             // The farmland's pasture and yard; its crops keep their colour's look.
             .ground(GroundKind::Grass, |c| {
                 c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
@@ -240,6 +251,68 @@ fn farmland(bounds: Box3, m: &mut Model) {
     m.push(c.into_model());
 }
 
+/// The legacy flat tiles' plain grey, as on 0x04CB's airfield strips, which no swatch matches.
+const FAR_ROAD: Colour = Colour::rgb(92, 102, 115);
+
+/// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
+///
+/// Its roads are a twelfth of that span wide, the pair of lanes leaving at `-x` half that.
+fn road_loop(c: &mut Canvas, bounds: Box3, v: (f32, f32)) {
+    const ROAD: f32 = 1.0 / 12.0;
+    const BEND: f32 = 2.0 * ROAD;
+    // The cross road's sides and where the bends begin, as shares of the x side.
+    const CROSS: (f32, f32) = (0.375, 0.4375);
+    const BEND_U: f32 = 0.5;
+    let p = |u: f32, w: f32| at(bounds, u, v.0 + (v.1 - v.0) * w);
+    for flip in [false, true] {
+        let q = |u: f32, w: f32| p(u, if flip { 1.0 - w } else { w });
+        c.paint_rect(q(BEND_U, 0.0), q(1.0, ROAD), FAR_ROAD);
+        c.paint_convex(
+            &[
+                q(BEND_U, 0.0),
+                q(BEND_U, ROAD),
+                q(CROSS.1, BEND),
+                q(CROSS.0, BEND),
+            ],
+            FAR_ROAD,
+        );
+        c.paint_rect(
+            q(0.0, 0.5 - 0.75 * ROAD),
+            q(CROSS.0, 0.5 - 0.25 * ROAD),
+            FAR_ROAD,
+        );
+    }
+    c.paint_rect(p(CROSS.0, BEND), p(CROSS.1, 1.0 - BEND), FAR_ROAD);
+}
+
+/// Paints the ends of the airfields either side of the loop: two runways and their taxiways at
+/// the low z end, one runway and its two at the high end, joined at `-x`.
+fn airfield_ends(c: &mut Canvas, bounds: Box3) {
+    // `[left, top, right, bottom]` in 48ths of the box; the z spans are the ones the
+    // neighbouring stand-in 0x04CB draws, so the strips meet; the joins and crossed taxiways
+    // follow our 0x04C6 and 0x04CE rows.
+    const STRIPS: [[f32; 4]; 10] = [
+        [0.0, 0.0, 48.0, 1.0],
+        [0.0, 2.0, 48.0, 4.0],
+        [0.0, 6.0, 48.0, 9.0],
+        [0.0, 10.0, 48.0, 11.0],
+        [0.0, 4.0, 3.0, 6.0],
+        [0.0, 40.0, 48.0, 41.0],
+        [0.0, 43.0, 48.0, 45.0],
+        [0.0, 47.0, 48.0, 48.0],
+        [0.0, 41.0, 4.0, 43.0],
+        [0.0, 45.0, 4.0, 47.0],
+    ];
+    let p = |u: f32, v: f32| at(bounds, u / 48.0, v / 48.0);
+    for [left, top, right, bottom] in STRIPS {
+        c.paint_rect(p(left, top), p(right, bottom), FAR_ROAD);
+    }
+    // The crossed taxiways between the two runways.
+    for (a, b) in [(4.0, 6.0), (6.0, 4.0)] {
+        c.paint_convex(&[p(9.0, a), p(11.0, a), p(18.0, b), p(16.0, b)], FAR_ROAD);
+    }
+}
+
 /// The XZ point at box share `(u, v)` of `bounds`.
 fn at(bounds: Box3, u: f32, v: f32) -> [f32; 2] {
     let [sx, _, sz] = bounds.size();
@@ -264,7 +337,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, near)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 7] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 9] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
@@ -272,6 +345,8 @@ mod tests {
         (Kind::HighwayDiagonal, 0x0569, [66.0, 0.0, 60.0], 200),
         (Kind::HighwayDiagonal, 0x056A, [245.91, 0.0, 240.0], 200),
         (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
+        (Kind::AirfieldLoop, 0x04CF, [128.0, 0.0, 384.0], 360),
+        (Kind::RoadLoop, 0x04D2, [128.0, 0.0, 96.0], 200),
     ];
 
     /// The mesh of `kind` in `size` at `seed` with `budget`.
@@ -366,6 +441,22 @@ mod tests {
                     kind: Kind::CentreDashes,
                 },
                 toml: r#"{ kind = "centre_dashes" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "airfield-loop",
+                params: Params {
+                    kind: Kind::AirfieldLoop,
+                },
+                toml: r#"{ kind = "airfield_loop" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "road-loop",
+                params: Params {
+                    kind: Kind::RoadLoop,
+                },
+                toml: r#"{ kind = "road_loop" }"#,
                 flat: true,
             },
         ];
@@ -490,16 +581,56 @@ mod tests {
     }
 
     /// Whether any triangle of `mesh` covers `p`.
-    fn covers(mesh: &OpenModelMesh, p: [f32; 2]) -> bool {
+    fn covered(mesh: &OpenModelMesh, p: [f32; 2]) -> bool {
         mesh.triangles.iter().any(|(tri, _)| {
-            let q = tri.map(|v| [v[0], v[2]]);
-            let area = xz_cross(q[0], q[1], q[2]);
-            let sign = area.signum();
-            area.abs() > 1e-12
-                && sign * xz_cross(q[0], q[1], p) >= -1e-4
-                && sign * xz_cross(q[1], q[2], p) >= -1e-4
-                && sign * xz_cross(q[2], q[0], p) >= -1e-4
+            let [a, b, c] = tri.map(|v| [v[0], v[2]]);
+            let sides = [xz_cross(a, b, p), xz_cross(b, c, p), xz_cross(c, a, p)];
+            sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
         })
+    }
+
+    #[test]
+    fn the_road_loop_joins_up_in_both_stand_ins() {
+        // Paved, then bare, box shares of the loop itself.
+        let paved = [
+            (1.0, 0.04),
+            (0.5, 0.04),
+            (0.45, 0.12),
+            (0.41, 0.17),
+            (0.41, 0.5),
+            (0.41, 0.83),
+            (0.45, 0.88),
+            (1.0, 0.96),
+            (0.0, 0.46),
+            (0.37, 0.46),
+            (0.0, 0.54),
+            (0.37, 0.54),
+        ];
+        let bare = [
+            (0.7, 0.5),
+            (0.2, 0.5),
+            (0.2, 0.2),
+            (0.38, 0.03),
+            (0.38, 0.97),
+        ];
+        for (kind, from, to) in [
+            (Kind::RoadLoop, 0.0, 1.0),
+            (Kind::AirfieldLoop, 0.375, 0.625),
+        ] {
+            let &(_, id, size, budget) = ROWS.iter().find(|row| row.0 == kind).expect("a row");
+            let bounds = Box3::from_size(size).expect("a box");
+            let mesh = mesh(kind, size, u32::from(id), budget);
+            let point = |(u, w): (f32, f32)| at(bounds, u, from + (to - from) * w);
+            for share in paved {
+                assert!(
+                    covered(&mesh, point(share)),
+                    "{kind:?} leaves {share:?} bare"
+                );
+            }
+            for share in bare {
+                assert!(!covered(&mesh, point(share)), "{kind:?} paves {share:?}");
+            }
+        }
     }
 
     /// The diagonal highway rows.
@@ -515,10 +646,10 @@ mod tests {
             let mesh = mesh(Kind::HighwayDiagonal, size, u32::from(id), budget);
             // Inside the corner by twice as far in `x` as in `z`, clear of the slanting side.
             let [hx, hz] = [size[0] / 2.0 - 0.2, size[2] / 2.0 - 0.1];
-            assert!(covers(&mesh, [-hx, -hz]), "{id:#06X} starts at -x, -z");
-            assert!(covers(&mesh, [hx, hz]), "{id:#06X} ends at +x, +z");
-            assert!(!covers(&mesh, [hx, -hz]), "{id:#06X} is bare at +x, -z");
-            assert!(!covers(&mesh, [-hx, hz]), "{id:#06X} is bare at -x, +z");
+            assert!(covered(&mesh, [-hx, -hz]), "{id:#06X} starts at -x, -z");
+            assert!(covered(&mesh, [hx, hz]), "{id:#06X} ends at +x, +z");
+            assert!(!covered(&mesh, [hx, -hz]), "{id:#06X} is bare at +x, -z");
+            assert!(!covered(&mesh, [-hx, hz]), "{id:#06X} is bare at -x, +z");
         }
     }
 
@@ -545,6 +676,22 @@ mod tests {
                 "{id:#06X}: far end {far:?} is not the near end {near:?} moved by {}",
                 size[2]
             );
+        }
+    }
+
+    #[test]
+    fn the_airfield_strips_meet_the_next_stand_in() {
+        let &(kind, id, size, budget) = ROWS
+            .iter()
+            .find(|row| row.0 == Kind::AirfieldLoop)
+            .expect("a row");
+        let bounds = Box3::from_size(size).expect("a box");
+        let mesh = mesh(kind, size, u32::from(id), budget);
+        // 48ths of the z side paved where 0x04CB joins it, at `+x`.
+        let paved = [0, 2, 3, 6, 7, 8, 10, 18, 29, 40, 43, 44, 47];
+        for k in 0..48u8 {
+            let p = at(bounds, 0.999, (f32::from(k) + 0.5) / 48.0);
+            assert_eq!(covered(&mesh, p), paved.contains(&k), "48th {k}");
         }
     }
 

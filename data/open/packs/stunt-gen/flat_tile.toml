@@ -17,6 +17,18 @@ yaw = 2
 params = { kind = "farmland" }
 
 [[recipe]]
+id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield_loop" }
+
+[[recipe]]
+id = 0x04D2                    # the airport's road loop (#2950)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road_loop" }
+
+[[recipe]]
 id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)
 recipe = "flat_tile"
 yaw = 0

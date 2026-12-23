@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import struct
 from compression import zstd
@@ -148,6 +149,36 @@ def test_rewriting_a_store_withdraws_its_record_first(tmp_path: Path) -> None:
     assert not (tmp_path / RENDER_DOCUMENT).exists()
     with pytest.raises(ArtifactError, match="re-render"):
         RenderStore(tmp_path)
+
+
+def test_the_shape_plane_is_read_per_tick(tmp_path: Path) -> None:
+    record = _store(tmp_path)
+    size = TINY.width * TINY.height * 2
+    plane = b""
+    spans = []
+    seen = 0
+    for chunk in record.chunks:
+        ticks = _STORE_TICKS[seen : seen + chunk.ticks]
+        packed = zstd.compress(b"".join(bytes([tick]) * size for tick in ticks))
+        spans.append(StoreSpan(offset=len(plane), length=len(packed)))
+        plane += packed
+        seen += chunk.ticks
+    (tmp_path / RENDER_SHAPE_FILE).write_bytes(plane)
+    listing = PlaneListing(sha256=hashlib.sha256(plane).hexdigest(), chunks=tuple(spans))
+    write_render(tmp_path / RENDER_DOCUMENT, replace(record, planes={RENDER_SHAPE_FILE: listing}))
+
+    store = RenderStore(tmp_path)
+
+    for tick in _STORE_TICKS:
+        assert store.shapes(tick) == bytes([tick]) * size
+    with pytest.raises(ArtifactError, match="no shape plane of tick 8"):
+        store.shapes(8)
+
+
+def test_a_store_without_a_shape_plane_says_so(tmp_path: Path) -> None:
+    _store(tmp_path)
+    with pytest.raises(ArtifactError, match="no shape plane of tick 7"):
+        RenderStore(tmp_path).shapes(7)
 
 
 def test_rewriting_a_store_removes_a_rust_renders_shape_plane(tmp_path: Path) -> None:
