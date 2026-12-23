@@ -1174,6 +1174,11 @@ function listedId(): string | null {
   return value.startsWith("lib:") ? value.slice(4) : (library?.kitFilm(value.slice(4)) ?? null);
 }
 
+/** Sets `?film=` to the Film menu's film, or clears it for one the library does not list. */
+function keepAddress() {
+  history.replaceState(null, "", withFilm(location.href, listedId()));
+}
+
 /** Plays the visitor's own copy of a library film. */
 function playOwnFromLibrary(film: Film) {
   const own = ownById.get(film.id);
@@ -1258,6 +1263,7 @@ async function takeOwnFiles(files: OwnFile[]) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
+    keepAddress();
     await load();
     if (problems.length > 0) say(problems.join("; "), true);
     return;
@@ -1422,7 +1428,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
-    history.replaceState(null, "", withFilm(location.href, listedId()));
+    keepAddress();
     void load();
   });
   shapesSelect.addEventListener("change", changeShapes);
