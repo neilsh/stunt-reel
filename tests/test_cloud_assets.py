@@ -1396,14 +1396,15 @@ def test_main_refuses_put_without_names(tmp_path: Path, capsys: pytest.CaptureFi
     ],
 )
 def test_pack_refuses_a_shape_catalog_without_a_complete_record(
-    tmp_path: Path, record: str | None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: str | None
 ) -> None:
     catalog = tmp_path / "catalog" / "shapes"
     catalog.mkdir(parents=True)
     if record is not None:
         (catalog / "provenance.toml").write_text(record, encoding="utf-8")
+    monkeypatch.setattr(cloud_assets, "pack", lambda *_args: pytest.fail("packed"))
     with pytest.raises(cloud_assets.CloudAssetsError, match="catalog-shapes"):
-        _script()._check_catalog(catalog)
+        _script()._pack(read_manifest(), [CATALOG_ARCHIVE], tmp_path)
 
 
 def test_pack_takes_a_shape_catalog_with_a_complete_record(tmp_path: Path) -> None:

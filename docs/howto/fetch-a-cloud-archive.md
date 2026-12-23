@@ -14,7 +14,7 @@ Name it: a bare `fetch` leaves it out.
 - **The community films**: `mise run cloud-assets -- fetch corpus-community-films` unpacks the `.FLM` files under `corpus/siarchive/Films/` into that folder; `corpus-community-films-all` holds them and the `.ALL` archives, and is an alternative, not an addition: fetching either replaces the folder whole.
   A batch survey (`mise run batch-parity`) wants `corpus-community-films-all`: its `archive` stage skips a film with a same-stem `.ALL` beside it, and with `.FLM` files alone it asks `film:archive make` for the 102 films with custom shapes, which it refuses ([`driving.md`](../../research/makeone-exe/driving.md) § 11).
 - **The shape catalog**: `mise run cloud-assets -- fetch catalog-shapes` unpacks it into `catalog/shapes/` ([Catalog the stock shapes](catalog-the-stock-shapes.md#pinned-catalog)).
-  It is not pinned until its first upload.
+  It is not pinned until its first pack is committed.
 - **A community film's frame capture** from that survey, one archive per film: `mise run cloud-assets -- fetch captures-<slug>` (for example `captures-twars2-p`) unpacks its `frames/`, and its `archives/` when `film:archive make` built the film's `.ALL`, into `captures/<slug>/`; `captures-video-<slug>` holds the film's video where one was recorded.
 
 An archive name may be a pattern: `mise run cloud-assets -- fetch 'captures-*'` fetches every per-film capture and video, the reference films' videos included, and `'captures-flmonly-*'` one family's captures.

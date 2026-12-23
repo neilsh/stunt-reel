@@ -69,7 +69,7 @@ Each shape has `<ID>.html` and the card `<ID>.png`, the same content as one pict
 - **Notes**: the prop and pack rows, the stunt-gen recipe's and kind's doc comments, the census and audit figures, and the issues and pull requests whose title or body spells the id (`0x3A80`, `MODEL_3A80`, or `3A80` with a letter and a digit).
   A code offset with the same digits also matches.
 - A missing catalog, census file, audit, local name or `gh` listing shows as a note; if `gh` fails, the last listing saved in the output folder is used.
-  A catalog with a `provenance.toml` also gets a note naming the commit that built it.
+  A catalog with a `provenance.toml` also gets a note naming the commit at its last recorded run.
 - A film frame that fails to render is a note on its shape's page, and the run exits 1.
 
 ## Rerun it

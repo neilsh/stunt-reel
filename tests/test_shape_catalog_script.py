@@ -169,6 +169,18 @@ def test_all_refuses_a_missing_corpus(
     assert data_root.run.films == []
 
 
+def test_kit_films_in_a_subfolder_only_count_as_missing(
+    data_root: Root, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kit = data_root.path / shape_catalog.KIT
+    films = [p for p in kit.iterdir() if p.suffix.upper() == ".FLM"]
+    (kit / "sub").mkdir()
+    for film in films:
+        film.rename(kit / "sub" / film.name)
+    assert data_root.main("--films", "kit") == 2
+    assert "public-assets" in capsys.readouterr().err
+
+
 def test_all_writes_the_record_and_a_failed_film_exits_1(data_root: Root) -> None:
     assert data_root.main("--films", "all") == 0
     record = data_root.record()

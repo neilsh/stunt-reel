@@ -81,7 +81,7 @@ Which values an open-model row may read from a game shape, and how a new one is 
 `manifests/all/*.toml` record, for a film, which items of which game files make up the `.ALL` archive that `MAKEONE.EXE` wrote for it: file names, item numbers and SHA-256 hashes of the game files and the archive.
 They hold no game bytes.
 `stuntreel link build` rebuilds the archive from the user's own copy of the game, and refuses when a file's hash differs ([ADR 0032](docs/adr/0032-a-films-archive-is-committed-as-a-manifest.md)).
-`manifests/catalog-shapes.toml` records a private shape catalog's film-set digest, counts, frame step, build commit and failed-film list, which is empty for a pinned catalog; it holds no film or shape names and no figures from the catalog, which stays in the private bucket.
+`manifests/catalog-shapes.toml` records a private shape catalog's film-set digest, counts, frame step, the commit at its last run and failed-film list, which is empty for a pinned catalog; it holds no film or shape names and no figures from the catalog, which stays in the private bucket.
 
 ## Scores and metrics
 

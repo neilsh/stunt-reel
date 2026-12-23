@@ -58,7 +58,8 @@ mise run open-gaps -- --top 20
 
 ## Pinned catalog
 
-One catalog of every film is kept in the private cloud archive `catalog-shapes`, so a session need not rebuild it.
+One catalog of every film is meant for the private cloud archive `catalog-shapes`, so a session need not rebuild it.
+Until its first pack is committed, the fetch refuses it as having no pin.
 Fetch it by name, into `<data root>/catalog/shapes/`:
 
 ```sh
@@ -83,7 +84,7 @@ An `--films all` run without `--limit` writes `<data root>/catalog/shapes/proven
 | `film_set_sha256` | one digest over every expected film's role, name and content hash |
 | `vault_films`, `expected_films`, `catalogued_films` | the `VAULT` films run, the films the run meant to catalog, and the catalogs present afterwards |
 | `failed_films` | the slugs of the extra films that failed |
-| `built_from_commit` | the commit that built it, for information only |
+| `built_from_commit` | HEAD at the last run, for information only; a skipped film's own `shapes.json` `commit` names its build |
 
 A failed film makes the run exit 1.
 A film folder left over from an older film set makes `catalogued_films` differ from `expected_films`; delete it and rerun.
@@ -98,4 +99,6 @@ mise run open-gaps -- --data-root S --catalog S/catalog/shapes --out S/open-gaps
 ```
 
 `open-gaps` reports `over M catalogs`, and `M` is `1 + catalogued_films - vault_films`.
-To refresh, rebuild and compare the new record with the committed one; only `built_from_commit` may differ for the same catalog.
+A rerun keeps a film whose schema, frame step, `.RES` files and film file are unchanged.
+To refresh after a change to the renderer or the generator, delete `<data root>/catalog/shapes/films/` first.
+The record covers neither the `.RES` and `SIDATA` inputs nor the generator, so equal records do not show an equal catalog.

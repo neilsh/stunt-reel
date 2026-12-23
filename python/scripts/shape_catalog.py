@@ -100,9 +100,15 @@ def _films(directory: Path) -> list[Path]:
     return sorted(p for p in directory.rglob("*") if p.suffix.upper() == ".FLM")
 
 
+def _kit_films(root: Path) -> list[Path]:
+    """The ``.FLM`` files at the top of the kit folder, sorted; empty when it is not one."""
+    kit = root / KIT
+    return sorted(p for p in kit.iterdir() if p.suffix.upper() == ".FLM") if kit.is_dir() else []
+
+
 def check_corpora(root: Path, corpus: Path, which: str) -> None:
     """Raises :class:`CatalogError` when the films ``--films which`` adds are not there."""
-    if which in ("kit", "all") and not _films(root / KIT):
+    if which in ("kit", "all") and not _kit_films(root):
         raise CatalogError(f"no films under {root / KIT} (mise run public-assets -- fetch)")
     if which in ("community", "all") and not _films(corpus / COMMUNITY):
         raise CatalogError(
@@ -130,9 +136,7 @@ def extra_films(root: Path, corpus: Path, which: str) -> list[tuple[str, Path]]:
     taken = {_sha256(film) for film in vault}
     candidates: list[Path] = []
     if which in ("kit", "all"):
-        kit = root / KIT
-        if kit.is_dir():
-            candidates += sorted(p for p in kit.iterdir() if p.suffix.upper() == ".FLM")
+        candidates += _kit_films(root)
     if which in ("community", "all"):
         candidates += [film.flm for film in batch_films.discover(corpus)]
     found: list[tuple[str, Path]] = []

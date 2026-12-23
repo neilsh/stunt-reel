@@ -531,13 +531,13 @@ def read_catalogue(directory: Path, ids: set[int]) -> tuple[dict[int, Sighting],
 
 
 def catalogue_commit(directory: Path) -> str:
-    """A note naming the commit the catalogue's ``provenance.toml`` says built it, or ``""``."""
+    """A note naming the commit in the catalogue's ``provenance.toml`` (HEAD at its last run), or ``""``."""
     try:
         record = tomllib.loads((directory / "provenance.toml").read_text(encoding="utf-8"))
         commit = str(record["built_from_commit"])
     except OSError, ValueError, KeyError:
         return ""
-    return f"shape catalogue built at commit {commit[:12]}" if commit else ""
+    return f"shape catalogue last recorded at commit {commit[:12]}" if commit else ""
 
 
 def _add_catalogue(catalog: dict[str, Any], ids: set[int], seen: dict[int, Sighting]) -> None:

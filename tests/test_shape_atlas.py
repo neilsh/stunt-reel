@@ -573,7 +573,7 @@ def test_a_recorded_catalogue_says_which_commit_built_it(atlas: Atlas) -> None:
     record = atlas.tmp / "catalog" / "provenance.toml"
     _write(record, f'built_from_commit = "{"ab" * 20}"\n')
     assert atlas.run(ids="0x1100") == 0
-    assert "shape catalogue built at commit abababababab" in atlas.page("1100")
+    assert "shape catalogue last recorded at commit abababababab" in atlas.page("1100")
 
 
 def test_an_id_is_named_by_its_hex_spellings_not_by_plain_numbers() -> None:
