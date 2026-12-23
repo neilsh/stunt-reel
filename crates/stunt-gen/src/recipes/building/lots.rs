@@ -1,5 +1,5 @@
 //! Authored lot designs (#2819): a pharmacy with a tall sign, a gas station's forecourt and
-//! store, a works yard of three sheds, a packed industrial block, a hall with a roof ramp, a
+//! store, a works yard of three sheds, a packed industrial block, a row of buildings with a loading ramp, a
 //! control tower's apron and a news-stand.
 //!
 //! Each piece is a [`Trim`] drawn in its mass's box, in shares of that box: `u` along the front,
@@ -40,7 +40,7 @@ pub enum Piece {
     EastShed,
     /// A low-rise industrial block: unlike buildings, a tank and a stack packed on one lot.
     Industry,
-    /// A long flat-roofed hall on the `u = 1` half, a ramp climbing to its roof beside it.
+    /// Three joined buildings on the `u = 1` half and a loading ramp on the open lot beside them.
     RampHall,
     /// An asphalt apron with a control tower at the back and a low building at the front.
     TowerYard,
@@ -94,9 +94,9 @@ pub(super) fn industrial_block(f: Frame) -> BuildingParams {
     whole(f, Piece::Industry, swatch::BRICK, swatch::GREY)
 }
 
-/// A long hall with a ramp up to its roof.
+/// Three joined buildings and a loading ramp on their lot.
 pub(super) fn ramp_hall(f: Frame) -> BuildingParams {
-    whole(f, Piece::RampHall, swatch::DESERT, swatch::GREY)
+    whole(f, Piece::RampHall, swatch::BRICK, swatch::GREY)
 }
 
 /// A control tower and a low building on asphalt.
@@ -940,161 +940,131 @@ fn sawtooth_bays(
     }
 }
 
-/// The ramp hall's roof and parapet heights.
-const HALL_ROOF: f32 = 0.74;
-const HALL_PARAPET: f32 = 0.8;
-/// The ramp's two sides.
-const RAMP_V: [f32; 2] = [0.73, 0.96];
+/// The link's and the tall hall's roof heights.
+const LINK_ROOF: f32 = 0.42;
+const HALL_ROOF: f32 = 0.92;
+/// Where the link and then the gabled building start, along `v`.
+const LINK_V: f32 = 0.45;
+const GABLED_V: f32 = 0.74;
+/// The link's lot-side wall, set back from its neighbours'.
+const LINK_U: f32 = 0.56;
+/// The loading ramp's foot and its two sides.
+const RAMP_FOOT: f32 = 0.25;
+const RAMP_V: [f32; 2] = [0.57, 0.67];
+
+/// Rows of `n` windows over `t` on a wall; one long window in the coarse form.
+fn window_row(patches: &mut Vec<Patch>, fine: bool, n: u8, [t0, t1]: [f32; 2]) {
+    if fine {
+        let w = 0.92 / f32::from(n);
+        for k in 0..n {
+            let s = 0.04 + w * f32::from(k);
+            patches.push(window([s + 0.2 * w, t0, s + 0.8 * w, t1]));
+        }
+    } else {
+        patches.push(window([0.1, t0, 0.9, t1]));
+    }
+}
 
 fn ramped_hall(out: &mut Model, p: &Placed, fine: bool) {
     level(out, p, [0.0, 0.5], [0.0, 1.0], 0.012, swatch::ASPHALT);
-    let (u, v) = ([0.5, 1.0], [0.0, 1.0]);
+    level(
+        out,
+        p,
+        [0.5, LINK_U],
+        [LINK_V, GABLED_V],
+        0.012,
+        swatch::ASPHALT,
+    );
+    tall_hall(out, p, fine);
+    link(out, p, fine);
+    gabled_end(out, p, fine);
+    loading_ramp(out, p);
+}
+
+/// The tall flat-roofed hall at the south end.
+fn tall_hall(out: &mut Model, p: &Placed, fine: bool) {
+    let (u, v) = ([0.5, 1.0], [0.0, LINK_V]);
     let shell = [u, v, [0.0, HALL_ROOF]];
     for side in [Face::Front, Face::Back, Face::Low, Face::High] {
-        let long = matches!(side, Face::Low | Face::High);
-        let mut patches = vec![Patch::new([0.0, 0.9, 1.0, 1.0], swatch::GREY)];
-        let n: u8 = if long { 6 } else { 2 };
-        if fine {
-            for k in 0..n {
-                let w = 0.92 / f32::from(n);
-                let s = 0.04 + w * f32::from(k);
-                patches.push(window([s + 0.2 * w, 0.62, s + 0.8 * w, 0.82]));
-            }
-        } else {
-            patches.push(window([0.08, 0.62, 0.92, 0.82]));
-        }
-        // Roller doors beside the ramp and in the near end.
-        let doors: &[[f32; 2]] = match side {
-            Face::Low => &[[0.1, 0.22], [0.36, 0.48]],
-            Face::Front => &[[0.3, 0.7]],
-            _ => &[],
-        };
-        for &[s0, s1] in doors {
-            // The long side's `s` may run either way along `v`.
-            let span = if long {
-                low_span(p, [s0, s1])
-            } else {
-                [s0, s1]
-            };
-            patches.push(Patch::new([span[0], 0.0, span[1], 0.5], swatch::NAVY_GREY));
+        let mut patches = Vec::new();
+        window_row(&mut patches, fine, 3, [0.68, 0.82]);
+        if matches!(side, Face::Front | Face::Low) {
+            patches.push(Patch::new([0.33, 0.0, 0.67, 0.4], swatch::NAVY_GREY));
         }
         painted(out, p, shell, side, p.wall, &patches);
     }
     level(out, p, u, v, HALL_ROOF, p.roof);
-
-    // The parapet, open where the ramp arrives.
-    let t = [HALL_ROOF, HALL_PARAPET];
-    let coping = swatch::WHITE;
+    let (t, coping) = ([HALL_ROOF, 1.0], p.wall.darker(0.2));
     solid_block(out, p, [0.97, 1.0], v, t, coping);
-    solid_block(out, p, [0.5, 0.97], [0.0, 0.012], t, coping);
-    solid_block(out, p, [0.5, 0.97], [0.988, 1.0], t, coping);
-    solid_block(out, p, [0.5, 0.53], [0.012, RAMP_V[0]], t, coping);
-
-    // The roof's blocks: a plant house, a lift head and a stair head under a sloped cap.
+    solid_block(out, p, [0.5, 0.53], v, t, coping);
+    solid_block(out, p, [0.53, 0.97], [0.0, 0.015], t, coping);
+    solid_block(out, p, [0.53, 0.97], [LINK_V - 0.015, LINK_V], t, coping);
     solid_block(
         out,
         p,
-        [0.62, 0.9],
-        [0.08, 0.3],
-        [HALL_ROOF, 0.9],
+        [0.66, 0.86],
+        [0.1, 0.24],
+        [HALL_ROOF, 0.99],
         swatch::CHROME,
     );
-    solid_block(
+}
+
+/// The low flat-roofed link between the two taller buildings.
+fn link(out: &mut Model, p: &Placed, fine: bool) {
+    let (u, v) = ([LINK_U, 0.97], [LINK_V, GABLED_V]);
+    let shell = [u, v, [0.0, LINK_ROOF]];
+    for side in [Face::Low, Face::High] {
+        let mut patches = vec![Patch::new([0.0, 0.88, 1.0, 1.0], swatch::DARK_WOOD)];
+        window_row(&mut patches, fine, 3, [0.45, 0.7]);
+        painted(out, p, shell, side, swatch::OCHRE, &patches);
+    }
+    level(out, p, u, v, LINK_ROOF, swatch::ROOF_WOOD);
+}
+
+/// The gabled building at the north end, its ridge running east to west.
+fn gabled_end(out: &mut Model, p: &Placed, fine: bool) {
+    let (u, v, eave) = ([0.5, 1.0], [GABLED_V, 1.0], 0.56);
+    for side in [Face::Front, Face::Back, Face::Low, Face::High] {
+        let mut patches = Vec::new();
+        window_row(&mut patches, fine, 2, [0.58, 0.8]);
+        if matches!(side, Face::Low) {
+            patches.push(Patch::new([0.35, 0.0, 0.65, 0.42], swatch::ROOF_BROWN));
+        }
+        painted(out, p, [u, v, [0.0, eave]], side, swatch::WALL, &patches);
+    }
+    gable(
         out,
         p,
-        [0.68, 0.93],
-        [0.44, 0.58],
-        [HALL_ROOF, 0.86],
-        swatch::BRICK,
-    );
-    solid_block(out, p, [0.72, 0.92], [0.7, 0.88], [HALL_ROOF, 0.93], p.wall);
-    covering(
-        out,
-        p,
-        [[0.72, 0.92], [0.7, 0.88], [0.93, 1.0]],
-        Roof::Shed,
-        p.front,
+        [u, v, [eave, 0.86]],
+        true,
         swatch::ROOF_BROWN,
-        p.wall,
+        swatch::WALL,
     );
-    if fine {
-        for k in 0..3u8 {
-            let v = 0.13 + 0.05 * f32::from(k);
-            solid_block(
-                out,
-                p,
-                [0.66, 0.86],
-                [v, v + 0.025],
-                [0.9, 0.93],
-                swatch::NAVY_GREY,
-            );
-        }
-    }
-    ramp_up(out, p, fine);
 }
 
-/// `s0..s1` of the hall's ramp-side wall, measured along `v`.
-fn low_span(p: &Placed, [s0, s1]: [f32; 2]) -> [f32; 2] {
-    let along = wall_face(p, [0.5, 1.0], [0.0, 1.0], [0.0, HALL_ROOF], Face::Low).map(|f| f.u);
-    let way = p.toward([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
-    let forward = along.is_none_or(|u| u[0] * way[0] + u[2] * way[2] > 0.0);
-    if forward {
-        [s0, s1]
-    } else {
-        [1.0 - s1, 1.0 - s0]
-    }
-}
-
-/// The wedge ramp from the ground at `u = 0` to the hall's roof at `u = 0.5`, with its curbs.
-fn ramp_up(out: &mut Model, p: &Placed, fine: bool) {
+/// The short solid ramp from the lot up to the link's roof.
+fn loading_ramp(out: &mut Model, p: &Placed) {
     let [v0, v1] = RAMP_V;
-    let (foot, head, curb) = (0.012, HALL_ROOF, 0.06);
-    let up = [0.0, 1.0, 0.0];
+    let (foot, head) = (0.012, LINK_ROOF);
     let slope = [
-        p.at(0.0, v0, foot),
-        p.at(0.5, v0, head),
-        p.at(0.5, v1, head),
-        p.at(0.0, v1, foot),
+        p.at(RAMP_FOOT, v0, foot),
+        p.at(LINK_U, v0, head),
+        p.at(LINK_U, v1, head),
+        p.at(RAMP_FOOT, v1, foot),
     ];
-    out.add(facing(&slope, up), swatch::ROAD, Look::Flat);
-    for (edge, inner, way) in [(v0, v0 + 0.012, 0.0), (v1, v1 - 0.012, 1.0)] {
-        // The wedge's side, standing a curb above the slope.
-        for (at, toward, colour) in [
-            (edge, way, swatch::CHROME),
-            (inner, 1.0 - way, swatch::GOLD),
-        ] {
-            let base = if (at - edge).abs() < 1e-6 { 0.0 } else { foot };
-            let ring = [
-                p.at(0.0, at, base),
-                p.at(0.5, at, if base > 0.0 { head } else { 0.0 }),
-                p.at(0.5, at, head + curb),
-                p.at(0.0, at, foot + curb),
-            ];
-            let face = p.toward([0.5, 0.5, 0.0], [0.5, toward, 0.0]);
-            out.add(facing(&ring, face), colour, Look::Flat);
-        }
-        let cap = [
-            p.at(0.0, edge, foot + curb),
-            p.at(0.5, edge, head + curb),
-            p.at(0.5, inner, head + curb),
-            p.at(0.0, inner, foot + curb),
+    out.add(
+        facing(&slope, [0.0, 1.0, 0.0]),
+        swatch::DARK_WOOD,
+        Look::Flat,
+    );
+    for (v, way) in [(v0, 0.0), (v1, 1.0)] {
+        let side = [
+            p.at(RAMP_FOOT, v, foot),
+            p.at(LINK_U, v, 0.0),
+            p.at(LINK_U, v, head),
         ];
-        out.add(facing(&cap, up), swatch::GOLD, Look::Flat);
-    }
-    if fine {
-        // A dashed line up the middle.
-        let at = |u: f32| foot + (head - foot) * u / 0.5 + 0.006;
-        let mid = f32::midpoint(v0, v1);
-        for k in 0..4u8 {
-            let u = 0.04 + 0.12 * f32::from(k);
-            let ring = [
-                p.at(u, mid - 0.006, at(u)),
-                p.at(u + 0.07, mid - 0.006, at(u + 0.07)),
-                p.at(u + 0.07, mid + 0.006, at(u + 0.07)),
-                p.at(u, mid + 0.006, at(u)),
-            ];
-            out.add(facing(&ring, up), swatch::WHITE, Look::Flat);
-        }
+        let face = p.toward([0.5, 0.5, 0.0], [0.5, way, 0.0]);
+        out.add(facing(&side, face), swatch::OCHRE, Look::Flat);
     }
 }
 
@@ -1553,34 +1523,62 @@ mod tests {
         }
     }
 
-    /// The hall is the `+x` half; the ramp climbs toward it on the `+z` end of the other.
+    /// `+x` is west and `+z` north.
     #[test]
-    fn a_ramp_climbs_from_the_ground_to_the_halls_roof() {
+    fn three_joined_buildings_of_unlike_heights_and_colours_line_the_west_half() {
         for id in ["0x06FE", "0x06FF"] {
             let mesh = tris(id);
-            let slope: Vec<&Tri> = mesh.iter().filter(|t| t.2 == swatch::ROAD.0).collect();
+            let walls = [
+                (swatch::BRICK, [0.0, LINK_V], [HALL_ROOF, HALL_ROOF]),
+                (swatch::OCHRE, [LINK_V, GABLED_V], [0.36, LINK_ROOF]),
+                (swatch::WALL, [GABLED_V, 1.0], [0.5, 0.9]),
+            ];
+            for (wall, [v0, v1], [lo, hi]) in walls {
+                let own: Vec<&Tri> = mesh
+                    .iter()
+                    .filter(|t| t.2 == wall.0 && t.0[0] >= 0.5 - 1e-3)
+                    .collect();
+                assert!(!own.is_empty(), "{id}: no {wall:?} building");
+                let from = own.iter().map(|t| t.0[2]).fold(1.0, f32::min);
+                let to = own.iter().map(|t| t.1[2]).fold(0.0, f32::max);
+                let top = own.iter().map(|t| t.1[1]).fold(0.0, f32::max);
+                assert!(
+                    (from - v0).abs() < 0.02 && (to - v1).abs() < 0.02,
+                    "{id} {wall:?}: {from}..{to}"
+                );
+                assert!(
+                    (lo - 0.01..=hi + 0.01).contains(&top),
+                    "{id} {wall:?}: {top}"
+                );
+            }
+            let ridge = mesh
+                .iter()
+                .any(|t| t.2 == swatch::ROOF_BROWN.0 && t.1[1] > 0.8 && t.0[2] >= GABLED_V - 0.01);
+            assert!(ridge, "{id}: no gable at the north end");
+        }
+    }
+
+    /// The ramp climbs west across the lot, north of its middle, to the link's roof.
+    #[test]
+    fn a_short_ramp_climbs_from_the_lot_to_the_links_roof() {
+        for id in ["0x06FE", "0x06FF"] {
+            let mesh = tris(id);
+            let slope: Vec<&Tri> = mesh
+                .iter()
+                .filter(|t| t.2 == swatch::DARK_WOOD.0 && t.0[0] < 0.5)
+                .collect();
             assert!(!slope.is_empty(), "{id}: no ramp");
-            assert!(
-                slope.iter().all(|t| within(t, [0.0, 0.7, 0.5, 1.0])),
-                "{id}"
-            );
-            let low = slope.iter().map(|t| t.0[1]).fold(1.0, f32::min);
-            let high = slope.iter().map(|t| t.1[1]).fold(0.0, f32::max);
-            assert!(
-                low < 0.05 && (high - HALL_ROOF).abs() < 0.01,
-                "{id}: {low}..{high}"
-            );
-            let foot = slope.iter().any(|t| t.0[0] < 0.01 && t.0[1] < 0.05);
-            let head = slope.iter().any(|t| t.1[0] > 0.49 && t.1[1] > 0.7);
+            let plan = [0.2, 0.5, LINK_U, 0.7];
+            assert!(slope.iter().all(|t| within(t, plan)), "{id}");
+            let foot = slope.iter().any(|t| t.0[0] < 0.26 && t.0[1] < 0.02);
+            let head = slope
+                .iter()
+                .any(|t| t.1[0] > LINK_U - 0.01 && (t.1[1] - LINK_ROOF).abs() < 0.01);
             assert!(foot && head, "{id}: it climbs the wrong way");
             let stray = mesh
                 .iter()
-                .find(|t| t.1[1] > 0.05 && t.0[0] < 0.49 && t.0[2] < 0.7);
-            assert!(stray.is_none(), "{id}: {stray:?} stands beside the ramp");
-            assert!(
-                mesh.iter().any(|t| t.1[1] > 0.99 && t.0[0] >= 0.5),
-                "{id}: no hall"
-            );
+                .find(|t| t.1[1] > 0.05 && t.0[0] < 0.49 && !within(t, plan));
+            assert!(stray.is_none(), "{id}: {stray:?} stands on the lot");
         }
     }
 

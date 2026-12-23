@@ -1105,7 +1105,7 @@ seed = 1788
 params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
-id = 0x06FE                    # hall with a roof ramp (#2819)
+id = 0x06FE                    # three joined buildings and a loading ramp (#2819)
 recipe = "building"
 seed = 1790
 params = { kind = "ramp_hall", front = "s" }
