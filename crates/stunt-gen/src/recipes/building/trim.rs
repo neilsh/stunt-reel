@@ -42,6 +42,8 @@ pub enum Trim {
         /// The canvas strips its roof is sewn from.
         strips: u8,
     },
+    /// A flat sheet of paving just above the box's floor, in the wall colour.
+    Paving,
 }
 
 /// The glass's tubes, unlit.
@@ -106,7 +108,19 @@ pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
         Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
         Trim::CocktailSign => cocktail_sign(p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
+        Trim::Paving => paving(p),
     }
+}
+
+/// How far paving stands above the floor, in metres: clear of the ground, under a wheel's foot.
+const PAVING_LIFT: f32 = 0.05;
+
+fn paving(p: &Placed) -> Model {
+    let t = PAVING_LIFT / p.bounds.size()[1];
+    let ring = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]].map(|[u, v]| p.at(u, v, t));
+    let mut out = Model::new();
+    out.add(facing(&ring, [0.0, 1.0, 0.0]), p.wall, Look::Flat);
+    out
 }
 
 /// A rib's `[out, up]` from its foot: out from the middle as a share of the foot's distance, up
