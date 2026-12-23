@@ -3,6 +3,7 @@
 // plays (ADR 0077) and offers `stats()` alone. Nothing here runs without one of them.
 import type { Player } from "../wasm/player/stunt_player_wasm.js";
 import type { DetailReply, DetailRequest } from "./detail-worker.ts";
+import type { StartedWorker } from "./worker-start.ts";
 
 /** A worker whose heap passes this is ended after its reply: wasm memory never shrinks, and the
  *  next build starts a new one. */
@@ -25,8 +26,8 @@ export interface DetailInputs {
 
 /** Puts `window.playerDetail` on the page: `stats()`, `install(index)`, which builds on the
  *  page's thread, and `build(index)`, which builds in a worker and installs what it sends. */
-export function exposeDetailHooks(player: Player, inputs: DetailInputs) {
-  const build = adoptingBuilder(player, inputs);
+export function exposeDetailHooks(player: Player, inputs: DetailInputs, spawn: () => StartedWorker) {
+  const build = adoptingBuilder(player, inputs, spawn);
   (window as unknown as { playerDetail: unknown }).playerDetail = {
     stats: () => JSON.parse(player.detail_stats() ?? "null"),
     install: (index: number) => JSON.parse(player.dev_install_window(index)),
@@ -36,7 +37,7 @@ export function exposeDetailHooks(player: Player, inputs: DetailInputs) {
 
 /** Builds the window the player wants, one at a time: call `pump` once a frame. `failed` hears
  *  of a window the loaded film will draw at classic detail. */
-export function streamDetail(player: Player, inputs: DetailInputs, failed: (error: unknown) => void, spawn?: () => Worker) {
+export function streamDetail(player: Player, inputs: DetailInputs, failed: (error: unknown) => void, spawn: () => StartedWorker) {
   const { build, drop, figures, details } = windowBuilder(player, inputs, spawn);
   let busy = false;
   (window as unknown as { playerDetail: unknown }).playerDetail = {
@@ -75,8 +76,8 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** `build(index)` for the hooks: builds in a worker and installs what it sends. */
-function adoptingBuilder(player: Player, inputs: DetailInputs) {
-  const { build } = windowBuilder(player, inputs);
+function adoptingBuilder(player: Player, inputs: DetailInputs, spawn: () => StartedWorker) {
+  const { build } = windowBuilder(player, inputs, spawn);
   return async (index: number) => {
     // No cap: the bench compares the worker's window with the page thread's, at full detail.
     const { meta, vertices, indices, edges, sentAt, receivedAt, ok: _ok, index: _index, ...figures } = await build(index);
@@ -91,15 +92,13 @@ function adoptingBuilder(player: Player, inputs: DetailInputs) {
   };
 }
 
-const spawnWorker = () => new Worker(new URL("./detail-worker.ts", import.meta.url), { type: "module" });
-
 /** `build(index, maxBytes)` gives a window's arrays from one worker, one build at a time, kept while the
  *  same film and models play and its heap stays under [`WORKER_KEEP_BYTES`]; `drop()` ends it.
  *  `figures` are the workers' heap after the last reply, its peak, and the workers started.
  *  `details` is the detail each capped window was built at, asked for again on its next build
  *  until another film or models play. */
-export function windowBuilder(player: Player, { module, kit, models, flm }: DetailInputs, spawn: () => Worker = spawnWorker) {
-  let held: { worker: Worker; flm: Uint8Array; models: Uint8Array } | null = null;
+export function windowBuilder(player: Player, { module, kit, models, flm }: DetailInputs, spawn: () => StartedWorker) {
+  let held: { worker: StartedWorker; flm: Uint8Array; models: Uint8Array } | null = null;
   let busy = false;
   const details = new Map<number, number>();
   let detailsOf: { flm: Uint8Array; models: Uint8Array } | null = null;
