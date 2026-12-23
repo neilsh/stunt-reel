@@ -2,7 +2,7 @@
 title: "Modern look: the scout and tandem helicopters still shade matt"
 started: 2026-12-23
 issue: 3238
-outcome: "The scout and tandem canopies take a glass sheen and shade smooth; airframes and flat windows stay matt"
+outcome: "The scout and tandem canopies take a glass sheen and shade smooth; flat windows take it too and stay flat; airframes stay matt"
 ---
 
 # Modern look: the scout and tandem helicopters still shade matt

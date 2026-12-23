@@ -214,9 +214,9 @@ mod tests {
         }
     }
 
-    /// The canopy shines as curved glass, and the airframe and flat windows do not.
+    /// Every glass face, the flat windows too, has a sheen, and the airframe has none; the canopy is smooth.
     #[test]
-    fn the_new_kinds_smooth_glass_canopy_alone_has_a_sheen() {
+    fn the_new_kinds_glass_alone_has_a_sheen_and_the_canopy_is_smooth() {
         for (row, size) in [
             (SCOUT_ROW, [8.68, 2.28, 11.9]),
             (TANDEM_ROW, [2.94, 1.92, 4.0]),

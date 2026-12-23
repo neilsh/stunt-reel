@@ -6,11 +6,16 @@
 - **Method**: modern stills with `--force-open-models --sun afternoon --software-only` at 1280x960, cropped, on `4ea1114` (before) and `dc7cd86` (after).
 - **Result**: left is before, right is after.
 Both pictures show the scout.
-No film frame found shows the tandem's nose glass close up: in `BATTLE` tick 1700 it is side on and small, and changes by about 10 pixels of a 320x240 still.
+No film frame found shows the tandem's nose glass close up: in `BATTLE` tick 1700 it is side on and small, and has 10 pixels of a 320x240 still differing by more than 8 of 255 (28 differ at all).
+The flat door windows and portholes take the sheen too.
 
 ![TACPREV tick 2190, the scout](images/tacprev-2190-sheen.png)
 
 ![INCOMMIN tick 7400, a scout's nose](images/incommin-7400-sheen.png)
+
+With `--sun-shadows`:
+
+![TACPREV tick 2190 with sun shadows, before and after](images/tacprev-2190-shadows.png)
 
 A Mode 13h store of `TACPREV` tick 2190 is byte-identical on both commits (`frames`, `layers`, `palettes` and `shapes`).
 
