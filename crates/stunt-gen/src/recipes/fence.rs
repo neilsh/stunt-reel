@@ -1,8 +1,9 @@
-//! Fence structures (#2359): a barbed-wire wall panel between posts.
+//! Fence structures (#2359): a barbed-wire wall panel between posts, and a rail paddock (#3171).
 //!
-//! The panel, coping, three posts, angled wire arms, three straight strands and the top strand's barbs build
-//! from the box's fractions in the final box orientation: `x` is the long axis, `y` up and `z`
-//! across. Kind is the only row parameter.
+//! Both build from the box's fractions in the final box orientation: `x` is the long axis, `y` up
+//! and `z` across. The wall is a panel, coping, three posts, angled wire arms, three straight
+//! strands and the top strand's barbs. The paddock is eight posts and two rails round the edge,
+//! open inside. Kind is the only row parameter.
 
 use serde::Deserialize;
 
@@ -20,6 +21,8 @@ pub struct Fence;
 pub enum Kind {
     /// A barbed-wire wall panel between posts with three straight strands.
     BarbedWall,
+    /// Posts and two rails round the edge of the box, open inside.
+    Paddock,
 }
 
 /// What a fence row says.
@@ -53,6 +56,7 @@ impl Recipe for Fence {
         let mut budget = site.budget();
         match p.kind {
             Kind::BarbedWall => barbed_wall(bounds, site.detail(), &mut budget, m),
+            Kind::Paddock => paddock(bounds, &mut budget, m),
         }
     }
 }
@@ -152,6 +156,45 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     }
 }
 
+/// Builds the paddock into `m`: a post at each corner and side middle, then two rails a side.
+fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, depth] = b.size();
+    // Half a post's width, and its shares of the box in plan.
+    let half = 0.05 * height;
+    let (px, pz) = (half / width, half / depth);
+    for [x, z] in [
+        [px, pz],
+        [0.5, pz],
+        [1.0 - px, pz],
+        [px, 0.5],
+        [1.0 - px, 0.5],
+        [px, 1.0 - pz],
+        [0.5, 1.0 - pz],
+        [1.0 - px, 1.0 - pz],
+    ] {
+        add_box(
+            m,
+            budget,
+            b.point_at([x - px, 0.0, z - pz]),
+            b.point_at([x + px, 1.0, z + pz]),
+            swatch::WOOD,
+        );
+    }
+    let rail = swatch::WOOD.lighter(0.15);
+    // Half a rail's thickness, in the same shares.
+    let (rx, rz) = (0.4 * px, 0.4 * pz);
+    for (y0, y1) in [(0.42, 0.50), (0.80, 0.88)] {
+        for z in [pz, 1.0 - pz] {
+            let lo = b.point_at([px, y0, z - rz]);
+            add_box(m, budget, lo, b.point_at([1.0 - px, y1, z + rz]), rail);
+        }
+        for x in [px, 1.0 - px] {
+            let lo = b.point_at([x - rx, y0, pz]);
+            add_box(m, budget, lo, b.point_at([x + rx, y1, 1.0 - pz]), rail);
+        }
+    }
+}
+
 /// Adds `child` to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, child: Model) {
     m.try_add(budget, child);
@@ -174,6 +217,8 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     const BARBED_WALL_ROW: &str = r#"{ kind = "barbed_wall" }"#;
+
+    const PADDOCK_ROW: &str = r#"{ kind = "paddock" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -214,7 +259,10 @@ mod tests {
 
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
-        let cases = [case("barbed-wall", BARBED_WALL_ROW)];
+        let cases = [
+            case("barbed-wall", BARBED_WALL_ROW),
+            case("paddock", PADDOCK_ROW),
+        ];
         check_recipe::<Fence>(
             &cases,
             &[(38, 0)],
@@ -256,6 +304,33 @@ mod tests {
                     .any(|(p, colour)| *colour == wire && p[1] >= 0.90 * height)),
             "a wire corner stands above 0.9 of the box height"
         );
+    }
+
+    #[test]
+    fn the_paddock_is_open_inside() {
+        let size = [20.0, 3.0, 16.0];
+        let mesh =
+            build_row(Fence::NAME, row(PADDOCK_ROW), &site(size, 200)).expect("paddock builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        let span = [0, 2].map(|a| hi[a] - lo[a]);
+        let corners: Vec<[f32; 2]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t)
+            .map(|p| [(p[0] - lo[0]) / span[0], (p[2] - lo[2]) / span[1]])
+            .collect();
+        for c in &corners {
+            assert!(
+                c.iter().any(|v| !(0.1..=0.9).contains(v)),
+                "a corner stands inside the pen: {c:?}"
+            );
+        }
+        for (axis, far) in [(0, 0.0), (0, 1.0), (1, 0.0), (1, 1.0)] {
+            assert!(
+                corners.iter().any(|c| (c[axis] - far).abs() < 1e-3),
+                "no corner on side {axis} at {far}"
+            );
+        }
     }
 
     #[test]

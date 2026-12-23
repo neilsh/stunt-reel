@@ -519,9 +519,9 @@ fn turned_z_long(bounds: Box3, m: &mut Model, draw: impl FnOnce(Box3, &mut Model
     m.push(child.yaw_deg(90.0));
 }
 
-/// An L of rust-brown wall stepping down from the `-x -z` corner, with fallen blocks.
+/// An L of rust-brown wall stepping down from the `+x -z` corner, with fallen blocks.
 fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    // The long run along z at the `-x` side, then the short return along x at `-z`.
+    // The long run along z at the `+x` side, then the short return along x at `-z`.
     let run = [1.0, 0.82, 0.6, 0.38];
     for (k, &top) in run.iter().enumerate() {
         let z0 = k as f32 * 0.25;
@@ -529,20 +529,20 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             bounds,
-            [0.0, 0.0, z0],
-            [0.14, top, z0 + 0.25],
+            [0.86, 0.0, z0],
+            [1.0, top, z0 + 0.25],
             ARCH_WALL,
         );
     }
     let ret = [0.9, 0.68, 0.45];
     for (k, &top) in ret.iter().enumerate() {
-        let x0 = 0.14 + k as f32 * 0.2;
+        let x1 = 0.86 - k as f32 * 0.2;
         add_box(
             m,
             budget,
             bounds,
-            [x0, 0.0, 0.0],
-            [x0 + 0.2, top, 0.14],
+            [x1 - 0.2, 0.0, 0.0],
+            [x1, top, 0.14],
             ARCH_WALL,
         );
     }
@@ -550,16 +550,16 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         bounds,
-        [0.5, 0.0, 0.5],
-        [0.72, 0.1, 0.66],
+        [0.28, 0.0, 0.5],
+        [0.5, 0.1, 0.66],
         RUBBLE,
     );
     add_box(
         m,
         budget,
         bounds,
-        [0.3, 0.0, 0.75],
-        [0.42, 0.06, 0.88],
+        [0.58, 0.0, 0.75],
+        [0.7, 0.06, 0.88],
         RUBBLE,
     );
 }
@@ -956,6 +956,26 @@ mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
+
+    #[test]
+    fn the_ruin_wall_is_tall_only_toward_plus_x_and_minus_z() {
+        let size = [9.0, 9.0, 9.0];
+        let site = Site {
+            size,
+            seed: 0,
+            budget: 1000,
+        };
+        let row = crate::testing::toml_row(r#"{ kind = "ruin_wall" }"#);
+        let mesh = build_row("wall", row, &site).expect("ruin wall builds");
+        let high: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().copied())
+            .filter(|p| p[1] > 0.95 * size[1])
+            .collect();
+        assert!(!high.is_empty());
+        assert!(high.iter().all(|p| p[0] > 0.0 && p[2] < 0.0), "{high:?}");
+    }
 
     #[test]
     fn wall_fills_its_box_within_its_budget() {

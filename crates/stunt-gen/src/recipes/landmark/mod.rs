@@ -1195,7 +1195,7 @@ mod tests {
         let farthest = high.iter().map(&radius).fold(0.0, f32::max);
         let nearest = high.iter().map(&radius).fold(f32::MAX, f32::min);
         assert!(
-            nearest >= 0.28 * farthest,
+            nearest >= 0.36 * farthest,
             "nearest high corner {nearest} against farthest {farthest}: no open courtyard"
         );
         let limestone = Colour::hex(0xb8_ac_94);

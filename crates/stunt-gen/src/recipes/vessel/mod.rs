@@ -914,4 +914,43 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn the_carrier_deck_has_no_underside_and_keeps_its_height() {
+        let size = [30.0, 20.0, 100.0];
+        for (label, params, paint) in cases() {
+            if label != "carrier" && label != "carrier band" {
+                continue;
+            }
+            let row = crate::testing::toml_row(params);
+            let site = Site {
+                size,
+                seed: 0,
+                budget: 2000,
+            };
+            let m = build_row("vessel", row, &site).expect("carrier builds");
+            let deck = paint.darker(0.06).0;
+            let mut top = f32::NEG_INFINITY;
+            for ((tri, _), colours) in m.triangles.iter().zip(&m.corner_colours) {
+                if colours.iter().all(|c| *c == deck) {
+                    assert!(
+                        facet(*tri)[1] > -1e-6,
+                        "{label}: a deck face looks down: {tri:?}"
+                    );
+                    top = tri.iter().map(|p| p[1]).fold(top, f32::max);
+                }
+            }
+            let height = m
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t)
+                .map(|p| p[1])
+                .fold(f32::NEG_INFINITY, f32::max);
+            let share = top / height;
+            assert!(
+                (0.45..=0.47).contains(&share),
+                "{label}: deck top at {share}"
+            );
+        }
+    }
 }
