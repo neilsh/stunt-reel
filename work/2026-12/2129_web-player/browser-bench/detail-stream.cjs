@@ -14,7 +14,7 @@
 //           load, switch to Modern and <arg> s of play (default 60), with each frame that swapped
 //           the world: its JavaScript time and the window it put in (null: the classic world)
 // swaps     ?detail=stream: one such run under a CDP CPU profile; prints where the time of the
-//           swapping frames goes
+//           swapping frames goes, and of each long task over 100 ms
 // BENCH_CHANNEL (e.g. chrome), BENCH_HEADED=1 and BENCH_ARGS (space-separated, replacing the
 // software-GPU flags) run it on a hardware GPU.
 // clip      ?detail=dev: frames across one cut boundary, window <arg> (else the one that
@@ -449,7 +449,10 @@ async function swaps(browser, result) {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 500 });
-  await page.evaluate(() => (window.__swaps.length = 0));
+  await page.evaluate(() => {
+    window.__swaps.length = 0;
+    window.__long.length = 0;
+  });
   // Sent together on one session, so the page's clock is read as the profile starts.
   const [{ result: clock }] = await Promise.all([
     cdp.send("Runtime.evaluate", { expression: "performance.now()", returnByValue: true }),
@@ -459,10 +462,19 @@ async function swaps(browser, result) {
   await sleep(streamSeconds());
   const { profile: cpu } = await cdp.send("Profiler.stop");
   const made = await page.evaluate(() => [...window.__swaps]);
+  const long = await page.evaluate(() => window.__long.filter(([, ms]) => ms > 100));
   result.swaps = made.map(([started, ms, installed]) => ({ atMs: round(started - origin), jsMs: round(ms), installed }));
   result.cpu = summarise(within(cpu, origin, made.map(([started, ms]) => [started, started + ms])));
+  result.long = long.map(([started, ms]) => {
+    const { total, stacks } = summarise(within(cpu, origin, [[started, started + ms]]));
+    return { atMs: round(started - origin), ms, total: total.slice(0, 30), stacks: stacks.slice(0, 10) };
+  });
   await context.close();
   console.log(JSON.stringify(result.swaps));
+  for (const task of result.long) {
+    console.log(`\n## long task at ${task.atMs}: ${task.ms} ms`);
+    for (const row of [...task.total, ...task.stacks]) console.log(row.join("  "));
+  }
   for (const title of ["total", "self", "stacks"]) {
     console.log(`\n## ${title}`);
     for (const row of result.cpu[title]) console.log(row.join("  "));
