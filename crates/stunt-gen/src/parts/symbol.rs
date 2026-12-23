@@ -33,6 +33,8 @@ pub enum Symbol {
     Pump,
     /// A tall letter H: a hospital (#2559 D8).
     H,
+    /// An aeroplane seen from above, nose up: an airport.
+    Plane,
 }
 
 impl Symbol {
@@ -59,6 +61,9 @@ impl Symbol {
             ],
             Self::Cup => [
                 ".......", "#####..", "#####.#", "#####.#", "#####..", ".###...", "#######",
+            ],
+            Self::Plane => [
+                "...#...", "...#...", ".#####.", "#######", "...#...", "..###..", "..#.#..",
             ],
             Self::H => [
                 "##...##", "##...##", "##...##", "#######", "##...##", "##...##", "##...##",
@@ -116,7 +121,7 @@ pub fn symbols(
 mod tests {
     use super::*;
 
-    const ALL: [Symbol; 9] = [
+    const ALL: [Symbol; 10] = [
         Symbol::Star,
         Symbol::Bed,
         Symbol::Cart,
@@ -126,6 +131,7 @@ mod tests {
         Symbol::Cup,
         Symbol::Pump,
         Symbol::H,
+        Symbol::Plane,
     ];
 
     #[test]

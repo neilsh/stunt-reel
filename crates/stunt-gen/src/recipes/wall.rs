@@ -1,6 +1,7 @@
-//! The wall recipe (#2576, #2348, #2334): a mauve diagonal wall, painted backdrops, flats and
-//! mural stages, and ruins (a roofless house shell, an arched wall, a chimney, a broken L).
+//! The wall recipe (#2576, #2348, #2334, #3086): walls, painted scenery, ruins and a portal.
 //!
+//! The kinds are a mauve diagonal wall, painted backdrops, flats and mural stages, ruins (a
+//! roofless house shell, an arched wall, a chimney, a broken L) and a stone portal house.
 //! `diagonal` keeps the authored masses design; the other kinds paint or stack simple boxes
 //! and prisms in the site box's fractions.
 
@@ -13,7 +14,7 @@ use crate::prelude::*;
 use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+use crate::solid::{BottomCap, PrismSpec, SideShading, facing, prism, taper_box};
 
 /// The wall recipe.
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +40,8 @@ pub enum Kind {
     RuinChimney,
     /// An L of broken wall stepping down from a high corner, with fallen blocks.
     RuinWall,
+    /// A tapered stone foot carrying a deep dark round-headed mouth between sloping shoulders.
+    PortalHouse,
 }
 
 /// A flat's canvas colour, or a ruin shell's wall colour.
@@ -186,6 +189,7 @@ impl Recipe for Wall {
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
+            Kind::PortalHouse => portal_house(bounds, &mut budget, m),
             Kind::Diagonal => {}
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
@@ -222,7 +226,8 @@ impl Recipe for Wall {
             | Kind::MuralStage
             | Kind::RuinArch
             | Kind::RuinChimney
-            | Kind::RuinWall => {
+            | Kind::RuinWall
+            | Kind::PortalHouse => {
                 if p.style.is_some() {
                     return Err(RecipeError::invalid(
                         "style is only for flat and ruin_shell",
@@ -253,7 +258,8 @@ fn design(p: &Params) -> BuildingParams {
         | Kind::RuinShell
         | Kind::RuinArch
         | Kind::RuinChimney
-        | Kind::RuinWall => {
+        | Kind::RuinWall
+        | Kind::PortalHouse => {
             unreachable!("only diagonal has a masses design")
         }
     }
@@ -620,6 +626,173 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
+/// The portal house's warm stone, since both ruin greys snap blue-grey.
+const PORTAL_STONE: Colour = swatch::WOOD;
+/// The portal house's cap, shoulder copings and plinth.
+const PORTAL_CAP: Colour = swatch::DARK_WOOD;
+/// The mouth's lining from its front to its back, darkening inward.
+const LINING: [Colour; 3] = [Colour::hex(0x5a_5a_5a), Colour::hex(0x3a_3a_3a), HOLE];
+/// The mouth's black back wall.
+const MOUTH_BACK: Colour = Colour::hex(0x10_10_10);
+/// The chords of the mouth's round head.
+const MOUTH_SEGS: usize = 6;
+
+/// The mouth's outline from the foot of its `+x` jamb over the head to the foot of the other, in
+/// metres about its floor's middle, `grow` metres out from an opening `half` wide each side and
+/// `spring` high to its springing.
+fn mouth_outline(half: f32, spring: f32, rise: f32, grow: f32) -> Vec<[f32; 2]> {
+    let mut out = vec![[half + grow, 0.0]];
+    for k in 0..=MOUTH_SEGS {
+        let (s, c) = (PI * k as f32 / MOUTH_SEGS as f32).sin_cos();
+        out.push([(half + grow) * c, spring + (rise + grow) * s]);
+    }
+    out.push([-half - grow, 0.0]);
+    out
+}
+
+/// Builds a stone portal house: a tapered foot and, on its rear half, a block with a deep dark
+/// round-headed mouth.
+fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [w, h, _] = b.size();
+    let z_at = |f: f32| b.point_at([0.0, 0.0, f])[2];
+    let [cx, base, _] = b.point_at([0.5, 0.49, 0.0]);
+    let mut foot = Model::new();
+    let Ok(foot_box) = Box3::from_min_max(b.point_at([0.0; 3]), b.point_at([1.0, 0.5, 1.0])) else {
+        return;
+    };
+    foot.add(
+        taper_box([0.05, 0.05, 0.02, 0.06], false).fit_box(foot_box),
+        PORTAL_STONE,
+        Look::Flat,
+    );
+    m.try_add(budget, foot);
+    let (half, spring, rise) = (0.24 * w, 0.24 * h, 0.12 * h);
+    if let Ok(block) = Solid::arch_opening(
+        0.86 * w,
+        0.475 * h,
+        2.0 * half,
+        spring + rise,
+        spring,
+        z_at(0.56) - z_at(0.07),
+        MOUTH_SEGS,
+    ) {
+        let mid = f32::midpoint(z_at(0.07), z_at(0.56));
+        add_solid(m, budget, block.translate([cx, base, mid]), PORTAL_STONE);
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.07, 0.485, 0.04],
+        [0.93, 0.965, 0.08],
+        PORTAL_STONE,
+    );
+    // The lining and back wall, painted a little inside the opening, one child so that the mouth
+    // is never half dark.
+    let floor = b.point_at([0.0, 0.503, 0.0])[1];
+    let inner = mouth_outline(half, spring, rise, -0.004 * w);
+    let ring = |z: f32| -> Vec<[f32; 3]> {
+        inner
+            .iter()
+            .map(|&[x, y]| [cx + x, (base + y).max(floor), z])
+            .collect()
+    };
+    let mut mouth = Model::new();
+    for (zs, colour) in [[0.56f32, 0.40], [0.40, 0.24], [0.24, 0.085]]
+        .into_iter()
+        .zip(LINING)
+    {
+        // Back to front, a loft would wind outward; reflecting its faces turns it inward.
+        if let Ok(tube) = Solid::loft(
+            &[ring(z_at(zs[1])), ring(z_at(zs[0]))],
+            Caps::Neither,
+            SideShading::Faceted,
+        ) {
+            mouth.add(inward(tube), colour, Look::Flat);
+        }
+    }
+    mouth.add(
+        facing(&ring(z_at(0.085)), [0.0, 0.0, 1.0]),
+        MOUTH_BACK,
+        Look::Flat,
+    );
+    m.try_add(budget, mouth);
+    for x in [[0.085f32, 0.215], [0.785, 0.915]] {
+        let p = |y: f32, z: f32| {
+            let q = b.point_at([0.0, y, z]);
+            [q[1], q[2]]
+        };
+        let Ok(side) = Profile::poly(&[p(0.485, 0.50), p(0.82, 0.50), p(0.485, 0.935)]) else {
+            continue;
+        };
+        let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
+        if let Ok(wedge) = Solid::extrude(&side, Axis::X, xs[0]..xs[1], Caps::Both) {
+            add_solid(m, budget, wedge, PORTAL_STONE);
+        }
+    }
+    let mut frame = mouth_outline(half, spring, rise, 0.035 * w);
+    frame.extend(
+        mouth_outline(half, spring, rise, -0.006 * w)
+            .into_iter()
+            .rev(),
+    );
+    let frame: Vec<_> = frame.into_iter().map(|[x, y]| [cx + x, base + y]).collect();
+    if let Ok(profile) = Profile::poly(&frame)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.60), Caps::End)
+    {
+        add_solid(m, budget, solid, swatch::WALL);
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.025, 0.462, 0.0],
+        [0.975, 0.496, 0.97],
+        swatch::WALL,
+    );
+    let Ok(cap) = Box3::from_min_max(
+        b.point_at([0.03, 0.945, 0.01]),
+        b.point_at([0.97, 1.0, 0.62]),
+    ) else {
+        return;
+    };
+    add_solid(
+        m,
+        budget,
+        taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap),
+        PORTAL_CAP,
+    );
+    for x in [[0.07f32, 0.23], [0.77, 0.93]] {
+        let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
+        let ys = [0.835f32, 0.515].map(|f| b.point_at([0.0, f, 0.0])[1]);
+        let coping = Solid::sloped_slab(SlopeAxis::Z, [z_at(0.52), z_at(0.935)], xs, ys, 0.03 * h);
+        add_solid(m, budget, coping, PORTAL_CAP);
+    }
+    // The keystone, proud of the frame.
+    let crown = spring + rise;
+    let key = [
+        [-0.03 * w, crown - 0.01 * w],
+        [0.03 * w, crown - 0.01 * w],
+        [0.05 * w, crown + 0.065 * w],
+        [-0.05 * w, crown + 0.065 * w],
+    ];
+    let key = key.map(|[x, y]| [cx + x, base + y]);
+    if let Ok(profile) = Profile::poly(&key)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.63), Caps::Both)
+    {
+        add_solid(m, budget, solid, swatch::WALL);
+    }
+    add_box(m, budget, b, [0.0, 0.0, 0.0], [1.0, 0.03, 1.0], PORTAL_CAP);
+}
+
+/// `solid` with every face reversed, to be seen from inside.
+fn inward(mut solid: Solid) -> Solid {
+    for face in &mut solid.faces {
+        face.v.swap(1, 2);
+    }
+    solid
+}
+
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
 fn add_gable(
     m: &mut Model,
@@ -975,6 +1148,7 @@ mod tests {
             ),
             recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
             recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
+            recipe_case("portal-house", r#"{ kind = "portal_house" }"#),
             recipe_case("ruin-wall", r#"{ kind = "ruin_wall" }"#),
             recipe_case(
                 "ruin-shell-brown",
@@ -1140,6 +1314,70 @@ mod tests {
                 ray_triangle(origin, [1.0, 0.0, 0.0], corners).is_none(),
                 "triangle {corners:?} blocks the arch doorway"
             );
+        }
+    }
+
+    /// At all three rows' budgets the portal house's mouth is at least half the box deep and
+    /// ends in black, its lining darkens inward, and a shoulder slopes down on each side of it.
+    #[test]
+    fn the_portal_mouth_is_deep_and_closed() {
+        let size = [16.0f32, 32.5, 16.0];
+        let bounds = Box3::from_size(size).expect("a valid box");
+        let params: Params = row(r#"{ kind = "portal_house" }"#)
+            .try_into()
+            .expect("params");
+        let luma = |c: [u8; 3]| c.iter().map(|&v| u32::from(v)).sum::<u32>();
+        for budget in [650, 320, 200] {
+            let mesh = mesh(
+                &params,
+                &Site {
+                    size,
+                    seed: 0,
+                    budget,
+                },
+            );
+            // The nearest triangle along `dir`: its distance, colour and facet.
+            let hit = |origin: [f32; 3], dir: [f32; 3]| {
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .filter_map(|((t, _), c)| ray_triangle(origin, dir, *t).map(|d| (d, c[0], *t)))
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .unwrap_or_else(|| panic!("budget {budget}: nothing at {origin:?}"))
+            };
+            let front = colour_z(&mesh, swatch::WALL)
+                .into_iter()
+                .map(|z| z_fraction(z, size[2]))
+                .filter(|z| *z < 0.7)
+                .fold(0.0, f32::max);
+            for f in [[0.5, 0.55], [0.5, 0.8], [0.32, 0.6], [0.68, 0.6]] {
+                let mut origin = bounds.point_at([f[0], f[1], 1.0]);
+                origin[2] += 1.0;
+                let (distance, colour, t) = hit(origin, [0.0, 0.0, -1.0]);
+                let back = z_fraction(origin[2] - distance, size[2]);
+                assert_eq!(colour, MOUTH_BACK.0, "budget {budget}: {f:?} ends in black");
+                assert!(crate::solid::facet(t)[2] > 0.0, "it faces the mouth");
+                assert!(
+                    back > 0.0 && front - back >= 0.5,
+                    "{budget}: {front}..{back}"
+                );
+            }
+            let floor = [0.48, 0.32, 0.16].map(|z| {
+                let (_, colour, t) = hit(bounds.point_at([0.5, 0.6, z]), [0.0, -1.0, 0.0]);
+                assert!(crate::solid::facet(t)[1] > 0.0, "the floor faces up");
+                luma(colour)
+            });
+            assert!(floor[0] > floor[1] && floor[1] > floor[2], "{floor:?}");
+            assert!(floor[2] > luma(MOUTH_BACK.0));
+            for x in [0.15, 0.85] {
+                let height = |z: f32| {
+                    let from = bounds.point_at([x, 1.1, z]);
+                    (from[1] - hit(from, [0.0, -1.0, 0.0]).0 - bounds.min()[1]) / size[1]
+                };
+                let tops = [0.67, 0.75, 0.85].map(height);
+                assert!(tops[0] > tops[1] && tops[1] > tops[2], "{budget}: {tops:?}");
+                assert!(tops[0] > 0.6 && tops[2] < 0.65, "{budget}: {tops:?}");
+            }
         }
     }
 

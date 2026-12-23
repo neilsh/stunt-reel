@@ -11,6 +11,11 @@ yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
 
 [[recipe]]
+id = 0x3D0A                    # green airport sign, a plane and a struck-through cup (#3086)
+recipe = "signboard"
+params = { kind = "airport_sign" }
+
+[[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)
 recipe = "signboard"
 yaw = 0

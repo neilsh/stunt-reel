@@ -1,4 +1,9 @@
 [[recipe]]
+id = 0x3D49                    # tapered red-and-white race pylon with a ball and flag (#3086)
+recipe = "pole"
+params = { kind = "race_pylon" }
+
+[[recipe]]
 id = 0x3E1D                    # small rocket with crossed fins and three guy lines (#2341)
 recipe = "pole"
 yaw = 0
