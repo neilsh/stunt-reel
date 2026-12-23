@@ -635,10 +635,9 @@ fn on_grid(v: f32) -> bool {
 }
 
 /// Why a masses design cannot be built.
-#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MassesError {
     /// The design has no masses, or more than the recipe allows.
-    #[error("{count} masses; give 1 to {most}")]
     MassCount {
         /// How many masses it has.
         count: usize,
@@ -646,7 +645,6 @@ pub enum MassesError {
         most: usize,
     },
     /// A mass's coordinate is off the design grid.
-    #[error("mass {mass}: {value} is off the {} grid", GRID)]
     OffGrid {
         /// The mass's index.
         mass: usize,
@@ -654,7 +652,6 @@ pub enum MassesError {
         value: f32,
     },
     /// A mass's box is not inside `0..1` with `x0 < x1` and `z0 < z1`.
-    #[error("mass {mass}: box {rect:?} is not inside 0..1 with x0 < x1 and z0 < z1")]
     BoxOutside {
         /// The mass's index.
         mass: usize,
@@ -662,7 +659,6 @@ pub enum MassesError {
         rect: [f32; 4],
     },
     /// A mass's `y0` and `h` leave the box.
-    #[error("mass {mass}: y0 {y0} and h {h} leave the box")]
     HeightRange {
         /// The mass's index.
         mass: usize,
@@ -672,7 +668,6 @@ pub enum MassesError {
         h: f32,
     },
     /// A mass's roof does not fit its plan.
-    #[error("mass {mass}: a {roof:?} roof does not fit a {plan:?} plan")]
     RoofPlan {
         /// The mass's index.
         mass: usize,
@@ -682,39 +677,73 @@ pub enum MassesError {
         plan: Plan,
     },
     /// A mass's pitch is outside `0..0.95`.
-    #[error("mass {mass}: pitch outside 0..0.95")]
     PitchOutOfRange {
         /// The mass's index.
         mass: usize,
     },
     /// A mass has more storeys than the design counts.
-    #[error("mass {mass}: more than {} storeys", STOREYS)]
     TooManyStoreys {
         /// The mass's index.
         mass: usize,
     },
     /// A mass's bands need colours and `n` above 0.
-    #[error("mass {mass}: bands need colours and n above 0")]
     Bands {
         /// The mass's index.
         mass: usize,
     },
     /// A mass's awning needs colours, depth `0..0.5` and `at` `0..1`.
-    #[error("mass {mass}: an awning needs colours, depth 0..0.5 and at 0..1")]
     Awning {
         /// The mass's index.
         mass: usize,
     },
     /// A mass's text or symbol needs a sign.
-    #[error("mass {mass}: text or a symbol needs a sign")]
     Sign {
         /// The mass's index.
         mass: usize,
     },
     /// The masses do not reach every side of the box.
-    #[error("the masses must reach every side of the box: 0..1 across, along and up")]
     Reach,
 }
+
+impl std::fmt::Display for MassesError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MassCount { count, most } => write!(f, "{count} masses; give 1 to {most}"),
+            Self::OffGrid { mass, value } => {
+                write!(f, "mass {mass}: {value} is off the {GRID} grid")
+            }
+            Self::BoxOutside { mass, rect } => write!(
+                f,
+                "mass {mass}: box {rect:?} is not inside 0..1 with x0 < x1 and z0 < z1"
+            ),
+            Self::HeightRange { mass, y0, h } => {
+                write!(f, "mass {mass}: y0 {y0} and h {h} leave the box")
+            }
+            Self::RoofPlan { mass, roof, plan } => {
+                write!(
+                    f,
+                    "mass {mass}: a {roof:?} roof does not fit a {plan:?} plan"
+                )
+            }
+            Self::PitchOutOfRange { mass } => write!(f, "mass {mass}: pitch outside 0..0.95"),
+            Self::TooManyStoreys { mass } => {
+                write!(f, "mass {mass}: more than {STOREYS} storeys")
+            }
+            Self::Bands { mass } => write!(f, "mass {mass}: bands need colours and n above 0"),
+            Self::Awning { mass } => write!(
+                f,
+                "mass {mass}: an awning needs colours, depth 0..0.5 and at 0..1"
+            ),
+            Self::Sign { mass } => write!(f, "mass {mass}: text or a symbol needs a sign"),
+            Self::Reach => write!(
+                f,
+                "the masses must reach every side of the box: 0..1 across, along and up"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MassesError {}
 
 /// The checks a design cannot make, with at most `most` masses.
 pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesError> {

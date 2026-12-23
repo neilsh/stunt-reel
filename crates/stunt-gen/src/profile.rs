@@ -13,21 +13,35 @@ const SAME: f32 = 1e-6;
 const STRAIGHT: f32 = 1e-9;
 
 /// Why a [`Profile`] cannot be built or triangulated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileError {
     /// Fewer than three distinct corners, or zero area.
-    #[error("profile is degenerate: fewer than three distinct corners or zero area")]
     Degenerate,
     /// The outline could not be ear-clipped: it is self-intersecting, or an ear was missed.
-    #[error("profile could not be triangulated")]
     Untriangulable,
     /// A coordinate or parameter is NaN or infinite.
-    #[error("profile coordinate or parameter is not finite")]
     NonFinite,
     /// A constructor's parameters are out of range.
-    #[error("{0}")]
     InvalidParams(&'static str),
 }
+
+impl std::fmt::Display for ProfileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Degenerate => {
+                write!(
+                    f,
+                    "profile is degenerate: fewer than three distinct corners or zero area"
+                )
+            }
+            Self::Untriangulable => write!(f, "profile could not be triangulated"),
+            Self::NonFinite => write!(f, "profile coordinate or parameter is not finite"),
+            Self::InvalidParams(reason) => write!(f, "{reason}"),
+        }
+    }
+}
+
+impl std::error::Error for ProfileError {}
 
 /// A checked counter-clockwise simple polygon in metres, with no coincident neighbours and no
 /// straight-through corners.

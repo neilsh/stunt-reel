@@ -132,13 +132,11 @@ impl FaceFrame {
 }
 
 /// Why a [`Box3`] cannot be built from its bounds.
-#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BoxError {
     /// A coordinate is NaN or infinite.
-    #[error("box coordinates must be finite")]
     NonFinite,
     /// One axis has its least bound above its greatest.
-    #[error("box {} axis is inverted: min {min} exceeds max {max}", axis_name(*.axis))]
     Inverted {
         /// The inverted axis.
         axis: Axis,
@@ -149,14 +147,26 @@ pub enum BoxError {
     },
 }
 
-/// The axis's letter in a [`BoxError`] message.
-const fn axis_name(axis: Axis) -> &'static str {
-    match axis {
-        Axis::X => "x",
-        Axis::Y => "y",
-        Axis::Z => "z",
+impl std::fmt::Display for BoxError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NonFinite => write!(f, "box coordinates must be finite"),
+            Self::Inverted { axis, min, max } => {
+                let axis = match axis {
+                    Axis::X => "x",
+                    Axis::Y => "y",
+                    Axis::Z => "z",
+                };
+                write!(
+                    f,
+                    "box {axis} axis is inverted: min {min} exceeds max {max}"
+                )
+            }
+        }
     }
 }
+
+impl std::error::Error for BoxError {}
 
 /// A checked axis-aligned box in metres, `y` up.
 #[derive(Clone, Copy, Debug, PartialEq)]

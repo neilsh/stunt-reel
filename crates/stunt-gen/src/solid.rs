@@ -1110,33 +1110,59 @@ pub enum Caps {
 }
 
 /// Why a [`Solid::extrude`] could not be built.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExtrudeError {
     /// The span was not finite and ordered `start < end`, or was too short in `f32` for its
     /// side walls to keep nonzero area.
-    #[error("extrusion span is not finite and ordered, or too short for its side walls")]
     BadSpan,
     /// The profile was degenerate or could not be triangulated.
-    #[error("extrusion profile is degenerate or could not be triangulated")]
     DegenerateProfile,
 }
 
+impl std::fmt::Display for ExtrudeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::BadSpan => write!(
+                f,
+                "extrusion span is not finite and ordered, or too short for its side walls"
+            ),
+            Self::DegenerateProfile => {
+                write!(
+                    f,
+                    "extrusion profile is degenerate or could not be triangulated"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ExtrudeError {}
+
 /// Why a [`Solid::loft`] could not be built.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoftError {
     /// Fewer than two rings were given.
-    #[error("a loft needs at least two rings")]
     TooFewRings,
     /// The rings do not all have the same corner count.
-    #[error("loft rings have different corner counts")]
     RingSizesDiffer,
     /// A ring has fewer than three corners.
-    #[error("a loft ring needs at least three corners")]
     TooFewPoints,
     /// A corner coordinate is NaN or infinite.
-    #[error("loft corner coordinates must be finite")]
     NonFinite,
 }
+
+impl std::fmt::Display for LoftError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TooFewRings => write!(f, "a loft needs at least two rings"),
+            Self::RingSizesDiffer => write!(f, "loft rings have different corner counts"),
+            Self::TooFewPoints => write!(f, "a loft ring needs at least three corners"),
+            Self::NonFinite => write!(f, "loft corner coordinates must be finite"),
+        }
+    }
+}
+
+impl std::error::Error for LoftError {}
 
 /// The horizontal axis a [`Solid::sloped_slab`]'s span runs along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

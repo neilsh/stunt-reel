@@ -105,24 +105,40 @@ pub struct Joint {
 }
 
 /// Why a [`Joint`] cannot be added to a model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JointError {
     /// The joint's angle-bank operand is zero.
-    #[error("joint operand is zero")]
     ZeroOperand,
     /// The joint's axis is not within `1e-5` of `±x`, `±y` or `±z`.
-    #[error("joint axis is not within 1e-5 of ±x, ±y or ±z")]
     NonPrincipalAxis,
     /// The jointed child carries lamps, which cannot turn with a joint.
-    #[error("a jointed child cannot carry lamps")]
     LampsInJoint,
     /// The jointed child already contains a joint.
-    #[error("a jointed child cannot already contain a joint")]
     NestedJoint,
     /// A non-uniform scale or fit would stretch a jointed model's motion ellipse.
-    #[error("a jointed model cannot be scaled or fitted non-uniformly")]
     NonUniformJointTransform,
 }
+
+impl std::fmt::Display for JointError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ZeroOperand => write!(f, "joint operand is zero"),
+            Self::NonPrincipalAxis => {
+                write!(f, "joint axis is not within 1e-5 of ±x, ±y or ±z")
+            }
+            Self::LampsInJoint => write!(f, "a jointed child cannot carry lamps"),
+            Self::NestedJoint => write!(f, "a jointed child cannot already contain a joint"),
+            Self::NonUniformJointTransform => {
+                write!(
+                    f,
+                    "a jointed model cannot be scaled or fitted non-uniformly"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for JointError {}
 
 /// How [`Model::finish_with`] settles the model into its box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
