@@ -4,9 +4,9 @@ use std::f32::consts::TAU;
 
 use crate::parts::cable::strut;
 use crate::prelude::*;
-use crate::solid::{Caps, tube};
+use crate::solid::{Caps, dot, facet, facing, taper_box, tube, unit};
 
-use super::figures::{add_front, add_side, add_taper};
+use super::figures::{add_front, add_side, add_taper, side};
 use super::{add, add_box, part};
 
 /// Liberty's weathered copper.
@@ -270,21 +270,60 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
+/// The directions the Sphinx's left-out faces look.
+const DOWN: [f32; 3] = [0.0, -1.0, 0.0];
+const LEFT: [f32; 3] = [-1.0, 0.0, 0.0];
+const RIGHT: [f32; 3] = [1.0, 0.0, 0.0];
+
+/// `solid` without the faces that look along any of the unit directions `open`.
+fn without(mut solid: Solid, open: &[[f32; 3]]) -> Solid {
+    let faces = std::mem::take(&mut solid.faces);
+    solid.faces = faces
+        .into_iter()
+        .filter(|&face| {
+            let normal = unit(facet(solid.corners(face)));
+            open.iter().all(|&out| dot(normal, out) < 0.9)
+        })
+        .collect();
+    solid
+}
+
+/// [`add_taper`] over the shares `lo` to `hi` without the faces that look along `open`.
+fn add_open(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    (lo, hi): ([f32; 3], [f32; 3]),
+    insets: [f32; 4],
+    colour: Colour,
+    open: &[[f32; 3]],
+) {
+    if let Some(piece) = part(b, lo, hi) {
+        let solid = taper_box(insets, true).fit_box(piece);
+        add(m, budget, without(solid, open), colour);
+    }
+}
+
 /// The Great Sphinx of Giza in `b`, facing `+z`, after the real monument carved from the Giza
 /// plateau's limestone for Khafre: a recumbent lion 73 m long with the forepaws stretched out, a
 /// human head in the striped nemes headdress with its two lappets on the chest, the nose long
 /// lost, the body lower than the head, in a sandy sunken enclosure.
+///
+/// Films put a camera inside the head, beside a paw tip and under the floor, where the game's
+/// shape hides nothing, so the faces nobody sees from outside are left out: the undersides at the
+/// ground and the walls of the hollow behind the face.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
     let rock = LIMESTONE;
     // The sandy floor of the enclosure.
-    add_box(
+    add_open(
         m,
         budget,
         b,
-        [0.0, 0.0, 0.0],
-        [1.0, 0.07, 1.0],
+        ([0.0, 0.0, 0.0], [1.0, 0.07, 1.0]),
+        [0.0; 4],
         swatch::SAND.darker(0.12),
+        &[DOWN],
     );
     m.ground(GroundKind::Sand, |c| c == swatch::SAND.darker(0.12).0);
     // The body, a lion lying down: the haunch, the long back, the shoulders and the chest.
@@ -298,46 +337,49 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.36, 0.67],
         [0.07, 0.72],
     ];
-    add_side(m, budget, b, &body, [0.24, 0.76], rock);
+    if let Some(solid) = side(b, &body, [0.24, 0.76]) {
+        add(m, budget, without(solid, &[DOWN]), rock);
+    }
     // The flanks slope out toward the ground, as the lion's sides do.
-    add_taper(
+    add_open(
         m,
         budget,
         b,
-        [0.20, 0.07, 0.04],
-        [0.80, 0.50, 0.64],
+        ([0.20, 0.07, 0.04], [0.80, 0.50, 0.64]),
         [0.12, 0.12, 0.0, 0.0],
         rock.darker(0.05),
+        &[DOWN],
     );
     // The forepaws, stretched out in front with a gap between them, and their toes.
     for (lo, hi) in [(0.27, 0.40), (0.60, 0.73)] {
-        add_taper(
+        add_open(
             m,
             budget,
             b,
-            [lo, 0.07, 0.60],
-            [hi, 0.20, 1.0],
+            ([lo, 0.07, 0.60], [hi, 0.20, 0.95]),
             [0.1, 0.1, 0.0, 0.45],
             rock,
+            &[DOWN],
         );
-        add_box(
+        add_open(
             m,
             budget,
             b,
-            [lo, 0.07, 0.90],
-            [hi, 0.12, 1.0],
+            ([lo, 0.07, 0.85], [hi, 0.12, 0.95]),
+            [0.0; 4],
             rock.lighter(0.1),
+            &[DOWN],
         );
     }
     // The curled tail along one haunch.
-    add_taper(
+    add_open(
         m,
         budget,
         b,
-        [0.74, 0.07, 0.04],
-        [0.80, 0.30, 0.30],
+        ([0.74, 0.07, 0.04], [0.80, 0.30, 0.30]),
         [0.3, 0.0, 0.0, 0.5],
         rock.lighter(0.06),
+        &[DOWN],
     );
     // The neck, and the back of the headdress falling behind it.
     add_taper(
@@ -353,16 +395,24 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.34, 0.56, 0.44],
-        [0.66, 0.84, 0.56],
-        [0.1, 0.1, 0.5, 0.0],
+        [0.32, 0.56, 0.44],
+        [0.68, 0.84, 0.56],
+        [0.05, 0.05, 0.5, 0.0],
         rock.darker(0.08),
     );
     // The face: broad brow and cheeks over a narrower jaw, a blunt stub where the nose was
     // broken off, a brow ridge shading the eyes, full lips and a chin.
     let skin = rock.lighter(0.05);
     let shade = rock.darker(0.55);
-    add_box(m, budget, b, [0.41, 0.70, 0.58], [0.59, 0.84, 0.74], skin);
+    add_open(
+        m,
+        budget,
+        b,
+        ([0.41, 0.70, 0.58], [0.59, 0.84, 0.74]),
+        [0.0; 4],
+        skin,
+        &[LEFT, RIGHT, DOWN],
+    );
     add_taper(
         m,
         budget,
@@ -447,14 +497,18 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
     for k in 0..4 {
         let y = 0.14 + 0.09 * k as f32;
         let edge = (0.20 + 0.072 * (y - 0.07) / 0.43).min(0.24);
-        for (lo, hi) in [(edge - 0.004, edge + 0.012), (0.988 - edge, 1.004 - edge)] {
-            add_box(
+        for (lo, hi, inner) in [
+            (edge - 0.004, edge + 0.012, RIGHT),
+            (0.988 - edge, 1.004 - edge, LEFT),
+        ] {
+            add_open(
                 m,
                 budget,
                 b,
-                [lo, y, 0.06],
-                [hi, y + 0.025, 0.62],
+                ([lo, y, 0.06], [hi, y + 0.025, 0.62]),
+                [0.0; 4],
                 rock.darker(0.14),
+                &[DOWN, inner],
             );
         }
     }
@@ -466,44 +520,50 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         } else {
             [0.0, 0.5, 0.1, 0.1]
         };
-        add_taper(
+        let inner = if left { RIGHT } else { LEFT };
+        add_open(
             m,
             budget,
             b,
-            [lo, 0.62, 0.50],
-            [hi, 0.90, 0.68],
+            ([lo, 0.62, 0.50], [hi, 0.87, 0.68]),
             insets,
             rock,
+            &[inner],
         );
         for k in 0..5 {
             let y = 0.65 + 0.05 * k as f32;
-            let slide = 0.03 * (y - 0.62) / 0.28;
+            let slide = 0.03 * (y - 0.62) / 0.25;
             let (x0, x1) = if left {
                 (lo + slide - 0.004, lo + slide + 0.01)
             } else {
                 (hi - slide - 0.01, hi - slide + 0.004)
             };
-            add_box(
+            add_open(
                 m,
                 budget,
                 b,
-                [x0, y, 0.52],
-                [x1, y + 0.018, 0.66],
+                ([x0, y, 0.52], [x1, y + 0.018, 0.66]),
+                [0.0; 4],
                 rock.darker(0.2),
+                &[DOWN, inner],
             );
         }
     }
     // The nemes: the cloth over the crown with its stripes following its slope, and the two
     // lappets falling either side of the face onto the chest.
-    add_taper(
+    add_open(
         m,
         budget,
         b,
-        [0.33, 0.82, 0.46],
-        [0.67, 1.0, 0.76],
+        ([0.33, 0.82, 0.46], [0.67, 1.0, 0.76]),
         [0.2, 0.2, 0.15, 0.2],
         rock,
+        &[DOWN],
     );
+    // The underside of the cloth, over the brow only.
+    let brim = [[0.33, 0.70], [0.67, 0.70], [0.67, 0.76], [0.33, 0.76]]
+        .map(|[x, z]| b.point_at([x, 0.82, z]));
+    add(m, budget, facing(&brim, DOWN), rock);
     for k in 0..5 {
         let y = 0.835 + 0.032 * k as f32;
         let half = 0.17 - 0.068 * (y - 0.82) / 0.18 - 0.012;
@@ -517,14 +577,18 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
             rock.darker(0.2),
         );
     }
-    for (lo, hi) in [(0.33, 0.41), (0.59, 0.67)] {
+    // Each lappet meets the cheek with no gap, so nothing shows behind the face.
+    for (lo, hi, insets) in [
+        (0.33, 0.41, [0.2, 0.0, 0.0, 0.0]),
+        (0.59, 0.67, [0.0, 0.2, 0.0, 0.0]),
+    ] {
         add_taper(
             m,
             budget,
             b,
             [lo, 0.52, 0.66],
             [hi, 0.84, 0.74],
-            [0.2, 0.2, 0.0, 0.0],
+            insets,
             rock.lighter(0.1),
         );
         for x in [lo + 0.02, lo + 0.05] {
