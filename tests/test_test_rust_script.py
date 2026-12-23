@@ -147,9 +147,9 @@ def test_main_runs_what_the_gpu_part_names(
     monkeypatch.setattr(subprocess, "run", fake_run)
     ran: list[list[str]] = []
 
-    def fake_job(argv: list[str], _cwd: object, _env: object) -> tuple[int, str, float]:
+    def fake_job(argv: list[str], _cwd: object, _env: object) -> tuple[int, str, float, float]:
         ran.append(list(argv))
-        return 0, "", 0.0
+        return 0, "", 0.0, 0.0
 
     monkeypatch.setattr(test_rust, "_run", fake_job)
     assert test_rust.main([]) == 0
