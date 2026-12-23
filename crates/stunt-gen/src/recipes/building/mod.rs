@@ -2448,11 +2448,12 @@ mod tests {
         }
     }
 
-    /// Whether `m` lies in the back half of `d`, as its front faces.
+    /// The gable-roofed masses of `d`.
     fn gables(d: &BuildingParams) -> Vec<&Mass> {
         d.masses.iter().filter(|m| m.roof == Roof::Gable).collect()
     }
 
+    /// Whether `m` lies in the front half of `d`.
     fn in_front_half(d: &BuildingParams, m: &Mass) -> bool {
         Frame { front: d.front }.uv(m.rect)[3] <= 0.5 + 1e-4
     }
