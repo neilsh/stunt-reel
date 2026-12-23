@@ -350,14 +350,6 @@ id = 0x0441
 solid = true
 
 [[prop]]
-id = 0x0451
-generator = "ground:slab:stone"
-
-[[prop]]
-id = 0x0453
-generator = "ground:slab:stone"
-
-[[prop]]
 id = 0x0454
 solid = true
 
@@ -415,13 +407,15 @@ max = [4.0, 8.2, 4.0]
 generator = "transformer"
 
 [[prop]]
-id = 0x05C4
-generator = "ground:slab:olive"
+id = 0x05A9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "transformer"
 
 [[prop]]
-id = 0x05C9
-solid = true
-generator = "hedge"
+id = 0x05C4
+generator = "ground:slab:olive"
 
 [[prop]]
 id = 0x05D9
