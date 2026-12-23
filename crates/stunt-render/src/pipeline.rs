@@ -105,6 +105,33 @@ impl Default for ModelUniform {
     }
 }
 
+/// Everything a set of scene pipelines depends on beyond the device, formats and layouts, so
+/// looks and effects with equal keys can share one set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PipelineKey {
+    look: Look,
+    /// The sparks' blend, when explosions draw particles.
+    sparks: Option<SparkBlend>,
+    /// Whether billboard smoke or dust draws the particle discs.
+    cards: bool,
+    /// [`ModernEffects::lamp_lights`].
+    lamp_lights: bool,
+}
+
+impl PipelineKey {
+    /// The key of `look` with `effects`, which only the modern look reads.
+    pub(crate) fn new(look: Look, effects: ModernEffects) -> Self {
+        let modern = look == Look::Modern;
+        Self {
+            look,
+            sparks: (modern && effects.explosions != Explosions::Cels)
+                .then_some(effects.sparks.blend),
+            cards: modern && (effects.smoke == Smoke::Billboards || effects.dust),
+            lamp_lights: modern && effects.lamp_lights,
+        }
+    }
+}
+
 /// The `[I5]` decal pass's constant depth bias, toward the viewer: two steps of the
 /// `Depth24Plus` buffer (ADR 0046's magnitude, its sign flipped by reversed depth;
 /// `docs/adr/0054-depth-is-reversed-and-infinite.md`).
@@ -432,8 +459,7 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
         Self::build(
             device,
@@ -442,8 +468,7 @@ impl RenderPipelines {
             depth_format,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         )
     }
 
@@ -455,8 +480,7 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
         Self::build(
             device,
@@ -465,15 +489,10 @@ impl RenderPipelines {
             depth_format,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         )
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the formats, layouts, look and effects each vary"
-    )]
     fn build(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
@@ -481,9 +500,14 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
+        let PipelineKey {
+            look,
+            sparks,
+            cards,
+            lamp_lights,
+        } = key;
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
         } else {
@@ -876,11 +900,7 @@ impl RenderPipelines {
             });
 
             let particles = spawn(scope, || {
-                // Only what the effects draw: the sparks' blend for particle explosions, the
-                // discs for billboard smoke; the rotor blur always draws.
-                let sparks =
-                    (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
-                let cards = effects.smoke == Smoke::Billboards || effects.dust;
+                // The rotor blur always draws, whatever `key` leaves out.
                 (look == Look::Modern).then(|| {
                     particle_pipelines(
                         device,
@@ -917,7 +937,7 @@ impl RenderPipelines {
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         color_format,
                         model_primitive,
-                        effects.lamp_lights,
+                        lamp_lights,
                     )
                 })
             });
@@ -1969,6 +1989,85 @@ fn join<T>(job: Job<'_, T>) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effects_no_pipeline_reads_share_a_key() {
+        use crate::renderer::{Atmosphere, Sparks, SunPreset};
+
+        let plain = ModernEffects::default();
+        let key = |effects| PipelineKey::new(Look::Modern, effects);
+        // Every field is named, so a new effect does not compile until it is placed here.
+        let shared = ModernEffects {
+            grade: true,
+            vignette: true,
+            detail: true,
+            antialias: true,
+            bloom: true,
+            sun_shadows: true,
+            clouds: true,
+            smoke: Smoke::Particles,
+            explosions: plain.explosions,
+            sparks: plain.sparks,
+            dust: plain.dust,
+            sun: SunPreset::Dusk,
+            lamp_lights: plain.lamp_lights,
+            atmosphere: Atmosphere::Off,
+        };
+        assert_eq!(key(shared), key(plain));
+
+        let blasts = |explosions, sparks| {
+            key(ModernEffects {
+                explosions,
+                sparks,
+                ..plain
+            })
+        };
+        let sparks = |blend| Sparks {
+            blend,
+            ..Sparks::DEFAULT
+        };
+        let restyled = Sparks {
+            under_sprites: false,
+            width_percent: 100,
+            ..Sparks::DEFAULT
+        };
+        assert_eq!(
+            blasts(Explosions::Faceted, restyled),
+            blasts(Explosions::Spheres, Sparks::DEFAULT)
+        );
+
+        let dust = ModernEffects {
+            dust: true,
+            ..plain
+        };
+        let billboards = ModernEffects {
+            smoke: Smoke::Billboards,
+            ..plain
+        };
+        assert_eq!(key(billboards), key(dust));
+
+        let lamps = ModernEffects {
+            lamp_lights: true,
+            ..plain
+        };
+        let keys = [
+            key(plain),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Added)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Over)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Halo)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Hot)),
+            key(dust),
+            key(lamps),
+            PipelineKey::new(Look::Mode13h, plain),
+            PipelineKey::new(Look::Diagnostic, plain),
+        ];
+        for (at, one) in keys.iter().enumerate() {
+            assert!(!keys[..at].contains(one), "{one:?} has a set of its own");
+        }
+        for look in [Look::Mode13h, Look::Diagnostic] {
+            assert_eq!(PipelineKey::new(look, lamps), PipelineKey::new(look, plain));
+        }
+    }
 
     #[test]
     fn test_model_uniform_size() {
