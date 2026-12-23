@@ -1745,6 +1745,14 @@ pub(super) fn aa_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: 
         0.0,
     );
     add_round(m, budget, turn(dish), swatch::GREY.lighter(0.25));
+    // The tube is open at the bottom, so a hub closes the dish's back.
+    let hub = solid::rod(
+        [0.0, 0.0, 0.0],
+        [0.0, 0.08 * radius, 0.0],
+        0.4 * radius,
+        site.detail().facets.max(12),
+    );
+    add(m, budget, turn(hub), swatch::GREY.darker(0.2));
     let horn = solid::rod(
         [0.0, 0.3 * radius, 0.0],
         [0.0, 0.8 * radius, 0.0],
@@ -1818,7 +1826,7 @@ pub(super) fn aa_tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: 
         m,
         budget,
         b,
-        [[0.30, 0.40, 0.02], [0.70, 0.45, 0.09]],
+        [[0.30, 0.35, 0.02], [0.70, 0.41, 0.09]],
         [0.1; 4],
         swatch::BLACK,
         true,
@@ -1888,7 +1896,7 @@ pub(super) fn radar_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget,
         b,
         &[
             strut(0.28, 0.72, 0.34, 0.28, 0.50),
-            strut(0.42, 0.58, 0.80, 0.52, 0.58),
+            strut(0.42, 0.58, 0.80, 0.49, 0.528),
         ],
     ) {
         add(m, budget, wedge, paint.darker(0.3));

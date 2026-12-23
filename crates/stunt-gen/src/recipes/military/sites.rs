@@ -225,7 +225,8 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         add(
             m,
             budget,
-            tent_taper(walls, [0.03, 0.03, 0.02, 0.02]),
+            // The ends stay upright, so the door lies flat on the front one.
+            tent_taper(walls, [0.03, 0.03, 0.0, 0.0]),
             canvas.darker(0.2),
         );
     }
@@ -242,7 +243,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         for side in [1.0, -1.0] {
             let edge = if side > 0.0 { rx[1] } else { rx[0] };
             let run = -side * 0.46 * (rx[1] - rx[0]);
-            let slope = |t: f32, z: f32| [edge + run * t + side * 0.008, 0.50 + 0.52 * t, z];
+            let slope = |t: f32, z: f32| [edge + run * t + side * 0.004, 0.48 + 0.52 * t, z];
             let (z0, z1) = if side > 0.0 {
                 (0.57, 0.43)
             } else {
@@ -270,7 +271,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The open door: a dark gap between two flaps folded back.
-    if let Some(gap) = share_box(b, [0.43, 0.0, 0.82], [0.57, 0.42, 0.834]) {
+    if let Some(gap) = share_box(b, [0.43, 0.0, 0.82], [0.57, 0.42, 0.832]) {
         add(
             m,
             budget,
@@ -282,7 +283,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.57, 0.63], [0.0, 0.8, 0.0, 0.0]),
         ([0.37, 0.43], [0.8, 0.0, 0.0, 0.0]),
     ] {
-        if let Some(flap) = share_box(b, [x[0], 0.0, 0.825], [x[1], 0.42, 0.845]) {
+        if let Some(flap) = share_box(b, [x[0], 0.0, 0.828], [x[1], 0.42, 0.836]) {
             add(m, budget, tent_taper(flap, fold), canvas.lighter(0.15));
         }
     }
