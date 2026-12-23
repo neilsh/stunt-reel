@@ -13,6 +13,17 @@ use crate::solid::dot;
 use crate::space::FaceFrame;
 pub use crate::space::Side;
 
+/// Which side of a fan tapers.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TaperSide {
+    /// The `x0` side.
+    #[default]
+    X0,
+    /// The `x1` side.
+    X1,
+}
+
 /// A footprint's shape within its rectangle.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -22,8 +33,13 @@ pub enum Plan {
     Rect,
     /// A regular octagon stretched to the rectangle, its sides facing the axes.
     Octagon,
-    /// A trapezoid: narrow along the `-x` side, full width along `+x`, its `-x` side inset by a fifth of the depth at each corner.
-    Fan,
+    /// A trapezoid: narrow along its tapered side, full width along the opposite, the tapered
+    /// side inset by a fifth of the depth at each corner.
+    Fan {
+        /// Which side tapers; `x0` when absent.
+        #[serde(default)]
+        taper: TaperSide,
+    },
     /// A half-ellipse filling its rectangle, flat side on the `x0` edge, bulging to `x1`.
     Half,
 }
@@ -52,9 +68,12 @@ pub fn footprint(plan: Plan, [x0, z0, x1, z1]: [f32; 4]) -> Vec<[f32; 2]> {
                 [x0, z0 + cz],
             ]
         }
-        Plan::Fan => {
+        Plan::Fan { taper } => {
             let d = 0.2 * (z1 - z0);
-            vec![[x0, z0 + d], [x1, z0], [x1, z1], [x0, z1 - d]]
+            match taper {
+                TaperSide::X0 => vec![[x0, z0 + d], [x1, z0], [x1, z1], [x0, z1 - d]],
+                TaperSide::X1 => vec![[x0, z0], [x1, z0 + d], [x1, z1 - d], [x0, z1]],
+            }
         }
         Plan::Half => {
             let (w, d, zc) = (x1 - x0, (z1 - z0) / 2.0, f32::midpoint(z0, z1));
@@ -121,7 +140,17 @@ mod tests {
 
     #[test]
     fn walls_face_out_and_the_front_is_found() {
-        for plan in [Plan::Rect, Plan::Octagon, Plan::Fan, Plan::Half] {
+        for plan in [
+            Plan::Rect,
+            Plan::Octagon,
+            Plan::Fan {
+                taper: TaperSide::X0,
+            },
+            Plan::Fan {
+                taper: TaperSide::X1,
+            },
+            Plan::Half,
+        ] {
             let ring = footprint(plan, [0.0, 0.0, 4.0, 2.0]);
             let w = walls(&ring, 0.0, 3.0);
             assert_eq!(w.len(), ring.len());
@@ -140,6 +169,75 @@ mod tests {
                 assert!(dot(n, side.dir()) > 0.0, "{plan:?} {side:?}");
             }
         }
+    }
+
+    #[test]
+    fn fan_tapered_on_x0_keeps_the_original_four_points() {
+        let ring = footprint(
+            Plan::Fan {
+                taper: TaperSide::X0,
+            },
+            [0.0, 0.0, 4.0, 10.0],
+        );
+        assert_eq!(ring, [[0.0, 2.0], [4.0, 0.0], [4.0, 10.0], [0.0, 8.0]]);
+    }
+
+    #[test]
+    fn fan_tapered_on_x1_is_the_x0_footprint_mirrored_in_x() {
+        let rect = [1.0, 2.0, 5.0, 6.0];
+        let x0_ring = footprint(
+            Plan::Fan {
+                taper: TaperSide::X0,
+            },
+            rect,
+        );
+        let x1_ring = footprint(
+            Plan::Fan {
+                taper: TaperSide::X1,
+            },
+            rect,
+        );
+        assert_eq!(x1_ring.len(), x0_ring.len());
+        for &[x, z] in &x1_ring {
+            assert!(
+                (rect[0]..=rect[2]).contains(&x) && (rect[1]..=rect[3]).contains(&z),
+                "point ({x}, {z}) outside {rect:?}"
+            );
+        }
+        let mirrored: Vec<[f32; 2]> = x0_ring
+            .iter()
+            .map(|&[x, z]| [rect[0] + rect[2] - x, z])
+            .collect();
+        for point in &mirrored {
+            assert!(x1_ring.contains(point), "{point:?} missing from x1 ring");
+        }
+        assert_eq!(
+            footprint(
+                Plan::Fan {
+                    taper: TaperSide::X1,
+                },
+                [0.0, 0.0, 4.0, 10.0]
+            ),
+            [[0.0, 0.0], [4.0, 2.0], [4.0, 8.0], [0.0, 10.0]]
+        );
+    }
+
+    #[test]
+    fn fan_taper_defaults_to_x0_when_serde_omits_it() {
+        let defaulted: Plan = toml::from_str("fan = {}\n").expect("a fan with no taper");
+        assert_eq!(
+            defaulted,
+            Plan::Fan {
+                taper: TaperSide::X0
+            }
+        );
+        let tapered: Plan = toml::from_str("fan = { taper = \"x1\" }\n").expect("an x1 fan");
+        assert_eq!(
+            tapered,
+            Plan::Fan {
+                taper: TaperSide::X1
+            }
+        );
     }
 
     #[test]
