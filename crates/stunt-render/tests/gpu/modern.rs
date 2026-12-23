@@ -2427,10 +2427,7 @@ fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
         let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
         let (before, after) = (centre(&film), centre(&dusk));
         assert_ne!(before, pixel(&film, 0, 0), "the wall fills the centre");
-        assert!(
-            warmth(after) > warmth(before) * 1.02,
-            "{before:?} -> {after:?}"
-        );
+        assert!(warmth(after) > warmth(before), "{before:?} -> {after:?}");
         assert!(
             warmth(after) > warmth(unlit) * 1.03,
             "{unlit:?} -> {after:?}"

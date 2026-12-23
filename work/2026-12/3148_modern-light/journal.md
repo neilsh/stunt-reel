@@ -45,3 +45,4 @@ The plan's clipping and shade counts were not recomputed here: its debug switch 
 - **Lives in:** [`docs/modern-look.md`](../../../docs/modern-look.md#lighting-and-fog).
 
 The figures in the earlier entry are of the 0.55 walls.
+The softer film wall is warmer again, so the dusk-against-film warmth check now asks only that dusk be warmer (measured 1.01); the check against the unlit colour, 1.03, is unchanged.
