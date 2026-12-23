@@ -577,7 +577,6 @@ generator = "hedge"
 [[prop]]
 id = 0x040B
 generator = "animal:small:white"
-yaw = 2
 
 [[prop]]
 id = 0x0411
