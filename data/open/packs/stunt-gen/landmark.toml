@@ -32,6 +32,21 @@ recipe = "landmark"
 params = { kind = "un_general_assembly" }
 
 [[recipe]]
+id = 0x071E                    # United Nations headquarters
+recipe = "landmark"
+params = { kind = "un_headquarters" }
+
+[[recipe]]
+id = 0x071F                    # far version of 0x071E
+recipe = "landmark"
+params = { kind = "un_headquarters" }
+
+[[recipe]]
+id = 0x0720                    # far version of 0x071E
+recipe = "landmark"
+params = { kind = "un_headquarters" }
+
+[[recipe]]
 id = 0x072B                    # United Nations Secretariat
 recipe = "landmark"
 params = { kind = "un_secretariat" }
