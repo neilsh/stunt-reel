@@ -207,12 +207,19 @@ fn store_hall(out: &mut Model, p: &Placed, fine: bool) {
     }
 }
 
-/// How far back the saloon's tall bay stands behind its porch posts.
+/// How far back the saloon's upper storey stands behind its porch posts: it stays forward,
+/// over the porch, carrying the balcony and the hat sign.
 const BAY_BACK: f32 = 0.20;
-/// The tall bay's `[u, v, t]` box: its right-hand mass, walls to its eave.
-const BAY: [[f32; 2]; 3] = [[0.34, 1.0], [BAY_BACK, 1.0], [0.0, 0.74]];
-/// The lower wing's `[u, v, t]` box: it projects past the bay's front, and stops short of the back.
-const WING: [[f32; 2]; 3] = [[0.0, 0.36], [0.12, 0.86], [0.0, 0.48]];
+/// How far back the ground-floor front walls stand, of both the tall bay and the low wing:
+/// the porch in front of them is open and deep enough for a standing actor.
+const GROUND_BACK: f32 = 0.36;
+/// The tall bay's upper `[u, v, t]` box: its right-hand mass, from the porch roof to its eave.
+const BAY: [[f32; 2]; 3] = [[0.34, 1.0], [BAY_BACK, 1.0], [0.52, 0.74]];
+/// The tall bay's ground-floor `[u, v, t]` box, set back behind the open porch.
+const GROUND_BAY: [[f32; 2]; 3] = [[0.34, 1.0], [GROUND_BACK, 1.0], [0.0, 0.52]];
+/// The lower wing's `[u, v, t]` box: its front set back with the bay's, and it stops short of
+/// the back.
+const WING: [[f32; 2]; 3] = [[0.0, 0.36], [GROUND_BACK, 0.86], [0.0, 0.48]];
 /// The porch roof over the bay's front, which is also the balcony's floor, and the bay's eave.
 const DECK: f32 = 0.52;
 const EAVE: f32 = 0.74;
@@ -279,7 +286,7 @@ fn leaf_at(points: &[[f32; 2]], s: f32) -> f32 {
 /// middle, covering only the doorway's middle height. `fine` adds louvred slats tilted out from
 /// each leaf; the coarse form keeps one slat band a leaf.
 fn batwings(out: &mut Model, p: &Placed, fine: bool) {
-    let hinge_v = BAY_BACK - 0.004;
+    let hinge_v = GROUND_BACK - 0.004;
     let width = 0.115;
     let leaves: [(f32, f32, f32); 2] = [(0.56, 1.0, 0.42), (0.78, -1.0, 0.22)];
     for (hinge_u, dir, rot) in leaves {
@@ -326,64 +333,93 @@ fn batwings(out: &mut Model, p: &Placed, fine: bool) {
 fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
     let (brown, trim) = (swatch::DARK_WOOD, swatch::DARK_WOOD);
     let wall = p.wall;
-    // The boardwalk along the whole front, under the porch and before the wing.
-    solid_block(out, p, [0.0, 1.0], [0.0, BAY_BACK], [0.0, 0.025], brown);
+    // The boardwalk along the whole front, under the porch and before the wing, reaching the
+    // set-back ground-floor walls.
+    solid_block(out, p, [0.0, 1.0], [0.0, GROUND_BACK], [0.0, 0.025], brown);
 
-    // The tall bay: batwing doors centred between windows either side, a door and windows over
-    // the balcony. Patch shares are of this bay's front (0.66 wide, 0.74 tall).
+    // The tall bay's ground floor, set back behind the open porch: batwing doors centred
+    // between windows either side. Patch shares are of this floor's front (0.66 wide, 0.52
+    // tall).
     let mut front = vec![
-        Patch::new([0.32, 0.0, 0.682, 0.635], swatch::GLASS),
-        window([0.106, 0.203, 0.242, 0.568]),
-        window([0.75, 0.203, 0.924, 0.568]),
-        Patch::new([0.152, 0.757, 0.288, 0.986], brown),
-        window([0.424, 0.79, 0.561, 0.986]),
-        window([0.727, 0.79, 0.924, 0.986]),
+        Patch::new([0.32, 0.0, 0.682, 0.904], swatch::GLASS),
+        window([0.106, 0.289, 0.242, 0.808]),
+        window([0.75, 0.289, 0.924, 0.808]),
     ];
     if fine {
-        // A glazed panel in the balcony door, and a mullion down each ground-floor window.
-        front.push(Patch::new([0.19, 0.82, 0.23, 0.96], swatch::WHITE));
+        // A mullion down each ground-floor window.
         for s in [0.174, 0.837] {
-            front.push(Patch::new([s, 0.203, s + 0.01, 0.568], brown));
+            front.push(Patch::new([s, 0.289, s + 0.01, 0.808], brown));
         }
     }
-    painted(out, p, BAY, Face::Front, wall, &front);
+    painted(out, p, GROUND_BAY, Face::Front, wall, &front);
     // The doorway's jambs and lintel framing the dark recess (u 0.55..0.79, t 0..0.47).
     for jamb in [
         [[0.542, 0.0], [0.56, 0.0], [0.56, 0.475], [0.542, 0.475]],
         [[0.782, 0.0], [0.8, 0.0], [0.8, 0.475], [0.782, 0.475]],
         [[0.542, 0.462], [0.8, 0.462], [0.8, 0.48], [0.542, 0.48]],
     ] {
-        upright(out, p, &jamb, BAY_BACK - 0.008, false, brown);
+        upright(out, p, &jamb, GROUND_BACK - 0.008, false, brown);
     }
     batwings(out, p, fine);
-    // The bay's outer end: windows up both storeys (one long one when coarse).
-    let mut end = vec![];
+    // The upper storey stays forward over the porch: a door and windows over the balcony.
+    // Patch shares are of the upper front (0.66 wide, 0.22 tall).
+    let mut upper_front = vec![
+        Patch::new([0.152, 0.0, 0.288, 0.954], brown),
+        window([0.424, 0.295, 0.561, 0.954]),
+        window([0.727, 0.295, 0.924, 0.954]),
+    ];
     if fine {
-        end.push(window([0.18, 0.35, 0.38, 0.65]));
-        end.push(window([0.58, 0.35, 0.78, 0.65]));
-        end.push(window([0.38, 0.68, 0.62, 0.9]));
-    } else {
-        end.push(window([0.2, 0.4, 0.8, 0.65]));
+        // A glazed panel in the balcony door.
+        upper_front.push(Patch::new([0.19, 0.395, 0.23, 0.864], swatch::WHITE));
     }
-    painted(out, p, BAY, Face::High, wall, &end);
+    painted(out, p, BAY, Face::Front, wall, &upper_front);
+    // The bay's outer end: windows up both storeys (one long one when coarse).
+    let mut ground_end = vec![];
+    if fine {
+        ground_end.push(window([0.15, 0.5, 0.38, 0.925]));
+        ground_end.push(window([0.55, 0.5, 0.78, 0.925]));
+    } else {
+        ground_end.push(window([0.2, 0.5, 0.8, 0.9]));
+    }
+    painted(out, p, GROUND_BAY, Face::High, wall, &ground_end);
+    let mut upper_end = vec![];
+    if fine {
+        upper_end.push(window([0.38, 0.02, 0.62, 0.66]));
+    } else {
+        upper_end.push(window([0.4, 0.1, 0.65, 0.6]));
+    }
+    painted(out, p, BAY, Face::High, wall, &upper_end);
+    painted(out, p, GROUND_BAY, Face::Low, wall, &[]);
     painted(
         out,
         p,
         BAY,
         Face::Low,
         wall,
-        &[window([0.45, 0.84, 0.75, 0.97])],
+        &[window([0.45, 0.463, 0.75, 0.9])],
     );
-    // The back of the bay, with its own door and windows.
-    let mut back = vec![
-        Patch::new([0.42, 0.0, 0.58, 0.55], swatch::GLASS),
-        window([0.12, 0.45, 0.3, 0.75]),
-        window([0.7, 0.45, 0.88, 0.75]),
+    // The back of the bay, with its own door and windows on each floor.
+    let ground_back = vec![
+        Patch::new([0.42, 0.0, 0.58, 0.783], swatch::GLASS),
+        window([0.12, 0.35, 0.3, 0.75]),
+        window([0.7, 0.35, 0.88, 0.75]),
+    ];
+    painted(
+        out,
+        p,
+        GROUND_BAY,
+        Face::Back,
+        wall.darker(0.18),
+        &ground_back,
+    );
+    let mut upper_back = vec![
+        window([0.12, 0.25, 0.3, 0.75]),
+        window([0.7, 0.25, 0.88, 0.75]),
     ];
     if fine {
-        back.push(window([0.44, 0.62, 0.56, 0.85]));
+        upper_back.push(window([0.44, 0.3, 0.56, 0.75]));
     }
-    painted(out, p, BAY, Face::Back, wall.darker(0.18), &back);
+    painted(out, p, BAY, Face::Back, wall.darker(0.18), &upper_back);
     // Its gable rises to the box top, ridge front to back.
     gable(out, p, [BAY[0], BAY[1], [EAVE, 1.0]], false, trim, wall);
 
@@ -429,18 +465,19 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         out,
         p,
         BAY[0],
-        [0.0, BAY_BACK + 0.01],
+        [0.0, GROUND_BACK + 0.01],
         [DECK, DECK + 0.05],
         brown,
     );
-    solid_block(out, p, BAY[0], [0.01, 0.05], [DECK - 0.06, DECK], trim);
-    // Posts at the porch's corners only: a middle post would stand before the batwing doors.
+    solid_block(out, p, BAY[0], [0.0, 0.018], [DECK - 0.06, DECK], trim);
+    // Thin posts at the porch's very front corners only: a middle post would stand before the
+    // batwing doors, and nothing else stands in the open porch.
     for u in [0.355, 0.955] {
         solid_block(
             out,
             p,
             [u, u + 0.035],
-            [0.015, 0.055],
+            [0.0, 0.018],
             [0.025, DECK - 0.06],
             brown,
         );
@@ -717,26 +754,27 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
         swatch::GREY.darker(0.35),
     );
 
-    // Before the wing: a hitching rail on posts, barrels by its corner, and a barrel behind.
-    for u in [0.05, 0.17, 0.29] {
+    // Before the wing, at its low-u end clear of the porch: a hitching rail on posts, barrels
+    // by its corner, and a barrel behind.
+    for u in [0.04, 0.15, 0.26] {
         solid_block(out, p, [u, u + 0.025], [0.02, 0.05], [0.025, 0.165], brown);
     }
-    solid_block(out, p, [0.035, 0.325], [0.022, 0.052], [0.13, 0.165], brown);
-    barrel(out, p, 0.345, 0.09, 0.033, 0.24, fine);
+    solid_block(out, p, [0.03, 0.295], [0.022, 0.052], [0.13, 0.165], brown);
+    barrel(out, p, 0.26, 0.315, 0.033, 0.24, fine);
     if fine {
         barrel(out, p, 0.04, 0.09, 0.03, 0.19, fine);
         barrel(out, p, 0.10, 0.93, 0.035, 0.22, fine);
-        // A bench on the porch against the wall past the doorway, and a lantern hung from its
-        // beam clear of the doors.
-        solid_block(out, p, [0.83, 0.96], [0.155, 0.19], [0.10, 0.145], brown);
+        // A bench on the porch against the back wall past the doorway, and a lantern hung
+        // from the porch roof against the same wall, clear of the doors and the open porch.
+        solid_block(out, p, [0.83, 0.96], [0.315, 0.355], [0.10, 0.145], brown);
         for u in [0.855, 0.93] {
-            solid_block(out, p, [u, u + 0.025], [0.16, 0.185], [0.025, 0.10], brown);
+            solid_block(out, p, [u, u + 0.025], [0.32, 0.35], [0.025, 0.10], brown);
         }
         solid_block(
             out,
             p,
             [0.885, 0.915],
-            [0.03, 0.06],
+            [0.315, 0.345],
             [0.40, 0.46],
             swatch::BLACK,
         );
@@ -744,7 +782,7 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
             out,
             p,
             [0.895, 0.905],
-            [0.038, 0.052],
+            [0.323, 0.337],
             [0.415, 0.445],
             swatch::YELLOW,
         );
@@ -752,8 +790,8 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
             out,
             p,
             [0.898, 0.904],
-            [0.04, 0.05],
-            [0.46, 0.50],
+            [0.328, 0.34],
+            [0.46, 0.52],
             swatch::BLACK,
         );
     }
@@ -2242,7 +2280,12 @@ mod tests {
         let doors: Vec<_> = mesh
             .iter()
             .filter(|t| {
-                t.0[0] > 0.555 && t.1[0] < 0.78 && t.0[1] > 0.08 && t.1[1] < 0.45 && t.0[2] > 0.75
+                t.0[0] > 0.555
+                    && t.1[0] < 0.78
+                    && t.0[1] > 0.08
+                    && t.1[1] < 0.45
+                    && t.0[2] > 0.6
+                    && t.1[2] < 0.72
             })
             .collect();
         assert!(!doors.is_empty(), "no doors in the doorway band");
@@ -2272,6 +2315,51 @@ mod tests {
         assert!(
             hinge_top > mid_top + 0.03,
             "tops do not dip: jamb {hinge_top}, middle {mid_top}"
+        );
+    }
+
+    #[test]
+    fn the_saloon_porch_is_open_before_the_set_back_walls() {
+        // tris() gives shares of the box: `x` along the front (`u`), `y` up (`t`), `z` toward
+        // the front, so `v` back from the front is `1 - z`. The ground-floor walls of both
+        // wings stand at `v` 0.36; the porch before them must hold nothing but the thin front
+        // posts and pieces against the back wall (the batwing doors, bench and lantern).
+        let mesh = tris("0x4072");
+        // A piece of the back wall itself on each wing, at `v` 0.36 (`z` 0.64).
+        for wing in [(0.05, 0.3), (0.4, 0.9)] {
+            assert!(
+                mesh.iter().any(|t| {
+                    t.0[0] > wing.0
+                        && t.1[0] < wing.1
+                        && t.0[1] < 0.4
+                        && t.0[2] < 0.66
+                        && t.1[2] > 0.62
+                }),
+                "no ground-floor front wall at v 0.36 in u {}..{}",
+                wing.0,
+                wing.1
+            );
+        }
+        // The open porch: `u` 0.3..0.97, above the boardwalk and below the porch roof
+        // (`t` 0.06..0.46), `v` 0.02..0.34 (`z` 0.66..0.98). A triangle reaching the back-wall
+        // strip (`v` at least 0.29, `z` at most 0.71 throughout) is against the wall; the
+        // posts at the very front (`v` at most 0.02) stand outside the box.
+        let offenders: Vec<_> = mesh
+            .iter()
+            .filter(|t| {
+                t.1[0] > 0.3
+                    && t.0[0] < 0.97
+                    && t.1[1] > 0.06
+                    && t.0[1] < 0.46
+                    && t.1[2] > 0.66
+                    && t.0[2] < 0.98
+                    && t.1[2] > 0.71
+            })
+            .collect();
+        assert!(
+            offenders.is_empty(),
+            "solid in the open porch: {:?}",
+            offenders.iter().map(|t| (t.0, t.1)).collect::<Vec<_>>()
         );
     }
 
