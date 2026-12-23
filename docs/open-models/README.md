@@ -48,7 +48,7 @@ So a colour can land on another hue than the one drafted.
   A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look unless its recipe names another ground for it ([ground](#ground)).
   Add a role when a second recipe needs it.
 
-A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
+A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look-sky.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
 A `stunt-gen` recipe gives it with `Look::Emissive`; a pack's `[[asset]]` row names the materials of its `.glb` that glow, each in the file's `emissiveFactor` or the row's own sRGB `colour`:
 
 ```toml
