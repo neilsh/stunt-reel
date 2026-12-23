@@ -21,7 +21,7 @@ use stunt_core::world::{
     FacingProp, GROUND_NODE, GateNode, PlacementRecords, PropRun, TerrainSurface, World,
 };
 use stunt_render::{
-    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions,
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions,
 };
 
 const SHAPE_ID: u16 = 7;
@@ -1998,6 +1998,117 @@ fn baked_world(world: &World) -> World {
         unbaked: stunt_core::world::UnbakedProps::default(),
         ..world.clone()
     }
+}
+
+/// A flat shared quad 3 m up over the origin of a 200 m ground, and with `far` a second 60 m
+/// beyond it, past the near sun map.
+fn casting_world(far: bool) -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    let square = |half: f32, index: u8| {
+        [[-half, half], [-half, -half], [half, -half], [half, half]]
+            .map(|[x, z]| crate::draw_order::vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0))
+            .to_vec()
+    };
+    ir.vertices = square(100.0, 40);
+    for v in &mut ir.vertices {
+        v.scenery_class = SCENERY_TERRAIN;
+    }
+    crate::draw_order::push_mesh(&mut ir, GROUND_NODE, 4, &[0, 1, 2, 0, 2, 3], false);
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    let places: &[f32] = if far { &[0.0, -60.0] } else { &[0.0] };
+    let nodes: Vec<UnbakedNode> = places
+        .iter()
+        .map(|&z| UnbakedNode {
+            node: ir.allocate_node(
+                "WORLD_CASTER",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty.clone(),
+            ),
+            mesh: 0,
+            pos: [0.0, 3.0, z],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        })
+        .collect();
+    let mut vertices = square(1.5, 45);
+    for v in &mut vertices {
+        v.scenery_class = SCENERY_PROP;
+    }
+    let props = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x31,
+            vertices,
+            indices: vec![0, 1, 2, 0, 2, 3],
+            rank_sphere: None,
+        }],
+        nodes,
+    };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// With sun shadows the instanced props cast what the same world baked casts, at 320 and 1280
+/// wide, in the near map and beyond it; under a sun too low to cast they still instance.
+#[test]
+fn instanced_props_cast_as_streamed_ones() {
+    common::gpu_test(|| {
+        // Variable 13 for suns 45 and about 1.4 degrees up.
+        const SUN_45: u16 = 0x2000;
+        const SUN_LOW: u16 = 0x3F00;
+        let drawn = |world: World, sun: u16, sun_shadows: bool, width: u32, height: u32| {
+            let film = crate::draw_order::film_looking_at(
+                [0.0, 12.0, 14.0],
+                [0.0, 0.0, -10.0],
+                Vec::new(),
+                sun,
+            );
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    sun_shadows,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            };
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let page = test.draw(&scene.frame(0.0));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for far in [false, true] {
+            for (sun, casts) in [(SUN_45, true), (SUN_LOW, false)] {
+                for (width, height) in [(320, 200), (1280, 720)] {
+                    let world = casting_world(far);
+                    let baked = baked_world(&world);
+                    let (Some((want, all)), Some((got, rest)), Some((unshadowed, _))) = (
+                        drawn(baked, sun, true, width, height),
+                        drawn(world.clone(), sun, true, width, height),
+                        drawn(world, sun, false, width, height),
+                    ) else {
+                        return;
+                    };
+                    let case = format!("far copy {far}, sun {sun:#x}, {width} wide");
+                    assert!(rest < all, "{case}: the props stay off the stream");
+                    assert!(got == want, "{case}: instancing draws another page");
+                    assert_eq!(got != unshadowed, casts, "{case}: the shadows");
+                }
+            }
+        }
+    })
 }
 
 /// The modern look draws shared props instanced, giving the page and planes of the same world
