@@ -163,6 +163,9 @@ pub mod swatch {
     pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
     /// Olive-brown-green vehicle paint.
     pub const OLIVE_DRAB: Colour = Colour::hex(0x6b_70_40);
+    /// The pennants' orange, palette entry 202: the only swatch a recipe face may draw from
+    /// above the scene ramps (#2952).
+    pub const SIGNAL_ORANGE: Colour = Colour::rgb(252, 128, 0);
     /// Pale warm desert tan vehicle paint.
     pub const DESERT: Colour = Colour::hex(0xc9_b4_8a);
     /// Bluish dark grey vehicle paint.
@@ -208,6 +211,7 @@ pub mod swatch {
         ("blue", BLUE),
         ("dark_blue", DARK_BLUE),
         ("olive_drab", OLIVE_DRAB),
+        ("signal_orange", SIGNAL_ORANGE),
         ("desert", DESERT),
         ("navy_grey", NAVY_GREY),
         ("trunk", TRUNK),
@@ -283,7 +287,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 35);
+        assert_eq!(swatch::ALL.len(), 36);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }

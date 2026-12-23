@@ -820,6 +820,10 @@ mod tests {
                 "winged-dragster",
                 r#"{ kind = "dragster", paint = "tan", trim = "red", features = ["wing"] }"#,
             ),
+            recipe_case(
+                "red-dragster",
+                r#"{ kind = "dragster", paint = "red", features = ["wing"] }"#,
+            ),
             recipe_case("green-formula", r#"{ kind = "formula", paint = "green" }"#),
             recipe_case(
                 "indy-formula",
