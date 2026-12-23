@@ -64,7 +64,7 @@ A face has the modern look's windows only when it asks ([windows](../modern-look
 ## Ground
 
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
-A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches, on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
+A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches (a solid painted face by face, per face), on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
 Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
 A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or clay as `Sand`, and a road or paving as `Tarmac`.
 The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
