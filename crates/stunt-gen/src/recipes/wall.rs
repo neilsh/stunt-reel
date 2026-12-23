@@ -626,8 +626,8 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// The portal house's warm stone, since both ruin greys snap blue-grey.
-const PORTAL_STONE: Colour = swatch::WOOD;
+/// The portal house's stone, on the warm grey anchor, since both ruin greys snap blue-grey.
+const PORTAL_STONE: Colour = Colour::rgb(138, 118, 108);
 /// The portal house's cap, shoulder copings and plinth.
 const PORTAL_CAP: Colour = swatch::DARK_WOOD;
 /// The mouth's lining from its front to its back, darkening inward.
