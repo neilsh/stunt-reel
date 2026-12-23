@@ -14,6 +14,7 @@
 - **Question**: which of our planes does the change redraw, and how?
 - **Method**: our models alone, drawn by the planner on PR #3197's head `e0139e34` before and after the trial diff.
   The shipped rows differ from the trial only in `0x7F10` and `0x7F16`, which also lose their underwing pods, and `0x7F16` gets tricycle gear.
+  The pictures leave out `0x7F02`, `0x7F06`, `0x7F10`, `0x7F16` and `0x7F25`.
 - **Result**: [shapes](images/ours-before-after-shape.png) and [olive paint](images/ours-before-after-olive.png).
 - **Verdict**: adopted.
 - **Lives in**: `data/open/planes.toml`.

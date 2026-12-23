@@ -231,7 +231,7 @@ pub enum TailKind {
     Conventional,
     /// One fin, the tailplane on its top.
     T,
-    /// Two fins at the tailplane's tips.
+    /// Two fins, at the tailplane's tips unless [`Tail::fin_spread`] is set.
     Twin,
     /// No tail (flying wings, hang gliders).
     None,
