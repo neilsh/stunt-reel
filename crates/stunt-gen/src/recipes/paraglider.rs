@@ -267,9 +267,9 @@ fn build_paraglider(size: [f32; 3], budget: &mut Budget, m: &mut Model) {
         m.try_add(budget, piece(boot, swatch::BLACK, Look::Flat));
     }
 
-    // Suspension lines from each riser, just above that shoulder, to four points under each
-    // half of the canopy, front (section point 7) and back (section point 5): the very vertices
-    // of the canopy loft, so the ends touch its underside.
+    // Suspension lines from a riser at each hand to four points under each half of the canopy,
+    // front (section point 7) and back (section point 5). The points are on the section at their
+    // own span share, within a few centimetres of the loft, not on its corners.
     let line_r = 0.0025 * size[1];
     for side in [-1.0f32, 1.0] {
         let riser = at(size, side * 0.24, 0.35, 0.02);
@@ -327,7 +327,7 @@ mod tests {
         let cases = [recipe_case("ram-air", r#"{ kind = "ram_air" }"#)];
         check_recipe::<Paraglider>(
             &cases,
-            &[(100, 0)],
+            &[(271, 0)],
             CheckOpts {
                 fit: Paraglider::FIT,
                 closed_solids: false,

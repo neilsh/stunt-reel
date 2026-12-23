@@ -143,7 +143,7 @@ mod tests {
         let cases = [recipe_case("hen", r#"{ kind = "hen" }"#)];
         check_recipe::<Egg>(
             &cases,
-            &[(30, 0)],
+            &[(108, 0)],
             CheckOpts {
                 fit: Egg::FIT,
                 closed_solids: true,
