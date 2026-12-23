@@ -8,7 +8,7 @@
 
 use core::ops::Range;
 
-use stunt_core::contracts::{EmissiveMaterial, GroundKind, WindowMode};
+use stunt_core::contracts::{EmissiveMaterial, GroundKind, Sheen, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
 use crate::colour::swatch;
@@ -150,16 +150,23 @@ pub enum FitMode {
     Exact,
 }
 
+/// What the modern look is told a solid or a face is made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Marks {
+    ground: GroundKind,
+    sheen: Sheen,
+}
+
 /// A shaded solid: a placed solid, its colour and look.
 #[derive(Clone, Debug, PartialEq)]
 struct ShadedSolid {
     solid: Solid,
     rgb: [u8; 3],
-    /// One colour and ground per face, in the faces' order, or empty when every face takes
-    /// `rgb` and `ground`.
-    face_paint: Vec<([u8; 3], GroundKind)>,
+    /// One colour and marks per face, in the faces' order, or empty when every face takes
+    /// `rgb` and `marks`.
+    face_paint: Vec<([u8; 3], Marks)>,
     look: Look,
-    ground: GroundKind,
+    marks: Marks,
 }
 
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
@@ -205,7 +212,7 @@ impl Model {
             rgb: colour.into(),
             face_paint: Vec::new(),
             look,
-            ground: GroundKind::ByColour,
+            marks: Marks::default(),
         });
         self
     }
@@ -218,10 +225,10 @@ impl Model {
             rgb: colours.first().copied().unwrap_or_default(),
             face_paint: colours
                 .into_iter()
-                .map(|rgb| (rgb, GroundKind::ByColour))
+                .map(|rgb| (rgb, Marks::default()))
                 .collect(),
             look,
-            ground: GroundKind::ByColour,
+            marks: Marks::default(),
         });
         self
     }
@@ -234,13 +241,29 @@ impl Model {
         kind: GroundKind,
         matches_colour: impl Fn([u8; 3]) -> bool,
     ) -> &mut Self {
+        self.mark(matches_colour, |marks| marks.ground = kind)
+    }
+
+    /// Makes the modern look reflect light as `sheen` off every face, at any slope, of every
+    /// solid added so far whose colour `matches_colour`, matched as [`Self::ground`] does.
+    ///
+    /// Call it only where every face so far in those colours is that material.
+    pub fn sheen(&mut self, sheen: Sheen, matches_colour: impl Fn([u8; 3]) -> bool) -> &mut Self {
+        self.mark(matches_colour, |marks| marks.sheen = sheen)
+    }
+
+    fn mark(
+        &mut self,
+        matches_colour: impl Fn([u8; 3]) -> bool,
+        set: impl Fn(&mut Marks),
+    ) -> &mut Self {
         for shaded in &mut self.solids {
             if matches_colour(shaded.rgb) {
-                shaded.ground = kind;
+                set(&mut shaded.marks);
             }
-            for (rgb, ground) in &mut shaded.face_paint {
+            for (rgb, marks) in &mut shaded.face_paint {
                 if matches_colour(*rgb) {
-                    *ground = kind;
+                    set(marks);
                 }
             }
         }
@@ -526,10 +549,7 @@ impl Model {
                 continue;
             }
             let ShadedSolid {
-                solid,
-                look,
-                ground,
-                ..
+                solid, look, marks, ..
             } = shaded;
             if !rest.is_empty() {
                 self.solids.push(ShadedSolid {
@@ -540,7 +560,7 @@ impl Model {
                     rgb: from,
                     face_paint: Vec::new(),
                     look,
-                    ground,
+                    marks,
                 });
             }
             self.solids.push(ShadedSolid {
@@ -551,7 +571,7 @@ impl Model {
                 rgb: to,
                 face_paint: Vec::new(),
                 look,
-                ground,
+                marks,
             });
         }
         starts.push(self.solids.len());
@@ -746,7 +766,7 @@ impl Model {
                 shaded.rgb,
                 &shaded.face_paint,
                 look,
-                shaded.ground,
+                shaded.marks,
                 &mut mesh,
             );
             starts.push(emitted);
@@ -781,7 +801,7 @@ impl Model {
                 shaded.rgb,
                 &shaded.face_paint,
                 shaded.look,
-                shaded.ground,
+                shaded.marks,
                 &mut mesh,
             );
             starts.push(emitted);
@@ -945,14 +965,14 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
     true
 }
 
-/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `ground`, or in each face's
+/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `marks`, or in each face's
 /// own `face_paint`.
 fn emit(
     solid: &Solid,
     rgb: [u8; 3],
-    face_paint: &[([u8; 3], GroundKind)],
+    face_paint: &[([u8; 3], Marks)],
     look: Look,
-    ground: GroundKind,
+    marks: Marks,
     mesh: &mut OpenModelMesh,
 ) {
     let smooth = smooth_normals(solid);
@@ -962,7 +982,7 @@ fn emit(
         .zip(face_normals(solid, &smooth))
         .enumerate()
     {
-        let (rgb, ground) = face_paint.get(at).copied().unwrap_or((rgb, ground));
+        let (rgb, Marks { ground, sheen }) = face_paint.get(at).copied().unwrap_or((rgb, marks));
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
@@ -1022,6 +1042,12 @@ fn emit(
         if !upright && ground != GroundKind::ByColour {
             material = Some(EmissiveMaterial {
                 ground,
+                ..material.unwrap_or_default()
+            });
+        }
+        if sheen != Sheen::Matt {
+            material = Some(EmissiveMaterial {
+                sheen,
                 ..material.unwrap_or_default()
             });
         }
@@ -1215,7 +1241,7 @@ mod tests {
             .warp(|p| [p[0] + 0.1 * p[2], p[1], p[2]])
             .recolour_level(BLUE, red);
         assert_eq!(m.solids.len(), 2, "split in two");
-        assert!(m.solids.iter().all(|s| s.ground == GroundKind::Water));
+        assert!(m.solids.iter().all(|s| s.marks.ground == GroundKind::Water));
         let materials = materials_of(m);
         assert!(
             materials
@@ -1252,6 +1278,66 @@ mod tests {
             };
             assert_eq!(material, EmissiveMaterial { ground, ..glow });
         }
+    }
+
+    #[test]
+    fn sheen_marks_matching_faces_at_any_slope_and_only_those_added_so_far() {
+        let red = [200, 0, 0];
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.sheen(Sheen::Metal, |c| c == BLUE);
+        assert!(materials_of(m).iter().all(|(_, m)| m.sheen == Sheen::Metal));
+
+        let mut m = cuboid_in(red, Look::Flat);
+        m.sheen(Sheen::Metal, |c| c == BLUE);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), BLUE, Look::Flat);
+        assert!(materials_of(m).iter().all(|(_, m)| m.sheen == Sheen::Matt));
+    }
+
+    #[test]
+    fn sheen_marks_a_painted_solids_faces_by_their_own_colour() {
+        let red = [200, 0, 0];
+        let slab = Solid::cuboid(1.0, 1.0, 1.0);
+        let mut colours = vec![red; slab.faces.len()];
+        colours[0] = BLUE;
+        let mut m = Model::new();
+        m.add_painted(slab, colours, Look::Flat);
+        m.sheen(Sheen::Glass, |c| c == BLUE);
+        let marked = materials_of(m)
+            .iter()
+            .filter(|(_, m)| m.sheen == Sheen::Glass)
+            .count();
+        assert_eq!(marked, 1, "the one blue triangle");
+    }
+
+    #[test]
+    fn a_sheen_survives_push_place_and_recolour_and_joins_the_other_marks() {
+        let mut child = cuboid_in(BLUE, Look::Windows(WindowMode::Grid));
+        child
+            .sheen(Sheen::Paint, |_| true)
+            .ground(GroundKind::Plain, |_| true);
+        let mut pushed = Model::new();
+        pushed.push(child);
+        let mut m = Model::new();
+        m.place(&pushed, Frame::IDENTITY);
+        for (level, material) in materials_of(m.recolour_level(BLUE, [200, 0, 0])) {
+            assert_eq!(material.sheen, Sheen::Paint);
+            let want = if level {
+                (WindowMode::None, GroundKind::Plain)
+            } else {
+                (WindowMode::Grid, GroundKind::ByColour)
+            };
+            assert_eq!((material.window, material.ground), want);
+        }
+
+        let glow = EmissiveMaterial::night([200, 100, 0]);
+        let mut m = cuboid_in(BLUE, Look::Emissive(glow));
+        m.sheen(Sheen::Glass, |_| true);
+        let sheen = Sheen::Glass;
+        assert!(
+            materials_of(m)
+                .iter()
+                .all(|&(_, m)| m == EmissiveMaterial { sheen, ..glow })
+        );
     }
 
     #[test]
@@ -1462,7 +1548,7 @@ mod tests {
             rgb,
             &[],
             Look::Smooth,
-            GroundKind::ByColour,
+            Marks::default(),
             &mut smooth,
         );
         assert_eq!(smooth.triangles.len(), solid.faces.len());
@@ -1476,7 +1562,7 @@ mod tests {
             rgb,
             &[],
             Look::Canopy(canopy),
-            GroundKind::ByColour,
+            Marks::default(),
             &mut shaded_mesh,
         );
         assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
@@ -1870,7 +1956,7 @@ mod tests {
             rgb,
             &[],
             Look::Canopy(c),
-            GroundKind::ByColour,
+            Marks::default(),
             &mut mesh,
         );
         for normals in &mesh.corner_normals {

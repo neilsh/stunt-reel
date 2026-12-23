@@ -1044,7 +1044,7 @@ fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, 
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, dir_assets, read_open_models, read_props};
-    use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC};
+    use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE};
 
     #[test]
     fn the_committed_files_parse() {
@@ -1389,6 +1389,127 @@ mod tests {
             parts += volumes.len();
         }
         assert!(parts >= 400, "{parts}");
+    }
+
+    /// A part's edge uses, one way and the other, its signed volume and its bounds.
+    #[derive(Default)]
+    struct Part {
+        edges: HashMap<(usize, usize), [u32; 2]>,
+        origin: Option<[f64; 3]>,
+        volume: f64,
+        reach: f64,
+    }
+
+    /// The first corner of the part `at` belongs to.
+    fn root(parent: &mut [usize], mut at: usize) -> usize {
+        while parent[at] != at {
+            parent[at] = parent[parent[at]];
+            at = parent[at];
+        }
+        at
+    }
+
+    /// How many closed parts of `shape`'s undecalled mesh are inside out or wound both ways. A
+    /// part is the triangles joined by shared corners, and is closed when two triangles share
+    /// each edge; an open sheet has no outside and is skipped.
+    fn inward_parts(shape: &SodModelIr) -> (usize, usize) {
+        let mut parent: Vec<usize> = Vec::new();
+        let (offset, count) = shape
+            .nodes
+            .iter()
+            .find_map(|n| match n.kind {
+                NodeKind::Mesh {
+                    index_offset,
+                    index_count,
+                    is_decal: false,
+                    ..
+                } => Some((index_offset as usize, index_count as usize)),
+                _ => None,
+            })
+            .expect("a mesh node");
+        let mut welds = HashMap::new();
+        let mut triangles = Vec::new();
+        for t in shape.indices[offset..offset + count].as_chunks::<3>().0 {
+            let corners = t.map(|i| &shape.vertices[i as usize]);
+            // Wheel discs and lamps are no solid.
+            if corners
+                .iter()
+                .any(|v| v.flags & (VERTEX_FLAG_DISC | VERTEX_FLAG_LINE) != 0)
+            {
+                continue;
+            }
+            let at = corners.map(|v| v.position.map(f64::from));
+            let ids = at.map(|p| {
+                let key = p.map(|v| ((v * 1e4).round() + 0.0).to_bits());
+                *welds.entry(key).or_insert_with(|| {
+                    parent.push(parent.len());
+                    parent.len() - 1
+                })
+            });
+            let [a, b, c] = ids;
+            if a == b || b == c || c == a {
+                continue;
+            }
+            for (from, to) in [(a, b), (b, c)] {
+                let (from, to) = (root(&mut parent, from), root(&mut parent, to));
+                parent[from] = to;
+            }
+            triangles.push((ids, at));
+        }
+        let mut parts: HashMap<usize, Part> = HashMap::new();
+        for ([ia, ib, ic], at) in triangles {
+            let part = parts.entry(root(&mut parent, ia)).or_default();
+            for (from, to) in [(ia, ib), (ib, ic), (ic, ia)] {
+                part.edges.entry((from.min(to), from.max(to))).or_default()
+                    [usize::from(from < to)] += 1;
+            }
+            let o = *part.origin.get_or_insert(at[0]);
+            let [a, b, c] = at.map(|p| [p[0] - o[0], p[1] - o[1], p[2] - o[2]]);
+            part.reach = [a, b, c]
+                .iter()
+                .flatten()
+                .fold(part.reach, |r, v| r.max(v.abs()));
+            part.volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.0;
+        }
+        parts
+            .values()
+            .filter(|p| p.edges.values().all(|[a, b]| a + b == 2))
+            .fold((0, 0), |(closed, inward), p| {
+                let mixed = p.edges.values().any(|&uses| uses != [1, 1]);
+                // Drawn faces wind clockwise seen from outside, so an outward part is negative.
+                let bad = mixed || p.volume > 1e-9 * p.reach.powi(3);
+                (closed + 1, inward + usize::from(bad))
+            })
+    }
+
+    /// Hills with a closed part wound both ways, a few turned faces each.
+    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
+
+    #[test]
+    fn every_closed_part_of_an_open_model_faces_outward() {
+        let open_model = read_open_models(&default_dir()).expect("committed open models load");
+        let (mut closed, mut failing) = (0, Vec::new());
+        for p in open_model.all(Role::Actor) {
+            let shape = stunt_core::world::open_model_shape(&p);
+            if !shape
+                .nodes
+                .iter()
+                .any(|n| matches!(n.kind, NodeKind::Mesh { .. }))
+            {
+                continue;
+            }
+            let (parts, inward) = inward_parts(&shape);
+            closed += parts;
+            if inward > 0 {
+                failing.push(p.id);
+            }
+        }
+        failing.sort_unstable();
+        assert_eq!(failing, MIXED_WINDING, "{failing:04x?}");
+        assert!(closed >= 13_000, "{closed}");
     }
 
     #[test]

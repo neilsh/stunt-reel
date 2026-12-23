@@ -43,6 +43,9 @@ pub enum Kind {
     /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly, under a
     /// red scoria topknot (pukao).
     Moai,
+    /// A mourning angel of our own design, in the classic cemetery pose: a white stone figure
+    /// with its face in its hands and wings spread behind, on a plinth and a small lawn.
+    MourningAngel,
     /// The Statue of Liberty on Liberty Island, New York Harbor: an eleven-pointed granite star
     /// (Fort Wood) under a stepped foundation and a 27 m granite pedestal, carrying the 46 m
     /// copper-green robed figure with the torch raised in her right hand, the tablet on her left
@@ -210,6 +213,7 @@ impl Recipe for Landmark {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
             Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
             Kind::Moai => figures::moai(bounds, &mut budget, m),
+            Kind::MourningAngel => monuments::mourning_angel(bounds, &mut budget, m),
             Kind::StatueOfLiberty => monuments::statue_of_liberty(bounds, &mut budget, m),
             Kind::GreatSphinx => monuments::great_sphinx(bounds, &mut budget, m),
             Kind::ElCastillo => monuments::el_castillo(bounds, &mut budget, m),
@@ -388,6 +392,7 @@ mod tests {
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
     const MOAI: &str = r#"{ kind = "moai" }"#;
+    const MOURNING_ANGEL: &str = r#"{ kind = "mourning_angel" }"#;
     const LIBERTY: &str = r#"{ kind = "statue_of_liberty" }"#;
     const SPHINX: &str = r#"{ kind = "great_sphinx" }"#;
     const CASTILLO: &str = r#"{ kind = "el_castillo" }"#;
@@ -460,6 +465,7 @@ mod tests {
             recipe_case("bulldog_cafe", PARAMS),
             recipe_case("devils_tower", TOWER),
             recipe_case("moai", MOAI),
+            recipe_case("mourning_angel", MOURNING_ANGEL),
             recipe_case("statue_of_liberty", LIBERTY),
             recipe_case("great_sphinx", SPHINX),
             recipe_case("el_castillo", CASTILLO),
@@ -532,6 +538,7 @@ mod tests {
                 (225, 0),
                 (58, 0),
                 (14, 0),
+                (450, 0),
             ],
             CheckOpts {
                 fit: Landmark::FIT,

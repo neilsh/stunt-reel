@@ -18,8 +18,8 @@ use std::collections::HashMap;
 
 use stunt_core::contracts::{
     ActorTransform, EmissiveMaterial, GroundKind, MaterialTable, NodeKind, PaletteControls,
-    SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED,
-    VisibilityCondition, WindowMode,
+    SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, Sheen, SodModelIr, SodVertex,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition, WindowMode,
 };
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
@@ -2766,6 +2766,11 @@ const LEVEL_FACES: [LevelFace; 2] = [LevelFace::Standing, LevelFace::Flat];
 
 /// A level 80 m scenery prop face in palette `index` naming material `slot`, seen from above.
 fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
+    level_face_with(path, index, slot, &MaterialTable::default())
+}
+
+/// [`level_face`], its slot naming a material of `materials`.
+fn level_face_with(path: LevelFace, index: u8, slot: u8, materials: &MaterialTable) -> FilmScene {
     let mut ir = match path {
         LevelFace::Standing => flat_world(
             [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
@@ -2778,10 +2783,12 @@ fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
         v.palette_index = index;
         v.set_surface(slot);
     }
-    let world = match path {
+    let mut world = match path {
         LevelFace::Standing => world_of(ir),
         LevelFace::Flat => terrain_world(ir),
     };
+    // The world builders leave the shape's own table behind.
+    world.ir.materials = materials.clone();
     FilmScene::new(
         film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D),
         HashMap::new(),
@@ -2876,6 +2883,29 @@ fn a_blue_face_marked_plain_is_still_and_bare() {
             );
             assert_eq!(prop_changed(&first, &later), 0, "{path:?}: plain moved");
             assert_eq!(prop_changed(&first, &off), 0, "{path:?}: plain took detail");
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_with_a_sheen_is_not_water() {
+    common::gpu_test(|| {
+        let mut table = MaterialTable::default();
+        let slot = table
+            .intern(EmissiveMaterial {
+                sheen: Sheen::Paint,
+                ..EmissiveMaterial::default()
+            })
+            .expect("room in the table");
+        for path in LEVEL_FACES {
+            let shoot = |tick| {
+                let scene = level_face_with(path, RAMP_BLUE, slot, &table);
+                shoot_scene_at(&scene, Look::Modern, DETAIL, tick)
+            };
+            let (Some(first), Some(later)) = (shoot(0.0), shoot(10.0)) else {
+                return;
+            };
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: it rippled");
         }
     });
 }

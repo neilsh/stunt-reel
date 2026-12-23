@@ -30,6 +30,7 @@ mod modern_particles;
 mod modern_ramp;
 mod modern_rotor;
 mod modern_shadow;
+mod modern_sheen;
 mod modern_smoke;
 mod modern_specular;
 mod modern_sprite;

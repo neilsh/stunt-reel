@@ -548,6 +548,9 @@ pub struct Insignia {
     /// Its station along the fuselage (share of its length from the tail end).
     #[cfg_attr(feature = "serde", serde(default = "default_insignia_along"))]
     pub along: f32,
+    /// Its station over a wing's outer panel (share of the span from root to tip).
+    #[cfg_attr(feature = "serde", serde(default = "default_insignia_span"))]
+    pub span: f32,
 }
 
 impl Default for Insignia {
@@ -557,8 +560,14 @@ impl Default for Insignia {
             colours: Vec::new(),
             on: InsigniaOn::default(),
             along: default_insignia_along(),
+            span: default_insignia_span(),
         }
     }
+}
+
+/// The wing station an insignia sits at unless a row says otherwise.
+const fn default_insignia_span() -> f32 {
+    0.7
 }
 
 /// The fuselage station an insignia sits at unless a row says otherwise.

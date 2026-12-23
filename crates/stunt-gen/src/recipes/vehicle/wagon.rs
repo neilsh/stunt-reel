@@ -129,8 +129,8 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
                 .zip(ring.iter().copied().cycle().skip(1))
                 .collect()
         };
-        for ((a, b), (c, d)) in edges(near).into_iter().zip(edges(far)) {
-            let quad = [a, b, d, c];
+        for ((a, b), (e, d)) in edges(near).into_iter().zip(edges(far)) {
+            let quad = [a, b, d, e];
             let [x, y, z] = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });
@@ -206,8 +206,8 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let mut sides = Solid::default();
     for (band, pair) in rings.windows(2).enumerate() {
         let [near, far] = pair else { continue };
-        for ((a, b), (c, d)) in edges(near).into_iter().zip(edges(far)) {
-            let quad = [a, b, d, c];
+        for ((a, b), (e, d)) in edges(near).into_iter().zip(edges(far)) {
+            let quad = [a, b, d, e];
             let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });

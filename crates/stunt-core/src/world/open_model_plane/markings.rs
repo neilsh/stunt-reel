@@ -26,9 +26,6 @@ const INSIGNIA_FILL: f32 = 0.42;
 /// radius may take, so it never hangs past the face.
 const EDGE_MARGIN: f32 = 0.9;
 
-/// The span share, from root to tip of the outer panel, where a wing's insignia is centred.
-const WING_INSIGNIA_AT: f32 = 0.7;
-
 /// The span share of the outer panel where painted wingtips start.
 const WINGTIP_FROM: f32 = 0.85;
 
@@ -299,13 +296,15 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     push_flat(ir, &corners, normal, colour);
                 }
                 if let Some(ins) = wing_insignia {
-                    let s = WING_INSIGNIA_AT;
+                    let s = ins.span;
+                    // Inboard ones stay clear of the painted wingtips' station.
+                    let end = if s < WINGTIP_FROM { WINGTIP_FROM } else { 1.0 };
                     let centre = at(s, 0.5);
                     let forward = unit(sub(at(s, 0.0), at(s, 1.0)));
                     let chord = length(sub(at(s, 0.0), at(s, 1.0)));
                     let span = length(sub(at(1.0, 0.5), at(0.0, 0.5)));
                     let radius = (INSIGNIA_FILL * chord)
-                        .min((WINGTIP_FROM - s) * span)
+                        .min((end - s) * span)
                         .min(EDGE_MARGIN * inset(centre, &quad));
                     let side = unit(cross(normal, forward));
                     push_insignia(

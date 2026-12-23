@@ -49,6 +49,22 @@ pub enum GroundKind {
     Water,
 }
 
+/// How the modern look reflects the sun and the sky off an open-model face.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub enum Sheen {
+    /// No reflection.
+    #[default]
+    Matt,
+    /// Reflects most light, tinted by the face's colour.
+    Metal,
+    /// A pane with a sharp highlight, reflecting more at a grazing angle.
+    Glass,
+    /// Glossy paint: the reflection lies over the colour and never darkens it.
+    Paint,
+}
+
 /// What the modern look adds to or draws on a face; no other look reads it (`[I3]`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -64,6 +80,10 @@ pub struct EmissiveMaterial {
     /// What a level face is drawn as.
     #[cfg_attr(feature = "serde", serde(default))]
     pub ground: GroundKind,
+    /// How it reflects light. A face with a sheen takes no ground pattern and never draws as
+    /// water.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub sheen: Sheen,
 }
 
 impl EmissiveMaterial {
@@ -96,6 +116,7 @@ const fn unlit(window: WindowMode, ground: GroundKind) -> EmissiveMaterial {
         activation: Activation::NightGated,
         window,
         ground,
+        sheen: Sheen::Matt,
     }
 }
 
@@ -344,6 +365,30 @@ mod tests {
             serde_json::from_value::<EmissiveMaterial>(json).expect("loads"),
             lit(1)
         );
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_material_written_without_a_sheen_loads_as_matt() {
+        for (sheen, name) in [
+            (Sheen::Matt, "matt"),
+            (Sheen::Metal, "metal"),
+            (Sheen::Glass, "glass"),
+            (Sheen::Paint, "paint"),
+        ] {
+            let material = EmissiveMaterial { sheen, ..lit(1) };
+            let mut json = serde_json::to_value(material).expect("serializes");
+            assert_eq!(json["sheen"], name);
+            assert_eq!(
+                serde_json::from_value::<EmissiveMaterial>(json.clone()).expect("loads"),
+                material
+            );
+            json.as_object_mut().expect("an object").remove("sheen");
+            assert_eq!(
+                serde_json::from_value::<EmissiveMaterial>(json).expect("loads"),
+                lit(1)
+            );
+        }
     }
 
     #[test]
