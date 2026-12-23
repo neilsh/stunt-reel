@@ -37,6 +37,8 @@ pub enum Symbol {
     Cross,
     /// A cowboy hat: a tall creased crown over a wide brim curling up at the ends.
     Hat,
+    /// A water drop: a point at the top swelling to a round bulb at the bottom.
+    Drop,
 }
 
 impl Symbol {
@@ -75,6 +77,9 @@ impl Symbol {
             ],
             Self::Hat => [
                 ".##.##.", ".#####.", ".#####.", ".#####.", "#.###.#", "..###..", ".......",
+            ],
+            Self::Drop => [
+                "...#...", "..###..", "..###..", ".#####.", ".#####.", ".#####.", "..###..",
             ],
         }
     }
@@ -126,7 +131,7 @@ pub fn symbols(
 mod tests {
     use super::*;
 
-    const ALL: [Symbol; 11] = [
+    const ALL: [Symbol; 12] = [
         Symbol::Star,
         Symbol::Bed,
         Symbol::Cart,
@@ -138,6 +143,7 @@ mod tests {
         Symbol::H,
         Symbol::Cross,
         Symbol::Hat,
+        Symbol::Drop,
     ];
 
     #[test]

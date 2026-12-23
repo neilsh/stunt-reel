@@ -629,86 +629,6 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p
 }
 
-/// A fast-food restaurant: a low box on an apron, with a sign board on its roof's front edge.
-pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 6] = [
-        (WHITE, RED),
-        (WHITE, ORANGE),
-        (GOLD, RED),
-        (ORANGE, WHITE),
-        (RED, GOLD),
-        (GOLD, ORANGE),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let inset = pick(&mut r.plan, &[0.0f32, 0.05]);
-    let building_h = grid(&mut r.plan, 0.5, 0.65);
-    let mut apron = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    apron.wall = Some(ASPHALT);
-    apron.roof_colour = Some(ASPHALT);
-    apron.storeys = Some(0);
-    apron.open_ground = true;
-    let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
-    building.roof = Roof::Flat;
-    building.storeys = Some(1);
-    building.door = Some(wall.darker(0.45));
-    building.door_at = Some([0.35, 0.65, 0.55]);
-    let mut board = mass(f, [0.1, 0.15, 0.9, 0.2], 1.0 - building_h);
-    board.y0 = building_h;
-    board.roof = Roof::Flat;
-    board.wall = Some(pick(&mut r.tone, &[WHITE, GOLD, RED, ORANGE]));
-    board.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    board.symbol = Some(Symbol::Cup);
-    board.sign_at = Some([0.05, 0.1, 0.95, 0.9]);
-    board.storeys = Some(0);
-    let masses = vec![apron, building, board];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
-/// A kiosk: a small booth on a paved lot with a flat canopy over its front.
-pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 5] = [
-        (WHITE, ROAD),
-        (SAND, DARK_RED),
-        (BLUE, ROAD),
-        (RED, WHITE),
-        (GREEN, ROAD),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
-    let booth_h = grid(&mut r.plan, 0.6, 0.8);
-    let mut lot = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    lot.wall = Some(paving);
-    lot.roof_colour = Some(paving);
-    lot.storeys = Some(0);
-    lot.open_ground = true;
-    let mut booth = mass(f, [0.35, 0.35, 0.65, 0.65], booth_h);
-    booth.roof = Roof::Flat;
-    booth.wall = Some(wall);
-    booth.storeys = Some(1);
-    booth.door = Some(wall.darker(0.45));
-    booth.door_at = Some([0.35, 0.65, 0.55]);
-    booth.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    booth.symbol = Some(Symbol::Cup);
-    booth.sign_at = Some([0.15, 0.7, 0.85, 0.9]);
-    let canopy_colour = pick(&mut r.tone, &[RED, WHITE, GOLD, ORANGE, ROAD]);
-    let mut canopy = mass(f, [0.25, 0.0, 0.75, 0.4], 0.05);
-    canopy.y0 = 0.4;
-    canopy.roof = Roof::Flat;
-    canopy.wall = Some(canopy_colour);
-    canopy.roof_colour = Some(canopy_colour);
-    canopy.storeys = Some(0);
-    let masses = vec![lot, booth, canopy];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
 /// A notched office: three storeys on a square plan with one quadrant cut away.
 pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [
@@ -906,13 +826,7 @@ mod tests {
     };
 
     /// The kinds whose placeholders these designs replaced.
-    const NEW_KINDS: [Kind; 5] = [
-        Kind::FastFood,
-        Kind::Kiosk,
-        Kind::NotchedOffice,
-        Kind::CourtOffice,
-        Kind::Depot,
-    ];
+    const NEW_KINDS: [Kind; 3] = [Kind::NotchedOffice, Kind::CourtOffice, Kind::Depot];
 
     #[test]
     fn the_new_kinds_design_a_valid_building_for_three_seeds() {
