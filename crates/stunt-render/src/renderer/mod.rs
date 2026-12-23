@@ -712,7 +712,8 @@ pub struct Renderer {
     sun_depth: Option<SunDepthPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
-    /// The options the renderer was opened with, which each inset's post chain follows.
+    /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
+    /// it; each inset follows them.
     options: RenderOptions,
     /// The open film-camera insets, addressed by [`InsetId`].
     insets: Vec<Inset>,
