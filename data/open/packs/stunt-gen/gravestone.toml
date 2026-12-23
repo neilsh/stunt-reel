@@ -1,6 +1,11 @@
 # Gravestones (#2870), our own designs.
 
 [[recipe]]
+id = 0x3F23                    # a small plot of assorted headstones
+recipe = "gravestone"
+params = { kind = "graveyard" }
+
+[[recipe]]
 id = 0x3F45                    # squat dark cross
 recipe = "gravestone"
 params = { kind = "cross", stone = "dark" }
