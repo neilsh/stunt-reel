@@ -31,14 +31,45 @@ fn section(at: f32, y: [f32; 2], belt: f32, widths: [f32; 3]) -> Section {
 pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
     let (paint, trim) = (cx.paint, cx.trim);
     let width = cx.b.width();
+    // The row trim is the red accent colour; hubs stay grey and the running board dark.
+    let hub = swatch::GREY.darker(0.25);
     let mut pieces = vec![round_piece(
         cx,
         [0.5, 0.58],
         [0.27, 0.20],
-        &[[0.54, 1.0], [0.89, 1.0], [0.915, 0.72], [0.925, 0.0]],
+        &[[0.54, 1.0], [0.89, 1.0]],
         12,
         paint,
     )];
+    // The smokebox: the boiler's front end in a lighter matte black, ending in a flat face.
+    pieces.push(round_piece(
+        cx,
+        [0.5, 0.58],
+        [0.27, 0.20],
+        &[[0.885, 1.0], [0.915, 0.72], [0.922, 0.45]],
+        12,
+        swatch::BLACK.lighter(0.18),
+    ));
+    // Thin gold bands ring the boiler, standing just proud of its surface.
+    for z in [0.605, 0.715] {
+        pieces.push(round_piece(
+            cx,
+            [0.5, 0.58],
+            [0.27, 0.20],
+            &[[z, 1.03], [z + 0.011, 1.03]],
+            12,
+            swatch::GOLD,
+        ));
+    }
+    // A small red number disc stands proud of the centre of the smokebox face.
+    pieces.push(rod_piece(
+        cx,
+        [0.5, 0.58, 0.916],
+        [0.5, 0.58, 0.94],
+        0.055 * width,
+        6,
+        trim,
+    ));
 
     // The cab: a body with chamfered sides, open side windows and a curved five-facet roof.
     let shell = cx.at([0.10, 0.90], [0.22, 0.86], [0.37, 0.55]);
@@ -52,23 +83,38 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         paint,
     ));
     let mut windows = Model::new();
-    // Each side pane lies just proud of the leaning upper side.
+    // Each side pane lies just proud of the leaning upper side, in a slightly larger red frame
+    // that sits between the pane and the cab side so a red border shows round the glass.
     for side in [-1.0f32, 1.0] {
-        let lean = |rise: f32, z: f32| {
+        let lean = |rise: f32, z: f32, proud: f32| {
             let half = 0.40 * (1.0 - 0.10 * rise);
-            cx.pt(0.5 + side * (half + 0.004), 0.56 + 0.30 * rise, z)
+            cx.pt(0.5 + side * (half + proud), 0.56 + 0.30 * rise, z)
         };
         for [near, far] in [[0.388, 0.453], [0.467, 0.532]] {
+            let frame = [
+                lean(0.07, near - 0.010, 0.002),
+                lean(0.07, far + 0.010, 0.002),
+                lean(0.91, far + 0.010, 0.002),
+                lean(0.91, near - 0.010, 0.002),
+            ];
+            windows.add(facing(&frame, [side, 0.1, 0.0]), trim, Look::Flat);
             let quad = [
-                lean(0.12, near),
-                lean(0.12, far),
-                lean(0.86, far),
-                lean(0.86, near),
+                lean(0.12, near, 0.004),
+                lean(0.12, far, 0.004),
+                lean(0.86, far, 0.004),
+                lean(0.86, near, 0.004),
             ];
             windows.add(facing(&quad, [side, 0.1, 0.0]), swatch::GLASS, Look::Flat);
         }
     }
     for (z, out) in [(0.369, -1.0f32), (0.551, 1.0)] {
+        let frame = [
+            cx.pt(0.24, 0.59, z - out * 0.002),
+            cx.pt(0.76, 0.59, z - out * 0.002),
+            cx.pt(0.76, 0.82, z - out * 0.002),
+            cx.pt(0.24, 0.82, z - out * 0.002),
+        ];
+        windows.add(facing(&frame, [0.0, 0.0, out]), trim, Look::Flat);
         let quad = [
             cx.pt(0.26, 0.61, z),
             cx.pt(0.74, 0.61, z),
@@ -96,6 +142,10 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         roof.add(solid, paint.lighter(0.12), Look::Flat);
     }
     pieces.push(roof);
+    // A thin red line runs along each lower edge of the cab roof, just proud of it.
+    for x in [[0.074, 0.094], [0.906, 0.926]] {
+        pieces.push(box_piece(cx, x, [0.845, 0.878], [0.362, 0.558], trim));
+    }
 
     // The tender: sides flared at the top, open over a faceted heap of coal.
     pieces.push(body(
@@ -106,6 +156,10 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         ],
         paint,
     ));
+    // A thin red line runs along the tender's top edge on each side.
+    for x in [[0.098, 0.132], [0.868, 0.902]] {
+        pieces.push(box_piece(cx, x, [0.602, 0.634], [0.004, 0.316], trim));
+    }
     let coal = swatch::BLACK.darker(0.2);
     pieces.push(body(
         cx.at([0.18, 0.82], [0.60, 0.76], [0.03, 0.29]),
@@ -126,24 +180,34 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         swatch::BLACK,
     ));
 
+    // Wheels take the medium facet count even at the high tier, leaving budget for the fittings.
+    let wheel_detail = if cx.detail.tier == DetailTier::High {
+        Detail::from_budget(999)
+    } else {
+        cx.detail
+    };
+    let wheel_at = |cx: &Cx, radius: f32, width_share: f32, hub_share: f32| {
+        let [w, h, _] = cx.b.size();
+        Wheel::for_detail(radius * h, width_share * w, hub_share, wheel_detail)
+    };
     let inner = cx.narrowed([0.08, 0.92]);
-    let driver = inner.wheel(0.15, 0.10, 0.45);
+    let driver = wheel_at(&inner, 0.15, 0.10, 0.45);
     for z in [0.60, 0.68, 0.76] {
-        pieces.push(axle(inner.b, z, driver, swatch::TYRE, trim));
+        pieces.push(axle(inner.b, z, driver, swatch::TYRE, hub));
     }
     let small = cx.narrowed([0.12, 0.88]);
-    let pony = small.wheel(0.08, 0.10, 0.45);
+    let pony = wheel_at(&small, 0.08, 0.10, 0.45);
     for z in [0.45, 0.87] {
-        pieces.push(axle(small.b, z, pony, swatch::TYRE, trim));
+        pieces.push(axle(small.b, z, pony, swatch::TYRE, hub));
     }
     for z in [[0.02, 0.14], [0.18, 0.30]] {
         let under = cx.at([0.14, 0.86], [0.0, 0.22], z);
         pieces.push(bogie(
             under,
-            cx.wheel(0.08, 0.10, 0.45),
+            wheel_at(cx, 0.08, 0.10, 0.45),
             swatch::BLACK,
             swatch::TYRE,
-            trim,
+            hub,
         ));
     }
 
@@ -153,7 +217,7 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         [0.14, 0.86],
         [0.34, 0.39],
         [0.53, 0.93],
-        trim,
+        swatch::BLACK.lighter(0.15),
     ));
     pieces.push(box_piece(
         cx,
@@ -170,6 +234,19 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         ],
         trim,
     ));
+    // Black slats lie just proud of the pilot's sloping top face, which falls from y 0.34 at
+    // z 0.92 to y 0.13 at z 1.0.
+    let slope_y = |z: f32| 0.34 - 2.625 * (z - 0.92) + 0.012;
+    for (x, z_end) in [(0.42f32, 0.972f32), (0.5, 0.99), (0.58, 0.972)] {
+        pieces.push(rod_piece(
+            cx,
+            [x, slope_y(0.938), 0.938],
+            [x, slope_y(z_end), z_end],
+            0.011 * width,
+            4,
+            swatch::BLACK,
+        ));
+    }
 
     pieces.push(stack_piece(
         cx,
@@ -178,13 +255,31 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         10,
         paint,
     ));
+    // A thin dark-red rim rings the chimney just below its top.
     pieces.push(stack_piece(
         cx,
-        [0.5, 0.68],
-        &[[0.74, 0.12], [0.84, 0.12], [0.88, 0.07]],
+        [0.5, 0.83],
+        &[[0.962, 0.137], [0.998, 0.137]],
         10,
-        trim,
+        swatch::DARK_RED,
     ));
+    // Both boiler domes: a red drum carrying a black domed cap.
+    for z in [0.64, 0.755] {
+        pieces.push(stack_piece(
+            cx,
+            [0.5, z],
+            &[[0.72, 0.12], [0.845, 0.118]],
+            8,
+            trim,
+        ));
+        pieces.push(stack_piece(
+            cx,
+            [0.5, z],
+            &[[0.84, 0.128], [0.89, 0.11], [0.93, 0.045]],
+            8,
+            paint,
+        ));
+    }
     for x in [0.06, 0.94] {
         pieces.push(rod_piece(
             cx,
