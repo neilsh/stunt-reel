@@ -18,7 +18,7 @@ The label above a row is only its row number, `row NN`; the views carry no capti
 Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).
-- `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), colour family (brown for grey), or pattern (stripes for triangles).
+- `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), or a colour or pattern that tells what the object is (a red cross, a road's markings).
 - `too-close`: ours reads as a copy of the game shape, not a new design of the same kind: the same masses in the same places with the same roofs, the same colours on the same parts.
   Same kind, size and general outline alone are not too close.
   Grade it before `ok` and `wrong-look`; `wrong-kind` still comes first.
@@ -42,11 +42,12 @@ Notes for reading the sheets:
 - A flat ground tile (road, field, runway, water) is `ok` when its pattern and colour family match, even if ours is plainer; `wrong-look` when the game's pattern is missing (a road where ours is plain grass, a marking or emblem drawn as a plain fill).
 - A panel reading `no render` was not drawn: grade the row `unsure` and say which side is missing.
 
-Regrade notes (the first three from the #2272 spot check, which found these misses graded `ok`; the last two from the #2559 sample, plan § 9):
+Regrade notes (the first two from the #2272 spot check, which found these misses graded `ok`; the third is Neil's choice to judge parts, not paint (#3203); the last two from the #2559 sample, plan § 9):
 
 - A cluster of several buildings (a city block, a row of houses on a lawn) for a game shape that is one building or one tower is `wrong-look`; one generic block for a game shape with a clear silhouette (a spire, an L, a tower on a wide base) is `wrong-look`.
 - A road tile whose outline differs (a curve for an S-jog, a straight strip for a fork) is `wrong-look`.
-- A different paint scheme that changes what a person reads (camouflage tan for olive drab) is `wrong-look`.
+- On an aircraft, vehicle or ship, another paint scheme, camouflage, badge or pattern is `ok` unless it tells what the object is (a red cross), and so is a slimmer body.
+  A different set of parts is `wrong-look`: the number of wings, fins or engines, a straight wing for a swept one, a missing tail, a propeller for a jet.
 - A missing notable detail of the game shape (a clock on top, a tower, a spire, a marquee) is `wrong-look`.
 - A different colour, layout or roof is not `wrong-look` when the kind reads the same; colour matters only when it makes the kind (a red cross, a green field).
 
