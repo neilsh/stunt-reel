@@ -129,7 +129,7 @@ recipe = "bridge"
 params = { kind = "braced_span" }
 
 [[recipe]]
-id = 0x03D3                    # thin pink-brown wall panel with notched top and road on top
+id = 0x03D3                    # balustraded road deck on two thin arched end walls
 recipe = "bridge"
 yaw = 0
 params = { kind = "pier_wall" }
@@ -147,7 +147,7 @@ yaw = 0
 params = { kind = "pier_block" }
 
 [[recipe]]
-id = 0x0577                    # pinkish stepped bridge abutment with an arch opening
+id = 0x0577                    # battered pier under a gabled pointed gate, with a road ledge
 recipe = "bridge"
 yaw = 0
 params = { kind = "abutment" }
