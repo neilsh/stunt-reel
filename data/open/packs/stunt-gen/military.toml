@@ -25,6 +25,18 @@ id = 0x05FB
 recipe = "military"
 params = { kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }
 
+# Tracked anti-air vehicle: four slim raised barrels pointing to -z and a radar dish.
+[[recipe]]
+id = 0x07B9
+recipe = "military"
+params = { kind = "aa_tank", paint = "olive", front = "s" }
+
+# Thin grey finned missile with a glowing exhaust flame.
+[[recipe]]
+id = 0x3E02
+recipe = "military"
+params = { kind = "missile", paint = "grey", trim = "dark_red", features = ["flame"] }
+
 # Earth-brown field gun with a shield and a barrel raised toward the muzzle.
 [[recipe]]
 id = 0x3E05
@@ -78,6 +90,12 @@ params = { kind = "missile", paint = "maroon", trim = "grey", features = ["pitch
 id = 0x3E13
 recipe = "military"
 params = { kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }
+
+# Olive medic tent: hipped roof, guy lines and a red cross on a white patch.
+[[recipe]]
+id = 0x3E16
+recipe = "military"
+params = { kind = "tent", paint = "olive", front = "n", features = ["medic"] }
 
 # Red missile on a tan launcher.
 [[recipe]]
@@ -192,6 +210,12 @@ params = { kind = "tank", paint = "olive" }
 id = 0x3E35
 recipe = "military"
 params = { kind = "sp_gun", paint = "grey" }
+
+# Tracked radar carrier: a cab and a raised radar panel on a slanted strut.
+[[recipe]]
+id = 0x3E37
+recipe = "military"
+params = { kind = "radar_truck", paint = "olive" }
 
 # Olive launcher truck towing a trailer with its erector rail.
 [[recipe]]

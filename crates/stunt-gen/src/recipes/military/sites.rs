@@ -3,12 +3,14 @@
 //! Every share is of the local box `b` (x across, y up, z tail to nose), built into the local
 //! model the caller places by the row's heading frame.
 
+use crate::parts::bands::{self, Patch};
 use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
+use crate::space::{BoxFace, FaceFrame};
 
 use super::armour::{add, at, share_box};
 use super::ordnance::add_round;
-use super::{Params, colours};
+use super::{Feature, Params, colours, has};
 
 /// The corners of the dish shell's rings.
 const DISH_SIDES: usize = 12;
@@ -212,4 +214,94 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         );
         add(m, budget, aerial, slit);
     }
+}
+
+/// The hipped tent: leaning walls, a roof with its ridge along the length, an open door at the
+/// nose, four guy lines and, for `medic`, a white patch with a red cross on both long slopes.
+pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (canvas, _) = colours(p);
+    let (rx, rz) = ([0.235, 0.765], [0.155, 0.845]);
+    if let Some(walls) = share_box(b, [0.25, 0.0, 0.17], [0.75, 0.50, 0.83]) {
+        add(
+            m,
+            budget,
+            tent_taper(walls, [0.03, 0.03, 0.02, 0.02]),
+            canvas.darker(0.2),
+        );
+    }
+    // The roof overhangs the walls a little.
+    if let Some(roof) = share_box(b, [rx[0], 0.48, rz[0]], [rx[1], 1.0, rz[1]]) {
+        add(
+            m,
+            budget,
+            tent_taper(roof, [0.46, 0.46, 0.24, 0.24]),
+            canvas,
+        );
+    }
+    if has(p, Feature::Medic) {
+        for side in [1.0, -1.0] {
+            let edge = if side > 0.0 { rx[1] } else { rx[0] };
+            let run = -side * 0.46 * (rx[1] - rx[0]);
+            let slope = |t: f32, z: f32| [edge + run * t + side * 0.008, 0.50 + 0.52 * t, z];
+            let (z0, z1) = if side > 0.0 {
+                (0.63, 0.37)
+            } else {
+                (0.37, 0.63)
+            };
+            let o = b.point_at(slope(0.14, z0));
+            let from = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+            let face = FaceFrame {
+                o,
+                u: from(b.point_at(slope(0.14, z1))),
+                v: from(b.point_at(slope(0.82, z0))),
+            };
+            m.try_add(
+                budget,
+                bands::paint(
+                    &face,
+                    swatch::WHITE,
+                    &[
+                        Patch::new([0.40, 0.12, 0.60, 0.88], swatch::RED),
+                        Patch::new([0.12, 0.40, 0.88, 0.60], swatch::RED),
+                    ],
+                ),
+            );
+        }
+    }
+    // The open door: a dark gap between two flaps folded back.
+    if let Some(gap) = share_box(b, [0.43, 0.0, 0.82], [0.57, 0.42, 0.834]) {
+        add(
+            m,
+            budget,
+            bands::rect_solid(&gap.face_frame(BoxFace::N)),
+            swatch::BLACK,
+        );
+    }
+    for (x, fold) in [
+        ([0.57, 0.63], [0.0, 0.8, 0.0, 0.0]),
+        ([0.37, 0.43], [0.8, 0.0, 0.0, 0.0]),
+    ] {
+        if let Some(flap) = share_box(b, [x[0], 0.0, 0.825], [x[1], 0.42, 0.845]) {
+            add(m, budget, tent_taper(flap, fold), canvas.lighter(0.15));
+        }
+    }
+    let radius = 0.0035 * b.width();
+    for (sx, sz) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+        let from = [
+            rx[0] + sx * (rx[1] - rx[0]),
+            0.49,
+            rz[0] + sz * (rz[1] - rz[0]),
+        ];
+        add(
+            m,
+            budget,
+            solid::rod(b.point_at(from), b.point_at([sx, 0.0, sz]), radius, 3),
+            swatch::OCHRE,
+        );
+    }
+}
+
+/// [`solid::taper_box`] with `insets` carried into `b`.
+fn tent_taper(b: Box3, insets: [f32; 4]) -> Solid {
+    solid::taper_box(insets, true).fit_box(b)
 }

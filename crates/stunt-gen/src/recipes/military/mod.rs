@@ -72,6 +72,12 @@ pub enum Kind {
     Bullet,
     /// A sloped bunker with slits, a door and aerials.
     Bunker,
+    /// A tracked anti-air vehicle with four slim raised barrels and a radar dish.
+    AaTank,
+    /// A tracked carrier with a cab and a raised radar panel on a slanted strut.
+    RadarTruck,
+    /// A hipped tent with guy lines.
+    Tent,
 }
 
 /// What a military row adds to its kind.
@@ -118,6 +124,8 @@ pub enum Feature {
     Tube,
     /// A short fat standing missile with a flared fin skirt.
     Skirt,
+    /// A white patch with a red cross on a tent's roof.
+    Medic,
 }
 
 /// What a military row says.
@@ -346,6 +354,11 @@ impl Recipe for Military {
             Kind::Mine => ordnance::mine(p, local_box, &mut budget, &mut local),
             Kind::Bullet => ordnance::bullet(p, local_box, &mut budget, &mut local),
             Kind::Bunker => sites::bunker(p, local_box, &mut budget, &mut local),
+            Kind::AaTank => armour::aa_tank(p, site, local_box, &mut budget, &mut local),
+            Kind::RadarTruck => {
+                armour::radar_truck(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::Tent => sites::tent(p, local_box, &mut budget, &mut local),
         }
         m.place(&local, frame);
     }
@@ -387,6 +400,9 @@ impl Recipe for Military {
                         Kind::Mine => "mine",
                         Kind::Bullet => "bullet",
                         Kind::Bunker => "bunker",
+                        Kind::AaTank => "aa_tank",
+                        Kind::RadarTruck => "radar_truck",
+                        Kind::Tent => "tent",
                     }
                 )));
             }
@@ -416,6 +432,7 @@ impl Recipe for Military {
             (Feature::Pit, Kind::StandingMissile, "pit"),
             (Feature::Tube, Kind::StandingMissile, "tube"),
             (Feature::Skirt, Kind::StandingMissile, "skirt"),
+            (Feature::Medic, Kind::Tent, "medic"),
         ] {
             if let Some(err) = misplaced(feature, only, name) {
                 return Err(err);
@@ -463,6 +480,13 @@ mod tests {
     const CRUISE_ROW: &str = r#"{ kind = "cruise_missile", paint = "olive", trim = "red" }"#;
     /// The 0x3E46 radar dish row.
     const DISH_ROW: &str = r#"{ kind = "radar_dish", paint = "grey" }"#;
+    /// The 0x07B9 anti-air vehicle row.
+    const AA_ROW: &str = r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#;
+    /// The 0x3E16 medic tent row.
+    const TENT_ROW: &str =
+        r#"{ kind = "tent", paint = "olive", front = "n", features = ["medic"] }"#;
+    /// The 0x3E37 radar carrier row.
+    const RADAR_TRUCK_ROW: &str = r#"{ kind = "radar_truck", paint = "olive" }"#;
 
     /// The other ordnance rows, one per id, as committed.
     const ORDNANCE_ROWS: &[(&str, &str)] = &[
@@ -631,6 +655,13 @@ mod tests {
             recipe_case::<Params>("bomb-3E07", BOMB_ROW),
             recipe_case::<Params>("cruise-missile-3E2D", CRUISE_ROW),
             recipe_case::<Params>("radar-dish-3E46", DISH_ROW),
+            recipe_case::<Params>("aa-tank-07B9", AA_ROW),
+            recipe_case::<Params>("tent-3E16", TENT_ROW),
+            recipe_case::<Params>("radar-truck-3E37", RADAR_TRUCK_ROW),
+            recipe_case::<Params>(
+                "missile-3E02",
+                r#"{ kind = "missile", paint = "grey", trim = "dark_red", features = ["flame"] }"#,
+            ),
         ];
         cases.extend(
             ORDNANCE_ROWS
@@ -666,6 +697,10 @@ mod tests {
                 (74, 0),
                 (74, 0),
                 (554, 0),
+                (2100, 1),
+                (35, 0),
+                (2596, 0),
+                (80, 0),
                 (8, 0),
                 (60, 0),
                 (52, 0),
@@ -809,6 +844,118 @@ mod tests {
         let mesh = mesh_of(&params, [1.22, 0.55, 1.83], 1240, FitMode::Exact);
         let (lo, _) = extents(&mesh);
         assert!(lo[1].abs() <= 1e-3, "hull's lowest corner is at {}", lo[1]);
+        for (kind, size) in [
+            (Kind::AaTank, [1.2, 1.42, 2.7]),
+            (Kind::RadarTruck, [0.9, 1.15, 1.92]),
+        ] {
+            let mesh = mesh_of(&row(kind, &[]), size, 2100, FitMode::Exact);
+            let (lo, _) = extents(&mesh);
+            assert!(
+                lo[1].abs() <= 1e-3,
+                "{kind:?}'s lowest corner is at {}",
+                lo[1]
+            );
+        }
+    }
+
+    #[test]
+    fn the_tent_ridge_runs_along_the_long_axis() {
+        let params = Params {
+            front: Some(Side::N),
+            ..row(Kind::Tent, &[Feature::Medic])
+        };
+        let mesh = mesh_of(&params, [9.34, 2.66, 9.0], 350, FitMode::Stretch);
+        let (_, hi) = extents(&mesh);
+        let ridge: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| *corners)
+            .filter(|p| p[1] > hi[1] - 1e-3)
+            .collect();
+        let span = |axis: usize| {
+            let values = ridge.iter().map(|p| p[axis]);
+            values.clone().fold(f32::NEG_INFINITY, f32::max) - values.fold(f32::INFINITY, f32::min)
+        };
+        assert!(
+            span(2) > span(0),
+            "ridge spans x {} and z {}",
+            span(0),
+            span(2)
+        );
+    }
+
+    #[test]
+    fn the_aa_tank_has_four_separate_raised_barrels() {
+        let [w, h, l] = [1.2, 1.42, 2.7];
+        let params = Params {
+            paint: Paint::Olive,
+            ..row(Kind::AaTank, &[])
+        };
+        let mesh = mesh_of(&params, [w, h, l], 2100, FitMode::Exact);
+        let gun = swatch::NAVY_GREY.darker(0.35).0;
+        let corners: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|colour| *colour == gun))
+            .flat_map(|((corners, _), _)| *corners)
+            .collect();
+        // A barrel rises 0.38 h over 0.445 l, so height less that slope tells the lower pair
+        // from the upper one.
+        let residual = |p: &[f32; 3]| p[1] - p[2] * (0.38 * h) / (0.445 * l);
+        let least = corners.iter().map(residual).fold(f32::INFINITY, f32::min);
+        let most = corners
+            .iter()
+            .map(residual)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let middle = f32::midpoint(least, most);
+        for (east, upper) in [(false, false), (false, true), (true, false), (true, true)] {
+            let barrel: Vec<_> = corners
+                .iter()
+                .filter(|p| (p[0] > 0.0) == east && (residual(p) > middle) == upper)
+                .collect();
+            assert!(barrel.len() >= 16, "barrel east {east} upper {upper}");
+            let end = |sign: f32| {
+                barrel
+                    .iter()
+                    .copied()
+                    .max_by(|a, b| (sign * a[2]).total_cmp(&(sign * b[2])))
+                    .expect("corners")
+            };
+            assert!(
+                end(1.0)[1] > end(-1.0)[1] + 0.2 * h,
+                "rises toward the nose"
+            );
+            assert!(
+                barrel.iter().all(|p| p[0].abs() > 0.1 * w),
+                "clear of the middle"
+            );
+        }
+        let between = corners
+            .iter()
+            .filter(|p| (residual(p) - middle).abs() < 0.01 * h)
+            .count();
+        assert_eq!(between, 0, "a gap between the lower and upper barrels");
+    }
+
+    #[test]
+    fn the_radar_panel_stands_above_a_tracked_hull() {
+        let [w, h, l] = [0.9, 1.15, 1.92];
+        let params = row(Kind::RadarTruck, &[]);
+        let mesh = mesh_of(&params, [w, h, l], 2596, FitMode::Exact);
+        let (lo, hi) = extents(&mesh);
+        assert!(lo[1].abs() <= 1e-3, "the belts touch the ground");
+        // The cab roof is at 0.64 of the height; only the panel and strut stand above it.
+        let above: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| *corners)
+            .filter(|p| p[1] > 0.66 * h)
+            .collect();
+        assert!(!above.is_empty(), "something stands above the cab");
+        assert!((hi[1] - h).abs() <= 0.01 * h, "the panel reaches the top");
+        let nose = f32::midpoint(lo[2], hi[2]) + 0.18 * l;
+        assert!(above.iter().all(|p| p[2] < nose), "behind the cab roof");
     }
 
     #[test]
@@ -1090,6 +1237,7 @@ mod tests {
             (row(Kind::Missile, &[Feature::Upright]), "upright"),
             (row(Kind::Bomb, &[Feature::Skirt]), "skirt"),
             (row(Kind::CruiseMissile, &[Feature::Flame]), "flame"),
+            (row(Kind::RadarTruck, &[Feature::Medic]), "medic"),
         ] {
             let err = Military::check(&params).expect_err("the feature must be refused");
             assert!(err.to_string().contains(name), "{name} refusal says: {err}");
