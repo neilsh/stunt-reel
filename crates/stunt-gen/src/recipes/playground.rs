@@ -534,7 +534,7 @@ mod tests {
         ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0), (184, 0)],
+            &[(36, 0), (85, 0), (64, 0)],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,

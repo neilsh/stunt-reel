@@ -616,12 +616,28 @@ mod tests {
                 "pavilion",
                 r#"{ kind = "pavilion", stripes = "red_white" }"#,
             ),
+            recipe_case(
+                "green-white-pavilion",
+                r#"{ kind = "pavilion", stripes = "green_white" }"#,
+            ),
+            recipe_case(
+                "green-tan-pavilion",
+                r#"{ kind = "pavilion", stripes = "green_tan" }"#,
+            ),
             recipe_case("big-top", r#"{ kind = "big_top" }"#),
             recipe_case("tipi", r#"{ kind = "tipi" }"#),
         ];
         check_recipe::<Tent>(
             &cases,
-            &[(16, 8), (88, 0), (47, 0), (355, 0)],
+            &[
+                (16, 8),
+                (6, 0),
+                (88, 0),
+                (88, 0),
+                (87, 0),
+                (436, 0),
+                (47, 0),
+            ],
             CheckOpts {
                 fit: Tent::FIT,
                 closed_solids: false,
