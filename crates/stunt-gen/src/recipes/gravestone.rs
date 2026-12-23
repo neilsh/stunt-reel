@@ -229,7 +229,7 @@ const SHIELD: [[f32; 2]; 5] = [
     [0.76, 0.18],
 ];
 
-/// A shield-shaped slab with a bevelled face, a sloped base and a pale diamond inlay.
+/// A shield-shaped slab with a bevelled face, a sloped base and a diamond inlay.
 fn shield(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
     let (slab_colour, base_colour, diamond_colour) = match stone {
         Stone::Dark => (

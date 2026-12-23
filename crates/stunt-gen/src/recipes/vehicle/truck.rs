@@ -942,7 +942,7 @@ fn cab_panes(cx: &Cx, rings: &[Vec<[f32; 3]>; 4]) -> Vec<Model> {
     ]
 }
 
-/// A rear-loading garbage truck: a white cab, a hooped eight-sided compactor body and a bulging
+/// A rear-loading garbage truck: a cab in the trim colour, a hooped eight-sided compactor body and a bulging
 /// tailgate over a dark open hopper.
 pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
     let paint = cx.paint;
