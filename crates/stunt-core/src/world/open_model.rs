@@ -1375,8 +1375,8 @@ const DRESS_WIDTH: f32 = 0.8;
 const DRESS_DEPTH: f32 = 0.25;
 
 /// Appends `dress` as a [`VisibilityCondition::ModernLook`] node on the open face of `frame`,
-/// `p`'s mesh: the face at the frame's least `x`, as `tunnel_portal`'s lintel marks it, or with
-/// a `yaw` of two quarters the face opposite it.
+/// `p`'s mesh: the face at the frame's least `x`, or with a `yaw` of two quarters the face
+/// opposite it.
 ///
 /// The dressing's front (its greatest `z`, a glTF model's facing) turns to face `-x`, its width
 /// (`x`) spans [`DRESS_WIDTH`] of the face's `z` and its height the face's whole `y`, and it

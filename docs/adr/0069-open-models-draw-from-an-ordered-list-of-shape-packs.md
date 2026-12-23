@@ -49,7 +49,7 @@ A solid box also hides a gap: it reads as a model.
   Pack names say when a pack draws, not whose models it holds: `picks` draws Quaternius, Elbolilloduro and Kenney models and `[[composite]]` models built from Kenney placements, and `kenney` holds Kenney's models plus one Poly Pizza model among the moved rows.
   `sand3d` comes after `stunt-gen` and covers only the ids whose family has landed; mixed styles are accepted meanwhile (Q11).
   The `district`, `roads`, `letters`, dress and scatter rows stay in `prop_assets.toml`: they are island features, not models for an id.
-  A scatter row applies to whichever mesh won; a dress row applies only over a `generated` mesh, since it stands on the mesh's least-`x` face, which `tunnel:portal` marks as the open face and a pack model need not.
+  A scatter row applies to whichever mesh won; a dress row applies only over a `generated` mesh, since it stands on the mesh's least-`x` face, which the `tunnel:portal` generator (since deleted) marked as the open face and a pack model need not.
 * **The order is chosen in two places that share one parser.**
   `stuntreel --packs stunt-gen,sand3d,people,picks,generated,kenney` and a reorderable list in the web player's settings, saved in the browser, both go through `stunt_scene`'s pack order (its default, its parse and the names of the packs a source holds); a name with no table is an error naming the known packs, and a pack left out of the list draws nothing.
 * **A table pack may also hold `[[recipe]]` rows** (amended for #2449): each names one prop `id`, a built-in `recipe` of the `stunt-gen` crate, an optional `seed` (the id by default), a `yaw` of 0 or 2 and the `params` saying what the model is.

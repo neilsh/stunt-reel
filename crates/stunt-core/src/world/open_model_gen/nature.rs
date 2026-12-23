@@ -715,8 +715,8 @@ fn hill_spur(paint: Paint) -> OpenModelMesh {
 }
 
 /// The through bore of [`tunnel_hill`] across `z` and up `y`, as a fraction of the hill's depth and
-/// height: in metres on 0x05E6 it matches [`tunnel_portal`]'s arch on 0x05F1/0x05F2, so the hill
-/// continues the portals either side of it.
+/// height: on 0x05E6 it is as wide as the arch of the tunnel mouths on 0x05F1/0x05F2 either side,
+/// and taller.
 const HILL_BORE: (f32, f32, f32) = (0.3, 0.7, 1.0 / 3.0);
 
 /// A rock hill whose ridge runs along `x` over a bore through it along `x` ([`HILL_BORE`]), for the

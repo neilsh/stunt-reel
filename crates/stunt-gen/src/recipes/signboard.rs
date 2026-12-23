@@ -281,8 +281,8 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The give-way sign's grey post.
 const YIELD_POST: Colour = swatch::CHROME;
-/// The give-way sign's warm face: the island palette has no orange a recipe can reach, so yellow.
-const YIELD_FACE: Colour = swatch::YELLOW;
+/// The give-way sign's face.
+const YIELD_FACE: Colour = swatch::SIGNAL_ORANGE;
 /// The barrier's box.
 const BARRIER_BOX: Colour = swatch::DARK_RED;
 
