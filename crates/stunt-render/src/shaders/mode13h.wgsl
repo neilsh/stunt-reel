@@ -1650,7 +1650,7 @@ struct ModernUniform {
     // eye-relative position to each map's clip space; zero when sun shadows are off.
     sun_view: array<mat4x4<f32>, 3>,
     // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
-    // colour a facet with no direct sun keeps; z: the maps' depth per metre toward the sun; w
+    // colour a facet keeps in a cast shadow (and turned from a dawn or dusk sun); z: the maps' depth per metre toward the sun; w
     // unused.
     sun_shadow: vec4<f32>,
     // x, y, z: each sun map's texel in metres, near to far; w unused.

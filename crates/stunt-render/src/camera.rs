@@ -66,7 +66,8 @@ pub struct ModernUniform {
     /// is a perspective one and 0 otherwise, where the sky is the horizon colour throughout.
     pub sky_ray: [[f32; 4]; 3],
     /// The sun's glow: the cosine of its inner angle (full strength inside), the cosine of its
-    /// outer angle (none outside), [`GLOW`](Self::GLOW), then padding.
+    /// outer angle (none outside), [`GLOW`](Self::GLOW), then what level ground takes of its
+    /// colour, 0 at dawn and dusk.
     pub glow: [f32; 4],
     /// The colour grade: [`GRADE_SATURATION`](Self::GRADE_SATURATION),
     /// [`GRADE_CONTRAST`](Self::GRADE_CONTRAST), [`GRADE_WARM`](Self::GRADE_WARM), then 1 when
@@ -97,7 +98,7 @@ pub struct ModernUniform {
     /// snapped to the world (`SunShadows::view_matrix`); zero when sun shadows are off.
     pub sun_view: [[[f32; 4]; 4]; SUN_CASCADES],
     /// The sun shadows: 1 when on and 0 when off, where the shader skips them; then the share
-    /// of the colour a facet with no direct sun keeps; then the maps' depth per metre toward the sun; then
+    /// of the colour a facet keeps in a cast shadow (and turned from a dawn or dusk sun); then the maps' depth per metre toward the sun; then
     /// padding.
     pub sun_shadow: [f32; 4],
     /// Each sun map's texel size in metres, near to far, then padding.

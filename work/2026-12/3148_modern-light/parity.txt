@@ -1,0 +1,7 @@
+  ! mise.toml pins uv 0.14.0, but a uv outside mise's install runs another version. Outside mise, a bare uv runs one of these:
+  /root/.local/bin/uv (0.11.32)
+ctry  ssim 0.9763  iou 0.9973  idx 0.989  scored 114/121
+      lavapipe expected ssim 0.9762658  iou 0.9973292  delta +0.0000001  not comparable: crates/ tree 2401791, measured on 9902879: awaiting a repin or catch-up repin of this class
+intro ssim 0.9701  iou 0.9913  idx 0.985  scored 209/347
+      lavapipe expected ssim 0.9700663  iou 0.9912612  delta -0.0000001  not comparable: crates/ tree 2401791, measured on 9902879: awaiting a repin or catch-up repin of this class
+noise floor +/-0.002 SSIM; margin below 0.002 is not an adoption
