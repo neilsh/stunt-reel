@@ -56,6 +56,8 @@ mod sound_pages;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
+mod video_sound;
+mod wav;
 mod window;
 mod workers;
 mod xmidi_catalogue;

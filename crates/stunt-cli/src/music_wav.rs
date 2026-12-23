@@ -11,6 +11,7 @@ use stunt_core::gtl::TimbreBank;
 use stunt_core::vfs::res_regions;
 use stunt_core::xmidi::read_song;
 
+use crate::wav;
 use crate::xmidi_catalogue::{find_case_insensitive, refuse_under_work};
 
 /// The rendered sample rate.
@@ -131,7 +132,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
             args.song, song.end_tick
         ));
     }
-    write(&args.out, &wav(&pcm))?;
+    let mut file = wav::header(pcm.len() as u64, RATE_HZ);
+    file.extend(wav::samples(&pcm));
+    write(&args.out, &file)?;
     if let Some(log_path) = &args.opl_log {
         let mut csv = String::from("tick,register,value\n");
         for w in register_log(&song, &bank, args.volume) {
@@ -157,31 +160,4 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 /// `fs::write` with the path in the error.
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::write(path, bytes).map_err(|e| format!("write {}: {e}", path.display()))
-}
-
-/// A 16-bit mono WAV file of `pcm` at [`RATE_HZ`].
-fn wav(pcm: &[f32]) -> Vec<u8> {
-    let data_len = u32::try_from(pcm.len().saturating_mul(2)).unwrap_or(u32::MAX - 36);
-    let mut out = Vec::with_capacity(44 + pcm.len() * 2);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&data_len.saturating_add(36).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
-    out.extend_from_slice(&1u16.to_le_bytes()); // mono
-    out.extend_from_slice(&RATE_HZ.to_le_bytes());
-    out.extend_from_slice(&(RATE_HZ * 2).to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes()); // bytes a frame
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    for &sample in pcm {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "clamped to the i16 range first"
-        )]
-        let value = (sample * 32_768.0).round().clamp(-32_768.0, 32_767.0) as i16;
-        out.extend_from_slice(&value.to_le_bytes());
-    }
-    out
 }

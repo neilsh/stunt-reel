@@ -868,3 +868,15 @@ fn after_help_lists_sound_catalogue() {
 fn after_help_lists_palette_nearest() {
     assert!(after_help().contains("stuntreel palette-nearest"));
 }
+
+#[test]
+fn test_no_sound_needs_a_video() {
+    parse(&["--no-sound", "x.FLM"]).unwrap_err();
+    let silent = parse(&["--video", "v.mp4", "--no-sound", "x.FLM"]).expect("a silent video");
+    assert!(silent.no_sound);
+    assert!(
+        !parse(&["--video", "v.mp4", "x.FLM"])
+            .expect("a video")
+            .no_sound
+    );
+}

@@ -118,6 +118,7 @@ Its capture shows only inside a comparison, beside this project's render of the 
 It holds nothing extracted from game files, only what the screen showed.
 Each clip has a stated purpose, cited by a note, journal entry or pull request, as an image does.
 A video of our render alone has no length limit; only the storage rule below applies.
+Every video you commit or attach is silent, since a film's sounds are the game's: export it with `stuntreel --video FILE --no-sound`.
 
 Attach videos to a pull request or issue; GitHub hosts them.
 Commit only clips of at most 5 MB each, in `work/<YYYY-MM>/<folder>/images/`, cited like an image.

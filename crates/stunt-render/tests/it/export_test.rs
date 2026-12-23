@@ -82,6 +82,55 @@ fn test_video_export_container_validity_or_graceful_missing_dep() {
     drop(fs::remove_dir_all(&test_dir));
 }
 
+/// A 16-bit mono 48 kHz WAV file of `samples` samples of a square wave.
+fn wav(samples: u32) -> Vec<u8> {
+    let mut out = b"RIFF".to_vec();
+    out.extend((36 + samples * 2).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend(16u32.to_le_bytes());
+    out.extend([1, 0, 1, 0]);
+    out.extend(48_000u32.to_le_bytes());
+    out.extend(96_000u32.to_le_bytes());
+    out.extend([2, 0, 16, 0]);
+    out.extend(b"data");
+    out.extend((samples * 2).to_le_bytes());
+    out.extend((0..samples).flat_map(|n| if n % 96 < 48 { [0, 32] } else { [0, 224] }));
+    out
+}
+
+#[test]
+fn test_each_container_holds_a_sound_track_only_when_given_one() {
+    if !FfmpegVideoWriter::is_available() {
+        return;
+    }
+    let test_dir = get_temp_test_dir("video_sound_test");
+    let sound = test_dir.join("sound.wav");
+    fs::write(&sound, wav(16_000)).expect("write the sound");
+    // What each container writes to name an audio track.
+    let marks: [(&str, &[u8]); 4] = [
+        ("mp4", b"mp4a"),
+        ("mkv", b"A_AAC"),
+        ("webm", b"A_OPUS"),
+        ("avi", b"auds"),
+    ];
+    for (ext, mark) in marks {
+        for sound in [None, Some(sound.as_path())] {
+            let path = test_dir.join(format!("out.{ext}"));
+            let mut writer =
+                FfmpegVideoWriter::open_with_duration(&path, 64, 48, 30.0, Some(1.0 / 3.0), sound)
+                    .expect("spawn ffmpeg");
+            for _ in 0..10 {
+                writer.write_frame(&[180; 64 * 48 * 4]).expect("write");
+            }
+            writer.finish().expect("finish");
+            let bytes = fs::read(&path).expect("read the video");
+            let found = bytes.windows(mark.len()).any(|window| window == mark);
+            assert_eq!(found, sound.is_some(), "{ext}");
+        }
+    }
+    drop(fs::remove_dir_all(&test_dir));
+}
+
 #[test]
 fn test_video_export_error_display_and_traits() {
     let not_found = VideoExportError::FfmpegNotFound;
