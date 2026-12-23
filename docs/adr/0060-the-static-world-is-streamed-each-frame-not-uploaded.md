@@ -60,3 +60,17 @@ The open-model kit island at the default `--scenery-detail 32` shows it: SZ3's a
 So "One write a frame into one growable buffer" and "No buffer splitting" hold only for a stream within the limit.
 A larger stream is cut between slices into runs, each in a buffer of its own laid out as the one buffer is, its indices rebased to its first vertex, and written whole, keeping no copy of its own between frames; the slices draw in the same order, each run's buffers bound before its first slice.
 A slice that alone passes the limit is not drawn, and the run says so once.
+
+## Amendment 2026-12: the modern look draws repeated props instanced
+
+[#2263](https://github.com/neilsh/stunt-reel/issues/2263)'s prototype measured dense SZ3 frames 53 to 93% faster on an RTX 4070 laptop with repeated props drawn instanced ([report](https://github.com/neilsh/stunt-reel/issues/2263#issuecomment-7981731166)).
+
+* In the modern look without `--sun-shadows`, an un-baked prop whose shared mesh has no rank sphere and no line or disc vertex is not streamed (`world_instances.rs`).
+  Each such mesh is uploaded once, at the first frame that draws one, and its visible placements are drawn with one instanced draw over a per-instance buffer of `pos`, `base_y` and prop shape.
+* The shader adds in the bake's order, `(local + pos) + base_y`.
+* Instances are grouped by mesh and drawn after the streamed slices, so where an instanced prop and another face are at exactly the same depth, which one shows can differ from the streamed draw.
+  The modern look accepts this: it is not scored against PLAYONE.
+  "Byte-identical, or it does not land" continues to hold for Mode 13h.
+* Mode 13h, the diagnostic look, sun shadows and every other slice stream as before.
+
+This replaces the rejection of "Instanced draws per shape" under Considered Options for the modern look only.

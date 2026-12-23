@@ -34,6 +34,7 @@ mod sky;
 mod sprite_atlas;
 mod sprite_light;
 mod stream_buffers;
+mod world_instances;
 mod world_stream;
 
 pub use camera::{
