@@ -7,7 +7,7 @@ use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::solid::{BallTier, ball, taper_box};
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// A tower's pale silver-grey walls.
 const SILVER: Colour = Colour::hex(0xb4_b8_c0);
@@ -265,8 +265,8 @@ pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model
     );
     if hill {
         let earth = Colour::hex(0xa8_a0_88);
-        add_tier(m, budget, b, &HILL, [0.0, 0.10], [1.0, 0.88], earth);
-        add_tier(
+        add_outline_tier(m, budget, b, &HILL, [0.0, 0.10], [1.0, 0.88], earth);
+        add_outline_tier(
             m,
             budget,
             b,
