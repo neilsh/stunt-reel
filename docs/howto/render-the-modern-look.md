@@ -3,7 +3,7 @@
 `--look modern` lights the film in RGB against its sun, with a sky fill, hazes distance blue-grey and fogs it toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
 It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, except with `--at-ticks`, which writes stills instead ([Render quick stills of a film](render-quick-stills.md)).
 `stuntreel shape-views` also defaults to the Mode 13h look; its `--look modern`, and `mise run prop-sheet -- --look modern`, draw bare Modern sheets for people to compare, without the film's grade, vignette, detail, antialias, bloom, fog or haze (a sheet's eye sits 100 bounding radii from its shape, so the film's fog would hide a shape of about 80 m radius or more, [#3046](https://github.com/neilsh/stunt-reel/issues/3046)), and shape views in either look are neither scored nor stored.
-How each part draws is in [The modern look](../modern-look.md), [its shadows, finishes and detail](../modern-look-finishes.md) and [its particles](../modern-look-particles.md).
+How each part draws is in [The modern look](../modern-look.md), [its shadows, finishes and detail](../modern-look-finishes.md), [its particles](../modern-look-particles.md) and [its sky, time of day and lamps](../modern-look-sky.md).
 The film and its flags are those of [Render a film in the native engine](render-a-film.md#watch-it).
 
 ```bash
@@ -25,10 +25,10 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--no-vignette`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | vignette: darker corners |
 | [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
 | [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family or the kind an open model names; ripples, a sun glint and a sky reflection on water; glass and window grids on the building walls that ask for them |
-| [`--clouds`](../modern-look.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
-| [`--sun`](../modern-look.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
+| [`--clouds`](../modern-look-sky.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
+| [`--sun`](../modern-look-sky.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
-| [`--lamp-lights`](../modern-look.md#geometry) | off | at night the lamps light the surfaces facing them, in place of their ground pools |
+| [`--lamp-lights`](../modern-look-sky.md#lamps) | off | at night the lamps light the surfaces facing them, in place of their ground pools |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](../modern-look-particles.md#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |

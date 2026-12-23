@@ -1,6 +1,6 @@
 # The modern look: particles
 
-How the modern look draws explosions, `SMOKE.BIN`'s smoke columns and the dust of ground impacts; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+How the modern look draws explosions, `SMOKE.BIN`'s smoke columns and the dust of ground impacts; [The modern look](modern-look.md) covers its geometry, light and fog, [The modern look: sky, time of day and lamps](modern-look-sky.md) its sky, dawn, dusk and lamps, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
 
 ## Explosions
 

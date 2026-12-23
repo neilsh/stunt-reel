@@ -2,6 +2,7 @@
 
 How `--look modern` draws a film, part by part; [Render the modern look](howto/render-the-modern-look.md) gives the commands and flags.
 The finishes, shadows and surface detail are in [The modern look: shadows, finishes and detail](modern-look-finishes.md), and particle explosions and smoke columns in [The modern look: particles](modern-look-particles.md).
+The sky, clouds, time of day and lamps are in [The modern look: sky, time of day and lamps](modern-look-sky.md).
 
 ## Geometry
 
@@ -9,14 +10,9 @@ The modern and diagnostic looks draw every vertex where it projects, so on a lar
 Lines, outlines, a block's size and the back-face test's one-pixel threshold keep their Mode 13h sizes as a style.
 So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges ([`lines.rs`](../crates/stunt-render/tests/gpu/lines.rs)).
 An `OP_BLOCK` (a distant stand-in, such as BOMB's far town) changes shape by its colour ([#1700](https://github.com/neilsh/stunt-reel/issues/1700)).
-A block in a vivid colour (at full brightness, its brightest channel 0.9 or more and its HSV saturation 0.85 or more: the palette's pure hues, not its greys or sky blues) that is neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h pixels, `h` the parity square's half-side, whose centre takes white as an `OP_DOT` lamp's does but without the flicker, so with bloom on a bright one's core glows.
+A block in a vivid colour (at full brightness, its brightest channel 0.9 or more and its HSV saturation 0.85 or more: the palette's pure hues, not its greys or sky blues) that is neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h pixels, `h` the parity square's half-side, whose centre takes white as an [`OP_DOT` lamp's](modern-look-sky.md#lamps) does but without the flicker, so with bloom on a bright one's core glows.
 Any other block is a mass: the parity square with its corners rounded to half its half-side, its outer half Mode 13h pixel mixed up to 0.3 toward the horizon's colour on top of the distance fog (a wider or stronger rim reads as a pale frame on blocks a few pixels across) (`modern_outside_sphere`, `block_lamp_core`, `block_rim_fog` and the `BLOCK_*` constants in `mode13h.wgsl`).
-An `OP_DOT` (a lamp, as on LAND's runway) is the exception: where the other looks plot its one pixel, the modern look draws a round disc 1.5 Mode 13h columns in radius within 50 m, shrinking to 0.75 from 100 m out ([#1693](https://github.com/neilsh/stunt-reel/issues/1693)), and up to twice that size as night falls (the night-light share below, so also under `--sun dusk`; [#2488](https://github.com/neilsh/stunt-reel/issues/2488)): its inner 0.35 an opaque core up to half white at the centre so bloom haloes it, and round it a glow over the finished scene, fading out by the rim, unless the scene hides its core or it lies in a decal ([#1722](https://github.com/neilsh/stunt-reel/issues/1722)).
-The white mix flickers by a tenth at 1.5 Hz of film time, out of step between lamps (a shape's copies share them), repeatable per tick, and the lamp fogs like a line (`lamp_clip`, `lamp_core`, `fs_modern_lamp_glow` and the `LAMP_*` constants in `mode13h.wgsl`, `renderer/lamps.rs`).
-At night (the night-lit faces' share, full under `--sun dusk`) each lamp of the world, scenery or a runway's, also lays a soft warm pool 6 m in radius on whatever surface the main pass left below it, deck, roof or slope, found from the depth buffer, whole down to 10 m below the lamp and gone by 15 m, so a lamp more than 15 m above every surface below it lights none ([#2503](https://github.com/neilsh/stunt-reel/issues/2503)).
-Screened over the scene, it never darkens a pixel nor passes white, so it reads with bloom off; it casts no shadow and ignores surface normals (a wall inside it brightens); an actor's lamps lay none; by day it is not drawn (`fs_modern_lamp_pool` and the `POOL_*` constants in `mode13h.wgsl`, `lamp_pools_on` in `renderer/lamps.rs`).
-Under `--lamp-lights` those lamps light surfaces instead ([#2489](https://github.com/neilsh/stunt-reel/issues/2489)): each adds its pool's colour, within 7 m across the ground and from 3 m above it to 15 m below, to a light image that cannot pass full, on surfaces that face it by an estimate from the depth buffer (the facing test fades out from 150 m and is ignored from 400 m).
-The image multiplies the scene's own colour, up to 3 times in red, and screens a tenth of itself over it; nothing blocks the light, so it passes walls (`fs_modern_lamp_light` and the `LIGHT_*` constants in `mode13h.wgsl`, `lamp_light.wgsl`).
+An `OP_DOT` (a lamp, as on LAND's runway) is one exception: the modern look draws it as a round glowing disc, and at night a world or scenery lamp lays a pool of light ([Lamps](modern-look-sky.md#lamps)).
 An `OP_ANIMATE` sprite (an explosion's `EXP1`–`EXP8` cels, the smoke column's puffs, a community billboard) is the other: where the Mode 13h and diagnostic looks fill its texels as square runs, the modern look draws it as one quad sampling its cel, laid over the scene ([#1697](https://github.com/neilsh/stunt-reel/issues/1697)).
 Its art is filtered from the 4x4 nearest texels with Gaussian weights, the colour over 0.5 of a texel and the coverage over 0.7, so it upscales without hard texel steps, and its silhouette within the cel feathers over about a texel while solid art, smoke included, stays opaque; an isolated texel fades almost away.
 A texel takes 12% white in proportion to how fiery it is (its chroma from 0.15 to 0.45, or its Rec. 709 luma from 0.75 to 0.90, whichever counts more), so with bloom the white cores clear the bright pass and glow while orange fire mostly stays under it and mid-grey smoke takes no white at all.
@@ -50,7 +46,7 @@ On the whole BOMB film, 8 (the old default) drew 18% slower than 1 on lavapipe a
 ## Lighting and fog
 
 A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
-A dawn or dusk [time of day](#time-of-day) changes the sun's direction, strength and colour and the fill's colour.
+A dawn or dusk [time of day](modern-look-sky.md#time-of-day) changes the sun's direction, strength and colour and the fill's colour.
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
 Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so the sun lights nothing twice, and so do facet-less lines, which have no normal to light; a letterbox, on a page taller than 4:3, is the Mode 13h look's.
 Two exceptions: an explosion's light (below) reaches such polygons too, and an actor's Gouraud polygon in the grey/white ramp (palette 32–63) or the slate grey/steel group (144–159) also takes a highlight: Blinn–Phong against the sun about the `OP_SHADES` normals its corners were shaded by, interpolated across the polygon, in the sun's colour and capped at white, its outline along with it (`modern_specular` and its `SPECULAR_*` constants in `mode13h.wgsl`, [#1476](https://github.com/neilsh/stunt-reel/issues/1476)).
@@ -78,38 +74,3 @@ The 8 kept are the strongest for their distance from the eye, a tie to the earli
 With [particle explosions](modern-look-particles.md#explosions) an explosion's light comes from its fire instead, and its cels give none; `--explosions cels` keeps this cel light.
 
 The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`); a pre-shaded polygon, an `OP_PERFDISK` or `OP_SPHERE` disc, a shadow and a facet-less line take the interpolated position.
-
-## Sky
-
-The sky is a smooth gradient, not the Mode 13h look's bands: each pixel's view ray is placed on `PLAYONE`'s band edges (edge `j` is the point `1024 j` out and `2048 - 128 j` up, so a ray's elevation gives a continuous `j`) and takes the blend of palette entries `224 + j`, the zenith colour straight up.
-At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so fog and sky meet with no seam (the haze fades out as the fog reaches it), a low sun's glow included; PLAYONE's `0xD0` ground fill is not drawn.
-The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
-The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5 (12 at a dawn or dusk [time of day](#time-of-day)), and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
-The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.
-
-### Clouds
-
-`--clouds` ([#1761](https://github.com/neilsh/stunt-reel/issues/1761)) adds a cumulus layer at 1,500 m (`ModernUniform::CLOUD_HEIGHT`) to every film alike, off by default; with it off the page is byte-identical to one rendered without the flag.
-A sky ray meets the layer, and three octaves of value noise, the largest a 1,200 m cell (`CLOUD_CELL`), give the cover there; the layer drifts with the film tick, so a tick draws the same sky (`[I4]`).
-A cloud is white on its sunward side and grey where thick, and fades into the horizon colour from 3 km out and away by 30 km, so the horizon stays the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
-Each facet point, lit or pre-shaded, looks up the same cover along the sun's direction and loses up to 30% of its colour under the thickest cloud (`CLOUD_SHADOW`, `modern_cloud_shadow`); flat shadows, lines and sprites take none.
-A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, and take no cloud shadow.
-
-### Time of day
-
-`--sun film|dawn|dusk` ([#2253](https://github.com/neilsh/stunt-reel/issues/2253)) sets the modern look's time of day; the default, `film`, keeps the film's own sun (variable 13).
-`dawn` and `dusk` move the sun to 10 degrees up, toward `+x` at dawn and `-x` at dusk, keeping the film sun's `z` component, at strength 0.55, and colour it (pink-gold at dawn, orange at dusk); the sky fill is dimmer and bluer, the zenith deeper, and the horizon warm toward the sun's bearing, a tint the sky, the haze and the fog share so they still meet with no seam (`modern_tod_sky` in `mode13h.wgsl`).
-The sun glow reaches 12 degrees and the grade's warm shift rises (`ModernUniform::with_sun_preset`); sun shadows and the clouds' shadows follow the moved sun; the water glint stays on the camera's heading (`GLINT_ON_HEADING`).
-The palette and pre-shaded polygons keep the film's light, and the Mode 13h look is unchanged.
-At dusk 40% of window panes, hashed per cell, glow warm, and the lamps' core and glow take 1.5 times their share of white, capped at white (`LIT_WINDOWS`, `DUSK_LAMPS`); under the film's own sun the lamps rise to the same strength with the night-light share (`LAMP_NIGHT_BOOST`), and the lamps lay their night pools.
-Under the film's own sun the same share of windows lights once its night term (`|variable 13| - 0x2000`) reaches `0x2000`, where `PLAYONE` turns its lights on; a film whose sun never gets there draws its windows as before `--sun` existed.
-Neil picked these from prototype clips. _Source: [2026-12-10: prototype clips of three dusk looks and two dawn looks](../work/2026-12/2253_time-of-day/journal.md#2026-12-10-prototype-clips-of-three-dusk-looks-and-two-dawn-looks)
-
-Faces in palette entries 213 and 214, which `PLAYONE` switches from greys to night lights at that night term ([palette fade § 3.1](../research/playone-exe/palette-fade.md#31-night-term-var-13)), glow as lights ([#2484](https://github.com/neilsh/stunt-reel/issues/2484), `modern_night_light`): each fades toward its night colour (amber for 213, white for 214) with a quarter of white mixed in, unshaded by the sun but still fogged and graded, by a share that rises smoothly from 0 at a night term of 0 to 1 at `0x2000` (smoothstep, `night_lights`), not `PLAYONE`'s step; `dusk` turns them fully on.
-Under the film's own sun or `dawn`, a film whose night term stays 0 draws byte-identical to before this rule; LOCATION, whose night term reaches `0x160b` (variable 13 up to `0x360b`), draws them about three quarters lit there, where `PLAYONE` still shows grey.
-Neil chose the smooth fade and the dusk lights on 2026-12-12. _Source: [#2484](https://github.com/neilsh/stunt-reel/issues/2484)_
-
-An open-model face with a material of its own glows in any colour ([#2500](https://github.com/neilsh/stunt-reel/issues/2500), `modern_glow`): the material's linear light, times that same night share, is added to the face's shaded colour as linear light and capped at white, so by day the face draws byte-identical to one with no material.
-A material whose `activation` is `always` glows by day too.
-It lights no other surface, though the bloom may halo it, and no other look reads it.
-How a row or recipe gives a face one: [open models](open-models/README.md#colour).

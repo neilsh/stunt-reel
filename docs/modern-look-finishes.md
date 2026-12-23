@@ -1,6 +1,6 @@
 # The modern look: shadows, finishes and detail
 
-How the modern look shadows, smooths, grades and details a film; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+How the modern look shadows, smooths, grades and details a film; [The modern look](modern-look.md) covers its geometry, light and fog, [The modern look: sky, time of day and lamps](modern-look-sky.md) its sky, dawn, dusk and lamps, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
 
 ## Shadows
 
@@ -77,7 +77,7 @@ Windows are drawn on an upright scenery prop face alone, within about 6 degrees 
 Glass is one pane over the whole face.
 A grid's panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so a grid leaves every wall below world height 4.6 m blank.
 Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the windows fade toward their mean colour, gone by about 3, so far walls do not shimmer.
-At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
+At dusk, and under a film's own night sun, 40% of the cells, hashed, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look-sky.md#time-of-day)).
 Glass shares the grid's cells for this, so a painted window that crosses a cell edge can light in part.
 The windows are static, so a tick renders the same every time.
 
