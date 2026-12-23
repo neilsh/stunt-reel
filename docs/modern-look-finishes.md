@@ -98,7 +98,7 @@ The reflection has the sky's time of day and clouds but no sun glow and no objec
 | Glossy paint | 0.08 | 0.60 | 0.50 | 60 |
 
 Metal takes the reflection three quarters of the way to grey and tints it by its own colour, glass mixes from 0.95 of its colour, and glossy paint lays the reflection over the paint without darkening it.
-Glossy paint tints that reflection by its own colour in proportion to the paint's chroma, so a blue-white sky does not turn red paint pink, and white and black paint keep the sky's own colour.
+Glossy paint tints that reflection by its own colour in proportion to the paint's chroma, which takes green and blue out of what a blue-white sky adds to red paint; white and black paint reflect the sky's own colour.
 The sun highlight is Blinn-Phong, in the sun's colour mixed toward white; it goes where the face turns from the sun, in a cast shadow under `--sun-shadows`, and as the sun drops to the horizon, and dims under a cloud.
 A face with a sheen takes no ground pattern, never draws as water and takes no actor highlight of its own (`modern_specular`).
 Fog and haze go over it.
