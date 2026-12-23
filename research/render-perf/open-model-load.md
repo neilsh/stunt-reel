@@ -126,8 +126,10 @@ The stream's p95 frame interval was longer than the default's (12 to 25 ms again
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-bars-measured-on-an-rtx-4070-and-a-window-read-over-three-tasks-3158)._
 
-While Classic plays the player now makes Modern's pipelines one a frame and holds them, and the browser gives the switch the held ones.
-On SwiftShader a switch 90 s after the load took 5.1 and 6.6 s to the GPU's last work, against 15.2 and 16.1 s at once; neither that switch nor Classic's stutter is measured on a hardware GPU.
+While Classic plays the player now makes Modern's pipelines one a frame and holds them.
+On SwiftShader a switch 90 s after the load took 7.0 and 6.6 s to the GPU's last work, against 10.5 and 13.0 s for a build without the preparation.
+A switch made as soon as the film loaded was not consistently faster or slower than that control.
+The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded.
 `[Bounded Observation]`, the kit film, two runs each, headless Chromium 159 on SwiftShader.
 _Source: [2026-12-23: Modern's pipelines compiled while Classic plays (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-moderns-pipelines-compiled-while-classic-plays-3158)._
 

@@ -1,9 +1,8 @@
-//! The scene pipelines of a look compiled a few at a time, ahead of the renderer that needs
-//! them (#3158).
+//! A look's pipelines compiled a few at a time, ahead of the renderer that needs them (#3158).
 //!
-//! A browser compiles a pipeline as it is made, in the process that also draws the page, and
-//! gives back the same one for an equal descriptor while the first is held. So [`Prewarm`]
-//! makes them in parts and holds them, and the renderer opened later finds them made.
+//! A browser compiles a pipeline as it is made, in the process that also draws the page.
+//! [`Prewarm`] makes them in parts and holds them, on the expectation that the browser reuses
+//! a held one when the renderer opened later asks for an equal descriptor.
 
 use std::cell::RefCell;
 
@@ -60,8 +59,8 @@ pub(crate) fn render_pipeline(
     })
 }
 
-/// A look's pipelines being compiled ahead. Only the browser compiles them in parts: a native
-/// build makes them on threads of its own, all at the first [`Self::step`].
+/// A look's pipelines being compiled ahead, for the browser: a native build compiles the scene
+/// pipelines on threads of its own, which [`Self::step`]'s count does not reach.
 #[derive(Debug)]
 pub struct Prewarm {
     device: wgpu::Device,
@@ -120,7 +119,8 @@ impl Prewarm {
                     &pipelines,
                 )
             });
-        drop((post, sun, pipelines));
+        let credits = crate::pipeline::credits_overlay_pipeline(&self.device, self.format);
+        drop((post, sun, pipelines, credits));
         if let Some(parts) = MAKING.take() {
             self.done = parts.asked <= parts.made.len();
             self.made = parts.made;

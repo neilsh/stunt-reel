@@ -63,7 +63,7 @@ pub struct Player {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: Option<Renderer>,
-    /// Modern's pipelines, compiled while Classic plays and held for the switch.
+    /// Modern's pipelines, compiled while Classic plays and held for the switch to reuse.
     modern_pipelines: Option<(Quality, Prewarm)>,
     scene: Option<FilmScene>,
     /// The loaded film's seek-bar events, sorted by tick.
@@ -997,8 +997,8 @@ impl Player {
         }
     }
 
-    /// Compiles a few more of Modern's pipelines while Classic plays, so that a switch finds
-    /// them made (#3158); a change of quality starts again.
+    /// Compiles a few more of Modern's pipelines while Classic plays, to shorten a later switch
+    /// (#3158); a change of quality starts again.
     fn prewarm_modern(&mut self) {
         if self.look != PlayerLook::Classic {
             return;
