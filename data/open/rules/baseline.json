@@ -7,7 +7,7 @@
  "_provenance": {
   "measured_on": "2026-12-23",
   "platform": "Linux (GitHub Actions)",
-  "source": "`Open-model budget` run 51445001521 (push) on main at 9a8f0a7e743876c2a3747f696ab7e03e299edcd3; figures from the run's log, where fit_ms is rounded",
+  "source": "`Open-model budget` run 51445001521 (push) on main at 9a8f0a7e743876c2a3747f696ab7e03e299edcd3; figures from the run's log",
   "owner_confirmation": "pending neilsh's yes on the figures (#3223) before merge"
  }
 }
