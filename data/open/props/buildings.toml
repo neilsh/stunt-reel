@@ -816,6 +816,7 @@ id = 0x4075
 class = "building"
 solid = true
 generator = "building:flat:tan"
+hide_inside = { min = [-2.2, -2.0, -3.1], max = [2.2, 1.8, 3.1] }
 
 [[prop]]
 id = 0x4076

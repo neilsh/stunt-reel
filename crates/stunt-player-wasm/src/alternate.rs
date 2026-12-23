@@ -234,6 +234,7 @@ mod tests {
             class: PropClass::Other,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,

@@ -606,3 +606,4 @@ generator = "building:flat:grey"
 id = 0x4098
 solid = true
 generator = "building:tower:grey"
+hide_inside = { min = [-1.0, -6.0, -1.8], max = [1.0, 3.0, 1.2] }

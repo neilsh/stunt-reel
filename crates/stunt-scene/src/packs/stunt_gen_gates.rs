@@ -552,6 +552,7 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         class: stunt_core::world::PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: true,
         sprite: false,
         plane: None,

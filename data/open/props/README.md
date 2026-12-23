@@ -129,6 +129,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 | `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
 | `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
 | `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
+| `hide_inside` | none | `{ min, max }`, a box in the shape's own metres: an actor's body is not drawn, nor casts a sun shadow, while the eye that draws is in it; its flat shadow stays. For a shape whose own parts would fill a film's view from inside (issue #3175); keep the box small, since a free camera sees the prop vanish in it. Only an open model takes it. |
 
 A row leaves out a key that holds its default.
 
