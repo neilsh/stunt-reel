@@ -628,11 +628,13 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The portal house's stone, on the warm grey anchor, since both ruin greys snap blue-grey.
 const PORTAL_STONE: Colour = Colour::rgb(138, 118, 108);
-/// The portal house's cap, shoulder copings and plinth.
-const PORTAL_CAP: Colour = swatch::DARK_WOOD;
-/// The mouth's lining from its front to its back, darkening inward.
+/// The portal house's dressed stone, warm because `swatch::WALL` draws pale blue when lit.
+const PORTAL_TRIM: Colour = Colour::rgb(188, 160, 146);
+/// The portal house's cap, shoulder copings and plinth: a dark stone no swatch role names.
+const PORTAL_CAP: Colour = Colour::rgb(112, 90, 80);
+/// The mouth's lining from its front to its back, darkening inward; a ramp no swatch role names.
 const LINING: [Colour; 3] = [Colour::hex(0x5a_5a_5a), Colour::hex(0x3a_3a_3a), HOLE];
-/// The mouth's black back wall.
+/// The mouth's back wall, darker than `swatch::BLACK` so that the lining reads against it.
 const MOUTH_BACK: Colour = Colour::hex(0x10_10_10);
 /// The chords of the mouth's round head.
 const MOUTH_SEGS: usize = 6;
@@ -740,7 +742,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(profile) = Profile::poly(&frame)
         && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.60), Caps::End)
     {
-        add_solid(m, budget, solid, swatch::WALL);
+        add_solid(m, budget, solid, PORTAL_TRIM);
     }
     add_box(
         m,
@@ -748,7 +750,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.025, 0.462, 0.0],
         [0.975, 0.496, 0.97],
-        swatch::WALL,
+        PORTAL_TRIM,
     );
     let Ok(cap) = Box3::from_min_max(
         b.point_at([0.03, 0.945, 0.01]),
@@ -780,7 +782,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
     if let Ok(profile) = Profile::poly(&key)
         && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.63), Caps::Both)
     {
-        add_solid(m, budget, solid, swatch::WALL);
+        add_solid(m, budget, solid, PORTAL_TRIM);
     }
     add_box(m, budget, b, [0.0, 0.0, 0.0], [1.0, 0.03, 1.0], PORTAL_CAP);
 }
@@ -1345,7 +1347,7 @@ mod tests {
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                     .unwrap_or_else(|| panic!("budget {budget}: nothing at {origin:?}"))
             };
-            let front = colour_z(&mesh, swatch::WALL)
+            let front = colour_z(&mesh, PORTAL_TRIM)
                 .into_iter()
                 .map(|z| z_fraction(z, size[2]))
                 .filter(|z| *z < 0.7)

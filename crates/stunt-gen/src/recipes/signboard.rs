@@ -1,8 +1,9 @@
 //! Signboard props: a green scoreboard on two tall legs, a framed notice board on three tall
 //! legs (#2341), a road-sign gantry (#2353) and an airport sign (#3086).
 //!
-//! Each kind builds from closed flat-shaded boxes and [`post`] legs in the final box orientation;
-//! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
+//! Each kind builds from closed flat-shaded boxes in the final box orientation, the first two on
+//! [`post`] legs; the airport sign adds extruded plates and [`symbols`] as closed boxes, and
+//! tapered footings. The scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
 //! feature makes the board and its bars and grid glow at night.
 
 use serde::Deserialize;
@@ -330,7 +331,7 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
     ];
     add_symbol(m, budget, b, Symbol::Cup, cup, [0.86, 0.94], GANTRY_BEAM);
     // The slash runs from the upper left to the lower right, its ends inside the ring.
-    let (c, d) = (0.62 * r, 0.06 * r);
+    let (c, d) = (0.62 * r, 0.045 * r);
     let slash = [
         [-c - d, c - d],
         [c - d, -c - d],

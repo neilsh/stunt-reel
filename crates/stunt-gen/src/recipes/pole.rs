@@ -2,7 +2,8 @@
 //! lamp, a windmill, a street lamp, a utility pole and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, a beam and [`cable`]s; `features` add the utility pole's transformer, the traffic light's
+//! where a kind needs them, a ball, a pyramid, a beam, [`cable`]s, rods and lofts (the race
+//! pylon's shaft and flag); `features` add the utility pole's transformer, the traffic light's
 //! flared foot and the rocket's guy lines.
 
 use serde::Deserialize;
@@ -302,9 +303,9 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The race pylon's dark foot.
 const PYLON_FOOT: Colour = STREET_BASE;
-/// The race pylon's red.
+/// The race pylon's marker red, brighter than `swatch::RED`.
 const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
-/// The race pylon's white, short of the white that blooms at dusk.
+/// The race pylon's white, short of `swatch::WHITE`, which blooms at dusk.
 const PYLON_WHITE: Colour = Colour::rgb(0xd4, 0xd4, 0xd0);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
@@ -1259,6 +1260,39 @@ mod tests {
         }
         levels.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert_eq!(levels.len(), 7, "a foot and five bands: {levels:?}");
+        // Each band's colour, from the triangle whose corners lie on its two levels.
+        let bands: Vec<[u8; 3]> = levels
+            .windows(2)
+            .map(|pair| {
+                let &[(lo, _), (hi, _)] = pair else {
+                    panic!("a pair of levels");
+                };
+                let on = |p: &[f32; 3], y: f32| (p[1] - y).abs() < 1e-3;
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .find(|((t, _), _)| {
+                        t.iter().all(|p| on(p, lo) || on(p, hi))
+                            && t.iter().any(|p| on(p, lo))
+                            && t.iter().any(|p| on(p, hi))
+                    })
+                    .map(|(_, c)| c[0])
+                    .expect("a band triangle")
+            })
+            .collect();
+        let want = [
+            PYLON_FOOT,
+            PYLON_RED,
+            PYLON_WHITE,
+            PYLON_RED,
+            PYLON_WHITE,
+            PYLON_RED,
+        ];
+        assert_eq!(
+            bands,
+            want.map(<[u8; 3]>::from),
+            "foot, then red and white in turn"
+        );
         for &(y, reach) in &levels {
             let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
             assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
