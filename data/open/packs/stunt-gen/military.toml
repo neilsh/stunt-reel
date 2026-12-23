@@ -7,12 +7,6 @@ id = 0x0101
 recipe = "military"
 params = { kind = "bullet", paint = "orange" }
 
-# White missile lying on two display stands, pale green nose and fins.
-[[recipe]]
-id = 0x040B
-recipe = "military"
-params = { kind = "display_missile", paint = "white", trim = "green" }
-
 # Far version of 0x05FB: the same row, which at its far budget keeps the hull and wheels only.
 [[recipe]]
 id = 0x05F9
@@ -219,11 +213,11 @@ id = 0x3E29
 recipe = "military"
 params = { kind = "tank", paint = "grey", features = ["twin_gun"] }
 
-# Turretless tank hull with brown sides and olive deck.
+# Olive tank hull with an open well in its deck.
 [[recipe]]
 id = 0x3E2A
 recipe = "military"
-params = { kind = "tank_hull", paint = "brown", trim = "olive" }
+params = { kind = "tank_hull", paint = "olive", features = ["open_top"] }
 
 # Olive standalone turret with a red square mark on its rear slope.
 [[recipe]]
@@ -327,11 +321,11 @@ id = 0x3E3F
 recipe = "military"
 params = { kind = "apc", paint = "brown" }
 
-# Desert tracked personnel carrier with a small turret.
+# Olive tracked personnel carrier with a khaki turret.
 [[recipe]]
 id = 0x3E40
 recipe = "military"
-params = { kind = "apc", paint = "desert", features = ["turret"] }
+params = { kind = "apc", paint = "olive", trim = "khaki", features = ["turret"] }
 
 # Olive sloped bunker with slits, a door and aerials.
 [[recipe]]

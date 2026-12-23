@@ -1,16 +1,18 @@
 //! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
-//! globe lamp, a windmill, a street lamp and a utility pole.
+//! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, a loft, a beam and [`strut`]s; `features` add the
-//! utility pole's transformer, the traffic light's flared foot and the spire's guy lines.
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
+//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat), a beam,
+//! rods and [`strut`]s; `features` add the utility pole's transformer, the traffic light's flared
+//! foot and the spire's guy lines.
 
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, rod, taper_box};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +39,10 @@ pub enum Kind {
     StreetLamp,
     /// A utility pole with two crossarms and an optional transformer.
     UtilityPole,
+    /// A round banded chimney with a flared crown, a gallery and a sloped plinth.
+    Smokestack,
+    /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
+    RacePylon,
 }
 
 /// A feature some pole kinds add.
@@ -136,7 +142,9 @@ impl Recipe for Pole {
             Kind::GlobeLamp => globe_lamp(bounds, site.detail(), &mut budget, m),
             Kind::Windmill => windmill(bounds, &mut budget, m),
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
+            Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
+            Kind::Smokestack => smokestack(bounds, &mut budget, m),
         }
     }
 
@@ -205,6 +213,101 @@ fn add_centred_box(
         colour,
     );
 }
+
+/// Builds the race pylon into `m`: the banded shaft, ball, flag and mast.
+fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [w, h, l] = b.size();
+    let [cx, _, cz] = b.center();
+    // One straight taper from the ground, so no level is a step.
+    let ring = |y: f32| -> Vec<[f32; 3]> {
+        let share = 1.0 - 0.6 * y / 0.62;
+        let y = at(b, [0.0, y, 0.0])[1];
+        (0..6)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::FRAC_PI_6 * (2 * k + 1) as f32).sin_cos();
+                let rx = 0.5 * w / std::f32::consts::FRAC_PI_6.cos();
+                [cx + share * rx * c, y, cz + share * 0.5 * l * s]
+            })
+            .collect()
+    };
+    let levels = [0.0f32, 0.07, 0.18, 0.29, 0.40, 0.51, 0.62];
+    let colours = [
+        PYLON_FOOT,
+        PYLON_RED,
+        swatch::WALL,
+        PYLON_RED,
+        swatch::WALL,
+        PYLON_RED,
+    ];
+    let mut shaft = Model::new();
+    for (k, (pair, colour)) in levels.windows(2).zip(colours).enumerate() {
+        let &[lo, hi] = pair else { continue };
+        let caps = match k {
+            0 => Caps::Start,
+            5 => Caps::End,
+            _ => Caps::Neither,
+        };
+        if let Ok(band) = Solid::loft(&[ring(lo), ring(hi)], caps, SideShading::Faceted) {
+            shaft.add(band, colour, Look::Flat);
+        }
+    }
+    add(m, budget, shaft);
+    let r = (0.15 * w).min(0.07 * h);
+    let centre = [cx, at(b, [0.0, 0.62, 0.0])[1] + 0.8 * r, cz];
+    if let Ok(ball_box) = Box3::try_new(centre.map(|c| c - r), centre.map(|c| c + r)) {
+        let mut child = Model::new();
+        child.add(
+            ball(BallTier::Fine).fit_box(ball_box),
+            swatch::YELLOW,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    let mut flag = Model::new();
+    for (y_out, lap, half, colour) in [
+        ([0.985f32, 0.975, 0.98, 0.955], 0.0, 0.010 * w, PYLON_RED),
+        ([0.795, 0.785, 0.79, 0.765], 0.002, 0.008 * w, swatch::WALL),
+    ] {
+        // Stations from the hoist to the tail: outer edge x, middle edge x, sideways wave.
+        let stations = [
+            (0.50f32, 0.50f32, 0.0f32, 0.890f32),
+            (0.38, 0.38, 0.05, 0.880),
+            (0.27, 0.27, -0.03, 0.885),
+            (0.02, 0.15, 0.04, 0.860),
+        ];
+        let rings: Vec<_> = stations
+            .iter()
+            .zip(y_out)
+            .map(|(&(xo, xm, wave, ym), yo)| {
+                let z = cz + wave * w;
+                let [xo, yo, _] = at(b, [xo, yo, 0.0]);
+                let [xm, ym, _] = at(b, [xm, ym + lap, 0.0]);
+                vec![
+                    [xm, ym, z - half],
+                    [xm, ym, z + half],
+                    [xo, yo, z + half],
+                    [xo, yo, z - half],
+                ]
+            })
+            .collect();
+        if let Ok(half_flag) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+            flag.add(half_flag, colour, Look::Flat);
+        }
+    }
+    add(m, budget, flag);
+    let mut mast = Model::new();
+    mast.add(
+        rod(at(b, [0.5, 0.66, 0.5]), at(b, [0.5, 1.0, 0.5]), 0.02 * w, 6),
+        STREET_STEEL,
+        Look::Flat,
+    );
+    add(m, budget, mast);
+}
+
+/// The race pylon's dark foot.
+const PYLON_FOOT: Colour = STREET_BASE;
+/// The race pylon's marker red, brighter than `swatch::RED`.
+const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
 fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
@@ -489,6 +592,92 @@ fn traffic_light_face(
         );
         add_box(m, budget, lo, hi, colour);
     }
+}
+
+/// The corners of a level ten-sided ring at height share `y`, `r` a share of the half-width.
+fn stack_ring(b: Box3, y: f32, r: f32) -> Vec<[f32; 3]> {
+    (0..10)
+        .map(|k| {
+            let a = (18.0 + 36.0 * k as f32).to_radians();
+            at(b, [0.5 + 0.5 * r * a.cos(), y, 0.5 + 0.5 * r * a.sin()])
+        })
+        .collect()
+}
+
+/// The consecutive corner pairs round the closed `ring`.
+fn edges(ring: &[[f32; 3]]) -> impl Iterator<Item = ([f32; 3], [f32; 3])> {
+    ring.iter()
+        .copied()
+        .zip(ring.iter().copied().cycle().skip(1))
+}
+
+/// Adds the open, smooth-shaded wall between two rings.
+fn stack_wall(
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    lo: (f32, f32),
+    hi: (f32, f32),
+    colour: Colour,
+) {
+    let rings = [stack_ring(b, lo.0, lo.1), stack_ring(b, hi.0, hi.1)];
+    let Ok(solid) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) else {
+        return;
+    };
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Gouraud);
+    add(m, budget, child);
+}
+
+/// A round brick-red chimney with two pale bands, a dark flared crown, a gallery and a plinth.
+fn smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let band = swatch::WALL.lighter(0.30);
+    let dark = swatch::GREY.darker(0.45);
+    for (lo, hi, colour) in [
+        ((0.13, 0.62), (0.56, 0.47), swatch::BRICK),
+        ((0.56, 0.47), (0.64, 0.45), band),
+        ((0.64, 0.45), (0.72, 0.435), swatch::BRICK),
+        ((0.72, 0.435), (0.80, 0.42), band),
+        ((0.80, 0.42), (0.93, 0.40), swatch::BRICK),
+    ] {
+        stack_wall(b, budget, m, lo, hi, colour);
+    }
+    if let Ok(plinth) = Box3::from_min_max(b.min(), at(b, [1.0, 0.13, 1.0])) {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.17; 4], true).fit_box(plinth),
+            swatch::GREY.darker(0.15),
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    // The crown is three separate walls, so smooth normals do not blur its edges.
+    stack_wall(b, budget, m, (0.93, 0.40), (0.955, 0.56), dark);
+    stack_wall(b, budget, m, (0.955, 0.56), (1.0, 0.56), dark);
+    let (outer, inner) = (stack_ring(b, 1.0, 0.56), stack_ring(b, 1.0, 0.44));
+    let floor = stack_ring(b, 0.985, 0.42);
+    let centre = at(b, [0.5, 0.985, 0.5]);
+    let mut lip_solid = Solid::default();
+    let mut throat_solid = Solid::default();
+    for (((o0, o1), (i0, i1)), (f0, f1)) in edges(&outer).zip(edges(&inner)).zip(edges(&floor)) {
+        lip_solid.append(facing(&[o0, o1, i1, i0], [0.0, 1.0, 0.0]));
+        let inward = [centre[0] - i0[0], 0.0, centre[2] - i0[2]];
+        throat_solid.append(facing(&[i0, i1, f1, f0], inward));
+    }
+    throat_solid.append(facing(&floor, [0.0, 1.0, 0.0]));
+    let mut lip = Model::new();
+    lip.add(lip_solid, dark, Look::Flat);
+    add(m, budget, lip);
+    let mut throat = Model::new();
+    throat.add(throat_solid, swatch::BLACK, Look::Flat);
+    add(m, budget, throat);
+    let gallery = [stack_ring(b, 0.525, 0.70), stack_ring(b, 0.535, 0.70)];
+    if let Ok(solid) = Solid::loft(&gallery, Caps::Both, SideShading::Faceted) {
+        let mut child = Model::new();
+        child.add(solid, dark, Look::Flat);
+        add(m, budget, child);
+    }
+    m.ground(GroundKind::Plain, |_| true);
 }
 
 /// Builds the globe lamp into `m`.
@@ -911,6 +1100,7 @@ mod tests {
             case("signal-head", SIGNAL_HEAD_ROW),
             case("lantern-lamp", LANTERN_LAMP_ROW),
             case("spire", SPIRE_ROW),
+            case("race-pylon", r#"{ kind = "race_pylon" }"#),
         ];
         check_recipe::<Pole>(
             &cases,
@@ -932,6 +1122,41 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn the_smokestack_row_fills_its_box() {
+        check_recipe::<Pole>(
+            &[case("smokestack", r#"{ kind = "smokestack" }"#)],
+            &[(84, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_smokestack_fills_its_box_within_budget_and_is_banded() {
+        let size = [4.0, 30.0, 4.0];
+        let mesh = build_row(
+            Pole::NAME,
+            row(r#"{ kind = "smokestack" }"#),
+            &site(size, 840),
+        )
+        .expect("smokestack builds");
+        assert!(mesh.triangles.len() <= 840);
+        let (lo, hi) = mesh_bounds(&mesh);
+        assert!(lo[1].abs() < 1e-3 && (hi[1] - size[1]).abs() < 1e-3);
+        assert!(
+            (hi[0] - lo[0] - size[0]).abs() < 1e-3,
+            "plinth spans the box"
+        );
+        assert!(!corners_with(&mesh, swatch::BRICK.0).is_empty());
+        let bands = corners_with(&mesh, swatch::WALL.lighter(0.30).0);
+        assert!(bands.iter().all(|p| p[1] > 0.5 * size[1]), "bands sit high");
+        assert!(!bands.is_empty());
     }
 
     #[test]
@@ -1249,6 +1474,71 @@ mod tests {
                 "{label}: {} triangles over a tiny budget",
                 mesh.triangles.len()
             );
+        }
+    }
+
+    /// The race pylon's shaft narrows on one straight line from the full plan to two fifths of
+    /// it, and changes colour four times above its foot.
+    #[test]
+    fn the_race_pylon_tapers_without_a_step() {
+        let size = [0.7f32, 1.47, 0.48];
+        let mesh = build_row(
+            Pole::NAME,
+            row(r#"{ kind = "race_pylon" }"#),
+            &site(size, 540),
+        )
+        .expect("race pylon builds");
+        let shaft_top = 0.62 * size[1];
+        let mut levels: Vec<(f32, f32)> = Vec::new();
+        for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
+            for p in corners_with(&mesh, colour.into()) {
+                if p[1] > shaft_top + 1e-3 {
+                    continue;
+                }
+                match levels.iter_mut().find(|(y, _)| (*y - p[1]).abs() < 1e-3) {
+                    Some((_, reach)) => *reach = reach.max(p[0].abs()),
+                    None => levels.push((p[1], p[0].abs())),
+                }
+            }
+        }
+        levels.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(levels.len(), 7, "a foot and five bands: {levels:?}");
+        // Each band's colour, from the triangle whose corners lie on its two levels.
+        let bands: Vec<[u8; 3]> = levels
+            .windows(2)
+            .map(|pair| {
+                let &[(lo, _), (hi, _)] = pair else {
+                    panic!("a pair of levels");
+                };
+                let on = |p: &[f32; 3], y: f32| (p[1] - y).abs() < 1e-3;
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .find(|((t, _), _)| {
+                        t.iter().all(|p| on(p, lo) || on(p, hi))
+                            && t.iter().any(|p| on(p, lo))
+                            && t.iter().any(|p| on(p, hi))
+                    })
+                    .map(|(_, c)| c[0])
+                    .expect("a band triangle")
+            })
+            .collect();
+        let want = [
+            PYLON_FOOT,
+            PYLON_RED,
+            swatch::WALL,
+            PYLON_RED,
+            swatch::WALL,
+            PYLON_RED,
+        ];
+        assert_eq!(
+            bands,
+            want.map(<[u8; 3]>::from),
+            "foot, then red and white in turn"
+        );
+        for &(y, reach) in &levels {
+            let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
+            assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
         }
     }
 }

@@ -108,6 +108,9 @@ pub enum Kind {
     /// front and narrowing toward the rear, its long walls curving in, under a flat roof carrying
     /// one shallow dome over the Assembly Hall, on the plaza by the East River.
     UnGeneralAssembly,
+    /// The United Nations headquarters as one lot (#3060): the Secretariat slab, the General
+    /// Assembly hall and a low banded block joined to the slab.
+    UnHeadquarters,
     /// The Sydney Opera House, Bennelong Point (opened 1973, Jørn Utzon): two main halls side by
     /// side, each a nest of tall white tiled shells (the highest about 67 m) leaning toward the
     /// harbour front with a smaller set of shells facing back, glass walls closing their open
@@ -222,6 +225,7 @@ impl Recipe for Landmark {
             Kind::LaCityHall => skyline::la_city_hall(bounds, &mut budget, m),
             Kind::UnSecretariat => halls::un_secretariat(bounds, &mut budget, m),
             Kind::UnGeneralAssembly => halls::un_general_assembly(bounds, &mut budget, m),
+            Kind::UnHeadquarters => halls::un_headquarters(bounds, &mut budget, m),
             Kind::SydneyOperaHouse => halls::sydney_opera_house(bounds, &mut budget, m),
             Kind::Pentagon => complexes::pentagon(bounds, &mut budget, m),
             Kind::TajMahal => complexes::taj_mahal(bounds, &mut budget, m),
@@ -296,7 +300,7 @@ pub(super) fn add_box(
 /// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
 /// `scale[0]` at the share `y[0]` of the height and by `scale[1]` at `y[1]`, as a closed solid
 /// when `budget` can pay.
-pub(super) fn add_tier(
+pub(super) fn add_outline_tier(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -422,6 +426,8 @@ mod tests {
     const COIT_BARE: &str = r#"{ kind = "coit_tower" }"#;
     const SECRETARIAT: &str = r#"{ kind = "un_secretariat" }"#;
     const SECRETARIAT_SIZE: [f32; 3] = [32.0, 48.4, 8.0];
+    const HQ: &str = r#"{ kind = "un_headquarters" }"#;
+    const HQ_SIZE: [f32; 3] = [64.0, 50.0, 44.0];
     const ASSEMBLY: &str = r#"{ kind = "un_general_assembly" }"#;
     const ASSEMBLY_SIZE: [f32; 3] = [32.0, 7.5, 16.0];
     const OPERA: &str = r#"{ kind = "sydney_opera_house" }"#;
@@ -488,6 +494,7 @@ mod tests {
             recipe_case("parthenon", PARTHENON),
             recipe_case("dodger_stadium", DODGER),
             recipe_case("rose_bowl", ROSE_BOWL),
+            recipe_case("un_headquarters", HQ),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -522,6 +529,9 @@ mod tests {
                 (330, 0),
                 (155, 0),
                 (172, 0),
+                (225, 0),
+                (58, 0),
+                (14, 0),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -539,6 +549,44 @@ mod tests {
             budget: 2000,
         };
         build_row("landmark", toml_row(PARAMS), &site).unwrap()
+    }
+
+    /// Even at the floor budget all three UN buildings stand, the slab tallest.
+    #[test]
+    fn un_headquarters_slab_is_its_tallest_part() {
+        const SIZE: [f32; 3] = HQ_SIZE;
+        for budget in [Landmark::FLOOR, 2000] {
+            let site = Site {
+                size: SIZE,
+                seed: 1,
+                budget,
+            };
+            let mesh = build_row(
+                "landmark",
+                toml_row(r#"{ kind = "un_headquarters" }"#),
+                &site,
+            )
+            .unwrap();
+            // The highest point over a part of the lot, as shares of its width and depth.
+            let top = |[u0, u1]: [f32; 2], [v0, v1]: [f32; 2]| {
+                mesh.triangles
+                    .iter()
+                    .flat_map(|(corners, _)| corners.iter())
+                    .filter(|c| {
+                        let (u, v) = (c[0] / SIZE[0] + 0.5, c[2] / SIZE[2] + 0.5);
+                        u > u0 && u < u1 && v > v0 && v < v1
+                    })
+                    .map(|c| c[1])
+                    .fold(0.0, f32::max)
+            };
+            let slab = top([0.49, 1.01], [0.37, 0.56]);
+            let hall = top([-0.01, 0.51], [0.61, 1.01]);
+            let low = top([0.24, 0.76], [-0.01, 0.28]);
+            assert!(slab > 0.95 * SIZE[1], "{budget}: {slab}");
+            assert!(hall > 0.0 && hall < 0.2 * SIZE[1], "{budget}: {hall}");
+            assert!(low > 0.0 && low < 0.2 * SIZE[1], "{budget}: {low}");
+            assert!(u32::try_from(mesh.triangles.len()).unwrap() <= budget);
+        }
     }
 
     #[test]

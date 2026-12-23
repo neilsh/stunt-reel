@@ -2965,8 +2965,8 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 217
+    /// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
+    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2976,7 +2976,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2986,10 +2986,13 @@ mod tests {
                 .and_then(|p| p.mesh.as_ref())
                 .is_some()
         };
-        assert!(
-            people.iter().chain(&picks).all(generator),
-            "each people and picks id has a generator"
-        );
+        let bare: Vec<u16> = people
+            .iter()
+            .chain(&picks)
+            .copied()
+            .filter(|id| !generator(id))
+            .collect();
+        assert_eq!(bare, [0x3E29], "people and picks ids with no generator");
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
@@ -3338,7 +3341,7 @@ mod tests {
                 0x4014u16,
                 "building:flat:brick",
                 "building",
-                "garage",
+                "car_wash",
                 16404u32,
                 1570u32,
             ),
@@ -3379,64 +3382,22 @@ mod tests {
             (
                 0x06F9,
                 "building:flat:tan",
-                "ramp",
-                "low_platform",
-                1785,
+                "building",
+                "twin_pavilion",
+                1784,
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (
-                0x3E04,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15876,
-                670,
-            ),
-            (
-                0x3E19,
-                "vehicle:submarine:olive",
-                "vessel",
-                "submarine",
-                15897,
-                2000,
-            ),
-            (
-                0x3E25,
-                "vehicle:warship:grey",
-                "vessel",
-                "warship",
-                15909,
-                480,
-            ),
-            (
-                0x3E26,
-                "vehicle:warship:grey",
-                "vessel",
-                "gunboat",
-                15910,
-                2000,
-            ),
-            (
-                0x3E50,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15952,
-                760,
-            ),
+            (0x3E04, "", "vessel", "carrier", 15876, 670),
+            (0x3E19, "", "vessel", "submarine", 15897, 2000),
+            (0x3E25, "", "vessel", "warship", 15909, 480),
+            (0x3E26, "", "vessel", "gunboat", 15910, 2000),
+            (0x3E50, "", "vessel", "carrier", 15952, 760),
             (0x4132, "", "vessel", "junk", 16754, 690),
             (0x413B, "", "vessel", "liner", 16763, 950),
             (0x413C, "", "vessel", "tanker", 16764, 880),
             (0x413E, "", "vessel", "riverboat", 16766, 2000),
-            (
-                0x4141,
-                "vehicle:tall_ship:brown",
-                "vessel",
-                "brigantine",
-                16769,
-                1370,
-            ),
+            (0x4141, "", "vessel", "brigantine", 16769, 1370),
             (0x414C, "", "vessel", "rowboat", 16780, 680),
             (0x414D, "", "vessel", "sailboat", 16781, 520),
             (0x414E, "", "vessel", "sailboat", 16782, 500),
@@ -4547,8 +4508,7 @@ mod tests {
         }
     }
 
-    /// The committed corner hedge 0x3F15 (`hedge:ell`, `yaw = 2`) stands its arms on the game's
-    /// +x and -z sides, not the -x and +z sides its unturned generator draws: halfway along each
+    /// The corner hedge 0x3F15 stands its arms on the game's +x and -z sides: halfway along each
     /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
     /// -x and +z sides are not.
     #[test]
@@ -4559,7 +4519,7 @@ mod tests {
             .iter()
             .find(|p| p.id == 0x3F15)
             .expect("0x3F15 is a committed prop");
-        let mesh = prop.mesh.as_ref().expect("0x3F15 draws its hedge:ell mesh");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
         let placed = mesh.fitted(prop.min, prop.max);
         let [x0, _, z0] = prop.min;
         let [x1, _, z1] = prop.max;

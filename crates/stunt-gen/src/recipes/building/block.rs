@@ -629,120 +629,6 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p
 }
 
-/// A fast-food restaurant: a low box on an apron, with a sign board on its roof's front edge.
-pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 6] = [
-        (WHITE, RED),
-        (WHITE, ORANGE),
-        (GOLD, RED),
-        (ORANGE, WHITE),
-        (RED, GOLD),
-        (GOLD, ORANGE),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let inset = pick(&mut r.plan, &[0.0f32, 0.05]);
-    let building_h = grid(&mut r.plan, 0.5, 0.65);
-    let mut apron = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    apron.wall = Some(ASPHALT);
-    apron.roof_colour = Some(ASPHALT);
-    apron.storeys = Some(0);
-    apron.open_ground = true;
-    let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
-    building.roof = Roof::Flat;
-    building.storeys = Some(1);
-    building.door = Some(wall.darker(0.45));
-    building.door_at = Some([0.35, 0.65, 0.55]);
-    let mut board = mass(f, [0.1, 0.15, 0.9, 0.2], 1.0 - building_h);
-    board.y0 = building_h;
-    board.roof = Roof::Flat;
-    board.wall = Some(pick(&mut r.tone, &[WHITE, GOLD, RED, ORANGE]));
-    board.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    board.symbol = Some(Symbol::Cup);
-    board.sign_at = Some([0.05, 0.1, 0.95, 0.9]);
-    board.storeys = Some(0);
-    let masses = vec![apron, building, board];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
-/// A big-box store: a wide single-storey hall on an asphalt lot, its sign across the front.
-pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 6] = [
-        (WHITE, ROAD),
-        (SAND, ASPHALT),
-        (ROCK, ROAD),
-        (BLUE, ASPHALT),
-        (WOOD, ROAD),
-        (GOLD, ASPHALT),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let hall_h = grid(&mut r.plan, 0.75, 0.9);
-    let mut hall = mass(f, [0.0, 0.0, 0.7, 1.0], hall_h);
-    hall.roof = Roof::Flat;
-    hall.wall = Some(wall);
-    hall.storeys = Some(1);
-    hall.door = Some(wall.darker(0.45));
-    hall.door_at = Some([0.15, 0.35, 0.62]);
-    hall.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    hall.symbol = Some(Symbol::Cart);
-    hall.sign_at = Some([0.05, 0.72, 0.95, 0.92]);
-    let mut lot = mass(f, [0.7, 0.0, 1.0, 1.0], 0.05);
-    lot.wall = Some(ASPHALT);
-    lot.roof_colour = Some(ASPHALT);
-    lot.storeys = Some(0);
-    lot.open_ground = true;
-    let masses = vec![hall, lot];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
-/// A kiosk: a small booth on a paved lot with a flat canopy over its front.
-pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [(Colour, Colour); 5] = [
-        (WHITE, ROAD),
-        (SAND, DARK_RED),
-        (BLUE, ROAD),
-        (RED, WHITE),
-        (GREEN, ROAD),
-    ];
-    let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
-    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
-    let booth_h = grid(&mut r.plan, 0.6, 0.8);
-    let mut lot = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    lot.wall = Some(paving);
-    lot.roof_colour = Some(paving);
-    lot.storeys = Some(0);
-    lot.open_ground = true;
-    let mut booth = mass(f, [0.35, 0.35, 0.65, 0.65], booth_h);
-    booth.roof = Roof::Flat;
-    booth.wall = Some(wall);
-    booth.storeys = Some(1);
-    booth.door = Some(wall.darker(0.45));
-    booth.door_at = Some([0.35, 0.65, 0.55]);
-    booth.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
-    booth.symbol = Some(Symbol::Cup);
-    booth.sign_at = Some([0.15, 0.7, 0.85, 0.9]);
-    let canopy_colour = pick(&mut r.tone, &[RED, WHITE, GOLD, ORANGE, ROAD]);
-    let mut canopy = mass(f, [0.25, 0.0, 0.75, 0.4], 0.05);
-    canopy.y0 = 0.4;
-    canopy.roof = Roof::Flat;
-    canopy.wall = Some(canopy_colour);
-    canopy.roof_colour = Some(canopy_colour);
-    canopy.storeys = Some(0);
-    let masses = vec![lot, booth, canopy];
-    let mut p = params(wall, roof, Some(windows), masses);
-    p.storeys = 1;
-    p
-}
-
 /// A notched office: three storeys on a square plan with one quadrant cut away.
 pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [
@@ -886,50 +772,6 @@ pub(super) fn turret(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     params(wall, roof, Some(ASPHALT), masses)
 }
 
-/// A plant: a tall gantry frame, a round tank and low sheds on one lot.
-pub(super) fn plant(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    let steel = pick(&mut r.tone, &[ROAD, ROCK]).darker(r.tone.range(0.0, 0.1));
-    let tank_wall = pick(&mut r.tone, &[WHITE, SAND, ROCK]);
-    let shed_wall = pick(&mut r.tone, &[ROCK, SAND, DARK_RED]);
-    let mut masses = Vec::new();
-    // The gantry frame: a tall narrow block with a band of dark girders.
-    let w = grid(&mut r.plan, 0.2, 0.3);
-    let d = grid(&mut r.plan, 0.3, 0.45);
-    let mut frame = mass(f, [0.0, 0.0, w, d], 1.0);
-    frame.roof = Roof::Flat;
-    frame.storeys = Some(0);
-    frame.bands = Some(Bands {
-        colours: vec![steel, ASPHALT],
-        n: pick(&mut r.plan, &[6, 8, 10]),
-        across: Axis::Y,
-        check: false,
-        rows: 0,
-    });
-    masses.push(frame);
-    // The tank: a round drum beside it under a low dome.
-    let tw = grid(&mut r.plan, 0.3, 0.4);
-    let mut tank = mass(
-        f,
-        [w + 0.1, 0.0, w + 0.1 + tw, d],
-        grid(&mut r.plan, 0.35, 0.55),
-    );
-    tank.plan = Plan::Octagon;
-    tank.roof = Roof::Cone;
-    tank.pitch = Some(0.15);
-    tank.wall = Some(tank_wall);
-    tank.storeys = Some(0);
-    masses.push(tank);
-    // Low sheds along the front.
-    let shed_h = grid(&mut r.plan, 0.12, 0.22);
-    let mut shed = mass(f, [0.0, d + 0.1, 1.0, 1.0], shed_h);
-    shed.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable]);
-    shed.wall = Some(shed_wall);
-    shed.storeys = Some(1);
-    shed.door = Some(ASPHALT);
-    masses.push(shed);
-    params(steel, ROAD, Some(ASPHALT), masses)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -940,14 +782,7 @@ mod tests {
     };
 
     /// The kinds whose placeholders these designs replaced.
-    const NEW_KINDS: [Kind; 6] = [
-        Kind::FastFood,
-        Kind::BigBox,
-        Kind::Kiosk,
-        Kind::NotchedOffice,
-        Kind::CourtOffice,
-        Kind::Depot,
-    ];
+    const NEW_KINDS: [Kind; 3] = [Kind::NotchedOffice, Kind::CourtOffice, Kind::Depot];
 
     #[test]
     fn the_new_kinds_design_a_valid_building_for_three_seeds() {
@@ -1478,23 +1313,5 @@ mod tests {
                 peak.rect
             );
         }
-        // The eligibility is the city block's alone: a plant's banded gantry frame
-        // stays a fixture, so its spire anchors on the tank beside it, not the frame.
-        let plant_plain = design(&row(Kind::Plant, Vec::new()), &site(3));
-        let frame = plant_plain
-            .masses
-            .iter()
-            .find(|m| m.bands.is_some())
-            .expect("the banded gantry frame");
-        let plant_featured = design(&row(Kind::Plant, vec![Feature::Spire]), &site(3));
-        let found = spires(&plant_featured);
-        assert_eq!(found.len(), 1, "plant: one spire mass");
-        let spire = found.first().expect("one spire mass");
-        assert!(
-            !within(spire.rect, frame.rect),
-            "plant: spire {:?} is not within the banded frame {:?}",
-            spire.rect,
-            frame.rect
-        );
     }
 }

@@ -5,7 +5,7 @@ use crate::parts::bands::{paint, windows};
 use crate::prelude::*;
 use crate::solid::taper_box;
 
-use super::{add, add_box, add_tier, part, upright};
+use super::{add, add_box, add_outline_tier, part, upright};
 
 /// Likeness colour: white Vermont marble.
 const MARBLE: Colour = swatch::WHITE;
@@ -96,8 +96,8 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
         GRANITE.lighter(0.15),
     );
     m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.15).0);
-    add_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
-    add_tier(
+    add_outline_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
+    add_outline_tier(
         m,
         budget,
         b,
@@ -147,6 +147,54 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             upright(b, [0.28, 0.5], y, share * depth, top, 12),
             MARBLE.darker(dark),
+        );
+    }
+}
+
+/// The United Nations headquarters in `b`: [`un_secretariat`] in its `+x` half, full height,
+/// [`un_general_assembly`] low in the `-x` corner at `+z`, and a low banded block at `-z` joined
+/// to the slab by a link. A part its detailed form cannot pay for is drawn as plain masses, so
+/// all three stay at the floor budget.
+pub(super) fn un_headquarters(b: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(m, budget, b, [0.25, 0.0, 0.0], [0.75, 0.13, 0.27], MARBLE);
+    add_box(m, budget, b, [0.25, 0.13, 0.0], [0.75, 0.17, 0.27], GRILLE);
+    add_box(m, budget, b, [0.56, 0.0, 0.27], [0.66, 0.08, 0.38], GRILLE);
+    let detailed = |lo, hi, draw: fn(Box3, &mut Budget, &mut Model)| {
+        part(b, lo, hi).map(|piece| {
+            let mut full = Model::new();
+            draw(piece, &mut Budget(u32::MAX), &mut full);
+            full
+        })
+    };
+    let slab = ([0.5, 0.0, 0.38], [1.0, 1.0, 0.55]);
+    let hall = ([0.0, 0.0, 0.62], [0.5, 0.13, 1.0]);
+    // What the plain hall below costs, held back from the slab.
+    let hall_floor = 2 * 12;
+    let full = detailed(slab.0, slab.1, un_secretariat);
+    let drawn = full
+        .is_some_and(|full| full.tris() + hall_floor <= budget.left() && m.try_add(budget, full));
+    if !drawn {
+        add_box(m, budget, b, [0.5, 0.0, 0.38], [0.535, 1.0, 0.55], MARBLE);
+        add_box(m, budget, b, [0.965, 0.0, 0.38], [1.0, 1.0, 0.55], MARBLE);
+        add_box(
+            m,
+            budget,
+            b,
+            [0.535, 0.0, 0.385],
+            [0.965, 0.97, 0.545],
+            GLASS_TEAL,
+        );
+    }
+    let full = detailed(hall.0, hall.1, un_general_assembly);
+    if !full.is_some_and(|full| m.try_add(budget, full)) {
+        add_box(m, budget, b, hall.0, [0.5, 0.1, 1.0], MARBLE);
+        add_box(
+            m,
+            budget,
+            b,
+            [0.1, 0.1, 0.7],
+            [0.35, 0.13, 0.92],
+            MARBLE.darker(0.2),
         );
     }
 }

@@ -3,8 +3,8 @@
 
 use super::runway_glyphs::GLYPHS;
 use super::{
-    ASPHALT, Canvas, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to, is_convex,
-    offset,
+    ASPHALT, Canvas, DASH, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to,
+    is_convex, offset,
 };
 
 /// A runway edge lamp's palette entry: the warm white of the always-lit lamps (`LAMP_ENTRIES`).
@@ -41,7 +41,7 @@ const LINE_GAP: f32 = 450.0;
 /// - `<colour>@t<lines>/<turn>/x0-x1,z0-z1`: runway designator text, lines of digits, `C`, `L`
 ///   or `R` joined by `.`, top first, each centred, in Open Runway Numbers glyphs stretched to
 ///   fill that rectangle, their up `-z` turned `turn` (0 to 3) quarter turns toward `+x`;
-/// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed white or
+/// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed grey or
 ///   solid yellow line along the points;
 /// - `none@<shape>`: any shape above but a runway or a line, cut back to bare ground.
 pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
@@ -55,7 +55,11 @@ pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
             "mark" | "dash" | "edge" => {
                 let line = points(shape, '-')?;
                 let length = arc_length(&line);
-                let paint = if name == "edge" { YELLOW } else { MARKING };
+                let paint = match name {
+                    "edge" => YELLOW,
+                    "dash" => DASH,
+                    _ => MARKING,
+                };
                 if name == "dash" {
                     let period = 0.12;
                     for k in 0..64u8 {

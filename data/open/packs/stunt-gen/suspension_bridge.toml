@@ -1,0 +1,337 @@
+# The red suspension bridge (#3027), the `suspension_bridge` recipe: towers, deck spans and main
+# cable spans at three distance levels, our own design informed by photos of the real Golden Gate
+# Bridge. A cable rises toward +z at yaw 0.
+
+[[recipe]]
+id = 0x0272
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "mid" }
+
+[[recipe]]
+id = 0x0273
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "mid" }
+
+[[recipe]]
+id = 0x0274
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "mid" }
+
+[[recipe]]
+id = 0x0275
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "mid" }
+
+[[recipe]]
+id = 0x0276
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "mid" }
+
+[[recipe]]
+id = 0x0277
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "mid" }
+
+[[recipe]]
+id = 0x0278
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "mid" }
+
+[[recipe]]
+id = 0x0279
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "mid" }
+
+[[recipe]]
+id = 0x027A
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "mid" }
+
+[[recipe]]
+id = 0x027B
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "mid" }
+
+[[recipe]]
+id = 0x027C
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "mid" }
+
+[[recipe]]
+id = 0x027D
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "mid" }
+
+[[recipe]]
+id = 0x027E
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "mid" }
+
+[[recipe]]
+id = 0x027F
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "mid" }
+
+[[recipe]]
+id = 0x0280
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "mid" }
+
+[[recipe]]
+id = 0x0281
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "mid" }
+
+[[recipe]]
+id = 0x0292
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "mid" }
+
+[[recipe]]
+id = 0x0293
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "mid" }
+
+[[recipe]]
+id = 0x0294
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "mid" }
+
+[[recipe]]
+id = 0x0295
+recipe = "suspension_bridge"
+params = { kind = "tower", distance = "mid" }
+
+[[recipe]]
+id = 0x0296
+recipe = "suspension_bridge"
+params = { kind = "tower", distance = "mid" }
+
+[[recipe]]
+id = 0x02B4
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "near" }
+
+[[recipe]]
+id = 0x02B5
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "near" }
+
+[[recipe]]
+id = 0x02B6
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "near" }
+
+[[recipe]]
+id = 0x02B7
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "near" }
+
+[[recipe]]
+id = 0x02BB
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "near" }
+
+[[recipe]]
+id = 0x02BC
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "near" }
+
+[[recipe]]
+id = 0x02BD
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "near" }
+
+[[recipe]]
+id = 0x02BE
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "near" }
+
+[[recipe]]
+id = 0x02BF
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "near" }
+
+[[recipe]]
+id = 0x02C0
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "near" }
+
+[[recipe]]
+id = 0x02C1
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "near" }
+
+[[recipe]]
+id = 0x02C2
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "near" }
+
+[[recipe]]
+id = 0x02C3
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "near" }
+
+[[recipe]]
+id = 0x02C4
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "near" }
+
+[[recipe]]
+id = 0x02C5
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "near" }
+
+[[recipe]]
+id = 0x02C6
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "near" }
+
+[[recipe]]
+id = 0x02E8
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "far" }
+
+[[recipe]]
+id = 0x02E9
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "far" }
+
+[[recipe]]
+id = 0x02EA
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "side", distance = "far" }
+
+[[recipe]]
+id = 0x02EB
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "side", distance = "far" }
+
+[[recipe]]
+id = 0x02EC
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "far" }
+
+[[recipe]]
+id = 0x02ED
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "far" }
+
+[[recipe]]
+id = 0x02EE
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "upper", distance = "far" }
+
+[[recipe]]
+id = 0x02EF
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "upper", distance = "far" }
+
+[[recipe]]
+id = 0x02F0
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "far" }
+
+[[recipe]]
+id = 0x02F1
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "far" }
+
+[[recipe]]
+id = 0x02F2
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "middle", distance = "far" }
+
+[[recipe]]
+id = 0x02F3
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "middle", distance = "far" }
+
+[[recipe]]
+id = 0x02F4
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "far" }
+
+[[recipe]]
+id = 0x02F5
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "far" }
+
+[[recipe]]
+id = 0x02F6
+recipe = "suspension_bridge"
+yaw = 2
+params = { kind = "cable", span = "lower", distance = "far" }
+
+[[recipe]]
+id = 0x02F7
+recipe = "suspension_bridge"
+params = { kind = "cable", span = "lower", distance = "far" }
+
+[[recipe]]
+id = 0x0303
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "far" }
+
+[[recipe]]
+id = 0x0304
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "far" }
+
+[[recipe]]
+id = 0x0305
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "far" }
+
+[[recipe]]
+id = 0x0306
+recipe = "suspension_bridge"
+params = { kind = "tower", distance = "far" }
+
+[[recipe]]
+id = 0x03CF
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "near" }
+
+[[recipe]]
+id = 0x03D8
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "near" }
+
+[[recipe]]
+id = 0x03D9
+recipe = "suspension_bridge"
+params = { kind = "deck", distance = "near" }
+
+[[recipe]]
+id = 0x03DB
+recipe = "suspension_bridge"
+params = { kind = "tower", distance = "near" }
+
+[[recipe]]
+id = 0x03DC
+recipe = "suspension_bridge"
+params = { kind = "tower", distance = "near" }

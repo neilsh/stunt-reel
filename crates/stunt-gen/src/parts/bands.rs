@@ -45,7 +45,19 @@ impl Patch {
 }
 
 /// A run of a row of paint: from `s0` to `s1` in one ink, with its windows.
-type Span = (f32, f32, Option<Colour>, WindowMode);
+struct Span {
+    s0: f32,
+    s1: f32,
+    ink: Option<Colour>,
+    window: WindowMode,
+}
+
+/// A row of paint from `t0` to `t1`.
+struct Row {
+    t0: f32,
+    t1: f32,
+    spans: Vec<Span>,
+}
 
 /// A rectangle of a face, its ink (`None` for a hole) and its windows.
 pub type Run = ([f32; 4], Option<Colour>, WindowMode);
@@ -80,8 +92,7 @@ pub fn runs(base: Colour, patches: &[Patch]) -> Vec<Run> {
             })
             .map_or((Some(base), WindowMode::None), |p| (p.ink, p.window))
     };
-    // Each row: its bottom, top and runs as (s0, s1, ink).
-    let mut rows: Vec<(f32, f32, Vec<Span>)> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
     for tw in ts.windows(2) {
         let &[t0, t1] = tw else { continue };
         let tm = f32::midpoint(t0, t1);
@@ -90,27 +101,33 @@ pub fn runs(base: Colour, patches: &[Patch]) -> Vec<Run> {
             let &[s0, s1] = sw else { continue };
             let (ink, window) = ink_at(f32::midpoint(s0, s1), tm);
             match row.last_mut() {
-                Some(last) if last.2 == ink => {
-                    last.1 = s1;
-                    last.3 = stronger(last.3, window);
+                Some(last) if last.ink == ink => {
+                    last.s1 = s1;
+                    last.window = stronger(last.window, window);
                 }
-                _ => row.push((s0, s1, ink, window)),
+                _ => row.push(Span {
+                    s0,
+                    s1,
+                    ink,
+                    window,
+                }),
             }
         }
         match rows.last_mut() {
-            Some(last) if same_paint(&last.2, &row) => {
-                last.1 = t1;
-                for (span, new) in last.2.iter_mut().zip(&row) {
-                    span.3 = stronger(span.3, new.3);
+            Some(last) if same_paint(&last.spans, &row) => {
+                last.t1 = t1;
+                for (span, new) in last.spans.iter_mut().zip(&row) {
+                    span.window = stronger(span.window, new.window);
                 }
             }
-            _ => rows.push((t0, t1, row)),
+            _ => rows.push(Row { t0, t1, spans: row }),
         }
     }
     rows.into_iter()
-        .flat_map(|(t0, t1, row)| {
-            row.into_iter()
-                .map(move |(s0, s1, ink, window)| ([s0, t0, s1, t1], ink, window))
+        .flat_map(|Row { t0, t1, spans }| {
+            spans
+                .into_iter()
+                .map(move |span| ([span.s0, t0, span.s1, t1], span.ink, span.window))
         })
         .collect()
 }
@@ -120,7 +137,7 @@ fn same_paint(a: &[Span], b: &[Span]) -> bool {
     a.len() == b.len()
         && a.iter()
             .zip(b)
-            .all(|(a, b)| (a.0, a.1, a.2) == (b.0, b.1, b.2))
+            .all(|(a, b)| (a.s0, a.s1, a.ink) == (b.s0, b.s1, b.ink))
 }
 
 /// The windows of a run holding both `a` and `b`: a pane before a grid before none.

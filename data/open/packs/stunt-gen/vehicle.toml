@@ -200,9 +200,9 @@ recipe = "vehicle"
 params = { kind = "formula", paint = "green" }
 
 [[recipe]]
-id = 0x4128                    # tan utility truck with a sloped rear roof
+id = 0x4128                    # rear-loading garbage truck, ribbed body, open hopper
 recipe = "vehicle"
-params = { kind = "truck", paint = "tan", features = ["box", "sloped_roof"] }
+params = { kind = "garbage_truck", paint = "green", trim = "white" }
 
 [[recipe]]
 id = 0x4129                 # red tank wagon
@@ -430,9 +430,9 @@ recipe = "vehicle"
 params = { kind = "caboose", paint = "red", trim = "blue" }
 
 [[recipe]]
-id = 0x4166                    # steam engine with its coupled open tender
+id = 0x4166                    # steam engine with its coupled open tender: black, red trim, gold bands
 recipe = "vehicle"
-params = { kind = "steam_locomotive", paint = "black", trim = "grey" }
+params = { kind = "steam_locomotive", paint = "black", trim = "red" }
 
 [[recipe]]
 id = 0x4167                 # olive streamlined locomotive with a blue windscreen band

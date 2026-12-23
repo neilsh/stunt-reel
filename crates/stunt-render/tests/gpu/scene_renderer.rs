@@ -1950,3 +1950,116 @@ fn a_cut_stream_is_written_whole_each_frame() {
         );
     });
 }
+
+/// Where the instanced fixtures' props stand: a local height of 4 m lands one ulp apart here
+/// under `(4 + 5.1) + 0.1`, the bake's order, and `4 + (5.1 + 0.1)`.
+const INSTANCED_POS_Y: f32 = 5.1;
+
+/// [`unbaked_props_world`] with no rank sphere, so its quad is instanced, raised to
+/// [`INSTANCED_POS_Y`] and coloured `tint` above its own indices. With `baked` false it has no
+/// baked slice beside the props.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper outside #[test]: an out-of-range index is the assertion failure"
+)]
+fn instanced_world(baked: bool, tint: u8) -> World {
+    let mut world = unbaked_props_world();
+    if !baked {
+        // Only the ground stays in the mesh, so no baked node gives the base list a slice.
+        let base = world
+            .ir
+            .nodes
+            .iter_mut()
+            .find(|n| n.name == "WORLD_BASE")
+            .expect("the baked prop");
+        base.kind = NodeKind::TransformGroup;
+        world.ir.vertices.truncate(3);
+        world.ir.indices.truncate(3);
+    }
+    let quad = &mut world.unbaked.meshes[0];
+    quad.rank_sphere = None;
+    for v in &mut quad.vertices {
+        v.position[1] += 3.0;
+        v.palette_index += tint;
+    }
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = INSTANCED_POS_Y;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    world
+}
+
+/// `world` with its un-baked props baked into the mesh, which the renderer only streams.
+fn baked_world(world: &World) -> World {
+    let (ir, prop_runs) = world.baked();
+    World {
+        ir,
+        prop_runs,
+        unbaked: stunt_core::world::UnbakedProps::default(),
+        ..world.clone()
+    }
+}
+
+/// The modern look draws shared props instanced, giving the page and planes of the same world
+/// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
+/// draws its own meshes.
+#[test]
+fn instanced_props_draw_as_streamed_ones() {
+    common::gpu_test(|| {
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let film = |world: World| FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+        // Level with the props, the gate open.
+        let level = |scene: &FilmScene| {
+            let mut frame = scene.frame(0.0);
+            frame.view.eye[1] = INSTANCED_POS_Y + 3.0;
+            frame.view.target[1] = INSTANCED_POS_Y + 3.0;
+            frame
+        };
+        let drawn = |scene: &FilmScene, width: u32, height: u32| {
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(scene, offscreen, options)?;
+            let page = test.draw(&level(scene));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for baked in [true, false] {
+            let world = instanced_world(baked, 0);
+            let (streamed, instanced) = (film(baked_world(&world)), film(world));
+            for (width, height) in [(320, 200), (1280, 720)] {
+                let (Some((want, all)), Some((got, rest))) = (
+                    drawn(&streamed, width, height),
+                    drawn(&instanced, width, height),
+                ) else {
+                    return;
+                };
+                let case = format!("baked slice {baked}, {width} wide");
+                assert!(
+                    want.shapes().contains(&(0x31 + 1)),
+                    "{case}: the props draw"
+                );
+                assert!(rest < all, "{case}: the props stay off the stream");
+                assert!(got == want, "{case}: instancing draws another page");
+            }
+        }
+
+        // One renderer swapped from an instanced world to another, streamed or instanced.
+        let swapped = |next: World| {
+            let mut scene = film(instanced_world(true, 0));
+            let offscreen = Offscreen::default();
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let _ = test.draw(&level(&scene));
+            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone());
+            scene.swap_world(next).expect("the first world");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            Some(test.draw(&level(&scene)))
+        };
+        let next = instanced_world(true, 40);
+        let (Some(want), Some(got)) = (swapped(baked_world(&next)), swapped(next)) else {
+            return;
+        };
+        assert!(got == want, "the swapped world draws its own props");
+    });
+}
