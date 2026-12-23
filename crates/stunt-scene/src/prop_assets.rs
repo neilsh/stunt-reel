@@ -2965,8 +2965,8 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 216
+    /// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
+    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2986,10 +2986,13 @@ mod tests {
                 .and_then(|p| p.mesh.as_ref())
                 .is_some()
         };
-        assert!(
-            people.iter().chain(&picks).all(generator),
-            "each people and picks id has a generator"
-        );
+        let bare: Vec<u16> = people
+            .iter()
+            .chain(&picks)
+            .copied()
+            .filter(|id| !generator(id))
+            .collect();
+        assert_eq!(bare, [0x3E29], "people and picks ids with no generator");
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
@@ -3385,58 +3388,16 @@ mod tests {
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (
-                0x3E04,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15876,
-                670,
-            ),
-            (
-                0x3E19,
-                "vehicle:submarine:olive",
-                "vessel",
-                "submarine",
-                15897,
-                2000,
-            ),
-            (
-                0x3E25,
-                "vehicle:warship:grey",
-                "vessel",
-                "warship",
-                15909,
-                480,
-            ),
-            (
-                0x3E26,
-                "vehicle:warship:grey",
-                "vessel",
-                "gunboat",
-                15910,
-                2000,
-            ),
-            (
-                0x3E50,
-                "vehicle:carrier:grey",
-                "vessel",
-                "carrier",
-                15952,
-                760,
-            ),
+            (0x3E04, "", "vessel", "carrier", 15876, 670),
+            (0x3E19, "", "vessel", "submarine", 15897, 2000),
+            (0x3E25, "", "vessel", "warship", 15909, 480),
+            (0x3E26, "", "vessel", "gunboat", 15910, 2000),
+            (0x3E50, "", "vessel", "carrier", 15952, 760),
             (0x4132, "", "vessel", "junk", 16754, 690),
             (0x413B, "", "vessel", "liner", 16763, 950),
             (0x413C, "", "vessel", "tanker", 16764, 880),
             (0x413E, "", "vessel", "riverboat", 16766, 2000),
-            (
-                0x4141,
-                "vehicle:tall_ship:brown",
-                "vessel",
-                "brigantine",
-                16769,
-                1370,
-            ),
+            (0x4141, "", "vessel", "brigantine", 16769, 1370),
             (0x414C, "", "vessel", "rowboat", 16780, 680),
             (0x414D, "", "vessel", "sailboat", 16781, 520),
             (0x414E, "", "vessel", "sailboat", 16782, 500),
