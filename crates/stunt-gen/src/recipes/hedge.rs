@@ -211,11 +211,11 @@ fn body(
         let mut verts = Vec::new();
         for ring in 0..=segments {
             let inner = ring > 0 && ring < segments;
-            let shift = if inner { rng.range(-0.28, 0.28) } else { 0.0 };
+            let shift = if inner { rng.range(-0.08, 0.08) } else { 0.0 };
             let along = (ring as f32 + shift) / segments as f32;
             for [u, v] in OUTLINE {
                 // Alternate rings stand out and draw in, by a random share.
-                let deep = if ring % 2 == 0 { 0.08 } else { 0.34 };
+                let deep = if ring % 2 == 0 { 0.01 } else { 0.05 };
                 let u = 0.5 + (u - 0.5) * fill * (1.0 - rng.range(0.0, deep));
                 let v = v * (0.3 + 0.7 * fill) * (1.0 - rng.range(0.0, deep * 0.8));
                 let mut p = a;

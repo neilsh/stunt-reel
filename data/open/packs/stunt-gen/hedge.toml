@@ -1,4 +1,4 @@
 [[recipe]]
-id = 0x3F15
+id = 0x3F15                    # the corner hedge
 recipe = "hedge"
-params = { kind = "corner", style = "leaves" }
+params = { kind = "corner", style = "clumps" }
