@@ -1,10 +1,39 @@
 # One row per shape, sorted by id.
+
+# 0x3E03: carrier with a diagonal landing strip and an island to starboard.
+[[recipe]]
+id = 0x3E03
+recipe = "vessel"
+seed = 15875
+params = { kind = "carrier", paint = "slate", trim = "navy_grey", features = ["starboard_island", "angled_deck"] }
+
 # 0x3E04: carrier with a raised flight deck and offset bridge island.
 [[recipe]]
 id = 0x3E04
 recipe = "vessel"
 seed = 15876
 params = { kind = "carrier", paint = "mauve" }
+
+# 0x3E06: light grey warship, tan deck, stepped superstructure.
+[[recipe]]
+id = 0x3E06
+recipe = "vessel"
+seed = 15878
+params = { kind = "warship", paint = "grey", trim = "tan", features = ["stepped"] }
+
+# 0x3E0E: narrow warship with one tall thin mast.
+[[recipe]]
+id = 0x3E0E
+recipe = "vessel"
+seed = 15886
+params = { kind = "warship", paint = "grey", trim = "tan", features = ["tall_mast"] }
+
+# 0x3E10: the flat submarine outline, a box with no height.
+[[recipe]]
+id = 0x3E10
+recipe = "vessel"
+seed = 15888
+params = { kind = "flat_sub", paint = "black", trim = "navy_grey" }
 
 # 0x3E19: surfaced submarine with a narrow conning tower.
 [[recipe]]
@@ -27,12 +56,110 @@ recipe = "vessel"
 seed = 15910
 params = { kind = "gunboat", paint = "sage", trim = "grey", features = ["rails"] }
 
+# 0x3E3C: landing hovercraft with side houses and two ducted propellers.
+[[recipe]]
+id = 0x3E3C
+recipe = "vessel"
+seed = 15932
+params = { kind = "hovercraft", paint = "grey", trim = "navy_grey" }
+
+# 0x3E42: slim warship with two lattice masts.
+[[recipe]]
+id = 0x3E42
+recipe = "vessel"
+seed = 15938
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "lattice_mast", "second_mast"] }
+
+# 0x3E43: twin of 0x3E42.
+[[recipe]]
+id = 0x3E43
+recipe = "vessel"
+seed = 15939
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "lattice_mast", "second_mast"] }
+
+# 0x3E44: slim warship with a marked stern deck.
+[[recipe]]
+id = 0x3E44
+recipe = "vessel"
+seed = 15940
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "bridge_band", "lattice_mast", "helideck"] }
+
+# 0x3E45: landing craft with an open well and a bow ramp.
+[[recipe]]
+id = 0x3E45
+recipe = "vessel"
+seed = 15941
+params = { kind = "landing_craft", paint = "grey" }
+
+# 0x3E48: minesweeper with a side crane and float.
+[[recipe]]
+id = 0x3E48
+recipe = "vessel"
+seed = 15944
+params = { kind = "minesweeper", paint = "grey", trim = "blue" }
+
+# 0x3E4A: patrol boat with red side floats.
+[[recipe]]
+id = 0x3E4A
+recipe = "vessel"
+seed = 15946
+params = { kind = "patrol_boat", paint = "slate", trim = "olive", features = ["buoys"] }
+
+# 0x3E4C: slim low warship with a solid central mast.
+[[recipe]]
+id = 0x3E4C
+recipe = "vessel"
+seed = 15948
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "tower_mast"] }
+
 # 0x3E50: carrier with a starboard-side bridge island and blue band.
 [[recipe]]
 id = 0x3E50
 recipe = "vessel"
 seed = 15952
 params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island"] }
+
+# 0x3E53: slim warship with a blue bridge stripe.
+[[recipe]]
+id = 0x3E53
+recipe = "vessel"
+seed = 15955
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "bridge_band", "lattice_mast"] }
+
+# 0x3E54: twin of 0x3E53.
+[[recipe]]
+id = 0x3E54
+recipe = "vessel"
+seed = 15956
+params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "bridge_band", "lattice_mast"] }
+
+# 0x4114: three-masted sailing ship, bare yards.
+[[recipe]]
+id = 0x4114
+recipe = "vessel"
+seed = 16660
+params = { kind = "tall_ship", paint = "maroon", trim = "olive" }
+
+# 0x4115: as 0x4114.
+[[recipe]]
+id = 0x4115
+recipe = "vessel"
+seed = 16661
+params = { kind = "tall_ship", paint = "maroon", trim = "olive" }
+
+# 0x4116: the same ship under sail.
+[[recipe]]
+id = 0x4116
+recipe = "vessel"
+seed = 16662
+params = { kind = "tall_ship", paint = "maroon", trim = "olive", features = ["sails"] }
+
+# 0x4117: sailing ship with a tan and olive-brown hull, bare yards.
+[[recipe]]
+id = 0x4117
+recipe = "vessel"
+seed = 16663
+params = { kind = "tall_ship", paint = "khaki", trim = "brown" }
 
 # 0x4132: two-masted junk with battened sails.
 [[recipe]]

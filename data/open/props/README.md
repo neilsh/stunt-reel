@@ -11,7 +11,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 
 - Vault actors (issue #1846): boxes rounded to 0.1 m.
 - Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (a `kenney` pack row in [`../packs/`](../packs/kenney.toml), behind the generator since ADR 0069), picked from pictures of the shape.
-- Leftover military and vehicle actors (issue #2095): seven ids with no `shapes.csv` box carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator (clippers a `tall_ship`).
+- Leftover military and vehicle actors (issue #2095): four ids still carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator.
 - Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
 - Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
 - Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Blocky Characters cover are mapped to Kenney models instead).
@@ -126,3 +126,4 @@ The loader refuses an id in two files, a file whose `group` is not its name, and
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
+0x3F15 takes `yaw = 2`, so its arms stand on the game's sides.
