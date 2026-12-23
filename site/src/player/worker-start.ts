@@ -34,7 +34,7 @@ export function workerStarter(host: WorkerHost) {
   /** The worker at `url`: messages posted before its script arrives are delivered in order, a
    *  script that cannot start is reported through `onerror`, and `terminate` before then starts
    *  nothing. */
-  return function startWorker(url: string): StartedWorker {
+  function startWorker(url: string): StartedWorker {
     let worker: Worker | null = null;
     let stopped = false;
     const queue: unknown[] = [];
@@ -67,13 +67,18 @@ export function workerStarter(host: WorkerHost) {
         started.onerror?.call(worker!, { message: String(error) } as ErrorEvent);
       });
     return started;
-  };
+  }
+
+  /** Fetches the script of a worker about to start, so its start does not wait for the download
+   *  or for a busy page. A failure is left for the start to report. */
+  startWorker.preload = (url: string) => void load(url).catch(() => {});
+  return startWorker;
 }
 
 const spawn = (address: string) => new Worker(address, { type: "module" });
 
 /** `startWorker` in the browser. The dev server's worker scripts import by path, which a blob
  *  address cannot resolve, so under it they start from their own address. */
-export const startWorker: (url: string) => StartedWorker = import.meta.env?.DEV
-  ? (url) => spawn(url)
+export const startWorker: ((url: string) => StartedWorker) & { preload(url: string): void } = import.meta.env?.DEV
+  ? Object.assign((url: string) => spawn(url), { preload: () => {} })
   : workerStarter({ fetch: (url) => fetch(url), address: (script) => URL.createObjectURL(script), spawn });

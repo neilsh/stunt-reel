@@ -96,3 +96,16 @@ test("terminate after the start stops the worker, and one script is fetched once
   expect(spawned).toHaveLength(2);
   expect(fetched).toHaveLength(1);
 });
+
+test("a preloaded script starts its worker without another fetch", async () => {
+  const { startWorker, spawned, fetched } = setUp();
+  startWorker.preload("w.js");
+  fetched[0].answer();
+  await settle();
+  const worker = startWorker("w.js");
+  worker.postMessage(1);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(spawned[0].posted).toEqual([1]);
+  expect(fetched).toHaveLength(1);
+});

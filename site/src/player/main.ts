@@ -1343,6 +1343,7 @@ async function main() {
     return;
   }
   mark("main");
+  startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   const kitBytes = fetchKit();
   const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
