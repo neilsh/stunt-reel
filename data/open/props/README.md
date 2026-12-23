@@ -104,6 +104,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Far cards and lines (issue #3132): 39 far shapes that were in `data/open/skip.toml` drew their `shapes.csv` boxes, so each now takes a generator or recipe.
   The towers, hills, bridges, ramp, pylon, cables and goats copy their near row and draw in its box; the hedges, blocks and fenced pen draw in their own box from a generator that reads like the game's far shape (`../rules/far-twins.toml`), and the near pier end `0x03EF` draws `wall:stone` in its own.
   The goats' near `0x040B` draws `animal:small:white` (it drew a missile on a stand; the films show a goat in a pen).
+- Far power lines (issue #3133): `0x05AC` draws the `line` recipe's `power_span` along its box's longer side, and `0x05B0`-`0x05B2` its `pole_row`, poles without wires, in a box a pole wide; each keeps `wires` as the fallback.
 - Bridge spans (issue #2353), picked by eye from pictures of the shapes: the deck spans `0x0293` and `0x0294` are solid (they drew `wires`) and the stunt-gen pack draws them as `bridge` `strip`, a thin flat grey-brown deck with maroon edges, over their `bridge:deck` rows, in a `min`/`max` box that is their far stand-ins' (`0x0304`, `0x0305`), so the strip floats where the game's deck shows (`0x0292` and the near rows `0x03D8` and `0x03D9` keep `bridge:deck`); `0x0276` and `0x0278` take `yaw = 2`, as their near rows `0x02BB` and `0x02BD` have, so their cable slopes the game's way; `0x02EC` and `0x02EE`, the far versions of those two, name the same `bridge:hangers` with `yaw = 2` instead of `bridge:hangers:up` (the same mesh).
   `0x0304` and `0x0305` stay `wires`: the game's own far shape there is two bare lines (`../rules/far-twins.toml`).
   The `bridge` recipe also draws the far rows `0x023C`, `0x058B`, `0x05DA`, `0x05E1`, `0x03C4` and `0x0660`/`0x0662` as `truss_deck`, `footbridge`, `trestle_bent`, `portal`, `braced_span` and `pillar_pair`; `0x05DA`, `0x05E1` and `0x0660`/`0x0662` take their near shapes' boxes (#3070).
@@ -140,4 +141,5 @@ The loader refuses an id in two files, a file whose `group` is not its name, and
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
-0x3F15 takes `yaw = 2`, so its arms stand on the game's sides.
+0x03F2, 0x03F5, 0x3F15 and 0x3F28 are drawn by the `stunt-gen` `hedge` recipe ([`hedge.toml`](../packs/stunt-gen/hedge.toml), #3136), which stands the arms of 0x3F15 on the game's sides.
+The `yaw = 2` on its `hedge:ell` row turns only that legacy fallback.

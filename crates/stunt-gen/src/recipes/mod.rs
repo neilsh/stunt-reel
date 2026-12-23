@@ -17,6 +17,7 @@ pub mod flyer;
 pub mod gravestone;
 pub mod grounds;
 pub mod harbour;
+pub mod hedge;
 pub mod helicopter;
 pub mod interchange;
 pub mod islet;
