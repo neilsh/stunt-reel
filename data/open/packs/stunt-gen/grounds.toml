@@ -78,6 +78,34 @@ seed = 1239
 yaw = 0
 params = { kind = "paved_deck" }
 
+# The closed sides of the tunnel hill (#2345): `front` is the side the rock faces.
+
+[[recipe]]
+id = 0x05EA
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_flank", front = "s" }
+
+[[recipe]]
+id = 0x05EB                    # far twin of 0x05EA
+recipe = "grounds"
+seed = 1514
+yaw = 0
+params = { kind = "tunnel_flank", front = "s" }
+
+[[recipe]]
+id = 0x05EC
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_flank", front = "n" }
+
+[[recipe]]
+id = 0x05ED                    # far twin of 0x05EC
+recipe = "grounds"
+seed = 1516
+yaw = 0
+params = { kind = "tunnel_flank", front = "n" }
+
 # Road-tunnel mouths (#2949): a rock face leaning back from a stone arch; `front` is the side the
 # arch faces.
 

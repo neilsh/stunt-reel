@@ -376,8 +376,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:crag:brown:tall",
     "hill:crag:brown:flat",
     "hill:crag:brown:flat:z",
-    "hill:crag:brown:blade",
-    "hill:crag:brown:steep",
     "hill:wedge:olive:road",
     "hill:wedge:olive:road:2",
     "hill:wedge:stone:corner",

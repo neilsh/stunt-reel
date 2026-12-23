@@ -497,6 +497,12 @@ id = 0x05D9
 solid = true
 
 [[prop]]
+id = 0x05EB
+
+[[prop]]
+id = 0x05ED
+
+[[prop]]
 id = 0x05F3
 min = [-2.0, 0.0, -6.0]
 max = [2.0, 12.0, 6.0]
