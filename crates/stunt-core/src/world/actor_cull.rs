@@ -1,5 +1,6 @@
-//! `PLAYONE`'s cull of a queued actor (images `0x1A90`, `0x31CF`, `0x1B0C`) on the game's
-//! integer words (`research/playone-exe/memory-map-main.md`).
+//! `PLAYONE`'s cull of a queued actor (images `0x1A90`, `0x31CF`, `0x1B0C`) in the game's
+//! integer arithmetic, on words rebuilt from `f32` positions
+//! (`research/playone-exe/memory-map-main.md`).
 
 use crate::contracts::CameraTransform;
 use crate::sod::view_matrix;
@@ -84,7 +85,7 @@ impl ActorCull {
         let high = relative.map(i32::unsigned_abs).into_iter().max()? >> 16;
         let s = 33 - high.leading_zeros();
         let relative = relative.map(|c| i64::from(word(i64::from(c >> s))));
-        // `0x06B0`: each view word is the high word of a row's 32-bit sum.
+        // Image `0x88F0`: each view word is the high word of a row's 32-bit sum.
         let mut view = self.matrix.map(|row| {
             let sum: i64 = row
                 .iter()

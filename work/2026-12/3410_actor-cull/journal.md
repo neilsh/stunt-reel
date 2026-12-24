@@ -4,7 +4,7 @@
 
 **Question.** Does applying `PLAYONE`'s cull `0x1B0C` to actors remove what the capture does not show, without costing a frame?
 
-**Method.** `mise run re-tool -- disasm` on the unpatched image: the actor queue `0x1A90..0x1B0B`, the cull `0x1B0C..0x1B74`, the normaliser `0x31CF..0x3239`, the matrix multiply `0x88FB..0x895C` and the frustum factors `0x1151..0x11BD`.
+**Method.** `mise run re-tool -- disasm` on the unpatched image: the actor queue `0x1A90..0x1B0B`, the cull `0x1B0C..0x1B74`, the normaliser `0x31CF..0x3239`, the matrix multiply `0x88FB..0x895C` and the frustum factors `0x1151..0x11BD` (factors written from `0x1192`).
 Then two renders of one binary, `main` at `666b3cd` with the cull behind [`switches/DBG_CULL.diff`](switches/DBG_CULL.diff) (0 is before, 1 is after), on lavapipe at 320x200:
 `mise run sweep -- --var DBG_CULL=0,1 --track evidence` over the reference films,
 and `mise run batch-parity -- --stages render,score --rerun render --no-build --software-only` over the seven community films #3350's plan names, once per value.
@@ -18,8 +18,8 @@ and `mise run batch-parity -- --stages render,score --rerun render --no-build --
 | `0x1B0C..0x1B21` | Gap `scale_index - CL`; when negative, shifts the three view words down by it and takes `scale_index` as the exponent. |
 | `0x1B23..0x1B2A` | Culls a gap above `[0x229E] + 7`. |
 | `0x1B2C..0x1B3E` | Culls a depth word plus half the reach shifted by `[0x229E]` below 0. |
-| `0x1B40..0x1B67` | Culls `x` or `y` outside `((depth * factor) >> 16) + ((reach * [0x229C]) >> 16)`. |
-| `0x1193..0x11B9` | The factors are the view's larger half-width and half-height times 256: 40960 and 23552 for 320x185. |
+| `0x1B40..0x1B67` | Culls `x` or `y` outside `((far * factor) >> 16) + ((reach * [0x229C]) >> 16)`, `far` the depth word plus that half reach and the sum a 16-bit word. |
+| `0x1192..0x11B9` | The factors are the view's larger half-width and half-height times 256: 40960 and 23552 for 320x185. |
 
 Reference films ([`sweeps/cull.toml`](sweeps/cull.toml)): the mean rises from 0.9680 to 0.9681 (`bomb` 0.9704 to 0.9705), no frame falls by more than 0.005, and the winner line is `winner: DBG_CULL=1 adopts (evidence, film means)`.
 
@@ -40,6 +40,6 @@ The sea we still draw there is part C's (actors painted over the sea).
 
 Modern look: with the renderer's gate, `ufoact2-devscn23` ticks 265, 1000, 1860, 3000 and 4500 render identical files with the switch at 0 and at 1.
 
-**Verdict.** Adopted: the rule is read from the binary (`[Established]`, not watched live), the reference sweep adopts, and no sampled frame falls.
+**Verdict.** Adopted: the rule is read from the binary (`[Established]`, not watched live), the reference sweep adopts, and no scored frame falls by more than 0.005 (the worst is -0.0003, `boz-end3` 10287).
 
 **Lives in.** [`scene-walk-actors.md` § 1](../../../research/playone-exe/scene-walk-actors.md#1-the-pending-list).
