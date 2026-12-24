@@ -1379,12 +1379,19 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     for left in [true, false] {
         // Plan corners (a, c): the outer diagonal face, then the inner face offset
         // 0.015 toward the stand's middle; mirrored at the right end.
+        // The outer face sits 0.008 of the long span inside the deck's diagonal
+        // edge, so it never lies in the deck face's plane.
         let corners: [[f32; 2]; 4] = if left {
-            [[e, 0.02], [0.0, 0.90], [0.015, 0.90], [e + 0.015, 0.02]]
+            [
+                [e + 0.008, 0.02],
+                [0.008, 0.90],
+                [0.015, 0.90],
+                [e + 0.015, 0.02],
+            ]
         } else {
             [
-                [1.0 - e, 0.02],
-                [1.0, 0.90],
+                [1.0 - e - 0.008, 0.02],
+                [0.992, 0.90],
                 [0.985, 0.90],
                 [1.0 - e - 0.015, 0.02],
             ]
@@ -2213,6 +2220,55 @@ mod tests {
             .filter(|c| keep(c))
             .map(|c| c[2])
             .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_stands_end_walls_do_not_overlap_the_deck_diagonal() {
+        // a along x (20 m), c along z from the front (9 m), so e = 0.45.
+        let size = [20.0, 10.0, 9.0];
+        let params = plain(Kind::Stand, Side::S);
+        let mesh = exact_mesh(&params, &site(size, 2000));
+        let mut near_triangles = 0;
+        let mut coplanar_triangles = 0;
+        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+            let Some(colours) = mesh.corner_colours.get(index) else {
+                continue;
+            };
+            if !colours.iter().all(|c| *c == WALL_STONE.0) {
+                continue;
+            }
+            let shares: Vec<[f32; 3]> = corners
+                .iter()
+                .map(|&p| {
+                    [
+                        (p[0] + size[0] / 2.0) / size[0],
+                        (p[2] + size[2] / 2.0) / size[2],
+                        p[1] / size[1],
+                    ]
+                })
+                .collect();
+            // A triangle is in a diagonal plane only when every corner is on
+            // the same side's line (the back wall's front face touches both
+            // lines at its corners without lying in either plane).
+            let on_side = |s: [f32; 3], left: bool, tol: f32| {
+                let a_diag = 0.45 * (0.90 - s[1]) / 0.88;
+                let line = if left { a_diag } else { 1.0 - a_diag };
+                (s[0] - line).abs() < tol
+            };
+            for left in [true, false] {
+                if shares.iter().all(|&s| on_side(s, left, 0.012)) {
+                    near_triangles += 1;
+                }
+                if shares.iter().all(|&s| on_side(s, left, 0.002)) {
+                    coplanar_triangles += 1;
+                }
+            }
+        }
+        assert!(near_triangles > 0, "no end-wall diagonal triangles found");
+        assert_eq!(
+            coplanar_triangles, 0,
+            "end wall shares the deck's diagonal plane"
+        );
     }
 
     #[test]

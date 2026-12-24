@@ -551,6 +551,22 @@ fn deck(out: &mut Parts, distance: Distance, length: f32) {
         } else {
             truss(out, side, z);
             rail(out, &z.map(|z| [side * CABLE_X, z]));
+            // Sparse rail posts from inside the kerb into the rail tube, spaced
+            // about 80 m so the row budgets still pay for the whole deck.
+            let count = (length / 80.0).floor().max(1.0);
+            for k in (0u16..).map(f32::from).take_while(|&k| k < count) {
+                let at = length * (k + 0.5) / count - half;
+                out.face(
+                    &[
+                        [side * CABLE_X, KERB[2] - 0.2, at - 0.09],
+                        [side * CABLE_X, KERB[2] - 0.2, at + 0.09],
+                        [side * CABLE_X, 22.15, at + 0.09],
+                        [side * CABLE_X, 22.15, at - 0.09],
+                    ],
+                    [side, 0.0, 0.0],
+                    ORANGE,
+                );
+            }
         }
         // The deck's end, seen where no tower or bank meets it.
         let x = WEB;
@@ -1343,6 +1359,53 @@ mod tests {
         let turn = cross(w, ray);
         let (s, t) = (dot(v, turn) / slope, -dot(u, turn) / slope);
         (far > 0.0 && s >= 0.0 && t >= 0.0 && s + t <= 1.0).then_some((far, slope > 0.0))
+    }
+
+    /// The near deck's hand rail is carried on posts out of the kerb, sparsely
+    /// enough that a 200-triangle row still pays for the whole deck.
+    #[test]
+    fn the_deck_rail_stands_on_posts_from_the_kerb() {
+        for (size, want) in [
+            (DECK_BOX, 2.0f32),
+            ([DECK[0], DECK[1], 2.0 * HALF_MAIN], 4.0),
+        ] {
+            let mesh = build(r#"{ kind = "deck", distance = "near" }"#, size, 200);
+            assert!(
+                mesh.triangles.len() <= 200,
+                "deck of {} m is {} triangles, over the row budget",
+                size[2],
+                mesh.triangles.len()
+            );
+            for side in [-1.0f32, 1.0] {
+                let mut posts: Vec<f32> = Vec::new();
+                for (corners, _) in &mesh.triangles {
+                    let world: Vec<[f32; 3]> = corners
+                        .iter()
+                        .map(|c| [c[0], c[1] + DECK_FLOOR, c[2]])
+                        .collect();
+                    let ys: Vec<f32> = world.iter().map(|c| c[1]).collect();
+                    let zs: Vec<f32> = world.iter().map(|c| c[2]).collect();
+                    let is_post = world.iter().all(|c| (c[0] - side * CABLE_X).abs() < 0.01)
+                        && ys.iter().fold(f32::MAX, |a, &b| a.min(b)) <= KERB[2]
+                        && ys.iter().fold(f32::MIN, |a, &b| a.max(b)) >= 22.02
+                        && zs.iter().fold(f32::MIN, |a, &b| a.max(b))
+                            - zs.iter().fold(f32::MAX, |a, &b| a.min(b))
+                            < 0.3;
+                    if is_post {
+                        let at = zs.iter().sum::<f32>() / zs.len() as f32;
+                        if posts.iter().all(|&p| (p - at).abs() > 1.0) {
+                            posts.push(at);
+                        }
+                    }
+                }
+                assert!(
+                    posts.len() as f32 >= want,
+                    "{} m deck side {side}: {} rail posts, want at least {want}",
+                    size[2],
+                    posts.len()
+                );
+            }
+        }
     }
 
     /// The whole near bridge, 16 cable spans, two towers and three decks, stays cheap.

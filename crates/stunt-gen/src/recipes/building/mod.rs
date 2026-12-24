@@ -908,6 +908,28 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
         } else {
             top_of(Feature::Tower)
         };
+        // A twin tower's striped front and back must not lie in an overlapping
+        // body's front or back plane: step it off its anchor's front, proud when
+        // that place is free, otherwise back inside the anchor.
+        let v0 = if twin && !block_tower {
+            let free = |cand: f32| {
+                cand >= 0.0
+                    && cand + depth <= 1.0 + 1e-4
+                    && b.masses.iter().all(|m| {
+                        let [ou0, ov0, ou1, ov1] = f.uv(m.rect);
+                        ((ov0 - cand).abs() > 1e-4 && (ov1 - (cand + depth)).abs() > 1e-4)
+                            || !(ou0 < u0 + tw && u0 < ou1)
+                            || !(m.y0 < top && 0.0 < m.y0 + m.h)
+                    })
+            };
+            [mv0 - 0.05, mv0 + 0.05, mv0 - 0.1, mv0 + 0.1]
+                .into_iter()
+                .map(|cand| snap(cand, 0.0, 1.0))
+                .find(|&cand| free(cand))
+                .unwrap_or(v0)
+        } else {
+            v0
+        };
         let mut t = mass(f, [u0, v0, u0 + tw, v0 + depth], top);
         t.wall = Some(wall.darker(0.1));
         t.roof = if spire || twin {
@@ -1452,6 +1474,8 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     );
     let [across, _] = f.span(site.size);
     let mut masses = Vec::new();
+    // The lobby front steps one grid step back from the blade fin's front, so
+    // their differently coloured faces never share the box's front plane.
     let lobby_tall = r.plan.chance(0.5);
     let depth = grid(&mut r.plan, 0.25, 0.4);
     let hall_roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel, Roof::Gable]);
@@ -1466,7 +1490,7 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         hall.roof = hall_roof;
         hall.ridge = Some(f.ridge(false));
         masses.push(hall);
-        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.7, 0.9));
+        let mut lobby = mass(f, [0.0, 0.05, 1.0, depth], grid(&mut r.plan, 0.7, 0.9));
         lobby.wall = Some(front_wall);
         masses.push(lobby);
     } else {
@@ -1476,7 +1500,7 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         hall.roof = hall_roof;
         hall.ridge = Some(f.ridge(false));
         masses.push(hall);
-        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.45, 0.65));
+        let mut lobby = mass(f, [0.0, 0.05, 1.0, depth], grid(&mut r.plan, 0.45, 0.65));
         lobby.wall = Some(front_wall);
         masses.push(lobby);
     }
@@ -2893,6 +2917,55 @@ mod tests {
             );
         }
         assert!(mesh.iter().any(|t| t.1[1] > 0.99), "canopy reaches the top");
+    }
+
+    /// No striped front mass of a theatre shares its front or back plane with a
+    /// body it overlaps in plan and height.
+    #[test]
+    fn theatre_front_fins_do_not_share_the_front_plane() {
+        for seed in [0, 1, 2, 3, 16472] {
+            for front in [Side::S, Side::N, Side::E, Side::W] {
+                let p = KindParams {
+                    kind: Kind::Theatre,
+                    front: Some(front),
+                    style: Some(Style::ArtDeco),
+                    features: vec![Feature::TwinTowers, Feature::Mast],
+                };
+                let site = Site {
+                    size: [14.0, 9.0, 8.0],
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                let frame = Frame { front };
+                let uv = |m: &Mass| frame.uv(m.rect);
+                let wall_of = |m: &Mass| m.wall.unwrap_or(d.wall);
+                for fin in d.masses.iter().filter(|m| m.bands.is_some()) {
+                    let [fu0, fv0, fu1, fv1] = uv(fin);
+                    for body in d.masses.iter().filter(|m| !std::ptr::eq(*m, fin)) {
+                        let [bu0, bv0, bu1, bv1] = uv(body);
+                        let overlap_u = fu0 < bu1 && bu0 < fu1;
+                        let overlap_y = fin.y0 < body.y0 + body.h && body.y0 < fin.y0 + fin.h;
+                        assert!(
+                            !(((fv0 - bv0).abs() < 1e-4 || (fv1 - bv1).abs() < 1e-4)
+                                && overlap_u
+                                && overlap_y
+                                && wall_of(fin) != wall_of(body)),
+                            "seed {seed} front {front:?}: fin {:?} shares a face plane with body {:?}",
+                            fin.rect,
+                            body.rect
+                        );
+                    }
+                }
+                let mut m = Model::new();
+                Building::build(&p, &site, &mut m);
+                assert!(
+                    m.tris() > 0 && m.tris() <= 2000,
+                    "seed {seed} within budget"
+                );
+            }
+        }
     }
 
     #[test]

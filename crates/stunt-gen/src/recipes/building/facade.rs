@@ -610,7 +610,9 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let wall = pick(&mut r.tone, &[SAND, DIRT]);
     let roof = pick(&mut r.tone, &[ASPHALT, ROAD, DARK_RED]);
-    let mut main = mass(f, [0.0, 0.0, 1.0, 1.0], 0.9);
+    // Inset one grid step from the stage house's sides and back, so no two
+    // differently coloured walls share a plane at the box's ends.
+    let mut main = mass(f, [0.05, 0.0, 0.95, 0.95], 0.9);
     main.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel]);
     main.ridge = Some(f.ridge(true));
     main.storeys = Some(0);
@@ -1033,6 +1035,33 @@ mod tests {
             assert_eq!(middle.roof, Roof::Gable, "seed {seed}");
             assert_eq!([left.roof, right.roof], [Roof::Flat; 2], "seed {seed}");
             assert!(left.h < middle.h && right.h < middle.h, "seed {seed}");
+            check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+
+    #[test]
+    fn the_soundstage_walls_share_no_end_plane() {
+        for seed in 0..4 {
+            let p = KindParams {
+                kind: Kind::Soundstage,
+                front: Some(Side::S),
+                style: None,
+                features: Vec::new(),
+            };
+            let site = Site {
+                size: [12.0, 7.0, 9.0],
+                seed,
+                budget: 2000,
+            };
+            let d = design(&p, &site);
+            let [main, stage] = &*d.masses else {
+                panic!("seed {seed}: expected main and stage masses");
+            };
+            // Front S: uv is the rect itself. The main (taller, building-coloured)
+            // walls must be inset from the stage house's ends and back.
+            assert!(main.rect[0] > stage.rect[0], "seed {seed}: west end shared");
+            assert!(main.rect[2] < stage.rect[2], "seed {seed}: east end shared");
+            assert!(main.rect[3] < stage.rect[3], "seed {seed}: back end shared");
             check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }

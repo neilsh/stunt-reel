@@ -1521,6 +1521,23 @@ fn pylon_lattice() -> OpenModelMesh {
     }
     cuboid(&mut mesh, [0.0, 0.62, 0.47], [1.0, 0.66, 0.53], WALL_WHITE);
     cuboid(&mut mesh, [0.1, 0.78, 0.47], [0.9, 0.82, 0.53], WALL_WHITE);
+    // Cross-ties along z at each side's legs, so each arm is joined to the legs it passes.
+    for x in [0.391, 0.589] {
+        cuboid(
+            &mut mesh,
+            [x, 0.62, 0.36],
+            [x + 0.04, 0.66, 0.64],
+            WALL_WHITE,
+        );
+    }
+    for x in [0.419, 0.541] {
+        cuboid(
+            &mut mesh,
+            [x, 0.78, 0.40],
+            [x + 0.04, 0.82, 0.60],
+            WALL_WHITE,
+        );
+    }
     mesh
 }
 
@@ -2454,6 +2471,30 @@ mod tests {
             x.1 - x.0 > z.1 - z.0,
             "x extent {x:?} exceeds z extent {z:?}"
         );
+    }
+
+    #[test]
+    fn the_lattice_pylon_cross_arms_are_tied_to_the_legs() {
+        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
+        // A tie runs in z across an arm's height band, at a leg's x, from the front
+        // legs to the back legs; look for a triangle spanning that z on each side.
+        for (y0, y1, z_back) in [(0.62, 0.66, 0.60), (0.78, 0.82, 0.56)] {
+            for side in [0.42, 0.58] {
+                let tied = mesh.triangles.iter().any(|(corners, _)| {
+                    corners
+                        .iter()
+                        .all(|c| c[1] >= y0 - 1e-6 && c[1] <= y1 + 1e-6)
+                        && corners.iter().all(|c| (c[0] - side).abs() <= 0.03)
+                        && corners.iter().map(|c| c[2]).fold(f32::INFINITY, f32::min) < 0.45
+                        && corners
+                            .iter()
+                            .map(|c| c[2])
+                            .fold(f32::NEG_INFINITY, f32::max)
+                            > z_back
+                });
+                assert!(tied, "no tie at y {y0}..{y1} near x {side}");
+            }
+        }
     }
 
     #[test]
