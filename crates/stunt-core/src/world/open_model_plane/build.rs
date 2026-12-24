@@ -173,16 +173,19 @@ fn build_parts(
     for wing in &spec.wings {
         push_wing(ir, p, wing);
     }
+    if let Some(fuselage) = spec.fuselage {
+        push_high_wing_cabin(ir, p, &fuselage, spec);
+    }
     if spec.struts {
         push_struts(ir, p, &spec.wings);
     }
     if let Some(tail) = spec.tail
         && let Some(fuselage) = spec.fuselage
     {
-        push_tail(ir, p, &fuselage, &tail);
+        push_tail(ir, p, &fuselage, &tail, &spec.wings);
     }
     for engine in &spec.engines {
-        if let Some(turn) = push_engine(ir, p, engine) {
+        if let Some(turn) = push_engine(ir, p, engine, spec) {
             turns.push(turn);
         }
     }
@@ -356,6 +359,10 @@ fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
     build_parts(ir, &inner, &rider.plane, body_scale(&inner, &rider.plane));
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let count = rider.struts;
+    // Centreline to centreline, so a strut meets both bodies where they taper.
+    let top = rider.plane.fuselage.map_or(rider.lo[1] + 0.01, |f| {
+        rider.lo[1] + f.y * (rider.hi[1] - rider.lo[1])
+    });
     for i in 0..count {
         let t = if count > 1 {
             0.3 + 0.4 * f32::from(i) / f32::from(count.saturating_sub(1))
@@ -366,10 +373,7 @@ fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
         push_box(
             ir,
             &place,
-            (
-                [0.495, rider.host_top - 0.01, z - 0.008],
-                [0.505, rider.lo[1] + 0.01, z + 0.008],
-            ),
+            ([0.495, rider.host_mid, z - 0.008], [0.505, top, z + 0.008]),
             BODY,
         );
     }
@@ -528,6 +532,114 @@ pub(super) fn wing_rise(p: &PropOpenModel) -> f32 {
     0.02 * (p.max[1] - p.min[1])
 }
 
+/// A panel's span share `u` at `x`, and its leading and trailing `z` there; `None` off the panel.
+fn panel_chord_at(panel: &Panel, x: f32) -> Option<(f32, f32, f32)> {
+    let [inner, outer, _, _] = *panel;
+    let span = outer[0] - inner[0];
+    if span.abs() <= f32::EPSILON {
+        return None;
+    }
+    let u = (x - inner[0]) / span;
+    if !(0.0..=1.0).contains(&u) {
+        return None;
+    }
+    let trailing_inner = panel[3][2];
+    let trailing_outer = panel[2][2];
+    Some((
+        u,
+        inner[2] + (outer[2] - inner[2]) * u,
+        trailing_inner + (trailing_outer - trailing_inner) * u,
+    ))
+}
+
+/// A panel's lower-face `y` at span share `u` and `z`, `z` clamped into its chord.
+fn panel_y_at(panel: &Panel, u: f32, leading: f32, trailing: f32, z: f32) -> f32 {
+    let clamped = z.clamp(trailing.min(leading), trailing.max(leading));
+    let chord = leading - trailing;
+    let v = if chord.abs() <= f32::EPSILON {
+        0.0
+    } else {
+        (leading - clamped) / chord
+    };
+    let leading_y = panel[0][1] + (panel[1][1] - panel[0][1]) * u;
+    let trailing_y = panel[3][1] + (panel[2][1] - panel[3][1]) * u;
+    leading_y + (trailing_y - leading_y) * v
+}
+
+/// A panel's lower-face `y` and the `z` clamped into its chord at `(x, z)`, when `x` is on the
+/// panel and `z` is at most `max_outside` past its chord.
+fn panel_lower_at(panel: &Panel, x: f32, z: f32, max_outside: f32) -> Option<(f32, f32)> {
+    let (u, leading, trailing) = panel_chord_at(panel, x)?;
+    let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+    if (z < lo && lo - z > max_outside) || (z > hi && z - hi > max_outside) {
+        return None;
+    }
+    let clamped = z.clamp(lo, hi);
+    Some((panel_y_at(panel, u, leading, trailing, clamped), clamped))
+}
+
+/// `wings` lowest first.
+fn wings_lowest_first(wings: &[PlacedWing]) -> Vec<&PlacedWing> {
+    let mut sorted: Vec<&PlacedWing> = wings.iter().collect();
+    sorted.sort_by(|a, b| a.y.total_cmp(&b.y));
+    sorted
+}
+
+/// A fuselage's tapered half-width and half-height at unit `z` (from [`fuselage_rings`]).
+fn fuselage_half_at(f: &Fuselage, z: f32) -> (f32, f32) {
+    let rings = fuselage_rings(f);
+    let Some(first) = rings.first() else {
+        return (f.half_width, f.half_height);
+    };
+    if z <= first[0] {
+        return (first[2], first[3]);
+    }
+    for pair in rings.windows(2) {
+        let [back, front] = pair else { continue };
+        if z <= front[0] {
+            let span = front[0] - back[0];
+            let t = if span.abs() <= f32::EPSILON {
+                0.0
+            } else {
+                (z - back[0]) / span
+            };
+            return (
+                back[2] + (front[2] - back[2]) * t,
+                back[3] + (front[3] - back[3]) * t,
+            );
+        }
+    }
+    rings
+        .last()
+        .map_or((f.half_width, f.half_height), |last| (last[2], last[3]))
+}
+
+/// Appends the cabin joining a lone high wing to a fuselage whose top it clears.
+fn push_high_wing_cabin(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, spec: &Placed) {
+    if spec.wings.len() != 1 || spec.struts {
+        return;
+    }
+    let Some(wing) = spec.wings.first() else {
+        return;
+    };
+    if wing.y <= f.y + f.half_height {
+        return;
+    }
+    let lo_z = (wing.z - wing.chord[0]).max(f.z[0]);
+    let hi_z = wing.z.min(f.z[1]);
+    if hi_z <= lo_z {
+        return;
+    }
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let half = 0.8 * f.half_width;
+    push_box(
+        ir,
+        &place,
+        ([0.5 - half, f.y, lo_z], [0.5 + half, wing.y + 0.005, hi_z]),
+        ramp(f.paint),
+    );
+}
+
 /// Appends `wing`'s two halves, split at a gull bend if it has one.
 fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
@@ -567,9 +679,48 @@ fn push_struts(ir: &mut SodModelIr, p: &PropOpenModel, wings: &[PlacedWing]) {
     }
 }
 
+/// Whether `tail` draws a tailplane.
+fn has_tailplane(tail: &PlacedTail) -> bool {
+    tail.tailplane_span > 0.0 && tail.tailplane_chord > f32::EPSILON
+}
+
+/// The upper-face `y` of the highest wing under `(x, zs)` below `below`, in unit shares.
+fn wing_upper_under(wings: &[PlacedWing], x: f32, zs: [f32; 2], below: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    for wing in wings {
+        for (_, _, panel) in wing_panels(wing) {
+            let Some((u, leading, trailing)) = panel_chord_at(&panel, x) else {
+                continue;
+            };
+            let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+            let overlap = [zs[0].max(lo), zs[1].min(hi)];
+            if overlap[1] < overlap[0] {
+                continue;
+            }
+            // A wing slab rises 0.02 of the box height above its lower face.
+            let upper = panel_y_at(
+                &panel,
+                u,
+                leading,
+                trailing,
+                overlap[0].midpoint(overlap[1]),
+            ) + 0.02;
+            if upper < below && best.is_none_or(|b| upper > b) {
+                best = Some(upper);
+            }
+        }
+    }
+    best
+}
+
 /// The fins' inner faces in the unit box (root trailing, root leading, tip leading, tip trailing
 /// corners) and the slab thickness along `x` in metres.
-pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (Vec<Panel>, f32) {
+pub(super) fn fin_quads(
+    p: &PropOpenModel,
+    f: &Fuselage,
+    tail: &PlacedTail,
+    wings: &[PlacedWing],
+) -> (Vec<Panel>, f32) {
     let x_offset = 0.02 * (p.max[0] - p.min[0]);
     let z0 = tail.z;
     let half_span = tail.fin_spread * 0.5;
@@ -578,6 +729,7 @@ pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (
         TailKind::Twin => &[0.5 - half_span, 0.5 + half_span],
         _ => &[0.5],
     };
+    let no_tailplane = !has_tailplane(tail);
     let fins = xs
         .iter()
         .map(|&x| {
@@ -586,9 +738,15 @@ pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (
                 TailKind::Twin => x + tail.fin_lean,
                 _ => x,
             };
+            // An outboard twin fin with no tailplane drops to the wing under it.
+            let root_y = if no_tailplane && (x - 0.5).abs() > f.half_width {
+                wing_upper_under(wings, x, [z0, z0 + tail.fin_chord], f.y).unwrap_or(f.y)
+            } else {
+                f.y
+            };
             [
-                [x, f.y, z0],
-                [x, f.y, z0 + tail.fin_chord],
+                [x, root_y, z0],
+                [x, root_y, z0 + tail.fin_chord],
                 [top, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
                 [top, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
             ]
@@ -598,12 +756,18 @@ pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (
 }
 
 /// Appends the fin or fins and the tailplane, if the tail is not [`TailKind::None`].
-fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) {
+fn push_tail(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    f: &Fuselage,
+    tail: &PlacedTail,
+    wings: &[PlacedWing],
+) {
     if tail.kind == TailKind::None {
         return;
     }
     let place = |u: [f32; 3]| unit_to_box(p, u);
-    let (fins, x_offset) = fin_quads(p, f, tail);
+    let (fins, x_offset) = fin_quads(p, f, tail, wings);
     for corners in fins {
         push_slab(
             ir,
@@ -612,7 +776,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &Placed
             ramp(tail.paint),
         );
     }
-    if tail.tailplane_span > 0.0 {
+    if has_tailplane(tail) {
         let y = match tail.kind {
             TailKind::T => f.y + tail.fin_height,
             _ => f.y,
@@ -712,11 +876,108 @@ fn push_propeller(
     }
 }
 
+/// Appends a jet nacelle's pylon: up to a wing above it, else a stub to the fuselage centreline.
+fn push_jet_pylon(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, spec: &Placed) {
+    let length = if e.length > f32::EPSILON {
+        e.length
+    } else {
+        2.0 * e.nacelle.max(e.radius)
+    };
+    if length <= f32::EPSILON {
+        return;
+    }
+    let back = e.at[2] - length;
+    let (z0, z1) = (back + 0.25 * length, back + 0.75 * length);
+    let (x, axis_y) = (e.at[0], e.at[1]);
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let paint = ramp(Ramp::Grey);
+    let thickness = 0.006 * (p.max[0] - p.min[0]);
+    // A nacelle already set into a wing needs no pylon.
+    let in_a_wing = spec.wings.iter().any(|wing| {
+        wing_panels(wing).iter().any(|(_, _, panel)| {
+            panel_chord_at(panel, x).is_some_and(|(u, leading, trailing)| {
+                let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+                back < hi
+                    && e.at[2] > lo
+                    && (panel_y_at(panel, u, leading, trailing, z0.midpoint(z1)) - axis_y).abs()
+                        <= 0.8 * e.nacelle
+            })
+        })
+    });
+    if in_a_wing {
+        return;
+    }
+    for wing in wings_lowest_first(&spec.wings) {
+        for (_, _, panel) in wing_panels(wing) {
+            let Some((u, leading, trailing)) = panel_chord_at(&panel, x) else {
+                continue;
+            };
+            let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+            let mid = z0.midpoint(z1).clamp(lo, hi);
+            let lower = panel_y_at(&panel, u, leading, trailing, mid);
+            if lower <= axis_y {
+                continue;
+            }
+            let mut top = [z0.clamp(lo, hi), z1.clamp(lo, hi)];
+            if top[1] - top[0] < 0.5 * (z1 - z0) {
+                // Clamping squeezed the top edge onto one edge: grow it into the chord.
+                let want = (z1 - z0).min(hi - lo);
+                if mid <= lo + f32::EPSILON {
+                    top = [lo, lo + want];
+                } else if mid >= hi - f32::EPSILON {
+                    top = [hi - want, hi];
+                } else {
+                    top = [mid - 0.5 * want, mid + 0.5 * want];
+                }
+            }
+            let corners = [
+                [x, axis_y, z0],
+                [x, axis_y, z1],
+                [
+                    x,
+                    panel_y_at(&panel, u, leading, trailing, top[1]) + 0.005,
+                    top[1],
+                ],
+                [
+                    x,
+                    panel_y_at(&panel, u, leading, trailing, top[0]) + 0.005,
+                    top[0],
+                ],
+            ];
+            push_slab(ir, corners.map(place), [thickness, 0.0, 0.0], paint);
+            return;
+        }
+    }
+    let Some(f) = spec.fuselage else {
+        return;
+    };
+    let corners = [
+        [x, axis_y, z0],
+        [x, axis_y, z1],
+        [0.5, f.y, z1],
+        [0.5, f.y, z0],
+    ];
+    // The plate leans from the nacelle in to the centreline, so it is thickened across itself.
+    let dx = (0.5 - x) * (p.max[0] - p.min[0]);
+    let dy = (f.y - axis_y) * (p.max[1] - p.min[1]);
+    let span = dx.hypot(dy);
+    if span > f32::EPSILON {
+        let offset = [-dy / span * thickness, dx / span * thickness, 0.0];
+        push_slab(ir, corners.map(place), offset, paint);
+    }
+}
+
 /// Appends one engine, returning its [`JointTurn`] when it has a propeller.
-fn push_engine(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine) -> Option<JointTurn> {
+fn push_engine(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    e: &PlacedEngine,
+    spec: &Placed,
+) -> Option<JointTurn> {
     match e.kind {
         EngineKind::Jet => {
             push_nacelle(ir, p, e, [0.9, 1.0, 1.0, 0.9]);
+            push_jet_pylon(ir, p, e, spec);
             None
         }
         EngineKind::Prop => {
@@ -744,6 +1005,7 @@ fn push_gear(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joint
             push_main_gear(
                 ir,
                 p,
+                spec,
                 z,
                 [GEAR_OPERAND, GEAR_MIRROR_OPERAND],
                 [0.0, 0.0, 1.0],
@@ -751,9 +1013,9 @@ fn push_gear(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joint
         }
         Gear::Tricycle => {
             let z = first.map_or(0.7, |wing| wing.z - 0.6 * wing.chord[0]);
-            let mut turns = push_main_gear(ir, p, z, [GEAR_OPERAND; 2], [-1.0, 0.0, 0.0]);
+            let mut turns = push_main_gear(ir, p, spec, z, [GEAR_OPERAND; 2], [-1.0, 0.0, 0.0]);
             if let Some(fuselage) = spec.fuselage {
-                turns.push(push_nose_gear(ir, p, fuselage.z[1] - 0.08));
+                turns.push(push_nose_gear(ir, p, &fuselage, fuselage.z[1] - 0.08));
             }
             turns
         }
@@ -765,6 +1027,7 @@ fn push_gear(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joint
 fn push_main_gear(
     ir: &mut SodModelIr,
     p: &PropOpenModel,
+    spec: &Placed,
     z: f32,
     operands: [u16; 2],
     axis: [f32; 3],
@@ -776,17 +1039,54 @@ fn push_main_gear(
         .zip(PROP_WHEELS)
         .zip(operands)
         .map(|(((lo, hi), wheel), operand)| {
+            let mid_x = lo[0].midpoint(hi[0]);
+            // The lowest wing covering the leg, its `z` clamped into the chord by at most 0.01.
+            let mut wing_top: Option<(f32, f32)> = None;
+            for wing in wings_lowest_first(&spec.wings) {
+                for (_, _, panel) in wing_panels(wing) {
+                    // A wing above the fuselage's centreline is too high to carry a leg.
+                    if let Some((lower, clamped)) = panel_lower_at(&panel, mid_x, z, 0.01)
+                        && lower > WHEEL_RADIUS
+                        && spec.fuselage.is_none_or(|f| lower <= f.y)
+                    {
+                        wing_top = Some((lower + 0.005, clamped));
+                        break;
+                    }
+                }
+                if wing_top.is_some() {
+                    break;
+                }
+            }
+            // Else the leg stops level with the belly, on a fixed stub out from the fuselage.
+            let (top_y, z) = wing_top.unwrap_or_else(|| {
+                spec.fuselage.map_or((hi[1], z), |f| {
+                    let (half_w, half_h) = fuselage_half_at(&f, z);
+                    let y = f.y - 0.5 * half_h;
+                    let inner = 0.5 + (mid_x - 0.5).signum() * 0.5 * half_w;
+                    push_box(
+                        ir,
+                        &place,
+                        (
+                            [inner.min(mid_x), y - 0.01, z - 0.005],
+                            [inner.max(mid_x), y + 0.01, z + 0.005],
+                        ),
+                        DARK,
+                    );
+                    (y, z)
+                })
+            });
             let start = arena_index(ir.vertices.len());
             push_box(
                 ir,
                 &place,
-                ([lo[0], lo[1], z - 0.005], [hi[0], hi[1], z + 0.005]),
+                ([lo[0], lo[1], z - 0.005], [hi[0], top_y, z + 0.005]),
                 DARK,
             );
+            let top = [mid_x, top_y, z];
             push_wheel(ir, unit_to_box(p, [wheel[0], WHEEL_RADIUS, z]), radius);
             JointTurn {
                 operand,
-                pivot: place([lo[0].midpoint(hi[0]), hi[1], z]),
+                pivot: place(top),
                 axis,
                 vertex_offset: start,
                 vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
@@ -796,13 +1096,14 @@ fn push_main_gear(
 }
 
 /// Appends the nose leg with its wheel at unit `z`, returning its [`JointTurn`].
-fn push_nose_gear(ir: &mut SodModelIr, p: &PropOpenModel, z: f32) -> JointTurn {
+fn push_nose_gear(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, z: f32) -> JointTurn {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let start = arena_index(ir.vertices.len());
+    let top_y = f.y.max(WHEEL_RADIUS);
     push_box(
         ir,
         &place,
-        ([0.495, WHEEL_RADIUS, z - 0.005], [0.505, 0.30, z + 0.005]),
+        ([0.495, WHEEL_RADIUS, z - 0.005], [0.505, top_y, z + 0.005]),
         DARK,
     );
     push_wheel(
@@ -812,7 +1113,7 @@ fn push_nose_gear(ir: &mut SodModelIr, p: &PropOpenModel, z: f32) -> JointTurn {
     );
     JointTurn {
         operand: GEAR_MIRROR_OPERAND,
-        pivot: place([0.5, 0.30, z]),
+        pivot: place([0.5, top_y, z]),
         axis: [-1.0, 0.0, 0.0],
         vertex_offset: start,
         vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
@@ -921,7 +1222,7 @@ mod tests {
             placed.fuselage.expect("a body"),
             placed.tail.expect("a tail"),
         );
-        let (fins, _) = fin_quads(&test_box(), &f, &tail);
+        let (fins, _) = fin_quads(&test_box(), &f, &tail, &placed.wings);
         let xs: Vec<[f32; 2]> = fins.iter().map(|q| [q[0][0], q[2][0]]).collect();
         for (got, want) in xs.iter().zip([[0.4, 0.35], [0.6, 0.65]]) {
             assert!(
@@ -1432,5 +1733,184 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Metres in `p` back to unit-box shares.
+    fn to_unit(p: &PropOpenModel, point: [f32; 3]) -> [f32; 3] {
+        core::array::from_fn(|i| (point[i] - p.min[i]) / (p.max[i] - p.min[i]))
+    }
+
+    #[test]
+    fn every_leg_top_touches_a_wing_or_the_fuselage() {
+        let p = test_box();
+        let mut low = prop_preset();
+        if let Some(wing) = low.wings.first_mut() {
+            wing.mount = -0.8;
+        }
+        let mut high = prop_preset();
+        if let Some(wing) = high.wings.first_mut() {
+            wing.mount = 1.0;
+            wing.gap = 0.05;
+        }
+        let mut tricycle = jet_preset();
+        tricycle.gear = Gear::Tricycle;
+        let mut rod_legs = tricycle.clone();
+        if let Some(wing) = rod_legs.wings.first_mut() {
+            wing.chord = [0.05, 0.05];
+        }
+        for (name, spec, legs) in [
+            ("prop", prop_preset(), 2),
+            ("low-wing", low, 2),
+            ("high-wing", high, 2),
+            ("jet tricycle", tricycle, 3),
+            ("fuselage stubs", rod_legs, 3),
+        ] {
+            let mut ir = SodModelIr::new(name);
+            let built = spec_builder(&mut ir, &p, &spec);
+            let gear: Vec<_> = built
+                .turns
+                .iter()
+                .filter(|t| [GEAR_OPERAND, GEAR_MIRROR_OPERAND].contains(&t.operand))
+                .collect();
+            assert_eq!(gear.len(), legs, "{name}: leg count");
+            let placed = place(&spec);
+            for turn in &gear {
+                assert!(inside(&p, turn.pivot), "{name}: pivot leaves the box");
+                let unit = to_unit(&p, turn.pivot);
+                let on_wing = placed.wings.iter().any(|wing| {
+                    wing_panels(wing).iter().any(|(_, _, panel)| {
+                        panel_lower_at(panel, unit[0], unit[2], 0.01)
+                            .is_some_and(|(y, _)| (unit[1] - (y + 0.005)).abs() < 2e-3)
+                    })
+                });
+                // Else it meets the fuselage: inside it, or at the end of a stub level with its belly.
+                let in_fuselage = placed.fuselage.as_ref().is_some_and(|f| {
+                    let (_, half_h) = fuselage_half_at(f, unit[2]);
+                    (unit[1] - (f.y - 0.5 * half_h)).abs() < 2e-3
+                        || ((unit[0] - 0.5).abs() < 2e-3 && (unit[1] - f.y).abs() < 2e-3)
+                });
+                assert!(
+                    on_wing || in_fuselage,
+                    "{name}: leg top {unit:?} touches neither a wing nor the fuselage"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_zero_chord_tailplane_adds_no_geometry() {
+        let p = test_box();
+        let with_tailplane = prop_preset();
+        let mut no_tailplane = prop_preset();
+        if let Some(tail) = no_tailplane.tail.as_mut() {
+            tail.tailplane_chord = 0.0;
+        }
+        let count = |spec: &PlaneSpec| {
+            let mut ir = SodModelIr::new("TAIL");
+            spec_builder(&mut ir, &p, spec);
+            ir.vertices.len()
+        };
+        assert_eq!(
+            count(&with_tailplane) - count(&no_tailplane),
+            48,
+            "a tailplane is two slabs of 24 corners"
+        );
+        // An outboard twin fin with no tailplane drops to the wing under it.
+        let mut twin = no_tailplane.clone();
+        if let Some(tail) = twin.tail.as_mut() {
+            tail.kind = TailKind::Twin;
+        }
+        if let Some(wing) = twin.wings.first_mut() {
+            wing.along = 0.17;
+            wing.mount = -0.5;
+        }
+        let placed = place(&twin);
+        let (f, tail) = (
+            placed.fuselage.expect("a body"),
+            placed.tail.expect("a tail"),
+        );
+        let (fins, _) = fin_quads(&p, &f, &tail, &placed.wings);
+        let wing_y = placed.wings.first().expect("a wing").y;
+        assert_eq!(fins.len(), 2);
+        for fin in &fins {
+            assert!(
+                (fin[0][1] - (wing_y + 0.02)).abs() < 1e-6,
+                "fin root {} should sit on the wing's upper face {}",
+                fin[0][1],
+                wing_y + 0.02
+            );
+            assert!((fin[1][1] - fin[0][1]).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_side_mounted_jet_gets_a_pylon_to_the_fuselage_centreline() {
+        let p = test_box();
+        let mut spec = jet_preset();
+        spec.engines = vec![Engine {
+            nacelle: None,
+            kind: EngineKind::Jet,
+            on: EngineOn::Part(EnginePart::Fuselage),
+            at: [0.18, 0.8, 0.5],
+            mirror: false,
+            length: 0.2,
+            radius: 0.05,
+        }];
+        let mut ir = SodModelIr::new("PYLON");
+        spec_builder(&mut ir, &p, &spec);
+        let placed = place(&spec);
+        let f = placed.fuselage.expect("a body");
+        let engine = placed.engines.first().expect("the jet");
+        // The nacelle's middle half, in unit `z`.
+        let (z0, z1) = (
+            engine.at[2] - 0.75 * engine.length,
+            engine.at[2] - 0.25 * engine.length,
+        );
+        // The stub's inner edge lies on the centreline, within its own thickness.
+        let on_pylon = ir.vertices.iter().any(|v| {
+            let u = to_unit(&p, v.position);
+            (u[1] - f.y).abs() < 0.02
+                && (u[0] - 0.5).abs() < 0.02
+                && (z0 - 2e-3..=z1 + 2e-3).contains(&u[2])
+        });
+        assert!(on_pylon, "no pylon reaches the fuselage centreline");
+    }
+
+    #[test]
+    fn a_high_monoplane_wing_gets_a_cabin() {
+        let p = test_box();
+        let mut spec = prop_preset();
+        if let Some(wing) = spec.wings.first_mut() {
+            wing.mount = 1.0;
+            wing.gap = 0.04;
+        }
+        let mut strutted = spec.clone();
+        strutted.struts = true;
+        let count = |s: &PlaneSpec| {
+            let mut ir = SodModelIr::new("CABIN");
+            spec_builder(&mut ir, &p, s);
+            ir
+        };
+        let (cabin_ir, strutted_ir) = (count(&spec), count(&strutted));
+        assert_eq!(
+            cabin_ir.vertices.len() - strutted_ir.vertices.len(),
+            24,
+            "a cabin is one box"
+        );
+        let placed = place(&spec);
+        let f = placed.fuselage.expect("a body");
+        let wing = placed.wings.first().expect("a wing");
+        let half = 0.8 * f.half_width;
+        let has_cabin_corner = cabin_ir.vertices.iter().any(|v| {
+            let u = to_unit(&p, v.position);
+            (u[1] - f.y).abs() < 2e-3
+                && ((u[0] - (0.5 - half)).abs() < 2e-3 || (u[0] - (0.5 + half)).abs() < 2e-3)
+        });
+        let has_cabin_top = cabin_ir.vertices.iter().any(|v| {
+            let u = to_unit(&p, v.position);
+            (u[1] - (wing.y + 0.005)).abs() < 2e-3
+        });
+        assert!(has_cabin_corner, "no cabin rises from the centreline");
+        assert!(has_cabin_top, "no cabin reaches the wing's lower face");
     }
 }

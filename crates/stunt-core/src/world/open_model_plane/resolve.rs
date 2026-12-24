@@ -78,12 +78,14 @@ pub(super) struct Placed {
     pub(super) pilot: Option<Pilot>,
 }
 
-/// A rider placed over its host: its box in the host's unit box, the host fuselage's top `y`,
+/// A rider placed over its host: its box in the host's unit box, the host fuselage's centreline
+/// and top `y`,
 /// and the rider's own parts in its box.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PlacedRider {
     pub(super) lo: [f32; 3],
     pub(super) hi: [f32; 3],
+    pub(super) host_mid: f32,
     pub(super) host_top: f32,
     pub(super) struts: u8,
     pub(super) plane: Box<Placed>,
@@ -107,6 +109,7 @@ fn place_rider(spec: &PlaneSpec) -> Option<PlacedRider> {
             bottom + rider.height,
             frame.z(rider.along[1]),
         ],
+        host_mid: f.y,
         host_top,
         struts: rider.struts,
         plane: Box::new(place(&plane)),
