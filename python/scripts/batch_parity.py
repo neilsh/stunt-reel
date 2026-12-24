@@ -3,7 +3,8 @@
 Usage:
     mise run batch-parity -- [--films SLUG,...] [--limit N] [--stages archive,capture,render,score]
         [--retry-errors] [--rerun STAGE,...] [--summary] [--archive-timeout S]
-        [--capture-timeout S] [--data-root DIR] [--skip SLUG,...] [--jobs N] [--max-renders M]
+        [--capture-timeout S] [--render-timeout S] [--data-root DIR] [--skip SLUG,...] [--jobs N]
+        [--max-renders M]
         [--min-free-gb G] [--no-build] [--software-only] [--community-evidence]
 
 Every stage outcome is appended to the ledger under the data root (`batch_root()/ledger.jsonl`),
