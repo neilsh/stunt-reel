@@ -1183,12 +1183,12 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
-/** The visitor has chosen a film since the page opened, so its `?film=` link no longer plays. */
-let filmPicked = false;
+/** Counts the films the visitor has chosen: a `?film=` link, or files still being read, give way. */
+let picks = 0;
 
 /** A film chosen outside the library wins over one the library has on its way. */
 function supersedeLibrary() {
-  filmPicked = true;
+  picks++;
   library?.supersede();
 }
 
@@ -1227,7 +1227,7 @@ async function startLibrary() {
     const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
-    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say, chosen: () => picks++ });
     library.setOwn(new Set(ownById.keys()));
     await library.start();
   } catch (error) {
@@ -1237,7 +1237,7 @@ async function startLibrary() {
   const button = $<HTMLButtonElement>("films");
   button.hidden = false;
   button.addEventListener("click", () => library!.open());
-  if (wanted && !filmPicked) {
+  if (wanted && picks === 0) {
     if (library.film(wanted)) await library.choose(wanted);
     else say(`No film ${wanted} in the library.`, true);
   }
@@ -1294,6 +1294,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
     });
   }
   if (films.length === 1) supersedeLibrary(); // it plays at once, over anything on its way
+  const picked = picks;
   const problems: string[] = [];
   const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
   // Whether the film on screen may have to take other sounds.
@@ -1356,7 +1357,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
     sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
-  if (films.length === 1 && given) {
+  if (films.length === 1 && given && picked === picks) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;

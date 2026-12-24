@@ -19,6 +19,8 @@ export interface LibraryOptions {
   playOwn: (film: Film) => void;
   /** Shows a line in the page's status, as an error when *error*. */
   say: (text: string, error?: boolean) => void;
+  /** Told of each film chosen here. */
+  chosen?: () => void;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,6 +122,7 @@ export class Library {
     }
     this.dialog.close();
     this.supersede();
+    this.options.chosen?.();
     const choice = this.choices;
     if (this.own.has(id)) {
       this.played(film);
