@@ -1,9 +1,9 @@
-//! The crag recipe: rock crags, a field boulder, two low rock shelves split by a water inlet
-//! and a low triangular bank beside a road.
+//! The crag recipe: a field boulder, a sloping surface beside a water strip, and a
+//! triangular bank beside a road.
 
 use serde::Deserialize;
 
-use crate::parts::rock::{Rock, rock, slab, tones};
+use crate::parts::rock::{Rock, prism, rock, surface, tones};
 use crate::prelude::*;
 
 /// The crag recipe.
@@ -16,9 +16,9 @@ pub struct Crag;
 pub enum Kind {
     /// A field stone of three stones, about 1.2 × 0.6 × 1.2 m.
     Boulder,
-    /// Two low rock shelves split by a water inlet, about 16 × 4 × 16 m.
+    /// A sloping broken surface with one full-height point, about 16 × 4 × 16 m.
     Ledge,
-    /// A low triangular bank beside a road, about 32 × 8 × 32 m.
+    /// A sloping broken triangular mass beside a road, about 32 × 8 × 32 m.
     Wedge,
 }
 
@@ -106,158 +106,123 @@ const BOULDER_LOW: Rock<'_> = Rock {
     foot: 0.0,
 };
 
-/// The ledge's south shelf outline, chosen by eye: it keeps the `q = 0` side and the `p = 1`
-/// side from `q = 0` to 0.52, and its top edge dents in where the inlet runs; past the
-/// inlet's head it shares a seam with the north shelf.
-const SOUTH_SHELF_OUTLINE: &[[f32; 2]] = &[
-    [0.16, 0.0],
-    [1.0, 0.0],
-    [1.0, 0.52],
-    [0.70, 0.475],
-    [0.12, 0.34],
+/// The ledge surface's points `[p, q, height]`, chosen by eye: boundary points `W0`–`W4` at
+/// height 0, then `S`, `E`, `M`, `N` inside at heights 0.34, 0.42, 1.0 and 0.48.
+const LEDGE_POINTS: &[[f32; 3]] = &[
+    [0.16, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [1.0, 0.52, 0.0],
+    [0.76, 0.80, 0.0],
+    [0.05, 0.98, 0.0],
+    [0.34, 0.24, 0.34],
+    [0.84, 0.24, 0.42],
+    [0.62, 0.46, 1.0],
+    [0.36, 0.70, 0.48],
 ];
 
-/// The ledge's north shelf outline, chosen by eye: the shelf past the inlet, reaching the
-/// `q = 1` corner.
-const NORTH_SHELF_OUTLINE: &[[f32; 2]] = &[
-    [0.09, 0.54],
-    [0.70, 0.475],
-    [1.0, 0.52],
-    [0.86, 0.70],
-    [0.54, 0.93],
-    [0.05, 0.98],
+/// The ledge surface's triangulation over [`LEDGE_POINTS`], in point indices.
+const LEDGE_TRIS: &[[usize; 3]] = &[
+    [0, 1, 5],
+    [1, 6, 5],
+    [1, 2, 6],
+    [2, 7, 6],
+    [6, 7, 5],
+    [2, 3, 7],
+    [3, 8, 7],
+    [3, 4, 8],
+    [4, 5, 8],
+    [5, 7, 8],
+    [0, 5, 4],
 ];
 
-/// The water strip's outline, chosen by eye: the part of the box the shelves leave open.
+/// The water strip's outline, chosen by eye: the part of the box along `p = 0` that the
+/// surface's footprint leaves open.
 const WATER_OUTLINE: &[[f32; 2]] = &[[0.0, 0.0], [0.16, 0.0], [0.05, 0.98], [0.0, 1.0]];
 
-/// The water inlet's outline, chosen by eye: a narrow run from the strip between the shelves.
-const INLET_OUTLINE: &[[f32; 2]] = &[[0.05, 0.32], [0.74, 0.475], [0.05, 0.56]];
-
-/// The ledge's main crag on the south shelf, chosen by eye: 5 corners inside that shelf, the
-/// full height.
-const LEDGE_MAIN: Rock<'_> = Rock {
+/// A ledge stone at the waterline near `q = 0.10`, chosen by eye: 5 corners inside the
+/// footprint, height 0.34.
+const LEDGE_STONE_1: Rock<'_> = Rock {
     outline: &[
-        [0.50, 0.06],
-        [0.86, 0.05],
-        [0.98, 0.18],
-        [0.84, 0.40],
-        [0.52, 0.30],
+        [0.17, 0.05],
+        [0.28, 0.07],
+        [0.30, 0.13],
+        [0.24, 0.16],
+        [0.16, 0.13],
     ],
-    peak: [0.72, 0.20],
-    height: 1.0,
-    foot: 0.08,
+    peak: [0.23, 0.10],
+    height: 0.34,
+    foot: 0.0,
 };
 
-/// The ledge's second crag on the north shelf, chosen by eye: 5 corners inside that shelf,
-/// seven tenths high.
-const LEDGE_SECOND: Rock<'_> = Rock {
+/// A ledge stone at the waterline near `q = 0.45`, chosen by eye: 5 corners inside the
+/// footprint, height 0.26.
+const LEDGE_STONE_2: Rock<'_> = Rock {
     outline: &[
-        [0.28, 0.60],
-        [0.56, 0.62],
-        [0.64, 0.74],
-        [0.42, 0.86],
-        [0.24, 0.72],
+        [0.18, 0.40],
+        [0.29, 0.42],
+        [0.30, 0.49],
+        [0.25, 0.52],
+        [0.17, 0.48],
     ],
-    peak: [0.40, 0.74],
-    height: 0.70,
-    foot: 0.08,
+    peak: [0.24, 0.46],
+    height: 0.26,
+    foot: 0.0,
 };
 
-/// A fallen stone on the south shelf near its water side, chosen by eye: 4 corners.
-const FALLEN_ONE: Rock<'_> = Rock {
-    outline: &[[0.20, 0.08], [0.31, 0.11], [0.30, 0.20], [0.20, 0.19]],
-    peak: [0.25, 0.14],
-    height: 0.46,
-    foot: 0.08,
+/// A ledge stone at the waterline near `q = 0.72`, chosen by eye: 5 corners inside the
+/// footprint, height 0.22.
+const LEDGE_STONE_3: Rock<'_> = Rock {
+    outline: &[
+        [0.16, 0.67],
+        [0.27, 0.69],
+        [0.28, 0.77],
+        [0.22, 0.80],
+        [0.15, 0.75],
+    ],
+    peak: [0.21, 0.73],
+    height: 0.22,
+    foot: 0.0,
 };
 
-/// A fallen stone sitting in the inlet, chosen by eye: 4 corners, standing on the box floor.
-const FALLEN_TWO: Rock<'_> = Rock {
-    outline: &[[0.23, 0.41], [0.31, 0.44], [0.29, 0.50], [0.22, 0.47]],
-    peak: [0.26, 0.45],
+/// The wedge surface's points `[p, q, height]`, chosen by eye: corners `A` and `C` at height
+/// 0, `B` at height 1.0; `M` inside at 0.92; `R` on `B`–`C`'s edge at 0.62, `S` on `A`–`B`'s
+/// at 0.38 and `T` on `A`–`C`'s at 0.10.
+const WEDGE_POINTS: &[[f32; 3]] = &[
+    [0.02, 0.23, 0.0],
+    [1.0, 0.0, 1.0],
+    [1.0, 1.0, 0.0],
+    [0.56, 0.46, 0.92],
+    [1.0, 0.48, 0.62],
+    [0.55, 0.106, 0.38],
+    [0.55, 0.646, 0.10],
+];
+
+/// The wedge surface's triangulation over [`WEDGE_POINTS`], in point indices.
+const WEDGE_TRIS: &[[usize; 3]] = &[
+    [0, 5, 3],
+    [0, 3, 6],
+    [5, 1, 3],
+    [1, 4, 3],
+    [4, 2, 3],
+    [2, 6, 3],
+];
+
+/// A loose wedge stone near the toe `A`, chosen by eye: 4 corners inside the footprint
+/// triangle, height 0.30.
+const WEDGE_STONE_1: Rock<'_> = Rock {
+    outline: &[[0.16, 0.24], [0.28, 0.22], [0.30, 0.30], [0.18, 0.30]],
+    peak: [0.23, 0.24],
     height: 0.30,
     foot: 0.0,
 };
 
-/// The wedge's footprint triangle, chosen by eye: the point `A`, and the road side `B`–`C` at
-/// `p = 1`, which its pieces meet along the full length.
-const WEDGE_OUTLINE: &[[f32; 2]] = &[[0.02, 0.23], [1.0, 0.0], [1.0, 1.0]];
-
-/// The wedge's middle ridge crag, chosen by eye: 6 corners, the full height, its peak pushed
-/// toward the road so the summits do not line up.
-const WEDGE_MIDDLE: Rock<'_> = Rock {
-    outline: &[
-        [0.48, 0.36],
-        [0.80, 0.32],
-        [1.00, 0.42],
-        [1.00, 0.70],
-        [0.80, 0.68],
-        [0.54, 0.52],
-    ],
-    peak: [0.74, 0.44],
-    height: 1.0,
-    foot: 0.08,
-};
-
-/// The wedge's south ridge crag, chosen by eye: 6 corners at the `q = 0` end, its peak pushed
-/// toward the road and down.
-const WEDGE_SOUTH: Rock<'_> = Rock {
-    outline: &[
-        [0.58, 0.14],
-        [0.84, 0.06],
-        [1.00, 0.10],
-        [1.00, 0.38],
-        [0.76, 0.36],
-        [0.60, 0.28],
-    ],
-    peak: [0.82, 0.18],
-    height: 0.72,
-    foot: 0.08,
-};
-
-/// The wedge's north ridge crag, chosen by eye: 6 corners at the `q = 1` end, its peak pushed
-/// toward the road and up.
-const WEDGE_NORTH: Rock<'_> = Rock {
-    outline: &[
-        [0.76, 0.64],
-        [0.92, 0.66],
-        [1.00, 0.78],
-        [1.00, 0.96],
-        [0.90, 0.88],
-        [0.78, 0.78],
-    ],
-    peak: [0.90, 0.76],
-    height: 0.60,
-    foot: 0.08,
-};
-
-/// A scree stone toward the wedge's point, chosen by eye: 5 corners, the taller of the two.
-const WEDGE_SCREE_ONE: Rock<'_> = Rock {
-    outline: &[
-        [0.30, 0.24],
-        [0.42, 0.22],
-        [0.46, 0.30],
-        [0.40, 0.36],
-        [0.31, 0.33],
-    ],
-    peak: [0.38, 0.29],
-    height: 0.44,
-    foot: 0.08,
-};
-
-/// The other scree stone, nearer the point, chosen by eye: 5 corners, the lower of the two.
-const WEDGE_SCREE_TWO: Rock<'_> = Rock {
-    outline: &[
-        [0.14, 0.24],
-        [0.22, 0.22],
-        [0.24, 0.28],
-        [0.20, 0.33],
-        [0.15, 0.32],
-    ],
-    peak: [0.19, 0.28],
-    height: 0.34,
-    foot: 0.08,
+/// The other loose wedge stone, nearer the toe `A`, chosen by eye: 4 corners inside the
+/// footprint triangle, height 0.22.
+const WEDGE_STONE_2: Rock<'_> = Rock {
+    outline: &[[0.08, 0.25], [0.14, 0.23], [0.15, 0.29], [0.09, 0.28]],
+    peak: [0.115, 0.26],
+    height: 0.22,
+    foot: 0.0,
 };
 
 impl Recipe for Crag {
@@ -270,15 +235,14 @@ impl Recipe for Crag {
             return;
         };
         let mut budget = site.budget();
-        let mut rng = site.rng("rock");
         let base = match p.stone {
             Stone::Brown => BROWN_STONE,
             Stone::Grey => swatch::ROCK.darker(0.22),
         };
         match p.kind {
-            Kind::Boulder => boulder(bounds, base, &mut rng, &mut budget, m),
-            Kind::Ledge => ledge(&p.features, bounds, base, &mut rng, &mut budget, m),
-            Kind::Wedge => wedge(bounds, base, &mut rng, &mut budget, m),
+            Kind::Boulder => boulder(site, bounds, base, &mut budget, m),
+            Kind::Ledge => ledge(site, &p.features, bounds, base, &mut budget, m),
+            Kind::Wedge => wedge(site, bounds, base, &mut budget, m),
         }
     }
 
@@ -292,11 +256,21 @@ impl Recipe for Crag {
     }
 }
 
-/// One painted stone of `r` in `b`, added to `m` when `budget` can pay for it.
-fn stone(b: Box3, r: &Rock<'_>, base: Colour, rng: &mut Rng, budget: &mut Budget, m: &mut Model) {
-    let solid = rock(b, r, rng);
+/// One painted stone of `r` in `b`, jittered from the piece's own stream `stream`, added to
+/// `m` when `budget` can pay for it.
+fn stone(
+    site: &Site,
+    b: Box3,
+    r: &Rock<'_>,
+    stream: &str,
+    base: Colour,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let mut rng = site.rng(stream);
+    let solid = rock(b, r, &mut rng);
     let mut child = Model::new();
-    child.add_painted(solid.clone(), tones(&solid, base, rng), Look::Flat);
+    child.add_painted(solid.clone(), tones(&solid, base, &mut rng), Look::Flat);
     m.try_add(budget, child);
 }
 
@@ -305,74 +279,100 @@ fn stone(b: Box3, r: &Rock<'_>, base: Colour, rng: &mut Rng, budget: &mut Budget
 /// Outlines, peaks and heights are picked by eye; together their feet reach every side of the
 /// box (`p = 0` and `p = 1` by the main and leaning stones, `q = 0` by the low stone and
 /// `q = 1` by the main stone).
-fn boulder(bounds: Box3, base: Colour, rng: &mut Rng, budget: &mut Budget, m: &mut Model) {
-    stone(bounds, &BOULDER_MAIN, base, rng, budget, m);
-    stone(bounds, &BOULDER_LEAN, base, rng, budget, m);
-    stone(bounds, &BOULDER_LOW, base, rng, budget, m);
+fn boulder(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget, m: &mut Model) {
+    stone(site, bounds, &BOULDER_MAIN, "boulder-main", base, budget, m);
+    stone(site, bounds, &BOULDER_LEAN, "boulder-lean", base, budget, m);
+    stone(site, bounds, &BOULDER_LOW, "boulder-low", base, budget, m);
 }
 
-/// A ledge: two low shelves split by a narrow water inlet running in from the water strip,
-/// a crag on each shelf and a fallen stone on the south shelf and one sitting in the inlet.
+/// A ledge: one broken surface rising to its full-height point `M`, with the water strip
+/// along `p = 0` when the row asks for it and three small stones at the waterline.
 ///
-/// Outlines, peaks and heights are picked by eye; crags and the south fallen stone stand on
-/// their shelf at a foot share of 0.08, below the dips in its uneven top, and the inlet
-/// stone stands on the floor. The inlet's top (0.03) sits below the strip's (0.04) where
-/// they meet, so their faces never flicker against each other.
+/// The surface's boundary points are at height 0 and `M` at height 1.0 (see
+/// [`LEDGE_POINTS`]); the stones stand on the floor inside the footprint, at heights 0.34,
+/// 0.26 and 0.22 from south to north.
 fn ledge(
+    site: &Site,
     features: &[Feature],
     bounds: Box3,
     base: Colour,
-    rng: &mut Rng,
     budget: &mut Budget,
     m: &mut Model,
 ) {
     if features.contains(&Feature::Water) {
         let mut child = Model::new();
         child.add(
-            slab(bounds, WATER_OUTLINE, 0.0, 0.04, 0.0, true, rng),
-            swatch::WATER,
-            Look::Flat,
-        );
-        m.try_add(budget, child);
-        let mut child = Model::new();
-        child.add(
-            slab(bounds, INLET_OUTLINE, 0.0, 0.03, 0.0, true, rng),
+            prism(bounds, WATER_OUTLINE, 0.0, 0.04),
             swatch::WATER,
             Look::Flat,
         );
         m.try_add(budget, child);
         m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
-    let shelf = slab(bounds, SOUTH_SHELF_OUTLINE, 0.0, 0.28, 0.04, false, rng);
+    let mut rng = site.rng("ledge-surface");
+    let surf = surface(bounds, LEDGE_POINTS, LEDGE_TRIS, 1, &mut rng);
     let mut child = Model::new();
-    child.add_painted(shelf.clone(), tones(&shelf, base, rng), Look::Flat);
+    child.add_painted(surf.clone(), tones(&surf, base, &mut rng), Look::Flat);
     m.try_add(budget, child);
-    let shelf = slab(bounds, NORTH_SHELF_OUTLINE, 0.0, 0.24, 0.04, false, rng);
-    let mut child = Model::new();
-    child.add_painted(shelf.clone(), tones(&shelf, base, rng), Look::Flat);
-    m.try_add(budget, child);
-    stone(bounds, &LEDGE_MAIN, base, rng, budget, m);
-    stone(bounds, &LEDGE_SECOND, base, rng, budget, m);
-    stone(bounds, &FALLEN_ONE, base, rng, budget, m);
-    stone(bounds, &FALLEN_TWO, base, rng, budget, m);
+    stone(
+        site,
+        bounds,
+        &LEDGE_STONE_1,
+        "ledge-stone-1",
+        base,
+        budget,
+        m,
+    );
+    stone(
+        site,
+        bounds,
+        &LEDGE_STONE_2,
+        "ledge-stone-2",
+        base,
+        budget,
+        m,
+    );
+    stone(
+        site,
+        bounds,
+        &LEDGE_STONE_3,
+        "ledge-stone-3",
+        base,
+        budget,
+        m,
+    );
 }
 
-/// A wedge: a low triangular bank whose sawtooth ridge of three crags runs along the road
-/// side (`p = 1`, met along its full length), with scree toward the point.
+/// A wedge: one broken surface over the footprint triangle `A`–`B`–`C`, reaching height 1.0
+/// at `B` and 0 at `A` and `C`, with two loose stones near the toe at `A`.
 ///
-/// Outlines, peaks and heights are picked by eye; every corner of every piece lies inside the
-/// footprint triangle, and the crags and scree stand on the shelf at a foot share of 0.08,
-/// below the dips in its uneven top (0.22 at most).
-fn wedge(bounds: Box3, base: Colour, rng: &mut Rng, budget: &mut Budget, m: &mut Model) {
-    let shelf = slab(bounds, WEDGE_OUTLINE, 0.0, 0.22, 0.0, false, rng);
+/// The surface's other points sit on the triangle's edges or inside it (see
+/// [`WEDGE_POINTS`]); the stones stand on the floor inside the triangle, at heights 0.30
+/// and 0.22.
+fn wedge(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget, m: &mut Model) {
+    let mut rng = site.rng("wedge-surface");
+    let surf = surface(bounds, WEDGE_POINTS, WEDGE_TRIS, 2, &mut rng);
     let mut child = Model::new();
-    child.add_painted(shelf.clone(), tones(&shelf, base, rng), Look::Flat);
+    child.add_painted(surf.clone(), tones(&surf, base, &mut rng), Look::Flat);
     m.try_add(budget, child);
-    stone(bounds, &WEDGE_MIDDLE, base, rng, budget, m);
-    stone(bounds, &WEDGE_SOUTH, base, rng, budget, m);
-    stone(bounds, &WEDGE_NORTH, base, rng, budget, m);
-    stone(bounds, &WEDGE_SCREE_ONE, base, rng, budget, m);
-    stone(bounds, &WEDGE_SCREE_TWO, base, rng, budget, m);
+    stone(
+        site,
+        bounds,
+        &WEDGE_STONE_1,
+        "wedge-stone-1",
+        base,
+        budget,
+        m,
+    );
+    stone(
+        site,
+        bounds,
+        &WEDGE_STONE_2,
+        "wedge-stone-2",
+        base,
+        budget,
+        m,
+    );
 }
 
 #[cfg(test)]
@@ -434,8 +434,12 @@ mod tests {
 
     #[test]
     fn every_wedge_corner_lies_inside_its_triangle() {
-        assert!(WEDGE_OUTLINE.len() > 2);
-        let [a, b, c] = [WEDGE_OUTLINE[0], WEDGE_OUTLINE[1], WEDGE_OUTLINE[2]];
+        assert!(WEDGE_POINTS.len() > 2);
+        let plan = |i: usize| {
+            let p = WEDGE_POINTS[i];
+            [p[0], p[1]]
+        };
+        let (a, b, c) = (plan(0), plan(1), plan(2));
         let inside = |[p, q]: [f32; 2]| {
             let cross = |[ex, ey]: [f32; 2], [sx, sy]: [f32; 2]| {
                 (ex - sx) * (q - sy) - (ey - sy) * (p - sx)
@@ -443,15 +447,16 @@ mod tests {
             cross(b, a) >= -1e-6 && cross(c, b) >= -1e-6 && cross(a, c) >= -1e-6
         };
         let unit = Box3::try_new([0.0; 3], [1.0; 3]).expect("a box");
-        let mut rng = Rng::new(0, "rock");
-        let shelf = slab(unit, WEDGE_OUTLINE, 0.0, 0.22, 0.0, false, &mut rng);
         let pieces = [
-            shelf,
-            rock(unit, &WEDGE_MIDDLE, &mut rng),
-            rock(unit, &WEDGE_SOUTH, &mut rng),
-            rock(unit, &WEDGE_NORTH, &mut rng),
-            rock(unit, &WEDGE_SCREE_ONE, &mut rng),
-            rock(unit, &WEDGE_SCREE_TWO, &mut rng),
+            surface(
+                unit,
+                WEDGE_POINTS,
+                WEDGE_TRIS,
+                2,
+                &mut Rng::new(0, "wedge-surface"),
+            ),
+            rock(unit, &WEDGE_STONE_1, &mut Rng::new(0, "wedge-stone-1")),
+            rock(unit, &WEDGE_STONE_2, &mut Rng::new(0, "wedge-stone-2")),
         ];
         for piece in &pieces {
             for [x, _, z] in &piece.verts {
@@ -459,6 +464,25 @@ mod tests {
                 assert!(inside(point), "corner {point:?} is outside");
             }
         }
+    }
+
+    #[test]
+    fn the_wedge_surface_reaches_full_height_at_b() {
+        let unit = Box3::try_new([0.0; 3], [1.0; 3]).expect("a box");
+        let solid = surface(
+            unit,
+            WEDGE_POINTS,
+            WEDGE_TRIS,
+            2,
+            &mut Rng::new(0, "wedge-surface"),
+        );
+        assert!(
+            solid
+                .verts
+                .iter()
+                .any(|&[x, y, z]| x == 0.0 && z == 0.0 && (y - 1.0).abs() < 1e-6),
+            "no corner at B ([1, 0] plan) at full height"
+        );
     }
 
     #[test]
@@ -520,9 +544,10 @@ mod tests {
         }
     }
 
-    /// Asserts that every upward-facing triangle of each piece points away from that piece's
-    /// own centroid, taking `params`' pieces in build order with `counts` triangles each.
-    fn upward_faces_point_outward(params: &Params, size: [f32; 3], counts: &[usize]) {
+    /// Asserts that every upward-facing triangle of each rock piece points away from that
+    /// piece's own centroid, skipping the first `skip` triangles (water and surface pieces)
+    /// and taking `params`' rock pieces in build order with `counts` triangles each.
+    fn upward_faces_point_outward(params: &Params, size: [f32; 3], skip: usize, counts: &[usize]) {
         let site = Site {
             size,
             seed: 0,
@@ -533,10 +558,10 @@ mod tests {
         let mesh = m.finish_with(size, Crag::FIT);
         assert_eq!(
             mesh.triangles.len(),
-            counts.iter().sum::<usize>(),
+            skip + counts.iter().sum::<usize>(),
             "every piece is drawn"
         );
-        let mut rest = &*mesh.triangles;
+        let (_, mut rest) = mesh.triangles.split_at(skip);
         for &count in counts {
             let (piece, tail) = rest.split_at(count);
             rest = tail;
@@ -579,8 +604,6 @@ mod tests {
 
     #[test]
     fn upward_faces_of_every_kind_point_outward() {
-        // Counts are taken in each kind's own box: the loft drops near-degenerate triangles
-        // by absolute area, so a unit box can count the shelf's bottom fan differently.
         let count_box = |size: [f32; 3]| {
             Box3::try_new(
                 [-size[0] / 2.0, 0.0, -size[2] / 2.0],
@@ -588,13 +611,13 @@ mod tests {
             )
             .expect("a box")
         };
-        let mut rng = Rng::new(0, "rock");
-        let rock_tris = |b: Box3, r: &Rock<'_>, rng: &mut Rng| rock(b, r, rng).faces.len();
+        let rock_tris =
+            |b: Box3, r: &Rock<'_>, stream: &str| rock(b, r, &mut Rng::new(0, stream)).faces.len();
         let boulder_box = count_box([1.2, 0.6, 1.2]);
         let boulder_counts = [
-            rock_tris(boulder_box, &BOULDER_MAIN, &mut rng),
-            rock_tris(boulder_box, &BOULDER_LEAN, &mut rng),
-            rock_tris(boulder_box, &BOULDER_LOW, &mut rng),
+            rock_tris(boulder_box, &BOULDER_MAIN, "boulder-main"),
+            rock_tris(boulder_box, &BOULDER_LEAN, "boulder-lean"),
+            rock_tris(boulder_box, &BOULDER_LOW, "boulder-low"),
         ];
         upward_faces_point_outward(
             &Params {
@@ -603,42 +626,24 @@ mod tests {
                 features: Vec::new(),
             },
             [1.2, 0.6, 1.2],
+            0,
             &boulder_counts,
         );
         let ledge_box = count_box([16.0, 4.0, 16.0]);
+        let ledge_skip = prism(ledge_box, WATER_OUTLINE, 0.0, 0.04).faces.len()
+            + surface(
+                ledge_box,
+                LEDGE_POINTS,
+                LEDGE_TRIS,
+                1,
+                &mut Rng::new(0, "ledge-surface"),
+            )
+            .faces
+            .len();
         let ledge_counts = [
-            slab(ledge_box, WATER_OUTLINE, 0.0, 0.04, 0.0, true, &mut rng)
-                .faces
-                .len(),
-            slab(ledge_box, INLET_OUTLINE, 0.0, 0.03, 0.0, true, &mut rng)
-                .faces
-                .len(),
-            slab(
-                ledge_box,
-                SOUTH_SHELF_OUTLINE,
-                0.0,
-                0.28,
-                0.04,
-                false,
-                &mut rng,
-            )
-            .faces
-            .len(),
-            slab(
-                ledge_box,
-                NORTH_SHELF_OUTLINE,
-                0.0,
-                0.24,
-                0.04,
-                false,
-                &mut rng,
-            )
-            .faces
-            .len(),
-            rock_tris(ledge_box, &LEDGE_MAIN, &mut rng),
-            rock_tris(ledge_box, &LEDGE_SECOND, &mut rng),
-            rock_tris(ledge_box, &FALLEN_ONE, &mut rng),
-            rock_tris(ledge_box, &FALLEN_TWO, &mut rng),
+            rock_tris(ledge_box, &LEDGE_STONE_1, "ledge-stone-1"),
+            rock_tris(ledge_box, &LEDGE_STONE_2, "ledge-stone-2"),
+            rock_tris(ledge_box, &LEDGE_STONE_3, "ledge-stone-3"),
         ];
         upward_faces_point_outward(
             &Params {
@@ -647,18 +652,22 @@ mod tests {
                 features: vec![Feature::Water],
             },
             [16.0, 4.0, 16.0],
+            ledge_skip,
             &ledge_counts,
         );
         let wedge_box = count_box([32.0, 8.0, 32.0]);
+        let wedge_skip = surface(
+            wedge_box,
+            WEDGE_POINTS,
+            WEDGE_TRIS,
+            2,
+            &mut Rng::new(0, "wedge-surface"),
+        )
+        .faces
+        .len();
         let wedge_counts = [
-            slab(wedge_box, WEDGE_OUTLINE, 0.0, 0.22, 0.0, false, &mut rng)
-                .faces
-                .len(),
-            rock_tris(wedge_box, &WEDGE_MIDDLE, &mut rng),
-            rock_tris(wedge_box, &WEDGE_SOUTH, &mut rng),
-            rock_tris(wedge_box, &WEDGE_NORTH, &mut rng),
-            rock_tris(wedge_box, &WEDGE_SCREE_ONE, &mut rng),
-            rock_tris(wedge_box, &WEDGE_SCREE_TWO, &mut rng),
+            rock_tris(wedge_box, &WEDGE_STONE_1, "wedge-stone-1"),
+            rock_tris(wedge_box, &WEDGE_STONE_2, "wedge-stone-2"),
         ];
         upward_faces_point_outward(
             &Params {
@@ -667,6 +676,7 @@ mod tests {
                 features: Vec::new(),
             },
             [32.0, 8.0, 32.0],
+            wedge_skip,
             &wedge_counts,
         );
     }
