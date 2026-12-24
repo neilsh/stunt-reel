@@ -3,7 +3,6 @@
 # here and on a name here that no row still ties, so the list only shrinks. Give a new mesh a
 # strict long axis, or use :z or yaw, instead of adding to it.
 names = [
-    "animal:bird:grey:z:t",
     "billboard:brown:grey:2:lines-gold",
     "building:compound:three:t",
     "building:flat:grey",
@@ -209,8 +208,6 @@ names = [
     "prop:bar:bull",
     "prop:beams:1:z",
     "prop:beams:2:z",
-    "prop:bench:plank:z",
-    "prop:bench:slats",
     "prop:board:toxic",
     "prop:boombox",
     "prop:callbox",
@@ -223,10 +220,8 @@ names = [
     "prop:post:basin:z:t",
     "prop:rx",
     "prop:satellite:upright",
-    "prop:slide:water:z",
     "scenery:block:brick",
     "scenery:blocks:pair",
-    "scenery:board:tan",
     "scenery:lamp:street:z",
     "scenery:lamp:street:z:t",
     "scenery:lawn:road",
@@ -248,7 +243,6 @@ names = [
     "scenery:strip:water:1",
     "scenery:strip:water:4",
     "scenery:strip:water:5",
-    "seesaw",
     "stadium:field",
     "stadium:seats",
     "tile:fairway",

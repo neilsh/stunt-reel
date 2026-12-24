@@ -31,25 +31,6 @@ pub(super) struct Part(
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
     (
-        "scenery:board:tan",
-        &[
-            Part(
-                &[[0.0, 0.3], [1.0, 0.3], [1.0, 0.7], [0.0, 0.7]],
-                0.3,
-                1.0,
-                1.0,
-                WALL_TAN,
-            ),
-            Part(
-                &[[0.45, 0.3], [0.55, 0.3], [0.55, 0.7], [0.45, 0.7]],
-                0.0,
-                0.3,
-                1.0,
-                ROOF_DARK,
-            ),
-        ],
-    ),
-    (
         "scenery:mailbox:dark",
         &[
             Part(
