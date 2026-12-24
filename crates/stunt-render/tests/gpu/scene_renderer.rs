@@ -2205,6 +2205,47 @@ fn instanced_props_cast_as_streamed_ones() {
     })
 }
 
+/// With ambient occlusion the instanced props occlude as the same world baked does.
+#[test]
+fn instanced_props_occlude_as_streamed_ones() {
+    common::gpu_test(|| {
+        let drawn = |world: World, ambient_occlusion: bool| {
+            let film =
+                crate::draw_order::film_looking_at([0.0, 6.0, 8.0], [0.0; 3], Vec::new(), 0x2000);
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    ambient_occlusion,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            };
+            let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
+            let page = test.draw(&scene.frame(0.0));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        // The quad low enough to shade the ground under it.
+        let mut world = casting_world(false);
+        for node in &mut world.unbaked.nodes {
+            node.pos[1] = 0.8;
+        }
+        world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+        let baked = baked_world(&world);
+        let (Some((want, all)), Some((got, rest)), Some((plain, _))) = (
+            drawn(baked, true),
+            drawn(world.clone(), true),
+            drawn(world, false),
+        ) else {
+            return;
+        };
+        assert!(rest < all, "the props stay off the stream");
+        assert!(got == want, "instancing draws another page");
+        assert!(got != plain, "the quad occludes the ground");
+    });
+}
+
 /// The modern look draws shared props instanced, giving the page and planes of the same world
 /// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
 /// draws its own meshes.
