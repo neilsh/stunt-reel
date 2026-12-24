@@ -23,7 +23,8 @@ import { keepList } from "./offline";
 import { sunLabel } from "./sun";
 import { followTab, soundRuns } from "./tab-sound";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
-import { chosenFiles, droppedFiles } from "./own/pick";
+import { folderProblem, forgetFolder, keepFolder, keptFolder, type FolderHandle } from "./own/folder";
+import { chosenFiles, droppedFiles, droppedFolder, folderFiles } from "./own/pick";
 import { startWorker, type StartedWorker } from "./worker-start";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -48,6 +49,8 @@ const marks = $<HTMLDivElement>("marks");
 const recordButton = $<HTMLButtonElement>("record");
 const ownButton = $<HTMLButtonElement>("own");
 const ownInput = $<HTMLInputElement>("own-folder");
+const reopenButton = $<HTMLButtonElement>("own-reopen");
+const forgetButton = $<HTMLButtonElement>("own-forget");
 const ownGroup = $<HTMLOptGroupElement>("own-films");
 const previewsButton = $<HTMLButtonElement>("previews");
 const previewsStrip = $<HTMLDivElement>("previews-strip");
@@ -1207,13 +1210,20 @@ function playOwnFromLibrary(film: Film) {
  * Takes the visitor's own files (#2416): a game folder's `RES` files become the game's shapes,
  * its sound files the sounds of films without an `.ALL`, and its films, or films given alone
  * with their `.ALL`s, join the Film menu under Your files. One film given alone plays at once.
- * Nothing leaves the browser.
+ * Nothing leaves the browser. *folder* is the handle they came from, kept for the next visit
+ * when it holds the game. It is not waited for: for a folder the browser refuses (Downloads),
+ * a drop's handle never arrives.
  */
-async function takeOwnFiles(files: OwnFile[]) {
+async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<FolderHandle | null> | null = null) {
   const { films, res, sounds } = sortOwnFiles(files);
   if (films.length === 0 && res.length === 0 && sounds.length === 0) {
     say("Give a film's .FLM, with its .ALL if it has one, or a folder holding the game or films.", true);
     return;
+  }
+  if (res.length > 0) {
+    void Promise.resolve(folder).then(async (handle) => {
+      if (handle && (await keepFolder(handle))) showKept(handle, true);
+    });
   }
   const problems: string[] = [];
   const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
@@ -1290,6 +1300,47 @@ async function takeOwnFiles(files: OwnFile[]) {
   const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
   const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");
   say(`Opened ${opened}.${note}${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
+}
+
+/** The game folder kept for the next visit, or null. */
+let kept: FolderHandle | null = null;
+
+/** Offers *folder* to be reopened, unless it is `open` already, and to be forgotten. */
+function showKept(folder: FolderHandle | null, open = false) {
+  kept = folder;
+  reopenButton.textContent = `Reopen ${folder?.name ?? ""}`;
+  reopenButton.hidden = !folder || open;
+  forgetButton.hidden = !folder;
+}
+
+/** Opens *folder*, first asking the visitor's leave (from a click) where the browser wants it. */
+async function openFolder(folder: FolderHandle) {
+  reopenButton.disabled = true;
+  try {
+    const leave = await folder.requestPermission({ mode: "read" });
+    if (leave !== "granted") throw new DOMException(leave, "NotAllowedError");
+    say(`Looking through ${folder.name}…`);
+    await takeOwnFiles(await folderFiles(folder), folder);
+  } catch (error) {
+    say(folderProblem(folder.name, error), true);
+  } finally {
+    reopenButton.disabled = false;
+  }
+}
+
+/** Your files: the browser's folder picker, whose folder can be kept; without one, the file input. */
+async function chooseFolder() {
+  const pick = (window as unknown as { showDirectoryPicker?(options: { id: string }): Promise<FolderHandle> }).showDirectoryPicker;
+  if (!pick) return ownInput.click();
+  let folder: FolderHandle;
+  try {
+    folder = await pick.call(window, { id: "game" });
+  } catch (error) {
+    // AbortError is a closed picker; any other refusal (an embedded page) leaves the file input.
+    if ((error as DOMException).name !== "AbortError") ownInput.click();
+    return;
+  }
+  await openFolder(folder);
 }
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
@@ -1482,10 +1533,25 @@ async function main() {
   stage.addEventListener("drop", (event) => {
     event.preventDefault();
     stage.classList.remove("dragging");
-    if (event.dataTransfer) void droppedFiles(event.dataTransfer).then(takeOwnFiles, (error) => say(`Could not read the drop: ${error}`, true));
+    if (!event.dataTransfer) return;
+    // Both read the drop's items before their first await.
+    const files = droppedFiles(event.dataTransfer);
+    const folder = droppedFolder(event.dataTransfer);
+    void files.then(
+      (list) => takeOwnFiles(list, folder),
+      (error) => say(`Could not read the drop: ${error}`, true),
+    );
   });
   ownButton.disabled = false;
-  ownButton.addEventListener("click", () => ownInput.click());
+  ownButton.addEventListener("click", () => void chooseFolder());
+  reopenButton.addEventListener("click", () => kept && void openFolder(kept));
+  forgetButton.addEventListener("click", async () => {
+    const name = kept?.name;
+    if (!(await forgetFolder())) return say(`Could not forget ${name}.`, true);
+    showKept(null);
+    say(`Forgot ${name}. Films already opened from it stay until you leave the page.`);
+  });
+  void keptFolder().then((folder) => folder && !kept && showKept(folder));
   ownInput.addEventListener("change", () => {
     if (ownInput.files) void takeOwnFiles(chosenFiles(ownInput.files));
     ownInput.value = ""; // choosing the same folder again fires change again

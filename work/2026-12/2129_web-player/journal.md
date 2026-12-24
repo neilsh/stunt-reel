@@ -989,3 +989,17 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   One first visit a film was not in after 25 s.
 - **Verdict**: the worker's heap and `loadMs` bars are met, and `same` on `ACCIDENT`; the page heap bar is met on `BACKSTAB` and not on `ACCIDENT`; the preparation shortens the switch and stalls Classic for longer.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+
+## 2026-12-23: Reopening the game folder, in a headed Chromium (#3235)
+
+- **Question**: what does a real Chromium do with the folder picker, the kept handle and a game in a folder it will not hand over?
+- **Method**: Chrome for Testing 159.0.8154.112 on Linux, headed under Xvfb, the built page on `localhost` with a patched copy of the game; the GTK picker and the browser's prompts were clicked with `xdotool`, and drops were sent with CDP `Input.dispatchDragEvent` carrying real folders, not dragged by hand.
+  Branded Chrome and Edge, and Windows, were not tried.
+- **Picker**: it opens; picking asks "Allow this site to view and copy files?"; after a browser restart Reopen NAME is offered.
+- **Reopen**: the prompt offers "Allow this time", "Allow on every visit" and "Don't allow".
+  "Don't allow" shows the page's message and keeps the button; the next press asked again.
+  After "Allow on every visit" and another restart, Reopen opened with no prompt.
+- **Refused folders**: the picker answers "Can't open this folder" for the home folder's `Downloads`, and Cancel there does nothing on the page.
+  Dropping that folder shows the same message, and `getAsFileSystemHandle()` did not settle, even after OK.
+  So the drop opens the files without waiting for the handle; no Reopen is offered for that folder.
+- **Incognito**: offered within the window after a reload, and nothing once its windows were closed.

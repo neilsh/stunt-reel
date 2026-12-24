@@ -162,6 +162,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <div id="controls">
         <button id="films" type="button" hidden>Films…</button>
         <button id="own" type="button" disabled title="Open a folder holding the game, or films with their .ALLs; they stay in your browser">Your files…</button>
+        <button id="own-reopen" type="button" title="Open the game folder of your last visit; your browser may ask first" hidden></button>
+        <button id="own-forget" type="button" title="Stop offering this folder; nothing in it is changed" hidden>Forget folder</button>
         <input id="own-folder" type="file" webkitdirectory multiple hidden />
         <label>Film <select id="film" disabled>
           <option value="kit:CTRY">CTRY (demo)</option>
@@ -280,6 +282,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
       <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
       <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
+        In Chrome and Edge the page offers to reopen your game folder on your next visit: the browser keeps a pointer to the folder, never a copy of its files, until you press Forget folder or clear the site's data.
         The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
         A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
         A film's own custom shape with no <code>.ALL</code> to draw it from shows as a plain box.
