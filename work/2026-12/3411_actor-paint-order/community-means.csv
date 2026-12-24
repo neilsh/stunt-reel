@@ -1,0 +1,8 @@
+film,frames_scored,mean_ssim_before,mean_ssim_after,frames_down_over_0.005,frames_up_over_0.005,worst_delta,worst_tick
+ufoact2-devscn23,443,0.5795,0.9980,0,443,0.2262,1937
+egalloc-egalloc1,1116,0.8807,0.9538,0,135,-0.0000,7481
+egalloc-egalloc5,1040,0.8637,0.9394,7,357,-0.0253,7316
+boz-end3,1950,0.9165,0.9443,1,563,-0.0161,12915
+twars2-b,1312,0.9197,0.9384,0,801,0.0000,848
+twars2-t,903,0.9219,0.9275,2,204,-0.0058,2476
+twars2-u,1585,0.7818,0.9621,0,1174,-0.0001,68
