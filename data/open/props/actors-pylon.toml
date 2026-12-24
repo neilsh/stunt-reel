@@ -4,15 +4,12 @@ group = "actors-pylon"
 
 [[prop]]
 id = 0x0459
-generator = "pylon"
 
 [[prop]]
 id = 0x045A
-generator = "pylon"
 
 [[prop]]
 id = 0x045B
-generator = "pylon"
 
 [[prop]]
 id = 0x05B4

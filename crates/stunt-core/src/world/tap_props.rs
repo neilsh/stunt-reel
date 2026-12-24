@@ -7,8 +7,8 @@ use crate::sod::{DecodeMode, OP_TAP, SodError, SodStop, decode_sod_lit, trace_so
 
 use super::assemble::WorldInputs;
 use super::mesh::PropModel;
-use super::open_model::open_model_shape;
 use super::scenery::Placement;
+use super::stand_in::HillModel;
 
 /// Why a placed `OP_TAP` shape was drawn partly or not at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,8 +49,8 @@ pub struct TapFailure {
 /// decode stops early is drawn and reported. An anchor the stream never taps may overflow:
 /// `PLAYONE` subtracts the origin from tapped anchors only.
 ///
-/// A placement whose shape has no stream but an [`OpenHill`](super::open_hill::OpenHill) in
-/// `inputs.open_hills` gets that hill's sheets instead, or no model, unreported, when it has none.
+/// A placement whose shape has no stream but a hill stand-in in `inputs.stand_ins` gets that
+/// hill's sheets instead, or no model, unreported, when it has none.
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],
@@ -67,11 +67,14 @@ pub(super) fn anchored_models(
     ) in instances.iter().enumerate()
     {
         let Some(data) = inputs.anchored_shapes.get(&shape_id) else {
-            if let Some(hill) = inputs.open_hills.iter().find(|h| h.id == shape_id) {
-                let model = hill
-                    .placed(inputs.anchors, position)
-                    .map(|prop| open_model_shape(&prop));
-                own.insert(index, model.map_or(PropModel::Dropped, PropModel::Own));
+            if let Some(stand_ins) = inputs.stand_ins
+                && let Some(hill) = stand_ins.hill(shape_id, inputs.anchors, position)
+            {
+                let model = match hill {
+                    HillModel::Model(ir) => PropModel::Own(*ir),
+                    HillModel::Dropped => PropModel::Dropped,
+                };
+                own.insert(index, model);
             }
             continue;
         };
@@ -174,7 +177,7 @@ mod tests {
             lod_spans: &LodSpan::path(&[], 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &streams,
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         let placements: Vec<Placement> = instances

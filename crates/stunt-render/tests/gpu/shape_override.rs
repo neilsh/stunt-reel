@@ -126,7 +126,7 @@ fn two_placements() -> FilmScene {
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([(SHAPE, square(3.0, OLD, false))]);
@@ -439,7 +439,7 @@ fn a_strip_on_a_field() -> FilmScene {
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([
@@ -680,7 +680,7 @@ fn near_and_stand_in() -> FilmScene {
         lod_spans: &LodSpan::path(&[[0.0, 6.0, 48.0]], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([

@@ -341,6 +341,14 @@ impl Kit {
         shapes: ShapeSource<'a>,
         open_model_props: Option<&'a [PropOpenModel]>,
     ) -> SceneInputs<'a> {
+        let stand_ins = open_model_props.map(|props| {
+            let arc: std::sync::Arc<dyn stunt_core::world::ShapeStandIns> =
+                std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                    actors: Some(props.to_vec()),
+                    ..stunt_core::world::OpenModelStandIns::default()
+                });
+            arc
+        });
         SceneInputs {
             film: &[],
             shapes: Some(shapes),
@@ -351,7 +359,7 @@ impl Kit {
                 ..PlacedIsland::default()
             }),
             paint_actors: look == PlayerLook::Classic,
-            open_model_props,
+            stand_ins,
         }
     }
 

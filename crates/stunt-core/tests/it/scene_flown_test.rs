@@ -14,8 +14,8 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
-    DrawSource, FLOWN_BLAST_SIZE, FilmScene, FlownActor, FlownBlast, SceneFrame, SceneInputs,
-    ShapeSource, WorldFrom,
+    DrawSource, FLOWN_BLAST_SIZE, FilmScene, FlownActor, FlownBlast, PlacedIsland, SceneFrame,
+    SceneInputs, ShapeSource, WorldFrom, WorldSource,
 };
 use stunt_core::sod::{DecodeMode, OP_ID, OP_IPG, OP_POLYZ, OP_RETURN, decode_sod};
 use stunt_core::sprite::SpriteImage;
@@ -375,14 +375,12 @@ fn hill(colour: u8) -> FilmScene {
         film: &[],
         shapes: None,
         anchors: Some(&anchors),
-        map: Some(&map),
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::Placed(PlacedIsland {
+            map: Some(&map),
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     };
     let (scene, _) = FilmScene::load_with_timeline(film(), &inputs).expect("load");
     scene

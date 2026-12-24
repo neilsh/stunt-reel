@@ -36,6 +36,7 @@ mod placed;
 mod probe;
 mod scenery;
 mod slot_order;
+mod stand_in;
 mod tap_props;
 mod terrain;
 mod unbaked;
@@ -48,13 +49,12 @@ pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub(crate) use mesh::{as_placed_prop, face_lies_flat, on_plane};
 pub use open_hill::OpenHill;
-pub(crate) use open_model::snorm8;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,
-    MeshJoint, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,
-    RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR, Rail, RoadKit, Runway, SEA_COLOUR, Scatter,
-    SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads, grid_streets,
-    is_night_face, open_model_shape, strip_quad,
+    MeshJoint, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, OpenModelStandIns, PropClass,
+    PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR, Rail, RoadKit, Runway, SEA_COLOUR,
+    Scatter, SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads,
+    grid_streets, grounded_open_shape, is_night_face, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};
@@ -77,6 +77,7 @@ pub use scenery::{
 };
 pub(crate) use scenery::{Placements, place_props_among, place_props_within};
 pub use slot_order::SlotEntry;
+pub use stand_in::{HillModel, ShapeStandIns};
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};
 pub use unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
