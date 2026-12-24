@@ -48,6 +48,7 @@ from stunt_reel import (  # noqa: E402
 )
 from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
+from stunt_reel.images import BAND_HEIGHT  # noqa: E402
 from stunt_reel.parity_artifacts import FilmId, Geometry, StoredFrame  # noqa: E402
 from stunt_reel.parity_cli import parse_var  # noqa: E402
 from stunt_reel.parity_judge import Variant  # noqa: E402
@@ -789,9 +790,9 @@ def _png_width_rows(path: Path) -> tuple[int, list[bytes]]:
 
 
 def _strip_height(rows: int) -> int:
-    """A strip's height at scale 1: three picture rows, two 2-row rules, and the key."""
+    """A strip's height at scale 1: the names, three picture rows, two 2-row rules, and the key."""
     key = (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
-    return 3 * rows + 2 * 2 + key
+    return BAND_HEIGHT + 3 * rows + 2 * 2 + key
 
 
 def test_a_picture_is_the_capture_then_the_baseline_then_the_winner(tmp_path: Path) -> None:
@@ -810,10 +811,12 @@ def test_a_picture_is_the_capture_then_the_baseline_then_the_winner(tmp_path: Pa
     width, rows = _png_width_rows(path)
     assert len(rows) == _strip_height(2)
     assert width >= 4 + 2 + 4 + 2 + 4
-    assert rows[0][:3] == bytes([1, 1, 0])  # the capture first
-    assert rows[0][4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)  # the magenta divider
-    assert rows[0][6 * 3 : 10 * 3] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])  # baseline
-    assert rows[0][12 * 3 : 16 * 3] == bytes([9, 9, 0] * 4)  # winner
+    assert rows[BAND_HEIGHT][:3] == bytes([1, 1, 0])  # the capture first
+    assert rows[BAND_HEIGHT][4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)  # the magenta divider
+    assert rows[BAND_HEIGHT][6 * 3 : 10 * 3] == bytes(
+        [5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0]
+    )  # baseline
+    assert rows[BAND_HEIGHT][12 * 3 : 16 * 3] == bytes([9, 9, 0] * 4)  # winner
 
 
 def test_a_picture_without_a_crop_shows_the_whole_frame(tmp_path: Path) -> None:
@@ -828,7 +831,9 @@ def test_a_picture_without_a_crop_shows_the_whole_frame(tmp_path: Path) -> None:
     _, rows = _png_width_rows(path)
     assert len(rows) == _strip_height(TINY.height)
     rule_end = (TINY.width * 3 + 4) * 3
-    assert rows[TINY.height][rule_end - 3 : rule_end] == bytes([255, 0, 255])  # the whole frame
+    assert rows[BAND_HEIGHT + TINY.height][rule_end - 3 : rule_end] == bytes(
+        [255, 0, 255]
+    )  # the whole frame
 
 
 def test_topic_clash_matches_the_exact_name_shape(tmp_path: Path) -> None:

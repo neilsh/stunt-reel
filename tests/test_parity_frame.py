@@ -21,11 +21,18 @@ if str(SCRIPTS_DIR) not in sys.path:
 import parity_frame  # noqa: E402
 import parity_probe  # noqa: E402
 
-from render_helpers import TINY, reference_tree, rewrite_store, write_store  # noqa: E402
+from render_helpers import (  # noqa: E402
+    TINY,
+    record_bands,
+    reference_tree,
+    rewrite_store,
+    write_store,
+)
 from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
 from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
 from stunt_reel.cli_args import Film  # noqa: E402
+from stunt_reel.images import BAND_HEIGHT  # noqa: E402
 from stunt_reel.parity_artifacts import (  # noqa: E402
     CapturedFrame,
     CaptureSet,
@@ -36,7 +43,9 @@ from stunt_reel.parity_artifacts import (  # noqa: E402
 
 #: A strip's rows at scale 1 over a 2-row box: pictures, composites and index maps with a 2-row
 #: rule between each, then the key: two caption lines and one per key entry but unknown-layer.
-STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
+STRIP_HEIGHT = (
+    BAND_HEIGHT + 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
+)
 
 
 def _one_frame_reference(tmp_path: Path) -> Path:
@@ -135,11 +144,88 @@ def test_side_by_side_puts_the_capture_left_of_ours(tmp_path: Path) -> None:
     width, rows = _png_rows(out)
     assert len(rows) == STRIP_HEIGHT
     assert width > 4 + 2 + 4  # the key's captions widen a narrow crop
-    assert rows[0][10 * 3 :] == bytes([255] * 3 * (width - 10))  # padded white
-    assert rows[0][:3] == bytes([1, 1, 0])  # the capture's index 1 is on the left
-    assert rows[0][4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)  # the magenta divider
+    assert rows[BAND_HEIGHT][10 * 3 :] == bytes([255] * 3 * (width - 10))  # padded white
+    assert rows[BAND_HEIGHT][:3] == bytes([1, 1, 0])  # the capture's index 1 is on the left
+    assert rows[BAND_HEIGHT][4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)  # the magenta divider
     # Our tick 5 holds indices 5, 6, 7, 8 on row 0 (render_helpers.frame_for).
-    assert rows[0][6 * 3 : 10 * 3] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
+    assert rows[BAND_HEIGHT][6 * 3 : 10 * 3] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
+
+
+def test_crop_puts_the_capture_left_of_ours_under_their_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = record_bands(monkeypatch, probes)
+    reference = _one_frame_reference(tmp_path)
+    ours = tmp_path / "ours"
+    write_store(ours, [5], geometry=TINY)
+    out = tmp_path / "crop.png"
+    probes.make_crop(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
+    width, rows = _png_rows(out)
+    assert (width, len(rows)) == (4 + 2 + 4, BAND_HEIGHT + 2)
+    top = rows[BAND_HEIGHT]
+    assert top[:3] == bytes([1, 1, 0])
+    assert top[4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)
+    assert top[6 * 3 :] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
+    assert named == [["original game", "ours"]]
+
+
+@pytest.mark.parametrize(
+    ("stores", "names", "labels"),
+    [
+        (1, None, ["original game", "ours"]),
+        (2, None, ["original game", "ours 1", "ours 2"]),
+        (2, ("baseline", "candidate"), ["original game", "ours, baseline", "ours, candidate"]),
+    ],
+)
+def test_strip_names_the_capture_then_each_store(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stores: int,
+    names: tuple[str, ...] | None,
+    labels: list[str],
+) -> None:
+    named = record_bands(monkeypatch, probes)
+    reference = _one_frame_reference(tmp_path)
+    ours = tmp_path / "ours"
+    write_store(ours, [5], geometry=TINY)
+    out = tmp_path / "strip.png"
+    probes.make_strip(reference, [ours] * stores, 1, 5, (0, 0, 4, 2), 1, out, names)
+    assert named == [labels]
+
+
+def test_looks_sheet_names_the_capture_then_each_of_our_looks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sheets: list[tuple[list[str], list[str]]] = []
+
+    def fake_render(_job: object, out: Path, *_a: object, **kwargs: object) -> None:
+        if kwargs.get("look") == "modern":
+            out.mkdir(parents=True, exist_ok=True)
+            parity_frame.tick_png(out, 10).write_bytes(b"")
+
+    def record_sheet(pictures: list[str], labels: list[str], *_a: object) -> None:
+        sheets.append((pictures, labels))
+
+    store = tmp_path / "store"
+    write_store(store, [10], geometry=TINY)
+    monkeypatch.setattr(parity_frame, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(parity_frame, "read_capture", lambda _path: _capture_set([10]))
+    monkeypatch.setattr(probes, "paired_ticks", lambda *_a: {10: 10})
+    monkeypatch.setattr(probes, "make_strip", lambda *_a: None)
+    monkeypatch.setattr(parity_pipeline, "render_film", fake_render)
+    monkeypatch.setattr(parity_frame, "capture_picture", lambda *_a: "capture")
+    monkeypatch.setattr(parity_frame, "store_picture", lambda *_a: "mode13h")
+    monkeypatch.setattr(parity_frame, "png_picture", lambda _path: "modern")
+    monkeypatch.setattr(parity_frame, "write_sheet", record_sheet)
+    job = parity_pipeline.FilmJob("ctry", "vault-ctry", tmp_path / "C.FLM", store, tmp_path)
+    args = argparse.Namespace(
+        film=Film("ctry"), software_only=False, look="both", extra=[], scale=1, var=None
+    )
+    parity_frame._draw(job, args, [10], None, [("ours", None, store)])
+
+    assert sheets == [
+        (["capture", "mode13h", "modern"], ["original game", "ours, Mode 13h", "ours, modern"])
+    ]
 
 
 def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
@@ -151,13 +237,15 @@ def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
     out = tmp_path / "side.png"
     probes.make_side_by_side(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
     _, rows = _png_rows(out)
-    assert rows[2][: 10 * 3] == bytes([255, 0, 255] * 10)  # the rule under the pictures
-    assert rows[4][:12] == bytes([255] * 12)  # nothing under the capture
+    assert rows[BAND_HEIGHT + 2][: 10 * 3] == bytes(
+        [255, 0, 255] * 10
+    )  # the rule under the pictures
+    assert rows[BAND_HEIGHT + 4][:12] == bytes([255] * 12)  # nothing under the capture
     # Capture luma 0.9 against render luma 4.4: brighter in the render, so green (gain 3).
-    assert rows[4][6 * 3 : 6 * 3 + 3] == bytes([0, 8, 0])
+    assert rows[BAND_HEIGHT + 4][6 * 3 : 6 * 3 + 3] == bytes([0, 8, 0])
     # Every index differs and every layer of tick 5 is an actor draw (35 and up).
     actor = bytes(panels.LAYER_KEY[5].colour)
-    assert rows[8][6 * 3 : 10 * 3] == actor * 4
+    assert rows[BAND_HEIGHT + 8][6 * 3 : 10 * 3] == actor * 4
 
 
 def test_missing_tick_says_whether_it_was_rendered() -> None:
@@ -211,11 +299,11 @@ def test_strip_puts_the_capture_first_then_each_store_in_order(tmp_path: Path) -
     width, rows = _png_rows(out)
     assert len(rows) == STRIP_HEIGHT
     assert width >= 4 + 2 + 4 + 2 + 4
-    assert rows[0][:3] == bytes([1, 1, 0])  # the capture first
+    assert rows[BAND_HEIGHT][:3] == bytes([1, 1, 0])  # the capture first
     ours = bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
-    assert rows[0][6 * 3 : 10 * 3] == ours  # before, then after
-    assert rows[0][10 * 3 : 12 * 3] == bytes([255, 0, 255] * 2)
-    assert rows[0][12 * 3 : 16 * 3] == bytes([9, 9, 0] * 4)
+    assert rows[BAND_HEIGHT][6 * 3 : 10 * 3] == ours  # before, then after
+    assert rows[BAND_HEIGHT][10 * 3 : 12 * 3] == bytes([255, 0, 255] * 2)
+    assert rows[BAND_HEIGHT][12 * 3 : 16 * 3] == bytes([9, 9, 0] * 4)
 
 
 def test_variant_stores_render_once_per_value_in_order(tmp_path: Path) -> None:
@@ -405,13 +493,14 @@ def test_write_sheet_crops_scales_and_divides_the_pictures(tmp_path: Path) -> No
     green = np.zeros((3, 4, 3), dtype=np.uint8)
     green[..., 1] = 100
     out = tmp_path / "sheet.png"
-    parity_frame.write_sheet([red, green], (1, 0, 3, 2), 2, out)
+    parity_frame.write_sheet([red, green], ["original game", "ours"], (1, 0, 3, 2), 2, out)
     with Image.open(out) as image:
         sheet = np.asarray(image)
-    assert sheet.shape == (4, 2 * 2 + 2 + 2 * 2, 3)
-    assert tuple(sheet[0, 0]) == (200, 0, 0)
-    assert tuple(sheet[0, 4]) == parity_frame.DIVIDER
-    assert tuple(sheet[3, 9]) == (0, 100, 0)
+    top = BAND_HEIGHT
+    assert sheet.shape == (top + 4, 2 * 2 + 2 + 2 * 2, 3)
+    assert tuple(sheet[top, 0]) == (200, 0, 0)
+    assert tuple(sheet[top, 4]) == parity_frame.DIVIDER
+    assert tuple(sheet[top + 3, 9]) == (0, 100, 0)
 
 
 def test_store_picture_paints_the_stored_indices_in_the_stores_palette(tmp_path: Path) -> None:
