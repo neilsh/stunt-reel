@@ -486,14 +486,12 @@ solid = true
 id = 0x05A8
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "transformer"
 
 [[prop]]
 id = 0x05A9
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
 solid = true
-generator = "transformer"
 
 [[prop]]
 id = 0x05C4

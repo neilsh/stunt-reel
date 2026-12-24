@@ -24,7 +24,6 @@
 0x05D0 = "one slanted water line along the course of the 0x05D1 water strip it replaces, without the strip width (#2933)"
 0x05D2 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
-0x065D = "scenery:posts reads right beside the game's shape for the barrier it replaces (#2918)"
 0x0780 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x0784 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
 0x0788 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
