@@ -251,7 +251,8 @@ struct Options {
     #[arg(long = "ticks", value_name = "COUNT")]
     max_ticks: Option<usize>,
     /// Render the --out-dir store in N child processes, each a run of whole film seconds with
-    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render
+    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render;
+    /// N is bounded to one a core, at least 8
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = parse_positive_usize)]
     workers: usize,
     /// Internal: render only worker K's film seconds of a --workers run, into its own store
