@@ -627,7 +627,7 @@ pub struct GouraudPolygon {
     /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The palette index `PLAYONE` fills the whole polygon with when a corner is clipped
-    /// (`research/playone-exe/terrain-shade.md` section 6); `None` for a polygon without the
+    /// (`research/playone-exe/terrain-shade.md` section 5); `None` for a polygon without the
     /// rule, which keeps its fan.
     pub flat: Option<u8>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].

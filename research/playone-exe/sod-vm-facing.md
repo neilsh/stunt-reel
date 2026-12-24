@@ -149,7 +149,7 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
 * **Vertex rejection.**
   `0xC9D4` gives up on a polygon with any vertex whose clip-flag byte (register `+0x0A`, `work:0x445A`) is set (`0xC9CB`, carry): `POLYZ` draws nothing, and the Gouraud route of `GVPOLY` and `GVPOLY16` retries it through the flat route (`0x99BB`, `0x9A8A`).
   It is a clip test, not a facing test.
-  The flat route then colours the polygon from its first corner alone ([`terrain-shade.md` § 5](terrain-shade.md#5-index-composition)).
+  The flat route then fills the polygon with one colour: `GVPOLY16`'s from its first corner's shade, `GVPOLY`'s without reading a shade ([`terrain-shade.md` § 5](terrain-shade.md#5-index-composition)).
 
 The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)), the same side.
 It culls a per-frame back face's outline with its triangles when the triangle, on its corners' own projections rather than the pixel centres they are drawn at, covers a pixel or more ([inclusive spans](sod-vm-spans.md#polygon-spans-include-both-ends)), and draws none of its rows ([`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)).

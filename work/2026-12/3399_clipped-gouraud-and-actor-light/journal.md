@@ -16,6 +16,6 @@
   At ticks 6666, 7151 and 9801 the changed pixels are graded ground seen as a dark strip; at 9801 the capture holds the flat colour 7 on 826 of them and colour 15, which `main` drew, on 959.
   The picture is the capture, `main` and the change, from the top: ![twars2-b tick 9801](images/twars2-b-9801-moon-ground.png)
   Why `PLAYONE` shows colour 15 there is not established.
-  Candidates, neither tested: a plate actor paints over that ground (`[Hypothesis]`), or `PLAYONE` sets no clip flag on that object (`0x9126..0x914D`); the plan's trial of the exact condition gave the same film mean as the corner test.
+  Candidates, neither tested: a plate actor paints over that ground (`[Hypothesis]`), or `PLAYONE` sets no clip flag on that object (`0x9126..0x914D`); the plan's trial of the exact condition, over every 8th captured page at `6e3fa0ae`, gave the same film mean as the corner test.
 - **Verdict**: adopted on the community films, as no reference film moved (the plan's decision 2).
 - **Lives in**: [`terrain-shade.md` § 5](../../../research/playone-exe/terrain-shade.md#5-index-composition) and [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md).

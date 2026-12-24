@@ -325,7 +325,7 @@ const MAX_WALK_CORNERS: u32 = 16u;
 
 // Whether PLAYONE clips any of the `count` corners from `first`: one behind the eye, or 256 or
 // more pixels from the view's centre on either axis
-// (research/playone-exe/sod-vm-facing.md, "Vertex rejection").
+// (research/playone-exe/sod-vm-spans.md, "The clip volume has no near plane").
 fn any_corner_clipped(first: u32, count: u32) -> bool {
     for (var i = 0u; i < count; i++) {
         let eye = model.model_matrix * vec4<f32>(gouraud_corners[first + i].position.xyz, 1.0);

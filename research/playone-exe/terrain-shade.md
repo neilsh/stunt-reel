@@ -84,10 +84,11 @@ Its flat variant at `0x9A58` (used when `work:[0x806B] == 0`) does `sar ax, 2` (
 _Source: [GVPOLY16 shifts its shade by two](../../work/2026-11/472_research-contradictions/journal.md#2026-11-14-gvpoly16-shifts-its-shade-by-two-and-reads-its-ramp-after-the-registers)._
 
 **A polygon with a clipped corner takes the flat route** ([vertex rejection](sod-vm-facing.md#back-faces-the-span-test)): the Gouraud route calls `0xC9D4`, which gives up on a clip flag, and the handler retries the polygon flat (`0x99B4..0x99BF` for `GVPOLY`, `0x9A83..0x9A8E` for `GVPOLY16`).
-The flat routes read one shade offset, the first after the ramp word, so the first corner in stream order colours the whole polygon.
+The flat routes load one shade offset, the first after the ramp word, which names the first corner in stream order.
 `GVPOLY16`'s is the `idx = base + (s >> 11)` above, half the step of its Gouraud corners (`base + (s >> 10)`).
 `GVPOLY`'s (`0x9988..0x999C`) loads that offset into `BX` but never reads the word (`0x9A58`'s `mov ax, [bx+0x7468]` has no counterpart), so it shifts whatever `AX` the edge builder left; `idx = base` follows only if that is below 512.
-`[Established]`, static, unpatched image, for both routes; `GVPOLY16`'s colour is also what the capture of one community film holds, and `GVPOLY`'s has not been seen in a capture.
+`[Established]`, static, unpatched image, for both routes.
+In one community film's captures `GVPOLY16`'s colour shows: at `twars2-b` tick 9801 the capture holds the flat index 7 on 826 pixels where the gradient gave 15; `GVPOLY`'s has not been seen in a capture.
 _Source: [the flat fill of a clipped Gouraud polygon](../../work/2026-12/3399_clipped-gouraud-and-actor-light/journal.md#2026-12-24-the-flat-fill-of-a-clipped-gouraud-polygon)._
 
 **The global offset `G` is 0 in the shipped build.**
