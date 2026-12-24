@@ -49,6 +49,7 @@
   The frames named below were also rendered with cel shading at their own ticks, and `traintnl` 630 and 942 and `location` 3580 at 1920 × 1440.
   The plan's trial of the same draw looked at about 20 changed frames of a `--no-cel` render closely ([plan](https://github.com/neilsh/stunt-reel/issues/1728#issuecomment-8026143333)).
 - **Result**:
+  - Capture, `main` and the change, classic look, at the frames the pull request shows: [`ctry` 914](images/ctry-914-before-after.png), [`intro` 3225](images/intro-3225-before-after.png), [`land` 276](images/land-276-before-after.png), [`traintnl` 430](images/traintnl-430-before-after.png), [`bomb` 2675](images/bomb-2675-before-after.png), [`location` 3785](images/location-3785-before-after.png) and [`location` 2223](images/location-2223-before-after.png).
   - Sweep: `winner: none adopts`, target index agreement +0.0007 against a bar of +0.010.
     No film mean falls by more than 0.00001, no frame falls by more than 0.005 (worst −0.0021), and `ctry` 914 rises by 0.0048.
     Pictures: [`ctry` 948](images/ctry-948-decal-depth.png), [`location` 6678](images/location-6678-decal-depth.png).
