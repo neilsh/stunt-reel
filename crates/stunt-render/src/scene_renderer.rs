@@ -1230,7 +1230,7 @@ impl SceneRenderer {
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
-        camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
+        camera_resources.upload_look(queue, frame.palette, frame.tick, controller, &lights);
         // The world walk's gates: the film camera's eye and lens, whatever renders.
         let lod_view = CameraTransform {
             eye: frame.view.eye,

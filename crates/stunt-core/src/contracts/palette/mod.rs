@@ -339,6 +339,40 @@ impl Default for PaletteControls {
 }
 
 impl PaletteControls {
+    /// Scene brightness (night darkening included), plain brightness and saturation, each a
+    /// share of 1, for a colour outside the palette; [`Self::default`] gives 1 of each.
+    #[must_use]
+    pub fn film_tone(&self) -> [f32; 3] {
+        let levels = self.levels();
+        [
+            levels.scene_brightness,
+            levels.brightness,
+            levels.saturation,
+        ]
+        .map(|level| f32::from(u8::try_from(level).unwrap_or(64)) / 64.0)
+    }
+
+    /// The levels [`Self::film_palette`] and [`Self::film_tone`] share.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "night and brightness are each at most 64, so every product is below 2^15 in i32"
+    )]
+    fn levels(self) -> Levels {
+        // Night term: |var13| - 0x2000 clamped to 0..=0x4000; its high byte is 0..=64.
+        let night_term = (i32::from(self.sky.cast_signed()).abs() - 0x2000).clamp(0, 0x4000);
+        let night = night_term >> 8;
+        // Brightness and saturation: high byte halved, rounding up, so 0x8000 is 64.
+        let half_high = |value: u16| i32::from(((value >> 8) as u8).div_ceil(2)).min(64);
+        let brightness = half_high(self.brightness);
+        Levels {
+            night,
+            // The scene entries below the split are also darkened by the night term.
+            scene_brightness: ((0x80 - (night + (night >> 1))) * brightness * 2) >> 8,
+            brightness,
+            saturation: half_high(self.saturation),
+        }
+    }
+
     /// Builds the 8-bit palette these controls produce, as `CS:0x0FD2` does.
     ///
     /// Entries `0..240` are rebuilt from [`MODE_13H_PALETTE`] in 6-bit DAC units, with
@@ -353,9 +387,12 @@ impl PaletteControls {
         let mut base: [[i32; 3]; 256] = MODE_13H_PALETTE
             .map(|(r, g, b)| [i32::from(r >> 2), i32::from(g >> 2), i32::from(b >> 2)]);
 
-        // Night term: |var13| - 0x2000 clamped to 0..=0x4000; its high byte is 0..=64.
-        let night_term = (i32::from(self.sky.cast_signed()).abs() - 0x2000).clamp(0, 0x4000);
-        let night = night_term >> 8;
+        let Levels {
+            night,
+            scene_brightness,
+            brightness,
+            saturation,
+        } = self.levels();
 
         // Zenith and horizon colours, then the 15-step gradient between them. `/` on
         // `i32` truncates toward zero like `idiv`; `>> 6` floors like `imul; shl; ah`.
@@ -380,12 +417,6 @@ impl PaletteControls {
             *entry = colour.map(i32::from);
         }
 
-        // Brightness and saturation: high byte halved, rounding up, so 0x8000 is 64.
-        let half_high = |value: u16| i32::from(((value >> 8) as u8).div_ceil(2)).min(64);
-        let brightness = half_high(self.brightness);
-        let saturation = half_high(self.saturation);
-        // The scene entries below the split are also darkened by the night term.
-        let scene_brightness = ((0x80 - (night + (night >> 1))) * brightness * 2) >> 8;
         let split = if night >= 0x20 { 209 } else { 215 };
 
         let mut out = MODE_13H_PALETTE;
@@ -410,6 +441,14 @@ impl PaletteControls {
         }
         out
     }
+}
+
+/// [`PaletteControls`] as `PLAYONE` applies them, each out of 64.
+struct Levels {
+    night: i32,
+    scene_brightness: i32,
+    brightness: i32,
+    saturation: i32,
 }
 
 #[cfg(test)]

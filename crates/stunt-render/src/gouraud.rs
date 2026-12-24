@@ -21,8 +21,9 @@ pub(crate) struct GpuCorner {
     /// The corner's position in the shape's frame; `w` its vertex's
     /// [`SodVertex::floor_bias`](stunt_core::contracts::SodVertex::floor_bias).
     pub(crate) position: [f32; 4],
-    /// `x` the corner's 8.8 shade; `y` the polygon's first corner in the buffer; `z` its
-    /// corner count; `w` its authored normal ([`GouraudPolygon::normals`]) as WGSL's
+    /// `x` the corner's 8.8 shade in its low half and, in its high half, the polygon's
+    /// [`flat`](stunt_core::contracts::GouraudPolygon::flat) index plus 1, 0 for none; `y` the
+    /// polygon's first corner in the buffer; `z` its corner count; `w` its authored normal ([`GouraudPolygon::normals`]) as WGSL's
     /// `pack4x8snorm` packs it, 0 when it has none. Only the modern look reads `w`.
     ///
     /// [`GouraudPolygon::normals`]: stunt_core::contracts::GouraudPolygon::normals
@@ -74,6 +75,7 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
         if slots.len() != 3 * (count - 2) {
             continue;
         }
+        let flat = polygon.flat.map_or(0, |index| (u32::from(index) + 1) << 16);
         let first = arena_index(corners.len());
         let base = arena_index(out.vertices.len());
         for (k, (&corner, &value)) in polygon.corners.iter().zip(&polygon.values).enumerate() {
@@ -82,11 +84,12 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
             };
             let normal = polygon.normals.get(k).map_or(0, |&n| pack_snorm8(n));
             out.vertices.push(vertex);
+            let shade_word = u32::from(value) | flat;
             word.push(first.saturating_add(arena_index(k)).saturating_add(1));
             let [x, y, z] = vertex.position;
             corners.push(GpuCorner {
                 position: [x, y, z, vertex.floor_bias],
-                info: [u32::from(value), first, arena_index(count), normal],
+                info: [shade_word, first, arena_index(count), normal],
             });
         }
         // The fan the decoder laid down, (0, 1, 2), (0, 2, 3), ..., over the copies.
@@ -214,6 +217,7 @@ mod tests {
             corners: vec![0, 1, 2, 3, 4],
             values: vec![0x1000, 0x1140, 0x1280, 0x13C0, 0x1400],
             normals: Vec::new(),
+            flat: None,
             indices: 0..9,
         });
         ir
@@ -274,6 +278,7 @@ mod tests {
             corners: vec![0, 1, 2, 3, 4],
             values: vec![0x1000; 5],
             normals: Vec::new(),
+            flat: None,
             indices: 0..9,
         });
         let paint = stunt_core::contracts::ListPaint {
