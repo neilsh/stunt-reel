@@ -1,8 +1,9 @@
+import { LoadingScreen, painted } from "./loading";
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
 import init, { Player, default_packs, device_lost, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
-import { readCatalogue, type Film } from "./library/catalogue";
+import { formatLength, readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
 import { Library, withFilm } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
@@ -258,6 +259,22 @@ function awaitMoving(tick: number) {
   movingFrom = tick;
 }
 
+const loading = new LoadingScreen();
+if (new URLSearchParams(location.search).get("loading") === "slate") document.getElementById("loading")!.classList.add("slate");
+const FILM_STEPS: [string, string][] = [["script", "Film script"], ["models", "Open models"], ["build", "Island and film"], ["draw", "First frame"]];
+const PLAYER_STEP: [string, string] = ["player", "Player"];
+/** The film the library is fetching or last fetched, for the loading screen. */
+let shownFilm: Film | null = null;
+const mb = (n: number) => (n < 1e6 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
+const filmTitle = (f: Film) => (f.title ? `${f.name}: ${f.title}` : f.name);
+const filmFacts = (f: Film) => [f.author, f.year, formatLength(f.ticks), `${f.props.toLocaleString("en")} props`].filter(Boolean).join(" · ");
+function fetching(film: Film) {
+  shownFilm = film;
+  if (loading.load && !player) loading.title(filmTitle(film), filmFacts(film));
+  else loading.show(filmTitle(film), filmFacts(film), FILM_STEPS);
+  loading.start("script", mb(film.gz));
+}
+
 let paused = false;
 /** The player never started, or the frame loop ended for good: nothing calls the player again,
  *  and its message stays. */
@@ -464,6 +481,7 @@ function loadFailed(why: string) {
     shapesSelect.value = player.shapes(); // what is drawn, not what the failed film was to draw
     keepAddress();
   }
+  loading.hide();
   say(why, true);
 }
 
@@ -488,8 +506,11 @@ async function load(): Promise<boolean> {
   syncShapes();
   // Asked first, so a film chosen before the base fit lands does not wait for it to ask.
   const lazyWait = waitForLazy(film, own?.flm);
+  if (!loading.load) loading.show(filmSelect.selectedOptions[0].text, "", FILM_STEPS);
+  loading.finish("script");
   if (needsOpenModels() && !player.has_open_models()) {
     waitingForModels = true;
+    loading.start("models", "fitting them to the film's shapes");
     sayOpenModelsPending();
     return false;
   }
@@ -499,6 +520,10 @@ async function load(): Promise<boolean> {
     return false;
   }
   waitingForModels = false;
+  loading.finish("models");
+  loading.start("build", shownFilm ? `${shownFilm.props.toLocaleString("en")} props` : "");
+  await painted();
+  if (stopped || count !== loadCount) return false;
   const look = lookSelect.value;
   const shapes = shapesSelect.value;
   const started = performance.now();
@@ -517,6 +542,8 @@ async function load(): Promise<boolean> {
     return false;
   }
   stats.filmLoadMs = performance.now() - started;
+  loading.finish("build");
+  loading.start("draw");
   mark("filmLoaded");
   awaitMoving(0);
   if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
@@ -762,6 +789,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
+    loading.finish("models", `${mb(reply.zipBytes)}, fitted`);
     land(reply.models, asked, false);
   };
   void (async () => {
@@ -773,6 +801,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       if (isStale()) return;
       if (!models) continue;
       mark("modelsRead");
+      loading.start("models"); loading.finish("models", "kept from your last visit");
       return land(models, packs, true);
     }
     // A film named in the address draws on these models, so they download beside the wasm; the
@@ -784,6 +813,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     running = { worker };
     worker.onmessage = onReply;
     worker.onerror = (event) => failed(event.message || "the worker stopped");
+    loading.start("models", "fitting them to the film's shapes");
     const { zips, order, keepAs } = inputs(asked);
     worker.postMessage({ zips, order, module, keepAs: import.meta.env.DEV ? undefined : keepAs } satisfies FitRequest);
   })().catch((error) => failed(String(error)));
@@ -945,7 +975,12 @@ function wireSeekKeys() {
   });
 }
 
-function changeLook() {
+async function changeLook() {
+  const count = loadCount;
+  loading.show(`${lookSelect.selectedOptions[0].text} look`, filmSelect.selectedOptions[0].text, [["build", "Island and film"], ["draw", "First frame"]]);
+  loading.start("build");
+  await painted();
+  if (stopped || count !== loadCount) return;
   const started = performance.now();
   const before = player.tick();
   try {
@@ -954,6 +989,8 @@ function changeLook() {
     say(`Could not switch the look: ${error}`, true);
     return;
   }
+  loading.finish("build");
+  loading.start("draw");
   stats.lookSwitchMs = performance.now() - started;
   awaitMoving(before);
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
@@ -1219,7 +1256,11 @@ function wireInspector() {
 
 /** Plays a film the library chose, once the player is open: a kit film from the Film menu, a
  *  script under its own entry. */
-async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+async function playFromLibrary(film: Film, script: Uint8Array | null, cached: boolean) {
+  if (shownFilm !== film && !loading.load) loading.show(filmTitle(film), filmFacts(film), FILM_STEPS);
+  else loading.title(filmTitle(film), filmFacts(film));
+  shownFilm = film;
+  if (script) loading.finish("script", loading.load?.steps.find((s) => s.name === "script")?.state === "running" ? undefined : "kept in this browser");
   await playerOpened;
   if (!script) {
     filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
@@ -1252,7 +1293,7 @@ async function startLibrary(): Promise<boolean> {
     const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
-    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, fetching, playOwn: playOwnFromLibrary, say });
     library.setOwn(new Set(ownById.keys()));
     await library.start();
   } catch (error) {
@@ -1492,6 +1533,7 @@ function tick(now: number) {
   fitCanvas();
   const seconds = (now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
+  if (loading.drawing) loading.hide(); // the first frame after a load, which a paused film draws too
   pumpDetail?.();
   last = now;
   if (movingFrom !== null && player.tick() > movingFrom) {
@@ -1580,6 +1622,8 @@ async function main() {
     return;
   }
   mark("main");
+  loading.show(filmAsked ? "Film" : "CTRY (demo)", "", [PLAYER_STEP, ...FILM_STEPS]);
+  loading.start("player", "downloading it and the demo kit");
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   // The film the address asks for downloads beside the player, and no other plays before it.
@@ -1601,6 +1645,7 @@ async function main() {
   fitCanvas();
   player = await Player.open(canvas, kit, !noClip);
   mark("playerOpen");
+  loading.finish("player", "");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
   if (detailDev) {
     player.enable_detail_dev();

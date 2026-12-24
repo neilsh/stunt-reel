@@ -15,6 +15,8 @@ export interface LibraryOptions {
   base: string;
   /** Plays a chosen film: a kit film by name, a hosted one with its checked script and whether it was cached. */
   play: (film: Film, script: Uint8Array | null, cached: boolean) => void;
+  /** Film *film* is being fetched. */
+  fetching: (film: Film) => void;
   /** Plays the visitor's own copy of a film their files hold (#2416). */
   playOwn: (film: Film) => void;
   /** Shows a line in the page's status, as an error when *error*. */
@@ -130,6 +132,7 @@ export class Library {
       let script = await this.options.cache.get(id).catch(() => null);
       let cached = script !== null;
       if (!script) {
+        this.options.fetching(film);
         this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
