@@ -1221,7 +1221,6 @@ generator = "cloud:bank"
 [[prop]]
 id = 0x3F10
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F11
@@ -1231,12 +1230,10 @@ generator = "cloud:bank"
 [[prop]]
 id = 0x3F12
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F13
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F15

@@ -1,0 +1,16 @@
+# Clouds of overlapping domes on a flat underside, designed from their description by eye.
+
+[[recipe]]
+id = 0x3F10
+recipe = "cloud"
+params = { kind = "bank", lobes = 7 }
+
+[[recipe]]
+id = 0x3F12
+recipe = "cloud"
+params = { kind = "bank", lobes = 6 }
+
+[[recipe]]
+id = 0x3F13
+recipe = "cloud"
+params = { kind = "layer", lobes = 6 }
