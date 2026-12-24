@@ -1,4 +1,4 @@
-//! Pins the modern look's summed light pool (`--lamp-lights`, #2489): at night the world's lamps
+//! Pins the modern look's summed light pool (lamp light, #2489): at night the world's lamps
 //! add light to the surfaces facing them, which only ever brightens them, never past a ceiling
 //! below white however many lamps overlap, and nothing else changes: not a surface turned away, a day frame, the other
 //! looks or a scene with no lamp in reach. The facing is estimated from depth, which the

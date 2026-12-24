@@ -3697,7 +3697,7 @@ fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
 }
 
-// The summed light pool (`--lamp-lights`, #2489, `renderer/lamps.rs`), in the pools' place: each
+// The summed light pool (#2489, `renderer/lamps.rs`; `--no-lamp-lights` draws the pools): each
 // lamp adds its patch of light to an off-screen light image by screen blending, so no sum of
 // lamps passes full, and `lamp_light.wgsl` then lays that image over the scene's own colour.
 // A patch is as a pool's, `LIGHT_RADIUS` across and `LIGHT_STRENGTH` at its centre, and also

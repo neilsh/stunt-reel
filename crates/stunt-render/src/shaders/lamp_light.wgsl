@@ -1,4 +1,4 @@
-// The summed light pool's light image laid over the scene (`--lamp-lights`, #2489,
+// The summed light pool's light image laid over the scene (lamp light, #2489,
 // `renderer/lamps.rs`): the image (`fs_modern_lamp_light` in `mode13h.wgsl`) multiplies the
 // scene's own colour by `1 + LAMP_GAIN * light`, and `LAMP_VEIL` of it is screened over, so
 // ground that is nearly black still shows its light. A shoulder then keeps the light from

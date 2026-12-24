@@ -256,7 +256,7 @@ pub(crate) struct LampGlowPipeline {
     pub(crate) light: Option<LampLightPipelines>,
 }
 
-/// The summed light pool (`--lamp-lights`, #2489, `renderer::lamps`).
+/// The summed light pool (lamp light, #2489, `renderer::lamps`).
 #[derive(Debug)]
 pub(crate) struct LampLightPipelines {
     /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
