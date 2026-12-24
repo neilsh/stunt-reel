@@ -1,5 +1,9 @@
 //! Town blocks: quilt tiles of touching flat-roofed blocks round open courts, and sparse
 //! scattered houses and trees.
+//!
+//! At a small (far-twin) budget the droppable pieces go first: parapets fall back to plain
+//! blocks, and roof details and window strips are left out; sparse rows also lose their
+//! chimneys. Blocks, court paving and court trees stay.
 
 use serde::Deserialize;
 
@@ -27,9 +31,9 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Density {
-    /// Fewer, larger pieces.
+    /// Quilt: fewer, larger blocks round a bigger court. Sparse: fewer houses, more trees.
     Open,
-    /// More, denser pieces.
+    /// Quilt: more, smaller blocks round smaller courts. Sparse: more houses, fewer trees.
     Close,
 }
 
@@ -37,7 +41,7 @@ pub enum Density {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// A tarmac strip down the two middle columns.
+    /// A narrow tarmac strip along the middle.
     Road,
     /// Only cells near the diagonal.
     Diagonal,
@@ -67,19 +71,23 @@ const PLAN_A_BLOCKS: [[u32; 4]; 8] = [
     [4, 4, 6, 8],
 ];
 const PLAN_A_COURTS: [[u32; 4]; 1] = [[6, 4, 9, 8]];
-const PLAN_B_BLOCKS: [[u32; 4]; 10] = [
-    [0, 0, 7, 2],
-    [7, 0, 12, 4],
-    [0, 2, 2, 8],
-    [5, 2, 7, 7],
-    [2, 5, 5, 8],
-    [7, 4, 12, 7],
-    [10, 7, 12, 12],
-    [5, 10, 10, 12],
-    [5, 7, 7, 10],
-    [0, 8, 5, 12],
+const PLAN_D_BLOCKS: [[u32; 4]; 6] = [
+    [0, 0, 8, 5],
+    [8, 0, 12, 4],
+    [8, 4, 12, 8],
+    [8, 8, 12, 12],
+    [3, 9, 8, 12],
+    [0, 5, 3, 12],
 ];
-const PLAN_B_COURTS: [[u32; 4]; 2] = [[2, 2, 5, 5], [7, 7, 10, 10]];
+const PLAN_D_COURTS: [[u32; 4]; 1] = [[3, 5, 8, 9]];
+const PLAN_E_BLOCKS: [[u32; 4]; 5] = [
+    [0, 0, 5, 7],
+    [5, 0, 12, 3],
+    [9, 3, 12, 12],
+    [5, 8, 9, 12],
+    [0, 7, 5, 12],
+];
+const PLAN_E_COURTS: [[u32; 4]; 1] = [[5, 3, 9, 8]];
 const PLAN_C_BLOCKS: [[u32; 4]; 8] = [
     [0, 0, 5, 3],
     [5, 0, 12, 3],
@@ -95,7 +103,8 @@ const PLAN_C_COURTS: [[u32; 4]; 2] = [[4, 3, 8, 6], [4, 6, 6, 9]];
 /// The plan a quilt row draws, mirrored by the seed's bit 1 in `u` and bit 2 in `v`.
 fn plan_for(density: Density, seed: u32) -> (Vec<[u32; 4]>, Vec<[u32; 4]>) {
     let (blocks, courts): (&[[u32; 4]], &[[u32; 4]]) = match density {
-        Density::Open => (&PLAN_B_BLOCKS, &PLAN_B_COURTS),
+        Density::Open if seed % 2 == 1 => (&PLAN_E_BLOCKS, &PLAN_E_COURTS),
+        Density::Open => (&PLAN_D_BLOCKS, &PLAN_D_COURTS),
         Density::Close if seed % 2 == 1 => (&PLAN_C_BLOCKS, &PLAN_C_COURTS),
         Density::Close => (&PLAN_A_BLOCKS, &PLAN_A_COURTS),
     };
@@ -333,39 +342,33 @@ fn cut_corner(poly: &[[f32; 2]], at: [f32; 2], cut: f32) -> Vec<[f32; 2]> {
     out
 }
 
+/// A level face piece holding only `solid` in `colour`, marked `Plain` so it takes no
+/// ground pattern. The match cannot catch other pieces: this child holds only these faces.
+fn plain_level(solid: Solid, colour: Colour) -> Model {
+    let mut model = Model::new();
+    model.add(solid, colour, Look::Flat);
+    model.ground(GroundKind::Plain, |_| true);
+    model
+}
+
 /// A plain block: walls and a flat darker roof, ten triangles (thirteen chamfered).
 fn plain_block(block: &Block) -> Model {
-    if block.polygon.len() == 4 {
-        let solid = crate::solid::taper_box([0.0; 4], false).fit(
-            [block.metres[0], 0.0, block.metres[1]],
-            [block.metres[2], block.top, block.metres[3]],
-        );
-        let wall = block.colour.0;
-        let roof_colour = block.roof.0;
-        let mut colours = vec![wall; 8];
-        colours.extend([roof_colour, roof_colour]);
-        let mut model = Model::new();
-        model.add_painted(solid, colours, Look::Flat);
-        model
-    } else {
-        let mut model = Model::new();
-        model.add(
-            poly_walls(&block.polygon, 0.0, block.top, true),
-            block.colour,
-            Look::Flat,
-        );
-        let ring: Vec<[f32; 3]> = block
-            .polygon
-            .iter()
-            .map(|&[x, z]| [x, block.top, z])
-            .collect();
-        model.add(
-            crate::solid::facing(&ring, [0.0, 1.0, 0.0]),
-            block.roof,
-            Look::Flat,
-        );
-        model
-    }
+    let mut model = Model::new();
+    model.add(
+        poly_walls(&block.polygon, 0.0, block.top, true),
+        block.colour,
+        Look::Flat,
+    );
+    let ring: Vec<[f32; 3]> = block
+        .polygon
+        .iter()
+        .map(|&[x, z]| [x, block.top, z])
+        .collect();
+    model.push(plain_level(
+        crate::solid::facing(&ring, [0.0, 1.0, 0.0]),
+        block.roof,
+    ));
+    model
 }
 
 /// A parapet block: outer walls, inner parapet walls, a light coping ring and a sunk tar roof.
@@ -399,13 +402,12 @@ fn parapet_block(block: &Block) -> Model {
             [0.0, 1.0, 0.0],
         ));
     }
-    model.add(coping, block.colour.lighter(0.4), Look::Flat);
+    model.push(plain_level(coping, block.colour.lighter(0.4)));
     let ring: Vec<[f32; 3]> = inner.iter().map(|&[x, z]| [x, roof_y, z]).collect();
-    model.add(
+    model.push(plain_level(
         crate::solid::facing(&ring, [0.0, 1.0, 0.0]),
         block.roof,
-        Look::Flat,
-    );
+    ));
     model
 }
 
@@ -414,34 +416,34 @@ fn stair_hut(block: &Block, roof_y: f32, height: f32) -> Model {
     let [x0, z0, _, _] = block.metres;
     let [w, d] = block.span();
     let inset = w.min(d) * 0.14;
-    let hw = (w * 0.42).min(2.8).max(w * 0.3);
-    let hd = (d * 0.42).min(2.8).max(d * 0.3);
-    let wall_h = (height * 0.45).min(hw * 0.6).max(0.03);
-    let roof_h = (height * 0.4).min(wall_h * 0.9).max(0.02);
+    let hw = (w * 0.3).min(3.0);
+    let hd = (d * 0.3).min(3.0);
+    let wall_h = (height * 0.45).min(hw * 0.6).clamp(0.03, 2.4);
+    let roof_h = (height * 0.4).min(wall_h * 0.5).max(0.02);
     let rect = [x0 + inset, z0 + inset, x0 + inset + hw, z0 + inset + hd];
     let mut model = Model::new();
     model.add(
         poly_walls(&rect_poly(rect), roof_y, roof_y + wall_h, true),
-        block.colour.lighter(0.18),
+        block.colour.darker(0.1),
         Look::Flat,
     );
     if let Ok(bounds) = Box3::try_new(
         [rect[0], roof_y + wall_h, rect[1]],
         [rect[2], roof_y + wall_h + roof_h, rect[3]],
     ) {
-        model.push(
-            roof(
-                bounds,
-                Roof::Shed,
-                Plan::Rect,
-                true,
-                Side::S,
-                swatch::NAVY_GREY.darker(0.15),
-                block.colour.lighter(0.18),
-                6,
-            )
-            .model,
-        );
+        let mut hut_roof = roof(
+            bounds,
+            Roof::Shed,
+            Plan::Rect,
+            true,
+            Side::S,
+            swatch::NAVY_GREY.darker(0.15),
+            block.colour.darker(0.1),
+            6,
+        )
+        .model;
+        hut_roof.ground(GroundKind::Plain, |_| true);
+        model.push(hut_roof);
     }
     model
 }
@@ -453,8 +455,10 @@ fn skylight(block: &Block, roof_y: f32, height: f32) -> Model {
     let inset = w.min(d) * 0.14;
     let hw = (w * 0.36).min(2.4).max(w * 0.24);
     let hd = (d * 0.36).min(2.4).max(d * 0.24);
-    let curb_h = (height * 0.3).max(0.03);
-    let roof_h = (height * 0.4).max(0.02);
+    let curb_cap = (0.25 * hw.min(hd)).min(0.5);
+    let roof_cap = (0.35 * hw.min(hd)).min(0.9);
+    let curb_h = (height * 0.3).min(curb_cap).max(0.02f32.min(curb_cap));
+    let roof_h = (height * 0.4).min(roof_cap).max(0.02f32.min(roof_cap));
     let rect = [x1 - inset - hw, z1 - inset - hd, x1 - inset, z1 - inset];
     let mut model = Model::new();
     model.add(
@@ -466,20 +470,23 @@ fn skylight(block: &Block, roof_y: f32, height: f32) -> Model {
         [rect[0], roof_y + curb_h, rect[1]],
         [rect[2], roof_y + curb_h + roof_h, rect[3]],
     ) {
-        model.push(
-            roof(
-                bounds,
-                Roof::Hip,
-                Plan::Rect,
-                hw >= hd,
-                Side::S,
-                swatch::GLASS,
-                swatch::GREY,
-                6,
-            )
-            .model,
-        );
+        let mut lantern = roof(
+            bounds,
+            Roof::Hip,
+            Plan::Rect,
+            hw >= hd,
+            Side::S,
+            swatch::GLASS,
+            swatch::GREY,
+            6,
+        )
+        .model;
+        lantern.ground(GroundKind::Plain, |_| true);
+        model.push(lantern);
     }
+    // This model holds only the skylight, curb included: no level face of it takes a
+    // ground pattern.
+    model.ground(GroundKind::Plain, |_| true);
     model
 }
 
@@ -619,54 +626,67 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     let n = blocks_lat.len();
     let courts_m: Vec<[f32; 4]> = courts_lat.iter().map(|&r| metres(r, size)).collect();
 
-    // Heights and the tank block, all drawn before any budget decision.
+    // Heights, all drawn before any budget decision. The blocks alone fill the box: the
+    // tallest block's top is exactly `height` (nothing on it but its parapet), so dropping
+    // any roof detail never changes the model's size.
     let mut rng_h = site.rng("heights");
-    let tank = usize::try_from(rng_h.next_u32() % u32::try_from(n).unwrap_or(1)).unwrap_or(0);
     let mut tops: Vec<f32> = Vec::new();
+    // Tall rows (>= 8 m): the tallest block, and the second tall block that does not touch
+    // it (it carries the water tank). Low rows: one block at `height`, the rest below.
+    let (mut tallest, mut second_tall): (Option<usize>, Option<usize>) = (None, None);
     if height < 8.0 {
         for _ in 0..n {
             tops.push(height * rng_h.range(0.62, 0.92));
         }
-        let full = (tank
-            + 1
-            + usize::try_from(
-                rng_h.next_u32() % u32::try_from(n.saturating_sub(1).max(1)).unwrap_or(1),
-            )
-            .unwrap_or(0))
-            % n.max(1);
+        let full =
+            usize::try_from(rng_h.next_u32() % u32::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0);
         if let Some(slot) = tops.get_mut(full) {
             *slot = height;
         }
-        if let Some(slot) = tops.get_mut(tank) {
-            *slot = height * 0.82;
-        }
+        tallest = Some(full);
     } else {
         for _ in 0..n {
             tops.push(height * rng_h.range(0.22, 0.42));
         }
-        if let Some(slot) = tops.get_mut(tank) {
-            *slot = height * 0.9;
-        }
-        // The second tall block: the first seeded candidate not touching the tank block.
-        let start = usize::try_from(rng_h.next_u32() % u32::try_from(n).unwrap_or(1)).unwrap_or(0);
+        let start =
+            usize::try_from(rng_h.next_u32() % u32::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0);
         for k in 0..n {
             let cand = (start + k) % n.max(1);
-            let touches = blocks_lat
-                .get(cand)
-                .copied()
-                .zip(blocks_lat.get(tank).copied())
-                .is_some_and(|(a, b)| touching(a, b));
-            if cand != tank && !touches {
-                if let Some(slot) = tops.get_mut(cand) {
-                    *slot = height * 0.82;
-                }
+            let rect = blocks_lat.get(cand).copied();
+            let partner = (0..n).find(|&j| {
+                j != cand
+                    && rect
+                        .zip(blocks_lat.get(j).copied())
+                        .is_some_and(|(a, b)| !touching(a, b))
+            });
+            if let Some(other) = partner {
+                tallest = Some(cand);
+                second_tall = Some(other);
                 break;
             }
+        }
+        if tallest.is_none() {
+            tallest = Some(start % n.max(1));
+        }
+        if let Some(i) = tallest
+            && let Some(slot) = tops.get_mut(i)
+        {
+            *slot = height;
+        }
+        if let Some(i) = second_tall
+            && let Some(slot) = tops.get_mut(i)
+        {
+            *slot = height * 0.8;
         }
     }
 
     // Block colours: seeded, never a touching neighbour's base.
-    let palette = [swatch::BRICK, swatch::DESERT, swatch::WALL, swatch::ROCK];
+    let palette = [
+        swatch::WALL,
+        swatch::DESERT,
+        swatch::ROCK,
+        swatch::BRICK.lighter(0.2),
+    ];
     let mut rng_c = site.rng("colours");
     let mut bases: Vec<usize> = Vec::new();
     let mut blocks: Vec<Block> = Vec::new();
@@ -755,7 +775,7 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
                 pave,
                 Look::Flat,
             );
-            model.ground(GroundKind::Plain, |c| c == pave.0);
+            model.ground(GroundKind::Tarmac, |c| c == pave.0);
             m.try_add(&mut budget, model);
         }
     }
@@ -769,7 +789,7 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
         if let Ok(b) = Box3::try_new([cx0, 0.0, cz0], [cx1, slab_h, cz1]) {
             slab.add(Solid::box_(b), pave, Look::Flat);
         }
-        slab.ground(GroundKind::Plain, |c| c == pave.0);
+        slab.ground(GroundKind::Tarmac, |c| c == pave.0);
         m.try_add(&mut budget, slab);
         let cw = cx1 - cx0;
         let cd = cz1 - cz0;
@@ -788,48 +808,89 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
         );
     }
 
-    // 4. Roof details, each on a different low-ish block, all below the box top (the tank,
-    // whose top is the box top, on the tallest-designated block).
-    let mut rng_d = site.rng("roof_details");
-    let start = usize::try_from(rng_d.next_u32() % u32::try_from(n).unwrap_or(1)).unwrap_or(0);
-    let mut order: Vec<usize> = (0..n).map(|k| (start + k) % n.max(1)).collect();
-    order.sort_by(|&a, &b| {
-        tops.get(a)
-            .copied()
-            .unwrap_or(0.0)
-            .total_cmp(&tops.get(b).copied().unwrap_or(0.0))
-    });
-    order.retain(|&i| i != tank);
-    let pick = |order: &Vec<usize>, slot: usize| order.get(slot).copied();
-    if let Some(block) = pick(&order, 0).and_then(|i| blocks.get(i)) {
-        let roof_y = block.roof_y(parapet);
-        m.try_add(
-            &mut budget,
-            stair_hut(block, roof_y, (height - roof_y) * 0.5),
-        );
-    }
-    if let Some(block) = pick(&order, 1).and_then(|i| blocks.get(i)) {
-        let roof_y = block.roof_y(parapet);
-        m.try_add(
-            &mut budget,
-            skylight(block, roof_y, (height - roof_y) * 0.45),
-        );
-    }
-    if let Some(block) = blocks.get(tank) {
-        let roof_y = block.roof_y(parapet);
-        m.try_add(&mut budget, water_tank(block, roof_y, height - roof_y));
-    }
-    if let Some(block) = pick(&order, 2).and_then(|i| blocks.get(i)) {
-        let roof_y = block.roof_y(parapet);
-        m.try_add(&mut budget, roof_garden(block, roof_y, height - roof_y));
+    // 4. Low rows (< 8 m) have no stair hut, skylight or water tank (no roof details at
+    // all), and their windows are all or nothing: every outer and court wall's strips go
+    // in as one child, so either every such wall has them or none does.
+    if height < 8.0 {
+        let mut windows = Model::new();
+        for block in &blocks {
+            for child in window_bands(block, &courts_m, bounds) {
+                windows.push(child);
+            }
+        }
+        m.try_add(&mut budget, windows);
     }
 
-    // 5. Painted window strips where budget remains.
-    for block in &blocks {
-        for child in window_bands(block, &courts_m, bounds) {
-            m.try_add(&mut budget, child);
+    // 5. Roof details (tall rows only), each on a different low-ish block, never on the
+    // tallest block (its parapet alone sits on it) nor, except for the tank, on the second
+    // tall block. The tank's top is at most the box top.
+    if height >= 8.0 {
+        let mut rng_d = site.rng("roof_details");
+        let start =
+            usize::try_from(rng_d.next_u32() % u32::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0);
+        let mut order: Vec<usize> = (0..n).map(|k| (start + k) % n.max(1)).collect();
+        order.sort_by(|&a, &b| {
+            tops.get(a)
+                .copied()
+                .unwrap_or(0.0)
+                .total_cmp(&tops.get(b).copied().unwrap_or(0.0))
+        });
+        order.retain(|&i| Some(i) != tallest && Some(i) != second_tall);
+        let pick = |order: &Vec<usize>, slot: usize| order.get(slot).copied();
+        if let Some(block) = pick(&order, 0).and_then(|i| blocks.get(i)) {
+            let roof_y = block.roof_y(parapet);
+            m.try_add(
+                &mut budget,
+                stair_hut(block, roof_y, (height - roof_y) * 0.5),
+            );
+        }
+        if let Some(block) = pick(&order, 1).and_then(|i| blocks.get(i)) {
+            let roof_y = block.roof_y(parapet);
+            m.try_add(
+                &mut budget,
+                skylight(block, roof_y, (height - roof_y) * 0.45),
+            );
+        }
+        if let Some(block) = second_tall.and_then(|i| blocks.get(i)) {
+            let roof_y = block.roof_y(parapet);
+            if height > roof_y {
+                m.try_add(&mut budget, water_tank(block, roof_y, height - roof_y));
+            }
+        }
+        if let Some(block) = pick(&order, 2).and_then(|i| blocks.get(i)) {
+            let roof_y = block.roof_y(parapet);
+            m.try_add(&mut budget, roof_garden(block, roof_y, height - roof_y));
         }
     }
+
+    // 6. Tall rows buy their window strips one whole block at a time (all of that block's
+    // walls in one child), tallest block first.
+    if height >= 8.0 {
+        let mut by_tall: Vec<usize> = (0..n).collect();
+        by_tall.sort_by(|&a, &b| {
+            tops.get(b)
+                .copied()
+                .unwrap_or(0.0)
+                .total_cmp(&tops.get(a).copied().unwrap_or(0.0))
+        });
+        for &i in &by_tall {
+            if let Some(block) = blocks.get(i) {
+                let mut child = Model::new();
+                for band in window_bands(block, &courts_m, bounds) {
+                    child.push(band);
+                }
+                m.try_add(&mut budget, child);
+            }
+        }
+    }
+}
+
+/// A smaller wing touching a sparse house, with its own gable roof.
+struct Wing {
+    rect: [f32; 4],
+    wall_h: f32,
+    roof_h: f32,
+    ridge_x: bool,
 }
 
 /// One planned sparse house.
@@ -842,6 +903,29 @@ struct House {
     hip: bool,
     ridge_x: bool,
     chimney: bool,
+    wing: Option<Wing>,
+}
+
+/// Whether rects `a` and `b` overlap, grown by `margin` on every side.
+fn rects_overlap(a: [f32; 4], b: [f32; 4], margin: f32) -> bool {
+    a[0] - margin < b[2] && b[0] - margin < a[2] && a[1] - margin < b[3] && b[1] - margin < a[3]
+}
+
+/// Whether `rect` meets any planned house or wing (with a small gap between them).
+fn planned_hit(planned: &[House], rect: [f32; 4]) -> bool {
+    planned.iter().any(|h| {
+        rects_overlap(rect, h.rect, 0.05)
+            || h.wing
+                .as_ref()
+                .is_some_and(|w| rects_overlap(rect, w.rect, 0.05))
+    })
+}
+
+/// Whether the circle at (`cx`, `cz`) with `radius` meets rect `r`, grown by `margin`.
+fn circle_meets_rect(cx: f32, cz: f32, radius: f32, r: [f32; 4], margin: f32) -> bool {
+    let nx = cx.clamp(r[0] - margin, r[2] + margin);
+    let nz = cz.clamp(r[1] - margin, r[3] + margin);
+    (cx - nx).hypot(cz - nz) < radius
 }
 
 /// Builds the sparse town.
@@ -856,9 +940,17 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
         Density::Open => (9, 12),
     };
 
+    // The two corner cells always hold houses, flush to the box corners, and are never
+    // given to another choice: they are reserved here, before any selection, and kept out
+    // of the free pool the shuffle draws houses and trees from.
+    let road_w = (size[0] * 0.08).min(5.0);
+    let road_rect: [f32; 4] = [-road_w / 2.0, -size[2] / 2.0, road_w / 2.0, size[2] / 2.0];
     let mut free: Vec<(usize, usize)> = Vec::new();
     for i in 0..6usize {
         for j in 0..6usize {
+            if (i, j) == (0, 0) || (i, j) == (5, 5) {
+                continue;
+            }
             if road && (i == 2 || i == 3) {
                 continue;
             }
@@ -873,38 +965,14 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
         let j = usize::try_from(rng.next_u32() % u32::try_from(k + 1).unwrap_or(1)).unwrap_or(0);
         free.swap(k, j);
     }
-    let mut houses_cells: Vec<(usize, usize)> = free.iter().take(house_count).copied().collect();
-    let mut tree_cells: Vec<(usize, usize)> = free
+    let mut houses_cells: Vec<(usize, usize)> = vec![(0, 0), (5, 5)];
+    houses_cells.extend(free.iter().take(house_count.saturating_sub(2)).copied());
+    let tree_cells: Vec<(usize, usize)> = free
         .iter()
-        .skip(house_count)
+        .skip(house_count.saturating_sub(2))
         .take(tree_count)
         .copied()
         .collect();
-    // Keep a house in the (0, 0) corner and something in the far corner, so the plan
-    // reaches the box sides.
-    let ensure = |houses: &mut Vec<(usize, usize)>,
-                  trees: &mut Vec<(usize, usize)>,
-                  cell: (usize, usize)| {
-        if !free.contains(&cell) || houses.contains(&cell) || trees.contains(&cell) {
-            return;
-        }
-        if let Some(last) = trees.last_mut() {
-            *last = cell;
-        } else if let Some(last) = houses.last_mut() {
-            *last = cell;
-        } else {
-            houses.push(cell);
-        }
-    };
-    ensure(&mut houses_cells, &mut tree_cells, (0, 0));
-    ensure(&mut houses_cells, &mut tree_cells, (5, 5));
-    if let Some(pos) = houses_cells.iter().position(|&c| c == (0, 0)) {
-        houses_cells.swap(0, pos);
-    } else if let Some(pos) = tree_cells.iter().position(|&c| c == (0, 0))
-        && let (Some(first), Some(cell)) = (houses_cells.first_mut(), tree_cells.get_mut(pos))
-    {
-        std::mem::swap(first, cell);
-    }
 
     // Plan every house before spending anything.
     let walls_palette = [swatch::GREY, swatch::DESERT, swatch::BRICK, swatch::WHITE];
@@ -917,25 +985,8 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
         ];
         let cell_w = size[0] / 6.0;
         let cell_d = size[2] / 6.0;
-        let frac_w = rng.range(0.62, 0.88);
-        let frac_d = rng.range(0.62, 0.88);
-        let w = cell_w * frac_w;
-        let d = cell_d * frac_d;
-        let off_x = if i == 0 {
-            0.0
-        } else if i == 5 {
-            cell_w - w
-        } else {
-            rng.range(0.04, (1.0 - frac_w - 0.04).max(0.05)) * cell_w
-        };
-        let off_z = if j == 0 {
-            0.0
-        } else if j == 5 {
-            cell_d - d
-        } else {
-            rng.range(0.04, (1.0 - frac_d - 0.04).max(0.05)) * cell_d
-        };
-        let (wall_h, roof_h) = if idx == 0 {
+        let corner = idx < 2;
+        let (wall_h, roof_h) = if corner {
             (height * 0.76, height * 0.24)
         } else {
             let lo = 2.5f32.min(height * 0.6);
@@ -953,13 +1004,163 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
             .get(usize::try_from(rng.next_u32() % 2).unwrap_or(0) % 2)
             .copied()
             .unwrap_or(swatch::NAVY_GREY);
-        planned.push(House {
-            rect: [
+        // Placement. Corner houses sit flush to the box corners. Other houses jitter
+        // round their cell, crossing cell lines where the neighbours allow, so the 6 by
+        // 6 grid does not show; a cell-confined spot is the fallback. About a third of
+        // the houses (never the corner two) carry a smaller wing touching the main house,
+        // inside the same cell.
+        let mut wing: Option<Wing> = None;
+        let rect: [f32; 4] = if corner {
+            let w = cell_w * rng.range(0.62, 0.88);
+            let d = cell_d * rng.range(0.62, 0.88);
+            let off_x = if i == 0 { 0.0 } else { cell_w - w };
+            let off_z = if j == 0 { 0.0 } else { cell_d - d };
+            [
                 cell[0] + off_x,
                 cell[1] + off_z,
                 cell[0] + off_x + w,
                 cell[1] + off_z + d,
-            ],
+            ]
+        } else {
+            let mut placed: Option<[f32; 4]> = None;
+            if idx % 3 == 2 {
+                // A paired house: main rect and a wing rect side by side in the cell,
+                // sharing part of an edge where they touch.
+                let along_x = rng.chance(0.5);
+                let wing_first = rng.chance(0.5);
+                let main_along = rng.range(0.42, 0.55);
+                let wing_along = rng.range(0.24, 0.34);
+                let main_cross = rng.range(0.62, 0.85);
+                let wing_cross = rng.range(0.38, 0.58);
+                let total = main_along + wing_along;
+                let start_along = rng.range(0.02, (0.98 - total).max(0.03));
+                let start_cross = rng.range(0.02, (0.98 - main_cross).max(0.03));
+                let wing_lo = (start_cross - 0.08).max(0.02);
+                let wing_hi = (start_cross + main_cross - wing_cross + 0.08)
+                    .min(0.98 - wing_cross)
+                    .max(wing_lo);
+                let wing_cross_start = rng.range(wing_lo, wing_hi);
+                let (main_seg, wing_seg) = if wing_first {
+                    (
+                        [
+                            start_along + wing_along,
+                            start_along + wing_along + main_along,
+                        ],
+                        [start_along, start_along + wing_along],
+                    )
+                } else {
+                    (
+                        [start_along, start_along + main_along],
+                        [
+                            start_along + main_along,
+                            start_along + main_along + wing_along,
+                        ],
+                    )
+                };
+                let to_rect = |a0: f32, a1: f32, c0: f32, c1: f32| -> [f32; 4] {
+                    if along_x {
+                        [
+                            cell[0] + a0 * cell_w,
+                            cell[1] + c0 * cell_d,
+                            cell[0] + a1 * cell_w,
+                            cell[1] + c1 * cell_d,
+                        ]
+                    } else {
+                        [
+                            cell[0] + c0 * cell_w,
+                            cell[1] + a0 * cell_d,
+                            cell[0] + c1 * cell_w,
+                            cell[1] + a1 * cell_d,
+                        ]
+                    }
+                };
+                let main_rect = to_rect(
+                    main_seg[0],
+                    main_seg[1],
+                    start_cross,
+                    start_cross + main_cross,
+                );
+                let wing_rect = to_rect(
+                    wing_seg[0],
+                    wing_seg[1],
+                    wing_cross_start,
+                    wing_cross_start + wing_cross,
+                );
+                if !planned_hit(&planned, main_rect)
+                    && !planned_hit(&planned, wing_rect)
+                    && !rects_overlap(main_rect, road_rect, 0.0)
+                    && !rects_overlap(wing_rect, road_rect, 0.0)
+                {
+                    let wing_wall_h = wall_h * rng.range(0.65, 0.85);
+                    let wing_roof_h =
+                        (wing_wall_h * rng.range(0.3, 0.5)).min((height - wing_wall_h).max(0.05));
+                    wing = Some(Wing {
+                        rect: wing_rect,
+                        wall_h: wing_wall_h,
+                        roof_h: wing_roof_h,
+                        ridge_x: rng.chance(0.5),
+                    });
+                    placed = Some(main_rect);
+                }
+            }
+            if placed.is_none() {
+                for _ in 0..12 {
+                    let cx = cell[0] + cell_w * rng.range(0.08, 0.92);
+                    let cz = cell[1] + cell_d * rng.range(0.08, 0.92);
+                    let w = cell_w * rng.range(0.5, 0.88);
+                    let d = cell_d * rng.range(0.5, 0.88);
+                    let cand = [cx - w / 2.0, cz - d / 2.0, cx + w / 2.0, cz + d / 2.0];
+                    if cand[0] < -size[0] / 2.0
+                        || cand[2] > size[0] / 2.0
+                        || cand[1] < -size[2] / 2.0
+                        || cand[3] > size[2] / 2.0
+                        || rects_overlap(cand, road_rect, 0.02)
+                        || planned_hit(&planned, cand)
+                    {
+                        continue;
+                    }
+                    placed = Some(cand);
+                    break;
+                }
+            }
+            if placed.is_none() {
+                for _ in 0..12 {
+                    let frac_w = rng.range(0.5, 0.88);
+                    let frac_d = rng.range(0.5, 0.88);
+                    let w = cell_w * frac_w;
+                    let d = cell_d * frac_d;
+                    let off_x = rng.range(0.0, (1.0 - frac_w).max(0.0)) * cell_w;
+                    let off_z = rng.range(0.0, (1.0 - frac_d).max(0.0)) * cell_d;
+                    let cand = [
+                        cell[0] + off_x,
+                        cell[1] + off_z,
+                        cell[0] + off_x + w,
+                        cell[1] + off_z + d,
+                    ];
+                    if rects_overlap(cand, road_rect, 0.02) || planned_hit(&planned, cand) {
+                        continue;
+                    }
+                    placed = Some(cand);
+                    break;
+                }
+            }
+            placed.unwrap_or_else(|| {
+                let frac_w = 0.5;
+                let frac_d = 0.5;
+                let w = cell_w * frac_w;
+                let d = cell_d * frac_d;
+                let off_x = (cell_w - w) / 2.0;
+                let off_z = (cell_d - d) / 2.0;
+                [
+                    cell[0] + off_x,
+                    cell[1] + off_z,
+                    cell[0] + off_x + w,
+                    cell[1] + off_z + d,
+                ]
+            })
+        };
+        planned.push(House {
+            rect,
             wall_h,
             roof_h,
             wall,
@@ -967,27 +1168,61 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
             hip: rng.chance(0.5),
             ridge_x: rng.chance(0.5),
             chimney: idx > 0 && rng.chance(0.4),
+            wing,
         });
     }
+    // Trees jitter round their cell centre and must not meet a house, the road or
+    // another tree; the cell centre is the fallback.
     let mut tree_plan: Vec<([f32; 2], f32, f32, Colour)> = Vec::new();
     for &(i, j) in &tree_cells {
-        let cx = -size[0] / 2.0 + (f32::from(u8::try_from(i).unwrap_or(0)) + 0.5) * size[0] / 6.0;
-        let cz = -size[2] / 2.0 + (f32::from(u8::try_from(j).unwrap_or(0)) + 0.5) * size[2] / 6.0;
+        let cell_cx =
+            -size[0] / 2.0 + (f32::from(u8::try_from(i).unwrap_or(0)) + 0.5) * size[0] / 6.0;
+        let cell_cz =
+            -size[2] / 2.0 + (f32::from(u8::try_from(j).unwrap_or(0)) + 0.5) * size[2] / 6.0;
         let th = height * rng.range(0.55, 0.9);
         let radius = (size[0] / 6.0).min(size[2] / 6.0) * rng.range(0.28, 0.4);
         let leaf = [swatch::FOLIAGE, swatch::FOLIAGE_DARK, swatch::FOLIAGE_OLIVE]
             .get(usize::try_from(rng.next_u32() % 3).unwrap_or(0) % 3)
             .copied()
             .unwrap_or(swatch::FOLIAGE);
-        tree_plan.push(([cx, cz], th, radius, leaf));
+        let cell_w = size[0] / 6.0;
+        let cell_d = size[2] / 6.0;
+        let clear =
+            |cx: f32, cz: f32, planned: &[House], trees: &[([f32; 2], f32, f32, Colour)]| {
+                cx - radius >= -size[0] / 2.0
+                    && cx + radius <= size[0] / 2.0
+                    && cz - radius >= -size[2] / 2.0
+                    && cz + radius <= size[2] / 2.0
+                    && !circle_meets_rect(cx, cz, radius, road_rect, 0.02)
+                    && !planned.iter().any(|h| {
+                        circle_meets_rect(cx, cz, radius, h.rect, 0.02)
+                            || h.wing
+                                .as_ref()
+                                .is_some_and(|w| circle_meets_rect(cx, cz, radius, w.rect, 0.02))
+                    })
+                    && !trees
+                        .iter()
+                        .any(|&([tx, tz], _, tr, _)| (cx - tx).hypot(cz - tz) < radius + tr + 0.05)
+            };
+        let mut spot = None;
+        for _ in 0..12 {
+            let cx = cell_cx + rng.range(-0.38, 0.38) * cell_w;
+            let cz = cell_cz + rng.range(-0.38, 0.38) * cell_d;
+            if clear(cx, cz, &planned, &tree_plan) {
+                spot = Some([cx, cz]);
+                break;
+            }
+        }
+        let spot = spot.unwrap_or([cell_cx, cell_cz]);
+        tree_plan.push((spot, th, radius, leaf));
     }
 
     let mut budget = site.budget();
     if road {
         let road_colour = swatch::ASPHALT;
         let mut model = Model::new();
-        let x0 = -size[0] / 2.0 + 2.0 * size[0] / 6.0;
-        let x1 = -size[0] / 2.0 + 4.0 * size[0] / 6.0;
+        let x0 = road_rect[0];
+        let x1 = road_rect[2];
         let thick = (height * 0.02).clamp(0.02, 0.08);
         if let Ok(b) = Box3::try_new([x0, 0.0, -size[2] / 2.0], [x1, thick, size[2] / 2.0]) {
             model.add(Solid::box_(b), road_colour, Look::Flat);
@@ -1021,6 +1256,32 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
                 )
                 .model,
             );
+        }
+        if let Some(wing) = &house.wing {
+            let [wx0, wz0, wx1, wz1] = wing.rect;
+            model.add(
+                poly_walls(&rect_poly(wing.rect), 0.0, wing.wall_h, true),
+                house.wall,
+                Look::Flat,
+            );
+            if let Ok(rb) = Box3::try_new(
+                [wx0, wing.wall_h, wz0],
+                [wx1, wing.wall_h + wing.roof_h, wz1],
+            ) {
+                model.push(
+                    roof(
+                        rb,
+                        Roof::Gable,
+                        Plan::Rect,
+                        wing.ridge_x,
+                        Side::S,
+                        house.roof_colour,
+                        house.wall,
+                        6,
+                    )
+                    .model,
+                );
+            }
         }
         m.try_add(&mut budget, model);
     }
@@ -1167,7 +1428,12 @@ mod tests {
     #[test]
     fn quilt_courts_stay_open() {
         let size = [24.0, 6.0, 24.0];
-        for (density, seed) in [(Density::Close, 5u32), (Density::Open, 2)] {
+        for (density, seed) in [
+            (Density::Close, 5u32),
+            (Density::Open, 2),
+            (Density::Open, 1),
+            (Density::Close, 4),
+        ] {
             let params = quilt(density);
             let built = mesh(&params, size, seed, 2500);
             let (_, courts) = plan_for(density, seed);
@@ -1199,6 +1465,8 @@ mod tests {
         for (density, seed) in [
             (Density::Close, 5u32),
             (Density::Open, 2),
+            (Density::Open, 1),
+            (Density::Open, 3),
             (Density::Close, 4),
         ] {
             let built = mesh(&quilt(density), size, seed, 2500);
@@ -1280,5 +1548,147 @@ mod tests {
             footprint_points(&huge),
             "sparse close"
         );
+    }
+
+    /// Triangles wholly painted `colour`.
+    fn colour_count(built: &OpenModelMesh, colour: Colour) -> usize {
+        built
+            .corner_colours
+            .iter()
+            .filter(|c| c.iter().all(|rgb| *rgb == colour.0))
+            .count()
+    }
+
+    /// Short upright triangles standing clear of the floor: the inner parapet walls
+    /// (their span is the parapet depth, at most 0.45 m and over 0.2 m here). A plain
+    /// block has none.
+    fn parapet_wall_count(built: &OpenModelMesh) -> usize {
+        built
+            .triangles
+            .iter()
+            .filter(|(tri, _)| {
+                let (lo, hi) = tri
+                    .iter()
+                    .map(|p| p[1])
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), y| {
+                        (lo.min(y), hi.max(y))
+                    });
+                let span = hi - lo;
+                let n = crate::solid::facet(*tri);
+                let len = n[0].hypot(n[1]).hypot(n[2]);
+                lo > 0.1 && span > 0.2 && span <= 0.5 && len > 0.0 && n[1].abs() <= 0.1 * len
+            })
+            .count()
+    }
+
+    #[test]
+    fn sample_rows_draw_every_block_parapet_court_and_tree() {
+        let rows: [(Density, u32, [f32; 3], u32); 3] = [
+            (Density::Close, 5, [36.0, 16.0, 36.0], 740),
+            (Density::Close, 5, [36.0, 16.0, 36.0], 440),
+            (Density::Open, 2, [36.0, 4.0, 36.0], 420),
+        ];
+        for (density, seed, size, budget) in rows {
+            let params = quilt(density);
+            let own = mesh(&params, size, seed, budget);
+            let huge = mesh(&params, size, seed, 2500);
+            let what = format!("{density:?} seed {seed} size {size:?} budget {budget}");
+
+            assert!(
+                own.triangles.len() <= usize::try_from(budget).unwrap_or(usize::MAX),
+                "{what}: over budget"
+            );
+            assert_eq!(
+                footprint_points(&own),
+                footprint_points(&huge),
+                "{what}: blocks"
+            );
+            let parapets = parapet_wall_count(&own);
+            assert!(parapets > 0, "{what}: no parapets drawn");
+            assert_eq!(
+                parapets,
+                parapet_wall_count(&huge),
+                "{what}: parapets vs a huge budget"
+            );
+            assert_eq!(
+                colour_count(&own, swatch::TRUNK),
+                colour_count(&huge, swatch::TRUNK),
+                "{what}: court trees vs a huge budget"
+            );
+            let (_, courts) = plan_for(density, seed);
+            for court in &courts {
+                let cm = metres(*court, size);
+                // Off the slab's diagonal, so the count does not hinge on a point
+                // exactly on a triangle edge.
+                let cx = cm[0] + 0.3 * (cm[2] - cm[0]);
+                let cz = cm[1] + 0.6 * (cm[3] - cm[1]);
+                let pave = |built: &OpenModelMesh| {
+                    built
+                        .corner_colours
+                        .iter()
+                        .zip(&built.triangles)
+                        .filter(|(c, (tri, _))| {
+                            c[0] == swatch::GREY.lighter(0.2).0 && covers(*tri, cx, cz)
+                        })
+                        .count()
+                };
+                assert!(pave(&own) > 0, "{what}: court {court:?} slab drawn");
+                assert_eq!(pave(&own), pave(&huge), "{what}: court {court:?} slab");
+            }
+            if size[1] < 8.0 {
+                // Low rows: windows are all or nothing, and this row must get them.
+                let ink = swatch::GLASS.darker(0.15);
+                let windows = colour_count(&own, ink);
+                assert!(windows > 0, "{what}: no window strips drawn");
+                assert_eq!(
+                    windows,
+                    colour_count(&huge, ink),
+                    "{what}: window strips vs a huge budget"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sparse_reaches_the_box_sides_for_every_seed_density_and_features() {
+        let size = [36.0, 6.0, 36.0];
+        let feature_sets: [Vec<Feature>; 4] = [
+            Vec::new(),
+            vec![Feature::Road],
+            vec![Feature::Diagonal],
+            vec![Feature::Road, Feature::Diagonal],
+        ];
+        for density in [Density::Open, Density::Close] {
+            for features in &feature_sets {
+                for seed in 0..64u32 {
+                    let params = Params {
+                        kind: Kind::Sparse,
+                        density,
+                        features: features.clone(),
+                    };
+                    let site = Site {
+                        size,
+                        seed,
+                        budget: 2500,
+                    };
+                    let mut model = Model::new();
+                    TownBlock::build(&params, &site, &mut model);
+                    let Some(bounds) = model.bounds() else {
+                        panic!("{density:?} {features:?} seed {seed}: empty model");
+                    };
+                    let (lo, hi) = (bounds.min(), bounds.max());
+                    for (axis, want_lo, want_hi) in [(0usize, -18.0f32, 18.0f32), (2, -18.0, 18.0)]
+                    {
+                        assert!(
+                            (lo[axis] - want_lo).abs() < 1e-3 && (hi[axis] - want_hi).abs() < 1e-3,
+                            "{density:?} {features:?} seed {seed}: axis {axis} bounds \
+                             {}..{} != {want_lo}..{want_hi}",
+                            lo[axis],
+                            hi[axis]
+                        );
+                    }
+                }
+            }
+        }
     }
 }
