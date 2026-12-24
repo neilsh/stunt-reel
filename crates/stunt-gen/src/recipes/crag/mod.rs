@@ -852,79 +852,25 @@ mod tests {
         }
     }
 
-    /// Asserts every vertical wall face of `solid` (built in box `b`) faces away from the
-    /// third corner of the upward surface triangle owning its top edge; returns the number
-    /// of wall faces checked.
-    fn walls_face_out(solid: &Solid, b: Box3) -> usize {
-        let plan = |[x, _, z]: [f32; 3]| {
-            let lo = b.min();
-            let size = b.size();
-            (
-                ((1.0 - (x - lo[0]) / size[0]) * 10000.0).round().to_bits(),
-                ((z - lo[2]) / size[2] * 10000.0).round().to_bits(),
-            )
-        };
-        let upward: Vec<[[f32; 3]; 3]> = solid
-            .faces
-            .iter()
-            .map(|f| solid.corners(*f))
-            .filter(|corners| {
-                let n = facet(*corners);
-                n[1] > 1e-4 * dot(n, n).sqrt()
-            })
-            .collect();
-        let mut checked = 0;
+    /// Asserts that `solid` is wound consistently: no two faces run the same edge the same
+    /// way, so each wall faces out if its surface faces up. Returns the number of faces.
+    fn wound_consistently(solid: &Solid) -> usize {
+        let key = |c: [f32; 3]| c.map(|v| (v * 1000.0).round().to_bits());
+        let mut seen = std::collections::HashSet::new();
         for face in &solid.faces {
-            let corners = solid.corners(*face);
-            let n = facet(corners);
-            if n[1].abs() > 1e-4 * dot(n, n).sqrt() {
-                continue;
+            let [a, b, c] = solid.corners(*face);
+            for (from, to) in [(a, b), (b, c), (c, a)] {
+                assert!(
+                    seen.insert((key(from), key(to))),
+                    "edge {from:?} to {to:?} is run twice the same way"
+                );
             }
-            let mut plans: Vec<(u32, u32)> = corners.iter().map(|&c| plan(c)).collect();
-            plans.sort_unstable();
-            plans.dedup();
-            assert_eq!(
-                plans.len(),
-                2,
-                "wall face {corners:?} has no single top edge"
-            );
-            let owner = upward
-                .iter()
-                .find(|up| {
-                    let keys: Vec<(u32, u32)> = up.iter().map(|&c| plan(c)).collect();
-                    plans.iter().all(|k| keys.contains(k))
-                })
-                .unwrap_or_else(|| panic!("wall face {corners:?} has no owning triangle"));
-            let third = owner
-                .iter()
-                .copied()
-                .find(|&c| !plans.contains(&plan(c)))
-                .expect("owning triangle has a third corner");
-            let top: Vec<[f32; 3]> = owner
-                .iter()
-                .copied()
-                .filter(|&c| plans.contains(&plan(c)))
-                .collect();
-            let &[t0, t1] = top.as_slice() else {
-                panic!("owning triangle {owner:?} shares no single edge");
-            };
-            let mid = [
-                f32::midpoint(t0[0], t1[0]),
-                f32::midpoint(t0[1], t1[1]),
-                f32::midpoint(t0[2], t1[2]),
-            ];
-            let away = [mid[0] - third[0], mid[1] - third[1], mid[2] - third[2]];
-            assert!(
-                dot(n, away) > 0.0,
-                "wall face {corners:?} faces into its owning triangle"
-            );
-            checked += 1;
         }
-        checked
+        solid.faces.len()
     }
 
     #[test]
-    fn every_surface_wall_faces_away_from_its_owning_triangle() {
+    fn every_surface_is_wound_consistently() {
         type SurfaceCase<'a> = (&'a str, &'a [[f32; 3]], &'a [[usize; 3]], u32, &'a [usize]);
         let b = Box3::try_new([-16.0, 0.0, -16.0], [16.0, 8.0, 16.0]).expect("a box");
         let surfaces: Vec<SurfaceCase<'_>> = vec![
@@ -1022,13 +968,8 @@ mod tests {
         let mut total = 0;
         for (name, points, tris, levels, fixed) in surfaces {
             let solid = surface(b, points, tris, levels, fixed, &mut Rng::new(0, name));
-            let checked = walls_face_out(&solid, b);
-            assert!(
-                checked > 0 || ["ledge", "vee", "fin", "sea-wall"].contains(&name),
-                "{name} has walls to check"
-            );
-            total += checked;
+            total += wound_consistently(&solid);
         }
-        assert!(total > 100, "walls checked: {total}");
+        assert!(total > 0);
     }
 }

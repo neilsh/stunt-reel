@@ -198,7 +198,7 @@ fn push_face(solid: &mut Solid, corners: [[f32; 3]; 3]) {
 /// midpoints between neighbouring triangles (see `midpoint`). Surface triangles wind
 /// upward. Below every boundary edge
 /// with an end above height 0, vertical walls drop to height 0 (two triangles, or one where
-/// only one end is above 0), each wound away from its owning triangle's third corner.
+/// only one end is above 0), each wound to match the triangle owning its edge.
 /// Plan points read as in [`Rock`]; heights are shares of the box height. Triangles naming a
 /// missing point are dropped.
 #[must_use]
@@ -217,6 +217,14 @@ pub fn surface(
         .copied()
         .filter(|t| t.iter().all(|&i| i < points.len()))
         .collect();
+    let at = |[p, q, h]: [f32; 3]| b.point_at([1.0 - p, h, q]);
+    // Wind each input triangle upward before subdividing: its children keep the order, so a
+    // steep face that jitter folds past vertical still winds with its neighbours.
+    for t in &mut faces {
+        if facet(t.map(|i| at(pts.get(i).copied().unwrap_or_default())))[1] < 0.0 {
+            t.swap(1, 2);
+        }
+    }
     for _ in 0..levels {
         let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
         for t in &faces {
@@ -242,17 +250,15 @@ pub fn surface(
         }
         faces = next;
     }
-    let at = |[p, q, h]: [f32; 3]| b.point_at([1.0 - p, h, q]);
     let mut solid = Solid::default();
     for t in &faces {
-        let mut corners = t.map(|i| at(pts.get(i).copied().unwrap_or_default()));
-        if facet(corners)[1] < 0.0 {
-            corners.swap(1, 2);
-        }
-        push_face(&mut solid, corners);
+        push_face(
+            &mut solid,
+            t.map(|i| at(pts.get(i).copied().unwrap_or_default())),
+        );
     }
-    // Walls below the boundary edges, each wound away from the third corner of the one
-    // surface triangle that owns its edge (the outward side of that edge in plan).
+    // Walls below the boundary edges: each runs its top edge against the owning triangle's
+    // direction, so it faces out of the surface.
     let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
     for t in &faces {
         for edge in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
@@ -260,53 +266,22 @@ pub fn surface(
             *counts.entry(key).or_insert(0) += 1;
         }
     }
-    let mut seen: HashSet<(usize, usize)> = HashSet::new();
-    let mut edges: Vec<([usize; 2], usize)> = Vec::new();
     for t in &faces {
         for (x, y) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
-            let key = (x.min(y), x.max(y));
-            if counts.get(&key) == Some(&1) && seen.insert(key) {
-                let third = [t[0], t[1], t[2]]
-                    .iter()
-                    .copied()
-                    .find(|&i| i != x && i != y)
-                    .unwrap_or(x);
-                edges.push(([x, y], third));
+            if counts.get(&(x.min(y), x.max(y))) != Some(&1) {
+                continue;
             }
-        }
-    }
-    for ([x, y], third) in edges {
-        let (Some(&[pu, qu, hu]), Some(&[pv, qv, hv]), Some(&third_pt)) =
-            (pts.get(x), pts.get(y), pts.get(third))
-        else {
-            continue;
-        };
-        if hu <= 0.0 && hv <= 0.0 {
-            continue;
-        }
-        let (top_u, top_v) = (at([pu, qu, hu]), at([pv, qv, hv]));
-        let (bot_u, bot_v) = (at([pu, qu, 0.0]), at([pv, qv, 0.0]));
-        let mut wall: Vec<[[f32; 3]; 3]> = if hu > 0.0 && hv > 0.0 {
-            vec![[top_u, top_v, bot_v], [top_u, bot_v, bot_u]]
-        } else if hu > 0.0 {
-            vec![[top_u, top_v, bot_u]]
-        } else {
-            vec![[top_u, top_v, bot_v]]
-        };
-        let mid = [
-            f32::midpoint(top_u[0], top_v[0]),
-            f32::midpoint(top_u[1], top_v[1]),
-            f32::midpoint(top_u[2], top_v[2]),
-        ];
-        let third3 = at(third_pt);
-        let away = [mid[0] - third3[0], mid[1] - third3[1], mid[2] - third3[2]];
-        if wall.first().is_some_and(|tri| dot(facet(*tri), away) < 0.0) {
-            for tri in &mut wall {
-                tri.swap(1, 2);
+            let (Some(&[pu, qu, hu]), Some(&[pv, qv, hv])) = (pts.get(x), pts.get(y)) else {
+                continue;
+            };
+            // Where one end is on the floor, one of the two triangles has no area and
+            // `push_face` drops it.
+            if hu > 0.0 || hv > 0.0 {
+                let (top_u, top_v) = (at([pu, qu, hu]), at([pv, qv, hv]));
+                let (bot_u, bot_v) = (at([pu, qu, 0.0]), at([pv, qv, 0.0]));
+                push_face(&mut solid, [top_v, top_u, bot_u]);
+                push_face(&mut solid, [top_v, bot_u, bot_v]);
             }
-        }
-        for tri in wall {
-            push_face(&mut solid, tri);
         }
     }
     solid

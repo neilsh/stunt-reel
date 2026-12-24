@@ -115,7 +115,7 @@ const HORN: &[Rock<'_>] = &[
 ];
 
 /// The mesa layout's piece, chosen by eye: one 7-corner rock at full height reaching
-/// `q = 1` and `p = 1`, pointed sides rising straight to a flat top ring spanning 0.10 of
+/// `q = 1` and `p = 1`, domed sides rising to a flat top ring spanning 0.42 of
 /// the outline about the peak, flat at full height.
 const MESA: &[Rock<'_>] = &[Rock {
     outline: &[
@@ -130,8 +130,8 @@ const MESA: &[Rock<'_>] = &[Rock {
     peak: [0.52, 0.55],
     height: 1.0,
     foot: 0.0,
-    crown: 0.10,
-    profile: Profile::Pointed,
+    crown: 0.42,
+    profile: Profile::Domed,
 }];
 
 /// The `scatter_a` layout's pieces, chosen by eye: four 6-corner spires standing apart at

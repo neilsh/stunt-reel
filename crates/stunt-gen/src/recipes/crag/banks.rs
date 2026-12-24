@@ -297,7 +297,7 @@ pub(super) const TURF_BANK_POINTS: &[[f32; 3]] = &[
     [0.72, 0.62, 1.0],
 ];
 
-/// The `turf_bank` triangulation over [`TURF_BANK_POINTS`]; the last five triangles are
+/// The `turf_bank` triangulation over [`TURF_BANK_POINTS`]; the last four triangles are
 /// the turf top.
 pub(super) const TURF_BANK_TRIS: &[[usize; 3]] = &[
     [0, 1, 7],
@@ -307,11 +307,10 @@ pub(super) const TURF_BANK_TRIS: &[[usize; 3]] = &[
     [8, 5, 7],
     [5, 6, 7],
     [6, 0, 7],
-    [5, 4, 9],
+    [5, 4, 8],
+    [8, 4, 9],
     [4, 3, 9],
     [3, 2, 9],
-    [2, 9, 8],
-    [9, 5, 8],
 ];
 
 /// The `turf_bank` wedge: a turf top at full height falling by stone faces to the west
