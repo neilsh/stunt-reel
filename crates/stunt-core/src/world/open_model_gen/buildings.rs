@@ -222,11 +222,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ),
         _ if base.starts_with("building:") => mass(base)?,
         _ => {
-            if let Some(index) = base.strip_prefix("town_block:sparse:") {
-                sparse_block(index.parse::<usize>().ok().filter(|&i| i < SPARSE.len())?)
-            } else {
-                return None;
-            }
+            let index = base.strip_prefix("town_block:sparse:")?;
+            sparse_block(index.parse::<usize>().ok().filter(|&i| i < SPARSE.len())?)
         }
     };
     fill_plan(&mut mesh);
