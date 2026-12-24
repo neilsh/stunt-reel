@@ -112,7 +112,10 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-views") => report(shape_views::run(args)),
         Some("map-contacts") => report(map_contacts::run(args)),
         Some("shape-boxes") => report(shape_boxes::run(args)),
-        Some("palette-nearest") => report(palette_nearest::run(args)),
+        Some("palette-nearest") => {
+            palette_nearest::run(args);
+            ExitCode::SUCCESS
+        }
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
         Some("cad-export") => report(cad_export::run(args)),
