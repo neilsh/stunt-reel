@@ -1015,7 +1015,6 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   A CPU profile of one switch a build; then `detail-stream.cjs stream` with 20 s of play, six runs a film and build, each film's `main` runs before its fix runs ([`results.json`](images/3158-heap/results.json)).
   The seeks were profiled on PR #3292's build (8353fa32) and its base (379710bf), two rounds each of windows 10, 13, 25 and 27 of `ACCIDENT`, visited twice.
 - **Cause**: of the 2352 ms profiled switch on `main`, 1829 ms was the allocator's own `memory.grow`; it grows the heap 64 KiB at a time, and in one unprofiled run the heap went from 470 to 682 MiB over the switch.
-  An earlier profile of 11.5 s had 92% there; that run was slower than the unprofiled ones, but its reading holds.
 - **Change**: before the first switch the player allocates and frees one block of half the heap's size (`reserve_heap`), so most of that growth is one step.
   The same profile then takes 378 ms with no growth among its rows.
 - **Result**, medians and ranges:
@@ -1029,7 +1028,7 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   | Page heap over classic's | 1.95-2.10 | 1.88-2.12 | 1.44-1.51 | 1.50 |
 
   No task was over 100 ms in the 20 s of play in any run.
-  One `seeks` run of the fix on `ACCIDENT` had none either, with all 20 windows in and the page heap at most 879 MiB, 2.15 times classic's 408.
+  One `seeks` run of the fix on `ACCIDENT` had none either, with all 20 windows in and the page heap at most 879 MiB, 2.16 times classic's 408; `main`'s one run, also with all 20 in, had 18, of 101 to 204 ms, and reached 917 MiB, 2.25 times.
 - **Seeks**: the base had no task over 100 ms in either round and the PR's build had eight in each, of 101 to 113 ms.
   Six of each eight had no swap in them: they are frames of an explosion, whose particles take most of the time.
   The PR's mesh copy took 4 to 5 ms, on swaps back to the classic world alone, all of them under 90 ms.
