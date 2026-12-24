@@ -305,8 +305,8 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         flank(paint)
     };
     for (lo, hi, outer) in [
-        ([0.0, 0.0, 0.0], [0.19, 0.50, 1.0], Side::W),
-        ([0.81, 0.0, 0.0], [1.0, 0.50, 1.0], Side::E),
+        ([0.0, 0.0, 0.0], [0.24, 0.50, 1.0], Side::W),
+        ([0.76, 0.0, 0.0], [1.0, 0.50, 1.0], Side::E),
     ] {
         if let Some(track) = share_box(b, lo, hi) {
             m.try_add(
@@ -410,8 +410,8 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     for hook in [
         share_box(b, [0.28, 0.26, 0.86], [0.34, 0.36, 1.0]),
         share_box(b, [0.66, 0.26, 0.86], [0.72, 0.36, 1.0]),
-        share_box(b, [0.28, 0.26, 0.0], [0.34, 0.36, 0.045]),
-        share_box(b, [0.66, 0.26, 0.0], [0.72, 0.36, 0.045]),
+        share_box(b, [0.28, 0.26, 0.0], [0.34, 0.36, 0.08]),
+        share_box(b, [0.66, 0.26, 0.0], [0.72, 0.36, 0.08]),
         share_box(b, [0.46, 0.30, 0.84], [0.54, 0.38, 1.0]),
     ]
     .into_iter()
@@ -2796,7 +2796,7 @@ fn casemate(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model
     };
     for (rings, ink) in [
         (
-            [house(0.52, 0.09, 0.80, 0.02), house(0.68, 0.09, 0.74, 0.04)],
+            [house(0.52, 0.06, 0.80, 0.02), house(0.68, 0.06, 0.74, 0.04)],
             paint.darker(0.14),
         ),
         (
