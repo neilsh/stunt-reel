@@ -676,6 +676,16 @@ pub enum RenderError {
     /// The rendered pixels or plane could not be read back.
     #[error("failed to read the rendered page back: {0}")]
     Readback(String),
+    /// The offscreen page is wider or taller than the adapter's largest texture.
+    #[error("a {width}x{height} page is larger than this GPU's limit of {limit} pixels a side")]
+    PageTooLarge {
+        /// The page's width in pixels.
+        width: u32,
+        /// The page's height in pixels.
+        height: u32,
+        /// The adapter's largest texture side in pixels.
+        limit: u32,
+    },
     /// The page sink rejected a page; a sink failure is terminal.
     #[error(transparent)]
     Sink(#[from] SinkError),
@@ -858,6 +868,14 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
         let context = GpuContext::offscreen(options)?;
+        let limit = context.device.limits().max_texture_dimension_2d;
+        if target.size.width > limit || target.size.height > limit {
+            return Err(RenderError::PageTooLarge {
+                width: target.size.width,
+                height: target.size.height,
+                limit,
+            });
+        }
         let taken = scene.take_world_mesh();
         Ok(Self::open_offscreen(
             &context, scene, taken, target, sink, options,
