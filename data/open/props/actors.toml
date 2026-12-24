@@ -784,7 +784,6 @@ solid = true
 [[prop]]
 id = 0x3A4C
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A4D

@@ -1,0 +1,16 @@
+# The film set's own markers: white frames and balls a film places by size.
+
+[[recipe]]
+id = 0x3A14
+recipe = "prod_tool"
+params = { kind = "frame" }
+
+[[recipe]]
+id = 0x3A28
+recipe = "prod_tool"
+params = { kind = "frame" }
+
+[[recipe]]
+id = 0x3A4C
+recipe = "prod_tool"
+params = { kind = "ball" }

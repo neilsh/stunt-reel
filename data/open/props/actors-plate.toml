@@ -95,7 +95,6 @@ generator = "plate:outline"
 [[prop]]
 id = 0x3A14
 solid = true
-generator = "plate:outline"
 
 [[prop]]
 id = 0x3A15
@@ -185,7 +184,6 @@ generator = "plate:outline"
 [[prop]]
 id = 0x3A28
 solid = true
-generator = "plate:outline"
 
 [[prop]]
 id = 0x3A29
