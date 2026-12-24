@@ -1,4 +1,4 @@
-# Structural towers (#2338): tanks and rigs on legs, built by the `tower` recipe.
+# Towers and masts (#2338, #3464): tanks, rigs, masts, lookouts and control towers, built by the `tower` recipe.
 # None of these has a `generated` fallback: their `data/open/props/` rows name no generator (#3341).
 
 [[recipe]]

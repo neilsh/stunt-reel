@@ -43,19 +43,42 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         return;
     }
 
-    // 1. Three low wings: white walls, dark set-back roof slabs leaving a pale parapet lip;
-    // the largest wing carries a low hip roof instead, so the wings are not one flat plate.
+    // 0. First, the apron the buildings stand on: a thin chamfered slab over the whole box
+    // footprint, its corners cut by about 5 m, marked tarmac before anything else is added.
+    let cham = 5.0;
+    let apron_ring = |y: f32| -> [[f32; 3]; 8] {
+        [
+            (cham, 0.0),
+            (w - cham, 0.0),
+            (w, cham),
+            (w, l - cham),
+            (w - cham, l),
+            (cham, l),
+            (0.0, l - cham),
+            (0.0, cham),
+        ]
+        .map(|(x, z)| pt(x, y, z))
+    };
+    let mut apron = skin(apron_ring(0.0), apron_ring(0.06), pt(w / 2.0, 0.0, l / 2.0));
+    apron.append(facing(&apron_ring(0.06), [0.0, 1.0, 0.0]));
+    apron.append(facing(&apron_ring(0.0), [0.0, -1.0, 0.0]));
+    m.try_add_solid(budget, apron, swatch::ROAD, Look::Flat);
+    m.ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
+
+    // 1. Three low wings, pulled well in from the box sides: white walls about 2.2 m tall and
+    // dark set-back roof slabs leaving a pale parapet lip; the largest wing carries a low hip
+    // roof instead, so the wings are not one flat plate.
     for (wing, ([x0, z0], [x1, z1])) in [
-        ([0.0, 0.0], [40.0, 14.0]),
-        ([0.0, 14.0], [26.0, 40.0]),
-        ([26.0, 14.0], [32.0, 30.0]),
+        ([3.0, 3.0], [33.0, 13.0]),
+        ([4.0, 13.0], [18.0, 34.0]),
+        ([18.0, 15.0], [26.0, 28.0]),
     ]
     .into_iter()
     .enumerate()
     {
-        m.try_add_box(budget, pt(x0, 0.0, z0), pt(x1, 3.45, z1), swatch::WALL);
-        if wing == 1 {
-            if let Ok(hip_box) = Box3::try_new(pt(x0, 3.45, z0), pt(x1, 3.45 + 1.2, z1)) {
+        m.try_add_box(budget, pt(x0, 0.0, z0), pt(x1, 2.05, z1), swatch::WALL);
+        if wing == 0 {
+            if let Ok(hip_box) = Box3::try_new(pt(x0, 2.05, z0), pt(x1, 2.05 + 1.2, z1)) {
                 let hip = roof(
                     hip_box,
                     Roof::Hip,
@@ -71,8 +94,8 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         } else {
             m.try_add_box(
                 budget,
-                pt(x0 + 0.55, 3.45, z0 + 0.55),
-                pt(x1 - 0.55, 3.62, z1 - 0.55),
+                pt(x0 + 0.35, 2.05, z0 + 0.35),
+                pt(x1 - 0.35, 2.22, z1 - 0.35),
                 swatch::ASPHALT.lighter(0.12),
             );
         }
@@ -81,17 +104,18 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     // 2-6. The tower over the wings' junction: a 4.8 m shaft under a cab about 9 m across.
     tower(b, budget, m, [22.0, 19.0], 4.8, 7.4, 12.0);
 
-    // 7. The raised block under the tower, with a band of windows.
+    // 7. The raised block under the tower, top at about 3.4 m, with a band of windows. It
+    // stands on the apron and through the wings it overlaps, so it reads as one mass.
     m.try_add_box(
         budget,
-        pt(14.0, 3.6, 12.0),
-        pt(30.0, 5.25, 26.0),
+        pt(16.0, 0.0, 13.0),
+        pt(28.0, 3.25, 25.0),
         swatch::WHITE,
     );
     m.try_add_box(
         budget,
-        pt(14.5, 5.25, 12.5),
-        pt(29.5, 5.4, 25.5),
+        pt(16.35, 3.25, 13.35),
+        pt(27.65, 3.4, 24.65),
         swatch::ASPHALT.lighter(0.12),
     );
     let mut raised_windows = Solid::default();
@@ -102,95 +126,117 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         let seg1 = |a: f32, c: f32| a + (c - a) * t1;
         quad(
             &mut raised_windows,
-            pt(seg(14.0, 30.0), 4.2, 11.97),
-            pt(seg1(14.0, 30.0), 4.2, 11.97),
-            pt(0.0, 5.0, 0.0)[1],
+            pt(seg(16.0, 28.0), 2.5, 12.97),
+            pt(seg1(16.0, 28.0), 2.5, 12.97),
+            pt(0.0, 3.05, 0.0)[1],
             [0.0, 0.0, -1.0],
         );
         quad(
             &mut raised_windows,
-            pt(seg(14.0, 30.0), 4.2, 26.03),
-            pt(seg1(14.0, 30.0), 4.2, 26.03),
-            pt(0.0, 5.0, 0.0)[1],
+            pt(seg(16.0, 28.0), 2.5, 25.03),
+            pt(seg1(16.0, 28.0), 2.5, 25.03),
+            pt(0.0, 3.05, 0.0)[1],
             [0.0, 0.0, 1.0],
         );
         quad(
             &mut raised_windows,
-            pt(13.97, 4.2, seg(12.0, 26.0)),
-            pt(13.97, 4.2, seg1(12.0, 26.0)),
-            pt(0.0, 5.0, 0.0)[1],
+            pt(15.97, 2.5, seg(13.0, 25.0)),
+            pt(15.97, 2.5, seg1(13.0, 25.0)),
+            pt(0.0, 3.05, 0.0)[1],
             [-1.0, 0.0, 0.0],
         );
         quad(
             &mut raised_windows,
-            pt(30.03, 4.2, seg(12.0, 26.0)),
-            pt(30.03, 4.2, seg1(12.0, 26.0)),
-            pt(0.0, 5.0, 0.0)[1],
+            pt(28.03, 2.5, seg(13.0, 25.0)),
+            pt(28.03, 2.5, seg1(13.0, 25.0)),
+            pt(0.0, 3.05, 0.0)[1],
             [1.0, 0.0, 0.0],
         );
     }
     add(m, budget, raised_windows, swatch::GLASS.lighter(0.35));
 
-    // 8. Window bands and doors on the wings, slit windows up the shaft, rooftop details.
-    let win_y = pt(0.0, 2.8, 0.0)[1];
+    // 8. Window bands on the exposed wing faces, in segments with piers the doors stand in,
+    // so no door overlaps a pane on its plane; then the doors, shaft slits and rooftop details.
+    let win_y = pt(0.0, 1.75, 0.0)[1];
     let mut windows = Solid::default();
-    // Long bands: faces at z = 0 and z = 40, x = 0 and x = 32/40, in segments with piers.
-    for k in 0..6 {
-        let (a, c) = (2.0 + 6.0 * k as f32, 7.0 + 6.0 * k as f32);
+    // The south wing's faces (x 3..33, z 3..13); its door stands in the x segment gap.
+    for (a, c) in [
+        (4.0, 8.0),
+        (9.0, 12.0),
+        (15.5, 19.0),
+        (20.0, 24.0),
+        (25.0, 29.0),
+        (30.0, 32.0),
+    ] {
         quad(
             &mut windows,
-            pt(a, 1.8, -0.03),
-            pt(c, 1.8, -0.03),
+            pt(a, 1.15, 2.97),
+            pt(c, 1.15, 2.97),
             win_y,
             [0.0, 0.0, -1.0],
         );
-        if k < 4 {
-            quad(
-                &mut windows,
-                pt(a, 1.8, 40.03),
-                pt(c, 1.8, 40.03),
-                win_y,
-                [0.0, 0.0, 1.0],
-            );
-        }
     }
-    for k in 0..4 {
-        let (a, c) = (2.0 + 5.0 * k as f32, 6.0 + 5.0 * k as f32);
-        if k < 2 {
-            // The south wing's west and east ends.
-            quad(
-                &mut windows,
-                pt(-0.03, 1.8, a),
-                pt(-0.03, 1.8, c),
-                win_y,
-                [-1.0, 0.0, 0.0],
-            );
-            quad(
-                &mut windows,
-                pt(40.03, 1.8, a),
-                pt(40.03, 1.8, c),
-                win_y,
-                [1.0, 0.0, 0.0],
-            );
-        }
+    for (a, c) in [(4.0, 6.5), (7.5, 12.0)] {
         quad(
             &mut windows,
-            pt(32.03, 1.8, 16.0 + k as f32 * 3.0),
-            pt(32.03, 1.8, 18.5 + k as f32 * 3.0),
+            pt(2.97, 1.15, a),
+            pt(2.97, 1.15, c),
+            win_y,
+            [-1.0, 0.0, 0.0],
+        );
+        quad(
+            &mut windows,
+            pt(33.03, 1.15, a),
+            pt(33.03, 1.15, c),
             win_y,
             [1.0, 0.0, 0.0],
         );
     }
-    for k in 0..5 {
-        // The north wing's west end.
+    // The middle wing's west end and the strip of its east end clear of the third wing.
+    for (a, c) in [(14.0, 18.0), (19.0, 23.0), (24.0, 28.0), (29.0, 33.0)] {
         quad(
             &mut windows,
-            pt(-0.03, 1.8, 16.0 + k as f32 * 5.0),
-            pt(-0.03, 1.8, 20.0 + k as f32 * 5.0),
+            pt(3.97, 1.15, a),
+            pt(3.97, 1.15, c),
             win_y,
             [-1.0, 0.0, 0.0],
         );
     }
+    quad(
+        &mut windows,
+        pt(18.03, 1.15, 29.0),
+        pt(18.03, 1.15, 33.0),
+        win_y,
+        [1.0, 0.0, 0.0],
+    );
+    // The middle wing's north end (z = 34); its door stands in the x segment gap.
+    for (a, c) in [(5.0, 7.5), (8.5, 11.0), (14.0, 17.0)] {
+        quad(
+            &mut windows,
+            pt(a, 1.15, 34.03),
+            pt(c, 1.15, 34.03),
+            win_y,
+            [0.0, 0.0, 1.0],
+        );
+    }
+    // The third wing's exposed north end and east strip clear of the raised block; its door
+    // stands in the x segment gap on the north face.
+    for (a, c) in [(19.0, 21.4), (23.2, 25.4)] {
+        quad(
+            &mut windows,
+            pt(a, 1.15, 28.03),
+            pt(c, 1.15, 28.03),
+            win_y,
+            [0.0, 0.0, 1.0],
+        );
+    }
+    quad(
+        &mut windows,
+        pt(26.03, 1.15, 25.3),
+        pt(26.03, 1.15, 27.7),
+        win_y,
+        [1.0, 0.0, 0.0],
+    );
     add(m, budget, windows, swatch::GLASS.lighter(0.35));
 
     // Shaft slits on two diagonal faces, set just proud of the tapering octagon.
@@ -225,48 +271,56 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     }
     add(m, budget, slits, swatch::GLASS);
 
+    // Doors in the piers between window segments, on the south wing's south face, the middle
+    // wing's north face and the third wing's north face.
+    let door_top = pt(0.0, 1.9, 0.0)[1];
     let mut doors = Solid::default();
     quad(
         &mut doors,
-        pt(20.0, 0.0, -0.03),
-        pt(21.4, 0.0, -0.03),
-        pt(0.0, 2.4, 0.0)[1],
+        pt(13.2, 0.0, 2.97),
+        pt(14.6, 0.0, 2.97),
+        door_top,
         [0.0, 0.0, -1.0],
     );
     quad(
         &mut doors,
-        pt(10.0, 0.0, 40.03),
-        pt(11.4, 0.0, 40.03),
-        pt(0.0, 2.4, 0.0)[1],
+        pt(11.8, 0.0, 34.03),
+        pt(13.2, 0.0, 34.03),
+        door_top,
         [0.0, 0.0, 1.0],
     );
     quad(
         &mut doors,
-        pt(32.03, 0.0, 21.0),
-        pt(32.03, 0.0, 22.4),
-        pt(0.0, 2.4, 0.0)[1],
-        [1.0, 0.0, 0.0],
+        pt(21.7, 0.0, 28.03),
+        pt(22.9, 0.0, 28.03),
+        door_top,
+        [0.0, 0.0, 1.0],
     );
     add(m, budget, doors, swatch::ASPHALT.darker(0.3));
 
-    // Vent boxes on the flat wing roofs (the hip-roofed wing keeps its slope clear).
-    m.try_add_box(budget, pt(6.0, 3.62, 6.0), pt(7.4, 4.35, 7.6), swatch::GREY);
+    // Vent boxes on the flat wing roofs (the hip-roofed south wing keeps its slope clear).
     m.try_add_box(
         budget,
-        pt(34.0, 3.62, 6.0),
-        pt(35.6, 4.25, 7.6),
+        pt(6.0, 2.22, 17.0),
+        pt(7.4, 2.9, 18.6),
+        swatch::GREY,
+    );
+    m.try_add_box(
+        budget,
+        pt(19.0, 2.22, 26.2),
+        pt(20.4, 2.85, 27.4),
         swatch::GREY,
     );
 
-    // A small radar dish on the raised block's roof and an antenna on the north wing.
-    let dish_c = pt(16.2, 5.4, 23.8);
-    let mut radar = rod(dish_c, pt(16.2, 6.35, 23.8), 0.2, 6);
+    // A small radar dish on the raised block's roof and an antenna on the middle wing.
+    let dish_c = pt(17.2, 3.4, 23.8);
+    let mut radar = rod(dish_c, pt(17.2, 4.35, 23.8), 0.2, 6);
     let mut dish = Solid::default();
-    let apex = pt(16.2, 6.45, 23.8);
-    let centre_d = pt(16.2, 6.9, 23.8);
+    let apex = pt(17.2, 4.45, 23.8);
+    let centre_d = pt(17.2, 4.9, 23.8);
     let ring_d: [[f32; 3]; 8] = core::array::from_fn(|k| {
         let a = FRAC_PI_8 + TAU * k as f32 / 8.0;
-        pt(16.2 + 1.05 * a.cos(), 6.9, 23.8 + 1.05 * a.sin())
+        pt(17.2 + 1.05 * a.cos(), 4.9, 23.8 + 1.05 * a.sin())
     });
     for k in 0..8 {
         let (p, q) = (ring_d[k], ring_d[(k + 1) % 8]);
@@ -279,8 +333,8 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     }
     radar.append(dish);
     add(m, budget, radar, swatch::GREY);
-    let mut antenna = rod(pt(4.0, 3.62, 36.0), pt(4.0, 5.6, 36.0), 0.06, 4);
-    antenna.append(bar(pt(3.4, 5.25, 36.0), pt(4.6, 5.25, 36.0), 0.05));
+    let mut antenna = rod(pt(6.0, 2.22, 31.0), pt(6.0, 4.6, 31.0), 0.06, 4);
+    antenna.append(bar(pt(5.4, 4.3, 31.0), pt(6.6, 4.3, 31.0), 0.05));
     add(m, budget, antenna, swatch::GREY.darker(0.2));
 }
 
@@ -606,13 +660,69 @@ mod tests {
             (roof_top - 11.2).abs() < 0.2,
             "roof cap top near 11.2 m, got {roof_top}"
         );
-        // The largest wing's hip roof rises to about 4.65 m, in the band between the flat
-        // slabs' 3.62 m tops and the raised block roof's 5.25 m underside.
+        // The largest wing's hip roof rises to about 3.25 m, past the flat slabs' 2.22 m tops.
         let hip_ridge = materials_in(&m, swatch::ASPHALT)
             .iter()
             .flat_map(|(c, _, _)| *c)
-            .any(|p| (4.3..5.0).contains(&p[1]));
+            .any(|p| (3.05..3.45).contains(&p[1]));
         assert!(hip_ridge, "no hip roof on the largest wing");
+        // The apron is tarmac where it lies level.
+        let road = materials_in(&m, swatch::ROAD);
+        assert!(!road.is_empty(), "no apron");
+        assert!(
+            road.iter()
+                .any(|(_, _, mat)| mat.ground == GroundKind::Tarmac),
+            "the apron is not marked tarmac"
+        );
+    }
+
+    /// No door triangle overlaps a window triangle on the same plane: both are axis-aligned
+    /// quads a hair proud of their walls, so sharing ground would flicker.
+    #[test]
+    fn no_door_overlaps_a_window_on_the_same_plane() {
+        let m = complex();
+        // (plane axis, plane value, along lo, along hi, y lo, y hi) for each triangle.
+        let planes = |colour: Colour| -> Vec<(usize, f32, f32, f32, f32, f32)> {
+            m.triangles
+                .iter()
+                .zip(&m.corner_colours)
+                .filter(|(_, c)| c[0] == colour.0)
+                .filter_map(|((t, _), _)| {
+                    let span = |axis: usize| {
+                        (
+                            t.iter().map(|p| p[axis]).fold(f32::MAX, f32::min),
+                            t.iter().map(|p| p[axis]).fold(f32::MIN, f32::max),
+                        )
+                    };
+                    let (x, y, z) = (span(0), span(1), span(2));
+                    if x.1 - x.0 < 1e-4 {
+                        Some((0, x.0, z.0, z.1, y.0, y.1))
+                    } else if z.1 - z.0 < 1e-4 {
+                        Some((2, z.0, x.0, x.1, y.0, y.1))
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        };
+        let doors = planes(swatch::ASPHALT.darker(0.3));
+        let windows = planes(swatch::GLASS.lighter(0.35));
+        assert!(
+            !doors.is_empty() && !windows.is_empty(),
+            "doors or windows missing"
+        );
+        for door in &doors {
+            for window in &windows {
+                if door.0 == window.0 && (door.1 - window.1).abs() < 0.01 {
+                    let along = door.3.min(window.3) - door.2.max(window.2);
+                    let up = door.5.min(window.5) - door.4.max(window.4);
+                    assert!(
+                        along <= 1e-4 || up <= 1e-4,
+                        "door {door:?} overlaps window {window:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

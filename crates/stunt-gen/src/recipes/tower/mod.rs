@@ -1,7 +1,8 @@
 //! Towers and masts (#2338, #3464): a water tower, an offshore oil rig, a radio mast, a lookout
 //! tower and control towers.
 //!
-//! Each kind builds in the box's own orientation. Kind is the only row parameter.
+//! Each kind builds in the box's own orientation. A row names its kind, and a control tower what it
+//! stands among.
 
 #![expect(
     clippy::indexing_slicing,
@@ -868,10 +869,21 @@ mod tests {
         let cases = [
             recipe_case("water-tank", r#"{ kind = "water_tank" }"#),
             recipe_case("oil-rig", r#"{ kind = "oil_rig" }"#),
+            recipe_case("radio-mast", r#"{ kind = "radio_mast" }"#),
+            recipe_case("lookout", r#"{ kind = "lookout" }"#),
+            recipe_case("control", r#"{ kind = "control", features = ["wings"] }"#),
         ];
         check_recipe::<Tower>(
             &cases,
-            &[(10, 0), (58, 0), (79, 0), (79, 4)],
+            &[
+                (10, 0),
+                (58, 0),
+                (79, 0),
+                (79, 4),
+                (6, 35),
+                (76, 25),
+                (78, 1),
+            ],
             CheckOpts {
                 fit: Tower::FIT,
                 closed_solids: false,

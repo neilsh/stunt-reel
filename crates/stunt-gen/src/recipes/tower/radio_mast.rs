@@ -22,8 +22,10 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     const SPIRE_R: f32 = 0.007;
     /// The beacon's equatorial radius, as a share of the box width.
     const BEACON_R: f32 = 0.038;
-    /// A dish's radius, as a share of the box width (about 0.70 m, 1.4 m across, on the row's box).
-    const DISH_R: f32 = 0.194;
+    /// A dish's radius, as a share of the box width (about 0.50 m, 1.0 m across, on the row's box).
+    const DISH_R: f32 = 0.139;
+    /// A dish cone's depth, apex out from its back, as a share of the box width (about 0.25 m).
+    const DISH_DEPTH: f32 = 0.069;
     /// The service rim's half-width, as a share of the box width.
     const RIM_HALF: f32 = 0.018;
     /// How far out of a leg centre the service rim stands, as a share of the box width.
@@ -216,6 +218,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.0, 0.0, -1.0],
         r,
         off,
+        DISH_DEPTH * width,
     );
     dish(
         m,
@@ -225,6 +228,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.0, 0.0, 1.0],
         r,
         off,
+        DISH_DEPTH * width,
     );
 
     // 8. A horizontal tie triangle across the legs at the top of the bottom band:
@@ -292,23 +296,34 @@ fn octahedron(bottom: [f32; 3], top: [f32; 3], r: f32) -> Solid {
     out
 }
 
-/// A two-sided hexagonal dish of radius `r` beside the leg at `leg`, its plane
-/// `off` metres out of the leg along `normal`, one corner pointing at the leg
-/// along `to_leg`: 8 triangles, touching the leg.
+/// A shallow cone dish of radius `r` beside the leg at `leg`, touching it: its
+/// flat hexagonal back lies `off` metres out of the leg along the facing
+/// direction, one corner pointing at the leg along `to_leg`, and its apex stands
+/// `depth` metres out along that direction. A closed solid of 10 triangles: six
+/// cone facets alternating white and a shade darker, so the facets read, and the
+/// white back. Every face is wound outward, its `facing` out argument a direction
+/// from the solid's centre.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the leg, its two directions, and the dish's radius, offset and depth are independent"
+)]
 fn dish(
     m: &mut Model,
     budget: &mut Budget,
     leg: [f32; 3],
     to_leg: [f32; 3],
-    normal: [f32; 3],
+    facing_dir: [f32; 3],
     r: f32,
     off: f32,
+    depth: f32,
 ) {
     let centre = [
-        leg[0] - to_leg[0] * r * 0.75 + normal[0] * off,
+        leg[0] - to_leg[0] * r * 0.75 + facing_dir[0] * off,
         leg[1],
-        leg[2] - to_leg[2] * r * 0.75 + normal[2] * off,
+        leg[2] - to_leg[2] * r * 0.75 + facing_dir[2] * off,
     ];
+    let apex = [0, 1, 2].map(|i| centre[i] + facing_dir[i] * depth);
+    let solid_centre = midpoint(centre, apex);
     let ring: Vec<[f32; 3]> = (0..6)
         .map(|k| {
             let a = TAU * k as f32 / 6.0;
@@ -320,12 +335,24 @@ fn dish(
             ]
         })
         .collect();
-    m.try_add_solid(
-        budget,
-        facing(&ring, normal).two_sided(),
-        swatch::WHITE,
+    let dark = swatch::WHITE.darker(0.15);
+    let mut solid = Solid::default();
+    let mut colours: Vec<Colour> = Vec::new();
+    for k in 0..6 {
+        let mid = midpoint(midpoint(apex, ring[k]), ring[(k + 1) % 6]);
+        let out = [0, 1, 2].map(|i| mid[i] - solid_centre[i]);
+        solid.append(facing(&[apex, ring[k], ring[(k + 1) % 6]], out));
+        colours.push(if k % 2 == 0 { swatch::WHITE } else { dark });
+    }
+    solid.append(facing(&ring, facing_dir.map(|x| -x)));
+    colours.extend([swatch::WHITE; 4]);
+    let mut child = Model::new();
+    child.add_painted(
+        solid,
+        colours.into_iter().map(Into::into).collect(),
         Look::Flat,
     );
+    m.try_add(budget, child);
 }
 
 #[cfg(test)]
@@ -459,10 +486,25 @@ mod tests {
     }
 
     #[test]
+    fn dishes_are_shaded_cones() {
+        let mesh = mesh(200);
+        let dark = swatch::WHITE.darker(0.15);
+        let facets = mesh
+            .corner_colours
+            .iter()
+            .filter(|c| c[0] == dark.0)
+            .count();
+        assert_eq!(
+            facets, 6,
+            "three darker cone facets on each of the two dishes"
+        );
+    }
+
+    #[test]
     fn budget_200_draws_what_a_large_budget_draws() {
         let at_row = mesh(200).triangles.len();
         let whole = mesh(100_000).triangles.len();
         assert_eq!(at_row, whole, "a piece is dropped at budget 200");
-        assert_eq!(at_row, 194);
+        assert_eq!(at_row, 198);
     }
 }
