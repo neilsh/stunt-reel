@@ -915,7 +915,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     hull.add(
         prism(hull_prism(0.70)).fit_box(cx.at(
             [sx(0.10), sx(0.90)],
-            [0.165, 0.30],
+            [if finned { 0.15 } else { 0.13 }, 0.30],
             [sz(0.10), sz(0.90)],
         )),
         cx.paint,

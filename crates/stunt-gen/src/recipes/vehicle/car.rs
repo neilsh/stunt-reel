@@ -30,7 +30,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     };
     let race_profile = cx.has(Feature::Stripes);
     // The race sedan's glass sits on its body top (y 0.54-0.56) instead of sinking into it.
-    let glass_base = if race_profile { 0.545 } else { 0.50 };
+    let glass_base = if race_profile { 0.535 } else { 0.50 };
     let glass_end = if race_profile { 0.55 } else { 0.52 };
     let glass_peak = 0.84;
     let glass_roof = if race_profile { 0.76 } else { 0.72 };
@@ -755,7 +755,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
             &[
                 Section {
                     at: 0.34,
-                    y0: 0.465,
+                    y0: 0.455,
                     belt: 0.47,
                     y1: 0.47,
                     bottom: 0.80,
@@ -764,7 +764,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                 },
                 Section {
                     at: 0.43,
-                    y0: 0.465,
+                    y0: 0.455,
                     belt: 0.50,
                     y1: 0.70,
                     bottom: 0.80,
@@ -773,7 +773,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                 },
                 Section {
                     at: 0.61,
-                    y0: 0.465,
+                    y0: 0.455,
                     belt: 0.50,
                     y1: 0.70,
                     bottom: 0.80,
@@ -782,7 +782,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                 },
                 Section {
                     at: 0.70,
-                    y0: 0.465,
+                    y0: 0.455,
                     belt: 0.47,
                     y1: 0.47,
                     bottom: 0.80,

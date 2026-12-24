@@ -517,7 +517,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
             cx.pt(x, 0.275, 0.068),
             cx.pt(x, 0.275, 0.032),
         ];
-        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col, false));
+        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col, true));
     }
     for (y, zc) in [(0.07f32, 0.026f32), (0.14, 0.034), (0.21, 0.042)] {
         ladder.push(rod_piece(
