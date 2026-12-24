@@ -1214,7 +1214,7 @@ mod tests {
             brightness: 0x4000,
             ..PaletteControls::default()
         };
-        let fade = smoke_fade(&island.apply(&night.film_palette()), index, day_luma);
+        let fade = smoke_fade(&island.film_palette(night), index, day_luma);
         // Entries from 200 up hold effect colours and night lights, which night need not darken.
         assert!(index < 200, "index {index}");
         assert!((fade - 0.125).abs() <= 0.03, "fade {fade}");
