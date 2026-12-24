@@ -11,8 +11,8 @@ use std::mem::offset_of;
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
 use stunt_core::contracts::{
-    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, RegisterTape, Sheen,
-    WindowMode,
+    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, PaletteControls,
+    RegisterTape, Sheen, WindowMode,
 };
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
@@ -120,6 +120,9 @@ pub struct ModernUniform {
     /// sun sets at night; `tod[2]` the horizon's warm colour toward the sun, then its strength;
     /// `tod[3]` the sky fill's colour multiplier, then the lamps' strength (below 1 is 1).
     pub tod: [[f32; 4]; 4],
+    /// The film's fades ([`PaletteControls::film_tone`]): scene brightness, plain brightness,
+    /// saturation, then 0; `[1, 1, 1, 0]` changes nothing.
+    pub film: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -288,6 +291,7 @@ impl ModernUniform {
                 Self::CLOUD_SHADOW,
             ],
             tod: [[0.0; 4]; 4],
+            film: [1.0, 1.0, 1.0, 0.0],
             view: [0.0; 4],
         }
     }
@@ -1673,19 +1677,19 @@ impl CameraGpuResources {
     }
 
     /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
-    /// variable 13 is `variable_13`, seen by `controller`, all but the view rectangle
+    /// film variables 13 to 15 are `film`, seen by `controller`, all but the view rectangle
     /// ([`Self::upload_view`]), with `sprite_lights` in the modern look alone; the parity look
     /// writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
-        variable_13: u16,
+        film: PaletteControls,
         tick: f32,
         controller: &CameraController,
         sprite_lights: &SpriteLights,
     ) {
         if self.look != Look::Mode13h {
-            let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            let mut uniform = ModernUniform::for_view(film.sky, controller, self.effects, tick);
             let occluding = self.look == Look::Modern
                 && self.effects.ambient_occlusion
                 && matches!(controller.projection, Projection::Perspective);
@@ -1696,6 +1700,8 @@ impl CameraGpuResources {
                 }
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
+                let [scene, plain, saturation] = film.film_tone();
+                uniform.film = [scene, plain, saturation, 0.0];
             }
             self.night_share.set(uniform.fill[3]);
             if let Some(sun) = &self.sun {
@@ -2388,7 +2394,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-seven
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-eight
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -2401,8 +2407,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 47 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 48 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 48 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 49 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
