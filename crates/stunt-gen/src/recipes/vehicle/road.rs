@@ -126,6 +126,7 @@ fn van(cx: &Cx) -> Vec<Model> {
         };
         pieces.push(side_band(cx, y, [0.12, 0.75], cx.trim));
     }
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     if cx.has(Feature::PostalEmblem) {
         // The envelope mark is generic; the narrow stripe leaves space around it.
         for (side, x) in [([0.065, 0.075], 0.065), ([0.925, 0.935], 0.935)] {
@@ -181,6 +182,7 @@ fn van(cx: &Cx) -> Vec<Model> {
     }
     if cx.light_bar {
         if cx.has_trim {
+            let bands = pieces.len();
             pieces.push(side_band(cx, [0.20, 0.54], [0.08, 0.97], cx.trim));
             // A white cab door breaks the wide black band, like a police van's.
             pieces.push(side_band_at(
@@ -212,6 +214,10 @@ fn van(cx: &Cx) -> Vec<Model> {
                 [0.97, 1.0],
                 cx.trim,
             ));
+            // The band, doors and roof plates are paint too; the beacon after them is not.
+            if let Some(added) = pieces.get_mut(bands..) {
+                cx.shine(added, &[cx.paint, cx.trim, slate], swatch::GLASS);
+            }
         }
         pieces.push(box_piece(
             cx,
@@ -298,6 +304,7 @@ fn step_van(cx: &Cx) -> Vec<Model> {
         swatch::BLACK,
     ));
     pieces.extend(wheels(cx, &[0.30, 0.80], 0.16, 0.15));
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.36], 0.14));
     pieces
 }
@@ -348,6 +355,7 @@ fn motorhome(cx: &Cx) -> Vec<Model> {
             swatch::BLACK,
         ));
     }
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.36], 0.05));
     pieces
 }
@@ -533,6 +541,8 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
     for z in [0.22, 0.80] {
         pieces.push(axle(axle_box, z, wheel, swatch::TYRE, swatch::CHROME));
     }
+    // The trim is only the black of the service openings.
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     pieces.push(lamps_at_x(cx, lamp_x, [0.28, 0.39], 0.12));
     pieces
 }
@@ -628,6 +638,7 @@ fn pickup(cx: &Cx) -> Vec<Model> {
             swatch::GREY,
         ));
     }
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     if cx.light_bar {
         pieces.push(box_piece(
             cx,
@@ -729,6 +740,8 @@ fn bus(cx: &Cx) -> Vec<Model> {
         [0.748, 0.765],
         cx.trim,
     ));
+    // The trim is the rubber rub rails.
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.36], 0.10));
     pieces
 }

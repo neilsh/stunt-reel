@@ -101,6 +101,7 @@ pub(super) fn tow_truck(cx: &Cx) -> Vec<Model> {
     ));
     pieces.push(hook);
 
+    cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.29], 0.02));
     pieces
 }
@@ -161,6 +162,7 @@ fn tanker(cx: &Cx) -> Vec<Model> {
         [0.26, 0.34],
         swatch::GREY,
     ));
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     if cx.has(Feature::Hazard) {
         pieces.push(hazard_marks(cx));
     }
@@ -395,6 +397,12 @@ fn tipper(cx: &Cx) -> Vec<Model> {
             paint,
         ));
     }
+    let glass = if cx.has(Feature::HalfCab) {
+        swatch::BLUE
+    } else {
+        swatch::GLASS
+    };
+    cx.shine(&mut pieces, &[paint], glass);
     for x in [0.30, 0.70] {
         pieces.push(night_box_piece(
             cx,
@@ -753,6 +761,8 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         ));
     }
 
+    // The trim is the load: canvas or a mixer drum.
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     if cx.light_bar {
         pieces.push(box_piece(
             cx,
@@ -1102,6 +1112,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         &[(0.055, 0.68), (0.085, 0.68), (0.125, 0.575), (0.10, 0.56)],
         swatch::GREY,
     ));
+    cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     for x in [[0.24, 0.34], [0.66, 0.76]] {
         pieces.push(night_box_piece(
             cx,
@@ -1180,6 +1191,7 @@ pub(super) fn semi(cx: &Cx) -> Vec<Model> {
         [0.08, 0.70],
         cx.trim.darker(0.10),
     ));
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.24, 0.35], 0.05));
     pieces
 }
@@ -1276,6 +1288,11 @@ pub(super) fn monster_truck(cx: &Cx) -> Vec<Model> {
     }
     pieces.push(shocks);
 
+    // Not the wheels: the axle between them shares the hubs' chrome, stands clear of the body and
+    // would flash white.
+    if let Some(body) = pieces.get_mut(2..) {
+        cx.shine(body, &[paint, trim], swatch::GLASS);
+    }
     if cx.light_bar {
         pieces.push(box_piece(
             cx,
