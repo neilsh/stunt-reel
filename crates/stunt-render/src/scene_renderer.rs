@@ -74,7 +74,7 @@ use crate::pick::PickedObject;
 use crate::pipeline::{
     LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines, SunDepthPipelines,
 };
-use crate::renderer::{Look, ModernEffects, UploadTimes};
+use crate::renderer::{Look, ModernEffects, ShadowTarget, UploadTimes};
 use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
@@ -2123,6 +2123,56 @@ impl SceneRenderer {
         rpass.set_bind_group(3, &atlas.bind_group, &[]);
         for sprite in sprites {
             self.encode_slices(rpass, sprite, &sprite.base);
+        }
+    }
+
+    /// Under cel shading, writes the depth of actors' decals, and of a replaced prop's stand-in's,
+    /// which the colour passes leave out, for the post chain to outline; otherwise does nothing.
+    /// Run after every pass that reads the main pass's depth, so only the ink lines see it.
+    pub(crate) fn encode_ink_depth(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        pipelines: &RenderPipelines,
+        target: &ShadowTarget<'_>,
+        camera_resources: &CameraGpuResources,
+        palette: &PaletteLut,
+    ) {
+        let Some(pipeline) = &pipelines.ink_depth else {
+            return;
+        };
+        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("stunt_ink_depth_pass"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: target.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let [x, y, width, height] = target.viewport;
+        rpass.set_viewport(x, y, width, height, 0.0, 1.0);
+        let [x, y, width, height] = target.scissor;
+        rpass.set_scissor_rect(x, y, width, height);
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        let actors = self.steps.iter().flat_map(|step| &step.actors);
+        for draw in self.prepared.iter().chain(actors) {
+            if draw.shadow || matches!(draw.target, Target::World { .. } | Target::Image { .. }) {
+                continue;
+            }
+            let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+                continue;
+            };
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+            model.draw_slices(&mut rpass, &draw.decals);
         }
     }
 

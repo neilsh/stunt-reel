@@ -58,13 +58,14 @@ impl SurfaceTarget {
         surface.configure(device, &config);
         let depth_view = create_depth_view(device, 1, 1);
         let credits = Some(CreditsOverlay::new(device, format));
+        let depth = depth_view.clone();
         Ok(Self {
             surface,
             config,
             depth_view,
             credits,
             post: post.map(|chain| {
-                let targets = post_targets(&chain, device, widescreen, 1, 1);
+                let targets = post_targets(&chain, device, widescreen, 1, 1, &depth);
                 (chain, targets)
             }),
             widescreen,
@@ -113,13 +114,14 @@ impl SurfaceTarget {
         };
         surface.configure(device, &config);
         let depth_view = create_depth_view(device, width, height);
+        let depth = depth_view.clone();
         Ok(Self {
             surface,
             config,
             depth_view,
             credits: None,
             post: post.map(|chain| {
-                let targets = post_targets(&chain, device, widescreen, width, height);
+                let targets = post_targets(&chain, device, widescreen, width, height, &depth);
                 (chain, targets)
             }),
             widescreen,
@@ -140,7 +142,14 @@ impl SurfaceTarget {
         self.surface.configure(device, &self.config);
         self.depth_view = create_depth_view(device, width, height);
         if let Some((chain, targets)) = &mut self.post {
-            *targets = post_targets(chain, device, self.widescreen, width, height);
+            *targets = post_targets(
+                chain,
+                device,
+                self.widescreen,
+                width,
+                height,
+                &self.depth_view,
+            );
         }
     }
 
@@ -178,8 +187,15 @@ fn post_targets(
     widescreen: bool,
     width: u32,
     height: u32,
+    depth: &wgpu::TextureView,
 ) -> PostTargets {
-    chain.targets(device, width, height, frame(widescreen, width, height))
+    chain.targets(
+        device,
+        width,
+        height,
+        frame(widescreen, width, height),
+        depth,
+    )
 }
 
 /// The window surface format: plain Rgba8Unorm/Bgra8Unorm when offered, else the first.

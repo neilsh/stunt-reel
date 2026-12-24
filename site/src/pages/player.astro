@@ -183,6 +183,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <label>Look <select id="look" disabled>
           <option value="classic">Classic</option>
           <option value="modern">Modern</option>
+          <option value="smooth">Modern, no cel shading</option>
           <option value="diagnostic">Diagnostic</option>
         </select></label>
         <label>Quality <select id="quality" disabled>
@@ -190,7 +191,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="standard" selected>Standard</option>
           <option value="high">High</option>
         </select></label>
-        <label id="sun-label" title="The time of day in the Modern look" hidden>Sun <select id="sun" disabled></select></label>
+        <label id="sun-label" title="The time of day in the Modern looks" hidden>Sun <select id="sun" disabled></select></label>
         <details id="packs" hidden>
           <summary>Shape packs</summary>
           <p>The open models' packs, first wins: a prop takes its model from the first kept pack that covers it. Changing this refits the models.</p>
@@ -279,14 +280,14 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
-      <p>In the Modern look, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
+      <p>The Modern look has a faint cartoon finish, with flatter tones and light ink outlines; Modern, no cel shading leaves it out. In either, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
         Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role, how many times the island places it, how many catalogued films create it and which open-model row draws it; the box is its bounding sphere's, so a pick is coarse where objects overlap. The panel can also swap that one object between the game's shape and the open model, one object at a time, until you revert it, the film redraws or new open models arrive; the game's shape comes from the film's <code>.ALL</code> or your game folder.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
       <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
-      <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
+      <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the page, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
         In Chrome and Edge the page offers to reopen your game folder on your next visit: the browser keeps a pointer to the folder, never a copy of its files, until you press Forget folder or clear the site's data.
         The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
         A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
