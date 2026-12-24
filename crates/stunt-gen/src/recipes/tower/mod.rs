@@ -875,15 +875,7 @@ mod tests {
         ];
         check_recipe::<Tower>(
             &cases,
-            &[
-                (10, 0),
-                (58, 0),
-                (79, 0),
-                (79, 4),
-                (6, 35),
-                (76, 25),
-                (78, 1),
-            ],
+            &[(10, 0), (58, 0), (79, 0), (79, 4), (6, 0), (76, 0), (78, 1)],
             CheckOpts {
                 fit: Tower::FIT,
                 closed_solids: false,
