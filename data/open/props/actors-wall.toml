@@ -10,12 +10,10 @@ generator = "wall:stone"
 [[prop]]
 id = 0x03C4
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x07D2
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x4033
@@ -27,11 +25,9 @@ id = 0x403B
 min = [-3.05, -2.54, -1.07]
 max = [3.05, 0.0, -0.97]
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x403C
 min = [-3.05, -2.54, 0.97]
 max = [3.05, 0.0, 1.07]
 solid = true
-generator = "wall:stone"

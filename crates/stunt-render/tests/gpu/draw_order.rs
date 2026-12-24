@@ -528,7 +528,7 @@ pub(crate) fn terrain_world(shape: SodModelIr) -> World {
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([(TILE_SHAPE, shape)]);

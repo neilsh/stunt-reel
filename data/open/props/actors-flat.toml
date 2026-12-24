@@ -76,7 +76,6 @@ generator = "flat:footprint:step:down:z"
 id = 0x0306
 min = [-10.0, 0.0, -4.0]
 max = [10.0, 83.0, 4.0]
-generator = "flat:fill:beige"
 
 [[prop]]
 id = 0x0309
@@ -116,15 +115,12 @@ generator = "flat:tile:field:water@180-198+108-180:j31"
 
 [[prop]]
 id = 0x041D
-generator = "flat:road"
 
 [[prop]]
 id = 0x041F
-generator = "flat:tile:none:grey@9-9+80-80+100-100+152-168"
 
 [[prop]]
 id = 0x0421
-generator = "flat:tile:none:grey@36-48+124-124+156-168"
 
 [[prop]]
 id = 0x042B
@@ -168,7 +164,6 @@ generator = "flat:air:apron@0-48,32-48:grey@0-48,0-4:grey@0-48,28-32:grey@13,10-
 
 [[prop]]
 id = 0x04C4
-generator = "flat:air:apron@0-48,0-48:brown@0-48,3-6:brown@0-48,42-45:brown@10-14,0-6:brown@34-38,0-6:brown@10-14,42-48:brown@34-38,42-48:pale@0-12,10-22:pale@0-12,26-38:pale@36-48,10-22:pale@36-48,26-38:field@18-30,10-17:field@18-30,31-38:slate@v24,24,6,6"
 
 [[prop]]
 id = 0x04C6
@@ -210,13 +205,11 @@ generator = "flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@0-4,0-48:runway@0-48,18
 
 [[prop]]
 id = 0x04CF
-generator = "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,0-2:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:grey@39-46,0-2:apron@24,0-24,19~1:apron@21-27,18-21:apron@21,21-18,25~1:apron@27,21-30,25~1:apron@18-19,25-48:apron@29-30,25-48:mark@41,3-44,15:mark@44,3-41,15"
 min = [-64.0, -0.06, -192.0]
 max = [64.0, 0.04, 192.0]
 
 [[prop]]
 id = 0x04D0
-generator = "flat:air:apron@0-48,0-48:brown@0-48,3-7:brown@10-14,0-7:brown@34-38,0-7:none@18-30,10-45:none@30-45,28-45:pale@30-42,14-27:none@v48,10,6,3:none@v48,48,6,7"
 
 [[prop]]
 id = 0x04D1
@@ -224,7 +217,6 @@ generator = "flat:air:apron@0-48,0-48:none@0-31,4-44:pale@34-45,6-22:pale@34-45,
 
 [[prop]]
 id = 0x04D2
-generator = "flat:tile:none:grey@24-48~4:grey@96-120~4:grey@165-171~21:none@167-169~21"
 
 [[prop]]
 id = 0x04D3
@@ -356,7 +348,6 @@ generator = "flat:tile:none:grey@47-97+156-180"
 
 [[prop]]
 id = 0x0533
-generator = "flat:plan:dirt@0-48,0-48:dash@1,1-47,47:dash@47,1-1,47"
 
 [[prop]]
 id = 0x053F
@@ -416,15 +407,12 @@ generator = "flat:curve:top-to-corner:mirror:lines"
 
 [[prop]]
 id = 0x055B
-generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055C
-generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055D
-generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x055F
@@ -453,15 +441,12 @@ generator = "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48
 
 [[prop]]
 id = 0x0568
-generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x0569
-generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x056A
-generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x056D
@@ -484,7 +469,6 @@ id = 0x0579
 # The far version of 0x0578, drawn in its box so the rig does not move at the swap (#2338).
 min = [-16.79, 0.0, -12.88]
 max = [16.79, 19.5, 11.82]
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x057D
@@ -520,7 +504,6 @@ generator = "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6
 id = 0x05DA
 min = [-1.5, 0.0, -6.0]
 max = [1.5, 10.0, 6.0]
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0663

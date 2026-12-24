@@ -537,7 +537,7 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     })
     .expect("load")
     .0
@@ -715,7 +715,7 @@ fn actors_with_different_shapes_get_separate_meshes() {
         anchors: Some(&anchors),
         world: WorldSource::default(),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -848,7 +848,7 @@ fn world_is_exported_as_an_identity_node() {
             ..PlacedIsland::default()
         }),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     })
     .expect("load");
 
@@ -1191,7 +1191,7 @@ fn frame_without_actors_still_has_a_camera() {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");

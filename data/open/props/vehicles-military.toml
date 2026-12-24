@@ -25,7 +25,6 @@ id = 0x3E0B
 
 [[prop]]
 id = 0x3E0C
-generator = "post"
 
 [[prop]]
 id = 0x3E0D
@@ -68,7 +67,6 @@ class = "car"
 [[prop]]
 id = 0x3E1D
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3E1E

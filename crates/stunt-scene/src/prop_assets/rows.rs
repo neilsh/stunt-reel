@@ -525,3 +525,291 @@ pub(super) fn pick_scatter_row<'a>(
         .iter()
         .find(|r| r.dress && r.scatter.is_some() && r.id == Some(p.id))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prop_assets::tests::{TREE_ROW, applied, car, mem_assets, mem_source};
+
+    #[test]
+    fn letter_files_differ_by_case_on_any_file_system() {
+        assert_eq!(letter_file("A"), "upper-A.glb");
+        assert_eq!(letter_file("a"), "lower-a.glb");
+        assert_eq!(letter_file("0"), "digit-0.glb");
+        assert_eq!(letter_file("arrow_up"), "arrow_up.glb");
+        let names: std::collections::BTreeSet<String> = stunt_core::world::LETTER_NAMES
+            .iter()
+            .map(|n| letter_file(n.trim_start_matches("letter:")).to_lowercase())
+            .collect();
+        assert_eq!(names.len(), stunt_core::world::LETTER_NAMES.len());
+    }
+
+    #[test]
+    fn a_pack_table_rejects_class_and_dress_rows() {
+        for bad in [
+            "[[asset]]\nclass = \"car\"\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nscatter = 3\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\navoid = [38]\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nmodels = []\n",
+            "[[district]]\ngrid = 0\nmodels = [\"a.glb\"]\nlots = 1\nheight = [1, 2]\nwidth = 1\n",
+        ] {
+            assert!(parse_pack(bad).is_err(), "{bad}");
+        }
+        parse_pack("[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n").expect("an id row");
+    }
+
+    #[test]
+    fn prop_assets_rejects_id_rows_and_composites() {
+        for bad in [
+            "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n",
+            "[[composite]]\nname = \"a\"\nplacements = []\n",
+            "[pack]\nkeep_orientation = true\n",
+        ] {
+            let checked = toml::from_str::<AssetsFile>(bad)
+                .map_err(LoadError::from)
+                .and_then(|f| check_feature_rows(&f));
+            assert!(checked.is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_scatter_row_is_not_a_face_dress_row() {
+        let file: AssetsFile = toml::from_str(concat!(
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\n",
+            "size = [0.1, 0.2]\nmodels = [\"a.glb\", \"b.glb\"]\n",
+        ))
+        .expect("mapping parses");
+        check_feature_rows(&file).expect("a valid scatter row");
+        let p = car(0x05E9, None);
+        assert!(pick_dress_row(&file, &p).is_none());
+        assert_eq!(pick_scatter_row(&file, &p).map(|r| r.models.len()), Some(2));
+        for bad in [
+            "[[asset]]\nid = 0x05E9\nscatter = 5\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nsize = [0.1, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [nan, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.1, inf]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.3, 0.1]\nmodels = [\"a.glb\"]\n",
+        ] {
+            let file: AssetsFile = toml::from_str(bad).expect("mapping parses");
+            assert!(check_feature_rows(&file).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn check_feature_rows_rejects_bad_dress_rows() {
+        let check = |text: &str| {
+            let file = toml::from_str::<AssetsFile>(text)?;
+            check_feature_rows(&file)
+        };
+        for bad in [
+            "[[asset]]\nclass = \"car\"\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\nlook = \"modern\"\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"classic\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nyaw = 1\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nsplit = true\nmodels = [\"d.glb\"]\n",
+        ] {
+            assert!(check(bad).is_err(), "{bad}");
+        }
+        check("[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n")
+            .expect("a valid dress row");
+    }
+
+    #[test]
+    fn a_pack_table_rejects_bad_ids_and_split_rows() {
+        for bad in [
+            "[[asset]]\nids = [1, 2]\nid = 3\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\nsplit = true\nmodels = []\n",
+            "[[asset]]\nids = [1, 2]\nlots = 2\nmodels = [\"m.glb\"]\n",
+        ] {
+            assert!(parse_pack(bad).is_err(), "{bad}");
+        }
+        parse_pack("[[asset]]\nids = [1, 2]\nsplit = true\nlots = 1\nmodels = [\"m.glb\"]\n")
+            .expect("a valid split row");
+    }
+
+    #[test]
+    fn a_pack_table_rejects_bad_recipe_rows() {
+        parse_pack(TREE_ROW).expect("a valid recipe row");
+        for bad in [
+            TREE_ROW.replace("tree", "bridge"),
+            "[[recipe]]\nid = 1\nrecipe = \"building_kind\"\n\
+                params = { kind = \"warehouse\" }\n"
+                .to_owned(),
+            "[[recipe]]\nid = 1\nrecipe = \"building\"\n\
+                params = { wall = \"#808080\", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }\n"
+                .to_owned(),
+            TREE_ROW.replace("round", "oak"),
+            format!("{TREE_ROW}yaw = 1\n"),
+            format!("{TREE_ROW}yaw = 4\n"),
+            format!("{TREE_ROW}\n{TREE_ROW}"),
+            format!("{TREE_ROW}\n[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n"),
+        ] {
+            assert!(parse_pack(&bad).is_err(), "{bad}");
+        }
+    }
+
+    /// A folder pack's `pack.toml` header and per-recipe rows load like the one-file form, and
+    /// a recipe's error names its shard.
+    #[test]
+    fn a_folder_pack_reads_its_header_and_each_recipe_file() {
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
+        let source = mem_source(
+            &[
+                (
+                    "open/packs/stunt-gen/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                (
+                    "open/packs/stunt-gen/tree.toml",
+                    &format!("{TREE_ROW}yaw = 2\n"),
+                ),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let mut tree = car(1, None);
+        tree.max = [4.0, 9.0, 3.0];
+        let after = applied(&source, "stunt-gen", vec![tree]).expect("applies");
+        let mesh = after[0].mesh.as_ref().expect("a recipe mesh");
+        assert!(mesh.keep_orientation, "the header's keep_orientation");
+        assert_eq!(mesh.yaw_quarters, 2, "the row's yaw");
+        let file = crate::packs::read_pack(&mem_assets(&source), "stunt-gen")
+            .expect("reads")
+            .expect("a pack");
+        assert_eq!(
+            file.row_key("stunt-gen", &file.recipe[0]),
+            "packs/stunt-gen/tree.toml"
+        );
+    }
+
+    /// A folder pack refuses rows in its header, a row in another recipe's file, ids out of
+    /// order or in two files, anything but recipe rows in a shard, a missing header, and being a
+    /// file too.
+    #[test]
+    fn a_folder_pack_rejects_misplaced_rows() {
+        let tree2 = TREE_ROW.replace("id = 1", "id = 2");
+        let header = "[pack]\nkeep_orientation = true\n";
+        let cases: Vec<(&str, Vec<(&str, String)>)> = vec![
+            (
+                "rows belong",
+                vec![("pack.toml", format!("{header}\n{TREE_ROW}"))],
+            ),
+            (
+                "belongs in tree.toml",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("fence.toml", TREE_ROW.to_owned()),
+                ],
+            ),
+            (
+                "ids must ascend",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", format!("{tree2}\n{TREE_ROW}")),
+                ],
+            ),
+            (
+                "also named in",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", TREE_ROW.to_owned()),
+                    (
+                        "bin.toml",
+                        "[[recipe]]\nid = 1\nrecipe = \"bin\"\nparams = { kind = \"trash_can\" }\n"
+                            .to_owned(),
+                    ),
+                ],
+            ),
+            (
+                "unknown field",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", format!("{header}\n{TREE_ROW}")),
+                ],
+            ),
+            ("no pack.toml", vec![("tree.toml", TREE_ROW.to_owned())]),
+        ];
+        for (want, files) in cases {
+            let keyed: Vec<(String, String)> = files
+                .iter()
+                .map(|(f, t)| (format!("open/packs/stunt-gen/{f}"), t.clone()))
+                .collect();
+            let refs: Vec<(&str, &str)> = keyed
+                .iter()
+                .map(|(k, t)| (k.as_str(), t.as_str()))
+                .collect();
+            let source = mem_source(&refs, &[]);
+            let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen")
+                .err()
+                .unwrap_or_else(|| panic!("{want}: accepted"));
+            assert!(err.to_string().contains(want), "{want}: {err}");
+        }
+        let source = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", TREE_ROW),
+                ("open/packs/stunt-gen/pack.toml", header),
+            ],
+            &[],
+        );
+        let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
+        assert!(err.is_some_and(|e| e.to_string().contains("keep one")));
+        let source = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", TREE_ROW),
+                ("open/packs/stunt-gen/tree.toml", TREE_ROW),
+            ],
+            &[],
+        );
+        let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
+        assert!(
+            err.is_some_and(|e| e.to_string().contains("keep one")),
+            "file and shards"
+        );
+    }
+
+    #[test]
+    fn a_pack_table_rejects_bad_composites() {
+        let part = "{ model = \"m.glb\", min = [0, 0, 0], max = [1, 1, 1] }";
+        let check = |text: &str| parse_pack(text);
+        let ok = format!(
+            "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+             [[asset]]\nid = 1\nmodels = [\"composite:a\"]\n"
+        );
+        check(&ok).expect("a valid composite row");
+        for bad in [
+            "[[composite]]\nname = \"a\"\nplacements = []\n".to_owned(),
+            format!("[[composite]]\nname = \"a\"\nplacements = [{part}]\n[[composite]]\nname = \"a\"\nplacements = [{part}]\n"),
+            "[[composite]]\nname = \"a\"\nplacements = [{ model = \"composite:b\", min = [0, 0, 0], max = [1, 1, 1] }]\n"
+                .to_owned(),
+            "[[composite]]\nname = \"a\"\nplacements = [{ model = \"m.glb\", min = [0, 1, 0], max = [1, 1, 1] }]\n"
+                .to_owned(),
+            "[[asset]]\nid = 1\nmodels = [\"composite:none\"]\n".to_owned(),
+            format!(
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+                 [[district]]\ngrid = 0\nmodels = [\"composite:a\"]\nlots = 1\nheight = [1, 2]\nwidth = 1\n"
+            ),
+            format!(
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+                 [[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nscatter = 3\nmodels = [\"composite:a\"]\n"
+            ),
+            format!(
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+                 [[asset]]\nid = 1\nmodels = [\"composite:a\"]\nemissive = [{{ material = \"m\" }}]\n"
+            ),
+        ] {
+            assert!(check(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_tint_component_over_255_does_not_parse() {
+        let bad = "[[asset]]\nid = 1\nmodels = [\"a.glb\"]\ntint = [1, 2, 300]\n";
+        assert!(parse_pack(bad).is_err());
+    }
+}
