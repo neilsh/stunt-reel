@@ -40,7 +40,8 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 | glTF export | Shapes, single film frames and whole films as animations. |
 | Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/measurement/method.md`](research/parity/measurement/method.md). |
 | Platforms | The build and test gate runs on Linux, macOS and Windows. Capture needs dosbox-automation (Windows locally, Linux in a cloud session) and your own copy of the demo; parity also needs a capture. |
-| Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`). See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
+| Planned | Flying a film's plane in the web player, with our own flight model ([#2499](https://github.com/neilsh/stunt-reel/issues/2499)). |
+| Not planned | The game's own flight simulator and authoring tools (`STUNT.EXE`). See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
 
 ---
 
