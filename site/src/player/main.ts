@@ -1361,10 +1361,12 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
   ].filter(Boolean);
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
+    const choice = shapesChoice;
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
     keepAddress();
-    await load();
+    // A film that fails to load leaves the visitor's Shapes choice as it was.
+    if (!(await load()) && !waitingForModels) shapesChoice = choice;
     if (problems.length > 0) say(problems.join("; "), true);
     return;
   }
