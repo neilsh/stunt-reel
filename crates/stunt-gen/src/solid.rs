@@ -236,6 +236,19 @@ impl Solid {
         }));
     }
 
+    /// The solid with a reversed copy appended, so both sides draw.
+    ///
+    /// The copy has vertices of its own, so the two sides' smooth normals do not cancel.
+    #[must_use]
+    pub fn two_sided(mut self) -> Self {
+        let mut back = self.clone();
+        for face in &mut back.faces {
+            face.v.swap(1, 2);
+        }
+        self.append(back);
+        self
+    }
+
     /// The solid moved by `delta`.
     #[must_use]
     pub fn translate(self, delta: [f32; 3]) -> Self {
@@ -2219,6 +2232,34 @@ mod tests {
                     assert!(finite_normals(&solid), "{label} normals are finite");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn two_sided_doubles_a_smooth_tube_and_negates_the_copys_normals() {
+        let tube = Solid::loft(
+            &[hex_ring(0.0), hex_ring(2.0)],
+            Caps::Neither,
+            SideShading::Smooth,
+        )
+        .expect("a tube");
+        let both = tube.clone().two_sided();
+        assert_eq!(both.tris(), 2 * tube.tris());
+        assert_eq!(both.verts.len(), 2 * tube.verts.len());
+        let normals = |solid: Solid| {
+            let mut model = crate::model::Model::new();
+            model.add(solid, [100, 120, 140], crate::model::Look::Gouraud);
+            model
+                .finish_with([1.0; 3], crate::model::FitMode::Exact)
+                .corner_normals
+        };
+        let (one, two) = (normals(tube), normals(both));
+        let smooth = |[a, b, _]: &[[f32; 3]; 3]| a.map(f32::to_bits) != b.map(f32::to_bits);
+        assert!(one.iter().all(smooth), "the tube shades smooth");
+        let (front, back) = two.split_at(one.len());
+        assert_eq!(front, one, "the first side keeps its normals");
+        for (&[a, b, c], &reversed) in front.iter().zip(back) {
+            assert_eq!(reversed, [a, c, b].map(|n| n.map(|v| -v)));
         }
     }
 
