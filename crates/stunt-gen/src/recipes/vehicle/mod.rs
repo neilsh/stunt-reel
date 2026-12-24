@@ -738,7 +738,7 @@ impl Recipe for Vehicle {
 mod tests {
     use super::*;
     use crate::solid::{facet, unit};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::contracts::Sheen;
     use stunt_core::world::OpenModelMesh;
 
@@ -768,18 +768,13 @@ mod tests {
 
     /// The min and max `y` coordinates carrying `colour` in `mesh`.
     fn colour_y_bounds(mesh: &OpenModelMesh, colour: Colour) -> Option<[f32; 2]> {
-        let mut bounds = [f32::INFINITY, f32::NEG_INFINITY];
-        let mut found = false;
-        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
-            for (p, c) in corners.iter().zip(colours) {
-                if *c == colour.0 {
-                    bounds[0] = bounds[0].min(p[1]);
-                    bounds[1] = bounds[1].max(p[1]);
-                    found = true;
-                }
-            }
-        }
-        found.then_some(bounds)
+        let points = corners_in(mesh, colour);
+        let bounds = points
+            .iter()
+            .fold([f32::INFINITY, f32::NEG_INFINITY], |[lo, hi], p| {
+                [lo.min(p[1]), hi.max(p[1])]
+            });
+        (!points.is_empty()).then_some(bounds)
     }
 
     /// How many corners of `mesh` carry `colour` in the lowest or highest third of `axis`.
@@ -798,17 +793,10 @@ mod tests {
         } else {
             (lo, lo + span / 3.0)
         };
-        mesh.corner_colours
+        corners_in(mesh, colour)
             .iter()
-            .zip(&mesh.triangles)
-            .map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, p)| **c == colour.0 && p[axis] >= from && p[axis] <= to)
-                    .count()
-            })
-            .sum()
+            .filter(|p| p[axis] >= from && p[axis] <= to)
+            .count()
     }
 
     #[test]
@@ -1169,12 +1157,9 @@ mod tests {
         );
         let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
         let z_of = |colour: [u8; 3]| -> Vec<f32> {
-            mesh.corner_colours
+            corners_in(&mesh, Colour(colour))
                 .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-                .filter(|(c, _)| **c == colour)
-                .map(|(_, p)| p[2])
+                .map(|p| p[2])
                 .collect()
         };
         // Mesh z is centred on the 2.6 long box.
@@ -1598,17 +1583,8 @@ mod tests {
             vec![Feature::Box, Feature::Mark],
         );
         let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
-        let ink: Vec<[f32; 3]> = mesh
-            .corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, _)| **c == swatch::RED.0)
-                    .map(|(_, p)| *p)
-            })
+        let ink: Vec<[f32; 3]> = corners_in(&mesh, swatch::RED)
+            .into_iter()
             .filter(|p| p[1] > 0.5)
             .collect();
         let east = ink.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
@@ -1695,7 +1671,7 @@ mod tests {
         let points = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
         let low = points().map(|p| p[2]).fold(f32::INFINITY, f32::min);
         let nose = points().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
-        let envelope = colour_points(&mesh, swatch::WHITE);
+        let envelope = corners_in(&mesh, swatch::WHITE);
         for (end, at) in [("tail", low), ("nose", nose)] {
             let ring: Vec<_> = envelope
                 .iter()
@@ -1827,21 +1803,6 @@ mod tests {
         );
     }
 
-    /// The corners of `mesh` carrying `colour`.
-    fn colour_points(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, _)| **c == colour.0)
-                    .map(|(_, p)| *p)
-            })
-            .collect()
-    }
-
     #[test]
     fn a_wagon_wheels_tread_faces_away_from_its_hub() {
         let mesh = mesh_for(
@@ -1886,7 +1847,7 @@ mod tests {
             [1.5, 1.0, 4.5],
             2000,
         );
-        let tyres = colour_points(&mesh, swatch::TYRE);
+        let tyres = corners_in(&mesh, swatch::TYRE);
         // Mesh z is centred: the rear (tail) third is z < -0.75, the nose third z > 0.75.
         let rear_top = tyres
             .iter()
@@ -1911,7 +1872,7 @@ mod tests {
             [1.5, 2.0, 6.0],
             2000,
         );
-        let mut zs: Vec<f32> = colour_points(&mesh, swatch::TYRE)
+        let mut zs: Vec<f32> = corners_in(&mesh, swatch::TYRE)
             .iter()
             .map(|p| p[2])
             .collect();
@@ -1933,7 +1894,7 @@ mod tests {
                 [2.0, 1.5, 4.5],
                 2000,
             );
-            colour_points(&mesh, Paint::Red.colour())
+            corners_in(&mesh, Paint::Red.colour())
                 .iter()
                 .map(|p| p[1])
                 .fold(0.0f32, f32::max)
@@ -2111,7 +2072,7 @@ mod tests {
             [1.0, 1.0, 2.4],
             2000,
         );
-        let points = colour_points(&mesh, paint.colour());
+        let points = corners_in(&mesh, paint.colour());
         let widest = points
             .iter()
             .map(|p| p[0])
@@ -2159,12 +2120,12 @@ mod tests {
             [1.2, 0.8, 3.0],
             2000,
         );
-        let deck_top = colour_points(&mesh, Paint::Grey.colour())
+        let deck_top = corners_in(&mesh, Paint::Grey.colour())
             .iter()
             .map(|p| p[1])
             .fold(f32::NEG_INFINITY, f32::max);
         for colour in [swatch::WOOD, swatch::DARK_WOOD, Paint::Brown.colour()] {
-            let logs = colour_points(&mesh, colour);
+            let logs = corners_in(&mesh, colour);
             assert!(!logs.is_empty(), "logs in {colour:?}");
             for p in logs {
                 assert!(
@@ -2187,7 +2148,7 @@ mod tests {
             [2.0, 1.2, 3.6],
             2000,
         );
-        let glass = colour_points(&mesh, swatch::BLUE);
+        let glass = corners_in(&mesh, swatch::BLUE);
         assert!(!glass.is_empty(), "the cab has glazing");
         assert!(glass.iter().all(|p| p[0] < 0.0), "glazing right of centre");
     }

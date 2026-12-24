@@ -264,7 +264,7 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     /// The row of `0x408F`, and its box.
@@ -278,17 +278,6 @@ mod tests {
             budget: budget(88, 0),
         };
         build_row(Windmill::NAME, crate::testing::toml_row(ROW), &site).unwrap()
-    }
-
-    /// The corners painted `colour`.
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
     }
 
     #[test]
@@ -307,13 +296,13 @@ mod tests {
     #[test]
     fn the_sails_and_the_door_face_plus_z_and_the_mill_is_x_long() {
         let mesh = mesh();
-        let sails = painted(&mesh, swatch::DARK_RED);
+        let sails = corners_in(&mesh, swatch::DARK_RED);
         assert!(!sails.is_empty());
         assert!(
             sails.iter().all(|p| p[2] > 0.35 * SIZE[2]),
             "a sail off the front"
         );
-        let door = painted(&mesh, swatch::FOLIAGE_DARK);
+        let door = corners_in(&mesh, swatch::FOLIAGE_DARK);
         assert!(!door.is_empty());
         assert!(door.iter().all(|p| p[2] > 0.0), "the door off the front");
         let spread = |axis: usize| {
@@ -325,7 +314,7 @@ mod tests {
 
     #[test]
     fn adjacent_sails_cross_at_right_angles_with_equal_arms() {
-        let stocks = painted(&mesh(), swatch::DARK_RED);
+        let stocks = corners_in(&mesh(), swatch::DARK_RED);
         // The four stocks mirror each other about the hub, so their mean corner is the hub.
         let hub = [0, 1].map(|a| stocks.iter().map(|p| p[a]).sum::<f32>() / stocks.len() as f32);
         let arms: Vec<[f32; 2]> = [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]
@@ -358,13 +347,13 @@ mod tests {
         assert!(mesh.triangles.len() <= budget(88, 0) as usize);
         // The fantail is the last piece spent, so its presence shows none was left out.
         assert!(
-            painted(&mesh, swatch::RED)
+            corners_in(&mesh, swatch::RED)
                 .iter()
                 .any(|p| p[2] < -0.4 * SIZE[2]),
             "no fantail"
         );
         assert!(
-            painted(&mesh, swatch::DARK_RED)
+            corners_in(&mesh, swatch::DARK_RED)
                 .iter()
                 .all(|p| p[1] > 0.15 * SIZE[1]),
             "a sail at the ground"
