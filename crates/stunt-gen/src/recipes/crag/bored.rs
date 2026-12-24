@@ -1,7 +1,8 @@
-//! Bored tunnel mountains: broken rock over a clear passage, with a masonry frame at each
-//! mouth. Each mass beside the passage is a surface whose wall along the passage is the
-//! passage's side wall; the roof over the passage is a `rock` whose flat bottom cap at the
-//! passage height is the passage ceiling.
+//! Bored tunnel mountains: one broken rock mass over a clear passage, with a masonry frame
+//! at each mouth. The masses beside the passage are surfaces whose walls along the passage
+//! are its side walls; a broad roof rock spans from the west mass to the east mass over
+//! the passage, footing at the passage height so its flat bottom cap is the passage
+//! ceiling, its sides overlapping both side masses with no gap between them.
 
 use super::masonry;
 use crate::parts::rock::{Profile, Rock, rock, surface, tones};
@@ -37,17 +38,18 @@ pub(super) const STRAIGHT_EAST_POINTS: &[[f32; 3]] = &[
 pub(super) const STRAIGHT_EAST_TRIS: &[[usize; 3]] =
     &[[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]];
 
-/// The straight layout's roof rock over the passage, chosen by eye: a 6-corner pointed
-/// rock over the passage strip from `q = 0` to `q = 1`, footing at the passage height
-/// 0.28, summit at full height near the middle.
+/// The straight layout's roof rock, chosen by eye: a broad 6-corner pointed rock spanning
+/// `p` 0.18..0.82 from `q = 0` to `q = 1`, wide enough to overlap both side masses,
+/// footing at the passage height 0.28, summit at full height over the passage near the
+/// middle.
 pub(super) const STRAIGHT_ROOF: Rock<'_> = Rock {
     outline: &[
-        [0.43, 0.0],
-        [0.57, 0.0],
-        [0.58, 0.5],
-        [0.57, 1.0],
-        [0.43, 1.0],
-        [0.42, 0.5],
+        [0.20, 0.0],
+        [0.80, 0.0],
+        [0.82, 0.5],
+        [0.80, 1.0],
+        [0.20, 1.0],
+        [0.18, 0.5],
     ],
     peak: [0.50, 0.48],
     height: 1.0,
@@ -58,7 +60,7 @@ pub(super) const STRAIGHT_ROOF: Rock<'_> = Rock {
 
 /// The portal layout's west mass points, chosen by eye: ground points west and north,
 /// passage-edge points at the passage height 0.15 along the bent corridor, and a
-/// full-height summit inside west of the corridor.
+/// shoulder at 0.85 inside west of the corridor.
 pub(super) const PORTAL_WEST_POINTS: &[[f32; 3]] = &[
     [0.0, 0.0, 0.0],
     [0.44, 0.0, 0.15],
@@ -66,7 +68,7 @@ pub(super) const PORTAL_WEST_POINTS: &[[f32; 3]] = &[
     [0.61, 0.76, 0.15],
     [0.25, 1.0, 0.0],
     [0.0, 1.0, 0.0],
-    [0.28, 0.42, 1.0],
+    [0.28, 0.42, 0.85],
 ];
 
 /// The portal layout's west mass triangulation: a fan from the summit point.
@@ -94,23 +96,25 @@ pub(super) const PORTAL_EAST_POINTS: &[[f32; 3]] = &[
 pub(super) const PORTAL_EAST_TRIS: &[[usize; 3]] =
     &[[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]];
 
-/// The portal layout's straight-section roof rock, chosen by eye: a 4-corner domed rock
-/// over the first passage section, footing at the passage height 0.15, summit at 0.70.
+/// The portal layout's straight-section roof rock, chosen by eye: a broad 4-corner domed
+/// rock over the first passage section, spanning `p` 0.30..0.70 so it overlaps both side
+/// masses, footing at the passage height 0.15, summit at full height over the passage.
 pub(super) const PORTAL_ROOF_1: Rock<'_> = Rock {
-    outline: &[[0.44, 0.0], [0.56, 0.0], [0.56, 0.45], [0.44, 0.45]],
-    peak: [0.50, 0.28],
-    height: 0.70,
+    outline: &[[0.30, 0.0], [0.70, 0.0], [0.70, 0.48], [0.30, 0.48]],
+    peak: [0.50, 0.30],
+    height: 1.0,
     foot: 0.15,
     crown: 0.0,
     profile: Profile::Domed,
 };
 
-/// The portal layout's bent-section roof rock, chosen by eye: a 4-corner domed rock over
-/// the diagonal section, footing at height 0.15, summit at 0.65.
+/// The portal layout's bent-section roof rock, chosen by eye: a broad 4-corner domed rock
+/// over the diagonal section, overlapping both side masses, footing at height 0.15,
+/// summit at 0.85.
 pub(super) const PORTAL_ROOF_2: Rock<'_> = Rock {
-    outline: &[[0.44, 0.45], [0.56, 0.45], [0.71, 0.70], [0.61, 0.76]],
-    peak: [0.58, 0.58],
-    height: 0.65,
+    outline: &[[0.36, 0.38], [0.66, 0.38], [0.74, 0.66], [0.56, 0.78]],
+    peak: [0.55, 0.55],
+    height: 0.85,
     foot: 0.15,
     crown: 0.0,
     profile: Profile::Domed,
@@ -134,11 +138,14 @@ fn roof_rock(
 }
 
 /// The straight bored mountain: west and east surface masses either side of the passage
-/// (`p` 0.43..0.57, height 0.28), their walls along the passage forming its side walls, a
-/// pointed roof rock over the passage footing at 0.28 with its bottom cap as the ceiling,
-/// and a masonry frame (two jambs and a lintel) inside the box at each mouth on the
-/// `q = 0` and `q = 1` faces. One summit at full height near the middle (the roof rock),
-/// two lower shoulders (the surface points at 0.85 and 0.90).
+/// (`p` 0.43..0.57, height 0.28), their walls along the passage forming its side walls, and
+/// one broad pointed roof mass over the passage footing at 0.28 (its bottom cap is the
+/// passage ceiling where it spans the passage, buried inside the side masses elsewhere,
+/// its sides overlapping both masses so the whole reads as one mountain with no sky
+/// between the parts), plus a masonry frame (two jambs and a lintel) inside the box at
+/// each mouth on the `q = 0` and `q = 1` faces. One summit at full height over the
+/// passage near the middle (the roof rock), two lower shoulders joined to it (the surface
+/// points at 0.85 and 0.90).
 pub(super) fn straight(
     site: &Site,
     bounds: Box3,
@@ -203,10 +210,13 @@ pub(super) fn straight(
 /// The portal bored mountain over the footprint `[0,0] [1,0] [1,0.5] [0.25,1] [0,1]`:
 /// west and east surface masses either side of the bent passage (height 0.15 enters at
 /// `p` 0.44..0.56 on the `q = 0` face, runs north to about `q` 0.45, then bends to leave
-/// through the diagonal face around `[0.66, 0.73]`), two domed roof rocks footing at
-/// 0.15 over its sections with their bottom caps as the ceiling, and a masonry frame
-/// (two jambs and a lintel) inside the box at each mouth. One summit at full height west
-/// of the corridor and two lower shoulders (the east surface point at 0.75, the roofs).
+/// through the diagonal face around `[0.66, 0.73]`), two broad domed roof masses footing
+/// at 0.15 over its sections (their bottom caps are the passage ceiling where they span
+/// the passage, buried inside the side masses elsewhere, their sides overlapping both
+/// masses so the whole reads as one mountain), and a masonry frame (two jambs and a
+/// lintel) inside the box at each mouth. One summit at full height over the passage (the
+/// first roof rock) and lower shoulders joined to it (the west surface point at 0.85, the
+/// east at 0.75 and the second roof at 0.85).
 pub(super) fn portal(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget, m: &mut Model) {
     let mut rng = site.rng("bored-portal-west");
     let surf = surface(
@@ -408,6 +418,101 @@ mod tests {
                 features: Vec::new(),
             },
             [16.0, 8.0, 16.0],
+            &samples,
+        );
+    }
+
+    /// Whether the ray from `origin` along +z meets the triangle `a b c` ahead of it.
+    fn ray_hits(origin: [f32; 3], [a, b, c]: [[f32; 3]; 3]) -> bool {
+        let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        // Cross product of direction [0, 0, 1] with e2.
+        let pvec = [-e2[1], e2[0], 0.0];
+        let det = e1[0] * pvec[0] + e1[1] * pvec[1] + e1[2] * pvec[2];
+        if det.abs() < 1e-12 {
+            return false;
+        }
+        let tvec = [origin[0] - a[0], origin[1] - a[1], origin[2] - a[2]];
+        let u = (tvec[0] * pvec[0] + tvec[1] * pvec[1] + tvec[2] * pvec[2]) / det;
+        if !(0.0..=1.0).contains(&u) {
+            return false;
+        }
+        let qvec = [
+            tvec[1] * e1[2] - tvec[2] * e1[1],
+            tvec[2] * e1[0] - tvec[0] * e1[2],
+            tvec[0] * e1[1] - tvec[1] * e1[0],
+        ];
+        let v = qvec[2] / det;
+        if v < 0.0 || u + v > 1.0 {
+            return false;
+        }
+        let t = (e2[0] * qvec[0] + e2[1] * qvec[1] + e2[2] * qvec[2]) / det;
+        t > 0.0
+    }
+
+    /// Asserts a ray along `q` from just outside the `q = 0` face at every sampled
+    /// `[p, height]` point hits some triangle of `params`' mesh: the mountain covers the
+    /// passage from the front view, with no sky between its parts.
+    fn assert_mountain_covers(params: &super::super::Params, size: [f32; 3], samples: &[[f32; 2]]) {
+        let site = Site {
+            size,
+            seed: 0,
+            budget: 2000,
+        };
+        let mut m = Model::new();
+        Crag::build(params, &site, &mut m);
+        let mesh = m.finish_with(size, Crag::FIT);
+        for &[p, h] in samples {
+            let origin = [
+                -size[0] / 2.0 + (1.0 - p) * size[0],
+                h * size[1],
+                -size[2] / 2.0 - 0.01,
+            ];
+            assert!(
+                mesh.triangles
+                    .iter()
+                    .any(|(corners, _)| ray_hits(origin, *corners)),
+                "sky at p {p}, height {h} on the q = 0 face"
+            );
+        }
+    }
+
+    #[test]
+    fn the_straight_mountain_covers_its_passage_from_the_front() {
+        let mut samples = Vec::new();
+        for p in [0.44, 0.47, 0.50, 0.53, 0.56] {
+            for h in [0.30, 0.36, 0.42, 0.48] {
+                samples.push([p, h]);
+            }
+        }
+        assert_mountain_covers(
+            &super::super::Params {
+                kind: super::super::Kind::Bored,
+                layout: Some(super::super::Layout::Straight),
+                stone: super::super::Stone::Grey,
+                features: Vec::new(),
+            },
+            [16.0, 8.0, 16.0],
+            &samples,
+        );
+    }
+
+    #[test]
+    fn the_portal_mountain_covers_its_passage_from_the_front() {
+        let mut samples = Vec::new();
+        for p in [0.44, 0.47, 0.50, 0.53, 0.56] {
+            for h in [0.18, 0.24, 0.30, 0.36, 0.42, 0.48] {
+                samples.push([p, h]);
+            }
+        }
+        assert_mountain_covers(
+            &super::super::Params {
+                kind: super::super::Kind::Bored,
+                layout: Some(super::super::Layout::Portal),
+                stone: super::super::Stone::Grey,
+                features: Vec::new(),
+            },
+            [16.0, 4.0, 16.0],
             &samples,
         );
     }
