@@ -34,6 +34,7 @@ Ahead of the main pass, in images half the page's size each way, the opaque scen
 An occluder counts whole within 1.5 m and not at all beyond 3 m, so a plane 3 m or more up leaves no halo on the ground; the search reaches at most a fifth of the view's height, and fades out where 3 m is under 8 pixels down to none under 2.
 A second pass averages the result over the 4x4 texels round each texel that lie on its own facet, which takes out the search's ordered pattern, and the main pass reads the four texels round each pixel that lie on the pixel's facet; nothing carries over between frames.
 It runs at half size because at full size it cost about 8 to 11 ms a frame at 1920x1080 in Chrome on an RTX 4070 laptop.
+At half size it still added 3.2 ms on `LOCATION` 2650..=2850 and 2.5 ms on `BOMB` 2600..=2800, over the 2 ms bar set for it; the owner chose on 2026-12-24 to ship it off by default at that cost.
 A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an outline takes its facet's value.
 Lines, discs, spheres, blocks, sprites and the flat shadows occlude nothing.
 The one-pixel outline of a ground polygon keeps the ground's openness where it lies over a darkened wall's foot, and can show as a faint dashed line.

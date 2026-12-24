@@ -2,7 +2,7 @@
 title: "Modern look: corners and ground contacts are not darkened"
 started: 2026-12-24
 issue: 3153
-outcome: ""
+outcome: "Merged as `--ambient-occlusion`, off by default, occlusion found at half size; it misses the 2 ms Chrome bar (+3.2 and +2.5 ms on an RTX 4070 at 1920x1080), accepted by the owner"
 ---
 
 # Modern look: corners and ground contacts are not darkened

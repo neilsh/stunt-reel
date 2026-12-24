@@ -74,5 +74,5 @@
   GPU time per render, `LOCATION` and `BOMB`: depth 0.06 and 0.07 ms, search 0.19 and 0.17, average 0.10 and 0.09, the main pass's lookup 1.8 and 2.2 more.
   The split is indicative only: the pass timings seem to overlap.
 - **Verdict**: fails, by 0.45 to 1.17 ms; most of the cost looks to be the lookup.
-  Whether to merge it off by default, try a cheaper lookup or drop it is with the owner.
+  The owner chose on 2026-12-24 to merge it, off by default, rather than try a cheaper lookup or drop it.
 
