@@ -20,25 +20,26 @@ const HEX: [[f32; 2]; 6] = [
     [-1.0, 0.5],
     [-0.5, 0.0],
 ];
+/// The pod's stations.
+const POD: [[f32; 4]; 6] = [
+    [0.465, 0.36, 0.56, 0.030],
+    [0.545, 0.23, 0.65, 0.076],
+    [0.640, 0.17, 0.66, 0.098],
+    [0.740, 0.16, 0.64, 0.100],
+    [0.820, 0.18, 0.56, 0.086],
+    [0.878, 0.25, 0.43, 0.042],
+];
+/// The door windows' `[aft, fore]` ends, each between two pod stations.
+const DOORS: [[f32; 2]; 2] = [[0.565, 0.632], [0.652, 0.722]];
+/// How far a door window stands off the pod, in metres: one depth step at about 240 m.
+const PROUD: f32 = 0.035;
 /// A skid runner's section.
 const SQUARE: [[f32; 2]; 4] = [[1.0, 0.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, 0.0]];
 
 /// Builds the scout into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     let k = scale(b, DRAWN);
-    let pod = hull(
-        b,
-        &OVAL,
-        0.5,
-        &[
-            [0.465, 0.36, 0.56, 0.030],
-            [0.545, 0.23, 0.65, 0.076],
-            [0.640, 0.17, 0.66, 0.098],
-            [0.740, 0.16, 0.64, 0.100],
-            [0.820, 0.18, 0.56, 0.086],
-            [0.878, 0.25, 0.43, 0.042],
-        ],
-    );
+    let pod = hull(b, &OVAL, 0.5, &POD);
     m.try_add_solid(budget, pod, BODY, Look::Gouraud);
 
     let radius = (b.width() / 2.0).min(0.35 * b.length());
@@ -217,32 +218,26 @@ fn engine(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
 /// Adds the two door windows a side and the windscreen post.
 fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
     for side in [-1.0f32, 1.0] {
-        for ([z0, z1], [inner, outer]) in [
-            ([0.565f32, 0.632f32], [0.072f32, 0.101f32]),
-            ([0.652, 0.722], [0.090, 0.1035]),
-        ] {
+        for [z0, z1] in DOORS {
             let outline = [
                 [0.355, z0 + 0.010],
                 [0.380, z0],
-                [0.500, z0],
-                [0.525, z0 + 0.010],
-                [0.525, z1 - 0.010],
-                [0.500, z1],
+                [0.472, z0],
+                [0.497, z0 + 0.010],
+                [0.497, z1 - 0.010],
+                [0.472, z1],
                 [0.380, z1],
                 [0.355, z1 - 0.010],
-            ]
-            .map(|[y, z]| {
-                let p = b.point_at([0.0, y, z]);
-                [p[1], p[2]]
-            });
-            let a = b.point_at([0.5 + side * inner, 0.0, 0.0])[0];
-            let c = b.point_at([0.5 + side * outer, 0.0, 0.0])[0];
-            if let Some(window) = Profile::poly(&outline)
-                .ok()
-                .and_then(|p| Solid::extrude(&p, Axis::X, a.min(c)..a.max(c), Caps::Both).ok())
-            {
-                m.try_add_solid(budget, window, GLASS, Look::Flat);
-            }
+            ];
+            let window = pane(b, side, PROUD * k, &outline);
+            // The loft lists its rim before its two sheets; a body-coloured rim hides the step.
+            let rim = 2 * outline.len();
+            let colours = (0..window.faces.len())
+                .map(|i| if i < rim { BODY.0 } else { GLASS.0 })
+                .collect();
+            let mut pane = Model::new();
+            pane.add_painted(window, colours, Look::Flat);
+            m.try_add(budget, pane);
         }
     }
     let mut post = Model::new();
@@ -269,4 +264,79 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         );
     }
     m.try_add(budget, post);
+}
+
+/// A pane on the pod's `side`, `proud` metres off the skin and as far sunk into it.
+///
+/// `outline` is `[y, z]` shares on the pod's flat side, all between the same two stations.
+fn pane(b: Box3, side: f32, proud: f32, outline: &[[f32; 2]]) -> Solid {
+    let sheet = |off: f32| {
+        outline
+            .iter()
+            .map(|&[y, z]| {
+                let p = b.point_at([0.5 + side * half_width(z), y, z]);
+                [p[0] + side * off, p[1], p[2]]
+            })
+            .collect::<Vec<_>>()
+    };
+    lofted(&[sheet(-proud), sheet(proud)], SideShading::Faceted)
+}
+
+/// The pod's half width at the share `z`, as a share of the box width.
+fn half_width(z: f32) -> f32 {
+    POD.windows(2)
+        .find_map(|pair| match pair {
+            &[[z0, _, _, h0], [z1, _, _, h1]] if (z0..=z1).contains(&z) => {
+                Some(h0 + (h1 - h0) * (z - z0) / (z1 - z0))
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every door window corner is `PROUD` off the pod's flat side or as far inside it.
+    #[test]
+    fn the_door_windows_lie_on_the_pod() {
+        for size in [DRAWN, [8.68, 2.28, 24.0], [4.0, 2.28, 11.9]] {
+            let site = Site {
+                size,
+                seed: 0,
+                budget: 2000,
+            };
+            let b = site.box3().expect("a box");
+            let k = scale(b, DRAWN);
+            let mut m = Model::new();
+            doors(b, &mut Budget(u32::MAX), &mut m, k);
+            let mesh = m.finish_with(size, FitMode::Exact);
+            let mut corners = 0;
+            for ((triangle, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+                if colours[0] != GLASS.0 {
+                    continue;
+                }
+                for p in triangle {
+                    let [y, z] = [p[1] / size[1], p[2] / size[2] + 0.5];
+                    let [aft, fore] = POD
+                        .array_windows::<2>()
+                        .find(|[aft, fore]| aft[0] <= z && z <= fore[0])
+                        .expect("a window between two stations");
+                    let t = (z - aft[0]) / (fore[0] - aft[0]);
+                    let [bottom, top, half] = [1, 2, 3].map(|i| aft[i] + t * (fore[i] - aft[i]));
+                    let up = (y - bottom) / (top - bottom);
+                    assert!((0.3..=0.7).contains(&up), "off the flat side: {up}");
+                    let off = p[0].abs() - half * size[0];
+                    assert!((off.abs() - PROUD * k).abs() < 1e-3, "{off} m off the skin");
+                    corners += 1;
+                }
+            }
+            assert_eq!(
+                corners,
+                4 * 12 * 3,
+                "two glass sheets on each of four panes"
+            );
+        }
+    }
 }
