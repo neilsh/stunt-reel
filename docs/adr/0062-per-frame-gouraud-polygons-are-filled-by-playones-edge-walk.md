@@ -4,6 +4,7 @@
 
 accepted 2026-12-01 for [#1465](https://github.com/neilsh/stunt-reel/issues/1465), by the adoption rule on the evidence track; the owner agreed the plan on 2026-12-01.
 Amended 2026-12-03 for [#1664](https://github.com/neilsh/stunt-reel/issues/1664): the walk decides a walked polygon's coverage as well as its colour (Decision, last bullet but one).
+Amended 2026-12-24 for [#3420](https://github.com/neilsh/stunt-reel/issues/3420): a polygon with a clipped corner is filled flat (Decision, "Per-frame shapes only").
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1 as [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md) does: within a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s span rule instead of interpolating a triangle's corners.
 
 ## Context
@@ -24,9 +25,10 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk and coverage are tested against it and `walk_covers` on 300 seeded polygons, and a five-corner actor drawn through the whole renderer against them at every pixel it covers (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
 * **Per-frame shapes only.**
   A shape the renderer places per frame (an actor) gets each Gouraud polygon's corners as vertices of their own (`crates/stunt-render/src/gouraud.rs`), numbered in the apex stream's shape word, which a shape's vertices do not otherwise use, and one corner record each in a storage buffer at `@group(3)`.
-  The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon of more than 16 corners, a corner behind the eye or off the view, an orthographic view and a non-finite pixel fall back to the fan's value.
+  The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon with a corner behind the eye, or 256 or more pixels from the view's centre, is one colour throughout, its first corner's flat index (`GouraudPolygon::flat`), as `PLAYONE` clips it and fills it flat ([`terrain-shade.md` § 5](../../research/playone-exe/terrain-shade.md#5-index-composition)).
+  A polygon of more than 16 corners, a corner off the view but within that reach, an orthographic view and a non-finite pixel fall back to the fan's value, as does a clipped polygon with no flat index (a stand-in model's).
   The vertex stage gives a copied corner its 8.8 shade and the fragment stage floors the fan's interpolation of it, so a fallback still carries the fraction.
-* **The walk clips its polygon's coverage** (#1664): where the walk runs, a fragment of a walked polygon, its outline quads' included, outside the rows and inclusive spans `0xCA5D` walks is discarded (`stunt_core::sod::gouraud::walk_covers`, `mode13h.wgsl` `walk_covers`); a polygon that falls back to the fan, and every flat polygon, keeps the rasteriser's coverage and its outline quads.
+* **The walk clips its polygon's coverage** (#1664): where the walk runs, a fragment of a walked polygon, its outline quads' included, outside the rows and inclusive spans `0xCA5D` walks is discarded (`stunt_core::sod::gouraud::walk_covers`, `mode13h.wgsl` `walk_covers`); a polygon that falls back to the fan, a clipped one filled flat, and every flat polygon, keeps the rasteriser's coverage and its outline quads.
 * **The world is unchanged**: scenery and the ground keep the fan, whole vertex levels and shared vertices, by #1278's decision.
 
 ## Consequences
@@ -39,7 +41,7 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   The relit shape is rewritten in place when only its shades change, its corner buffer with it.
 * A walked fragment costs a loop over its polygon's corners: BOMB's whole parity run took 23.6 s against 22.1 s on lavapipe.
 * The modern and diagnostic looks draw per-frame shapes through the same vertex stage without the walk: the modern look shades with the 8.8 value interpolated over the fan, and the diagnostic look rounds it.
-* The walk takes the polygon's corners on `PLAYONE`'s view pixels and models none of its clipping (`0xCBA9`, `[0x41C6]`, `[0x2294]`); a polygon with a corner off the view falls back to the fan.
+* The walk takes the polygon's corners on `PLAYONE`'s view pixels and models none of its clipping (`0xCBA9`, `[0x41C6]`, `[0x2294]`); a polygon with a corner off the view but within 256 pixels of its centre falls back to the fan.
 * The bind-group layout gains a fourth group; a draw with no corners binds a buffer of one zeroed corner.
 
 ## Considered Options
