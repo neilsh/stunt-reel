@@ -613,7 +613,7 @@ fn create_without_moves_or_rotates_places_a_static_actor() {
     let mut film = Vec::from(&b"FILM"[..]);
     let mut slice0 = Vec::new();
 
-    // max_obj 3: the walk draws slots 0 to 2.
+    // max_obj 3: the walk scans slots 0 to 2.
     slice0.extend_from_slice(&[0x9B, 3]);
     // CREATE slot 2: SIF_EXISTS | SIF_DRAW (no SIF_MOVES, no SIF_ROTATES) -> static!
     slice0.push(0x02);

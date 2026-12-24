@@ -226,7 +226,7 @@ pub(crate) struct FlmPlayer<'a> {
     slots: [SlotState; SIFILM_MAX_OBJ],
     variables: [u16; 16],
     view_obj: u8,
-    /// Film state `+0x1E`: how many slots the scene walk draws, 0 at film start (`0x37BA`).
+    /// Film state `+0x1E`: how many slots the scene walk scans, 0 at film start (`0x37BA`).
     max_obj: u8,
     last_view_obj: Option<u8>,
     last_error: Option<FlmError>,
@@ -635,8 +635,9 @@ impl<'a> FlmPlayer<'a> {
                 .collect(),
         };
 
-        // The slots PLAYONE's scene walk draws: the first `max_obj` (image `0x1E0A`, `0x1E3A`)
-        // that hold the draw bit (`0x1E13`). It skips the view slot's actor draw (`0x1E26`)
+        // As PLAYONE's scene walk requires, a slot is listed only below `max_obj` (image
+        // `0x1E0A`, `0x1E3A`) and with the draw bit (`0x1E13`); its shape-0 skip (`0x1E1F`) is
+        // applied to the view slot only. It skips the view slot's actor draw (`0x1E26`)
         // but still queues the shadow of a shadowed one with a nonzero shape (`0x1E35`;
         // research/playone-exe/actor-shadow.md § 1).
         let mut actors = Vec::new();

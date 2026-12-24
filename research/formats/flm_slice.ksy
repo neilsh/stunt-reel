@@ -195,7 +195,7 @@ types:
       - id: before_value
         type: u2
   max_obj:
-    doc: '`0x9B`: sets how many slots, from slot 0, the scene walk draws.'
+    doc: '`0x9B`: sets how many slots, from slot 0, the scene walk scans.'
     seq:
       - id: max_obj
         type: u1
