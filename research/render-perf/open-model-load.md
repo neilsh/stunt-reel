@@ -84,6 +84,12 @@ The laptop ran slower than for the 0.85 and 2.6 s above (one fit of `747` took 6
 `[Bounded Observation]`, one laptop, two films.
 _Source: [A return visit on the laptop, and what is left](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-return-visit-on-the-laptop-and-what-is-left)._
 
+A long film's own load repeated work for each placed prop that depends only on its shared mesh, and for each actor pose it had already seen (#3294).
+The world's extent and each node's bounds now take one box per shared mesh (the extent's radius still reads a node's vertices where its box reaches past the radius so far), a gated, unsnapped prop of the shared decode is no longer classified again at a height where its mesh laid no triangle flat, the outline's edge map and the scenery walk's path set no longer hash with SipHash, and an actor's lowest point poses its vertices once per distinct matrix row.
+Together these took the median first scene load plus outline plan from 1.96 to 1.16 s on `ACCIDENT` and from 1.73 to 1.27 s on `BACKSTAB` (five rounds each, release wasm under Node on one 4-core cloud container, with no graphics work; an earlier run on an older `main` gave 1.79 to 1.14 s and 1.64 to 1.22 s), and the 30 whole-film worlds compared natively were identical.
+`[Bounded Observation]`, two films timed; not measured in a browser or on a hardware GPU.
+_Source: [2026-12-24: A long film's own load cut (#3294)](../../work/2026-12/3294_long-film-load/journal.md#2026-12-24-a-long-films-own-load-cut-3294)._
+
 A film named in the address (`?film=`) downloads beside the player, with the wasm and the open models, and no other film plays before it: on a first visit at 20 Mbit/s `747` moved a median 3.3 s after navigation, against 6.9 s when it waited for the player and the demo film.
 `[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container, which spends seconds on the demo film's first frame.
 _Source: [A film link downloads its film beside the player (#3255)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-film-link-downloads-its-film-beside-the-player-3255)._
@@ -194,6 +200,7 @@ _Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `
 - Fitting at run time on the page's own thread within 1 s, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 - The worker's start and the wasm module's instantiation as the cause of the page's wait for the open models: together about 30 ms in Chromium ([journal](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)).
 - Culling a detail window's props under a pixel against the window's own cameras: each is, but a far forest of them vanishes ([journal](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)).
+- Building the wasm with SIMD (`+simd128`) to cut a long film's own load: no gain resolved over three runs each ([journal](../../work/2026-12/3294_long-film-load/journal.md#2026-12-24-a-long-films-own-load-cut-3294)).
 - Comparing the snap's cached palette as bytes: no gain ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 
 ## Open questions

@@ -254,12 +254,19 @@ const GROUNDING_TOLERANCE: f32 = 0.005;
 /// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
 /// infinite with no pose or vertex.
 fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
-    poses
+    // Only a matrix's second row reaches `y`, and an actor standing still repeats its own.
+    let mut rows: Vec<[u32; 4]> = poses
         .iter()
-        .flat_map(|m| {
+        .map(|m| [m[1], m[5], m[9], m[13]].map(f32::to_bits))
+        .collect();
+    rows.sort_unstable();
+    rows.dedup();
+    rows.iter()
+        .flat_map(|row| {
+            let [a, b, c, d] = row.map(f32::from_bits);
             shape.vertices.iter().map(move |v| {
                 let [x, y, z] = v.position;
-                m[1] * x + m[5] * y + m[9] * z + m[13]
+                a * x + b * y + c * z + d
             })
         })
         .fold(f32::INFINITY, f32::min)
@@ -1915,6 +1922,18 @@ mod tests {
         let low = lowest_point(&shape, &[pitched]);
         assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
         assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+        // Repeated poses, and two sharing a second row, fold to the same as each in turn.
+        let mut moved = level;
+        moved[12] = 7.0;
+        moved[13] = 2.0;
+        let mut shifted = pitched;
+        shifted[12] = 3.0;
+        let poses = [moved, level, moved, pitched, shifted, level];
+        let each = poses
+            .iter()
+            .map(|pose| lowest_point(&shape, std::slice::from_ref(pose)))
+            .fold(f32::INFINITY, f32::min);
+        assert_eq!(lowest_point(&shape, &poses).to_bits(), each.to_bits());
     }
 
     /// A scene numbers its shapes' materials in id order, whatever order its map holds them in,
