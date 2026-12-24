@@ -420,7 +420,8 @@ def test_prepare_publishes_a_posts_work_folder_image(repo: Path) -> None:
     prepare(repo, repo / "site")
     docs = repo / "site/src/content/docs"
     assert "(/stunt-reel/media/work/2026-11/1_x/images/a.png)" in (docs / "blog/pic.md").read_text()
-    assert "github.com" in (docs / "research/formats/sod.md").read_text()
+    url = "https://github.com/neilsh/stunt-reel/blob/main/work/2026-11/1_x/images/a.png"
+    assert f"({url})" in (docs / "research/formats/sod.md").read_text()
     assert (repo / "site/public/media/work/2026-11/1_x/images/a.png").is_file()
 
 
