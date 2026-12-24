@@ -3,7 +3,7 @@
 Code path to the documents that govern it.
 Every cell links to its single home: anchors resolve through the registry in [`doc_anchors.py`](../python/stunt_reel/doc_anchors.py) and byte layouts live in the `.ksy` schemas next to each format document.
 Nothing else is defined here, so a stale row is a broken link or a missing path and fails `mise run check`.
-It routes the Rust crates and research directories, with their paired Python files; the rest of the Python package and scripts route from [`architecture-python.md`](architecture-python.md).
+It routes the Rust crates and the `research/formats/` and `research/playone-exe/` directories, with their paired Python files; the rest of the Python package and scripts route from [`architecture-python.md`](architecture-python.md).
 Each seam's contract type is named in the table's first five rows; in a `crates/` row, a seam cell of `—` alone marks game data read at run time.
 
 ## 1. 1-Hop Module Routing Table

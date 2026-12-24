@@ -243,7 +243,8 @@ _Source: [2026-11-11: why CTRY drew no hill fins](../../work/2026-11/255_sp1node
 
 * With the gate of section 4.1, `INTRO` camera 1 (lens 44236) loses 0.0012 to 0.0023 SSIM on each of its 17 scored ticks against the render before it, in about 100 pixels per frame in one band across the frame: a power line about 437 m away, which the capture draws as two continuous one-pixel cables.
 * The gate keeps the line's finest spans, `0x058C`, between pylons `0x05B6`–`0x05B8` (`CX` 27 against a span threshold of 61).
-  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which `line_polygons` in `sod/vm.rs` turns into ribbons 0.03 m wide, about 0.04 px at that range, since our render draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`); so the cables show as scattered dots.
+  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which the render measured here built as ribbons 0.03 m wide, about 0.04 px at that range, since it draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`); so the cables showed as scattered dots.
+  Lines are now one pixel wide at any distance ([lines](sod-vm-lines.md#lines-moveto-zlineto-and-linecol)); the scores here were not measured again.
 * Ribbons widened to 0.75 m, about a pixel there, on the line's eight shapes lift all 17 ticks 0.0023 to 0.0050 above the render before the gate, so the loss is lines drawn sub-pixel ([#415](https://github.com/neilsh/stunt-reel/issues/415)); the gate's threshold is not shown to be wrong.
 
 `[Bounded Observation]` for the scores and pixels, `[Supported Inference]` for the cause.

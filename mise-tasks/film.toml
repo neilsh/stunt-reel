@@ -24,7 +24,7 @@ extends = "rust-build"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
 
 [sound-catalogue]
-# The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patch3 beside it.
 description = "Print a table of the game's effect and dialogue sound samples"
 tags = ["film"]
 extends = "rust-build"
