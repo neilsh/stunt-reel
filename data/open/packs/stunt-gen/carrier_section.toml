@@ -132,17 +132,17 @@ id = 0x0345
 recipe = "carrier_section"
 params = { kind = "island_guns_rails", deck = "brown", mirror_z = true }
 
-# 0x0346: deck-edge posts up to the box top.
+# 0x0346: narrowed deck with posts leaning out from each side.
 [[recipe]]
 id = 0x0346
 recipe = "carrier_section"
 params = { kind = "deck_posts", deck = "brown" }
 
-# 0x0347: posts joined by crash-barrier wires across the deck.
+# 0x0347: the leaning posts with safety-net wires along each side.
 [[recipe]]
 id = 0x0347
 recipe = "carrier_section"
-params = { kind = "deck_barrier", deck = "brown" }
+params = { kind = "deck_nets", deck = "brown" }
 
 # 0x0348: deck widening to +z, slanted hull end.
 [[recipe]]

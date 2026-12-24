@@ -14,12 +14,10 @@ pub(super) fn bridge_island(
     m: &mut Model,
     budget: &mut Budget,
     d: Dims,
-    kind: Kind,
     zc: f32,
-    t: f32,
     lean: bool,
 ) -> f32 {
-    let cx = spon_centre(kind, d, t);
+    let cx = spon_centre(d);
     let head = (d.h - d.spon_top).max(0.2);
     let at = |share: f32| d.spon_top + head * share;
     let hx = (1.3f32).min(d.spon_w * 0.4).max(0.3);
@@ -134,22 +132,16 @@ pub(super) fn bridge_island(
 /// A straight-sided, cut-cornered funnel elongated along z, raked a little toward
 /// `-z`, with a black cap. `lean` (the whole carrier) leaves the body uncapped at
 /// its foot to save triangles.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the funnel's placement and height range are the caller's contract"
-)]
 pub(super) fn funnel(
     m: &mut Model,
     budget: &mut Budget,
     d: Dims,
-    kind: Kind,
     zc: f32,
-    t: f32,
     base: f32,
     top: f32,
     lean: bool,
 ) {
-    let cx = spon_centre(kind, d, t);
+    let cx = spon_centre(d);
     let hx = (0.85f32).min(d.spon_w * 0.3).max(0.25);
     let hz = (hx * 2.0).min(d.l * 0.22).max(0.5);
     let height = (top - base).max(0.1);
@@ -194,17 +186,9 @@ pub(super) fn funnel(
     add(m, budget, piece);
 }
 
-/// A low deckhouse on the sponson at share `t`, centred on `zc`, returning its top.
-pub(super) fn deckhouse(
-    m: &mut Model,
-    budget: &mut Budget,
-    d: Dims,
-    kind: Kind,
-    zc: f32,
-    t: f32,
-    hz: f32,
-) -> f32 {
-    let cx = spon_centre(kind, d, t);
+/// A low deckhouse on the sponson centred on `zc`, returning its top.
+pub(super) fn deckhouse(m: &mut Model, budget: &mut Budget, d: Dims, zc: f32, hz: f32) -> f32 {
+    let cx = spon_centre(d);
     let hx = (1.7f32).min(d.spon_w * 0.46).max(0.3);
     let top = d.spon_top + (d.h - d.spon_top).max(0.2) * 0.2;
     add(
@@ -228,7 +212,7 @@ pub(super) fn gun(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f3
     if width < 0.9 {
         return;
     }
-    let cx = -d.w / 2.0 + width / 2.0;
+    let cx = spon_centre(d);
     let zc = t * d.l / 2.0;
     let hx = (1.2f32).min(width * 0.42).max(0.25);
     let hz = (1.3f32).min(d.l * 0.18).max(0.35);
@@ -273,7 +257,7 @@ pub(super) fn gun(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f3
 /// A small lattice crane toward `+z`, its tip at the box top.
 pub(super) fn crane(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f32) {
     let width = interp(&spon_stations(kind, d), t);
-    let cx = -d.w / 2.0 + width / 2.0;
+    let cx = spon_centre(d);
     let zc = t * d.l / 2.0;
     let (dx, dz) = (
         (0.6f32).min(width * 0.2).max(0.15),

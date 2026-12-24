@@ -63,11 +63,22 @@ pub(super) fn deck_stations(kind: Kind, d: Dims) -> Vec<(f32, f32, f32)> {
     let hw = d.w / 2.0;
     let full = (-hw, hw);
     let island = (-hw + d.spon_w, hw);
+    // Where a sponson narrows, the deck fills in to its inner edge.
+    let beside_sponson = || {
+        spon_stations(kind, d)
+            .iter()
+            .map(|&(t, width)| (t, spon_edges(d, width).1, hw))
+            .collect()
+    };
     match kind {
         Kind::Bow => vec![(-1.0, full.0, full.1), (1.0, -hw * 0.84, hw * 0.84)],
         Kind::Stern => vec![(-1.0, full.0, full.1), (1.0, -hw * 0.67, hw * 0.67)],
-        Kind::Deck | Kind::DeckHangar | Kind::DeckPosts | Kind::DeckBarrier => {
+        Kind::Deck | Kind::DeckHangar => {
             vec![(-1.0, full.0, full.1), (1.0, full.0, full.1)]
+        }
+        // Narrower, so the edge posts lean out to the box sides.
+        Kind::DeckPosts | Kind::DeckNets => {
+            vec![(-1.0, -hw * 0.9, hw * 0.9), (1.0, -hw * 0.9, hw * 0.9)]
         }
         Kind::DeckTaper => vec![(-1.0, -hw * 0.68, hw * 0.68), (1.0, full.0, full.1)],
         Kind::BowThin => {
@@ -94,8 +105,14 @@ pub(super) fn deck_stations(kind: Kind, d: Dims) -> Vec<(f32, f32, f32)> {
                 (1.0, cx - hd * 0.65, cx + hd * 0.65),
             ]
         }
-        _ => vec![(-1.0, island.0, island.1), (1.0, island.0, island.1)],
+        _ => beside_sponson(),
     }
+}
+
+/// The outer and inner x of a sponson `width` wide, centred on its full width's centreline.
+pub(super) fn spon_edges(d: Dims, width: f32) -> (f32, f32) {
+    let centre = spon_centre(d);
+    (centre - width / 2.0, centre + width / 2.0)
 }
 
 /// The deck's left and right edges at share `t` of its length.
@@ -203,7 +220,12 @@ pub(super) fn hull(kind: Kind, d: Dims, stations: &[(f32, f32, f32)], centre_x: 
         v
     };
     for &t in &ts {
-        let (xl, xr) = deck_at(stations, t);
+        // An island section's hull keeps one width under a deck that fills in beside the sponson.
+        let (xl, xr) = if kind.island() && kind != Kind::Whole {
+            (-d.w / 2.0 + d.spon_w, d.w / 2.0)
+        } else {
+            deck_at(stations, t)
+        };
         let half_t = ((xr - xl) / 2.0 * 0.82).max(0.25);
         let cx = if kind.island() {
             centre_x
@@ -325,7 +347,7 @@ pub(super) fn glass() -> Colour {
     swatch::GLASS
 }
 
-/// The sponson's centre x at share `t`.
-pub(super) fn spon_centre(kind: Kind, d: Dims, t: f32) -> f32 {
-    -d.w / 2.0 + interp(&spon_stations(kind, d), t) / 2.0
+/// The sponson's centreline.
+pub(super) fn spon_centre(d: Dims) -> f32 {
+    -d.w / 2.0 + d.spon_w / 2.0
 }

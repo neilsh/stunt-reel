@@ -10,7 +10,8 @@ mod geom;
 mod island;
 
 use geom::{
-    Dims, add, boxm, centre_x, deck_at, deck_stations, hull, markings, rodm, slab, spon_stations,
+    Dims, add, boxm, centre_x, deck_at, deck_stations, hull, markings, rodm, slab, spon_edges,
+    spon_stations,
 };
 use island::{bridge_island, crane, deckhouse, funnel, gun, hangar};
 
@@ -36,10 +37,10 @@ pub enum Kind {
     SternThin,
     /// Deck narrowing from full at `-z` to 0.83 at `+z`.
     DeckFlare,
-    /// Full deck with two edge posts each side up to the box top.
+    /// Narrowed deck with two posts leaning out from each side, up to the box top.
     DeckPosts,
-    /// Full deck with a pair of posts joined by two wires across it, up to the box top.
-    DeckBarrier,
+    /// [`Kind::DeckPosts`] with safety-net wires strung along each side.
+    DeckNets,
     /// Deck widening from 0.76 at `-z` to full at `+z`, slanted hull end at `-z`.
     DeckEnd,
     /// Full deck with a dark hangar door on the `-x` hull side.
@@ -128,9 +129,15 @@ impl Recipe for CarrierSection {
             let spon: Vec<(f32, f32)> = spon_stations(p.kind, d);
             let mut pts: Vec<[f32; 2]> = spon
                 .iter()
-                .map(|&(t, wd)| [-w / 2.0 + wd, t * l / 2.0])
+                .map(|&(t, wd)| [spon_edges(d, wd).1, t * l / 2.0])
                 .collect();
-            pts.extend(spon.iter().rev().map(|&(t, _)| [-w / 2.0, t * l / 2.0]));
+            // A pointed end is one vertex, so the outer side skips it.
+            pts.extend(
+                spon.iter()
+                    .rev()
+                    .filter(|&&(_, wd)| wd > 0.0)
+                    .map(|&(t, wd)| [spon_edges(d, wd).0, t * l / 2.0]),
+            );
             add(
                 m,
                 &mut budget,
@@ -160,42 +167,21 @@ impl Recipe for CarrierSection {
                 }
                 add(m, &mut budget, piece);
             }
-            Kind::DeckPosts => {
-                let mut piece = Model::new();
-                for sx in [-1.0f32, 1.0] {
-                    let xa = (sx * (w / 2.0 - 0.28)).min(sx * (w / 2.0 - 0.06));
-                    let xb = (sx * (w / 2.0 - 0.28)).max(sx * (w / 2.0 - 0.06));
-                    for sz in [-0.25f32, 0.25] {
-                        piece.push(boxm(
-                            [xa, top, sz * l - 0.11],
-                            [xb, h, sz * l + 0.11],
-                            swatch::NAVY_GREY.darker(0.2),
-                        ));
-                    }
-                }
-                add(m, &mut budget, piece);
-            }
-            Kind::DeckBarrier => {
+            Kind::DeckPosts | Kind::DeckNets => {
                 let mut piece = Model::new();
                 let dark = swatch::NAVY_GREY.darker(0.2);
                 for sx in [-1.0f32, 1.0] {
-                    let xa = (sx * (w / 2.0 - 0.28)).min(sx * (w / 2.0 - 0.06));
-                    let xb = (sx * (w / 2.0 - 0.28)).max(sx * (w / 2.0 - 0.06));
-                    piece.push(boxm([xa, top, -0.11], [xb, h, 0.11], dark));
-                }
-                for dy in [0.45f32, 1.0] {
-                    let y = if h - dy > top + 0.1 {
-                        h - dy
-                    } else {
-                        top + dy * 0.3
-                    };
-                    rodm(
-                        &mut piece,
-                        [-w / 2.0 + 0.17, y, 0.0],
-                        [w / 2.0 - 0.17, y, 0.0],
-                        0.025,
-                        dark,
-                    );
+                    let (foot, tip) = (sx * w * 0.45, sx * w / 2.0);
+                    for z in [-0.25 * l, 0.25 * l] {
+                        rodm(&mut piece, [foot, top - 0.3, z], [tip, h, z], 0.07, dark);
+                    }
+                    if p.kind == Kind::DeckNets {
+                        for share in [0.55f32, 1.0] {
+                            let x = foot + (tip - foot) * share;
+                            let y = top - 0.3 + (h - top + 0.3) * share;
+                            rodm(&mut piece, [x, y, -0.25 * l], [x, y, 0.25 * l], 0.03, dark);
+                        }
+                    }
                 }
                 add(m, &mut budget, piece);
             }
@@ -218,32 +204,22 @@ impl Recipe for CarrierSection {
                 }
             }
             Kind::IslandTowerGuns => {
-                bridge_island(m, &mut budget, d, p.kind, -l * 0.22, -0.44, false);
+                bridge_island(m, &mut budget, d, -l * 0.22, false);
                 gun(m, &mut budget, d, p.kind, 0.25, false);
                 gun(m, &mut budget, d, p.kind, 0.48, false);
             }
             Kind::IslandFunnelGuns => {
-                let base = deckhouse(m, &mut budget, d, p.kind, l * 0.2, 0.4, l * 0.12);
-                funnel(m, &mut budget, d, p.kind, l * 0.2, 0.4, base, h, false);
+                let base = deckhouse(m, &mut budget, d, l * 0.2, l * 0.12);
+                funnel(m, &mut budget, d, l * 0.2, base, h, false);
                 gun(m, &mut budget, d, p.kind, -0.3, false);
                 gun(m, &mut budget, d, p.kind, -0.05, false);
             }
             Kind::IslandLong => {
                 let hz = l * 0.26;
-                let top_house = deckhouse(m, &mut budget, d, p.kind, 0.0, 0.0, hz);
-                bridge_island(m, &mut budget, d, p.kind, -l * 0.15, -0.3, false);
+                let top_house = deckhouse(m, &mut budget, d, 0.0, hz);
+                bridge_island(m, &mut budget, d, -l * 0.15, false);
                 let ftop = d.spon_top + (h - d.spon_top) * 0.78;
-                funnel(
-                    m,
-                    &mut budget,
-                    d,
-                    p.kind,
-                    l * 0.18,
-                    0.36,
-                    top_house,
-                    ftop,
-                    false,
-                );
+                funnel(m, &mut budget, d, l * 0.18, top_house, ftop, false);
                 gun(m, &mut budget, d, p.kind, -0.76, false);
                 gun(m, &mut budget, d, p.kind, 0.76, false);
             }
@@ -255,7 +231,7 @@ impl Recipe for CarrierSection {
                 if p.kind == Kind::IslandGunsRails {
                     let pts: Vec<[f32; 3]> = spon_stations(p.kind, d)
                         .iter()
-                        .map(|&(t, _)| [-w / 2.0 + 0.15, d.spon_top, t * l / 2.0])
+                        .map(|&(t, wd)| [spon_edges(d, wd).0 + 0.15, d.spon_top, t * l / 2.0])
                         .collect();
                     let height = (h - d.spon_top).clamp(0.2, 0.9);
                     add(
@@ -266,26 +242,16 @@ impl Recipe for CarrierSection {
                 }
             }
             Kind::IslandBridge => {
-                bridge_island(m, &mut budget, d, p.kind, 0.0, 0.0, false);
+                bridge_island(m, &mut budget, d, 0.0, false);
             }
             Kind::IslandFunnel => {
-                let base = deckhouse(m, &mut budget, d, p.kind, 0.0, 0.0, l * 0.22);
-                funnel(m, &mut budget, d, p.kind, 0.0, 0.0, base, h, false);
+                let base = deckhouse(m, &mut budget, d, 0.0, l * 0.22);
+                funnel(m, &mut budget, d, 0.0, base, h, false);
             }
             Kind::Whole => {
-                let house_top = bridge_island(m, &mut budget, d, p.kind, -l * 0.07, 0.0, true);
+                let house_top = bridge_island(m, &mut budget, d, -l * 0.07, true);
                 let ftop = d.spon_top + (h - d.spon_top) * 0.62;
-                funnel(
-                    m,
-                    &mut budget,
-                    d,
-                    p.kind,
-                    l * 0.09,
-                    0.0,
-                    house_top,
-                    ftop,
-                    true,
-                );
+                funnel(m, &mut budget, d, l * 0.09, house_top, ftop, true);
             }
             _ => {}
         }
