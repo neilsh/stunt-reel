@@ -312,7 +312,8 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
     }
     add(m, budget, flaps, swatch::SAND.darker(0.15));
     if guys {
-        // End poles just outside the gables; the front one starts above the doorway.
+        // End poles just outside the gables; the front one starts near the doorway's apex, leaving
+        // the opening clear.
         add(
             m,
             budget,

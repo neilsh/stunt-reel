@@ -162,4 +162,13 @@ mod tests {
             assert_eq!(built(row, budget).triangles.len(), full, "{row}");
         }
     }
+
+    #[test]
+    fn a_style_is_refused_off_a_mailbox() {
+        let params = Params {
+            kind: Kind::Block,
+            style: Some(Style::Blue),
+        };
+        assert!(SetPiece::check(&params).is_err());
+    }
 }

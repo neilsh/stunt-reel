@@ -301,33 +301,29 @@ fn back(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::testing::corners_in;
+    use super::super::SetPiece;
+    use super::CONE;
+    use crate::testing::{corners_in, row_mesh, smooth_corners_in};
+
+    const SIZE: [f32; 3] = [0.30, 0.14, 0.12];
 
     #[test]
-    fn black_speaker_geometry_sits_on_both_sides_near_the_front() {
-        let size = [0.30, 0.14, 0.12];
-        let site = Site {
-            size,
-            seed: 0,
-            budget: 660,
-        };
-        let Ok(b) = site.box3() else {
-            panic!("the boombox box builds");
-        };
-        let mut budget = site.budget();
-        let mut m = Model::new();
-        build(b, &mut budget, &mut m);
-        let mesh = m.finish_with(size, FitMode::Stretch);
-        let black = corners_in(&mesh, CONE);
-        let front = 0.65 * size[2] / 2.0;
-        assert!(
-            black.iter().any(|p| p[0] < -0.03 && p[2] > front),
-            "a black speaker on the left near the front"
-        );
-        assert!(
-            black.iter().any(|p| p[0] > 0.03 && p[2] > front),
-            "a black speaker on the right near the front"
-        );
+    fn a_smooth_black_cone_sits_on_each_side_of_the_front() {
+        let mesh = row_mesh::<SetPiece>(r#"{ kind = "boombox" }"#, SIZE, 0, 660);
+        // Past the cassette window and tuner strip, which are black too.
+        let outer = 0.05;
+        let smooth = smooth_corners_in(&mesh, CONE);
+        for side in [-1.0f32, 1.0] {
+            assert!(
+                corners_in(&mesh, CONE)
+                    .iter()
+                    .any(|p| side * p[0] > outer && p[2] > 0.3 * SIZE[2]),
+                "a speaker on side {side}"
+            );
+            assert!(
+                smooth.iter().any(|p| side * p[0] > outer),
+                "its cone is round-shaded on side {side}"
+            );
+        }
     }
 }

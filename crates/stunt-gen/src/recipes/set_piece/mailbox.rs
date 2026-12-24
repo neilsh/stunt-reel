@@ -4,7 +4,7 @@ use super::Style;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The tunnel cross-section's half width, floor and spring shares.
+/// The tunnel cross-section's half width, floor share, spring share and arch rise share.
 const BODY: (f32, f32, f32, f32) = (0.36, 0.70, 0.86, 0.09);
 
 /// A closed tunnel along `z`: flat floor, straight sides, an eight-segment arch.
@@ -290,7 +290,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
 mod tests {
     use super::super::SetPiece;
     use crate::prelude::*;
-    use crate::testing::{corners_in, row_mesh};
+    use crate::testing::{corners_in, row_mesh, smooth_corners_in};
 
     const SIZE: [f32; 3] = [0.08, 0.40, 0.18];
 
@@ -307,5 +307,11 @@ mod tests {
             door.iter().any(|p| p[2] > 0.48 * SIZE[2]),
             "door near z = 1: {door:?}"
         );
+    }
+
+    #[test]
+    fn the_arched_roof_is_round_shaded() {
+        let mesh = row_mesh::<SetPiece>(r#"{ kind = "mailbox" }"#, SIZE, 0, 860);
+        assert!(!smooth_corners_in(&mesh, swatch::DARK_BLUE).is_empty());
     }
 }

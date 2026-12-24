@@ -30,7 +30,7 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// End poles, guy lines and folded-back door flaps on a ridge tent.
+    /// End poles and guy lines on a ridge tent, and door flaps on a plain one.
     Guys,
     /// Faceted camouflage cloth on a ridge tent.
     Camo,
@@ -637,6 +637,7 @@ mod tests {
             &[
                 (16, 8),
                 (6, 0),
+                (110, 0),
                 (88, 0),
                 (88, 0),
                 (87, 0),
@@ -692,6 +693,7 @@ mod tests {
         for (kind, features, stripes) in [
             (Kind::Tipi, vec![Feature::Guys], None),
             (Kind::Ridge, Vec::new(), Some(Stripes::RedWhite)),
+            (Kind::Tipi, vec![Feature::Camo], None),
         ] {
             let params = Params {
                 kind,
