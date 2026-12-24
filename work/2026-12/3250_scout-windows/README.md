@@ -2,7 +2,7 @@
 title: "Scout helicopter: the door windows bulge out of the pod"
 started: 2026-12-24
 issue: 3250
-outcome: ""
+outcome: "The scout's door windows lie on the pod's sides with a body-coloured rim; the owner approved the pictures"
 ---
 
 # Scout helicopter: the door windows bulge out of the pod

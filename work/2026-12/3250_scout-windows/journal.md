@@ -9,7 +9,7 @@
   The score totals are the same on both builds: recall 99.0% (49840/50353), actor_in_rock 3, missed_solid 4.
   The trial behind the 3.5 cm and the body-coloured rim is in the plan on [#3250](https://github.com/neilsh/stunt-reel/issues/3250).
   No Mode 13h parity run: only the open model changes.
-- **Verdict**: waits for the owner's go on the pictures, recorded on the pull request.
+- **Verdict**: adopted on the owner's go (2026-12-24), recorded on the pull request.
 - **Lives in**: `crates/stunt-gen/src/recipes/helicopter/scout.rs`.
 
 `TACPREV` tick 2190, before on the left and after on the right:
