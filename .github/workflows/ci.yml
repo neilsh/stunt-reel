@@ -311,8 +311,8 @@ jobs:
             target
           # v3 (2026-10-28): adds the `restore-keys` prefix below. A lockfile change misses
           # the exact key; with no prefix fallback that rebuilt the whole workspace from
-          # scratch (a cold gate run measured 10m40 against 4m19 warm). The prefix restores
-          # the newest previous cache and rebuilds only the delta. The bump forces one fresh
+          # scratch (a cold gate run measured 10m40 against 4m19 warm). On a pull request or
+          # branch the prefix restores the newest previous cache and rebuilds the delta. The bump forces one fresh
           # save, as the v2 note did for the gate's target/check and target/matrix lanes.
           # The root Cargo.toml joins the hash because its [profile] tables decide how every
           # dependency builds: on a key that still hit, a profile change rebuilt those
@@ -320,9 +320,12 @@ jobs:
           # The py lane keeps its own, smaller entry (the next step).
           # The rust-gpu lanes build only the test target, so they keep their own entry too.
           key: ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          # #3270: main saves what it restored plus what it built, so a restore by prefix there
+          # carries an older lockfile's artifacts into each new entry. Main restores the exact
+          # key only and builds cold on a new one; pull requests and branches keep the prefix.
           restore-keys: |
-            ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
-            ${{ runner.os }}-cargo-v3-
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-v3-{1}-', runner.os, matrix.cache) || '' }}
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-v3-', runner.os) || '' }}
       - name: Restore the py lane's Cargo cache
         if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
         id: cargo-cache-py
@@ -338,8 +341,9 @@ jobs:
             .cache/cargo/registry/cache
             target/debug
           key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          # As in the rust lanes (#3270).
           restore-keys: |
-            ${{ runner.os }}-cargo-py-test-v1-
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-py-test-v1-', runner.os) || '' }}
       - name: Name this runner's CPU for the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: cpu
@@ -371,6 +375,7 @@ jobs:
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Run quality tasks
+        id: tasks
         if: env.DOCS_ONLY != 'true'
         timeout-minutes: 25
         env:
@@ -382,7 +387,7 @@ jobs:
           STUNT_GPU_PART: ${{ matrix.gpu_part }}
         run: mise run ${{ matrix.task }}
       - name: Save the Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
+        if: ${{ steps.tasks.outcome == 'success' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -393,7 +398,7 @@ jobs:
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the py lane's Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        if: ${{ steps.tasks.outcome == 'success' && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
