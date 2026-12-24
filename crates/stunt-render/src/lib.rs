@@ -19,6 +19,7 @@ pub mod renderer;
 pub mod video;
 
 // Renderer plumbing: crate-private; `renderer`'s module doc lists the public GPU handle types.
+mod backdrop;
 mod gouraud;
 mod labels;
 mod mesh;

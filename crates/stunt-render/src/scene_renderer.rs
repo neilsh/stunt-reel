@@ -40,7 +40,7 @@
 //!
 //! Complies with `[I1]` (frames arrive in right-handed metres) and `[I5]`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -59,6 +59,7 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
+use crate::backdrop::is_space_backdrop;
 use crate::camera::{
     CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
@@ -790,6 +791,8 @@ pub(crate) struct SceneRenderer {
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
     cels: HashMap<u16, CelCounts>,
+    /// The scene's space backdrops, by shape id.
+    backdrops: HashSet<u16>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -962,6 +965,11 @@ impl SceneRenderer {
             atlas,
             particles,
             cels,
+            backdrops: scene
+                .shapes()
+                .filter(|(_, ir)| is_space_backdrop(ir))
+                .map(|(id, _)| id)
+                .collect(),
             world,
             prop_layout,
             stream_cap: None,
@@ -1508,7 +1516,10 @@ impl SceneRenderer {
                         )
                     }));
             }
-            let uniform = ModelUniform::new(model_matrix, layer);
+            let mut uniform = ModelUniform::new(model_matrix, layer);
+            if self.backdrops.contains(&shape_id) {
+                uniform = uniform.airless();
+            }
             let mut draw = self.stage(target, &uniform, (base, decals));
             draw.body = casts;
             draw.caster_box = caster_box;

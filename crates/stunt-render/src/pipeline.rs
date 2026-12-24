@@ -35,7 +35,8 @@ pub(crate) struct ModelUniform {
     pub(crate) layer: [u32; 4],
     /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
-    /// neighbour's weight as `f32` bits; the rest are 0.
+    /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
+    /// without fog or haze ([`Self::airless`]); the last is 0.
     pub(crate) cel_blend: [u32; 4],
 }
 
@@ -75,6 +76,13 @@ impl ModelUniform {
     #[must_use]
     pub(crate) fn cel_blend(mut self, slot: u32, weight: f32) -> Self {
         self.cel_blend = [slot.saturating_add(1), weight.to_bits(), 0, 0];
+        self
+    }
+
+    /// This uniform drawing a space backdrop (`crate::backdrop`), without fog or haze.
+    #[must_use]
+    pub(crate) fn airless(mut self) -> Self {
+        self.cel_blend[2] = 1;
         self
     }
 

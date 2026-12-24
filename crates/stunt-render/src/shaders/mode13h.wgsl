@@ -162,7 +162,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
-    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs)
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -3226,8 +3226,8 @@ fn modern_sheen(
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
-// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
+// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), except on a
+// space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
 // ramp take none.
@@ -3364,7 +3364,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
     base = modern_night_light(base, in);
-    let amount = modern_fog_amount(surface);
+    let airless = model.cel_blend.z != 0u;
+    let amount = select(modern_fog_amount(surface), 0.0, airless);
     if (modern.detail.x != 0.0) {
         base = modern_windows(base, in, surface, fw, 1.0 - amount);
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
@@ -3373,7 +3374,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     base = modern_glow(base, in);
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
-    return vec4<f32>(modern_finish(mix(modern_atmosphere(base, surface), fog, rim), in.clip_position.xy), 1.0);
+    let seen = select(modern_atmosphere(base, surface), base, airless);
+    return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), 1.0);
 }
 
 @fragment
