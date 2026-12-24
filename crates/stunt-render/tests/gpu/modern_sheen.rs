@@ -1,6 +1,6 @@
 //! Pins the modern look's sheen on an open-model face (#3152): each sheen's sun highlight, gone
 //! when the face is turned from the sun or in a cast shadow; glass reflecting more at a grazing
-//! angle; glossy paint never darkening; and every matt face and other look unchanged.
+//! angle and a greyed sky; glossy paint never darkening; and every matt face and other look unchanged.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -185,6 +185,18 @@ fn glass_reflects_more_sky_at_a_grazing_angle() {
         };
         let (h, e) = (brightness(head_on), brightness(edge));
         assert!(e > h * 1.3, "grazing {e} against head on {h}");
+    });
+}
+
+#[test]
+fn glass_reflects_a_greyed_sky() {
+    common::gpu_test(|| {
+        // Halfway between the eye and straight up, so the pane mirrors the zenith's blue.
+        let up = Vec3::new(0.0, 1.0, 1.0).normalize();
+        let Some([r, g, b]) = centre(up, [0, 0, 0], Sheen::Glass) else {
+            return;
+        };
+        assert!(b - r < 0.5 * b, "a black pane shows {r}, {g}, {b}");
     });
 }
 
