@@ -57,12 +57,13 @@ pub struct BlastDraw {
     pub centre: [f32; 3],
     /// The cel's side in metres.
     pub size: f32,
-    /// The animate word at this tick.
+    /// The animate word at this tick; 0 for a flown plane's explosion.
     pub word: u16,
     /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`], or from the flight
     /// for a flown plane's.
     pub age: f32,
-    /// The cel `PLAYONE` draws, when the archive holds it.
+    /// The cel `PLAYONE` draws, when the archive holds it; for a flown plane's explosion, the
+    /// one nearest its age among those the scene holds.
     pub image_id: Option<u16>,
     /// The ground round the anchor.
     pub ground: BlastGround,
