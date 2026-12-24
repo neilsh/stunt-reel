@@ -257,8 +257,8 @@ pub enum Atmosphere {
 }
 
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
-/// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
-/// each `stuntreel --no-<name>` turns one off.
+/// `stuntreel --look modern` turns on `grade`, `detail`, `antialias`, `bloom`, `cel`, `dust` and
+/// `lamp_lights` (`vignette` too with `--no-cel`); `--no-<name>` turns off each but `dust`.
 ///
 /// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
 ///
