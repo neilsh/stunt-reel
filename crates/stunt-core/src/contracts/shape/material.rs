@@ -84,6 +84,11 @@ pub struct EmissiveMaterial {
     /// water.
     #[cfg_attr(feature = "serde", serde(default))]
     pub sheen: Sheen,
+    /// Whether the face takes no outline, so marks under a Mode 13h pixel wide do not swell
+    /// over their neighbours. Unlike the rest, the outline pass reads it in every look that
+    /// draws open models.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub crisp: bool,
 }
 
 impl EmissiveMaterial {
@@ -117,6 +122,7 @@ const fn unlit(window: WindowMode, ground: GroundKind) -> EmissiveMaterial {
         window,
         ground,
         sheen: Sheen::Matt,
+        crisp: false,
     }
 }
 
@@ -397,5 +403,23 @@ mod tests {
         assert_eq!(colour[0], 0.0);
         assert!((colour[1] - 1.0).abs() < 1e-6);
         assert!((colour[2] - 0.2158).abs() < 1e-3, "{}", colour[2]);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_material_saved_without_crisp_takes_an_outline() {
+        let crisp = EmissiveMaterial {
+            crisp: true,
+            ..EmissiveMaterial::default()
+        };
+        let mut json = serde_json::to_value(crisp).expect("writes");
+        let back: EmissiveMaterial = serde_json::from_value(json.clone()).expect("reads");
+        assert_eq!(back, crisp);
+        json.as_object_mut()
+            .expect("an object")
+            .remove("crisp")
+            .expect("written");
+        let old: EmissiveMaterial = serde_json::from_value(json).expect("reads");
+        assert!(!old.crisp);
     }
 }

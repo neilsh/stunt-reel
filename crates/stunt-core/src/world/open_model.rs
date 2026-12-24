@@ -6,7 +6,8 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
     EmissiveMaterial, JointTurn, MaterialTable, NodeKind, SCENERY_OCEAN, SCENERY_PROP,
-    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VisibilityCondition, arena_index,
+    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE,
+    VisibilityCondition, arena_index,
 };
 use crate::sod::snorm8;
 
@@ -1998,8 +1999,13 @@ fn push_framed_mesh(
         let [a, c, b] = tri.map(place);
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
+        let slot = usize::from(mesh.material_slot(index));
+        let flags = match mesh.materials.slots().nth(slot) {
+            Some(material) if material.crisp => VERTEX_FLAG_NO_OUTLINE,
+            _ => 0,
+        };
         for position in [a, b, c] {
-            push_vertex(ir, position, normal, *colour, 0, scenery_class);
+            push_vertex(ir, position, normal, *colour, flags, scenery_class);
         }
         // The corners went in reversed, as `[0, 2, 1]`.
         let pushed = ir.vertices.len().saturating_sub(3)..;

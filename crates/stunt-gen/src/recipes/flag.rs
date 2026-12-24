@@ -34,6 +34,8 @@ pub enum Pattern {
     Cross,
     /// Stripes with a canton.
     Canton,
+    /// Thirteen stripes with a canton of fifty stars.
+    StarsStripes,
     /// A disc on a plain field.
     Disc,
     /// Three bands with a hoist triangle.
@@ -73,6 +75,8 @@ struct Piece {
     colour: Paint,
     /// Whether a low budget may drop this piece.
     detail: bool,
+    /// Whether this piece lies on top of others instead of beside them.
+    overlay: bool,
 }
 
 /// The colour count `pattern` takes, as `(least, most)`.
@@ -83,6 +87,7 @@ fn colour_span(pattern: Pattern) -> (usize, usize) {
         Pattern::Triangle => (3, 4),
         Pattern::Disc | Pattern::Stripes => (2, 2),
         Pattern::Canton
+        | Pattern::StarsStripes
         | Pattern::Chevron
         | Pattern::Diamond
         | Pattern::Ensign
@@ -221,6 +226,40 @@ fn star_triangle(up: bool, rv: f32, aspect: f32) -> Vec<[f32; 2]> {
     ]
 }
 
+/// The canton's share of the fly.
+const CANTON_U: f32 = 0.4;
+/// The share of the fly by the pole that the stars keep clear of, as the pole hides it.
+const STAR_INSET: f32 = 0.02;
+
+/// The `v` of stripe edge `k` of thirteen, from the bottom.
+fn stripe_v(k: u8) -> f32 {
+    f32::from(k) / 13.0
+}
+
+/// Fifty stars as single triangles over the canton, in nine rows of six and five by turns.
+fn stars(colour: Paint, aspect: f32) -> impl Iterator<Item = Piece> {
+    let bottom = stripe_v(6);
+    let row = (1.0 - bottom) / 10.0;
+    let radius = 0.5 * row;
+    (0..9u8).flat_map(move |j| {
+        let cv = 1.0 - f32::from(j + 1) * row;
+        (0..6 - j % 2).map(move |i| {
+            let cu = f32::from(2 * i + 1 + j % 2) * (CANTON_U - STAR_INSET) / 12.0 + STAR_INSET;
+            let across = 0.866 * radius * aspect;
+            Piece {
+                poly: vec![
+                    [cu, cv + radius],
+                    [cu - across, cv - 0.5 * radius],
+                    [cu + across, cv - 0.5 * radius],
+                ],
+                colour,
+                detail: true,
+                overlay: true,
+            }
+        })
+    })
+}
+
 /// The base colour and layers of `pattern` in `colours` for cloth aspect `hc / cloth_len`.
 fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Paint, Vec<Layer>) {
     let get = |i: usize| colours.get(i).copied().unwrap_or(Paint::White);
@@ -269,22 +308,26 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             }
             (full, a, layers)
         }
-        Pattern::Canton => {
-            let mut layers = vec![
+        Pattern::Canton => (
+            full,
+            b,
+            vec![
                 layer(rect(0.0, 0.6, 1.0, 0.8), c, false),
                 layer(rect(0.0, 0.2, 1.0, 0.4), c, false),
-                layer(rect(0.0, 0.4, 0.42, 1.0), a, false),
-            ];
-            for (cu, cv) in [
-                (0.21, 0.7),
-                (0.11, 0.55),
-                (0.31, 0.55),
-                (0.11, 0.85),
-                (0.31, 0.85),
-            ] {
-                layers.push(layer(diamond(cu, cv, 0.035, 0.055), c, true));
-            }
-            (full, b, layers)
+                layer(rect(0.0, 0.4, CANTON_U, 1.0), a, false),
+            ],
+        ),
+        Pattern::StarsStripes => {
+            // The seven stripes of the first stripe colour lie over a field of the second, so
+            // they stand proud and keep their width where outlines meet.
+            let mut layers: Vec<Layer> = (0..7)
+                .map(|k| {
+                    let (lo, hi) = (stripe_v(2 * k), stripe_v(2 * k + 1));
+                    layer(rect(0.0, lo, 1.0, hi), b, false)
+                })
+                .collect();
+            layers.push(layer(rect(0.0, stripe_v(6), CANTON_U, 1.0), a, false));
+            (full, c, layers)
         }
         Pattern::Disc => (
             full,
@@ -374,6 +417,7 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
         poly: outline,
         colour: base,
         detail: false,
+        overlay: false,
     }];
     for (poly, colour, detail) in layers {
         if detail && !include_detail {
@@ -393,6 +437,7 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
                         poly: outside,
                         colour: piece.colour,
                         detail: piece.detail,
+                        overlay: false,
                     });
                 }
                 rest = inside;
@@ -402,10 +447,19 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
                     poly: inside,
                     colour,
                     detail,
+                    overlay: false,
                 });
             }
         }
         pieces = next;
+    }
+    if pattern == Pattern::StarsStripes
+        && include_detail
+        && let Some(&star) = colours.get(2)
+    {
+        pieces.extend(
+            stars(star, aspect).filter_map(|p| clean(&p.poly).map(|poly| Piece { poly, ..p })),
+        );
     }
     pieces
 }
@@ -474,15 +528,7 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
     let [bx, by, bz] = rig.at(0.0, 0.0, 1.0);
     let across = [bx - ax, by - ay, bz - az];
     let mut model = Model::new();
-    let mut ranked: Vec<Paint> = Vec::new();
     for piece in pieces {
-        let rank = ranked
-            .iter()
-            .position(|&c| c == piece.colour)
-            .unwrap_or_else(|| {
-                ranked.push(piece.colour);
-                ranked.len() - 1
-            });
         for pair in stations.windows(2) {
             let &[(u0, ..), (u1, ..)] = pair else {
                 continue;
@@ -517,9 +563,8 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
                 (qx - px) * (ry - py) - (qy - py) * (rx - px),
             ];
             let facing: f32 = normal.iter().zip(across).map(|(n, a)| n * a).sum();
-            // Each colour stands `lift` proud of the one before on both sides: faces that
-            // only share an edge would otherwise fight for its pixels.
-            let step = rank as f32 * lift * facing.signum();
+            // A piece lying on others stands `lift` proud of them on both sides.
+            let step = if piece.overlay { lift } else { 0.0 } * facing.signum();
             let front = solid.verts.len();
             let mut both = solid.two_sided();
             for (i, vert) in both.verts.iter_mut().enumerate() {
@@ -528,7 +573,8 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
                     *v += a * side;
                 }
             }
-            model.add(both, piece.colour.colour(), Look::Flat);
+            // No outline: at a distance a stripe or star is under an outline's width.
+            model.add(both, piece.colour.colour(), Look::Crisp);
         }
     }
     model
@@ -545,6 +591,7 @@ fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
             poly,
             colour: base,
             detail: false,
+            overlay: false,
         })
         .into_iter()
         .collect();
@@ -592,10 +639,11 @@ fn build_flag(p: &Params, site: &Site, m: &mut Model) {
     let foot_r = if depth > 0.0 { depth / 2.0 } else { 0.15 }.min(len / 4.0);
     let pole = len / 2.0 - foot_r;
     let run = pole + len / 2.0;
-    let (share, tall) = if p.pattern == Pattern::Pennant {
-        (0.45, 0.24)
-    } else {
-        (0.62, 0.38)
+    let (share, tall) = match p.pattern {
+        Pattern::Pennant => (0.45, 0.24),
+        // 10 to 19, the United States flag's hoist to fly.
+        Pattern::StarsStripes => (10.0 / 19.0, 0.38),
+        _ => (0.62, 0.38),
     };
     let rig = Rig {
         fly_is_x,
@@ -713,7 +761,7 @@ mod tests {
             flag_case("0733", "bands_h", &["red", "white", "black"]),
             flag_case("0734", "bands_h", &["red", "white", "black"]),
             flag_case("0735", "bands_h", &["red", "white", "black"]),
-            flag_case("3d5c", "canton", &["navy", "red", "white"]),
+            flag_case("3d5c", "stars_stripes", &["navy", "red", "white"]),
         ];
         check_recipe::<Flag>(
             &cases,
@@ -738,6 +786,7 @@ mod tests {
             (Pattern::Cross, vec![Red, White, Navy]),
             (Pattern::Cross, vec![Red, White]),
             (Pattern::Canton, vec![Navy, Red, White]),
+            (Pattern::StarsStripes, vec![Navy, Red, White]),
             (Pattern::Disc, vec![Red, White]),
             (Pattern::Chevron, vec![Black, Blue, Yellow]),
             (Pattern::Diamond, vec![Green, Yellow, Navy]),
@@ -756,7 +805,11 @@ mod tests {
             let (outline, _, _) = pattern_parts(pattern, &colours, 0.4);
             let want = signed_area(&outline).abs();
             let pieces = partition(pattern, &colours, 0.4, true);
-            let got: f32 = pieces.iter().map(|p| signed_area(&p.poly).abs()).sum();
+            let got: f32 = pieces
+                .iter()
+                .filter(|p| !p.overlay)
+                .map(|p| signed_area(&p.poly).abs())
+                .sum();
             assert!((got - want).abs() < 1e-4, "{pattern:?}: {got} vs {want}");
             assert!(!pieces.is_empty(), "{pattern:?}");
         }
@@ -791,7 +844,39 @@ mod tests {
             }
             seen.push((pattern, layout));
         }
-        assert_eq!(seen.len(), 14);
+        assert_eq!(seen.len(), 15);
+    }
+
+    #[test]
+    fn the_stars_and_stripes_has_thirteen_stripes_and_fifty_stars() {
+        use Paint::{Navy, Red, White};
+        let pieces = partition(Pattern::StarsStripes, &[Navy, Red, White], 0.53, true);
+        let stars: Vec<&Piece> = pieces.iter().filter(|p| p.overlay).collect();
+        assert_eq!(stars.len(), 50);
+        for [u, v] in stars.iter().flat_map(|p| p.poly.iter().copied()) {
+            assert!((0.0..CANTON_U).contains(&u) && v > stripe_v(6) && v < 1.0);
+        }
+        // Up the fly edge, clear of the canton, the stripes change colour thirteen times over.
+        let fly: Vec<Paint> = (0..13)
+            .map(|k| {
+                let v = f32::midpoint(stripe_v(k), stripe_v(k + 1));
+                pieces
+                    .iter()
+                    .find(|p| {
+                        let (lo, hi) = p
+                            .poly
+                            .iter()
+                            .fold((1.0f32, 0.0f32), |(lo, hi), q| (lo.min(q[1]), hi.max(q[1])));
+                        p.poly.iter().any(|q| q[0] >= 0.99) && lo < v && v < hi
+                    })
+                    .expect("a stripe")
+                    .colour
+            })
+            .collect();
+        let want: Vec<Paint> = (0..13)
+            .map(|k| if k % 2 == 0 { Red } else { White })
+            .collect();
+        assert_eq!(fly, want);
     }
 
     #[test]

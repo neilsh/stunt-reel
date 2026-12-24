@@ -2511,6 +2511,7 @@ mod tests {
             window: WindowMode::Grid,
             ground: GroundKind::Water,
             sheen: Sheen::Matt,
+            crisp: false,
         });
         for sheen in [Sheen::Metal, Sheen::Glass, Sheen::Paint] {
             table.intern(stunt_core::contracts::EmissiveMaterial {

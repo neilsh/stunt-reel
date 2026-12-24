@@ -22,7 +22,7 @@ seed = 0x0733
 params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white", "black"] }
 
 [[recipe]]
-id = 0x3D5C                    # navy canton flag with red and white stripes
+id = 0x3D5C                    # thirteen stripes and fifty stars
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "canton", colours = ["navy", "red", "white"] }
+params = { kind = "cloth", pattern = "stars_stripes", colours = ["navy", "red", "white"] }
