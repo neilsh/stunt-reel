@@ -17,7 +17,7 @@ use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, rod, taper_box};
+use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -203,7 +203,7 @@ pub enum Feature {
     RoundRoof,
     /// A small red star on each side of a coach.
     Star,
-    /// A wedge-cab diesel in paint, with a trim windscreen band and three roof fans.
+    /// A wedge-cab diesel in paint, with two trim windscreens and three roof fans.
     Streamlined,
     /// A stack of round logs on a flat car.
     Logs,
@@ -431,21 +431,17 @@ pub(super) fn round_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, y, _] = cx.pt(centre[0], centre[1], 0.0);
+    let round = Round {
+        axis: Axis::Z,
+        centre: [x, y, 0.0],
+        radii: [half[0] * cx.b.width(), half[1] * cx.b.height()],
+        sides,
+        turn: 0.5,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[z, share]| {
-            (0..sides)
-                .map(|k| {
-                    let angle = step * (k as f32 + 0.5);
-                    cx.pt(
-                        centre[0] + share * half[0] * angle.cos(),
-                        centre[1] + share * half[1] * angle.sin(),
-                        z,
-                    )
-                })
-                .collect()
-        })
+        .map(|&[z, share]| round.ring(cx.pt(0.0, 0.0, z)[2], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
@@ -459,19 +455,17 @@ pub(super) fn stack_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, _, z] = cx.pt(at[0], 0.0, at[1]);
+    let round = Round {
+        axis: Axis::Y,
+        centre: [x, 0.0, z],
+        radii: [cx.b.width(); 2],
+        sides,
+        turn: 0.0,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[y, share]| {
-            let [x, y, z] = cx.pt(at[0], y, at[1]);
-            let radius = share * cx.b.width();
-            (0..sides)
-                .map(|k| {
-                    let angle = step * k as f32;
-                    [x + radius * angle.cos(), y, z + radius * angle.sin()]
-                })
-                .collect()
-        })
+        .map(|&[y, share]| round.ring(cx.pt(0.0, y, 0.0)[1], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
@@ -2287,5 +2281,33 @@ mod tests {
             assert_eq!(lo, [-0.5, 0.0, -2.0], "{kind:?}");
             assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
         }
+    }
+
+    #[test]
+    fn the_streamlined_windscreens_lie_on_the_cab_roof() {
+        let params = row_params(
+            Kind::Locomotive,
+            Paint::Olive,
+            Some(Paint::Blue),
+            vec![Feature::WedgeCab, Feature::Streamlined],
+        );
+        let [w, h, l] = [0.7, 0.94, 3.45];
+        let mesh = mesh_for(&params, [w, h, l], 2455);
+        let mut corners = 0;
+        for ((triangle, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, rgb) in triangle.iter().zip(colours) {
+                let [x, y, z] = [p[0] / w, p[1] / h, p[2] / l + 0.5];
+                // Blue above the side stripes is the windscreen glass.
+                if *rgb != Paint::Blue.colour().0 || x.abs() > 0.4 || z < 0.8 || y < 0.7 {
+                    continue;
+                }
+                // The roof fans, at 0.94 of the height, set the fit.
+                let off = y - (0.90 - 1.8 * (z - 0.80)) / 0.94;
+                assert!((0.0..0.02).contains(&off), "{off} off the roof at {p:?}");
+                assert!(x.abs() < 0.36, "over the roof's edge at {p:?}");
+                corners += 1;
+            }
+        }
+        assert_eq!(corners, 2 * 2 * 3, "two sheets of two triangles");
     }
 }

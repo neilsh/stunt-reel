@@ -53,7 +53,7 @@ struct Args {
     #[arg(long = "film", value_name = "X.FLM")]
     films: Vec<PathBuf>,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Directory to write shapes.json and shapes.md to
     #[arg(long, value_name = "DIR")]

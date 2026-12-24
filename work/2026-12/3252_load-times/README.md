@@ -2,7 +2,7 @@
 title: Films in the web player take seconds to start, even when cached
 issue: 3252
 started: 2026-12-23
-outcome: ""
+outcome: "Fitted models kept between visits, a cheaper world build for long films, and a linked film fetched beside the player; a long film's own load is left to #3294."
 ---
 
 # Load times

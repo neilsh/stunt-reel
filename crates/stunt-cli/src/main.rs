@@ -53,6 +53,7 @@ mod sod_census;
 mod sod_trace;
 mod sound_catalogue;
 mod sound_pages;
+mod stdout_panic;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
@@ -112,7 +113,10 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-views") => report(shape_views::run(args)),
         Some("map-contacts") => report(map_contacts::run(args)),
         Some("shape-boxes") => report(shape_boxes::run(args)),
-        Some("palette-nearest") => report(palette_nearest::run(args)),
+        Some("palette-nearest") => {
+            palette_nearest::run(args);
+            ExitCode::SUCCESS
+        }
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
         Some("cad-export") => report(cad_export::run(args)),
@@ -122,6 +126,10 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
 }
 
 fn main() -> ExitCode {
+    stdout_panic::run(run)
+}
+
+fn run() -> ExitCode {
     let mut subcommand_args = env::args().skip(1);
     if let Some(code) = dispatch(subcommand_args.next().as_deref(), subcommand_args) {
         return code;
@@ -189,6 +197,12 @@ fn main() -> ExitCode {
             }
         }
     };
+    if let Some(dir) = &config.sidata_dir
+        && let Err(e) = scene::existing_dir(dir)
+    {
+        eprintln!("[stuntreel error] --sidata {e}");
+        return ExitCode::FAILURE;
+    }
     let sources = SceneSources {
         open_models: open_model.as_ref(),
         flm: config.flm_path.as_deref(),

@@ -79,7 +79,7 @@ recipe = "bridge"
 params = { kind = "footbridge" }
 ```
 
-- `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs) rejects odd turns).
+- `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets/rows.rs`](../../crates/stunt-scene/src/prop_assets/rows.rs) rejects odd turns).
 - A new family's `params` uses `kind` (a snake_case enum of the family) and may add family-specific fields such as `front`, `style`, `features`, `paint` and `trim`, named and chosen by eye; `seed` stays a row field.
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
@@ -122,7 +122,8 @@ Read the README's [module table](../../crates/stunt-gen/README.md#current-public
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
 A part that is not on main yet (hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
-Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloons, hulls and domes from `ball`, `extrude` and `Profile`.
+Spin a shape round one axis with `Solid::revolve`; `Solid::loft` other rings, round ones from `Round::ring`.
+`sweep` waits on #2634.
 
 ## 7. Bind the rows
 
@@ -144,7 +145,7 @@ A family PR's rows and code sit in files of its own, so parallel family PRs meet
 
 It also adds one line each to `register_recipes!` (`recipe.rs`) and `recipes/mod.rs`, which stay one entry per line in name order.
 A change to a shared part, gate or the loader lands first in its own small PR.
-The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)).
+The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets/rows.rs`](../../crates/stunt-scene/src/prop_assets/rows.rs)).
 A branch made before #2782 that still edits `data/open/packs/stunt-gen.toml` crosses over once: `git merge origin/main`, then, since git may merge the old file's rows into a shard by rename detection, take main's shards and the branch's old file (`git checkout MERGE_HEAD -- data/open/packs/stunt-gen/` and `git checkout HEAD -- data/open/packs/stunt-gen.toml`) and run `mise exec -- uv run python/scripts/shard_stunt_gen.py`.
 The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed or one main deleted that the branch edited.
 

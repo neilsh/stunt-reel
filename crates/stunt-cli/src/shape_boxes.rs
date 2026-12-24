@@ -46,7 +46,7 @@ struct Args {
     #[arg(long, value_name = "DIR")]
     game: PathBuf,
     /// Directory searched first for ANCHORPT.DAT
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Hex shape ids (0x optional), comma- or whitespace-separated
     #[arg(long, value_name = "IDS", value_delimiter = ',')]
