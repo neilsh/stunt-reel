@@ -9,7 +9,8 @@ Usage::
 One ``stuntreel --at-ticks`` process renders every tick (process startup is almost all of a
 single frame's cost), into the render store ``build/scratch/frame/<film>/store``. For each tick
 the capture holds, ``build/scratch/frame/<film>/<film>_<tick>.png`` is the capture frame left
-of ours with a magenta divider; the path is printed. A tick the capture lacks is still
+of ours with a magenta divider, each named over it (raise ``--scale`` if a narrow ``--crop``
+cuts a name off); the path is printed. A tick the capture lacks is still
 rendered and its nearest captured ticks are printed instead; one past the film's end is
 named as not rendered. Each run replaces the store and the film's earlier PNGs.
 
@@ -401,7 +402,8 @@ def _draw(
             continue
         if store is not None:
             png = out / f"{film}_{tick}.png"
-            parity_probe.make_strip(reference, stores, ordinal, shown, box, args.scale, png)
+            names = None if args.var is None else [label for label, _, _ in variants]
+            parity_probe.make_strip(reference, stores, ordinal, shown, box, args.scale, png, names)
             print(png)
         if want_modern:
             pictures = [capture_picture(reference, ordinal, geometry.width)]

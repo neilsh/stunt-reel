@@ -145,6 +145,20 @@ def test_side_by_side_puts_the_capture_left_of_ours(tmp_path: Path) -> None:
     assert rows[BAND_HEIGHT][6 * 3 : 10 * 3] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
 
 
+def test_crop_puts_the_capture_left_of_ours_under_their_names(tmp_path: Path) -> None:
+    reference = _one_frame_reference(tmp_path)
+    ours = tmp_path / "ours"
+    write_store(ours, [5], geometry=TINY)
+    out = tmp_path / "crop.png"
+    probes.make_crop(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
+    width, rows = _png_rows(out)
+    assert (width, len(rows)) == (4 + 2 + 4, BAND_HEIGHT + 2)
+    top = rows[BAND_HEIGHT]
+    assert top[:3] == bytes([1, 1, 0])
+    assert top[4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)
+    assert top[6 * 3 :] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
+
+
 def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
     tmp_path: Path,
 ) -> None:

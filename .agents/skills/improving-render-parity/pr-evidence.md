@@ -3,7 +3,8 @@
 Part of the [`improving-render-parity`](SKILL.md) skill.
 
 A PR that changes rendered output — anything that moves a pixel `stuntreel` draws, from `crates/stunt-render/`, the SOD VM, the world builder, the palette or the timeline — shows it: one picture per film it moves, the capture beside the render before and after, in the PR body's **Evidence** section with that film's `mise run parity` line before and after.
-Every comparison a person reads (sheet, film-frame pair or video) puts the original game on the left and ours on the right, each labelled, one you compose by hand included.
+Every comparison you post in a thread or attach to a PR (sheet, film-frame pair or video) puts the original game on the left and ours on the right, each labelled, one you compose by hand included.
+`mise run parity --compare`'s own sheets keep that order (capture, before, after) but carry no labels yet.
 An open-model PR also posts the `mise run open-compare` sheets of the groups it changes in its project thread ([how-to](../../../docs/howto/render-quick-stills.md#open-model-comparison-for-a-pr)); `mise run open-model-stills` stays a quick look at five fixed ticks.
 Before its review, an open-model PR's implementer also has a fresh blind grader judge the changed rows on blind sheets (the final round by Opus, #2739) and writes the `## Blind grades` section ([how-to](../../../docs/howto/blind-grade-open-models.md); a new family's three-row sample takes one cheaper grade before Neil sees it, § Three sample rows first).
 An open-model PR whose models change the load also carries the `mise run open-model-budget -- --wasm` table in its body ([budget](../../../docs/open-models/budget.md)).

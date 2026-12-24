@@ -253,11 +253,14 @@ def make_crop(
     scale: int,
     out: Path,
 ) -> None:
-    """Writes capture ordinal `ordinal` over our film tick `tick` for `box` as a PNG."""
-    top, bottom = _regions(reference, ours, ordinal, tick, box, scale)
+    """Writes capture ordinal `ordinal` left of our film tick `tick` for `box` as a PNG, each
+    named over it."""
+    theirs, mine = _regions(reference, ours, ordinal, tick, box, scale)
     width = (box[2] - box[0]) * scale
-    divider = [[255, 0, 255] * width] * 2
-    write_png(out, width, top + divider + bottom)
+    divider = [255, 0, 255] * 2
+    rows = [left + divider + right for left, right in zip(theirs, mine, strict=True)]
+    band = np.asarray(label_band((width, width), (ORIGINAL_LABEL, OURS_LABEL), 2))
+    write_png(out, 2 * width + 2, [row.tobytes() for row in band] + rows)
 
 
 def make_side_by_side(
@@ -325,11 +328,13 @@ def make_strip(
     box: tuple[int, int, int, int],
     scale: int,
     out: Path,
+    names: Sequence[str] | None = None,
 ) -> None:
     """Writes capture ordinal `ordinal`, then film tick `tick` of each store, left to right.
 
     Panels show `box` at `scale` in the capture's palette, with a magenta divider between them,
-    under a band naming the capture the original and each store ours, numbered when several.
+    under a band naming the capture the original and each store ours, followed by its entry in
+    `names`, else numbered when several.
     Under each store's panel are its composite against the capture, then its index map
     (:mod:`stunt_reel.bench.panels`); a key with each store's mismatch share and per-layer counts
     closes the strip.
@@ -371,12 +376,12 @@ def make_strip(
         bands.append(np.concatenate(parts, axis=1))
     rule = np.full((2, bands[0].shape[1], 3), (255, 0, 255), dtype=np.uint8)
     ours_labels = [OURS_LABEL]
-    if len(stores) > 1:
+    if names is not None:
+        ours_labels = [f"{OURS_LABEL}, {name}" for _, name in zip(stores, names, strict=True)]
+    elif len(stores) > 1:
         ours_labels = [f"{OURS_LABEL} {n}" for n in range(1, len(stores) + 1)]
-    names = label_band([(x1 - x0) * scale] * len(top), [ORIGINAL_LABEL, *ours_labels], 2)
-    grid_rows = np.concatenate(
-        [np.asarray(names), bands[0], rule, bands[1], rule, bands[2]], axis=0
-    )
+    band = label_band([(x1 - x0) * scale] * len(top), [ORIGINAL_LABEL, *ours_labels], 2)
+    grid_rows = np.concatenate([np.asarray(band), bands[0], rule, bands[1], rule, bands[2]], axis=0)
     key = _strip_key(columns, fractions, grid_rows.shape[1])
     pad = key.shape[1] - grid_rows.shape[1]  # a key wider than a narrow crop pads it white
     grid_rows = np.pad(grid_rows, ((0, 0), (0, pad), (0, 0)), constant_values=255)
