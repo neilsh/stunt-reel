@@ -262,11 +262,9 @@ pub(crate) struct LampLightPipelines {
     /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
     /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
     pub(crate) patch: wgpu::RenderPipeline,
-    /// `fs_lamp_multiply` (`lamp_light.wgsl`), blended over the scene as `scene * (1 + out)`.
-    pub(crate) multiply: wgpu::RenderPipeline,
-    /// `fs_lamp_veil`, screened over the scene.
-    pub(crate) veil: wgpu::RenderPipeline,
-    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image.
+    /// `fs_lamp_apply` (`lamp_light.wgsl`), which writes the lit scene over the colour target.
+    pub(crate) apply: wgpu::RenderPipeline,
+    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image, 1 the scene copy.
     pub(crate) image_layout: wgpu::BindGroupLayout,
 }
 
@@ -1325,18 +1323,19 @@ fn lamp_light_pipelines(
     color_format: wgpu::TextureFormat,
     primitive: wgpu::PrimitiveState,
 ) -> LampLightPipelines {
+    let texel = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
     let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("stunt_lamp_light_image_layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        }],
+        entries: &[texel(0), texel(1)],
     });
     let apply_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("stunt_lamp_light_apply_layout"),
@@ -1361,21 +1360,14 @@ fn lamp_light_pipelines(
         )
     };
     let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
-    let times = [Some(blend_target(
-        color_format,
-        wgpu::BlendFactor::Dst,
-        wgpu::BlendFactor::One,
-    ))];
-    let screen = [Some(screen_target(color_format))];
-    let apply = |label, entry, targets| {
-        pipeline(
-            label,
-            &apply_layout,
-            vertex_state(&apply_shader, "vs_lamp_apply", &[]),
-            fragment_state(&apply_shader, entry, targets),
-            primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        )
-    };
+    let lit = [Some(screen_target_opaque(color_format))];
+    let apply = pipeline(
+        "stunt_lamp_light_apply_pipeline",
+        &apply_layout,
+        vertex_state(&apply_shader, "vs_lamp_apply", &[]),
+        fragment_state(&apply_shader, "fs_lamp_apply", &lit),
+        primitive_state(wgpu::PrimitiveTopology::TriangleList),
+    );
     LampLightPipelines {
         patch: pipeline(
             "stunt_modern_lamp_light_pipeline",
@@ -1384,12 +1376,7 @@ fn lamp_light_pipelines(
             fragment_state(shader, "fs_modern_lamp_light", &image),
             primitive,
         ),
-        multiply: apply(
-            "stunt_lamp_light_multiply_pipeline",
-            "fs_lamp_multiply",
-            &times,
-        ),
-        veil: apply("stunt_lamp_light_veil_pipeline", "fs_lamp_veil", &screen),
+        apply,
         image_layout,
     }
 }
