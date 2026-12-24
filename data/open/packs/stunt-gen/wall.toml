@@ -11,10 +11,36 @@ seed = 974
 params = { kind = "castle_tower" }
 
 [[recipe]]
+id = 0x02A9                    # far stand-in for the curtain wall 0x0329
+recipe = "wall"
+seed = 809
+params = { kind = "stone" }
+
+[[recipe]]
 id = 0x031B                    # small round castle tower with an open top
 recipe = "wall"
 seed = 795
 params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x0329                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032A                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032B                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032C                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
 
 [[recipe]]
 id = 0x03CE                    # round castle tower with an open top

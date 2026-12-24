@@ -1,9 +1,10 @@
 //! The wall recipe (#2576, #2348, #2334, #3086, #3462): painted scenery, ruins, a portal, a road
-//! barrier and a castle tower.
+//! barrier, a castle curtain wall and a castle tower.
 //!
 //! The kinds are painted backdrops, flats and mural stages, ruins (a roofless house shell, an
 //! arched wall, a chimney breast, a broken L), a stone portal house, a concrete road barrier with
-//! spaced green anti-glare paddles and a round castle tower with an open top.
+//! spaced green anti-glare paddles, a stone castle curtain-wall segment joining the round castle
+//! tower, and the tower itself with its open top.
 //! Each kind paints or stacks simple boxes and prisms in the site box's fractions.
 
 use core::f32::consts::PI;
@@ -44,6 +45,8 @@ pub enum Kind {
     JerseyBarrier,
     /// A small round castle tower with an open, sunken top.
     CastleTower,
+    /// A stone castle curtain-wall segment with a walkway between two crenellated parapets.
+    Stone,
 }
 
 /// A flat's canvas colour, or a ruin shell's wall colour.
@@ -198,6 +201,12 @@ impl Recipe for Wall {
             Kind::PortalHouse => portal_house(bounds, &mut budget, m),
             Kind::JerseyBarrier => jersey_barrier(bounds, &mut budget, m),
             Kind::CastleTower => castle_tower(bounds, &mut budget, m),
+            Kind::Stone => {
+                let [w, _, l] = bounds.size();
+                quarter_turned(bounds, l > w, m, |b, child| {
+                    stone_wall(b, &mut budget, child);
+                });
+            }
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
         // fills its box at the floor.
@@ -235,7 +244,8 @@ impl Recipe for Wall {
             | Kind::RuinWall
             | Kind::PortalHouse
             | Kind::JerseyBarrier
-            | Kind::CastleTower => {
+            | Kind::CastleTower
+            | Kind::Stone => {
                 if p.style.is_some() {
                     return Err(RecipeError::invalid(
                         "style is only for flat and ruin_shell",
@@ -949,6 +959,126 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// How many repeats of about `pitch` metres fit along `length`, at least one.
+fn stone_count(length: f32, pitch: f32) -> usize {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a wall is a few dozen metres long"
+    )]
+    {
+        ((length / pitch).round() as usize).max(1)
+    }
+}
+
+/// One curtain-wall merlon between x fractions `fx`, its ridge at `fz_mid` and the box top,
+/// over an open bottom starting inside its parapet strip at fraction `fy_base`.
+fn stone_merlon(bounds: Box3, fx: [f32; 2], fz: [f32; 3], fy_base: f32) -> Solid {
+    let [fz_out, fz_mid, fz_in] = fz;
+    let p = |fx: f32, fz: f32, fy: f32| bounds.point_at([fx, fy, fz]);
+    let (a, b) = (p(fx[0], fz_out, fy_base), p(fx[1], fz_out, fy_base));
+    let (c, d) = (p(fx[1], fz_mid, 1.0), p(fx[0], fz_mid, 1.0));
+    let (e, f) = (p(fx[1], fz_in, fy_base), p(fx[0], fz_in, fy_base));
+    let side = if fz_mid < 0.5 { -1.0 } else { 1.0 };
+    let mut merlon = facing(&[a, b, c, d], [0.0, 0.0, side]);
+    merlon.append(facing(&[f, e, c, d], [0.0, 0.0, -side]));
+    merlon.append(facing(&[a, f, d], [-1.0, 0.0, 0.0]));
+    merlon.append(facing(&[b, c, e], [1.0, 0.0, 0.0]));
+    merlon
+}
+
+/// Builds a castle curtain-wall segment: a battered body, a walkway between two chamfered
+/// parapet strips with hip-roofed merlons, and painted arrow slits on both long faces.
+fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [length, _, depth] = bounds.size();
+    // The body: a loft from the full-depth foot, battering in to the shaft at 0.20 and up to
+    // the walkway at 0.82, its top cap the walkway between the parapets.
+    let rings = [
+        level_ring(bounds, [0.0, 1.0], [0.0, 1.0], 0.0),
+        level_ring(bounds, [0.0, 1.0], [0.25, 0.75], 0.20),
+        level_ring(bounds, [0.0, 1.0], [0.25, 0.75], 0.82),
+    ];
+    if let Ok(body) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        // Eight foot triangles, eight shaft triangles, then the foot and walkway caps.
+        let mut colours: Vec<[u8; 3]> = Vec::new();
+        for (colour, count) in [
+            (CASTLE_BASE, 8),
+            (CASTLE_STONE, 8),
+            (CASTLE_BASE, 2),
+            (CASTLE_STONE, 2),
+        ] {
+            colours.extend(std::iter::repeat_n(colour.0, count));
+        }
+        colours.resize(body.faces.len(), CASTLE_STONE.0);
+        colours.truncate(body.faces.len());
+        let mut child = Model::new();
+        child.add_painted(body, colours, Look::Flat);
+        m.try_add(budget, child);
+    }
+    // One chamfered parapet strip flush along each long edge, its inner top corner cut away
+    // toward the walkway, extruded the full length so segments join end to end.
+    let yz = |fy: f32, fz: f32| {
+        let p = bounds.point_at([0.0, fy, fz]);
+        [p[1], p[2]]
+    };
+    let x_span = bounds.point_at([0.0, 0.0, 0.0])[0]..bounds.point_at([1.0, 0.0, 0.0])[0];
+    for profile in [
+        [
+            yz(0.82, 0.25),
+            yz(0.90, 0.25),
+            yz(0.90, 0.31),
+            yz(0.86, 0.33),
+            yz(0.82, 0.33),
+        ],
+        [
+            yz(0.82, 0.75),
+            yz(0.90, 0.75),
+            yz(0.90, 0.69),
+            yz(0.86, 0.67),
+            yz(0.82, 0.67),
+        ],
+    ] {
+        if let Ok(profile) = Profile::poly(&profile)
+            && let Ok(strip) = Solid::extrude(&profile, Axis::X, x_span.clone(), Caps::Both)
+        {
+            add_solid(m, budget, strip, CASTLE_TRIM);
+        }
+    }
+    // Merlons evenly spaced along both strips, about one every 3.5 m, each 0.45 of its pitch
+    // wide with a ridge along the wall and sloping faces and ends, no bottom face.
+    let merlons = stone_count(length, 3.5);
+    let half_fx = 0.225 / merlons as f32;
+    for k in 0..merlons {
+        let centre = (k as f32 + 0.5) / merlons as f32;
+        let fx = [centre - half_fx, centre + half_fx];
+        for fz in [[0.25, 0.29, 0.33], [0.75, 0.71, 0.67]] {
+            add_solid(m, budget, stone_merlon(bounds, fx, fz, 0.885), CASTLE_TRIM);
+        }
+    }
+    // Painted arrow slits a hair proud of each long shaft face, one single quad each.
+    let slits = stone_count(length, 7.0);
+    let proud = 0.01 / depth.max(f32::MIN_POSITIVE);
+    let half_fx = 0.08 / length.max(f32::MIN_POSITIVE);
+    for k in 0..slits {
+        let centre = (k as f32 + 0.5) / slits as f32;
+        for (fz, normal) in [
+            (0.25 - proud, [0.0, 0.0, -1.0]),
+            (0.75 + proud, [0.0, 0.0, 1.0]),
+        ] {
+            let ring: Vec<[f32; 3]> = [
+                [centre - half_fx, 0.40],
+                [centre + half_fx, 0.40],
+                [centre + half_fx, 0.52],
+                [centre - half_fx, 0.52],
+            ]
+            .iter()
+            .map(|&[fx, fy]| bounds.point_at([fx, fy, fz]))
+            .collect();
+            add_solid(m, budget, facing(&ring, normal), CASTLE_SLIT);
+        }
+    }
+}
+
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
 fn add_gable(
     m: &mut Model,
@@ -1549,6 +1679,97 @@ mod tests {
             (top - 0.74 * size[1]).abs() < 1e-3,
             "the highest surface over the centre is {top}, not the sunken floor"
         );
+    }
+
+    #[test]
+    fn stone_wall_fills_its_box_within_budget() {
+        let cases = [
+            recipe_case("stone-20x9x4", r#"{ kind = "stone" }"#),
+            recipe_case("stone-30x9x4", r#"{ kind = "stone" }"#),
+            recipe_case("stone-4x9x32", r#"{ kind = "stone" }"#),
+        ];
+        check_recipe::<Wall>(
+            &cases,
+            &[(20, 0)],
+            CheckOpts {
+                fit: Wall::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_stone_wall_at_200_triangles_draws_all_its_triangles() {
+        let params: Params = toml_row(r#"{ kind = "stone" }"#)
+            .try_into()
+            .expect("params");
+        for size in [[20.0, 9.0, 4.0], [30.0, 9.0, 4.0], [4.0, 9.0, 32.0]] {
+            let at = |budget| {
+                mesh(
+                    &params,
+                    &Site {
+                        size,
+                        seed: 0,
+                        budget,
+                    },
+                )
+            };
+            let row = at(200);
+            let huge = at(100_000);
+            assert_eq!(
+                row.triangles.len(),
+                huge.triangles.len(),
+                "{size:?}: 200 triangles draws {} of {} triangles",
+                row.triangles.len(),
+                huge.triangles.len()
+            );
+            assert!(
+                row.triangles.len() <= 200,
+                "{size:?} over the 200-triangle bound: {}",
+                row.triangles.len()
+            );
+        }
+    }
+
+    #[test]
+    fn the_stone_walkway_sits_below_both_parapets() {
+        let params: Params = toml_row(r#"{ kind = "stone" }"#)
+            .try_into()
+            .expect("params");
+        for (size, edges) in [
+            ([30.0, 9.0, 4.0], [[0.0, -0.84], [0.0, 0.84]]),
+            ([4.0, 9.0, 32.0], [[-0.84, 0.0], [0.84, 0.0]]),
+        ] {
+            let mesh = mesh(
+                &params,
+                &Site {
+                    size,
+                    seed: 0,
+                    budget: 200,
+                },
+            );
+            let top_at = |x: f32, z: f32| {
+                let origin = [x, size[1] + 1.0, z];
+                mesh.triangles
+                    .iter()
+                    .filter_map(|(t, _)| ray_triangle(origin, [0.0, -1.0, 0.0], *t))
+                    .min_by(f32::total_cmp)
+                    .map(|d| origin[1] - d)
+            };
+            let walkway = top_at(0.0, 0.0).expect("a surface over the middle");
+            assert!(
+                (walkway - 0.82 * size[1]).abs() < 0.01,
+                "{size:?}: the middle top is {walkway}, not the walkway at 0.82"
+            );
+            for [x, z] in edges {
+                let parapet = top_at(x, z).unwrap_or_else(|| panic!("a surface at {x}, {z}"));
+                assert!(
+                    parapet > walkway + 0.05,
+                    "{size:?}: parapet at {x}, {z} is {parapet}, not above the walkway {walkway}"
+                );
+            }
+        }
     }
 
     #[test]

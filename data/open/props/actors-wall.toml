@@ -5,7 +5,6 @@ group = "actors-wall"
 [[prop]]
 id = 0x02A9
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x03C4

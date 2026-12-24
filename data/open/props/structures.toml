@@ -127,12 +127,10 @@ solid = true
 [[prop]]
 id = 0x0267
 solid = true
-generator = "stadium:seats"
 
 [[prop]]
 id = 0x0268
 solid = true
-generator = "stadium:seats"
 
 [[prop]]
 id = 0x026C
@@ -278,22 +276,18 @@ generator = "arch"
 [[prop]]
 id = 0x0329
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032A
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032B
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032C
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032D
