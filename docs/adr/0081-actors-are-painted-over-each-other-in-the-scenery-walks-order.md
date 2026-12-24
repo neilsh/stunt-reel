@@ -43,7 +43,8 @@ Films that build a set from one huge shape around or behind the others then show
 * Actors against props stay depth-tested, which keeps a whole-scene painter out.
 * The painted order is computed per frame on the CPU, over the branches of the tree that hold an actor.
 * On the seven community films the plan names, every film's mean SSIM rises over part B's recorded mean, `ufoact2-devscn23` from 0.5795 to 0.9980 and `egalloc-egalloc1` from 0.8807 to 0.9538 ([community means](../../work/2026-12/3411_actor-paint-order/community-means.csv); `[Bounded Observation]`, lavapipe).
-* On the seven reference films no scored frame falls by more than 0.005 ([sweep](../../work/2026-12/3411_actor-paint-order/sweeps/actor-order.toml)), and on `intro` 2380-2440 the render loop is no slower ([timing](../../work/2026-12/3411_actor-paint-order/intro-2380.csv); one lavapipe run).
+* On the seven reference films no scored frame falls by more than 0.001 against `main` ([journal](../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)).
+* On lavapipe the render loop takes up to 3.6% longer on the two spans timed, and opening the renderer about 70 ms longer ([timing](../../work/2026-12/3411_actor-paint-order/intro-timing-summary.md)).
 * Two copies of one wall at one position in `egalloc-egalloc5` are not fully explained: the capture at film tick 7316 shows one copy on top and three other frames are closer to the other, while the walk keeps one order ([journal](../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)).
 
 ## Considered Options

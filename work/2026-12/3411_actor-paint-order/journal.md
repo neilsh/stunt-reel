@@ -23,7 +23,21 @@ The rise is the same with and without the actor order, so it comes from the grou
 Reference films ([`sweeps/actor-order.toml`](sweeps/actor-order.toml)): the mean rises from 0.9681 to 0.9682 (`bomb` 0.9706 to 0.9709), no frame falls by more than 0.005, and the winner line is `winner: DBG_ACTOR_ORDER=1 adopts (evidence, film means)`.
 Both sides of the sweep paint a sphere-ranked actor shape in list order ([ADR 0056](../../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md) shapes, new in this change).
 
-Community films ([`community-means.csv`](community-means.csv)), mean SSIM over scored frames, with `PFONT.BIN`; part B's recorded means for comparison:
+Against `main` (`a5c54c2`) with `mise run parity`, `main`'s scores equal the committed lavapipe pins:
+
+| Film | `main` | This change | Frames changed | Frames up > 0.005 | Worst frame |
+|---|---|---|---|---|---|
+| `ctry` | 0.976591 | 0.976591 | 0 | 0 | 0 |
+| `intro` | 0.970287 | 0.970418 | 89 | 0 | -0.0002 |
+| `land` | 0.974555 | 0.974598 | 64 | 0 | 0 |
+| `balloon` | 0.963523 | 0.963600 | 21 | 0 | 0 |
+| `traintnl` | 0.967861 | 0.968006 | 60 | 0 | -0.0005 |
+| `bomb` | 0.970598 | 0.970902 | 50 | 6 | -0.0010 |
+| `location` | 0.953485 | 0.953593 | 72 | 1 | 0 |
+
+In the frames that move most, something a nearer actor's depth had hidden now shows as in the capture (capture, `main`, this change): [`bomb` 3378](images/bomb-3378.png), [`location` 969](images/location-969.png), [`intro` 1420](images/intro-1420.png).
+
+Community films ([`community-means.csv`](community-means.csv)), mean SSIM over scored frames, with `PFONT.BIN`; part B's recorded means for comparison ("Before" is the switch at 0, which already paints sphere-ranked shapes):
 
 | Film | Part B | Before | After | Frames up > 0.005 | Frames down > 0.005 |
 |---|---|---|---|---|---|
@@ -57,9 +71,12 @@ The frames that fall:
 * `boz-end3` 12915, by 0.016: the capture is one flat grey there, which neither render has ([#3409's journal](../3409_switched-off-slots/journal.md)).
 * `twars2-t` 2476 and 2487: the capture shows a flash that neither render has.
 
-Modern look: seven ticks of four community films render identical stills from `main`'s binary and this change's; four of the seven are near-black there and test little.
+Modern look: twelve ticks of eight films render identical stills from `main`'s binary and this change's; four of the twelve are one near-black picture and test little.
 
-Timing: on `intro` 2380-2440 the render loop's median is 219 ms on `main` and 212 ms with this change, with identical store files ([`intro-2380.csv`](intro-2380.csv), [summary](intro-2380-summary.md); one lavapipe run, four rounds).
+Timing on lavapipe, four rounds, `main`'s binary against this change's ([`intro-timing.csv`](intro-timing.csv), [summary](intro-timing-summary.md)): the render loop's median is unchanged on `intro` 2380-2440 (+0.3%) and 3.6% longer on `intro` 1380-1440.
+`--report-timing`, two runs each, gives `renderer_open` 160 and 167 ms on `main` and 232 and 248 ms with this change, probably the added pipelines; no GPU was measured.
+
+A first round of these two checks compared two builds of `main` (the second build reused the first's artifacts in the shared target directory), so it was discarded.
 
 **Verdict.** Adopted: the order is read from the binary (`[Established]`, not watched live), the reference sweep adopts and no community film falls below part B's mean.
 
