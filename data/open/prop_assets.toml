@@ -146,7 +146,7 @@ tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
 # Letters (issue #2110): every letter:<token> generator draws its extruded glyph (Quantico Bold; arrows drawn) from
-# this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
+# this folder (python/scripts/letter_glbs.py), keeping the wireframe floor where a file is missing.
 
 [letters]
 dir = "quantico-letters/Models"
