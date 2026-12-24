@@ -68,6 +68,47 @@ pub struct SceneInputs<'a> {
     pub shapes: Option<ShapeSource<'a>>,
     /// `ANCHORPT.DAT` bytes: the table `OP_TAP` and the terrain resolve against.
     pub anchors: Option<&'a [u8]>,
+    /// Where the scene's world comes from.
+    pub world: WorldSource<'a>,
+    /// Whether the actors' shapes are decoded painted in display-list order, as the parity
+    /// look draws them
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub paint_actors: bool,
+    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
+    /// shape missing from both draws a 1 m box, even when the slice is empty. `None` leaves
+    /// such actors undrawn.
+    pub open_model_props: Option<&'a [PropOpenModel]>,
+}
+
+impl<'a> SceneInputs<'a> {
+    /// The game's island of [`Self::world`]; the empty one for the features island.
+    fn placed(&self) -> PlacedIsland<'a> {
+        match self.world {
+            WorldSource::Placed(island) => island,
+            WorldSource::Features(_) => PlacedIsland::default(),
+        }
+    }
+}
+
+/// Where a film scene's world comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum WorldSource<'a> {
+    /// The game's island, placed by its map and scenery tree.
+    Placed(PlacedIsland<'a>),
+    /// The clean-room open-model island, built from its features alone
+    /// (`world::build_open_model_world`).
+    Features(&'a IslandFeatures),
+}
+
+impl Default for WorldSource<'_> {
+    fn default() -> Self {
+        Self::Placed(PlacedIsland::default())
+    }
+}
+
+/// The game's island as a film scene places it.
+#[derive(Clone, Copy, Debug)]
+pub struct PlacedIsland<'a> {
     /// `MAP.BIN` bytes (terrain patches).
     pub map: Option<&'a [u8]>,
     /// The scenery tree: prop placements, and for an `Image` tree the ground, `map` ignored.
@@ -75,25 +116,27 @@ pub struct SceneInputs<'a> {
     /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
     /// (`WorldInputs::scenery_detail`).
     pub scenery_detail: u8,
-    /// Whether the actors' shapes are decoded painted in display-list order, as the parity
-    /// look draws them
-    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
-    pub paint_actors: bool,
-    /// The clean-room open-model island: when set, the world is built from it alone and
-    /// `anchors`, `map` and `scenery` are ignored (`world::build_open_model_world`).
-    pub open_models: Option<&'a IslandFeatures>,
-    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
-    /// shape missing from both draws a 1 m box, even when the slice is empty. `None` leaves
-    /// such actors undrawn.
-    pub open_model_props: Option<&'a [PropOpenModel]>,
     /// Open models for the shapes the scenery tree places, by shape id, used only when
     /// `shapes` is `None`; only ids the tree places take theirs, and a placed id with no row is
-    /// not placed. Its row wins over
-    /// `open_model_props` for an id that is both a placed shape and an actor's.
-    pub open_model_scenery: &'a [PropOpenModel],
+    /// not placed. Its row wins over [`SceneInputs::open_model_props`] for an id that is both a
+    /// placed shape and an actor's.
+    pub models: &'a [PropOpenModel],
     /// Open models of the `OP_TAP` hills, drawn from `anchors` where the tree places a hill
     /// whose shape `shapes` does not supply (issue #1928).
-    pub open_hills: &'a [OpenHill],
+    pub hills: &'a [OpenHill],
+}
+
+/// No map, scenery or open models, at `PLAYONE`'s scenery detail.
+impl Default for PlacedIsland<'_> {
+    fn default() -> Self {
+        Self {
+            map: None,
+            scenery: None,
+            scenery_detail: 1,
+            models: &[],
+            hills: &[],
+        }
+    }
 }
 
 /// Why a film scene could not be built.
@@ -906,7 +949,7 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
     ) -> Result<(Self, SceneReport), SceneError> {
-        let detail = inputs.scenery_detail;
+        let detail = inputs.placed().scenery_detail;
         Self::load_building(timeline, inputs, detail, WorldFrom::Build, |_| ())
             .map(|(scene, report, ())| (scene, report))
     }
@@ -914,7 +957,7 @@ impl FilmScene {
     /// Like [`Self::load_with_timeline`], keeping what builds the worlds of the film's detail
     /// windows at up to `source_detail` ([`DetailSource::build`]).
     ///
-    /// The scene's own world is still built at `inputs.scenery_detail`, and `RES` files are
+    /// The scene's own world is still built at `inputs.world`'s scenery detail, and `RES` files are
     /// decoded for the greater of the two. `world` says where the scene's world comes from;
     /// the features island always builds it.
     ///
@@ -926,11 +969,12 @@ impl FilmScene {
         source_detail: u8,
         world: WorldFrom,
     ) -> Result<(Self, SceneReport, DetailSource), SceneError> {
-        let windowed = inputs.open_models.is_none();
+        let windowed = matches!(inputs.world, WorldSource::Placed(_));
+        let island = inputs.placed();
         Self::load_building(
             timeline,
             inputs,
-            source_detail.max(inputs.scenery_detail),
+            source_detail.max(island.scenery_detail),
             if windowed { world } else { WorldFrom::Build },
             |built| DetailSource {
                 anchors: built.anchors,
@@ -940,7 +984,7 @@ impl FilmScene {
                     HashMap::new()
                 },
                 anchored: built.anchored,
-                open_hills: inputs.open_hills.to_vec(),
+                open_hills: island.hills.to_vec(),
                 light: built.light,
                 cameras: if windowed { built.cameras } else { Vec::new() },
             },
@@ -957,6 +1001,7 @@ impl FilmScene {
         keep: impl FnOnce(BuiltFrom<'_>) -> T,
     ) -> Result<(Self, SceneReport, T), SceneError> {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
+        let island = inputs.placed();
 
         // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
         // first slice sets is the film's. Shapes decode under it; an actor's own light,
@@ -995,11 +1040,11 @@ impl FilmScene {
                 let wanted = |present: &HashSet<u16>| {
                     let walk_started = Instant::now();
                     let (wanted, placed) =
-                        wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
+                        wanted_shapes(present, &actor_shapes, island.scenery, |scenery, models| {
                             place_props_among(scenery, models, &path.lod_spans, walk_detail)
                         });
                     // A walk at another detail places other props than the build's.
-                    if walk_detail == inputs.scenery_detail {
+                    if walk_detail == island.scenery_detail {
                         placements = placed;
                         walk_time = walk_started.elapsed();
                     }
@@ -1021,14 +1066,10 @@ impl FilmScene {
         };
 
         if inputs.shapes.is_none()
-            && let Some(scenery) = inputs.scenery
+            && let Some(scenery) = island.scenery
         {
             let placed = scenery_shape_ids(scenery).shapes;
-            for prop in inputs
-                .open_model_scenery
-                .iter()
-                .filter(|p| placed.contains(&p.id))
-            {
+            for prop in island.models.iter().filter(|p| placed.contains(&p.id)) {
                 decoded
                     .shapes
                     .entry(prop.id)
@@ -1036,7 +1077,7 @@ impl FilmScene {
             }
             // A hill is placed only if it has a shared model; the world draws each placement
             // from the anchors instead (`world::OpenHill`).
-            for hill in inputs.open_hills.iter().filter(|h| placed.contains(&h.id)) {
+            for hill in island.hills.iter().filter(|h| placed.contains(&h.id)) {
                 if let Some(prop) = hill.placed(&anchors, [0.0; 3]) {
                     decoded
                         .shapes
@@ -1058,7 +1099,7 @@ impl FilmScene {
             Some(*world)
         } else if !builds {
             None
-        } else if let Some(features) = inputs.open_models {
+        } else if let WorldSource::Features(features) = inputs.world {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
             // open model building swallows a shot or an actor.
             let clear: Vec<[f32; 3]> = timeline
@@ -1083,14 +1124,14 @@ impl FilmScene {
             build_world_placed(
                 &WorldInputs {
                     anchors: &anchors,
-                    map: inputs.map,
-                    scenery: inputs.scenery,
+                    map: island.map,
+                    scenery: island.scenery,
                     view_eyes: &path.eyes,
                     max_zoom: path.max_zoom,
                     lod_spans: &path.lod_spans,
-                    scenery_detail: inputs.scenery_detail,
+                    scenery_detail: island.scenery_detail,
                     anchored_shapes: &decoded.anchored,
-                    open_hills: inputs.open_hills,
+                    open_hills: island.hills,
                     light,
                 },
                 &decoded.shapes,
@@ -2909,14 +2950,9 @@ mod tests {
             film,
             shapes: None,
             anchors: None,
-            map: None,
-            scenery: None,
-            scenery_detail: 1,
+            world: WorldSource::default(),
             paint_actors: false,
-            open_models: None,
             open_model_props: None,
-            open_model_scenery: &[],
-            open_hills: &[],
         };
         assert!(matches!(
             FilmScene::load_within(&inputs, 1),

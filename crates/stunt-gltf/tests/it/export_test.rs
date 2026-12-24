@@ -26,7 +26,9 @@ use stunt_core::contracts::{
 use stunt_core::flm::{
     FilmTimeline, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SliceKeyframe,
 };
-use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource, ViewCamera};
+use stunt_core::scene::{
+    FilmScene, PlacedIsland, SceneInputs, ShapeSource, ViewCamera, WorldSource,
+};
 use stunt_core::sod::{
     DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_DOT, OP_ID, OP_LINECOL,
     OP_MOVETO, OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
@@ -533,14 +535,9 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         film,
         shapes: Some(ShapeSource::Archive(all)),
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     })
     .expect("load")
     .0
@@ -716,14 +713,9 @@ fn actors_with_different_shapes_get_separate_meshes() {
         film: &film,
         shapes: Some(ShapeSource::Archive(&all)),
         anchors: Some(&anchors),
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -844,14 +836,12 @@ fn world_is_exported_as_an_identity_node() {
         film: &film,
         shapes: Some(ShapeSource::Archive(&all)),
         anchors: Some(&anchors),
-        map: Some(&patch),
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::Placed(PlacedIsland {
+            map: Some(&patch),
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     })
     .expect("load");
 
@@ -1192,14 +1182,9 @@ fn frame_without_actors_still_has_a_camera() {
         film: &film,
         shapes: None,
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");

@@ -37,8 +37,8 @@ pub use self::blast::{
 };
 pub use self::detail::{DetailSource, DetailWindow, DetailWorld, detail_windows, window_at};
 pub use self::film::{
-    ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
-    SpriteDraw, WorldFrom, WorldStats,
+    ActorDraw, CelBlend, DrawSource, FilmScene, PlacedIsland, SceneError, SceneFrame, SceneInputs,
+    SceneReport, SpriteDraw, WorldFrom, WorldSource, WorldStats,
 };
 pub use self::impact::{
     IMPACT_CHANGE_MPS, IMPACT_DUST_SIZE, IMPACT_FALL_MPS, IMPACT_JUMP_MPS, IMPACT_LIFE_TICKS,
