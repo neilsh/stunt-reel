@@ -5,7 +5,6 @@ group = "actors-post"
 [[prop]]
 id = 0x0298
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F21
@@ -20,52 +19,42 @@ generator = "post"
 [[prop]]
 id = 0x3F38
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F3A
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F3B
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F3C
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F3E
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F3F
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F40
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F41
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F43
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F44
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x4090
@@ -79,4 +68,3 @@ id = 0x4091
 min = [-1.7, 0.0, -0.5]
 max = [1.7, 3.0, 0.7]
 solid = true
-generator = "post"

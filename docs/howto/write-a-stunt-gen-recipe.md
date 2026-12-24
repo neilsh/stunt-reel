@@ -127,8 +127,8 @@ Spin a shape round one axis with `Solid::revolve`; `Solid::loft` other rings, ro
 
 ## 7. Bind the rows
 
-`stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
-Keep the `generated` row as the fallback until the legacy deletion in § 10.
+`stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins whatever the prop's `data/open/props/` row says.
+Drop the prop's `generator` (and `yaw`) from that row in the same PR, unless a `split` row in [`kenney.toml`](../../data/open/packs/kenney.toml) needs it.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
 A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
 `tests/test_far_shapes.py` fails until [`far-twins/`](../../data/open/rules/far-twins/README.md) lists exactly the ids that do not match, so remove the lines you fix; the failure names the family file each id belongs in.
@@ -216,7 +216,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; blind-graded by a cheaper grader first; PR is a draft with its `Sample round` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
-- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts from `print_default_order_pack_counts` in the PR body>.
+- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generator` dropped unless a `split` row needs it; per-pack counts from `print_default_order_pack_counts` in the PR body>.
 - **Legacy retired:** <generator names, dispatcher entries, tie lines and `GENERATORS` entries removed, with the checklist of § 10 run, or none>.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds <Haiku xhigh | dsh | none>.
 - **Evidence:** prop sheet, `open-model-stills` and game-vs-ours film frames attached as PNGs.

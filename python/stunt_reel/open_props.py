@@ -126,7 +126,10 @@ def _kind(generator: str) -> str:
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
-    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one."""
+    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one.
+
+    A row with a recipe row and no ``generator`` stays in the file it is in.
+    """
     generator = row.get("generator") or ""
     cls = row.get("class", "other")
     category = (shape or {}).get("category", "")
