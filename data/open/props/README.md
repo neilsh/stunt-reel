@@ -65,7 +65,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   The standing stone `0x407C` keeps its Kit stone, tinted to the island's rock grey (it has no grey-green).
 - Power station stacks (issue #2216): `0x0316` and `0x0318` draw `tower:chimney` (near-white tiers), from pictures of the shape.
   `0x0317`, the far twin of `0x0316`, draws `tower:chimney` in `0x0316`'s box (#3070).
-- Pylons, wires, lamps and posts (issue #3465): the `0x05B3`-`0x05BC` pylons, the substation `0x05A7`-`0x05A9`, the street lamps `0x0657`-`0x065A`, the line posts `0x0648`/`0x0649` and the barrier row `0x065D` are `stunt-gen` rows of the `line`, `pole` and `barrier` recipes, each picked by eye from pictures of the shapes.
+- Pylons, wires, lamps and posts (issue #3465), `stunt-gen` rows picked by eye from pictures of the shapes: the `line` recipe draws the wires `0x0411` and `0x058C`-`0x0591` (`wires`) and `0x0413` (`cross_wires`), the pylons `0x05B3`-`0x05B8` (`pylon`) and `0x05B9`-`0x05BC` (`portal_pylon`), and the substation `0x05A7`-`0x05A9` (`transformer`); `pole` draws the line posts `0x0648`/`0x0649` (`crossbar`) and the street lamps `0x0657`-`0x065A` (`arm_lamp`); `barrier` draws the row `0x065D` (`arm_row`).
 - Tall lattice structures (issue #2274): `0x4092` draws `crane:tower` and `0x4099` `mast:radio` (`towers.rs`), from pictures of the shape; the crane's jib runs along x, ending toward -x, because its box is long in z.
 - Playground props (issue #2275): `0x3F42` draws `swing:set` (tan A-frames, a top bar and three dark seats on hangers) and `0x404F` `seesaw` (a footing, a wedge pivot and a tilted plank with end handles), from pictures of the shape (`towers.rs`).
   The flat line figures `0x0459`-`0x045B` draw as `flat_tile` roads (#2886).
