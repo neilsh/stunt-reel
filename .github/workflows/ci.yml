@@ -476,8 +476,9 @@ jobs:
     # measures what the parts do together. Issue #1776: it runs on pushes to main and manual runs, never
     # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
     # Issue #1967: the Rust run is a matrix of parts as in `quality`'s GPU lanes (STUNT_GPU_PART:
-    # 0/2 the workspace tests and Python coverage, 1/2 and 2/2 half the gpu tests each); each
+    # 0/2 the workspace tests, 1/2 and 2/2 half the gpu tests each); each
     # part uploads its own lcov tracefile and `coverage-report` sums them and prints the tables.
+    # Issue #3269: the Python coverage is `coverage-py`, so part 0/2 does not wait on it.
     needs: scope
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
@@ -491,11 +492,8 @@ jobs:
     env:
       # As in `quality`: install exactly the toolchain the tasks use.
       MISE_AUTO_INSTALL: "false"
-      # As in `quality`: a missing adapter fails the GPU tests instead of skipping them, and
-      # the Kaitai compiler and prek are required, so the measured tests are the gate's.
+      # As in `quality`: a missing adapter fails the GPU tests instead of skipping them.
       STUNT_REQUIRE_GPU: "1"
-      STUNT_REQUIRE_KSC: "1"
-      STUNT_REQUIRE_PREK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -639,14 +637,6 @@ jobs:
         with:
           path: ~/.cache/stunt-mesa-shaders
           key: ${{ steps.mesa-cache.outputs.cache-primary-key }}
-      - name: Python test coverage
-        # Also after a failed Rust step: one failure should not hide the other language.
-        # One part runs it, so the Python tests run once per push.
-        if: ${{ !cancelled() && matrix.part == '0/2' }}
-        env:
-          # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
-          PYTEST_ADDOPTS: "-n auto --dist loadgroup"
-        run: mise run cov-py
       - name: Keep this part's coverage files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -658,10 +648,59 @@ jobs:
           path: target/coverage/lcov-part-${{ strategy.job-index }}.info
           if-no-files-found: warn
           retention-days: 1
+
+  coverage-py:
+    name: Test coverage (ubuntu, python)
+    # Issue #3269: beside the `coverage` parts, not after part 0/2. It runs no GPU test, so it
+    # installs no lavapipe and no llvm-cov, and builds in the `quality` py lane's Cargo cache,
+    # which it restores and never saves.
+    needs: scope
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+      # As in `quality`: a missing adapter fails a test instead of skipping it, and the Kaitai
+      # compiler and prek are required, so the measured tests are the gate's.
+      STUNT_REQUIRE_GPU: "1"
+      STUNT_REQUIRE_KSC: "1"
+      STUNT_REQUIRE_PREK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the ALSA headers
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
+      - name: Restore the py lane's Cargo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-py-test-v1-
+      - name: Install Python environment
+        run: uv sync --locked --all-groups
+      - name: Python test coverage
+        env:
+          # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
+          PYTEST_ADDOPTS: "-n auto --dist loadgroup"
+        run: mise run cov-py
       - name: Keep the Python coverage files
-        # Their own artifact, from the one part that runs cov-py: with them in every part's
+        # Their own artifact, apart from the Rust parts': with them in every part's
         # artifact, `merge-multiple` wrote several copies over one another into a corrupt JSON.
-        if: ${{ !cancelled() && matrix.part == '0/2' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-python
@@ -675,7 +714,7 @@ jobs:
     name: Test coverage report
     # Issue #1967: sums the `coverage` parts' lcov tracefiles and prints the tables. Runs after
     # a failed part too, so a partial table still shows; cov-merge fails when any of the three parts is missing.
-    needs: coverage
+    needs: [coverage, coverage-py]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
