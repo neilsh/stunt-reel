@@ -57,6 +57,8 @@
     A synthetic wing seen at a graze then showed one row of an earlier decal's far edge through a later decal that reached farther.
     Pushing the corner a further triangle's depth closed that row, but on `traintnl` 880 the rotor blur then showed through the far edge of the middle wing, so it was set aside.
   - Cel shading's ink depth pass is still needed: without it `traintnl` 740 to 800 show a second line inside a wing's edge.
+  - Speed, `main` against the change on lavapipe in the classic look: `intro` 2380-2440 −2.9% ([summary](ab-intro-13h-summary.md)), `location` 3500-3620 +10.2% in four rounds ([summary](ab-location-13h-summary.md)) and +1.4% in ten ([summary](ab-location-13h-again-summary.md)).
+    `mise run ab` renders into the render store, which holds the classic look only, so in the Modern look six alternated runs of every second tick were timed by wall clock with loading: `location` +0.4%, `intro` −2.6%, both inside the spread of the runs.
 - **Verdict**: adopted in all three looks, in the classic look by the owner's choice of 2026-12-24 against the adoption rule.
   `[Bounded Observation]`: lavapipe, seven films; no GPU was timed.
 - **Lives in**: [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md) and [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.
