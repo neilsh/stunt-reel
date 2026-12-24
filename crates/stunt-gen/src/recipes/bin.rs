@@ -412,7 +412,7 @@ fn hooded_bin(site: &Site, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -468,7 +468,7 @@ mod tests {
     fn the_drum_stands_on_a_dark_foot() {
         let size = [2.0, 2.0, 2.0];
         let mesh = drum_mesh(size);
-        let foot = painted(&mesh, swatch::NAVY_GREY);
+        let foot = corners_in(&mesh, swatch::NAVY_GREY);
         let low = foot
             .iter()
             .filter(|p| p[1] <= 0.285 * size[1] + 1e-4)
@@ -481,7 +481,7 @@ mod tests {
         assert!(bungs > 0, "the lid has bungs");
         assert_eq!(low + bungs, foot.len(), "nothing dark between foot and lid");
         assert!(
-            painted(&mesh, swatch::RED)
+            corners_in(&mesh, swatch::RED)
                 .iter()
                 .all(|p| p[1] >= 0.285 * size[1] - 1e-4)
         );
@@ -519,19 +519,10 @@ mod tests {
             &mut m,
         );
         let mesh = m.finish_with(size, Bin::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
-        let opening = corners(swatch::BLACK);
+        let opening = corners_in(&mesh, swatch::BLACK);
         assert!(!opening.is_empty());
         assert!(opening.iter().all(|p| p[2] > 0.0 && p[1] > 0.7 * size[1]));
-        let hood = corners(swatch::CHROME);
+        let hood = corners_in(&mesh, swatch::CHROME);
         let front_top = hood
             .iter()
             .filter(|p| p[2] > 0.37 * size[2])
@@ -551,20 +542,10 @@ mod tests {
         m.finish_with(size, FitMode::Exact)
     }
 
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
-    }
-
     #[test]
     fn the_drum_has_two_ribs() {
         let size = [2.0, 2.0, 2.0];
-        let red = painted(&mesh(Kind::Drum, None, size), swatch::RED);
+        let red = corners_in(&mesh(Kind::Drum, None, size), swatch::RED);
         for rib in [0.31, 0.69] {
             assert!(
                 red.iter()
@@ -576,7 +557,7 @@ mod tests {
 
     #[test]
     fn the_drum_shows_its_gear_front_and_back() {
-        let sand = painted(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
+        let sand = corners_in(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
         assert!(sand.iter().any(|p| p[2] > 0.98), "{sand:?}");
         assert!(sand.iter().any(|p| p[2] < -0.98), "{sand:?}");
     }
@@ -590,7 +571,7 @@ mod tests {
             (Side::S, 2, -1.0),
             (Side::W, 0, -1.0),
         ] {
-            let flap = painted(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
+            let flap = corners_in(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
             assert!(!flap.is_empty());
             assert!(
                 flap.iter()
@@ -603,7 +584,7 @@ mod tests {
     #[test]
     fn the_trash_can_lid_is_domed() {
         let size = [2.0, 2.0, 2.0];
-        let dome = painted(&mesh(Kind::TrashCan, None, size), CAN_DOME);
+        let dome = corners_in(&mesh(Kind::TrashCan, None, size), CAN_DOME);
         let width = |y: f32| {
             dome.iter()
                 .filter(|p| (p[1] - y * size[1]).abs() < 1e-4)

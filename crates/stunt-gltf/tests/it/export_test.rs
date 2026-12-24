@@ -26,7 +26,9 @@ use stunt_core::contracts::{
 use stunt_core::flm::{
     FilmTimeline, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SliceKeyframe,
 };
-use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource, ViewCamera};
+use stunt_core::scene::{
+    FilmScene, PlacedIsland, SceneInputs, ShapeSource, ViewCamera, WorldSource,
+};
 use stunt_core::sod::{
     DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_DOT, OP_ID, OP_LINECOL,
     OP_MOVETO, OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
@@ -533,14 +535,9 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         film,
         shapes: Some(ShapeSource::Archive(all)),
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load")
     .0
@@ -716,14 +713,9 @@ fn actors_with_different_shapes_get_separate_meshes() {
         film: &film,
         shapes: Some(ShapeSource::Archive(&all)),
         anchors: Some(&anchors),
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -802,13 +794,20 @@ fn camera_rotation_matches_the_renderer_on_vertical_views() {
         ([0.0, 0.0, 0.0], [1.0e-4, 1.0, 0.0], 0.7),
         ([0.0, 0.0, 0.0], [2.0e-3, 1.0, 0.0], 0.7),
     ];
-    for (eye, target, roll) in cases {
+    // Straight down with a quarter turn of heading, which only the view words hold.
+    let turned = stunt_core::sod::view_matrix([0, 0xC000, 0x4000], 0x0100);
+    let down = ([0.0, 5.0, 0.0], [0.0, 0.0, 0.0], 0.0);
+    let cases = cases
+        .map(|case| (case, None))
+        .into_iter()
+        .chain([(down, Some(turned))]);
+    for ((eye, target, roll), view_matrix) in cases {
         let camera = ViewCamera {
             eye,
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
-            view_matrix: None,
+            view_matrix,
         };
         let mut controller = CameraController::default();
         controller.set_authored_transform(camera);
@@ -844,14 +843,12 @@ fn world_is_exported_as_an_identity_node() {
         film: &film,
         shapes: Some(ShapeSource::Archive(&all)),
         anchors: Some(&anchors),
-        map: Some(&patch),
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::Placed(PlacedIsland {
+            map: Some(&patch),
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load");
 
@@ -1192,14 +1189,9 @@ fn frame_without_actors_still_has_a_camera() {
         film: &film,
         shapes: None,
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");

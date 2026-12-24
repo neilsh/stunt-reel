@@ -73,8 +73,7 @@ fn rim(outer: &[[f32; 3]], inner: &[[f32; 3]], colour: Colour) -> Model {
         let (Some(b), Some(c)) = (next(outer, k), next(inner, k)) else {
             continue;
         };
-        let mut quad = facing(&[a, b, c, d], [0.0, 0.0, -1.0]);
-        quad.append(facing(&[a, b, c, d], [0.0, 0.0, 1.0]));
+        let quad = facing(&[a, b, c, d], [0.0, 0.0, -1.0]).two_sided();
         model.push(single(quad, colour));
     }
     model
@@ -122,8 +121,7 @@ fn duct(b: Box3, x: f32, radius: f32, budget: &mut Budget, built: &mut Model) {
             tip(0.16, 0.84),
             tip(0.5, 0.18),
         ];
-        let mut face = facing(&quad, [0.0, 0.0, -1.0]);
-        face.append(facing(&quad, [0.0, 0.0, 1.0]));
+        let face = facing(&quad, [0.0, 0.0, -1.0]).two_sided();
         rotor.push(single(face, blade));
     }
     rotor.push(round_piece(

@@ -17,9 +17,10 @@ use crate::contracts::shape::{
     VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
     is_sphere_corner,
 };
+use crate::hash::FxBuild;
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
-use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals};
+use crate::sod::decal::{decal_ties, identify_coplanar_decals};
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 

@@ -14,7 +14,7 @@ use crate::modern::{UNSHADED, facet, pixel};
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    ActorTransform, DecodeMode, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
+    ActorTransform, DecodeMode, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_DOT, OP_ID, OP_LINECOL, OP_RETURN, OP_VECTORS, decode_sod};
@@ -461,6 +461,45 @@ fn a_modern_lamps_glow_fades_from_its_core_into_what_lies_behind() {
             "the glow's luma {glow} at {at:?} lies between the wall's {behind} and the core's \
              {core}"
         );
+    });
+}
+
+#[test]
+fn a_modern_lamp_in_a_decal_takes_no_glow() {
+    common::gpu_test(|| {
+        // A decal's depth draw leaves a lamp out, so the glow pass finds no core at its centre.
+        let mut ir = dot_shape();
+        for node in &mut ir.nodes {
+            if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
+                *is_decal = true;
+            }
+        }
+        let film = film_with_sky([0.0, 0.0, 40.0], Vec::new(), PaletteControls::default().sky);
+        let lit = FilmScene::with_single_model(film.clone(), ir);
+        let unlit = FilmScene::with_single_model(film, SodModelIr::new("EMPTY"));
+        let shoot = |scene: &FilmScene| {
+            let mut test = common::gpu_or_skip_offscreen(
+                scene,
+                Offscreen::new(1280, 960),
+                RenderOptions {
+                    look: Look::Modern,
+                    effects: PLAIN,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(lit), Some(unlit)) = (shoot(&lit), shoot(&unlit)) else {
+            return;
+        };
+        let core = centre(&lit);
+        for (x, y) in glow_ring(core, 40.0) {
+            assert_eq!(
+                pixel(&lit, x, y),
+                pixel(&unlit, x, y),
+                "a glow at ({x}, {y})"
+            );
+        }
     });
 }
 

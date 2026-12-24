@@ -1,7 +1,7 @@
 //! Small power and rowing boats.
 
 use super::common::{
-    at, both_windings, box_piece, has, rods_piece, sec, share_box, single, taper_piece, trim_colour,
+    at, box_piece, has, rods_piece, sec, share_box, single, taper_piece, trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::body;
@@ -26,7 +26,7 @@ pub(super) fn speedboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
     );
     let screen = share_box(b, 0.22, 0.78, 0.25, 0.37, 0.48, 0.58).map_or_else(Model::new, |s| {
         let [_, _, _, front, _, _] = crate::solid::taper_sides([0.0, 0.0, 0.0, 0.5], false);
-        single(both_windings(front.fit_box(s)), swatch::BLUE)
+        single(front.fit_box(s).two_sided(), swatch::BLUE)
     });
     built.try_add(budget, screen);
     built.try_add(

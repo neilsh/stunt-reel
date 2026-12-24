@@ -167,7 +167,7 @@ impl Recipe for Barrier {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
 
     #[test]
     fn a_crossing_arm_fills_its_box_within_budget() {
@@ -208,22 +208,16 @@ mod tests {
         };
         Barrier::build(&params, &site, &mut model);
         let mesh = model.finish_with(site.size, Barrier::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.corner_colours
-                .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
-                .filter(|(c, _)| **c == colour.0)
-                .map(|(_, p)| *p)
-                .collect()
-        };
         for band in [swatch::RED, swatch::WHITE] {
-            assert!(corners(band).iter().any(|p| p[0] > 0.4), "{band:?}");
+            assert!(
+                corners_in(&mesh, band).iter().any(|p| p[0] > 0.4),
+                "{band:?}"
+            );
         }
-        let cabinet = corners(swatch::ROCK.darker(0.15));
+        let cabinet = corners_in(&mesh, swatch::ROCK.darker(0.15));
         assert!(!cabinet.is_empty());
         assert!(cabinet.iter().all(|p| p[0] < -0.4), "{cabinet:?}");
-        let lamp = corners(swatch::SIGNAL_ORANGE);
+        let lamp = corners_in(&mesh, swatch::SIGNAL_ORANGE);
         assert!(lamp.iter().any(|p| p[1] > 0.47), "{lamp:?}");
     }
 
@@ -241,12 +235,9 @@ mod tests {
         Barrier::build(&params, &site, &mut model);
         let mesh = model.finish_with(site.size, Barrier::FIT);
         let reach = |colour: Colour| {
-            mesh.corner_colours
+            corners_in(&mesh, colour)
                 .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
-                .filter(|(c, _)| **c == colour.0)
-                .map(|(_, p)| p[2].abs())
+                .map(|p| p[2].abs())
                 .fold(0.0, f32::max)
         };
         assert!(reach(swatch::WHITE) > 2.0 * reach(swatch::DARK_RED));

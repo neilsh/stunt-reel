@@ -867,8 +867,22 @@ impl Default for CameraController {
 /// the up vector: `look_at` normalises their cross product, which is not finite there.
 const VERTICAL_SIN2: f32 = 1e-6;
 
+/// The up vector of an authored camera: [`authored_up`] rolled about `forward`, unless the
+/// view matrix disagrees, as it does straight down or up with a heading, or past vertical.
+fn camera_up(camera: &ViewCamera, forward: Vec3) -> Vec3 {
+    let mut up = authored_up(forward);
+    if camera.roll_radians.abs() > 1e-4 && forward.length_squared() > 1e-4 {
+        up = glam::Quat::from_axis_angle(forward, camera.roll_radians) * up;
+    }
+    camera
+        .matrix_up(forward.to_array(), up.to_array())
+        .map_or(up, Vec3::from)
+}
+
 /// The up vector of an authored camera before roll: `+Y`, or `+Z` when `forward` runs along
 /// `+Y` or `-Y`, where `+Y` leaves the view's side axis undefined.
+///
+/// A camera with a view matrix overrides this ([`ViewCamera::matrix_up`]).
 ///
 /// `+Z` is the orientation of the `vault-balloon` capture at tick 606 (gondola right of the
 /// envelope, tree upper left); a straight-up view has no capture, so it takes the same vector.
@@ -938,12 +952,7 @@ impl CameraController {
                 let target = Vec3::from(self.authored.target);
                 let forward = (target - eye).normalize_or_zero();
 
-                let mut up = authored_up(forward);
-                if self.authored.roll_radians.abs() > 1e-4 && forward.length_squared() > 1e-4 {
-                    // Apply roll rotation around look axis
-                    let roll_rot = glam::Quat::from_axis_angle(forward, self.authored.roll_radians);
-                    up = roll_rot * up;
-                }
+                let up = camera_up(&self.authored, forward);
 
                 rh::view::look_at_mat4(eye, target, up)
             }
@@ -2279,6 +2288,43 @@ mod tests {
         // Seen from above with `+Z` up, `+X` falls on the left.
         let east = view.transform_point3(Vec3::new(10.0, 0.0, 0.0));
         assert!(east.x < -9.99 && east.y.abs() < 1e-3, "{east}");
+    }
+
+    #[test]
+    fn straight_down_view_keeps_the_heading_of_its_view_words() {
+        let turned = |words: [u16; 3]| {
+            let mut camera = CameraController::default();
+            camera.set_authored_transform(ViewCamera {
+                eye: [0.0, 100.0, 0.0],
+                target: [0.0, 0.0, 0.0],
+                fov_degrees: PLAYONE_FOV_Y_DEGREES,
+                roll_radians: 0.0,
+                view_matrix: Some(stunt_core::sod::view_matrix(words, 0x0100)),
+            });
+            let view = camera.compute_view_matrix();
+            (
+                view.transform_vector3(Vec3::X),
+                view.transform_vector3(Vec3::Z),
+            )
+        };
+        // Pitched down with no heading: `+Z` up the picture, as without a matrix.
+        let (_, north) = turned([0, 0xC000, 0]);
+        assert!(north.y > 0.99, "{north}");
+        // A quarter turn of heading puts the world `X` axis upright instead.
+        let (east, _) = turned([0, 0xC000, 0x4000]);
+        assert!(east.y > 0.99, "{east}");
+        // Past vertical the camera is upside down, which `+Y` cannot say.
+        let mut camera = CameraController::default();
+        let past = [0, 0xA000, 0];
+        camera.set_authored_transform(ViewCamera {
+            eye: [0.0, 100.0, 0.0],
+            target: [0.0, 29.3, -70.7],
+            fov_degrees: PLAYONE_FOV_Y_DEGREES,
+            roll_radians: 0.0,
+            view_matrix: Some(stunt_core::sod::view_matrix(past, 0x0100)),
+        });
+        let up = camera.compute_view_matrix().transform_vector3(Vec3::Y);
+        assert!(up.y < -0.5, "{up}");
     }
 
     #[test]

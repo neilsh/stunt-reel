@@ -3,7 +3,7 @@
 Each ``<group>.toml`` file opens with ``group = "<group>"`` and holds its ``[[prop]]`` rows in
 ascending id order.
 ``group_of`` is the rule for where an id lives; ``tests/test_open_props.py`` holds every
-committed row to it.
+committed row to it, bar those with a recipe row and no ``generator``.
 """
 
 import csv
@@ -66,8 +66,6 @@ STRUCTURE_CATEGORIES = frozenset(
 )
 ROAD_GROUND = (
     "flat:road",
-    "flat:highway",
-    "flat:runways",
     "flat:air",
     "flat:plan:grey",
     "flat:plan:apron",
@@ -126,7 +124,10 @@ def _kind(generator: str) -> str:
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
-    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one."""
+    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one.
+
+    The result does not bind a row with a recipe row and no ``generator``: it stays where it is.
+    """
     generator = row.get("generator") or ""
     cls = row.get("class", "other")
     category = (shape or {}).get("category", "")

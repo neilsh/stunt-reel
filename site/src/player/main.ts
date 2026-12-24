@@ -2,18 +2,20 @@
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
 import init, { Player, default_packs, device_lost, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
-import { readCatalogue, type Film } from "./library/catalogue";
+import { formatBytes, formatLength, formatProps, readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
 import { Library, withFilm } from "./library/dialog";
+import { Loading, LoadingScreen, painted, panelView, Switches, type StepNames } from "./loading";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import detailWorkerUrl from "./detail-worker.ts?worker&url";
 import fitWorkerUrl from "./fit-worker.ts?worker&url";
 import musicWorkerUrl from "./music-worker.ts?worker&url";
-import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
+import type { FitProgress, FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FittedModels, fittedKey } from "./fitted";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { flightMessage, isFlightKey, stickFrom } from "./flight";
 import { forPage } from "./keys";
 import { runFrames } from "./frames";
 import { limiter, Music } from "./music";
@@ -45,6 +47,8 @@ const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
+const flyButton = $<HTMLButtonElement>("fly");
+const flyAgain = $<HTMLButtonElement>("fly-again");
 const soundButton = $<HTMLButtonElement>("sound");
 const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
@@ -240,7 +244,7 @@ let packSetting: PackSetting = { order: [], dropped: [] };
 const packsAreDefault = () => defaultPackNames.length === 0 || isDefaultPacks(packSetting, knownPacks, defaultPackNames);
 
 /** Load figures for the measurements in the web player journal, read with `window.playerStats`. */
-const stats: Record<string, number> = {};
+const stats: Record<string, number> & { flight?: { state: number; takeOverMs: number } } = {};
 (window as unknown as { playerStats: typeof stats }).playerStats = stats;
 
 /** Marks a load stage (#2445): `<name>At` in `playerStats`, in ms since the page's navigation
@@ -263,6 +267,107 @@ let paused = false;
  *  and its message stays. */
 let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
+
+// The loading screen (#3406): a film load holds the old picture and its sound while it is up.
+const FILM_STEPS: StepNames = [["script", "Film script"], ["models", "Open models"], ["build", "Island and film"]];
+/** The page's first load also downloads the player. */
+const START_STEPS: StepNames = [["player", "Player"], ...FILM_STEPS];
+const START_TITLE = "Stunt Reel";
+const loading = new LoadingScreen(panelView($("loading")), (held) => {
+  if (stopped || !player) return;
+  player.set_paused(paused || held);
+  syncAudio();
+});
+const switches = new Switches({
+  pending: () => loading.held,
+  show: (title) => {
+    const panel = loading.show(title, filmSelect.selectedOptions[0].text, [["build", "Island and film"]], "switch");
+    panel.start("build");
+    return panel;
+  },
+  painted,
+  stopped: () => stopped,
+});
+/** What the fit running is doing, and where the landed models came from. */
+let fitNote = "";
+let modelsNote = "";
+/** The panel of the film load waiting for the open models. A Shapes change that waits has none. */
+let waitingPanel: Loading | null = null;
+/** A load of the menu's film held back by a library download, to make if that fails: one asked
+ *  for, and one the models landing asked for, which lapses with the wait. */
+let loadOwed = false;
+let modelsDue = false;
+
+function noteFit(note: string) {
+  fitNote = note;
+  loading.current?.detail("models", note);
+}
+
+const filmTitle = (film: Film) => (film.title ? `${film.name}: ${film.title}` : film.name);
+const propsNote = (film?: Film) => (film?.props === undefined ? "" : `${formatProps(film.props)} props`);
+const filmFacts = (film: Film) =>
+  [film.author, film.year, formatLength(film.ticks), propsNote(film)].filter(Boolean).join(" · ");
+
+/** The panel for a load of the Film menu's `film`: the one already loading it, else a new one. */
+function filmPanel(film: string): Loading {
+  let panel = loading.current;
+  if (!panel || panel.kind !== "film" || panel.ending || (panel.film !== null && panel.film !== film)) {
+    panel = loading.show("", "", FILM_STEPS);
+  }
+  panel.film = film;
+  return panel;
+}
+
+/** Shows the download of a library film; what it returns is called if the download fails or
+ *  another film is chosen first. */
+function fetchingFilm(film: Film): (failed: boolean) => void {
+  // Until the player opens, the page's own panel is up, and goes on.
+  const panel = (!player && loading.current) || loading.show("", "", FILM_STEPS);
+  panel.film = `lib:${film.id}`;
+  panel.name(filmTitle(film), filmFacts(film));
+  panel.include("models", true); // a library film draws on the open models
+  panel.start("script", formatBytes(film.gz));
+  const starting = !player;
+  return (failed) => {
+    if (starting) {
+      panel.film = null;
+      panel.name(START_TITLE, "");
+      panel.reset("script");
+      panel.include("models", false);
+      return;
+    }
+    panel.hide();
+    // The film this download was to replace: one waiting for the models gets its panel back.
+    if (failed && (loadOwed || (waitingForModels && (modelsDue || waitingPanel)))) void loadUnderStatus();
+  };
+}
+
+/** Whether a library film is downloading under the panel. */
+function downloading() {
+  const panel = loading.current;
+  return !!panel?.film?.startsWith("lib:") && panel.steps.state("script") === "running";
+}
+
+/** Loads the menu's film, unless a library film chosen since is downloading: that one takes its
+ *  place, and this load is owed if it fails. */
+async function loadUnlessDownloading(): Promise<boolean> {
+  if (!downloading()) return load();
+  loadOwed = true;
+  return false;
+}
+
+/** Loads the film waiting for the open models, if one is, unless a library download holds it. */
+function resumeWaiting() {
+  if (!waitingForModels) return;
+  if (downloading()) modelsDue = true;
+  else void load();
+}
+
+/** Loads the menu's film and keeps the status line's message over it. */
+async function loadUnderStatus() {
+  const [why, error] = [status.textContent ?? "", status.classList.contains("error")];
+  if ((await load()) || waitingForModels) say(why, error);
+}
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
 // played at their cue times through one voice per mixer channel, and its own songs, which a
@@ -352,7 +457,7 @@ function playCue(id: number, channel: number, gain: number, looped: boolean) {
 /** Runs the audio context while sound should be heard, and suspends it otherwise. */
 function syncAudio() {
   if (!audio) return;
-  (soundRuns(soundOn, paused, document.hidden) ? audio.resume() : audio.suspend()).catch(() => {});
+  (soundRuns(soundOn, paused, document.hidden, loading.held) ? audio.resume() : audio.suspend()).catch(() => {});
 }
 
 /** Turns the film's sound on or off; the first press makes the audio context inside the click. */
@@ -446,8 +551,11 @@ function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
 
 /** Says the open models are still on their way, or why they never came. */
 function sayOpenModelsPending() {
-  if (openState === "failed") say(`The open models could not load, so this film cannot play: ${openError}`, true);
-  else say("Fitting the open models for this film; it starts as soon as they are ready…");
+  if (openState === "failed") {
+    waitingPanel?.hide();
+    waitingPanel = null;
+    say(`The open models could not load, so this film cannot play: ${openError}`, true);
+  } else say("Fitting the open models for this film; it starts as soon as they are ready…");
 }
 
 /** An own film's script and its `.ALL`, which is read afresh each time rather than kept. */
@@ -455,8 +563,34 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
+/** Whether the models the chosen shapes draw `film` on are here. When not, the load waits, and
+ *  starts again once they land. */
+function modelsHere(film: string, ownFlm: Uint8Array | undefined, panel: Loading): boolean {
+  syncShapes();
+  // Asked first, so a film chosen before the base fit lands does not wait for it to ask.
+  const lazyWait = waitForLazy(film, ownFlm);
+  const needed = needsOpenModels();
+  const missing = needed && !player.has_open_models();
+  panel.include("models", needed || lazyWait);
+  if (!missing && !lazyWait) {
+    waitingPanel = null;
+    if (needed) panel.finish("models", modelsNote);
+    return true;
+  }
+  waitingForModels = true;
+  waitingPanel = panel;
+  panel.reset("build");
+  if (panel.steps.state("models") === "done") panel.reset("models");
+  panel.start("models", fitNote);
+  if (missing) sayOpenModelsPending();
+  else say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
+  return false;
+}
+
 /** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
-function loadFailed(why: string) {
+function loadFailed(why: string, panel: Loading) {
+  panel.hide();
+  waitingPanel = null;
   waitingForModels = false; // or the playing film would restart when the models arrive
   if (loadedFilm) {
     filmSelect.value = loadedFilm;
@@ -471,7 +605,14 @@ function loadFailed(why: string) {
 async function load(): Promise<boolean> {
   if (stopped) return false;
   const count = ++loadCount;
+  loadOwed = modelsDue = false;
   const film = filmSelect.value;
+  const id = listedId();
+  const info = id ? library?.film(id) : undefined;
+  const panel = filmPanel(film);
+  panel.name(info ? filmTitle(info) : filmSelect.selectedOptions[0].text, info ? filmFacts(info) : "");
+  // A film the library is downloading is on this step already, with its size.
+  panel.start("script", film.startsWith("kit:") ? "in the demo kit" : film.startsWith("own:") ? "your file" : "kept in this browser");
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
   const chosen = ownFilm(film);
   if (chosen) {
@@ -479,25 +620,20 @@ async function load(): Promise<boolean> {
       own = await readOwn(chosen);
     } catch (error) {
       if (stopped || count !== loadCount) return false;
-      loadFailed(`Could not read ${chosen.flm.path}: ${error}`);
+      loadFailed(`Could not read ${chosen.flm.path}: ${error}`, panel);
       return false;
     }
     if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
   }
+  panel.finish("script");
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
-  syncShapes();
-  // Asked first, so a film chosen before the base fit lands does not wait for it to ask.
-  const lazyWait = waitForLazy(film, own?.flm);
-  if (needsOpenModels() && !player.has_open_models()) {
-    waitingForModels = true;
-    sayOpenModelsPending();
-    return false;
-  }
-  if (lazyWait) {
-    waitingForModels = true;
-    say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
-    return false;
-  }
+  if (!modelsHere(film, own?.flm, panel)) return false;
+  panel.start("build", propsNote(info));
+  // The load call blocks the page, so the panel is painted first.
+  await painted();
+  if (stopped || count !== loadCount) return false;
+  // Shapes or the game folder may have changed meanwhile.
+  if (!modelsHere(film, own?.flm, panel)) return false;
   waitingForModels = false;
   const look = lookSelect.value;
   const shapes = shapesSelect.value;
@@ -513,10 +649,15 @@ async function load(): Promise<boolean> {
       player.load_script(own.flm, look, shapes);
     }
   } catch (error) {
-    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`);
+    syncFlight(true);
+    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`, panel);
     return false;
   }
+  syncFlight(true); // a load ends a flight
+  flyButton.disabled = false;
   stats.filmLoadMs = performance.now() - started;
+  panel.finish("build");
+  panel.done();
   mark("filmLoaded");
   awaitMoving(0);
   if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
@@ -583,6 +724,7 @@ function syncShapes() {
 
 function changeShapes() {
   if (stopped) return;
+  switches.supersede("shapes"); // a switch still waiting is for the choice before
   shapesChoice = shapesSelect.value;
   syncShapes();
   const own = ownFilm();
@@ -605,22 +747,29 @@ function changeShapes() {
   }
   // The menu's film may never have loaded (it waited for the models, or they failed): load it now.
   if (step === "load") {
-    void load();
+    void loadUnlessDownloading();
     return;
   }
-  waitingForModels = false;
-  const started = performance.now();
-  try {
-    player.set_shapes(shapesSelect.value);
-  } catch (error) {
-    say(`Could not switch the shapes: ${error}`, true);
-    return;
-  }
-  closeInspector();
-  stats.shapesSwitchMs = performance.now() - started;
-  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  waitingForModels = modelsDue = false;
+  waitingPanel?.hide(); // a load still waiting is dropped
+  waitingPanel = null;
   const names: Record<string, string> = { open: "Open models", game: "Your game's shapes", own: "The film's own shapes" };
-  say(`${names[shapesSelect.value]} in ${Math.round(stats.shapesSwitchMs)} ms.${shapesNote()}`);
+  void switches.run("shapes", names[shapesSelect.value], () => {
+    if (filmSelect.value !== loadedFilm) return; // the load on its way reads Shapes
+    const started = performance.now();
+    try {
+      player.set_shapes(shapesSelect.value);
+    } catch (error) {
+      syncFlight(true);
+      say(`Could not switch the shapes: ${error}`, true);
+      return;
+    }
+    syncFlight(true);
+    closeInspector();
+    stats.shapesSwitchMs = performance.now() - started;
+    if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+    say(`${names[shapesSelect.value]} in ${Math.round(stats.shapesSwitchMs)} ms.${shapesNote()}`);
+  });
 }
 
 /** The visitor's own Shapes choice, kept while a film offers it; kit films start on their own (D12). */
@@ -648,7 +797,7 @@ function openModelsReady() {
   syncShapes();
   closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
-  if (waitingForModels) void load();
+  resumeWaiting();
 }
 
 /** Gets the open models of the site's open-assets zip, every lazy zip asked for (#2491) and the
@@ -701,12 +850,12 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       for (const zip of fresh) lazyAsked.splice(lazyAsked.indexOf(zip), 1);
       // The fit this one stopped is fitted again without it.
       if (!modelsLanded) startFit();
-      else if (waitingForModels) void load();
+      else resumeWaiting();
       return;
     }
     if (reorder && modelsLanded) {
       say(`The open models could not be refitted for the new pack order, so the old ones stay: ${error}`, true);
-      if (waitingForModels) void load();
+      resumeWaiting();
       return;
     }
     openState = "failed";
@@ -716,10 +865,10 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
   };
   /** Takes the models fitted with the lazy zips `packs`, once the player is open. Models `kept`
    *  by an earlier visit that do not decode are forgotten, and this fit runs instead. */
-  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean) => {
+  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean, zipBytes = 0) => {
     if (stopped || !fits.isCurrent(generation)) return;
     if (!player) {
-      landOnOpen = () => land(models, packs, kept);
+      landOnOpen = () => land(models, packs, kept, zipBytes);
       return;
     }
     const error = decodeOpenModels(models);
@@ -731,6 +880,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     }
     if (error !== null) return failed(error);
     modelsLanded = true;
+    modelsNote = kept ? "kept from your last visit" : `${formatBytes(zipBytes)}, fitted`;
     fits.land(generation);
     lazyFitted = new Set(packs.map((zip) => zip.url));
     openModelsReady();
@@ -738,14 +888,20 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
       try {
         player.reload_keeping_time();
+        syncFlight(true);
         closeInspector(); // the new scene's objects are not the old one's
         say("The open models follow the new pack order.");
       } catch (error) {
+        syncFlight(true);
         say(`Could not redraw the film with the new pack order: ${error}`, true);
       }
     }
   };
-  const onReply = (event: MessageEvent<FitReply>) => {
+  const onReply = (event: MessageEvent<FitReply | FitProgress>) => {
+    if ("progress" in event.data) {
+      if (fits.isCurrent(generation)) noteFit("fitting");
+      return;
+    }
     mark(lazyFit ? "lazyReply" : "openReply");
     if (running?.worker === worker) running = null;
     const reply = event.data;
@@ -762,7 +918,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
-    land(reply.models, asked, false);
+    land(reply.models, asked, false, reply.zipBytes);
   };
   void (async () => {
     const isStale = () => stopped || !fits.isCurrent(generation);
@@ -784,6 +940,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     running = { worker };
     worker.onmessage = onReply;
     worker.onerror = (event) => failed(event.message || "the worker stopped");
+    noteFit(lazyFit ? "fetching the posed people this film needs" : "downloading");
     const { zips, order, keepAs } = inputs(asked);
     worker.postMessage({ zips, order, module, keepAs: import.meta.env.DEV ? undefined : keepAs } satisfies FitRequest);
   })().catch((error) => failed(String(error)));
@@ -911,7 +1068,7 @@ const pageKey = (event: KeyboardEvent) => !stopped && forPage(event.target as HT
 let spokenAt = 0;
 function setPaused(on: boolean) {
   paused = on;
-  player.set_paused(paused);
+  player.set_paused(paused || loading.held);
   playButton.textContent = paused ? "Play" : "Pause";
   syncAudio();
 }
@@ -928,6 +1085,7 @@ function setFps(on: boolean, show = on) {
 function wireSeekKeys() {
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
+    if (flightState !== 0 && isFlightKey(event.code)) return; // the arrows are the stick's
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault(); // also stops a focused seek bar's own step
       if (!paused) setPaused(true);
@@ -946,41 +1104,49 @@ function wireSeekKeys() {
 }
 
 function changeLook() {
-  const started = performance.now();
-  const before = player.tick();
-  try {
-    player.set_look(lookSelect.value);
-  } catch (error) {
-    say(`Could not switch the look: ${error}`, true);
-    return;
-  }
-  stats.lookSwitchMs = performance.now() - started;
-  awaitMoving(before);
-  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
-  closeInspector();
-  say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+  void switches.run("look", `${lookSelect.selectedOptions[0].text} look`, () => {
+    const started = performance.now();
+    const before = player.tick();
+    try {
+      player.set_look(lookSelect.value);
+    } catch (error) {
+      syncFlight(true);
+      say(`Could not switch the look: ${error}`, true);
+      return;
+    }
+    syncFlight(true);
+    stats.lookSwitchMs = performance.now() - started;
+    awaitMoving(before);
+    if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+    closeInspector();
+    say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+  });
 }
 
 /** The Quality picker: the preset takes effect at once, is remembered, and refits the canvas. */
 function changeQuality() {
-  const value = qualitySelect.value as Quality;
-  const started = performance.now();
-  try {
-    player.set_quality(value);
-  } catch (error) {
-    qualitySelect.value = quality;
-    say(`Could not switch the quality: ${error}`, true);
-    return;
-  }
-  quality = value;
-  closeInspector(); // the new scene's objects are not the old one's
-  try {
-    localStorage.setItem(QUALITY_KEY, value);
-  } catch {
-    // Storage refused (a private window): the choice lasts this visit only.
-  }
-  fitCanvas();
-  say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
+  void switches.run("quality", `${qualitySelect.selectedOptions[0].text} quality`, () => {
+    const value = qualitySelect.value as Quality;
+    const started = performance.now();
+    try {
+      player.set_quality(value);
+    } catch (error) {
+      syncFlight(true);
+      qualitySelect.value = quality;
+      say(`Could not switch the quality: ${error}`, true);
+      return;
+    }
+    quality = value;
+    syncFlight(true);
+    closeInspector(); // the new scene's objects are not the old one's
+    try {
+      localStorage.setItem(QUALITY_KEY, value);
+    } catch {
+      // Storage refused (a private window): the choice lasts this visit only.
+    }
+    fitCanvas();
+    say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
+  });
 }
 
 /** Shows the Sun menu only in the Modern looks, the ones it changes. */
@@ -1027,8 +1193,8 @@ function listFilmCameras() {
   previewStrip().refresh();
 }
 
-/** Orbit and Free take the picture's pointer and wheel; the film's cameras do not. */
-const steerable = () => cameraSelect.value === "orbit" || cameraSelect.value === "free";
+/** Orbit, Free and a flight take the picture's pointer and wheel; the film's cameras do not. */
+const steerable = () => flightState !== 0 || cameraSelect.value === "orbit" || cameraSelect.value === "free";
 
 /** Camera choice: Orbit and Free take the picture's pointer, wheel and (Free) the WASD keys. */
 function changeCamera() {
@@ -1108,9 +1274,9 @@ function wireSteering() {
   // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
   const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
   // The Camera menu passes them on too: no camera's name starts with one, and the keyboard's choice of Free stays on it.
-  const flying = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
+  const steers = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
   document.addEventListener("keydown", (event) => {
-    if (cameraSelect.value !== "free" || !flying(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (flightState !== 0 || cameraSelect.value !== "free" || !steers(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf[event.code];
     if (key) held.add(key);
     if (event.shiftKey) held.add("shift");
@@ -1129,6 +1295,108 @@ function wireSteering() {
     held.clear();
     sendMove();
   });
+}
+
+/** `Player.flight_state` as the page last saw it: 0 while the film plays. */
+let flightState = 0;
+/** The stick's held keys, by `event.code`. */
+const flightKeys = new Set<string>();
+/** How long the last takeover held the picture, in ms. */
+let takeOverMs = 0;
+
+function sendStick() {
+  if (stopped) return;
+  const { pitch, roll, throttle } = stickFrom(flightKeys);
+  player.set_stick(pitch, roll, throttle);
+}
+
+/** Brings the page up to the flight's state, after a frame or a call that may change it, and says
+ *  what changed; `quiet` where the caller has its own message. */
+function syncFlight(quiet = false) {
+  const state = player.flight_state();
+  if (state === flightState) return;
+  const message = state === 0 ? "Back to the film." : flightMessage(flightState, state);
+  // A flight starting or ending swaps the world, whose objects the panel does not show.
+  if (state === 0 || flightState === 0) closeInspector();
+  flightState = state;
+  stats.flight = { state, takeOverMs };
+  flyButton.textContent = state === 0 ? "Fly the plane" : "Back to the film";
+  flyButton.setAttribute("aria-pressed", String(state !== 0));
+  const crashed = state === 3 || state === 4;
+  if (!crashed && document.activeElement === flyAgain) frameBox.focus();
+  flyAgain.hidden = !crashed;
+  if (state === 0) {
+    flightKeys.clear();
+    pointers.clear();
+    frameBox.classList.remove("steering");
+  }
+  frameBox.classList.toggle("steerable", steerable());
+  if (!quiet && message) say(message);
+}
+
+/** Hands the visitor the film's plane, and starts a paused film. */
+function takeStick() {
+  if (stopped || flyButton.disabled || loading.held) return; // the held film is on its way out
+  const started = performance.now();
+  if (!player.take_stick()) {
+    say("There is no plane to fly at this point in the film.");
+    return;
+  }
+  takeOverMs = performance.now() - started;
+  last = performance.now(); // the time the flight's scenery took to build is not flown
+  // A key held in Free would stay held, and the pointer drags the other camera now.
+  held.clear();
+  sendMove();
+  pointers.clear();
+  flightKeys.clear();
+  sendStick();
+  if (paused) setPaused(false);
+  if (soundOn) player.resume_sound(); // the song went on while the scenery built
+  frameBox.focus();
+  syncFlight();
+}
+
+function releaseStick() {
+  if (stopped) return;
+  player.release_stick();
+  syncFlight();
+}
+
+function restartFlight() {
+  if (stopped) return;
+  player.restart_flight();
+  sendStick();
+  syncFlight();
+}
+
+/** Fly the plane or `t` takes and gives back the plane; while flying WASD, the arrows, E and Q
+ *  are the stick and `r` starts again. */
+function wireFlight() {
+  flyButton.addEventListener("click", () => (flightState === 0 ? takeStick() : releaseStick()));
+  flyAgain.addEventListener("click", restartFlight);
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
+    if (event.code === "KeyT") {
+      if (!event.repeat) flightState === 0 ? takeStick() : releaseStick();
+      return;
+    }
+    if (flightState === 0) return;
+    if (event.code === "KeyR" && !event.repeat) restartFlight();
+    if (!isFlightKey(event.code)) return;
+    event.preventDefault(); // the arrows would scroll the page or step the seek bar
+    flightKeys.add(event.code);
+    sendStick();
+  });
+  const letGo = () => {
+    flightKeys.clear();
+    if (flightState !== 0) sendStick();
+  };
+  document.addEventListener("keyup", (event) => {
+    // A key released while Cmd is down sends no keyup on macOS, so letting go of Cmd frees all.
+    if (event.key === "Meta") return letGo();
+    if (flightKeys.delete(event.code)) sendStick();
+  });
+  window.addEventListener("blur", letGo);
 }
 
 /** Fills the panel's link `id` with `row`; with no address it reads as plain text. */
@@ -1217,9 +1485,19 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
+/** Counts the films the visitor has chosen: a `?film=` link, or files still being read, give way. */
+let picks = 0;
+
+/** A film chosen outside the library wins over one the library has on its way. */
+function supersedeLibrary() {
+  picks++;
+  library?.supersede();
+}
+
 /** Plays a film the library chose, once the player is open: a kit film from the Film menu, a
  *  script under its own entry. */
 async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+  if (!player) loading.current?.name(filmTitle(film), filmFacts(film));
   await playerOpened;
   if (!script) {
     filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
@@ -1230,7 +1508,7 @@ async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: b
   const value = `lib:${film.id}`;
   let option = filmSelect.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
   if (!option) {
-    option = new Option(film.title ? `${film.name}: ${film.title}` : film.name, value);
+    option = new Option(filmTitle(film), value);
     filmSelect.add(option);
   }
   filmSelect.value = value;
@@ -1252,7 +1530,7 @@ async function startLibrary(): Promise<boolean> {
     const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
-    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say, chosen: () => picks++, fetching: fetchingFilm });
     library.setOwn(new Set(ownById.keys()));
     await library.start();
   } catch (error) {
@@ -1263,7 +1541,7 @@ async function startLibrary(): Promise<boolean> {
   void playerOpened.then(() => (button.hidden = false));
   button.addEventListener("click", () => library!.open());
   if (!filmAsked) return false;
-  if (library.film(filmAsked)) return library.choose(filmAsked);
+  if (library.film(filmAsked)) return picks === 0 ? library.choose(filmAsked) : false; // a film chosen since stands
   say(`No film ${filmAsked} in the library.`, true);
   return false;
 }
@@ -1314,7 +1592,11 @@ function playOwnFromLibrary(film: Film) {
  * when it holds the game. It is not waited for: for a folder the browser refuses (Downloads),
  * a drop's handle never arrives.
  */
-async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<FolderHandle | null> | null = null) {
+async function takeOwnFiles(
+  files: OwnFile[],
+  folder: FolderHandle | Promise<FolderHandle | null> | null = null,
+  started = picks, // the count when the visitor gave them, before they were listed
+) {
   if (stopped) return;
   const { films, res, sounds } = sortOwnFiles(files);
   if (films.length === 0 && res.length === 0 && sounds.length === 0) {
@@ -1326,6 +1608,9 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
       if (handle && (await keepFolder(handle))) showKept(handle, true);
     });
   }
+  const overtaken = started !== picks; // a film was chosen while the files were listed
+  if (films.length === 1 && !overtaken) supersedeLibrary(); // it plays at once, over anything on its way
+  const picked = picks;
   const problems: string[] = [];
   const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
   // Whether the film on screen may have to take other sounds.
@@ -1388,7 +1673,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
     sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
-  if (films.length === 1 && given) {
+  if (films.length === 1 && given && !overtaken && picked === picks) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     const choice = shapesChoice;
     if (given.all) shapesChoice = "own";
@@ -1400,7 +1685,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
     return;
   }
   // A game folder changes the shapes and sounds a film can take: redraw the chosen film with them.
-  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await load());
+  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await loadUnlessDownloading());
   // The load's own message is replaced below, so say again what a film without an .ALL now plays.
   const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
   const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");
@@ -1421,11 +1706,12 @@ function showKept(folder: FolderHandle | null, open = false) {
 /** Opens *folder*, first asking the visitor's leave (from a click) where the browser wants it. */
 async function openFolder(folder: FolderHandle) {
   reopenButton.disabled = true;
+  const started = picks;
   try {
     const leave = await folder.requestPermission({ mode: "read" });
     if (leave !== "granted") throw new DOMException(leave, "NotAllowedError");
     say(`Looking through ${folder.name}…`);
-    await takeOwnFiles(await folderFiles(folder), folder);
+    await takeOwnFiles(await folderFiles(folder), folder, started);
   } catch (error) {
     say(folderProblem(folder.name, error), true);
   } finally {
@@ -1490,10 +1776,14 @@ document.addEventListener("visibilitychange", () => {
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
-  const seconds = (now - last) / 1000;
+  // A frame's time can come before a takeover that set `last` since: no time has passed then.
+  const seconds = Math.max(0, now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
+  loading.frameDrawn(); // a paused film draws a new picture here too
+  // A crash, or models or files handed over, changes the flight.
+  syncFlight();
   pumpDetail?.();
-  last = now;
+  last = Math.max(last, now); // never back past a takeover's `last`
   if (movingFrom !== null && player.tick() > movingFrom) {
     movingFrom = null;
     mark("firstMovingFrame");
@@ -1543,6 +1833,7 @@ function stopPlaying(error?: unknown) {
   syncAudio();
   if (recorder) stopRecording(); // before the message: it says its own
   stopped = true;
+  loading.stop();
   $<HTMLDialogElement>("library").close();
   $<HTMLDivElement>("controls").inert = true;
   stage.inert = true;
@@ -1580,6 +1871,9 @@ async function main() {
     return;
   }
   mark("main");
+  const starting = loading.show(START_TITLE, "", START_STEPS);
+  starting.include("models", false); // until a film that draws on them is known
+  starting.start("player", "downloading it and the demo kit");
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   // The film the address asks for downloads beside the player, and no other plays before it.
@@ -1601,6 +1895,7 @@ async function main() {
   fitCanvas();
   player = await Player.open(canvas, kit, !noClip);
   mark("playerOpen");
+  starting.finish("player", "");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
   if (detailDev) {
     player.enable_detail_dev();
@@ -1641,6 +1936,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
+    supersedeLibrary();
     keepAddress();
     void load();
   });
@@ -1659,6 +1955,7 @@ async function main() {
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
+  wireFlight();
   // Only a pointer holds the bar: a key's step seeks at once, through `input`.
   seek.addEventListener("pointerdown", () => (seeking = true));
   for (const done of ["pointerup", "pointercancel", "change", "blur"]) seek.addEventListener(done, () => (seeking = false));
@@ -1670,8 +1967,9 @@ async function main() {
       // Both read the drop's items before their first await.
       const files = droppedFiles(data);
       const folder = droppedFolder(data);
+      const started = picks;
       void files.then(
-        (list) => takeOwnFiles(list, folder),
+        (list) => takeOwnFiles(list, folder, started),
         (error) => say(`Could not read the drop: ${error}`, true),
       );
     },
@@ -1785,4 +2083,5 @@ main()
   .catch((error) => {
     say(`The player could not start: ${error}`, true);
     stopped = true; // the library may still be loading, and must not replace the message
+    loading.stop();
   });

@@ -342,8 +342,7 @@ fn oil_rig(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         p.point_at([0.13, DECK_Y[1] + 0.035, 0.96]),
         p.point_at([0.13, DECK_Y[1] + 0.055, 0.90]),
     ];
-    let mut flag = facing(&pennant, [1.0, 0.0, 0.0]);
-    flag.append(facing(&pennant, [-1.0, 0.0, 0.0]));
+    let flag = facing(&pennant, [1.0, 0.0, 0.0]).two_sided();
     add(m, budget, flag, swatch::DARK_RED);
     crane(p, b.min()[2], far, budget, m);
 }
@@ -806,7 +805,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     fn site(size: [f32; 3]) -> Site {
@@ -820,14 +819,7 @@ mod tests {
     fn corners(kind: Kind, size: [f32; 3], colour: Colour) -> Vec<[f32; 3]> {
         let mut m = Model::new();
         Tower::build(&Params { kind }, &site(size), &mut m);
-        let mesh = m.finish_with(size, Tower::FIT);
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((tri, _), rgb)| tri.iter().copied().zip(rgb.iter().copied()))
-            .filter(|(_, c)| *c == colour.0)
-            .map(|(p, _)| p)
-            .collect()
+        corners_in(&m.finish_with(size, Tower::FIT), colour)
     }
 
     #[test]

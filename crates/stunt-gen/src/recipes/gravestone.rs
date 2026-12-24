@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::{SideShading, facing, taper_box};
+use crate::solid::{Ends, SideShading, facing, taper_box};
 
 /// The gravestone recipe.
 #[derive(Clone, Copy, Debug)]
@@ -182,42 +182,30 @@ fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// An octagonal hoop round the crossing, as flat quads: rims in and out, faces front and back.
+/// A flat-sided ring of sixteen lengths round the crossing.
 fn hoop(cx: Cx) -> Solid {
     const OUTER: f32 = 0.31;
     const INNER: f32 = 0.235;
     const Z: [f32; 2] = [0.44, 0.56];
-    let [width, height, _] = cx.b.size();
+    let [width, height, length] = cx.b.size();
     let aspect = width / height.max(1e-6);
-    let at = |k: usize, r: f32, z: f32| {
-        let a = (22.5 + 45.0 * k as f32).to_radians();
-        cx.p(0.5 + r * a.cos(), 0.755 + aspect * r * a.sin(), z)
-    };
-    let mut hoop = Solid::default();
-    for k in 0..8 {
-        let mid = (45.0 + 45.0 * k as f32).to_radians();
-        let out = [mid.cos(), mid.sin(), 0.0];
-        let inward = [-out[0], -out[1], 0.0];
-        for (r, normal) in [(OUTER, out), (INNER, inward)] {
-            let ring = [
-                at(k, r, Z[0]),
-                at(k + 1, r, Z[0]),
-                at(k + 1, r, Z[1]),
-                at(k, r, Z[1]),
-            ];
-            hoop.append(facing(&ring, normal));
-        }
-        for (z, normal) in [(Z[0], [0.0, 0.0, -1.0]), (Z[1], [0.0, 0.0, 1.0])] {
-            let ring = [
-                at(k, OUTER, z),
-                at(k + 1, OUTER, z),
-                at(k + 1, INNER, z),
-                at(k, INNER, z),
-            ];
-            hoop.append(facing(&ring, normal));
-        }
-    }
-    hoop
+    let mid = f32::midpoint(OUTER, INNER);
+    let path: Vec<_> = (0..16)
+        .map(|k| {
+            let (sin, cos) = (std::f32::consts::TAU * (k as f32 + 0.5) / 16.0).sin_cos();
+            (cx.p(0.5 + mid * cos, 0.755 + aspect * mid * sin, 0.5), 1.0)
+        })
+        .collect();
+    let (a, c) = (0.5 * (OUTER - INNER) * width, 0.5 * (Z[1] - Z[0]) * length);
+    let section = [[-a, -c], [a, -c], [a, c], [-a, c]];
+    Solid::sweep(
+        &section,
+        &path,
+        [0.0, 0.0, 1.0],
+        Ends::Closed,
+        SideShading::Faceted,
+    )
+    .unwrap_or_default()
 }
 
 /// The shield's outline, as `(x, y)` shares.
@@ -512,7 +500,7 @@ impl Recipe for Gravestone {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
 
     #[test]
     fn gravestones_fill_their_boxes_within_their_budgets() {
@@ -591,22 +579,12 @@ mod tests {
 
     /// The corners of the mesh of `text`, in a 1 by 2 by 1 box, that carry `colour`.
     fn corners(text: &str, colour: Colour) -> Vec<[f32; 3]> {
-        let mut model = Model::new();
-        let site = Site {
-            size: [1.0, 2.0, 1.0],
-            seed: 0,
-            budget: 2000,
-        };
-        let params: Params = toml::from_str(text).expect("params");
-        Gravestone::build(&params, &site, &mut model);
-        let mesh = model.finish_with(site.size, Gravestone::FIT);
-        mesh.corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-            .filter(|(c, _)| **c == colour.0)
-            .map(|(_, p)| *p)
-            .collect()
+        // The tests write rows as TOML lines; an inline table separates its keys with commas.
+        let row = format!("{{ {} }}", text.replace('\n', ", "));
+        corners_in(
+            &row_mesh::<Gravestone>(&row, [1.0, 2.0, 1.0], 0, 2000),
+            colour,
+        )
     }
 
     #[test]

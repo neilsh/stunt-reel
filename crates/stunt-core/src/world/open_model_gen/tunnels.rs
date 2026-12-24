@@ -1,18 +1,11 @@
-//! Generators for the tunnel walls, blocks, wing walls and portals of issue #2344 and the short overpass beside them,
+//! Generators for the arched tunnel portal of issue #2344 and the short overpass beside it,
 //! each a clean-room mesh in a unit box on `y = 0`, read from pictures of the game's shapes (no geometry).
 //!
 //! Mouths and bores face `±x` unless named otherwise: the rows turn them with `yaw`.
 
 use super::{OpenModelMesh, Paint, cuboid, hexahedron};
 
-/// The stone tunnel walls' dark grey: the grey ramp's lower levels, which the island palette turns slate.
-const SLATE: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 8,
-};
-
-/// The pink-brown of the stepped tunnel blocks and the overpass abutments: the brick ramp's darker half, which the
+/// The pink-brown of the overpass abutments: the brick ramp's darker half, which the
 /// island palette turns a warm brown (it has no muted pink).
 const PINK: Paint = Paint {
     base: 144,
@@ -63,187 +56,15 @@ const LINER: f32 = 0.02;
 
 /// The generator names this module knows.
 #[cfg(test)]
-const NAMES: &[&str] = &[
-    "tunnel:wall:slate:1",
-    "tunnel:wall:slate:3:bent",
-    "tunnel:block",
-    "tunnel:portal:arched",
-    "bridge:overpass",
-];
+const NAMES: &[&str] = &["tunnel:portal:arched", "bridge:overpass"];
 
 /// The mesh for the tunnel generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
-        "tunnel:block" => Some(block()),
         "tunnel:portal:arched" => Some(portal_arched()),
         "bridge:overpass" => Some(overpass()),
-        _ => {
-            let rest = name.strip_prefix("tunnel:wall:")?;
-            let mut parts = rest.split(':');
-            let paint = match parts.next()? {
-                "slate" => SLATE,
-                _ => return None,
-            };
-            let openings = parts
-                .next()?
-                .parse::<u8>()
-                .ok()
-                .filter(|n| (1..=3).contains(n))?;
-            let bent = match parts.next() {
-                None => false,
-                Some("bent") => true,
-                Some(_) => return None,
-            };
-            if parts.next().is_some() {
-                return None;
-            }
-            Some(wall(paint, openings, bent))
-        }
+        _ => None,
     }
-}
-
-/// A wall across `z`, filling `x`, with `openings` evenly spaced flat-topped openings through it along
-/// `x`; when `bent`, its three thirds along `z` step across `x` in plan, as the game's curving arcade 0x07D3 does.
-fn wall(paint: Paint, openings: u8, bent: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let n = f32::from(openings);
-    // One tall opening reaches most of the way up; a row of them stays lower, as an arcade's do.
-    let top = if openings == 1 { 0.85 } else { 0.62 };
-    // The opening's share of each bay.
-    let gap = if openings == 1 { 0.4 } else { 0.5 };
-    // The wall's centre line in plan: straight, or three thirds stepping across `x`.
-    let centre = |z: f32| -> f32 {
-        if !bent {
-            return 0.5;
-        }
-        match z {
-            z if z <= 1.0 / 3.0 => 0.15,
-            z if z <= 2.0 / 3.0 => 0.15 + 0.7 * (z - 1.0 / 3.0) * 3.0,
-            _ => 0.85,
-        }
-    };
-    let half = if bent { 0.15 } else { 0.5 };
-    let mut piece = |z0: f32, z1: f32, y0: f32, y1: f32| {
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let z = if k { z1 } else { z0 };
-                let x = centre(z) + if i { half } else { -half };
-                [x, if j { y1 } else { y0 }, z]
-            },
-            paint,
-        );
-    };
-    // Piers between the openings run full height; lintels span the openings above `top`.
-    let mut pier_start = 0.0f32;
-    let mut runs = Vec::new();
-    for bay in 0..openings {
-        let b0 = f32::from(bay) / n;
-        let b1 = (f32::from(bay) + 1.0) / n;
-        let side = (b1 - b0) * (1.0 - gap) / 2.0;
-        runs.push((pier_start, b0 + side, 0.0));
-        runs.push((b0 + side, b1 - side, top));
-        pier_start = b1 - side;
-    }
-    runs.push((pier_start, 1.0, 0.0));
-    for (z0, z1, low) in runs {
-        // Split where the wall bends, so each piece stays straight.
-        for (a, b) in split_at_bends(z0, z1, bent) {
-            piece(a, b, low, 1.0);
-        }
-    }
-    mesh
-}
-
-/// `z0..z1` cut where a bent wall turns, so each piece follows one straight run.
-fn split_at_bends(z0: f32, z1: f32, bent: bool) -> Vec<(f32, f32)> {
-    let mut cuts = vec![z0];
-    if bent {
-        cuts.extend(
-            [1.0 / 3.0, 2.0 / 3.0]
-                .into_iter()
-                .filter(|&b| b > z0 + 1e-4 && b < z1 - 1e-4),
-        );
-    }
-    cuts.push(z1);
-    cuts.iter()
-        .zip(cuts.iter().skip(1))
-        .map(|(&a, &b)| (a, b))
-        .collect()
-}
-
-/// The stepped tunnel block's step height, the floor of its mouth, and its mouth's top.
-const STEP: f32 = 0.55;
-const MOUTH_TOP: f32 = 0.9;
-/// The mouth's sides across `z`.
-const MOUTH_SIDES: (f32, f32) = (0.3, 0.7);
-/// Where the tall part's face stands along `x`, and where the mouth's dark back wall is: the mouth runs back just
-/// over half the block's depth clear to the back wall's face, nearly all of the tall part's (Neil's choice on issue
-/// #2344).
-const FACE: f32 = 0.45;
-const MOUTH_BACK: f32 = 0.99;
-
-/// A pink-brown block, its back (`x` 0.45 to 1) full height and its front a low step, with a deep dark mouth
-/// going into the tall face above the step: a closed tunnel stub, its lining darkening to the back.
-fn block() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let (left, right) = MOUTH_SIDES;
-    // The step.
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [FACE, STEP, 1.0], PINK);
-    // The tall part around the mouth.
-    cuboid(&mut mesh, [FACE, 0.0, 0.0], [1.0, 1.0, left], PINK);
-    cuboid(&mut mesh, [FACE, 0.0, right], [1.0, 1.0, 1.0], PINK);
-    cuboid(&mut mesh, [FACE, 0.0, left], [1.0, STEP, right], PINK);
-    cuboid(&mut mesh, [FACE, MOUTH_TOP, left], [1.0, 1.0, right], PINK);
-    cuboid(
-        &mut mesh,
-        [MOUTH_BACK, STEP, left],
-        [1.0, MOUTH_TOP, right],
-        PINK,
-    );
-    line_mouth(
-        &mut mesh,
-        (FACE, MOUTH_BACK),
-        (left, right),
-        (STEP, MOUTH_TOP),
-    );
-    mesh
-}
-
-/// Appends the dark lining of a mouth running along `x` over `x0..x1` (its open end at `x0`), between `z0..z1` and
-/// `y0..y1`: thin walls, floor and roof that darken band by band toward `x1`, and a black back wall there.
-fn line_mouth(
-    mesh: &mut OpenModelMesh,
-    (x0, x1): (f32, f32),
-    (z0, z1): (f32, f32),
-    (y0, y1): (f32, f32),
-) {
-    let band = (x1 - LINER - x0) / f32::from(DEPTH_STEPS);
-    for step in 0..DEPTH_STEPS {
-        let a = x0 + band * f32::from(step);
-        let b = a + band;
-        let paint = lining(step);
-        cuboid(mesh, [a, y0, z0], [b, y1, z0 + LINER], paint);
-        cuboid(mesh, [a, y0, z1 - LINER], [b, y1, z1], paint);
-        cuboid(
-            mesh,
-            [a, y0, z0 + LINER],
-            [b, y0 + LINER, z1 - LINER],
-            paint,
-        );
-        cuboid(
-            mesh,
-            [a, y1 - LINER, z0 + LINER],
-            [b, y1, z1 - LINER],
-            paint,
-        );
-    }
-    cuboid(
-        mesh,
-        [x1 - LINER, y0, z0],
-        [x1, y1, z1],
-        lining(DEPTH_STEPS),
-    );
 }
 
 /// The arched portal's bore in the stone across `x`, to [`BORE_LOW`] over that width and to [`BORE_HIGH`] in a
@@ -374,27 +195,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_wall_takes_one_to_three_openings_and_nothing_else() {
-        for name in [
-            "tunnel:wall:slate:1",
-            "tunnel:wall:slate:2",
-            "tunnel:wall:slate:3:bent",
-        ] {
-            assert!(mesh(name).is_some(), "{name} is a wall");
-        }
-        for name in [
-            "tunnel:wall:slate:0",
-            "tunnel:wall:slate:4",
-            "tunnel:wall:mauve:1",
-            "tunnel:wall:slate:1:curved",
-            "tunnel:wall:slate:1:bent:x",
-            "tunnel:wall:slate",
-        ] {
-            assert!(mesh(name).is_none(), "{name} is not a wall");
-        }
-    }
-
     /// The triangles of `mesh` whose projection on axes `u` and `v` covers the point `(a, b)`: an edge-on
     /// triangle covers only the points on its line.
     fn covering(
@@ -427,22 +227,6 @@ mod tests {
         assert!(
             covering(&mesh, (0, 1), (0.5, 0.8)).next().is_some(),
             "stone stands over the bore"
-        );
-    }
-
-    #[test]
-    fn the_blocks_mouth_is_closed_but_deep() {
-        let mesh = block();
-        // Looking in along `x` at the mouth's middle, the nearest face is closed and stands most of the tall
-        // part's depth in.
-        let nearest = covering(&mesh, (2, 1), (0.5, 0.7))
-            .map(|t| t[0][0])
-            .fold(f32::INFINITY, f32::min);
-        assert!(nearest < 1.0, "the mouth is closed");
-        assert!(
-            nearest - FACE > 0.51,
-            "the mouth is {} deep",
-            nearest - FACE
         );
     }
 }

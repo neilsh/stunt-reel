@@ -388,37 +388,51 @@ fn resource_id(name: &str) -> Option<u16> {
 #[cfg(test)]
 mod posable_tests {
     use super::*;
-    use crate::world::{PlaneKind, PropClass, PropOpenModel, open_model_shape};
+    use crate::contracts::{JointTurn, NodeKind, SodVertex, VisibilityCondition};
 
     /// An authored shape with joint turns is posed by the bank; one without, or a shape the
     /// streams lack, has no decode.
     #[test]
-    fn a_posable_open_model_decodes_posed_by_the_bank() {
-        let prop = |plane| PropOpenModel {
-            id: 1,
-            min: [-5.0, 0.0, -4.0],
-            max: [5.0, 2.0, 4.0],
-            class: PropClass::Plane,
-            solid: false,
-            pass_through: false,
-            hide_inside: None,
-            flat: false,
-            sprite: false,
-            plane: Some(PlaneKind::spec(plane)),
-            mesh: None,
-            colour: None,
-            dressing: None,
-            scatter: None,
-        };
-        let spinning = open_model_shape(&prop(PlaneKind::Prop));
-        let jet = open_model_shape(&prop(PlaneKind::Jet));
+    fn a_posable_shape_decodes_posed_by_the_bank() {
+        let mut spinning = SodModelIr::new("SPIN");
+        spinning.vertices.push(SodVertex {
+            position: [1.0, 0.0, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        });
+        spinning.allocate_node(
+            "PART",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::ArticulatedJoint {
+                joint_tag: String::new(),
+                rest_matrix: [0.0; 16],
+                turn: Some(JointTurn {
+                    operand: 0x14,
+                    pivot: [0.0, 0.0, 0.0],
+                    axis: [0.0, 0.0, 1.0],
+                    vertex_offset: 0,
+                    vertex_count: 1,
+                }),
+            },
+        );
+        let mut rigid = SodModelIr::new("RIGID");
+        rigid.vertices = spinning.vertices.clone();
         let relit = RelitShapes::new(HashMap::new(), ShadeLight::WORLD_0X2D)
-            .with_posable([(1, &spinning), (2, &jet)]);
+            .with_posable([(1, &spinning), (2, &rigid)]);
         let bank = AngleBank::REST.with(0x14, 0x4000);
         let posed = relit
             .decode(1, ShadeLight::WORLD_0X2D, bank)
-            .expect("the prop plane poses");
-        assert_ne!(posed.vertices, spinning.vertices, "the propeller turned");
+            .expect("the spinning shape poses");
+        assert_ne!(posed.vertices, spinning.vertices, "the joint turned");
         assert_eq!(
             relit.decode(1, ShadeLight::WORLD_0X2D, AngleBank::REST),
             Some(spinning)

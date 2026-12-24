@@ -276,7 +276,7 @@ impl Recipe for Landmark {
 
 /// The box spanning the shares `lo`..`hi` of `b` when it has volume.
 pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
-    let piece = Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()?;
+    let piece = b.part(lo, hi)?;
     piece.has_volume().then_some(piece)
 }
 
@@ -385,7 +385,9 @@ pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, side
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
+    use crate::testing::{CheckOpts, check_recipe, materials_in, recipe_case, row_mesh, toml_row};
+    use stunt_core::contracts::EmissiveMaterial;
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
@@ -703,22 +705,12 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 and a full budget.
     fn mesh_of(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The mesh of an Alcatraz row in the `ALCATRAZ_SIZE` box at seed 1 and `budget`.
     fn alcatraz(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size: ALCATRAZ_SIZE,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, ALCATRAZ_SIZE, 1, budget)
     }
 
     /// Every corner of `mesh`.
@@ -1035,6 +1027,15 @@ mod tests {
     }
 
     #[test]
+    fn the_alcatraz_shaft_glows_at_night() {
+        for row in [ALCATRAZ, FAR] {
+            let glow = EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW);
+            let white = materials_in(&alcatraz(row, 2000), swatch::WHITE);
+            assert!(white.iter().any(|(_, _, m)| *m == glow), "{row}");
+        }
+    }
+
+    #[test]
     fn alcatraz_far_has_no_outbuildings() {
         let full = alcatraz(ALCATRAZ, 2000);
         let far = alcatraz(FAR, 2000);
@@ -1050,12 +1051,7 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 within `budget` triangles.
     fn built(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The triangles' corners whose height is in `lo..hi` of `h`.

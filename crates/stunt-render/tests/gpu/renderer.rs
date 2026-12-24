@@ -200,9 +200,9 @@ fn coplanar_decal_wins_the_depth_tie() {
 fn a_later_coplanar_decal_covers_an_earlier_one() {
     common::gpu_test(|| {
         // Base, decal 220, then decal 100 covering all of 220, on a plane tilted away from the
-        // camera so depth varies across it. The decal pass writes no depth, so each decal is
-        // tested against the base alone and 100, painted last, covers 220 as PLAYONE's
-        // painter does, outline included ([I5]).
+        // camera so depth varies across it. The decal pass writes no depth, and the depths
+        // written before it lie behind the decals, so 100, painted last, covers 220 as
+        // PLAYONE's painter does, outline included ([I5]).
         let tilted = |x: f32, y: f32, palette_index: u8, flags: u8| SodVertex {
             position: [x, y, -0.5 * y],
             ..vertex(x, y, palette_index, flags)

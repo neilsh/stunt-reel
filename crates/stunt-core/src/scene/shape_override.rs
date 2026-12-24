@@ -211,6 +211,7 @@ impl FilmScene {
             distance: distance(eye, position),
             shadow_matrix: None,
             shadow_only: false,
+            culled: false,
             light: self.relit.light(),
             bank: AngleBank::REST,
         })

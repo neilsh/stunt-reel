@@ -39,23 +39,9 @@ pub(super) fn add_side(
     x: [f32; 2],
     colour: Colour,
 ) {
-    if let Some(solid) = side(b, outline, x) {
+    if let Some(solid) = Solid::plate(b, Axis::X, outline, x) {
         add(m, budget, solid, colour);
     }
-}
-
-/// The closed solid [`add_side`] adds, or `None` when `outline` is not a simple polygon.
-pub(super) fn side(b: Box3, outline: &[[f32; 2]], x: [f32; 2]) -> Option<Solid> {
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[y, z]| {
-            let p = b.point_at([0.0, y, z]);
-            [p[1], p[2]]
-        })
-        .collect();
-    let span = b.point_at([x[0], 0.0, 0.0])[0]..b.point_at([x[1], 0.0, 0.0])[0];
-    let profile = Profile::poly(&points).ok()?;
-    Solid::extrude(&profile, Axis::X, span, Caps::Both).ok()
 }
 
 /// Adds the front-facing polygon `outline` (`[x, y]` shares of `b`, in order) as a slab from
@@ -68,17 +54,7 @@ pub(super) fn add_front(
     z: [f32; 2],
     colour: Colour,
 ) {
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[x, y]| {
-            let p = b.point_at([x, y, 0.0]);
-            [p[0], p[1]]
-        })
-        .collect();
-    let span = b.point_at([0.0, 0.0, z[0]])[2]..b.point_at([0.0, 0.0, z[1]])[2];
-    if let Ok(profile) = Profile::poly(&points)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, span, Caps::Both)
-    {
+    if let Some(solid) = Solid::plate(b, Axis::Z, outline, z) {
         add(m, budget, solid, colour);
     }
 }

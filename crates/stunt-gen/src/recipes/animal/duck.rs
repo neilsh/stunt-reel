@@ -175,16 +175,8 @@ fn bill(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.42, 1.000],
         [0.34, 0.975],
         [0.38, 0.925],
-    ]
-    .map(|[x, z]| {
-        let p = b.point_at([x, 0.0, z]);
-        [p[0], p[2]]
-    });
-    let span = b.point_at([0.0, 0.765, 0.0])[1]..b.point_at([0.0, 0.825, 0.0])[1];
-    if let Some(bill) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(bill) = Solid::plate(b, Axis::Y, &outline, [0.765, 0.825]) {
         m.try_add_solid(budget, bill, BILL, Look::Flat);
     }
 }

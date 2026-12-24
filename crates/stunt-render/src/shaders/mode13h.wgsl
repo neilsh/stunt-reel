@@ -162,7 +162,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
-    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs)
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -3234,8 +3234,8 @@ fn modern_sheen(
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
-// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
+// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), except on a
+// space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
 // ramp take none.
@@ -3373,7 +3373,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
     base = modern_night_light(base, in);
-    let amount = modern_fog_amount(surface);
+    let airless = model.cel_blend.z != 0u;
+    let amount = select(modern_fog_amount(surface), 0.0, airless);
     if (modern.detail.x != 0.0) {
         base = modern_windows(base, in, surface, fw, 1.0 - amount);
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
@@ -3382,7 +3383,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     base = modern_glow(base, in);
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
-    return vec4<f32>(modern_finish(mix(modern_atmosphere(base, surface), fog, rim), in.clip_position.xy), 1.0);
+    let seen = select(modern_atmosphere(base, surface), base, airless);
+    return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), 1.0);
 }
 
 @fragment
@@ -5153,4 +5155,76 @@ fn modern_openness(in: ModernVertexOutput) -> f32 {
         return 1.0;
     }
     return sum / total;
+}
+
+// The decal depth draw (`RenderPipelines::decal_depth_pipeline`, ADR 0080): each decal's depth
+// alone, pushed away from the eye by the `[I5]` bias, before the decal pass. A base under the
+// decal is nearer than the pushed depth and stays; where the decal overhangs its base or has none,
+// it then hides what is drawn later behind it. Each look places the vertex as its colour draw does.
+
+// `clip` for the decal depth draw. A widened line quad does not lie in its face, and its own
+// depth would hide a later decal in the face's plane beside the line. So an outline corner takes
+// the farthest depth of the triangle its edge bounds. A line that bounds no face (a ZLINETO, a
+// lamp) writes no depth.
+fn decal_depth_clip(in: VertexInput, clip: vec4<f32>) -> vec4<f32> {
+    if ((in.attr.y & FLAG_LINE) == 0u) {
+        return clip;
+    }
+    if (all(in.apex.xyz == in.position)) {
+        return vec4<f32>(0.0);
+    }
+    // Depth is reversed, so smaller is farther.
+    var far = 1.0;
+    let points = array<vec3<f32>, 3>(in.position, in.position + in.normal, in.apex.xyz);
+    for (var k = 0u; k < 3u; k++) {
+        let p = camera.rotation_proj * (model.model_matrix * vec4<f32>(points[k], 1.0));
+        if (p.w > 0.0) {
+            far = min(far, p.z / p.w);
+        }
+    }
+    return vec4<f32>(clip.xy, far * clip.w, clip.w);
+}
+
+@vertex
+fn vs_decal_depth(in: VertexInput) -> VertexOutput {
+    var out = vertex_output(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+// Discards what `fs_main` discards: outside a walked Gouraud polygon's span, or off a disc.
+@fragment
+fn fs_decal_depth(in: VertexOutput) {
+    _ = drawn_index(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+}
+
+@vertex
+fn vs_modern_decal_depth(in: VertexInput) -> ModernVertexOutput {
+    var out = modern_lamp_vertex(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+@fragment
+fn fs_modern_decal_depth(in: ModernVertexOutput) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
+        discard;
+    }
+}
+
+@vertex
+fn vs_diagnostic_decal_depth(in: VertexInput) -> DiagnosticVertexOutput {
+    var out = diagnostic_vertex(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+@fragment
+fn fs_diagnostic_decal_depth(in: DiagnosticVertexOutput) {
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
 }

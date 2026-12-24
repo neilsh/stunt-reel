@@ -7,36 +7,30 @@ id = 0x0242
 min = [-6.0, 0.0, -1.0]
 max = [6.0, 16.0, 1.0]
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x0243
 min = [-6.0, 0.0, -1.0]
 max = [6.0, 16.0, 1.0]
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x0245
 min = [-6.0, 0.0, -1.0]
 max = [6.0, 16.0, 1.0]
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x0248
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x0249
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x024B
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x0282
@@ -74,7 +68,6 @@ generator = "tower:control:terminal"
 [[prop]]
 id = 0x04F9
 solid = true
-generator = "tower:control"
 
 [[prop]]
 id = 0x07B8
@@ -84,7 +77,6 @@ generator = "tower:water"
 [[prop]]
 id = 0x4016
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x4039
@@ -99,9 +91,7 @@ generator = "tower:control"
 [[prop]]
 id = 0x4086
 solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x408D
 solid = true
-generator = "tower:water"
