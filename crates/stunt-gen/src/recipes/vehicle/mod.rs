@@ -203,7 +203,7 @@ pub enum Feature {
     RoundRoof,
     /// A small red star on each side of a coach.
     Star,
-    /// A wedge-cab diesel in paint, with a trim windscreen band and three roof fans.
+    /// A wedge-cab diesel in paint, with two trim windscreens and three roof fans.
     Streamlined,
     /// A stack of round logs on a flat car.
     Logs,

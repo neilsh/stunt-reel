@@ -656,7 +656,7 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.975, 1.0],
         swatch::RED,
     ));
-    // Two windscreens lying on the cab slope, or a split trim band wrapping the streamlined cab.
+    // Two windscreens lying on the cab slope: glass, or trim on the streamlined cab.
     if streamlined {
         // The roof falls from (0.80, 0.90) to (0.90, 0.72), flat out to 0.76 of the cab's width.
         let slope = |x: f32, z: f32| cx.pt(x, 0.90 - 1.8 * (z - 0.80), z);
