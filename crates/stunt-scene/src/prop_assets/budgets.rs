@@ -47,3 +47,42 @@ pub fn far_placements(assets: &OpenAssets<'_>) -> Result<HashMap<u16, u32>, Load
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::prop_assets::tests::{TREE_ROW, applied, car, mem_source};
+
+    /// A far version with no `near` placement is budgeted by its own placements.
+    #[test]
+    fn a_far_row_is_budgeted_by_its_own_placements() {
+        let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}");
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,0\n";
+        let built = |far: &str| {
+            let files = [
+                ("open/packs/stunt-gen.toml", table.as_str()),
+                ("open/shapes.csv", shapes),
+                ("open/far-shapes.csv", far),
+            ];
+            let source = mem_source(&files, &[]);
+            let mut tree = car(1, None);
+            tree.max = [4.0, 9.0, 3.0];
+            applied(&source, "stunt-gen", vec![tree]).map(|after| {
+                after[0]
+                    .mesh
+                    .as_ref()
+                    .expect("a recipe mesh")
+                    .triangles
+                    .len()
+            })
+        };
+        let header = "far,relation,finer,placed\n";
+        let few = built(&format!("{header}0x0001,one,0x0002,1\n")).expect("applies");
+        let many = built(&format!("{header}0x0001,one,0x0002,2000\n")).expect("applies");
+        assert!(few > 60, "placed once, it spends the floor of 200: {few}");
+        // budget(6, 2000): 60 tris, the share floor.
+        assert!(many <= 60, "placed 2,000 times: {many}");
+        let err = built(&format!("{header}0x0001,one,0x0002,x\n")).expect_err("not a count");
+        assert!(err.to_string().contains("far-shapes.csv: row 2"), "{err}");
+    }
+}

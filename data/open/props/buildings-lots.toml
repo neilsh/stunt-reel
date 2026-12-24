@@ -28,7 +28,6 @@ id = 0x02CF
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 20.0, 21.0]
 solid = true
-generator = "hangar:open:grey"
 
 [[prop]]
 id = 0x02D1
@@ -117,31 +116,26 @@ generator = "town_block:6"
 [[prop]]
 id = 0x0387
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0469
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x046B
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x04D7
 min = [-16.0, 0.0, -16.0]
 max = [16.0, 4.0, 16.0]
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x04D8
 min = [-16.0, 0.0, -16.0]
 max = [16.0, 4.0, 16.0]
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0665
@@ -163,7 +157,6 @@ generator = "lot:fire_hall"
 [[prop]]
 id = 0x0675
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0676

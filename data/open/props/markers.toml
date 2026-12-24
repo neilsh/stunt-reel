@@ -51,7 +51,6 @@ generator = "billboard:brown:grey:2:lines-gold"
 [[prop]]
 id = 0x3D0A
 solid = true
-generator = "billboard:green:brown:2:plane-white"
 
 [[prop]]
 id = 0x3D0B
@@ -401,7 +400,6 @@ generator = "marker:race-flag:red-black"
 [[prop]]
 id = 0x3D49
 solid = true
-generator = "marker:race-flag:hex"
 
 [[prop]]
 id = 0x3D4A

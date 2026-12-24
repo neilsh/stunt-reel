@@ -85,7 +85,7 @@ A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or c
 The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
 `Model::ground_swatches` marks `swatch::GRASS`, `SAND`, `DIRT`, `ROAD` and `ASPHALT`, so call it only where every face in those colours is ground, since `DIRT` is also a vehicle paint.
 A grey is marked only where the recipe calls the face paving, and a roof, wall, boat deck or hull is never marked.
-The legacy `flat:` generators (not the `flat:footprint:*` mats) mark their paving, palette 38, 39, 43 and 46, as `Tarmac`, and with it five rows that are not paving but share `flat:fill:grey`: three grey tops (`0x0579`, `0x05DA`, `0x4056`) and the far rail line (`0x06CE`, `0x06CF`); their grass, sand, dirt, water and `tar` rail beds name no kind ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+The legacy `flat:` generators (not the `flat:footprint:*` mats) mark their paving, palette 38, 39, 43 and 46, as `Tarmac`, and with it three rows that are not paving but share `flat:fill:grey`: a grey top (`0x4056`) and the far rail line (`0x06CE`, `0x06CF`); their grass, sand, dirt, water and `tar` rail beds name no kind ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
 A test fails a level face that would draw as water unmarked (`no_level_stunt_gen_face_draws_as_water_unmarked` in [`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)).
 
 ## Three sample rows first

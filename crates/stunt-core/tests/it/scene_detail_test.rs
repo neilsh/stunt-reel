@@ -11,8 +11,8 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
-    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, SceneInputs, SceneReport,
-    ShapeSource, WorldFrom, detail_windows,
+    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, PlacedIsland, SceneInputs,
+    SceneReport, ShapeSource, WorldFrom, WorldSource, detail_windows,
 };
 use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
 use stunt_core::vfs::{ResRegions, res_regions, write_all};
@@ -122,14 +122,13 @@ pub(crate) fn inputs<'a>(
         film: &[],
         shapes: Some(shapes),
         anchors: None,
-        map: None,
-        scenery: Some(scenery.into()),
-        scenery_detail: detail,
+        world: WorldSource::Placed(PlacedIsland {
+            scenery: Some(scenery.into()),
+            scenery_detail: detail,
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     }
 }
 
@@ -581,10 +580,16 @@ fn a_load_without_a_world_builds_the_same_windows() {
     }
 }
 
-/// The features island's world is not built from the scenery, so it has no window worlds.
+/// An external world is not built from the scenery, so it has no window worlds.
 #[test]
-fn the_features_island_has_no_window_worlds() {
-    use stunt_core::world::{Coast, IslandFeatures};
+fn an_external_world_has_no_window_worlds() {
+    use stunt_core::world::{Coast, IslandFeatures, build_open_model_world};
+    let scenery = scenery();
+    let all = archive();
+    let inputs = SceneInputs {
+        world: WorldSource::External,
+        ..inputs(ShapeSource::Archive(&all), &scenery, 1)
+    };
     let features = IslandFeatures {
         coast: Coast {
             centre: [0.0, 0.0],
@@ -600,13 +605,15 @@ fn the_features_island_has_no_window_worlds() {
         districts: Vec::new(),
         road_kit: None,
     };
-    let scenery = scenery();
-    let all = archive();
-    let inputs = SceneInputs {
-        open_models: Some(&features),
-        ..inputs(ShapeSource::Archive(&all), &scenery, 1)
-    };
-    let (_, _, source) = load(film(), &inputs, 32);
+    let built = build_open_model_world(&features, &[]);
+    let (scene, _, source) = FilmScene::load_with_detail_source(
+        film(),
+        &inputs,
+        32,
+        WorldFrom::Resident(Box::new(built)),
+    )
+    .expect("load");
+    assert!(scene.world().is_some(), "resident external world is kept");
     let window = detail_windows(&film(), 1).remove(0);
     assert!(
         source

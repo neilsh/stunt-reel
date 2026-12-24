@@ -11,11 +11,11 @@ use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
-use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
     EyePath, LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props,
 };
+use super::stand_in::ShapeStandIns;
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
 use super::unbaked::UnbakedProps;
@@ -49,9 +49,9 @@ pub struct WorldInputs<'a> {
     /// `PLAYONE` loads each tapped anchor less the shape's own origin, so the world decodes
     /// these again at their placement rather than using `shapes`' copy.
     pub anchored_shapes: &'a HashMap<u16, Vec<u8>>,
-    /// Open models of `OP_TAP` hills, drawn from `anchors` at each placement of a hill whose
-    /// stream `anchored_shapes` lacks (issue #1928).
-    pub open_hills: &'a [OpenHill],
+    /// Stand-in shapes supplied for `OP_TAP` hills whose stream `anchored_shapes` lacks
+    /// (issue #1928).
+    pub stand_ins: Option<&'a dyn ShapeStandIns>,
     /// The light those shapes are decoded under, as for the rest of `shapes`.
     pub light: ShadeLight,
 }
@@ -503,7 +503,7 @@ mod tests {
             lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &streams,
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("a world").props_placed
@@ -571,7 +571,7 @@ mod tests {
                 lod_spans: &LodSpan::path(&eyes, 0, 0.804),
                 scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
-                open_hills: &[],
+                stand_ins: None,
                 light: ShadeLight::default(),
             };
             let world = build_world(&inputs, &shapes).expect("a world");

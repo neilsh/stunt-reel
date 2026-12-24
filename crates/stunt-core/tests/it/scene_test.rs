@@ -17,7 +17,10 @@ use stunt_core::flm::{
     FilmTimeline, FlmError, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW,
 };
 use stunt_core::link::LinkError;
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, ShapeSource, SpriteDraw, angle_bank};
+use stunt_core::scene::{
+    FilmScene, PlacedIsland, SceneError, SceneInputs, ShapeSource, SpriteDraw, WorldSource,
+    angle_bank,
+};
 use stunt_core::sod::{DecodeMode, EPSILON_DISPLACEMENT, OP_TAP, decode_sod};
 use stunt_core::vfs::{res_regions, write_all};
 use stunt_core::world::ScnStopReason;
@@ -91,15 +94,18 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         film,
         shapes: None,
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     }
+}
+
+/// The game's island holding `scenery` alone.
+fn on_scenery(scenery: &[u8]) -> WorldSource<'_> {
+    WorldSource::Placed(PlacedIsland {
+        scenery: Some(scenery.into()),
+        ..PlacedIsland::default()
+    })
 }
 
 #[test]
@@ -491,7 +497,10 @@ fn world_is_present_when_anchors_and_map_are_supplied() {
 
     let (scene, report) = FilmScene::load(&SceneInputs {
         anchors: Some(&anchors),
-        map: Some(&patch),
+        world: WorldSource::Placed(PlacedIsland {
+            map: Some(&patch),
+            ..PlacedIsland::default()
+        }),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -615,13 +624,18 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
         &[(0x0102, [3.0, 0.0, 0.0]), (0x0104, [0.0, 0.0, 3.0])],
     );
     let scenery = two_leaf_scenery(0x0102, 0x0103);
-    let scenery_models = [open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
-    let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
+    let scenery_models = vec![open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
+    let actor_models = vec![open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
     let (scene, report) = FilmScene::load(&SceneInputs {
-        scenery: Some(scenery.as_slice().into()),
-        open_model_props: Some(&actor_models),
-        open_model_scenery: &scenery_models,
-        open_hills: &[],
+        world: WorldSource::Placed(PlacedIsland {
+            scenery: Some(scenery.as_slice().into()),
+            ..PlacedIsland::default()
+        }),
+        stand_ins: Some(std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+            actors: Some(actor_models),
+            scenery: scenery_models,
+            hills: Vec::new(),
+        })),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -642,12 +656,15 @@ fn only_an_open_model_takes_its_rows_hide_inside_box() {
     let inside = Some([[-0.5; 3], [0.5; 3]]);
     let mut row = open_box(7, 1.0, 26);
     row.hide_inside = inside;
-    let rows = [row];
+    let rows = vec![row];
     let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
     let load = |shapes| {
         let (scene, _) = FilmScene::load(&SceneInputs {
             shapes,
-            open_model_props: Some(&rows),
+            stand_ins: Some(std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                actors: Some(rows.clone()),
+                ..stunt_core::world::OpenModelStandIns::default()
+            })),
             ..scene_inputs(&film)
         })
         .expect("load");
@@ -662,15 +679,23 @@ fn only_an_open_model_takes_its_rows_hide_inside_box() {
 #[test]
 fn an_actor_with_no_model_draws_a_box_only_when_actor_models_are_given() {
     let film = film([0.0, 0.0, 10.0], &[(0x7E02, [3.0, 0.0, 0.0])]);
-    let load = |props| {
+    let load = |props: Option<Vec<_>>| {
+        let stand_ins = props.map(|actors| {
+            let arc: std::sync::Arc<dyn stunt_core::world::ShapeStandIns> =
+                std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                    actors: Some(actors),
+                    ..stunt_core::world::OpenModelStandIns::default()
+                });
+            arc
+        });
         let (scene, _) = FilmScene::load(&SceneInputs {
-            open_model_props: props,
+            stand_ins,
             ..scene_inputs(&film)
         })
         .expect("load");
         scene.shape(0x7E02).is_some()
     };
-    assert!(load(Some(&[])), "given, none matching: the 1 m box");
+    assert!(load(Some(Vec::new())), "given, none matching: the 1 m box");
     assert!(!load(None), "not given: undrawn");
 }
 
@@ -709,7 +734,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         FilmScene::load(&SceneInputs {
             shapes: Some(shapes),
             anchors: Some(&anchors),
-            scenery: Some(scenery.as_slice().into()),
+            world: on_scenery(&scenery),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -748,7 +773,7 @@ fn a_res_scene_decodes_only_the_shapes_its_film_or_scenery_place() {
         let files = [res_regions(bytes).expect("split")];
         FilmScene::load(&SceneInputs {
             shapes: Some(ShapeSource::Res(&files)),
-            scenery: Some(scenery.as_slice().into()),
+            world: on_scenery(&scenery),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -776,7 +801,7 @@ fn a_res_scene_whose_scenery_walk_halts_decodes_every_shape() {
     let scenery = fixture("synthetic_cyclic.scn");
     let (scene, report) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Res(&files)),
-        scenery: Some(scenery.as_slice().into()),
+        world: on_scenery(&scenery),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -807,7 +832,7 @@ fn cyclic_scenery_surfaces_its_stop_in_the_report() {
     let film = film([0.0, 0.0, 10.0], &[]);
     let scenery = fixture("synthetic_cyclic.scn");
     let (_, report) = FilmScene::load(&SceneInputs {
-        scenery: Some(scenery.as_slice().into()),
+        world: on_scenery(&scenery),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -876,7 +901,7 @@ fn a_sprite_lists_the_placements_the_walk_draws_after_it() {
     let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(scenery.as_slice().into()),
+        world: on_scenery(&scenery),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -1102,7 +1127,7 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(scenery.as_slice().into()),
+        world: on_scenery(&scenery),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -1183,7 +1208,7 @@ fn a_view_facing_prop_is_dropped_on_a_frame_past_its_distance_cut() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(scenery.as_slice().into()),
+        world: on_scenery(&scenery),
         ..scene_inputs(&film)
     })
     .expect("load");
