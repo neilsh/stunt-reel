@@ -43,7 +43,7 @@ dsh_smoke_state() {
         if [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
             echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits up to 120 s for it"
         else
-            echo "dsh unavailable: /usr/local/bin/dsh is missing or a broken link; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
+            echo "dsh unavailable: /usr/local/bin/dsh is missing; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
         fi
         return 0
     fi
@@ -286,14 +286,22 @@ install_dsh() {
         return 0
     fi
 
-    # dsh needs Node >= 22.19
-    if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
-        unavailable "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
+    # The pinned dsh needs Node ^24.22.3 || >=26.13.1 (its package.json engines). The cloud
+    # image's default node is 22, so fall back to its Node 24, for dsh only.
+    local node_bin="" candidate
+    for candidate in node /opt/node24/bin/node; do
+        if "$candidate" -e 'const [a,b,c]=process.versions.node.split(".").map(Number); process.exit(a>26||(a===26&&(b>13||(b===13&&c>=1)))||(a===24&&(b>22||(b===22&&c>=3)))?0:1)' 2>/dev/null; then
+            node_bin="$(command -v "$candidate")"
+            break
+        fi
+    done
+    if [ -z "$node_bin" ]; then
+        unavailable "dsh needs Node ^24.22.3 or >=26.13.1, found $(node -v 2>/dev/null || echo none) and no /opt/node24; skipping install"
         return 0
     fi
 
-    # /usr/local/bin is on every shell's PATH; the locked tree lives in /opt/dsh and its bin
-    # is linked there.
+    # /usr/local/bin is on every shell's PATH; the locked tree lives in /opt/dsh, and a wrapper
+    # there runs its bin on the Node chosen above.
     local dsh_prefix=/opt/dsh
     local dsh_bin="$dsh_prefix/node_modules/.bin/dsh"
     local dsh_pin installed
@@ -317,7 +325,7 @@ install_dsh() {
             return 0
         fi
         # A rerun skips the install when the prefix already holds dsh at the manifest pin.
-        installed="$("$dsh_bin" --version 2>/dev/null || true)"
+        installed="$("$node_bin" "$dsh_bin" --version 2>/dev/null || true)"
         if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
             :
         elif ! { mkdir -p "$dsh_prefix" &&
@@ -334,10 +342,11 @@ install_dsh() {
             fi
         fi
         if [ -x "$dsh_bin" ]; then
-            if [ -w /usr/local/bin ] && ln -sf "$dsh_bin" /usr/local/bin/dsh; then
-                :
-            else
-                warn "/usr/local/bin is not writable; dsh stays at $dsh_bin"
+            # Remove first: writing through an older setup's symlink would overwrite dsh itself.
+            if ! { [ -w /usr/local/bin ] && rm -f /usr/local/bin/dsh &&
+                printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$node_bin" "$dsh_bin" >/usr/local/bin/dsh &&
+                chmod 0755 /usr/local/bin/dsh; }; then
+                warn "cannot write /usr/local/bin/dsh; dsh stays at $dsh_bin"
             fi
         else
             unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
