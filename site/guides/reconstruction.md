@@ -87,9 +87,10 @@ The [evidence limits note](../../research/parity/measurement/evidence-limits.md)
 ## Beyond the reference films
 
 The [batch note](../../research/parity/surveys/batch.md) describes a survey that ran the whole pipeline on films from the wider corpus of retail, demo and community films: archive, capture, render, score.
-It was stopped on purpose after a fraction of the films, once the failure modes were clear.
+It ran in October 2026 and was stopped on purpose after a fraction of the films, once the failure modes were clear.
 Among the films it scored, a bounded observation, the ones we never tuned for land in roughly the same band as the two we did, as tuned at the time, and apart from one score from a capture later found invalid, none came near the score the project set as its sign-off goal.
 Most of those scores were never checked against the survey's later validity rule, and some early ones were not evidence at all, such as one from a capture whose film clock never moved.
+A later run in December 2026, over the community films that came with their own island file, found most of them at or above the sign-off goal.
 
 ## Read next
 

@@ -22,11 +22,11 @@ Counts only: no positions, shape ids or shape names.
 | `flmonly-act6` | `24464467` | 341323 | 340001 | 99.6% | 1 | 2 | 100.0% |
 | `flmonly-afs` | `969cfa86` | 5888 | 5888 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-airwar` | `54e12980` | 0 | 0 | - | 0 | 0 | 100.0% |
-| `flmonly-aqua_jet` | `d9bf5a03` | 28064 | 24851 | 88.5% | 137 | 0 | 100.0% |
+| `flmonly-aqua_jet` | `d9bf5a03` | 28064 | 24851 | 88.6% | 137 | 0 | 100.0% |
 | `flmonly-armyattk` | `76b3ea57` | 93360 | 93355 | 100.0% | 51 | 0 | 100.0% |
 | `flmonly-ata` | `e107ebe6` | 0 | 0 | - | 0 | 0 | 100.0% |
 | `flmonly-badland` | `83281dff` | 38414 | 38414 | 100.0% | 0 | 0 | 100.0% |
-| `flmonly-ballon` | `4e0cdf62` | 16855 | 10695 | 63.4% | 1 | 2 | 100.0% |
+| `flmonly-ballon` | `4e0cdf62` | 16855 | 10695 | 63.5% | 1 | 2 | 100.0% |
 | `flmonly-bandit` | `397c216d` | 15177 | 15177 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-bank` | `0a74d96c` | 12546 | 12546 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-bathroom` | `7ad5928f` | 10003 | 10003 | 100.0% | 0 | 0 | 100.0% |
@@ -63,7 +63,7 @@ Counts only: no positions, shape ids or shape names.
 | `flmonly-dadtrget` | `e17eef90` | 0 | 0 | - | 0 | 0 | 100.0% |
 | `flmonly-dadunder` | `b98f62b4` | 72 | 69 | 95.8% | 11 | 0 | 100.0% |
 | `flmonly-demo01` | `5a015e18` | 26564 | 26563 | 100.0% | 5 | 0 | 100.0% |
-| `flmonly-destruct` | `708d9686` | 16822 | 13415 | 79.8% | 14 | 2 | 100.0% |
+| `flmonly-destruct` | `708d9686` | 16822 | 13415 | 79.7% | 14 | 2 | 100.0% |
 | `flmonly-devil` | `4f574b85` | 21456 | 21159 | 98.6% | 4 | 3 | 100.0% |
 | `flmonly-dogfight` | `cdeccfe8` | 52084 | 50126 | 96.2% | 8 | 1 | 100.0% |
 | `flmonly-dogfite` | `df1996a8` | 260 | 223 | 85.8% | 1 | 1 | 100.0% |
@@ -76,7 +76,7 @@ Counts only: no positions, shape ids or shape names.
 | `flmonly-escape` | `62e65415` | 3483 | 3483 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-farman1` | `6fd18750` | 1842 | 1842 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-field` | `5dc7b172` | 9985 | 9985 | 100.0% | 0 | 0 | 100.0% |
-| `flmonly-fight` | `bbbb7911` | 128885 | 127785 | 99.2% | 17 | 2 | 100.0% |
+| `flmonly-fight` | `bbbb7911` | 128885 | 127785 | 99.1% | 17 | 2 | 100.0% |
 | `flmonly-find-hit` | `eaee382b` | 0 | 0 | - | 0 | 0 | 100.0% |
 | `flmonly-flyby` | `491d09ce` | 112 | 110 | 98.2% | 4 | 0 | 100.0% |
 | `flmonly-flythru` | `9855835c` | 250 | 250 | 100.0% | 0 | 0 | 100.0% |
@@ -147,7 +147,7 @@ Counts only: no positions, shape ids or shape names.
 | `flmonly-ufo2` | `0c83333c` | 5827 | 5827 | 100.0% | 0 | 0 | 100.0% |
 | `flmonly-vietwar` | `7ad2e582` | 10919 | 10917 | 100.0% | 15 | 0 | 100.0% |
 | `flmonly-war` | `a6d0aa67` | 123239 | 122420 | 99.3% | 34 | 1 | 100.0% |
-| `flmonly-warghost` | `dc0d8178` | 4536 | 3377 | 74.5% | 4 | 0 | 100.0% |
+| `flmonly-warghost` | `dc0d8178` | 4536 | 3377 | 74.4% | 4 | 0 | 100.0% |
 | `flmonly-xmas` | `2663023d` | 139901 | 139422 | 99.7% | 2 | 1 | 100.0% |
 | `flmonly-ytintro` | `0c408cfb` | 0 | 0 | - | 0 | 0 | 100.0% |
 | `migdeath-migdeath` | `ead68c46` | 7536 | 6132 | 81.4% | 0 | 2 | 100.0% |

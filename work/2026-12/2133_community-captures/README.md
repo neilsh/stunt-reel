@@ -11,7 +11,7 @@ Capture, render and score every community film the batch survey (`mise run batch
 
 ## Records
 
-- [`journal.md`](journal.md): the local capture runs, the repeatability check and the video sample, 2026-12-09 to 2026-12-11.
+- [`journal.md`](journal.md): the local capture runs, the repeatability check and the video sample, 2026-12-09 to 2026-12-11, and the first baseline, 2026-12-23.
 - [`open-model-lane.md`](open-model-lane.md): per-film open-model lane figures, 2026-12-23.
 - [`summary-community.txt`](summary-community.txt): `batch-parity --summary` over the 246 non-vault films, then the ledger summary, taken on 2026-12-11 before the last retry.
   It still lists `unknown-soldier`, `unknown-the`, `unknown-unknown` and `windstrm-twiste2` as capture errors; that retry captured and scored all four, so 242 are captured and 236 scored, not its 238 and 232.

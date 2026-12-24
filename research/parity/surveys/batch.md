@@ -6,7 +6,7 @@ sidebar_label: "Batch survey: corpus films"
 
 `[Bounded Observation]`, 2026-10-30.
 The survey was stopped on purpose after **79 of 529** distinct films were scored (about 15%): enough to characterise the failure modes and the score spread, and the remaining films would cost tens of hours at 200 s per capture.
-The numbers below are the ledger at that point (`--summary` regenerates them); resuming is just `mise run batch-parity`.
+The numbers in sections 1 to 3 are the ledger at that point (`--summary` regenerates them); resuming is just `mise run batch-parity`.
 The plan is [`work/2026-10/batch-parity/plan.md`](../../../work/2026-10/batch-parity/plan.md).
 
 ## Community baseline
@@ -14,7 +14,7 @@ The plan is [`work/2026-10/batch-parity/plan.md`](../../../work/2026-10/batch-pa
 `[Bounded Observation]`, 2026-12-23, one run on `c22d983` with canonical lavapipe in a cloud session ([#2625](https://github.com/neilsh/stunt-reel/issues/2625)).
 Every score is in [`community/scores.toml`](../community/scores.toml), the baseline that `mise run community-parity -- --data-root <root> compare --baseline research/parity/community/scores.toml --candidate <candidate.toml>` reads.
 `compare` flags `|delta SSIM| >= 0.002` for review; it is advisory, and no refresh cadence is set.
-Sections 1 to 3 below are the October survey, and the 236 scores of the first community capture run are history, not this baseline.
+Sections 1 to 3 below are the October survey with its later notes, and the 236 scores of the first community capture run are history, not this baseline.
 
 * **Coverage.** 242 pinned captures: 96 pixel films (own `.ALL` beside the `.FLM`) and 146 open-model films.
   Of the 96, 94 are scored and two are unscored (`collage4-exit`, `collage4-exit2`: all 51 frames of each have fade level 0.0, under the 0.25 minimum for scoring).
