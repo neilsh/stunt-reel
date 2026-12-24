@@ -13,11 +13,10 @@ Any new or changed model shape for an open-model row is a `stunt-gen` recipe, ne
 - **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
 - **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
 - **A ground mark** (`GroundKind`) on painted faces, moving no geometry, colour or row.
-- **A night-gated glow** (`EmissiveMaterial::night`) on painted faces, moving no geometry, colour or row, and changing no day frame.
+- **A night-gated glow** (`EmissiveMaterial::night`) on painted faces, moving no geometry, colour, row or day frame.
 
 A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even for an id the old generator draws.
 [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule and its dates.
-It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 

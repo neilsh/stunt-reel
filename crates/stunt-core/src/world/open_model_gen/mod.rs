@@ -4,8 +4,8 @@
 //! defect fix that leaves its other users unchanged is allowed, plus a ground mark
 //! ([`GroundKind`](crate::contracts::shape::GroundKind)) or a night-gated glow
 //! ([`EmissiveMaterial::night`](crate::contracts::shape::EmissiveMaterial::night)) on faces a
-//! generator already paints that changes no geometry, colour or row, and no day frame; add no new
-//! generators, families or changed shapes here.
+//! generator already paints; neither changes geometry, colour or row, and the glow changes no day
+//! frame. Add no new generators, families or changed shapes here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
 //! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
