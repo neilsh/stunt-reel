@@ -8,6 +8,6 @@
   "measured_on": "2026-12-23",
   "platform": "Linux (GitHub Actions)",
   "source": "`Open-model budget` run 51445001521 (push) on main at 9a8f0a7e743876c2a3747f696ab7e03e299edcd3; figures from the run's log",
-  "owner_confirmation": "pending neilsh's yes on the figures (#3223) before merge"
+  "owner_confirmation": "neilsh approved these figures on 2026-12-24 (UTC) in the Claude project thread for #3223: https://claude.ai/code/project/chan_01VnoHCVrEw6USZe2CqVCpfG?thread=cmsg_01VnoHCVrEw6USZe2CqVCpfG3bzt4w78jiFdNm4eZLGenC"
  }
 }
