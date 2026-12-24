@@ -193,7 +193,7 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
 - [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
 - [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
-- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`, `ANIMAL_KINDS`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
+- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
 - [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
 - [ ] Run the budget gate above.
 - [ ] Delete the family only when the replacement rows cover every affected id.
