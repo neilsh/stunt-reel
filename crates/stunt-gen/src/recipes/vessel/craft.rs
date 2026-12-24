@@ -206,6 +206,8 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
     let middle = [0.5, 0.33, 0.45];
     // The raked bow's line, in plan z at a given height.
     let slope = |y: f32| 0.864 + (0.99 - 0.864) * y / rail;
+    // The bow panel's own line, a hair inboard: nothing in the well reaches past it.
+    let hull_bow = |y: f32| 0.859 + (0.984 - 0.859) * y / rail;
     let mut shell = Model::new();
     let mut inside = Model::new();
     let next = |ring: [[f32; 2]; 4], i: usize| ring.get((i + 1) % 4).copied().unwrap_or_default();
@@ -227,12 +229,12 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
         // The well's walls face inward, away from a point outboard of them. The bow
         // wall (i == 2) is skipped: the ramp slab's inner face closes the well
         // there, and the flat wall would poke through the raked bow. The side
-        // walls' bow ends are trimmed to the bow's slope for the same reason.
+        // walls' bow ends and the floor are trimmed to the bow's slope for the same reason.
         if i != 2 {
             let outboard = [w0[0] + w1[0] - 0.5, 0.4, w0[1] + w1[1] - 0.49];
             let bow_end = |w: [f32; 2], y: f32| {
                 if w[1] > 0.9 && i != 0 {
-                    [w[0], y, slope(y)]
+                    [w[0], y, hull_bow(y)]
                 } else {
                     p3(w, y)
                 }
@@ -253,7 +255,7 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
     shell.push(panel(b, keel.map(|k| p3(k, 0.0)), middle, swatch::BLACK));
     inside.push(panel(
         b,
-        well.map(|w| p3(w, 0.16)),
+        well.map(|[x, z]| [x, 0.16, z.min(hull_bow(0.16))]),
         [0.5, 0.0, 0.5],
         paint.darker(0.45),
     ));
@@ -276,9 +278,9 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
     // plate a hair proud of the shell, and its inner face stands well inboard of
     // the shell, so from the well and from above the face that shows is the ramp's
     // own, facing in, never the shell's outward face behind it.
-    // Inboard of the well's side walls and just below the gunwale, so no edge face
-    // of the slab shares a plane with a wall or with the gunwale panel.
-    let (x0, x1, y0, y1) = (0.16, 0.84, 0.10, rail - 0.01);
+    // A hair into the well's side walls and just below the gunwale, so no gap shows
+    // beside it and no edge face shares a plane with a wall or the gunwale panel.
+    let (x0, x1, y0, y1) = (0.139, 0.861, 0.10, rail - 0.01);
     let outer = [
         [x0, y0, slope(y0) + 0.004],
         [x1, y0, slope(y0) + 0.004],
