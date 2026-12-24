@@ -438,7 +438,7 @@ fn slatted(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         .max(1e-6);
     let up = [0.0, dir_raw[1] / norm, dir_raw[2] / norm];
     let fwd = [0.0, -up[2], up[1]];
-    let half_w = 0.06 * height;
+    let half_w = 0.04 * height;
     let half_t = 0.014 * height;
     for (fy, fz) in [(0.60f32, 0.245f32), (0.76, 0.225), (0.92, 0.185)] {
         let centre = at(0.5, fy, fz);

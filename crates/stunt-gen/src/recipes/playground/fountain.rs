@@ -226,8 +226,9 @@ pub(super) fn fountain(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // Mark every water face as water, so its level faces draw as water in the modern look.
-    m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+    // Mark every water face as plain: the modern look's water reflects the sky, which turns a
+    // fountain this small grey.
+    m.ground(GroundKind::Plain, |c| c == swatch::WATER.0);
 }
 
 #[cfg(test)]

@@ -121,7 +121,7 @@ pub(super) fn beach_court(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 at(band_lo, fy - 0.010, 0.5 - net_thick),
                 at(band_hi, fy + 0.010, 0.5 + net_thick),
             ),
-            swatch::GREY,
+            swatch::WHITE,
             Look::Flat,
         );
     }
@@ -134,7 +134,7 @@ pub(super) fn beach_court(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 at(fx - 0.003, 0.44, 0.5 - 0.0022),
                 at(fx + 0.003, 0.77, 0.5 + 0.0022),
             ),
-            swatch::GREY,
+            swatch::WHITE,
             Look::Flat,
         );
     }

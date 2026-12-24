@@ -23,7 +23,7 @@ pub(super) fn seesaw(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // The plank's top line, from high at `-x` to low at `+x`, in absolute metres.
     let plank_x0 = at(0.02, 0.0, 0.0)[0];
     let plank_x1 = at(0.98, 0.0, 0.0)[0];
-    let top_y0 = at(0.0, 0.84, 0.0)[1];
+    let top_y0 = at(0.0, 0.92, 0.0)[1];
     let top_y1 = at(0.0, 0.48, 0.0)[1];
     let top_line = |x: f32| {
         let t = ((x - plank_x0) / (plank_x1 - plank_x0)).clamp(0.0, 1.0);
