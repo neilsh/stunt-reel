@@ -46,6 +46,9 @@ pub(super) struct DetailDev {
     /// How many loads the stream has taken up, and how many windows it has installed.
     generation: u32,
     installs: u32,
+    /// Whether [`reserve_heap`] has run: once a page, so going back and forth between looks
+    /// cannot keep growing the heap.
+    heap_reserved: bool,
 }
 
 impl DetailDev {
@@ -68,6 +71,7 @@ impl DetailDev {
             streaming: self.streaming,
             generation,
             installs: self.installs,
+            heap_reserved: self.heap_reserved,
             ..Self::default()
         };
     }
@@ -76,6 +80,19 @@ impl DetailDev {
     /// to build them, which takes a script on the open models alone.
     pub(super) fn windows_a_load(&self, film: &FilmBytes) -> bool {
         !self.streaming || (film.drawn == Drawn::Open && film.all.is_none())
+    }
+}
+
+/// Grows the wasm heap by about half its size at once and frees the block, for the next load
+/// to fill. The allocator otherwise grows it 64 KiB at a time, and in Chrome thousands of such
+/// steps were most of a switch to Modern (#3158). Nothing happens where memory is short.
+fn reserve_heap() {
+    const PAGE_BYTES: usize = 64 * 1024;
+    let bytes = core::arch::wasm32::memory_size::<0>() / 2 * PAGE_BYTES;
+    let mut block: Vec<u8> = Vec::new();
+    if block.try_reserve_exact(bytes).is_ok() {
+        // Or the compiler may drop the unused allocation.
+        std::hint::black_box(&block);
     }
 }
 
@@ -379,8 +396,12 @@ impl Player {
     /// so the load skips the world build; `None` without the detail hooks or once it is stale.
     pub(super) fn reusable_world(&mut self) -> Option<World> {
         self.release_stick();
-        if !self.detail.as_ref()?.reusable {
+        let dev = self.detail.as_mut()?;
+        if !dev.reusable {
             return None;
+        }
+        if !std::mem::replace(&mut dev.heap_reserved, true) {
+            reserve_heap();
         }
         self.restore_base();
         self.scene.as_ref()?.world().cloned()
