@@ -677,6 +677,7 @@ pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
         ],
         paint.darker(0.15),
     ));
+    cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     pieces.push(night_box_piece(
         cx,
         [0.40, 0.60],
