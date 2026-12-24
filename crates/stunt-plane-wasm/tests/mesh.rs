@@ -166,7 +166,7 @@ fn every_plane_row_builds_inside_its_prop_box() {
 /// (#3277).
 const PINNED_FLOATS: usize = 2772;
 const PINNED_INDICES: usize = 1596;
-const PINNED_SUM: f64 = 4_096.979_444;
+const PINNED_SUM: f64 = 4_096.979_419;
 
 #[test]
 fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {

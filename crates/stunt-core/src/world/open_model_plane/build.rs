@@ -350,7 +350,7 @@ fn push_rod(
     push_slab(ir, corners.map(place), offset, paint);
 }
 
-/// Appends a rider built into its box over the host, and its struts down to the host's top.
+/// Appends a rider built into its box over the host, and its struts between the two centrelines.
 /// The rider's moving parts do not turn.
 fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
     let mut inner = p.clone();
@@ -1776,6 +1776,22 @@ mod tests {
             let placed = place(&spec);
             for turn in &gear {
                 assert!(inside(&p, turn.pivot), "{name}: pivot leaves the box");
+                // The turning run holds both the leg and its wheel, which must meet.
+                let start = turn.vertex_offset as usize;
+                let run = &ir.vertices[start..start + turn.vertex_count as usize];
+                let (wheel, leg): (Vec<_>, Vec<_>) =
+                    run.iter().partition(|v| v.flags & VERTEX_FLAG_DISC != 0);
+                let xs = leg.iter().map(|v| v.position[0]);
+                let (lo, hi) = (
+                    xs.clone().fold(f32::MAX, f32::min),
+                    xs.fold(f32::MIN, f32::max),
+                );
+                assert!(
+                    wheel
+                        .iter()
+                        .all(|v| (lo - 1e-4..=hi + 1e-4).contains(&v.position[0])),
+                    "{name}: a wheel stands off its leg"
+                );
                 let unit = to_unit(&p, turn.pivot);
                 let on_wing = placed.wings.iter().any(|wing| {
                     wing_panels(wing).iter().any(|(_, _, panel)| {

@@ -93,10 +93,10 @@ pub(super) const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 
 /// A wheel's radius as a share of the box's height.
 pub(super) const WHEEL_RADIUS: f32 = 0.07;
 
-/// The legs from the fuselage down to each wheel.
+/// The main legs' `x` and foot, each centred on its wheel; the builder sets each top and `z`.
 pub(super) const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
-    ([0.38, 0.07, 0.715], [0.40, 0.30, 0.725]),
-    ([0.60, 0.07, 0.715], [0.62, 0.30, 0.725]),
+    ([0.35, 0.07, 0.715], [0.37, 0.30, 0.725]),
+    ([0.63, 0.07, 0.715], [0.65, 0.30, 0.725]),
 ];
 
 /// Rim corners of an open-model wheel disc.

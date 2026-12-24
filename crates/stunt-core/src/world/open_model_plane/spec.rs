@@ -253,9 +253,10 @@ pub struct Tail {
     /// The fin's root chord (share of the fuselage's length); its leading edge sweeps back to
     /// the top.
     pub fin_chord: f32,
-    /// The tailplane's span (share of `x`); `0` for none.
+    /// The tailplane's span (share of `x`); `0` for none. With no tailplane, it still spreads twin
+    /// fins that set no `fin_spread`.
     pub tailplane_span: f32,
-    /// The tailplane's root chord (share of the fuselage's length).
+    /// The tailplane's root chord (share of the fuselage's length); `0` for none.
     pub tailplane_chord: f32,
     /// Where the tail's trailing end sits, as a share of the fuselage's length from its tail end;
     /// negative behind it, on booms (P-38).
@@ -500,7 +501,7 @@ pub struct Rider {
     /// The gap from the host fuselage's top to the rider box's bottom, in host half-heights.
     #[cfg_attr(feature = "serde", serde(default))]
     pub gap: f32,
-    /// Struts from the host's top to the rider's belly, spread along the rider's middle.
+    /// Struts from the host's centreline to the rider's, spread along the rider's middle.
     #[cfg_attr(feature = "serde", serde(default))]
     pub struts: u8,
     /// The rider itself, in its own unit box.
