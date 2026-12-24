@@ -2,6 +2,19 @@
 # None of these has a `generated` fallback: their `data/open/props/` rows name no generator (#3341).
 
 [[recipe]]
+id = 0x03E3                    # control tower beside a hangar hall (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "control", features = ["terminal"] }
+
+[[recipe]]
+id = 0x0409                    # far version of 0x03E3
+recipe = "tower"
+seed = 0x03E3
+yaw = 0
+params = { kind = "control", features = ["terminal"] }
+
+[[recipe]]
 id = 0x04C1                    # control tower over low wings (#3464)
 recipe = "tower"
 yaw = 0
@@ -20,6 +33,38 @@ yaw = 0
 params = { kind = "oil_rig" }
 
 [[recipe]]
+id = 0x0664                    # water tank on braced legs (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "water_tank" }
+
+[[recipe]]
+id = 0x0667                    # round storage tank (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "storage_tank" }
+
+[[recipe]]
+id = 0x0668                    # far version of 0x0667
+recipe = "tower"
+seed = 0x0667
+yaw = 0
+params = { kind = "storage_tank" }
+
+[[recipe]]
+id = 0x0744                    # control tower at the end of a low annex (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "control", features = ["annex"] }
+
+[[recipe]]
+id = 0x07B8                    # far version of 0x0664
+recipe = "tower"
+seed = 0x0664
+yaw = 0
+params = { kind = "water_tank" }
+
+[[recipe]]
 id = 0x4039                    # open lookout tower: braced legs, railed deck, pyramid roof (#3464)
 recipe = "tower"
 yaw = 0
@@ -32,10 +77,22 @@ yaw = 0
 params = { kind = "oil_rig" }
 
 [[recipe]]
+id = 0x4060                    # slim watch tower with a pointed roof (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "watch" }
+
+[[recipe]]
 id = 0x408D                    # studio-lot water tower: cream tank, blue triangle emblem, four braced legs
 recipe = "tower"
 yaw = 0
 params = { kind = "water_tank" }
+
+[[recipe]]
+id = 0x4092                    # tower crane (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "tower_crane" }
 
 [[recipe]]
 id = 0x4099                    # red-and-white lattice radio mast (#3464)

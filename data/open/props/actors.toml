@@ -1470,6 +1470,10 @@ id = 0x407D
 solid = true
 
 [[prop]]
+id = 0x407E
+solid = true
+
+[[prop]]
 id = 0x4080
 solid = true
 
@@ -1500,7 +1504,6 @@ solid = true
 [[prop]]
 id = 0x4092
 solid = true
-generator = "crane:tower"
 
 [[prop]]
 id = 0x4099

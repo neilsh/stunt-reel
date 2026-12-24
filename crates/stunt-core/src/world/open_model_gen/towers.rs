@@ -1,21 +1,7 @@
-//! Generators for the tall lattice structures of issue #2274 (the tower crane, the red-and-white radio mast and the
-//! Eiffel-type tower) and the playground props of issue #2275 (the swing set and the seesaw), each a clean-room mesh
-//! named by its form in a unit box on `y = 0`.
-//!
-//! The crane's jib runs along x (drawn toward `+x`, then mirrored so it ends toward `-x`, as the game's shape shows in
-//! `prop-sheet`): the game's crane box is long in `z`, and the fitter turns a mesh whose long axis
-//! differs from the box's.
+//! Generators for the playground props of issue #2275 (the swing set and the seesaw), each a clean-room mesh named by
+//! its form in a unit box on `y = 0`.
 
-use super::{
-    OpenModelMesh, Paint, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE, bar, cuboid, gable_roof,
-};
-
-/// The mast's beacon: the effect ramp's orange end, which the island recolour leaves alone.
-const BEACON: Paint = Paint {
-    base: 201,
-    dim: 0,
-    bright: 0,
-};
+use super::{OpenModelMesh, Paint, WALL_GREY, WALL_TAN, bar, cuboid, gable_roof};
 
 /// The swing seats: the brick ramp's dark browns.
 const SEAT: Paint = Paint {
@@ -33,17 +19,12 @@ const PLANK: Paint = Paint {
 
 /// The generator names this module knows.
 #[cfg(test)]
-const NAMES: &[&str] = &["crane:tower", "mast:radio", "swing:set", "seesaw"];
+const NAMES: &[&str] = &["swing:set", "seesaw"];
 
 /// The mesh for the tower generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = OpenModelMesh::default();
     match name {
-        "crane:tower" => {
-            crane(&mut mesh);
-            mirror_x(&mut mesh);
-        }
-        "mast:radio" => mast(&mut mesh),
         "swing:set" => swing_set(&mut mesh),
         "seesaw" => seesaw(&mut mesh),
         _ => return None,
@@ -56,129 +37,6 @@ fn append_moved(mesh: &mut OpenModelMesh, part: OpenModelMesh, f: impl Fn([f32; 
     for ([a, b, c], paint) in part.triangles {
         mesh.triangles.push(([f(a), f(b), f(c)], paint));
     }
-}
-
-/// Mirrors `mesh` across `x = 0.5`, keeping its faces facing outward.
-fn mirror_x(mesh: &mut OpenModelMesh) {
-    for ([a, b, c], _) in &mut mesh.triangles {
-        for corner in [&mut *a, &mut *b, &mut *c] {
-            corner[0] = 1.0 - corner[0];
-        }
-        core::mem::swap(b, c);
-    }
-}
-
-/// A square lattice section of four corner legs between half-widths `lo` and `hi` of the centre (0.5, 0.5),
-/// from `y0` to `y1`, with an X of braces on each face.
-fn section(
-    mesh: &mut OpenModelMesh,
-    (y0, lo): (f32, f32),
-    (y1, hi): (f32, f32),
-    leg: f32,
-    paint: Paint,
-) {
-    let corner = |half: f32, sx: f32, sz: f32| [0.5 + sx * half, 0.5 + sz * half];
-    let at = |half: f32, y: f32, (sx, sz): (f32, f32)| {
-        let [x, z] = corner(half, sx, sz);
-        [x, y, z]
-    };
-    let signs = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
-    for s in signs {
-        bar(mesh, at(lo, y0, s), at(hi, y1, s), leg, paint);
-    }
-    for (a, b) in signs.iter().zip(signs.iter().cycle().skip(1)) {
-        bar(mesh, at(lo, y0, *a), at(hi, y1, *b), leg / 2.0, paint);
-        bar(mesh, at(lo, y0, *b), at(hi, y1, *a), leg / 2.0, paint);
-    }
-}
-
-/// The tower crane: a square grey lattice mast, a triangular lattice jib out along x (mirrored to `-x` by `mesh`) with a short counter-jib,
-/// and a red pennant on a pole above the mast's head.
-fn crane(m: &mut OpenModelMesh) {
-    // Drawn with the mast at x 0-0.25 and the jib toward +x; `mesh` mirrors it. The mast fills the whole of z; the box's x is the game's long axis.
-    let (mast_x, head) = (0.25f32, 0.8f32);
-    let leg = 0.02;
-    // Four legs and the X-braces of each of three storeys, in the mast's own x-z footprint.
-    let (x0, z0, z1) = (0.02, 0.02, 0.98);
-    let x1 = mast_x - 0.02;
-    for (x, z) in [(x0, z0), (x1, z0), (x0, z1), (x1, z1)] {
-        cuboid(
-            m,
-            [x - leg / 2.0, 0.0, z - leg / 2.0],
-            [x + leg / 2.0, head, z + leg / 2.0],
-            WALL_GREY,
-        );
-    }
-    let storeys = [0.0, 0.2, 0.4, 0.6, 0.8];
-    for (&a, &b) in storeys.iter().zip(storeys.iter().skip(1)) {
-        for (px, qx, z) in [(x0, x1, z0), (x0, x1, z1)] {
-            bar(m, [px, a, z], [qx, b, z], leg / 2.0, WALL_GREY);
-            bar(m, [qx, a, z], [px, b, z], leg / 2.0, WALL_GREY);
-        }
-        for (x, p, q) in [(x0, z0, z1), (x1, z0, z1)] {
-            bar(m, [x, a, p], [x, b, q], leg / 2.0, WALL_GREY);
-            bar(m, [x, a, q], [x, b, p], leg / 2.0, WALL_GREY);
-        }
-        cuboid(
-            m,
-            [x0, b - leg / 2.0, z0],
-            [x1, b + leg / 2.0, z1],
-            WALL_GREY,
-        );
-    }
-    // The jib: a top chord along x, a lower chord rising to meet it at the tip, and zig-zag members between.
-    let (jz0, jz1) = (0.45, 0.55);
-    for (a, b) in [(jz0, jz0 + 0.02), (jz1 - 0.02, jz1)] {
-        cuboid(m, [mast_x, 0.78, a], [1.0, 0.8, b], WALL_GREY);
-    }
-    cuboid(m, [mast_x, 0.55, 0.49], [0.3, 0.58, 0.51], WALL_GREY);
-    bar(
-        m,
-        [mast_x, 0.55, 0.5],
-        [0.98, 0.78, 0.5],
-        leg / 2.0,
-        WALL_GREY,
-    );
-    let ribs = [0.3, 0.45, 0.6, 0.75, 0.9];
-    for (&from, &to) in ribs.iter().zip(ribs.iter().skip(1)) {
-        let low = |x: f32| 0.55 + (x - mast_x) / (0.98 - mast_x) * 0.23;
-        bar(
-            m,
-            [from, low(from), 0.5],
-            [to, 0.78, 0.5],
-            leg / 2.0,
-            WALL_GREY,
-        );
-    }
-    for x in ribs {
-        let low = 0.55 + (x - mast_x) / (0.98 - mast_x) * 0.23;
-        bar(m, [x, low, 0.5], [x, 0.78, 0.5], leg / 2.0, WALL_GREY);
-    }
-    // The pennant: a pole on the mast's outer edge and a red flag of two steps pointing along the jib.
-    cuboid(m, [0.01, head, 0.49], [0.03, 1.0, 0.51], WALL_GREY);
-    cuboid(m, [0.03, 0.9, 0.49], [0.11, 1.0, 0.51], STEEL_RED);
-    cuboid(m, [0.11, 0.93, 0.49], [0.18, 0.97, 0.51], STEEL_RED);
-}
-
-/// The radio mast: a tapering four-leg lattice in red and white bands, an orange beacon on its tip.
-fn mast(m: &mut OpenModelMesh) {
-    let bands = [
-        (0.0, 0.5, 0.25, 0.32, STEEL_RED),
-        (0.25, 0.32, 0.5, 0.24, WALL_WHITE),
-        (0.5, 0.24, 0.75, 0.15, STEEL_RED),
-        (0.75, 0.15, 0.88, 0.08, WALL_WHITE),
-    ];
-    for (y0, lo, y1, hi, paint) in bands {
-        section(m, (y0, lo - 0.02), (y1, hi - 0.02), 0.04, paint);
-        cuboid(
-            m,
-            [0.5 - hi, y1 - 0.01, 0.5 - hi],
-            [0.5 + hi, y1 + 0.01, 0.5 + hi],
-            paint,
-        );
-    }
-    cuboid(m, [0.46, 0.88, 0.46], [0.54, 0.9, 0.54], WALL_WHITE);
-    cuboid(m, [0.47, 0.9, 0.47], [0.53, 1.0, 0.53], BEACON);
 }
 
 /// The swing set: an A-frame of tan legs at each end of x, a top bar between them, and three dark seats on thin
@@ -249,38 +107,6 @@ mod tests {
             assert!(super::super::GENERATORS.contains(&name), "{name} is listed");
             assert!(mesh(name).is_some(), "{name} has a mesh");
         }
-    }
-
-    #[test]
-    fn the_crane_jib_reaches_out_above_its_mast() {
-        assert!(
-            corners("crane:tower")
-                .iter()
-                .any(|c| c[0] < 0.05 && c[1] > 0.7 && c[1] < 0.85),
-            "the jib's tip is at the far -x end, below the pennant pole's top"
-        );
-    }
-
-    #[test]
-    fn the_mast_is_red_banded_and_tapers() {
-        let mesh = mesh("mast:radio").expect("a mast");
-        assert!(
-            mesh.triangles
-                .iter()
-                .any(|(_, p)| (STEEL_RED.base..STEEL_RED.base + 16).contains(p)),
-            "red bands"
-        );
-        let width_at = |lo: f32, hi: f32| {
-            let xs: Vec<f32> = corners("mast:radio")
-                .iter()
-                .filter(|c| c[1] > lo && c[1] < hi)
-                .map(|c| c[0])
-                .collect();
-            let max = xs.iter().copied().fold(0.0, f32::max);
-            let min = xs.iter().copied().fold(1.0, f32::min);
-            max - min
-        };
-        assert!(width_at(-0.01, 0.1) > 1.5 * width_at(0.7, 0.8));
     }
 
     #[test]

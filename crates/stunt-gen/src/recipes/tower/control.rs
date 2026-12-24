@@ -4,11 +4,11 @@ use core::f32::consts::{FRAC_PI_8, TAU};
 
 use stunt_core::contracts::EmissiveMaterial;
 
-use super::{Feature, add, annulus, bar, ribbon, skin};
+use super::{Feature, add, add_box, annulus, bar, ribbon, skin};
 use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::Plan;
 use crate::prelude::*;
-use crate::solid::{facing, rod};
+use crate::solid::{facing, rod, taper_box};
 
 /// Night glows of the shaft, the cab band and the roof, kept from the old generator.
 const SHAFT_GLOW: [u8; 3] = [104, 96, 82];
@@ -39,7 +39,11 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     let pt = |x: f32, y: f32, z: f32| b.point_at([x / w, y / h, z / l]);
     let has_wings = features.contains(&Feature::Wings);
     if !has_wings {
-        tower(b, budget, m, [w / 2.0, l / 2.0], 0.34 * w, 0.58 * w, h);
+        match features.first() {
+            Some(Feature::Annex) => annex(b, budget, m),
+            Some(Feature::Terminal) => terminal(b, budget, m),
+            _ => tower(b, budget, m, [w / 2.0, l / 2.0], 0.34 * w, 0.58 * w, h),
+        }
         return;
     }
 
@@ -336,6 +340,382 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     let mut antenna = rod(pt(6.0, 2.22, 31.0), pt(6.0, 4.6, 31.0), 0.06, 4);
     antenna.append(bar(pt(5.4, 4.3, 31.0), pt(6.6, 4.3, 31.0), 0.05));
     add(m, budget, antenna, swatch::GREY.darker(0.2));
+}
+
+/// The annex layout (0x0744): the tower at the `-x` end of a low two-storey block along `x`.
+fn annex(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (w, h, l) = (b.width(), b.height(), b.length());
+    let pt3 = |x: f32, y: f32, z: f32| b.point_at([x, y, z]);
+    // 1. The tower plinth and the annex mass: together they reach `-x`, `+x`, both `z` sides and
+    // the floor well inside 120 triangles.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.20],
+        [0.30, 0.06, 0.80],
+        swatch::GREY.darker(0.15),
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.24, 0.0, 0.0],
+        [1.0, 0.30, 1.0],
+        swatch::WHITE,
+    );
+    // A slim mast bar to the box top, so the top is reached at 120 triangles; the tower's
+    // own rod mast later covers its upper part.
+    add(
+        m,
+        budget,
+        bar(pt3(0.17, 0.80, 0.5), pt3(0.17, 1.0, 0.5), 0.003 * w),
+        swatch::GREY.darker(0.15),
+    );
+    // 2. The octagonal tower at the `-x` end, rising to the box top.
+    tower(b, budget, m, [0.17 * w, 0.5 * l], 0.20 * w, 0.28 * w, h);
+    // 3. A low hip roof over the annex, along `x`.
+    if let Ok(top) = Box3::try_new(pt3(0.22, 0.30, 0.0), pt3(1.0, 0.385, 1.0)) {
+        let hip = roof(
+            top,
+            Roof::Hip,
+            Plan::Rect,
+            true,
+            Side::S,
+            swatch::ASPHALT,
+            swatch::WHITE,
+            8,
+        );
+        m.try_add(budget, hip.model);
+    }
+    // 4. A cornice band round the annex top.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.235, 0.285, -0.004],
+        [1.004, 0.31, 1.004],
+        swatch::WALL.darker(0.12),
+    );
+    // 5. Two window bands on both long faces and the `+x` end; the door stands in a pier
+    // clear of every pane on the `+z` face.
+    let mut windows = Solid::default();
+    for (zf, sign) in [(-0.004, -1.0), (1.004, 1.0)] {
+        for (y0, y1) in [(0.10, 0.185), (0.215, 0.285)] {
+            for (x0, x1) in [(0.30, 0.45), (0.50, 0.65), (0.70, 0.85)] {
+                quad(
+                    &mut windows,
+                    pt3(x0, y0, zf),
+                    pt3(x1, y0, zf),
+                    pt3(0.0, y1, 0.0)[1],
+                    [0.0, 0.0, sign],
+                );
+            }
+        }
+    }
+    for (y0, y1) in [(0.10, 0.185), (0.215, 0.285)] {
+        for (z0, z1) in [(0.15, 0.35), (0.65, 0.85)] {
+            quad(
+                &mut windows,
+                pt3(1.004, y0, z0),
+                pt3(1.004, y0, z1),
+                pt3(0.0, y1, 0.0)[1],
+                [1.0, 0.0, 0.0],
+            );
+        }
+    }
+    add(m, budget, windows, swatch::GLASS.lighter(0.35));
+    let mut doors = Solid::default();
+    quad(
+        &mut doors,
+        pt3(0.875, 0.0, 1.004),
+        pt3(0.925, 0.0, 1.004),
+        pt3(0.0, 0.17, 0.0)[1],
+        [0.0, 0.0, 1.0],
+    );
+    add(m, budget, doors, swatch::ASPHALT.darker(0.3));
+    // 6. A vent box by the ridge and an antenna near the `+x` end.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.78, 0.35, 0.44],
+        [0.86, 0.425, 0.56],
+        swatch::GREY,
+    );
+    let mut antenna = rod(pt3(0.93, 0.36, 0.5), pt3(0.93, 0.50, 0.5), 0.003 * w, 4);
+    antenna.append(bar(pt3(0.90, 0.47, 0.5), pt3(0.96, 0.47, 0.5), 0.002 * w));
+    add(m, budget, antenna, swatch::GREY.darker(0.2));
+}
+
+/// The terminal layout (0x03E3, and its far row 0x0409): a barrel-roofed hall, an office wing
+/// at `-x` and the tower at `+x`; below 400 triangles a lean box tower stands in for `tower()`.
+fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (w, h, l) = (b.width(), b.height(), b.length());
+    let pt3 = |x: f32, y: f32, z: f32| b.point_at([x, y, z]);
+    if budget.0 < 400 {
+        // Lean: the masses, a box shaft, a night-lit cab box, a pyramid roof and the beacon.
+        add_box(
+            m,
+            budget,
+            b,
+            [0.0, 0.0, 0.07],
+            [0.24, 0.39, 0.93],
+            swatch::WALL,
+        );
+        add_box(
+            m,
+            budget,
+            b,
+            [0.23, 0.0, 0.0],
+            [0.78, 0.52, 1.0],
+            swatch::WHITE,
+        );
+        if let Ok(shaft) = Box3::try_new(pt3(0.755, 0.0, 0.32), pt3(0.935, 0.65, 0.68)) {
+            add_glowing(
+                m,
+                budget,
+                Solid::box_(shaft),
+                swatch::WALL.darker(0.12),
+                SHAFT_GLOW,
+            );
+        }
+        if let Ok(cab) = Box3::try_new(pt3(0.715, 0.65, 0.25), pt3(0.975, 0.82, 0.75)) {
+            m.try_add_solid(
+                budget,
+                Solid::box_(cab),
+                swatch::GLASS.lighter(0.35),
+                Look::NightLit,
+            );
+        }
+        if let Ok(cap) = Box3::try_new(pt3(0.71, 0.82, 0.22), pt3(1.0, 0.93, 0.78)) {
+            add_glowing(
+                m,
+                budget,
+                taper_box([0.5; 4], false).fit_box(cap),
+                swatch::GLASS.darker(0.25),
+                ROOF_GLOW,
+            );
+        }
+        let tip = pt3(0.845, 1.0, 0.5);
+        let mut mast = Model::new();
+        mast.add(
+            rod(pt3(0.845, 0.92, 0.5), tip, 0.004 * w, 6),
+            swatch::GREY,
+            Look::Flat,
+        );
+        mast.lamp(tip, 215);
+        m.try_add(budget, mast);
+        if let Ok(vault) = Box3::try_new(pt3(0.23, 0.52, 0.0), pt3(0.78, 0.68, 1.0)) {
+            let barrel = roof(
+                vault,
+                Roof::Barrel,
+                Plan::Rect,
+                true,
+                Side::S,
+                swatch::ASPHALT.lighter(0.08),
+                swatch::WHITE,
+                2,
+            );
+            m.try_add(budget, barrel.model);
+        }
+        let mut lean_windows = Solid::default();
+        quad(
+            &mut lean_windows,
+            pt3(0.30, 0.0, 1.004),
+            pt3(0.55, 0.0, 1.004),
+            pt3(0.0, 0.40, 0.0)[1],
+            [0.0, 0.0, 1.0],
+        );
+        add(m, budget, lean_windows, swatch::ASPHALT.darker(0.35));
+        let mut lit = Solid::default();
+        for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
+            quad(
+                &mut lit,
+                pt3(x0, 0.30, -0.004),
+                pt3(x1, 0.30, -0.004),
+                pt3(0.0, 0.42, 0.0)[1],
+                [0.0, 0.0, -1.0],
+            );
+        }
+        m.try_add_solid(budget, lit, swatch::GLASS.lighter(0.35), Look::NightLit);
+        let mut office = Solid::default();
+        for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
+            quad(
+                &mut office,
+                pt3(x0, 0.19, 0.934),
+                pt3(x1, 0.19, 0.934),
+                pt3(0.0, 0.31, 0.0)[1],
+                [0.0, 0.0, 1.0],
+            );
+        }
+        quad(
+            &mut office,
+            pt3(-0.004, 0.19, 0.25),
+            pt3(-0.004, 0.19, 0.45),
+            pt3(0.0, 0.31, 0.0)[1],
+            [-1.0, 0.0, 0.0],
+        );
+        add(m, budget, office, swatch::GLASS.lighter(0.35));
+        add_box(
+            m,
+            budget,
+            b,
+            [0.0, 0.39, 0.065],
+            [0.245, 0.415, 0.935],
+            swatch::ASPHALT.lighter(0.12),
+        );
+        return;
+    }
+    // 1. The office wing and the hall mass: together they reach `-x`, both `z` sides and the
+    // floor inside a few dozen triangles.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.07],
+        [0.24, 0.39, 0.93],
+        swatch::WALL,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.23, 0.0, 0.0],
+        [0.78, 0.52, 1.0],
+        swatch::WHITE,
+    );
+    // A slim mast bar to the box top, so the top is reached at 120 triangles; the tower's
+    // own rod mast later covers its upper part.
+    add(
+        m,
+        budget,
+        bar(pt3(0.845, 0.80, 0.5), pt3(0.845, 1.0, 0.5), 0.003 * w),
+        swatch::GREY.darker(0.15),
+    );
+    // 2. The octagonal tower at the `+x` end, rising to the box top.
+    tower(b, budget, m, [0.845 * w, 0.5 * l], 0.17 * w, 0.255 * w, h);
+    // 3. The hall's faceted barrel roof along `x`, and a tan fascia under its eaves.
+    if let Ok(vault) = Box3::try_new(pt3(0.23, 0.52, 0.0), pt3(0.78, 0.68, 1.0)) {
+        let barrel = roof(
+            vault,
+            Roof::Barrel,
+            Plan::Rect,
+            true,
+            Side::S,
+            swatch::ASPHALT.lighter(0.08),
+            swatch::WHITE,
+            8,
+        );
+        m.try_add(budget, barrel.model);
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.225, 0.495, -0.004],
+        [0.785, 0.535, 1.004],
+        swatch::DESERT,
+    );
+    // 4. The wide dark door on `+z` with rib boxes proud of it.
+    let mut doors = Solid::default();
+    quad(
+        &mut doors,
+        pt3(0.30, 0.0, 1.004),
+        pt3(0.55, 0.0, 1.004),
+        pt3(0.0, 0.40, 0.0)[1],
+        [0.0, 0.0, 1.0],
+    );
+    add(m, budget, doors, swatch::ASPHALT.darker(0.35));
+    for rib in [0.37, 0.425, 0.48] {
+        add_box(
+            m,
+            budget,
+            b,
+            [rib - 0.004, 0.0, 1.0],
+            [rib + 0.004, 0.40, 1.012],
+            swatch::GREY.darker(0.2),
+        );
+    }
+    // 5. Night-lit panes high on the hall's back wall, and a side door clear of them.
+    let mut lit = Solid::default();
+    for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
+        quad(
+            &mut lit,
+            pt3(x0, 0.30, -0.004),
+            pt3(x1, 0.30, -0.004),
+            pt3(0.0, 0.42, 0.0)[1],
+            [0.0, 0.0, -1.0],
+        );
+    }
+    m.try_add_solid(budget, lit, swatch::GLASS.lighter(0.35), Look::NightLit);
+    let mut back_door = Solid::default();
+    quad(
+        &mut back_door,
+        pt3(0.705, 0.0, -0.004),
+        pt3(0.75, 0.0, -0.004),
+        pt3(0.0, 0.28, 0.0)[1],
+        [0.0, 0.0, -1.0],
+    );
+    add(m, budget, back_door, swatch::ASPHALT.darker(0.35));
+    // 6. Office windows on three faces and its door in a pier clear of the `+z` panes.
+    let mut office = Solid::default();
+    for zf in [0.934, 0.066] {
+        let sign = if zf > 0.5 { 1.0 } else { -1.0 };
+        for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
+            quad(
+                &mut office,
+                pt3(x0, 0.19, zf),
+                pt3(x1, 0.19, zf),
+                pt3(0.0, 0.31, 0.0)[1],
+                [0.0, 0.0, sign],
+            );
+        }
+    }
+    for (z0, z1) in [(0.25, 0.45), (0.55, 0.75)] {
+        quad(
+            &mut office,
+            pt3(-0.004, 0.19, z0),
+            pt3(-0.004, 0.19, z1),
+            pt3(0.0, 0.31, 0.0)[1],
+            [-1.0, 0.0, 0.0],
+        );
+    }
+    add(m, budget, office, swatch::GLASS.lighter(0.35));
+    let mut office_door = Solid::default();
+    quad(
+        &mut office_door,
+        pt3(0.195, 0.0, 0.934),
+        pt3(0.225, 0.0, 0.934),
+        pt3(0.0, 0.26, 0.0)[1],
+        [0.0, 0.0, 1.0],
+    );
+    add(m, budget, office_door, swatch::ASPHALT.darker(0.35));
+    // 7. The office roof slab, a vent on it and a ridge cap on the barrel.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.39, 0.065],
+        [0.245, 0.415, 0.935],
+        swatch::ASPHALT.lighter(0.12),
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.08, 0.415, 0.45],
+        [0.14, 0.47, 0.60],
+        swatch::GREY,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.24, 0.66, 0.47],
+        [0.77, 0.685, 0.53],
+        swatch::GREY.darker(0.1),
+    );
 }
 
 /// The tower alone: an octagonal tapering shaft, a flared outward-leaning glass cab, a faceted
@@ -722,6 +1102,109 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// The annex row's box: 12 m square by 4 m deep, 12 m tall.
+    const ANNEX_SIZE: [f32; 3] = [12.0, 12.0, 4.0];
+    /// The terminal row's box.
+    const TERMINAL_SIZE: [f32; 3] = [13.0, 8.2, 5.7];
+    /// The far terminal row's box.
+    const FAR_SIZE: [f32; 3] = [10.0, 7.3, 6.0];
+
+    /// The layout mesh at `budget`, unstretched in the box's own metres.
+    fn layout_mesh(size: [f32; 3], budget: u32, feature: Feature) -> OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 0,
+            budget,
+        };
+        let mut m = Model::new();
+        super::super::Tower::build(
+            &super::super::Params {
+                kind: super::super::Kind::Control,
+                features: vec![feature],
+            },
+            &site,
+            &mut m,
+        );
+        m.finish_with(size, FitMode::Exact)
+    }
+
+    /// Every corner reaches (or passes) each box side, the floor and the top, unstretched.
+    fn assert_reaches(size: [f32; 3], budget: u32, feature: Feature) {
+        let m = layout_mesh(size, budget, feature);
+        let points: Vec<[f32; 3]> = m.triangles.iter().flat_map(|(t, _)| *t).collect();
+        assert!(!points.is_empty(), "{feature:?} at {budget} is empty");
+        for axis in 0..3 {
+            let (want_lo, want_hi) = match axis {
+                1 => (0.0, size[1]),
+                a => (-size[a] / 2.0, size[a] / 2.0),
+            };
+            let lo = points.iter().map(|p| p[axis]).fold(f32::MAX, f32::min);
+            let hi = points.iter().map(|p| p[axis]).fold(f32::MIN, f32::max);
+            assert!(
+                lo <= want_lo + 0.05,
+                "{feature:?} {budget} axis {axis} lo {lo}"
+            );
+            assert!(
+                hi >= want_hi - 0.05,
+                "{feature:?} {budget} axis {axis} hi {hi}"
+            );
+        }
+    }
+
+    #[test]
+    fn annex_and_terminal_reach_the_box_at_row_and_floor_budgets() {
+        for budget in [500, 120] {
+            assert_reaches(ANNEX_SIZE, budget, Feature::Annex);
+        }
+        for budget in [960, 120] {
+            assert_reaches(TERMINAL_SIZE, budget, Feature::Terminal);
+        }
+        assert_reaches(FAR_SIZE, 200, Feature::Terminal);
+        assert_reaches(FAR_SIZE, 120, Feature::Terminal);
+    }
+
+    #[test]
+    fn annex_and_terminal_have_night_panes_and_one_lamp() {
+        for (size, budget, feature) in [
+            (ANNEX_SIZE, 500, Feature::Annex),
+            (TERMINAL_SIZE, 960, Feature::Terminal),
+            (FAR_SIZE, 200, Feature::Terminal),
+        ] {
+            let m = layout_mesh(size, budget, feature);
+            let lit = m
+                .triangles
+                .iter()
+                .filter(|(_, paint)| *paint == NIGHT_FACE_ENTRIES[0])
+                .count();
+            assert!(lit > 0, "{feature:?} at {budget} has no night-lit panes");
+            assert_eq!(m.lamps.len(), 1, "{feature:?} at {budget}: {:?}", m.lamps);
+            assert_eq!(m.lamps[0].1, 215, "{feature:?} at {budget}");
+            assert!(
+                (m.lamps[0].0[1] - size[1]).abs() < 0.05,
+                "{feature:?} at {budget}: lamp off the top {:?}",
+                m.lamps[0].0
+            );
+        }
+    }
+
+    #[test]
+    fn annex_terminal_rows_draw_what_a_large_budget_draws() {
+        for (size, row, whole, feature) in [
+            (ANNEX_SIZE, 500, 100_000, Feature::Annex),
+            (TERMINAL_SIZE, 960, 100_000, Feature::Terminal),
+            (FAR_SIZE, 200, 399, Feature::Terminal),
+        ] {
+            let at_row = layout_mesh(size, row, feature).triangles.len();
+            let all = layout_mesh(size, whole, feature).triangles.len();
+            assert_eq!(at_row, all, "{feature:?} drops a piece at {row}");
+            assert!(
+                at_row <= row as usize,
+                "{feature:?} {at_row} triangles over {row}"
+            );
+            eprintln!("{feature:?} {size:?} at {row}: {at_row} tris");
         }
     }
 

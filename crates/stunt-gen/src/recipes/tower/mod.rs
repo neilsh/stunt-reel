@@ -23,6 +23,9 @@ use crate::space::DetailTier;
 mod control;
 mod lookout;
 mod radio_mast;
+mod storage_tank;
+mod tower_crane;
+mod watch;
 
 /// The structural tower recipe.
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +48,12 @@ pub enum Kind {
     Lookout,
     /// An airfield control tower with a night-lit cab and a beacon.
     Control,
+    /// A slim watch tower: a shaft under a night-lit lookout cab with a pointed roof and a beacon.
+    Watch,
+    /// A tower crane: a lattice mast, a jib along `z`, a counterweight and a pennant.
+    TowerCrane,
+    /// A low round storage tank.
+    StorageTank,
 }
 
 /// The buildings a control tower stands among.
@@ -53,6 +62,10 @@ pub enum Kind {
 pub enum Feature {
     /// Low wings spread round the tower.
     Wings,
+    /// A tower at the `-x` end of a long low block along `x`.
+    Annex,
+    /// A tower at the `+x` end of a hangar hall with an office wing.
+    Terminal,
 }
 
 /// What a tower row says.
@@ -112,6 +125,9 @@ impl Recipe for Tower {
             Kind::RadioMast => radio_mast::build(bounds, &mut budget, m),
             Kind::Lookout => lookout::build(bounds, &mut budget, m),
             Kind::Control => control::build(bounds, &p.features, &mut budget, m),
+            Kind::Watch => watch::build(bounds, &mut budget, m),
+            Kind::TowerCrane => tower_crane::build(bounds, &mut budget, m),
+            Kind::StorageTank => storage_tank::build(bounds, &mut budget, m),
         }
     }
 
@@ -119,6 +135,11 @@ impl Recipe for Tower {
         if !p.features.is_empty() && p.kind != Kind::Control {
             return Err(RecipeError::invalid(
                 "only a control tower stands among buildings",
+            ));
+        }
+        if p.features.len() > 1 {
+            return Err(RecipeError::invalid(
+                "a control tower stands among one kind of building",
             ));
         }
         Ok(())

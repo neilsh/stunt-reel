@@ -14,7 +14,6 @@
 mod animal;
 mod billboards;
 mod buildings;
-mod control_towers;
 mod dock;
 mod flags;
 mod flat_plan;
@@ -38,7 +37,7 @@ mod towers;
 mod tunnels;
 
 use super::open_model::{OpenModelMesh, crease_normals};
-use super::open_model_plane::{GLASS, Paint, TAIL, shade};
+use super::open_model_plane::{Paint, TAIL, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
@@ -54,12 +53,6 @@ pub const GENERATORS: &[&str] = &[
     "building:flat:brick",
     "building:gable:grey",
     "building:gable:tan",
-    "tower:control",
-    "tower:control:annex",
-    "tower:control:terminal",
-    "tower:control:complex",
-    "tower:watch",
-    "tower:chimney",
     "lot:church",
     "lot:fire_hall",
     "town_block:0",
@@ -85,14 +78,11 @@ pub const GENERATORS: &[&str] = &[
     "town_block:sparse:6",
     "building:compound:three",
     "pylon:lattice",
-    "crane:tower",
-    "mast:radio",
     "swing:set",
     "seesaw",
     "transformer",
     "wires",
     "tower:castle",
-    "tower:water",
     "lighthouse",
     "landmark:pyramid",
     "landmark:tower:dome",
@@ -143,7 +133,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:post:crossbar",
     "scenery:lamp:street",
     "scenery:posts:wire",
-    "scenery:tank:round",
     "scenery:wire:diag",
     "scenery:blocks:scatter:z",
     "scenery:lamp:street:z",
@@ -592,13 +581,6 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
-/// A chimney's white tiers: the grey ramp's near-whites (59-63).
-const CHIMNEY_CONCRETE: Paint = Paint {
-    base: 59,
-    dim: 0,
-    bright: 4,
-};
-
 /// A red roof: the red ramp's dark levels.
 const ROOF_RED: Paint = Paint {
     base: 16,
@@ -657,7 +639,6 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
-        || name == "tower:chimney"
     {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
@@ -681,7 +662,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
         "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
-        "tower:chimney" => Some(tower_chimney()),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "town_block:0" => Some(town_block(0)),
@@ -695,7 +675,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "transformer" => Some(transformer()),
         "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
-        "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -720,7 +699,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
             .or_else(|| towers::mesh(name))
-            .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
@@ -794,31 +772,6 @@ pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3],
     tri(mesh, a0, b0, c0, paint);
     tri(mesh, a1, c1, b1, paint);
 }
-
-/// A power-station chimney: a red base band, two white tiers and a red crown, in a unit box (#2216).
-fn tower_chimney() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (low, high, radius, paint) in [
-        (0.0, 0.18, 0.5, STEEL_RED),
-        (0.18, 0.5, 0.44, CHIMNEY_CONCRETE),
-        (0.5, 0.82, 0.4, CHIMNEY_CONCRETE),
-        (0.82, 1.0, 0.36, STEEL_RED),
-    ] {
-        prism(
-            &mut mesh,
-            (0.5, 0.5),
-            radius,
-            low,
-            high,
-            CHIMNEY_SIDES,
-            paint,
-        );
-    }
-    mesh
-}
-
-/// Sides of a chimney's bands.
-const CHIMNEY_SIDES: usize = 12;
 
 /// A lattice tower leg: its foot and its head as `(x, z)`; the head sits at `LATTICE_HEAD_Y`.
 type LatticeLeg = ((f32, f32), (f32, f32));
@@ -1219,32 +1172,6 @@ fn tower_castle() -> OpenModelMesh {
     mesh
 }
 
-/// The water tower as a tank on four legs under an eight-sided roof, in a unit box.
-fn tower_water() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.6, 0.9, 8, WALL_GREY);
-    cone(
-        &mut mesh,
-        (0.5, 0.5),
-        0.5,
-        0.9,
-        [0.5, 1.0, 0.5],
-        8,
-        HANGAR_OLIVE,
-    );
-    for x in [0.2, 0.8] {
-        for z in [0.2, 0.8] {
-            cuboid(
-                &mut mesh,
-                [x - 0.025, 0.0, z - 0.025],
-                [x + 0.025, 0.6, z + 0.025],
-                ROOF_DARK,
-            );
-        }
-    }
-    mesh
-}
-
 /// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
 /// at one end, a dark gallery and a white lamp cap, in a unit box.
 fn lighthouse() -> OpenModelMesh {
@@ -1465,7 +1392,6 @@ mod tests {
             "building:flat:brick",
             "building:gable:grey",
             "building:gable:tan",
-            "tower:control",
             "lot:church",
             "lot:fire_hall",
             "town_block:0",
@@ -1477,7 +1403,6 @@ mod tests {
             "town_block:6",
             "wires",
             "tower:castle",
-            "tower:water",
             "lighthouse",
         ];
         for name in names {
@@ -1503,38 +1428,6 @@ mod tests {
     fn on_ramp(index: u8, paint: Paint) -> bool {
         (paint.base.saturating_add(paint.dim)..=paint.base.saturating_add(paint.bright))
             .contains(&index)
-    }
-
-    #[test]
-    fn the_chimney_is_red_at_both_ends_and_white_between() {
-        let mesh = generator_mesh("tower:chimney").expect("chimney");
-        let paints_between = |low: f32, high: f32| -> Vec<u8> {
-            mesh.triangles
-                .iter()
-                .filter(|(corners, _)| {
-                    corners
-                        .iter()
-                        .all(|c| c[1] >= low - 1e-5 && c[1] <= high + 1e-5)
-                })
-                .map(|(_, paint)| *paint)
-                .collect()
-        };
-        assert!(
-            paints_between(0.0, 0.2)
-                .iter()
-                .any(|&p| on_ramp(p, STEEL_RED))
-        );
-        assert!(
-            paints_between(0.8, 1.0)
-                .iter()
-                .any(|&p| on_ramp(p, STEEL_RED))
-        );
-        assert!(
-            paints_between(0.2, 0.8)
-                .iter()
-                .all(|&p| on_ramp(p, CHIMNEY_CONCRETE))
-        );
-        assert!(!paints_between(0.2, 0.8).is_empty());
     }
 
     #[test]
