@@ -253,10 +253,9 @@ const checks = {
       packs: [
         async (page) => {
           await page.evaluate(() => document.querySelector("#pack-list button:not([disabled])").click());
-          await until(page, () => document.getElementById("status").textContent.includes("new pack order"));
-          await until(page, () => window.playerStats.flight.state === 0);
+          await until(page, () => document.getElementById("status").textContent.includes("follow the new pack order"));
         },
-        null,
+        {},
       ],
     };
     for (const [name, [change, options]] of Object.entries(cases)) {
@@ -270,13 +269,15 @@ const checks = {
       assert(!(await page.locator("#fly-again").isVisible()), `${name}: Start again shows`);
       await seek(page, 200);
       const after = await shot(page, `redraw-${name}.png`);
-      if (options) {
-        const fresh = await open();
-        if (options.quality) await select(fresh, "quality", options.quality);
-        await setUp(fresh, { ...options, tick: 200 });
-        out[name] = after.equals(await shot(fresh)) ? "same" : "DIFFERS";
-        await fresh.context().close();
-      } else out[name] = "ended";
+      const fresh = await open();
+      if (options.quality) await select(fresh, "quality", options.quality);
+      await setUp(fresh, { ...options, tick: 200 });
+      if (name === "packs") {
+        await change(fresh);
+        await seek(fresh, 200);
+      }
+      out[name] = after.equals(await shot(fresh)) ? "same" : "DIFFERS";
+      await fresh.context().close();
       await page.context().close();
     }
     assert(!Object.values(out).includes("DIFFERS"), JSON.stringify(out));
@@ -284,18 +285,21 @@ const checks = {
   },
 
   // Open models handed over again mid-flight: the flight ends if its own world was in; the next
-  // takeover, before a reload, flies in the film's world.
+  // takeover, before a reload, flies in the film's world, so a further handover leaves it flying.
   async handover() {
     const page = await open();
     await setUp(page);
     await take(page);
     await step(page, 3);
     assert((await page.evaluate(() => window.__replies.length)) > 0, "no worker reply was kept");
-    await page.evaluate(() => {
-      const [handler, data] = window.__replies.at(-1);
-      handler({ data });
-    });
-    await step(page, 3);
+    const handOver = async () => {
+      await page.evaluate(() => {
+        const [handler, data] = window.__replies.at(-1);
+        handler({ data });
+      });
+      await step(page, 3);
+    };
+    await handOver();
     assert((await flightState(page)) === 0, "the handover did not end the flight");
     assert((await status(page)) === "Back to the film.", await status(page));
     await seek(page, 300);
@@ -304,6 +308,8 @@ const checks = {
     const inTheFilms = Date.now() - pressed;
     await step(page, 2);
     await shot(page, "handover-films-world.png");
+    await handOver();
+    assert([1, 2].includes(await flightState(page)), "the second takeover did not fly in the film's world");
     await page.context().close();
     return { takeOverMsInTheFilms: inTheFilms };
   },

@@ -1165,6 +1165,8 @@ function syncFlight(quiet = false) {
   const state = player.flight_state();
   if (state === flightState) return;
   const message = state === 0 ? "Back to the film." : flightMessage(flightState, state);
+  // A flight starting or ending swaps the world, whose objects the panel does not show.
+  if (state === 0 || flightState === 0) closeInspector();
   flightState = state;
   stats.flight = { state, takeOverMs };
   flyButton.textContent = state === 0 ? "Fly the plane" : "Back to the film";
@@ -1628,7 +1630,7 @@ function tick(now: number) {
   // A crash, or models or files handed over, changes the flight.
   syncFlight();
   pumpDetail?.();
-  last = now;
+  last = Math.max(last, now); // never back past a takeover's `last`
   if (movingFrom !== null && player.tick() > movingFrom) {
     movingFrom = null;
     mark("firstMovingFrame");
