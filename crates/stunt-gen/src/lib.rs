@@ -18,6 +18,8 @@ pub mod recipes;
 pub mod rng;
 pub mod solid;
 pub mod space;
+#[cfg(test)]
+mod test_overlap;
 
 #[cfg(test)]
 pub(crate) mod testing;
