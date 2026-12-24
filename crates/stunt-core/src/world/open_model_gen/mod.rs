@@ -39,13 +39,11 @@ mod tunnels;
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{GLASS, Paint, TAIL, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
-pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `animal:bird:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
-    "fried_egg",
     "post",
     "wireframe",
     "building:flat:grey",
@@ -618,12 +616,6 @@ const GRASS: Paint = Paint {
 /// A pylon leg's square cross-section side.
 const PYLON_LEG: f32 = 0.04;
 
-/// Sides of the fried egg's white.
-const WHITE_SIDES: usize = 16;
-
-/// Sides of the fried egg's yolk.
-const YOLK_SIDES: usize = 12;
-
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
@@ -646,7 +638,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
         "bench:wood" => Some(bench_wood()),
@@ -696,14 +687,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// The fried egg as a cream white under a yolk, in a unit box.
-fn fried_egg() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
-    prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
-    mesh
 }
 
 /// The post as a pole flying a flag, in a unit box.

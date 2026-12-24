@@ -43,7 +43,7 @@ pub enum Coat {
     White,
     /// Blue-grey.
     Grey,
-    /// Dark brown.
+    /// Warm brown.
     Brown,
     /// Orange-tan.
     Tan,
@@ -57,7 +57,7 @@ impl Coat {
         match self {
             Self::White => Colour::rgb(243, 236, 222),
             Self::Grey => Colour::rgb(150, 142, 142),
-            Self::Brown => Colour::rgb(108, 96, 76),
+            Self::Brown => Colour::rgb(122, 82, 54),
             Self::Tan => Colour::rgb(184, 150, 98),
             Self::Black => swatch::BLACK,
         }
@@ -70,15 +70,16 @@ impl Coat {
 pub struct Params {
     /// Which animal it is.
     pub kind: Kind,
-    /// The coat of a cow, pig or goat; the horse and duck keep their own colours.
+    /// The coat of a horse, cow, pig or goat; unnamed, the horse is bay and the rest white.
+    /// The duck keeps its own colours.
     #[serde(default)]
-    pub coat: Coat,
+    pub coat: Option<Coat>,
 }
 
 /// Builds with `build` head-first along the box's longer horizontal side into `m`.
 fn turned(
     build: fn(Box3, Colour, &mut Budget, &mut Model),
-    coat: Coat,
+    coat: Colour,
     size: [f32; 3],
     budget: &mut Budget,
     m: &mut Model,
@@ -88,7 +89,7 @@ fn turned(
         return;
     };
     let mut animal = Model::new();
-    build(local, coat.colour(), budget, &mut animal);
+    build(local, coat, budget, &mut animal);
     m.place(&animal, frame);
 }
 
@@ -103,12 +104,16 @@ impl Recipe for Animal {
             return;
         };
         let mut budget = site.budget();
+        let coat = p.coat.unwrap_or_default().colour();
         match p.kind {
-            Kind::Horse => horse::build(bounds, &mut budget, m),
+            Kind::Horse => {
+                let bay = p.coat.map_or(horse::COAT, Coat::colour);
+                horse::build(bounds, bay, &mut budget, m);
+            }
             Kind::Duck => duck::build(bounds, &mut budget, m),
-            Kind::Cow => turned(cow::build, p.coat, site.size, &mut budget, m),
-            Kind::Pig => turned(pig::build, p.coat, site.size, &mut budget, m),
-            Kind::Goat => turned(goat::build, p.coat, site.size, &mut budget, m),
+            Kind::Cow => turned(cow::build, coat, site.size, &mut budget, m),
+            Kind::Pig => turned(pig::build, coat, site.size, &mut budget, m),
+            Kind::Goat => turned(goat::build, coat, site.size, &mut budget, m),
         }
     }
 
@@ -149,6 +154,10 @@ mod tests {
                 recipe_case("cow", COW_ROW),
                 recipe_case("pig", PIG_ROW),
                 recipe_case("goat", GOAT_ROW),
+                recipe_case("tan_horse", r#"{ kind = "horse", coat = "tan" }"#),
+                recipe_case("black_horse", r#"{ kind = "horse", coat = "black" }"#),
+                recipe_case("brown_cow", r#"{ kind = "cow", coat = "brown" }"#),
+                recipe_case("brown_pig", r#"{ kind = "pig", coat = "brown" }"#),
             ],
             &[(67, 0), (56, 0), (15, 15), (520, 0), (118, 0)],
             CheckOpts {
@@ -185,6 +194,15 @@ mod tests {
         assert!(coat.iter().any(|p| p[1] < 0.2 * SIZE[1]), "legs");
         assert!(coat.iter().any(|p| p[2] > 0.4 * SIZE[2]), "head");
         assert!(!corners_in(&mesh, horse::HAIR).is_empty(), "tail");
+    }
+
+    #[test]
+    fn a_named_coat_repaints_the_horse_and_keeps_its_hair_dark() {
+        let row = r#"{ kind = "horse", coat = "tan" }"#;
+        let mesh = row_mesh::<Animal>(row, SIZE, 0, 670);
+        assert!(!corners_in(&mesh, Coat::Tan.colour()).is_empty(), "tan");
+        assert!(corners_in(&mesh, horse::COAT).is_empty(), "no bay left");
+        assert!(!corners_in(&mesh, horse::HAIR).is_empty(), "dark hair");
     }
 
     #[test]

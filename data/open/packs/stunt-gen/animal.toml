@@ -18,6 +18,11 @@ seed = 0x040B
 params = { kind = "goat", coat = "white" }
 
 [[recipe]]
+id = 0x3B09                    # brown grazing cow (#3467)
+recipe = "animal"
+params = { kind = "cow", coat = "brown" }
+
+[[recipe]]
 id = 0x3B0C                    # sitting white duck (#2869)
 recipe = "animal"
 yaw = 0
@@ -30,9 +35,24 @@ yaw = 0
 params = { kind = "horse" }
 
 [[recipe]]
+id = 0x3B11                    # tan horse (#3467)
+recipe = "animal"
+params = { kind = "horse", coat = "tan" }
+
+[[recipe]]
+id = 0x3B12                    # black horse (#3467)
+recipe = "animal"
+params = { kind = "horse", coat = "black" }
+
+[[recipe]]
 id = 0x3B15                    # pig (#3467)
 recipe = "animal"
 params = { kind = "pig", coat = "tan" }
+
+[[recipe]]
+id = 0x3B16                    # brown pig (#3467)
+recipe = "animal"
+params = { kind = "pig", coat = "brown" }
 
 [[recipe]]
 id = 0x3B22                    # grey grazing cow (#3467)

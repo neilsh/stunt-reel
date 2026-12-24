@@ -275,7 +275,13 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
 /// Adds one large rounded hide patch on each flank: a thin lens sunk into the barrel so
 /// it meets the hide along a smooth outline, a little proud of it.
 fn patches(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
-    let patch = coat.darker(0.5);
+    // A dark coat takes pale patches: its own darker shade would draw blue-black.
+    let patch = if coat.is_light() {
+        coat.darker(0.5)
+    } else {
+        // Sand, not white: white glares in a dim or colourless film.
+        Colour::rgb(196, 170, 130)
+    };
     // (centre across, sections along the flank)
     let spots: [(f32, [Section; 5]); 2] = [
         (

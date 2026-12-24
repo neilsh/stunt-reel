@@ -32,7 +32,6 @@ max = [0.2, 0.2, 0.2]
 id = 0x010F
 min = [-0.5, 0.0, -0.5]
 max = [0.6, 0.2, 0.5]
-generator = "fried_egg"
 
 [[prop]]
 id = 0x020E
@@ -999,7 +998,6 @@ generator = "plant:sapling"
 
 [[prop]]
 id = 0x3B09
-generator = "animal:small:brown"
 
 [[prop]]
 id = 0x3B0A
@@ -1033,11 +1031,9 @@ id = 0x3B10
 
 [[prop]]
 id = 0x3B11
-generator = "animal:large:tan"
 
 [[prop]]
 id = 0x3B12
-generator = "animal:large:black"
 
 [[prop]]
 id = 0x3B14
@@ -1049,7 +1045,6 @@ id = 0x3B15
 
 [[prop]]
 id = 0x3B16
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B18
