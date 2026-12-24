@@ -7,7 +7,6 @@
 [notice]: ../NOTICE.md
 [adr0054]: adr/0054-depth-is-reversed-and-infinite.md
 [adr0066]: adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md
-[adr0079]: adr/0079-the-web-player-can-fly-a-films-plane.md
 
 ---
 
@@ -18,7 +17,6 @@
 **StuntReel** is a GPU-accelerated film player and ahead-of-time (AOT) animation exporter for the standalone films of Disney and The Assembly Line's 1992 *Stunt Island*, at any modern resolution (4K, ultrawide) and unlocked framerates ($\ge 60\text{ FPS}$).
 
 It covers the film player (`PLAYONE.EXE`) and its batch linker (`MAKEONE.EXE`), not the interactive flight simulator (`STUNT.EXE`, § 2.1).
-Flying a film's plane in the web player, with a flight model of our own, is in scope and planned ([#2499](https://github.com/neilsh/stunt-reel/issues/2499), [ADR 0079][adr0079]).
 A film is a deterministic, pre-recorded choreography: its stage setups, camera cuts, actor trajectories, articulated subobject states and sound triggers are baked into a `.FLM` stream and its paired `.ALL` scene archive.
 
 Three principles govern the offline, test-driven method:
@@ -37,8 +35,8 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
 ### 2.1 Explicit Scope Boundaries & Non-Goals
 
-* **No Reimplementation of the Game's Flight Simulator:** `STUNT.EXE`'s real-time 6-DOF flight integration, lift/drag polars, stall physics and joystick loops are excluded; a film plays from pre-recorded keyframe trajectories and discrete timeline events only.
-  Exception: the web player may fly one of a film's aircraft with our own arcade model, whose code and numbers take nothing from `STUNT.EXE` or its data; it changes the drawn frame, never the timeline ([ADR 0079][adr0079]).
+* **No Game Flight Simulator:** `STUNT.EXE`'s 6-DOF flight integration, lift/drag polars, stall physics and joystick loops are excluded; films play from keyframe trajectories and timeline events only.
+  The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` and leaves the timeline as it is ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
 * **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).

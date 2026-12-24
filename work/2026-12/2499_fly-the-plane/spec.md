@@ -32,7 +32,8 @@ A slot that is the film's view camera, which the film draws only as a shadow, is
 ## Speed at the takeover
 
 The distance the same slot moved over the ten ticks before, over 0.2 s.
-It is unknown, and taken as 30 m/s, when the slot was missing or had another shape ten ticks earlier, or when it comes out over 150 m/s (a cut that moved the plane: INTRO shows 5,600 m/s).
+It is unknown, and taken as 30 m/s, when the slot was missing or had another shape ten ticks earlier, or when it comes out over 150 m/s, as at a cut that moves the plane.
+A plane measured under 3 m/s with no ground within 1.5 m of it, such as one parked on a deck, also gets 30 m/s.
 Over the 283 films where slot 0 moves at more than 3 m/s, its median speed while it does so runs from 6 m/s (5th percentile) through 28 m/s to 77 m/s (95th).
 
 ## Flight model
@@ -58,9 +59,9 @@ Every film in the web player plays on the kit's island, so there is one source o
 Ground is water where the terrain has no triangle, or where its painted colour is one the shader treats as water.
 
 - Touching land gently (sinking under 3 m/s, nearly upright, nose no lower than about 6° down) starts it rolling. Anything else, and any touch of water, is a crash.
-- A plane within 1.5 m of the ground at the takeover, standing or moving level, starts rolling and can take off; a standing one has its throttle shut. It may be on "water": of about 82,000 aircraft samples within 1 m of the ground, 7% had no terrain under them, and we have no collision with the ships and piers that may hold them up. Once it has flown, water crashes it.
+- A plane within 1.5 m of the ground at the takeover, standing or moving level, starts rolling and can take off; a standing one has its throttle shut. It may be on "water": of about 80,000 aircraft samples within 1 m of the ground, some 7% had no terrain under them, and we have no collision with the ships and piers that may hold them up. Once it has flown, water crashes it.
 - Rolling at 5 m/s or more into ground that rises at more than 1 in 2 crashes; slower, it takes a steeper rise.
-- A crash draws the game-style explosion, 8 m across for 48 ticks, at the point it hit, and the plane stays there. Where the film has no explosion pictures (Shapes set to its own `.ALL`, in the Classic look), it only stops.
+- A crash draws the game-style explosion, 8 m across for 48 ticks, at the point it hit, and the plane stays there. A film's own `.ALL` may hold only some of the twelve explosion pictures (CTRY's has three); in the Classic look the nearest one it has is drawn, and with none the plane only stops.
 
 Props, buildings, ships and other actors do not stop the plane.
 

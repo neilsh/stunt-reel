@@ -3,7 +3,7 @@
 ## Status
 
 Accepted 2026-12-24 ([#2499](https://github.com/neilsh/stunt-reel/issues/2499)), by the owner's choice that day to build the full first phase.
-Amends [`docs/SPEC.md`](../SPEC.md) § 1.1 and § 2.1, which excluded all interactive flight.
+Amends [`docs/SPEC.md`](../SPEC.md) § 2.1, which excluded all interactive flight.
 
 ## Context
 
@@ -36,6 +36,5 @@ That needs a flight model and an input loop, but not the game's: a small arcade 
 
 * **Playback only.** It keeps the scope small; the owner chose it on 2026-12-16 and replaced it with this decision.
 * **One ADR for every phase.** The later phases have open questions that flying the first will answer, so approving them now would settle nothing.
-* **An existing flight library.** Of the Rust ones surveyed in December 2026, most have no licence or are under the GPL or LGPL.
-  `aerso` is MIT, but dormant, and it integrates forces a caller must supply, so the handling would still be ours to invent.
+* **An existing flight library.** It would add a dependency for a model far finer than a keyboard can steer.
 * **Reimplement the game's flight model.** It is a research project of its own, and its data cannot be distributed.

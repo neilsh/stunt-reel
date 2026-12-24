@@ -147,7 +147,7 @@ impl Kit { pub fn flight_world(&self, flm: &[u8], shapes: FilmShapes<'_>, look: 
 **Decided**
 - `frame_with` (line 1295) gains `flown: Option<&FlownActor>`. A helper `replace_slot(actors, actor)` swaps the entry of the same `actor_id`, or inserts it in `actor_id` order. It runs on `record.actors` with `now` and on `previous_actors` with `before`, straight after each is sampled.
 - With `flown`: `impact_draws` drops impacts of that slot, and the frame's `palette` is the record's with `brightness` and `saturation` at `PALETTE_CONTROL_FULL`.
-- The explosion joins what `sprite_draws` returns. The cel is `EXPLOSION_CELS[min(11, floor(age * 12))]`: a `SpriteDraw` when the scene has that image (`after: None`, `blend: None`), and with `blasts` on a `BlastDraw`. `found` and `blasts()` take the age from the film's words, so give `FoundBlast` an `age: Option<f32>` that wins over `cache.words.age`. Ordinal is `u16::MAX`; the word is 0. The Modern renderer already leaves out a cel its blast replaces; check that it does for this ordinal.
+- The explosion joins what `sprite_draws` returns. The cel is the one the scene has an image of nearest to index `min(11, floor(age * 12))` in `EXPLOSION_CELS`, the earlier of two equally near: a `SpriteDraw` with `after: None`, `blend: None`, or nothing when it has none; and with `blasts` on a `BlastDraw`. `found` and `blasts()` take the age from the film's words, so give `FoundBlast` an `age: Option<f32>` that wins over `cache.words.age`. Ordinal is `u16::MAX`; the word is 0. The Modern renderer already leaves out a cel its blast replaces; check that it does for this ordinal.
 - `ground_height` is `World::ground_plane(x, z, y).height_at(x, z)`. `ground_is_water` is true when `World::ground_colours` is empty there, which it is only off the terrain, or when `ground_colour` (line 1727), with ranks from an eye at `p`, gives a water colour. Without a world: 0 and false. They are two methods because the second scans every cover triangle and sorts the ground.
 - The water colour test is the shader's `water_index` (`mode13h.wgsl` line 2266) on `MODE_13H_PALETTE`: entries 136 to 143, or an entry from 200 whose blue is over its red by more than 0.08 and not under its green. Name the shader function in the doc comment.
 - `WorldFrom::Around(extra)`: `load_building` appends `extra` to the slice cameras before `CameraPath::new` (line 981) and builds as `Build` does (line 1056 must treat it so). The appended cameras do not reach `BuiltFrom::cameras`. The features island ignores it.
@@ -162,7 +162,7 @@ impl Kit { pub fn flight_world(&self, flm: &[u8], shapes: FilmShapes<'_>, look: 
   - `a_view_slot_is_drawn_whole`;
   - `the_films_dust_for_the_flown_slot_is_left_out`, others kept;
   - `a_faded_film_flies_at_full_brightness`, sky word kept;
-  - `an_explosion_draws_its_cel_by_age` at 0, 0.5 and 1, and none without the images; in the blast scene one `BlastDraw` with that age.
+  - `an_explosion_draws_its_cel_by_age` at 0, 0.5 and 1, the nearest cel when the scene has only the 2nd, 6th and 7th, and none without the images; in the blast scene one `BlastDraw` with that age.
 - [ ] Tests, then code, for `ground_height` and `ground_is_water`: a hill's height, no terrain is water at 0, each colour rule.
 - [ ] Tests, then code, for `WorldFrom::Around`: a prop beyond the film's reach is placed only with a camera beside it; with no extra camera the world equals `Build`'s; the `RES` path decodes a shape only the extra camera reaches.
 - [ ] `flight_world` tests in `film.rs` beside `window_world`'s: a world on open models, `None` for `Archive`, and equal placements in Classic and Modern.
@@ -176,7 +176,7 @@ impl Kit { pub fn flight_world(&self, flm: &[u8], shapes: FilmShapes<'_>, look: 
 
 **Files**
 - Create `crates/stunt-player-wasm/src/web/flight.rs`; modify `web.rs`, `web/detail.rs`.
-- Create `site/src/player/flight.ts` and `flight.test.ts` (keys to stick, messages; no DOM); modify `main.ts`, `site/src/pages/player.astro`, `README.md` (the "Planned" row goes into the web player's row or becomes "Implemented").
+- Create `site/src/player/flight.ts` and `flight.test.ts` (keys to stick, messages; no DOM); modify `main.ts`, `site/src/pages/player.astro`, `README.md` (the "Planned" row becomes "Web player", with flying in it).
 
 **Produces**
 
