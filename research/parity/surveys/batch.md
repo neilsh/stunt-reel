@@ -17,21 +17,22 @@ Every score is in [`community/scores.toml`](../community/scores.toml), the basel
 Sections 1 to 3 below are the October survey, and the 236 scores of the first community capture run are history, not this baseline.
 
 * **Coverage.** 242 pinned captures: 96 pixel films (own `.ALL` beside the `.FLM`) and 146 open-model films.
-  Of the 96, 94 are scored and two are unscored (`collage4-exit`, `collage4-exit2`: white text on black, so none of their 51 frames is scored).
+  Of the 96, 94 are scored and two are unscored (`collage4-exit`, `collage4-exit2`: all 51 frames of each have fade level 0.0, under the 0.25 minimum for scoring).
 * **Spread** (94 films, mean over scored frames): SSIM median 0.9215, 10th percentile 0.8693, 90th percentile 0.9536, range 0.5746 to 0.9751; 66 films reach 0.90 and 5 are below 0.80.
   IoU median 0.9871, 10th percentile 0.9475, range 0.8290 to 1.0.
 * **Lowest SSIM:** `ufoact2-devscn23` 0.575, `twars2-a` 0.663, `twars2-t` 0.764, `twars2-u` 0.773, `twars2-b` 0.788, `egalloc-egalloc1` 0.825.
   Their IoU is 0.99 or more.
   **Lowest IoU:** `britain-bob1` 0.829, `britain-bob2` 0.896.
-* **Capped captures.** 16 captures stop at the 2,000-frame cap, near tick 22,000, so their scores cover only the start of the film.
+* **Capped captures.** 17 captures stop short of a longer film near tick 22,000, at the 2,000-frame cap: 16 at ticks 22,001 to 22,003 and `collage3-col3-1` at 21,947 of 33,000.
+  Their scores cover only the start of the film.
 * **Repaired films.** The six whose score stage failed at capture time now score.
   Three have a sibling `.ALL` and are in the baseline: `collage4-romrod`, `egalloc-egalloc2`, `twars2-i`.
   Three have none and are scored against the `.ALL` in their capture archive, outside the baseline: `flmonly-busman` 0.932 SSIM / 0.977 IoU, `flmonly-paraescp` 0.959 / 0.979, `flmonly-petro` 0.977 / 0.968.
 * **The four small videos are complete.**
   `collage4-exit`, `collage4-exit2`, `flmonly-bigfoot` and `flmonly-bomberpl` each end `hold`, decode to the frame count in `meta.json` (816, 816, 898, 889) and end on the film's last tick (565, 565, 623, 616).
-* **Open-model lane** (146 films, `open-model-score`, [columns](../measurement/open-models.md)): 8,370,138 of 8,593,378 contact ticks matched (97.4%), 1,343 `actor_in_rock` and 142 `missed_solid` placements, no pass threshold.
+* **Open-model lane** (146 films, `open-model-score`, [columns](../measurement/open-models.md)): 8,370,138 of 8,593,378 contact ticks matched (97.4%), 1,343 `actor_in_rock` and 142 `missed_solid` placement-film cases (per-film counts summed), no pass threshold.
   Per film: _Source: [`open-model-lane.md`](../../../work/2026-12/2133_community-captures/open-model-lane.md)._
-* **Cost** (4-core container, `--jobs 2`): about three hours for the 96 renders, median 147 s a film.
+* **Cost** (4-core container, `--jobs 2`): about three hours for the 96 renders, median 146 s a film.
   Films can pass the fixed 600 s render limit: `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
   `windstrm-twiste2` took 575 s beside one other render.
 
