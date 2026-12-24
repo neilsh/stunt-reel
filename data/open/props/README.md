@@ -91,7 +91,11 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   The oil rig's three rows name a box that holds its derrick and crane.
   This retired `landmark:platform:oil` and `tower:bridge:road`.
 - Fountain (issue #2338): `0x3F4F` is the data-only rebind `scenery:fountain:tiers` (it drew `tower:water`), picked by eye from pictures of the shape.
-- Landmark fixes (issue #2334): `0x3F4A` draws the `bin` recipe's `drum` kind (a red drum on a dark foot, with two ribs, a grey lid and our own gear plate), and `0x0410`, an olive square pyramid, is the data-only rebind `landmark:pyramid`.
+- Landmark fixes (issue #2334): `0x3F4A` draws the `bin` recipe's `drum` kind (a red drum on a dark foot, with two ribs, a grey lid and our own gear plate).
+- Landmark structures (issue #3466, `recipes/landmark/`), picked by eye from pictures of the shapes: `0x02A7` and its far row `0x02A8` draw `landmark` `bandstand`, `0x400E` `pagoda_gate`, `0x404D` `observatory` and `0x404E` `dome_tower`.
+  `0x035D` `four_legs` (four ball plinths in the colours of the near monument `0x035C`) and `0x0410` `hip_roof` (the roof of the hut `0x040F` alone) are far stand-ins.
+  `0x4045` draws `islet` `keepers_light` (a lighthouse beside a keeper's house).
+  This retired `lighthouse`, `landmark:pyramid`, `landmark:tower:dome`, `landmark:observatory`, `landmark:pagoda`, `scenery:canopy:octagon` and `scenery:legs:four`.
 - Rail pen (issue #3171): `0x4030` draws the `fence` recipe's `paddock` kind, laid out by eye from its prop-sheet views.
 - Ruins (issue #2334, `recipes/wall.rs`), picked by eye from pictures of the shapes: `0x406E`/`0x406F` (on a lawn), `0x4070` (`dark`) and `0x4071` (`brown`) draw `wall` `ruin_shell` (a roofless gabled shell with open windows and doorways and broken gables, built along the box's long axis; on a lawn it adds fallen stones and ivy), `0x406C` `ruin_arch` (a round-headed doorway; the game's is square), `0x406D` `ruin_wall` and `0x406B` `ruin_chimney`; this retired `landmark:ruin:0`-`6`.
 - Landmark buildings (issue #2334, `recipes/building/landmark.rs`; `spired_hall` now in `civic.rs`), picked by eye from pictures of the shapes: `0x4026` draws `building` `domed_hall` (its dome walls red), `0x4009` `rotunda`, `0x4055` `spired_hall`, and `0x4015` `castle` (style `classical`, on a lawn); the `landmark:cafe`, `temple`, `hall:tower`, `hall:pool`, `skyscraper:spire` and `drum` generators they replaced had no other user and are deleted.
