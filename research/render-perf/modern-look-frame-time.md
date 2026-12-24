@@ -39,7 +39,7 @@ Ten of these cells moved more than both their own and `defaults`' run spreads: `
 ## 3. Using it as a baseline
 
 `mise run modern-bench -- --out DIR --baseline research/render-perf/modern-look-frame-time.json` exits 1 when a cell's ms/frame rose more than `--margin` (default `20%`, about twice the `9.6%` quiet-machine spread in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) § 1) over this run's; `--compare FILE --baseline FILE` checks two figures files without rendering.
-The stored figures predate default cel shading, so their `defaults` and `no-` cells are not a like-for-like baseline for a current tree.
+The stored figures predate default cel shading, so none of their cells is a like-for-like baseline for a current tree.
 Compare only runs on the same machine class: the figures are of one cloud VM, and 6 of `land`'s 8 cells spread more than the margin here, so a `land` flag needs a rerun before it counts.
 
 ## 4. Open-model road pieces (`#2015`)
