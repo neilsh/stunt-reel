@@ -3,7 +3,7 @@
 /// The share of frame time the previews may take, by their measured time.
 ///
 /// Well below the 5% frame rate the strip may cost: that time leaves out what the GPU does
-/// after the call returns, which on a laptop's integrated GPU was as much again or more.
+/// after the call returns, which on a laptop's integrated GPU could be as much again or more.
 const SHARE: f32 = 0.02;
 
 /// The fewest frames from one preview to the next.

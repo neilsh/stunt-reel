@@ -611,10 +611,10 @@ The classic pairs were within 1%.
 `CTRY` in modern drew about 11 previews a second per camera maximized, and `INTRO` in modern 1.3.
 In longer `INTRO` runs two cameras stopped updating for 12 s: their slots (3 and 4) hold no live object from 61 s to 72 s of the film, so there is nothing to draw.
 
-The measured call time leaves out the GPU's work, which on this laptop was as much again or more.
+The measured call time leaves out the GPU's work, which in the two failing maximized `CTRY` cases was as much again or more.
 The pacer now allows at most 2% of the frame time and at most one preview every fourth frame.
 The gap bounds the cheap-to-call previews that are drawn often, and the lower share the slow ones.
-From the rerun's figures this should put every maximized case near 3–4% (an estimate, not measured), and lowers `INTRO` in modern to under one update a second per camera.
+From the rerun's figures this should put the two failing cases near 3–4% (an estimate, not measured), and lowers `INTRO` in modern to under one update a second per camera.
 A preview over 40 ms still comes round every 2 s of frames, past that share.
 
 A low update rate also means an uneven frame: the frames that draw a preview take longer than their neighbours.
