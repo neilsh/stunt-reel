@@ -3,7 +3,7 @@
 //!
 //! The kinds are painted backdrops, flats and mural stages, ruins (a roofless house shell, an
 //! arched wall, a chimney breast, a broken L), a stone portal house, a concrete road barrier with
-//! a slatted screen and a round castle tower with an open top.
+//! spaced green anti-glare paddles and a round castle tower with an open top.
 //! Each kind paints or stacks simple boxes and prisms in the site box's fractions.
 
 use core::f32::consts::PI;
@@ -39,7 +39,7 @@ pub enum Kind {
     RuinWall,
     /// A tapered stone foot carrying a deep dark round-headed mouth between sloping shoulders.
     PortalHouse,
-    /// A concrete road barrier with a green anti-glare screen on top.
+    /// A concrete road barrier with spaced green anti-glare paddles on top.
     JerseyBarrier,
     /// A small round castle tower with an open, sunken top.
     CastleTower,
@@ -162,7 +162,7 @@ const WINGS: [[f32; 2]; 2] = [[0.04, 0.10], [0.90, 0.96]];
 const FOOTLIGHTS: [f32; 4] = [0.2, 0.4, 0.6, 0.8];
 /// A footlight's width, as a fraction of the box width.
 const FOOTLIGHT_WIDTH: f32 = 0.04;
-/// The jersey barrier's dark drainage slots and top rail.
+/// The jersey barrier's dark drainage slots, paddle mounting feet and connector pins.
 const BARRIER_DARK: Colour = Colour::hex(0x44_44_44);
 
 impl Recipe for Wall {
@@ -763,10 +763,9 @@ fn inward(mut solid: Solid) -> Solid {
     solid
 }
 
-/// Builds a concrete jersey barrier with drainage slots, a slatted green screen, its rail and reflectors.
+/// Builds a concrete jersey barrier with drainage slots, spaced green anti-glare paddles on
+/// mounting feet, and connector pins on its ends.
 fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let [w, h, d] = bounds.size();
-    let concrete = swatch::CONCRETE.lighter(0.2);
     // The New Jersey profile in (y, z), metres: full-depth foot, gentle then steep slopes, flat top.
     let yz = |fy: f32, fz: f32| {
         let p = bounds.point_at([0.0, fy, fz]);
@@ -776,21 +775,47 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         yz(0.0, 0.0),
         yz(0.0, 1.0),
         yz(0.10, 1.0),
-        yz(0.25, 0.78),
-        yz(0.60, 0.66),
-        yz(0.60, 0.34),
-        yz(0.25, 0.22),
+        yz(0.23, 0.78),
+        yz(0.54, 0.66),
+        yz(0.54, 0.34),
+        yz(0.23, 0.22),
         yz(0.10, 0.0),
     ];
+    // Inset a hair at each end so the connector pins can reach the box faces.
+    let x_lo = bounds.point_at([0.004, 0.0, 0.0])[0];
+    let x_hi = bounds.point_at([0.996, 0.0, 0.0])[0];
     if let Ok(profile) = Profile::poly(&profile)
-        && let Ok(solid) = Solid::extrude(
-            &profile,
-            Axis::X,
-            bounds.min()[0]..bounds.max()[0],
-            Caps::Both,
-        )
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, x_lo..x_hi, Caps::Both)
     {
-        add_solid(m, budget, solid, concrete);
+        add_solid(m, budget, solid, swatch::CONCRETE);
+    }
+    // Ten upright paddles with wide gaps between them, the first's outer edge at x 0.02 and
+    // the last's at x 0.98.
+    let paddle_w = 0.038;
+    let first_x = 0.02;
+    let pitch = (0.98 - first_x - paddle_w) / 9.0;
+    for k in 0..10 {
+        let x0 = first_x + k as f32 * pitch;
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x0, 0.54, 0.47],
+            [x0 + paddle_w, 1.0, 0.53],
+            swatch::GREEN,
+        );
+    }
+    // A mounting foot under each paddle, wider than the paddle in both x and z.
+    for k in 0..10 {
+        let cx = first_x + k as f32 * pitch + paddle_w / 2.0;
+        add_box(
+            m,
+            budget,
+            bounds,
+            [cx - 0.03, 0.54, 0.44],
+            [cx + 0.03, 0.565, 0.56],
+            BARRIER_DARK,
+        );
     }
     // Painted drainage slots in the foot, flush with each face (a hair proud so paint shows).
     for [x0, x1] in [[0.22, 0.34], [0.66, 0.78]] {
@@ -811,59 +836,18 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             BARRIER_DARK,
         );
     }
-    // Eight slanted vanes, their outer ends reaching both x ends of the box.
-    let vane_w = 0.11 * w;
-    let vane_h = 0.40 * h;
-    let vane_t = 0.035 * d;
-    let (s30, c30) = (30.0f32.to_radians()).sin_cos();
-    let extent_x = vane_w * c30 + vane_t * s30;
-    let outline = [
-        [-vane_w / 2.0, 0.0],
-        [vane_w / 2.0, 0.0],
-        [vane_w / 2.0, 0.78 * vane_h],
-        [0.18 * vane_w, vane_h],
-        [-vane_w / 2.0, vane_h],
-    ];
-    if let Ok(profile) = Profile::poly(&outline)
-        && let Ok(vane) = Solid::extrude(&profile, Axis::Z, -vane_t / 2.0..vane_t / 2.0, Caps::Both)
-    {
-        let base_y = bounds.point_at([0.0, 0.60, 0.0])[1];
-        let centre_z = bounds.point_at([0.0, 0.0, 0.5])[2];
-        for k in 0..8 {
-            let cx = bounds.min()[0] + extent_x / 2.0 + k as f32 * (w - extent_x) / 7.0;
-            let vane = vane.clone().yaw_deg(30.0).translate([cx, base_y, centre_z]);
-            add_solid(m, budget, vane, swatch::FOLIAGE);
-        }
-    }
-    // The dark rail along the barrier top that carries the vanes.
-    add_box(
-        m,
-        budget,
-        bounds,
-        [0.0, 0.60, 0.40],
-        [1.0, 0.64, 0.60],
-        BARRIER_DARK,
-    );
-    // Two yellow reflectors on the steep slope of each long face, parallel to the slope.
-    let (dy, dz) = (0.35 * h, 0.12 * d);
-    let slope = dy.hypot(dz);
-    let tilt = dz.atan2(dy).to_degrees();
-    let chip_t = 0.02 * d;
-    let chip = Solid::cuboid(0.07 * w, 0.32 * slope, chip_t).translate([0.0, -0.16 * slope, 0.0]);
-    for s in [1.0f32, -1.0] {
-        for fx in [0.28, 0.72] {
-            let on_slope = bounds.point_at([fx, 0.425, 0.5 + s * 0.22]);
-            let normal = [0.0, dz / slope, s * dy / slope];
-            let centre = [
-                on_slope[0],
-                on_slope[1] + normal[1] * chip_t * 0.25,
-                on_slope[2] + normal[2] * chip_t * 0.25,
-            ];
-            let chip = chip
-                .clone()
-                .rotate_deg(Axis::X, -s * tilt)
-                .translate(centre);
-            add_solid(m, budget, chip, swatch::YELLOW);
+    // Two connector pins on each end face, one above the other on its centre line, reaching
+    // the box face and embedded in the concrete.
+    for [x0, x1] in [[0.0, 0.012], [0.988, 1.0]] {
+        for [y0, y1] in [[0.16, 0.22], [0.32, 0.38]] {
+            add_box(
+                m,
+                budget,
+                bounds,
+                [x0, y0, 0.47],
+                [x1, y1, 0.53],
+                BARRIER_DARK,
+            );
         }
     }
 }
@@ -1523,6 +1507,43 @@ mod tests {
             huge.triangles.len()
         );
         assert!(row.triangles.len() <= 380, "over the row budget");
+    }
+
+    #[test]
+    fn the_jersey_barrier_paddles_have_gaps_between_them() {
+        let params = Params {
+            kind: Kind::JerseyBarrier,
+            style: None,
+            features: Vec::new(),
+        };
+        let size = [1.28, 0.48, 0.36];
+        let mesh = exact_mesh(
+            &params,
+            &Site {
+                size,
+                seed: 0,
+                budget: 380,
+            },
+        );
+        let bounds = Box3::from_size(size).expect("a valid box");
+        let mut green = 0;
+        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+            let Some(colours) = mesh.corner_colours.get(index) else {
+                continue;
+            };
+            if !colours.contains(&swatch::GREEN.0) {
+                continue;
+            }
+            green += 1;
+            let xs: Vec<f32> = corners.iter().map(|&p| fraction(p, bounds, 0)).collect();
+            let span = xs.iter().copied().fold(f32::MIN, f32::max)
+                - xs.iter().copied().fold(f32::MAX, f32::min);
+            assert!(
+                span <= 0.038 + 1e-3,
+                "green triangle spans x {span} from one paddle to the next: {corners:?}"
+            );
+        }
+        assert!(green > 0, "the paddles are present");
     }
 
     #[test]
