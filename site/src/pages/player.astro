@@ -73,11 +73,22 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
       #controls label[hidden] { display: none; }
-      /* The camera previews (#2574): one button per film camera, each with its canvas. */
-      #previews-strip { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; }
+      /* The camera previews (#2574): one button per film camera, each with its canvas. They lie
+         over the stage, so opening them never resizes the picture (#2276): along its bottom, or
+         down its left side where the stage is wider than the picture, shrunk to fit that bar. */
+      #previews-strip { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 6px; overflow: auto; --preview-width: 120px; }
       #previews-strip[hidden] { display: none; }
-      #previews-strip button { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #222; color: #eee; border: 1px solid #556; }
-      #previews-strip canvas { display: block; width: 160px; height: 120px; }
+      /* Auto margins centre a strip that fits and leave one that does not scrollable to its start. */
+      #previews-strip button { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: rgb(34 34 34 / 85%); color: #eee; border: 1px solid #556; }
+      #previews-strip button:first-child { margin-left: auto; }
+      #previews-strip button:last-child { margin-right: auto; }
+      #previews-strip canvas { display: block; width: var(--preview-width); aspect-ratio: 4 / 3; }
+      @container (min-aspect-ratio: 4 / 3) {
+        #previews-strip { right: auto; top: 0; flex-direction: column; --preview-width: clamp(96px, (100cqw - 100cqh * 4 / 3) / 2 - 22px, 160px); }
+        #previews-strip button:first-child { margin: auto 0 0; }
+        #previews-strip button:last-child { margin: 0 0 auto; }
+        #previews-strip button:only-child { margin: auto 0; }
+      }
       /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
          cuts, taller orange ones for explosions and blue ones for titles. The strip is inset by
          half the range's thumb, so a mark sits over the thumb's centre at its tick. */
@@ -205,7 +216,6 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="free">Free</option>
         </select></label>
         <button type="button" id="previews" aria-pressed="false" disabled>Previews</button>
-        <div id="previews-strip" hidden></div>
         <button id="play" type="button" disabled>Pause</button>
         <button id="sound" type="button" disabled aria-pressed="false">Sound off</button>
         <label>Speed <select id="speed" disabled>
@@ -227,7 +237,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status" role="status">Loading…</div>
     </header>
-    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
+    <div id="stage"><div id="previews-strip" role="group" aria-label="Camera previews" hidden></div><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
       <dl>
         <dt>Shape</dt><dd id="inspect-shape"></dd>

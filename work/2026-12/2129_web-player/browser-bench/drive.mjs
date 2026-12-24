@@ -1,6 +1,8 @@
 // Times the web player (#2176) in Firefox or Chromium through Puppeteer: the adapter's
 // features, first load, each look's switch, frame rate and JS time per frame, and a 30 s
 // growth check. Usage: node drive.mjs <firefox|chrome> <browser exe> <player URL> <out dir> [webgpu-prefs|no-prefs]
+// HEADED=1 shows the window; MAXIMIZED=1 (with HEADED) draws in it maximized at the display's own
+// scaling instead of 1280x800 at 100%.
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,9 +15,10 @@ const headless = process.env.HEADED ? false : true;
 const opts = kind === "firefox"
   ? { browser: "firefox", executablePath: exe, headless, extraPrefsFirefox: prefs }
   : { executablePath: exe, headless, args: (process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean) };
+if (process.env.MAXIMIZED) Object.assign(opts, { defaultViewport: null, args: [...(opts.args ?? []), "--start-maximized"] });
 const browser = await puppeteer.launch({ ...opts, protocolTimeout: 600000 });
 const page = await browser.newPage();
-await page.setViewport({ width: 1280, height: 800 });
+if (!process.env.MAXIMIZED) await page.setViewport({ width: 1280, height: 800 });
 page.on("pageerror", (e) => console.log("pageerror:", e.message));
 
 // Wrap requestAnimationFrame before the page runs: log each frame's time and JS time, and
@@ -30,7 +33,7 @@ await page.evaluateOnNewDocument(() => {
     cb(t);
     window.__f.push([t, performance.now() - s]);
     if (window.__snap === "want") {
-      window.__snap = document.querySelector("canvas").toDataURL("image/png");
+      window.__snap = document.getElementById("view").toDataURL("image/png");
       window.__snapStrip = [...document.querySelectorAll("#previews-strip canvas")].map((c) => c.toDataURL("image/png"));
     }
   });
@@ -80,6 +83,7 @@ async function snapStrip(name, index = 0) {
     if (s) return fs.writeFileSync(path.join(outDir, `${name}.png`), Buffer.from(s.split(",")[1], "base64"));
   }
 }
+const viewSize = () => page.$eval("#view", (c) => `${c.width}x${c.height}`);
 const choose = (id, value) => page.evaluate((id, value) => {
   const s = document.getElementById(id);
   s.value = value;
@@ -140,10 +144,10 @@ if (/loaded in/.test(result.firstLoad)) {
         await choose("look", look);
         await choose("film", `kit:${film}`);
         await waitStatus(new RegExp(`${film}.*loaded in`));
-        const closed = await frames(6000);
+        const closed = { view: await viewSize(), ...(await frames(6000)) };
         await page.click("#previews");
         await sleep(500);
-        const open = await frames(6000);
+        const open = { view: await viewSize(), ...(await frames(6000)) };
         await snapStrip(`previews-${film}-${look}`);
         await page.click("#previews");
         result.previews[`${film} ${look}`] = { closed, open };
@@ -155,10 +159,10 @@ if (/loaded in/.test(result.firstLoad)) {
     await choose("look", "classic");
     await choose("film", "kit:CTRY");
     await waitStatus(/CTRY.*loaded in/);
-    const openClosed = await frames(6000);
+    const openClosed = { view: await viewSize(), ...(await frames(6000)) };
     await page.click("#previews");
     await sleep(500);
-    const openOpen = await frames(6000);
+    const openOpen = { view: await viewSize(), ...(await frames(6000)) };
     await snapStrip("previews-CTRY-classic-open");
     await page.click("#previews");
     result.previews["CTRY classic open"] = { closed: openClosed, open: openOpen };

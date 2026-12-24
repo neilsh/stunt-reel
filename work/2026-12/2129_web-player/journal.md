@@ -584,6 +584,26 @@ The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is rem
 Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR; the bench block above is what that run executes.
 A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
 
+### Laptop check and the second pass (2026-12-24)
+
+The strip failed the frame-rate check on the owner's laptop in the modern look ([figures](https://github.com/neilsh/stunt-reel/issues/2276#issuecomment-8021606969)).
+Two things were wrong.
+The strip sat in the controls above the stage, so opening it shrank the main view and hid part of the cost.
+Every frame drew one whole preview, whose scene frame, world walk and world stream cost CPU time however small its canvas: in a CPU profile of INTRO in modern (headless Chromium, lavapipe, 4-core cloud container, 30 s each way, one run), the busy time outside idle and `(program)` went from 8.8 ms a frame closed to 27 ms open.
+
+The strip now lies over the stage: down its left side where the stage is wider than 4:3, along its bottom otherwise.
+The picture's drawing size on INTRO in classic stayed 848x636 open and closed at a 1280x800 window.
+`stunt_player::preview::PreviewPacer` spaces the previews so their measured call time is at most 3% of the frame time; an opened strip first draws each camera once, a frame apiece.
+The 3% leaves room under the 5% bar for work the call does not time, such as the GPU's and the compositor's.
+A preview over 60 ms still comes round every 2 s of frames, past that share.
+The same profile then gave 14 ms a frame open against 8.1 ms closed; lavapipe's frames are far slower than the laptop's, so this shows the pacing works, not what the laptop will measure.
+
+The cost of a slow preview is a low update rate and an uneven frame: the frames that draw one take longer than their neighbours.
+From the laptop's JavaScript times, each camera would refresh under once a second on INTRO in modern, and several times a second or more on CTRY and INTRO in classic (an estimate, not measured).
+Coarser scenery for the previews (the plan's decision 4(c)) would raise the rate and is not built.
+`browser-bench/drive.mjs` now records the picture's size with each paired timing, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
+The laptop rerun is still to do.
+
 ## Release zip (#2428)
 
 `mise run player-release` (`python/stunt_reel/player_release.py`) packs the built player into `site/dist/player/stunt-reel-player-<sha256[:16]>.zip`: the two player pages, the `_astro/` files they need (the static-import closure and the relative `new URL` literals for the wasm and the fit worker; the lazy mermaid chunks a dynamic import names are left out), the three open zips, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE.md` and a `README.txt`.

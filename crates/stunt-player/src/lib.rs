@@ -7,3 +7,4 @@ pub mod camera;
 pub mod detail;
 pub mod events;
 pub mod inspect;
+pub mod preview;
