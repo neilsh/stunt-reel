@@ -34,7 +34,7 @@ What a caller must know before writing a recipe; the [module table](#current-pub
 ## Coordinates, units and non-goals
 
 The coordinate contract is `[I1]`: metres, right-handed with `y` up, models standing on `y = 0` and bottom-centred in `x` and `z`.
-New recipe-facing rotation APIs will take degrees; existing low-level `solid.rs` angles (`Solid::yaw`, `PrismSpec::phase_radians`, and `tube`'s `phase`) take radians until the planned `space::Frame` retrofit adds degree-based transforms.
+The `yaw_deg` and `rotate_deg` methods take degrees; `Solid::yaw`, `PrismSpec::phase_radians` and `tube`'s `phase` take radians.
 Colours are true sRGB `[u8; 3]` at this crate's boundary; the caller snaps and recolours them to the island palette (`[I3]`).
 The crate is pure: no I/O, no clock, no globals, and a mesh is a function of its row, its box and its triangle budget.
 Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-process mesh decimation, no string-keyed scene graph, and no implicit global or thread-local `facets` state.
