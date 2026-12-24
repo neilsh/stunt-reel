@@ -1,4 +1,4 @@
-//! Generators for the street furniture of issue #2290: boombox, call box, lidded bin, benches,
+//! Generators for the street furniture of issue #2290: call box, lidded bin, benches,
 //! phone booth, portable toilet and the lamp post with its basin. Each is a table of slabs laid
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them; [`super::scenery_misc::table_mesh`] builds it.
@@ -68,18 +68,6 @@ macro_rules! slab {
 
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        "prop:boombox",
-        &[
-            slab!(0.0, 0.04, 1.0, 0.96, 0.0, 0.9, WALL_GREY),
-            slab!(0.38, 0.3, 0.62, 0.7, 0.9, 1.0, ROOF_DARK),
-            slab!(0.06, 0.0, 0.38, 0.04, 0.12, 0.78, ROOF_DARK),
-            slab!(0.62, 0.0, 0.94, 0.04, 0.12, 0.78, ROOF_DARK),
-            slab!(0.42, 0.0, 0.58, 0.04, 0.3, 0.6, WALL_WHITE),
-            slab!(0.06, 0.96, 0.38, 1.0, 0.12, 0.78, ROOF_DARK),
-            slab!(0.62, 0.96, 0.94, 1.0, 0.12, 0.78, ROOF_DARK),
-        ],
-    ),
     (
         "prop:callbox",
         &[

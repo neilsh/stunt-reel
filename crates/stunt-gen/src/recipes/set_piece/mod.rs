@@ -1,4 +1,5 @@
-//! Film-set pieces (#2869): two movie cameras, a gallows, a concrete block and a prickly pear.
+//! Film-set and yard pieces (#2869, #3460): movie cameras, a gallows, a concrete block, a prickly
+//! pear, a boombox and a mailbox.
 //!
 //! Each kind builds in the final box orientation and is stretched to its box.
 
@@ -8,8 +9,10 @@ use crate::prelude::*;
 use crate::solid::SideShading;
 
 mod block;
+mod boombox;
 mod camera;
 mod gallows;
+mod mailbox;
 mod pear;
 
 /// The set-piece recipe.
@@ -30,6 +33,19 @@ pub enum Kind {
     Block,
     /// A clump of prickly-pear pads with fruit and spines.
     PricklyPear,
+    /// A portable stereo with two round speakers, a cassette deck and a carry handle.
+    Boombox,
+    /// A mailbox with an arched roof and a raised flag, on a post.
+    Mailbox,
+}
+
+/// A mailbox's paint.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// Blue with a metal door.
+    #[default]
+    Blue,
 }
 
 /// What a set-piece row says.
@@ -38,6 +54,9 @@ pub enum Kind {
 pub struct Params {
     /// Which piece it is.
     pub kind: Kind,
+    /// A mailbox's paint; blue when not named.
+    #[serde(default)]
+    pub style: Option<Style>,
 }
 
 impl Recipe for SetPiece {
@@ -57,7 +76,16 @@ impl Recipe for SetPiece {
             Kind::Gallows => gallows::build(bounds, &mut budget, m),
             Kind::Block => block::build(bounds, &mut budget, m),
             Kind::PricklyPear => pear::build(&mut budget, m),
+            Kind::Boombox => boombox::build(bounds, &mut budget, m),
+            Kind::Mailbox => mailbox::build(bounds, p.style.unwrap_or_default(), &mut budget, m),
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.style.is_some() && p.kind != Kind::Mailbox {
+            return Err(RecipeError::invalid("style is only for a mailbox"));
+        }
+        Ok(())
     }
 }
 
@@ -72,12 +100,14 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 5] = [
+    const ROWS: [(&str, &str); 7] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
         ("block", r#"{ kind = "block" }"#),
         ("prickly_pear", r#"{ kind = "prickly_pear" }"#),
+        ("boombox", r#"{ kind = "boombox" }"#),
+        ("mailbox", r#"{ kind = "mailbox" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -89,7 +119,15 @@ mod tests {
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<SetPiece>(
             &ROWS.map(|(label, row)| recipe_case(label, row)),
-            &[(120, 0), (143, 0), (94, 0), (14, 0), (80, 0)],
+            &[
+                (120, 0),
+                (143, 0),
+                (94, 0),
+                (14, 0),
+                (80, 0),
+                (66, 0),
+                (86, 0),
+            ],
             CheckOpts {
                 fit: SetPiece::FIT,
                 closed_solids: true,
@@ -115,5 +153,13 @@ mod tests {
         let rope = corners_in(&mesh, gallows::ROPE);
         assert!(!rope.is_empty(), "rope");
         assert!(rope.iter().all(|p| p[1] > 0.5 * SIZE[1]), "over the deck");
+    }
+
+    #[test]
+    fn the_yard_rows_draw_every_piece_at_their_own_budgets() {
+        for (row, budget) in [(ROWS[5].1, 660), (ROWS[6].1, 860)] {
+            let full = built(row, 100_000).triangles.len();
+            assert_eq!(built(row, budget).triangles.len(), full, "{row}");
+        }
     }
 }

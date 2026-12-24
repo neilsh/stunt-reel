@@ -5,7 +5,6 @@ group = "actors-prop"
 [[prop]]
 id = 0x3F07
 solid = true
-generator = "prop:boombox"
 
 [[prop]]
 id = 0x3F08

@@ -1211,7 +1211,6 @@ generator = "bench:wood"
 [[prop]]
 id = 0x3F0E
 solid = true
-generator = "tent:camo"
 
 [[prop]]
 id = 0x3F0F

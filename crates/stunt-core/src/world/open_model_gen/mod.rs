@@ -108,7 +108,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:complex:2",
     "scenery:yard:lines",
     "scenery:pad:cables",
-    "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
     "prop:bench:plank",
@@ -226,7 +225,6 @@ pub const GENERATORS: &[&str] = &[
     "rock:grey",
     "rock:stone",
     "cactus:green",
-    "tent:camo",
     "fence:rail",
     "wall:stone",
     "hedge",
@@ -708,7 +706,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "lighthouse" => Some(lighthouse()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
-        "tent:camo" => Some(nature::tent()),
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))

@@ -25,6 +25,18 @@ yaw = 0
 params = { kind = "prickly_pear" }
 
 [[recipe]]
+id = 0x3F07                    # boombox with two round speakers (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "boombox" }
+
+[[recipe]]
+id = 0x3F2F                    # blue mailbox on a post (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "mailbox" }
+
+[[recipe]]
 id = 0x4036                    # gallows (#2361, #2869)
 recipe = "set_piece"
 yaw = 0

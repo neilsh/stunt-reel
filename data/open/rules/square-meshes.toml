@@ -222,7 +222,6 @@ names = [
     "prop:bench:plank:z",
     "prop:bench:slats",
     "prop:board:toxic",
-    "prop:boombox",
     "prop:callbox",
     "prop:coffin:z:t",
     "prop:grave:z:t",

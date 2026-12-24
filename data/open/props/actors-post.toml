@@ -14,7 +14,6 @@ generator = "post"
 [[prop]]
 id = 0x3F2F
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F38
