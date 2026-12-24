@@ -96,7 +96,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     }
 }
 
@@ -624,15 +624,18 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
         &[(0x0102, [3.0, 0.0, 0.0]), (0x0104, [0.0, 0.0, 3.0])],
     );
     let scenery = two_leaf_scenery(0x0102, 0x0103);
-    let scenery_models = [open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
-    let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
+    let scenery_models = vec![open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
+    let actor_models = vec![open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
     let (scene, report) = FilmScene::load(&SceneInputs {
         world: WorldSource::Placed(PlacedIsland {
             scenery: Some(scenery.as_slice().into()),
-            models: &scenery_models,
             ..PlacedIsland::default()
         }),
-        open_model_props: Some(&actor_models),
+        stand_ins: Some(std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+            actors: Some(actor_models),
+            scenery: scenery_models,
+            hills: Vec::new(),
+        })),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -653,12 +656,15 @@ fn only_an_open_model_takes_its_rows_hide_inside_box() {
     let inside = Some([[-0.5; 3], [0.5; 3]]);
     let mut row = open_box(7, 1.0, 26);
     row.hide_inside = inside;
-    let rows = [row];
+    let rows = vec![row];
     let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
     let load = |shapes| {
         let (scene, _) = FilmScene::load(&SceneInputs {
             shapes,
-            open_model_props: Some(&rows),
+            stand_ins: Some(std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                actors: Some(rows.clone()),
+                ..stunt_core::world::OpenModelStandIns::default()
+            })),
             ..scene_inputs(&film)
         })
         .expect("load");
@@ -673,15 +679,23 @@ fn only_an_open_model_takes_its_rows_hide_inside_box() {
 #[test]
 fn an_actor_with_no_model_draws_a_box_only_when_actor_models_are_given() {
     let film = film([0.0, 0.0, 10.0], &[(0x7E02, [3.0, 0.0, 0.0])]);
-    let load = |props| {
+    let load = |props: Option<Vec<_>>| {
+        let stand_ins = props.map(|actors| {
+            let arc: std::sync::Arc<dyn stunt_core::world::ShapeStandIns> =
+                std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                    actors: Some(actors),
+                    ..stunt_core::world::OpenModelStandIns::default()
+                });
+            arc
+        });
         let (scene, _) = FilmScene::load(&SceneInputs {
-            open_model_props: props,
+            stand_ins,
             ..scene_inputs(&film)
         })
         .expect("load");
         scene.shape(0x7E02).is_some()
     };
-    assert!(load(Some(&[])), "given, none matching: the 1 m box");
+    assert!(load(Some(Vec::new())), "given, none matching: the 1 m box");
     assert!(!load(None), "not given: undrawn");
 }
 

@@ -5,9 +5,7 @@ group = "actors-ramp"
 [[prop]]
 id = 0x036A
 solid = true
-generator = "ramp"
 
 [[prop]]
 id = 0x036C
 solid = true
-generator = "ramp"

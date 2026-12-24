@@ -246,3 +246,13 @@ def test_ci_has_no_workflow_level_path_filters() -> None:
     head = CI[: CI.index("\njobs:\n")]
     assert "paths:" not in head
     assert "paths-ignore:" not in head
+
+
+def test_each_push_to_main_has_its_own_concurrency_group() -> None:
+    """Issue #3268: GitHub cancels a group's pending run, so main runs must not share one."""
+    block = CI.split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+    assert (
+        "group: ${{ github.workflow }}-"
+        "${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}" in block
+    )
+    assert "cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}" in block

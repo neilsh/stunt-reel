@@ -1,0 +1,22 @@
+[package]
+name = "wbench"
+version = "0.0.0"
+edition = "2024"
+[lib]
+crate-type = ["cdylib"]
+[[bin]]
+name = "nbench"
+path = "src/main.rs"
+[dependencies]
+stunt-core = { path = "@TREE@/crates/stunt-core" }
+stunt-render = { path = "@TREE@/crates/stunt-render" }
+stunt-scene = { path = "@TREE@/crates/stunt-scene" }
+stunt-player-wasm = { path = "@TREE@/crates/stunt-player-wasm" }
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+[profile.release]
+overflow-checks = true
+debug = "line-tables-only"
+[workspace]

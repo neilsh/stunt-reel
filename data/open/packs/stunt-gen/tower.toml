@@ -1,6 +1,5 @@
 # Structural towers (#2338): tanks and rigs on legs, built by the `tower` recipe.
-# 0x0578 and 0x4050 have no `generated` fallback, as their generator is retired; the others keep theirs in
-# `data/open/props/`.
+# None of these has a `generated` fallback: their `data/open/props/` rows name no generator (#3341).
 
 [[recipe]]
 id = 0x0578                    # offshore platform: deck on red legs, derrick, crane, hut, helipad

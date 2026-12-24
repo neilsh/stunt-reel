@@ -144,10 +144,16 @@ const WAIT = 90_000;
   await until(page, "the download's panel", (s) => !s.hidden);
   assert.equal(await moving(page, false), false, "the old film plays on unseen");
   assert.equal(await page.textContent("#play"), "Pause");
+  const flying = () => page.getAttribute("#fly", "aria-pressed");
+  await page.keyboard.press("t");
+  assert.equal(await flying(), "false", "the held film's plane was taken");
   release();
   await until(page, "the failed download", (s) => s.hidden && /ACCIDENT/.test(s.status));
   assert.equal(await moving(page), true);
   done("a download that fails takes its panel away, and the old film goes on");
+  await page.keyboard.press("t");
+  assert.equal(await flying(), "true", `no flight: ${(await state(page)).status}`);
+  done("the old film's plane can be flown once its panel is gone, and not before");
   await context.close();
 
   // A film chosen from the menu while another downloads takes the panel over.

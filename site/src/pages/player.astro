@@ -102,7 +102,9 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       /* Shown while the chosen film camera's slot holds nothing, so the film's own camera stands in. */
       #camera-note { position: absolute; left: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; pointer-events: none; }
       #fps-readout { position: absolute; right: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; font: 12px monospace; pointer-events: none; }
-      /* Orbit and Free take the picture's pointer: no page scroll or zoom gestures on it. */
+      /* Taking the plane moves focus here, out of the buttons' way: no ring round the picture. */
+      #frame:focus { outline: none; }
+      /* Orbit, Free and a flight take the picture's pointer: no page scroll or zoom gestures on it. */
       #frame.steerable { touch-action: none; cursor: grab; }
       #frame.steerable.steering { cursor: grabbing; }
       /* The ?debug inspector (#2249): a dashed box round the picked object's bounding sphere and
@@ -227,6 +229,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <button type="button" id="previews" aria-pressed="false" disabled>Previews</button>
         <div id="previews-strip" hidden></div>
         <button id="play" type="button" disabled>Pause</button>
+        <button id="fly" type="button" aria-pressed="false" aria-keyshortcuts="t" disabled>Fly the plane</button>
+        <button id="fly-again" type="button" aria-keyshortcuts="r" hidden>Start again</button>
         <button id="sound" type="button" disabled aria-pressed="false">Sound off</button>
         <label>Speed <select id="speed" disabled>
           <option value="0.25">0.25x</option>
@@ -247,7 +251,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status" role="status">Loading…</div>
     </header>
-    <div id="stage"><div id="loading" hidden aria-hidden="true"><div class="slate"><h2></h2><p></p><ol></ol></div></div><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
+    <div id="stage"><div id="loading" hidden aria-hidden="true"><div class="slate"><h2></h2><p></p><ol></ol></div></div><div id="frame" tabindex="-1"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
       <dl>
         <dt>Shape</dt><dd id="inspect-shape"></dd>
@@ -300,6 +304,10 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
+      <p>Fly the plane, or <kbd>t</kbd>, hands you the film's plane from where it is, while the film's other objects play on.
+        <kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> pitch the nose down and up, <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> bank, and <kbd>E</kbd>/<kbd>Q</kbd> open and close the throttle; drag and the wheel look round the plane.
+        Hitting the ground hard or the water crashes it: <kbd>r</kbd> starts again, and <kbd>t</kbd> goes back to the film.
+        The handling is ours, not the game's; buildings and other objects do not stop the plane; it needs a keyboard.</p>
       <p>The Modern look has a faint cartoon finish, with flatter tones and light ink outlines; Modern, no cel shading leaves it out. In either, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
         Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.

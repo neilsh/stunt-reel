@@ -1,0 +1,19 @@
+# run.sh time main pr, main at a7c042d
+ACC wasm-main first scene 1449 plan 343 total med 1793 range 1773 1830
+ACC wasm-main later scene 1001.0 plan 262.5 total med 1262.5 range 1259.0 1301.5
+ACC wasm-pr first scene 1025 plan 116 total med 1141 range 1131 1182
+ACC wasm-pr later scene 670.5 plan 101.0 total med 771.5 range 769.5 800.0
+BACK wasm-main first scene 1335 plan 303 total med 1635 range 1614 1699
+BACK wasm-main later scene 867.0 plan 262.0 total med 1129.0 range 1120.0 1137.0
+BACK wasm-pr first scene 1108 plan 112 total med 1223 range 1199 1246
+BACK wasm-pr later scene 693.5 plan 107.0 total med 800.5 range 797.0 810.0
+
+# run.sh time main pr, main at 5a180dd
+ACC wasm-main first scene 1597 plan 359 total med 1960 range 1826 2210
+ACC wasm-main later scene 1070.5 plan 272.5 total med 1343.5 range 1266.5 1813.0
+ACC wasm-pr first scene 1052 plan 111 total med 1162 range 1122 1339
+ACC wasm-pr later scene 689.5 plan 106.0 total med 795.5 range 769.5 848.5
+BACK wasm-main first scene 1413 plan 327 total med 1733 range 1671 1903
+BACK wasm-main later scene 920.5 plan 303.0 total med 1229.0 range 1143.0 1732.5
+BACK wasm-pr first scene 1136 plan 118 total med 1269 range 1242 1306
+BACK wasm-pr later scene 715.0 plan 109.5 total med 824.5 range 806.0 1196.0

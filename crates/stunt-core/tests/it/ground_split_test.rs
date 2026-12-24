@@ -102,7 +102,7 @@ fn world(anchors: &[AnchorPoint], map: &[u8], scenery: Option<&[u8]>) -> World {
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     build_world(&inputs, &HashMap::new()).expect("world")
