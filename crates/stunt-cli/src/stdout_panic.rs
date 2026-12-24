@@ -64,7 +64,7 @@ mod tests {
         }
         let code = run(|| {
             let _held = Held;
-            closed();
+            panic!("{PREFIX}Broken pipe");
         });
         assert!(DROPPED.load(Ordering::SeqCst));
         assert_eq!(
