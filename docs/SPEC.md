@@ -35,8 +35,8 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
 ### 2.1 Explicit Scope Boundaries & Non-Goals
 
-* **No Game Flight Simulator:** `STUNT.EXE`'s 6-DOF flight integration, lift/drag polars, stall physics and joystick loops are excluded; films play from keyframe trajectories and timeline events only.
-  The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` and leaves the timeline as it is ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
+* **No Game Flight Simulator:** `STUNT.EXE`'s 6-DOF flight integration, lift, drag, stall physics and joystick loops are excluded; films play from keyframe trajectories and timeline events.
+  The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
 * **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).
