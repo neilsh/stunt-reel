@@ -1382,20 +1382,22 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         // Plan corners (a, c): the outer diagonal face, then the inner face offset
         // 0.015 toward the stand's middle; mirrored at the right end.
         // The outer face sits 0.008 of the long span inside the deck's diagonal
-        // edge, so it never lies in the deck face's plane.
+        // edge, so it never lies in the deck face's plane. The front ends sit
+        // at c = 0.035, behind the deck's front face (c = 0.02), so their front
+        // faces never lie in that plane either, while still meeting the deck.
         let corners: [[f32; 2]; 4] = if left {
             [
-                [0.008, 0.02],
+                [0.008, 0.035],
                 [e + 0.008, 0.90],
                 [e + 0.015, 0.90],
-                [0.015, 0.02],
+                [0.015, 0.035],
             ]
         } else {
             [
-                [0.992, 0.02],
+                [0.992, 0.035],
                 [1.0 - e - 0.008, 0.90],
                 [1.0 - e - 0.015, 0.90],
-                [0.985, 0.02],
+                [0.985, 0.035],
             ]
         };
         let top: [[f32; 3]; 4] = corners.map(|[a, c]| point(a, c, deck_h(c) + 0.04));
@@ -1442,21 +1444,23 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     m.try_add(budget, posts);
 
     // 6. Three aisle strips down the deck, drawn toward the middle as the deck
-    // narrows toward its inset back edge.
+    // narrows toward its inset back edge. Their front ends sit at c = 0.035,
+    // behind the deck's front face (c = 0.02), so their front faces never lie
+    // in that plane, while their undersides still meet the deck.
     let mut aisles = Model::new();
     for a in [0.35, 0.5, 0.65] {
         let back_a = 0.5 + (a - 0.5) * (1.0 - 2.0 * e);
         let hw = 0.0075;
         let back_hw = hw * (1.0 - 2.0 * e);
         let top = [
-            point(a - hw, 0.02, deck_h(0.02) + 0.005),
-            point(a + hw, 0.02, deck_h(0.02) + 0.005),
+            point(a - hw, 0.035, deck_h(0.035) + 0.005),
+            point(a + hw, 0.035, deck_h(0.035) + 0.005),
             point(back_a + back_hw, 0.90, deck_h(0.90) + 0.005),
             point(back_a - back_hw, 0.90, deck_h(0.90) + 0.005),
         ];
         let bottom = [
-            point(a - hw, 0.02, deck_h(0.02) - 0.01),
-            point(a + hw, 0.02, deck_h(0.02) - 0.01),
+            point(a - hw, 0.035, deck_h(0.035) - 0.01),
+            point(a + hw, 0.035, deck_h(0.035) - 0.01),
             point(back_a + back_hw, 0.90, deck_h(0.90) - 0.01),
             point(back_a - back_hw, 0.90, deck_h(0.90) - 0.01),
         ];
@@ -2142,6 +2146,7 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::tri_overlap_2d;
     use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
     use std::collections::HashSet;
     use stunt_core::world::OpenModelMesh;
@@ -2280,6 +2285,62 @@ mod tests {
             coplanar_triangles, 0,
             "end wall shares the deck's diagonal plane"
         );
+    }
+
+    #[test]
+    fn a_stand_has_no_coplanar_colour_overlap_on_its_front_plane() {
+        type FrontPlaneTri = ([[f32; 2]; 3], [u8; 3], [f32; 3]);
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            let size = match front {
+                Side::S | Side::N => [20.0, 10.0, 9.0],
+                Side::E | Side::W => [9.0, 10.0, 20.0],
+            };
+            let mesh = exact_mesh(&plain(Kind::Stand, front), &site(size, 2000));
+            let across_axis = match front {
+                Side::N | Side::S => 0,
+                Side::E | Side::W => 2,
+            };
+            // Triangles lying in the deck's front plane (c = 0.02, i.e. 0.98 of
+            // the way to the front edge), as (across, height) shares.
+            let mut plane: Vec<FrontPlaneTri> = Vec::new();
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                if corners
+                    .iter()
+                    .all(|&p| (front_fraction(p, size, front) - 0.98).abs() < 1e-3)
+                {
+                    let colour = mesh
+                        .corner_colours
+                        .get(index)
+                        .and_then(|c| c.first().copied())
+                        .unwrap_or([0, 0, 0]);
+                    let pts = corners.map(|p| [fraction(p, size, across_axis), p[1] / size[1]]);
+                    plane.push((pts, colour, facet(*corners)));
+                }
+            }
+            assert!(
+                plane.iter().any(|(_, c, _)| *c == SEAT_BLUE.0),
+                "{front:?}: no seat deck front in the front plane"
+            );
+            for i in 0..plane.len() {
+                for j in (i + 1)..plane.len() {
+                    let (a, ca, na) = &plane[i];
+                    let (b, cb, nb) = &plane[j];
+                    if ca == cb {
+                        continue;
+                    }
+                    let la = dot(*na, *na).sqrt().max(1e-12);
+                    let lb = dot(*nb, *nb).sqrt().max(1e-12);
+                    if dot(*na, *nb) / (la * lb) < 0.999 {
+                        continue;
+                    }
+                    let area = tri_overlap_2d(*a, *b);
+                    assert!(
+                        area <= 1e-6,
+                        "{front:?}: triangles {i} {ca:?} and {j} {cb:?} overlap {area} on the front plane"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
