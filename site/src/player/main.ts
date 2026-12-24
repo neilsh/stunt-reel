@@ -455,6 +455,18 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
+/** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
+function loadFailed(why: string) {
+  waitingForModels = false; // or the playing film would restart when the models arrive
+  if (loadedFilm) {
+    filmSelect.value = loadedFilm;
+    syncShapes();
+    shapesSelect.value = player.shapes(); // what is drawn, not what the failed film was to draw
+    keepAddress();
+  }
+  say(why, true);
+}
+
 /** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
 async function load(): Promise<boolean> {
   if (stopped) return false;
@@ -466,7 +478,8 @@ async function load(): Promise<boolean> {
     try {
       own = await readOwn(chosen);
     } catch (error) {
-      say(`Could not read ${chosen.flm.path}: ${error}`, true);
+      if (stopped || count !== loadCount) return false;
+      loadFailed(`Could not read ${chosen.flm.path}: ${error}`);
       return false;
     }
     if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
@@ -500,7 +513,7 @@ async function load(): Promise<boolean> {
       player.load_script(own.flm, look, shapes);
     }
   } catch (error) {
-    say(`Could not load the film: ${error}`, true);
+    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`);
     return false;
   }
   stats.filmLoadMs = performance.now() - started;
@@ -1377,10 +1390,12 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
   ].filter(Boolean);
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
+    const choice = shapesChoice;
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
     keepAddress();
-    await load();
+    // A film that fails to load leaves the visitor's Shapes choice as it was.
+    if (!(await load()) && !waitingForModels) shapesChoice = choice;
     if (problems.length > 0) say(problems.join("; "), true);
     return;
   }
