@@ -1,6 +1,7 @@
-//! The modern look's sprite atlas (#1697): every `OP_ANIMATE` cel of a scene packed once into
-//! one `R8Uint` texture of palette indices (0 transparent), with each cel's rectangle in a
-//! storage table, bound at `@group(3)` of the modern sprite pipelines
+//! The modern look's sprite atlas (#1697): every `OP_ANIMATE` cel of a scene that fits the
+//! device's texture limit, packed once into one `R8Uint` texture of palette indices
+//! (0 transparent), with each cel's rectangle in a storage table, bound at `@group(3)` of the
+//! modern sprite pipelines
 //! ([`crate::pipeline::SpritePipelines`]). A sprite's draw names its cel by its slot in the
 //! table ([`crate::pipeline::ModelUniform::cel`]) and draws [`quad_ir`]'s one quad.
 //!
@@ -183,7 +184,7 @@ impl SpriteAtlas {
         }
     }
 
-    /// The slot of image `image_id`'s cel, `None` for an image the scene does not hold.
+    /// The slot of image `image_id`'s cel, `None` for an image the atlas does not hold.
     pub(crate) fn slot(&self, image_id: u16) -> Option<u32> {
         self.slots.get(&image_id).copied()
     }
