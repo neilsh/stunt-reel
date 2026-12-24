@@ -981,32 +981,37 @@ fn stone_count(length: f32, pitch: f32) -> usize {
     }
 }
 
-/// One curtain-wall merlon between x fractions `fx`, its ridge at `fz_mid` and the box top,
-/// over an open bottom starting inside its parapet strip at fraction `fy_base`.
-fn stone_merlon(bounds: Box3, fx: [f32; 2], fz: [f32; 3], fy_base: f32) -> Solid {
-    let [fz_out, fz_mid, fz_in] = fz;
-    let p = |fx: f32, fz: f32, fy: f32| bounds.point_at([fx, fy, fz]);
-    let (a, b) = (p(fx[0], fz_out, fy_base), p(fx[1], fz_out, fy_base));
-    let (c, d) = (p(fx[1], fz_mid, 1.0), p(fx[0], fz_mid, 1.0));
-    let (e, f) = (p(fx[1], fz_in, fy_base), p(fx[0], fz_in, fy_base));
-    let side = if fz_mid < 0.5 { -1.0 } else { 1.0 };
-    let mut merlon = facing(&[a, b, c, d], [0.0, 0.0, side]);
-    merlon.append(facing(&[f, e, c, d], [0.0, 0.0, -side]));
-    merlon.append(facing(&[a, f, d], [-1.0, 0.0, 0.0]));
-    merlon.append(facing(&[b, c, e], [1.0, 0.0, 0.0]));
+/// One flat-topped curtain-wall merlon between x fractions `fx` and z fractions `fz`, open at its
+/// bottom inside the parapet strip at height fraction `fy_base`.
+fn stone_merlon(bounds: Box3, [x0, x1]: [f32; 2], [z0, z1]: [f32; 2], fy_base: f32) -> Solid {
+    let ring = |fy: f32| {
+        [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(|[fx, fz]| bounds.point_at([fx, fy, fz]))
+    };
+    let (low, top) = (ring(fy_base), ring(1.0));
+    let [a, b, c, d] = low;
+    let [e, f, g, h] = top;
+    let mut merlon = facing(&top, [0.0, 1.0, 0.0]);
+    for (side, normal) in [
+        ([a, b, f, e], [0.0, 0.0, -1.0]),
+        ([b, c, g, f], [1.0, 0.0, 0.0]),
+        ([c, d, h, g], [0.0, 0.0, 1.0]),
+        ([d, a, e, h], [-1.0, 0.0, 0.0]),
+    ] {
+        merlon.append(facing(&side, normal));
+    }
     merlon
 }
 
 /// Builds a castle curtain-wall segment: a battered body, a walkway between two chamfered
-/// parapet strips with hip-roofed merlons, and painted arrow slits on both long faces.
+/// parapet strips with merlons, and painted arrow slits on both long faces.
 fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [length, _, depth] = bounds.size();
     // The body: a loft from the full-depth foot, battering in to the shaft at 0.20 and up to
     // the walkway at 0.82, its top cap the walkway between the parapets.
     let rings = [
         level_ring(bounds, [0.0, 1.0], [0.0, 1.0], 0.0),
-        level_ring(bounds, [0.0, 1.0], [0.25, 0.75], 0.20),
-        level_ring(bounds, [0.0, 1.0], [0.25, 0.75], 0.82),
+        level_ring(bounds, [0.0, 1.0], [0.12, 0.88], 0.20),
+        level_ring(bounds, [0.0, 1.0], [0.12, 0.88], 0.82),
     ];
     if let Ok(body) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
         // Eight foot triangles, eight shaft triangles, then the foot and walkway caps.
@@ -1025,43 +1030,29 @@ fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         child.add_painted(body, colours, Look::Flat);
         m.try_add(budget, child);
     }
-    // One chamfered parapet strip flush along each long edge, its inner top corner cut away
-    // toward the walkway, extruded the full length so segments join end to end.
+    // One parapet strip flush along each long edge, extruded the full length so segments join
+    // end to end.
     let yz = |fy: f32, fz: f32| {
         let p = bounds.point_at([0.0, fy, fz]);
         [p[1], p[2]]
     };
     let x_span = bounds.point_at([0.0, 0.0, 0.0])[0]..bounds.point_at([1.0, 0.0, 0.0])[0];
-    for profile in [
-        [
-            yz(0.82, 0.25),
-            yz(0.90, 0.25),
-            yz(0.90, 0.31),
-            yz(0.86, 0.33),
-            yz(0.82, 0.33),
-        ],
-        [
-            yz(0.82, 0.75),
-            yz(0.90, 0.75),
-            yz(0.90, 0.69),
-            yz(0.86, 0.67),
-            yz(0.82, 0.67),
-        ],
-    ] {
+    for [z0, z1] in [[0.12, 0.22], [0.78, 0.88]] {
+        let profile = [yz(0.82, z0), yz(0.90, z0), yz(0.90, z1), yz(0.82, z1)];
         if let Ok(profile) = Profile::poly(&profile)
             && let Ok(strip) = Solid::extrude(&profile, Axis::X, x_span.clone(), Caps::Both)
         {
             add_solid(m, budget, strip, CASTLE_TRIM);
         }
     }
-    // Merlons evenly spaced along both strips, about one every 3.5 m, each 0.45 of its pitch
-    // wide with a ridge along the wall and sloping faces and ends, no bottom face.
-    let merlons = stone_count(length, 3.5);
-    let half_fx = 0.225 / merlons as f32;
+    // Merlons evenly spaced along both strips, about one every 5 m, each half its pitch wide,
+    // no bottom face.
+    let merlons = stone_count(length, 5.0);
+    let half_fx = 0.25 / merlons as f32;
     for k in 0..merlons {
         let centre = (k as f32 + 0.5) / merlons as f32;
         let fx = [centre - half_fx, centre + half_fx];
-        for fz in [[0.25, 0.29, 0.33], [0.75, 0.71, 0.67]] {
+        for fz in [[0.12, 0.22], [0.78, 0.88]] {
             add_solid(m, budget, stone_merlon(bounds, fx, fz, 0.885), CASTLE_TRIM);
         }
     }
@@ -1072,8 +1063,8 @@ fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for k in 0..slits {
         let centre = (k as f32 + 0.5) / slits as f32;
         for (fz, normal) in [
-            (0.25 - proud, [0.0, 0.0, -1.0]),
-            (0.75 + proud, [0.0, 0.0, 1.0]),
+            (0.12 - proud, [0.0, 0.0, -1.0]),
+            (0.88 + proud, [0.0, 0.0, 1.0]),
         ] {
             let ring: Vec<[f32; 3]> = [
                 [centre - half_fx, 0.40],
@@ -2086,8 +2077,8 @@ mod tests {
             .try_into()
             .expect("params");
         for (size, edges) in [
-            ([30.0, 9.0, 4.0], [[0.0, -0.84], [0.0, 0.84]]),
-            ([4.0, 9.0, 32.0], [[-0.84, 0.0], [0.84, 0.0]]),
+            ([30.0, 9.0, 4.0], [[0.0, -1.36], [0.0, 1.36]]),
+            ([4.0, 9.0, 32.0], [[-1.36, 0.0], [1.36, 0.0]]),
         ] {
             let mesh = mesh(
                 &params,
