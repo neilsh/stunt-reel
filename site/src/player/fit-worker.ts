@@ -1,6 +1,8 @@
 // The open-model worker (ADR 0068): fetches the open-assets zips (the base zip, and any lazy
 // pack's a film needs, #2491), checks each against its pin, fits the open models with the player's own wasm module and posts them to the page as postcard
-// bytes, transferred rather than copied, then closes so its copy of the models is freed.
+// bytes, transferred rather than copied, keeps a copy for the next visit (ADR 0078), then closes so its copy of the models is freed.
+import { keepFitted } from "./fitted";
+import type { CachesLike } from "./library/cache";
 import init, { fit_open_models } from "../wasm/player/stunt_player_wasm.js";
 
 /** Now, in ms since the Unix epoch, so the page can line the worker's stages up with its own. */
@@ -20,6 +22,8 @@ export interface FitRequest {
   module: WebAssembly.Module;
   /** The shape-pack order, comma-separated; absent for the default order (#2403). */
   order?: string;
+  /** The address to keep the models under for the next visit; absent to keep none. */
+  keepAs?: string;
 }
 
 /** The worker's stages, each in ms since the Unix epoch (#2445). */
@@ -49,7 +53,7 @@ const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toSt
 
 self.onmessage = async (event: MessageEvent<FitRequest>) => {
   const request = now();
-  const { zips: wanted, module, order } = event.data;
+  const { zips: wanted, module, order, keepAs } = event.data;
   try {
     let instantiated = 0;
     const download = async ({ url }: FitZip) => {
@@ -90,7 +94,10 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
       heapBytes: wasm.memory.buffer.byteLength,
       marks: { origin: performance.timeOrigin, script: scriptAt, request, instantiated, fetched, checked, fitted: fittedAt, encoded },
     };
+    // Copied before the transfer empties `models`, and written after it, so the page never waits.
+    const copy = keepAs === undefined ? null : new Blob([models as BlobPart]);
     (self as unknown as Worker).postMessage(reply, [models.buffer]);
+    if (copy) await keepFitted((globalThis as { caches?: CachesLike }).caches, keepAs!, copy);
   } catch (error) {
     (self as unknown as Worker).postMessage({ ok: false, error: String(error) } satisfies FitReply);
   }
