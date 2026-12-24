@@ -1145,6 +1145,7 @@ mod tests {
     use super::super::{Dome, Engine, EngineOn, EnginePart, Markings, Rider, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
+    use crate::contracts::shape::{SodVertex, VERTEX_FLAG_DISC};
 
     /// The box the acceptance tests fit every preset into.
     fn test_box() -> PropOpenModel {
@@ -1779,7 +1780,7 @@ mod tests {
                 // The turning run holds both the leg and its wheel, which must meet.
                 let start = turn.vertex_offset as usize;
                 let run = &ir.vertices[start..start + turn.vertex_count as usize];
-                let (wheel, leg): (Vec<_>, Vec<_>) =
+                let (wheel, leg): (Vec<&SodVertex>, Vec<&SodVertex>) =
                     run.iter().partition(|v| v.flags & VERTEX_FLAG_DISC != 0);
                 let xs = leg.iter().map(|v| v.position[0]);
                 let (lo, hi) = (
