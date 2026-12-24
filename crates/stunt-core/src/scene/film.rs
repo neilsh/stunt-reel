@@ -1178,6 +1178,14 @@ impl FilmScene {
         previous
     }
 
+    /// Lets `edit` change the world's mesh arrays alone, for a caller that frees a copy of
+    /// them and puts it back; nothing without a world.
+    pub fn edit_world_mesh(&mut self, edit: impl FnOnce(&mut World)) {
+        if let Some(world) = self.world.as_mut() {
+            edit(world);
+        }
+    }
+
     /// The film timeline (use `cues_between` for audio).
     #[must_use]
     pub fn timeline(&self) -> &FilmTimeline {

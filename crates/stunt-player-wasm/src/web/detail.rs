@@ -329,11 +329,15 @@ impl Player {
         let started = now();
         std::hint::black_box(scene.impacts());
         let impacts = now() - started;
-        // The classic world is kept the first time; a window's world is dropped.
+        // The classic world is kept the first time, its mesh in the plan alone until
+        // `restore_base`; a window's world is dropped.
         if dev.base.is_none()
-            && let Some(world) = previous
+            && let Some(mut world) = previous
         {
-            dev.base_bytes = previous_plan.as_ref().map_or(0, PlannedWorld::source_bytes);
+            if let Some(plan) = previous_plan.as_ref() {
+                dev.base_bytes = plan.source_bytes();
+                plan.free_mesh_copy(&mut world);
+            }
             dev.base = Some((world, previous_plan));
         }
         dev.installed = Some(index);
@@ -400,7 +404,9 @@ impl Player {
             }
             drop(scene.swap_world(world));
             if let (Some(renderer), Some(plan)) = (self.renderer.as_mut(), plan) {
+                // The window's plan goes first, so the heap never holds it and the copy.
                 drop(renderer.swap_world(scene, plan));
+                scene.edit_world_mesh(|world| renderer.restore_mesh_copy(world));
             }
         }
         self.clear_pick();

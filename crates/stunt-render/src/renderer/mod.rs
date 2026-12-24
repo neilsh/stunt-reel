@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
-use stunt_core::world::WorldMesh;
+use stunt_core::world::{World, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
@@ -1201,6 +1201,12 @@ impl Renderer {
     pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
         self.scene_pass
             .swap_world(&self.device, &self.queue, scene, next)
+    }
+
+    /// Copies into `world` the mesh arrays of the world this draws, undoing
+    /// [`PlannedWorld::free_mesh_copy`]; nothing without a world.
+    pub fn restore_mesh_copy(&self, world: &mut World) {
+        self.scene_pass.restore_mesh_copy(world);
     }
 
     /// Changes the modern look's time of day from the next frame, on the main view and every
