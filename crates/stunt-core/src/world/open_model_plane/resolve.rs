@@ -2,7 +2,7 @@
 //! builder.
 
 use super::{
-    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, Pilot,
+    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Hull, Markings, Pilot,
     PlaneSpec, Ramp, Tail, TailKind, Wing, WingPattern,
 };
 
@@ -60,6 +60,8 @@ pub(super) struct PlacedEngine {
     pub(super) length: f32,
     pub(super) radius: f32,
     pub(super) nacelle: f32,
+    pub(super) paint: Option<Ramp>,
+    pub(super) spike: f32,
 }
 
 /// A whole plane placed in the unit box.
@@ -69,6 +71,7 @@ pub(super) struct Placed {
     pub(super) canopy: Option<PlacedCanopy>,
     pub(super) dome: Option<PlacedDome>,
     pub(super) wings: Vec<PlacedWing>,
+    pub(super) hulls: Vec<Hull>,
     pub(super) struts: bool,
     pub(super) tail: Option<PlacedTail>,
     pub(super) engines: Vec<PlacedEngine>,
@@ -199,6 +202,8 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
                     length: e.length,
                     radius: e.radius,
                     nacelle: e.radius * e.nacelle.unwrap_or(1.0),
+                    paint: e.paint,
+                    spike: e.spike,
                 });
             }
         }
@@ -217,6 +222,7 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
             paint: d.paint,
         }),
         wings,
+        hulls: spec.hulls.clone(),
         struts: spec.struts,
         tail: spec.tail.map(|t: Tail| PlacedTail {
             kind: t.kind,
