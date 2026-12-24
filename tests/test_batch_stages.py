@@ -425,3 +425,15 @@ def test_stage_scripts_come_from_this_checkout_not_the_survey_root(tmp_path: Pat
     batch_stages.run_capture(_film(tmp_path, name="x-y"), tmp_path, runner, 900.0)
     command, _ = runner.calls[0]
     assert Path(command[1]) == dataroot.REPO_ROOT / "python/scripts/capture_playone_reference.py"
+
+
+def test_render_names_the_corpus_credits_font_when_it_is_there(tmp_path: Path) -> None:
+    """The community film archives pack no PFONT.BIN, so without this their captions go undrawn."""
+    film = _render_film(tmp_path, [7, 9])
+    font = tmp_path / "corpus" / parity_pipeline.CREDITS_FONT
+    font.parent.mkdir(parents=True, exist_ok=True)
+    font.write_bytes(b"")
+    runner = FakeRunner()
+    assert batch_stages.run_render(film, tmp_path, runner, 600.0).status == "ok"
+    ((command, _timeout),) = runner.calls
+    assert command[command.index("--font") + 1] == str(font)
