@@ -16,8 +16,8 @@ use stunt_core::island_palette::IslandPalette;
 
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
 use stunt_core::scene::{
-    DetailSource, DetailWindow, DetailWorld, FilmScene, SceneInputs, SceneReport, ShapeNames,
-    ShapeSource, WorldFrom,
+    DetailSource, DetailWindow, DetailWorld, FilmScene, PlacedIsland, SceneInputs, SceneReport,
+    ShapeNames, ShapeSource, WorldFrom, WorldSource,
 };
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree, World};
@@ -331,12 +331,13 @@ impl Kit {
     }
 
     /// The [`SceneInputs`] both archive- and game-drawn films share: the kit island's
-    /// anchors and scenery tree, no film bytes or map of their own, and the look's scenery
-    /// detail and paint-actors choice; only `shapes` and the stand-in `open_model_props`
-    /// differ between them.
+    /// anchors and scenery tree, no film bytes or map of their own, and the look's
+    /// paint-actors choice; only `shapes`, the stand-in `open_model_props` and the
+    /// `scenery_detail` differ between loads.
     fn inputs<'a>(
         &'a self,
         look: PlayerLook,
+        scenery_detail: u8,
         shapes: ShapeSource<'a>,
         open_model_props: Option<&'a [PropOpenModel]>,
     ) -> SceneInputs<'a> {
@@ -344,14 +345,13 @@ impl Kit {
             film: &[],
             shapes: Some(shapes),
             anchors: Some(&self.island.anchor_table),
-            map: None,
-            scenery: Some(SceneryTree::Image(&self.island.tree)),
-            scenery_detail: look.scenery_detail(),
+            world: WorldSource::Placed(PlacedIsland {
+                scenery: Some(SceneryTree::Image(&self.island.tree)),
+                scenery_detail,
+                ..PlacedIsland::default()
+            }),
             paint_actors: look == PlayerLook::Classic,
-            open_models: None,
             open_model_props,
-            open_model_scenery: &[],
-            open_hills: &[],
         }
     }
 
@@ -477,10 +477,7 @@ impl Kit {
                 let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
                     .and_then(FilmTimeline::within_limit)
                     .map_err(|e| film_error(&e))?;
-                let inputs = SceneInputs {
-                    scenery_detail,
-                    ..self.inputs(look, ShapeSource::Archive(all), None)
-                };
+                let inputs = self.inputs(look, scenery_detail, ShapeSource::Archive(all), None);
                 let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 (scene.drawn_only(), source)
             }
@@ -498,10 +495,12 @@ impl Kit {
                     .map(|actor| actor.shape_id)
                     .collect();
                 let actors = models.actors_among(|id| in_film.contains(&id));
-                let inputs = SceneInputs {
+                let inputs = self.inputs(
+                    look,
                     scenery_detail,
-                    ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
-                };
+                    ShapeSource::Res(&regions),
+                    Some(&actors),
+                );
                 let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 let scene = scene
                     .drawn_only()
