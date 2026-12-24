@@ -76,9 +76,9 @@ pub(super) fn deck_stations(kind: Kind, d: Dims) -> Vec<(f32, f32, f32)> {
         Kind::Deck | Kind::DeckHangar => {
             vec![(-1.0, full.0, full.1), (1.0, full.0, full.1)]
         }
-        // Narrower, so the edge posts lean out to the box sides.
+        // Narrower and tapering, so the edge posts lean out to the box sides.
         Kind::DeckPosts | Kind::DeckNets => {
-            vec![(-1.0, -hw * 0.9, hw * 0.9), (1.0, -hw * 0.9, hw * 0.9)]
+            vec![(-1.0, -hw * 0.76, hw * 0.76), (1.0, -hw * 0.9, hw * 0.9)]
         }
         Kind::DeckTaper => vec![(-1.0, -hw * 0.68, hw * 0.68), (1.0, full.0, full.1)],
         Kind::BowThin => {

@@ -170,16 +170,27 @@ impl Recipe for CarrierSection {
             Kind::DeckPosts | Kind::DeckNets => {
                 let mut piece = Model::new();
                 let dark = swatch::NAVY_GREY.darker(0.2);
+                let (foot_y, ends) = (top - 0.3, [-0.25f32, 0.25]);
                 for sx in [-1.0f32, 1.0] {
-                    let (foot, tip) = (sx * w * 0.45, sx * w / 2.0);
-                    for z in [-0.25 * l, 0.25 * l] {
-                        rodm(&mut piece, [foot, top - 0.3, z], [tip, h, z], 0.07, dark);
+                    // Each post's foot on the tapering deck edge and tip on the box side.
+                    let posts = ends.map(|t| {
+                        let foot = sx * deck_at(&stations, t * 2.0).1;
+                        [[foot, foot_y, t * l], [sx * w / 2.0, h, t * l]]
+                    });
+                    for [foot, tip] in posts {
+                        rodm(&mut piece, foot, tip, 0.07, dark);
                     }
                     if p.kind == Kind::DeckNets {
+                        let [aft, fore] = posts;
                         for share in [0.55f32, 1.0] {
-                            let x = foot + (tip - foot) * share;
-                            let y = top - 0.3 + (h - top + 0.3) * share;
-                            rodm(&mut piece, [x, y, -0.25 * l], [x, y, 0.25 * l], 0.03, dark);
+                            let at = |[[x0, y0, z0], [x1, y1, z1]]: [[f32; 3]; 2]| {
+                                [
+                                    x0 + (x1 - x0) * share,
+                                    y0 + (y1 - y0) * share,
+                                    z0 + (z1 - z0) * share,
+                                ]
+                            };
+                            rodm(&mut piece, at(aft), at(fore), 0.03, dark);
                         }
                     }
                 }
