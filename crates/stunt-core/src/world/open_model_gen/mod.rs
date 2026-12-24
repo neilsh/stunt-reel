@@ -54,7 +54,6 @@ pub const GENERATORS: &[&str] = &[
     "building:flat:brick",
     "building:gable:grey",
     "building:gable:tan",
-    "building:gable:brick",
     "tower:control",
     "tower:control:annex",
     "tower:control:terminal",
@@ -63,9 +62,6 @@ pub const GENERATORS: &[&str] = &[
     "tower:chimney",
     "lot:church",
     "lot:fire_hall",
-    "lot:house",
-    "lot:house:2",
-    "building:tower:grey",
     "town_block:0",
     "town_block:1",
     "town_block:2",
@@ -87,12 +83,7 @@ pub const GENERATORS: &[&str] = &[
     "town_block:sparse:4",
     "town_block:sparse:5",
     "town_block:sparse:6",
-    "lot:small:gable",
-    "lot:small:pair",
-    "lot:small:corner:br",
-    "lot:small:trapezoid",
     "building:compound:three",
-    "building:compound:mast:dark",
     "pylon:lattice",
     "crane:tower",
     "mast:radio",
@@ -699,13 +690,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
         "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
-        "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
         "tower:chimney" => Some(tower_chimney()),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
-        "lot:house" => Some(lot_house()),
-        "lot:house:2" => Some(lot_house_2()),
-        "building:tower:grey" => Some(tower_building(WALL_GREY)),
         "town_block:0" => Some(town_block(0)),
         "town_block:1" => Some(town_block(1)),
         "town_block:2" => Some(town_block(2)),
@@ -857,15 +844,6 @@ fn flat_building(wall: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.95, 1.0], wall);
     cuboid(&mut mesh, [0.04, 0.95, 0.04], [0.96, 1.0, 0.96], ROOF_DARK);
-    mesh
-}
-
-/// The tall slab on a low podium that fills its footprint, with `wall` paint, in a unit box.
-fn tower_building(wall: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.15, 1.0], wall);
-    cuboid(&mut mesh, [0.3, 0.15, 0.3], [0.7, 0.97, 0.7], wall);
-    cuboid(&mut mesh, [0.33, 0.97, 0.33], [0.67, 1.0, 0.67], ROOF_DARK);
     mesh
 }
 
@@ -1027,27 +1005,6 @@ pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32,
         ]
     };
     loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
-}
-
-/// The lot as a lawn under a gabled house, in a unit box.
-fn lot_house() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
-    cuboid(&mut mesh, [0.3, 0.04, 0.3], [0.7, 0.6, 0.7], WALL_TAN);
-    gable_roof(&mut mesh, [0.3, 0.6, 0.3], [0.7, 1.0, 0.7], ROOF_RED);
-    mesh
-}
-
-/// A lot with two small houses and a shed on its grass, in a unit box.
-fn lot_house_2() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
-    cuboid(&mut mesh, [0.08, 0.04, 0.1], [0.42, 0.5, 0.45], WALL_TAN);
-    gable_roof(&mut mesh, [0.08, 0.5, 0.1], [0.42, 0.85, 0.45], ROOF_RED);
-    cuboid(&mut mesh, [0.55, 0.04, 0.5], [0.92, 0.55, 0.9], WALL_WHITE);
-    gable_roof(&mut mesh, [0.55, 0.55, 0.5], [0.92, 1.0, 0.9], ROOF_DARK);
-    cuboid(&mut mesh, [0.12, 0.04, 0.65], [0.3, 0.3, 0.85], WALL_GREY);
-    mesh
 }
 
 /// A church on its lawn lot, as the game's 0x0670 lays it out, in a unit box.
@@ -1637,13 +1594,9 @@ mod tests {
             "building:flat:brick",
             "building:gable:grey",
             "building:gable:tan",
-            "building:gable:brick",
             "tower:control",
             "lot:church",
             "lot:fire_hall",
-            "lot:house",
-            "lot:house:2",
-            "building:tower:grey",
             "town_block:0",
             "town_block:1",
             "town_block:2",

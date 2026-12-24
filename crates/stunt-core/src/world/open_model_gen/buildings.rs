@@ -1,6 +1,6 @@
 //! Generators for the flagged buildings of issue #2162: flat footprints, sparse town blocks and
-//! small buildings in large lots, each drawn by footprint and mass from the prop sheet's top
-//! view (`u` across, `v` down) rather than copied from the original's vertices.
+//! building masses, each drawn from the prop sheet's top view (`u` across, `v` down) rather
+//! than copied from the original's vertices.
 //!
 //! The `:z` and `:t` suffixes of [`super::scenery_ship`] quarter- and half-turn a mesh to its box.
 
@@ -30,18 +30,6 @@ const TRUNK: Paint = Paint {
     dim: 2,
     bright: 9,
 };
-/// The grey green of a small lot's block.
-const GREY_GREEN: Paint = Paint {
-    base: 160,
-    dim: 0,
-    bright: 1,
-};
-/// A lot outline's dark olive line.
-const ISLAND_EDGE: Paint = Paint {
-    base: 96,
-    dim: 2,
-    bright: 10,
-};
 /// A road's asphalt.
 const ASPHALT: Paint = Paint {
     base: 38,
@@ -66,12 +54,7 @@ pub(super) const NAMES: &[&str] = &[
     "town_block:sparse:4",
     "town_block:sparse:5",
     "town_block:sparse:6",
-    "lot:small:gable",
-    "lot:small:pair",
-    "lot:small:corner:br",
-    "lot:small:trapezoid",
     "building:compound:three",
-    "building:compound:mast:dark",
 ];
 
 /// Appends the box `[u0, v0]..[u1, v1]` from `low` to `high`.
@@ -114,18 +97,6 @@ fn footprint(
         block(&mut mesh, lo, hi, 0.9, 1.0, BLUE);
     }
     mesh
-}
-
-/// A lot's hairline outline: four low bars round the unit square.
-fn outline(mesh: &mut OpenModelMesh) {
-    for (lo, hi) in [
-        ([0.0, 0.0], [1.0, 0.006]),
-        ([0.0, 0.994], [1.0, 1.0]),
-        ([0.0, 0.006], [0.006, 0.994]),
-        ([0.994, 0.006], [1.0, 0.994]),
-    ] {
-        block(mesh, lo, hi, 0.0, 0.02, ISLAND_EDGE);
-    }
 }
 
 /// One `(houses, trees, road, diagonal)` layout per sparse block.
@@ -254,7 +225,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             if let Some(index) = base.strip_prefix("town_block:sparse:") {
                 sparse_block(index.parse::<usize>().ok().filter(|&i| i < SPARSE.len())?)
             } else {
-                lot(base)?
+                return None;
             }
         }
     };
@@ -273,49 +244,6 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
             block(&mut mesh, [0.5, 0.3], [0.75, 0.9], 0.0, 0.4, MAUVE);
             block(&mut mesh, [0.82, 0.05], [1.0, 0.4], 0.0, 1.0, WALL_GREY);
             block(&mut mesh, [0.85, 0.08], [0.97, 0.37], 1.0, 1.0, ROOF_DARK);
-        }
-        "building:compound:mast:dark" => {
-            block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
-            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, ROOF_DARK);
-        }
-        _ => return None,
-    }
-    Some(mesh)
-}
-
-/// The small building in a large lot named `name`, outline included.
-fn lot(name: &str) -> Option<OpenModelMesh> {
-    let mut mesh = OpenModelMesh::default();
-    outline(&mut mesh);
-    match name {
-        "lot:small:gable" => {
-            block(&mut mesh, [0.3, 0.2], [0.8, 0.75], 0.02, 0.5, WALL_BRICK);
-            gable_roof(&mut mesh, [0.3, 0.5, 0.2], [0.8, 0.8, 0.75], ROOF_DARK);
-            plan(
-                &mut mesh,
-                &[[0.05, 0.475], [0.3, 0.2], [0.3, 0.75]],
-                0.02,
-                0.3,
-                MAUVE,
-            );
-        }
-        "lot:small:pair" => {
-            block(&mut mesh, [0.35, 0.2], [0.8, 0.5], 0.02, 0.6, ROOF_DARK);
-            block(&mut mesh, [0.1, 0.75], [0.55, 1.0], 0.02, 0.3, GREY_GREEN);
-        }
-        "lot:small:corner:br" => {
-            block(&mut mesh, [0.5, 0.5], [1.0, 1.0], 0.02, 0.9, GREY_GREEN);
-        }
-        "lot:small:trapezoid" => {
-            plan(
-                &mut mesh,
-                &[[0.35, 0.55], [0.7, 0.4], [0.7, 1.0], [0.35, 1.0]],
-                0.02,
-                0.6,
-                ROOF_DARK,
-            );
         }
         _ => return None,
     }
