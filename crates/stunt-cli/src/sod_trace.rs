@@ -29,7 +29,7 @@ struct Args {
     #[arg(long, value_name = "N", value_parser = parse_shape_id)]
     shape: u16,
     /// Directory searched first for ANCHORPT.DAT
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
 }
 

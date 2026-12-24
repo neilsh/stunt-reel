@@ -44,6 +44,21 @@ use stunt_parity::FilmId;
 use crate::link::find_ci;
 use stunt_score::parity_artifacts::film_identity;
 
+/// `path` when it names a directory, else why not: a directory the command line names must
+/// exist, unlike the candidates the search tries on its own.
+pub(crate) fn existing_dir(path: &Path) -> Result<PathBuf, String> {
+    match fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => Ok(path.to_path_buf()),
+        Ok(_) => Err(format!("{}: not a directory", path.display())),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// [`existing_dir`] as a clap value parser.
+pub(crate) fn parse_existing_dir(text: &str) -> Result<PathBuf, String> {
+    existing_dir(Path::new(text))
+}
+
 /// Locates the scenery data file `filename` (see the module docs for the search order).
 ///
 /// `base` is the archive path (the film with `--game`, or the `--sod` model); `sidata` is
