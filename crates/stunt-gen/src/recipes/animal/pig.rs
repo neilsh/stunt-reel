@@ -1,16 +1,18 @@
-//! The pig: a plump barrel body and short legs, a stubby head with a flat peach snout disc,
-//! upright forward-tipping ears, and a curly corkscrew tail, added in budget order.
+//! The pig: a plump barrel body and short legs, a stubby head with a blunt dull-rose snout,
+//! short ears folded forward, and a curly corkscrew tail, added in budget order.
 
 use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The lighter peach of the snout's flat front disc.
-const SNOUT: Colour = Colour::rgb(213, 164, 158);
-/// The duller peach of the snout barrel behind the disc and the inner ears.
-const SKIN: Colour = Colour::rgb(195, 139, 128);
-/// The dark trotters, eyes and nostrils.
+/// The dull rose of the snout, darker than a tan coat so it does not glare.
+const SNOUT: Colour = Colour::rgb(150, 100, 96);
+/// The dull peach of the inner ears.
+const INNER_EAR: Colour = Colour::rgb(195, 139, 128);
+/// The dark trotters and eyes.
 const DARK: Colour = swatch::BLACK;
+/// The soft brown of the nostrils, weaker than black so they do not read as a button.
+const NOSTRIL: Colour = Colour::rgb(112, 64, 60);
 
 /// Where the four legs stand across, and whether each is a fore leg.
 const LEGS: [(f32, bool); 4] = [(0.28, true), (0.72, true), (0.28, false), (0.72, false)];
@@ -92,45 +94,21 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.68, 0.605, 0.36, hh * 0.22),
             s(0.76, 0.60, 0.37, hh * 0.215),
             s(0.83, 0.595, 0.31, hh * 0.20),
-            s(0.89, 0.59, 0.24, hh * 0.17),
+            s(0.93, 0.585, 0.19, hh * 0.115),
         ],
     );
     m.try_add_solid(budget, head, coat, Look::Gouraud);
-    // Jowl pouches bulging low on each cheek, clear of the snout.
-    for x in [0.30f32, 0.70] {
-        let jowl = limb(
-            b,
-            x,
-            6,
-            &[
-                s(0.66, 0.50, 0.12, hh * 0.09),
-                s(0.76, 0.49, 0.15, hh * 0.10),
-                s(0.84, 0.50, 0.10, hh * 0.07),
-            ],
-        );
-        m.try_add_solid(budget, jowl, coat, Look::Gouraud);
-    }
-    // The short snout barrel in dull peach, ending in a flat lighter disc at z = 1.
+    // The short, blunt snout in dull rose, a single piece ending flat at z = 1.
     let snout = limb(
-        b,
-        0.5,
-        6,
-        &[
-            s(0.85, 0.595, 0.20, hh * 0.11),
-            s(0.955, 0.590, 0.205, hh * 0.10),
-        ],
-    );
-    m.try_add_solid(budget, snout, SKIN, Look::Flat);
-    let disc = limb(
         b,
         0.5,
         8,
         &[
-            s(0.95, 0.590, 0.21, hh * 0.102),
-            s(1.0, 0.589, 0.21, hh * 0.102),
+            s(0.92, 0.582, 0.145, hh * 0.075),
+            s(1.0, 0.579, 0.14, hh * 0.070),
         ],
     );
-    m.try_add_solid(budget, disc, SNOUT, Look::Flat);
+    m.try_add_solid(budget, snout, SNOUT, Look::Flat);
     ears(b, coat, budget, m);
     trotters(b, budget, m);
     tail(b, coat, budget, m);
@@ -163,7 +141,7 @@ fn ears(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         let rings = [ring(0.83, 0.68, 0.09, 0.02), ring(0.94, 0.74, 0.01, 0.08)];
         inner.add(
             Solid::loft(&rings, Caps::Both, SideShading::Faceted).unwrap_or_default(),
-            SKIN,
+            INNER_EAR,
             Look::Flat,
         );
     }
@@ -218,17 +196,17 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, model);
 }
 
-/// Adds the two dark nostrils on the snout disc and the small dark eyes on the head's sides.
+/// Adds the two brown nostrils on the snout's front and the small dark eyes on the head's sides.
 fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
     let mut marks = Model::new();
     let front = b.point_at([0.0, 0.0, 1.0])[2];
-    for x in [0.455f32, 0.545] {
-        let base = b.point_at([x, 0.59, 0.98]);
+    for x in [0.45f32, 0.55] {
+        let base = b.point_at([x, 0.582, 0.985]);
         marks.add(
-            Solid::cone(0.022 * b.width(), 0.006, front - base[2] + 0.002, 4)
+            Solid::cone(0.013 * b.width(), 0.004, front - base[2] + 0.002, 4)
                 .rotate_deg(Axis::X, 90.0)
                 .translate(base),
-            DARK,
+            NOSTRIL,
             Look::Flat,
         );
     }
