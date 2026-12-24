@@ -269,6 +269,22 @@ fn shade_value(s: i32, base: i32, level: i32) -> u16 {
     (index << 8) | u16::from(fraction)
 }
 
+/// The colour index of a Gouraud polygon `PLAYONE` fills flat, before clamping, from its first
+/// corner's shade word `s` (already halved for `GVPOLY16`): `GVPOLY16` takes the high byte of
+/// that word halved and clamped at 0 (`0x9A50..0x9A6B`), and `GVPOLY` the base, its own load of
+/// the word being missing (`0x9988..0x999C`).
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`base` is a byte and the shifted word is below 32, so the sum cannot overflow"
+)]
+fn clipped_colour(base: i32, s: i32, sixteen: bool) -> i32 {
+    if sixteen {
+        base + (s.max(0) >> 10)
+    } else {
+        base
+    }
+}
+
 /// The colour index `base + max(0, level)` before clamping.
 #[expect(
     clippy::arithmetic_side_effects,
@@ -322,6 +338,11 @@ pub(crate) struct RawPolygon {
     /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
     /// light being the place on it; `None` for any other. Only the modern look reads it.
     pub ramp: Option<[u8; 2]>,
+    /// A Gouraud polygon's colour when clipped ([`GouraudPolygon::flat`]); `None` for a flat
+    /// polygon.
+    ///
+    /// [`GouraudPolygon::flat`]: crate::contracts::GouraudPolygon::flat
+    pub flat: Option<u8>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -371,6 +392,7 @@ pub(crate) fn sphere_polygon(
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index,
@@ -489,6 +511,7 @@ fn disc_polygons(
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
             ramp: None,
+            flat: None,
             floor_bias: Vec::new(),
             vertices,
             palette_index,
@@ -520,6 +543,7 @@ fn line_polygons(
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index,
@@ -540,6 +564,7 @@ fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) 
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![c, c],
         palette_index,
@@ -1500,6 +1525,7 @@ impl<'a> Vm<'a> {
                 vertex_shade: Vec::new(),
                 vertex_normal: Vec::new(),
                 ramp: None,
+                flat: None,
                 floor_bias,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
@@ -1567,6 +1593,10 @@ impl<'a> Vm<'a> {
         #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
         let palette_index = shade_colour(base, level).clamp(0, 255) as u8;
 
+        #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+        let flat = words
+            .first()
+            .map(|&s| clipped_colour(base, s, sixteen).clamp(0, 255) as u8);
         let vertex_shade: Vec<u16> = words
             .iter()
             .zip(&levels)
@@ -1592,6 +1622,7 @@ impl<'a> Vm<'a> {
                     gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
                 )),
                 floor_bias,
+                flat,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
                 palette_index,
