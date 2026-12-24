@@ -487,6 +487,20 @@ def test_main_a_group_with_no_props_exits_one(
     assert "prop_sheet: no props" in capsys.readouterr().err
 
 
+def test_draw_sheet_puts_the_original_left_of_ours(tmp_path: Path) -> None:
+    ours, original = tmp_path / "ours.png", tmp_path / "original.png"
+    Image.new("RGB", (12, 8), (200, 0, 0)).save(ours)
+    Image.new("RGB", (12, 8), (0, 0, 200)).save(original)
+    cell = prop_sheet.Cell(0x1100, "car", "picks", "model.glb")
+    out = tmp_path / "sheet.png"
+    prop_sheet.draw_sheet([prop_sheet.RenderedCell(cell, ours, original)], out)
+
+    top = prop_sheet.TITLE_HEIGHT + prop_sheet.LABEL_HEIGHT
+    with Image.open(out) as sheet:
+        assert sheet.getpixel((prop_sheet.MARGIN, top)) == (0, 0, 200)
+        assert sheet.getpixel((prop_sheet.MARGIN + 12 + prop_sheet.GAP, top)) == (200, 0, 0)
+
+
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
     cell = prop_sheet.Cell(0x1100, "car", "picks", "kenney/Car Kit/Models/GLB format/police.glb")
     out = tmp_path / "sheet.png"

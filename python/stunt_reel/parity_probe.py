@@ -17,6 +17,7 @@ lazy from numpy.typing import NDArray
 from stunt_reel import dataroot, parity_layout, references
 from stunt_reel.bench import panels
 from stunt_reel.bench.mismatch import index_mismatch, mismatch_fraction, readout_mask
+from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL, label_band
 from stunt_reel.matched_frames import Reference
 from stunt_reel.parity_artifacts import (
     LAYER_FIRST_ACTOR,
@@ -327,7 +328,8 @@ def make_strip(
 ) -> None:
     """Writes capture ordinal `ordinal`, then film tick `tick` of each store, left to right.
 
-    Panels show `box` at `scale` in the capture's palette, with a magenta divider between them.
+    Panels show `box` at `scale` in the capture's palette, with a magenta divider between them,
+    under a band naming the capture the original and each store ours, numbered when several.
     Under each store's panel are its composite against the capture, then its index map
     (:mod:`stunt_reel.bench.panels`); a key with each store's mismatch share and per-layer counts
     closes the strip.
@@ -368,7 +370,13 @@ def make_strip(
             parts += [divider, part] if i else [part]
         bands.append(np.concatenate(parts, axis=1))
     rule = np.full((2, bands[0].shape[1], 3), (255, 0, 255), dtype=np.uint8)
-    grid_rows = np.concatenate([bands[0], rule, bands[1], rule, bands[2]], axis=0)
+    ours_labels = [OURS_LABEL]
+    if len(stores) > 1:
+        ours_labels = [f"{OURS_LABEL} {n}" for n in range(1, len(stores) + 1)]
+    names = label_band([(x1 - x0) * scale] * len(top), [ORIGINAL_LABEL, *ours_labels], 2)
+    grid_rows = np.concatenate(
+        [np.asarray(names), bands[0], rule, bands[1], rule, bands[2]], axis=0
+    )
     key = _strip_key(columns, fractions, grid_rows.shape[1])
     pad = key.shape[1] - grid_rows.shape[1]  # a key wider than a narrow crop pads it white
     grid_rows = np.pad(grid_rows, ((0, 0), (0, pad), (0, 0)), constant_values=255)

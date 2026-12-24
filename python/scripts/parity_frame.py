@@ -42,6 +42,7 @@ from PIL import Image
 
 from stunt_reel import cli_args, dataroot, parity_pipeline, parity_probe
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL, label_band
 from stunt_reel.link import binary_path
 from stunt_reel.parity_artifacts import RenderStore, read_capture
 from stunt_reel.parity_artifacts.capture import read_capture_palette
@@ -142,9 +143,14 @@ def png_picture(path: Path) -> Picture:
 
 
 def write_sheet(
-    pictures: Sequence[Picture], box: tuple[int, int, int, int], scale: int, out: Path
+    pictures: Sequence[Picture],
+    labels: Sequence[str],
+    box: tuple[int, int, int, int],
+    scale: int,
+    out: Path,
 ) -> None:
-    """Writes ``box`` of each picture at ``scale``, left to right with a divider between them."""
+    """Writes ``box`` of each picture at ``scale`` under its label, left to right with a divider
+    between them."""
     x0, y0, x1, y1 = box
     parts: list[Picture] = []
     for picture in pictures:
@@ -152,7 +158,9 @@ def write_sheet(
         if parts:
             parts.append(np.full((crop.shape[0] * scale, 2, 3), DIVIDER, dtype=np.uint8))
         parts.append(np.repeat(np.repeat(crop, scale, axis=0), scale, axis=1))
-    Image.fromarray(np.concatenate(parts, axis=1)).save(out)
+    width = (x1 - x0) * scale
+    band = label_band([width] * len(pictures), labels, 2)
+    Image.fromarray(np.concatenate([np.asarray(band), np.concatenate(parts, axis=1)])).save(out)
 
 
 def render_env(override: dict[str, str] | None) -> dict[str, str] | None:
@@ -308,11 +316,14 @@ def _draw_flm(
     status = 0
     for tick in ticks:
         pictures: list[Picture] = []
+        labels: list[str] = []
         if store is not None and store.holds(tick):
             pictures.append(store_picture(store, tick))
+            labels.append(f"{OURS_LABEL}, Mode 13h")
         still = tick_png(out / "modern", tick)
         if want_modern and still.exists():
             pictures.append(png_picture(still))
+            labels.append(f"{OURS_LABEL}, modern")
         if len(pictures) < want_13h + want_modern:
             print(f"tick {tick}: past the film's end, not rendered")
             status = 1
@@ -324,7 +335,7 @@ def _draw_flm(
             print(f"parity_frame: {err}", file=sys.stderr)
             return 2
         png = out / f"{name}_{tick}.png"
-        write_sheet(pictures, crop, args.scale, png)
+        write_sheet(pictures, labels, crop, args.scale, png)
         print(png)
     print("panels: " + " | ".join(look for look, _ in runs))
     return status
@@ -394,11 +405,14 @@ def _draw(
             print(png)
         if want_modern:
             pictures = [capture_picture(reference, ordinal, geometry.width)]
+            labels = [ORIGINAL_LABEL]
             if store is not None:
                 pictures.append(store_picture(store, shown))
+                labels.append(f"{OURS_LABEL}, Mode 13h")
             pictures.append(png_picture(still))
+            labels.append(f"{OURS_LABEL}, modern")
             png = out / f"{film}_{tick}_looks.png"
-            write_sheet(pictures, box, args.scale, png)
+            write_sheet(pictures, labels, box, args.scale, png)
             print(png)
     for tick, nearest in missing.items():
         rendered = store.holds(tick) if store is not None else tick_png(modern_dir, tick).exists()
