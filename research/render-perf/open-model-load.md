@@ -75,6 +75,10 @@ With every file and shader cached, the published player on one AMD RDNA 2 laptop
 `[Bounded Observation]`, one laptop, Chromium 156.
 _Source: [Where a cached load goes (#3252)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-where-a-cached-load-goes)._
 
+The player now keeps the fitted models between visits ([ADR 0078](../../docs/adr/0078-the-web-player-keeps-the-fitted-open-models-between-visits.md)): on a return visit to `747` they are on the page a median 169 ms after its script starts, against 777 ms fitted again, and the film is loaded after 361 ms, against 962 ms.
+`[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container.
+_Source: [The fitted models kept between visits (#3254)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-the-fitted-models-kept-between-visits-3254)._
+
 On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
 A message posted to the worker before it starts is forwarded by the page's thread, so the same block can also hold the worker's request, by 2.3 s in one load.

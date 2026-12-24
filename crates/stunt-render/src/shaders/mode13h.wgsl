@@ -3134,7 +3134,7 @@ const SHEEN_GLASS: f32 = 2.0;
 const SHEENS = array<vec4<f32>, 3>(
     vec4<f32>(0.55, 0.9, 0.9, 40.0),
     vec4<f32>(0.25, 0.85, 0.9, 160.0),
-    vec4<f32>(0.08, 0.6, 0.5, 60.0),
+    vec4<f32>(0.08, 0.6, 0.3, 60.0),
 );
 // The ground a sheen reflects below the horizon, as a share of the horizon colour.
 const SHEEN_GROUND: f32 = 0.5;

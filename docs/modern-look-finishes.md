@@ -106,7 +106,7 @@ The reflection has the sky's time of day and clouds but no sun glow and no objec
 |---|---|---|---|---|
 | Metal | 0.55 | 0.90 | 0.90 | 40 |
 | Glass | 0.25 | 0.85 | 0.90 | 160 |
-| Glossy paint | 0.08 | 0.60 | 0.50 | 60 |
+| Glossy paint | 0.08 | 0.60 | 0.30 | 60 |
 
 Metal takes the reflection three quarters of the way to grey and tints it by its own colour, glass takes it three quarters of the way to grey too and mixes from 0.95 of its colour, and glossy paint lays the reflection over the paint without darkening it.
 Glossy paint tints that reflection by its own colour in proportion to the paint's chroma, which takes green and blue out of what a blue-white sky adds to red paint; white and black paint reflect the sky's own colour.

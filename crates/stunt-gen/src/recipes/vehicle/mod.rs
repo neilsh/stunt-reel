@@ -1507,6 +1507,92 @@ mod tests {
         }
     }
 
+    /// The sheen of each face whose first corner is `colour`, with the face's corners.
+    fn sheens_of(mesh: &OpenModelMesh, colour: Colour) -> Vec<(Sheen, [[f32; 3]; 3])> {
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .enumerate()
+            .filter(|(_, (colours, _))| colours[0] == colour.0)
+            .map(|(i, (_, (corners, _)))| (slots[usize::from(mesh.material_slot(i))], *corners))
+            .collect()
+    }
+
+    /// Every face of `colour` in `mesh` has `sheen`, and there is one.
+    fn assert_all(mesh: &OpenModelMesh, colour: Colour, sheen: Sheen, what: &str) {
+        let faces = sheens_of(mesh, colour);
+        assert!(!faces.is_empty(), "{what}: no face of that colour");
+        assert!(
+            faces.iter().all(|f| f.0 == sheen),
+            "{what}: not all {sheen:?}"
+        );
+    }
+
+    /// Canvas, a mixer drum, bus rub rails and a van's beacon stay matt on glossy vehicles.
+    #[test]
+    fn loads_rails_and_beacons_stay_matt() {
+        let green = Some(Paint::Green);
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Canvas]),
+            (Kind::Truck, vec![Feature::Mixer]),
+            (Kind::Bus, Vec::new()),
+        ] {
+            let params = row_params(kind, Paint::Blue, green, features);
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            assert_all(&mesh, Paint::Green.colour(), Sheen::Matt, "load or rail");
+            assert!(
+                !sheens_of(&mesh, Paint::Blue.colour())
+                    .iter()
+                    .all(|f| f.0 == Sheen::Matt),
+                "{kind:?}: no glossy paint"
+            );
+        }
+        let black = Some(Paint::Black);
+        let van = row_params(Kind::Van, Paint::White, black, vec![Feature::LightBar]);
+        let mesh = mesh_for(&van, [2.0, 1.5, 4.5], 4000);
+        assert_all(&mesh, swatch::RED, Sheen::Matt, "beacon and tail lamps");
+        assert_all(&mesh, Paint::Ochre.colour(), Sheen::Matt, "beacon");
+        assert_all(&mesh, Paint::Slate.colour(), Sheen::Paint, "roof plates");
+    }
+
+    /// The half cab's panes are blue and still glass.
+    #[test]
+    fn a_half_cabs_blue_panes_are_glass() {
+        let params = row_params(
+            Kind::Truck,
+            Paint::Ochre,
+            None,
+            vec![Feature::Tipper, Feature::HalfCab],
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        assert_all(&mesh, swatch::BLUE, Sheen::Glass, "half cab panes");
+    }
+
+    /// A monster truck's chrome shocks are metal; the chrome of its wheels and axles is matt.
+    #[test]
+    fn a_monster_trucks_wheels_stay_matt() {
+        let params = row_params(
+            Kind::MonsterTruck,
+            Paint::Blue,
+            Some(Paint::Red),
+            Vec::new(),
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        let chrome = sheens_of(&mesh, swatch::CHROME);
+        // The shocks end 0.72 out from the middle, short of the hubs' outer faces.
+        let outer: Vec<_> = chrome
+            .iter()
+            .filter(|(_, corners)| corners.iter().any(|p| p[0].abs() > 0.8))
+            .collect();
+        assert!(!outer.is_empty(), "no hub found");
+        assert!(outer.iter().all(|f| f.0 == Sheen::Matt), "a hub shines");
+        assert!(
+            chrome.iter().any(|f| f.0 == Sheen::Metal),
+            "shocks are matt"
+        );
+    }
+
     /// The ambulance panel's red ink is a cross: both arms reach the middle, the top is a single
     /// narrow column and the bar spans wider than the upright.
     #[test]
