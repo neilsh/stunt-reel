@@ -1,5 +1,8 @@
-//! Line props (#2353): a power-line span, the pole that ends a power line, a far row of poles, the
-//! wires between pylons, a lattice pylon, and a portal pylon.
+//! Line props (#2353): power-line spans, poles, wires, pylons and a substation transformer.
+//!
+//! The kinds are a power-line span, the pole that ends a power line, a far row of poles, the wires
+//! between pylons (either way round, or one a side), a lattice pylon, a portal pylon and the
+//! transformer.
 //!
 //! Each kind builds in the box's own orientation with [`FitMode::Stretch`] from straight members
 //! ([`cable`], [`strut`]) and closed boxes. A power span runs along the box's longer horizontal side
@@ -14,7 +17,7 @@ use serde::Deserialize;
 
 use crate::parts::cable::{cable, sag_curve, strut};
 use crate::prelude::*;
-use crate::solid::SideShading;
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism, rod};
 
 /// The line recipe.
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +39,12 @@ pub enum Kind {
     Pylon,
     /// Four upright legs with arms both ways and hanging insulators, carrying no wires.
     PortalPylon,
+    /// Like [`Kind::Wires`], but the wires run along `z` in a square box.
+    CrossWires,
+    /// Two level wires at opposite heights and opposite edges, and nothing else.
+    WirePair,
+    /// A substation transformer on a pad, with bushings and conductors to the box top.
+    Transformer,
 }
 
 /// What a line row says.
@@ -75,6 +84,10 @@ const UPPER_OFFSET: f32 = 2.0;
 const LOWER_OFFSET: f32 = 4.0;
 /// The wires' half-width, in metres.
 const WIRE_R: f32 = 0.07;
+/// The transformer's olive switch cabinet.
+const OLIVE: Colour = Colour::rgb(96, 92, 48);
+/// The transformer's warm tan bushings.
+const BUSHING_TAN: Colour = Colour::rgb(190, 160, 110);
 
 impl Recipe for Line {
     const NAME: &'static str = "line";
@@ -91,9 +104,12 @@ impl Recipe for Line {
             Kind::PowerSpan => power_span(bounds, site.detail(), &mut budget, m),
             Kind::EndPole => end_pole(bounds, &mut budget, m),
             Kind::PoleRow => pole_row(bounds, &mut budget, m),
-            Kind::Wires => wires(bounds, &mut budget, m),
+            Kind::Wires => wires(bounds, &mut budget, m, false),
             Kind::Pylon => pylon(bounds, &mut budget, m),
             Kind::PortalPylon => portal_pylon(bounds, &mut budget, m),
+            Kind::CrossWires => wires(bounds, &mut budget, m, true),
+            Kind::WirePair => wire_pair(bounds, &mut budget, m),
+            Kind::Transformer => transformer(bounds, &mut budget, m),
         }
     }
 }
@@ -363,10 +379,15 @@ fn sweep_upright(
 /// Builds the wires into `m`: four sagging wires at two heights on both sides, lower pair first,
 /// running the longer horizontal side with no pole. Their end centres are the heights a lattice
 /// pylon's wire ends stand at above the ground, so a span meets a pylon exactly.
-fn wires(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+fn wires(bounds: Box3, budget: &mut Budget, m: &mut Model, square_along_z: bool) {
     let [x0, y0, z0] = bounds.min();
     let [width, height, length] = bounds.size();
-    let across_x = width >= length;
+    // A square box runs the wires along `x`, unless `square_along_z` puts them along `z`.
+    let across_x = if square_along_z {
+        width > length
+    } else {
+        width >= length
+    };
     let (long, short) = if across_x {
         (width, length)
     } else {
@@ -433,6 +454,131 @@ fn wires(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             WIRE_R,
             GRID_WIRE,
         );
+    }
+}
+
+/// Builds the wire pair into `m`: two level wires along the longer horizontal side, the upper at
+/// the shorter side's low edge and the lower at its high edge, each centre one wire half-width
+/// from the face it hugs.
+fn wire_pair(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = bounds.min();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y, z0 + v]
+        } else {
+            [x0 + v, y0 + y, z0 + u]
+        }
+    };
+    let v_dir = if across_x {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    for (v, y) in [(WIRE_R, height - WIRE_R), (short - WIRE_R, WIRE_R)] {
+        sweep_level(
+            m,
+            budget,
+            &[at(0.0, y, v), at(long, y, v)],
+            v_dir,
+            [0.0, 1.0, 0.0],
+            WIRE_R,
+            GRID_WIRE,
+        );
+    }
+}
+
+/// Builds the transformer into `m`, all positions as shares of the box: a concrete pad and an
+/// olive cabinet along one face, an octagonal tank with cooling fins and three bushings on the
+/// pad, and four conductors rising from the bushings to the box's top corners.
+fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let frac = |f: [f32; 3]| b.point_at(f);
+    let [width, height, length] = b.size();
+    add_box(
+        m,
+        budget,
+        frac([0.25, 0.0, 0.0]),
+        frac([0.75, 0.07, 0.26]),
+        ANCHOR,
+    );
+    // The cabinet overlaps the pad by a hair, so their shared face is not two coincident faces.
+    add_box(
+        m,
+        budget,
+        frac([0.749, 0.0, 0.0]),
+        frac([1.0, 0.07, 0.26]),
+        OLIVE,
+    );
+    // The conductors first, so that at the floor budget they still fill the box to its top and
+    // far corners; the tank and bushings follow.
+    let r = 0.008 * width.min(height).min(length);
+    for start_x in [0.35f32, 0.65] {
+        let end_x = if start_x < 0.5 { 0.01 } else { 0.99 };
+        for end_z in [0.55f32, 0.99] {
+            m.try_add_solid(
+                budget,
+                rod(
+                    frac([start_x, 0.40, 0.12]),
+                    frac([end_x, 0.99, end_z]),
+                    r,
+                    3,
+                ),
+                GRID_WIRE,
+                Look::Flat,
+            );
+        }
+    }
+    if let Ok(span) = Box3::try_new(frac([0.3, 0.07, 0.04]), frac([0.7, 0.32, 0.2])) {
+        m.try_add_solid(
+            budget,
+            prism(PrismSpec {
+                sides: 8,
+                top_radius: 1.0,
+                phase_radians: std::f32::consts::FRAC_PI_8,
+                side_shading: SideShading::Faceted,
+                bottom_cap: BottomCap::Capped,
+            })
+            .fit_box(span),
+            STEEL,
+            Look::Flat,
+        );
+    }
+    // Five thin fins on the tank's flat `+z` face, tips at `z = 0.235`.
+    for cx in [0.44f32, 0.47, 0.50, 0.53, 0.56] {
+        add_box(
+            m,
+            budget,
+            frac([cx - 0.008, 0.10, 0.15]),
+            frac([cx + 0.008, 0.29, 0.235]),
+            STEEL,
+        );
+    }
+    // Three pointed bushings standing on the tank top.
+    for bx in [0.35f32, 0.5, 0.65] {
+        if let Ok(span) = Box3::try_new(
+            frac([bx - 0.035, 0.32, 0.085]),
+            frac([bx + 0.035, 0.42, 0.155]),
+        ) {
+            m.try_add_solid(
+                budget,
+                prism(PrismSpec {
+                    sides: 6,
+                    top_radius: 0.0,
+                    phase_radians: 0.0,
+                    side_shading: SideShading::Faceted,
+                    bottom_cap: BottomCap::Capped,
+                })
+                .fit_box(span),
+                BUSHING_TAN,
+                Look::Flat,
+            );
+        }
     }
 }
 
@@ -785,6 +931,9 @@ mod tests {
     const WIRES_ROW: &str = r#"{ kind = "wires" }"#;
     const PYLON_ROW: &str = r#"{ kind = "pylon" }"#;
     const PORTAL_PYLON_ROW: &str = r#"{ kind = "portal_pylon" }"#;
+    const CROSS_WIRES_ROW: &str = r#"{ kind = "cross_wires" }"#;
+    const WIRE_PAIR_ROW: &str = r#"{ kind = "wire_pair" }"#;
+    const TRANSFORMER_ROW: &str = r#"{ kind = "transformer" }"#;
 
     fn build(row: &str, size: [f32; 3]) -> OpenModelMesh {
         row_mesh::<Line>(row, size, 0, 200)
@@ -799,6 +948,9 @@ mod tests {
             recipe_case("wires", WIRES_ROW),
             recipe_case("pylon", PYLON_ROW),
             recipe_case("portal-pylon", PORTAL_PYLON_ROW),
+            recipe_case("cross-wires", CROSS_WIRES_ROW),
+            recipe_case("wire-pair", WIRE_PAIR_ROW),
+            recipe_case("transformer", TRANSFORMER_ROW),
         ];
         check_recipe::<Line>(
             &cases,
@@ -1009,6 +1161,62 @@ mod tests {
                     "pair {pair} end {end}: span and pylon heights differ by {diff}"
                 );
             }
+        }
+    }
+
+    /// In a square box the crossed wires run along `z`, at two heights to both ends.
+    #[test]
+    fn cross_wires_run_along_z_in_a_square_box() {
+        let mesh = build(CROSS_WIRES_ROW, [8.0, 3.0, 8.0]);
+        let wire = corners_in(&mesh, GRID_WIRE);
+        for end in [-4.0f32, 4.0] {
+            for high in [false, true] {
+                assert!(
+                    wire.iter().any(|c| {
+                        (c[2] - end).abs() < 1.0 && (if high { c[1] > 1.5 } else { c[1] < 1.5 })
+                    }),
+                    "no crossed wire at z end {end}, high {high}"
+                );
+            }
+        }
+    }
+
+    /// The pair's upper wire hugs the shorter side's low edge and its lower wire the high edge,
+    /// whichever way the box is turned.
+    #[test]
+    fn a_wire_pair_high_side_follows_the_box() {
+        for (size, short_axis) in [([8.0, 3.0, 6.0], 2usize), ([6.0, 3.0, 8.0], 0)] {
+            let mesh = build(WIRE_PAIR_ROW, size);
+            let wire = corners_in(&mesh, GRID_WIRE);
+            let (upper, lower): (Vec<_>, Vec<_>) = wire.iter().partition(|c| c[1] > size[1] / 2.0);
+            assert!(!upper.is_empty() && !lower.is_empty(), "{size:?}");
+            assert!(
+                upper.iter().all(|c: &&[f32; 3]| c[short_axis] < 0.0),
+                "{size:?}: upper wire at the low end: {upper:?}"
+            );
+            assert!(
+                lower.iter().all(|c: &&[f32; 3]| c[short_axis] > 0.0),
+                "{size:?}: lower wire at the high end: {lower:?}"
+            );
+        }
+    }
+
+    /// The new kinds lose nothing at a budget of 200: the mesh is the mesh at 100000.
+    #[test]
+    fn the_new_kinds_fit_200_triangles() {
+        for (row, size) in [
+            (CROSS_WIRES_ROW, [8.0, 3.0, 8.0]),
+            (WIRE_PAIR_ROW, [8.0, 3.0, 6.0]),
+            (TRANSFORMER_ROW, [8.0, 8.2, 8.0]),
+        ] {
+            let at_200 = row_mesh::<Line>(row, size, 0, 200);
+            assert!(
+                at_200.triangles.len() <= 200,
+                "{row} {size:?}: {} triangles over 200",
+                at_200.triangles.len()
+            );
+            let at_full = row_mesh::<Line>(row, size, 0, 100_000);
+            assert_eq!(at_200, at_full, "{row} {size:?}: budget dropped pieces");
         }
     }
 }

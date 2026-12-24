@@ -13,11 +13,9 @@ id = 0x045B
 
 [[prop]]
 id = 0x05B4
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B5
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B7

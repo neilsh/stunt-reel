@@ -1,9 +1,35 @@
 # Power lines (#2353, #3465), the `line` recipe: a power-line span, the poles that end a line, the
-# wires between pylons and the pylons. Colours, pieces and places were picked by eye from
-# prop-sheet pictures of the shapes; no geometry taken from them.
+# wires between pylons, the pylons and a substation transformer. Colours, pieces and places were
+# picked by eye from prop-sheet pictures of the shapes; no geometry taken from them.
+
+[[recipe]]
+id = 0x0411                    # four wires at two heights
+recipe = "line"
+params = { kind = "wires" }
+
+[[recipe]]
+id = 0x0412                    # far version of 0x0411, one wire a side
+recipe = "line"
+yaw = 2
+params = { kind = "wire_pair" }
+
+[[recipe]]
+id = 0x0413                    # 0x0411 turned a quarter
+recipe = "line"
+params = { kind = "cross_wires" }
+
+[[recipe]]
+id = 0x0414                    # far version of 0x0413, one wire a side
+recipe = "line"
+params = { kind = "wire_pair" }
 
 [[recipe]]
 id = 0x058C                    # power-line span, two heights of wires
+recipe = "line"
+params = { kind = "wires" }
+
+[[recipe]]
+id = 0x058D                    # power-line span along z
 recipe = "line"
 params = { kind = "wires" }
 
@@ -13,9 +39,34 @@ recipe = "line"
 params = { kind = "wires" }
 
 [[recipe]]
+id = 0x058F                    # far version of 0x058D
+recipe = "line"
+params = { kind = "wires" }
+
+[[recipe]]
 id = 0x0590                    # far version of 0x058C
 recipe = "line"
 params = { kind = "wires" }
+
+[[recipe]]
+id = 0x0591                    # far version of 0x058D
+recipe = "line"
+params = { kind = "wires" }
+
+[[recipe]]
+id = 0x05A7                    # substation transformer
+recipe = "line"
+params = { kind = "transformer" }
+
+[[recipe]]
+id = 0x05A8                    # far version of 0x05A7
+recipe = "line"
+params = { kind = "transformer" }
+
+[[recipe]]
+id = 0x05A9                    # far version of 0x05A7
+recipe = "line"
+params = { kind = "transformer" }
 
 [[recipe]]
 id = 0x05AC                    # far power-line span, A-frame pole and cables
@@ -51,6 +102,21 @@ params = { kind = "pole_row" }
 id = 0x05B2                    # far row of power-line poles
 recipe = "line"
 params = { kind = "pole_row" }
+
+[[recipe]]
+id = 0x05B3                    # lattice pylon under its wires
+recipe = "line"
+params = { kind = "pylon" }
+
+[[recipe]]
+id = 0x05B4                    # far version of 0x05B3
+recipe = "line"
+params = { kind = "pylon" }
+
+[[recipe]]
+id = 0x05B5                    # far version of 0x05B3
+recipe = "line"
+params = { kind = "pylon" }
 
 [[recipe]]
 id = 0x05B6                    # lattice pylon under its wires
