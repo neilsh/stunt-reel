@@ -121,7 +121,8 @@ impl FfmpegVideoWriter {
         sound: Option<&Path>,
     ) -> Result<Self, VideoExportError> {
         let mut cmd = Command::new("ffmpeg");
-        cmd.arg("-y")
+        cmd.args(["-hide_banner", "-loglevel", "error"])
+            .arg("-y")
             .arg("-f")
             .arg("rawvideo")
             .arg("-vcodec")
@@ -225,8 +226,8 @@ impl FfmpegVideoWriter {
     /// Writes a single raw RGBA frame to the encoder pipe.
     ///
     /// # Errors
-    /// Returns [`VideoExportError::IoError`] if the encoder's stdin is already closed or the
-    /// write to the pipe fails.
+    /// [`VideoExportError::EncoderFailed`] if `ffmpeg` exited with an error, which closes the
+    /// writer; else [`VideoExportError::IoError`] if its stdin is closed or the write fails.
     pub fn write_frame(&mut self, rgba_bytes: &[u8]) -> Result<(), VideoExportError> {
         let Some(stdin) = &mut self.stdin else {
             return Err(VideoExportError::IoError(std::io::Error::new(
@@ -235,9 +236,13 @@ impl FfmpegVideoWriter {
             )));
         };
 
-        stdin
-            .write_all(rgba_bytes)
-            .map_err(VideoExportError::IoError)?;
+        if let Err(error) = stdin.write_all(rgba_bytes) {
+            // A broken pipe only says that ffmpeg is gone; its exit and stderr say why.
+            if error.kind() == ErrorKind::BrokenPipe {
+                self.close()?;
+            }
+            return Err(VideoExportError::IoError(error));
+        }
         Ok(())
     }
 
@@ -247,6 +252,11 @@ impl FfmpegVideoWriter {
     /// - [`VideoExportError::IoError`] if waiting on the process fails.
     /// - [`VideoExportError::EncoderFailed`] if `ffmpeg` exits with a non-zero status.
     pub fn finish(mut self) -> Result<(), VideoExportError> {
+        self.close()
+    }
+
+    /// Closes stdin and reaps `ffmpeg`, failing on a non-zero exit.
+    fn close(&mut self) -> Result<(), VideoExportError> {
         drop(self.stdin.take());
         let status = self.child.wait().map_err(VideoExportError::IoError)?;
         let tail = self
@@ -287,6 +297,13 @@ mod tests {
             return;
         };
         let mut stderr = std::io::stderr();
+        if mode == "quit" {
+            stderr
+                .write_all(b"ENCODER_QUIT_MARKER\n")
+                .expect("stub stderr write");
+            #[expect(clippy::exit, reason = "the stand-in encoder exits as ffmpeg would")]
+            std::process::exit(3);
+        }
         let chunk = [b'.'; 1024];
         for _ in 0..STUB_STDERR_BYTES / chunk.len() {
             stderr.write_all(&chunk).expect("stub stderr write");
@@ -346,5 +363,15 @@ mod tests {
             }
             other => panic!("expected EncoderFailed, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_write_to_an_exited_encoder_reports_what_it_said() {
+        let result = finish_with_stub("quit").expect("the stand-in exits");
+        let Err(VideoExportError::EncoderFailed { exit_code, stderr }) = result else {
+            panic!("expected the encoder's own failure, got {result:?}");
+        };
+        assert_eq!(exit_code, Some(3));
+        assert!(stderr.contains("ENCODER_QUIT_MARKER"), "{stderr}");
     }
 }
