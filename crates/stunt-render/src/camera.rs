@@ -121,7 +121,7 @@ pub struct ModernUniform {
     /// `tod[3]` the sky fill's colour multiplier, then the lamps' strength (below 1 is 1).
     pub tod: [[f32; 4]; 4],
     /// The film's fades ([`PaletteControls::film_tone`]): scene brightness, plain brightness,
-    /// saturation, then 0; `[1, 1, 1, 0]` changes nothing.
+    /// saturation, then the plain brightness as linear light; all 1 changes nothing.
     pub film: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
@@ -179,6 +179,18 @@ fn night_lights(variable_13: u16) -> f32 {
     )]
     let t = (night_term(variable_13) as f32 / ModernUniform::NIGHT_WINDOWS_FROM as f32).min(1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// The sRGB level `v`, `0.0..=1.0`, as linear light; 1 stays exactly 1, so a film at full
+/// brightness leaves a material's light as it came.
+fn linear_light(v: f32) -> f32 {
+    if v >= 1.0 {
+        1.0
+    } else if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 impl ModernUniform {
@@ -291,7 +303,7 @@ impl ModernUniform {
                 Self::CLOUD_SHADOW,
             ],
             tod: [[0.0; 4]; 4],
-            film: [1.0, 1.0, 1.0, 0.0],
+            film: [1.0; 4],
             view: [0.0; 4],
         }
     }
@@ -1701,7 +1713,7 @@ impl CameraGpuResources {
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
                 let [scene, plain, saturation] = film.film_tone();
-                uniform.film = [scene, plain, saturation, 0.0];
+                uniform.film = [scene, plain, saturation, linear_light(plain)];
             }
             self.night_share.set(uniform.fill[3]);
             if let Some(sun) = &self.sun {
