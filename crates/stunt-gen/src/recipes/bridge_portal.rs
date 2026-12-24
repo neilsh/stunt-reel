@@ -1,4 +1,5 @@
-//! The `bridge` recipe's `arched_portal`: a stone tunnel mouth with wing walls.
+//! The `bridge` recipe's `arched_portal`: a stone tunnel mouth with wing walls. A dark
+//! sheet at the back of the bore faces out only, so a camera coming out sees through it.
 
 use crate::prelude::*;
 use crate::solid::{Face, dot, facet};
@@ -44,6 +45,8 @@ const VOUSS_WIDTH: f32 = 0.16;
 const KEY_WIDTH: f32 = 0.26;
 /// How deep a wing wall is in `z` at the block, at its top.
 const WING_DEPTH: f32 = 0.25;
+/// The dark sheet's nominal `z`, just inside the back plane so it shares no edge with it.
+const SHEET_Z: f32 = 0.02;
 /// Pale masonry stone.
 const STONE: Colour = Colour::rgb(172, 164, 156);
 /// Dark stone lining the bore.
@@ -238,6 +241,31 @@ fn masonry() -> Option<(Solid, Vec<[u8; 3]>)> {
     Some((Solid { verts, faces }, colours))
 }
 
+/// The dark sheet closing the back of the bore, wound to face out of the mouth.
+fn bore_sheet() -> Option<Solid> {
+    let mut outline = vec![[-OPEN_X, 0.0]];
+    outline.extend(arch_points(0.0));
+    outline.push([OPEN_X, 0.0]);
+    let profile = Profile::poly(&outline).ok()?;
+    let index = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
+    Some(Solid {
+        verts: profile
+            .points()
+            .iter()
+            .map(|&[x, y]| [x, y, SHEET_Z])
+            .collect(),
+        faces: profile
+            .triangles()
+            .ok()?
+            .iter()
+            .map(|tri| Face {
+                v: tri.map(index),
+                smooth: false,
+            })
+            .collect(),
+    })
+}
+
 /// The arch from springing to springing in `CHORDS` chords, `out` metres outside the opening.
 fn arch_points(out: f32) -> Vec<[f32; 2]> {
     (0..=CHORDS)
@@ -261,12 +289,15 @@ const BOX_QUADS: [[usize; 4]; 6] = [
     [0, 1, 5, 4],
 ];
 
-/// Adds the arched tunnel mouth: masonry, wing walls and coping first (spanning
-/// the box early), then voussoirs and wing capping strips as budget allows.
+/// Adds the arched tunnel mouth: masonry, the dark sheet, wing walls and coping first
+/// (spanning the box early), then voussoirs and wing capping strips as budget allows.
 pub(super) fn arched_portal(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // 1. The masonry block around the open bore.
     if let Some((solid, colours)) = masonry() {
         m.try_add(budget, painted(placed(solid, bounds), colours));
+    }
+    if let Some(sheet) = bore_sheet() {
+        m.try_add_solid(budget, placed(sheet, bounds), BORE, Look::Flat);
     }
 
     // 2. Wing walls, one each side, leaning with the face, tops lowered for their caps.
@@ -426,23 +457,47 @@ mod tests {
         false
     }
 
+    /// The mesh's triangles split into the dark sheet and everything else.
+    fn split_sheet(bounds: Box3, m: Model) -> (OpenModelMesh, OpenModelMesh) {
+        let mut rest = m.finish(bounds.size());
+        let mut sheet = rest.clone();
+        let z = bounds.min()[2] + SHEET_Z * bounds.size()[2] / NOMINAL_L;
+        let on_sheet = |corners: &[[f32; 3]; 3]| corners.iter().all(|c| (c[2] - z).abs() < 1e-4);
+        rest.triangles.retain(|(corners, _)| !on_sheet(corners));
+        sheet.triangles.retain(|(corners, _)| on_sheet(corners));
+        (sheet, rest)
+    }
+
     #[test]
-    fn the_bore_is_open_end_to_end() {
-        let (bounds, m) = build(2000);
-        let mesh = m.finish(bounds.size());
-        let mut points: Vec<[f32; 2]> = Vec::new();
-        for x in [-0.85f32, 0.0, 0.85] {
-            for y in [0.1f32, 0.9] {
-                points.push([x, y]);
+    fn only_the_dark_sheet_closes_the_bore() {
+        for budget in [2000u32, 120] {
+            let (bounds, m) = build(budget);
+            let (sheet, rest) = split_sheet(bounds, m);
+            for x in [-0.85f32, 0.0, 0.85] {
+                for y in [0.1f32, 0.9, 1.35] {
+                    // The arch is lower than 1.35 m away from the middle.
+                    if y > 1.0 && x.abs() > 0.0 {
+                        continue;
+                    }
+                    let (start, end) = ([x, y, -2.0], [x, y, 2.0]);
+                    assert!(!segment_hits(&rest, start, end), "blocked at ({x}, {y})");
+                    assert!(
+                        segment_hits(&sheet, start, end),
+                        "see-through at ({x}, {y})"
+                    );
+                }
+            }
+            for ([a, b, c], _) in &sheet.triangles {
+                let normal = cross(sub(*b, *a), sub(*c, *a));
+                assert!(normal[2] > 0.0, "the sheet faces into the hill");
             }
         }
-        points.push([0.0, 1.35]);
-        for [x, y] in points {
-            assert!(
-                !segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]),
-                "the bore is blocked at ({x}, {y})"
-            );
-        }
+    }
+
+    #[test]
+    fn everything_but_the_sheet_is_closed() {
+        let (bounds, m) = build(2000);
+        assert!(crate::testing::is_closed(&split_sheet(bounds, m).1));
     }
 
     #[test]

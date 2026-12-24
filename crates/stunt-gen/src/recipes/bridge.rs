@@ -1549,7 +1549,6 @@ mod tests {
             recipe_case("window-wall", WINDOW_WALL_ROW),
             recipe_case("notch-wall", NOTCH_WALL_ROW),
             recipe_case("cable", CABLE_ROW),
-            recipe_case("arched-portal", ARCHED_PORTAL_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1585,11 +1584,20 @@ mod tests {
                 (12, 0),
                 (32, 4),
                 (32, 2),
-                (52, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
                 closed_solids: true,
+                allow_empty: false,
+            },
+        );
+        // Its bore ends in a one-sided sheet; `bridge_portal` checks the solids are closed.
+        check_recipe::<Bridge>(
+            &[recipe_case("arched-portal", ARCHED_PORTAL_ROW)],
+            &[(52, 0)],
+            CheckOpts {
+                fit: Bridge::FIT,
+                closed_solids: false,
                 allow_empty: false,
             },
         );
