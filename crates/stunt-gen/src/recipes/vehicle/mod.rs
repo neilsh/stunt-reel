@@ -1819,6 +1819,8 @@ mod tests {
             .collect();
         assert_eq!(tyre.len() % 4, 0);
         let mut treads = 0;
+        let mut inners = 0;
+        let (mut inner_max, mut tread_min) = (0.0f32, f32::INFINITY);
         // Four wheels, each built whole before the next.
         for wheel in tyre.chunks(tyre.len() / 4) {
             let corners = wheel.iter().flatten();
@@ -1833,11 +1835,20 @@ mod tests {
                     continue;
                 }
                 let out = [a[1] - hub[0], a[2] - hub[1]];
-                assert!(normal[0] * out[0] + normal[1] * out[1] > 0.0, "{a:?}");
-                treads += 1;
+                // Tread faces (at the rim radius) look away from the hub; the rim's inner
+                // faces (at four fifths of it) look toward it.
+                if normal[0] * out[0] + normal[1] * out[1] > 0.0 {
+                    treads += 1;
+                    tread_min = tread_min.min(out[0].hypot(out[1]));
+                } else {
+                    inners += 1;
+                    inner_max = inner_max.max(out[0].hypot(out[1]));
+                }
             }
         }
         assert_eq!(treads, 4 * 8 * 2);
+        assert_eq!(inners, 4 * 8 * 2);
+        assert!(inner_max < tread_min, "{inner_max} !< {tread_min}");
     }
 
     #[test]
