@@ -31,7 +31,9 @@ const POD: [[f32; 4]; 6] = [
 ];
 /// The door windows' `[aft, fore]` ends, each between two pod stations.
 const DOORS: [[f32; 2]; 2] = [[0.565, 0.632], [0.652, 0.722]];
-/// How far a door window stands off the pod, in metres: one depth step at about 240 m.
+/// The nose glass's lower edge at each of the pod's last three stations.
+const SILLS: [f32; 3] = [0.44, 0.37, 0.31];
+/// How far the glass stands off the pod, in metres: one depth step at about 240 m.
 const PROUD: f32 = 0.035;
 /// A skid runner's section.
 const SQUARE: [[f32; 2]; 4] = [[1.0, 0.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, 0.0]];
@@ -68,19 +70,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     m.try_add_solid(budget, boom, BODY, Look::Gouraud);
 
-    let glass = hull(
-        b,
-        &OVAL,
-        0.5,
-        &[
-            [0.738, 0.385, 0.655, 0.103],
-            [0.795, 0.310, 0.635, 0.101],
-            [0.850, 0.285, 0.550, 0.079],
-            [0.892, 0.290, 0.430, 0.036],
-        ],
-    );
-    // Smooth, so the canopy shows a streak and not hard triangles.
-    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
+    canopy(b, budget, m, k);
 
     skids(b, budget, m, k);
     tail(b, budget, m, k);
@@ -88,6 +78,60 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     doors(b, budget, m, k);
     m.ground(GroundKind::Plain, |c| c == GLASS.0)
         .sheen(Sheen::Glass, |c| c == GLASS.0);
+}
+
+/// Adds the nose glass, laid on the pod's last three stations and over its front cap.
+fn canopy(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
+    let proud = PROUD * k;
+    let rings: Vec<Vec<[f32; 3]>> = POD
+        .iter()
+        .skip(POD.len() - SILLS.len())
+        .zip(SILLS)
+        .enumerate()
+        .map(|(i, (&[z, bottom, top, half], sill))| {
+            // The last station stands in front of the pod's cap.
+            let ahead = if i + 1 == SILLS.len() { proud } else { 0.0 };
+            let shoulder = bottom + 0.7 * (top - bottom);
+            // Wound as the pod's `OVAL` is, so the loft splits each quad the same way.
+            [
+                [1.0, sill, 0.0],
+                [1.0, shoulder, 1.0],
+                [0.45, top, 1.0],
+                [-0.45, top, 1.0],
+                [-1.0, shoulder, 1.0],
+                [-1.0, sill, 0.0],
+            ]
+            .iter()
+            .map(|&[across, y, raise]: &[f32; 3]| {
+                let p = b.point_at([0.5 + across * half, y, z]);
+                [
+                    p[0] + across.signum() * proud,
+                    p[1] + raise * proud,
+                    p[2] + ahead,
+                ]
+            })
+            .collect()
+        })
+        .collect();
+    let glass = lofted(&rings, SideShading::Smooth);
+    // The loft lists each band's sides in ring order, the underside last, then the rear cap.
+    let n = 6;
+    let sides = 2 * n * (rings.len() - 1);
+    let rear = sides..sides + n - 2;
+    let colours = (0..glass.faces.len())
+        .map(|i| {
+            let underside = i < sides && (i / 2) % n == n - 1;
+            if underside || rear.contains(&i) {
+                BODY.0
+            } else {
+                GLASS.0
+            }
+        })
+        .collect();
+    let mut canopy = Model::new();
+    // Smooth, so the glass shows a streak and not hard triangles.
+    canopy.add_painted(glass, colours, Look::Smooth);
+    m.try_add(budget, canopy);
 }
 
 /// Adds the two runners with upturned toes and their splayed struts.
@@ -241,11 +285,14 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         }
     }
     let mut post = Model::new();
+    // Along the roof and down the nose, its axis just clear of the glass.
+    let clear = (PROUD + 0.015) * k;
+    let [lift, reach] = [clear / b.height(), clear / b.length()];
     let line = [
-        [0.655f32, 0.750],
-        [0.645, 0.795],
-        [0.560, 0.852],
-        [0.440, 0.893],
+        [0.630 + lift, 0.750],
+        [0.560 + lift, 0.820],
+        [0.430 + lift, 0.878 + reach],
+        [0.320, 0.878 + reach],
     ];
     // Each segment is a little thinner than the last, so the joints share no edge.
     for (pair, half) in line.windows(2).zip([0.034f32, 0.032, 0.030]) {
@@ -297,6 +344,87 @@ fn half_width(z: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The nose glass stands between half and twice `PROUD` off the pod.
+    #[test]
+    fn the_nose_glass_lies_on_the_pod() {
+        for size in [DRAWN, [8.68, 2.28, 24.0], [4.0, 2.28, 11.9]] {
+            let site = Site {
+                size,
+                seed: 0,
+                budget: 2000,
+            };
+            let b = site.box3().expect("a box");
+            let k = scale(b, DRAWN);
+            let mut m = Model::new();
+            canopy(b, &mut Budget(u32::MAX), &mut m, k);
+            let glass = m.finish_with(size, FitMode::Exact);
+            let pod = hull(b, &OVAL, 0.5, &POD);
+            let mut faces = 0;
+            for ((triangle, _), colours) in glass.triangles.iter().zip(&glass.corner_colours) {
+                if colours[0] != GLASS.0 {
+                    continue;
+                }
+                let [p, q, r] = *triangle;
+                // Near each corner and in the middle, so a mismatched quad split shows.
+                for w in [[8.0, 1.0, 1.0], [1.0, 8.0, 1.0], [1.0, 1.0, 8.0], [1.0; 3]] {
+                    let total: f32 = w.iter().sum();
+                    let from: [f32; 3] =
+                        std::array::from_fn(|i| (w[0] * p[i] + w[1] * q[i] + w[2] * r[i]) / total);
+                    let off = pod
+                        .faces
+                        .iter()
+                        .map(|f| clearance(from, f.v.map(|v| pod.verts[v as usize])))
+                        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+                        .expect("a pod");
+                    // Where two of the pod's faces meet, the glass stands up to twice as far.
+                    let range = 0.5 * PROUD * k..=2.0 * PROUD * k;
+                    assert!(range.contains(&off), "{off} m off the pod at {from:?}");
+                }
+                faces += 1;
+            }
+            assert_eq!(faces, 24, "the sides, the top and the nose cap");
+        }
+    }
+
+    fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        std::array::from_fn(|i| a[i] - b[i])
+    }
+
+    fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+
+    fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    /// How far `p` is from the triangle `t`, negative behind its face.
+    fn clearance(p: [f32; 3], [a, b, c]: [[f32; 3]; 3]) -> f32 {
+        let normal = cross(sub(b, a), sub(c, a));
+        let inside = [[a, b], [b, c], [c, a]]
+            .iter()
+            .all(|&[u, v]| dot(cross(sub(v, u), sub(p, u)), normal) >= 0.0);
+        let height = dot(sub(p, a), normal) / dot(normal, normal).sqrt();
+        let distance = if inside {
+            height.abs()
+        } else {
+            [[a, b], [b, c], [c, a]]
+                .iter()
+                .map(|&[u, v]| {
+                    let e = sub(v, u);
+                    let t = (dot(sub(p, u), e) / dot(e, e)).clamp(0.0, 1.0);
+                    let off: [f32; 3] = std::array::from_fn(|i| p[i] - u[i] - t * e[i]);
+                    dot(off, off).sqrt()
+                })
+                .fold(f32::MAX, f32::min)
+        };
+        distance.copysign(height)
+    }
 
     /// Every door window corner is `PROUD` off the pod's flat side or as far inside it.
     #[test]
