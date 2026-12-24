@@ -163,7 +163,7 @@ fn fixture_world(shape: SodModelIr, shape_id: u16, floor: f32) -> stunt_core::wo
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([(shape_id, shape)]);
