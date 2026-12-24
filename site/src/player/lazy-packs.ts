@@ -56,6 +56,7 @@ export function effectiveOrder(order: readonly string[], film: readonly LazyZip[
 /** Numbers each fit, so a reply from an older one than the latest started is dropped. */
 export class FitGeneration {
   private latest = 0;
+  private landed = 0;
 
   /** Starts a fit and returns its number. */
   next(): number {
@@ -65,5 +66,15 @@ export class FitGeneration {
   /** Whether `generation` is the latest fit started. */
   isCurrent(generation: number): boolean {
     return generation === this.latest;
+  }
+
+  /** Records that `generation`'s models are on the page. */
+  land(generation: number): void {
+    this.landed = generation;
+  }
+
+  /** Whether the models on the page are the latest fit's: none is running, and it did not fail. */
+  get settled(): boolean {
+    return this.landed === this.latest;
   }
 }

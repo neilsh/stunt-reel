@@ -424,17 +424,15 @@ function filmShapes(film: string, ownFlm: Uint8Array | undefined): number[] {
 function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
   if (shapesSelect.value !== "open" || lazy.length === 0) return false;
   const ids = filmShapes(film, ownFlm);
-  // Models an earlier visit kept can hold a zip nobody has asked for: a later fit needs it too.
-  for (const zip of zipsToFetch(ids, lazy, lazyDone, packSetting.order)) {
-    if (!lazyFitted.has(zip.url)) continue;
-    lazyDone.add(zip.url);
-    lazyAsked.push(zip);
-  }
-  const fresh = zipsToFetch(ids, lazy, lazyDone, packSetting.order);
+  const wanted = zipsToFetch(ids, lazy, lazyDone, packSetting.order);
+  // Models an earlier visit kept can hold a zip nobody has asked for, which later fits then need
+  // too. While another fit runs they are about to be replaced by models without it.
+  const fresh = wanted.filter((zip) => !(fits.settled && lazyFitted.has(zip.url)));
+  for (const zip of wanted) lazyDone.add(zip.url);
+  lazyAsked.push(...wanted);
   if (fresh.length > 0) {
-    for (const zip of fresh) lazyDone.add(zip.url);
-    lazyAsked.push(...fresh);
     startFit(fresh);
+    return true;
   }
   return zipsToFetch(ids, lazyAsked, lazyFitted, packSetting.order).length > 0;
 }
@@ -713,6 +711,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     }
     if (error !== null) return failed(error);
     modelsLanded = true;
+    fits.land(generation);
     lazyFitted = new Set(packs.map((zip) => zip.url));
     openModelsReady();
     // A film playing on the open models redraws with the new ones where it is.

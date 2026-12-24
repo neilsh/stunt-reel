@@ -42,11 +42,11 @@ Each film's vertex and index counts and its first frame's PNG are identical betw
 **Question**: how much of a return visit's wait goes when the models the worker fitted are read back instead of fitted again.
 
 **Method**: `747.FLM` from the address (`?film=`) in headless Chromium on a software GPU, 4-core cloud container, a cold visit and then a reload in the same browser context, four interleaved runs a build: `main` at `7d4d95d`, and this change on `1307c04` with #3253 ([`kept-models.csv`](kept-models.csv)).
-Then [`kept-models.cjs`](kept-models.cjs) in one browser context: a visit to the kit film, a film with posed people, one without, two visits with the kept entry overwritten by four bytes, the second with the store refusing to delete, a changed pack order, and a reload.
+Then [`kept-models.cjs`](kept-models.cjs), which exits 1 at the first case that ends wrong, in one browser context: a first and a return visit, two visits with the kept entry overwritten by four bytes, the second with the store refusing to delete, a film with posed people, one without, one with them picked while a changed pack order is being fitted, and a reload.
 
 **Result**: on the return visit, median ms from the page script's start, `main` then this change: models on the page 777 → 169, film loaded 962 → 361.
 The kept entry is 40.3 MB, or 51.2 MB with the posed people.
-In the session the film without posed people drew from the entry that has them with no fit, both overwritten entries were fitted again once and the film played, and the changed order was read back on the next visit; one entry was held at each check.
+In the session the film without posed people drew from the entry that has them with no fit, both overwritten entries were fitted again once and the film played, the people picked during the refit were in the entry it left, and the changed order was read back on the next visit; one entry was held at each check.
 The cold visits are not compared: the software GPU holds the page's thread for seconds in either build.
 
 **Verdict**: adopted.

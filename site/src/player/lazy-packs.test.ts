@@ -49,3 +49,15 @@ test("only the latest fit's reply is current", () => {
   expect(fits.isCurrent(first)).toBe(false);
   expect(fits.isCurrent(second)).toBe(true);
 });
+
+test("fits are settled only while the models on the page are the latest fit's", () => {
+  const fits = new FitGeneration();
+  const first = fits.next();
+  expect(fits.settled).toBe(false);
+  fits.land(first);
+  expect(fits.settled).toBe(true);
+  const second = fits.next();
+  expect(fits.settled).toBe(false);
+  fits.land(second);
+  expect(fits.settled).toBe(true);
+});
