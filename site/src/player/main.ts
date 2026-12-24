@@ -17,7 +17,7 @@ import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type Lazy
 import { forPage } from "./keys";
 import { runFrames } from "./frames";
 import { limiter, Music } from "./music";
-import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
+import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, refocus, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { shapesStep } from "./shapes";
 import { libraryBase } from "./remote";
@@ -800,6 +800,7 @@ function renderPacks() {
   const list = $<HTMLOListElement>("pack-list");
   const row = (pack: string, kept: boolean, index: number) => {
     const item = document.createElement("li");
+    item.dataset.pack = pack;
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = kept;
@@ -820,10 +821,20 @@ function renderPacks() {
     }
     return item;
   };
-  list.replaceChildren(
+  // Rebuilding the rows drops the focus, which a keyboard user needs back on the same pack.
+  const focused = list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+  const rows = [
     ...packSetting.order.map((pack, index) => row(pack, true, index)),
     ...packSetting.dropped.map((pack) => row(pack, false, -1)),
+  ];
+  list.replaceChildren(...rows);
+  if (!focused) return;
+  const pack = focused.closest("li")?.dataset.pack;
+  const moved = rows.find((item) => item.dataset.pack === pack);
+  const controls = [...(moved?.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button") ?? [])].map(
+    (element) => ({ element, label: element.getAttribute("aria-label"), disabled: element.disabled, button: element.type === "button" }),
   );
+  refocus(focused.getAttribute("aria-label"), controls)?.element.focus();
 }
 
 /** Reads the saved setting now the defaults are known, and shows the list. */

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PackSetting } from "./packs";
-import { isDefaultPacks, movePack, readPacks, serializePacks, setKept } from "./packs";
+import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, refocus } from "./packs";
 
 const known = ["base", "people", "planes", "cars"];
 const defaults = ["base", "people", "planes"];
@@ -74,4 +74,13 @@ test("setKept drops from order and keeps at the end", () => {
   expect(setKept(setting, "d", true)).toEqual({ order: ["a", "b", "c", "d"], dropped: [] });
   expect(setKept(setting, "b", true)).toEqual({ order: ["a", "c", "b"], dropped: ["d"] });
   expect(setting).toEqual({ order: ["a", "b", "c"], dropped: ["d"] });
+});
+
+test("refocus keeps the control, or moves to a button that still works", () => {
+  const control = (label: string, disabled = false, button = true) => ({ label, disabled, button });
+  const box = control("Keep a", false, false);
+  expect(refocus("Move a up", [box, control("Move a up"), control("Move a down")])?.label).toBe("Move a up");
+  expect(refocus("Move a up", [box, control("Move a up", true), control("Move a down")])?.label).toBe("Move a down");
+  expect(refocus("Keep a", [box])?.label).toBe("Keep a");
+  expect(refocus("Keep a", [control("Keep a", true, false)])).toBeUndefined();
 });
