@@ -135,39 +135,34 @@ if (/loaded in/.test(result.firstLoad)) {
     }
   }
   // The camera previews (#2276): paired strip-closed and strip-open timings for CTRY and
-  // INTRO in classic and modern at standard quality, plus CTRY on the open models below.
+  // INTRO in classic and modern at standard quality, plus CTRY on the open models. Each timing
+  // reloads the film, so both of a pair play the same stretch of it.
   {
     await choose("quality", "standard");
     result.previews = {};
-    for (const film of ["CTRY", "INTRO"]) {
-      for (const look of ["classic", "modern"]) {
-        await choose("look", look);
-        await choose("film", `kit:${film}`);
-        await waitStatus(new RegExp(`${film}.*loaded in`));
-        const closed = { view: await viewSize(), ...(await frames(6000)) };
-        await page.click("#previews");
-        await sleep(500);
-        const open = { view: await viewSize(), ...(await frames(6000)) };
-        await snapStrip(`previews-${film}-${look}`);
-        await page.click("#previews");
-        result.previews[`${film} ${look}`] = { closed, open };
-      }
-    }
-    // The open models (#2276 plan item 4): CTRY in classic and modern, the same closed/open
-    // pair. The shapes toggle reloads the film, so it comes after the kit loop.
-    await choose("shapes", "open");
-    for (const look of ["classic", "modern"]) {
+    const timeFromStart = async (film) => {
+      await page.$eval("#status", (e) => (e.textContent = ""));
+      await choose("film", `kit:${film}`);
+      await waitStatus(new RegExp(`${film}.*loaded in`));
+      await sleep(2000);
+      return { view: await viewSize(), ...(await frames(6000)) };
+    };
+    const pair = async (film, look, key, shot) => {
       await choose("look", look);
-      await choose("film", "kit:CTRY");
-      await waitStatus(/CTRY.*loaded in/);
-      const closed = { view: await viewSize(), ...(await frames(6000)) };
+      await timeFromStart(film); // the look's first frames are slow; drop them
+      const closed = await timeFromStart(film);
       await page.click("#previews");
-      await sleep(500);
-      const open = { view: await viewSize(), ...(await frames(6000)) };
-      await snapStrip(`previews-CTRY-${look}-open`);
+      const open = await timeFromStart(film);
+      await snapStrip(shot);
       await page.click("#previews");
-      result.previews[`CTRY ${look} open`] = { closed, open };
+      result.previews[key] = { closed, open };
+    };
+    for (const film of ["CTRY", "INTRO"]) {
+      for (const look of ["classic", "modern"]) await pair(film, look, `${film} ${look}`, `previews-${film}-${look}`);
     }
+    // The shapes toggle reloads the film, so the open models come after the kit loop.
+    await choose("shapes", "open");
+    for (const look of ["classic", "modern"]) await pair("CTRY", look, `CTRY ${look} open`, `previews-CTRY-${look}-open`);
     await choose("shapes", "own");
   }
   await choose("quality", "standard");

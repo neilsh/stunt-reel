@@ -1,17 +1,23 @@
 //! Which camera preview a frame draws, and whether it draws one at all (#2276).
 
-/// The share of frame time the previews may take.
+/// The share of frame time the previews may take, by their measured time.
 ///
-/// Below the 5% frame rate the strip may cost, since a preview's measured time leaves out
-/// what the GPU does after the call returns.
-const SHARE: f32 = 0.03;
+/// Well below the 5% frame rate the strip may cost: that time leaves out what the GPU does
+/// after the call returns, which on a laptop's integrated GPU was as much again or more.
+const SHARE: f32 = 0.02;
+
+/// The fewest frames from one preview to the next.
+///
+/// Bounds the GPU's work where a preview's measured time is small beside it.
+const MIN_GAP: u32 = 4;
 
 /// The most time a slow preview keeps the next one waiting, in seconds of frames.
 const MAX_WAIT: f32 = 2.0;
 
-/// Takes the strip's previews in turn and paces them to at most 3% of the frame time.
+/// Takes the strip's previews in turn and paces them: at most one every fourth frame, and at
+/// most 2% of the frame time.
 ///
-/// Each preview's cost is paid off by the frames after it. A preview over 60 ms passes that
+/// Each preview's cost is paid off by the frames after it. A preview over 40 ms passes that
 /// share, since none waits more than 2 s of frames.
 ///
 /// After [`Self::restart`] each preview is drawn once, a frame apiece, whatever it costs, so an
@@ -22,8 +28,10 @@ pub struct PreviewPacer {
     debt: f32,
     /// The preview the next turn goes to.
     next: usize,
-    /// How many turns are still free of the debt.
+    /// How many turns are still free of the debt and the gap.
     filling: usize,
+    /// Frames left before the gap since the last preview is over.
+    gap: u32,
 }
 
 impl PreviewPacer {
@@ -36,10 +44,11 @@ impl PreviewPacer {
     }
 
     /// The preview to draw among `count` on a frame `seconds` after the last, or `None` while
-    /// earlier previews are unpaid or there are none.
+    /// earlier previews are unpaid, the last one is too recent, or there are none.
     pub fn turn(&mut self, count: usize, seconds: f32) -> Option<usize> {
         self.debt = (self.debt - seconds.max(0.0) * SHARE).max(0.0);
-        if count == 0 || (self.filling == 0 && self.debt > 0.0) {
+        self.gap = self.gap.saturating_sub(1);
+        if count == 0 || (self.filling == 0 && (self.debt > 0.0 || self.gap > 0)) {
             return None;
         }
         self.filling = self.filling.saturating_sub(1);
@@ -51,6 +60,7 @@ impl PreviewPacer {
     /// Records that the preview just drawn took `seconds`.
     pub fn spent(&mut self, seconds: f32) {
         self.debt = (self.debt + seconds.max(0.0)).min(MAX_WAIT * SHARE);
+        self.gap = MIN_GAP;
     }
 }
 
@@ -92,6 +102,23 @@ mod tests {
             assert!(share <= SHARE * 1.05, "{cost}: {share}");
             assert!(share >= SHARE * 0.8, "{cost}: {share}");
         }
+    }
+
+    #[test]
+    fn a_cheap_preview_still_waits_its_gap() {
+        let mut pacer = PreviewPacer::default();
+        pacer.restart(1);
+        let frames = 1000;
+        let drawn = run(&mut pacer, 1, frames, 0.0).len();
+        assert_eq!(drawn, frames / MIN_GAP as usize);
+    }
+
+    #[test]
+    fn a_turn_without_a_preview_starts_no_gap() {
+        let mut pacer = PreviewPacer::default();
+        pacer.restart(0);
+        assert_eq!(pacer.turn(2, FRAME), Some(0));
+        assert_eq!(pacer.turn(2, FRAME), Some(1));
     }
 
     #[test]

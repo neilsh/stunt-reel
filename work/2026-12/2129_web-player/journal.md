@@ -593,16 +593,34 @@ Every frame drew one whole preview, whose scene frame, world walk and world stre
 
 The strip now lies over the stage: down its left side where the stage is wider than 4:3, along its bottom otherwise.
 The picture's drawing size on INTRO in classic stayed 848x636 open and closed at a 1280x800 window.
-`stunt_player::preview::PreviewPacer` spaces the previews so their measured call time is at most 3% of the frame time; an opened strip first draws each camera once, a frame apiece.
-The 3% leaves room under the 5% bar for work the call does not time, such as the GPU's and the compositor's.
-A preview over 60 ms still comes round every 2 s of frames, past that share.
-The same profile then gave 14 ms a frame open against 8.1 ms closed; lavapipe's frames are far slower than the laptop's, so this shows the pacing works, not what the laptop will measure.
+`stunt_player::preview::PreviewPacer` spaces the previews; an opened strip first draws each camera once, a frame apiece.
+Its first setting, at most 3% of the frame time by each preview's measured call time, gave 14 ms a frame open against 8.1 ms closed in the same profile.
 
-The cost of a slow preview is a low update rate and an uneven frame: the frames that draw one take longer than their neighbours.
-From the laptop's JavaScript times, each camera would refresh under once a second on INTRO in modern, and several times a second or more on CTRY and INTRO in classic (an estimate, not measured).
+#### Laptop rerun at `8f38704`
+
+AMD integrated GPU, headed Chrome 159 capped at 165 Hz, AC power; each timing repeated three times with the film reloaded first, so both of a pair play the same stretch.
+The picture's size was the same open and closed (841x631 in a 1280x800 window, 1413x1061 maximized).
+
+| Modern look, fps closed to open | 1280x800 | Maximized |
+|---|---|---|
+| `CTRY` | 99.6 to 98.2 | 37.7 to 34.9 (−7.4%, fails) |
+| `INTRO` | 103.5 to 102.9 | 38.3 to 37.9 |
+| `CTRY`, open models | 44.2 to 42.8 (−3%) | 20.5 to 19.3 (−5.9%, fails) |
+
+The classic pairs were within 1%.
+`CTRY` in modern drew about 11 previews a second per camera maximized, and `INTRO` in modern 1.3.
+In longer `INTRO` runs two cameras stopped updating for 12 s: their slots (3 and 4) hold no live object from 61 s to 72 s of the film, so there is nothing to draw.
+
+The measured call time leaves out the GPU's work, which on this laptop was as much again or more.
+The pacer now allows at most 2% of the frame time and at most one preview every fourth frame.
+The gap bounds the cheap-to-call previews that are drawn often, and the lower share the slow ones.
+From the rerun's figures this should put every maximized case near 3–4% (an estimate, not measured), and lowers `INTRO` in modern to under one update a second per camera.
+A preview over 40 ms still comes round every 2 s of frames, past that share.
+
+A low update rate also means an uneven frame: the frames that draw a preview take longer than their neighbours.
 Coarser scenery for the previews (the plan's decision 4(c)) would raise the rate and is not built.
-`browser-bench/drive.mjs` now records the picture's size with each paired timing, times CTRY on the open models in modern as well as classic, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
-The laptop rerun is still to do.
+`browser-bench/drive.mjs` now records the picture's size with each paired timing, reloads the film before each, times `CTRY` on the open models in modern as well as classic, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
+The laptop run of the new setting is still to do.
 
 ## Release zip (#2428)
 
