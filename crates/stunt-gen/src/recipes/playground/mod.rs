@@ -482,6 +482,7 @@ fn add_taper(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
@@ -646,6 +647,22 @@ mod tests {
                 .any(|p| (p[0] - lo[0]) < 0.1 * size[0] && (p[2] - lo[2]).abs() < 1e-4),
             "a trestle foot beam at the back end"
         );
+    }
+
+    #[test]
+    fn goalposts_and_swing_have_no_flickering_faces() {
+        for (row, size, triangles) in [
+            (GOALPOSTS_ROW, [4.0, 5.0, 0.12], budget(20, 2)),
+            (SWING_ROW, [1.46, 0.98, 0.74], budget(40, 0)),
+        ] {
+            let mesh = build_row(Playground::NAME, toml_row(row), &site(size, triangles))
+                .expect("row builds");
+            assert_eq!(
+                coplanar_colour_overlaps(&mesh, 1e-4),
+                Vec::<String>::new(),
+                "{row}"
+            );
+        }
     }
 
     #[test]

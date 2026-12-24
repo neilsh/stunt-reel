@@ -592,6 +592,7 @@ impl Recipe for Military {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
@@ -1294,6 +1295,50 @@ mod tests {
             }
         }
         assert!(sum[1] > 0.0 && sum[2] > 0.0, "the face looks along {sum:?}");
+    }
+
+    #[test]
+    fn the_radar_station_shows_no_mast_through_its_dish_and_no_flickering_faces() {
+        let params = Params {
+            kind: Kind::RadarStation,
+            paint: Paint::Grey,
+            trim: None,
+            front: None,
+            features: Vec::new(),
+        };
+        let size = [3.42, 3.90, 3.42];
+        let mesh = mesh_of(&params, size, 700, FitMode::Stretch);
+        assert_eq!(coplanar_colour_overlaps(&mesh, 1e-4), Vec::<String>::new());
+        // The dish is tilted 35 degrees, its highest point the box top. Its face is a bowl:
+        // `depth` radii forward of the centre plane at `r` radii from the axis.
+        let (sin, cos) = 35.0f32.to_radians().sin_cos();
+        let radius = 1.65;
+        let centre_y = 3.90 - radius * (75.0f32.to_radians().sin() * cos + 0.28 * sin);
+        let face = |r: f32| {
+            if r < 0.55 {
+                0.09 * ((r - 0.12) / 0.43).max(0.0)
+            } else {
+                0.19f32.mul_add((r - 0.55) / 0.45, 0.09)
+            }
+        };
+        let behind = |p: [f32; 3]| {
+            let (y, z) = (p[1] - centre_y, p[2]);
+            let depth = y.mul_add(sin, z * cos) / radius;
+            let up = y.mul_add(cos, -(z * sin));
+            let r = p[0].hypot(up) / radius;
+            r > 1.0 || depth <= face(r)
+        };
+        let mast = colours(&params).0.darker(0.5).0;
+        for ((corners, _), colour) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            if colour.first() != Some(&mast) {
+                continue;
+            }
+            let [a, b, c] = *corners;
+            let mid = |p: [f32; 3], q: [f32; 3]| [0, 1, 2].map(|i| (p[i] + q[i]) / 2.0);
+            for p in [a, b, c, mid(a, b), mid(b, c), mid(c, a)] {
+                assert!(behind(p), "the mast shows through the dish at {p:?}");
+            }
+        }
     }
 
     #[test]

@@ -1759,7 +1759,7 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
-    use crate::test_overlap::tri_overlap_2d;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
     const ROWS: [&str; 4] = [
@@ -2939,70 +2939,6 @@ mod tests {
         assert!(mesh.iter().any(|t| t.1[1] > 0.99), "canopy reaches the top");
     }
 
-    /// Descriptions of differently coloured triangle pairs in `mesh` that are
-    /// coplanar, face the same way and overlap by more than a thousandth of a
-    /// square metre.
-    fn coplanar_colour_overlaps(mesh: &stunt_core::world::OpenModelMesh) -> Vec<String> {
-        use crate::solid::{dot, facet};
-        struct Tri {
-            corners: [[f32; 3]; 3],
-            colour: [u8; 3],
-            normal: [f32; 3],
-        }
-        let mut tris = Vec::new();
-        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
-            let colour = mesh
-                .corner_colours
-                .get(index)
-                .and_then(|c| c.first().copied())
-                .unwrap_or([0, 0, 0]);
-            let normal = facet(*corners);
-            let len = dot(normal, normal).sqrt();
-            if len > 1e-12 {
-                tris.push(Tri {
-                    corners: *corners,
-                    colour,
-                    normal: normal.map(|v| v / len),
-                });
-            }
-        }
-        let mut hits = Vec::new();
-        for i in 0..tris.len() {
-            for j in (i + 1)..tris.len() {
-                let (a, b) = (&tris[i], &tris[j]);
-                if a.colour == b.colour || dot(a.normal, b.normal) < 0.999 {
-                    continue;
-                }
-                let away: [f32; 3] = (0..3)
-                    .map(|k| b.corners[0][k] - a.corners[0][k])
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap_or([0.0; 3]);
-                if dot(a.normal, away).abs() > 1e-3 {
-                    continue;
-                }
-                let drop = (0..3)
-                    .max_by(|&x, &y| {
-                        a.normal[x]
-                            .abs()
-                            .partial_cmp(&a.normal[y].abs())
-                            .unwrap_or(std::cmp::Ordering::Equal)
-                    })
-                    .unwrap_or(0);
-                let axes: Vec<usize> = (0..3).filter(|&k| k != drop).collect();
-                let proj = |t: &Tri| t.corners.map(|c| [c[axes[0]], c[axes[1]]]);
-                let area = tri_overlap_2d(proj(a), proj(b));
-                if area > 1e-3 {
-                    hits.push(format!(
-                        "triangles {i} {:?} and {j} {:?}: {area:.3} m^2 coplanar same-facing overlap",
-                        a.colour, b.colour
-                    ));
-                }
-            }
-        }
-        hits
-    }
-
     /// No striped front mass of a theatre shares its front or back plane with a
     /// body it overlaps in plan and height.
     #[test]
@@ -3071,7 +3007,7 @@ mod tests {
             site.budget
         );
         let mesh = m.finish_with(site.size, Building::FIT);
-        let hits = coplanar_colour_overlaps(&mesh);
+        let hits = coplanar_colour_overlaps(&mesh, 1e-3);
         assert!(
             hits.is_empty(),
             "0x4058 coplanar overlaps:\n{}",

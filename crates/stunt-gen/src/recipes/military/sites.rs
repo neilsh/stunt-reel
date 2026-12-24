@@ -182,16 +182,8 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
     let (paint, _) = colours(p);
     let mast = paint.darker(0.5);
     let s = b.width() / 3.42;
-    // 1. The hut: an inset plinth line at the foot and walls above it, under a hip roof whose
-    // foot is buried in the walls so no two colours share a plane.
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-1.61, 0.0, -1.61],
-        [1.61, 0.14, 1.61],
-        swatch::DESERT.darker(0.18),
-    );
+    // 1. The hut's walls, under a hip roof whose foot is buried in them so no two colours share
+    // a plane.
     add_station_box(
         m,
         budget,
@@ -223,7 +215,7 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
         m,
         budget,
         b,
-        [-0.27, 0.02, 1.60],
+        [-0.27, 0.02, 1.61],
         [0.27, 0.44, 1.705],
         swatch::BLACK.lighter(0.1),
     );
@@ -318,30 +310,38 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
 
     // 4. The mast: a tapered octagonal pedestal from inside the roof peak, a turntable block
     // and two arms reaching up behind the dish to struts on its back.
-    let ring = |y: f32, r: f32| {
+    // The whole head sits behind the dish, so none of it shows through the face.
+    let ring = |y: f32, z: f32, r: f32| {
         (0..8u32)
             .map(|k| {
                 let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_8;
                 let (sin_a, cos_a) = angle.sin_cos();
-                station_point(b, [r * cos_a, y, r * sin_a])
+                station_point(b, [r * cos_a, y, z + r * sin_a])
             })
             .collect::<Vec<_>>()
     };
     if let Ok(pedestal) = Solid::loft(
-        &[ring(0.80, 0.30), ring(2.12, 0.21)],
+        &[ring(0.80, 0.0, 0.30), ring(1.95, -0.35, 0.21)],
         Caps::Both,
         SideShading::Faceted,
     ) {
         add(m, budget, pedestal, mast);
     }
-    add_station_box(m, budget, b, [-0.38, 2.02, -0.38], [0.38, 2.20, 0.38], mast);
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-0.38, 1.90, -0.55],
+        [0.38, 2.10, -0.15],
+        mast,
+    );
     for side in [-1.0f32, 1.0] {
         let (x0, x1) = if side < 0.0 {
             (-0.42, -0.30)
         } else {
             (0.30, 0.42)
         };
-        add_station_box(m, budget, b, [x0, 2.12, -0.32], [x1, 2.42, -0.02], mast);
+        add_station_box(m, budget, b, [x0, 2.00, -0.55], [x1, 2.42, -0.28], mast);
         let angle = if side < 0.0 {
             std::f32::consts::PI
         } else {
@@ -351,7 +351,7 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
             m,
             budget,
             solid::rod(
-                station_point(b, [0.36 * side, 2.30, -0.18]),
+                station_point(b, [0.36 * side, 2.30, -0.42]),
                 dish.point(0.22, angle, -0.06),
                 0.04 * s,
                 6,
@@ -387,11 +387,12 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
             budget,
             solid::rod(
                 dish.point(0.85, angle, 0.20),
-                dish.point(0.06, angle, 0.60),
+                dish.point(0.0, angle, 0.55),
                 0.012 * s,
                 4,
             ),
-            mast,
+            // Its own dark, so it is told apart from the mast behind the dish.
+            swatch::BLACK.lighter(0.1),
         );
     }
 }

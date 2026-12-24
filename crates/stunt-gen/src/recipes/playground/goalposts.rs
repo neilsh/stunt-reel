@@ -59,7 +59,7 @@ pub(super) fn goalposts(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         taper_box([0.25; 4], true).fit(
             at(0.5 - post_w / 2.0, 0.0, 0.5 - post_d / 2.0),
-            at(0.5 + post_w / 2.0, 0.16, 0.5 + post_d / 2.0),
+            at(0.5 + post_w / 2.0, 0.165, 0.5 + post_d / 2.0),
         ),
         swatch::YELLOW,
         Look::Flat,
