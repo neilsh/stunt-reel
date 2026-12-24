@@ -1,4 +1,16 @@
 [[recipe]]
+id = 0x037F                    # goalposts: forked stem, padded base, ribbons
+recipe = "playground"
+yaw = 0
+params = { kind = "goalposts" }
+
+[[recipe]]
+id = 0x3F36                    # leaning parasol over a star plinth
+recipe = "playground"
+yaw = 0
+params = { kind = "parasol" }
+
+[[recipe]]
 id = 0x3F37                    # sandbox: green frame, sand, blue bucket, red shovel (#2362)
 recipe = "playground"
 yaw = 0
@@ -9,6 +21,12 @@ id = 0x3F3D                    # playground slide: ladder, platform, red chute (
 recipe = "playground"
 yaw = 0
 params = { kind = "slide" }
+
+[[recipe]]
+id = 0x3F42                    # swing set: A-frames, two plank seats and a tyre
+recipe = "playground"
+yaw = 0
+params = { kind = "swing" }
 
 [[recipe]]
 id = 0x3F53                    # picnic table: plank top and benches on trestles

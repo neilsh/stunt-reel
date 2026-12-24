@@ -1,7 +1,9 @@
 //! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), a
-//! sandbox with a bucket and a shovel (#2362), and a picnic table on two trestles.
+//! sandbox with a bucket and a shovel (#2362), a picnic table on two trestles, and American-
+//! football goalposts.
 //!
-//! All build from the box's fractions in the final box orientation, `x` across and `y` up. The
+//! A swing set and a leaning parasol belong to the same family. All build from the box's
+//! fractions in the final box orientation, `x` across and `y` up. The
 //! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1, and the
 //! picnic table's long axis is also `z`. Kind is the only row parameter.
 
@@ -10,6 +12,14 @@ use serde::Deserialize;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+
+mod goalposts;
+mod parasol;
+mod swing;
+
+use goalposts::goalposts;
+use parasol::parasol;
+use swing::swing;
 
 /// The playground recipe.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +35,12 @@ pub enum Kind {
     Sandbox,
     /// A plank-topped picnic table on two splayed trestles, benches either side.
     PicnicTable,
+    /// American-football goalposts: forked stem, padded base and ribbons.
+    Goalposts,
+    /// A swing set: A-frames, two plank seats and a tyre swing.
+    Swing,
+    /// A leaning parasol over a star plinth.
+    Parasol,
 }
 
 /// What a playground row says.
@@ -60,6 +76,9 @@ impl Recipe for Playground {
             Kind::Slide => slide(bounds, &mut budget, m),
             Kind::Sandbox => sandbox(bounds, &mut budget, m),
             Kind::PicnicTable => picnic_table(bounds, &mut budget, m),
+            Kind::Goalposts => goalposts(bounds, &mut budget, m),
+            Kind::Swing => swing(bounds, &mut budget, m),
+            Kind::Parasol => parasol(bounds, &mut budget, m),
         }
     }
 }
@@ -474,6 +493,9 @@ mod tests {
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
     const SANDBOX_ROW: &str = r#"{ kind = "sandbox" }"#;
     const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
+    const GOALPOSTS_ROW: &str = r#"{ kind = "goalposts" }"#;
+    const SWING_ROW: &str = r#"{ kind = "swing" }"#;
+    const PARASOL_ROW: &str = r#"{ kind = "parasol" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -503,10 +525,13 @@ mod tests {
             recipe_case("slide", SLIDE_ROW),
             recipe_case("sandbox", SANDBOX_ROW),
             recipe_case("picnic-table", PICNIC_ROW),
+            recipe_case("goalposts", GOALPOSTS_ROW),
+            recipe_case("swing", SWING_ROW),
+            recipe_case("parasol", PARASOL_ROW),
         ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0), (64, 0)],
+            &[(36, 0), (85, 0), (64, 0), (20, 2), (40, 0), (77, 0)],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,
@@ -627,6 +652,111 @@ mod tests {
                 .iter()
                 .any(|p| (p[0] - lo[0]) < 0.1 * size[0] && (p[2] - lo[2]).abs() < 1e-4),
             "a trestle foot beam at the back end"
+        );
+    }
+
+    #[test]
+    fn goalposts_leave_the_mouth_open_and_draw_every_piece_at_the_row_budget() {
+        let size = [4.0, 5.0, 0.12];
+        let mesh = build_row(
+            Playground::NAME,
+            toml_row(GOALPOSTS_ROW),
+            &site(size, budget(20, 2)),
+        )
+        .expect("goalposts build");
+        assert!(!mesh.triangles.is_empty(), "the goalposts");
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                assert!(
+                    !(p[0].abs() < 1.6 && p[1] > 1.8),
+                    "vertex in the goal mouth: {p:?}",
+                );
+            }
+        }
+        let generous = build_row(Playground::NAME, toml_row(GOALPOSTS_ROW), &site(size, 2000))
+            .expect("goalposts build");
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at the row budget"
+        );
+    }
+
+    #[test]
+    fn swing_hangs_each_seat_under_the_beam_on_ropes() {
+        let size = [1.46, 0.98, 0.74];
+        let mesh = build_row(
+            Playground::NAME,
+            toml_row(SWING_ROW),
+            &site(size, budget(40, 0)),
+        )
+        .expect("swing builds");
+        assert!(!mesh.triangles.is_empty(), "the swing set");
+        for (name, colour) in [("tyre seat", swatch::TYRE), ("plank seats", swatch::RED)] {
+            let points = corners_in(&mesh, colour);
+            assert!(!points.is_empty(), "the {name}");
+            for p in &points {
+                assert!(
+                    p[1] > 0.15 * size[1] && p[1] < 0.5 * size[1],
+                    "{name} vertex out of its hanging band: {p:?}",
+                );
+            }
+        }
+        let ropes = corners_in(&mesh, swatch::CHROME);
+        assert!(!ropes.is_empty(), "the ropes");
+        assert!(
+            ropes.iter().any(|p| p[1] < 0.35 * size[1]),
+            "the ropes reach down to the seats"
+        );
+        assert!(
+            ropes.iter().any(|p| p[1] > 0.9 * size[1]),
+            "the ropes reach up to the beam"
+        );
+        let generous = build_row(Playground::NAME, toml_row(SWING_ROW), &site(size, 2000))
+            .expect("swing builds");
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at the row budget"
+        );
+    }
+
+    #[test]
+    fn parasol_canopy_leans_toward_plus_z() {
+        let size = [3.42, 3.90, 3.42];
+        let mesh = build_row(
+            Playground::NAME,
+            toml_row(PARASOL_ROW),
+            &site(size, budget(77, 0)),
+        )
+        .expect("parasol builds");
+        assert!(!mesh.triangles.is_empty(), "the parasol");
+        let red = corners_in(&mesh, swatch::RED);
+        assert!(!red.is_empty(), "the red gores");
+        let mut highest = [0.0, f32::NEG_INFINITY, 0.0];
+        let mut lowest = [0.0, f32::INFINITY, 0.0];
+        for p in &red {
+            if p[1] > highest[1] {
+                highest = *p;
+            }
+            if p[1] < lowest[1] {
+                lowest = *p;
+            }
+        }
+        assert!(
+            highest[2] < 0.0,
+            "the highest red vertex is on the -z side: {highest:?}"
+        );
+        assert!(
+            lowest[2] > 0.0,
+            "the lowest red vertex is on the +z side: {lowest:?}"
+        );
+        let generous = build_row(Playground::NAME, toml_row(PARASOL_ROW), &site(size, 2000))
+            .expect("parasol builds");
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at the row budget"
         );
     }
 }

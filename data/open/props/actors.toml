@@ -1306,7 +1306,6 @@ solid = true
 [[prop]]
 id = 0x3F42
 pass_through = true
-generator = "swing:set"
 
 [[prop]]
 id = 0x3F4A

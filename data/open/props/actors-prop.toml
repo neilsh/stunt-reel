@@ -86,7 +86,6 @@ generator = "prop:toilet"
 [[prop]]
 id = 0x3F36
 solid = true
-generator = "prop:pavilion"
 
 [[prop]]
 id = 0x3F50

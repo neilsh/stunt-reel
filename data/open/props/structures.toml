@@ -366,7 +366,6 @@ generator = "flat:fill:sage"
 [[prop]]
 id = 0x037F
 solid = true
-generator = "scenery:board:tan"
 
 [[prop]]
 id = 0x0388
