@@ -26,7 +26,7 @@ A row's id, not its old generator name, says which slice owns it.
 | #3456 | `hills` | 18 | 5 | `hill` (new), `wall` | #3454 |
 | #3457 | `town-blocks` | 33 | 0 | `town_block` (new) | nothing |
 | #3458 | `buildings` | 28 | 8 | `building` | #3451, #3460 |
-| #3459 | `playground` | 15 | 13 | `playground`, `set_piece`, `stadium` | nothing |
+| #3459 | `playground` | 15 | 13 | `playground`, `set_piece`, `stadium`, `military` | nothing |
 | #3460 | `yard-props` | 21 | 17 | `set_piece`, `windmill`, `tent`, `bin`, `gravestone` | nothing |
 | #3461 | `bridges` | 35 | 1 | `bridge` | #3351 |
 | #3462 | `walls` | 26 | 1 | `wall`, `fence`, `stadium` | nothing |
@@ -610,11 +610,11 @@ Blocked by: nothing.
 
 **Rows (15):** 0x037F 0x03C6 0x3F08 0x3F0C 0x3F29 0x3F31 0x3F33 0x3F36 0x3F42 0x3F4E-0x3F50 0x4031 0x403D 0x404F.
 
-**Today:** Wrong: 0x037F is a tan board where the game has football goalposts; 0x3F31 is a duck where it has a spring rider on a stand; 0x3F36 is an upright pavilion where it has a leaning umbrella over a star-shaped stand; 0x3F08 is drawn as a pool deck where it has a road checkpoint with lane lines, a wide overhead sign, two booths and barrier arms; 0x3F4E is a flat sand tile where it has a net on two posts and corner flags; 0x403D is a flat plan where it has a track, a grandstand with a red roof and small buildings, 14 m high.
+**Today:** Wrong: 0x037F is a tan board where the game has football goalposts; 0x3F31 is a duck where it has a spring rider on a stand; 0x3F36 is an upright pavilion where it has a radar station, a tilted dish on a short mast over a low square hut; 0x3F08 is drawn as a pool deck where it has a road checkpoint with lane lines, a wide overhead sign, two booths and barrier arms; 0x3F4E is a flat sand tile where it has a net on two posts and corner flags; 0x403D is a flat plan where it has a track, a grandstand with a red roof and small buildings, 14 m high.
 
 - Goalposts: two uprights, a crossbar and a padded base, thin enough to fly through.
 - The ferris wheel and swing keep their hubs and seats where the box allows; no moving parts.
-- Benches differ by slats, back and legs, so the four stay apart.
+- Benches differ by slats, back and legs, so the three stay apart.
 - 0x3F08, 0x3F4E and 0x403D: keep the ground level where films stand actors on it, and keep the checkpoint's lanes open.
 
 No sign carries the game's words: 0x3F08's and 0x403D's signs and 0x3F0C's advert board stay blank or take our own pictogram.
@@ -622,16 +622,17 @@ If a kind marks a lawn or a road, give its recipe the matching line in `GROUND_B
 
 ### Consolidation
 
-- **Recipe:** existing `playground`; new kinds `swing`, `seesaw`, `ferris_wheel`, `water_slide`, `spring_rider`, `parasol`, `bench`, `fountain`, `goalposts`, `beach_court` (0x3F4E); `set_piece` new kind `checkpoint` (0x3F08); `stadium` new kind `racetrack` (0x403D).
+- **Recipe:** existing `playground`; new kinds `swing`, `seesaw`, `ferris_wheel`, `water_slide`, `spring_rider`, `bench`, `fountain`, `goalposts`, `beach_court` (0x3F4E); `set_piece` new kind `checkpoint` (0x3F08); `stadium` new kind `racetrack` (0x403D); `military` new kind `radar_station` (0x3F36).
 - **Boundary:** stunt-gen recipe.
-- **Row contract:** `kind`, `style` for the four benches; no sizes or places; every value chosen by eye.
+- **Row contract:** `kind`, `style` for the three benches and `paint` for 0x3F36; no sizes or places; every value chosen by eye.
 - **Far versions:** none of these ids is a far stand-in in `data/open/far-shapes.csv`.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet; the odd `yaw` values of the old rows do not carry over.
 - **Sample ids:** 0x3F36, 0x3F42, 0x037F; drawn with `mise run open-compare -- --ids 0x3F36,0x3F42,0x037F`; blind-graded by a cheaper grader first; the PR is a draft with its `Sample round` until Neil's go.
-- **Parts reused:** `parts::post`, `parts::planks`, `parts::cable`. **Parts added:** none; added by this PR where one is named.
+- **Parts reused:** `parts::paint`, `military`'s `Dish` (both 0x3F36). **Parts added:** none.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row; the goal mouth is open; seats hang from their bars.
 - **Binding:** no pack-order change; `generator` and `yaw` dropped from the rows in `actors-flat.toml`, `actors-prop.toml`, `actors-scenery.toml`, `actors.toml`, `structures.toml`; per-pack counts from `print_default_order_pack_counts` in the PR body.
-- **Legacy retired:** 14 generator names; `infrastructure.rs`, `swing_set` and `seesaw` in `towers.rs`, `bench_wood`, `prop:pavilion` in `billboards.rs`, `prop:slide:water` in `hills.rs`, `animal:bird:grey`, the two `flat:plan` names, and the arms of `props.rs`, `scenery.rs` and `scenery_misc.rs` these rows name; 6 lines of `square-meshes.toml`; the § 10 checklist run.
+- **Legacy retired:** 14 generator names; `infrastructure.rs`, `swing_set` and `seesaw` in `towers.rs`, `bench_wood`, `prop:pavilion` in `billboards.rs`, `prop:slide:water` in `hills.rs`, the two `flat:plan` names, and the arms of `props.rs`, `scenery.rs` and `scenery_misc.rs` these rows name; 6 lines of `square-meshes.toml`; the § 10 checklist run.
+  0x3F31 drew `animal:bird:grey`, whose code in `animal.rs` leaves with the `animals` slice.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds Haiku at `xhigh`, or dsh.
 - **Evidence:** prop sheet and `open-model-stills` as PNGs in the thread; game-vs-ours film frames.
 - **Budget:** `mise run wasm-player` first; `mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.json --gate`.
