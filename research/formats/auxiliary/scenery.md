@@ -110,6 +110,10 @@ A placed shape's height is its ancestors' `SP_POS` `y` terms plus the shape head
   The collision walker (`0x2434`, jump table `DS:0x0584`) uses the same rule (`0x24A0`, `0x25A1`).
   Neither walker reads the terrain or the anchor table.
 - `[Supported Inference]`, from one scan of the disassembly for `[es:6]` (journal): the actor draw (`0x1D5F`) reads `[es:2]`, `[es:4]` and `[es:8]` but not `[es:6]`, so film actors get no lift, and no instruction in the VM range `0x8240..0xB85C` reads `[es:6]`.
+- `[Bounded Observation]`: the film actor `0x3F10`, a cloud with a 562.25 m lift, is drawn without it at slot clocks 102 and 115 of `BALANC.FLM` (`patch3` `PLAYONE.EXE`).
+  Our bundle render, which takes the lift out, overlaps the game's cloud with IoU 0.989 and 0.985; with the lift kept, IoU is 0.018 and 0.
+
+_Source: [2026-12-24: the game draws the actor 0x3F10 without its lift](../../../work/2026-12/3493_balanc-cloud-lift/journal.md#2026-12-24-the-game-draws-the-actor-0x3f10-without-its-lift)._
 
 `[Bounded Observation]` for what this does to the two reference films' props.
 In the image's tree, 140,174 of 140,922 distinct placements have no `SP_POS` `y` on their path, and nearly all of them stand at `y = 0` over sea-level Ground.
@@ -154,6 +158,7 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
   They hold `SD.EXE`'s prop graph, the source of the tree's prop half (`[Supported Inference]`, [`scenery-bin.md`](scenery-bin.md)).
 - **Signed words** (section 1): sign-extending the image's words leaves 3,654 of them different from the file.
 - **`PLAYONE` grounds `SP_POSXZ` props on the terrain at their `(x, z)`** (`[BK-MAP-07]`, 2026-11-11): neither scene walker reads the terrain or the anchors, and `SP_LEAF` adds only the header lift ([journal](../../../work/2026-11/253_posxz-prop-height/journal.md#2026-11-11-how-playone-gives-an-sp_posxz-prop-its-height)).
+- **`PLAYONE` raises the film actor `0x3F10` of `BALANC.FLM` by its shape's lift** (2026-12-24): with the lift kept, our render's cloud leaves the game's ([journal](../../../work/2026-12/3493_balanc-cloud-lift/journal.md#2026-12-24-the-game-draws-the-actor-0x3f10-without-its-lift)).
 
 ### 4.2 Open questions
 

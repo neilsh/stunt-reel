@@ -1,4 +1,5 @@
-//! Clouds: a few overlapping smooth domes on a flat underside, banked or layered.
+//! Clouds: overlapping faceted puffs, a bank hung with its ends clear of the box's floor or a flat
+//! layer.
 
 use serde::Deserialize;
 
@@ -35,7 +36,7 @@ pub struct Params {
     pub lobes: u8,
 }
 
-/// A puff's rings above the base band: `(share of band..top, radius share)`.
+/// A layer puff's rings from its level band up: `(share of band..top, radius share)`.
 const CROWN: [(f32, f32); 5] = [
     (0.00, 0.96),
     (0.30, 1.00),
@@ -44,8 +45,23 @@ const CROWN: [(f32, f32); 5] = [
     (1.00, 0.00),
 ];
 
-/// The radius share of a puff's flat underside.
-const FOOT: f32 = 0.78;
+/// A layer puff's flat underside: `(share of base..band, radius share)`.
+const FOOT: [(f32, f32); 1] = [(0.00, 0.78)];
+
+/// A bank puff's rounded underside, its rings below the band.
+const BELLY: [(f32, f32); 2] = [(0.00, 0.45), (0.50, 0.82)];
+
+/// A bank puff's rings from its band up, one fewer than [`CROWN`] to pay for [`BELLY`].
+const DOME: [(f32, f32); 4] = [(0.00, 0.96), (0.35, 1.00), (0.72, 0.76), (1.00, 0.00)];
+
+/// The share of a bank puff's height that is grey.
+const BANK_BAND: f32 = 0.20;
+
+/// A layer's level grey band, a share of the box's height.
+const LAYER_BAND: f32 = 0.32;
+
+/// How far the seed moves a puff's top either way.
+const TOP_JITTER: f32 = 0.06;
 
 /// Corners a ring: seven puffs of eight corners are 546 triangles.
 const CORNERS: usize = 8;
@@ -53,15 +69,16 @@ const CORNERS: usize = 8;
 /// The most triangles a cloud spends: its rows' game shapes allow thousands it does not need.
 const MOST_TRIS: u32 = 560;
 
-/// Bank puffs: `(centre x, half width, top)`, in the order they are drawn.
-const BANK: [(f32, f32, f32); 7] = [
-    (0.50, 0.42, 0.50),
-    (0.38, 0.19, 1.00),
-    (0.63, 0.17, 0.80),
-    (0.19, 0.15, 0.66),
-    (0.82, 0.14, 0.56),
-    (0.07, 0.07, 0.36),
-    (0.93, 0.07, 0.38),
+/// Bank puffs: `(centre x, half width, top, underside)`, in the order they are drawn.
+/// The second reaches the floor; the rest hang, their own distinct undersides kept apart.
+const BANK: [(f32, f32, f32, f32); 7] = [
+    (0.50, 0.42, 0.62, 0.17),
+    (0.38, 0.19, 1.00, 0.05),
+    (0.63, 0.17, 0.80, 0.00),
+    (0.19, 0.15, 0.74, 0.22),
+    (0.82, 0.14, 0.68, 0.20),
+    (0.07, 0.07, 0.54, 0.26),
+    (0.93, 0.07, 0.56, 0.24),
 ];
 
 /// Layer puffs: `(centre x, half width, top)`, in the order they are drawn.
@@ -93,15 +110,19 @@ struct Puff {
     at: [f32; 2],
     /// Half width and half depth.
     half: [f32; 2],
-    /// Flat underside.
+    /// Lowest ring.
     base: f32,
-    /// Where the grey underside ends, level across every puff.
+    /// Where the grey underside ends.
     band: f32,
     /// Top.
     top: f32,
+    /// Rings below the band: `(share of base..band, radius share)`.
+    under: &'static [(f32, f32)],
+    /// Rings from the band up: `(share of band..top, radius share)`.
+    over: &'static [(f32, f32)],
 }
 
-/// The puff in `b`: a closed round mound on a flat underside, with one colour per face.
+/// The puff in `b`: a closed round mound, grey below its band, with one colour per face.
 fn puff(b: Box3, p: Puff) -> (Solid, Vec<[u8; 3]>) {
     let ring = |y: f32, radius: f32| -> Vec<[f32; 3]> {
         (0..CORNERS)
@@ -115,12 +136,16 @@ fn puff(b: Box3, p: Puff) -> (Solid, Vec<[u8; 3]>) {
             })
             .collect()
     };
-    let height = |share: f32| p.band + share * (p.top - p.band);
-    let rings: Vec<_> = std::iter::once(ring(p.base, FOOT))
+    let below = |share: f32| p.base + share * (p.band - p.base);
+    let above = |share: f32| p.band + share * (p.top - p.band);
+    let rings: Vec<_> = p
+        .under
+        .iter()
+        .map(|&(share, radius)| ring(below(share), radius))
         .chain(
-            CROWN
+            p.over
                 .iter()
-                .map(|&(share, radius)| ring(height(share), radius)),
+                .map(|&(share, radius)| ring(above(share), radius)),
         )
         .collect();
     let solid = Solid::loft(&rings, Caps::Both, SideShading::Smooth).unwrap_or_default();
@@ -148,14 +173,19 @@ impl Recipe for Cloud {
         };
         let mut rng = site.rng("cloud");
         let mirror = rng.chance(0.5);
-        let (table, band) = match p.kind {
-            Kind::Bank => (&BANK, 0.20),
-            Kind::Layer => (&LAYER, 0.32),
-        };
         let mut budget = Budget(site.budget.min(MOST_TRIS));
-        for (i, &(cx, rx, top)) in table.iter().take(usize::from(p.lobes)).enumerate() {
+        for i in 0..usize::from(p.lobes) {
+            let row = match p.kind {
+                Kind::Bank => BANK.get(i).copied(),
+                Kind::Layer => LAYER
+                    .get(i)
+                    .map(|&(cx, rx, top)| (cx, rx, top, i as f32 * 0.012)),
+            };
+            let Some((cx, rx, top, base)) = row else {
+                break;
+            };
             let cx = cx + rng.range(-0.03, 0.03);
-            let jitter = rng.range(-0.06, 0.06);
+            let jitter = rng.range(-TOP_JITTER, TOP_JITTER);
             let rx = rx + rng.range(-0.015, 0.015);
             // The body and the tallest puff keep the box's full depth and height.
             let (rz, cz) = i
@@ -163,19 +193,25 @@ impl Recipe for Cloud {
                 .and_then(|k| DEPTH.get(k))
                 .copied()
                 .unwrap_or((0.5, 0.5));
+            let top = if top >= 1.0 {
+                top
+            } else {
+                (top + jitter).min(1.0)
+            };
+            let (band, under, over): (f32, &[_], &[_]) = match p.kind {
+                Kind::Bank => (base + BANK_BAND * (top - base), &BELLY, &DOME),
+                Kind::Layer => (LAYER_BAND, &FOOT, &CROWN),
+            };
             let (solid, colours) = puff(
                 b,
                 Puff {
                     at: [if mirror { 1.0 - cx } else { cx }, cz],
                     half: [rx, rz],
-                    // Each underside a little higher than the last, so none are coplanar.
-                    base: i as f32 * 0.012,
+                    base,
                     band,
-                    top: if top >= 1.0 {
-                        top
-                    } else {
-                        (top + jitter).min(1.0)
-                    },
+                    top,
+                    under,
+                    over,
                 },
             );
             let mut child = Model::new();
@@ -248,24 +284,64 @@ mod tests {
     #[test]
     fn a_puff_faces_out_and_is_grey_up_to_its_band() {
         let b = Box3::from_size([2.0, 2.0, 2.0]).expect("a box");
-        let (solid, colours) = puff(
-            b,
-            Puff {
-                at: [0.5, 0.5],
-                half: [0.4, 0.5],
-                base: 0.0,
-                band: 0.2,
-                top: 1.0,
-            },
-        );
-        let centre = b.point_at([0.5, 0.45, 0.5]);
-        for (&face, colour) in solid.faces.iter().zip(&colours) {
-            let corners = solid.corners(face);
-            let centroid = [0, 1, 2].map(|a| corners.iter().map(|p| p[a]).sum::<f32>() / 3.0);
-            let out = [0, 1, 2].map(|a| centroid[a] - centre[a]);
-            assert!(dot(facet(corners), out) > 0.0, "inward face {face:?}");
-            // The band is 0.2 of the box's 2 m.
-            assert_eq!(*colour == BASE.0, centroid[1] < 0.4, "{face:?}");
+        for (under, over) in [(&FOOT[..], &CROWN[..]), (&BELLY[..], &DOME[..])] {
+            let (solid, colours) = puff(
+                b,
+                Puff {
+                    at: [0.5, 0.5],
+                    half: [0.4, 0.5],
+                    base: 0.0,
+                    band: 0.2,
+                    top: 1.0,
+                    under,
+                    over,
+                },
+            );
+            let centre = b.point_at([0.5, 0.45, 0.5]);
+            for (&face, colour) in solid.faces.iter().zip(&colours) {
+                let corners = solid.corners(face);
+                let centroid = [0, 1, 2].map(|a| corners.iter().map(|p| p[a]).sum::<f32>() / 3.0);
+                let out = [0, 1, 2].map(|a| centroid[a] - centre[a]);
+                assert!(dot(facet(corners), out) > 0.0, "inward face {face:?}");
+                // The band is 0.2 of the box's 2 m.
+                assert_eq!(*colour == BASE.0, centroid[1] < 0.4, "{face:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_banks_ends_hang_clear_of_the_box_floor() {
+        for row in &ROWS[..2] {
+            for seed in 0..16 {
+                let corners: Vec<[f32; 3]> = mesh(row, seed, 100_000)
+                    .triangles
+                    .iter()
+                    .flat_map(|(c, _)| *c)
+                    .collect();
+                let range = |a: usize| {
+                    corners.iter().fold((f32::MAX, f32::MIN), |(lo, hi), c| {
+                        (lo.min(c[a]), hi.max(c[a]))
+                    })
+                };
+                let ((x0, x1), (y0, y1)) = (range(0), range(1));
+                let tenth = 0.1 * (x1 - x0);
+                for c in corners
+                    .iter()
+                    .filter(|c| c[0] <= x0 + tenth || c[0] >= x1 - tenth)
+                {
+                    assert!(
+                        c[1] >= y0 + 0.2 * (y1 - y0),
+                        "{row} seed {seed}: end corner {c:?} near the floor"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_bank_puff_keeps_a_height_of_its_own() {
+        for (cx, _, top, base) in BANK {
+            assert!(top - TOP_JITTER - base >= 0.2, "puff at {cx}");
         }
     }
 
