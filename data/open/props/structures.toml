@@ -150,7 +150,6 @@ solid = true
 [[prop]]
 id = 0x02A7
 solid = true
-generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B4

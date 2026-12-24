@@ -41,7 +41,6 @@ generator = "scenery:spikes:2"
 [[prop]]
 id = 0x02A8
 solid = true
-generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B8
@@ -80,7 +79,6 @@ generator = "scenery:slab:slant"
 [[prop]]
 id = 0x035D
 solid = true
-generator = "scenery:legs:four"
 
 [[prop]]
 id = 0x036F

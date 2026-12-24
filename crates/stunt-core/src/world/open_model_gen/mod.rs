@@ -21,7 +21,6 @@ mod flat_plan;
 mod geometry;
 mod hills;
 mod infrastructure;
-mod landmark;
 mod letters;
 mod lowpoly_tree;
 mod marker;
@@ -47,8 +46,6 @@ pub use letters::LETTER_NAMES;
 /// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "fried_egg",
-    "plate:outline",
-    "sphere",
     "post",
     "wireframe",
     "building:flat:grey",
@@ -92,14 +89,8 @@ pub const GENERATORS: &[&str] = &[
     "seesaw",
     "tower:castle",
     "tower:water",
-    "lighthouse",
-    "landmark:pyramid",
-    "landmark:tower:dome",
-    "landmark:observatory",
-    "landmark:pagoda",
     "stadium:seats",
     "stadium:field",
-    "scenery:canopy:octagon",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
@@ -128,7 +119,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:pool",
     "prop:lean-to:z:t",
     "scenery:bridge:ramps",
-    "scenery:legs:four",
     "scenery:board:tan",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
@@ -472,7 +462,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "cloud:bank",
     "fence:edge",
     "bridge:arch:half",
     "ferris_wheel",
@@ -636,12 +625,6 @@ const GRASS: Paint = Paint {
     bright: 7,
 };
 
-/// Bands of latitude from the sphere's top pole to its bottom pole.
-const SPHERE_BANDS: usize = 6;
-
-/// Segments around the sphere's vertical axis.
-const SPHERE_SEGMENTS: usize = 8;
-
 /// Sides of the fried egg's white.
 const WHITE_SIDES: usize = 16;
 
@@ -670,8 +653,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "plate:outline" => Some(plate_outline()),
-        "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
@@ -693,7 +674,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:6" => Some(town_block(6)),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
-        "lighthouse" => Some(lighthouse()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
         "tent:camo" => Some(nature::tent()),
@@ -701,7 +681,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
             .or_else(|| infrastructure::mesh(name))
-            .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -721,75 +700,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// Thickness of a [`plate_outline`] edge bar, as a fraction of the unit box.
-const OUTLINE_BAR: f32 = 0.02;
-
-/// A collision window drawn as a white wire rectangle: the 12 edges of the unit box as thin bars.
-fn plate_outline() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let w = OUTLINE_BAR;
-    let far = 1.0 - w;
-    // Bars along x, then y, then z: one at each of the four corners of the other two axes.
-    for (min, max) in [
-        ([0.0, 0.0, 0.0], [1.0, w, w]),
-        ([0.0, far, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [1.0, w, 1.0]),
-        ([0.0, far, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, 1.0, w]),
-        ([far, 0.0, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [w, 1.0, 1.0]),
-        ([far, 0.0, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, w, 1.0]),
-        ([far, 0.0, 0.0], [1.0, w, 1.0]),
-        ([0.0, far, 0.0], [w, 1.0, 1.0]),
-        ([far, far, 0.0], [1.0, 1.0, 1.0]),
-    ] {
-        cuboid(&mut mesh, min, max, WALL_WHITE);
-    }
-    mesh
-}
-
-/// A closed latitude-longitude sphere filling the unit box in one paint.
-fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let ring = |band: usize, segment: usize| -> [f32; 3] {
-        let latitude = core::f32::consts::FRAC_PI_2
-            - core::f32::consts::PI * band as f32 / SPHERE_BANDS as f32;
-        let (sin_latitude, cos_latitude) = latitude.sin_cos();
-        let angle = core::f32::consts::TAU * segment as f32 / SPHERE_SEGMENTS as f32;
-        let (sin, cos) = angle.sin_cos();
-        let radius = if band == 0 || band == SPHERE_BANDS {
-            0.0
-        } else {
-            0.5 * cos_latitude
-        };
-        [
-            0.5 + radius * cos,
-            0.5 + 0.5 * sin_latitude,
-            0.5 + radius * sin,
-        ]
-    };
-    let around = || (0..SPHERE_SEGMENTS).zip((1..SPHERE_SEGMENTS).chain(core::iter::once(0)));
-    for band in 0..SPHERE_BANDS {
-        let below = band.saturating_add(1);
-        for (segment, next) in around() {
-            let b0 = ring(band, segment);
-            let b1 = ring(band, next);
-            let f0 = ring(below, segment);
-            let f1 = ring(below, next);
-            if band == 0 {
-                tri(&mut mesh, b0, f1, f0, paint);
-            } else if below == SPHERE_BANDS {
-                tri(&mut mesh, b0, b1, f0, paint);
-            } else {
-                tri(&mut mesh, b0, b1, f1, paint);
-                tri(&mut mesh, b0, f1, f0, paint);
-            }
-        }
-    }
-    mesh
 }
 
 /// The fried egg as a cream white under a yolk, in a unit box.
@@ -1192,28 +1102,6 @@ fn tower_water() -> OpenModelMesh {
     mesh
 }
 
-/// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
-/// at one end, a dark gallery and a white lamp cap, in a unit box.
-fn lighthouse() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
-    gable_roof(&mut mesh, [0.0, 0.045, 0.0], [1.0, 0.07, 1.0], WALL_BRICK);
-    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
-        move |x: bool, y: bool, z: bool| {
-            let half = if y { half_high } else { half_low };
-            [
-                0.86 + if x { half } else { -half } * 0.75,
-                if y { high } else { low },
-                0.88 + if z { half } else { -half } * 0.85,
-            ]
-        }
-    };
-    hexahedron(&mut mesh, tower(0.0, 0.86, 0.1, 0.09), WALL_GREY);
-    hexahedron(&mut mesh, tower(0.86, 0.92, 0.1, 0.1), ROOF_DARK);
-    hexahedron(&mut mesh, tower(0.92, 1.0, 0.07, 0.005), WALL_WHITE);
-    mesh
-}
-
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 pub(super) fn prism(
     mesh: &mut OpenModelMesh,
@@ -1374,74 +1262,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_plate_outline_is_an_open_frame() {
-        let mesh = generator_mesh("plate:outline").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        for face in [
-            [0.5, 0.5, 0.0],
-            [0.5, 0.5, 1.0],
-            [0.5, 0.0, 0.5],
-            [0.5, 1.0, 0.5],
-            [0.0, 0.5, 0.5],
-            [1.0, 0.5, 0.5],
-        ] {
-            for (vertices, _) in &mesh.triangles {
-                let n = vertices.len() as f32;
-                let centroid: [f32; 3] =
-                    core::array::from_fn(|a| vertices.iter().map(|v| v[a]).sum::<f32>() / n);
-                let distance = (0..3)
-                    .map(|a| (centroid[a] - face[a]).powi(2))
-                    .sum::<f32>()
-                    .sqrt();
-                assert!(distance > 0.1, "a triangle covers the face centre {face:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_sphere_fills_the_unit_box() {
-        let mesh = generator_mesh("sphere").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        let sphere = generator_mesh("sphere").expect("sphere");
-        let (corners, _) = &sphere.triangles[1];
-        let distance = corners[0]
-            .iter()
-            .map(|v| (v - 0.5) * (v - 0.5))
-            .sum::<f32>()
-            .sqrt();
-        assert!((distance - 0.5).abs() < 1e-5);
-    }
-
-    #[test]
-    fn the_lat_long_sphere_is_unchanged() {
-        // Pinned before the function was factored out of a generator since deleted.
-        let egg = lat_long_sphere(CREAM);
-        assert_eq!(egg.triangles.len(), 80);
-        let (corners, paint) = &egg.triangles[0];
-        assert_eq!(*paint, 62, "the cream palette index");
-        let expected = [
-            [0.5, 1.0, 0.5],
-            [0.676_776_65, 0.933_012_7, 0.676_776_65],
-            [0.75, 0.933_012_7, 0.5],
-        ];
-        for (corner, want) in corners.iter().zip(expected) {
-            for (value, want) in corner.iter().zip(want) {
-                assert!((value - want).abs() < 1e-6);
-            }
-        }
-    }
-
-    #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {
         for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
@@ -1492,7 +1312,6 @@ mod tests {
             "town_block:6",
             "tower:castle",
             "tower:water",
-            "lighthouse",
         ];
         for name in names {
             let mesh = generator_mesh(name).expect("a known building has a mesh");
