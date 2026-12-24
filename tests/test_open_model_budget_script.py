@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -244,18 +245,16 @@ def test_a_non_numeric_figure_in_a_manual_baseline_fails_distinctly(
 
 
 def test_the_committed_baseline_records_its_provenance_and_still_loads() -> None:
-    """The bootstrap baseline names where its figures came from (#2656 review), while the
-    loader, which ignores extra keys, still accepts it as the trusted baseline."""
+    """The committed baseline names the run and commit its figures came from (#2656, #3223),
+    while the loader, which ignores extra keys, still accepts it as the trusted baseline."""
     rules = ROOT / "data" / "open" / "rules"
     data = json.loads((rules / "baseline.json").read_text(encoding="utf-8"))
     provenance = data["_provenance"]
     assert provenance["measured_on"]
     assert provenance["platform"]
-    assert "neilsh/2656-docs-only-pr" in provenance["source"]
+    assert re.search(r"\brun \d+\b", provenance["source"])
+    assert re.search(r"\b[0-9a-f]{40}\b", provenance["source"])
     assert provenance["owner_confirmation"]
-    assert "measured locally on the #2656 branch" in (rules / "budget.toml").read_text(
-        encoding="utf-8"
-    )
     loaded = open_model_budget._load_figures(rules / "baseline.json", "trusted baseline")
     assert loaded["zip_bytes"] == data["zip_bytes"]
     assert loaded["placed_triangles"] == data["placed_triangles"]
