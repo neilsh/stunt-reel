@@ -6,7 +6,7 @@
 use crate::parts::bands::{self, Patch};
 use crate::parts::body::{self, Section};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{self, Wheel};
+use crate::parts::wheel::{self, Wheel, rounded_track};
 use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid, taper_sides};
 
@@ -1688,62 +1688,6 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
             },
         );
     }
-}
-
-/// A rounded tank track run in `b`: a stadium-shaped belt extruded along x, with `road_wheels`
-/// discs standing proud of its `outer` face.
-///
-/// The belt's ends are arcs as tall as the run, so it wraps the first and last wheels the way a
-/// real track does; the discs end on the box edge so no two faces share a plane.
-fn rounded_track(b: Box3, road_wheels: usize, outer: Side, belt: Colour, wheel: Colour) -> Model {
-    let mut model = Model::new();
-    let proud = (0.02 * b.width()).min(0.04);
-    let (x0, x1, outer_x, inward) = if matches!(outer, Side::W) {
-        (b.min()[0] + proud, b.max()[0], b.min()[0], 1.0)
-    } else {
-        (b.min()[0], b.max()[0] - proud, b.max()[0], -1.0)
-    };
-    let (height, length) = (b.height(), b.length());
-    let r = (0.5 * height).min(0.5 * length);
-    let (y0, z0) = (b.min()[1], b.min()[2]);
-    let mut outline: Vec<[f32; 2]> = Vec::new();
-    let steps = 5;
-    // Front arc, bottom to top, then the rear arc, top to bottom: counter-clockwise in (z, y).
-    for (centre_z, start) in [
-        (z0 + length - r, -std::f32::consts::FRAC_PI_2),
-        (z0 + r, std::f32::consts::FRAC_PI_2),
-    ] {
-        for k in 0..=steps {
-            let angle = start + std::f32::consts::PI * k as f32 / steps as f32;
-            outline.push([y0 + r + r * angle.sin(), centre_z + r * angle.cos()]);
-        }
-    }
-    if let Ok(profile) = Profile::poly(&outline)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
-    {
-        model.add(solid, belt, Look::Flat);
-    }
-    let embed = (0.05 * b.width()).min(0.1);
-    let radius = 0.30 * height;
-    for k in 0..road_wheels {
-        let t = if road_wheels == 1 {
-            0.5
-        } else {
-            r / length + (1.0 - 2.0 * r / length) * k as f32 / (road_wheels - 1) as f32
-        };
-        let z = z0 + t * length;
-        model.add(
-            solid::rod(
-                [outer_x + inward * (proud + embed), y0 + 0.5 * height, z],
-                [outer_x, y0 + 0.5 * height, z],
-                radius,
-                8,
-            ),
-            wheel,
-            Look::Flat,
-        );
-    }
-    model
 }
 
 /// The tracked twin-gun carrier: a sloped hull, tracks, an eight-sided turret with two thick

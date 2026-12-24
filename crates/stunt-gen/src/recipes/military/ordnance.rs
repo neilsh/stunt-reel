@@ -39,18 +39,6 @@ fn ring(axle: Axle, z: f32, share: f32, sides: usize) -> Vec<[f32; 3]> {
     axle.round(sides).ring(z, share)
 }
 
-/// `solid` with a second copy of it wound the other way, so both sides draw.
-///
-/// The copy has vertices of its own, so the two sides' smooth normals do not cancel.
-fn both_sides(mut solid: Solid) -> Solid {
-    let mut back = solid.clone();
-    for face in &mut back.faces {
-        face.v.swap(1, 2);
-    }
-    solid.append(back);
-    solid
-}
-
 /// Adds the round `solid` in `colour`, Gouraud-shading its smooth faces, when `budget` can pay.
 pub(super) fn add_round(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     m.try_add_solid(budget, solid, colour, Look::Gouraud);
@@ -180,7 +168,7 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             ring(axle, at(b, 2, z1), r1, sides),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            add_round(m, budget, both_sides(band), ink);
+            add_round(m, budget, band.two_sided(), ink);
         }
     }
 
@@ -214,7 +202,7 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
         ring(axle, at(b, 2, 0.84), 0.865, ROUND_SIDES),
     ];
     if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, both_sides(band), trim);
+        add_round(m, budget, band.two_sided(), trim);
     }
     // 2. The spike.
     if let Some(spike) = spindle(b, axle, &[[0.93, 0.12], [1.0, 0.08]], 8) {
@@ -265,7 +253,7 @@ fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // 2. The collar under the nose.
     if let Some(collar) = loft(&[[0.70, 0.69], [0.73, 0.69]], Caps::Neither) {
-        add_round(m, budget, both_sides(collar), swatch::OCHRE);
+        add_round(m, budget, collar.two_sided(), swatch::OCHRE);
     }
     // 3. Four fins it stands on.
     for angle in [0.0f32, 90.0, 180.0, 270.0] {
@@ -413,7 +401,7 @@ pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut M
         ring(axle, z(0.835), 1.03, sides),
     ];
     if let Ok(band) = Solid::loft(&collar, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
+        add_round(m, budget, band.two_sided(), swatch::BLACK.lighter(0.12));
     }
 
     // 6. The intake under the belly.
@@ -502,7 +490,7 @@ fn missile_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> 
             ring(axle, z(z0 + 0.025), share, 8),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((both_sides(band), swatch::BLACK.lighter(0.12), true));
+            out.push((band.two_sided(), swatch::BLACK.lighter(0.12), true));
         }
     }
     out
@@ -571,7 +559,7 @@ fn homing_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> {
             ring(axle, z(z0 + 0.04), CASING * 1.04, 8),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((both_sides(band), ink, true));
+            out.push((band.two_sided(), ink, true));
         }
     }
     out
@@ -914,7 +902,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             Caps::Neither,
             12,
         ) {
-            add_round(m, budget, both_sides(rim), paint.darker(0.2));
+            add_round(m, budget, rim.two_sided(), paint.darker(0.2));
         }
     } else if staged {
         if let Some(tip) = loft(&[[0.93, 0.36], [1.0, 0.0]], Caps::Both, 12) {
@@ -984,7 +972,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             }
         }
         if let Some(flare) = loft(&[[0.05, 1.0], [0.19, casing]], Caps::Neither, 12) {
-            add_round(m, budget, both_sides(flare), paint.darker(0.2));
+            add_round(m, budget, flare.two_sided(), paint.darker(0.2));
         }
     } else if !finless {
         let spine = [
