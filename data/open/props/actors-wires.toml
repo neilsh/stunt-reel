@@ -27,7 +27,6 @@ generator = "wires"
 
 [[prop]]
 id = 0x058E
-generator = "wires"
 
 [[prop]]
 id = 0x058F
@@ -37,7 +36,6 @@ generator = "wires"
 id = 0x0590
 min = [-42.0, 4.5, -4.0]
 max = [42.0, 5.25, 4.0]
-generator = "wires"
 
 [[prop]]
 id = 0x0591

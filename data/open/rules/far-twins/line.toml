@@ -1,5 +1,4 @@
 [waived]
 0x05AC = "line draws the pole and cables where the near shapes are separate wires and a pylon (#3133)"
-0x05AD = "the game's far shape is one A-frame pole and its cable, which line's power_span draws; the near 0x05B8 it replaces is a lattice pylon (#2353)"
 0x05AE = "the end pole alone, where the near 0x05AC adds the cable, as 0x05AF is waived (#3133)"
 0x05AF = "the game's far shape is the end pole alone, which line's end_pole draws; the near 0x05AD adds the cable to the next pole (#2353)"

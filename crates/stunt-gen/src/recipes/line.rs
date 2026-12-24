@@ -1,15 +1,20 @@
-//! Line props (#2353): a power-line span, the pole that ends a power line, and a far row of poles.
+//! Line props (#2353): a power-line span, the pole that ends a power line, a far row of poles, the
+//! wires between pylons, a lattice pylon, and a portal pylon.
 //!
 //! Each kind builds in the box's own orientation with [`FitMode::Stretch`] from straight members
 //! ([`cable`], [`strut`]) and closed boxes. A power span runs along the box's longer horizontal side
 //! from its pole at that side's low end; an end pole stands across the longer side at the low end of
 //! the shorter one, its guy running to the high end; a pole row puts a pole at each end of, and about
-//! every 96 m along, the longer side, each spanning the shorter one.
+//! every 96 m along, the longer side, each spanning the shorter one. Wires run the longer side at
+//! two heights on both sides with no pole; a lattice pylon carries them over a waisted tower and
+//! mast; a
+//! portal pylon stands four legs with arms both ways and hanging insulators, carrying no wires.
 
 use serde::Deserialize;
 
-use crate::parts::cable::{cable, strut};
+use crate::parts::cable::{cable, sag_curve, strut};
 use crate::prelude::*;
+use crate::solid::SideShading;
 
 /// The line recipe.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +30,12 @@ pub enum Kind {
     EndPole,
     /// A far row of timber A-frame poles, no wires.
     PoleRow,
+    /// Four sagging wires at two heights, with no pole.
+    Wires,
+    /// A waisted lattice tower with a mast, carrying four wires over it.
+    Pylon,
+    /// Four upright legs with arms both ways and hanging insulators, carrying no wires.
+    PortalPylon,
 }
 
 /// What a line row says.
@@ -45,6 +56,23 @@ const INSULATOR: Colour = swatch::WHITE;
 const WIRE: Colour = swatch::NAVY_GREY;
 /// The guy's concrete anchor.
 const ANCHOR: Colour = swatch::GREY;
+/// The lattice steel of the pylons.
+const STEEL: Colour = swatch::GREY;
+/// The crossarms' steel, a small step darker than [`STEEL`] (`STEEL.darker(0.15)`; spelt out
+/// because [`Colour::darker`] is not a `const fn`).
+const ARM: Colour = Colour::rgb(130, 130, 130);
+/// The upper wires' height above ground at the reference box, in metres.
+const UPPER_WIRE: f32 = 8.2;
+/// The lower wires' height above ground at the reference box, in metres.
+const LOWER_WIRE: f32 = 5.25;
+/// How much higher a lattice pylon carries its wires than the spans receive them, in metres.
+const HANG: f32 = 0.75;
+/// The upper wires' offset either side of the centre line at the reference box, in metres.
+const UPPER_OFFSET: f32 = 2.0;
+/// The lower wires' offset either side of the centre line at the reference box, in metres.
+const LOWER_OFFSET: f32 = 4.0;
+/// The wires' half-width, in metres.
+const WIRE_R: f32 = 0.07;
 
 impl Recipe for Line {
     const NAME: &'static str = "line";
@@ -61,6 +89,9 @@ impl Recipe for Line {
             Kind::PowerSpan => power_span(bounds, site.detail(), &mut budget, m),
             Kind::EndPole => end_pole(bounds, &mut budget, m),
             Kind::PoleRow => pole_row(bounds, &mut budget, m),
+            Kind::Wires => wires(bounds, &mut budget, m),
+            Kind::Pylon => pylon(bounds, &mut budget, m),
+            Kind::PortalPylon => portal_pylon(bounds, &mut budget, m),
         }
     }
 }
@@ -235,6 +266,471 @@ fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The three corners of a triangle of half-width `r` about `centre`, spanning the orthonormal
+/// `across` and `up` directions: one corner along `up`, the base across at `-up`.
+fn tri_ring(centre: [f32; 3], across: [f32; 3], up: [f32; 3], r: f32) -> Vec<[f32; 3]> {
+    let at = |a: f32, b: f32| {
+        [
+            centre[0] + a * across[0] + b * up[0],
+            centre[1] + a * across[1] + b * up[1],
+            centre[2] + a * across[2] + b * up[2],
+        ]
+    };
+    vec![at(0.0, r), at(-r, -r), at(r, -r)]
+}
+
+/// Adds the closed faceted loft of `rings` as one solid when `budget` can pay for it.
+fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) {
+    let solid = Solid::loft(rings, Caps::Both, SideShading::Faceted).unwrap_or_default();
+    m.try_add_solid(budget, solid, colour, Look::Flat);
+}
+
+/// Adds one insulator: a three-sided cone with its point at `point` and a triangular base of
+/// half-width 0.18 about `base`, in the horizontal plane spanned by `u_dir` and `v_dir`.
+fn add_insulator(
+    m: &mut Model,
+    budget: &mut Budget,
+    point: [f32; 3],
+    base: [f32; 3],
+    u_dir: [f32; 3],
+    v_dir: [f32; 3],
+) {
+    add_loft(
+        m,
+        budget,
+        &[vec![point; 3], tri_ring(base, u_dir, v_dir, 0.18)],
+        INSULATOR,
+    );
+}
+
+/// Sweeps a triangle of half-width `r` through `points` as one member, the triangle lying in the
+/// plane across the member's run (`across` to `up`, both unit and square to the run).
+fn sweep_level(
+    m: &mut Model,
+    budget: &mut Budget,
+    points: &[[f32; 3]],
+    across: [f32; 3],
+    up: [f32; 3],
+    r: f32,
+    colour: Colour,
+) {
+    let rings: Vec<Vec<[f32; 3]>> = points.iter().map(|p| tri_ring(*p, across, up, r)).collect();
+    add_loft(m, budget, &rings, colour);
+}
+
+/// Sweeps a triangle of half-width `r` through `points` as one upright or leaning member, the
+/// triangle lying in the horizontal plane, so its ends are level and nothing dips below them.
+fn sweep_upright(m: &mut Model, budget: &mut Budget, points: &[[f32; 3]], r: f32, colour: Colour) {
+    // Each point's direction: out of its outgoing segment, or back along the incoming one.
+    let mut dirs: Vec<[f32; 3]> = points
+        .windows(2)
+        .map(|pair| match pair {
+            [p, q] => [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
+            _ => [1.0, 0.0, 0.0],
+        })
+        .collect();
+    match dirs.last().copied() {
+        Some(last) => dirs.push(last),
+        None => dirs.push([1.0, 0.0, 0.0]),
+    }
+    let rings: Vec<Vec<[f32; 3]>> = points
+        .iter()
+        .zip(&dirs)
+        .map(|(p, dir)| {
+            let len = (dir[0] * dir[0] + dir[2] * dir[2]).sqrt();
+            let along = if len > 1e-6 {
+                [dir[0] / len, 0.0, dir[2] / len]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            let across = [-along[2], 0.0, along[0]];
+            tri_ring(*p, across, along, r)
+        })
+        .collect();
+    add_loft(m, budget, &rings, colour);
+}
+
+/// Builds the wires into `m`: four sagging wires at two heights on both sides, lower pair first,
+/// running the longer horizontal side with no pole.
+fn wires(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = bounds.min();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
+    // `u` runs along the longer side and `v` across it, both in metres from the box's low corner;
+    // `y` is in metres above the box's bottom.
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y, z0 + v]
+        } else {
+            [x0 + v, y0 + y, z0 + u]
+        }
+    };
+    let v_dir = if across_x {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let sag = if long >= 40.0 { height / 3.0 } else { 0.0 };
+    let segments = if sag == 0.0 {
+        1
+    } else if budget.0 >= 4 * 38 {
+        6
+    } else {
+        2
+    };
+    // The scaled offsets: at the reference short side these are `LOWER_OFFSET` and `UPPER_OFFSET`.
+    let lower_offset = LOWER_OFFSET * short / 8.0;
+    let upper_offset = UPPER_OFFSET * short / 8.0;
+    let centre_v = short / 2.0;
+    for (v, end_y) in [
+        (centre_v - lower_offset + WIRE_R, WIRE_R + sag),
+        (centre_v + lower_offset - WIRE_R, WIRE_R + sag),
+        (centre_v - upper_offset, height - WIRE_R),
+        (centre_v + upper_offset, height - WIRE_R),
+    ] {
+        let points = sag_curve(at(0.0, end_y, v), at(long, end_y, v), sag, segments);
+        sweep_level(m, budget, &points, v_dir, [0.0, 1.0, 0.0], WIRE_R, WIRE);
+    }
+}
+
+/// Builds the pylon into `m`: four splayed legs meeting at a narrow waist under one upright mast,
+/// with four wires over it, raised tapered crossarms, an insulator above each wire, and bracing
+/// between the legs below the waist.
+fn pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = bounds.min();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y, z0 + v]
+        } else {
+            [x0 + v, y0 + y, z0 + u]
+        }
+    };
+    let (u_dir, v_dir): ([f32; 3], [f32; 3]) = if across_x {
+        ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0])
+    } else {
+        ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
+    };
+    let k = height / 12.0;
+    let centre_u = long / 2.0;
+    let centre_v = short / 2.0;
+    let lower_offset = LOWER_OFFSET * short / 8.0;
+    let upper_offset = UPPER_OFFSET * short / 8.0;
+    let lower_peak = k * (LOWER_WIRE + HANG);
+    let upper_peak = k * (UPPER_WIRE + HANG);
+    let waist_y = k * 5.6;
+    // The legs, as `[foot, waist]` in `u, v` metres: splayed at the ground, drawn in to the waist.
+    // In (-,-), (-,+), (+,-), (+,+) order in (u, v) signs.
+    let legs: [[[f32; 2]; 2]; 4] = [
+        [
+            [centre_u - long / 6.0, centre_v - short / 4.0],
+            [centre_u - 0.3, centre_v - 0.3],
+        ],
+        [
+            [centre_u - long / 6.0, centre_v + short / 4.0],
+            [centre_u - 0.3, centre_v + 0.3],
+        ],
+        [
+            [centre_u + long / 6.0, centre_v - short / 4.0],
+            [centre_u + 0.3, centre_v - 0.3],
+        ],
+        [
+            [centre_u + long / 6.0, centre_v + short / 4.0],
+            [centre_u + 0.3, centre_v + 0.3],
+        ],
+    ];
+    let [leg0, leg1, leg2, leg3] = legs;
+    for [foot, waist] in legs {
+        sweep_upright(
+            m,
+            budget,
+            &[at(foot[0], 0.0, foot[1]), at(waist[0], waist_y, waist[1])],
+            0.1,
+            STEEL,
+        );
+    }
+    // The mast: one upright from the waist at the centre to the box top.
+    sweep_upright(
+        m,
+        budget,
+        &[
+            at(centre_u, waist_y, centre_v),
+            at(centre_u, height, centre_v),
+        ],
+        0.22,
+        STEEL,
+    );
+    // The point on a leg at height `y`, interpolated along the leg's line.
+    let on_leg = |leg: &[[f32; 2]; 2], y: f32| {
+        let t = if waist_y > 0.0 { y / waist_y } else { 0.0 };
+        at(
+            leg[0][0] + t * (leg[1][0] - leg[0][0]),
+            y,
+            leg[0][1] + t * (leg[1][1] - leg[0][1]),
+        )
+    };
+    // The wires over the tower: lower pair, then upper pair, peaking at the tower.
+    for (v, end, peak) in [
+        (centre_v - lower_offset + WIRE_R, k * LOWER_WIRE, lower_peak),
+        (centre_v + lower_offset - WIRE_R, k * LOWER_WIRE, lower_peak),
+        (centre_v - upper_offset, k * UPPER_WIRE, upper_peak),
+        (centre_v + upper_offset, k * UPPER_WIRE, upper_peak),
+    ] {
+        sweep_level(
+            m,
+            budget,
+            &[at(0.0, end, v), at(centre_u, peak, v), at(long, end, v)],
+            v_dir,
+            [0.0, 1.0, 0.0],
+            WIRE_R,
+            WIRE,
+        );
+    }
+    // The crossarms, one per wire height, tapered: shallow at the tips, deep at the middle,
+    // growing downward from a level top, raised above their wires' peaks; the tips' bottoms sit
+    // `0.6 * k` above the peak, where the insulators hang from.
+    for (tips, peak) in [
+        ([0.0, short], lower_peak),
+        ([centre_v - short / 4.0, centre_v + short / 4.0], upper_peak),
+    ] {
+        let top_y = peak + 0.6 * k + 0.1 * k;
+        let ring = |v: f32, depth: f32| {
+            vec![
+                at(centre_u - 0.1 * k, top_y, v),
+                at(centre_u + 0.1 * k, top_y, v),
+                at(centre_u, top_y - depth, v),
+            ]
+        };
+        add_loft(
+            m,
+            budget,
+            &[
+                ring(tips[0], 0.1 * k),
+                ring(centre_v, 0.5 * k),
+                ring(tips[1], 0.1 * k),
+            ],
+            ARM,
+        );
+    }
+    // One insulator above each wire at the tower centre: point up at its crossarm's tip bottom,
+    // base at the wire's peak height. The lower wires sit `WIRE_R` from the box faces, inside
+    // the base's half-width, so their centres are inset to keep every corner in the box.
+    let ins_r = 0.18;
+    for (cv, peak) in [
+        (short - ins_r, lower_peak),
+        (ins_r, lower_peak),
+        (centre_v + upper_offset, upper_peak),
+        (centre_v - upper_offset, upper_peak),
+    ] {
+        add_insulator(
+            m,
+            budget,
+            at(centre_u, peak + 0.6 * k, cv),
+            at(centre_u, peak, cv),
+            u_dir,
+            v_dir,
+        );
+    }
+    // Bracing between the splayed legs only: an X from ground to the waist on each face looking
+    // along u (the faces pairing the legs along v at each u sign), and one horizontal member at
+    // half the waist height on each of the other two faces.
+    for (a, b) in [(leg0, leg1), (leg2, leg3)] {
+        for (lo_leg, hi_leg) in [(a, b), (b, a)] {
+            let [[foot_u, foot_v], _] = lo_leg;
+            sweep_upright(
+                m,
+                budget,
+                &[at(foot_u, 0.0, foot_v), on_leg(&hi_leg, waist_y)],
+                0.05,
+                STEEL,
+            );
+        }
+    }
+    for (a, b) in [(leg0, leg2), (leg1, leg3)] {
+        sweep_upright(
+            m,
+            budget,
+            &[on_leg(&a, waist_y / 2.0), on_leg(&b, waist_y / 2.0)],
+            0.05,
+            STEEL,
+        );
+    }
+}
+
+/// Builds the portal pylon into `m`: four upright legs, arms both ways at the top and corner to
+/// corner at mid height, and insulators hanging to the wire heights.
+fn portal_pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = bounds.min();
+    let [width, height, length] = bounds.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y, z0 + v]
+        } else {
+            [x0 + v, y0 + y, z0 + u]
+        }
+    };
+    let (u_dir, v_dir): ([f32; 3], [f32; 3]) = if across_x {
+        ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0])
+    } else {
+        ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
+    };
+    // A `u, v` direction in world axes, for the diagonal mid arms' cross-sections.
+    let uv = |a: f32, b: f32| {
+        [
+            u_dir[0] * a + v_dir[0] * b,
+            u_dir[1] * a + v_dir[1] * b,
+            u_dir[2] * a + v_dir[2] * b,
+        ]
+    };
+    let k = height / 9.0;
+    let centre_u = long / 2.0;
+    let centre_v = short / 2.0;
+    let upper_offset = UPPER_OFFSET * short / 8.0;
+    let mid_y = k * (LOWER_WIRE + HANG);
+    // The legs, in `u, v` metres.
+    let legs: [[f32; 2]; 4] = [
+        [centre_u - long / 4.0, centre_v - short / 4.0],
+        [centre_u - long / 4.0, centre_v + short / 4.0],
+        [centre_u + long / 4.0, centre_v - short / 4.0],
+        [centre_u + long / 4.0, centre_v + short / 4.0],
+    ];
+    for [u, v] in legs {
+        sweep_upright(m, budget, &[at(u, 0.0, v), at(u, height, v)], 0.11, STEEL);
+    }
+    // The top arms, tops at the box top: along u at the low v, along v at the low u, then the
+    // other two at the high v and high u.
+    let arm_r = 0.09;
+    let arm_y = height - arm_r;
+    for (points, across) in [
+        (
+            vec![
+                at(0.0, arm_y, centre_v - upper_offset),
+                at(long, arm_y, centre_v - upper_offset),
+            ],
+            v_dir,
+        ),
+        (
+            vec![
+                at(centre_u - long / 4.0, arm_y, 0.0),
+                at(centre_u - long / 4.0, arm_y, short),
+            ],
+            u_dir,
+        ),
+        (
+            vec![
+                at(0.0, arm_y, centre_v + upper_offset),
+                at(long, arm_y, centre_v + upper_offset),
+            ],
+            v_dir,
+        ),
+        (
+            vec![
+                at(centre_u + long / 4.0, arm_y, 0.0),
+                at(centre_u + long / 4.0, arm_y, short),
+            ],
+            u_dir,
+        ),
+    ] {
+        sweep_level(m, budget, &points, across, [0.0, 1.0, 0.0], arm_r, STEEL);
+    }
+    // The mid arms: the box plan's diagonals, corner to corner, inset so no corner leaves the box.
+    for (a, b, across_uv) in [
+        (
+            [arm_r, arm_r],
+            [long - arm_r, short - arm_r],
+            [-short, long],
+        ),
+        ([arm_r, short - arm_r], [long - arm_r, arm_r], [short, long]),
+    ] {
+        let len = (across_uv[0] * across_uv[0] + across_uv[1] * across_uv[1]).sqrt();
+        let across = uv(across_uv[0] / len, across_uv[1] / len);
+        sweep_level(
+            m,
+            budget,
+            &[at(a[0], mid_y, a[1]), at(b[0], mid_y, b[1])],
+            across,
+            [0.0, 1.0, 0.0],
+            arm_r,
+            STEEL,
+        );
+    }
+    // The insulators: three-sided cones, point at an arm, a triangular base at the wire height.
+    // Centres at a box face are inset by the base's half-width so no corner leaves the box.
+    let ins_r = 0.18;
+    let top_point_y = arm_y;
+    let upper_base_y = k * UPPER_WIRE;
+    for v in [centre_v - upper_offset, centre_v + upper_offset] {
+        for cu in [ins_r, long - ins_r] {
+            add_insulator(
+                m,
+                budget,
+                at(cu, top_point_y, v),
+                at(cu, upper_base_y, v),
+                u_dir,
+                v_dir,
+            );
+        }
+    }
+    for u in [centre_u - long / 4.0, centre_u + long / 4.0] {
+        for cv in [ins_r, short - ins_r] {
+            add_insulator(
+                m,
+                budget,
+                at(u, top_point_y, cv),
+                at(u, upper_base_y, cv),
+                u_dir,
+                v_dir,
+            );
+        }
+    }
+    let lower_base_y = k * LOWER_WIRE;
+    for cu in [ins_r, long - ins_r] {
+        for cv in [ins_r, short - ins_r] {
+            add_insulator(
+                m,
+                budget,
+                at(cu, mid_y, cv),
+                at(cu, lower_base_y, cv),
+                u_dir,
+                v_dir,
+            );
+        }
+    }
+    // X-bracing on all four faces, ground to the mid arms.
+    let [leg0, leg1, leg2, leg3] = legs;
+    for (a, b) in [(leg0, leg1), (leg2, leg3), (leg0, leg2), (leg1, leg3)] {
+        for (lo_leg, hi_leg) in [(a, b), (b, a)] {
+            sweep_upright(
+                m,
+                budget,
+                &[
+                    at(lo_leg[0], 0.0, lo_leg[1]),
+                    at(hi_leg[0], mid_y, hi_leg[1]),
+                ],
+                0.05,
+                STEEL,
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +740,9 @@ mod tests {
     const SPAN_ROW: &str = r#"{ kind = "power_span" }"#;
     const END_POLE_ROW: &str = r#"{ kind = "end_pole" }"#;
     const POLE_ROW: &str = r#"{ kind = "pole_row" }"#;
+    const WIRES_ROW: &str = r#"{ kind = "wires" }"#;
+    const PYLON_ROW: &str = r#"{ kind = "pylon" }"#;
+    const PORTAL_PYLON_ROW: &str = r#"{ kind = "portal_pylon" }"#;
 
     fn build(row: &str, size: [f32; 3]) -> OpenModelMesh {
         row_mesh::<Line>(row, size, 0, 200)
@@ -255,6 +754,9 @@ mod tests {
             recipe_case("power-span", SPAN_ROW),
             recipe_case("end-pole", END_POLE_ROW),
             recipe_case("pole-row", POLE_ROW),
+            recipe_case("wires", WIRES_ROW),
+            recipe_case("pylon", PYLON_ROW),
+            recipe_case("portal-pylon", PORTAL_PYLON_ROW),
         ];
         check_recipe::<Line>(
             &cases,
@@ -344,6 +846,59 @@ mod tests {
                 .map(|c| c[short])
                 .fold(f32::NEG_INFINITY, f32::max);
             assert!(reach > 0.3 * size[short], "{size:?}: guy reaches {reach}");
+        }
+    }
+
+    /// Wires run the longer side at two heights on both sides of the centre line, reaching
+    /// both ends.
+    #[test]
+    fn wires_reach_both_ends_at_two_heights_on_both_sides() {
+        for size in [[84.0, 4.4, 8.0], [8.0, 3.0, 8.0]] {
+            let mesh = build(WIRES_ROW, size);
+            let (long_axis, short_axis) = if size[0] >= size[2] { (0, 2) } else { (2, 0) };
+            let half_long = size[long_axis] / 2.0;
+            let wire = corners_in(&mesh, WIRE);
+            assert!(!wire.is_empty(), "{size:?}: no wires");
+            for end in [-half_long, half_long] {
+                for side in [-1.0f32, 1.0] {
+                    for high in [false, true] {
+                        let found = wire.iter().any(|c| {
+                            (c[long_axis] - end).abs() < 1.0
+                                && c[short_axis] * side > 0.0
+                                && (if high {
+                                    c[1] > size[1] / 2.0
+                                } else {
+                                    c[1] < size[1] / 2.0
+                                })
+                        });
+                        assert!(
+                            found,
+                            "{size:?}: no wire at end {end}, side {side}, high {high}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// At their real boxes within a budget of 200, the pylon and portal pylon lose nothing
+    /// to the budget: the count is the same at a budget of 2000.
+    #[test]
+    fn a_pylon_and_portal_pylon_fit_200_triangles() {
+        for (row, size, want) in [
+            (PYLON_ROW, [12.0, 12.0, 8.0], 188),
+            (PORTAL_PYLON_ROW, [8.0, 9.0, 8.0], 192),
+        ] {
+            let at_200 = row_mesh::<Line>(row, size, 0, 200);
+            let tris = at_200.triangles.len();
+            assert!(tris <= 200, "{size:?}: {tris} triangles over 200");
+            assert_eq!(tris, want, "{size:?}");
+            let at_2000 = row_mesh::<Line>(row, size, 0, 2000);
+            assert_eq!(
+                at_2000.triangles.len(),
+                tris,
+                "{size:?}: budget dropped pieces"
+            );
         }
     }
 }

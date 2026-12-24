@@ -682,7 +682,6 @@ solid = true
 id = 0x058C
 min = [-42.0, 3.8, -4.0]
 max = [42.0, 8.2, 4.0]
-generator = "wires"
 
 [[prop]]
 id = 0x058D
@@ -710,11 +709,9 @@ generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B6
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B9
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05C7
