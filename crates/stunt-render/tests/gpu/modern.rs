@@ -2887,6 +2887,26 @@ fn an_own_colour_takes_the_films_night_brightness_and_saturation() {
     });
 }
 
+#[test]
+fn an_island_palette_loses_its_colour_with_the_film() {
+    common::gpu_test(|| {
+        let island = IslandPalette::new(&[(96, 178, 80)]).expect("an anchor");
+        let grey = PaletteControls {
+            saturation: 0,
+            ..PaletteControls::default()
+        };
+        let film = film_in_palette([0.0, 30.0, 30.0], [0.0; 3], Vec::new(), grey);
+        let ir = level_ir(LevelFace::Flat, green_index(), 0);
+        let scene = level_scene(LevelFace::Flat, ir, &MaterialTable::default(), [0; 4], film)
+            .with_island_palette(island);
+        let Some(page) = shoot_scene(&scene, Look::Mode13h, ModernEffects::default()) else {
+            return;
+        };
+        let [r, g, b] = centre(&page);
+        assert!(r > 0 && r == g && g == b, "{:?} is not grey", [r, g, b]);
+    });
+}
+
 /// Which path draws a level prop face: the world's standing geometry, or the terrain pipeline
 /// that paints a face lying flat on the ground.
 #[derive(Clone, Copy, Debug)]
