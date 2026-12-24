@@ -1,6 +1,8 @@
 //! The island landmarks: Alcatraz.
 
+use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
 use crate::prelude::*;
+use stunt_core::contracts::EmissiveMaterial;
 
 use super::{add, add_box, add_outline_tier, ellipse, upright};
 
@@ -65,11 +67,11 @@ fn lighthouse(b: Box3, at: [f32; 2], foot: f32, budget: &mut Budget, m: &mut Mod
     let r = 0.03 * b.width();
     let span = 1.0 - foot;
     let shaft = foot + 0.72 * span;
-    add(
-        m,
+    m.try_add_solid(
         budget,
         upright(b, at, [foot, shaft], r, 0.72, 8),
         swatch::WHITE,
+        Look::Emissive(EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW)),
     );
     let deck = shaft + 0.07 * span;
     add(

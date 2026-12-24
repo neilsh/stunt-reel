@@ -183,6 +183,7 @@ fn draw(source: u32, shape_id: u16, position: [f32; 3]) -> ActorDraw {
         distance: 0.0,
         shadow_matrix: None,
         shadow_only: false,
+        culled: false,
         light: ShadeLight::default(),
         bank: AngleBank::REST,
     }

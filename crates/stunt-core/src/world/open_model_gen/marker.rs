@@ -53,7 +53,6 @@ const NAMES: &[&str] = &[
     "marker:panel",
     "marker:race-flag:white-black",
     "marker:race-flag:red-black",
-    "marker:race-flag:hex",
     "marker:billboard:logo",
 ];
 
@@ -77,7 +76,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
         "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
         "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
-        "marker:race-flag:hex" => hex_pylon(m),
         "marker:billboard:logo" => logo_billboard(m),
         _ => return None,
     }
@@ -325,54 +323,6 @@ fn pennant(mesh: &mut OpenModelMesh, x: f32, paint: Paint) {
         (0.49, 0.51),
         paint,
     );
-}
-
-/// The hexagonal air-race flag: a red and white hex drum with an orange top, a narrower drum on it and a
-/// pennant over all.
-fn hex_pylon(mesh: &mut OpenModelMesh) {
-    let drum = |mesh: &mut OpenModelMesh, radius: f32, (low, high): (f32, f32)| {
-        for side in 0..6 {
-            let paint = if side % 2 == 0 { STEEL_RED } else { WALL_WHITE };
-            #[expect(clippy::cast_precision_loss, reason = "six sides")]
-            let (a0, a1) = (
-                core::f32::consts::TAU * side as f32 / 6.0,
-                core::f32::consts::TAU * (side + 1) as f32 / 6.0,
-            );
-            hexahedron(
-                mesh,
-                |i, j, k| {
-                    let angle = if i { a1 } else { a0 };
-                    let r = if k { radius } else { 0.0 };
-                    let (sin, cos) = angle.sin_cos();
-                    // The inner corners meet at a small core so no face is degenerate.
-                    let r = r.max(0.02);
-                    [0.5 + r * cos, if j { high } else { low }, 0.5 + r * sin]
-                },
-                paint,
-            );
-        }
-    };
-    drum(mesh, 0.5, (0.0, 0.4));
-    slab_y(mesh, 0.28, (0.4, 0.42), ORANGE);
-    drum(mesh, 0.2, (0.42, 0.72));
-    pennant(mesh, 0.5, WALL_BRICK);
-}
-
-/// Appends a closed hexagonal disc of `radius` about the box centre over `low..high` in `y`.
-fn slab_y(mesh: &mut OpenModelMesh, radius: f32, (low, high): (f32, f32), paint: Paint) {
-    let corners = polygon((0.5, 0.5), radius, 6, 0.0);
-    for (&[x0, z0], &[x1, z1]) in corners.iter().zip(corners.iter().cycle().skip(1)) {
-        face(
-            mesh,
-            [0.5, high, 0.5],
-            [x1, high, z1],
-            [x0, high, z0],
-            paint,
-        );
-        face(mesh, [0.5, low, 0.5], [x0, low, z0], [x1, low, z1], paint);
-        face(mesh, [x0, low, z0], [x0, high, z0], [x1, high, z1], paint);
-        face(mesh, [x0, low, z0], [x1, high, z1], [x1, low, z1], paint);
-    }
 }
 
 /// The logo billboard: a tall navy board carrying an orange mark of steps.

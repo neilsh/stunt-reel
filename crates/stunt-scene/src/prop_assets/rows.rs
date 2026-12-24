@@ -227,7 +227,7 @@ pub(super) struct CompositeRow {
 pub(super) const COMPOSITE_PREFIX: &str = "composite:";
 
 /// The folder under `assets/packs/` holding one model per `letter:<token>` generator (#2110),
-/// drawn in place of its block glyph; a token with no model keeps the block glyph.
+/// drawn in place of its wireframe floor; a token with no model keeps the floor.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LettersRow {

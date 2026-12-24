@@ -592,6 +592,7 @@ fn draw_shapes(
                         distance: 0.0,
                         shadow_matrix: None,
                         shadow_only: false,
+                        culled: false,
                         light: ShadeLight::default(),
                         bank: AngleBank::REST,
                     }],

@@ -24,8 +24,8 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, Placements, ProbeActor, SceneryTree, ScnStop, ShapeStandIns, SlotEntry,
-    TapFailure, World, WorldInputs, WorldMesh, build_world_placed, place_props_among,
+    ActorCull, Bake, GroundPlane, Placements, ProbeActor, SceneryTree, ScnStop, ShapeStandIns,
+    SlotEntry, TapFailure, World, WorldInputs, WorldMesh, build_world_placed, place_props_among,
     scenery_shape_ids,
 };
 
@@ -279,6 +279,11 @@ pub struct ActorDraw {
     /// True for the view slot's draw: PLAYONE draws its shadow but not the actor (image
     /// `0x1E26`), so a renderer draws only [`Self::shadow_matrix`] and no sprite.
     pub shadow_only: bool,
+    /// True when `PLAYONE`'s cull from the frame's camera queues no draw of the actor
+    /// ([`ActorCull`], image `0x1B0C`): the game shows neither its body nor its sprites, only
+    /// its shadow, which has its own cull. False for a camera no slot drives and for a shape
+    /// with no header.
+    pub culled: bool,
     /// The light `OP_SHADES` shades the shape's normals against for this draw: the world
     /// light turned by the actor's rotation ([`ShadeLight::for_actor`]), the world light for
     /// a view-facing draw. A renderer decodes the shape again under it
@@ -1295,6 +1300,7 @@ impl FilmScene {
                 }
                 actors
             });
+        let cull = ActorCull::new(camera);
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
@@ -1335,6 +1341,11 @@ impl FilmScene {
                         self.shadow_matrix(a.position_meters, top, &lifted(own, shape))
                     }),
                     shadow_only: a.view,
+                    culled: cull.zip(shape.decode()).is_some_and(|(cull, decode)| {
+                        let header = decode.header;
+                        cull.queue(a.position_meters, header.bounding_size, header.scale_index)
+                            .is_none()
+                    }),
                     light,
                     bank: match shape.decode() {
                         Some(decode) => banks.at(tick, a.animate()).only(&decode.bank_operands),
@@ -1376,6 +1387,7 @@ impl FilmScene {
                     distance: distance(eye, p.position),
                     shadow_matrix: None,
                     shadow_only: false,
+                    culled: false,
                     light: self.relit.light(),
                     bank: AngleBank::REST,
                 }
@@ -1394,6 +1406,7 @@ impl FilmScene {
                 distance: distance(eye, [0.0; 3]),
                 shadow_matrix: None,
                 shadow_only: false,
+                culled: false,
                 light: self.relit.light(),
                 bank: AngleBank::REST,
             });

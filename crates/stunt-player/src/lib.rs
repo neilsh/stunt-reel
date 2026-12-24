@@ -8,4 +8,5 @@ pub mod detail;
 pub mod events;
 pub mod flight;
 pub mod inspect;
+pub mod preview;
 pub mod takeover;

@@ -11,9 +11,9 @@
 //! from [`RawPolygon::normal`], which shades and follows two conventions.
 
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
+use crate::hash::FxBuild;
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
 
 /// Bit 0 in [`crate::contracts::shape::SodVertex::flags`] indicates a coplanar decal face.
@@ -259,32 +259,6 @@ enum PlaneCell {
     /// Boxed, so a cell in the map stays the size of a list.
     Bounds(Box<BoundsIndex>),
 }
-
-/// A fixed multiply-rotate hasher (`FxHash`'s mix) with a fixed seed, so no run differs from
-/// another; for hot maps nothing iterates (the grids here, the tessellator's weld map), where
-/// the hasher changes no result.
-#[derive(Default)]
-pub(crate) struct FxHasher(u64);
-
-const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
-
-impl Hasher for FxHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        for chunk in bytes.chunks(8) {
-            let mut word = [0u8; 8];
-            for (slot, &byte) in word.iter_mut().zip(chunk) {
-                *slot = byte;
-            }
-            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word)).wrapping_mul(FX_SEED);
-        }
-    }
-
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-pub(crate) type FxBuild = BuildHasherDefault<FxHasher>;
 
 /// Boxes of at most this many members are scanned in turn; a larger set gets a grid.
 const GRID_MIN: usize = 64;

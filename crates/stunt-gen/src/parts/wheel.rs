@@ -1,5 +1,7 @@
 //! Vehicle wheels, axles, rail bogies and tank track runs.
 
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use crate::colour::Colour;
 use crate::model::{Look, Model};
 use crate::profile::Profile;
@@ -125,13 +127,6 @@ pub fn bogie(b: Box3, w: Wheel, frame: Colour, tyre: Colour, hub: Colour) -> Mod
 /// and no two faces share a plane.
 #[must_use]
 pub fn track_run(b: Box3, road_wheels: u8, outer: Side, belt: Colour, wheel: Colour) -> Model {
-    let mut model = Model::new();
-    let proud = (0.02 * b.width()).min(0.04);
-    let (x0, x1, outer_x, inward) = if matches!(outer, Side::W) {
-        (b.min()[0] + proud, b.max()[0], b.min()[0], 1.0)
-    } else {
-        (b.min()[0], b.max()[0] - proud, b.max()[0], -1.0)
-    };
     let outline = [
         (0.10f32, 0.00f32),
         (0.90, 0.00),
@@ -141,31 +136,76 @@ pub fn track_run(b: Box3, road_wheels: u8, outer: Side, belt: Colour, wheel: Col
         (0.00, 0.35),
     ]
     .map(|(zs, ys)| [b.min()[1] + ys * b.height(), b.min()[2] + zs * b.length()]);
-    if let Ok(profile) = Profile::poly(&outline)
+    let y = b.min()[1] + 0.4 * b.height();
+    let discs = (0..road_wheels).map(|k| {
+        let t = if road_wheels == 1 {
+            0.5
+        } else {
+            0.22 + 0.56 * f32::from(k) / f32::from(road_wheels - 1)
+        };
+        [y, b.min()[2] + t * b.length()]
+    });
+    belted(b, outer, &outline, discs, belt, wheel)
+}
+
+/// As [`track_run`], with a stadium-shaped belt: its ends are arcs as tall as `b`, wrapping the
+/// first and last road wheels.
+#[must_use]
+pub fn rounded_track(b: Box3, road_wheels: u8, outer: Side, belt: Colour, wheel: Colour) -> Model {
+    let (height, length) = (b.height(), b.length());
+    let r = (0.5 * height).min(0.5 * length);
+    let (y0, z0) = (b.min()[1], b.min()[2]);
+    let mut outline: Vec<[f32; 2]> = Vec::new();
+    let steps = 5;
+    // Front arc, bottom to top, then the rear arc, top to bottom: counter-clockwise in (z, y).
+    for (centre_z, start) in [(z0 + length - r, -FRAC_PI_2), (z0 + r, FRAC_PI_2)] {
+        for k in 0..=steps {
+            let angle = start + PI * k as f32 / steps as f32;
+            outline.push([y0 + r + r * angle.sin(), centre_z + r * angle.cos()]);
+        }
+    }
+    let discs = (0..road_wheels).map(|k| {
+        let t = if road_wheels == 1 {
+            0.5
+        } else {
+            r / length + (1.0 - 2.0 * r / length) * f32::from(k) / f32::from(road_wheels - 1)
+        };
+        [y0 + 0.5 * height, z0 + t * length]
+    });
+    belted(b, outer, &outline, discs, belt, wheel)
+}
+
+/// The belt cut to `outline` in `[y, z]` metres and a road wheel at each `[y, z]` of `discs`.
+fn belted(
+    b: Box3,
+    outer: Side,
+    outline: &[[f32; 2]],
+    discs: impl Iterator<Item = [f32; 2]>,
+    belt: Colour,
+    wheel: Colour,
+) -> Model {
+    let mut model = Model::new();
+    let proud = (0.02 * b.width()).min(0.04);
+    let (x0, x1, outer_x, inward) = if matches!(outer, Side::W) {
+        (b.min()[0] + proud, b.max()[0], b.min()[0], 1.0)
+    } else {
+        (b.min()[0], b.max()[0] - proud, b.max()[0], -1.0)
+    };
+    if let Ok(profile) = Profile::poly(outline)
         && let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
     {
         model.add(solid, belt, Look::Flat);
     }
-    let count = usize::from(road_wheels);
-    if count > 0 {
-        let embed = (0.05 * b.width()).min(0.1);
-        let radius = 0.3 * b.height();
-        let y = b.min()[1] + 0.4 * b.height();
-        for k in 0..count {
-            let t = if count == 1 {
-                0.5
-            } else {
-                0.22 + 0.56 * k as f32 / (count - 1) as f32
-            };
-            let z = b.min()[2] + t * b.length();
-            let disc = solid::rod(
-                [outer_x + inward * (proud + embed), y, z],
-                [outer_x, y, z],
-                radius,
-                8,
-            );
-            model.add(disc, wheel, Look::Flat);
-        }
+    let embed = (0.05 * b.width()).min(0.1);
+    let radius = 0.3 * b.height();
+    for [y, z] in discs {
+        let disc = solid::rod(
+            [outer_x + inward * (proud + embed), y, z],
+            [outer_x, y, z],
+            radius,
+            8,
+        );
+        model.add(disc, wheel, Look::Flat);
     }
     model
 }
@@ -269,6 +309,21 @@ mod tests {
     }
 
     #[test]
+    fn rounded_track_is_closed_inside_the_box_and_road_wheels_add_faces() {
+        let b = test_box();
+        let bare = rounded_track(b, 0, Side::E, TYRE, HUB);
+        assert_closed(&bare);
+        assert_inside(&bare, b);
+        let wheeled = rounded_track(b, 4, Side::E, TYRE, HUB);
+        assert_closed(&wheeled);
+        assert_inside(&wheeled, b);
+        assert!(wheeled.tris() > bare.tris(), "road wheels add discs");
+        let west = rounded_track(b, 3, Side::W, TYRE, HUB);
+        assert_closed(&west);
+        assert_inside(&west, b);
+    }
+
+    #[test]
     fn wheel_drop_follows_the_rim_and_detail_sets_sides() {
         let r = 2.0;
         for sides in [8, 12] {
@@ -286,7 +341,7 @@ mod tests {
             sides: 6,
             hub: 0.4,
         };
-        assert!((six.drop() - r * (std::f32::consts::PI / 6.0).cos()).abs() < 1e-5);
+        assert!((six.drop() - r * (PI / 6.0).cos()).abs() < 1e-5);
         for (budget, sides) in [(100, 6), (500, 8), (2000, 12)] {
             let w = Wheel::for_detail(1.0, 0.2, 0.4, Detail::from_budget(budget));
             assert_eq!(w.sides, sides, "budget {budget}");

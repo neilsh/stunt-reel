@@ -3,9 +3,7 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{
-    self, BLADE, CROSS, GLASS, OVAL, Rotor, block, hull, lofted, pane, ring, scale,
-};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, hull, lofted, pane, ring, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -198,25 +196,15 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         SideShading::Faceted,
     );
     m.try_add_solid(budget, ventral, BODY, Look::Flat);
-    let plan = Profile::poly(
-        &[
-            [0.385, 0.092],
-            [0.500, 0.082],
-            [0.615, 0.092],
-            [0.610, 0.112],
-            [0.500, 0.135],
-            [0.390, 0.112],
-        ]
-        .map(|[x, z]| {
-            let p = b.point_at([x, 0.0, z]);
-            [p[0], p[2]]
-        }),
-    );
-    let span = b.point_at([0.0, 0.49, 0.0])[1]..b.point_at([0.0, 0.512, 0.0])[1];
-    if let Some(plate) = plan
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
-    {
+    let plan = [
+        [0.385, 0.092],
+        [0.500, 0.082],
+        [0.615, 0.092],
+        [0.610, 0.112],
+        [0.500, 0.135],
+        [0.390, 0.112],
+    ];
+    if let Some(plate) = Solid::plate(b, Axis::Y, &plan, [0.49, 0.512]) {
         m.try_add_solid(budget, plate, BODY, Look::Flat);
     }
 
@@ -228,7 +216,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         [hub[0] - half[0], hub[1] - half[1], hub[2] - half[2]],
         [hub[0] + half[0], hub[1] + half[1], hub[2] + half[2]],
     ) {
-        rotor.add(block(blades, [0.0; 3], [1.0; 3]), BLADE, Look::Flat);
+        rotor.add(Solid::box_(blades), BLADE, Look::Flat);
     }
     let axle = b.point_at([0.497, 0.60, 0.060]);
     rotor.add(

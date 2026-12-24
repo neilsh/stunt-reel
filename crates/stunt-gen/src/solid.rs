@@ -236,6 +236,19 @@ impl Solid {
         }));
     }
 
+    /// The solid with a reversed copy appended, so both sides draw.
+    ///
+    /// The copy has vertices of its own, so the two sides' smooth normals do not cancel.
+    #[must_use]
+    pub fn two_sided(mut self) -> Self {
+        let mut back = self.clone();
+        for face in &mut back.faces {
+            face.v.swap(1, 2);
+        }
+        self.append(back);
+        self
+    }
+
     /// The solid moved by `delta`.
     #[must_use]
     pub fn translate(self, delta: [f32; 3]) -> Self {
@@ -366,6 +379,26 @@ impl Solid {
     #[must_use]
     pub fn cone(r0: f32, r1: f32, h: f32, facets: usize) -> Self {
         conical(r0, r1, h, facets)
+    }
+
+    /// The closed plate cut to `outline` and spanning `span` along `axis`, all in shares of `b`.
+    ///
+    /// The outline reads as [`Solid::extrude`]'s. `None` when either cannot be built.
+    #[must_use]
+    pub fn plate(b: Box3, axis: Axis, outline: &[[f32; 2]], span: [f32; 2]) -> Option<Self> {
+        let k = axis.index();
+        let (i, j) = axis_outline(axis);
+        let points: Vec<_> = outline
+            .iter()
+            .map(|&[u, v]| {
+                let mut shares = [0.0; 3];
+                (shares[i], shares[j]) = (u, v);
+                let p = b.point_at(shares);
+                [p[i], p[j]]
+            })
+            .collect();
+        let [from, to] = span.map(|share| b.point_at([share; 3])[k]);
+        Self::extrude(&Profile::poly(&points).ok()?, axis, from..to, Caps::Both).ok()
     }
 
     /// The planar `profile` extruded along `axis` over `span`, with the requested `caps`.
@@ -1686,6 +1719,44 @@ mod tests {
             .sum()
     }
 
+    /// An asymmetric outline, so a swapped pair of axes moves a bound.
+    const PLATE: [[f32; 2]; 4] = [[0.1, 0.2], [0.9, 0.3], [0.5, 0.4], [0.3, 0.8]];
+
+    fn assert_plate(axis: Axis, lo: [f32; 3], hi: [f32; 3]) {
+        let b = Box3::try_new([-1.0, 2.0, 3.0], [1.0, 6.0, 13.0]).unwrap();
+        let s = Solid::plate(b, axis, &PLATE, [0.25, 0.75]).unwrap();
+        assert!(closed(&s), "{axis:?} closed");
+        assert!(volume(&s) > 0.0, "{axis:?} outward");
+        let (got_lo, got_hi) = s.bounds();
+        for a in 0..3 {
+            assert!((got_lo[a] - lo[a]).abs() < 1e-5, "{axis:?} {got_lo:?}");
+            assert!((got_hi[a] - hi[a]).abs() < 1e-5, "{axis:?} {got_hi:?}");
+        }
+    }
+
+    #[test]
+    fn a_plate_about_x_reads_its_outline_as_y_z() {
+        assert_plate(Axis::X, [-0.5, 2.4, 5.0], [0.5, 5.6, 11.0]);
+    }
+
+    #[test]
+    fn a_plate_about_y_reads_its_outline_as_x_z() {
+        assert_plate(Axis::Y, [-0.8, 3.0, 5.0], [0.8, 5.0, 11.0]);
+    }
+
+    #[test]
+    fn a_plate_about_z_reads_its_outline_as_x_y() {
+        assert_plate(Axis::Z, [-0.8, 2.8, 5.5], [0.8, 5.2, 10.5]);
+    }
+
+    #[test]
+    fn a_plate_with_a_bad_outline_or_span_is_none() {
+        let b = Box3::unit();
+        assert!(Solid::plate(b, Axis::X, &PLATE[..2], [0.25, 0.75]).is_none());
+        assert!(Solid::plate(b, Axis::X, &PLATE, [0.75, 0.25]).is_none());
+        assert!(Solid::plate(b, Axis::X, &PLATE, [0.5, 0.5]).is_none());
+    }
+
     #[test]
     fn balls_are_closed_outward_and_cost_their_tier() {
         for tier in BallTier::ALL {
@@ -2161,6 +2232,34 @@ mod tests {
                     assert!(finite_normals(&solid), "{label} normals are finite");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn two_sided_doubles_a_smooth_tube_and_negates_the_copys_normals() {
+        let tube = Solid::loft(
+            &[hex_ring(0.0), hex_ring(2.0)],
+            Caps::Neither,
+            SideShading::Smooth,
+        )
+        .expect("a tube");
+        let both = tube.clone().two_sided();
+        assert_eq!(both.tris(), 2 * tube.tris());
+        assert_eq!(both.verts.len(), 2 * tube.verts.len());
+        let normals = |solid: Solid| {
+            let mut model = crate::model::Model::new();
+            model.add(solid, [100, 120, 140], crate::model::Look::Gouraud);
+            model
+                .finish_with([1.0; 3], crate::model::FitMode::Exact)
+                .corner_normals
+        };
+        let (one, two) = (normals(tube), normals(both));
+        let smooth = |[a, b, _]: &[[f32; 3]; 3]| a.map(f32::to_bits) != b.map(f32::to_bits);
+        assert!(one.iter().all(smooth), "the tube shades smooth");
+        let (front, back) = two.split_at(one.len());
+        assert_eq!(front, one, "the first side keeps its normals");
+        for (&[a, b, c], &reversed) in front.iter().zip(back) {
+            assert_eq!(reversed, [a, c, b].map(|n| n.map(|v| -v)));
         }
     }
 

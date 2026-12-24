@@ -19,6 +19,7 @@ use stunt_core::contracts::{
     NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
     VERTEX_FLAG_LINE_SIDE, arena_index,
 };
+use stunt_core::hash::FxBuild;
 
 /// Every line-corner bit of `SodVertex::flags`.
 const LINE_FLAGS: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END;
@@ -312,8 +313,10 @@ fn numbered_boundary_edges_with_apex(
     outlined: impl Fn(u32) -> bool,
 ) -> Vec<([u32; 3], usize)> {
     // Each undirected edge's use count, keyed by its sorted ends, in first-use order.
-    let mut uses: HashMap<(u32, u32), u32> = HashMap::new();
-    let mut order: Vec<([u32; 3], usize)> = Vec::new();
+    let corners = triangles.len();
+    let mut uses: HashMap<(u32, u32), u32, FxBuild> =
+        HashMap::with_capacity_and_hasher(corners / 2, FxBuild::default());
+    let mut order: Vec<([u32; 3], usize)> = Vec::with_capacity(corners / 2);
     for (number, tri) in triangles.as_chunks::<3>().0.iter().enumerate() {
         if !tri.iter().all(|&i| outlined(i)) {
             continue;
@@ -496,6 +499,22 @@ mod tests {
         // Rejecting vertex 1 drops the first triangle, so the diagonal is the second's edge.
         let edges = numbered_boundary_edges(&ir.indices, |i| i != 1);
         assert_eq!(edges, vec![([0, 2], 1), ([2, 3], 1), ([3, 0], 1)]);
+    }
+
+    #[test]
+    fn an_edge_three_triangles_use_is_not_outlined() {
+        let edges = numbered_boundary_edges(&[0, 1, 2, 1, 0, 3, 0, 1, 4], |_| true);
+        assert_eq!(
+            edges,
+            vec![
+                ([1, 2], 0),
+                ([2, 0], 0),
+                ([0, 3], 1),
+                ([3, 1], 1),
+                ([1, 4], 2),
+                ([4, 0], 2),
+            ]
+        );
     }
 
     /// Asserts that `ir`'s outline corners each carry the apex of the quad triangle their edge

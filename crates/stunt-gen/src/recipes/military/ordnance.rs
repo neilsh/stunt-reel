@@ -8,7 +8,7 @@ use stunt_core::contracts::{Activation, EmissiveMaterial};
 use crate::prelude::*;
 use crate::solid::{self, Caps, Round, SideShading, Solid};
 
-use super::armour::{add, add_box, at, share_box};
+use super::armour::{add, add_box, at};
 use super::{Feature, Kind, Params, colours, has};
 
 /// The corners round a bomb's or missile's body, enough for its Gouraud shading to read round.
@@ -37,18 +37,6 @@ impl Axle {
 /// The ring of `sides` corners at `z` with radius share `share`, a flat side facing up.
 fn ring(axle: Axle, z: f32, share: f32, sides: usize) -> Vec<[f32; 3]> {
     axle.round(sides).ring(z, share)
-}
-
-/// `solid` with a second copy of it wound the other way, so both sides draw.
-///
-/// The copy has vertices of its own, so the two sides' smooth normals do not cancel.
-fn both_sides(mut solid: Solid) -> Solid {
-    let mut back = solid.clone();
-    for face in &mut back.faces {
-        face.v.swap(1, 2);
-    }
-    solid.append(back);
-    solid
 }
 
 /// Adds the round `solid` in `colour`, Gouraud-shading its smooth faces, when `budget` can pay.
@@ -180,7 +168,7 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             ring(axle, at(b, 2, z1), r1, sides),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            add_round(m, budget, both_sides(band), ink);
+            add_round(m, budget, band.two_sided(), ink);
         }
     }
 
@@ -214,7 +202,7 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
         ring(axle, at(b, 2, 0.84), 0.865, ROUND_SIDES),
     ];
     if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, both_sides(band), trim);
+        add_round(m, budget, band.two_sided(), trim);
     }
     // 2. The spike.
     if let Some(spike) = spindle(b, axle, &[[0.93, 0.12], [1.0, 0.08]], 8) {
@@ -235,7 +223,7 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
     }
     // 4. The lugs.
     for z in [0.40, 0.64] {
-        if let Some(lug) = share_box(b, [0.46, 0.94, z], [0.54, 1.0, z + 0.05]) {
+        if let Some(lug) = b.part([0.46, 0.94, z], [0.54, 1.0, z + 0.05]) {
             add_box(m, budget, lug, swatch::BLACK.lighter(0.12));
         }
     }
@@ -265,7 +253,7 @@ fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // 2. The collar under the nose.
     if let Some(collar) = loft(&[[0.70, 0.69], [0.73, 0.69]], Caps::Neither) {
-        add_round(m, budget, both_sides(collar), swatch::OCHRE);
+        add_round(m, budget, collar.two_sided(), swatch::OCHRE);
     }
     // 3. Four fins it stands on.
     for angle in [0.0f32, 90.0, 180.0, 270.0] {
@@ -413,11 +401,11 @@ pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut M
         ring(axle, z(0.835), 1.03, sides),
     ];
     if let Ok(band) = Solid::loft(&collar, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
+        add_round(m, budget, band.two_sided(), swatch::BLACK.lighter(0.12));
     }
 
     // 6. The intake under the belly.
-    if let Some(intake) = share_box(b, [0.46, 0.0, 0.30], [0.54, 0.22, 0.48]) {
+    if let Some(intake) = b.part([0.46, 0.0, 0.30], [0.54, 0.22, 0.48]) {
         add_box(m, budget, intake, swatch::BLACK.lighter(0.12));
     }
 
@@ -502,7 +490,7 @@ fn missile_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> 
             ring(axle, z(z0 + 0.025), share, 8),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((both_sides(band), swatch::BLACK.lighter(0.12), true));
+            out.push((band.two_sided(), swatch::BLACK.lighter(0.12), true));
         }
     }
     out
@@ -571,7 +559,7 @@ fn homing_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> {
             ring(axle, z(z0 + 0.04), CASING * 1.04, 8),
         ];
         if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((both_sides(band), ink, true));
+            out.push((band.two_sided(), ink, true));
         }
     }
     out
@@ -735,7 +723,7 @@ pub(super) fn missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     // With a flame the casing gives up the tail of the box to it.
     let flame = has(p, Feature::Flame);
     let casing = if flame {
-        share_box(b, [0.0, 0.0, 0.14], [1.0, 1.0, 1.0]).unwrap_or(b)
+        b.part([0.0, 0.0, 0.14], [1.0, 1.0, 1.0]).unwrap_or(b)
     } else {
         b
     };
@@ -788,18 +776,18 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
     }
 
     // 2. The launcher bed, the pedestal under it and four splayed legs.
-    if let Some(bed) = share_box(b, [0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
+    if let Some(bed) = b.part([0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
         add_box(m, budget, bed, trim);
     }
     for (lo, hi) in [
         ([0.22, 0.34, 0.24], [0.30, 0.40, 0.66]),
         ([0.70, 0.34, 0.24], [0.78, 0.40, 0.66]),
     ] {
-        if let Some(lip) = share_box(b, lo, hi) {
+        if let Some(lip) = b.part(lo, hi) {
             add_box(m, budget, lip, trim.darker(0.2));
         }
     }
-    if let Some(column) = share_box(b, [0.42, 0.04, 0.40], [0.58, 0.24, 0.52]) {
+    if let Some(column) = b.part([0.42, 0.04, 0.40], [0.58, 0.24, 0.52]) {
         add_box(m, budget, column, dark);
     }
     for foot in [
@@ -914,7 +902,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             Caps::Neither,
             12,
         ) {
-            add_round(m, budget, both_sides(rim), paint.darker(0.2));
+            add_round(m, budget, rim.two_sided(), paint.darker(0.2));
         }
     } else if staged {
         if let Some(tip) = loft(&[[0.93, 0.36], [1.0, 0.0]], Caps::Both, 12) {
@@ -984,7 +972,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             }
         }
         if let Some(flare) = loft(&[[0.05, 1.0], [0.19, casing]], Caps::Neither, 12) {
-            add_round(m, budget, both_sides(flare), paint.darker(0.2));
+            add_round(m, budget, flare.two_sided(), paint.darker(0.2));
         }
     } else if !finless {
         let spine = [
