@@ -113,12 +113,12 @@ pub(super) fn bandstand(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.62, 0.10, 0.96],
         swatch::WOOD,
     );
-    // 7. Top rail on seven bays, leaving the front bay (corners 7 to 0) open.
+    // 7. Top rail on seven bays, leaving the front bay (corners 7 to 0) open; all or none, so a
+    // lean build is never lopsided.
     let rail_r = 0.009 * b.width();
+    let mut rails = Model::new();
     for (&[ax, az], &[bx, bz]) in corners.iter().zip(corners.iter().skip(1)) {
-        add(
-            m,
-            budget,
+        rails.add(
             rod(
                 b.point_at([ax, 0.31, az]),
                 b.point_at([bx, 0.31, bz]),
@@ -126,8 +126,10 @@ pub(super) fn bandstand(b: Box3, budget: &mut Budget, m: &mut Model) {
                 3,
             ),
             swatch::WHITE,
+            Look::Flat,
         );
     }
+    m.try_add(budget, rails);
     // 8. Wooden deck.
     add_tier(m, budget, b, [0.14, 0.155], [0.92, 0.92], swatch::WOOD);
     // 9. Trim band under the eave.

@@ -15,7 +15,7 @@ use super::{add, add_box};
 /// The dome's silver-white, a step under [`swatch::WHITE`] so it does not glare at night.
 pub(super) const DOME: Colour = Colour::rgb(200, 206, 216);
 
-/// A flat face pushed onto `faces`/`colours`, wound as given.
+/// A face pushed onto `faces`/`colours`, wound as given.
 fn tri(
     faces: &mut Vec<Face>,
     colours: &mut Vec<[u8; 3]>,

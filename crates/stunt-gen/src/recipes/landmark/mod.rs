@@ -1839,6 +1839,21 @@ mod tests {
     }
 
     #[test]
+    fn the_far_bandstand_drops_only_its_rails_and_trim() {
+        let size = [4.5, 2.0, 4.5];
+        let far = mesh_of(BANDSTAND, size, budget(7, 1));
+        let full = mesh_of(BANDSTAND, size, 20_000);
+        // Seven three-sided rails, and the trim band's sixteen sides and twelve cap triangles.
+        assert_eq!(full.triangles.len() - far.triangles.len(), 7 * 8 + 28);
+        let eye = spot(size, [0.5, 0.31, 3.0]);
+        let hit = first_hit(&far, eye, [0.0, 0.0, -1.0], true);
+        assert!(
+            hit.is_none_or(|(t, _)| eye[2] - t > 0.0),
+            "a back rail survives the lean build"
+        );
+    }
+
+    #[test]
     fn the_bandstand_leaves_its_front_bay_unrailed() {
         let mesh = mesh_of(BANDSTAND, BANDSTAND_SIZE, 380);
         let eye = spot(BANDSTAND_SIZE, [0.5, 0.31, 3.0]);
