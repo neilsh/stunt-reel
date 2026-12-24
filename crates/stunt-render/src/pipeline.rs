@@ -1797,6 +1797,8 @@ pub(crate) struct OcclusionPipelines {
     pub(crate) instanced: Option<wgpu::RenderPipeline>,
     /// The horizon search over a full-screen triangle.
     pub(crate) search: wgpu::RenderPipeline,
+    /// The search's result averaged over each texel's facet.
+    pub(crate) average: wgpu::RenderPipeline,
 }
 
 /// The format of the depth the occlusion search reads: the scene's own is not readable as
@@ -1895,29 +1897,34 @@ pub(crate) fn occlusion_pipelines(
         bind_group_layouts: &[Some(camera_layout)],
         immediate_size: 0,
     });
-    let search = crate::prewarm::render_pipeline(
-        device,
-        &wgpu::RenderPipelineDescriptor {
-            label: Some("stunt_occlusion_search_pipeline"),
-            layout: Some(&layout),
-            vertex: vertex_state(&shader, "vs_occlusion_search", &[]),
-            fragment: Some(fragment_state(
-                &shader,
-                "fs_occlusion_search",
-                &[Some(screen_target_opaque(OCCLUSION_FORMAT))],
-            )),
-            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        },
-    );
+    let full_screen = |label: &str, entry: &str| {
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, "vs_occlusion_search", &[]),
+                fragment: Some(fragment_state(
+                    &shader,
+                    entry,
+                    &[Some(screen_target_opaque(OCCLUSION_FORMAT))],
+                )),
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let search = full_screen("stunt_occlusion_search_pipeline", "fs_occlusion_search");
+    let average = full_screen("stunt_occlusion_average_pipeline", "fs_occlusion_average");
     OcclusionPipelines {
         ground,
         streamed,
         instanced,
         search,
+        average,
     }
 }
 

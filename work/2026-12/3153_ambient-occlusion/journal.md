@@ -31,10 +31,31 @@
 - A sample on the pixel's own facet plane, within 0.0005 of the depth, is skipped: without it the depth's rounding rippled a level runway, changing more than half of `LAND` 650's pixels by a level or so instead of 16%.
 - Each slice is measured against what it takes with nothing above the facet, so a lone plane comes out exactly open with only three slices.
 - No GPU test for: an outline against its facet, a sprite or a lamp over a corner, or the lookup's normal comparison.
-  Turning that comparison off changes 4.5% of `LOCATION` 2700's pixels, 0.3% by more than 8 levels.
+  At full size, turning that comparison off changed 4.5% of `LOCATION` 2700's pixels, 0.3% by more than 8 levels.
 - `docs/ARCHITECTURE.md` is unchanged: it routes by crate and lists no renderer pass.
 
-## Not measured yet
+## 2026-12-24: the full-size version misses the speed bar
 
-The stop rule needs the owner's machine: mean ms a frame at 1920x1080 in Chrome with vsync off, median of 3 rounds, grows by at most 2 ms (`research/render-perf/instanced-props.md` § 1 has the method), with the native `modern-bench` variant `ambient-occlusion` recorded beside it.
-If it fails, try half resolution once; if that fails too, close the PR and record the figures.
+- **Question**: does the option cost at most 2 ms a frame at 1920x1080 in Chrome?
+- **Method**: the owner's RTX 4070 laptop, build `dc93f13f7`, mean ms a frame, median of 3 rounds, Chrome 159 with vsync off (`research/render-perf/instanced-props.md` § 1), then native headless and `modern-bench`.
+  Built from a source export; the native rounds shared the machine with 6 to 14% other load.
+- **Result**:
+
+| Run | `LOCATION`, off → on | `BOMB`, off → on |
+|---|---|---|
+| Chrome, 1920x1080 | 7.96 → 18.47 ms | 10.56 → 18.23 ms |
+| Native headless, 1920x1080 | 49.54 → 50.95 ms | 41.87 → 43.36 ms |
+
+  `modern-bench` at 320x200, defaults against the option: 14.0 → 15.1 and 5.4 → 5.3 ms.
+  `BOMB`'s option-off Chrome rounds ran from 9.45 to 11.18 ms.
+  The native runs write a PNG per frame, which likely hides the GPU's cost.
+- **Verdict**: fails; the plan allows one try at half resolution.
+
+## 2026-12-24: the half-size version
+
+- The depth, normal and search passes run at half the page's size each way.
+- The 4x4 average moved to a half-size pass of its own, so the main pass reads four texels rather than sixteen.
+- Stills at 960x600, share of pixels changed by more than 8 levels: `LOCATION` 2700 5.6%, `LAND` 650 5.7%, `BOMB` 2700 3.9%, `CTRY` 900 4.7%, `BOMB` 300 2.2%, `PLANES` 900 0.5%.
+  By eye the darkening looks as it did at full size, and the dashed line at `BOMB` 2700's wall foot is still there.
+- **Not measured yet**: the RTX 4070 timing of this version.
+  If it fails, close the PR.

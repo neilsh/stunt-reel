@@ -4843,6 +4843,10 @@ fn fs_sky_diagnostic_plane(in: SkyVertexOutput) -> PlaneOutput {
 const OCCLUSION_STRENGTH: f32 = 0.6;
 // The farthest the search reaches, as a share of the view's height, so it stays bounded up close.
 const OCCLUSION_REACH: f32 = 0.2;
+// The page pixels across one texel of the occlusion images, which are half the page's size each
+// way: at full size the passes and the main pass's lookup cost 8 to 10 ms a frame at 1920x1080
+// on an RTX 4070 in Chrome.
+const OCCLUSION_SCALE: f32 = 2.0;
 // The radius in pixels at and below which there is no occlusion, and from which it is full.
 const OCCLUSION_FADE: vec2<f32> = vec2<f32>(2.0, 8.0);
 // How far, as a share of the expected depth, a texel may lie from the facet and still be on it,
@@ -4919,9 +4923,14 @@ fn occlusion_ray(at: vec2<f32>) -> vec3<f32> {
     return ray / dot(view_depth_row(), ray);
 }
 
+// The page position the middle of the texel `at` of an occlusion image shows.
+fn occlusion_centre(at: vec2<i32>) -> vec2<f32> {
+    return OCCLUSION_SCALE * (vec2<f32>(at) + 0.5);
+}
+
 // Whether the texel `at` lies in the view rectangle.
 fn occlusion_in_view(at: vec2<i32>) -> bool {
-    let p = vec2<f32>(at) + 0.5;
+    let p = occlusion_centre(at);
     return all(p >= modern.view.xy) && all(p < modern.view.xy + modern.view.zw);
 }
 
@@ -4932,7 +4941,22 @@ fn occlusion_point(at: vec2<i32>) -> vec4<f32> {
     if (depth <= 0.0) {
         return vec4<f32>(0.0);
     }
-    return vec4<f32>(occlusion_ray(vec2<f32>(at) + 0.5) * (camera.rotation_proj[3][2] / depth), 1.0);
+    return vec4<f32>(occlusion_ray(occlusion_centre(at)) * (camera.rotation_proj[3][2] / depth), 1.0);
+}
+
+// Whether the texel `at` shows the plane of unit normal `n`, `plane` its points' dot with `n`.
+fn occlusion_on_plane(at: vec2<i32>, n: vec3<f32>, plane: f32) -> bool {
+    let stored = textureLoad(occlusion_normals, at, 0);
+    if (stored.a < 0.5 || abs(dot(2.0 * stored.xyz - 1.0, n)) < OCCLUSION_MATCH_NORMAL) {
+        return false;
+    }
+    let facing = dot(n, occlusion_ray(occlusion_centre(at)));
+    if (facing == 0.0 || plane / facing <= 0.0) {
+        return false;
+    }
+    // The ray has a view depth of 1, so `plane / facing` is the plane's view depth here.
+    let expected = camera.rotation_proj[3][2] * facing / plane;
+    return abs(textureLoad(occlusion_depth, at, 0) - expected) <= OCCLUSION_MATCH * expected;
 }
 
 // A 4x4 ordered pattern's value at `at`, in `0..1`: it turns the directions and shifts the
@@ -4950,6 +4974,7 @@ fn occlusion_pattern(at: vec2<i32>) -> f32 {
 @fragment
 fn fs_occlusion_search(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let at = vec2<i32>(position.xy);
+    let here = occlusion_centre(at);
     let centre = occlusion_point(at);
     let stored = textureLoad(occlusion_normals, at, 0);
     let w_row = view_depth_row();
@@ -4980,7 +5005,7 @@ fn fs_occlusion_search(@builtin(position) position: vec4<f32>) -> @location(0) v
         let step = vec2<f32>(cos(angle), sin(angle));
         // The slice's direction, at right angles to the view vector, and the normal in the
         // slice's plane.
-        let along = occlusion_ray(position.xy + step) * depth - p;
+        let along = occlusion_ray(here + step) * depth - p;
         let tangent = normalize(along - v * dot(along, v));
         let axis = normalize(cross(tangent, v));
         let projected = n - axis * dot(n, axis);
@@ -4998,7 +5023,8 @@ fn fs_occlusion_search(@builtin(position) position: vec4<f32>) -> @location(0) v
             var horizon = flat_horizon;
             for (var k = 0; k < OCCLUSION_STEPS; k = k + 1) {
                 let t = (f32(k) + shift) / f32(OCCLUSION_STEPS);
-                let texel = vec2<i32>(floor(position.xy + way * step * max(t * t * pixels, 1.0)));
+                let reach = max(t * t * pixels / OCCLUSION_SCALE, 1.0);
+                let texel = vec2<i32>(floor(position.xy + way * step * reach));
                 if (!occlusion_in_view(texel)) {
                     continue;
                 }
@@ -5035,9 +5061,38 @@ fn fs_occlusion_search(@builtin(position) position: vec4<f32>) -> @location(0) v
     return vec4<f32>(mix(1.0, open, fade));
 }
 
-// The share of its sky the fragment `in`'s facet sees: the mean openness of the 4x4 texels round
-// the pixel that lie on that facet; 1 with occlusion off, where there is no facet, and where no
-// texel lies on it.
+// The search's result averaged over the 4x4 texels round each one that lie on its own facet,
+// which takes its ordered pattern out; 1 where there is no facet.
+@fragment
+fn fs_occlusion_average(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let here = vec2<i32>(position.xy);
+    let centre = occlusion_point(here);
+    let stored = textureLoad(occlusion_normals, here, 0);
+    if (centre.w == 0.0 || stored.a < 0.5 || modern.raster.w <= 0.0) {
+        return vec4<f32>(1.0);
+    }
+    let n = normalize(2.0 * stored.xyz - 1.0);
+    let plane = dot(n, centre.xyz);
+    var sum = 0.0;
+    var count = 0.0;
+    for (var j = -1; j < 3; j = j + 1) {
+        for (var i = -1; i < 3; i = i + 1) {
+            let at = here + vec2<i32>(i, j);
+            if (occlusion_in_view(at) && occlusion_on_plane(at, n, plane)) {
+                sum = sum + textureLoad(openness_map, at, 0).r;
+                count = count + 1.0;
+            }
+        }
+    }
+    if (count == 0.0) {
+        return textureLoad(openness_map, here, 0);
+    }
+    return vec4<f32>(sum / count);
+}
+
+// The share of its sky the fragment `in`'s facet sees: the averaged openness of the four texels
+// round the pixel that lie on that facet, weighted by nearness; 1 with occlusion off, where there
+// is no facet, and where none of them lies on it.
 fn modern_openness(in: ModernVertexOutput) -> f32 {
     if (modern.raster.w <= 0.0 || dot(in.facet, in.facet) == 0.0) {
         return 1.0;
@@ -5047,36 +5102,24 @@ fn modern_openness(in: ModernVertexOutput) -> f32 {
         n = -n;
     }
     let plane = dot(n, in.eye_pos);
-    let base = vec2<i32>(in.clip_position.xy) - vec2<i32>(1, 1);
+    let between = in.clip_position.xy / OCCLUSION_SCALE - 0.5;
+    let base = vec2<i32>(floor(between));
+    let part = between - floor(between);
     var sum = 0.0;
-    var count = 0.0;
-    for (var j = 0; j < 4; j = j + 1) {
-        for (var i = 0; i < 4; i = i + 1) {
+    var total = 0.0;
+    for (var j = 0; j < 2; j = j + 1) {
+        for (var i = 0; i < 2; i = i + 1) {
             let at = base + vec2<i32>(i, j);
-            if (!occlusion_in_view(at)) {
+            if (!occlusion_in_view(at) || !occlusion_on_plane(at, n, plane)) {
                 continue;
             }
-            let stored = textureLoad(occlusion_normals, at, 0);
-            let normal = 2.0 * stored.xyz - 1.0;
-            if (stored.a < 0.5 || abs(dot(normal, n)) < OCCLUSION_MATCH_NORMAL) {
-                continue;
-            }
-            let ray = occlusion_ray(vec2<f32>(at) + 0.5);
-            let facing = dot(n, ray);
-            if (facing == 0.0 || plane / facing <= 0.0) {
-                continue;
-            }
-            // `ray` has a view depth of 1, so `plane / facing` is the facet's view depth here.
-            let expected = camera.rotation_proj[3][2] * facing / plane;
-            if (abs(textureLoad(occlusion_depth, at, 0) - expected) > OCCLUSION_MATCH * expected) {
-                continue;
-            }
-            sum = sum + textureLoad(openness_map, at, 0).r;
-            count = count + 1.0;
+            let weight = select(1.0 - part.x, part.x, i == 1) * select(1.0 - part.y, part.y, j == 1);
+            sum = sum + weight * textureLoad(openness_map, at, 0).r;
+            total = total + weight;
         }
     }
-    if (count == 0.0) {
+    if (total <= 0.0) {
         return 1.0;
     }
-    return sum / count;
+    return sum / total;
 }

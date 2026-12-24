@@ -30,9 +30,10 @@ _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/20
 
 `--ambient-occlusion`, off by default, takes some of the sky fill from a facet where nearby geometry hides the sky from it: the foot of a wall, a corner, the ground under a parked plane or a mast (`renderer/occlusion.rs`, `fs_occlusion_search` in `mode13h.wgsl`, [#3153](https://github.com/neilsh/stunt-reel/issues/3153)).
 Only the fill is scaled, by up to 0.6 less, so the sun's own light, lamps, lit windows, glowing faces and the sky keep their colour, and fog and haze fade the darkening with distance.
-Ahead of the main pass the opaque scene is drawn once more for its depth and facet normals, and a horizon search (Jimenez and others, "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016) reads them in three directions, both ways, four steps each.
+Ahead of the main pass, in images half the page's size each way, the opaque scene is drawn once more for its depth and facet normals, and a horizon search (Jimenez and others, "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016) reads them in three directions, both ways, four steps each.
 An occluder counts whole within 1.5 m and not at all beyond 3 m, so a plane 3 m or more up leaves no halo on the ground; the search reaches at most a fifth of the view's height, and fades out where 3 m is under 8 pixels down to none under 2.
-The main pass averages the result over the 4x4 texels round each pixel that lie on the pixel's own facet, which takes out the search's ordered pattern; nothing carries over between frames.
+A second pass averages the result over the 4x4 texels round each texel that lie on its own facet, which takes out the search's ordered pattern, and the main pass reads the four texels round each pixel that lie on the pixel's facet; nothing carries over between frames.
+It runs at half size because at full size it cost 8 to 10 ms a frame at 1920x1080 in Chrome on an RTX 4070 laptop.
 A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an outline takes its facet's value.
 Lines, discs, spheres, blocks, sprites and the flat shadows occlude nothing.
 The one-pixel outline of a ground polygon keeps the ground's openness where it lies over a darkened wall's foot, and can show as a faint dashed line.

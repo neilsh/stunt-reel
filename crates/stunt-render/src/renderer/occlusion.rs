@@ -1,10 +1,11 @@
 //! The modern look's ambient occlusion (`--ambient-occlusion`, #3153).
 //!
-//! The sky fill would light the foot of a wall as brightly as open ground. Two passes ahead of
-//! the main one find how much of the sky each facet sees: the opaque scene's depth and facet
-//! normals (`vs_occlusion_depth`), then a horizon search over them into an openness image
-//! (`fs_occlusion_search` in `mode13h.wgsl`). The main pass averages that image round each pixel,
-//! over the texels on the pixel's own facet, and scales only the sky fill of its light by it, so
+//! The sky fill would light the foot of a wall as brightly as open ground. Three passes ahead of
+//! the main one, at half the page's size each way, find how much of the sky each facet sees: the
+//! opaque scene's depth and facet normals (`vs_occlusion_depth`), a horizon search over them
+//! (`fs_occlusion_search` in `mode13h.wgsl`), then an average of its result over the texels on
+//! each texel's own facet (`fs_occlusion_average`). The main pass reads the four texels round each
+//! pixel that lie on the pixel's facet and scales only the sky fill of its light by them, so
 //! sunlit colour, lamps, sprites, smoke and the sky are left as they are and fog and haze fade
 //! the darkening with distance. Nothing carries over between frames.
 //!
@@ -18,14 +19,20 @@ use crate::pipeline::{
 };
 use crate::scene_renderer::SceneRenderer;
 
-/// One view's occlusion images, `size` pixels, and the bind group the search reads them by.
+/// The page pixels across a texel of the images (`OCCLUSION_SCALE` in `mode13h.wgsl`).
+const SCALE: f32 = 2.0;
+
+/// One view's occlusion images, `size` texels, and the bind groups its own passes read them by.
 #[derive(Debug)]
 pub(crate) struct OcclusionTargets {
     size: [u32; 2],
+    /// The search's result, then `open`, its average, which the main pass reads.
+    found: wgpu::TextureView,
     open: wgpu::TextureView,
     depth: wgpu::TextureView,
     normal: wgpu::TextureView,
     search_bind_group: wgpu::BindGroup,
+    average_bind_group: wgpu::BindGroup,
 }
 
 /// The openness, depth and normal images of `size` pixels, in binding order (6, 7, 8).
@@ -66,8 +73,8 @@ fn prepare(device: &wgpu::Device, camera: &mut CameraGpuResources, view: [f32; 4
         reason = "a view rectangle is whole, non-negative target pixels"
     )]
     let size = [
-        (view[0] + view[2]).ceil() as u32,
-        (view[1] + view[3]).ceil() as u32,
+        ((view[0] + view[2]) / SCALE).ceil() as u32,
+        ((view[1] + view[3]) / SCALE).ceil() as u32,
     ];
     if camera
         .occlusion
@@ -77,16 +84,20 @@ fn prepare(device: &wgpu::Device, camera: &mut CameraGpuResources, view: [f32; 4
         return;
     }
     let [open, depth, normal] = occlusion_views(device, size);
-    // The search writes `open`, so its group names that binding's stand-in.
+    let [found, _, _] = occlusion_views(device, size);
+    // The search writes `found`, so its group names that binding's stand-in.
     let [no_open, _, _] = camera.no_occlusion();
     let search_bind_group = camera.occlusion_bind_group(device, [no_open, &depth, &normal]);
+    let average_bind_group = camera.occlusion_bind_group(device, [&found, &depth, &normal]);
     camera.bind_group = camera.occlusion_bind_group(device, [&open, &depth, &normal]);
     camera.occlusion = Some(OcclusionTargets {
         size,
+        found,
         open,
         depth,
         normal,
         search_bind_group,
+        average_bind_group,
     });
 }
 
@@ -117,7 +128,7 @@ pub(super) fn encode(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("stunt_occlusion_encoder"),
     });
-    let [x, y, width, height] = view;
+    let [x, y, width, height] = view.map(|edge| edge / SCALE);
     {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_occlusion_depth_pass"),
@@ -147,18 +158,31 @@ pub(super) fn encode(
         rpass.set_bind_group(0, &camera.bare_bind_group, &[]);
         scene.draw_occlusion_depth(&mut rpass, pipelines, scene_pipelines, palette);
     }
-    {
+    for (label, target, pipeline, bind_group) in [
+        (
+            "stunt_occlusion_search_pass",
+            &targets.found,
+            &pipelines.search,
+            &targets.search_bind_group,
+        ),
+        (
+            "stunt_occlusion_average_pass",
+            &targets.open,
+            &pipelines.average,
+            &targets.average_bind_group,
+        ),
+    ] {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("stunt_occlusion_search_pass"),
-            color_attachments: &[Some(attachment(&targets.open, wgpu::Color::WHITE))],
+            label: Some(label),
+            color_attachments: &[Some(attachment(target, wgpu::Color::WHITE))],
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
             multiview_mask: None,
         });
         rpass.set_viewport(x, y, width, height, 0.0, 1.0);
-        rpass.set_pipeline(&pipelines.search);
-        rpass.set_bind_group(0, &targets.search_bind_group, &[]);
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, bind_group, &[]);
         rpass.draw(0..3, 0..1);
     }
     queue.submit(std::iter::once(encoder.finish()));
