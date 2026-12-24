@@ -16,3 +16,8 @@ params = { kind = "lighthouse", features = ["plain"] }
 id = 0x4016                    # square stone tower with a flat roof on a moated island
 recipe = "islet"
 params = { kind = "moat_tower" }
+
+[[recipe]]
+id = 0x4045                    # lighthouse and keeper's house
+recipe = "islet"
+params = { kind = "keepers_light" }

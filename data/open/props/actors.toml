@@ -332,7 +332,6 @@ generator = "animal:small:white"
 [[prop]]
 id = 0x0410
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x0415
@@ -1425,7 +1424,6 @@ solid = true
 [[prop]]
 id = 0x404E
 solid = true
-generator = "landmark:tower:dome"
 
 [[prop]]
 id = 0x404F

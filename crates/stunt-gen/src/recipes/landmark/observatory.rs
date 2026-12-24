@@ -415,3 +415,105 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         add(m, budget, rod(tops[k], next, post_r, 6), swatch::CHROME);
     }
 }
+
+/// The domed tower landmark in `b`, spending `budget` piece by piece so the last drop first.
+pub(super) fn dome_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
+    // Warm stone for the shaft.
+    const STONE: Colour = Colour::rgb(196, 180, 150);
+
+    // 1. Base step, reaching all sides through its corners.
+    add(
+        m,
+        budget,
+        prism12(b, 0.0, 0.035, 0.5, BottomCap::Open),
+        swatch::GREY,
+    );
+    // 2. Shaft.
+    add(
+        m,
+        budget,
+        prism12(b, 0.035, 0.60, 0.42, BottomCap::Open),
+        STONE,
+    );
+    // 3. Dome with its recessed slit.
+    slit_dome(b, 0.63, 1.0, 0.43, budget, m);
+    // 4. Gallery deck.
+    add(
+        m,
+        budget,
+        prism12(b, 0.60, 0.63, 0.49, BottomCap::Capped),
+        swatch::ROAD,
+    );
+
+    // 5. Door on the front of the shaft, with a sloped awning.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.455, 0.035, 0.86],
+        [0.545, 0.17, 0.935],
+        swatch::BLACK,
+    );
+    let z_a = b.point_at([0.0, 0.0, 0.87])[2];
+    let z_b = b.point_at([0.0, 0.0, 0.97])[2];
+    let x_a = b.point_at([0.42, 0.0, 0.0])[0];
+    let x_b = b.point_at([0.58, 0.0, 0.0])[0];
+    let y_a = b.point_at([0.0, 0.225, 0.0])[1];
+    let y_b = b.point_at([0.0, 0.195, 0.0])[1];
+    add(
+        m,
+        budget,
+        Solid::sloped_slab(
+            SlopeAxis::Z,
+            [z_a, z_b],
+            [x_a, x_b],
+            [y_a, y_b],
+            0.015 * b.height(),
+        ),
+        swatch::GREY,
+    );
+
+    // 6. Six windows climbing in a spiral round the shaft, centred on its faces.
+    for (deg, yc) in [
+        (45.0f32, 0.20f32),
+        (105.0, 0.264),
+        (165.0, 0.328),
+        (225.0, 0.392),
+        (285.0, 0.456),
+        (345.0, 0.52),
+    ] {
+        let a = deg.to_radians();
+        let (s, c) = a.sin_cos();
+        let foot = b.point_at([0.5 + 0.41 * s, yc - 0.0275, 0.5 + 0.41 * c]);
+        let win = Solid::cuboid(0.075 * b.width(), 0.055 * b.height(), 0.03 * b.length())
+            .yaw(a)
+            .translate(foot);
+        add(m, budget, win, swatch::GLASS);
+    }
+
+    // 7. String course band round the shaft.
+    add(
+        m,
+        budget,
+        prism12(b, 0.31, 0.325, 0.44, BottomCap::Capped),
+        swatch::WALL,
+    );
+
+    // 8. Gallery railing round the deck.
+    let post_r = 0.007 * b.width();
+    let mut tops: Vec<[f32; 3]> = Vec::new();
+    for deg in [
+        0.0f32, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0, 210.0, 240.0, 270.0, 300.0, 330.0,
+    ] {
+        let a = deg.to_radians();
+        let (s, c) = a.sin_cos();
+        let foot = b.point_at([0.5 + 0.48 * s, 0.63, 0.5 + 0.48 * c]);
+        let head = b.point_at([0.5 + 0.48 * s, 0.69, 0.5 + 0.48 * c]);
+        add(m, budget, rod(foot, head, post_r, 6), swatch::CHROME);
+        tops.push(head);
+    }
+    for k in 0..tops.len() {
+        let next = tops[(k + 1) % tops.len()];
+        add(m, budget, rod(tops[k], next, post_r, 6), swatch::CHROME);
+    }
+}

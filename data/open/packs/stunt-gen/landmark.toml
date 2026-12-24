@@ -40,6 +40,16 @@ seed = 679
 params = { kind = "bandstand" }
 
 [[recipe]]
+id = 0x035D                    # four ball plinths, far stand-in
+recipe = "landmark"
+params = { kind = "four_legs" }
+
+[[recipe]]
+id = 0x0410                    # bare hut roof, far stand-in of 0x040F
+recipe = "landmark"
+params = { kind = "hip_roof" }
+
+[[recipe]]
 id = 0x06B7                    # mourning angel statue
 recipe = "landmark"
 params = { kind = "mourning_angel" }
@@ -174,6 +184,11 @@ params = { kind = "el_castillo" }
 id = 0x404D                    # domed observatory
 recipe = "landmark"
 params = { kind = "observatory" }
+
+[[recipe]]
+id = 0x404E                    # domed tower
+recipe = "landmark"
+params = { kind = "dome_tower" }
 
 [[recipe]]
 id = 0x405B                    # Parthenon

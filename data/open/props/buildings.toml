@@ -619,7 +619,6 @@ generator = "tower:water"
 id = 0x4045
 class = "building"
 solid = true
-generator = "lighthouse"
 
 [[prop]]
 id = 0x4046

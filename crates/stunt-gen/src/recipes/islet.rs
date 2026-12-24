@@ -26,6 +26,8 @@ pub enum Kind {
     Lighthouse,
     /// A square grey tower with a flat roof and a pennant on a grass island ringed by a moat.
     MoatTower,
+    /// A lighthouse beside a low keeper's house under a hip roof, with no island.
+    KeepersLight,
 }
 
 /// A feature some islet kinds add.
@@ -65,6 +67,7 @@ impl Recipe for Islet {
                 lighthouse(bounds, plain, &mut site.rng("outline"), &mut budget, m);
             }
             Kind::MoatTower => moat_tower(bounds, &mut budget, m),
+            Kind::KeepersLight => keepers_light(bounds, &mut budget, m),
         }
         m.ground_swatches()
             .ground(GroundKind::Water, |c| c == swatch::WATER.0);
@@ -233,6 +236,111 @@ fn lighthouse(b: Box3, plain: bool, rng: &mut Rng, budget: &mut Budget, m: &mut 
     tower_light(b, [0.45, 0.58], [0.3, 1.0], r, plain, budget, m);
 }
 
+/// A lighthouse beside a low keeper's house, in `b`.
+fn keepers_light(b: Box3, budget: &mut Budget, m: &mut Model) {
+    // 1. Paved apron over the whole footprint.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.0],
+        [1.0, 0.025, 1.0],
+        swatch::GREY,
+    );
+    // 2. The tower in the +x, +z corner, giving the top of the box.
+    let r = 0.075 * b.width().min(b.length());
+    tower_light(b, [0.86, 0.84], [0.0, 1.0], r, false, budget, m);
+    // 3. The low keeper's house walls.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.04, 0.025, 0.08],
+        [0.66, 0.13, 0.72],
+        swatch::WALL,
+    );
+    // 4. Hip roof: eave over the walls up to a short ridge along x at z 0.40.
+    let roof = crate::solid::taper_box([0.18 / 0.66, 0.18 / 0.66, 0.5, 0.5], true).fit(
+        b.point_at([0.02, 0.13, 0.05]),
+        b.point_at([0.68, 0.25, 0.75]),
+    );
+    add(m, budget, roof, swatch::BRICK);
+    // 5. Door and windows, thin boxes slightly proud of the house walls.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.16, 0.025, 0.72],
+        [0.26, 0.105, 0.728],
+        swatch::DARK_WOOD,
+    );
+    for x in [0.34, 0.50] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.06, 0.72],
+            [x + 0.10, 0.105, 0.726],
+            swatch::GLASS,
+        );
+    }
+    for x in [0.18, 0.42] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.06, 0.074],
+            [x + 0.10, 0.105, 0.08],
+            swatch::GLASS,
+        );
+    }
+    // 6. Chimney through the roof near its ridge.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.30, 0.16, 0.36],
+        [0.38, 0.29, 0.44],
+        swatch::BRICK.darker(0.2),
+    );
+    // 7. Covered passage from the house toward the tower, with a flat cap.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.66, 0.025, 0.62],
+        [0.82, 0.10, 0.72],
+        swatch::WALL,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.645, 0.10, 0.605],
+        [0.835, 0.112, 0.735],
+        swatch::BRICK,
+    );
+    // 8. Low white fence along the -z edge.
+    for x in [0.05, 0.30, 0.55, 0.80] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.025, 0.020],
+            [x + 0.018, 0.08, 0.035],
+            swatch::WHITE,
+        );
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.04, 0.055, 0.024],
+        [0.84, 0.068, 0.031],
+        swatch::WHITE,
+    );
+}
+
 /// The moat tower's stone.
 const TOWER_STONE: Colour = swatch::CONCRETE;
 
@@ -384,10 +492,11 @@ mod tests {
             recipe_case("lighthouse", r#"{ kind = "lighthouse" }"#),
             recipe_case("plain", r#"{ kind = "lighthouse", features = ["plain"] }"#),
             recipe_case("moat_tower", r#"{ kind = "moat_tower" }"#),
+            recipe_case("keepers_light", r#"{ kind = "keepers_light" }"#),
         ];
         check_recipe::<Islet>(
             &cases,
-            &[(85, 1), (43, 0), (106, 0)],
+            &[(85, 1), (43, 0), (106, 0), (40, 0)],
             CheckOpts {
                 fit: Islet::FIT,
                 closed_solids: false,
@@ -467,6 +576,20 @@ mod tests {
         assert!(dark.lamps.is_empty());
         assert!(dark.triangles.iter().all(|(_, paint)| *paint == 0));
         assert!(dark.materials.is_empty());
+    }
+
+    #[test]
+    fn the_keepers_light_draws_every_piece_at_its_own_budget_and_keeps_a_lamp() {
+        let params = r#"{ kind = "keepers_light" }"#;
+        let size = [6.04, 5.18, 4.38];
+        let own = row_mesh::<Islet>(params, size, 1, budget(40, 0));
+        let huge = row_mesh::<Islet>(params, size, 1, 20_000);
+        assert_eq!(
+            own.triangles.len(),
+            huge.triangles.len(),
+            "a piece was dropped"
+        );
+        assert_eq!(own.lamps.len(), 1);
     }
 
     #[test]

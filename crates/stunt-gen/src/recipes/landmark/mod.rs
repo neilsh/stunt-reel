@@ -5,6 +5,7 @@
 mod bandstand;
 mod civic;
 mod complexes;
+mod farstands;
 mod figures;
 mod gate;
 mod halls;
@@ -183,6 +184,13 @@ pub enum Kind {
     PagodaGate,
     /// An observatory: a round drum under a smooth dome with an open slit, a telescope showing.
     Observatory,
+    /// A tall round tower under a smooth dome with an open slit, the observatory's sibling.
+    DomeTower,
+    /// Four small ball plinths at the corners of the box, seen from afar in place of the
+    /// monuments they stand for.
+    FourLegs,
+    /// A bare octagonal roof, seen from afar in place of a hut.
+    HipRoof,
 }
 
 /// A feature some landmark kinds add.
@@ -254,6 +262,9 @@ impl Recipe for Landmark {
             Kind::Bandstand => bandstand::bandstand(bounds, &mut budget, m),
             Kind::PagodaGate => gate::pagoda_gate(bounds, &mut budget, m),
             Kind::Observatory => observatory::observatory(bounds, &mut budget, m),
+            Kind::DomeTower => observatory::dome_tower(bounds, &mut budget, m),
+            Kind::FourLegs => farstands::four_legs(bounds, &mut budget, m),
+            Kind::HipRoof => farstands::hip_roof(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -473,6 +484,9 @@ mod tests {
     const BANDSTAND: &str = r#"{ kind = "bandstand" }"#;
     const GATE: &str = r#"{ kind = "pagoda_gate" }"#;
     const OBSERVATORY: &str = r#"{ kind = "observatory" }"#;
+    const DOME_TOWER: &str = r#"{ kind = "dome_tower" }"#;
+    const FOUR_LEGS: &str = r#"{ kind = "four_legs" }"#;
+    const HIP_ROOF: &str = r#"{ kind = "hip_roof" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -522,6 +536,9 @@ mod tests {
             recipe_case("bandstand", BANDSTAND),
             recipe_case("pagoda_gate", GATE),
             recipe_case("observatory", OBSERVATORY),
+            recipe_case("dome_tower", DOME_TOWER),
+            recipe_case("four_legs", FOUR_LEGS),
+            recipe_case("hip_roof", HIP_ROOF),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -564,6 +581,9 @@ mod tests {
                 (7, 1),
                 (79, 0),
                 (260, 0),
+                (242, 0),
+                (20, 8),
+                (6, 4),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -1757,11 +1777,14 @@ mod tests {
     const OBSERVATORY_SIZE: [f32; 3] = [6.1, 4.88, 6.1];
 
     #[test]
-    fn the_sample_rows_draw_every_piece_at_their_own_budget() {
+    fn the_structure_rows_draw_every_piece_at_their_own_budget() {
         for (row, size, (tris, placed)) in [
             (BANDSTAND, BANDSTAND_SIZE, (38, 1)),
             (GATE, GATE_SIZE, (79, 0)),
             (OBSERVATORY, OBSERVATORY_SIZE, (260, 0)),
+            (DOME_TOWER, [4.8, 7.99, 4.8], (242, 0)),
+            (FOUR_LEGS, [9.26, 5.63, 9.26], (20, 8)),
+            (HIP_ROOF, [2.0, 0.8, 2.0], (6, 4)),
         ] {
             let own = mesh_of(row, size, budget(tris, placed)).triangles.len();
             let huge = mesh_of(row, size, 20_000).triangles.len();
