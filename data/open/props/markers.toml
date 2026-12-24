@@ -395,7 +395,6 @@ generator = "marker:race-flag:white-black"
 [[prop]]
 id = 0x3D48
 solid = true
-generator = "marker:race-flag:red-black"
 
 [[prop]]
 id = 0x3D49
@@ -498,9 +497,7 @@ generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D5C
-yaw = 2
 solid = true
-generator = "flag:canton:blue-red-white"
 
 [[prop]]
 id = 0x3D5D

@@ -1,4 +1,10 @@
 [[recipe]]
+id = 0x3D48                    # square pylon chequered dark red and black, with a red pennant
+recipe = "pole"
+yaw = 2
+params = { kind = "chequered_pylon", colours = ["dark_red", "black"] }
+
+[[recipe]]
 id = 0x3D49                    # tapered red-and-white race pylon with a ball and flag (#3086)
 recipe = "pole"
 params = { kind = "race_pylon" }

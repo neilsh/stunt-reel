@@ -135,9 +135,7 @@ generator = "flag:canton:blue-red-white"
 [[prop]]
 id = 0x0734
 solid = true
-generator = "flag:bands-h:red-white-black"
 
 [[prop]]
 id = 0x0735
 solid = true
-generator = "flag:bands-h:red-white-black"

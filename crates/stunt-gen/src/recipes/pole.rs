@@ -10,6 +10,7 @@
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
+use crate::parts::paint::Paint;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, Round, SideShading, ball, facing, prism, rod, taper_box};
@@ -43,6 +44,8 @@ pub enum Kind {
     Smokestack,
     /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
     RacePylon,
+    /// A square tapered pylon chequered in two colours, with a stem and a red pennant.
+    ChequeredPylon,
 }
 
 /// A feature some pole kinds add.
@@ -66,6 +69,9 @@ pub struct Params {
     /// The extra features its kind draws.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// The chequer colours; only a chequered pylon takes any, exactly two.
+    #[serde(default)]
+    pub colours: Vec<Paint>,
 }
 
 /// The traffic light's green pole, foot and backing plates.
@@ -145,6 +151,7 @@ impl Recipe for Pole {
             Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
             Kind::Smokestack => smokestack(bounds, &mut budget, m),
+            Kind::ChequeredPylon => chequered_pylon(bounds, &p.colours, &mut budget, m),
         }
     }
 
@@ -161,6 +168,14 @@ impl Recipe for Pole {
         }
         if p.features.contains(&Feature::Guys) && p.kind != Kind::Spire {
             return Err(RecipeError::invalid("guy lines are only for a spire"));
+        }
+        if p.kind == Kind::ChequeredPylon && p.colours.len() != 2 {
+            return Err(RecipeError::invalid(
+                "a chequered pylon takes exactly two colours",
+            ));
+        }
+        if p.kind != Kind::ChequeredPylon && !p.colours.is_empty() {
+            return Err(RecipeError::invalid("only a chequered pylon takes colours"));
         }
         Ok(())
     }
@@ -205,6 +220,138 @@ fn add_centred_box(
         ],
         colour,
     );
+}
+
+/// Builds the chequered pylon into `m`: chequered faces, a top cap, a stem and a red pennant.
+fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Model) {
+    let (Some(&first), Some(&second)) = (colours.first(), colours.get(1)) else {
+        return;
+    };
+    let pair = [first.colour(), second.colour()];
+    let [w, h, l] = b.size();
+    if w <= 0.0 || h <= 0.0 || l <= 0.0 {
+        return;
+    }
+    let [cx, _, cz] = b.center();
+    let (hw, hl) = (w / 2.0, l / 2.0);
+    let (thw, thl) = (0.34 * hw, 0.34 * hl);
+    let top_y = 0.74 * h;
+    // Each face as `(bottom A, bottom B, top A, top B, outward)`, ordered round the pylon so
+    // the chequer continues across each corner.
+    let faces: [([[f32; 2]; 4], [f32; 3]); 4] = [
+        (
+            [[-hw, hl], [hw, hl], [-thw, thl], [thw, thl]],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [[hw, hl], [hw, -hl], [thw, thl], [thw, -thl]],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [[hw, -hl], [-hw, -hl], [thw, -thl], [-thw, -thl]],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [[-hw, -hl], [-hw, hl], [-thw, -thl], [-thw, thl]],
+            [-1.0, 0.0, 0.0],
+        ),
+    ];
+    let at = |face: &([[f32; 2]; 4], [f32; 3]), t: f32, y_share: f32| -> [f32; 3] {
+        let [ab, at_top] = [face.0[0], face.0[2]];
+        let bb = face.0[1];
+        let bt = face.0[3];
+        let bottom = [ab[0] + (bb[0] - ab[0]) * t, ab[1] + (bb[1] - ab[1]) * t];
+        let top = [
+            at_top[0] + (bt[0] - at_top[0]) * t,
+            at_top[1] + (bt[1] - at_top[1]) * t,
+        ];
+        [
+            cx + bottom[0] + (top[0] - bottom[0]) * y_share,
+            y_share * top_y,
+            cz + bottom[1] + (top[1] - bottom[1]) * y_share,
+        ]
+    };
+    let mut solids = [Solid::default(), Solid::default()];
+    for (face_idx, face) in faces.iter().enumerate() {
+        for col in 0..2 {
+            for row in 0..4 {
+                let t0 = col as f32 / 2.0;
+                let t1 = (col + 1) as f32 / 2.0;
+                let y0 = row as f32 / 4.0;
+                let y1 = (row + 1) as f32 / 4.0;
+                let quad = [
+                    at(face, t0, y0),
+                    at(face, t1, y0),
+                    at(face, t1, y1),
+                    at(face, t0, y1),
+                ];
+                let slot = (face_idx * 2 + col + row) % 2;
+                if let Some(solid) = solids.get_mut(slot) {
+                    solid.append(facing(&quad, face.1));
+                }
+            }
+        }
+    }
+    for (solid, colour) in solids.into_iter().zip(pair) {
+        m.try_add_solid(budget, solid, colour, Look::Flat);
+    }
+    let cap = [
+        [cx - thw, top_y, cz - thl],
+        [cx + thw, top_y, cz - thl],
+        [cx + thw, top_y, cz + thl],
+        [cx - thw, top_y, cz + thl],
+    ];
+    m.try_add_solid(budget, facing(&cap, [0.0, 1.0, 0.0]), pair[0], Look::Flat);
+    let stem_r = (0.05 * w.min(l)).min(thw.min(thl) * 0.5).max(0.001);
+    m.try_add_solid(
+        budget,
+        rod([cx, top_y, cz], [cx, h, cz], stem_r, 6),
+        swatch::CHROME,
+        Look::Flat,
+    );
+    let x0 = cx + stem_r;
+    let x1 = cx + hw;
+    let (yt, yb) = (0.97 * h, 0.84 * h);
+    let notch_x = x1 - 0.18 * (x1 - x0);
+    let pennant = [
+        [x0, yt, cz],
+        [x1, yt, cz],
+        [notch_x, f32::midpoint(yt, yb), cz],
+        [x1, yb, cz],
+        [x0, yb, cz],
+    ];
+    m.try_add_solid(
+        budget,
+        facing(&pennant, [0.0, 0.0, 1.0]).two_sided(),
+        swatch::RED,
+        Look::Flat,
+    );
+    // Extras after the essential parts.
+    let collar_r = (stem_r * 2.2).min(thw.min(thl));
+    let collar = prism(PrismSpec {
+        sides: 6,
+        top_radius: 1.0,
+        phase_radians: 0.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Open,
+    })
+    .fit(
+        [cx - collar_r, top_y, cz - collar_r],
+        [cx + collar_r, top_y + 0.06 * h, cz + collar_r],
+    );
+    m.try_add_solid(budget, collar, swatch::NAVY_GREY, Look::Flat);
+    let ball_r = (stem_r * 1.8).min(0.04 * h).max(0.001);
+    if let Ok(ball_box) = Box3::try_new(
+        [cx - ball_r, h - 2.0 * ball_r, cz - ball_r],
+        [cx + ball_r, h, cz + ball_r],
+    ) {
+        m.try_add_solid(
+            budget,
+            ball(BallTier::Ico).fit_box(ball_box),
+            swatch::NAVY_GREY,
+            Look::Flat,
+        );
+    }
 }
 
 /// Builds the race pylon into `m`: the banded shaft, ball, flag and mast.
@@ -982,6 +1129,7 @@ fn crossarm(bounds: Box3, budget: &mut Budget, m: &mut Model, y: f32, length_sha
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::solid::facet;
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::{OpenModelMesh, is_night_face};
 
@@ -1482,6 +1630,120 @@ mod tests {
         for &(y, reach) in &levels {
             let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
             assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
+        }
+    }
+
+    #[test]
+    fn the_chequered_pylon_row_fills_its_box() {
+        check_recipe::<Pole>(
+            &[recipe_case(
+                "chequered-pylon",
+                r#"{ kind = "chequered_pylon", colours = ["dark_red", "black"] }"#,
+            )],
+            &[(48, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the row band index of a point inside the pylon"
+    )]
+    fn the_pylon_is_chequered_on_every_face() {
+        let size = [2.0f32, 4.0, 2.0];
+        let mesh = build_row(
+            Pole::NAME,
+            toml_row(r#"{ kind = "chequered_pylon", colours = ["dark_red", "black"] }"#),
+            &site(size, 480),
+        )
+        .expect("chequered pylon builds");
+        let pair = [Paint::DarkRed.colour(), Paint::Black.colour()];
+        // `table[face][row][col]` in traversal order round the pylon.
+        let mut table =
+            std::array::from_fn::<_, 4, _>(|_| std::array::from_fn::<_, 4, _>(|_| [None, None]));
+        for ((tri, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            let Some(slot) = colours
+                .first()
+                .and_then(|rgb| pair.iter().position(|c| Colour(*rgb) == *c))
+            else {
+                continue;
+            };
+            if !colours.iter().all(|rgb| Colour(*rgb) == pair[slot]) {
+                continue;
+            }
+            let centre = [0, 1, 2].map(|a| (tri[0][a] + tri[1][a] + tri[2][a]) / 3.0);
+            if centre[1] >= 0.74 * size[1] {
+                continue;
+            }
+            let n = facet(*tri);
+            let (axis, sign) = if n[2].abs() >= n[0].abs() {
+                (2, n[2].signum())
+            } else {
+                (0, n[0].signum())
+            };
+            // Faces in traversal order: +z, +x, -z, -x.
+            let face = match (axis, sign) {
+                (2, s) if s > 0.0 => 0,
+                (0, s) if s > 0.0 => 1,
+                (2, _) => 2,
+                _ => 3,
+            };
+            let across = match face {
+                0 => centre[0],
+                1 => -centre[2],
+                2 => -centre[0],
+                _ => centre[2],
+            };
+            let col = usize::from(across > 0.0);
+            let row = ((centre[1] / (0.74 * size[1])) * 4.0) as usize;
+            if let Some(cell) = table
+                .get_mut(face)
+                .and_then(|f| f.get_mut(row.min(3)))
+                .and_then(|r| r.get_mut(col))
+            {
+                *cell = Some(slot);
+            }
+        }
+        for (face, rows) in table.iter().enumerate() {
+            for (row, cols) in rows.iter().enumerate() {
+                assert_ne!(cols[0], cols[1], "face {face} row {row} alternates across");
+                assert!(cols[0].is_some(), "face {face} row {row} is painted");
+                if row > 0 {
+                    assert_ne!(
+                        table[face][row - 1][0],
+                        cols[0],
+                        "face {face} alternates up"
+                    );
+                }
+            }
+        }
+        for face in 0..4 {
+            let next = (face + 1) % 4;
+            for row in 0..4 {
+                assert_ne!(
+                    table[face][row][1], table[next][row][0],
+                    "the chequer continues round the corner {face} to {next} at row {row}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn chequer_colours_are_only_for_the_pylon() {
+        for bad in [
+            r#"{ kind = "chequered_pylon" }"#,
+            r#"{ kind = "chequered_pylon", colours = ["red"] }"#,
+            r#"{ kind = "chequered_pylon", colours = ["red", "white", "black"] }"#,
+            r#"{ kind = "race_pylon", colours = ["red", "white"] }"#,
+        ] {
+            let err = check_row(Pole::NAME, toml_row(bad)).expect_err(bad);
+            assert!(err.to_string().contains(Pole::NAME), "{bad}: {err}");
         }
     }
 }

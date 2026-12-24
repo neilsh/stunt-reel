@@ -14,6 +14,7 @@ pub mod carrier_section;
 pub mod channel;
 pub mod egg;
 pub mod fence;
+pub mod flag;
 pub mod flat_tile;
 pub mod flyer;
 pub mod gravestone;

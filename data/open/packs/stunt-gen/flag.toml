@@ -1,0 +1,28 @@
+# Cloth flags on poles (#3447): a folded two-faced cloth, patterns and colours chosen by eye from the
+# prop sheet; a far row repeats its near row and seed, and draws what its budget allows.
+
+[[recipe]]
+id = 0x0733                    # red-white-black horizontal flag on a pole
+recipe = "flag"
+yaw = 2
+params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white", "black"] }
+
+[[recipe]]
+id = 0x0734                    # far version of 0x0733
+recipe = "flag"
+yaw = 2
+seed = 0x0733
+params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white", "black"] }
+
+[[recipe]]
+id = 0x0735                    # far version of 0x0734
+recipe = "flag"
+yaw = 2
+seed = 0x0733
+params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white", "black"] }
+
+[[recipe]]
+id = 0x3D5C                    # navy canton flag with red and white stripes
+recipe = "flag"
+yaw = 2
+params = { kind = "cloth", pattern = "canton", colours = ["navy", "red", "white"] }
