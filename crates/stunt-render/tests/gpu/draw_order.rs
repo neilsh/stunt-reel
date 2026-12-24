@@ -191,11 +191,11 @@ pub(crate) fn film_looking_at(
         sky,
         ..Default::default()
     };
-    film_in(eye, target, actors, palette)
+    film_in_palette(eye, target, actors, palette)
 }
 
-/// [`film_looking_at`] with film variables 13 to 15 at `palette`.
-pub(crate) fn film_in(
+/// [`film_looking_at`] with all three palette variables.
+pub(crate) fn film_in_palette(
     eye: [f32; 3],
     target: [f32; 3],
     actors: Vec<ActorTransform>,

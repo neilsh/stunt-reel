@@ -12,7 +12,7 @@
 
 use crate::common;
 use crate::draw_order::{
-    film_in, film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex,
+    film_in_palette, film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex,
 };
 use crate::scene_renderer::world_of;
 
@@ -2818,11 +2818,11 @@ fn faded_face(
             for v in &mut ir.vertices {
                 v.true_colour = true_colour;
             }
-            let film = film_in([0.0, 0.0, 10.0], [0.0; 3], Vec::new(), palette);
+            let film = film_in_palette([0.0, 0.0, 10.0], [0.0; 3], Vec::new(), palette);
             FilmScene::with_single_model(film, ir)
         }
         ColouredFace::Prop(level) => {
-            let film = film_in([0.0, 30.0, 30.0], [0.0; 3], Vec::new(), palette);
+            let film = film_in_palette([0.0, 30.0, 30.0], [0.0; 3], Vec::new(), palette);
             let ir = level_ir(level, index, 0);
             level_scene(level, ir, &MaterialTable::default(), true_colour, film)
         }

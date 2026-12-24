@@ -4182,7 +4182,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
         let heat = in.look.x;
         let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
         let emitted = particle_fire(glow) * in.look.z;
-        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light;
+        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * min(in.look.z, 1.0);
         colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
     } else {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
