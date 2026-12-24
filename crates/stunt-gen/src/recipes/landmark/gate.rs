@@ -10,7 +10,7 @@ use super::{add, add_box, part, upright};
 /// The lanterns' night glow.
 const LANTERN_GLOW: [u8; 3] = [220, 70, 40];
 
-/// Jade roof tiles.
+/// Jade roof tiles, this gate's own likeness colour: no swatch role names it.
 const TILE: Colour = Colour::rgb(52, 108, 84);
 
 /// A hipped roof loft: a fascia ring under an upturned eave joined to a smaller top rectangle.

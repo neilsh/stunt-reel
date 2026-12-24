@@ -1,8 +1,9 @@
-//! Islets (#2335): a rock or island carrying a landmark.
+//! Islets (#2335): a lighthouse or tower on its rock, island or yard.
 //!
 //! Each kind builds in the box's own orientation from closed solids: a grey rocky outcrop (two
-//! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, or a
-//! square stone tower with a flat roof on a grass island ringed by a moat.
+//! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, a
+//! square stone tower with a flat roof on a grass island ringed by a moat, or a lit lighthouse
+//! beside a keeper's house on a paved yard.
 
 use core::f32::consts::{FRAC_PI_4, TAU};
 

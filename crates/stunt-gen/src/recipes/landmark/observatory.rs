@@ -1,4 +1,4 @@
-//! The observatory landmark.
+//! The observatory and domed tower landmarks.
 
 #![expect(
     clippy::indexing_slicing,
@@ -418,7 +418,7 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The domed tower landmark in `b`, spending `budget` piece by piece so the last drop first.
 pub(super) fn dome_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
-    // Warm stone for the shaft.
+    // Warm stone for the shaft, this tower's own likeness colour: no swatch role names it.
     const STONE: Colour = Colour::rgb(196, 180, 150);
 
     // 1. Base step, reaching all sides through its corners.
