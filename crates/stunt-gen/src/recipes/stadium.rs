@@ -10,6 +10,7 @@
 use core::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
 use serde::Deserialize;
+use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::cable::strut;
 use crate::parts::post::{post, post_row};
@@ -117,6 +118,15 @@ const WALL_STONE: Colour = Colour::hex(0xd0_c0_b0);
 /// Aisles, canopies, posts and masts: a blue-grey that snaps to entry 158; the island recolour
 /// keeps it a cool grey beside the stone walls.
 const CONCRETE_COOL: Colour = Colour::hex(0xa8_ac_c0);
+
+/// The night glow of a floodlight tower's lamp heads.
+const HEAD_GLOW: [u8; 3] = [235, 210, 145];
+/// The night glow of the head on a bowl's or ballfield's corner mast.
+const CORNER_GLOW: [u8; 3] = [165, 145, 92];
+/// The night glow of a lamp rack's back plate, the side of it away from the lamps.
+const PLATE_GLOW: [u8; 3] = [124, 106, 62];
+/// The night glow of a floodlight tower's pole.
+const POLE_GLOW: [u8; 3] = [112, 98, 64];
 
 /// The palette index a floodlight lamp glows in.
 const LAMP_INDEX: u8 = 218;
@@ -260,17 +270,32 @@ fn facets_for(left: u32) -> usize {
     }
 }
 
+/// The look of a flat face that also glows `glow` at night.
+fn glowing(glow: [u8; 3]) -> Look {
+    Look::Emissive(EmissiveMaterial::night(glow))
+}
+
 /// One closed flat-shaded solid model of `solid` in `colour`.
 fn solid_model(solid: Solid, colour: Colour) -> Model {
+    solid_model_as(solid, colour, Look::Flat)
+}
+
+/// [`solid_model`] drawn with `look`.
+fn solid_model_as(solid: Solid, colour: Colour, look: Look) -> Model {
     let mut model = Model::new();
-    model.add(solid, colour, Look::Flat);
+    model.add(solid, colour, look);
     model
 }
 
 /// A closed flat-shaded box from metre corners `lo` to `hi`, or empty when invalid.
 fn box_model(lo: [f32; 3], hi: [f32; 3], colour: Colour) -> Model {
+    box_model_as(lo, hi, colour, Look::Flat)
+}
+
+/// [`box_model`] drawn with `look`.
+fn box_model_as(lo: [f32; 3], hi: [f32; 3], colour: Colour, look: Look) -> Model {
     match Box3::try_new(lo, hi) {
-        Ok(region) => solid_model(Solid::box_(region), colour),
+        Ok(region) => solid_model_as(Solid::box_(region), colour, look),
         Err(_) => Model::new(),
     }
 }
@@ -574,11 +599,24 @@ fn plan_box(
     height: f32,
     colour: Colour,
 ) -> Model {
+    plan_box_as(plan, across, along, h, height, colour, Look::Flat)
+}
+
+/// [`plan_box`] drawn with `look`.
+fn plan_box_as(
+    plan: Plan,
+    across: (f32, f32),
+    along: (f32, f32),
+    h: (f32, f32),
+    height: f32,
+    colour: Colour,
+    look: Look,
+) -> Model {
     let a = plan.point(across.0, along.0, h.0, height);
     let b = plan.point(across.1, along.1, h.1, height);
     let lo = [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])];
     let hi = [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])];
-    box_model(lo, hi, colour)
+    box_model_as(lo, hi, colour, look)
 }
 
 /// Builds the bowl into `m`, spending from `budget` in piece order.
@@ -721,10 +759,11 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             child.push(post(base, height, half, CONCRETE_COOL));
             let hw = 0.02 * w;
             let hl = 0.02 * l;
-            child.push(box_model(
+            child.push(box_model_as(
                 [base[0] - hw, 0.85 * height, base[2] - hl],
                 [base[0] + hw, height, base[2] + hl],
                 CONCRETE_COOL,
+                glowing(CORNER_GLOW),
             ));
             child.lamp([base[0], 0.93 * height, base[2]], LAMP_INDEX);
         }
@@ -961,7 +1000,10 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
         [x - foot, 0.0, z - foot],
         [x + foot, 0.9 * height, z + foot],
     );
-    m.try_add(budget, solid_model(pole, CONCRETE_COOL));
+    m.try_add(
+        budget,
+        solid_model_as(pole, CONCRETE_COOL, glowing(POLE_GLOW)),
+    );
     // The footing spans the box's depth.
     m.try_add(
         budget,
@@ -992,24 +1034,26 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
     for low in [0.79, 0.902] {
         m.try_add(
             budget,
-            plan_box(
+            plan_box_as(
                 plan,
                 (0.0, 1.0),
                 (0.42, 0.58),
                 (low, low + 0.098),
                 height,
                 steel,
+                glowing(PLATE_GLOW),
             ),
         );
         for k in 0..5 {
             let left = 0.012 + 0.2 * k as f32;
-            let mut head = plan_box(
+            let mut head = plan_box_as(
                 plan,
                 (left, left + 0.176),
                 (0.58, 0.82),
                 (low + 0.012, low + 0.086),
                 height,
                 swatch::WHITE,
+                glowing(HEAD_GLOW),
             );
             head.lamp(
                 plan.point(left + 0.088, 0.86, low + 0.049, height),
@@ -1201,10 +1245,11 @@ fn ballfield(
     if has(&p.features, Feature::Floodlights) {
         let mut heads = Model::new();
         for &[x, z] in &mast_points {
-            heads.push(box_model(
+            heads.push(box_model_as(
                 [x - 0.02 * w, 0.86 * height, z - 0.02 * l],
                 [x + 0.02 * w, 0.99 * height, z + 0.02 * l],
                 CONCRETE_COOL,
+                glowing(CORNER_GLOW),
             ));
             heads.lamp([x, 0.93 * height, z], LAMP_INDEX);
         }
@@ -2129,8 +2174,11 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
+    use crate::testing::{
+        CheckOpts, RecipeCase, check_recipe, materials_in, recipe_case, row_mesh,
+    };
     use std::collections::HashSet;
+    use stunt_core::contracts::Activation;
     use stunt_core::world::OpenModelMesh;
 
     /// The ballfield row of the sample.
@@ -2182,6 +2230,54 @@ mod tests {
     const ARENA_ROW: &str = r#"{ kind = "arena" }"#;
     const END_GATES_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#;
+
+    /// Asserts that `colour` has `count` triangles in `mesh`, all glowing `glow` at night alone.
+    fn glows(mesh: &OpenModelMesh, colour: Colour, count: usize, glow: [u8; 3]) {
+        let found = materials_in(mesh, colour);
+        assert_eq!(found.len(), count, "{colour:?}");
+        for (_, _, material) in found {
+            assert_eq!(material, EmissiveMaterial::night(glow), "{colour:?}");
+            assert_eq!(material.activation, Activation::NightGated);
+        }
+    }
+
+    /// A floodlit mesh's mast heads: four boxes of twelve triangles.
+    fn corner_heads(mesh: &OpenModelMesh) -> usize {
+        materials_in(mesh, CONCRETE_COOL)
+            .iter()
+            .filter(|(_, _, material)| *material == EmissiveMaterial::night(CORNER_GLOW))
+            .count()
+    }
+
+    #[test]
+    fn a_light_tower_glows_at_night_on_its_heads_racks_and_pole() {
+        let mesh = row_mesh::<Stadium>(LIGHT_TOWER_ROW, [12.0, 30.0, 3.0], 1, 2000);
+        // Ten lamp heads and two back plates are boxes; the pole is an eight-sided frustum.
+        glows(&mesh, swatch::WHITE, 120, HEAD_GLOW);
+        glows(&mesh, CONCRETE_COOL.darker(0.3), 24, PLATE_GLOW);
+        glows(&mesh, CONCRETE_COOL, 28, POLE_GLOW);
+        let footing = materials_in(&mesh, swatch::GREY);
+        assert!(!footing.is_empty() && footing.iter().all(|(_, slot, _)| *slot == 0));
+    }
+
+    #[test]
+    fn floodlight_masts_glow_at_night_and_nothing_else_on_a_field_does() {
+        let size = [120.0, 20.0, 100.0];
+        for (lit, dark) in [
+            (BOWL_ROW, BOWL_GATE_ROW),
+            (BALLFIELD_FLOODLIGHTS_ROW, BALLFIELD_ROW),
+        ] {
+            let mesh = row_mesh::<Stadium>(lit, size, 1, 2000);
+            assert_eq!(corner_heads(&mesh), 48, "{lit}");
+            let glowing = mesh.materials.slots().filter(|m| m.strength > 0.0);
+            assert_eq!(glowing.count(), 1, "{lit}");
+            assert!(
+                row_mesh::<Stadium>(dark, size, 1, 2000)
+                    .materials
+                    .is_empty()
+            );
+        }
+    }
 
     /// The `(front fraction, across fraction, height share)` of every corner of `mesh`.
     fn shares(mesh: &OpenModelMesh, size: [f32; 3], front: Side) -> Vec<[f32; 3]> {
