@@ -75,7 +75,7 @@ pub(crate) struct PaletteLut {
     palette: [(u8, u8, u8); 256],
     /// Controls the texture was built from; `None` for the static table.
     controls: Option<PaletteControls>,
-    /// The open-model island's recolouring, applied over every palette uploaded.
+    /// The open-model island's recolouring of the day palette, which a film's fades then apply to.
     island: Option<IslandPalette>,
 }
 
@@ -97,8 +97,8 @@ impl PaletteLut {
         })
     }
 
-    /// Initializes and uploads the 256x32 palette texture to GPU memory, every palette it holds
-    /// recoloured by `island` when given.
+    /// Initializes and uploads the 256x32 palette texture to GPU memory, the scene entries of every
+    /// palette it holds recoloured by day by `island`, when given, then faded.
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -152,11 +152,21 @@ impl PaletteLut {
     /// Rebuilds the texture from the film palette for `controls`, if they changed.
     pub(crate) fn set_controls(&mut self, queue: &wgpu::Queue, controls: PaletteControls) {
         if self.controls != Some(controls) {
-            self.upload(queue, &controls.film_palette(), Some(controls));
+            let palette = self
+                .island
+                .as_ref()
+                .map_or_else(|| controls.film_palette(), |i| i.film_palette(controls));
+            Self::write_texture(
+                queue,
+                &self.texture,
+                &build_palette_lut_bytes_from(&palette),
+            );
+            self.palette = palette;
+            self.controls = Some(controls);
         }
     }
 
-    /// The palette currently loaded, the island's recolouring applied.
+    /// The palette currently loaded, in the island's colours when there is an island palette.
     pub(crate) fn palette(&self) -> [(u8, u8, u8); 256] {
         self.palette
     }
@@ -186,22 +196,6 @@ impl PaletteLut {
             b: f64::from(b),
             a: 1.0,
         }
-    }
-
-    fn upload(
-        &mut self,
-        queue: &wgpu::Queue,
-        palette: &[(u8, u8, u8); 256],
-        controls: Option<PaletteControls>,
-    ) {
-        let palette = self.island.as_ref().map_or(*palette, |i| i.apply(palette));
-        Self::write_texture(
-            queue,
-            &self.texture,
-            &build_palette_lut_bytes_from(&palette),
-        );
-        self.palette = palette;
-        self.controls = controls;
     }
 
     fn write_texture(queue: &wgpu::Queue, texture: &wgpu::Texture, lut_bytes: &[u8]) {

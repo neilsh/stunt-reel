@@ -464,7 +464,7 @@ The sand mesas 0x05DB-0x05F5 read about right.
 - These draw more triangles today than `stunt_gen::budget` allows, so a straight port fails the pack gate or loses pieces: 0x047E-0x0481 0x0484-0x0485 0x049F-0x04A1.
 
 Two gates in `stunt_gen_gates.rs` change here.
-`canyon_rock_keeps_its_hue_as_a_film_darkens` refuses road and water hues: skip faces painted as road, water or dam and still check every rock face.
+`canyon_rock_takes_a_rock_hue_by_day` refuses road and water hues: skip faces painted as road, water or dam and still check every rock face.
 `GROUND_BY_RECIPE`'s `canyon` line gains `Tarmac`.
 `data/open/prop_assets.toml` scatters stones on 0x05DB, 0x05DC, 0x05DD, 0x05DF, 0x05E7, 0x05E9 and 0x05F5 and avoids palette entry 38, the old asphalt: check which entry the new road strip snaps to, put it in `avoid`, and show a modern-look picture of one.
 `prop_assets/tests.rs` uses `tunnel:hill` as a sample mesh: use `wireframe`.
