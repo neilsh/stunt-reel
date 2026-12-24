@@ -1,8 +1,8 @@
 //! Signboard props.
 //!
 //! A scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign (#2869), an
-//! airport sign and an emergency call box (#3086), a give-way sign (#2949), a road sign, a
-//! street-name sign and a highway board.
+//! airport sign and an emergency call box (#3086), a give-way sign (#2949), and a road sign, a
+//! street-name sign, a highway board and a road barricade (#3448).
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -39,7 +39,7 @@ pub enum Kind {
     CallBox,
     /// A thin post under a flat warm triangle with its point down.
     YieldSign,
-    /// A thin octagonal stop plate on a post, its face looking `+z`.
+    /// A road sign: a shaped plate with a pictogram or word bars on a post, its face looking `+z`.
     RoadSign,
     /// Two street-name blades at right angles meeting at one post.
     StreetName,
@@ -182,15 +182,15 @@ const FERRY_WAVE: Colour = swatch::BLUE;
 const CALL_PALE: Colour = swatch::WALL;
 /// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
-/// The metal of the road, street and highway signs' posts and plate backs.
+/// The bare metal of the signs' posts, braces and plate backs and the barricade's legs.
 const SIGN_METAL: Colour = swatch::CHROME;
-/// The road and street signs' brackets, collars, cap and the highway board's braces.
+/// The road and street signs' brackets, collars and cap.
 const SIGN_BRACKET: Colour = swatch::NAVY_GREY;
 /// The road and street signs' and the highway board's concrete footings.
 const SIGN_FOOTING: Colour = swatch::CONCRETE;
 /// The road sign's stop face.
 const STOP_FACE: Colour = swatch::DARK_RED;
-/// The road sign's rim and letter bars.
+/// The white of the signs' rims, faces, bars and pictograms and the barricade's stripes.
 const SIGN_WHITE: Colour = swatch::WHITE;
 /// The street-name blades.
 const STREET_BLADE: Colour = swatch::DARK_BLUE;
@@ -1094,7 +1094,7 @@ const MARK1: [f32; 2] = [0.90, 0.96];
 /// A mark lying on another mark.
 const MARK2: [f32; 2] = [0.93, 0.98];
 /// A third layer of marks.
-const MARK3: [f32; 2] = [0.95, 1.0];
+const MARK3: [f32; 2] = [0.95, 0.985];
 
 fn add_wiggle(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
     // The stem, slant, top bar and head as one outline, so no two pieces share an edge.
@@ -1271,12 +1271,12 @@ fn add_number(bounds: Box3, budget: &mut Budget, m: &mut Model, plate: Plate, ma
             budget,
             m,
             &[
-                [-0.84, 0.45],
-                [0.84, 0.45],
-                [0.84, 0.66],
-                [0.66, 0.84],
-                [-0.66, 0.84],
-                [-0.84, 0.66],
+                [-0.83, 0.45],
+                [0.83, 0.45],
+                [0.83, 0.66],
+                [0.66, 0.83],
+                [-0.66, 0.83],
+                [-0.83, 0.66],
             ],
             map,
             MARK1,
@@ -2305,19 +2305,19 @@ mod tests {
                 "road_sign_shield_number",
                 r#"{ kind = "road_sign", plate = "shield", symbol = "number" }"#,
                 [0.54f32, 1.22, 0.09],
-                budget(73, 0),
+                budget(68, 0),
             ),
             (
                 "road_sign_dome_number",
                 r#"{ kind = "road_sign", plate = "dome", symbol = "number" }"#,
                 [0.54f32, 1.22, 0.09],
-                budget(47, 0),
+                budget(24, 0),
             ),
             (
                 "road_sign_route_number",
                 r#"{ kind = "road_sign", plate = "route_marker", symbol = "number" }"#,
                 [0.40f32, 1.0, 0.09],
-                budget(130, 0),
+                budget(50, 0),
             ),
             (
                 "barricade",
@@ -2362,6 +2362,24 @@ mod tests {
             white.iter().all(|p| p[2] > post_z),
             "no white bars on the back: {white:?}"
         );
+    }
+
+    /// The slash lies proud of the arrow it crosses, so the two cannot z-fight.
+    #[test]
+    fn the_no_uturn_slash_lies_over_the_arrow() {
+        let mesh = build_row(
+            Signboard::NAME,
+            toml_row(r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#),
+            &site([0.30f32, 0.80, 0.1], budget(56, 0)),
+        )
+        .expect("no U-turn sign builds");
+        let front = |colour| {
+            corners_in(&mesh, colour)
+                .iter()
+                .map(|p| p[2])
+                .fold(f32::MIN, f32::max)
+        };
+        assert!(front(swatch::RED) > front(swatch::BLACK));
     }
 
     #[test]
