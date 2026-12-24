@@ -290,8 +290,10 @@ let fitNote = "";
 let modelsNote = "";
 /** The panel of the film load waiting for the open models. A Shapes change that waits has none. */
 let waitingPanel: Loading | null = null;
-/** A load of the menu's film held back by a library download, to make if that fails. */
+/** A load of the menu's film held back by a library download, to make if that fails: one asked
+ *  for, and one the models landing asked for, which lapses with the wait. */
 let loadOwed = false;
+let modelsDue = false;
 
 function noteFit(note: string) {
   fitNote = note;
@@ -333,7 +335,7 @@ function fetchingFilm(film: Film): (failed: boolean) => void {
     }
     panel.hide();
     // The film this download was to replace: one waiting for the models gets its panel back.
-    if (failed && (loadOwed || waitingPanel)) void loadUnderStatus();
+    if (failed && (loadOwed || (waitingForModels && (modelsDue || waitingPanel)))) void loadUnderStatus();
   };
 }
 
@@ -351,9 +353,11 @@ async function loadUnlessDownloading(): Promise<boolean> {
   return false;
 }
 
-/** Loads the film waiting for the open models, if one is. */
+/** Loads the film waiting for the open models, if one is, unless a library download holds it. */
 function resumeWaiting() {
-  if (waitingForModels) void loadUnlessDownloading();
+  if (!waitingForModels) return;
+  if (downloading()) modelsDue = true;
+  else void load();
 }
 
 /** Loads the menu's film and keeps the status line's message over it. */
@@ -598,7 +602,7 @@ function loadFailed(why: string, panel: Loading) {
 async function load(): Promise<boolean> {
   if (stopped) return false;
   const count = ++loadCount;
-  loadOwed = false;
+  loadOwed = modelsDue = false;
   const film = filmSelect.value;
   const id = listedId();
   const info = id ? library?.film(id) : undefined;
@@ -740,7 +744,7 @@ function changeShapes() {
     void loadUnlessDownloading();
     return;
   }
-  waitingForModels = false;
+  waitingForModels = modelsDue = false;
   waitingPanel?.hide(); // a load still waiting is dropped
   waitingPanel = null;
   const names: Record<string, string> = { open: "Open models", game: "Your game's shapes", own: "The film's own shapes" };

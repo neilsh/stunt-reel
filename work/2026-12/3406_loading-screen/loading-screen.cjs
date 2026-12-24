@@ -21,6 +21,7 @@ const WAIT = 90_000;
   /** A page that records every state the panel goes through. */
   const open = async (context) => {
     const page = await context.newPage();
+    page.setDefaultTimeout(WAIT); // a software renderer can hold the page's thread for a long while
     page.on("pageerror", (error) => assert.fail(error.message));
     await page.addInitScript(() => {
       window.panels = [];
@@ -57,10 +58,16 @@ const WAIT = 90_000;
   const titles = (seen) => [...new Set(seen.panels.map((p) => p.title))];
   /** The last state each step was shown in. */
   const steps = (seen) => Object.fromEntries(seen.panels.flatMap((p) => p.steps).map(([cls, label, detail]) => [label, [cls, detail]]));
-  const moving = async (page) => {
+  /** Whether the clock moves. A software renderer draws few frames a second, so a film that
+   *  should play gets `WAIT` to show it, and one that should stand still a few seconds. */
+  const moving = async (page, expected = true) => {
     const before = (await state(page)).time;
-    await page.waitForTimeout(3000); // a software renderer draws few frames a second
-    return (await state(page)).time !== before;
+    const end = Date.now() + (expected ? WAIT : 4000);
+    while (Date.now() < end) {
+      if ((await state(page)).time !== before) return true;
+      await page.waitForTimeout(100);
+    }
+    return false;
   };
   const choose = (page, id) =>
     page.evaluate((id) => {
@@ -105,7 +112,7 @@ const WAIT = 90_000;
   seen = await loaded(page, "kit:INTRO");
   assert.equal(seen.panels.at(-1).facts.includes("747"), false);
   assert.equal(await page.textContent("#play"), "Play");
-  assert.equal(await moving(page), false);
+  assert.equal(await moving(page, false), false);
   done("a film loaded while paused stays paused");
 
   await page.selectOption("#look", "modern");
@@ -135,7 +142,7 @@ const WAIT = 90_000;
   await page.waitForFunction(() => !document.getElementById("films").hidden);
   await choose(page, LONG);
   await until(page, "the download's panel", (s) => !s.hidden);
-  assert.equal(await moving(page), false, "the old film plays on unseen");
+  assert.equal(await moving(page, false), false, "the old film plays on unseen");
   assert.equal(await page.textContent("#play"), "Pause");
   release();
   await until(page, "the failed download", (s) => s.hidden && /ACCIDENT/.test(s.status));
@@ -237,6 +244,31 @@ const WAIT = 90_000;
   assert.equal(await moving(page), true);
   models();
   done("a download that fails leaves a film with only a Shapes change waiting to play on");
+  await context.close();
+
+  context = await fresh();
+  page = await open(context);
+  models = await held("**/open/*.zip");
+  fail = undefined;
+  await page.route(`**/${LONG}*`, async (route) => {
+    await new Promise((resolve) => (fail = resolve));
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto(PLAYER);
+  await loaded(page, "kit:CTRY");
+  await page.selectOption("#shapes", "open");
+  await page.waitForFunction(() => !document.getElementById("films").hidden);
+  await choose(page, LONG);
+  models();
+  await page.waitForFunction(() => window.playerStats.openOnPageAt, null, { timeout: WAIT });
+  await page.selectOption("#shapes", "own"); // the wait the landed models were due to end
+  const loads = await page.evaluate(() => window.playerStats.filmLoadedAt);
+  while (!fail) await page.waitForTimeout(50);
+  fail();
+  await until(page, "the failed download", (s) => s.hidden && /ACCIDENT/.test(s.status));
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => window.playerStats.filmLoadedAt), loads, "the playing film was loaded again");
+  done("a Shapes wait dropped under a download leaves the film playing when that fails");
   await context.close();
 
   context = await fresh();
