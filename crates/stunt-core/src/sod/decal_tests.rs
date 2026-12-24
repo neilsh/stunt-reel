@@ -3,8 +3,8 @@
 use crate::contracts::shape::VisibilityCondition;
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::decal::{
-    BoundsIndex, bounds_overlap, front_normal, identify_coplanar_decals, is_coplanar_facet,
-    polygon_bounds,
+    BoundsIndex, bounds_overlap, decal_ties, front_normal, identify_coplanar_decals,
+    is_coplanar_facet, polygon_bounds,
 };
 use crate::sod::vm::RawPolygon;
 
@@ -1207,4 +1207,33 @@ fn a_line_on_a_pre_flagged_decal_is_a_decal() {
         "the line on the flagged quad"
     );
     assert_matches_reference(&stream, "pre-flagged");
+}
+
+/// A looping stream can stack thousands of overlapping coplanar polygons: both decal passes stop
+/// at their comparison ceiling instead of comparing every pair.
+#[test]
+fn test_decal_passes_stop_at_the_comparison_ceiling() {
+    const N: usize = 4000;
+    let mut triangle = RawPolygon {
+        vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        ramp: None,
+        floor_bias: Vec::new(),
+        vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+        palette_index: 1,
+        normal: [0.0, 1.0, 0.0],
+        flags: 0,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    };
+
+    let flagged = identify_coplanar_decals(&vec![triangle.clone(); N], 1e-4, 1e-4);
+    assert!(flagged[1].is_decal);
+    assert!(!flagged[N - 1].is_decal);
+
+    triangle.is_decal = true;
+    let ties = decal_ties(&vec![triangle; N], 1e-4, 1e-4);
+    assert!(ties[0] && ties[1]);
+    assert!(!ties[N - 1]);
 }
