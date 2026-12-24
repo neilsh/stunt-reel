@@ -21,7 +21,6 @@ id = 0x02CD
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 16.0, 21.0]
 solid = true
-generator = "town_block:5"
 
 [[prop]]
 id = 0x02CF
@@ -67,7 +66,6 @@ id = 0x02DA
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:2"
 
 [[prop]]
 id = 0x02DC

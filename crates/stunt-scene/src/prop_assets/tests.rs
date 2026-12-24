@@ -603,7 +603,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 115));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 111));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {

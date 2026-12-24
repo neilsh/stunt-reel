@@ -179,7 +179,6 @@ id = 0x02CC
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 16.0, 21.0]
 solid = true
-generator = "town_block:5"
 
 [[prop]]
 id = 0x02CE
@@ -213,7 +212,6 @@ generator = "town_block:0"
 [[prop]]
 id = 0x02D9
 solid = true
-generator = "town_block:2"
 
 [[prop]]
 id = 0x02DB
@@ -557,7 +555,6 @@ generator = "town_block:sparse:3"
 [[prop]]
 id = 0x066D
 solid = true
-generator = "town_block:sparse:4:z"
 
 [[prop]]
 id = 0x066E

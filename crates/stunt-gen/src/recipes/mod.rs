@@ -38,6 +38,7 @@ pub mod stonehenge;
 pub mod suspension_bridge;
 pub mod tent;
 pub mod tower;
+pub mod town_block;
 pub mod tree;
 pub mod trough;
 pub mod vehicle;

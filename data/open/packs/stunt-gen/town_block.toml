@@ -1,0 +1,32 @@
+# Town blocks (#3457): `quilt` tiles of touching flat-roofed blocks round open courts, and `sparse`
+# scattered houses and trees. A far row carries its near row's params and seed.
+
+[[recipe]]
+id = 0x02CC
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02CD
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D9
+recipe = "town_block"
+seed = 2
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02DA
+recipe = "town_block"
+seed = 2
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x066D
+recipe = "town_block"
+seed = 4
+params = { kind = "sparse", density = "close" }
