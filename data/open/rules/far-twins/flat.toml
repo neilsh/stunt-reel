@@ -25,6 +25,7 @@
 0x054F = "far draws the game's own far shape, two thin lines along the two roads of the near 0x054E (#3070)"
 0x0552 = "same road as the near tile with fewer markings"
 0x0554 = "far draws the game's own far shape, two thin lines along the two roads of the near 0x0553 (#3070)"
+0x056D = "same ordinary road with centre dashes as the near 0x0572, drawn by the legacy tile (#3450)"
 0x057D = "far draws the game's own far shape, the lawn's flat plan with its grey corner, without the trees and road of the near 0x057C (#3070)"
 0x06C8 = "flat plan of the town blocks it replaces, with their streets, roofs and trees as patches (#3198)"
 0x06CD = "same track bed and ties as the near tile, without the rails"

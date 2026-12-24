@@ -178,7 +178,6 @@ generator = "scenery:roundabout"
 [[prop]]
 id = 0x0543
 solid = true
-generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x054A

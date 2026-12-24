@@ -119,6 +119,18 @@ yaw = 0
 params = { kind = "road_loop" }
 
 [[recipe]]
+id = 0x0526                    # highway narrowing to two roads, far view (#3450)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74~28", "verge@48-52+181-181", "verge@92-96+155-155"] }
+
+[[recipe]]
+id = 0x0543                    # roundabout, far view in thin lines (#3450)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "roundabout", features = ["lines"] }
+
+[[recipe]]
 id = 0x055A                    # a road bending gently across its tile (#3093)
 recipe = "flat_tile"
 yaw = 0
@@ -159,6 +171,12 @@ id = 0x056A                    # diagonal highway, the far view of 60 tiles (#28
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "highway_diagonal" }
+
+[[recipe]]
+id = 0x0572                    # ordinary road square (#3450)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"] }
 
 [[recipe]]
 id = 0x05F6                    # two white centre dashes (#2354)

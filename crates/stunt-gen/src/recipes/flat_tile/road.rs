@@ -372,6 +372,46 @@ impl Sides {
         );
     }
 
+    /// Paints the road in the legacy grey with no edge lines, its centre strip cut into road
+    /// and, in each quarter of its length, one dash covering 0.2 to 0.8 of that quarter.
+    ///
+    /// The strip is 3% of the road's width, centred, so no piece lies on another.
+    fn paint_dashes(&self, c: &mut Paving) {
+        let (Some(&l0), Some(&l1), Some(&r0), Some(&r1)) = (
+            self.left.first(),
+            self.left.get(1),
+            self.right.first(),
+            self.right.get(1),
+        ) else {
+            return;
+        };
+        let point = |along: f32, share: f32| {
+            let start = add(l0, scale(sub(r0, l0), share));
+            let end = add(l1, scale(sub(r1, l1), share));
+            add(start, scale(sub(end, start), along))
+        };
+        let mut strip = |along: (f32, f32), share: (f32, f32), colour: Colour| {
+            c.quad(
+                [
+                    point(along.0, share.0),
+                    point(along.1, share.0),
+                    point(along.1, share.1),
+                    point(along.0, share.1),
+                ],
+                colour,
+            );
+        };
+        strip((0.0, 1.0), (0.0, 0.485), super::LEGACY_ROAD);
+        strip((0.0, 1.0), (0.515, 1.0), super::LEGACY_ROAD);
+        for k in 0..4u8 {
+            let period = f32::from(k) / 4.0;
+            let dash = (period + 0.2 * 0.25, period + 0.8 * 0.25);
+            strip((period, dash.0), (0.485, 0.515), super::LEGACY_ROAD);
+            strip(dash, (0.485, 0.515), swatch::ROAD_DASH);
+            strip((dash.1, period + 0.25), (0.485, 0.515), super::LEGACY_ROAD);
+        }
+    }
+
     /// Paints the road lane by lane, so that no piece lies on another, with edge lines and,
     /// where `dashed`, a centre dash; a `plain` road gets neither.
     fn paint(&self, c: &mut Paving, plain: bool, dashed: bool) {
@@ -551,7 +591,14 @@ fn flare_triangle(main: &Sides, stub: &Sides) -> Option<[P; 3]> {
 /// Paints the road between the first two `ends`, with edge lines and a centre dash unless
 /// `plain`, running as `run` says. A third end is a stub to that
 /// road; further ends are taken in pairs as separate roads of the same kind.
-pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bool) -> Model {
+pub(super) fn paint(
+    bounds: Box3,
+    ends: &[End],
+    plain: bool,
+    run: Run,
+    flare: bool,
+    dashes: bool,
+) -> Model {
     let mut c = Paving::new(bounds);
     let [a, b, rest @ ..] = ends else {
         return Model::new();
@@ -576,6 +623,10 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bo
             road(x, y).paint(&mut c, plain, true);
         }
     }
-    main.paint(&mut c, plain, true);
+    if dashes {
+        main.paint_dashes(&mut c);
+    } else {
+        main.paint(&mut c, plain, true);
+    }
     c.into_model()
 }

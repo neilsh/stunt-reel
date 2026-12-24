@@ -1,4 +1,6 @@
 [waived]
 0x0371 = "one flat farmland tile with its farm, standing for the field tiles, trees and farm buildings it replaces (#2948)"
 0x04D2 = "flat_tile draws the whole road loop its flat shapes make up (#2950)"
+0x0526 = "same forked road and grass median as the flat shapes it replaces (#3450)"
+0x0543 = "the roundabout in thin lines, where the near tile draws it paved (#3450)"
 0x0568 = "flat_tile reads right beside the game's shape for the flat shapes it replaces: one diagonal road like 0x0567's (#2888)"

@@ -81,6 +81,7 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
   `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
   The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
+  It repeats the side spans of 0x0526 (from our own earlier props row) for its `bands` row (#3450), and the tests in `flat_tile/mod.rs` repeat them.
 
 Which values an open-model row may read from a game shape, and how a new one is approved and listed here, is the [provenance rule](docs/open-models/provenance.md) (#2507).
 
