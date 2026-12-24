@@ -6,7 +6,8 @@
 //! whole level, so a level whose footprint holds no bright colour is exactly 0.
 //!
 //! `fs_finish` reads its own texel with `textureLoad`, so a pixel the chain leaves alone
-//! round-trips the target exactly. With `post.flags.x` set it runs FXAA, written from Timothy
+//! round-trips the target exactly. With `post.vignette.w` set it then draws ink lines where the
+//! main pass's depth bends. With `post.flags.x` set it runs FXAA, written from Timothy
 //! Lottes' FXAA 3.11 "quality" algorithm (NVIDIA, 2011) at preset 12 and its published defaults:
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
@@ -22,6 +23,7 @@ struct PostUniform {
     // x: FXAA on (1) or off (0); y: the bloom's composite scale, 0 when off.
     flags: vec4<f32>,
     // The vignette (`modern_finish` in mode13h.wgsl): strength (0 when off), start, end.
+    // w: ink lines on (1) or off (0).
     vignette: vec4<f32>,
     // The bright pass's luma thresholds: x where it starts, y where it takes the whole colour.
     bloom: vec4<f32>,
@@ -39,36 +41,43 @@ struct PostUniform {
 // The main pass's depth, reversed and infinite: `near / distance`, affine across a flat face.
 @group(0) @binding(4) var scene_depth: texture_depth_2d;
 
-// Cel-shading experiment's ink lines (`STUNT_CEL`): opacity (0 is off) and width in pixels.
-const INK: f32 = 0.0;
-const INK_WIDTH: f32 = 1.0;
-const INK_COLOUR = vec3<f32>(0.07, 0.05, 0.09);
-// The near clip in metres, and the distances the ink fades out between.
+// How much of its colour a solid line takes away: a line darkens what is there, so a faded or black
+// frame draws none.
+const INK_OPACITY: f32 = 0.82;
+// The page height a line is one pixel wide at; a taller page draws it wider in proportion.
+const INK_ROWS: f32 = 400.0;
+// The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
+// far town does not turn black.
 const INK_NEAR: f32 = 0.1;
 const INK_FADE = vec2<f32>(350.0, 1600.0);
+// The depth's second difference, as a share of the depth, at which a line starts and is solid: on
+// the far side of a silhouette, and, fainter, on a convex crease.
+const INK_SILHOUETTE = vec2<f32>(0.03, 0.08);
+const INK_CREASE = vec2<f32>(0.015, 0.035);
+const INK_CREASE_STRENGTH: f32 = 0.8;
 
-fn depth_at(texel: vec2<i32>, offset: vec2<i32>) -> f32 {
+fn depth_at(texel: vec2<i32>) -> f32 {
     let lo = vec2<i32>(post.view.xy);
     let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
-    return textureLoad(scene_depth, clamp(texel + offset, lo, hi), 0);
+    return textureLoad(scene_depth, clamp(texel, lo, hi), 0);
 }
 
-// How much ink the pixel takes: the depth's second difference, 0 across a flat face, large at a
-// silhouette or a crease.
+// How much of a line the pixel takes: the depth's second difference is 0 across a flat face and
+// large at a silhouette or a crease.
 fn ink_at(texel: vec2<i32>) -> f32 {
-    let w = max(1, i32(round(INK_WIDTH * post.view.w / 400.0)));
-    let d = depth_at(texel, vec2<i32>(0, 0));
+    let width = max(1, i32(round(post.view.w / INK_ROWS)));
+    let d = depth_at(texel);
     var edge = 0.0;
     var nearest = d;
-    var axes = array<vec2<i32>, 2>(vec2<i32>(w, 0), vec2<i32>(0, w));
+    var axes = array<vec2<i32>, 2>(vec2<i32>(width, 0), vec2<i32>(0, width));
     for (var i = 0u; i < 2u; i++) {
-        let a = depth_at(texel, axes[i]);
-        let b = depth_at(texel, -axes[i]);
+        let a = depth_at(texel + axes[i]);
+        let b = depth_at(texel - axes[i]);
         nearest = max(nearest, max(a, b));
-        let bend = a + b - 2.0 * d;
-        let scale = max(max(a, b), max(d, 1e-7));
-        // A silhouette inks its far side only (`bend` positive), a convex crease more faintly.
-        edge = max(edge, max(smoothstep(0.03, 0.08, bend / scale), 0.8 * smoothstep(0.015, 0.035, -bend / scale)));
+        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1e-7));
+        let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
+        let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
+        edge = max(edge, max(silhouette, crease));
     }
     let distance = INK_NEAR / max(nearest, 1e-9);
     return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
@@ -134,8 +143,8 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     if (post.flags.x != 0.0) {
         rgb = fxaa(position.xy, texel, rgb);
     }
-    if (INK > 0.0) {
-        rgb = mix(rgb, INK_COLOUR, INK * ink_at(texel));
+    if (post.vignette.w != 0.0) {
+        rgb = rgb * (1.0 - INK_OPACITY * ink_at(texel));
     }
     if (post.flags.y != 0.0) {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);

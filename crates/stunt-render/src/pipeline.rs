@@ -116,6 +116,8 @@ pub(crate) struct PipelineKey {
     cards: bool,
     /// [`ModernEffects::lamp_lights`].
     lamp_lights: bool,
+    /// Cel shading, whose ink lines need [`RenderPipelines::ink_depth`].
+    cel: bool,
 }
 
 impl PipelineKey {
@@ -128,6 +130,7 @@ impl PipelineKey {
                 .then_some(effects.sparks.blend),
             cards: modern && (effects.smoke == Smoke::Billboards || effects.dust),
             lamp_lights: modern && effects.lamp_lights,
+            cel: modern && effects.cel,
         }
     }
 }
@@ -180,6 +183,9 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
+    /// Under cel shading, the depth of actors' and props' decals, written after everything
+    /// else: a flat part drawn as a decal otherwise leaves no depth for its outline.
+    pub(crate) ink_depth: Option<wgpu::RenderPipeline>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
     /// Solid-black fullscreen pipeline used to paint `[I6]` letterbox bars.
@@ -524,6 +530,7 @@ impl RenderPipelines {
             sparks,
             cards,
             lamp_lights,
+            cel,
         } = key;
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -747,6 +754,27 @@ impl RenderPipelines {
                             base_depth_stencil.clone(),
                         )
                     },
+                })
+            });
+
+            let ink_depth = spawn(scope, || {
+                cel.then(|| {
+                    let mut targets = targets.clone();
+                    for target in targets.iter_mut().flatten() {
+                        target.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    create_pipeline(
+                        device,
+                        "stunt_ink_depth_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                        fragment_state(&shader_module, scene_fragment, &targets),
+                        model_primitive,
+                        wgpu::DepthStencilState {
+                            depth_write_enabled: Some(true),
+                            ..decal_depth_stencil.clone()
+                        },
+                    )
                 })
             });
 
@@ -1011,6 +1039,7 @@ impl RenderPipelines {
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
+                ink_depth: join(ink_depth),
                 sky_pipeline: join(sky_pipeline),
                 bar_pipeline: join(bar_pipeline),
                 model_bind_group_layout: model_bind_group_layout.clone(),
@@ -1567,22 +1596,7 @@ pub(crate) fn label_pipeline(
 
 /// The modern look's post shader module (`shaders/post.wgsl`), which every post pipeline takes.
 pub(crate) fn post_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
-    let mut source = include_str!("shaders/post.wgsl").to_owned();
-    if let Some(cel) = crate::shader::cel_settings() {
-        source = source
-            .replace(
-                "const INK: f32 = 0.0;",
-                &format!("const INK: f32 = {:?};", cel.ink),
-            )
-            .replace(
-                "const INK_WIDTH: f32 = 1.0;",
-                &format!("const INK_WIDTH: f32 = {:?};", cel.ink_width),
-            );
-    }
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("post.wgsl"),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
-    })
+    device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"))
 }
 
 /// The modern look's post pipeline from `shader` ([`post_shader`]): a full-screen triangle
@@ -2180,6 +2194,7 @@ mod tests {
             vignette: true,
             detail: true,
             antialias: true,
+            cel: false,
             bloom: true,
             sun_shadows: true,
             clouds: true,

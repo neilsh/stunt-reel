@@ -411,6 +411,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         vignette: true,
         detail: true,
         antialias: true,
+        cel: false,
         bloom: true,
         sun_shadows: false,
         lamp_lights: false,
@@ -557,6 +558,27 @@ fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look()
 }
 
 #[test]
+fn test_cel_shading_is_opt_in_and_drops_the_vignette() {
+    let effects = |extra: &[&str]| {
+        let mut args = vec!["--look", "modern"];
+        args.extend_from_slice(extra);
+        args.push("x.FLM");
+        parse(&args).expect("a modern render").effects
+    };
+    let plain = effects(&[]);
+    let cel = effects(&["--cel"]);
+    assert!(!plain.cel && plain.vignette);
+    assert_eq!(
+        cel,
+        ModernEffects {
+            cel: true,
+            vignette: false,
+            ..plain
+        }
+    );
+}
+
+#[test]
 fn test_the_finish_flags_are_refused_without_the_modern_look() {
     for flag in [
         "--no-grade",
@@ -564,6 +586,7 @@ fn test_the_finish_flags_are_refused_without_the_modern_look() {
         "--no-detail",
         "--no-antialias",
         "--no-bloom",
+        "--cel",
         "--sun-shadows",
         "--smoke=particles",
         "--explosions=spheres",

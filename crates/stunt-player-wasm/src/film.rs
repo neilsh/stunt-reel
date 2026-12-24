@@ -510,7 +510,7 @@ impl Kit {
             }
         };
         let scene = scene.with_font(self.font.clone());
-        let scene = if look == PlayerLook::Modern {
+        let scene = if look.is_modern() {
             scene.with_blasts().with_smoke().with_impacts()
         } else {
             scene
@@ -658,6 +658,8 @@ pub enum PlayerLook {
     Classic,
     /// The modern look with `stuntreel --look modern`'s default finish.
     Modern,
+    /// The modern look, cel-shaded (`stuntreel --look modern --cel`).
+    Cel,
     /// The diagnostic look, objects labelled.
     Diagnostic,
 }
@@ -702,11 +704,12 @@ impl fmt::Display for Quality {
 impl FromStr for PlayerLook {
     type Err = String;
 
-    /// The look named `name` (`classic`, `modern` or `diagnostic`).
+    /// The look named `name` (`classic`, `modern`, `cel` or `diagnostic`).
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
             "classic" => Ok(Self::Classic),
             "modern" => Ok(Self::Modern),
+            "cel" => Ok(Self::Cel),
             "diagnostic" => Ok(Self::Diagnostic),
             _ => Err(format!("unknown look {name:?}")),
         }
@@ -719,16 +722,23 @@ impl fmt::Display for PlayerLook {
         f.write_str(match self {
             Self::Classic => "classic",
             Self::Modern => "modern",
+            Self::Cel => "cel",
             Self::Diagnostic => "diagnostic",
         })
     }
 }
 
 impl PlayerLook {
+    /// Whether this is the modern look, cel-shaded or not.
+    #[must_use]
+    pub fn is_modern(self) -> bool {
+        matches!(self, Self::Modern | Self::Cel)
+    }
+
     /// How many times `PLAYONE`'s scenery detail this look draws.
     #[must_use]
     pub fn scenery_detail(self) -> u8 {
-        if self == Self::Modern {
+        if self.is_modern() {
             MODERN_SCENERY_DETAIL
         } else {
             1
@@ -740,16 +750,18 @@ impl PlayerLook {
     /// effects, and `sun` its time of day; the classic and diagnostic looks ignore both.
     #[must_use]
     pub fn options(self, quality: Quality, sun: SunPreset) -> RenderOptions {
-        let modern = self == Self::Modern;
+        let modern = self.is_modern();
+        let cel = self == Self::Cel;
         let mut options = RenderOptions {
             look: match self {
                 Self::Classic => Look::Mode13h,
-                Self::Modern => Look::Modern,
+                Self::Modern | Self::Cel => Look::Modern,
                 Self::Diagnostic => Look::Diagnostic,
             },
             effects: ModernEffects {
                 grade: modern,
-                vignette: modern,
+                vignette: modern && !cel,
+                cel,
                 detail: modern,
                 antialias: modern,
                 bloom: modern,
@@ -803,6 +815,7 @@ mod tests {
     fn looks_parse_by_name() {
         assert_eq!("classic".parse(), Ok(PlayerLook::Classic));
         assert_eq!("modern".parse(), Ok(PlayerLook::Modern));
+        assert_eq!("cel".parse(), Ok(PlayerLook::Cel));
         assert_eq!("diagnostic".parse(), Ok(PlayerLook::Diagnostic));
         assert_eq!(
             "Modern".parse::<PlayerLook>(),
@@ -876,6 +889,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn cel_is_the_modern_look_cel_shaded_without_the_vignette() {
+        let modern = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let cel = PlayerLook::Cel.options(Quality::Standard, SunPreset::Film);
+        assert_eq!(cel.look, Look::Modern);
+        assert_eq!(
+            cel.effects,
+            ModernEffects {
+                cel: true,
+                vignette: false,
+                ..modern.effects
+            }
+        );
+        assert_eq!(PlayerLook::Cel.scenery_detail(), MODERN_SCENERY_DETAIL);
     }
 
     #[test]

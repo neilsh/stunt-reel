@@ -260,8 +260,8 @@ pub enum Atmosphere {
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
-/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
-/// post passes over the finished colour and leave the planes untouched.
+/// finish. `grade` and `vignette` finish each fragment; `bloom`, `antialias` and `cel`'s ink lines
+/// then run as post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is an independent switch, one per CLI flag"
@@ -279,6 +279,9 @@ pub struct ModernEffects {
     pub antialias: bool,
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
+    /// Cel shading (`stuntreel --look modern --cel`): light in flat bands, flat ground colour,
+    /// hard-edged highlights, and ink lines along the silhouettes and creases the depth shows.
+    pub cel: bool,
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,

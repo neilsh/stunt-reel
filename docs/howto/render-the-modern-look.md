@@ -12,6 +12,7 @@ stuntreel --look modern --headless <film and flags> --video film.mp4
 stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
+stuntreel --look modern --cel <film and flags>
 stuntreel --look modern --sun dusk --lamp-lights <film and flags>
 stuntreel --look modern --sun afternoon --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
@@ -31,6 +32,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
 | [`--lamp-lights`](../modern-look-sky.md#lamps) | off | at night the lamps light the surfaces facing them, in place of their ground pools |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
+| [`--cel`](../modern-look-finishes.md#cel-shading) | off | cel shading: flat tones and ink outlines, without the vignette |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](../modern-look-particles.md#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
 | [`--sparks`](../modern-look-particles.md#explosions) | `hot` | how a particle explosion's sparks blend: `hot`, `added`, `over` or `halo` |

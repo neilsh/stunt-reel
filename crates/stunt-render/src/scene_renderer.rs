@@ -2101,6 +2101,39 @@ impl SceneRenderer {
             rpass.set_bind_group(1, &palette.bind_group, &[]);
             particles.draw_sparks(rpass, pipelines);
         }
+        self.write_ink_depth(rpass, pipelines, camera_resources, palette);
+    }
+
+    /// Under cel shading, writes the depth of actors' and props' decals, which the colour passes
+    /// leave out, for the post chain to outline. Last, so no colour pass tests against it.
+    fn write_ink_depth(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        camera_resources: &CameraGpuResources,
+        palette: &PaletteLut,
+    ) {
+        let Some(pipeline) = &pipelines.ink_depth else {
+            return;
+        };
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        let steps = self
+            .steps
+            .iter()
+            .flat_map(|step| std::iter::once(&step.props).chain(&step.actors));
+        for draw in self.prepared.iter().chain(steps) {
+            if draw.shadow || matches!(draw.target, Target::World { .. } | Target::Image { .. }) {
+                continue;
+            }
+            let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+                continue;
+            };
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+            model.draw_slices(rpass, &draw.decals);
+        }
     }
 
     /// The modern look's sprites [`Self::prepared`] holds: those the scenery walk does not place.

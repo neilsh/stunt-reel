@@ -46,6 +46,17 @@ It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsa
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
 A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
 
+## Cel shading
+
+`--cel` draws the modern look as a cartoon, and the web player offers it as the look `Modern, cel-shaded`; it is off by default.
+The sun's lambert falls into three tones (none, 0.55 and 0.95, `cel_lambert` in `mode13h.wgsl`) and the sky fill's facing into three, a sphere's limb darkening into two, and a highlight is a hard-edged spot.
+The ground takes no material pattern; water, windows and the other surface detail stay.
+The grade's saturation is multiplied by 1.05 (`ModernUniform::CEL_SATURATION`), and the vignette is off.
+Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.82 of its colour, on the far side of a silhouette and, fainter, on a convex crease, one pixel wide up to 599 rows and wider in proportion above, fading out between 350 m and 1,600 m.
+A line darkens what is there, so a frame faded to black shows none.
+Actors' and props' decals write no depth for the colour passes, so under cel shading their depth is written once more after them (`write_ink_depth` in `scene_renderer.rs`); without that, parts such as a plane's wings had no outline.
+Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
+
 ## Surface detail
 
 Surface detail, not a finish, has their rules: on by default, and with `--no-detail` the page is byte-identical to one without it.

@@ -2111,21 +2111,15 @@ fn modern_sky_tint(up: f32) -> vec3<f32> {
     );
 }
 
-// Cel-shading experiment (`STUNT_CEL`, set by `cel_source` in shader.rs).
-// Light tones: 0 as today, 2 or 3 flat bands.
-const CEL_TONES: u32 = 0u;
-// The share of the ground materials' pattern kept: flat colour under cel.
-const CEL_GROUND: f32 = 1.0;
-// Extra saturation on top of the grade.
-const CEL_SATURATION: f32 = 1.0;
+// Cel shading (`--cel`).
+fn cel() -> bool {
+    return modern.vignette.w != 0.0;
+}
 
-// `lambert` in flat bands with a narrow soft step between them.
+// `lambert`, in three flat tones with a narrow soft step between them under cel shading.
 fn cel_lambert(lambert: f32) -> f32 {
-    if (CEL_TONES == 3u) {
+    if (cel()) {
         return 0.55 * smoothstep(0.08, 0.12, lambert) + 0.40 * smoothstep(0.66, 0.70, lambert);
-    }
-    if (CEL_TONES == 2u) {
-        return 0.92 * smoothstep(0.28, 0.32, lambert);
     }
     return lambert;
 }
@@ -2138,8 +2132,8 @@ fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
     let level = modern.glow.w;
     let lambert = cel_lambert(max(dot(n, modern.sun.xyz), 0.0));
     var up = 0.5 + 0.5 * n.y;
-    if (CEL_TONES != 0u) {
-        up = smoothstep(0.55, 0.60, up) * 0.5 + smoothstep(0.20, 0.25, up) * 0.5;
+    if (cel()) {
+        up = 0.5 * smoothstep(0.20, 0.25, up) + 0.5 * smoothstep(0.55, 0.60, up);
     }
     var sun = modern.sun.w * lambert * modern_sun_colour();
     var fill = vec3<f32>(mix(modern.fill.y, modern.fill.x, up));
@@ -2200,10 +2194,6 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
         rgb = (rgb - 0.5) * modern.grade.y + 0.5;
         rgb = rgb + modern.grade.z * vec3<f32>(1.0, 0.35, -1.0);
         rgb = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-    }
-    if (CEL_SATURATION != 1.0) {
-        let l = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-        rgb = clamp(mix(vec3<f32>(l), rgb, CEL_SATURATION), vec3<f32>(0.0), vec3<f32>(1.0));
     }
     if (modern.vignette.x > 0.0 && modern.view.z > 0.0 && modern.view.w > 0.0) {
         let centre = modern.view.xy + 0.5 * modern.view.zw;
@@ -2454,7 +2444,7 @@ fn ground_material(
         let rock = (1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle);
         k = k * mix(vec3<f32>(1.0), vec3<f32>(rock), slope);
     }
-    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * CEL_GROUND);
+    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * (1.0 - modern.vignette.w));
 }
 
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point
@@ -3287,7 +3277,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let sphere = lit_sphere(in.disc);
         if (sphere) {
             var rim = sphere_rim(modern_disc(in.disc));
-            if (CEL_TONES != 0u) {
+            if (cel()) {
                 rim = select(0.82, 1.0, rim > 0.88);
             }
             base = base * rim;
@@ -3350,7 +3340,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let peak = pow(max(dot(n, half_way), 0.0), disc.power);
         specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
     }
-    if (CEL_TONES != 0u) {
+    if (cel()) {
         // A highlight is a hard-edged spot, not a soft glow.
         let k = max(specular.r, max(specular.g, specular.b));
         specular = specular / max(k, 1e-4) * 0.3 * smoothstep(0.14, 0.18, k);

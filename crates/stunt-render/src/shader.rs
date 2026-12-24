@@ -43,59 +43,12 @@ pub(crate) fn mode13h_module(device: &wgpu::Device) -> wgpu::ShaderModule {
     })
 }
 
-/// The cel-shading experiment's settings, from `STUNT_CEL`.
-pub(crate) struct Cel {
-    tones: u32,
-    ground: f32,
-    saturation: f32,
-    /// The ink line's opacity and its width in pixels on a 400-row page.
-    pub(crate) ink: f32,
-    pub(crate) ink_width: f32,
-}
-
-/// `STUNT_CEL` as `bands`, `ink`, `cel` or `comic`; unset or anything else is today's look.
-pub(crate) fn cel_settings() -> Option<Cel> {
-    let (tones, ground, saturation, ink, ink_width) =
-        match std::env::var("STUNT_CEL").ok()?.as_str() {
-            "bands" => (3, 0.0, 1.0, 0.0, 1.0),
-            "ink" => (0, 1.0, 1.0, 0.8, 1.0),
-            "cel" => (3, 0.0, 1.05, 0.8, 1.0),
-            "comic" => (2, 0.0, 1.35, 1.0, 2.0),
-            _ => return None,
-        };
-    Some(Cel {
-        tones,
-        ground,
-        saturation,
-        ink,
-        ink_width,
-    })
-}
-
 /// `mode13h.wgsl`'s source, as written or without clip distances.
 fn mode13h_source(clip_distances: bool) -> Cow<'static, str> {
-    let source = if clip_distances {
+    if clip_distances {
         Cow::Borrowed(MODE13H)
     } else {
         Cow::Owned(without_clip_distances(MODE13H))
-    };
-    match cel_settings() {
-        Some(cel) => Cow::Owned(
-            source
-                .replace(
-                    "const CEL_TONES: u32 = 0u;",
-                    &format!("const CEL_TONES: u32 = {}u;", cel.tones),
-                )
-                .replace(
-                    "const CEL_GROUND: f32 = 1.0;",
-                    &format!("const CEL_GROUND: f32 = {:?};", cel.ground),
-                )
-                .replace(
-                    "const CEL_SATURATION: f32 = 1.0;",
-                    &format!("const CEL_SATURATION: f32 = {:?};", cel.saturation),
-                ),
-        ),
-        None => source,
     }
 }
 

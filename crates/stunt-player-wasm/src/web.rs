@@ -402,7 +402,7 @@ impl Player {
         self.film.as_ref().is_some_and(|f| f.all.is_some())
     }
 
-    /// Redraws the loaded film in `look` (`classic`, `modern` or `diagnostic`) at the same tick.
+    /// Redraws the loaded film in `look` (`classic`, `modern`, `cel` or `diagnostic`) at the same tick.
     pub fn set_look(&mut self, look: &str) -> Result<(), JsValue> {
         let look = look_named(look)?;
         let tick = self.clock.tick();

@@ -16,6 +16,8 @@
 //! - FXAA (`ModernEffects::antialias`), FXAA 3.11 quality preset 12 at its published defaults
 //!   (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the finished
 //!   colour.
+//! - Ink lines (`ModernEffects::cel`): a dark line where the main pass's depth bends, at
+//!   silhouettes and creases, fading out with distance.
 //! - The bloom's composite: the largest level times [`BLOOM_INTENSITY`] over the level count,
 //!   vignetted like the scene, added to the pixel and clamped to 1.
 //!
@@ -59,7 +61,8 @@ struct PostUniform {
     view: [f32; 4],
     /// x: FXAA on (1.0) or off (0.0); y: the bloom's composite scale, 0 when off.
     flags: [f32; 4],
-    /// The vignette to undo and redo: strength (0 when off), start, end, unused.
+    /// The vignette to undo and redo: strength (0 when off), start, end; then ink lines on (1.0)
+    /// or off (0.0).
     vignette: [f32; 4],
     /// The bright pass's luma thresholds, low and high, then unused.
     bloom: [f32; 4],
@@ -74,6 +77,7 @@ pub(crate) struct PostChain {
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
     antialias: bool,
+    ink: bool,
     vignette: bool,
     /// The bright-pass downsample, the downsample and the additive upsample, when bloom is on.
     bloom: Option<[wgpu::RenderPipeline; 3]>,
@@ -107,7 +111,7 @@ impl PostChain {
         options: RenderOptions,
     ) -> Option<Self> {
         let effects = options.effects;
-        if options.look != Look::Modern || !(effects.antialias || effects.bloom) {
+        if options.look != Look::Modern || !(effects.antialias || effects.bloom || effects.cel) {
             return None;
         }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -150,7 +154,7 @@ impl PostChain {
                     },
                     count: None,
                 },
-                // The main pass's depth, for the cel experiment's ink lines.
+                // The main pass's depth, for the ink lines.
                 wgpu::BindGroupLayoutEntry {
                     binding: 4,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -182,6 +186,7 @@ impl PostChain {
             sampler,
             format,
             antialias: effects.antialias,
+            ink: effects.cel,
             vignette: effects.vignette,
             bloom,
         })
@@ -227,7 +232,7 @@ impl PostChain {
                 },
                 ModernUniform::VIGNETTE_START,
                 ModernUniform::VIGNETTE_END,
-                0.0,
+                f32::from(u8::from(self.ink)),
             ],
             bloom: [BLOOM_THRESHOLD_LOW, BLOOM_THRESHOLD_HIGH, 0.0, 0.0],
             target_size: texel_of(width, height),

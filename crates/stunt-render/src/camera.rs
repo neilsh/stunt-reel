@@ -76,7 +76,7 @@ pub struct ModernUniform {
     pub grade: [f32; 4],
     /// The vignette: [`VIGNETTE`](Self::VIGNETTE) (0 when off), then
     /// [`VIGNETTE_START`](Self::VIGNETTE_START) and [`VIGNETTE_END`](Self::VIGNETTE_END), then
-    /// padding.
+    /// 1 when cel shading is on and 0 when it is off.
     pub vignette: [f32; 4],
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
@@ -184,6 +184,8 @@ impl ModernUniform {
     pub const GRADE_CONTRAST: f32 = 1.05;
     /// The grade's warm shift: added to red, 0.35 of it to green, taken from blue.
     pub const GRADE_WARM: f32 = 0.010;
+    /// Cel shading's extra saturation, on top of [`GRADE_SATURATION`](Self::GRADE_SATURATION).
+    pub const CEL_SATURATION: f32 = 1.05;
     /// The vignette's darkening at and beyond [`VIGNETTE_END`](Self::VIGNETTE_END): the share of
     /// the colour it takes away.
     pub const VIGNETTE: f32 = 0.25;
@@ -310,6 +312,10 @@ impl ModernUniform {
         }
         if effects.vignette {
             self.vignette[0] = Self::VIGNETTE;
+        }
+        if effects.cel {
+            self.vignette[3] = 1.0;
+            self.grade[0] *= Self::CEL_SATURATION;
         }
         if effects.detail {
             self.detail[0] = 1.0;
