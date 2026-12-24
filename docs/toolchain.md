@@ -68,7 +68,7 @@ The rules that matter operationally:
 - **Two pins are frozen.**
   `kaitai_struct_compiler` carries a `sha256` of its release zip and the dosbox-automation entry names an `asset_pattern` and a `checksum`; for those a version bump alone installs nothing, and no gate run on any platform would catch it.
 - **Security fixes still arrive.**
-  Dependabot's alerts and security updates are both on (repository setting, checked 2026-12-20), and its version updates are off, so Renovate writes version bumps and Dependabot raises advisory fixes.
+  Dependabot's alerts and security updates are both on (repository setting, checked 2026-12-20), and its version updates are off, so Renovate writes version bumps, and either bot may raise an advisory fix.
   Issue [#2725](https://github.com/neilsh/stunt-reel/issues/2725) records one dsh security update blocked by an exact transitive `fflate` pin; the dsh manifest now overrides that copy to `0.8.4`.
 
 Three conventions keep the pins honest.

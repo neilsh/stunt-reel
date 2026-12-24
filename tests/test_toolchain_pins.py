@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -808,7 +810,39 @@ def test_overlapping_cloud_dsh_installs_take_turns() -> None:
     assert "flock -n /opt/dsh.lock" in smoke, (
         "the smoke must tell a running install from a failed one"
     )
-    assert smoke.index("still installing") < smoke.index("dsh --version")
+    assert smoke.index("still installing") < smoke.index("dsh headless --help")
+
+
+@pytest.mark.skipif(shutil.which("flock") is None, reason="needs flock(1)")
+@pytest.mark.parametrize(
+    ("wrapper", "held", "expected"),
+    [
+        ("exit 1", True, "still installing"),
+        ("echo 0.0.1", True, "still installing"),
+        (None, True, "still installing"),
+        ("exit 1", False, "dsh --version fails"),
+        (None, False, "is missing or a broken link"),
+    ],
+)
+def test_a_reinstall_in_progress_reads_as_still_installing(
+    tmp_path: Path, wrapper: str | None, held: bool, expected: str
+) -> None:
+    """The wrapper outlives the tree it runs, so a held lock decides, not the wrapper's presence."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if wrapper is not None:
+        dsh = bin_dir / "dsh"
+        dsh.write_text(f"#!/bin/sh\n{wrapper}\n", encoding="utf-8")
+        dsh.chmod(0o755)
+    lock = tmp_path / "dsh.lock"
+    lock.touch()
+    body = _dsh_smoke_block().replace("/usr/local/bin", str(bin_dir))
+    script = f"smoke() {{\n{body.replace('/opt/dsh.lock', str(lock))}}}\nsmoke 1.0.0\n"
+    command = ["bash", "-c", script]
+    if held:
+        command = ["flock", str(lock), *command]
+    result = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # our own script
+    assert expected in result.stdout
 
 
 def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:

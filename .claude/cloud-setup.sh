@@ -38,17 +38,18 @@ dsh_smoke_state() {
         echo "dsh unavailable: cannot read the dsh pin from tools/dsh/package.json"
         return 0
     fi
-    # A held install lock means an install is still running (install_dsh).
-    if [ ! -e /usr/local/bin/dsh ]; then
-        if [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
-            echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits up to 120 s for it"
-        else
-            echo "dsh unavailable: /usr/local/bin/dsh is missing; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
-        fi
-        return 0
-    fi
     local runnable_version
     runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
+    # A held install lock means an install is still running (install_dsh), so a dsh that is
+    # absent, broken or at another version is not yet a failure.
+    if [ "$runnable_version" != "$pin" ] && [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
+        echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits up to 120 s for it"
+        return 0
+    fi
+    if [ ! -e /usr/local/bin/dsh ]; then
+        echo "dsh unavailable: /usr/local/bin/dsh is missing or a broken link; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
+        return 0
+    fi
     if [ -z "$runnable_version" ]; then
         echo "dsh unavailable: /usr/local/bin/dsh exists but dsh --version fails on PATH=/usr/local/bin:/usr/bin:/bin"
         return 0
