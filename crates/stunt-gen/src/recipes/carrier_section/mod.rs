@@ -29,7 +29,7 @@ pub enum Kind {
     Stern,
     /// Plain rectangular deck piece.
     Deck,
-    /// Deck widening toward `+z`, slanted hull end at `-z`, whip aerials to the box top.
+    /// Deck widening toward `+z`, slanted hull end at `-z`, paired whip aerials leaning out to the box top.
     DeckTaper,
     /// Full width for the `-z` 55%, then tapering to 0.6; short rake at `+z`.
     BowThin,
@@ -157,14 +157,11 @@ impl Recipe for CarrierSection {
                 for (side, t) in [(-1.0f32, -0.25f32), (1.0, 0.25)] {
                     let (xl, xr) = deck_at(&stations, t);
                     let x = if side < 0.0 { xl + 0.15 } else { xr - 0.15 };
-                    rodm(
-                        &mut piece,
-                        d,
-                        [x, top, t * l / 2.0],
-                        [x, h, t * l / 2.0],
-                        0.03,
-                        dark,
-                    );
+                    // Each side's pair of whips leans outboard.
+                    for z in [t * l / 2.0 - 0.9, t * l / 2.0 + 0.9] {
+                        let tip = (x + side * 1.1).clamp(-w / 2.0, w / 2.0);
+                        rodm(&mut piece, d, [x, top - 0.1, z], [tip, h, z], 0.04, dark);
+                    }
                 }
                 add(m, &mut budget, piece);
             }
