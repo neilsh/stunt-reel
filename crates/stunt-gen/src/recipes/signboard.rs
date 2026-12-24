@@ -387,22 +387,8 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// A closed flat-shaded solid whose `[x, y]` outline, in box shares, runs from `z[0]` to `z[1]`.
 fn slab(bounds: Box3, outline: &[[f32; 2]], z: [f32; 2], colour: Colour) -> Model {
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[x, y]| {
-            let p = at(bounds, [x, y, 0.0]);
-            [p[0], p[1]]
-        })
-        .collect();
-    let (z0, z1) = (
-        at(bounds, [0.0, 0.0, z[0]])[2],
-        at(bounds, [0.0, 0.0, z[1]])[2],
-    );
     let mut child = Model::new();
-    let Ok(profile) = Profile::poly(&points) else {
-        return child;
-    };
-    if let Ok(solid) = Solid::extrude(&profile, Axis::Z, z0..z1, Caps::Both) {
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, outline, z) {
         child.add(solid, colour, Look::Flat);
     }
     child
@@ -621,7 +607,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         at(bounds, [hx[1], 0.53, 0.82]),
         CALL_PALE,
     );
-    let arch: Vec<[f32; 2]> = [
+    let arch = [
         [0.52, 0.14],
         [0.56, 0.17],
         [0.595, 0.30],
@@ -629,22 +615,10 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
         [0.595, 0.70],
         [0.56, 0.83],
         [0.52, 0.86],
-    ]
-    .iter()
-    .map(|&[y, z]| {
-        let p = at(bounds, [0.0, y, z]);
-        [p[1], p[2]]
-    })
-    .collect();
+    ];
     let hood = if east { [0.46, 1.0] } else { [0.0, 0.54] };
-    if let Ok(profile) = Profile::poly(&arch) {
-        let (x0, x1) = (
-            at(bounds, [hood[0], 0.0, 0.0])[0],
-            at(bounds, [hood[1], 0.0, 0.0])[0],
-        );
-        if let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both) {
-            m.try_add_solid(budget, solid, GANTRY_POST, Look::Flat);
-        }
+    if let Some(solid) = Solid::plate(bounds, Axis::X, &arch, hood) {
+        m.try_add_solid(budget, solid, GANTRY_POST, Look::Flat);
     }
     add_box(
         m,
@@ -721,14 +695,8 @@ fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         YIELD_POST,
     );
     // The `(y, z)` corners of the triangle, its point down on the post.
-    let corners = [[0.73, 0.5], [1.0, 0.0], [1.0, 1.0]].map(|[y, z]| {
-        let point = at(bounds, [0.0, y, z]);
-        [point[1], point[2]]
-    });
-    let [lo, hi] = [0.0, 1.0].map(|x| at(bounds, [x, 0.0, 0.0])[0]);
-    if let Ok(profile) = Profile::poly(&corners)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::X, lo..hi, Caps::Both)
-    {
+    let corners = [[0.73, 0.5], [1.0, 0.0], [1.0, 1.0]];
+    if let Some(solid) = Solid::plate(bounds, Axis::X, &corners, [0.0, 1.0]) {
         m.try_add_solid(budget, solid, YIELD_FACE, Look::Flat);
     }
 }

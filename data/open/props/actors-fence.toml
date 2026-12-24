@@ -5,14 +5,11 @@ group = "actors-fence"
 [[prop]]
 id = 0x3F3D
 pass_through = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x3F53
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x4030
 solid = true
-generator = "fence:rail"

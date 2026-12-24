@@ -20,12 +20,10 @@ generator = "rock:grey"
 [[prop]]
 id = 0x048E
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0494
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0496
@@ -40,42 +38,34 @@ generator = "rock:grey"
 [[prop]]
 id = 0x049E
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A2
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A3
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A4
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A5
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A6
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A7
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x04A8
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x3F09
