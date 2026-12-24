@@ -35,6 +35,7 @@ A prop whose parts would fill a film's view from inside can leave the view while
 
 Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
 So a colour can land on another hue than the one drafted.
+A film's night, brightness and saturation fades apply after the recolouring, to the recoloured entry, so a fade never picks another anchor.
 
 - The one yellow anchor is school-bus yellow (254, 217, 99), which holds scene entry 95 in the classic snap.
   The modern look draws each colour in the hue of its nearest anchor, so a colour whose nearest anchor is this one draws yellow and any other does not.
