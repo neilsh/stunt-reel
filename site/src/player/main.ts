@@ -2,14 +2,15 @@
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
 import init, { Player, default_packs, device_lost, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
-import { readCatalogue, type Film } from "./library/catalogue";
+import { formatBytes, formatLength, formatProps, readCatalogue, type Film } from "./library/catalogue";
 import { exposeDetailHooks, streamDetail } from "./detail-dev";
 import { Library, withFilm } from "./library/dialog";
+import { Loading, LoadingScreen, painted, panelView, Switches, type StepNames } from "./loading";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import detailWorkerUrl from "./detail-worker.ts?worker&url";
 import fitWorkerUrl from "./fit-worker.ts?worker&url";
 import musicWorkerUrl from "./music-worker.ts?worker&url";
-import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
+import type { FitProgress, FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FittedModels, fittedKey } from "./fitted";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
@@ -264,6 +265,68 @@ let paused = false;
 let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
+// The loading screen (#3406): a film load holds the old picture and its sound while it is up.
+const FILM_STEPS: StepNames = [["script", "Film script"], ["models", "Open models"], ["build", "Island and film"]];
+/** The page's first load also downloads the player. */
+const START_STEPS: StepNames = [["player", "Player"], ...FILM_STEPS];
+const START_TITLE = "Stunt Reel";
+const loading = new LoadingScreen(panelView($("loading")), (held) => {
+  if (stopped || !player) return;
+  player.set_paused(paused || held);
+  syncAudio();
+});
+const switches = new Switches({
+  pending: () => loading.held,
+  show: (title) => {
+    const panel = loading.show(title, filmSelect.selectedOptions[0].text, [["build", "Island and film"]], "switch");
+    panel.start("build");
+    return panel;
+  },
+  painted,
+  stopped: () => stopped,
+});
+/** What the fit running is doing, and where the landed models came from. */
+let fitNote = "";
+let modelsNote = "";
+/** The panel of the film load waiting for the open models. */
+let waitingPanel: Loading | null = null;
+
+function noteFit(note: string) {
+  fitNote = note;
+  loading.current?.detail("models", note);
+}
+
+const filmTitle = (film: Film) => (film.title ? `${film.name}: ${film.title}` : film.name);
+const propsNote = (film?: Film) => (film?.props === undefined ? "" : `${formatProps(film.props)} props`);
+const filmFacts = (film: Film) =>
+  [film.author, film.year, formatLength(film.ticks), propsNote(film)].filter(Boolean).join(" · ");
+
+/** The panel for a load of the Film menu's `film`: the one already loading it, else a new one. */
+function filmPanel(film: string): Loading {
+  let panel = loading.current;
+  if (!panel || panel.kind !== "film" || panel.ending || (panel.film !== null && panel.film !== film)) {
+    panel = loading.show("", "", FILM_STEPS);
+  }
+  panel.film = film;
+  return panel;
+}
+
+/** Shows the download of a library film; what it returns is called if the download fails. */
+function fetchingFilm(film: Film): () => void {
+  // Until the player opens, the page's own panel is up, and goes on.
+  const panel = (!player && loading.current) || loading.show("", "", FILM_STEPS);
+  panel.film = `lib:${film.id}`;
+  panel.name(filmTitle(film), filmFacts(film));
+  panel.start("script", formatBytes(film.gz));
+  const starting = !player;
+  return () => {
+    if (!starting) return panel.hide();
+    panel.film = null;
+    panel.name(START_TITLE, "");
+    panel.reset("script");
+  };
+}
+
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
 // played at their cue times through one voice per mixer channel, and its own songs, which a
 // worker renders, through one more. The wasm says what each voice does.
@@ -352,7 +415,7 @@ function playCue(id: number, channel: number, gain: number, looped: boolean) {
 /** Runs the audio context while sound should be heard, and suspends it otherwise. */
 function syncAudio() {
   if (!audio) return;
-  (soundRuns(soundOn, paused, document.hidden) ? audio.resume() : audio.suspend()).catch(() => {});
+  (soundRuns(soundOn, paused, document.hidden, loading.held) ? audio.resume() : audio.suspend()).catch(() => {});
 }
 
 /** Turns the film's sound on or off; the first press makes the audio context inside the click. */
@@ -446,8 +509,10 @@ function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
 
 /** Says the open models are still on their way, or why they never came. */
 function sayOpenModelsPending() {
-  if (openState === "failed") say(`The open models could not load, so this film cannot play: ${openError}`, true);
-  else say("Fitting the open models for this film; it starts as soon as they are ready…");
+  if (openState === "failed") {
+    waitingPanel?.hide();
+    say(`The open models could not load, so this film cannot play: ${openError}`, true);
+  } else say("Fitting the open models for this film; it starts as soon as they are ready…");
 }
 
 /** An own film's script and its `.ALL`, which is read afresh each time rather than kept. */
@@ -455,8 +520,32 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
+/** Whether the models the chosen shapes draw `film` on are here. When not, the load waits, and
+ *  starts again once they land. */
+function modelsHere(film: string, ownFlm: Uint8Array | undefined, panel: Loading): boolean {
+  syncShapes();
+  // Asked first, so a film chosen before the base fit lands does not wait for it to ask.
+  const lazyWait = waitForLazy(film, ownFlm);
+  const needed = needsOpenModels();
+  const missing = needed && !player.has_open_models();
+  panel.include("models", needed || lazyWait);
+  if (!missing && !lazyWait) {
+    if (needed) panel.finish("models", modelsNote);
+    return true;
+  }
+  waitingForModels = true;
+  waitingPanel = panel;
+  panel.reset("build");
+  if (panel.steps.state("models") === "done") panel.reset("models");
+  panel.start("models", fitNote);
+  if (missing) sayOpenModelsPending();
+  else say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
+  return false;
+}
+
 /** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
-function loadFailed(why: string) {
+function loadFailed(why: string, panel: Loading) {
+  panel.hide();
   waitingForModels = false; // or the playing film would restart when the models arrive
   if (loadedFilm) {
     filmSelect.value = loadedFilm;
@@ -472,6 +561,12 @@ async function load(): Promise<boolean> {
   if (stopped) return false;
   const count = ++loadCount;
   const film = filmSelect.value;
+  const id = listedId();
+  const info = id ? library?.film(id) : undefined;
+  const panel = filmPanel(film);
+  panel.name(info ? filmTitle(info) : filmSelect.selectedOptions[0].text, info ? filmFacts(info) : "");
+  // A film the library is downloading is on this step already, with its size.
+  panel.start("script", film.startsWith("kit:") ? "in the demo kit" : film.startsWith("own:") ? "your file" : "kept in this browser");
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
   const chosen = ownFilm(film);
   if (chosen) {
@@ -479,25 +574,20 @@ async function load(): Promise<boolean> {
       own = await readOwn(chosen);
     } catch (error) {
       if (stopped || count !== loadCount) return false;
-      loadFailed(`Could not read ${chosen.flm.path}: ${error}`);
+      loadFailed(`Could not read ${chosen.flm.path}: ${error}`, panel);
       return false;
     }
     if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
   }
+  panel.finish("script");
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
-  syncShapes();
-  // Asked first, so a film chosen before the base fit lands does not wait for it to ask.
-  const lazyWait = waitForLazy(film, own?.flm);
-  if (needsOpenModels() && !player.has_open_models()) {
-    waitingForModels = true;
-    sayOpenModelsPending();
-    return false;
-  }
-  if (lazyWait) {
-    waitingForModels = true;
-    say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
-    return false;
-  }
+  if (!modelsHere(film, own?.flm, panel)) return false;
+  panel.start("build", propsNote(info));
+  // The load call blocks the page, so the panel is painted first.
+  await painted();
+  if (stopped || count !== loadCount) return false;
+  // Shapes or the game folder may have changed meanwhile.
+  if (!modelsHere(film, own?.flm, panel)) return false;
   waitingForModels = false;
   const look = lookSelect.value;
   const shapes = shapesSelect.value;
@@ -513,10 +603,12 @@ async function load(): Promise<boolean> {
       player.load_script(own.flm, look, shapes);
     }
   } catch (error) {
-    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`);
+    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`, panel);
     return false;
   }
   stats.filmLoadMs = performance.now() - started;
+  panel.finish("build");
+  panel.done();
   mark("filmLoaded");
   awaitMoving(0);
   if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
@@ -583,6 +675,7 @@ function syncShapes() {
 
 function changeShapes() {
   if (stopped) return;
+  switches.supersede("shapes"); // a switch still waiting is for the choice before
   shapesChoice = shapesSelect.value;
   syncShapes();
   const own = ownFilm();
@@ -609,18 +702,21 @@ function changeShapes() {
     return;
   }
   waitingForModels = false;
-  const started = performance.now();
-  try {
-    player.set_shapes(shapesSelect.value);
-  } catch (error) {
-    say(`Could not switch the shapes: ${error}`, true);
-    return;
-  }
-  closeInspector();
-  stats.shapesSwitchMs = performance.now() - started;
-  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   const names: Record<string, string> = { open: "Open models", game: "Your game's shapes", own: "The film's own shapes" };
-  say(`${names[shapesSelect.value]} in ${Math.round(stats.shapesSwitchMs)} ms.${shapesNote()}`);
+  void switches.run("shapes", names[shapesSelect.value], () => {
+    if (filmSelect.value !== loadedFilm) return; // the load on its way reads Shapes
+    const started = performance.now();
+    try {
+      player.set_shapes(shapesSelect.value);
+    } catch (error) {
+      say(`Could not switch the shapes: ${error}`, true);
+      return;
+    }
+    closeInspector();
+    stats.shapesSwitchMs = performance.now() - started;
+    if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+    say(`${names[shapesSelect.value]} in ${Math.round(stats.shapesSwitchMs)} ms.${shapesNote()}`);
+  });
 }
 
 /** The visitor's own Shapes choice, kept while a film offers it; kit films start on their own (D12). */
@@ -716,10 +812,10 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
   };
   /** Takes the models fitted with the lazy zips `packs`, once the player is open. Models `kept`
    *  by an earlier visit that do not decode are forgotten, and this fit runs instead. */
-  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean) => {
+  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean, zipBytes = 0) => {
     if (stopped || !fits.isCurrent(generation)) return;
     if (!player) {
-      landOnOpen = () => land(models, packs, kept);
+      landOnOpen = () => land(models, packs, kept, zipBytes);
       return;
     }
     const error = decodeOpenModels(models);
@@ -731,6 +827,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     }
     if (error !== null) return failed(error);
     modelsLanded = true;
+    modelsNote = kept ? "kept from your last visit" : `${formatBytes(zipBytes)}, fitted`;
     fits.land(generation);
     lazyFitted = new Set(packs.map((zip) => zip.url));
     openModelsReady();
@@ -745,7 +842,11 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       }
     }
   };
-  const onReply = (event: MessageEvent<FitReply>) => {
+  const onReply = (event: MessageEvent<FitReply | FitProgress>) => {
+    if ("progress" in event.data) {
+      if (fits.isCurrent(generation)) noteFit("fitting");
+      return;
+    }
     mark(lazyFit ? "lazyReply" : "openReply");
     if (running?.worker === worker) running = null;
     const reply = event.data;
@@ -762,7 +863,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
-    land(reply.models, asked, false);
+    land(reply.models, asked, false, reply.zipBytes);
   };
   void (async () => {
     const isStale = () => stopped || !fits.isCurrent(generation);
@@ -784,6 +885,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     running = { worker };
     worker.onmessage = onReply;
     worker.onerror = (event) => failed(event.message || "the worker stopped");
+    noteFit(lazyFit ? "fetching the posed people this film needs" : "downloading");
     const { zips, order, keepAs } = inputs(asked);
     worker.postMessage({ zips, order, module, keepAs: import.meta.env.DEV ? undefined : keepAs } satisfies FitRequest);
   })().catch((error) => failed(String(error)));
@@ -911,7 +1013,7 @@ const pageKey = (event: KeyboardEvent) => !stopped && forPage(event.target as HT
 let spokenAt = 0;
 function setPaused(on: boolean) {
   paused = on;
-  player.set_paused(paused);
+  player.set_paused(paused || loading.held);
   playButton.textContent = paused ? "Play" : "Pause";
   syncAudio();
 }
@@ -946,41 +1048,45 @@ function wireSeekKeys() {
 }
 
 function changeLook() {
-  const started = performance.now();
-  const before = player.tick();
-  try {
-    player.set_look(lookSelect.value);
-  } catch (error) {
-    say(`Could not switch the look: ${error}`, true);
-    return;
-  }
-  stats.lookSwitchMs = performance.now() - started;
-  awaitMoving(before);
-  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
-  closeInspector();
-  say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+  void switches.run("look", `${lookSelect.selectedOptions[0].text} look`, () => {
+    const started = performance.now();
+    const before = player.tick();
+    try {
+      player.set_look(lookSelect.value);
+    } catch (error) {
+      say(`Could not switch the look: ${error}`, true);
+      return;
+    }
+    stats.lookSwitchMs = performance.now() - started;
+    awaitMoving(before);
+    if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+    closeInspector();
+    say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+  });
 }
 
 /** The Quality picker: the preset takes effect at once, is remembered, and refits the canvas. */
 function changeQuality() {
-  const value = qualitySelect.value as Quality;
-  const started = performance.now();
-  try {
-    player.set_quality(value);
-  } catch (error) {
-    qualitySelect.value = quality;
-    say(`Could not switch the quality: ${error}`, true);
-    return;
-  }
-  quality = value;
-  closeInspector(); // the new scene's objects are not the old one's
-  try {
-    localStorage.setItem(QUALITY_KEY, value);
-  } catch {
-    // Storage refused (a private window): the choice lasts this visit only.
-  }
-  fitCanvas();
-  say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
+  void switches.run("quality", `${qualitySelect.selectedOptions[0].text} quality`, () => {
+    const value = qualitySelect.value as Quality;
+    const started = performance.now();
+    try {
+      player.set_quality(value);
+    } catch (error) {
+      qualitySelect.value = quality;
+      say(`Could not switch the quality: ${error}`, true);
+      return;
+    }
+    quality = value;
+    closeInspector(); // the new scene's objects are not the old one's
+    try {
+      localStorage.setItem(QUALITY_KEY, value);
+    } catch {
+      // Storage refused (a private window): the choice lasts this visit only.
+    }
+    fitCanvas();
+    say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
+  });
 }
 
 /** Shows the Sun menu only in the Modern looks, the ones it changes. */
@@ -1220,6 +1326,7 @@ function wireInspector() {
 /** Plays a film the library chose, once the player is open: a kit film from the Film menu, a
  *  script under its own entry. */
 async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+  if (!player) loading.current?.name(filmTitle(film), filmFacts(film));
   await playerOpened;
   if (!script) {
     filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
@@ -1230,7 +1337,7 @@ async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: b
   const value = `lib:${film.id}`;
   let option = filmSelect.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
   if (!option) {
-    option = new Option(film.title ? `${film.name}: ${film.title}` : film.name, value);
+    option = new Option(filmTitle(film), value);
     filmSelect.add(option);
   }
   filmSelect.value = value;
@@ -1252,7 +1359,7 @@ async function startLibrary(): Promise<boolean> {
     const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
-    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say, fetching: fetchingFilm });
     library.setOwn(new Set(ownById.keys()));
     await library.start();
   } catch (error) {
@@ -1492,6 +1599,7 @@ function tick(now: number) {
   fitCanvas();
   const seconds = (now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
+  loading.frameDrawn(); // a paused film draws a new picture here too
   pumpDetail?.();
   last = now;
   if (movingFrom !== null && player.tick() > movingFrom) {
@@ -1543,6 +1651,7 @@ function stopPlaying(error?: unknown) {
   syncAudio();
   if (recorder) stopRecording(); // before the message: it says its own
   stopped = true;
+  loading.stop();
   $<HTMLDialogElement>("library").close();
   $<HTMLDivElement>("controls").inert = true;
   stage.inert = true;
@@ -1580,6 +1689,8 @@ async function main() {
     return;
   }
   mark("main");
+  const starting = loading.show(START_TITLE, "", START_STEPS);
+  starting.start("player", "downloading it and the demo kit");
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   // The film the address asks for downloads beside the player, and no other plays before it.
@@ -1601,6 +1712,7 @@ async function main() {
   fitCanvas();
   player = await Player.open(canvas, kit, !noClip);
   mark("playerOpen");
+  starting.finish("player", "");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
   if (detailDev) {
     player.enable_detail_dev();
@@ -1785,4 +1897,5 @@ main()
   .catch((error) => {
     say(`The player could not start: ${error}`, true);
     stopped = true; // the library may still be loading, and must not replace the message
+    loading.stop();
   });

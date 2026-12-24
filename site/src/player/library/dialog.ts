@@ -19,6 +19,8 @@ export interface LibraryOptions {
   playOwn: (film: Film) => void;
   /** Shows a line in the page's status, as an error when *error*. */
   say: (text: string, error?: boolean) => void;
+  /** Told of each film about to be downloaded; returns what to call if the download fails. */
+  fetching?: (film: Film) => () => void;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -126,11 +128,13 @@ export class Library {
       return true;
     }
     this.busy = true;
+    let failed: (() => void) | undefined;
     try {
       let script = await this.options.cache.get(id).catch(() => null);
       let cached = script !== null;
       if (!script) {
         this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
+        failed = this.options.fetching?.(film);
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
       }
@@ -138,6 +142,7 @@ export class Library {
       this.options.play(film, script, cached);
       return true;
     } catch (error) {
+      failed?.();
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
       return false;

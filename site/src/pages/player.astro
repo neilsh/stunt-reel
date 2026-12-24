@@ -123,6 +123,26 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #frame.inspecting.steerable { cursor: grab; }
       #frame.inspecting.steerable.steering { cursor: grabbing; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
+      /* The loading screen (#3406), a film slate over the picture. It fades in late, so a short
+         load does not flash it; the animation runs on while the load call blocks the page. */
+      #loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: safe center; justify-content: center; overflow: auto; background: #0c0c12; animation: loading-in 120ms 300ms both; }
+      #loading[hidden] { display: none; }
+      @keyframes loading-in { from { opacity: 0; } }
+      #loading .slate { width: min(460px, calc(100% - 32px)); margin: 16px 0; padding: 0 18px 12px; background: #1a1c1f; border: 3px solid #e8e6df; border-radius: 6px; font-family: ui-monospace, monospace; }
+      #loading .slate::before { content: ""; display: block; height: 26px; margin: 0 -18px 14px; background: repeating-linear-gradient(115deg, #e8e6df 0 34px, #1a1c1f 34px 68px); border-bottom: 3px solid #e8e6df; }
+      #loading h2 { margin: 0; font-size: 26px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+      #loading p { margin: 4px 0 16px; color: #aaa; }
+      #loading ol { list-style: none; margin: 0; padding: 0; }
+      #loading li { position: relative; display: grid; grid-template-columns: auto 1fr 52px; gap: 10px; padding: 6px 0 6px 26px; border-top: 1px solid #55585c; color: #777; }
+      #loading li span:nth-child(2) { color: #999; font-size: 12px; text-align: right; }
+      #loading li span:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; color: #999; }
+      #loading li.running { color: #fff; }
+      #loading li.done { color: #bbb; }
+      #loading li::before { content: ""; position: absolute; left: 3px; top: 9px; width: 10px; height: 10px; box-sizing: border-box; }
+      #loading li.done::before { content: "\2713"; top: 6px; color: #7c7; }
+      #loading li.running::before { border: 2px solid #9cf; border-right-color: transparent; border-radius: 50%; animation: loading-turn 0.8s linear infinite; }
+      @keyframes loading-turn { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) { #loading li.running::before { animation: none; } }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
       /* Fullscreen: controls taller than the window (previews, Shape packs) scroll. In a short
@@ -227,7 +247,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status" role="status">Loading…</div>
     </header>
-    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
+    <div id="stage"><div id="loading" hidden aria-hidden="true"><div class="slate"><h2></h2><p></p><ol></ol></div></div><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
       <dl>
         <dt>Shape</dt><dd id="inspect-shape"></dd>
