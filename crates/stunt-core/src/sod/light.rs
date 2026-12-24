@@ -71,8 +71,8 @@ impl ShadeLight {
     /// an actor at rest gets a light a unit or two short of the world light.
     ///
     /// The angle words are read back from the quaternion, to the nearest step of the 4096 to
-    /// the turn. With the pitch past 90 degrees they are another set for the same rotation, so
-    /// the result can differ from `PLAYONE`'s by a few units.
+    /// the turn. With the pitch at or past 90 degrees they are another set for the same
+    /// rotation, so the result can differ from `PLAYONE`'s by a few units.
     #[must_use]
     #[expect(
         clippy::arithmetic_side_effects,
