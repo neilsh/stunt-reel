@@ -29,6 +29,25 @@ fn last_named_tick(config: &CliConfig, scene: &FilmScene) -> usize {
     }
 }
 
+/// The warning for `--at-ticks` past the film's end, which the run does not render.
+pub(crate) fn dropped_ticks_warning(config: &CliConfig, scene: &FilmScene) -> Option<String> {
+    past_end_warning(config.tick_list.as_deref()?, last_named_tick(config, scene))
+}
+
+fn past_end_warning(ticks: &[usize], last_tick: usize) -> Option<String> {
+    let past: Vec<String> = ticks
+        .iter()
+        .filter(|&&tick| tick > last_tick)
+        .map(ToString::to_string)
+        .collect();
+    (!past.is_empty()).then(|| {
+        format!(
+            "--at-ticks {} not rendered: the last tick is {last_tick}",
+            past.join(",")
+        )
+    })
+}
+
 /// One playback run's film clock: the range `--tick-range` selects and the samples it renders.
 pub(crate) struct Playback {
     range: TickRange,
@@ -426,6 +445,15 @@ mod tests {
                 (SampleKey::Index(2), 1.0),
                 (SampleKey::Index(3), 2.0),
             ]
+        );
+    }
+
+    #[test]
+    fn ticks_past_the_end_are_named() {
+        assert_eq!(past_end_warning(&[1, 3], 3), None);
+        assert_eq!(
+            past_end_warning(&[1, 4, 9999], 3).as_deref(),
+            Some("--at-ticks 4,9999 not rendered: the last tick is 3")
         );
     }
 }
