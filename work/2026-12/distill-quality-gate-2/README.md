@@ -11,4 +11,6 @@ The [first pass](../distill-quality-gate/README.md) had already moved its dated 
 - The CI paragraphs, one subject apart from running the gate, moved to [`docs/ci.md`](../../../docs/ci.md), split by job group under headings (Windows, other jobs, coverage, caches and tools, docs-only pull requests, required checks); the gate page keeps a one-paragraph `CI` section linking it.
 - The gate page's opening paragraphs gained `Scope` and `Pre-commit hook` headings, with sentences tightened but no fact dropped.
 - Every heading other pages and journals link (`#pages-deploy`, `#gpu-tests`, `#gate-duration-and-harness-timeouts`, `#a-permissionerror-on-windows`, `#tests-that-failed-under-concurrent-gates`, `#stunt-core-test-kinds`) keeps its name, and the code comments that cite the page for the GPU lock and `PermissionError` still point at the text that explains them.
+- The gate page is now 15,334 bytes, about three quarters of its budget, and `ci.md` 6,299.
+- ADR 0047 still cites `quality-gate.md` for the Windows jobs and `quality-result`; an ADR is a dated record, and the page it cites links `ci.md`, so the citations stay.
 - `README.md`, `docs/tasks.md` and `docs/development.md` now send CI readers to `ci.md`.

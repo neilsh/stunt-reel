@@ -24,7 +24,7 @@ prek sets unstaged edits aside first, so the hooks check what is being committed
 Its local hooks are leaf mise tasks, so they cannot drift from the gate the way the deleted `.pre-commit-config.yaml` did: `test-docs`, `lint-secrets` and `check-work-frozen` (a file added to a frozen work folder, or its outcome changed) on every commit, `fmt-check-rust` when Rust is staged, `fmt-check-py` and `lint-py` when Python is.
 The rest are prek built-ins (large files, Windows-illegal names, case conflicts, merge conflicts, TOML and YAML syntax, private keys, trailing whitespace and final newlines, and others listed in ADR 0026).
 No hook changes what is committed: `mise run fix` (or `mise run fmt`, which only formats) fixes a format failure.
-It catches what commits most often broke (rebase conflict markers, broken doc links) in seconds; it does not replace `mise run check`, and CI runs the built-ins on every pull request and push to `main`.
+It catches what commits most often broke (rebase conflict markers, broken doc links) in seconds; it does not replace `mise run check` before a commit, and CI runs the built-ins on every pull request and push to `main`.
 Setting `core.hooksPath` turns off untracked hooks in `.git/hooks`, so `.githooks/pre-commit` and `.githooks/pre-push` chain to one there if present, and `init` names any other it turns off.
 `git commit --no-verify` skips the hook once.
 

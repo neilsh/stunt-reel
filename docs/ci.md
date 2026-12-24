@@ -8,7 +8,7 @@ Each lane uploads its `target/check.log`, with per-step timings, and the Python 
 ## Windows
 
 A push to `main` and a non-docs pull request also run `check-windows-smoke` on Windows: the tests marked `windows`, and the module-layers test that runs tach there.
-It stands in for the whole gate because the Python tests that check the platform are marked `windows` (bar a few JVM-backed schema suites), `crates/` has no `#[cfg(windows)]` (a few branches use `cfg!(windows)` or a target-OS check), and a warm Windows Rust build costs about nine minutes.
+It stands in for the whole gate because the Python tests that check the platform are marked `windows` (bar a few JVM-backed schema suites), `crates/` has no `#[cfg(windows)]` (a few Rust branches use `cfg!(windows)` or a target-OS check), and a warm Windows Rust build costs about nine minutes.
 Routine CI therefore loses Windows-native Rust compile, link and runtime coverage, and the Python suites outside the smoke selection.
 `workflow_dispatch` runs every job a push to `main` runs, on any branch, with the full `check-windows` ([every step](tasks.md), `deny` included) in place of the smoke suite; GPU tests skip without a driver.
 Run it on the branch before merging a change that touches Windows toolchains, linking or platform behaviour.
@@ -19,11 +19,11 @@ Run it on the branch before merging a change that touches Windows toolchains, li
 `deny` runs `mise run deny` (the gate's `deny` step: the root and `fuzz/` graphs), audits the research site's Bun dependencies and the glTF validator's npm dependencies, failing on any advisory at high severity or above, and audits `uv.lock` with `mise run audit-py` ([ADR 0073](adr/0073-python-dependencies-are-audited-and-licence-checked.md)).
 `dependency-review` compares the base and head dependency graphs of every pull request (docs-only included) and fails on high-severity advisories.
 `lint-secrets` runs `mise run lint-secrets` on every pull request (docs-only included) and push to `main`; it is not required.
-[`pr-title.yml`](../.github/workflows/pr-title.yml) checks the pull request's title as a Conventional Commit (job `PR title`).
+A separate workflow, [`pr-title.yml`](../.github/workflows/pr-title.yml), checks the pull request's title as a Conventional Commit (job `PR title`).
 
 ## Coverage
 
-On pushes to `main` and manual runs, never on a pull request ([#1776](https://github.com/neilsh/stunt-reel/issues/1776)), `coverage` runs the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [#1967](https://github.com/neilsh/stunt-reel/issues/1967)), with lavapipe and `STUNT_REQUIRE_GPU=1`, and `coverage-py` runs `cov-py` beside them ([#3269](https://github.com/neilsh/stunt-reel/issues/3269)).
+On pushes to `main` and manual runs, never on a pull request ([#1776](https://github.com/neilsh/stunt-reel/issues/1776)), `coverage` runs on Ubuntu the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [#1967](https://github.com/neilsh/stunt-reel/issues/1967)), with lavapipe and `STUNT_REQUIRE_GPU=1`, and `coverage-py` runs `cov-py` beside them ([#3269](https://github.com/neilsh/stunt-reel/issues/3269)).
 `coverage-report` sums the parts' lcov tracefiles (`mise run cov-merge`), appends a Rust table with a row per crate and a Python table with a row per package to the job summary, and keeps the lcov, XML and JSON files as an artifact ([#860](https://github.com/neilsh/stunt-reel/issues/860)).
 It reports absolute figures only: no floor, no outside service, and it is not a required check, since `quality` decides whether the tests pass.
 Its instrumented build has a cargo cache key of its own.
