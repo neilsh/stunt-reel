@@ -13,7 +13,8 @@ struct CameraUniform {
     // The lens zoom over PLAYONE's default lens, the factor a disc is squeezed by along the
     // view's depth (`squeeze_disc`).
     disc_depth_scale: f32,
-    _pad1: f32,
+    // The eye-relative height of the ground plane, world height 0 (`painted_depth`).
+    ground_y: f32,
     // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies past edge i
     // (`beyond_sky_edge`). The walk's step in columns a row, integer and 16-bit fraction.
     sky_step: vec2<u32>,
@@ -1499,6 +1500,99 @@ fn fs_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = base.color;
     out.plane = base.plane;
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+// An actor painted in the scenery walk's order (ADR 0081): `vs_main`'s output, and the clip
+// position's `x`, `y` and `w` as `TerrainVertexOutput` carries them.
+struct PaintedVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) palette_index: u32,
+    @location(1) @interpolate(flat) light_level: u32,
+    @location(2) @interpolate(flat) layer: u32,
+    @location(3) @interpolate(linear) shade: f32,
+    @location(4) @interpolate(perspective) shade_w: f32,
+    @location(5) @interpolate(perspective) w: f32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
+    @location(10) @interpolate(perspective) clip_xyw: vec3<f32>,
+};
+
+@vertex
+fn vs_painted(in: VertexInput) -> PaintedVertexOutput {
+    let v = vertex_output(in);
+    var out: PaintedVertexOutput;
+    out.clip_position = v.clip_position;
+    out.palette_index = v.palette_index;
+    out.light_level = v.light_level;
+    out.layer = v.layer;
+    out.shade = v.shade;
+    out.shade_w = v.shade_w;
+    out.w = v.w;
+    out.shape = v.shape;
+    out.disc = v.disc;
+    out.pix = v.pix;
+    out.gouraud = v.gouraud;
+    out.clip_xyw = v.clip_position.xyw;
+    return out;
+}
+
+// The depth a painted actor's fragment is tested at: its own, or just in front of the ground
+// plane's along the same ray where that is nearer, so flat ground never hides an actor, as
+// PLAYONE paints the ground first. Anything else standing before the ground still hides it.
+fn painted_depth(in: PaintedVertexOutput) -> f32 {
+    let on_ray = pixel_ray(in.clip_xyw.xy / in.clip_xyw.z);
+    let t_ground = camera.ground_y / on_ray.y;
+    if (!(camera.ground_y < 0.0 && t_ground > 0.0)) {
+        return in.clip_position.z;
+    }
+    let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
+    // Depth is reversed: nearer is larger. The margin beats the ground's own rounding: a
+    // share of the depth, and two steps of a 24-bit buffer.
+    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
+    return max(in.clip_position.z, ground);
+}
+
+// The `VertexOutput` `fragment_index` reads, rebuilt from `in`.
+fn painted_input(in: PaintedVertexOutput) -> VertexOutput {
+    var v: VertexOutput;
+    v.clip_position = in.clip_position;
+    v.palette_index = in.palette_index;
+    v.light_level = in.light_level;
+    v.layer = in.layer;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    v.shape = in.shape;
+    v.disc = in.disc;
+    v.pix = in.pix;
+    v.gouraud = in.gouraud;
+    return v;
+}
+
+@fragment
+fn fs_painted(in: PaintedVertexOutput) -> TerrainOutput {
+    var out: TerrainOutput;
+    out.color = main_colour(painted_input(in));
+    out.depth = painted_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_painted_plane(in: PaintedVertexOutput) -> TerrainPlaneOutput {
+    let base = main_plane(painted_input(in));
+    var out: TerrainPlaneOutput;
+    out.color = base.color;
+    out.plane = base.plane;
+    out.depth = painted_depth(in);
     if (outside_sphere(in.disc)) {
         discard;
     }

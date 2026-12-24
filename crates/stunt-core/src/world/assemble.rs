@@ -7,6 +7,7 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::{ShapeExtent, SodModelIr, VisibilityCondition};
 use crate::sod::{ShadeLight, faces_view};
 
+use super::actor_walk::ActorWalk;
 use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
@@ -356,13 +357,16 @@ pub(crate) fn build_world_placed(
         &placements.ground_leaves,
         &map_areas,
     );
-    let records = PlacementRecords::new(
+    let mut records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
         shapes,
         &drawn,
         &mesh,
     );
+    if let Some(tree) = inputs.scenery {
+        records.walk = ActorWalk::new(tree, shapes);
+    }
     let terrain = terrain.with_cover(&ir);
     // `build_world_ir` always emits the ocean quad, so the extent exists.
     let bounds = unbaked.baked_extent(&ir)?;

@@ -1,0 +1,56 @@
+# Actors are painted over each other in the scenery walk's order
+
+## Status
+
+accepted 2026-12-24 for [#3411](https://github.com/neilsh/stunt-reel/issues/3411), part C of [#3350](https://github.com/neilsh/stunt-reel/issues/3350).
+Amends [ADR 0045](0045-flat-ground-is-painted-in-walk-order.md): in the parity look the ground it paints first still writes depth, but that depth never hides a painted actor.
+Amends [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md): a ranked shape drawn as an actor in the parity look is painted in list order too.
+Amends [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md): its **Actors still depth-test against each other** line no longer holds under the film's camera.
+Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1: the CPU orders the actors, and the GPU still rasterizes them.
+
+## Context
+
+`PLAYONE` paints whole actors, each over the last, in the order its scenery walk reaches them ([`scene-walk-actors.md`](../../research/playone-exe/scene-walk-actors.md)).
+The walk hands one list of actors down the scenery tree.
+Partition planes and slopes split it, a leaf's object splits it by depth, and what is left in a list is drawn from far to near by the depth of each slot's position (`0x1B8C`).
+The parity look depth-tested one actor against another and against the ground.
+Films that build a set from one huge shape around or behind the others then showed the wrong thing: a black room in place of a ship, sea in place of black space.
+
+## Decision
+
+* **Which draws.**
+  Actor bodies in the parity look, under a perspective camera that is the film's own and carries the game's view words.
+  Every other look and camera keeps the depth buffer between actors.
+* **The order.**
+  [`ActorWalk`](../../crates/stunt-core/src/world/actor_walk.rs) walks the `SCENERY.scn` tree with each actor's queue entry in the game's integer words, splits the list as each node's handler does and sorts each list as `0x1B8C`'s tree does.
+  Depth alone is not the order: a list is split by node first.
+* **Drawing.**
+  After the world, each actor is painted in walk order, in its own list order, writing no depth, so it covers every actor painted before it.
+  Its fragments are still tested against the world, so a nearer wall or prop hides it.
+  The actors' depths are written after all of them, for what is drawn later.
+* **The ground.**
+  A painted actor's fragment is tested at the nearer of its own depth and just in front of the ground plane's along the same ray (`painted_depth` in `mode13h.wgsl`), so flat ground never hides an actor.
+  The ground still writes depth, so it goes on hiding the part of a prop that reaches below it.
+* **Sprites.**
+  A placed `OP_ANIMATE` sprite takes its place among the actors by the same order, not by depth.
+
+## Consequences
+
+* Under the film's camera in the parity look, an actor farther from the eye covers a nearer one when the walk reaches it later, as in `PLAYONE`.
+* A prop the walk draws after a placed sprite is painted over the actors walked before it, as `PLAYONE` paints them.
+* Collision buckets (slot `+0x1C`), which paint an actor among one object's polygons, are not modelled.
+* Shadows are drawn before every actor, where the game draws each inside its list.
+* Actors against props stay depth-tested, which keeps a whole-scene painter out.
+* The painted order is computed per frame on the CPU, over the branches of the tree that hold an actor.
+* On the seven community films the plan names, every film's mean SSIM rises over part B's recorded mean, `ufoact2-devscn23` from 0.5795 to 0.9980 and `egalloc-egalloc1` from 0.8807 to 0.9538 ([community means](../../work/2026-12/3411_actor-paint-order/community-means.csv); `[Bounded Observation]`, lavapipe).
+* On the seven reference films no scored frame falls by more than 0.005 ([sweep](../../work/2026-12/3411_actor-paint-order/sweeps/actor-order.toml)), and on `intro` 2380-2440 the render loop is no slower ([timing](../../work/2026-12/3411_actor-paint-order/intro-2380.csv); one lavapipe run).
+* Two copies of one wall at one position in `egalloc-egalloc5` are not fully explained: the capture at film tick 7316 shows one copy on top and three other frames are closer to the other, while the walk keeps one order ([journal](../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)).
+
+## Considered Options
+
+* **Sort actors by depth alone**: it paints `twars2`'s star box, whose position is behind the eye, last and over everything.
+* **A ground that writes no depth**, the plan's first choice: the seven reference films' mean SSIM rose by 0.0023, none of it from the actor order, but 17 frames of `intro` and `ctry` fell by more than 0.005.
+  In the two `intro` frames looked at, the walk appears to paint ground strips after a mountain that reaches below them, which only the ground's depth keeps in front.
+* **A stencil marking ground pixels**, the plan's fallback: it needs a depth-stencil format through the renderer and a depth-only view for every pass that samples depth.
+  `painted_depth` does the same for the flat ground plane with one shader.
+* **A whole-frame painter**: excluded by `SPEC.md` § 2.1.

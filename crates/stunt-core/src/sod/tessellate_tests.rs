@@ -794,7 +794,8 @@ fn a_painted_line_takes_its_place() {
     assert_eq!(paint.places.len(), ir.indices.len() / 3);
 }
 
-/// A shape ADR 0056 ranks keeps its ranks and takes no paint, painted or not.
+/// A shape ADR 0056 ranks keeps its ranks, and painted also takes its places, for the draws
+/// that paint it as an actor.
 #[test]
 fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
     let polygons = vec![
@@ -803,8 +804,8 @@ fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
         sphere([1.0, 3.0, 1.0], 0.5),
         ranked_face(0.0, 3, false),
     ];
-    let ir = build_painted(&polygons, true);
-    assert_eq!(ir.paint, None);
+    let mut ir = build_painted(&polygons, true);
+    assert!(ir.paint.take().is_some());
     assert_eq!(ir, build_painted(&polygons, false));
     assert_eq!(ir.rank_spheres.len(), 1);
 }

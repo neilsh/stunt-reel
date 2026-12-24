@@ -629,8 +629,9 @@ pub struct CameraUniform {
     /// The lens zoom over `PLAYONE`'s default lens: the factor a disc's rim vertex
     /// (`SodVertex::flags` bit 6) has its depth offset from the disc's centre scaled by.
     pub disc_depth_scale: f32,
-    /// Alignment padding to the 16-byte uniform stride.
-    pub _pad1: f32,
+    /// The eye-relative height of the ground plane (world height 0), which painted actors
+    /// are not hidden by (`mode13h.wgsl` `painted_depth`).
+    pub ground_y: f32,
     /// The sky band walk's step in columns a row (`sky.rs` `SkyWalk::step`): its integer part
     /// and its 16-bit fraction.
     pub sky_step: [u32; 2],
@@ -692,7 +693,7 @@ impl Default for CameraUniform {
             rotation_proj: Mat4::IDENTITY.to_cols_array(),
             line_half_ndc: line_half_ndc(1.0, 1.0),
             disc_depth_scale: 1.0,
-            _pad1: 0.0,
+            ground_y: 0.0,
             sky_step: [0; 2],
             sky_edge_count: 0,
             sky_flags: 0,
@@ -1222,7 +1223,7 @@ impl CameraController {
             rotation_proj: rotation_proj.to_cols_array(),
             line_half_ndc: line_half_ndc(self.projection_y_scale, self.widen),
             disc_depth_scale: self.disc_depth_scale(),
-            _pad1: 0.0,
+            ground_y: -self.eye_position().y,
             sky_step: [sky.walk.step >> 16, sky.walk.step & 0xFFFF],
             sky_edge_count: sky.edge_count,
             sky_flags,
@@ -2326,7 +2327,7 @@ mod tests {
         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);
         assert_eq!(std::mem::offset_of!(CameraUniform, disc_depth_scale), 72);
-        assert_eq!(std::mem::offset_of!(CameraUniform, _pad1), 76);
+        assert_eq!(std::mem::offset_of!(CameraUniform, ground_y), 76);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_step), 80);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_edge_count), 88);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_flags), 92);

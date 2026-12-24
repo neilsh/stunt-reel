@@ -578,6 +578,12 @@ impl RenderPipelines {
             (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
             (Look::Diagnostic, false) => "fs_diagnostic_terrain",
         };
+        // Painted actors exist in the parity look alone.
+        let painted_fragment = if plane_format.is_some() {
+            "fs_painted_plane"
+        } else {
+            "fs_painted"
+        };
         let sky_fragment_entry = match (look, plane_format.is_some()) {
             (Look::Mode13h, true) => "fs_sky_plane",
             (Look::Mode13h, false) => "fs_sky",
@@ -770,7 +776,31 @@ impl RenderPipelines {
             // other objects
             // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
             let actor_paint = spawn(scope, || {
+                let over_ground = |label: &str, depth_stencil: wgpu::DepthStencilState| {
+                    create_pipeline(
+                        device,
+                        label,
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, "vs_painted", &vertex_buffers),
+                        fragment_state(&shader_module, painted_fragment, &targets),
+                        model_primitive,
+                        depth_stencil,
+                    )
+                };
                 (look == Look::Mode13h).then(|| ActorPaintPipelines {
+                    walk: over_ground(
+                        "stunt_actor_walk_pipeline",
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::Greater,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    ),
+                    walk_decal: over_ground(
+                        "stunt_actor_walk_decal_pipeline",
+                        decal_depth_stencil.clone(),
+                    ),
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
                         model_primitive,
@@ -1970,6 +2000,11 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) paint: wgpu::RenderPipeline,
     /// Its own depth afterwards, writing no colour, so later objects test against it.
     pub(crate) depth: wgpu::RenderPipeline,
+    /// [`Self::paint`] for an actor painted in the scenery walk's order, which the ground
+    /// plane never hides (`mode13h.wgsl` `painted_depth`).
+    pub(crate) walk: wgpu::RenderPipeline,
+    /// Its decal triangles, as [`Self::walk`] with the decal depth state.
+    pub(crate) walk_decal: wgpu::RenderPipeline,
 }
 
 /// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres

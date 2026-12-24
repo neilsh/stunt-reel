@@ -7,7 +7,7 @@ use crate::sod::view_matrix;
 
 /// The frustum factors `DS:0x22A0` and `0x22A2`, Q16 per unit of depth: half the 320x185
 /// film view's width and height times 256 (`0x11A4`, `0x11B9`).
-const FRUSTUM: [i64; 2] = [40960, 23552];
+pub(super) const FRUSTUM: [i64; 2] = [40960, 23552];
 
 /// The words the game queues for an actor its cull keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub struct ActorCull {
 }
 
 /// `[I1]` metres as the game's 16.16 position in `DOS` axes.
-fn dos_fixed([x, y, z]: [f32; 3]) -> [i32; 3] {
+pub(super) fn dos_fixed([x, y, z]: [f32; 3]) -> [i32; 3] {
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a film position is a 16.16 word, so it fits; a float cast saturates"
@@ -43,8 +43,17 @@ fn dos_fixed([x, y, z]: [f32; 3]) -> [i32; 3] {
     clippy::cast_possible_truncation,
     reason = "the truncation is the wrap the game's registers do"
 )]
-const fn word(value: i64) -> i16 {
+pub(super) const fn word(value: i64) -> i16 {
     value as i16
+}
+
+/// The low long of `value`, as a 32-bit register pair keeps it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the truncation is the wrap the game's registers do"
+)]
+pub(super) const fn long(value: i64) -> i32 {
+    value as i32
 }
 
 impl ActorCull {
@@ -66,39 +75,88 @@ impl ActorCull {
     /// the shape is too small for its distance, or its box is behind the eye or outside the
     /// view.
     #[must_use]
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "`high` is at most 0x8000, so `s` is at most 17; a gap that is shifted by is at \
-                  most `shift + 7`; products of 16-bit words are widened to i64"
-    )]
     pub fn queue(
         &self,
         position: [f32; 3],
         bounding_size: u16,
         scale_index: u8,
     ) -> Option<QueuedActor> {
-        let mut relative = dos_fixed(position);
+        self.queue_fixed(dos_fixed(position), bounding_size, scale_index)
+    }
+
+    /// The words of the point at `position` (`[I1]` metres) with no cull, for a shape with no
+    /// header to cull it by.
+    #[must_use]
+    pub fn entry_unculled(&self, position: [f32; 3]) -> QueuedActor {
+        let (view, exponent) = self.view(dos_fixed(position));
+        let [_, _, z] = view;
+        QueuedActor {
+            depth: z,
+            exponent: i8::try_from(exponent).unwrap_or(0),
+        }
+    }
+
+    /// The eye in `DOS` axes, 16.16 metres.
+    pub(super) const fn eye(&self) -> [i32; 3] {
+        self.eye
+    }
+
+    /// The lens word `0x229C`.
+    pub(super) const fn mantissa(&self) -> u16 {
+        self.mantissa
+    }
+
+    /// The lens word `0x229E`.
+    pub(super) const fn shift(&self) -> u8 {
+        self.shift
+    }
+
+    /// Image `0x88F0`: each view word is the high word of a row's 32-bit sum.
+    pub(super) fn rotate(&self, relative: [i64; 3]) -> [i16; 3] {
+        self.matrix.map(|row| {
+            let sum = row.iter().zip(relative).fold(0i64, |sum, (&m, c)| {
+                sum.wrapping_add(i64::from(m).wrapping_mul(c))
+            });
+            word(sum >> 16)
+        })
+    }
+
+    /// The view words of `position` (`DOS` axes, 16.16) and the exponent they are at.
+    fn view(&self, position: [i32; 3]) -> ([i16; 3], i64) {
+        let mut relative = position;
         for (r, e) in relative.iter_mut().zip(self.eye) {
             *r = r.wrapping_sub(e);
         }
         // `0x31CF`: shift right by one more than the bit length of the largest high word.
-        let high = relative.map(i32::unsigned_abs).into_iter().max()? >> 16;
-        let s = 33 - high.leading_zeros();
+        let high = relative
+            .map(i32::unsigned_abs)
+            .into_iter()
+            .fold(0, u32::max)
+            >> 16;
+        // `high` is at most 0x8000, so the shift is at most 17.
+        let s = 33u32.saturating_sub(high.leading_zeros());
         let relative = relative.map(|c| i64::from(word(i64::from(c >> s))));
-        // Image `0x88F0`: each view word is the high word of a row's 32-bit sum.
-        let mut view = self.matrix.map(|row| {
-            let sum: i64 = row
-                .iter()
-                .zip(relative)
-                .map(|(&m, c)| i64::from(m) * c)
-                .sum();
-            i64::from(word(sum >> 16))
-        });
+        (self.rotate(relative), 16i64.saturating_sub(i64::from(s)))
+    }
+
+    /// [`Self::queue`] at `position` in `DOS` axes, 16.16 metres.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "a gap that is shifted by is at most `shift + 7`; products of 16-bit words are \
+                  widened to i64"
+    )]
+    pub(super) fn queue_fixed(
+        &self,
+        position: [i32; 3],
+        bounding_size: u16,
+        scale_index: u8,
+    ) -> Option<QueuedActor> {
+        let (view, mut exponent) = self.view(position);
+        let mut view = view.map(i64::from);
         // `0x1B0C`. A negative gap shifts the point down to the shape's own exponent instead.
-        let mut exponent = 16 - i64::from(s);
         let mut gap = i64::from(scale_index) - exponent;
         if gap < 0 {
-            view = view.map(|c| c >> -gap);
+            view = view.map(|c| c >> (-gap).min(63));
             exponent = i64::from(scale_index);
             gap = 0;
         }
