@@ -27,6 +27,17 @@ yaw = 0
 params = { kind = "yield_sign" }
 
 [[recipe]]
+id = 0x05C8                    # highway board, lettered face west
+recipe = "signboard"
+params = { kind = "highway_board", front = "w" }
+
+[[recipe]]
+id = 0x05C9                    # far twin of 0x05C8
+recipe = "signboard"
+seed = 0x05C8
+params = { kind = "highway_board", front = "w" }
+
+[[recipe]]
 id = 0x05F7                    # dark scoreboard on two legs with pennant masts, twin of 0x3F38 (#2345)
 recipe = "signboard"
 yaw = 0
@@ -42,6 +53,16 @@ params = { kind = "scoreboard", features = ["pennants", "lit"] }
 id = 0x3D0A                    # green airport sign with an aeroplane and an up arrow (#3086)
 recipe = "signboard"
 params = { kind = "airport_sign" }
+
+[[recipe]]
+id = 0x3D50                    # octagonal road sign with word bars
+recipe = "signboard"
+params = { kind = "road_sign", plate = "octagon", symbol = "words" }
+
+[[recipe]]
+id = 0x3D51                    # street-name blades at right angles on one post
+recipe = "signboard"
+params = { kind = "street_name" }
 
 [[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)

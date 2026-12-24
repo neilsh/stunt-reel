@@ -254,7 +254,6 @@ names = [
     "scenery:roads:bend",
     "scenery:roads:pair",
     "scenery:roundabout",
-    "scenery:sign:board:green:z",
     "scenery:sign:board:sage:z",
     "scenery:slab:rhomb",
     "scenery:strip:water:0",

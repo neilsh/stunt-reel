@@ -724,7 +724,6 @@ generator = "scenery:sign:board:sage:z"
 [[prop]]
 id = 0x05C8
 solid = true
-generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CB

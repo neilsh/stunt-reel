@@ -437,12 +437,10 @@ generator = "flag:bands-h:red-yellow-red"
 [[prop]]
 id = 0x3D50
 solid = true
-generator = "sign:octagon:red-white:bar-white"
 
 [[prop]]
 id = 0x3D51
 solid = true
-generator = "sign:street"
 
 [[prop]]
 id = 0x3D52
