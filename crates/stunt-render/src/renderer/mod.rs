@@ -12,11 +12,16 @@
 //! - `[I5]` base meshes of every draw precede the decal meshes of every draw.
 //! - `[I6]` offscreen pages are 320x240 unless the caller asks otherwise; the parity look keeps a
 //!   4:3 letterbox inside a page or window, while the viewer looks fill one wider than 4:3 with a
-//!   view widened to match (Hor+, `Offscreen::widescreen`).
+//!   view widened to match (Hor+, `widescreen`).
 //! - `[I7]` stays untouched: nothing here decodes or reads files.
 //!
-//! No public signature names a GPU handle type. The surface constructor bounds its window with
-//! the raw-window-handle windowing traits, the recorded exception.
+//! Public signatures name GPU handle types only in these recorded exceptions, the windowing
+//! seam:
+//! - [`Renderer::surface`] bounds its window with the raw-window-handle windowing traits.
+//! - [`Renderer::on_surface`] takes a surface, adapter, device and queue the caller acquired.
+//! - [`Renderer::open_inset`] takes a surface and its adapter.
+//! - [`acquire_async`] takes an instance and a surface and returns an adapter, device and queue.
+//! - [`required_limits`] takes an adapter and returns limits.
 
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -26,11 +31,16 @@ use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_core::world::WorldMesh;
 
-use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances, raster_columns};
+use crate::camera::{
+    CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
+};
 use crate::palette::PaletteLut;
-use crate::pick::{self, Pick, PickedObject};
-use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
-use crate::scene_renderer::SceneRenderer;
+use crate::pick::{self, Pick, PickedObject, ViewMapping};
+use crate::pipeline::{
+    PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
+};
+use crate::prewarm::Prewarm;
+use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
 mod adapter;
@@ -54,11 +64,11 @@ pub use post::{
 
 use crate::labels::{view_columns, view_rows};
 pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
-use adapter::{acquire, create_instance, offscreen_adapter, open_device};
+use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
-use post::PostChain;
+pub(crate) use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
 
@@ -70,7 +80,8 @@ pub const DEFAULT_PAGE_WIDTH: u32 = 320;
 /// Default offscreen page height in pixels (4:3 aspect correction of 320x200).
 pub const DEFAULT_PAGE_HEIGHT: u32 = 240;
 
-/// Default palette index the target is cleared with: daytime horizon sky blue.
+/// Default palette index the target is cleared with: 180, an olive green in the Mode 13h palette (the sky
+/// gradient is entries 224-238).
 pub const DEFAULT_CLEAR_PALETTE_INDEX: u8 = 180;
 
 /// Colour format of the offscreen readback target.
@@ -79,7 +90,7 @@ const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Depth format of the offscreen and surface passes. Depth is reversed (nearer is larger) in a
 /// 24-bit fixed-point buffer: with `Depth32Float` the GPU and lavapipe disagreed on more pixels
 /// (`docs/adr/0054-depth-is-reversed-and-infinite.md`).
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 
 /// The depth a pass clears to: 0, the far plane under reversed depth.
 const DEPTH_CLEAR: f32 = 0.0;
@@ -121,6 +132,10 @@ impl Default for PageSize {
 /// An offscreen destination: the page size, the frame the 3D scene is drawn into and how many
 /// of the frame's rows it fills.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::partial_pub_fields,
+    reason = "`widescreen` is set only by the renderer from the look, never by a caller"
+)]
 pub struct Offscreen {
     /// Fixed page size; `Renderer::resize` is a no-op offscreen.
     pub size: PageSize,
@@ -132,9 +147,9 @@ pub struct Offscreen {
     pub edge_to_edge: bool,
     /// Draws a page wider than 4:3 edge to edge with a view widened to match (Hor+); a 16:10 page
     /// stays the Mode 13h raster that a 4:3 display stretches ([`Offscreen::frame`]).
-    /// [`Renderer::offscreen`] sets it from the look, on for the viewer looks and off for the
-    /// Mode 13h look, whatever the caller passed.
-    pub widescreen: bool,
+    /// The renderer sets it from the look (on for the viewer looks, off for Mode 13h); a caller
+    /// cannot.
+    pub(crate) widescreen: bool,
 }
 
 impl Offscreen {
@@ -161,7 +176,7 @@ impl Offscreen {
     /// The rectangle the scene is drawn into, `[x, y, width, height]` in page pixels: the whole
     /// page when [`Offscreen::edge_to_edge`], 4:3, or 16:10 like the 320x200 Mode 13h raster
     /// (which a 4:3 display stretches by 1.2 per `[I6]`), or wider than 4:3 when
-    /// [`Offscreen::widescreen`]; else the largest centred 4:3 rectangle, the rest left at the
+    /// `widescreen`; else the largest centred 4:3 rectangle, the rest left at the
     /// clear colour.
     #[must_use]
     pub fn frame(&self) -> [u32; 4] {
@@ -176,7 +191,7 @@ impl Offscreen {
     }
 
     /// How many times wider than the 4:3 view the [`frame`](Self::frame) shows the world (Hor+):
-    /// above 1 only for a [`widescreen`](Self::widescreen) frame wider than 4:3 that is not a
+    /// above 1 only for a `widescreen` frame wider than 4:3 that is not a
     /// 16:10 page, and exactly 1 otherwise.
     #[must_use]
     pub fn widening(&self) -> f32 {
@@ -224,12 +239,28 @@ pub enum Look {
     Diagnostic,
 }
 
+/// Whether the modern look fades distant fragments toward the horizon sky.
+///
+/// The fade is distance fog from 1 km to 8 km and aerial haze from 300 m, both measured from the eye.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Atmosphere {
+    /// Distance fog and aerial haze, as the film's view has them.
+    #[default]
+    Fade,
+    /// No fog and no haze: a fragment keeps its own colour however far it is from the eye. A
+    /// shape sheet's eye sits 100 bounding radii from its shape, so its distances fade it whole.
+    Off,
+}
+
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
 /// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
 /// each `stuntreel --no-<name>` turns one off.
 ///
+/// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
+///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
-/// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
+/// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
+/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
 /// post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
@@ -267,10 +298,18 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
+    /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
+    /// surfaces facing them in place of their ground pools.
+    pub lamp_lights: bool,
+    /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
+    pub atmosphere: Atmosphere,
 }
 
-/// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
-/// sun that re-lights the modern look alone; the palette and pre-shaded polygons keep the film's.
+/// The modern look's time of day (`stuntreel --sun`).
+///
+/// It is the film's own sun, or a dawn, afternoon or dusk sun that re-lights the modern look alone,
+/// pre-shaded polygons with a paint ramp included; the palette and other baked colours keep the
+/// film's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SunPreset {
     /// The film's own sun (variable 13), as `PLAYONE` lights it.
@@ -278,9 +317,65 @@ pub enum SunPreset {
     Film,
     /// A pink-gold sun 10 degrees up toward `+x`, keeping the film sun's `z`.
     Dawn,
+    /// A slightly warm sun 40 degrees up toward `-x`, the same for every film, with nothing lit.
+    Afternoon,
     /// An orange sun 10 degrees up toward `-x`, keeping the film sun's `z`, with lit windows and
     /// brighter lamps.
     Dusk,
+}
+
+impl SunPreset {
+    /// Every preset, in the order menus list them.
+    pub const ALL: [Self; 4] = [Self::Film, Self::Dawn, Self::Afternoon, Self::Dusk];
+
+    /// The name [`FromStr`](std::str::FromStr) reads.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Film => "film",
+            Self::Dawn => "dawn",
+            Self::Afternoon => "afternoon",
+            Self::Dusk => "dusk",
+        }
+    }
+}
+
+impl fmt::Display for SunPreset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl std::str::FromStr for SunPreset {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|sun| sun.name() == name)
+            .ok_or_else(|| format!("unknown sun {name:?}"))
+    }
+}
+
+#[cfg(test)]
+mod sun_preset_tests {
+    use super::SunPreset;
+
+    #[test]
+    fn every_preset_reads_back_from_its_name() {
+        for sun in SunPreset::ALL {
+            assert_eq!(sun.name().parse(), Ok(sun));
+            assert_eq!(sun.to_string(), sun.name());
+        }
+        assert_eq!(
+            "noon".parse::<SunPreset>(),
+            Err("unknown sun \"noon\"".to_owned())
+        );
+        let mut names: Vec<_> = SunPreset::ALL.map(SunPreset::name).to_vec();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SunPreset::ALL.len());
+    }
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
@@ -615,11 +710,14 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
-    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
-    sun_depth: Option<wgpu::RenderPipeline>,
+    /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
+    lamp_image: Option<lamps::LampImage>,
+    /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<SunDepthPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
-    /// The options the renderer was opened with, which each inset's post chain follows.
+    /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
+    /// it; each inset follows them.
     options: RenderOptions,
     /// The open film-camera insets, addressed by [`InsetId`].
     insets: Vec<Inset>,
@@ -639,8 +737,8 @@ struct Inset {
     target: InsetTarget,
     /// Camera uniforms and sun maps sized for the inset's page height.
     camera_resources: CameraGpuResources,
-    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
-    sun_depth: Option<wgpu::RenderPipeline>,
+    /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<SunDepthPipelines>,
 }
 
 /// Where one inset presents: its own surface, or a native offscreen target (for tests and native
@@ -666,19 +764,13 @@ impl fmt::Debug for Renderer {
 ///
 /// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
 /// renderers opened with
-/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+/// [`Renderer::offscreen_on`] on one context make each set once, and looks and effects that
+/// build the same pipelines share one.
 pub struct GpuContext {
     adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
-}
-
-/// What a set of offscreen scene pipelines depends on beyond the device.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct PipelineKey {
-    look: Look,
-    effects: ModernEffects,
 }
 
 impl fmt::Debug for GpuContext {
@@ -706,7 +798,7 @@ impl GpuContext {
         })
     }
 
-    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    /// Number of scene pipeline sets made on this context so far.
     pub fn pipeline_sets(&self) -> usize {
         self.pipelines
             .lock()
@@ -725,7 +817,7 @@ impl GpuContext {
         look: Look,
         effects: ModernEffects,
     ) -> Arc<RenderPipelines> {
-        let key = PipelineKey { look, effects };
+        let key = PipelineKey::new(look, effects);
         let mut cache = self
             .pipelines
             .lock()
@@ -739,8 +831,7 @@ impl GpuContext {
             DEPTH_FORMAT,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         ));
         cache.push((key, Arc::clone(&pipelines)));
         pipelines
@@ -804,8 +895,13 @@ impl Renderer {
         };
         let device = context.device.clone();
         let queue = context.queue.clone();
-        let camera_resources =
-            CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
+        let camera_resources = CameraGpuResources::new(
+            &device,
+            options.look,
+            options.effects,
+            target.size.height,
+            material_buffer(&device, scene.materials()),
+        );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let pipelines = context.scene_pipelines(
             &camera_resources.bind_group_layout,
@@ -816,13 +912,10 @@ impl Renderer {
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &device,
-                &sun.layout,
-                &pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
         let rows = view_rows(target.frame()[3], target.viewport_rows);
         let labels = LabelPass::open(
             &device,
@@ -852,6 +945,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             color_format: COLOR_FORMAT,
             options,
@@ -863,8 +957,8 @@ impl Renderer {
     /// Opens a renderer that presents every drawn frame to the window.
     ///
     /// The surface starts at 1x1; call `Renderer::resize` with the window's inner size before
-    /// drawing. `W` is bounded by the raw-window-handle traits, the recorded exception to the
-    /// no-GPU-types-in-signatures rule.
+    /// drawing. `W` is bounded by the raw-window-handle traits, one of the recorded exceptions to
+    /// the no-GPU-types-in-signatures rule in the module doc.
     ///
     /// # Errors
     /// - [`RenderError::SurfaceCreate`] if `window` cannot back a surface.
@@ -877,19 +971,13 @@ impl Renderer {
     /// world is not held twice; *scene* goes on sampling frames.
     pub fn surface<W>(
         scene: &mut FilmScene,
-        window: Arc<W>,
+        window: &Arc<W>,
         options: RenderOptions,
     ) -> Result<Self, RenderError>
     where
         W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
     {
-        // A window keeps every backend: the start-up probe behind OFFSCREEN_BACKENDS did not cover
-        // presentation surfaces.
-        let instance = create_instance(wgpu::Backends::all());
-        let surface = instance
-            .create_surface(window)
-            .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
-        let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
+        let (surface, adapter, device, queue) = acquire_window(window, options)?;
         let taken = scene.take_world_mesh();
         Self::open_surface(scene, taken, surface, &adapter, device, queue, options)
     }
@@ -924,8 +1012,13 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
         // A window is resized at will, so its maps take the most texels.
-        let camera_resources =
-            CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
+        let camera_resources = CameraGpuResources::new(
+            &device,
+            options.look,
+            options.effects,
+            u32::MAX,
+            material_buffer(&device, scene.materials()),
+        );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
         let surface_target = SurfaceTarget::new(
@@ -941,19 +1034,15 @@ impl Renderer {
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
-            options.look,
-            options.effects,
+            PipelineKey::new(options.look, options.effects),
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &device,
-                &sun.layout,
-                &pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
         let labels = LabelPass::open(
             &device,
             surface_target.config.format,
@@ -980,6 +1069,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             options,
             insets: Vec::new(),
@@ -1048,14 +1138,12 @@ impl Renderer {
             self.options.look,
             self.options.effects,
             page_height,
+            self.camera_resources.materials.clone(),
         );
-        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
-            crate::pipeline::sun_depth_pipeline(
-                &self.device,
-                &sun.layout,
-                &self.pipelines.model_bind_group_layout,
-            )
-        });
+        let sun_depth = camera_resources
+            .sun
+            .as_ref()
+            .map(|sun| sun_depth_pipelines(&self.device, &sun.layout, &self.pipelines));
         let id = self.next_inset_id;
         self.next_inset_id = InsetId(
             id.0.checked_add(1)
@@ -1093,6 +1181,39 @@ impl Renderer {
     #[must_use]
     pub fn adapter(&self) -> &AdapterIdentity {
         &self.adapter
+    }
+
+    /// The pipelines a renderer of `options` on this one's device and surface format will
+    /// need, to compile ahead in parts ([`Prewarm::step`]).
+    #[must_use]
+    pub fn prewarm(&self, options: RenderOptions) -> Prewarm {
+        Prewarm::new(&self.device, self.color_format, options)
+    }
+
+    /// Draws `next` in place of the world from the next frame on, returning the plan it
+    /// replaces; `None` if there was none.
+    ///
+    /// Call it between frames, after [`FilmScene::swap_world`] installed on `scene`, the scene
+    /// this was opened on, the world `next` was planned from: the next [`Self::draw`] and
+    /// [`Self::draw_inset`] take frames sampled after it. Shapes `scene` gained are uploaded,
+    /// an override the swap dropped from `scene` goes, open insets need nothing of their own,
+    /// and a pick finds nothing until a frame is drawn.
+    pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
+        self.scene_pass
+            .swap_world(&self.device, &self.queue, scene, next)
+    }
+
+    /// Changes the modern look's time of day from the next frame, on the main view and every
+    /// inset, open or later; the other looks ignore it.
+    pub fn set_sun(&mut self, sun: SunPreset) {
+        if self.options.look != Look::Modern {
+            return;
+        }
+        self.options.effects.sun = sun;
+        self.camera_resources.set_sun(sun);
+        for inset in &mut self.insets {
+            inset.camera_resources.set_sun(sun);
+        }
     }
 
     /// Draws the frame, exactly once, to the destination fixed at open.
@@ -1186,6 +1307,7 @@ impl Renderer {
             font: _,
             labels: _,
             shadow_mask,
+            lamp_image,
             sun_depth: _,
             color_format: _,
             options: _,
@@ -1202,15 +1324,7 @@ impl Renderer {
             sun_depth,
         } = inset;
         palette_lut.set_controls(queue, frame.palette);
-        let clear = |palette_lut: &PaletteLut| {
-            let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
-            wgpu::Color {
-                r: f64::from(r),
-                g: f64::from(g),
-                b: f64::from(b),
-                a: 1.0,
-            }
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
         match target {
             InsetTarget::Surface(target) => {
                 let widen = target.widening();
@@ -1244,7 +1358,6 @@ impl Renderer {
                 let bars = letterbox::bars(target.config.width, target.config.height, scene_frame);
                 let (win_w, win_h) = (target.config.width as f32, target.config.height as f32);
                 let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
-                let clear_color = clear(palette_lut);
                 let chain = target.post.as_ref();
                 let scene_view = chain.map_or(&output, |(_, targets)| &targets.scene_view);
                 {
@@ -1318,6 +1431,7 @@ impl Renderer {
                     &mut encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     &shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1361,7 +1475,6 @@ impl Renderer {
                 let view = target.view_rect();
                 camera_resources.upload_view(queue, view);
                 let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
-                let clear_color = clear(palette_lut);
                 let queued = target.submit(
                     device,
                     queue,
@@ -1395,6 +1508,7 @@ impl Renderer {
                             encoder,
                             device,
                             pipelines,
+                            lamp_image,
                             shadow_target,
                             scene_pass,
                             camera_resources,
@@ -1424,6 +1538,21 @@ impl Renderer {
         }
     }
 
+    /// Draws the override `scene`, the scene this was opened on, holds now
+    /// ([`FilmScene::set_override`]), from the next frame.
+    pub fn set_override(&mut self, scene: &FilmScene) {
+        self.scene_pass
+            .set_override(&self.device, &self.queue, scene);
+    }
+
+    /// The index into the world's placement records of the placement
+    /// [`PickedObject::Placement`] `index` names; `None` while neither picking nor labels are
+    /// on.
+    #[must_use]
+    pub fn placement_record(&self, index: usize) -> Option<usize> {
+        self.scene_pass.placement_record(index)
+    }
+
     /// The object drawn under the point (`x`, `y`) of the last frame, in the pixels of a canvas
     /// `width` x `height` showing the destination (CSS pixels for a page's canvas); `None`
     /// over nothing, or while neither picking ([`Self::set_picking`]) nor labels are on.
@@ -1431,13 +1560,13 @@ impl Renderer {
     /// A coarse pick over bounding spheres ([`crate::pick`]).
     #[must_use]
     pub fn pick(&self, x: f32, y: f32, width: f32, height: f32) -> Option<Pick> {
-        let (surface, frame, grid) = self.view_mapping();
-        let at = pick::to_view([x, y], [width, height], surface, frame, grid);
+        let mapping = self.view_mapping();
+        let at = pick::to_view([x, y], [width, height], &mapping);
         let found = pick::pick(self.scene_pass.label_candidates(), at)?;
         Some(Pick {
             shape: found.shape,
             object: found.object,
-            rect: pick::to_canvas(found, [width, height], surface, frame, grid),
+            rect: pick::to_canvas(found, [width, height], &mapping),
         })
     }
 
@@ -1445,9 +1574,9 @@ impl Renderer {
     /// pixels; `None` when the frame does not draw it (or its sphere's centre is out of view).
     #[must_use]
     pub fn pick_rect(&self, object: PickedObject, width: f32, height: f32) -> Option<[f32; 4]> {
-        let (surface, frame, grid) = self.view_mapping();
+        let mapping = self.view_mapping();
         pick::find(self.scene_pass.label_candidates(), object)
-            .map(|found| pick::to_canvas(found, [width, height], surface, frame, grid))
+            .map(|found| pick::to_canvas(found, [width, height], &mapping))
     }
 
     /// The view's size in Mode 13h pixels, `[columns, rows]`, as the labels lay out in it.
@@ -1463,23 +1592,27 @@ impl Renderer {
 
     /// The destination's size in pixels, the rectangle the view fills in it, and the view's
     /// [`Self::view_grid`], for mapping points between them.
-    fn view_mapping(&self) -> ([f32; 2], [f32; 4], [f32; 2]) {
+    fn view_mapping(&self) -> ViewMapping {
         let [columns, rows] = self.view_grid();
         #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
         let grid = [columns as f32, rows as f32];
         match &self.destination {
             Destination::Offscreen(target) => {
                 #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
-                let size = [target.size.width as f32, target.size.height as f32];
-                (size, target.view_rect(), grid)
+                let surface = [target.size.width as f32, target.size.height as f32];
+                ViewMapping {
+                    surface,
+                    frame: target.view_rect(),
+                    grid,
+                }
             }
             Destination::Surface(target) => {
                 #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
-                let mapping = (
-                    [target.config.width as f32, target.config.height as f32],
-                    target.frame().map(|v| v as f32),
+                let mapping = ViewMapping {
+                    surface: [target.config.width as f32, target.config.height as f32],
+                    frame: target.frame().map(|v| v as f32),
                     grid,
-                );
+                };
                 mapping
             }
         }
@@ -1513,6 +1646,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1552,13 +1686,7 @@ impl Renderer {
             labels.upload(queue, scene_pass.label_candidates());
         }
 
-        let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
-        let clear_color = wgpu::Color {
-            r: f64::from(r),
-            g: f64::from(g),
-            b: f64::from(b),
-            a: 1.0,
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
         let frame_rect = credits_rect(target.frame, target.widen);
         let viewport_rows = target.viewport_rows;
         // The credits are painted when the page is read back, after this frame is gone, so the
@@ -1610,6 +1738,7 @@ impl Renderer {
                     encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1634,6 +1763,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1697,13 +1827,7 @@ impl Renderer {
         let (win_w, win_h) = (width as f32, height as f32);
         let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
 
-        let (cr, cg, cb) = palette_lut.rgb_float(*clear_palette_index);
-        let clear_color = wgpu::Color {
-            r: f64::from(cr),
-            g: f64::from(cg),
-            b: f64::from(cb),
-            a: 1.0,
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
 
         // With a post chain the scene is drawn into its texture, and the chain then writes the
         // surface: the frame through its effects, the bars cleared black.
@@ -1787,6 +1911,7 @@ impl Renderer {
             &mut encoder,
             device,
             pipelines,
+            lamp_image,
             &shadow_target,
             scene_pass,
             camera_resources,
@@ -1811,16 +1936,17 @@ fn encode_sun_map(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     camera_resources: &CameraGpuResources,
-    pipeline: Option<&wgpu::RenderPipeline>,
+    pipelines: Option<&SunDepthPipelines>,
     scene: &SceneRenderer,
 ) {
-    let (Some(sun), Some(pipeline)) = (camera_resources.casting_sun(), pipeline) else {
+    let (Some(sun), Some(pipelines)) = (camera_resources.casting_sun(), pipelines) else {
         return;
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("stunt_sun_map_encoder"),
     });
-    for ((view, bind_group), clip) in sun.views.iter().zip(&sun.bind_groups).zip(sun.clips()) {
+    let maps = sun.views.iter().zip(&sun.bind_groups).zip(sun.clips());
+    for (map, ((view, bind_group), clip)) in maps.enumerate() {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_sun_map_pass"),
             color_attachments: &[],
@@ -1836,7 +1962,7 @@ fn encode_sun_map(
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        scene.draw_sun_depth(&mut rpass, pipeline, bind_group, clip);
+        scene.draw_sun_depth(&mut rpass, pipelines, bind_group, map, clip);
     }
     queue.submit(std::iter::once(encoder.finish()));
 }

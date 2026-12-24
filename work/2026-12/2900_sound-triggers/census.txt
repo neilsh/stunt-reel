@@ -1,0 +1,92 @@
+engine words over 55 planes:
+[('0xc302', 11), ('0xc303', 7), ('0xc304', 4), ('0xc305', 3), ('0xc306', 27), ('0xc307', 3)]
+== films (.FLM): 407 distinct, 406 parsed, not parsed ['SR71FLM.FLM']
+20,945 cues in 400 films
+low two flag bits set: 3,074 cues in 188 films
+  of them outside the five rows: 0
+  low-bit values: [(3, 3074)]
+row | id | flags | cues | films | share a slice with a create
+engine (flags 0x8F) | 0xc302 | 0x8f | 1,692 | 45 | 1,674
+engine (flags 0x8F) | 0xc303 | 0x8f | 35 | 9 | 27
+engine (flags 0x8F) | 0xc304 | 0x8f | 6 | 3 | 0
+engine (flags 0x8F) | 0xc305 | 0x8f | 10 | 4 | 8
+engine (flags 0x8F) | 0xc306 | 0x8f | 684 | 124 | 608
+engine (flags 0x8F) | 0xc307 | 0x8f | 17 | 8 | 17
+gun start | 0xc31b | 0x9f | 177 | 31 | 177
+gun stop (Silence) | 0xc31e | 0x1f | 191 | 35 | 167
+missile launch | 0xc31f | 0x1f | 257 | 24 | 257
+player explosion | 0xc319 | 0x1f | 5 | 5 | 5
+all engine (flags 0x8F): 2,444 cues, 165 films
+all gun start: 177 cues, 31 films
+all gun stop (Silence): 191 cues, 35 films
+all missile launch: 257 cues, 24 films
+all player explosion: 5 cues, 5 films
+engine id equals the engine word of slot 0's plane: 415 of 423 (98.1%)
+  engine cues whose slot 0 was never drawn: 1649
+  engine cues whose slot 0 holds another shape: 372
+  most engine cues in one film: FLIP.FLM 1505
+  disagreements (slot-0 shape, id, cues): [('0x7f1c', '0xc302', 4), ('0x7f14', '0xc306', 2), ('0x7f23', '0xc307', 2)]
+  slot 0 = 0x7f08: Counter({'0xc307': 5})
+next channel-1 cue after a gun start: {'another cue': 24, 'gun stop (Silence)': 146, 'gun start': 7}
+create in slice, every slice: 225,816 of 553,811 (40.8%)
+create in slice, low-bits-set cues: 2,940 of 3,074 (95.6%)
+create in slice, flag-clear stock effects: 10,257 of 11,081 (92.6%)
+create in slice, user-bank cues: 5,400 of 5,595 (96.5%)
+== raw takes (.TKE): 14 distinct, 14 parsed, not parsed []
+93 cues in 14 films
+low two flag bits set: 48 cues in 14 films
+  of them outside the five rows: 0
+  low-bit values: [(3, 48)]
+row | id | flags | cues | films | share a slice with a create
+engine (flags 0x8F) | 0xc302 | 0x8f | 14 | 4 | 12
+engine (flags 0x8F) | 0xc306 | 0x8f | 18 | 7 | 14
+engine (flags 0x8F) | 0xc307 | 0x8f | 5 | 2 | 3
+gun start | 0xc31b | 0x9f | 5 | 3 | 5
+gun stop (Silence) | 0xc31e | 0x1f | 6 | 3 | 6
+all engine (flags 0x8F): 37 cues, 13 films
+all gun start: 5 cues, 3 films
+all gun stop (Silence): 6 cues, 3 films
+all missile launch: 0 cues, 0 films
+all player explosion: 0 cues, 0 films
+engine id equals the engine word of slot 0's plane: 35 of 35 (100.0%)
+  engine cues whose slot 0 was never drawn: 2
+  engine cues whose slot 0 holds another shape: 0
+  most engine cues in one film: KACKTUS.TKE 8
+  disagreements (slot-0 shape, id, cues): []
+  slot 0 = 0x7f08: Counter({'0xc307': 2})
+next channel-1 cue after a gun start: {'gun stop (Silence)': 5}
+create in slice, every slice: 1,220 of 5,447 (22.4%)
+create in slice, low-bits-set cues: 40 of 48 (83.3%)
+create in slice, flag-clear stock effects: 35 of 37 (94.6%)
+create in slice, user-bank cues: 1 of 1 (100.0%)
+== sets: 128 distinct, 60 with `play`
+419 play actions over 90 ids
+flags byte low two bits: [(0, 419)]
+switch byte: [('0x0', 280), ('0x1', 57), ('0x2', 82)]
+actions on a fixed-writer signature: 0
+film | flag-clear cues | equal to an (id, flags) of the same-named set's live actions
+BEAR | 16 | 0
+BOMBING | 5 | 2
+BUSMAN2 | 11 | 11
+BUSMAN3 | 26 | 26
+CARRIER | 13 | 0
+CATCH | 4 | 2
+COLISEUM | 3 | 3
+FIND&HIT | 2 | 2
+FUTURE | 103 | 100
+HAUNTED | 47 | 0
+SHUTTLE | 8 | 0
+BALLOON | 2 | 0
+BRNSTRM | 23 | 0
+BRNTRICK | 5 | 5
+CARRIER | 16 | 3
+CTRY | 4 | 4
+TOD | 1 | 1
+TRAINTNL | 6 | 0
+BOMBING | 8 | 1
+DRUGLORD | 25 | 3
+KACKTUS | 32 | 4
+LAND | 1 | 1
+PICKUP | 17 | 1
+SMUGGLE | 9 | 7
+24 film/set name pairs: 176 of 387 (45.5%) flag-clear cues match

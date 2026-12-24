@@ -55,7 +55,9 @@ CLIPS = (
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=Path, default=Path("target/readme-showcase/showcase.mp4"))
     parser.add_argument(
         "--bitrate-kbps", type=int, default=1350, help="video bitrate (default 1350)"
@@ -66,7 +68,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=MODERN_EXTRAS,
         help="composite-video --modern-extras (default %(default)s; add clouds)",
     )
-    parser.add_argument("--software-only", action="store_true", default=True)
+    parser.add_argument(
+        "--software-only",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="pass --software-only to composite-video (default on; disable with --no-software-only)",
+    )
     parser.add_argument(
         "--reuse", action="store_true", help="reuse composites already in the work dir"
     )

@@ -22,6 +22,7 @@ __all__ = [
     "BASE_SUFFIX",
     "CURRENT_SUFFIX",
     "LEGACY_CAPTURE_LINK",
+    "PIN_FILE",
     "PROTECTED_SUFFIXES",
     "REFERENCES_FILE",
     "RENDER_ROOTS",
@@ -59,7 +60,7 @@ __all__ = [
     "video_root",
 ]
 
-#: The two roots every other location derives from; the only literals the layout spells.
+#: The two checkout roots the build-output and scratch locations below derive from.
 _PARITY = Path("build/parity")
 _SCRATCH = Path("build/scratch")
 
@@ -84,6 +85,8 @@ _BATCH = _PARITY / "batch"
 
 #: The committed file pinning each film's reference capture by digest (ADR 0029), relative to the checkout.
 REFERENCES_FILE = Path("research/parity/references.toml")
+#: The file fetch writes into each fetched folder naming the archive key it came from.
+PIN_FILE = ".cloud-assets-pin"
 #: The committed per-page rotor and propeller arm labels, keyed like :data:`REFERENCES_FILE`.
 ARM_LABELS_FILE = Path("research/parity/arm-labels.toml")
 #: The suffix of the latest render and report pair, ``<film>_current``.
@@ -211,7 +214,7 @@ def report_dir(film: str, suffix: str = "") -> Path:
 def manual_report_dir(film: str) -> Path:
     """A hand-run report of *film*, named for the film rather than the managed baseline.
 
-    ``docs/development.md`` writes this directory with a direct ``stuntreel parity --output``;
+    ``docs/howto/score-a-render-change.md`` writes this directory with a direct ``stuntreel parity --output``;
     ``mise run parity`` writes the ``_current`` baseline that :func:`report_dir` names.
     """
     return _REPORT / _film_name(film)
@@ -268,7 +271,7 @@ def stage_root() -> Path:
 
 
 def timeout_root() -> Path:
-    """The directory holding the guest screens a timed-out ``make-all`` saved."""
+    """The directory holding the guest screens a timed-out ``film:archive make`` saved."""
     return _TIMEOUTS
 
 

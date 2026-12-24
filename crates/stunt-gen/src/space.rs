@@ -176,6 +176,12 @@ pub struct Box3 {
 }
 
 impl Box3 {
+    /// The box of no size at the origin.
+    pub const ZERO: Self = Self {
+        min: [0.0; 3],
+        max: [0.0; 3],
+    };
+
     /// The box from `min` to `max`, finite and ordered.
     ///
     /// # Errors
@@ -259,6 +265,12 @@ impl Box3 {
     #[must_use]
     pub fn length(self) -> f32 {
         self.max[2] - self.min[2]
+    }
+
+    /// Whether every extent is above zero.
+    #[must_use]
+    pub fn has_volume(self) -> bool {
+        self.size().iter().all(|&extent| extent > 0.0)
     }
 
     /// The middle of the box.
@@ -1025,6 +1037,8 @@ mod tests {
     #[test]
     fn box_queries_describe_the_unit_box() {
         let b = Box3::unit();
+        assert!(b.has_volume());
+        assert!(!b.slice_fraction(Axis::Y, 0.5..0.5).has_volume());
         assert_eq!(b.min(), [-0.5, 0.0, -0.5]);
         assert_eq!(b.max(), [0.5, 1.0, 0.5]);
         assert_eq!(b.size(), [1.0, 1.0, 1.0]);

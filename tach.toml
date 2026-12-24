@@ -41,12 +41,17 @@ paths = [
     "stunt_reel.flm_walk",
     "stunt_reel.git_env",
     "stunt_reel.hashing",
+    "stunt_reel.images",
+    "stunt_reel.integrity_label",
+    "stunt_reel.island_mosaic",
     "stunt_reel.link",
+    "stunt_reel.mise_tasks",
     "stunt_reel.parity_artifacts",
     "stunt_reel.parity_layout",
     "stunt_reel.process_tree",
     "stunt_reel.res_archive",
     "stunt_reel.scratch",
+    "stunt_reel.subcommands",
 ]
 layer = "shared"
 utility = true
@@ -77,6 +82,8 @@ paths = [
     "stunt_reel.batch_stages",
     "stunt_reel.bench",
     "stunt_reel.class_agreement",
+    "stunt_reel.cli_args",
+    "stunt_reel.community_evidence",
     "stunt_reel.expected_scores",
     "stunt_reel.matched_frames",
     "stunt_reel.parity_cli",
@@ -113,8 +120,8 @@ depends_on = [
     "stunt_reel.site_status",
 ]
 
-# Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, and the uv
-# their tasks need.
+# Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, building
+# another commit in one, and the uv their tasks need.
 [[modules]]
 paths = [
     "stunt_reel.target_seed",
@@ -125,6 +132,7 @@ paths = [
     "stunt_reel.worktree_provision",
     "stunt_reel.worktree_reap",
     "stunt_reel.worktree_review",
+    "stunt_reel.worktree_version",
 ]
 layer = "tooling"
 depends_on = ["stunt_reel.target_seed", "stunt_reel.uv", "stunt_reel.worktree_*"]
@@ -160,6 +168,7 @@ depends_on = ["stunt_reel.pr_body", "stunt_reel.pr_threads"]
 # display list's `GVPOLY` records.
 [[modules]]
 paths = [
+    "stunt_reel.far_shapes",
     "stunt_reel.gvpoly_stream",
     "stunt_reel.scene_tree",
     "stunt_reel.unlzexe",
@@ -167,7 +176,7 @@ paths = [
     "stunt_reel.build_pairing",
 ]
 layer = "tooling"
-depends_on = ["stunt_reel.unlzexe"]
+depends_on = ["stunt_reel.scene_tree", "stunt_reel.unlzexe"]
 
 # Tooling: dbx. Allowed the capture modules it needs to boot a game build in the emulator:
 # `game_builds` and `tac`.
@@ -191,9 +200,16 @@ path = "stunt_reel.public_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.cloud_assets"]
 
-# Tooling: open_assets, the web player's open-assets zip (#2136): standard library only.
+# Tooling: open_assets, the web player's open-assets zip (#2136): stdlib plus open_packs.
 [[modules]]
 path = "stunt_reel.open_assets"
+layer = "tooling"
+depends_on = ["stunt_reel.open_packs"]
+
+# Tooling: open_packs, the data/open/packs/ tables, each a file or a folder (#2782): standard
+# library only.
+[[modules]]
+path = "stunt_reel.open_packs"
 layer = "tooling"
 depends_on = []
 
@@ -205,14 +221,21 @@ layer = "tooling"
 depends_on = []
 
 # Tooling: site_checksums, the SHA256SUMS manifest the Pages build publishes beside the site
-# (#2611): standard library only.
+# (#2611): standard library and the shared `stunt_reel.hashing` helper.
 [[modules]]
 path = "stunt_reel.site_checksums"
 layer = "tooling"
 depends_on = []
 
+# Tooling: player_release, the downloadable player zip the Pages build publishes beside the
+# player (#2428): standard library only.
+[[modules]]
+path = "stunt_reel.player_release"
+layer = "tooling"
+depends_on = []
+
 # Tooling: wasm_build, the wasm tasks' wasm-bindgen pin check and the player build's
-# reproducible epoch and path remapping (#2610): standard library only.
+# reproducible epoch and path remapping (#2610): standard library and the shared `stunt_reel.hashing` helper.
 [[modules]]
 path = "stunt_reel.wasm_build"
 layer = "tooling"
@@ -233,22 +256,22 @@ layer = "tooling"
 depends_on = []
 
 # Tooling: open_coverage, which stock ids the open-model data draws as a model, a box or nothing
-# (#2252); stdlib plus open_props.
+# (#2252); stdlib plus open_props and open_packs.
 [[modules]]
 path = "stunt_reel.open_coverage"
 layer = "tooling"
-depends_on = ["stunt_reel.open_props"]
+depends_on = ["stunt_reel.open_packs", "stunt_reel.open_props"]
 
-# Tooling: sand3d_pack, the sand3d shape pack's rules (ADR 0069): the triangle budget, program
-# hash, box, GLB checks and credits; stdlib plus open_props (the props' boxes).
-[[modules]]
-path = "stunt_reel.sand3d_pack"
-layer = "tooling"
-depends_on = ["stunt_reel.open_props"]
-
-# Tooling: bake_env, the hash-verified build/bpy-venv setup shared by letter_glbs.py and the
-# documented sand3d bake setup (#2606); standard library only.
+# Tooling: bake_env, the hash-verified build/bpy-venv setup shared by letter_glbs.py and
+# scripts/bake_env.py (#2606); standard library only.
 [[modules]]
 path = "stunt_reel.bake_env"
+layer = "tooling"
+depends_on = []
+
+# Tooling: lock_policy, the uv.lock reading and advisory-ignore validation shared by the two
+# Python dependency scripts (#2599); standard library only.
+[[modules]]
+path = "stunt_reel.lock_policy"
 layer = "tooling"
 depends_on = []

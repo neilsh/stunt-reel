@@ -3,20 +3,26 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 use std::str::FromStr;
+use stunt_audio::music::Songs;
+use stunt_audio::sound::{SoundBank, cued_res_sounds};
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
-use stunt_core::flm::FilmTimeline;
+use stunt_core::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline};
 use stunt_core::font::PFont;
+use stunt_core::gtl::TimbreBank;
 use stunt_core::island::PlayerIsland;
 use stunt_core::island_palette::IslandPalette;
 
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
-use stunt_core::scene::{FilmScene, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::scene::{
+    DetailSource, DetailWindow, DetailWorld, FilmScene, SceneInputs, SceneReport, ShapeNames,
+    ShapeSource, WorldFrom,
+};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::{PropOpenModel, SceneryTree};
-use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
+use stunt_core::world::{PropOpenModel, SceneryTree, World};
+use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke, SunPreset};
 use stunt_scene::assemble::{
-    AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
+    AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film_within,
 };
 use stunt_scene::island_features::OpenModels;
 use stunt_scene::{AssetSource as _, MemSource};
@@ -24,12 +30,15 @@ use stunt_scene::{AssetSource as _, MemSource};
 /// How many times `PLAYONE`'s scenery detail the modern look draws, as `stuntreel --look modern`.
 pub const MODERN_SCENERY_DETAIL: u8 = 32;
 
-/// The kit's island and font, read once from the kit zip.
+/// The kit's island, font and instruments, read once from the kit zip.
 #[derive(Debug)]
 pub struct Kit {
     source: MemSource,
     island: PlayerIsland,
     font: PFont,
+    /// `VDATA.BIN`, the music's instruments, when the kit holds a readable one.
+    timbres: Option<Vec<u8>>,
+    film_limit: usize,
 }
 
 /// Why the kit or a film could not be loaded.
@@ -128,6 +137,32 @@ impl FilmBytes {
         })
     }
 
+    /// The samples and songs it plays: its `.ALL`'s, or, for a film without one, the stock
+    /// sounds `timeline`, its own, cues from `game`'s sound files. Songs can play only with a
+    /// timbre bank (`has_bank`).
+    #[must_use]
+    pub fn sounds(
+        &self,
+        timeline: &FilmTimeline,
+        game: &GameFiles,
+        has_bank: bool,
+    ) -> (SoundBank, Songs) {
+        if let Some(all) = &self.all {
+            return (SoundBank::from_all(all), Songs::from_all(all, has_bank));
+        }
+        // Each split as `GameFiles::add_sound` did.
+        let files: Vec<ResRegions<'_>> = game
+            .sounds
+            .iter()
+            .filter_map(|file| res_regions(&file.bytes).ok())
+            .collect();
+        let chunks = cued_res_sounds(&files, timeline);
+        (
+            SoundBank::from_chunks(chunks.iter().copied()),
+            Songs::from_chunks(chunks.iter().copied(), has_bank),
+        )
+    }
+
     /// The shapes it draws: its archive, `game`'s files, or `models`. The game's files need
     /// the open models too, which draw the shapes the files lack: a custom shape as a box.
     ///
@@ -153,10 +188,13 @@ impl FilmBytes {
     }
 }
 
-/// The visitor's game `RES` files (issue #2416), each split once to check it.
+/// The visitor's game files, each split once to check it: the `RES` files (issue #2416) and
+/// the stock sound files.
 #[derive(Debug, Default)]
 pub struct GameFiles {
     files: Vec<NamedBytes>,
+    /// `MUSIC1.XMA`, `SNDFX1.SMP` and the like, which a film without its `.ALL` plays from.
+    sounds: Vec<NamedBytes>,
 }
 
 impl GameFiles {
@@ -188,9 +226,34 @@ impl GameFiles {
         Ok(shapes)
     }
 
-    /// Forgets every file.
+    /// Keeps the sound file `bytes`, a `RES` file by another name, named `name` in messages.
+    ///
+    /// # Errors
+    /// [`PlayerError::Game`] when it is not a `RES` file.
+    pub fn add_sound(&mut self, name: &str, bytes: Vec<u8>) -> Result<(), PlayerError> {
+        res_regions(&bytes).map_err(|e| PlayerError::Game(format!("{name}: {e}")))?;
+        self.sounds.push(NamedBytes {
+            name: name.to_owned(),
+            bytes,
+        });
+        Ok(())
+    }
+
+    /// Forgets every file, sound files included.
     pub fn clear(&mut self) {
         self.files.clear();
+        self.clear_sounds();
+    }
+
+    /// Forgets the sound files, keeping the `RES` files.
+    pub fn clear_sounds(&mut self) {
+        self.sounds.clear();
+    }
+
+    /// Whether any sound file is kept.
+    #[must_use]
+    pub fn has_sounds(&self) -> bool {
+        !self.sounds.is_empty()
     }
 
     /// Whether any kept file holds shapes.
@@ -202,7 +265,7 @@ impl GameFiles {
     }
 
     /// Every kept file split, as [`GameFiles::add`] checked it would.
-    fn regions(&self) -> Result<Vec<ResRegions<'_>>, PlayerError> {
+    pub(crate) fn regions(&self) -> Result<Vec<ResRegions<'_>>, PlayerError> {
         self.files
             .iter()
             .map(|f| {
@@ -217,10 +280,11 @@ fn kit_error(error: impl fmt::Display) -> PlayerError {
 }
 
 impl Kit {
-    /// Reads `PLAYONE.EXE`'s island and `PFONT.BIN` from the kit zip `bytes`.
+    /// Reads `PLAYONE.EXE`'s island, `PFONT.BIN` and `VDATA.BIN` from the kit zip `bytes`. A kit
+    /// without a readable `VDATA.BIN` still opens, with music silent.
     ///
     /// # Errors
-    /// [`PlayerError::Kit`] when the zip is unreadable or lacks either file.
+    /// [`PlayerError::Kit`] when the zip is unreadable or lacks `PLAYONE.EXE` or `PFONT.BIN`.
     pub fn from_zip(bytes: &[u8]) -> Result<Self, PlayerError> {
         let source = MemSource::from_zip(bytes).map_err(kit_error)?;
         let need = |key: &str| {
@@ -232,11 +296,21 @@ impl Kit {
         };
         let island = PlayerIsland::from_exe(&need("PLAYONE.EXE")?).map_err(kit_error)?;
         let font = PFont::parse(&need("PFONT.BIN")?).map_err(kit_error)?;
+        let timbres = readable_timbres(&source);
         Ok(Self {
             source,
             island,
             font,
+            timbres,
+            film_limit: FILM_RETAINED_BYTES_LIMIT,
         })
+    }
+
+    /// The bytes of `VDATA.BIN`, which [`TimbreBank::parse`] reads; `None` when the kit holds
+    /// none that does.
+    #[must_use]
+    pub fn timbres(&self) -> Option<&[u8]> {
+        self.timbres.as_deref()
     }
 
     /// The kit film `name` (such as `CTRY`): its `.FLM` and `.ALL` bytes from `VAULT/`.
@@ -285,7 +359,8 @@ impl Kit {
     /// assets, and the font the diagnostic labels draw with.
     ///
     /// # Errors
-    /// [`PlayerError::Film`] when the film or its archive is unreadable;
+    /// [`PlayerError::Film`] when the film or its archive is unreadable or the film hits
+    /// [`FILM_RETAINED_BYTES_LIMIT`];
     /// [`PlayerError::Game`] when a game file is.
     pub fn scene(
         &self,
@@ -293,18 +368,99 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
     ) -> Result<FilmScene, PlayerError> {
+        let (scene, _source) = self.build_scene(flm, shapes, look, false, WorldFrom::Build)?;
+        Ok(scene)
+    }
+
+    /// [`Self::scene`] by detail windows: the scene's own world is at classic detail, and the
+    /// [`DetailSource`] builds each window's at a finer one ([`Self::window_world`]). A look with
+    /// no finer detail loads as [`Self::scene`] does, with `None`.
+    ///
+    /// `reuse` is the classic-detail world an earlier call built for the same film, shapes
+    /// and files, under any look; the scene then draws it instead of building it again.
+    ///
+    /// # Errors
+    /// As [`Self::scene`].
+    pub fn detail_scene(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+        look: PlayerLook,
+        reuse: Option<World>,
+    ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
+        let world = reuse.map_or(WorldFrom::Build, |world| {
+            WorldFrom::Resident(Box::new(world))
+        });
+        self.build_scene(flm, shapes, look, look.scenery_detail() > 1, world)
+    }
+
+    /// The modern look's [`DetailSource`] alone, with a scene that has its timeline and no
+    /// world: what a worker builds windows from.
+    ///
+    /// # Errors
+    /// As [`Self::scene`], and [`PlayerError::Film`] when the film has no detail windows.
+    pub fn window_source(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+    ) -> Result<(FilmScene, DetailSource), PlayerError> {
+        let (scene, source) =
+            self.build_scene(flm, shapes, PlayerLook::Modern, true, WorldFrom::Nothing)?;
+        let source =
+            source.ok_or_else(|| PlayerError::Film("the film has no detail windows".to_owned()))?;
+        Ok((scene, source))
+    }
+
+    /// The world of `window` at scenery `detail`, from `source`, which
+    /// [`Self::detail_scene`] gave; `None` as [`DetailSource::build`] says.
+    #[must_use]
+    pub fn window_world(
+        &self,
+        source: &DetailSource,
+        window: &DetailWindow,
+        detail: u8,
+    ) -> Option<DetailWorld> {
+        let scenery = SceneryTree::Image(&self.island.tree);
+        source.build(scenery, None, window, detail)
+    }
+
+    fn build_scene(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+        look: PlayerLook,
+        windowed: bool,
+        world: WorldFrom,
+    ) -> Result<(FilmScene, Option<DetailSource>), PlayerError> {
+        // Only a load that keeps a detail source takes a world; its source is dropped when
+        // the look has no finer detail.
+        let takes_world = windowed || matches!(world, WorldFrom::Resident(_));
+        let source_detail = takes_world.then(|| look.scenery_detail());
+        let scenery_detail = if windowed { 1 } else { look.scenery_detail() };
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
-        let scene = match shapes {
+        let load = |timeline, inputs: &SceneInputs<'_>, world| match source_detail {
+            Some(detail) => FilmScene::load_with_detail_source(timeline, inputs, detail, world)
+                .map(|(scene, _report, source)| (scene, windowed.then_some(source))),
+            None => FilmScene::load_with_timeline(timeline, inputs)
+                .map(|(scene, _report)| (scene, None)),
+        };
+        let (scene, source) = match shapes {
             FilmShapes::Archive(all) => {
-                let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
-                let inputs = self.inputs(look, ShapeSource::Archive(all), None);
-                let (scene, _report) =
-                    FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
-                scene.drawn_only()
+                let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
+                    .and_then(FilmTimeline::within_limit)
+                    .map_err(|e| film_error(&e))?;
+                let inputs = SceneInputs {
+                    scenery_detail,
+                    ..self.inputs(look, ShapeSource::Archive(all), None)
+                };
+                let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
+                (scene.drawn_only(), source)
             }
             FilmShapes::Game { game, models } => {
                 let regions = game.regions()?;
-                let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
+                let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
+                    .and_then(FilmTimeline::within_limit)
+                    .map_err(|e| film_error(&e))?;
                 // The open models stand in for the actor shapes the files lack, a custom
                 // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
                 let in_film: HashSet<u16> = timeline
@@ -314,18 +470,24 @@ impl Kit {
                     .map(|actor| actor.shape_id)
                     .collect();
                 let actors = models.actors_among(|id| in_film.contains(&id));
-                let inputs = self.inputs(look, ShapeSource::Res(&regions), Some(&actors));
-                let (scene, _report) =
-                    FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
-                scene
+                let inputs = SceneInputs {
+                    scenery_detail,
+                    ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
+                };
+                let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
+                let scene = scene
                     .drawn_only()
-                    .with_shape_names(ShapeNames::from_regions(&regions))
+                    .with_shape_names(ShapeNames::from_regions(&regions));
+                (scene, source)
             }
             FilmShapes::Open(models) => {
-                let timeline = parse_film(&NamedBytes {
-                    name: "the film".to_owned(),
-                    bytes: flm.to_vec(),
-                })
+                let timeline = parse_film_within(
+                    &NamedBytes {
+                        name: "the film".to_owned(),
+                        bytes: flm.to_vec(),
+                    },
+                    self.film_limit,
+                )
                 .map_err(|e| film_error(&e))?;
                 let files = SceneFiles {
                     timeline,
@@ -338,21 +500,29 @@ impl Kit {
                     },
                     open_models: Some(models),
                     kit: true,
-                    scenery_detail: look.scenery_detail(),
+                    scenery_detail,
                     paint_actors: look == PlayerLook::Classic,
+                    source_detail,
+                    world,
                 };
-                assemble(files, &mut QuietLog)
-                    .map_err(|e| film_error(&e))?
-                    .scene
+                let assembled = assemble(files, &mut QuietLog).map_err(|e| film_error(&e))?;
+                (assembled.scene, assembled.detail.filter(|_| windowed))
             }
         };
         let scene = scene.with_font(self.font.clone());
-        Ok(if look == PlayerLook::Modern {
+        let scene = if look == PlayerLook::Modern {
             scene.with_blasts().with_smoke().with_impacts()
         } else {
             scene
-        })
+        };
+        Ok((scene, source))
     }
+}
+
+/// `VDATA.BIN` from `source`, if it is there and reads as a timbre bank.
+fn readable_timbres(source: &MemSource) -> Option<Vec<u8>> {
+    let bytes = source.read("VDATA.BIN").ok()??.into_owned();
+    TimbreBank::parse(&bytes).ok().map(|_| bytes)
 }
 
 /// Where a film's shapes come from.
@@ -412,9 +582,17 @@ impl FilmShapes<'_> {
 /// the page fetches a lazy pack's zip (#2491) only for a film that names one of its ids.
 ///
 /// # Errors
-/// [`PlayerError::Film`] when `flm` is not a film script.
+/// [`PlayerError::Film`] when `flm` is not a film script or hits
+/// [`FILM_RETAINED_BYTES_LIMIT`].
 pub fn actor_shapes(flm: &[u8]) -> Result<Vec<u16>, PlayerError> {
-    let timeline = FilmTimeline::from_bytes(flm).map_err(|e| PlayerError::Film(e.to_string()))?;
+    actor_shapes_within(flm, FILM_RETAINED_BYTES_LIMIT)
+}
+
+/// Like [`actor_shapes`], with an injectable retained-state ceiling in bytes.
+fn actor_shapes_within(flm: &[u8], limit: usize) -> Result<Vec<u16>, PlayerError> {
+    let timeline = FilmTimeline::from_bytes_within(flm, limit)
+        .and_then(FilmTimeline::within_limit)
+        .map_err(|e| PlayerError::Film(e.to_string()))?;
     let ids: BTreeSet<u16> = timeline
         .slices()
         .iter()
@@ -559,9 +737,9 @@ impl PlayerLook {
 
     /// The render options: the modern look's finish as `stuntreel --look modern` defaults it,
     /// without its opt-in sun shadows and clouds. `quality` changes only the modern look's
-    /// effects; the classic and diagnostic looks ignore it.
+    /// effects, and `sun` its time of day; the classic and diagnostic looks ignore both.
     #[must_use]
-    pub fn options(self, quality: Quality) -> RenderOptions {
+    pub fn options(self, quality: Quality, sun: SunPreset) -> RenderOptions {
         let modern = self == Self::Modern;
         let mut options = RenderOptions {
             look: match self {
@@ -586,6 +764,7 @@ impl PlayerLook {
                     Explosions::Cels
                 },
                 dust: modern,
+                sun: if modern { sun } else { SunPreset::Film },
                 ..ModernEffects::default()
             },
             labels: self == Self::Diagnostic,
@@ -611,6 +790,13 @@ impl PlayerLook {
 
 #[cfg(test)]
 mod tests {
+    use stunt_core::contracts::palette::PaletteControls;
+    use stunt_core::contracts::trajectory::{
+        AudioCue, BankVariables, CameraTransform, TrajectoryRecord,
+    };
+    use stunt_core::flm::SliceKeyframe;
+    use stunt_core::vfs::write_all;
+
     use super::*;
 
     #[test]
@@ -637,43 +823,65 @@ mod tests {
 
     #[test]
     fn only_the_modern_look_takes_the_finish_and_detail() {
-        let modern = PlayerLook::Modern.options(Quality::Standard);
+        let modern = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
         assert_eq!(modern.look, Look::Modern);
         assert!(modern.effects.bloom && modern.effects.antialias && !modern.effects.sun_shadows);
         assert_eq!(modern.effects.smoke, Smoke::Billboards);
         assert_eq!(PlayerLook::Modern.scenery_detail(), MODERN_SCENERY_DETAIL);
         for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
             assert_eq!(
-                look.options(Quality::Standard).effects,
+                look.options(Quality::Standard, SunPreset::Film).effects,
                 ModernEffects::default()
             );
             assert_eq!(look.scenery_detail(), 1);
         }
-        assert!(PlayerLook::Diagnostic.options(Quality::Standard).labels);
-        assert!(!PlayerLook::Classic.options(Quality::Standard).labels);
+        assert!(
+            PlayerLook::Diagnostic
+                .options(Quality::Standard, SunPreset::Film)
+                .labels
+        );
+        assert!(
+            !PlayerLook::Classic
+                .options(Quality::Standard, SunPreset::Film)
+                .labels
+        );
     }
 
     #[test]
     fn classic_and_diagnostic_ignore_the_quality() {
         for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
-            let low = look.options(Quality::Low);
-            assert_eq!(low, look.options(Quality::Standard));
-            assert_eq!(low, look.options(Quality::High));
+            let low = look.options(Quality::Low, SunPreset::Film);
+            assert_eq!(low, look.options(Quality::Standard, SunPreset::Film));
+            assert_eq!(low, look.options(Quality::High, SunPreset::Film));
         }
     }
 
     #[test]
     fn high_adds_the_modern_looks_sun_shadows_and_clouds() {
-        let standard = PlayerLook::Modern.options(Quality::Standard);
-        let high = PlayerLook::Modern.options(Quality::High);
+        let standard = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let high = PlayerLook::Modern.options(Quality::High, SunPreset::Film);
         assert!(!standard.effects.sun_shadows && !standard.effects.clouds);
         assert!(high.effects.sun_shadows && high.effects.clouds);
     }
 
     #[test]
+    fn only_the_modern_look_takes_the_sun_and_no_preset_changes_the_shadows() {
+        for quality in [Quality::Low, Quality::Standard, Quality::High] {
+            for sun in SunPreset::ALL {
+                let modern = PlayerLook::Modern.options(quality, sun);
+                assert_eq!(modern.effects.sun, sun);
+                assert_eq!(modern.effects.sun_shadows, quality == Quality::High);
+                for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
+                    assert_eq!(look.options(quality, sun).effects.sun, SunPreset::Film);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn low_turns_off_the_modern_looks_detail_bloom_and_antialias() {
-        let mut standard = PlayerLook::Modern.options(Quality::Standard);
-        let low = PlayerLook::Modern.options(Quality::Low);
+        let mut standard = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let low = PlayerLook::Modern.options(Quality::Low, SunPreset::Film);
         assert!(!low.effects.detail && !low.effects.bloom && !low.effects.antialias);
         standard.effects.detail = false;
         standard.effects.bloom = false;
@@ -751,7 +959,20 @@ mod tests {
                 "../../../tests/fixtures/synthetic_pfont.bin"
             ))
             .unwrap(),
+            timbres: None,
+            film_limit: FILM_RETAINED_BYTES_LIMIT,
         }
+    }
+
+    #[test]
+    fn a_kit_without_a_readable_timbre_bank_has_none() {
+        let mut source = MemSource::new();
+        assert_eq!(readable_timbres(&source), None);
+        source.insert("VDATA.BIN", vec![0, 1, 2]);
+        assert_eq!(readable_timbres(&source), None);
+        // An empty directory is a bank with no timbres.
+        source.insert("VDATA.BIN", vec![0xFF, 0xFF]);
+        assert_eq!(readable_timbres(&source), Some(vec![0xFF, 0xFF]));
     }
 
     /// Open models with a bare island and no props or cels, in a palette of their own.
@@ -766,6 +987,7 @@ mod tests {
             hills: Vec::new(),
             cels: std::collections::HashMap::new(),
             palette: IslandPalette::new(&[(90, 140, 60), (200, 200, 190)]),
+            origins: Vec::new(),
         }
     }
 
@@ -792,6 +1014,60 @@ mod tests {
                 scene.island_palette().is_some(),
                 "open models draw in their own palette"
             );
+        }
+    }
+
+    #[test]
+    fn only_a_look_with_finer_detail_keeps_a_detail_source() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        for (look, keeps) in [
+            (PlayerLook::Classic, false),
+            (PlayerLook::Modern, true),
+            (PlayerLook::Diagnostic, false),
+        ] {
+            let shapes = film.shapes(Some(&models), &game).unwrap();
+            let (scene, source) = kit.detail_scene(&film.flm, shapes, look, None).unwrap();
+            assert_eq!(source.is_some(), keeps, "{look}");
+            assert!(scene.font().is_some());
+        }
+    }
+
+    #[test]
+    fn a_window_source_load_builds_no_world() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        let shapes = film.shapes(Some(&models), &game).unwrap();
+        let (scene, source) = kit.window_source(&film.flm, shapes).unwrap();
+        assert!(scene.world().is_none());
+        assert_eq!(scene.world_build(), std::time::Duration::ZERO);
+        assert!(scene.timeline().total_ticks() > 0);
+        assert!(source.retained_bytes() > 0);
+    }
+
+    #[test]
+    fn a_reused_world_is_drawn_without_building_it_again() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        let load = |look, reuse| {
+            let shapes = film.shapes(Some(&models), &game).unwrap();
+            kit.detail_scene(&film.flm, shapes, look, reuse).unwrap()
+        };
+        let (classic, _) = load(PlayerLook::Classic, None);
+        let world = classic.world().unwrap();
+        for (look, keeps) in [(PlayerLook::Modern, true), (PlayerLook::Classic, false)] {
+            let (scene, source) = load(look, Some(world.clone()));
+            let drawn = scene.world().unwrap();
+            assert_eq!(source.is_some(), keeps, "{look}");
+            assert_eq!(scene.world_build(), std::time::Duration::ZERO, "{look}");
+            assert_eq!(drawn.bounds, world.bounds, "{look}");
+            assert_eq!(drawn.props_placed, world.props_placed, "{look}");
         }
     }
 
@@ -879,6 +1155,100 @@ mod tests {
             matches!(&error, PlayerError::Game(m) if m.contains("B.RES") && m.contains("A.RES")),
             "{error}"
         );
+    }
+
+    /// A film cueing `ids` at ticks 1, 2 and so on.
+    fn cueing(ids: &[u16]) -> FilmTimeline {
+        let slices = ids
+            .iter()
+            .zip(1..)
+            .map(|(&sample_id, tick)| SliceKeyframe {
+                tick,
+                tick_duration: 1,
+                record: TrajectoryRecord {
+                    tick,
+                    camera: CameraTransform::default(),
+                    actors: Vec::new(),
+                    audio_cues: vec![AudioCue {
+                        tick,
+                        sample_name: String::new(),
+                        sample_id,
+                        channel: 0,
+                        looped: false,
+                        volume: 1.0,
+                        pan: 0.0,
+                    }],
+                    palette: PaletteControls::default(),
+                    bank: BankVariables::default(),
+                },
+            })
+            .collect();
+        FilmTimeline::new(slices, Vec::new())
+    }
+
+    /// Raw PCM, the sound chunk of type 0.
+    const PCM: &[u8] = &[0x00, 0x80, 0x90];
+
+    #[test]
+    fn a_script_takes_the_sounds_it_cues_from_the_game_sound_files() {
+        let script = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        // A song, a stock effect, a sound no file holds and one on a user's bank.
+        let timeline = cueing(&[0xC002, 0xC302, 0xC402, 0xC802]);
+        let mut game = GameFiles::default();
+        let (samples, songs) = script.sounds(&timeline, &game, true);
+        assert_eq!(samples.playable(&timeline), (0, 4));
+        assert!(!songs.has_music());
+
+        // Item 0 is the name list; a music chunk has type 3.
+        let music = res_file(0xC0, &[b"names", &[0x03]]);
+        game.add_sound("MUSIC1.XMA", music).unwrap();
+        let effects = res_file(0xC3, &[b"names", PCM]);
+        game.add_sound("COMMNSND.SMP", effects).unwrap();
+        let (samples, songs) = script.sounds(&timeline, &game, true);
+        assert_eq!(samples.ids().collect::<Vec<_>>(), [0xC302]);
+        assert!(songs.has_music(), "0xC002 is music, though it cannot play");
+        assert!(songs.is_empty());
+
+        game.clear_sounds();
+        assert!(!game.has_sounds());
+        assert!(
+            script
+                .sounds(&timeline, &game, true)
+                .0
+                .ids()
+                .next()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_film_with_its_archive_ignores_the_game_sound_files() {
+        let all = write_all(&[(0xC302, PCM)]).unwrap();
+        let own = FilmBytes::with_archive(MINIMAL_FLM.to_vec(), all, Drawn::Own);
+        let timeline = cueing(&[0xC302, 0xC402]);
+        let mut game = GameFiles::default();
+        game.add_sound("SNDFX1.SMP", res_file(0xC4, &[b"names", PCM]))
+            .unwrap();
+        let (samples, _) = own.sounds(&timeline, &game, true);
+        assert_eq!(samples.ids().collect::<Vec<_>>(), [0xC302]);
+    }
+
+    #[test]
+    fn game_sound_files_must_be_res_files_and_clear_with_the_rest() {
+        let mut game = GameFiles::default();
+        let error = game
+            .add_sound("MUSIC1.XMA", b"not a RES file".to_vec())
+            .unwrap_err();
+        assert!(
+            matches!(&error, PlayerError::Game(m) if m.contains("MUSIC1.XMA")),
+            "{error}"
+        );
+        assert!(!game.has_sounds());
+        game.add_sound("MUSIC1.XMA", res_file(0xC0, &[b"names"]))
+            .unwrap();
+        assert!(game.has_sounds() && !game.has_shapes());
+        game.clear();
+        assert!(!game.has_sounds());
     }
 
     #[test]
@@ -1006,6 +1376,33 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(error, PlayerError::Film(_)), "{error}");
+    }
+
+    #[test]
+    fn over_limit_films_are_refused_in_every_shapes_mode() {
+        let mut kit = bare_kit();
+        kit.film_limit = 1;
+        let models = bare_open_models();
+        let mut game = GameFiles::default();
+        game.add("SHAPES.RES", res_file(0x00, &[MINIMAL_SOD]))
+            .unwrap();
+        for shapes in [
+            FilmShapes::Archive(MINIMAL_ALL),
+            FilmShapes::Game {
+                game: &game,
+                models: &models,
+            },
+            FilmShapes::Open(&models),
+        ] {
+            assert!(matches!(
+                kit.scene(MINIMAL_FLM, shapes, PlayerLook::Classic),
+                Err(PlayerError::Film(message)) if message.contains("retained film state limit")
+            ));
+        }
+        assert!(matches!(
+            actor_shapes_within(TIMELINE_FLM, 1),
+            Err(PlayerError::Film(message)) if message.contains("retained film state limit")
+        ));
     }
 
     #[test]

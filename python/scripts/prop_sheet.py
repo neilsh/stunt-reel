@@ -2,12 +2,12 @@
 
 Usage::
 
-    uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
+    uv run python python/scripts/prop_sheet.py [--sidata DIR] --out build/scratch/prop-sheet/sheet.png
 
-``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
+``data/open/packs/<name>`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
 ``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
-pack wins (default ``stunt-gen,sand3d,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
+pack wins (default ``stunt-gen,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
 For each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
 shape. The two renders sit side by side in one cell, under a label naming the prop id, model
@@ -32,14 +32,15 @@ from PIL import Image, ImageDraw
 from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
+from stunt_reel.open_packs import pack_files
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-#: The archive of every stock shape that ``mise run superset-all`` writes.
+#: The archive of every stock shape that ``mise run film:archive -- superset`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
-#: The default pack order (ADR 0069): stunt-gen, sand3d, people and picks, the built-in generated pack, then kenney.
-DEFAULT_PACKS = ("stunt-gen", "sand3d", "people", "picks", "generated", "kenney")
+#: The default pack order (ADR 0069): stunt-gen, people and picks, the built-in generated pack, then kenney.
+DEFAULT_PACKS = ("stunt-gen", "people", "picks", "generated", "kenney")
 #: The built-in pack covering a prop's own generator, plane, sprite or flat shape.
 GENERATED = "generated"
 #: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
@@ -228,10 +229,11 @@ def read_packs(packs_dir: Path, order: Sequence[str]) -> list[tuple[str, list[As
         if name == GENERATED:
             packs.append((GENERATED, []))
             continue
-        path = packs_dir / f"{name}.toml"
-        if not path.is_file():
+        files = pack_files(packs_dir, name)
+        if not files:
+            path = packs_dir / f"{name}.toml"
             raise ValueError(f"no shape pack {name!r}: {path} is missing")
-        packs.append((name, read_assets(path)))
+        packs.append((name, [row for path in files for row in read_assets(path)]))
     return packs
 
 
@@ -309,10 +311,14 @@ def views_argv(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> list[str]:
     """The ``stuntreel shape-views`` command line for one set of shape ids.
 
     ``packs``, the pack order, goes to the open-model run only.
+    ``sidata``, when set, goes to both runs so shapes needing ``ANCHORPT.DAT`` draw.
+    ``look`` goes to both runs; the default ``mode13h`` passes no ``--look``.
     """
     argv = [
         str(binary_path()),
@@ -332,6 +338,10 @@ def views_argv(
             argv += ["--packs", ",".join(packs)]
     if tile is not None:
         argv += ["--tile", str(tile)]
+    if sidata is not None:
+        argv += ["--sidata", str(sidata)]
+    if look != "mode13h":
+        argv += ["--look", look]
     return argv
 
 
@@ -344,6 +354,8 @@ def render_views(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> dict[int, Path | None]:
     """Runs shape-views once for every cell's shape, returning each one's PNG when drawn."""
     what = "stand-in models" if open_models else "original shapes"
@@ -356,6 +368,8 @@ def render_views(
             packs=packs,
             views=views,
             tile=tile,
+            sidata=sidata,
+            look=look,
         )
     )
     if code != 0:
@@ -375,6 +389,8 @@ def render_cells(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
+    look: str = "mode13h",
 ) -> list[RenderedCell]:
     """Runs shape-views for the stand-ins and the originals, pairing each cell's two PNGs."""
     standin = render_views(
@@ -385,9 +401,18 @@ def render_cells(
         packs=packs,
         views=views,
         tile=tile,
+        sidata=sidata,
+        look=look,
     )
     original = render_views(
-        cells, archive, work / "original", open_models=False, views=views, tile=tile
+        cells,
+        archive,
+        work / "original",
+        open_models=False,
+        views=views,
+        tile=tile,
+        sidata=sidata,
+        look=look,
     )
     return [RenderedCell(cell, standin[cell.prop_id], original[cell.prop_id]) for cell in cells]
 
@@ -523,19 +548,37 @@ def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE
         default=None,
         help="comma-separated hex prop ids to keep, e.g. 0x7F08,0x3E12",
     )
-    parser.add_argument("--views", default=DEFAULT_VIEWS, help="views to draw, left to right")
+    parser.add_argument(
+        "--views",
+        default=DEFAULT_VIEWS,
+        help="views to draw, left to right: top, side, front, back (from -z) and iso (3/4 from +x,+y,+z)",
+    )
     parser.add_argument(
         "--tile", type=int, default=tile, help="edge of one square view tile, in pixels"
+    )
+    parser.add_argument(
+        "--sidata",
+        type=Path,
+        default=None,
+        help="directory searched first for ANCHORPT.DAT, passed to shape-views (a SIDATA folder)",
     )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--out",
         type=Path,
         default=None,
         help="sheet PNG (default: build/scratch/prop-sheet/sheet.png)",
+    )
+    parser.add_argument(
+        "--look",
+        choices=["mode13h", "modern"],
+        default="mode13h",
+        help="shading of both columns; modern is bare, without the film finish",
     )
     add_shared_args(parser)
     return parser.parse_args(argv)
@@ -555,7 +598,10 @@ def prepare(args: argparse.Namespace, prog: str = "prop_sheet") -> list[Cell] | 
         print(f"{prog}: no props", file=sys.stderr)
         return 1
     if not args.archive.is_file():
-        print(f"{prog}: no archive {args.archive} (run mise run superset-all)", file=sys.stderr)
+        print(
+            f"{prog}: no archive {args.archive} (run mise run film:archive -- superset)",
+            file=sys.stderr,
+        )
         return 2
     if not args.no_build:
         if binary_locked(binary_path()):
@@ -581,7 +627,14 @@ def main(argv: list[str] | None = None) -> int:
     work.mkdir(parents=True)
     try:
         rendered = render_cells(
-            cells, args.archive, work, packs=args.packs, views=args.views, tile=args.tile
+            cells,
+            args.archive,
+            work,
+            packs=args.packs,
+            views=args.views,
+            tile=args.tile,
+            sidata=args.sidata,
+            look=args.look,
         )
     except RenderError as err:
         print(f"prop_sheet: {err}", file=sys.stderr)

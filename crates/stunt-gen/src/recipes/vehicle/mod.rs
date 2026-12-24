@@ -1,0 +1,2291 @@
+//! Vehicles (#2523) built nose `+z` in their local box.
+//!
+//! A row says what the vehicle is (kind, paint, trim, front and optional features).
+//! The recipe decides the rest, in shares of the local box.
+
+mod car;
+mod freight;
+mod rail;
+mod road;
+mod special;
+mod truck;
+mod wagon;
+
+use serde::Deserialize;
+
+use crate::parts::body;
+use crate::parts::paint::Paint;
+use crate::parts::wheel::Wheel;
+use crate::prelude::*;
+use crate::solid::{Caps, SideShading, Solid, rod, taper_box};
+
+/// The vehicle recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct Vehicle;
+
+/// Which vehicle a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// An ordinary four-door car.
+    Sedan,
+    /// A car whose roof continues to its square rear.
+    Wagon,
+    /// A long car with three side-window bays.
+    Limo,
+    /// A low, short-roof car.
+    Sports,
+    /// A low wedge car with a shallow canopy.
+    Supercar,
+    /// A short-nose passenger or panel van.
+    Van,
+    /// A tall, square-bodied delivery van.
+    StepVan,
+    /// A coach-bodied motorhome.
+    Motorhome,
+    /// An open utility vehicle.
+    Jeep,
+    /// A service van with a side hatch.
+    FoodTruck,
+    /// A short-cab vehicle with an open rear bed.
+    Pickup,
+    /// A long passenger bus with a projecting hood.
+    Bus,
+    /// A utility truck with a cab and interchangeable cargo body.
+    Truck,
+    /// A tractor and separate road trailer.
+    Semi,
+    /// A truck with a cab, a flat deck and a rear boom and hook.
+    TowTruck,
+    /// A pickup body on huge wheels with a raised frame.
+    MonsterTruck,
+    /// A farm tractor with oversized rear wheels.
+    Tractor,
+    /// A tracked dozer with a front blade.
+    Dozer,
+    /// A wheeled combine harvester.
+    Combine,
+    /// A wheeled backhoe with a rear digging arm.
+    Backhoe,
+    /// A freight hood diesel with a raised cab and railed walkways.
+    Locomotive,
+    /// A passenger coach with a window band and two doors.
+    Coach,
+    /// A freight box car on two bogies.
+    BoxCar,
+    /// A caboose with an off-centre cupola and railed end platforms.
+    Caboose,
+    /// A steam engine with its coupled open tender.
+    SteamLocomotive,
+    /// An elongated airship with tail fins and no gondola.
+    Airship,
+    /// A street sweeper with gutter brushes and a rear broom roller.
+    StreetSweeper,
+    /// A short tall streetcar with end windows and a raised roof.
+    Streetcar,
+    /// A round tank on two bogies.
+    TankCar,
+    /// A flat wooden deck on two bogies.
+    FlatCar,
+    /// A low-sided open rail wagon with a heaped load.
+    GondolaCar,
+    /// A wooden wagon on spoked wheels with a tongue for horses.
+    HorseWagon,
+    /// A needle-nosed dragster with huge rear wheels.
+    Dragster,
+    /// An open-wheel formula car.
+    Formula,
+    /// A cruiser motorcycle.
+    Motorcycle,
+    /// A platform cart with a push handle at its tail.
+    Cart,
+    /// A carved circus cage wagon, barred all round.
+    CageWagon,
+    /// A flying saucer standing on its lower disc.
+    Saucer,
+    /// A rear-loading garbage truck with a hooped compactor body and an open hopper.
+    GarbageTruck,
+}
+
+#[cfg(test)]
+impl Kind {
+    /// Every vehicle kind, for the palette and wheel checks.
+    const ALL: [Self; 39] = [
+        Self::Sedan,
+        Self::Wagon,
+        Self::Limo,
+        Self::Sports,
+        Self::Supercar,
+        Self::Van,
+        Self::StepVan,
+        Self::Motorhome,
+        Self::Jeep,
+        Self::FoodTruck,
+        Self::Pickup,
+        Self::Bus,
+        Self::Truck,
+        Self::Semi,
+        Self::TowTruck,
+        Self::MonsterTruck,
+        Self::Tractor,
+        Self::Dozer,
+        Self::Combine,
+        Self::Backhoe,
+        Self::Locomotive,
+        Self::Coach,
+        Self::BoxCar,
+        Self::Caboose,
+        Self::SteamLocomotive,
+        Self::Airship,
+        Self::StreetSweeper,
+        Self::Streetcar,
+        Self::TankCar,
+        Self::FlatCar,
+        Self::GondolaCar,
+        Self::HorseWagon,
+        Self::Dragster,
+        Self::Formula,
+        Self::Motorcycle,
+        Self::Cart,
+        Self::CageWagon,
+        Self::Saucer,
+        Self::GarbageTruck,
+    ];
+}
+
+/// What an optional vehicle feature is.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// Roof lamps.
+    LightBar,
+    /// A short utility jib mounted in a pickup bed.
+    Jib,
+    /// Longitudinal or transverse paint bands.
+    Stripes,
+    /// An unlettered taxi roof sign.
+    TaxiSign,
+    /// A checker band.
+    Checker,
+    /// A row of side windows.
+    Windows,
+    /// A small unlettered postal emblem with pinstripes.
+    PostalEmblem,
+    /// A small unlettered roof mark.
+    RoofMark,
+    /// A raised serving hatch.
+    Open,
+    /// Plants in a pickup bed.
+    Plants,
+    /// A low, empty pickup deck.
+    Flatbed,
+    /// An enclosed truck body.
+    Box,
+    /// Crates on a truck deck.
+    Crates,
+    /// A canvas-covered truck bed.
+    Canvas,
+    /// A cement mixer drum.
+    Mixer,
+    /// A low trailer deck.
+    Lowboy,
+    /// A round tank behind a truck's cab, in trim.
+    Tank,
+    /// An orange line and a fire diamond on each side of a truck's tank.
+    Hazard,
+    /// A wide open bin with a heaped brown load on a truck.
+    Tipper,
+    /// A low hood with a small cab on its `-x` side, on a tipper.
+    HalfCab,
+    /// Four plank-sided crates, two by two, on a truck.
+    CrateStack,
+    /// Bevelled sides and a roof of five facets on a box car or coach.
+    RoundRoof,
+    /// A small red star on each side of a coach.
+    Star,
+    /// A wedge-cab diesel in paint, with a trim windscreen band and three roof fans.
+    Streamlined,
+    /// A stack of round logs on a flat car.
+    Logs,
+    /// A canvas tilt on hoops over a horse wagon, its body weathered brown whatever the paint.
+    Cover,
+    /// Paired pointed rear fins on a custom coupe.
+    RearFins,
+    /// A white side panel bearing a red cross.
+    Mark,
+    /// Vertical ribs proud of a box car's sides.
+    Ribs,
+    /// A side door panel on a box car.
+    Door,
+    /// Roof doors swung open over a missile on a box car.
+    Missile,
+    /// A black stack on a caboose.
+    Stack,
+    /// A rider on a motorcycle.
+    Rider,
+    /// A high rear wing on a dragster.
+    Wing,
+    /// A raised rear wing on a formula car.
+    HighWing,
+    /// Yellow lamps on a saucer.
+    Lights,
+    /// An alien pilot seated on top of a saucer.
+    Pilot,
+    /// Stub wings with upright tip fins, twin guns and twin thrusters on a saucer.
+    Fins,
+    /// A passenger diesel's sloped wedge cab in trim, on a locomotive.
+    WedgeCab,
+}
+
+/// What a vehicle row says.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which vehicle it is.
+    pub kind: Kind,
+    /// The body paint.
+    pub paint: Paint,
+    /// The trim paint, when the row gives one; the body paint otherwise.
+    #[serde(default)]
+    pub trim: Option<Paint>,
+    /// The side the nose faces; the longer horizontal side when absent.
+    #[serde(default)]
+    pub front: Option<Side>,
+    /// Optional features, each at most once.
+    #[serde(default)]
+    pub features: Vec<Feature>,
+}
+
+/// The local box and row colours a kind builder works in.
+///
+/// Shares are of `b`: `x` across, `y` up from its floor and `z` from tail (0) to nose (1).
+#[derive(Clone, Debug)]
+pub(super) struct Cx {
+    /// The local box, centred in `x` and `z` and standing on `y = 0`.
+    pub(super) b: Box3,
+    /// The body paint colour.
+    pub(super) paint: Colour,
+    /// The trim colour, or the paint when the row has no trim.
+    pub(super) trim: Colour,
+    /// Whether the row gave a trim.
+    pub(super) has_trim: bool,
+    /// The site's detail tier.
+    pub(super) detail: Detail,
+    /// Whether the row asks for a light bar.
+    pub(super) light_bar: bool,
+    /// The optional row features.
+    pub(super) features: Vec<Feature>,
+    /// The row's `vehicle` draw stream.
+    pub(super) rng: Rng,
+    /// The row seed, used to distinguish seeded designs.
+    pub(super) seed: u32,
+}
+
+impl Cx {
+    /// Whether the row is a patrol car: a trim paint and a light bar.
+    #[must_use]
+    pub(super) fn is_patrol(&self) -> bool {
+        self.has_trim && self.light_bar
+    }
+
+    /// Whether the row names `feature`.
+    #[must_use]
+    pub(super) fn has(&self, feature: Feature) -> bool {
+        self.features.contains(&feature)
+    }
+
+    /// Makes the modern look reflect light off the vehicle's own materials in `pieces`: `glass`,
+    /// chrome and gold fittings, and `bodywork`, the colours of its glossy paint.
+    ///
+    /// An olive row is military and stays matt.
+    /// Call it before adding lamps, signs, loads or riders, which can share those colours.
+    pub(super) fn shine(&self, pieces: &mut [Model], bodywork: &[Colour], glass: Colour) {
+        if self.paint == Paint::Olive.colour() {
+            return;
+        }
+        for piece in pieces {
+            piece
+                .sheen(Sheen::Paint, |c| bodywork.iter().any(|b| b.0 == c))
+                .sheen(Sheen::Glass, |c| c == glass.0)
+                .sheen(Sheen::Metal, |c| {
+                    c == swatch::CHROME.0 || c == swatch::GOLD.0
+                });
+        }
+    }
+
+    /// The sub-box whose edges are the `x`, `y` and `z` shares of `b`, or `b` itself on error.
+    #[must_use]
+    pub(super) fn at(&self, x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> Box3 {
+        let [w, h, l] = self.b.size();
+        let [x0, y0, z0] = self.b.min();
+        Box3::from_min_max(
+            [x0 + x[0] * w, y0 + y[0] * h, z0 + z[0] * l],
+            [x0 + x[1] * w, y0 + y[1] * h, z0 + z[1] * l],
+        )
+        .unwrap_or(self.b)
+    }
+
+    /// This context with its box cut to the `x` shares.
+    #[must_use]
+    pub(super) fn narrowed(&self, x: [f32; 2]) -> Self {
+        Self {
+            b: self.at(x, [0.0, 1.0], [0.0, 1.0]),
+            features: self.features.clone(),
+            rng: self.rng.clone(),
+            ..*self
+        }
+    }
+
+    /// The point at shares `(x, y, z)` of `b`.
+    #[must_use]
+    pub(super) fn pt(&self, x: f32, y: f32, z: f32) -> [f32; 3] {
+        self.b.point_at([x, y, z])
+    }
+
+    /// A wheel of `radius_share_of_height` of the height and `width_share_of_width` of the width.
+    #[must_use]
+    pub(super) fn wheel(
+        &self,
+        radius_share_of_height: f32,
+        width_share_of_width: f32,
+        hub: f32,
+    ) -> Wheel {
+        let [w, h, _] = self.b.size();
+        Wheel::for_detail(
+            radius_share_of_height * h,
+            width_share_of_width * w,
+            hub,
+            self.detail,
+        )
+    }
+}
+
+/// A flat box piece at the given shares of the local box.
+pub(super) fn box_piece(cx: &Cx, x: [f32; 2], y: [f32; 2], z: [f32; 2], colour: Colour) -> Model {
+    let mut model = Model::new();
+    model.add(Solid::box_(cx.at(x, y, z)), colour, Look::Flat);
+    model
+}
+
+/// A night-lit box piece at the given shares of the local box.
+pub(super) fn night_box_piece(
+    cx: &Cx,
+    x: [f32; 2],
+    y: [f32; 2],
+    z: [f32; 2],
+    colour: Colour,
+) -> Model {
+    let mut model = Model::new();
+    model.add(Solid::box_(cx.at(x, y, z)), colour, Look::NightLit);
+    model
+}
+
+/// A tapered box piece at the given shares, with `taper_box` insets in `[-x, +x, -z, +z]` order.
+pub(super) fn tapered_piece(
+    cx: &Cx,
+    x: [f32; 2],
+    y: [f32; 2],
+    z: [f32; 2],
+    insets: [f32; 4],
+    colour: Colour,
+) -> Model {
+    let mut model = Model::new();
+    model.add(
+        taper_box(insets, true).fit_box(cx.at(x, y, z)),
+        colour,
+        Look::Flat,
+    );
+    model
+}
+
+/// A rod piece from share point `a` to share point `b`.
+pub(super) fn rod_piece(
+    cx: &Cx,
+    a: [f32; 3],
+    b: [f32; 3],
+    radius: f32,
+    sides: usize,
+    colour: Colour,
+) -> Model {
+    let mut model = Model::new();
+    model.add(
+        rod(
+            cx.pt(a[0], a[1], a[2]),
+            cx.pt(b[0], b[1], b[2]),
+            radius,
+            sides,
+        ),
+        colour,
+        Look::Flat,
+    );
+    model
+}
+
+/// A Gouraud-shaded round part lying lengthwise about `centre` (width and height shares), of
+/// `half` widths and heights, lofted through `[length share, radius share]` stations.
+pub(super) fn round_piece(
+    cx: &Cx,
+    centre: [f32; 2],
+    half: [f32; 2],
+    stations: &[[f32; 2]],
+    sides: usize,
+    colour: Colour,
+) -> Model {
+    let step = std::f32::consts::TAU / sides as f32;
+    let rings: Vec<Vec<[f32; 3]>> = stations
+        .iter()
+        .map(|&[z, share]| {
+            (0..sides)
+                .map(|k| {
+                    let angle = step * (k as f32 + 0.5);
+                    cx.pt(
+                        centre[0] + share * half[0] * angle.cos(),
+                        centre[1] + share * half[1] * angle.sin(),
+                        z,
+                    )
+                })
+                .collect()
+        })
+        .collect();
+    gouraud_loft(&rings, colour)
+}
+
+/// A Gouraud-shaded upright round part at `[x, z]` shares, lofted through `[height share,
+/// radius share of the width]` stations.
+pub(super) fn stack_piece(
+    cx: &Cx,
+    at: [f32; 2],
+    stations: &[[f32; 2]],
+    sides: usize,
+    colour: Colour,
+) -> Model {
+    let step = std::f32::consts::TAU / sides as f32;
+    let rings: Vec<Vec<[f32; 3]>> = stations
+        .iter()
+        .map(|&[y, share]| {
+            let [x, y, z] = cx.pt(at[0], y, at[1]);
+            let radius = share * cx.b.width();
+            (0..sides)
+                .map(|k| {
+                    let angle = step * k as f32;
+                    [x + radius * angle.cos(), y, z + radius * angle.sin()]
+                })
+                .collect()
+        })
+        .collect();
+    gouraud_loft(&rings, colour)
+}
+
+/// The capped, smooth-sided loft of `rings`, empty when the loft refuses them.
+fn gouraud_loft(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Smooth) {
+        model.add(solid, colour, Look::Gouraud);
+    }
+    model
+}
+
+/// White head lamps at the nose and red tail lamps at the tail, both at height shares `y`.
+///
+/// White head lamps are night-lit; flat red tail lamps keep their colour in film renders.
+pub(super) fn lamps(cx: &Cx, y: [f32; 2]) -> Model {
+    // Let the outer half of each tail lamp sit behind the rear wall.
+    lamps_at(cx, y, 0.02)
+}
+
+/// White night-lit head lamps and flat red tail lamps at the supplied rear-edge share.
+pub(super) fn lamps_at(cx: &Cx, y: [f32; 2], tail_edge: f32) -> Model {
+    let mut model = Model::new();
+    for x in [[0.16, 0.30], [0.70, 0.84]] {
+        model.push(night_box_piece(cx, x, y, [0.96, 1.0], swatch::WHITE));
+        model.push(box_piece(
+            cx,
+            x,
+            y,
+            [tail_edge - 0.018, tail_edge + 0.002],
+            swatch::RED,
+        ));
+    }
+    model
+}
+
+/// A shaded variant of `paint` for exposed tops: slate for blue/navy paints, whose darker
+/// variants snap into the water ramp on level faces, else `paint` darkened by `factor`.
+pub(super) fn shade(paint: Colour, factor: f32) -> Colour {
+    if paint == Paint::Blue.colour() || paint == Paint::Navy.colour() {
+        Paint::Slate.colour()
+    } else {
+        paint.darker(factor)
+    }
+}
+
+/// The colour a level face takes instead of `paint`, when `paint` would draw unmarked level
+/// faces as water in the modern look: slate, the nearest colour the island palette holds that is not
+/// a water blue.
+///
+/// Only the row's paint and trim are covered; a recipe that darkens or lightens a paint
+/// repaints the variant itself, and the water gate catches one that forgets.
+fn level_paint(paint: Paint) -> Option<Colour> {
+    match paint {
+        Paint::Blue | Paint::Navy => Some(Paint::Slate.colour()),
+        _ => None,
+    }
+}
+
+impl Recipe for Vehicle {
+    const NAME: &'static str = "vehicle";
+    const FLOOR: u32 = 200;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let (size, frame) = body::heading(site.size, p.front);
+        let local_box = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
+        let paint = p.paint.colour();
+        let cx = Cx {
+            b: local_box,
+            paint,
+            trim: p.trim.map_or(paint, Paint::colour),
+            has_trim: p.trim.is_some(),
+            detail: site.detail(),
+            light_bar: p.features.contains(&Feature::LightBar),
+            features: p.features.clone(),
+            rng: site.rng("vehicle"),
+            seed: site.seed,
+        };
+        let pieces = match p.kind {
+            Kind::Sedan => car::sedan(&cx),
+            Kind::Wagon => car::wagon(&cx),
+            Kind::Limo => car::limo(&cx),
+            Kind::Sports => car::sports(&cx),
+            Kind::Supercar => car::supercar(&cx),
+            Kind::Van
+            | Kind::StepVan
+            | Kind::Motorhome
+            | Kind::Jeep
+            | Kind::FoodTruck
+            | Kind::Pickup
+            | Kind::Bus
+            | Kind::Combine
+            | Kind::Backhoe => road::build(p.kind, &cx),
+            Kind::Truck => truck::truck(&cx),
+            Kind::GarbageTruck => truck::garbage_truck(&cx),
+            Kind::Semi => truck::semi(&cx),
+            Kind::Tractor => road::tractor(&cx),
+            Kind::Dozer => road::dozer(&cx),
+            Kind::TowTruck => truck::tow_truck(&cx),
+            Kind::MonsterTruck => truck::monster_truck(&cx),
+            Kind::Locomotive => rail::locomotive(&cx),
+            Kind::Coach => rail::coach(&cx),
+            Kind::BoxCar => rail::box_car(&cx),
+            Kind::Caboose => rail::caboose(&cx),
+            Kind::SteamLocomotive => freight::steam_locomotive(&cx),
+            Kind::Airship => wagon::airship(&cx),
+            Kind::StreetSweeper => wagon::street_sweeper(&cx),
+            Kind::Streetcar => freight::streetcar(&cx),
+            Kind::TankCar => freight::tank_car(&cx),
+            Kind::FlatCar => freight::flat_car(&cx),
+            Kind::GondolaCar => freight::gondola_car(&cx),
+            Kind::HorseWagon => wagon::horse_wagon(&cx),
+            Kind::Dragster => special::dragster(&cx),
+            Kind::Formula => special::formula(&cx),
+            Kind::Motorcycle => special::motorcycle(&cx),
+            Kind::Cart => special::cart(&cx),
+            Kind::CageWagon => special::cage_wagon(&cx),
+            Kind::Saucer => special::saucer(&cx),
+        };
+        let mut budget = site.budget();
+        let mut local = Model::new();
+        for piece in pieces {
+            local.try_add(&mut budget, piece);
+        }
+        // The postal emblem is navy whatever the row's paints are.
+        let emblem = p
+            .features
+            .contains(&Feature::PostalEmblem)
+            .then_some(Paint::Navy);
+        for paint in [p.paint, p.trim.unwrap_or(p.paint)]
+            .into_iter()
+            .chain(emblem)
+        {
+            if let Some(deck) = level_paint(paint) {
+                local = local.recolour_level(paint.colour(), deck);
+            }
+        }
+        m.push(local.apply(frame));
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let allowed: &[Feature] = match p.kind {
+            Kind::Sedan => &[
+                Feature::LightBar,
+                Feature::Stripes,
+                Feature::TaxiSign,
+                Feature::Checker,
+            ],
+            Kind::Van => &[
+                Feature::Stripes,
+                Feature::Windows,
+                Feature::PostalEmblem,
+                Feature::LightBar,
+            ],
+            Kind::StepVan => &[Feature::RoofMark],
+            Kind::Motorhome | Kind::Bus => &[Feature::Stripes],
+            Kind::FoodTruck => &[Feature::Open],
+            Kind::Pickup => &[
+                Feature::Plants,
+                Feature::Flatbed,
+                Feature::LightBar,
+                Feature::Jib,
+            ],
+            Kind::Truck => &[
+                Feature::LightBar,
+                Feature::Box,
+                Feature::Flatbed,
+                Feature::Crates,
+                Feature::Canvas,
+                Feature::Mixer,
+                Feature::Lowboy,
+                Feature::Mark,
+                Feature::Tank,
+                Feature::Hazard,
+                Feature::Tipper,
+                Feature::HalfCab,
+                Feature::CrateStack,
+            ],
+            Kind::Sports => &[Feature::RearFins],
+            Kind::MonsterTruck | Kind::Wagon => &[Feature::LightBar],
+            Kind::Limo
+            | Kind::Supercar
+            | Kind::Jeep
+            | Kind::Semi
+            | Kind::TowTruck
+            | Kind::Tractor
+            | Kind::Dozer
+            | Kind::Combine
+            | Kind::Backhoe
+            | Kind::Cart
+            | Kind::CageWagon
+            | Kind::SteamLocomotive
+            | Kind::Airship
+            | Kind::StreetSweeper
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::GondolaCar
+            | Kind::GarbageTruck => &[],
+            Kind::Coach => &[Feature::RoundRoof, Feature::Star],
+            Kind::Locomotive => &[Feature::WedgeCab, Feature::Streamlined],
+            Kind::BoxCar => &[
+                Feature::Ribs,
+                Feature::Door,
+                Feature::Missile,
+                Feature::RoundRoof,
+            ],
+            Kind::FlatCar => &[Feature::Logs],
+            Kind::HorseWagon => &[Feature::Cover],
+            Kind::Caboose => &[Feature::Stack],
+            Kind::Dragster => &[Feature::Wing],
+            Kind::Formula => &[Feature::HighWing],
+            Kind::Motorcycle => &[Feature::Rider],
+            Kind::Saucer => &[Feature::Lights, Feature::Pilot, Feature::Fins],
+        };
+        let mut seen = Vec::new();
+        for feature in &p.features {
+            if !allowed.contains(feature) {
+                return Err(RecipeError::invalid(
+                    "a feature does not fit this vehicle kind",
+                ));
+            }
+            if seen.contains(feature) {
+                return Err(RecipeError::invalid("a feature cannot repeat"));
+            }
+            seen.push(*feature);
+        }
+        for (feature, needs, message) in [
+            (Feature::Hazard, Feature::Tank, "hazard marks need a tank"),
+            (
+                Feature::HalfCab,
+                Feature::Tipper,
+                "a half cab needs a tipper",
+            ),
+            (
+                Feature::Streamlined,
+                Feature::WedgeCab,
+                "a streamlined cab needs a wedge cab",
+            ),
+        ] {
+            if p.features.contains(&feature) && !p.features.contains(&needs) {
+                return Err(RecipeError::invalid(message));
+            }
+        }
+        if p.features.contains(&Feature::RoundRoof) && p.features.contains(&Feature::Missile) {
+            return Err(RecipeError::invalid(
+                "an open missile car has no round roof",
+            ));
+        }
+        let loads = [
+            Feature::Box,
+            Feature::Flatbed,
+            Feature::Crates,
+            Feature::Canvas,
+            Feature::Mixer,
+            Feature::Lowboy,
+            Feature::Tank,
+            Feature::Tipper,
+            Feature::CrateStack,
+        ];
+        if p.features.iter().filter(|f| loads.contains(f)).count() > 1 {
+            return Err(RecipeError::invalid("a truck carries one load"));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::solid::{facet, unit};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::contracts::Sheen;
+    use stunt_core::world::OpenModelMesh;
+
+    /// A row's parameters from its parts.
+    fn row_params(kind: Kind, paint: Paint, trim: Option<Paint>, features: Vec<Feature>) -> Params {
+        Params {
+            kind,
+            paint,
+            trim,
+            front: None,
+            features,
+        }
+    }
+
+    /// The mesh of `params` built in `size` at `budget`.
+    fn mesh_for(params: &Params, size: [f32; 3], budget: u32) -> OpenModelMesh {
+        mesh_for_seed(params, size, budget, 0)
+    }
+
+    /// The mesh of `params` built with the row `seed`.
+    fn mesh_for_seed(params: &Params, size: [f32; 3], budget: u32, seed: u32) -> OpenModelMesh {
+        let site = Site { size, seed, budget };
+        let mut m = Model::new();
+        Vehicle::build(params, &site, &mut m);
+        m.finish_with(size, Vehicle::FIT)
+    }
+
+    /// The min and max `y` coordinates carrying `colour` in `mesh`.
+    fn colour_y_bounds(mesh: &OpenModelMesh, colour: Colour) -> Option<[f32; 2]> {
+        let mut bounds = [f32::INFINITY, f32::NEG_INFINITY];
+        let mut found = false;
+        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+            for (p, c) in corners.iter().zip(colours) {
+                if *c == colour.0 {
+                    bounds[0] = bounds[0].min(p[1]);
+                    bounds[1] = bounds[1].max(p[1]);
+                    found = true;
+                }
+            }
+        }
+        found.then_some(bounds)
+    }
+
+    /// How many corners of `mesh` carry `colour` in the lowest or highest third of `axis`.
+    fn colour_in_third(mesh: &OpenModelMesh, axis: usize, high: bool, colour: Colour) -> usize {
+        let mut lo = f32::INFINITY;
+        let mut hi = f32::NEG_INFINITY;
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                lo = lo.min(p[axis]);
+                hi = hi.max(p[axis]);
+            }
+        }
+        let span = hi - lo;
+        let (from, to) = if high {
+            (lo + 2.0 * span / 3.0, hi)
+        } else {
+            (lo, lo + span / 3.0)
+        };
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .map(|(colours, (corners, _))| {
+                colours
+                    .iter()
+                    .zip(corners)
+                    .filter(|(c, p)| **c == colour.0 && p[axis] >= from && p[axis] <= to)
+                    .count()
+            })
+            .sum()
+    }
+
+    #[test]
+    fn vehicle_fills_its_box_within_its_budget() {
+        let cases = [
+            recipe_case(
+                "monster-truck",
+                r#"{ kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "police-sedan",
+                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "police-wagon",
+                r#"{ kind = "wagon", paint = "white", trim = "black", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "tow-truck",
+                r#"{ kind = "tow_truck", paint = "grey", trim = "green" }"#,
+            ),
+            recipe_case(
+                "race-sedan",
+                r#"{ kind = "sedan", paint = "white", trim = "red", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "taxi",
+                r#"{ kind = "sedan", paint = "ochre", features = ["taxi_sign", "checker"] }"#,
+            ),
+            recipe_case("wagon", r#"{ kind = "wagon", paint = "sage" }"#),
+            recipe_case("white-limo", r#"{ kind = "limo", paint = "white" }"#),
+            recipe_case("black-limo", r#"{ kind = "limo", paint = "black" }"#),
+            recipe_case(
+                "sports-coupe",
+                r#"{ kind = "sports", paint = "red", trim = "pink" }"#,
+            ),
+            recipe_case("sports-car", r#"{ kind = "sports", paint = "red" }"#),
+            recipe_case("supercar", r#"{ kind = "supercar", paint = "tan" }"#),
+            recipe_case(
+                "striped-van-a",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "striped-van-b",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "blue-minibus",
+                r#"{ kind = "van", paint = "blue", features = ["windows"] }"#,
+            ),
+            recipe_case(
+                "brown-minibus",
+                r#"{ kind = "van", paint = "brown", features = ["windows"] }"#,
+            ),
+            recipe_case("panel-van", r#"{ kind = "van", paint = "brown" }"#),
+            recipe_case("military-van", r#"{ kind = "van", paint = "olive" }"#),
+            recipe_case(
+                "swat-van",
+                r#"{ kind = "van", paint = "white", trim = "black", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "tan-pickup-light-bar",
+                r#"{ kind = "pickup", paint = "tan", features = ["light_bar", "jib"] }"#,
+            ),
+            recipe_case(
+                "step-van",
+                r#"{ kind = "step_van", paint = "white", trim = "red", features = ["roof_mark"] }"#,
+            ),
+            recipe_case(
+                "motorhome",
+                r#"{ kind = "motorhome", paint = "white", trim = "maroon", features = ["stripes"] }"#,
+            ),
+            recipe_case("jeep", r#"{ kind = "jeep", paint = "olive" }"#),
+            recipe_case(
+                "closed-food-truck",
+                r#"{ kind = "food_truck", paint = "white" }"#,
+            ),
+            recipe_case(
+                "open-food-truck",
+                r#"{ kind = "food_truck", paint = "white", trim = "black", features = ["open"] }"#,
+            ),
+            recipe_case(
+                "pickup-plants",
+                r#"{ kind = "pickup", paint = "brown", features = ["plants"] }"#,
+            ),
+            recipe_case(
+                "pickup-flatbed",
+                r#"{ kind = "pickup", paint = "brown", features = ["flatbed"] }"#,
+            ),
+            recipe_case(
+                "school-bus",
+                r#"{ kind = "bus", paint = "yellow", trim = "black", features = ["stripes"] }"#,
+            ),
+            recipe_case(
+                "box-truck",
+                r#"{ kind = "truck", paint = "tan", features = ["box"] }"#,
+            ),
+            recipe_case(
+                "rescue-truck",
+                r#"{ kind = "truck", paint = "dark_red", features = ["box", "light_bar"] }"#,
+            ),
+            recipe_case(
+                "marked-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["box", "mark"] }"#,
+            ),
+            recipe_case(
+                "crates-truck",
+                r#"{ kind = "truck", paint = "blue", features = ["crates"] }"#,
+            ),
+            recipe_case(
+                "canvas-truck",
+                r#"{ kind = "truck", paint = "brown", trim = "grey", features = ["canvas"] }"#,
+            ),
+            recipe_case(
+                "mixer-truck",
+                r#"{ kind = "truck", paint = "green", trim = "grey", features = ["mixer"] }"#,
+            ),
+            recipe_case(
+                "low-flatbed-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["flatbed"] }"#,
+            ),
+            recipe_case(
+                "lowboy-truck",
+                r#"{ kind = "truck", paint = "olive", features = ["lowboy"] }"#,
+            ),
+            recipe_case(
+                "gas-truck",
+                r#"{ kind = "truck", paint = "red", trim = "white", features = ["tank", "hazard"] }"#,
+            ),
+            recipe_case(
+                "steam-engine",
+                r#"{ kind = "steam_locomotive", paint = "black", trim = "grey" }"#,
+            ),
+            recipe_case("white-airship", r#"{ kind = "airship", paint = "white" }"#),
+            recipe_case("plain-van", r#"{ kind = "van", paint = "white" }"#),
+            recipe_case(
+                "postal-van",
+                r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes", "postal_emblem"] }"#,
+            ),
+            recipe_case(
+                "finned-coupe",
+                r#"{ kind = "sports", paint = "dark_red", trim = "pink", features = ["rear_fins"] }"#,
+            ),
+            recipe_case(
+                "combine",
+                r#"{ kind = "combine", paint = "olive", trim = "grey" }"#,
+            ),
+            recipe_case("maroon-semi", r#"{ kind = "semi", paint = "maroon" }"#),
+            recipe_case(
+                "red-semi",
+                r#"{ kind = "semi", paint = "red", trim = "tan" }"#,
+            ),
+            recipe_case("farm-tractor", r#"{ kind = "tractor", paint = "red" }"#),
+            recipe_case(
+                "dozer",
+                r#"{ kind = "dozer", paint = "tan", trim = "grey" }"#,
+            ),
+            recipe_case("backhoe", r#"{ kind = "backhoe", paint = "ochre" }"#),
+            recipe_case(
+                "cage-wagon",
+                r#"{ kind = "cage_wagon", paint = "red", trim = "white" }"#,
+            ),
+            recipe_case("cart", r#"{ kind = "cart", paint = "wood" }"#),
+            recipe_case("navy-coach", r#"{ kind = "coach", paint = "navy" }"#),
+            recipe_case(
+                "navy-diesel",
+                r#"{ kind = "locomotive", paint = "silver", trim = "navy", features = ["wedge_cab"] }"#,
+            ),
+            recipe_case("slate-box-car", r#"{ kind = "box_car", paint = "slate" }"#),
+            recipe_case(
+                "ribbed-box-car",
+                r#"{ kind = "box_car", paint = "blue", features = ["ribs"] }"#,
+            ),
+            recipe_case(
+                "khaki-door-box-car",
+                r#"{ kind = "box_car", paint = "khaki", features = ["door"] }"#,
+            ),
+            recipe_case(
+                "slate-door-box-car",
+                r#"{ kind = "box_car", paint = "slate", features = ["door"] }"#,
+            ),
+            recipe_case(
+                "maroon-caboose-stack",
+                r#"{ kind = "caboose", paint = "maroon", features = ["stack"] }"#,
+            ),
+            recipe_case(
+                "maroon-caboose",
+                r#"{ kind = "caboose", paint = "maroon" }"#,
+            ),
+            recipe_case(
+                "yellow-locomotive",
+                r#"{ kind = "locomotive", paint = "green", trim = "yellow" }"#,
+            ),
+            recipe_case(
+                "maroon-dragster",
+                r#"{ kind = "dragster", paint = "maroon" }"#,
+            ),
+            recipe_case(
+                "blue-dragster",
+                r#"{ kind = "dragster", paint = "blue", trim = "white" }"#,
+            ),
+            recipe_case(
+                "winged-dragster",
+                r#"{ kind = "dragster", paint = "tan", trim = "red", features = ["wing"] }"#,
+            ),
+            recipe_case(
+                "red-dragster",
+                r#"{ kind = "dragster", paint = "red", features = ["wing"] }"#,
+            ),
+            recipe_case("green-formula", r#"{ kind = "formula", paint = "green" }"#),
+            recipe_case(
+                "indy-formula",
+                r#"{ kind = "formula", paint = "blue", trim = "ochre", features = ["high_wing"] }"#,
+            ),
+            recipe_case(
+                "grey-saucer",
+                r#"{ kind = "saucer", paint = "grey", features = ["lights"] }"#,
+            ),
+            recipe_case(
+                "red-caboose",
+                r#"{ kind = "caboose", paint = "red", trim = "blue" }"#,
+            ),
+            recipe_case(
+                "tan-coach",
+                r#"{ kind = "coach", paint = "tan", trim = "brown" }"#,
+            ),
+            recipe_case(
+                "grey-coach",
+                r#"{ kind = "coach", paint = "grey", trim = "tan" }"#,
+            ),
+            recipe_case(
+                "olive-box-car",
+                r#"{ kind = "box_car", paint = "olive", features = ["ribs"] }"#,
+            ),
+            recipe_case(
+                "missile-box-car",
+                r#"{ kind = "box_car", paint = "olive", features = ["ribs", "missile"] }"#,
+            ),
+            recipe_case(
+                "chopper",
+                r#"{ kind = "motorcycle", paint = "red", features = ["rider"] }"#,
+            ),
+            recipe_case(
+                "pilot-saucer",
+                r#"{ kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }"#,
+            ),
+            recipe_case(
+                "row-0x3e3a",
+                r#"{ kind = "truck", paint = "olive", features = ["canvas"] }"#,
+            ),
+            recipe_case(
+                "row-0x4108",
+                r#"{ kind = "box_car", paint = "brown", features = ["door", "round_roof"] }"#,
+            ),
+            recipe_case(
+                "row-0x4109",
+                r#"{ kind = "box_car", paint = "sage", trim = "grey", features = ["round_roof"] }"#,
+            ),
+            recipe_case(
+                "row-0x4119",
+                r#"{ kind = "truck", paint = "red", features = ["crate_stack"] }"#,
+            ),
+            recipe_case(
+                "row-0x411a",
+                r#"{ kind = "horse_wagon", paint = "wood", trim = "white", features = ["cover"] }"#,
+            ),
+            recipe_case("row-0x411c", r#"{ kind = "step_van", paint = "brown" }"#),
+            recipe_case(
+                "row-0x4122",
+                r#"{ kind = "truck", paint = "sage", features = ["tipper", "half_cab"] }"#,
+            ),
+            recipe_case(
+                "row-0x4124",
+                r#"{ kind = "flat_car", paint = "dark_red", trim = "wood" }"#,
+            ),
+            recipe_case(
+                "row-0x4125",
+                r#"{ kind = "flat_car", paint = "wood", trim = "tan" }"#,
+            ),
+            recipe_case("row-0x4129", r#"{ kind = "tank_car", paint = "dark_red" }"#),
+            recipe_case("row-0x412c", r#"{ kind = "horse_wagon", paint = "wood" }"#),
+            recipe_case(
+                "row-0x4135",
+                r#"{ kind = "flat_car", paint = "brown", trim = "wood", features = ["logs"] }"#,
+            ),
+            recipe_case("row-0x4138", r#"{ kind = "monster_truck", paint = "tan" }"#),
+            recipe_case(
+                "row-0x413a",
+                r#"{ kind = "box_car", paint = "sage", trim = "tan", features = ["door", "round_roof"] }"#,
+            ),
+            recipe_case("row-0x413d", r#"{ kind = "gondola_car", paint = "brown" }"#),
+            recipe_case(
+                "row-0x4159",
+                r#"{ kind = "street_sweeper", paint = "tan", trim = "grey" }"#,
+            ),
+            recipe_case(
+                "row-0x415a",
+                r#"{ kind = "coach", paint = "grey", trim = "silver", features = ["round_roof"] }"#,
+            ),
+            recipe_case("row-0x415b", r#"{ kind = "tank_car", paint = "blue" }"#),
+            recipe_case(
+                "row-0x415e",
+                r#"{ kind = "streetcar", paint = "dark_red", trim = "ochre" }"#,
+            ),
+            recipe_case(
+                "row-0x4161",
+                r#"{ kind = "truck", paint = "blue", trim = "white", features = ["tank"] }"#,
+            ),
+            recipe_case("row-0x4164", r#"{ kind = "airship", paint = "grey" }"#),
+            recipe_case(
+                "row-0x4167",
+                r#"{ kind = "locomotive", paint = "olive", trim = "blue", features = ["wedge_cab", "streamlined"] }"#,
+            ),
+            recipe_case(
+                "row-0x4168",
+                r#"{ kind = "coach", paint = "olive", features = ["round_roof", "star"] }"#,
+            ),
+            recipe_case(
+                "row-0x416c",
+                r#"{ kind = "box_car", paint = "olive", features = ["round_roof"] }"#,
+            ),
+            recipe_case("row-0x4171", r#"{ kind = "motorcycle", paint = "olive" }"#),
+            recipe_case(
+                "garbage-truck",
+                r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
+            ),
+        ];
+        check_recipe::<Vehicle>(
+            &cases,
+            &[
+                (1160, 0),
+                (1910, 0),
+                (1940, 0),
+                (2000, 0),
+                (2481, 0),
+                (2587, 0),
+                (39, 0),
+                (132, 0),
+                (2050, 0),
+                (2346, 0),
+                (2805, 0),
+            ],
+            CheckOpts {
+                fit: Vehicle::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_garbage_truck_has_white_head_lamps_and_red_tail_lamps() {
+        let params = row_params(
+            Kind::GarbageTruck,
+            Paint::Green,
+            Some(Paint::Grey),
+            Vec::new(),
+        );
+        let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
+        let z_of = |colour: [u8; 3]| -> Vec<f32> {
+            mesh.corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
+                .filter(|(c, _)| **c == colour)
+                .map(|(_, p)| p[2])
+                .collect()
+        };
+        // Mesh z is centred on the 2.6 long box.
+        assert!(z_of(swatch::WHITE.0).iter().any(|z| *z > 1.1));
+        assert!(z_of(swatch::RED.0).iter().all(|z| *z < -1.0));
+        assert!(!z_of(swatch::RED.0).is_empty());
+    }
+
+    /// The lamps locate the nose.
+    ///
+    /// Head lamps are white night-lit boxes at `z` share 1 and tail lamps red ones at share 0.
+    /// A grey sedan uses neither colour for its body, so the white corners sit in the nose third
+    /// of `z` and the red corners in the tail third.
+    #[test]
+    fn the_nose_faces_plus_z_in_a_z_long_box() {
+        let mesh = mesh_for(
+            &row_params(Kind::Sedan, Paint::Grey, None, Vec::new()),
+            [2.0, 1.5, 4.5],
+            2000,
+        );
+        let white_tail = colour_in_third(&mesh, 2, false, swatch::WHITE);
+        let red_tail = colour_in_third(&mesh, 2, false, swatch::RED);
+        let white_nose = colour_in_third(&mesh, 2, true, swatch::WHITE);
+        let red_nose = colour_in_third(&mesh, 2, true, swatch::RED);
+        assert!(
+            red_tail > white_tail,
+            "tail third red {red_tail} white {white_tail}"
+        );
+        assert!(
+            white_nose > red_nose,
+            "nose third white {white_nose} red {red_nose}"
+        );
+        assert!(white_nose > 0 && red_tail > 0, "both lamp colours appear");
+    }
+
+    #[test]
+    fn same_kind_striped_vans_vary_by_row_seed() {
+        let params = row_params(
+            Kind::Van,
+            Paint::White,
+            Some(Paint::Blue),
+            vec![Feature::Stripes],
+        );
+        let lower = mesh_for_seed(&params, [2.0, 1.5, 4.0], 2000, 0x4136);
+        let upper = mesh_for_seed(&params, [2.0, 1.5, 4.0], 2000, 0x4137);
+        assert_ne!(
+            colour_y_bounds(&lower, Paint::Blue.colour()),
+            colour_y_bounds(&upper, Paint::Blue.colour()),
+            "the same-kind van rows have distinct seeded stripe heights"
+        );
+    }
+
+    /// An east-front row turns the local nose onto `+x`.
+    ///
+    /// The same lamp colours as [`the_nose_faces_plus_z_in_a_z_long_box`] then sit in the
+    /// highest-`x` third (white, nose) and the lowest-`x` third (red, tail).
+    #[test]
+    fn an_x_long_row_faces_its_front() {
+        let mut params = row_params(Kind::Sedan, Paint::Grey, None, Vec::new());
+        params.front = Some(Side::E);
+        let mesh = mesh_for(&params, [4.5, 1.5, 2.0], 2000);
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for a in 0..3 {
+                    lo[a] = lo[a].min(p[a]);
+                    hi[a] = hi[a].max(p[a]);
+                }
+            }
+        }
+        assert!(
+            (hi[0] - lo[0] - 4.5).abs() < 1e-3,
+            "x span {}",
+            hi[0] - lo[0]
+        );
+        assert!(
+            (hi[2] - lo[2] - 2.0).abs() < 1e-3,
+            "z span {}",
+            hi[2] - lo[2]
+        );
+        let white_nose = colour_in_third(&mesh, 0, true, swatch::WHITE);
+        let red_tail = colour_in_third(&mesh, 0, false, swatch::RED);
+        assert!(white_nose > 0, "white head lamps at +x");
+        assert!(red_tail > 0, "red tail lamps at -x");
+    }
+
+    /// Every kind, built as one of its rows, stands on the floor, and each wheeled kind's tyres
+    /// reach it; the tracked dozer, the saucer and the airship have no wheels. The cart's wheels
+    /// are tyre-coloured like the others.
+    #[test]
+    fn every_wheel_touches_the_ground() {
+        let rows = [
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar],
+            ),
+            row_params(
+                Kind::Wagon,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar],
+            ),
+            row_params(Kind::Limo, Paint::Black, None, Vec::new()),
+            row_params(Kind::Sports, Paint::Red, None, Vec::new()),
+            row_params(Kind::Supercar, Paint::Tan, None, Vec::new()),
+            row_params(Kind::Van, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::StepVan,
+                Paint::White,
+                Some(Paint::Red),
+                vec![Feature::RoofMark],
+            ),
+            row_params(
+                Kind::Motorhome,
+                Paint::White,
+                Some(Paint::Maroon),
+                vec![Feature::Stripes],
+            ),
+            row_params(Kind::Jeep, Paint::Olive, None, Vec::new()),
+            row_params(
+                Kind::FoodTruck,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::Open],
+            ),
+            row_params(
+                Kind::Pickup,
+                Paint::Tan,
+                None,
+                vec![Feature::LightBar, Feature::Jib],
+            ),
+            row_params(
+                Kind::Bus,
+                Paint::Yellow,
+                Some(Paint::Black),
+                vec![Feature::Stripes],
+            ),
+            row_params(Kind::Truck, Paint::Tan, None, vec![Feature::Box]),
+            row_params(
+                Kind::GarbageTruck,
+                Paint::Tan,
+                Some(Paint::Olive),
+                Vec::new(),
+            ),
+            row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Flatbed]),
+            row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Lowboy]),
+            row_params(Kind::Semi, Paint::Red, Some(Paint::Tan), Vec::new()),
+            row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new()),
+            row_params(
+                Kind::MonsterTruck,
+                Paint::Blue,
+                Some(Paint::Red),
+                vec![Feature::LightBar],
+            ),
+            row_params(Kind::Tractor, Paint::Red, None, Vec::new()),
+            row_params(Kind::Combine, Paint::Olive, Some(Paint::Grey), Vec::new()),
+            row_params(Kind::Backhoe, Paint::Ochre, None, Vec::new()),
+            row_params(Kind::Dozer, Paint::Tan, Some(Paint::Grey), Vec::new()),
+            row_params(
+                Kind::Locomotive,
+                Paint::Navy,
+                Some(Paint::Red),
+                vec![Feature::WedgeCab],
+            ),
+            row_params(Kind::Coach, Paint::Navy, None, Vec::new()),
+            row_params(
+                Kind::BoxCar,
+                Paint::Blue,
+                None,
+                vec![Feature::Ribs, Feature::Door, Feature::Missile],
+            ),
+            row_params(Kind::Caboose, Paint::Maroon, None, vec![Feature::Stack]),
+            row_params(
+                Kind::SteamLocomotive,
+                Paint::Black,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            row_params(
+                Kind::Truck,
+                Paint::Red,
+                Some(Paint::White),
+                vec![Feature::Tank, Feature::Hazard],
+            ),
+            row_params(Kind::Dragster, Paint::Maroon, None, vec![Feature::Wing]),
+            row_params(Kind::Formula, Paint::Green, None, Vec::new()),
+            row_params(Kind::Motorcycle, Paint::Black, None, vec![Feature::Rider]),
+            row_params(Kind::Cart, Paint::Wood, None, Vec::new()),
+            row_params(Kind::CageWagon, Paint::Red, Some(Paint::White), Vec::new()),
+            row_params(Kind::Saucer, Paint::Grey, None, vec![Feature::Lights]),
+            row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::StreetSweeper,
+                Paint::Tan,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            row_params(
+                Kind::Streetcar,
+                Paint::DarkRed,
+                Some(Paint::Ochre),
+                Vec::new(),
+            ),
+            row_params(Kind::TankCar, Paint::DarkRed, None, Vec::new()),
+            row_params(
+                Kind::FlatCar,
+                Paint::Brown,
+                Some(Paint::Wood),
+                vec![Feature::Logs],
+            ),
+            row_params(Kind::GondolaCar, Paint::Brown, None, Vec::new()),
+            row_params(Kind::HorseWagon, Paint::Wood, None, vec![Feature::Cover]),
+        ];
+        for params in rows {
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
+            let mut lowest = f32::INFINITY;
+            let mut tyre_at_floor = false;
+            for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+                for (p, colour) in corners.iter().zip(colours) {
+                    lowest = lowest.min(p[1]);
+                    if *colour == swatch::TYRE.0 && p[1].abs() < 1e-4 {
+                        tyre_at_floor = true;
+                    }
+                }
+            }
+            assert!(lowest.abs() < 1e-4, "{:?} lowest y {lowest}", params.kind);
+            assert!(
+                tyre_at_floor || matches!(params.kind, Kind::Dozer | Kind::Saucer | Kind::Airship),
+                "{:?} has tyre vertices on the floor",
+                params.kind
+            );
+        }
+    }
+
+    /// Drivers, riders and a taxi sign stay matt though they share a glossy paint.
+    #[test]
+    fn a_driver_rider_or_taxi_sign_in_the_paints_colour_stays_matt() {
+        let black = Some(Paint::Black);
+        let rows = [
+            (Kind::Dragster, Paint::Tan, black, Vec::new()),
+            (Kind::Formula, Paint::Tan, black, Vec::new()),
+            (Kind::Motorcycle, Paint::Tan, black, vec![Feature::Rider]),
+            (Kind::Sedan, Paint::White, None, vec![Feature::TaxiSign]),
+        ];
+        for (kind, paint, trim, features) in rows {
+            let params = row_params(kind, paint, trim, features);
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+            // Each face in the paint's colour: its top and its sheen.
+            let faces: Vec<(f32, Sheen)> = mesh
+                .corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .enumerate()
+                .filter(|(_, (colours, _))| colours[0] == paint.colour().0)
+                .map(|(i, (_, (corners, _)))| {
+                    let top = corners.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+                    (top, slots[usize::from(mesh.material_slot(i))])
+                })
+                .collect();
+            let highest = faces.iter().map(|f| f.0).fold(f32::MIN, f32::max);
+            assert!(
+                faces
+                    .iter()
+                    .filter(|f| f.0 >= highest - 1e-4)
+                    .all(|f| f.1 == Sheen::Matt),
+                "{kind:?}: the head or sign shines"
+            );
+            assert!(
+                faces.iter().any(|f| f.1 == Sheen::Paint),
+                "{kind:?}: no glossy paint"
+            );
+        }
+    }
+
+    /// A formula car whose trim is the driver's skin colour: its wing shines, the head does not.
+    #[test]
+    fn a_tan_trimmed_formula_cars_driver_stays_matt() {
+        let params = row_params(Kind::Formula, Paint::White, Some(Paint::Tan), Vec::new());
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        let tan: Vec<Sheen> = mesh
+            .corner_colours
+            .iter()
+            .enumerate()
+            .filter(|(_, colours)| colours[0] == Paint::Tan.colour().0)
+            .map(|(i, _)| slots[usize::from(mesh.material_slot(i))])
+            .collect();
+        assert!(tan.contains(&Sheen::Matt), "the head shines");
+        assert!(tan.contains(&Sheen::Paint), "the wing is matt");
+    }
+
+    /// Light bars and lamps stay matt on rows whose paint or trim is their colour.
+    #[test]
+    fn lamps_and_light_bars_in_the_paints_colour_stay_matt() {
+        let rows = [
+            row_params(Kind::Motorcycle, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar, Feature::Stripes],
+            ),
+        ];
+        for params in rows {
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            let slots: Vec<_> = mesh.materials.slots().copied().collect();
+            let floor_of_bar = 0.92 * 1.5;
+            for (i, (corners, paint)) in mesh.triangles.iter().enumerate() {
+                let material = slots[usize::from(mesh.material_slot(i))];
+                // Palette entries 213 and 214 are the night-lit faces.
+                let glows = [213, 214].contains(paint);
+                let bar = params.features.contains(&Feature::LightBar)
+                    && corners.iter().all(|p| p[1] >= floor_of_bar);
+                assert!(
+                    material.sheen == Sheen::Matt || !(glows || bar),
+                    "{:?}: a lamp or light bar shines",
+                    params.kind
+                );
+            }
+        }
+    }
+
+    /// The sheen of each face whose first corner is `colour`, with the face's corners.
+    fn sheens_of(mesh: &OpenModelMesh, colour: Colour) -> Vec<(Sheen, [[f32; 3]; 3])> {
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .enumerate()
+            .filter(|(_, (colours, _))| colours[0] == colour.0)
+            .map(|(i, (_, (corners, _)))| (slots[usize::from(mesh.material_slot(i))], *corners))
+            .collect()
+    }
+
+    /// Every face of `colour` in `mesh` has `sheen`, and there is one.
+    fn assert_all(mesh: &OpenModelMesh, colour: Colour, sheen: Sheen, what: &str) {
+        let faces = sheens_of(mesh, colour);
+        assert!(!faces.is_empty(), "{what}: no face of that colour");
+        assert!(
+            faces.iter().all(|f| f.0 == sheen),
+            "{what}: not all {sheen:?}"
+        );
+    }
+
+    /// Canvas, a mixer drum, bus rub rails and a van's beacon stay matt on glossy vehicles.
+    #[test]
+    fn loads_rails_and_beacons_stay_matt() {
+        let green = Some(Paint::Green);
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Canvas]),
+            (Kind::Truck, vec![Feature::Mixer]),
+            (Kind::Bus, Vec::new()),
+        ] {
+            let params = row_params(kind, Paint::Blue, green, features);
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            assert_all(&mesh, Paint::Green.colour(), Sheen::Matt, "load or rail");
+            assert!(
+                !sheens_of(&mesh, Paint::Blue.colour())
+                    .iter()
+                    .all(|f| f.0 == Sheen::Matt),
+                "{kind:?}: no glossy paint"
+            );
+        }
+        let black = Some(Paint::Black);
+        let van = row_params(Kind::Van, Paint::White, black, vec![Feature::LightBar]);
+        let mesh = mesh_for(&van, [2.0, 1.5, 4.5], 4000);
+        assert_all(&mesh, swatch::RED, Sheen::Matt, "beacon and tail lamps");
+        assert_all(&mesh, Paint::Ochre.colour(), Sheen::Matt, "beacon");
+        assert_all(&mesh, Paint::Slate.colour(), Sheen::Paint, "roof plates");
+    }
+
+    /// The half cab's panes are blue and still glass.
+    #[test]
+    fn a_half_cabs_blue_panes_are_glass() {
+        let params = row_params(
+            Kind::Truck,
+            Paint::Ochre,
+            None,
+            vec![Feature::Tipper, Feature::HalfCab],
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        assert_all(&mesh, swatch::BLUE, Sheen::Glass, "half cab panes");
+    }
+
+    /// A monster truck's chrome shocks are metal; the chrome of its wheels and axles is matt.
+    #[test]
+    fn a_monster_trucks_wheels_stay_matt() {
+        let params = row_params(
+            Kind::MonsterTruck,
+            Paint::Blue,
+            Some(Paint::Red),
+            Vec::new(),
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        let chrome = sheens_of(&mesh, swatch::CHROME);
+        // The shocks end 0.72 out from the middle, short of the hubs' outer faces.
+        let outer: Vec<_> = chrome
+            .iter()
+            .filter(|(_, corners)| corners.iter().any(|p| p[0].abs() > 0.8))
+            .collect();
+        assert!(!outer.is_empty(), "no hub found");
+        assert!(outer.iter().all(|f| f.0 == Sheen::Matt), "a hub shines");
+        assert!(
+            chrome.iter().any(|f| f.0 == Sheen::Metal),
+            "shocks are matt"
+        );
+    }
+
+    /// The ambulance panel's red ink is a cross: both arms reach the middle, the top is a single
+    /// narrow column and the bar spans wider than the upright.
+    #[test]
+    fn the_ambulance_mark_is_a_red_cross() {
+        let params = row_params(
+            Kind::Truck,
+            Paint::Olive,
+            None,
+            vec![Feature::Box, Feature::Mark],
+        );
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
+        let ink: Vec<[f32; 3]> = mesh
+            .corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .flat_map(|(colours, (corners, _))| {
+                colours
+                    .iter()
+                    .zip(corners)
+                    .filter(|(c, _)| **c == swatch::RED.0)
+                    .map(|(_, p)| *p)
+            })
+            .filter(|p| p[1] > 0.5)
+            .collect();
+        let east = ink.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
+        let side: Vec<[f32; 3]> = ink
+            .into_iter()
+            .filter(|p| (p[0] - east).abs() < 1e-3)
+            .collect();
+        assert!(
+            side.len() >= 8,
+            "red corners on the east panel: {}",
+            side.len()
+        );
+        let range = |pts: &[&[f32; 3]], axis: usize| {
+            let lo = pts.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+            let hi = pts
+                .iter()
+                .map(|p| p[axis])
+                .fold(f32::NEG_INFINITY, f32::max);
+            (lo, hi)
+        };
+        let all: Vec<&[f32; 3]> = side.iter().collect();
+        let (y_lo, y_hi) = range(&all, 1);
+        let (z_lo, z_hi) = range(&all, 2);
+        let (y_mid, z_mid) = (f32::midpoint(y_lo, y_hi), f32::midpoint(z_lo, z_hi));
+        let top: Vec<&[f32; 3]> = side
+            .iter()
+            .filter(|p| p[1] > y_hi - 0.1 * (y_hi - y_lo))
+            .collect();
+        let (top_lo, top_hi) = range(&top, 2);
+        let bar: Vec<&[f32; 3]> = side
+            .iter()
+            .filter(|p| (p[1] - y_mid).abs() < 0.2 * (y_hi - y_lo))
+            .collect();
+        let (bar_lo, bar_hi) = range(&bar, 2);
+        assert!(
+            (top_lo - z_mid).abs() < 0.25 * (z_hi - z_lo)
+                && (top_hi - z_mid).abs() < 0.25 * (z_hi - z_lo),
+            "the top of the cross is one narrow upright: {top_lo}..{top_hi} of {z_lo}..{z_hi}"
+        );
+        assert!(
+            bar_hi - bar_lo > 0.9 * (z_hi - z_lo),
+            "the crossbar spans the cross: {bar_lo}..{bar_hi} of {z_lo}..{z_hi}"
+        );
+    }
+
+    #[test]
+    fn a_tow_truck_boom_rises_toward_the_tail() {
+        let params = row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new());
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
+        let boom = Paint::Green.colour().darker(0.2).0;
+        let mut highest: Option<[f32; 3]> = None;
+        let mut lowest: Option<[f32; 3]> = None;
+        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+            for (p, colour) in corners.iter().zip(colours) {
+                if *colour != boom {
+                    continue;
+                }
+                if highest.is_none_or(|h: [f32; 3]| p[1] > h[1]) {
+                    highest = Some(*p);
+                }
+                if lowest.is_none_or(|l: [f32; 3]| p[1] < l[1]) {
+                    lowest = Some(*p);
+                }
+            }
+        }
+        let (highest, lowest) = (
+            highest.expect("boom vertices"),
+            lowest.expect("boom vertices"),
+        );
+        assert!(
+            highest[2] < lowest[2],
+            "boom top {highest:?} sits at a lower z than boom foot {lowest:?}"
+        );
+    }
+
+    #[test]
+    fn the_airship_envelope_has_pointed_ends() {
+        let size = [4.0f32, 4.0, 12.0];
+        let mesh = mesh_for(
+            &row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            size,
+            2000,
+        );
+        let points = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
+        let low = points().map(|p| p[2]).fold(f32::INFINITY, f32::min);
+        let nose = points().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+        let envelope = colour_points(&mesh, swatch::WHITE);
+        for (end, at) in [("tail", low), ("nose", nose)] {
+            let ring: Vec<_> = envelope
+                .iter()
+                .filter(|p| (p[2] - at).abs() < 1e-3)
+                .collect();
+            assert!(!ring.is_empty(), "no envelope at the {end}");
+            for p in ring {
+                let off = (p[0] * p[0] + (p[1] - 0.43 * size[1]).powi(2)).sqrt();
+                assert!(off < 0.35 * 0.40 * size[0], "a blunt {end} at {p:?}");
+            }
+        }
+        // Only the envelope and its two rings reach the lowest twentieth, within its ellipse.
+        let skin = [swatch::WHITE, swatch::WHITE.darker(0.15)];
+        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+            for (colour, p) in colours.iter().zip(corners) {
+                if p[1] >= 0.05 * size[1] {
+                    continue;
+                }
+                assert!(
+                    skin.iter().any(|c| c.0 == *colour),
+                    "something hangs below the envelope at {p:?}"
+                );
+                let x = p[0] / (0.40 * size[0]);
+                let y = (p[1] - 0.43 * size[1]) / (0.43 * size[1]);
+                assert!(x.hypot(y) <= 1.02, "outside the envelope at {p:?}");
+                let z = p[2] / size[2] + 0.5;
+                assert!((0.32..=0.67).contains(&z), "below a tapered end at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_steam_engine_has_a_separate_tender() {
+        let size = [1.0, 1.2, 4.0];
+        let mesh = mesh_for(
+            &row_params(
+                Kind::SteamLocomotive,
+                Paint::Black,
+                Some(Paint::Grey),
+                Vec::new(),
+            ),
+            size,
+            2805,
+        );
+        let z_at = |share: f32| (share - 0.5) * size[2];
+        for (corners, _) in &mesh.triangles {
+            let low = corners.iter().map(|p| p[2]).fold(f32::INFINITY, f32::min);
+            let high = corners
+                .iter()
+                .map(|p| p[2])
+                .fold(f32::NEG_INFINITY, f32::max);
+            if low < z_at(0.36) && high > z_at(0.33) {
+                for p in corners {
+                    assert!(
+                        p[0].abs() <= 0.05 * size[0],
+                        "more than the coupling joins the tender at {p:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// No level face is water blue in the unsnapped swatches.
+    ///
+    /// A blue-painted body is itself blue, so its own colour is skipped; the authoritative gate
+    /// is the snapped-palette one in `crates/stunt-scene/src/packs/stunt_gen_gates.rs`.
+    #[test]
+    fn no_level_face_is_water_blue() {
+        for paint in Paint::ALL {
+            for kind in Kind::ALL {
+                let params = row_params(kind, paint, None, Vec::new());
+                let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
+                let own = paint.colour().0;
+                for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
+                    let normal = unit(facet(*corners));
+                    if normal[1] <= 0.9 {
+                        continue;
+                    }
+                    for colour in colours {
+                        let blue = (*colour == swatch::BLUE.0 || *colour == swatch::DARK_BLUE.0)
+                            && *colour != own;
+                        assert!(
+                            !blue,
+                            "{kind:?} in {:?} has a level water-blue face at {corners:?}",
+                            paint.name()
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn check_accepts_the_rows_and_refuses_bad_features() {
+        for params in [
+            row_params(
+                Kind::MonsterTruck,
+                Paint::Blue,
+                Some(Paint::Red),
+                vec![Feature::LightBar],
+            ),
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar],
+            ),
+            row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new()),
+            row_params(Kind::Sedan, Paint::Red, None, Vec::new()),
+        ] {
+            Vehicle::check(&params).unwrap_or_else(|err| panic!("{:?}: {err}", params.kind));
+        }
+        let tow_with_bar = row_params(Kind::TowTruck, Paint::Grey, None, vec![Feature::LightBar]);
+        assert!(
+            Vehicle::check(&tow_with_bar).is_err(),
+            "light bar on a tow truck"
+        );
+        let repeated = row_params(
+            Kind::Sedan,
+            Paint::White,
+            None,
+            vec![Feature::LightBar, Feature::LightBar],
+        );
+        assert!(Vehicle::check(&repeated).is_err(), "a repeated feature");
+        let misplaced = row_params(Kind::Sedan, Paint::White, None, vec![Feature::Plants]);
+        assert!(
+            Vehicle::check(&misplaced).is_err(),
+            "a kind-incompatible feature"
+        );
+    }
+
+    /// The corners of `mesh` carrying `colour`.
+    fn colour_points(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .flat_map(|(colours, (corners, _))| {
+                colours
+                    .iter()
+                    .zip(corners)
+                    .filter(|(c, _)| **c == colour.0)
+                    .map(|(_, p)| *p)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_wagon_wheels_tread_faces_away_from_its_hub() {
+        let mesh = mesh_for(
+            &row_params(Kind::HorseWagon, Paint::Wood, None, Vec::new()),
+            [2.0, 1.6, 4.0],
+            600,
+        );
+        let tyre: Vec<_> = mesh
+            .corner_colours
+            .iter()
+            .zip(&mesh.triangles)
+            .filter(|(colours, _)| colours[0] == swatch::TYRE.0)
+            .map(|(_, (corners, _))| *corners)
+            .collect();
+        assert_eq!(tyre.len() % 4, 0);
+        let mut treads = 0;
+        // Four wheels, each built whole before the next.
+        for wheel in tyre.chunks(tyre.len() / 4) {
+            let corners = wheel.iter().flatten();
+            let count = corners.clone().count() as f32;
+            let hub = [1, 2].map(|k| corners.clone().map(|p| p[k]).sum::<f32>() / count);
+            for [a, b, c] in wheel {
+                let u = [0, 1, 2].map(|k| b[k] - a[k]);
+                let v = [0, 1, 2].map(|k| c[k] - a[k]);
+                let normal = [u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+                // The rim's two flat sides have no part of their normal in the wheel's plane.
+                if normal[0].hypot(normal[1]) < 1e-6 {
+                    continue;
+                }
+                let out = [a[1] - hub[0], a[2] - hub[1]];
+                assert!(normal[0] * out[0] + normal[1] * out[1] > 0.0, "{a:?}");
+                treads += 1;
+            }
+        }
+        assert_eq!(treads, 4 * 8 * 2);
+    }
+
+    #[test]
+    fn a_dragster_has_huge_rear_wheels() {
+        let mesh = mesh_for(
+            &row_params(Kind::Dragster, Paint::Maroon, None, Vec::new()),
+            [1.5, 1.0, 4.5],
+            2000,
+        );
+        let tyres = colour_points(&mesh, swatch::TYRE);
+        // Mesh z is centred: the rear (tail) third is z < -0.75, the nose third z > 0.75.
+        let rear_top = tyres
+            .iter()
+            .filter(|p| p[2] < -0.75)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        let front_top = tyres
+            .iter()
+            .filter(|p| p[2] > 0.75)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        assert!(
+            rear_top > front_top,
+            "rear tyre top {rear_top} over front {front_top}"
+        );
+    }
+
+    #[test]
+    fn a_box_car_has_two_bogies() {
+        let mesh = mesh_for(
+            &row_params(Kind::BoxCar, Paint::Olive, None, Vec::new()),
+            [1.5, 2.0, 6.0],
+            2000,
+        );
+        let mut zs: Vec<f32> = colour_points(&mesh, swatch::TYRE)
+            .iter()
+            .map(|p| p[2])
+            .collect();
+        zs.sort_by(f32::total_cmp);
+        assert!(!zs.is_empty(), "the car has tyres");
+        // Mesh z is centred: a bogie sits at each end, and none under the middle third.
+        assert!(zs.iter().all(|z| z.abs() > 1.0), "tyres only at the ends");
+        assert!(zs.first().is_some_and(|z| *z < -1.0), "a front bogie");
+        assert!(zs.last().is_some_and(|z| *z > 1.0), "a rear bogie");
+        let gap = zs.windows(2).map(|w| w[1] - w[0]).fold(0.0f32, f32::max);
+        assert!(gap > 2.0, "the two bogies are apart by {gap}");
+    }
+
+    #[test]
+    fn a_formula_wing_is_higher_with_high_wing() {
+        let top_trim = |features: Vec<Feature>| {
+            let mesh = mesh_for(
+                &row_params(Kind::Formula, Paint::Green, Some(Paint::Red), features),
+                [2.0, 1.5, 4.5],
+                2000,
+            );
+            colour_points(&mesh, Paint::Red.colour())
+                .iter()
+                .map(|p| p[1])
+                .fold(0.0f32, f32::max)
+        };
+        // The fixed airbox (top share .68) sets the stretched height, under the high wing
+        // and over the plain wing, so the trim tops stay comparable.
+        assert!(top_trim(vec![Feature::HighWing]) > top_trim(Vec::new()));
+    }
+
+    #[test]
+    fn a_saucer_is_symmetric_about_its_centre() {
+        let mesh = mesh_for(
+            &row_params(Kind::Saucer, Paint::Grey, None, Vec::new()),
+            [4.5, 1.5, 4.5],
+            2000,
+        );
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for a in 0..3 {
+                    lo[a] = lo[a].min(p[a]);
+                    hi[a] = hi[a].max(p[a]);
+                }
+            }
+        }
+        assert!(lo[1].abs() < 1e-4, "lowest y {}", lo[1]);
+        assert!(
+            (lo[0] + hi[0]).abs() < 0.01 * 4.5,
+            "x centred {}..{}",
+            lo[0],
+            hi[0]
+        );
+        assert!(
+            (lo[2] + hi[2]).abs() < 0.01 * 4.5,
+            "z centred {}..{}",
+            lo[2],
+            hi[2]
+        );
+    }
+
+    #[test]
+    fn a_cage_wagon_is_open_between_its_bars() {
+        let mesh = mesh_for(
+            &row_params(Kind::CageWagon, Paint::Red, Some(Paint::White), Vec::new()),
+            [2.0, 1.5, 4.5],
+            2000,
+        );
+        // Looking along x: nothing covers a point between two bars, mid-way up the cage.
+        let covered = |z: f32, y: f32| {
+            mesh.triangles.iter().any(|(t, _)| {
+                let side = |a: [f32; 3], b: [f32; 3]| {
+                    (b[2] - a[2]) * (y - a[1]) - (b[1] - a[1]) * (z - a[2])
+                };
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                s.iter().all(|v| *v > 1e-6) || s.iter().all(|v| *v < -1e-6)
+            })
+        };
+        // Mesh z is centred on the 4.5 long box: the first gap between side bars is at share
+        // .152 and the bar after it at .183, and share .72 of the height is mid-cage.
+        assert!(!covered(-1.567, 1.08), "the gap between bars is open");
+        assert!(covered(-1.425, 1.08), "a bar stands beside the gap");
+    }
+
+    #[test]
+    fn a_platform_cart_has_its_handle_at_the_tail() {
+        let mesh = mesh_for(
+            &row_params(Kind::Cart, Paint::Wood, None, Vec::new()),
+            [2.0, 2.0, 4.0],
+            2000,
+        );
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .filter(|p| p[1] > 1.0);
+        let mut seen = false;
+        for p in top {
+            seen = true;
+            assert!(
+                p[2] < -1.5,
+                "only the handle stands high, at the tail: {p:?}"
+            );
+        }
+        assert!(seen, "the handle stands above the deck");
+    }
+
+    #[test]
+    fn check_rejects_foreign_features() {
+        for params in [
+            row_params(Kind::Locomotive, Paint::Navy, None, vec![Feature::Ribs]),
+            row_params(Kind::Cart, Paint::Wood, None, vec![Feature::Lights]),
+            row_params(
+                Kind::Saucer,
+                Paint::Grey,
+                None,
+                vec![Feature::Lights, Feature::Lights],
+            ),
+        ] {
+            assert!(
+                Vehicle::check(&params).is_err(),
+                "{:?} with {:?}",
+                params.kind,
+                params.features
+            );
+        }
+        Vehicle::check(&row_params(
+            Kind::Saucer,
+            Paint::Grey,
+            None,
+            vec![Feature::Lights, Feature::Pilot, Feature::Fins],
+        ))
+        .unwrap_or_else(|err| panic!("saucer with its own features: {err}"));
+        assert_eq!(Kind::ALL.len(), 39);
+    }
+
+    #[test]
+    fn check_holds_each_new_feature_to_its_kind() {
+        let owners = [
+            (Feature::Tank, vec![Kind::Truck]),
+            (Feature::Hazard, vec![Kind::Truck]),
+            (Feature::Tipper, vec![Kind::Truck]),
+            (Feature::HalfCab, vec![Kind::Truck]),
+            (Feature::CrateStack, vec![Kind::Truck]),
+            (Feature::RoundRoof, vec![Kind::BoxCar, Kind::Coach]),
+            (Feature::Star, vec![Kind::Coach]),
+            (Feature::Streamlined, vec![Kind::Locomotive]),
+            (Feature::Logs, vec![Kind::FlatCar]),
+            (Feature::Cover, vec![Kind::HorseWagon]),
+        ];
+        for (feature, kinds) in owners {
+            for kind in Kind::ALL.into_iter().filter(|k| !kinds.contains(k)) {
+                let params = row_params(kind, Paint::Grey, None, vec![feature]);
+                assert!(
+                    Vehicle::check(&params).is_err(),
+                    "{kind:?} with {feature:?}"
+                );
+            }
+        }
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Hazard]),
+            (Kind::Truck, vec![Feature::HalfCab]),
+            (Kind::Locomotive, vec![Feature::Streamlined]),
+            (Kind::BoxCar, vec![Feature::RoundRoof, Feature::Missile]),
+            (Kind::Truck, vec![Feature::Tipper, Feature::CrateStack]),
+            (Kind::Truck, vec![Feature::Tank, Feature::Box]),
+        ] {
+            let params = row_params(kind, Paint::Grey, None, features);
+            assert!(
+                Vehicle::check(&params).is_err(),
+                "{kind:?} with {:?}",
+                params.features
+            );
+        }
+        for (kind, features) in [
+            (Kind::Truck, vec![Feature::Tipper, Feature::HalfCab]),
+            (Kind::Truck, vec![Feature::CrateStack]),
+            (Kind::Coach, vec![Feature::RoundRoof, Feature::Star]),
+            (
+                Kind::Locomotive,
+                vec![Feature::WedgeCab, Feature::Streamlined],
+            ),
+        ] {
+            let params = row_params(kind, Paint::Grey, None, features);
+            Vehicle::check(&params)
+                .unwrap_or_else(|err| panic!("{kind:?} with {:?}: {err}", params.features));
+        }
+    }
+
+    #[test]
+    fn a_tank_car_tank_is_round_in_section() {
+        let paint = Paint::DarkRed;
+        let mesh = mesh_for(
+            &row_params(Kind::TankCar, paint, None, Vec::new()),
+            [1.0, 1.0, 2.4],
+            2000,
+        );
+        let points = colour_points(&mesh, paint.colour());
+        let widest = points
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::NEG_INFINITY, f32::max);
+        // The ring through the first widest corner found is one full section of the tank.
+        let z = points
+            .iter()
+            .find(|p| p[0] > widest - 1e-4)
+            .expect("a tank")[2];
+        let mut ring: Vec<[f32; 2]> = Vec::new();
+        for p in points.iter().filter(|p| (p[2] - z).abs() < 1e-4) {
+            let fresh = !ring
+                .iter()
+                .any(|[x, y]| (x - p[0]).abs() + (y - p[1]).abs() < 1e-4);
+            // The end caps share the ring's z only at the dished ends, never at a full section.
+            if fresh {
+                ring.push([p[0], p[1]]);
+            }
+        }
+        assert_eq!(ring.len(), 12, "{ring:?}");
+        let span = |axis: usize| {
+            let values = ring.iter().map(|p| if axis == 0 { p[0] } else { p[1] });
+            let lo = values.clone().fold(f32::INFINITY, f32::min);
+            let hi = values.fold(f32::NEG_INFINITY, f32::max);
+            (f32::midpoint(lo, hi), (hi - lo) / 2.0)
+        };
+        let ((cx, ex), (cy, ey)) = (span(0), span(1));
+        let radii = ring
+            .iter()
+            .map(|[x, y]| ((x - cx) / ex).hypot((y - cy) / ey));
+        let lo = radii.clone().fold(f32::INFINITY, f32::min);
+        let hi = radii.fold(f32::NEG_INFINITY, f32::max);
+        assert!(hi / lo < 1.02, "radii from {lo} to {hi}");
+    }
+
+    #[test]
+    fn a_flat_car_deck_is_below_its_logs() {
+        let mesh = mesh_for(
+            &row_params(
+                Kind::FlatCar,
+                Paint::DarkRed,
+                Some(Paint::Grey),
+                vec![Feature::Logs],
+            ),
+            [1.2, 0.8, 3.0],
+            2000,
+        );
+        let deck_top = colour_points(&mesh, Paint::Grey.colour())
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        for colour in [swatch::WOOD, swatch::DARK_WOOD, Paint::Brown.colour()] {
+            let logs = colour_points(&mesh, colour);
+            assert!(!logs.is_empty(), "logs in {colour:?}");
+            for p in logs {
+                assert!(
+                    p[1] >= deck_top - 1e-4,
+                    "{p:?} under the deck at {deck_top}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_half_cab_is_on_the_minus_x_side() {
+        let mesh = mesh_for(
+            &row_params(
+                Kind::Truck,
+                Paint::Sage,
+                None,
+                vec![Feature::Tipper, Feature::HalfCab],
+            ),
+            [2.0, 1.2, 3.6],
+            2000,
+        );
+        let glass = colour_points(&mesh, swatch::BLUE);
+        assert!(!glass.is_empty(), "the cab has glazing");
+        assert!(glass.iter().all(|p| p[0] < 0.0), "glazing right of centre");
+    }
+
+    /// Whether any triangle of `colour` lying wholly under `ceiling` is shaded across differing
+    /// corner normals.
+    fn has_smooth_faces(mesh: &OpenModelMesh, colour: Colour, ceiling: f32) -> bool {
+        mesh.corner_colours
+            .iter()
+            .zip(&mesh.corner_normals)
+            .zip(&mesh.triangles)
+            .any(|((colours, [a, b, c]), (corners, _))| {
+                colours == &[colour.0; 3]
+                    && corners.iter().all(|p| p[1] <= ceiling)
+                    && (a.map(f32::to_bits) != b.map(f32::to_bits)
+                        || b.map(f32::to_bits) != c.map(f32::to_bits))
+            })
+    }
+
+    #[test]
+    fn round_vehicle_parts_are_gouraud_shaded() {
+        // Each ceiling, a height share, keeps a same-paint dome or chimney out of the check.
+        let round = [
+            (
+                Kind::TankCar,
+                Paint::DarkRed,
+                Vec::new(),
+                Paint::DarkRed.colour(),
+                0.85,
+            ),
+            (
+                Kind::SteamLocomotive,
+                Paint::Olive,
+                Vec::new(),
+                Paint::Olive.colour(),
+                0.73,
+            ),
+            (Kind::Airship, Paint::White, Vec::new(), swatch::WHITE, 1.0),
+            (
+                Kind::FlatCar,
+                Paint::DarkRed,
+                vec![Feature::Logs],
+                swatch::DARK_WOOD,
+                1.0,
+            ),
+        ];
+        for (kind, paint, features, colour, ceiling) in round {
+            let mesh = mesh_for(
+                &row_params(kind, paint, None, features),
+                [2.0, 1.5, 4.5],
+                2000,
+            );
+            assert!(
+                has_smooth_faces(&mesh, colour, ceiling * 1.5),
+                "{kind:?} is faceted"
+            );
+        }
+        let fins = mesh_for(
+            &row_params(Kind::Airship, Paint::White, None, Vec::new()),
+            [2.0, 1.5, 4.5],
+            2000,
+        );
+        assert!(!has_smooth_faces(&fins, swatch::WHITE.darker(0.08), 1.5));
+        let cab = mesh_for(
+            &row_params(Kind::Truck, Paint::Red, None, vec![Feature::Tank]),
+            [1.0, 1.0, 3.0],
+            2000,
+        );
+        assert!(!has_smooth_faces(&cab, swatch::GLASS, 1.0));
+    }
+
+    /// The counts were taken from the recipe as it stood before `round_roof`.
+    #[test]
+    fn plain_rail_cars_are_unchanged() {
+        for (kind, tris) in [(Kind::BoxCar, 812), (Kind::Coach, 1172)] {
+            let size = [1.0, 1.5, 4.0];
+            let mesh = mesh_for(
+                &row_params(kind, Paint::Olive, Some(Paint::Tan), Vec::new()),
+                size,
+                2000,
+            );
+            assert_eq!(mesh.triangles.len(), tris, "{kind:?}");
+            let mut lo = [f32::INFINITY; 3];
+            let mut hi = [f32::NEG_INFINITY; 3];
+            for p in mesh.triangles.iter().flat_map(|(corners, _)| corners) {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+            assert_eq!(lo, [-0.5, 0.0, -2.0], "{kind:?}");
+            assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
+        }
+    }
+}

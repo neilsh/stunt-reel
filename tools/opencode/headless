@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Run one opencode turn headless in the current directory, JSON events on stdout:
+#   tools/opencode/headless [opencode run options] "<prompt>"   (or - to read the prompt from stdin)
+#   tools/opencode/headless -s <sessionID> "<follow-up>"        resume a session
+# It applies tools/opencode/headless.json (default model opencode-go/deepseek-v4.1-flash; no
+# web fetch or search, no sharing) as OPENCODE_CONFIG_CONTENT, which opencode merges after any
+# project opencode.json (OPENCODE_CONFIG merges before it), so its denials hold under --auto; it
+# auto-approves every permission
+# the config does not deny, and turns off self-update and the models.dev catalogue fetch: the
+# pinned binary carries its own catalogue. -m <provider/model>[#<variant>] overrides the model,
+# e.g. -m opencode-go/muse-ember-1.1#medium. --standalone runs a private server for the turn
+# instead of opencode's shared background service.
+# In a cloud session the proxy injects the OpenCode Go key for opencode.ai
+# (observed, #2772), so a placeholder OPENCODE_API_KEY only
+# enables the opencode-go provider; elsewhere export the real key.
+# Exit status is opencode's: non-zero on an error event (0 for a completed turn, observed).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+OPENCODE_CONFIG_CONTENT="$(cat "$here/headless.json")"
+export OPENCODE_CONFIG_CONTENT
+export OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_LSP_DOWNLOAD=1
+if [ -z "${OPENCODE_API_KEY:-}" ] && [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+    export OPENCODE_API_KEY=proxy-injected
+fi
+args=("$@")
+if [ "${#args[@]}" -gt 0 ] && [ "${args[-1]}" = - ]; then
+    args[-1]="$(cat)"
+fi
+exec opencode run --standalone --format json --auto "${args[@]}" </dev/null

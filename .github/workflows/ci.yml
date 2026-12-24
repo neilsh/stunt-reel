@@ -30,10 +30,15 @@ env:
 jobs:
   scope:
     name: Scope
-    # ADR 0047: whether a pull request's changed paths are all docs, by gate.py's own
-    # classifier (ADR 0038), so the workflow holds no path table of its own. The jobs below
-    # read the skip condition: this job succeeded and printed docs_only=true. Any other
-    # outcome (a failure, a skip on a push or a manual run, or docs_only=false) runs them all.
+    # ADR 0047, as amended for #2656: whether a pull request's changed paths are all docs, by
+    # the base revision's own copy of gate.py's classifier (ADR 0038), so neither the workflow
+    # nor the pull request holds the decision. The head checkout supplies only data (the
+    # changed-path list, Cargo.toml and mise.toml); the classifier is loaded from
+    # github.event.pull_request.base.sha into .trusted-base, so a pull request editing
+    # gate.py or changed_paths.py cannot print docs_only=true for a code change.
+    # The jobs below read the skip condition: this job succeeded and printed docs_only=true.
+    # Any other outcome (a failure, a skip on a push or a manual run, or docs_only=false)
+    # runs them all.
     # `msrv_differs` says whether Cargo.toml's rust-version and mise.toml's rust pin name
     # different major.minor versions, so `msrv` skips when they agree.
     # gate.py defers its python_pin.guard handoff and its step modules past `scope`, which loads
@@ -49,17 +54,38 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The classifier diffs against origin/<base>, so it needs the base's history.
+          # The data step below diffs against origin/<base>, so it needs the base's history.
           fetch-depth: 0
+          persist-credentials: false
+      - name: Compute the changed paths as data
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # Merge base first, then the NUL-separated diff, sorted and deduplicated, exactly as
+        # changed_paths.py does; the untracked-file union is excluded because a clean CI
+        # checkout has no untracked files. This runs before the trusted checkout is added, so
+        # .trusted-base can never be counted among the pull request's paths.
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/scope"
+          merge_base=$(git merge-base HEAD "origin/$BASE_REF")
+          git diff --name-only --no-renames -z "$merge_base" | tr '\0' '\n' | LC_ALL=C sort -u | tr '\n' '\0' > "$RUNNER_TEMP/scope/changed.z"
+      - name: Clear any pull-request .trusted-base
+        # A pull request could carry a tracked .trusted-base; clear it so nothing from the
+        # head checkout survives into the trusted tree (#2656).
+        run: rm -rf .trusted-base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The immutable base revision's classifier, never the pull request's copy (#2656).
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted-base
           persist-credentials: false
       - name: Classify the changed paths
         id: scope
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        # Only the two expected lines reach the output, in that order; anything else fails
-        # this job, and a failed scope runs every job below.
+        # Only the two expected lines reach the output, in that order; anything else, or a
+        # failure of the base classifier, fails this job, and a failed scope runs every job
+        # below. The base copy carries the data flags since #2656, so it is the only path.
         run: |
-          out=$(python3 python/scripts/gate.py scope --base "origin/$BASE_REF")
+          out=$(python3 .trusted-base/python/scripts/gate.py scope --changed-paths-file "$RUNNER_TEMP/scope/changed.z" --cargo-toml "$GITHUB_WORKSPACE/Cargo.toml" --mise-toml "$GITHUB_WORKSPACE/mise.toml")
           echo "$out"
           fail=0
           while IFS= read -r line; do
@@ -109,13 +135,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
           # to the deprecated aqua registry entry, which has no lockfile URL.
           install_args: github:rhysd/actionlint
       - run: mise run lint-workflows
+
+  lint-secrets:
+    name: Secret scan
+    # Issue #2614: gitleaks scans the checked-out tree, not history, on every pull request,
+    # docs-only included (so no `needs` on `scope`), and every push, since a commit hook can be
+    # skipped. It is not a required check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: github:gitleaks/gitleaks
+      - run: mise run lint-secrets
 
   quality:
     name: Quality gate (ubuntu, ${{ matrix.lane }})
@@ -230,15 +277,25 @@ jobs:
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - name: Install the ALSA headers
+        if: env.DOCS_ONLY != 'true'
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           # java and the Kaitai compiler are not optional: the gate's `test-py` step sets
           # STUNT_REQUIRE_KSC=1, so a missing compiler fails the schema contract test rather
           # than skipping it. prek is likewise required (STUNT_REQUIRE_PREK=1), and runs the
-          # commit-hook built-ins below. A docs-only run leaves out rust: check-docs starts and
-          # passes without it (ADR 0047).
-          install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek' }}
+          # commit-hook built-ins below. check-rust's `deny` step needs the prebuilt cargo-deny.
+          # A docs-only run leaves out rust and cargo-deny: check-docs starts and passes without
+          # them (ADR 0047).
+          install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek github:EmbarkStudios/cargo-deny' }}
       - name: Restore the Cargo cache
         if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         id: cargo-cache
@@ -269,21 +326,20 @@ jobs:
       - name: Restore the py lane's Cargo cache
         if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
         id: cargo-cache-py
-        # #2211: the py lane's only Rust is the release `stuntreel` that test_flight_sets builds
-        # (link.ensure_binary: 215 s cold, 1 s warm). The whole-workspace entry it restored was
-        # 2.4 GB and took 36-77 s; the release build and the downloaded crates compress to about
-        # 0.3 GB. The unpacked sources (registry/src) are left out: cargo unpacks them again from
+        # #2211: the py lane's only Rust is the test-profile binaries two tests run
+        # (tests/cargo_bins.py), so it keeps its own entry, smaller than the whole-workspace one.
+        # The unpacked sources (registry/src) are left out: cargo unpacks them again from
         # registry/cache in under a second. The key's prefix is not `cargo-v3-`, so neither this
         # lane nor the rust lanes restore the other's entry. Only a push to main saves it (#1901).
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target/release
-          key: ${{ runner.os }}-cargo-py-release-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-py-release-v1-
+            ${{ runner.os }}-cargo-py-test-v1-
       - name: Name this runner's CPU for the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: cpu
@@ -341,9 +397,9 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target/release
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
           key: ${{ steps.cargo-cache-py.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}
@@ -370,14 +426,15 @@ jobs:
         if: matrix.half == 'py'
         # ADR 0026: a commit made with --no-verify, or pushed straight to main, still gets the
         # prek built-ins. The local hooks are skipped: the gate above ran the format, lint and
-        # doc checks (frozen work folders among them, tests/test_work_frozen.py), and
+        # doc checks (frozen work folders among them, tests/test_work_frozen.py), the
+        # `lint-secrets` job scans for secrets, and
         # check-work-frozen reads the index, which is empty here (prek.toml's args make the
         # large-file and conflict-marker built-ins read commits, and the whitespace built-ins
         # read files, not the index). A pull request checks its diff from the base branch, a
         # push its diff from the previous tip, and a manual run (or a push whose previous tip is
         # gone) every file.
         env:
-          SKIP: fmt-check-rust,fmt-check-py,lint-py,test-docs,check-work-frozen
+          SKIP: fmt-check-rust,fmt-check-py,lint-py,test-docs,check-work-frozen,lint-secrets
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
@@ -485,16 +542,29 @@ jobs:
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           # rust brings the llvm-tools component mise.toml names; cargo-llvm-cov itself comes
           # from the prebuilt binary below, as cargo-deny does in `deny`, not from mise's
           # source build.
           install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
-      - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
+      - name: Read the cargo-llvm-cov pin from mise.toml
+        id: cargo-llvm-cov
+        run: |
+          version=$(mise config get -f mise.toml 'tools.cargo:cargo-llvm-cov')
+          echo "tool=cargo-llvm-cov@$version" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-llvm-cov@0.9.1
+          tool: ${{ steps.cargo-llvm-cov.outputs.tool }}
       - name: Restore the Cargo cache
         id: cargo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -617,9 +687,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           install_args: python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -672,9 +742,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           install_args: python uv
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -694,12 +764,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           # Java, the Kaitai compiler and prek keep this run's pytest selection identical to the
           # Ubuntu gate's, instead of letting the schema contract and commit-hook tests skip.
-          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
+          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek github:EmbarkStudios/cargo-deny
       - name: Cache Cargo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -748,6 +818,14 @@ jobs:
           key: ${{ runner.os }}-cargo-msrv-1.100-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-msrv-1.100-
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
       # The repository's allowed-actions policy admits GitHub-owned actions and the two
       # third-party patterns it names; rustup already ships on the runner, so install the
       # MSRV toolchain directly instead of adding another action to the allowlist.
@@ -772,20 +850,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The tool comes from taiki-e's prebuilt binary; with auto-install on, mise installed
-      # its own copy as well and compiled it from source inside this job.
+      # As in `quality`: install exactly the toolchain the tasks use.
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
-          install_args: bun rust
-      - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
-        with:
-          tool: cargo-deny@0.20.2
+          version: 2026.12.11
+          install_args: bun rust python uv github:EmbarkStudios/cargo-deny
+      # The root graph and fuzz/, both locked.
       - run: mise run deny
       - name: Audit the research site's JavaScript dependencies
         # #2600: bun.lock from a fresh checkout; fail the job on a high or above advisory.
@@ -795,3 +870,6 @@ jobs:
         # a high or above advisory.
         working-directory: tools/glb-check
         run: npm audit --audit-level=high --package-lock-only
+      - name: Audit the Python dependencies
+        # #2599: every package in uv.lock, all groups and markers; fails on a high, critical, unrated or malicious advisory not ignored in python-deps.toml (ADR 0073).
+        run: mise run audit-py

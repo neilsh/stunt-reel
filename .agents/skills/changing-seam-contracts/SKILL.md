@@ -21,7 +21,7 @@ Seams are listed in [`contracts/mod.rs`](../../../crates/stunt-core/src/contract
    Build the bytes a test needs in `tests/fixtures/` (never from `corpus/`), and add or extend that fixture's entry in [`tests/fixtures/README.md`](../../../tests/fixtures/README.md) with its byte layout.
    Done when every new or changed fixture has a README entry that matches its bytes.
 4. **Tests.**
-   Add unit tests that read the field from a decoded fixture; for a serde type, add a roundtrip test (`test_contracts_serde_roundtrip` in `trajectory.rs` is the pattern) that also loads JSON missing the new field and asserts the legacy value.
+   Add unit tests that read the field from a decoded fixture; for a serde type, add a roundtrip test (`test_contracts_serde_roundtrip` in `crates/stunt-core/tests/it/contracts_trajectory_test.rs` is the pattern) that also loads JSON missing the new field and asserts the legacy value.
    Run them with `--all-features`, which `mise run test-rust` and `mise run check-rust` do.
    Done when every new field has a test that passes with every feature on.
 5. **Format facts.**

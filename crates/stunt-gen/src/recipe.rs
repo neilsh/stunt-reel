@@ -231,15 +231,49 @@ macro_rules! register_recipes {
     };
 }
 
+// One recipe per line, in name order (#2780).
 register_recipes!(
-    crate::recipes::tree::Tree,
-    crate::recipes::building::Building,
-    crate::recipes::channel::Channel,
-    crate::recipes::monument::Monument,
-    crate::recipes::ramp::Ramp,
+    crate::recipes::animal::Animal,
+    crate::recipes::balloon::Balloon,
+    crate::recipes::barrier::Barrier,
     crate::recipes::bin::Bin,
+    crate::recipes::bridge::Bridge,
+    crate::recipes::building::Building,
+    crate::recipes::canal::Canal,
+    crate::recipes::canyon::Canyon,
+    crate::recipes::channel::Channel,
+    crate::recipes::egg::Egg,
+    crate::recipes::fence::Fence,
+    crate::recipes::flat_tile::FlatTile,
+    crate::recipes::flyer::Flyer,
+    crate::recipes::gravestone::Gravestone,
+    crate::recipes::grounds::Grounds,
+    crate::recipes::harbour::Harbour,
+    crate::recipes::hedge::Hedge,
+    crate::recipes::helicopter::Helicopter,
+    crate::recipes::interchange::Interchange,
+    crate::recipes::islet::Islet,
+    crate::recipes::landmark::Landmark,
+    crate::recipes::line::Line,
+    crate::recipes::military::Military,
+    crate::recipes::monument::Monument,
+    crate::recipes::paraglider::Paraglider,
+    crate::recipes::playground::Playground,
+    crate::recipes::pole::Pole,
+    crate::recipes::ramp::Ramp,
+    crate::recipes::set_piece::SetPiece,
+    crate::recipes::signboard::Signboard,
+    crate::recipes::stadium::Stadium,
+    crate::recipes::stonehenge::Stonehenge,
+    crate::recipes::suspension_bridge::SuspensionBridge,
+    crate::recipes::tent::Tent,
+    crate::recipes::tower::Tower,
+    crate::recipes::tree::Tree,
+    crate::recipes::trough::Trough,
+    crate::recipes::vehicle::Vehicle,
+    crate::recipes::vessel::Vessel,
     crate::recipes::wall::Wall,
-    crate::recipes::arched_bridge::ArchedBridge,
+    crate::recipes::windmill::Windmill,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -345,19 +379,19 @@ where
     Ok(m.finish_with(site.size, T::FIT))
 }
 
-/// The triangle budget of a shape of `tris` triangles with `near` near island placements.
+/// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
 ///
-/// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / near)`
-/// when `near` is not 0, never below `tris` (#2406's D4b; `stunt_reel.sand3d_pack.budget`).
+/// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / placed)`
+/// when `placed` is not 0, never below `tris` (#2406's D4b).
 #[must_use]
-pub fn budget(tris: u32, near: u32) -> u32 {
+pub fn budget(tris: u32, placed: u32) -> u32 {
     const SCALE: u32 = 10;
     const FLOOR: u32 = 200;
     const CEILING: u32 = 2000;
     const SHARE: u32 = 100_000;
     const SHARE_FLOOR: u32 = 60;
     let mut full = SCALE.saturating_mul(tris).clamp(FLOOR, CEILING);
-    if let Some(share) = SHARE.checked_div(near) {
+    if let Some(share) = SHARE.checked_div(placed) {
         full = full.min(share.max(SHARE_FLOOR));
     }
     full.max(tris)
@@ -409,9 +443,32 @@ mod tests {
     }
 
     #[test]
+    fn the_budget_holds_its_clamp_share_and_floor() {
+        // (tris, near, budget)
+        for (tris, near, want) in [
+            (31, 0, 310),
+            (5, 0, 200),
+            (300, 0, 2000),
+            (2676, 0, 2676),
+            (31, 499, 200),
+            (31, 500, 200),
+            (100, 50, 1000),
+            (300, 50, 2000),
+            (5, 1400, 71),
+            (32, 1814, 60),
+            (1500, 1400, 1500),
+            (0, 0, 200),
+            (0, 500, 200),
+            (0, 2000, 60),
+        ] {
+            assert_eq!(budget(tris, near), want, "budget({tris}, {near})");
+        }
+    }
+
+    #[test]
     fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
-        let err = check_row("bridge", value).unwrap_err();
+        let err = check_row("not_a_recipe", value).unwrap_err();
         assert!(err.to_string().contains("tree"), "{err}");
     }
 
@@ -420,14 +477,47 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
-                "tree",
-                "building",
-                "channel",
-                "monument",
-                "ramp",
+                "animal",
+                "balloon",
+                "barrier",
                 "bin",
+                "bridge",
+                "building",
+                "canal",
+                "canyon",
+                "channel",
+                "egg",
+                "fence",
+                "flat_tile",
+                "flyer",
+                "gravestone",
+                "grounds",
+                "harbour",
+                "hedge",
+                "helicopter",
+                "interchange",
+                "islet",
+                "landmark",
+                "line",
+                "military",
+                "monument",
+                "paraglider",
+                "playground",
+                "pole",
+                "ramp",
+                "set_piece",
+                "signboard",
+                "stadium",
+                "stonehenge",
+                "suspension_bridge",
+                "tent",
+                "tower",
+                "tree",
+                "trough",
+                "vehicle",
+                "vessel",
                 "wall",
-                "arched_bridge",
+                "windmill",
             ]
         );
     }
@@ -456,7 +546,8 @@ mod tests {
                 "{err}"
             );
             assert!(
-                err.to_string().contains("the recipes are tree, building"),
+                err.to_string()
+                    .contains("the recipes are animal, balloon, barrier, bin, bridge, building"),
                 "{err}"
             );
         }

@@ -70,6 +70,14 @@ export default defineConfig({
       ],
     }),
   },
+  vite: {
+    experimental: {
+      // A script's own URLs for files it loads (the wasm, the fit worker) are relative to the
+      // script, so the release zip (#2428) runs at the root or under any path; HTML links are
+      // rewritten by python/scripts/player_release.py.
+      renderBuiltUrl: (_filename, { hostType }) => (hostType === "js" ? { relative: true } : undefined),
+    },
+  },
   integrations: [
     mermaid(), // before starlight, as astro-mermaid requires
     starlight({

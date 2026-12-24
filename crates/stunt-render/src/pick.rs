@@ -19,7 +19,8 @@ pub enum PickedObject {
     /// One of the frame's view-facing props (`SceneFrame::view_facing`), such as a flat tree.
     ViewFacing(DrawSource),
     /// A world placement the island's mesh holds, by its index among the scene's world
-    /// placements that have a mesh and a shape extent.
+    /// placements that have a mesh and a shape extent
+    /// ([`crate::Renderer::placement_record`]).
     Placement(usize),
 }
 
@@ -60,16 +61,28 @@ fn holds(candidate: &Candidate, [x, y]: [f32; 2]) -> bool {
     dx * dx + dy * dy <= 1.0
 }
 
-/// The view pixel under the point (`x`, `y`) of a `width` x `height` canvas whose backing
-/// `surface` (`[width, height]` pixels) shows the view, `[columns, rows]` view pixels, in
-/// `frame` (`[x, y, width, height]` surface pixels).
+/// How a destination shows the view, for mapping points between its canvas and view pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ViewMapping {
+    /// The canvas's backing surface, `[width, height]` pixels.
+    pub(crate) surface: [f32; 2],
+    /// The rectangle the view fills in it, `[x, y, width, height]` surface pixels.
+    pub(crate) frame: [f32; 4],
+    /// The view's `[columns, rows]` view pixels.
+    pub(crate) grid: [f32; 2],
+}
+
+/// The view pixel under the point (`x`, `y`) of a `width` x `height` canvas showing `mapping`.
 pub(crate) fn to_view(
     [x, y]: [f32; 2],
     [width, height]: [f32; 2],
-    surface: [f32; 2],
-    frame: [f32; 4],
-    [columns, rows]: [f32; 2],
+    mapping: &ViewMapping,
 ) -> [f32; 2] {
+    let ViewMapping {
+        surface,
+        frame,
+        grid: [columns, rows],
+    } = *mapping;
     let sx = surface[0] / width.max(1.0);
     let sy = surface[1] / height.max(1.0);
     [
@@ -82,10 +95,13 @@ pub(crate) fn to_view(
 pub(crate) fn to_canvas(
     candidate: &Candidate,
     [width, height]: [f32; 2],
-    surface: [f32; 2],
-    frame: [f32; 4],
-    [columns, rows]: [f32; 2],
+    mapping: &ViewMapping,
 ) -> [f32; 4] {
+    let ViewMapping {
+        surface,
+        frame,
+        grid: [columns, rows],
+    } = *mapping;
     let sx = width / surface[0].max(1.0);
     let sy = height / surface[1].max(1.0);
     let px = frame[2] / columns.max(1.0);
@@ -173,23 +189,27 @@ mod tests {
         assert_eq!(find(&after, prop(2)), None);
     }
 
+    /// A 320x200 view filling `frame` of `surface`.
+    fn shown(surface: [f32; 2], frame: [f32; 4]) -> ViewMapping {
+        ViewMapping {
+            surface,
+            frame,
+            grid: [320.0, 200.0],
+        }
+    }
+
     #[test]
     fn a_canvas_point_maps_to_the_same_view_pixel_at_any_scale() {
-        let view = [320.0, 200.0];
         // A 960x720 canvas backed by a 960x720 surface, its 4:3 frame the whole surface.
         let big = to_view(
             [480.0, 360.0],
             [960.0, 720.0],
-            [960.0, 720.0],
-            [0.0, 0.0, 960.0, 720.0],
-            view,
+            &shown([960.0, 720.0], [0.0, 0.0, 960.0, 720.0]),
         );
         let small = to_view(
             [160.0, 120.0],
             [320.0, 240.0],
-            [320.0, 240.0],
-            [0.0, 0.0, 320.0, 240.0],
-            view,
+            &shown([320.0, 240.0], [0.0, 0.0, 320.0, 240.0]),
         );
         assert_eq!(big, [160.0, 100.0]);
         assert_eq!(big, small);
@@ -197,9 +217,7 @@ mod tests {
         let dense = to_view(
             [240.0, 180.0],
             [480.0, 360.0],
-            [960.0, 720.0],
-            [0.0, 0.0, 960.0, 720.0],
-            view,
+            &shown([960.0, 720.0], [0.0, 0.0, 960.0, 720.0]),
         );
         assert_eq!(dense, big);
     }
@@ -211,9 +229,7 @@ mod tests {
         let mapped = to_view(
             [160.0, 0.0],
             [1280.0, 720.0],
-            [1280.0, 720.0],
-            frame,
-            [320.0, 200.0],
+            &shown([1280.0, 720.0], frame),
         );
         assert_eq!(mapped, [0.0, 0.0]);
     }
@@ -229,9 +245,7 @@ mod tests {
         let rect = to_canvas(
             &candidate,
             [480.0, 360.0],
-            [960.0, 720.0],
-            [0.0, 0.0, 960.0, 720.0],
-            [320.0, 200.0],
+            &shown([960.0, 720.0], [0.0, 0.0, 960.0, 720.0]),
         );
         // 1.5 canvas pixels a view column (480 / 320) and 1.8 a view row (360 / 200).
         assert_eq!(rect, [225.0, 162.0, 30.0, 36.0]);

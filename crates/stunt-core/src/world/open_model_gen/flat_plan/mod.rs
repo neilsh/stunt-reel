@@ -6,7 +6,7 @@
 //! faces share a point of the plane, and nothing fights for depth.
 
 use super::geometry::{Path, area, counter_clockwise, dedup};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, tri};
 
 mod air;
 mod airfield;
@@ -34,7 +34,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:cut:earth:0:50x100:0:50x100",
     "flat:cut:earth:50x100:0:50x100:0",
     "flat:cut:khaki:0:0:0:50x100",
-    "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
     "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
     "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
@@ -67,22 +66,21 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
-    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
+    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
+    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
-    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
+    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
@@ -98,9 +96,9 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:khaki@186-306",
     "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
+    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -159,12 +157,8 @@ pub(super) const FLAT: &[&str] = &[
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
     "flat:air:paint@t26/2/0-48,0-48",
-    "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42",
-    "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
-    "flat:air:white@0-21,0-48:white@27-48,0-48",
-    "flat:air:white@0-48,0-7:white@0-48,14-21:white@0-48,27-34:white@0-48,41-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -174,7 +168,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
-    "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31",
     "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27",
     "flat:plan:grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1",
     "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6-12,18-24:pale@6-12,30-42",
@@ -203,6 +196,11 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:field:water@96-156:sand@84-96+156-180",
     "flat:tile:field:water@96-156:sand@84-96+156-180:j1",
     "flat:tile:grey:none@12-36+108-132",
+    "flat:air:grey@3-43,13-16:grey@19-43,33-36:grey@5-44,40-41:grey@43-44,3-41:grey@38-39,13-41:grey@4-5,13-46:apron@9-28,0-13:apron@32-36,0-13:apron@33-36,41-48:roof@10-11,0-9*3+2:roof@17-19,0-9:roof@22-23,3-10:roof@25-26,2-9*2+2:roof@34-35,3-12:roof@44-45,0-12:red@33-35,42-48:roof@2-3,6-12:roof@3-4,42-48*2+2:runway@0-48,19-26",
+    "flat:air:grey@0-39,13-16:grey@0-38,33-36:grey@0-40,40-41:grey@39-40,3-41:grey@37-38,33-41:grey@28-29,13-41:apron@15-23,0-13:apron@0-8,0-13:apron@17-23,41-48:roof@19-21,3-12:roof@1-3,2-9*2+3:roof@40-42,0-12:red@17-20,42-48:red@21-22,45-48:runway@0-48,19-26",
+    "flat:air:grey@8-48,13-16:grey@39-48,33-36:grey@40-41,36-39:grey@10-48,40-41:grey@8-9,7-13:grey@9-10,13-46:apron@18-48,0-13:roof@20-23,0-9*3+4:roof@34-38,0-9:roof@46-47,3-10:roof@6-8,6-12:roof@7-9,42-48*2+3:runway@0-48,19-26",
+    "flat:plan:grey@18-27,0-1:grey@0-27,9-10:grey@33-42,9-10:grey@4-42,18-19:grey@4-48,27-28:grey@11-41,37-38:grey@3-19,40-41:grey@11-19,47-48:grey@0-1,9-28:grey@4-5,9-28:grey@11-12,9-38:grey@18-19,0-48:grey@26-27,0-38:grey@33-34,9-38:grey@41-42,9-28:grey@40-41,28-38:red@6-7,12-13*3+7:red@35-36,12-13:pale@9-10,13-14*3+7:pale@38-39,13-14:dark@7-8,15-16*3+7:dark@36-37,15-16:clay@9-10,16-17*3+7:clay@38-39,16-17:pale@6-7,20-21*3+7:pale@35-36,20-21:red@9-10,22-23*3+7:red@38-39,22-23:dark@6-7,24-25*3+7:dark@35-36,24-25:clay@8-9,25-26*3+7:clay@37-38,25-26:red@13-14,30-31*2+7:red@28-29,30-31*2+7:pale@16-17,31-32*2+7:pale@31-32,31-32*2+7:dark@14-15,33-34*2+7:dark@29-30,33-34*2+7:clay@16-17,35-36*2+7:clay@31-32,35-36*2+7:red@20-21,3-4:dark@23-24,2-3:pale@23-24,5-6:clay@20-21,7-8",
+    "flat:plan:grey@24-33,0-1:grey@24-33,8-9:grey@16-41,16-17:grey@0-48,24-25:grey@0-48,32-33:grey@8-41,40-41:grey@16-25,47-48:grey@32-41,47-48:grey@0-1,24-32:grey@8-9,24-40:grey@16-17,16-48:grey@24-25,0-48:grey@32-33,0-48:grey@40-41,16-48:grey@47-48,24-32:pale@5-6,26-27*2+8:pale@29-30,26-27*3+8:red@3-4,28-29*2+8:red@27-28,28-29*3+8:dark@2-3,30-31*2+3:dark@10-11,30-31*3+16:dark@13-14,30-31*3+16:dark@34-35,30-31*2+3:clay@6-7,31-32*2+8:clay@30-31,31-32*3+8:red@10-11,34-35*4+8:dark@13-14,35-36*4+8:pale@12-13,37-38*4+8:clay@10-11,39-40*4+8:dark@14-15,39-40*4+8:red@18-19,18-19*3+8:dark@21-22,19-20*3+8:pale@20-21,21-22*3+8:clay@18-19,23-24*3+8:dark@22-23,23-24*3+8:pale@21-22,42-43*2+16:red@19-20,44-45*2+16:dark@18-19,46-47*2+3:dark@34-35,46-47*2+3:red@26-27,2-3:dark@29-30,3-4:pale@28-29,5-6:clay@26-27,7-8:dark@30-31,7-8:pale@29-30,10-11:red@27-28,12-13:dark@26-27,14-15*2+3:clay@30-31,15-16",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -216,7 +214,16 @@ const fn flat_paint(index: u8) -> Paint {
 
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
+/// A road's centre dashes, softer than its solid lines.
+const DASH: Paint = flat_paint(47);
 const LAWN: Paint = flat_paint(196);
+const APRON: Paint = flat_paint(39);
+const CONCRETE: Paint = flat_paint(43);
+/// The airfield's light slabs.
+const SLAB_CONCRETE: Paint = flat_paint(46);
+
+/// The paints the modern look draws as paving ([`mark_paving`]).
+const PAVING: [Paint; 4] = [ASPHALT, APRON, CONCRETE, SLAB_CONCRETE];
 
 /// The named ground colours of this module's families, in the island palette (`[I3]`).
 const COLOURS: &[(&str, Paint)] = &[
@@ -239,7 +246,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("cyan", flat_paint(224)),
     // Airfield greys and roofs: a lighter apron, pale pads, hangar roofs, red brick, brown
     // earth and slate blue.
-    ("apron", flat_paint(39)),
+    ("apron", APRON),
     ("pale", flat_paint(48)),
     ("roof", flat_paint(45)),
     ("red", flat_paint(22)),
@@ -247,7 +254,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("slate", flat_paint(153)),
     // Lots, rails, parks and painted markings: concrete, dark tarmac, rust-brown ties, steel
     // rails, park grass, pale paths, red clay, white and grey paint and dune sand.
-    ("concrete", flat_paint(43)),
+    ("concrete", CONCRETE),
     ("tar", flat_paint(11)),
     ("rust", flat_paint(132)),
     ("rail", flat_paint(40)),
@@ -572,9 +579,9 @@ impl Seeded {
     }
 }
 
-/// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
+/// A road's markings: `centre` a yellow centre line and dashed grey lanes, `edges` a yellow
 /// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed white centre, `three` two dashed white lines (three lanes),
+/// yellow edge lines and a dashed grey centre, `three` two dashed grey lines (three lanes),
 /// `taxiway` an airfield taxiway's solid yellow centre line between double yellow edge lines,
 /// `plain` none.
 #[derive(Clone, Copy)]
@@ -919,7 +926,7 @@ impl Canvas {
                 if s >= length {
                     break;
                 }
-                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), MARKING);
+                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), DASH);
             }
         };
         match style {
@@ -990,10 +997,14 @@ impl Canvas {
                 }
                 let lift = |[x, z]: [f32; 2]| [x.clamp(0.0, 1.0), 0.0, z.clamp(0.0, 1.0)];
                 // Upward runs from +x toward +z seen from above: a negative cross.
+                let start = mesh.triangles.len();
                 if cross < 0.0 {
                     tri(&mut mesh, lift(first), lift(b), lift(c), paint);
                 } else {
                     tri(&mut mesh, lift(first), lift(c), lift(b), paint);
+                }
+                if PAVING.contains(&paint) {
+                    mark_paving(&mut mesh, start);
                 }
             }
         }
@@ -1194,12 +1205,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_full_corner_cut_leaves_a_triangle() {
-        let area = covered(&mesh("flat:cut:khaki:0:0:0:100").expect("triangle"));
-        assert!((area - 0.5).abs() < 1e-4, "covers {area}");
-    }
-
     /// A fingerprint of `mesh`: its triangle count and a position-weighted sum of its corners and
     /// paints.
     fn fingerprint(mesh: &OpenModelMesh) -> (usize, f64) {
@@ -1234,9 +1239,9 @@ mod tests {
         }
     }
 
-    const PINNED_ROAD: (usize, f64) = (36, 44_353.619_797);
+    const PINNED_ROAD: (usize, f64) = (36, 39_361.619_797);
     const PINNED_RUNWAYS: (usize, f64) = (90, 273_475.393_191);
-    const PINNED_HIGHWAY: (usize, f64) = (58, 133_071.639_236);
+    const PINNED_HIGHWAY: (usize, f64) = (58, 121_743.639_236);
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]

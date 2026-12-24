@@ -29,11 +29,11 @@ Cite these; never restate them:
 | **Anchor Registry** | [`python/stunt_reel/doc_anchors.py`](python/stunt_reel/doc_anchors.py) | Where each `[I*]`, `[FMT-*]`, `[MEM-*]` anchor is defined. |
 | **Runtime Memory Map** | [`research/playone-exe/memory-map.md`](research/playone-exe/memory-map.md) | Index, conventions, `DGROUP` offsets, and files defining `[MEM-*]` anchors. |
 | **Seam Contracts** | [`contracts/mod.rs`](crates/stunt-core/src/contracts/mod.rs) | Seams 1–4: VFS, trajectory, shape, capture and compare. |
-| **Project Setup & Tasks** | [`README.md`](README.md), [`docs/development.md`](docs/development.md) & [`mise.toml`](mise.toml) | Prerequisites and every task. |
+| **Project Setup & Tasks** | [`README.md`](README.md), [`docs/development.md`](docs/development.md) & [`mise-tasks/`](mise-tasks/) | Prerequisites and every task. |
 | **Reference Corpus** | [`corpus/README.md`](corpus/README.md) | Demo archive and community packages. |
 | **Knowledge Map** | [`research/MAP.md`](research/MAP.md) | Each research note's summary. |
 | **Binary Disassembly** | [`research/playone-exe/`](research/playone-exe/) | Evidence for `PLAYONE.EXE`. |
-| **Format Specs & Byte Layouts** | [`research/formats/INDEX.md`](research/formats/INDEX.md) | Format catalog; byte layouts only in `.ksy` schemas. |
+| **Format Specs & Byte Layouts** | [`research/formats/INDEX.md`](research/formats/INDEX.md) | Format catalog; byte layouts in `.ksy` schemas. |
 | **Parity** | [`research/parity/`](research/parity/) | By subject; speed: `research/render-perf/`. |
 | **Work Items** | GitHub issues, [`work/README.md`](work/README.md) | Issue status; layout; searching it. |
 | **How-to Guides** | `docs/howto/` | One task per file. |

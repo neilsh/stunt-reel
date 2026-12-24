@@ -184,14 +184,14 @@ fn synthetic_minimal_fixture_builds_base_and_decal_meshes() {
     );
     assert_eq!(ir.root_nodes, vec![NodeId(0)]);
 
-    let root_node = ir.get_node(NodeId(0)).expect("root node exists");
+    let root_node = ir.node(NodeId(0)).expect("root node exists");
     assert_eq!(root_node.name, "SYNTHETIC_MINIMAL");
     assert_eq!(root_node.parent, None);
     assert_eq!(root_node.kind, NodeKind::TransformGroup);
     assert_eq!(root_node.children, vec![NodeId(1), NodeId(2)]);
 
     // Verify Base Mesh Node (Palette 40, non-decal)
-    let base_node = ir.get_node(NodeId(1)).expect("base node exists");
+    let base_node = ir.node(NodeId(1)).expect("base node exists");
     assert_eq!(base_node.name, "SYNTHETIC_MINIMAL_BASE");
     assert_eq!(base_node.parent, Some(NodeId(0)));
     assert!(base_node.children.is_empty());
@@ -213,7 +213,7 @@ fn synthetic_minimal_fixture_builds_base_and_decal_meshes() {
     }
 
     // Verify Decal Mesh Node (Palette 15, coplanar decal per Invariant [I5])
-    let decal_node = ir.get_node(NodeId(2)).expect("decal node exists");
+    let decal_node = ir.node(NodeId(2)).expect("decal node exists");
     assert_eq!(decal_node.name, "SYNTHETIC_MINIMAL_DECAL");
     assert_eq!(decal_node.parent, Some(NodeId(0)));
     assert!(decal_node.children.is_empty());
@@ -563,13 +563,13 @@ fn flat_arena_node_allocation_and_buffer_slices() {
     // Arena checks:
     // Root node at NodeId(0)
     assert_eq!(ir.root_nodes, vec![NodeId(0)]);
-    let root = ir.get_node(NodeId(0)).expect("root exists");
+    let root = ir.node(NodeId(0)).expect("root exists");
     assert_eq!(root.name, "ARENA_CUBE");
     assert_eq!(root.parent, None);
     assert_eq!(root.children, vec![NodeId(1)]);
 
     // Child base mesh node at NodeId(1)
-    let mesh_node = ir.get_node(NodeId(1)).expect("child mesh exists");
+    let mesh_node = ir.node(NodeId(1)).expect("child mesh exists");
     assert_eq!(mesh_node.name, "ARENA_CUBE_BASE");
     assert_eq!(mesh_node.parent, Some(NodeId(0)));
     assert!(mesh_node.children.is_empty());

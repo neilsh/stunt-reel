@@ -57,7 +57,7 @@ class ArchiveError(RuntimeError):
 
 
 class ArchiveMissing(ArchiveError):  # noqa: N818 - the agreed interface name
-    """No archive exists for the film; ``make-all`` generates one."""
+    """No archive exists for the film; ``film:archive make`` generates one."""
 
 
 @dataclass(frozen=True)
@@ -277,7 +277,7 @@ def _from_manifest(
         raise ArchiveError(
             f"manifest {manifest} names the game tree {game}, outside the checkout, which "
             f"exists only on the machine that wrote it; record it against a tree here with: "
-            f"mise run make-all -- --film {flm} --game-root <tree>"
+            f"mise run film:archive -- make --film {flm} --game <tree>"
         )
     # A corpus/, captures/ or builds/ tree is the data root's (ADR 0036); any other relative
     # tree is the checkout's.
@@ -345,7 +345,7 @@ def resolve_all(
     )
     if linked is not None:
         return linked
-    make = f"run: mise run make-all -- --film {flm}"
+    make = f"run: mise run film:archive -- make --film {flm}"
     stored = _stored(slug, data)
     if pinned is not None:
         if (
@@ -401,7 +401,7 @@ def _checked(flm: Path, directory: Path, meta: ArchiveMeta) -> Path:
     if not archive.is_file() or file_sha256(archive) != meta.all_sha256:
         raise ArchiveError(
             f"stored archive {directory} no longer matches its meta.json; "
-            f"delete it and rerun make-all"
+            f"delete it and rerun film:archive make"
         )
     return archive
 

@@ -2,7 +2,7 @@
 
 A hook configuration once drifted from the gate because it carried its own tool pins. These
 checks keep `prek.toml` to the two shapes ADR 0026 allows: a local hook whose entry is exactly
-`mise run <task>` for a leaf task of `mise.toml`, or one of a fixed set of prek built-ins.
+`mise run <task>` for a leaf mise task, or one of a fixed set of prek built-ins.
 Adding a hook means adding a leaf task first, or choosing a built-in, and updating the sets
 below with the ADR.
 """
@@ -14,18 +14,22 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from stunt_reel import mise_tasks
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: The local hooks in `prek.toml` order, and the trigger keys each sets.
-#: `test-docs` and `check-work-frozen` fire on every commit: prek passes no deleted
-#: files to hooks, so a commit that only deletes a linked page would otherwise skip the doc
-#: invariants, and `check-work-frozen` reads the whole index itself.
+#: `test-docs`, `check-work-frozen` and `lint-secrets` fire on every commit: prek passes no
+#: deleted files to hooks, so a commit that only deletes a linked page would otherwise skip the
+#: doc invariants, `check-work-frozen` reads the whole index itself, and `lint-secrets` scans
+#: the whole working tree.
 LOCAL_HOOKS: dict[str, dict[str, Any]] = {
     "fmt-check-rust": {"types": ["rust"]},
     "fmt-check-py": {"types": ["python"]},
     "lint-py": {"types": ["python"]},
     "test-docs": {"always_run": True},
     "check-work-frozen": {"always_run": True},
+    "lint-secrets": {"always_run": True},
 }
 
 #: Every key a local hook must set.
@@ -100,7 +104,7 @@ def _hooks(repo: str) -> list[dict[str, Any]]:
 
 
 def test_local_hooks_run_a_leaf_mise_task() -> None:
-    tasks = _mise()["tasks"]
+    tasks = mise_tasks.load()
     for hook in _hooks("local"):
         assert hook["entry"] == f"mise run {hook['id']}"
         assert hook["language"] == "system"
@@ -135,7 +139,7 @@ def test_only_local_and_builtin_repositories() -> None:
 
 def test_pre_commit_task_runs_prek() -> None:
     mise = _mise()
-    tasks = mise["tasks"]
+    tasks = mise_tasks.load()
     assert tasks["pre-commit"]["run"] == "prek run --quiet --config prek.toml"
     assert "hooks" not in tasks, "nothing installs prek's own shim (ADR 0026)"
     assert re.fullmatch(r"\d+\.\d+\.\d+", mise["tools"]["prek"])

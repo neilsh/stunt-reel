@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CI = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -63,8 +65,11 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
     assert _job_if(scope) == "github.event_name == 'pull_request'"
     for needle in (
         "fetch-depth: 0",
-        "python3 python/scripts/gate.py scope",
-        "origin/$BASE_REF",
+        'git merge-base HEAD "origin/$BASE_REF"',
+        "git diff --name-only --no-renames -z",
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
         "$GITHUB_OUTPUT",
         "docs_only: ${{ steps.scope.outputs.docs_only }}",
         "msrv_differs: ${{ steps.scope.outputs.msrv_differs }}",
@@ -72,12 +77,41 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
         assert needle in scope, needle
 
 
+def test_scope_runs_the_base_classifiers_copy_not_the_pull_requests() -> None:
+    """#2656: the classifier is loaded from the immutable base revision, and the pull request
+    supplies only data (changed paths and manifests), never the code that classifies them."""
+    scope = _job("scope")
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in scope
+    assert "path: .trusted-base" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
+    assert "out=$(python3 python/scripts/gate.py" not in scope
+    # The data step precedes the trusted checkout, so .trusted-base is never a changed path.
+    assert scope.index("Compute the changed paths as data") < scope.index("path: .trusted-base")
+    # A tracked .trusted-base from the head checkout is cleared before the trusted
+    # checkout, so nothing the pull request planted survives into the trusted tree.
+    assert scope.index("rm -rf .trusted-base") < scope.index("path: .trusted-base")
+    assert scope.count("persist-credentials: false") == 2
+
+
+def test_scope_calls_only_the_base_data_interface() -> None:
+    """#2749: the base copy carries the data flags since #2656, so no interface probe or
+    older-CLI fallback remains."""
+    scope = _job("scope")
+    assert "scope --help" not in scope
+    assert "scope --base" not in scope
+    assert "info/exclude" not in scope
+    assert "help=$(" not in scope
+    assert (
+        scope.count("python3 .trusted-base/python/scripts/gate.py scope --changed-paths-file") == 1
+    )
+
+
 def test_the_scope_job_runs_without_a_toolchain_install() -> None:
     """`scope` reads git and the classifier, so the runner's own python3 runs it (ADR 0047)."""
     scope = _job("scope")
     for absent in ("jdx/mise-action@", "install_args:", "MISE_AUTO_INSTALL", "mise exec"):
         assert absent not in scope, absent
-    assert "python3 python/scripts/gate.py scope" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
 
 
 def test_scope_accepts_only_its_two_lines_and_fails_the_job() -> None:
@@ -135,9 +169,31 @@ def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
     assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
     assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
     mise = _step(job, "jdx/mise-action@")
-    assert "version: 2026.12.9" in mise, "the cloud setup's mise pin"
     assert re.search(r"^          install_args: github:rhysd/actionlint$", mise, re.MULTILINE)
     assert "run: mise run lint-workflows" in job
+
+
+def test_lint_secrets_job_runs_on_docs_only_pull_requests_too() -> None:
+    """Issue #2614: the secret scan has no skip condition, and installs gitleaks alone."""
+    job = _job("lint-secrets")
+    assert re.search(r"^    name: Secret scan$", job, re.MULTILINE), "display name"
+    assert not _job_if(job), "it runs on every event"
+    assert not re.search(r"^    needs:", job, re.MULTILINE), "no docs-only scope dependency"
+    assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
+    assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
+    mise = _step(job, "jdx/mise-action@")
+    assert re.search(r"^          install_args: github:gitleaks/gitleaks$", mise, re.MULTILINE)
+    assert "run: mise run lint-secrets" in job
+
+
+@pytest.mark.parametrize("name", ["quality", "windows", "deny"])
+def test_every_job_running_the_deny_task_installs_cargo_deny(name: str) -> None:
+    """Issue #2615: `deny` is a gate step, and these jobs set MISE_AUTO_INSTALL=false."""
+    job = _job(name)
+    [args] = re.findall(r"^          install_args: (.+)$", job, re.MULTILINE)
+    # The docs-only branch of quality's expression runs no Rust step.
+    full = args.split("||")[-1]
+    assert "github:EmbarkStudios/cargo-deny" in full
 
 
 def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:

@@ -201,3 +201,13 @@ def test_run_refuses_to_overwrite_a_csv(root: Path) -> None:
     (root / "out").mkdir()
     (root / "out" / "icount.csv").write_text("", encoding="utf-8")
     assert icount_cli.run(args, root, _fake({"bin-a": 1000, "bin-b": 900})) == 2
+
+
+def test_suite_refuses_icounts_own_options(capfd: pytest.CaptureFixture[str]) -> None:
+    assert icount_cli.main(["--suite", "--out", "x", "--variant", "base"]) == 2
+    assert "--variant" in capfd.readouterr().err
+
+
+def test_suite_runs_the_suite(capfd: pytest.CaptureFixture[str]) -> None:
+    assert icount_cli.main(["--suite", "--out", "x"]) == 2
+    assert "icount-suite: name --out, --baseline and --new" in capfd.readouterr().err

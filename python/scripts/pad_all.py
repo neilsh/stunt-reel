@@ -15,7 +15,7 @@ Chunks are written in ascending id order, as every shipped archive is (``linking
 Prints the SHA-256 of OWN and OUT, how many chunks and bytes were added, and the bytes `PLAYONE`'s
 id index takes for OUT (``research/playone-exe/film-load.md`` section 2). OUT must not exist.
 
-Usage: ``mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
+Usage: ``mise run film:archive -- pad OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
 [--first-id 0xF001] [--fill 0x00]``
 """
 
@@ -26,6 +26,7 @@ import hashlib
 import sys
 from pathlib import Path
 
+from stunt_reel import cli_args
 from stunt_reel.all_archive import ArchiveError, archive_chunks, pack_archive
 
 #: The first id ``--inert`` uses by default: item 1 of `res_index` 0xF0, which no `RES\\` file has.
@@ -116,9 +117,20 @@ def _refuse(message: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Write the padded archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("own", type=Path, metavar="OWN.ALL", help="the film's own archive")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
+    cli_args.add_renamed(
+        parser,
+        "-o",
+        "--out",
+        old="--output",
+        dest="output",
+        type=Path,
+        required=True,
+        help="archive to write",
+    )
     arm = parser.add_mutually_exclusive_group(required=True)
     arm.add_argument(
         "--add-from", type=Path, metavar="SOURCE.ALL", help="add the chunks of SOURCE OWN lacks"

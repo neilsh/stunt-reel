@@ -5,11 +5,11 @@ Walks ``SCENERY.scn`` (FreeFlight's ``SIDATA``, the same tree as ``PLAYONE.EXE``
 near and far placement counts, the ``CELL``-unit grid cells it sits in, its ``shapes.csv``
 family and category, whether ``data/open/props/*.toml`` or ``prop_assets.toml`` has a row for it,
 and the film counts from the ``film-shapes`` census. Ids and counts only (``NOTICE.md``).
-With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, the triangle budget's
-placement count (``sand3d_pack.budget``), and leaves its other bytes as they were.
+With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, part of the triangle budget's
+placement count (``stunt_gen::budget``), and leaves its other bytes as they were.
 Evidence: ``work/2026-12/1928_playone-island-models/island-census.md``.
 
-Usage: mise run island-shapes -- [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
+Usage: mise run shape:tables -- island [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from pathlib import Path
 lazy from collections.abc import Iterable
 
 from stunt_reel import dataroot, scene_tree
+from stunt_reel.open_packs import pack_files, pack_names
 
 ROOT = Path(__file__).resolve().parents[2]
 SHAPES = ROOT / "data/open/shapes.csv"
@@ -68,7 +69,11 @@ def row_ids(root: Path) -> set[int]:
     files = [
         *sorted((root / "data/open/props").glob("*.toml")),
         root / "data/open/prop_assets.toml",
-        *sorted((root / "data/open/packs").glob("*.toml")),
+        *[
+            path
+            for name in pack_names(root / "data/open/packs")
+            for path in pack_files(root / "data/open/packs", name)
+        ],
     ]
     for path in files:
         text = path.read_text()
@@ -153,7 +158,9 @@ def with_near(text: str, near: dict[int, int]) -> str:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--scn", type=dataroot.data_path_arg, default=None, help="SCENERY.scn")
     parser.add_argument("--out", type=Path, default=WORK / "island-shapes.csv")
     parser.add_argument("--films", type=Path, default=WORK / "film-shapes.csv")

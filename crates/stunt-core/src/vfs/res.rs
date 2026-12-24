@@ -111,43 +111,26 @@ pub fn res_regions(data: &[u8]) -> Result<ResRegions<'_>, VfsError> {
     Ok(ResRegions { index, regions })
 }
 
-/// The null-separated ASCII strings of a name table, or none when the table is not ASCII.
+/// The null-separated strings of a name table, or none when one is not printable ASCII.
 ///
 /// Every NUL-terminated string is one entry, empty ones included, so each keeps its position.
 /// Region 0 of a prop archive is the table; string `N` names region `N` (`research/formats/res.md` § 3.1).
 fn name_strings(name_slice: &[u8]) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut current_name = Vec::new();
-    let mut has_non_ascii = false;
-
-    for &b in name_slice {
-        if b == 0 {
-            if let Ok(s) = std::str::from_utf8(&current_name) {
-                names.push(s.to_string());
-            } else {
-                has_non_ascii = true;
-                break;
-            }
-            current_name.clear();
-        } else if b.is_ascii_graphic() || b == b' ' {
-            current_name.push(b);
-        } else {
-            has_non_ascii = true;
-            break;
-        }
+    let mut segments: Vec<&[u8]> = name_slice.split(|&b| b == 0).collect();
+    // A terminator ends its string; it does not start another.
+    if segments.last().is_some_and(|s| s.is_empty()) {
+        segments.pop();
     }
-
-    if !current_name.is_empty()
-        && !has_non_ascii
-        && let Ok(s) = std::str::from_utf8(&current_name)
-    {
-        names.push(s.to_string());
-    }
-
-    if has_non_ascii {
-        names.clear();
-    }
-    names
+    segments
+        .into_iter()
+        .map(|segment| {
+            segment
+                .iter()
+                .all(|&b| b.is_ascii_graphic() || b == b' ')
+                .then(|| segment.iter().map(|&b| char::from(b)).collect())
+        })
+        .collect::<Option<Vec<String>>>()
+        .unwrap_or_default()
 }
 
 /// The name strings of a split `.RES` container, string 0 (the category title) included.
@@ -248,4 +231,25 @@ pub fn parse_res(data: &[u8]) -> Result<VfsArchive, VfsError> {
     }
 
     Ok(archive)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn name_strings_keep_the_position_of_an_empty_string() {
+        assert_eq!(name_strings(b"A B\0\0C\0"), ["A B", "", "C"]);
+        assert_eq!(name_strings(b"A\0C"), ["A", "C"]);
+        assert_eq!(name_strings(b"A\0\0"), ["A", ""]);
+        assert_eq!(name_strings(b"\0"), [""]);
+        assert!(name_strings(b"").is_empty());
+    }
+
+    #[test]
+    fn name_strings_are_empty_when_any_string_is_not_printable_ascii() {
+        for table in [&b"A\0\xC9\0"[..], b"A\0B\n\0", b"\x80", b"A\0B\t"] {
+            assert!(name_strings(table).is_empty(), "{table:?}");
+        }
+    }
 }

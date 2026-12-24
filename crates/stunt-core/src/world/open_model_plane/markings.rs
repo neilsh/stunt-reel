@@ -1,6 +1,7 @@
 //! A plane's painted markings (#1962, #1961): national insignia, fin flash and band, cheatline,
-//! wingtips, codes, panel lines and anti-glare panels, appended after its parts in the ordered decal pass (`[I5]`): fuselage and fin
-//! markings in the planes of the faces they paint, wing markings on the wing's upper face.
+//! wingtips, codes, panel lines and anti-glare panels, appended after its parts in the ordered
+//! decal pass (`[I5]`): each stands [`MARKING_LIFT`] off the face it paints, wing markings off the
+//! wing's upper face.
 //! Our own designs, after photographs of the real aircraft; no game art.
 
 use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_rise};
@@ -11,6 +12,10 @@ use super::{
 };
 use crate::world::open_model::FLAGS_TWO_SIDED;
 
+/// How far a marking stands off the face it paints, in metres: a marking lying on a face that
+/// draws lost the `[I5]` depth tie with it on some planes (#1973).
+const MARKING_LIFT: f32 = 0.01;
+
 /// Corners of an insignia's discs.
 const DISC_SIDES: usize = 16;
 
@@ -20,9 +25,6 @@ const INSIGNIA_FILL: f32 = 0.42;
 /// The share of the distance from an insignia's centre to its face's nearest edge that its
 /// radius may take, so it never hangs past the face.
 const EDGE_MARGIN: f32 = 0.9;
-
-/// The span share, from root to tip of the outer panel, where a wing's insignia is centred.
-const WING_INSIGNIA_AT: f32 = 0.7;
 
 /// The span share of the outer panel where painted wingtips start.
 const WINGTIP_FROM: f32 = 0.85;
@@ -294,13 +296,15 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     push_flat(ir, &corners, normal, colour);
                 }
                 if let Some(ins) = wing_insignia {
-                    let s = WING_INSIGNIA_AT;
+                    let s = ins.span;
+                    // Inboard ones stay clear of the painted wingtips' station.
+                    let end = if s < WINGTIP_FROM { WINGTIP_FROM } else { 1.0 };
                     let centre = at(s, 0.5);
                     let forward = unit(sub(at(s, 0.0), at(s, 1.0)));
                     let chord = length(sub(at(s, 0.0), at(s, 1.0)));
                     let span = length(sub(at(1.0, 0.5), at(0.0, 0.5)));
                     let radius = (INSIGNIA_FILL * chord)
-                        .min((WINGTIP_FROM - s) * span)
+                        .min((end - s) * span)
                         .min(EDGE_MARGIN * inset(centre, &quad));
                     let side = unit(cross(normal, forward));
                     push_insignia(
@@ -798,12 +802,14 @@ fn push_front_facing(ir: &mut SodModelIr, [a, b, c]: [u32; 3]) {
     ir.indices.extend_from_slice(&triangle);
 }
 
-/// Appends `corners` as two-sided vertices flat on `colour`'s ramp; returns the first's index.
+/// Appends `corners`, moved [`MARKING_LIFT`] along `normal`, as two-sided vertices flat on
+/// `colour`'s ramp; returns the first's index.
 fn push_vertices(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], colour: Ramp) -> u32 {
     push_vertices_index(ir, corners, normal, shade(normal, ramp(colour)))
 }
 
-/// Appends `corners` as two-sided vertices of `palette_index`; returns the first's index.
+/// Appends `corners`, moved [`MARKING_LIFT`] along `normal`, as two-sided vertices of
+/// `palette_index`; returns the first's index.
 fn push_vertices_index(
     ir: &mut SodModelIr,
     corners: &[[f32; 3]],
@@ -811,7 +817,12 @@ fn push_vertices_index(
     palette_index: u8,
 ) -> u32 {
     let start = arena_index(ir.vertices.len());
-    for &position in corners {
+    for &on_face in corners {
+        let position = [
+            on_face[0] + normal[0] * MARKING_LIFT,
+            on_face[1] + normal[1] * MARKING_LIFT,
+            on_face[2] + normal[2] * MARKING_LIFT,
+        ];
         ir.vertices.push(SodVertex {
             position,
             normal,
@@ -878,6 +889,7 @@ mod tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: Some(plane),
@@ -1147,7 +1159,11 @@ mod tests {
             let window = triangle(&ir, t);
             let on_face = base.iter().any(|b| {
                 let n = unit(cross(sub(b[1], b[0]), sub(b[2], b[0])));
-                length(n) > 0.5 && window.iter().all(|&v| dot(sub(v, b[0]), n).abs() < 1e-4)
+                // The face's `n` points inward, so outside it is negative.
+                length(n) > 0.5
+                    && window
+                        .iter()
+                        .all(|&v| (dot(sub(v, b[0]), n) + MARKING_LIFT).abs() < 1e-4)
             });
             assert!(on_face, "{window:?} lies on no fuselage face");
         }
@@ -1181,7 +1197,8 @@ mod tests {
                 let d: Vec<f32> = decal.iter().map(|&v| dot(sub(v, b[0]), n)).collect();
                 let parallel =
                     length(n) > 0.5 && (d[0] - d[1]).abs() < 1e-4 && (d[0] - d[2]).abs() < 1e-4;
-                parallel.then(|| d[0].abs())
+                // The face's `n` points inward, so outside it is negative.
+                parallel.then(|| (d[0] + MARKING_LIFT).abs())
             };
             let nearest = base.iter().filter_map(offset).fold(f32::INFINITY, f32::min);
             assert!(nearest < 1e-4, "{decal:?} lies on no part face");

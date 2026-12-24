@@ -1,7 +1,7 @@
 //! The `animal:<kind>:<colour>` family (issue #2057): low-poly quadrupeds and a sitting bird in a
 //! unit box, nose toward `+z`, feet or belly on `y = 0`; no game geometry.
 
-use super::super::open_model_vehicle::paint;
+use super::super::open_model_person::paint;
 use super::scenery_ship::{orient, suffixes};
 use super::{OpenModelMesh, Paint, cuboid, loft};
 
@@ -139,7 +139,7 @@ fn limb(
         .zip(&t)
         .zip(t.iter().cycle().skip(1))
     {
-        super::quad(mesh, [b0, b1, t1, t0], paint);
+        super::quad(mesh, [b0, t0, t1, b1], paint);
     }
     super::quad(mesh, [t0, t3, t2, t1], paint);
     super::quad(mesh, [b0, b1, b2, b3], paint);

@@ -52,13 +52,16 @@ use stunt_core::contracts::{
     CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
-use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
+use stunt_core::scene::{
+    ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
+};
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
-    CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
+    CameraController, CameraGpuResources, Projection, SUN_CASCADES, eye_relative_matrix,
+    terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
@@ -69,13 +72,14 @@ use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
 use crate::pick::PickedObject;
 use crate::pipeline::{
-    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
+    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines, SunDepthPipelines,
 };
 use crate::renderer::{Look, ModernEffects, UploadTimes};
 use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
+use crate::world_instances::WorldInstances;
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::island_palette::IslandPalette;
@@ -128,8 +132,60 @@ struct StreamedWorld {
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
+    /// The instanced props; `None` outside the modern look, or when no shared mesh can be
+    /// instanced.
+    instanced: Option<WorldInstances>,
     /// Whether a bug in the slice lists has been reported.
     reported: bool,
+}
+
+impl StreamedWorld {
+    /// A planned world with no stream yet.
+    fn new(model: GpuModel, source: StreamSource) -> Self {
+        Self {
+            model,
+            source,
+            stream: WorldStream::default(),
+            buffers: StreamBuffers::default(),
+            instanced: None,
+            reported: false,
+        }
+    }
+}
+
+/// A world planned for the stream, which [`crate::Renderer::swap_world`] installs.
+#[derive(Debug)]
+pub struct PlannedWorld {
+    pub(crate) model: GpuModel,
+    pub(crate) source: StreamSource,
+    pub(crate) placements: WorldPlacements,
+}
+
+impl PlannedWorld {
+    /// Plans `world`, moving its mesh out ([`World::take_mesh`]).
+    #[must_use]
+    pub fn take_from(world: &mut World) -> Self {
+        let mesh = world.take_mesh();
+        let (model, source, placements) = plan_stream(world, Some(mesh));
+        Self {
+            model,
+            source,
+            placements,
+        }
+    }
+
+    /// The bytes of the nodes, geometry and placement tables held, allocator overhead aside.
+    #[must_use]
+    pub fn source_bytes(&self) -> usize {
+        [
+            self.model.node_bytes(),
+            self.source.bytes(),
+            size_of_val(&*self.placements.spans),
+            size_of_val(&*self.placements.owner),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
 }
 
 /// Which uploaded model a prepared draw uses.
@@ -159,9 +215,22 @@ struct WalkStep {
     actors: Vec<PreparedDraw>,
 }
 
+/// A sprite the scenery walk places.
+#[derive(Debug)]
+struct PlacedSprite<'a> {
+    /// The placement records the walk draws after the sprite.
+    after: &'a [u32],
+    /// Its slot's view depth, as `PLAYONE`'s entry sort compares actors.
+    depth: f32,
+    /// Its centre's distance from the eye.
+    distance: f32,
+    /// Its draw.
+    draw: PreparedDraw,
+}
+
 /// Where the world mesh holds each placement, for drawing some apart from the rest.
-#[derive(Debug, Default)]
-struct WorldPlacements {
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct WorldPlacements {
     /// The `WORLD_BASE` node, whose one slice holds the ungated props' base triangles, and
     /// its index run (`stunt_core::world` builds both).
     base: Option<(NodeId, ArenaSpan)>,
@@ -213,6 +282,53 @@ impl WorldPlacements {
         }
     }
 
+    /// The record `node` was made for alone.
+    fn record_of(&self, node: NodeId) -> Option<usize> {
+        let record = self.owner.get(node.0 as usize).copied().flatten()?;
+        Some(record as usize)
+    }
+
+    /// Whether the walk kept any of each placement record's geometry, in record order: a slice of
+    /// a node made for it, or its run of a base or decal batch that is drawn.
+    fn drawn(&self, ground: &[(NodeId, GpuMeshSlice)], tagged: &TaggedSlices) -> Vec<bool> {
+        let batched = |slices: &[(NodeId, GpuMeshSlice)], batch: Option<(NodeId, ArenaSpan)>| {
+            batch.is_some_and(|(id, _)| slices.iter().any(|&(node, _)| node == id))
+        };
+        let base = batched(&tagged.base, self.base);
+        let decal = batched(&tagged.decals, self.decal);
+        let mut drawn: Vec<bool> = self
+            .spans
+            .iter()
+            .map(|spans| {
+                spans.is_some_and(|s| base && !s.base.is_empty() || decal && !s.decal.is_empty())
+            })
+            .collect();
+        for &(node, _) in ground.iter().chain(&tagged.base).chain(&tagged.decals) {
+            if let Some(slot) = self.record_of(node).and_then(|r| drawn.get_mut(r)) {
+                *slot = true;
+            }
+        }
+        drawn
+    }
+
+    /// Takes `record`'s ground slices out of `ground`, and says where among those left the walk
+    /// paints its flat faces: in their place, or, when it had none, before the first later
+    /// record's.
+    fn take_ground(&self, record: usize, ground: &mut Vec<(NodeId, GpuMeshSlice)>) -> usize {
+        let owns = |node: NodeId| self.record_of(node) == Some(record);
+        let at = ground
+            .iter()
+            .position(|&(node, _)| owns(node))
+            .or_else(|| {
+                ground
+                    .iter()
+                    .position(|&(node, _)| self.record_of(node).is_some_and(|r| r > record))
+            })
+            .unwrap_or(ground.len());
+        ground.retain(|&(node, _)| !owns(node));
+        at
+    }
+
     /// The world draw's base or decal slices (`decals`), each with its node, less the props
     /// `rank` puts after a sprite, which go to `steps` by rank (rank 1 to the first); `None`
     /// when `cut` (the slice, then the start and end of the run of indices to keep) cannot cut
@@ -253,6 +369,22 @@ impl WorldPlacements {
     }
 }
 
+/// How many of the walk's sprites each of `records` placement records follows, `after`
+/// listing each sprite's followers. `hidden`, a record the world draw leaves out altogether,
+/// ranks past every sprite, after the last step.
+fn walk_ranks(records: usize, after: &[&[u32]], hidden: Option<usize>) -> Vec<usize> {
+    let mut rank = vec![0usize; records];
+    for &record in after.iter().copied().flatten() {
+        if let Some(r) = rank.get_mut(record as usize) {
+            *r = r.saturating_add(1);
+        }
+    }
+    if let Some(r) = hidden.and_then(|record| rank.get_mut(record)) {
+        *r = after.len().saturating_add(1);
+    }
+    rank
+}
+
 /// `whole` less the `moved` spans (ascending, each with its rank), which go to `steps` by
 /// rank; `whole` itself when none moves. `None` when `cut` cannot cut `whole` at a span's
 /// ends.
@@ -290,7 +422,8 @@ fn cut_out(
 #[derive(Debug)]
 struct PreparedDraw {
     target: Target,
-    /// The world's flat-ground slices in draw order; empty for every other target.
+    /// The flat-ground slices in draw order: the world's, or a placement's replacement's; empty
+    /// for every other draw.
     ground: Vec<GpuMeshSlice>,
     base: Vec<GpuMeshSlice>,
     decals: Vec<GpuMeshSlice>,
@@ -583,9 +716,9 @@ impl LitShape {
 #[derive(Debug)]
 struct LabelSource {
     extents: HashMap<u16, ShapeExtent>,
-    /// The shape and origin, in world metres, of each placement the world mesh holds;
-    /// view-facing props come from the frame instead.
-    placements: Vec<(u16, [f32; 3])>,
+    /// The shape, origin in world metres and placement record index of each placement the
+    /// world mesh holds; view-facing props come from the frame instead.
+    placements: Vec<(u16, [f32; 3], usize)>,
     /// Columns of the view the candidates are projected into (`crate::labels::view_columns`).
     columns: u32,
     /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
@@ -599,15 +732,15 @@ impl LabelSource {
             .filter_map(|(id, ir)| Some((id, ir.extent()?)))
             .collect();
         let mut placements = Vec::new();
-        for record in scene
+        for (index, record) in scene
             .world()
             .iter()
-            .flat_map(|w| &w.placements.records)
-            .filter(|record| record.mesh.is_some())
+            .flat_map(|w| w.placements.records.iter().enumerate())
+            .filter(|(_, record)| record.mesh.is_some())
         {
             if let Some(extent) = scene.shape_extent(record.shape) {
                 extents.entry(record.shape).or_insert(extent);
-                placements.push((record.shape, record.position));
+                placements.push((record.shape, record.position, index));
             }
         }
         Self {
@@ -659,6 +792,10 @@ pub(crate) struct SceneRenderer {
     cels: HashMap<u16, CelCounts>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
+    /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
+    prop_layout: Option<wgpu::BindGroupLayout>,
+    /// The cap on each world stream buffer, for a world installed later.
+    stream_cap: Option<u64>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
     relit: RelitShapes,
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
@@ -691,12 +828,51 @@ pub(crate) struct SceneRenderer {
     /// The open-model island's recolouring, which the modern look's sprite and smoke light
     /// reads the film palette through, as the palette LUT does.
     island: Option<IslandPalette>,
+    /// The scene's shape override, its spare shape among [`Self::shapes`].
+    overridden: Option<ActiveOverride>,
+    /// Where among the world's ground slices a prop's replacement paints its flat faces; past
+    /// the end for a view-facing one.
+    stand_in_at: usize,
+}
+
+/// `ir` outlined and uploaded, with its Gouraud corners bound through `corner_layout`.
+fn upload_shape(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    corner_layout: &wgpu::BindGroupLayout,
+    ir: &SodModelIr,
+) -> GpuModel {
+    let (shape, corners) = outlined_shape(ir);
+    GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
+}
+
+/// [`upload_shape`] for the scene's shape `id`. A placement's replacement in `overridden` is
+/// baked as a world prop, so its vertices take the shape word a world prop run would give them;
+/// it has no Gouraud corners for that word to displace.
+fn upload_scene_shape(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    corner_layout: &wgpu::BindGroupLayout,
+    (id, ir): (u16, &SodModelIr),
+    overridden: Option<ActiveOverride>,
+) -> GpuModel {
+    let placement =
+        overridden.filter(|o| o.drawn == id && matches!(o.target, OverrideTarget::Placement(_)));
+    let Some(placement) = placement else {
+        return upload_shape(device, queue, corner_layout, ir);
+    };
+    let (mut shape, corners) = outlined_shape(ir);
+    shape
+        .word
+        .fill(u32::from(placement.shape).saturating_add(1));
+    GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
 }
 
 impl SceneRenderer {
     /// Caps each world stream buffer at `cap` bytes below the device's limit
     /// ([`crate::RenderOptions::stream_buffer_cap`]); `None` lifts the cap.
     pub(crate) fn cap_stream_buffers(&mut self, cap: Option<u64>) {
+        self.stream_cap = cap;
         if let Some(world) = &mut self.world {
             world.buffers.set_cap(cap);
         }
@@ -722,12 +898,9 @@ impl SceneRenderer {
         let shapes = scene
             .shapes()
             .map(|(id, ir)| {
-                let (shape, corners) = outlined_shape(ir);
-                let model = GpuModel::from_outlined(device, queue, &shape).with_corners(
-                    device,
-                    &pipelines.gouraud_bind_group_layout,
-                    &corners,
-                );
+                let layout = &pipelines.gouraud_bind_group_layout;
+                let overridden = scene.active_override();
+                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden);
                 (id, model)
             })
             .collect();
@@ -766,18 +939,16 @@ impl SceneRenderer {
             })
             .collect();
         let shapes_time = shapes_started.elapsed();
+        let prop_layout = pipelines.instanced.as_ref().map(|p| p.layout.clone());
         let world_started = Instant::now();
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken);
-            let world = StreamedWorld {
-                model,
-                source,
-                stream: WorldStream::default(),
-                buffers: StreamBuffers::default(),
-                reported: false,
-            };
+            let mut world = StreamedWorld::new(model, source);
+            world.instanced = prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
             (placements, Some(world))
         });
         let world_time = if world.is_some() {
@@ -792,6 +963,8 @@ impl SceneRenderer {
             particles,
             cels,
             world,
+            prop_layout,
+            stream_cap: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             decodes: HashMap::new(),
@@ -806,10 +979,102 @@ impl SceneRenderer {
             candidates: Vec::new(),
             paint: PaintIndices::default(),
             island: scene.island_palette().cloned(),
+            overridden: scene.active_override(),
+            stand_in_at: 0,
             upload_times: UploadTimes {
                 shapes: shapes_time,
                 world: world_time,
             },
+        }
+    }
+
+    /// [`crate::Renderer::swap_world`].
+    pub(crate) fn swap_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &FilmScene,
+        next: PlannedWorld,
+    ) -> Option<PlannedWorld> {
+        // The scene drops an override of the old world's occurrences with that world.
+        if self.overridden != scene.active_override() {
+            self.set_override(device, queue, scene);
+        }
+        for (id, ir) in scene.shapes() {
+            self.shapes
+                .entry(id)
+                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir));
+        }
+        let PlannedWorld {
+            model,
+            source,
+            placements,
+        } = next;
+        let placements = std::mem::replace(&mut self.placements, placements);
+        let previous = if let Some(world) = &mut self.world {
+            world.reported = false;
+            // The arena is the old world's meshes.
+            world.instanced = self
+                .prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &source.source(), layout));
+            Some(PlannedWorld {
+                model: std::mem::replace(&mut world.model, model),
+                source: std::mem::replace(&mut world.source, source),
+                placements,
+            })
+        } else {
+            let mut world = StreamedWorld::new(model, source);
+            world.buffers.set_cap(self.stream_cap);
+            world.instanced = self
+                .prop_layout
+                .as_ref()
+                .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
+            self.world = Some(world);
+            None
+        };
+        if let Some(labels) = &self.labels {
+            let (columns, rows) = (labels.columns, labels.rows);
+            self.enable_labels(scene, columns, rows);
+        }
+        self.candidates.clear();
+        previous
+    }
+
+    /// Draws the override `scene`, the scene this was opened on, holds now, or none
+    /// ([`FilmScene::set_override`]).
+    pub(crate) fn set_override(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &FilmScene,
+    ) {
+        if let Some(old) = self.overridden.take() {
+            self.shapes.remove(&old.drawn);
+        }
+        self.overridden = scene.active_override();
+        if let Some(new) = self.overridden
+            && let Some(ir) = scene.shape(new.drawn)
+        {
+            let shape = (new.drawn, ir);
+            let model = upload_scene_shape(device, queue, &self.corner_layout, shape, Some(new));
+            self.shapes.insert(new.drawn, model);
+        }
+        self.relit = scene.relit_shapes().clone();
+    }
+
+    /// The placement record [`PickedObject::Placement`] `index` names; `None` while not
+    /// collecting candidates.
+    pub(crate) fn placement_record(&self, index: usize) -> Option<usize> {
+        let &(_, _, record) = self.labels.as_ref()?.placements.get(index)?;
+        Some(record)
+    }
+
+    /// The shape id a draw of `shape_id` stands for: the overridden occurrence's own.
+    fn original_shape(&self, shape_id: u16) -> u16 {
+        match self.overridden {
+            Some(o) if o.drawn == shape_id => o.shape,
+            _ => shape_id,
         }
     }
 
@@ -925,7 +1190,7 @@ impl SceneRenderer {
             .as_mut()
             .map(|particles| particles.prepare(device, queue, frame, &palette, eye));
         // With the particles' lights, a cel they replace gives none of its own.
-        let lit: Vec<SpriteDraw> = frame
+        let mut lit = frame
             .sprites
             .iter()
             .filter(|sprite| {
@@ -934,16 +1199,22 @@ impl SceneRenderer {
                     .as_ref()
                     .is_some_and(|p| p.hides(frame, sprite))
             })
-            .cloned()
-            .collect();
-        let cel_lights = if self.cels.is_empty() || lit.is_empty() {
+            .peekable();
+        let cel_lights = if self.cels.is_empty() || lit.peek().is_none() {
             SpriteLights::default()
         } else {
-            sprite_lights(&lit, &self.cels, &palette, eye)
+            sprite_lights(lit, &self.cels, &palette, eye)
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
+        // The world walk's gates: the film camera's eye and lens, whatever renders.
+        let lod_view = CameraTransform {
+            eye: frame.view.eye,
+            target: frame.view.target,
+            lens: frame.lens,
+            ..CameraTransform::default()
+        };
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
@@ -954,6 +1225,21 @@ impl SceneRenderer {
         }
         self.paint.indices.clear();
         let mut world_slices = None;
+        // The placement an override stands in for, and whether the walk would draw it.
+        let hidden = self.overridden.and_then(|o| match o.target {
+            OverrideTarget::Placement(record) => Some((o.drawn, record)),
+            _ => None,
+        });
+        let mut hidden_shown = false;
+        // A view-facing prop's replacement has its flat faces apart too, painted after all the
+        // world's ground; a placement's take the place its original's had.
+        let facing = self.overridden.and_then(|o| match o.target {
+            OverrideTarget::ViewFacing(_) => Some(o.drawn),
+            _ => None,
+        });
+        self.stand_in_at = usize::MAX;
+        // The records the walk keeps, worked out only for the labels' list or a swapped placement.
+        let mut drawn = Vec::new();
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world
         {
@@ -961,28 +1247,31 @@ impl SceneRenderer {
             // space by, in the shader's order: the cull sees what the draw would.
             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
-            let WorldSlices { ground, tagged } = {
-                let lod_view = CameraTransform {
-                    eye: frame.view.eye,
-                    target: frame.view.target,
-                    lens: frame.lens,
-                    ..CameraTransform::default()
-                };
-                world.collect_world_meshes(
-                    eye,
-                    Some(&lod_view),
-                    view_proj,
-                    camera_uniform.disc_depth_scale,
-                    camera_resources.look() == Look::Modern,
-                )
-            };
+            let WorldSlices { ground, tagged } = world.collect_world_meshes(
+                eye,
+                Some(&lod_view),
+                view_proj,
+                camera_uniform.disc_depth_scale,
+                camera_resources.look() == Look::Modern,
+            );
+            let mut ground = ground;
+            if (candidates && self.labels.is_some()) || hidden.is_some() {
+                // Before a swapped record's slices leave the draw, so it still counts as drawn.
+                drawn = self.placements.drawn(&ground, &tagged);
+            }
+            if let Some((_, record)) = hidden
+                && drawn.get(record) == Some(&true)
+            {
+                hidden_shown = true;
+                self.stand_in_at = self.placements.take_ground(record, &mut ground);
+            }
             let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
             let untag =
                 |tagged: &[(NodeId, GpuMeshSlice)]| tagged.iter().map(|&(_, m)| m).collect();
             self.prepared.push(PreparedDraw {
                 target: Target::World { uniform },
-                ground,
+                ground: untag(&ground),
                 base: untag(&base),
                 decals: untag(&decals),
                 shadow: false,
@@ -995,6 +1284,13 @@ impl SceneRenderer {
         }
 
         for prop in &frame.view_facing {
+            // A placement's replacement draws only where the walk draws the placement itself,
+            // so the scenery's level of detail holds.
+            let shape_id = prop.shape_id;
+            let stand_in = hidden.is_some_and(|(drawn, _)| drawn == shape_id);
+            if stand_in && !hidden_shown {
+                continue;
+            }
             let Some(model) = self.shapes.get(&prop.shape_id) else {
                 continue;
             };
@@ -1010,24 +1306,32 @@ impl SceneRenderer {
             let to_model = Mat4::from_cols_array(&prop.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
             let view = model_view(&to_model, frame);
-            let meshes = model.collect_visible_meshes(
-                prop.state_mask,
-                prop.distance,
-                local_eye,
-                Some(&view),
-                &[],
-                camera_resources.look() == Look::Modern,
-            );
-            if meshes.0.is_empty() && meshes.1.is_empty() {
+            let modern = camera_resources.look() == Look::Modern;
+            // A prop's replacement has its flat faces apart, to paint with the ground.
+            let (meshes, ground) = if stand_in || facing == Some(shape_id) {
+                model.collect_ground_apart(prop.state_mask, prop.distance, local_eye, &view, modern)
+            } else {
+                let meshes = model.collect_visible_meshes(
+                    prop.state_mask,
+                    prop.distance,
+                    local_eye,
+                    Some(&view),
+                    &[],
+                    modern,
+                );
+                (meshes, Vec::new())
+            };
+            if meshes.0.is_empty() && meshes.1.is_empty() && ground.is_empty() {
                 continue;
             }
-            let shape_id = prop.shape_id;
-            if candidates {
+            let original = self.original_shape(shape_id);
+            // The placement's own candidate stands for its replacement.
+            if candidates && !stand_in {
                 self.candidates
                     .extend(self.labels.as_ref().and_then(|labels| {
                         let matrix = Mat4::from_cols_array(&prop.world_matrix);
                         labels.candidate(
-                            shape_id,
+                            original,
                             PickedObject::ViewFacing(prop.source),
                             &matrix,
                             eye,
@@ -1036,7 +1340,10 @@ impl SceneRenderer {
                     }));
             }
             let caster_box = caster_box(model, &model_matrix);
-            let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(shape_id);
+            // A placement's replacement names the prop layer in its vertices' class, as the
+            // world it stands in does; any other shape's vertices name none.
+            let layer = if stand_in { 0 } else { LAYER_PROP };
+            let uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
             let mut draw = self.stage(
                 |uniform| Target::Shape { shape_id, uniform },
                 &uniform,
@@ -1044,6 +1351,15 @@ impl SceneRenderer {
             );
             draw.caster_box = caster_box;
             self.prepared.push(draw);
+            if !ground.is_empty() {
+                let mut draw = self.stage(
+                    |uniform| Target::Shape { shape_id, uniform },
+                    &uniform,
+                    (Vec::new(), Vec::new()),
+                );
+                draw.ground = ground;
+                self.prepared.push(draw);
+            }
         }
         // Each slot's depth along the view axis, as `PLAYONE`'s entry sort compares actors: at
         // the slot's position, not the model matrix's lifted origin
@@ -1060,7 +1376,7 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
-        for ((actor_index, actor), slot) in (0usize..).zip(&frame.actors).zip(0usize..) {
+        for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
             let blur = spin > 0.0
                 && !actor.shadow_only
@@ -1091,6 +1407,7 @@ impl SceneRenderer {
             };
             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
+            let hidden = model.hidden_from(local_eye);
             let view = model_view(&to_model, frame);
             // An actor's facing gates take their verdicts from `PLAYONE`'s integer registers of
             // this draw where its register tape models them.
@@ -1143,7 +1460,7 @@ impl SceneRenderer {
             {
                 continue;
             }
-            let layer = stunt_core::frame::actor_layer(actor_index);
+            let layer = stunt_core::frame::actor_layer(slot);
             // The shadow lies on the terrain, so all of it is a decal [I5]. PLAYONE's entry
             // sort (`0x1B88`) paints every shadow before every actor; here the depth test
             // keeps the actor in front of its shadow where the two overlap
@@ -1166,15 +1483,18 @@ impl SceneRenderer {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
             }
-            if actor.shadow_only {
+            // The game's closed shapes hide their near faces from an eye inside them, so films
+            // put the camera there; an open model's parts would fill the view instead.
+            if actor.shadow_only || hidden {
                 continue;
             }
+            let original = self.original_shape(shape_id);
             if candidates {
                 self.candidates
                     .extend(self.labels.as_ref().and_then(|labels| {
                         let matrix = Mat4::from_cols_array(&actor.world_matrix);
                         labels.candidate(
-                            shape_id,
+                            original,
                             PickedObject::Actor(actor.source),
                             &matrix,
                             eye,
@@ -1198,7 +1518,10 @@ impl SceneRenderer {
             && frame.world
             && let Some(labels) = &self.labels
         {
-            for (index, &(shape, position)) in labels.placements.iter().enumerate() {
+            for (index, &(shape, position, record)) in labels.placements.iter().enumerate() {
+                if drawn.get(record) != Some(&true) {
+                    continue;
+                }
                 let matrix = Mat4::from_translation(Vec3::from_array(position));
                 self.candidates.extend(labels.candidate(
                     shape,
@@ -1274,12 +1597,22 @@ impl SceneRenderer {
             match (&sprite.after, actor_depths.get(sprite.actor)) {
                 (Some(after), Some(&depth)) => {
                     let distance = (Vec3::from_array(sprite.centre) - eye).length();
-                    placed.push((after.as_slice(), depth, distance, draw));
+                    placed.push(PlacedSprite {
+                        after: after.as_slice(),
+                        depth,
+                        distance,
+                        draw,
+                    });
                 }
                 _ => self.prepared.push(draw),
             }
         }
-        self.place_sprites(placed, world_slices, &actor_draws);
+        self.place_sprites(
+            placed,
+            world_slices,
+            &actor_draws,
+            hidden.map(|(_, record)| record),
+        );
         if let (Some(particles), Some(rotors)) = (&mut self.particles, &self.rotors) {
             particles.set_rotors(device, queue, rotors.corners());
         }
@@ -1298,18 +1631,25 @@ impl SceneRenderer {
                     .line_half_ndc
                     .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
             });
-        self.stream_world(device, queue, eye_clip);
+        // Each sun map's matrix from the world's space, when the frame draws the maps.
+        let sun_clips = camera_resources.casting_sun().map(|sun| {
+            let world =
+                Mat4::from_cols_array(&eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array()));
+            sun.clips().map(|clip| clip * world)
+        });
+        self.stream_world(device, queue, eye_clip, sun_clips);
         self.uniforms.upload(device, queue, &self.model_layout);
         self.paint.upload(device, queue);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream. The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
-    /// is `Some` ([`EyeClip`]); the walk steps' props are not.
+    /// the stream. The props drawn instanced leave the world draw's base list first
+    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
-    /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
-    /// frame draws no world, and the failure is reported once.
+    /// A slice outside the source is a bug: the frame draws no world, instanced props included,
+    /// and the failure is reported once.
     #[expect(
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
@@ -1319,10 +1659,27 @@ impl SceneRenderer {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         eye_clip: Option<EyeClip>,
+        sun_clips: Option<[Mat4; SUN_CASCADES]>,
     ) {
         let Some(streamed) = &mut self.world else {
             return;
         };
+        // Take the instanced props out of the world draw's base list before the stream stages
+        // it; the walk steps' props stay on the stream.
+        if let Some(instanced) = &mut streamed.instanced {
+            instanced.clear();
+            for draw in &mut self.prepared {
+                if matches!(draw.target, Target::World { .. }) {
+                    instanced.partition(
+                        device,
+                        queue,
+                        &streamed.source.source(),
+                        &mut draw.base,
+                        sun_clips.as_ref(),
+                    );
+                }
+            }
+        }
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
         let mut clips = Vec::new();
         for draw in &mut self.prepared {
@@ -1341,6 +1698,9 @@ impl SceneRenderer {
         }
         for list in lists {
             list.clear();
+        }
+        if let Some(instanced) = &mut streamed.instanced {
+            instanced.clear();
         }
         if !streamed.reported {
             streamed.reported = true;
@@ -1363,28 +1723,33 @@ impl SceneRenderer {
     /// them. That keeps the walk's order when the sprites' sets of props after them nest, as
     /// they do for sprites of one slot; for sprites of different slots it approximates it. When there is
     /// no world draw or its slices cannot be cut, the sprites are drawn as unplaced ones.
+    ///
+    /// The same cut leaves `hidden`, a placement record an override stands in for, out of the
+    /// world's draw: it goes to a step past the last sprite's, which nothing draws.
     fn place_sprites(
         &mut self,
-        mut placed: Vec<(&[u32], f32, f32, PreparedDraw)>,
+        mut placed: Vec<PlacedSprite<'_>>,
         world: Option<(usize, TaggedSlices)>,
         actors: &[(usize, f32)],
+        hidden: Option<usize>,
     ) {
-        if placed.is_empty() {
+        if placed.is_empty() && hidden.is_none() {
             return;
         }
-        placed.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(b.2.total_cmp(&a.2)));
-        let mut rank = vec![0usize; self.placements.spans.len()];
-        for (after, _, _, _) in &placed {
-            for &record in *after {
-                if let Some(r) = rank.get_mut(record as usize) {
-                    *r = r.saturating_add(1);
-                }
-            }
-        }
+        placed.sort_by(|a, b| {
+            b.after
+                .len()
+                .cmp(&a.after.len())
+                .then(b.distance.total_cmp(&a.distance))
+        });
+        let after: Vec<&[u32]> = placed.iter().map(|sprite| sprite.after).collect();
+        let rank = walk_ranks(self.placements.spans.len(), &after, hidden);
         let cut = world.zip(self.world.as_ref()).and_then(
             |((at, tagged), StreamedWorld { source, .. })| {
-                let mut base_steps = vec![Vec::new(); placed.len()];
-                let mut decal_steps = vec![Vec::new(); placed.len()];
+                // One past the sprites' steps for the hidden record, which the zip below drops.
+                let steps = placed.len().saturating_add(1);
+                let mut base_steps = vec![Vec::new(); steps];
+                let mut decal_steps = vec![Vec::new(); steps];
                 let cut = |whole, start, end| source.source().cut(whole, start, end);
                 let base =
                     self.placements
@@ -1397,19 +1762,19 @@ impl SceneRenderer {
         );
         let Some((at, base, decals, props)) = cut else {
             self.prepared
-                .extend(placed.into_iter().map(|(_, _, _, draw)| draw));
+                .extend(placed.into_iter().map(|sprite| sprite.draw));
             return;
         };
         let Some(world) = self.prepared.get_mut(at) else {
             self.prepared
-                .extend(placed.into_iter().map(|(_, _, _, draw)| draw));
+                .extend(placed.into_iter().map(|sprite| sprite.draw));
             return;
         };
         world.base = base;
         world.decals = decals;
         let target = world.target;
         // Each actor goes after the last sprite in walk order whose slot is deeper than it.
-        let depths: Vec<f32> = placed.iter().map(|&(_, depth, _, _)| depth).collect();
+        let depths: Vec<f32> = placed.iter().map(|sprite| sprite.depth).collect();
         let mut step_of: Vec<Option<usize>> = vec![None; self.prepared.len()];
         for &(index, depth) in actors {
             if let Some(slot) = step_of.get_mut(index) {
@@ -1427,11 +1792,9 @@ impl SceneRenderer {
             }
         }
         self.prepared = kept;
-        for (((_, _, _, sprite), (base, decals)), actors) in
-            placed.into_iter().zip(props).zip(moved)
-        {
+        for ((sprite, (base, decals)), actors) in placed.into_iter().zip(props).zip(moved) {
             self.steps.push(WalkStep {
-                sprites: vec![sprite],
+                sprites: vec![sprite.draw],
                 props: PreparedDraw {
                     target,
                     ground: Vec::new(),
@@ -1575,6 +1938,34 @@ impl SceneRenderer {
         }
     }
 
+    /// Paints `slices`, flat ground of `draw`, each over what is there, then its outline.
+    fn paint_ground(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draw: &PreparedDraw,
+        slices: &[GpuMeshSlice],
+        edge_instances: u32,
+    ) {
+        if slices.is_empty() {
+            return;
+        }
+        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+        for slice in slices {
+            let slices = std::slice::from_ref(slice);
+            rpass.set_pipeline(&pipelines.ground_pipeline);
+            model.draw_slices(rpass, slices);
+            if slice.edge_count > 0 {
+                rpass.set_pipeline(&pipelines.ground_edge_pipeline);
+                model.draw_edges(rpass, slices, edge_instances);
+            }
+        }
+    }
+
     /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
     /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width).
     ///
@@ -1594,26 +1985,29 @@ impl SceneRenderer {
         rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
 
         // The world's flat ground first, each slice over what is there, then its outline:
-        // a run of lines that follows is a slice of its own, so no outline covers it.
-        let world_ground = self.prepared.iter().find_map(|draw| match draw.target {
-            Target::World { uniform } if !draw.ground.is_empty() => Some((
-                self.world_drawable()?,
-                draw,
-                self.uniforms.binding(uniform)?,
-            )),
-            _ => None,
+        // a run of lines that follows is a slice of its own, so no outline covers it. A
+        // placement's replacement paints its flat faces where the walk painted the placement's,
+        // a view-facing prop's after them all, an order chosen here so that they show over it.
+        let world = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::World { .. }));
+        let stand_in = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::Shape { .. }) && !draw.ground.is_empty());
+        let (under, over) = world.map_or((&[][..], &[][..]), |world| {
+            world
+                .ground
+                .split_at(self.stand_in_at.min(world.ground.len()))
         });
-        if let Some((world, draw, (bind_group, offset))) = world_ground {
-            rpass.set_bind_group(2, bind_group, &[offset]);
-            for slice in &draw.ground {
-                let slices = std::slice::from_ref(slice);
-                rpass.set_pipeline(&pipelines.ground_pipeline);
-                world.draw_slices(rpass, slices);
-                if slice.edge_count > 0 {
-                    rpass.set_pipeline(&pipelines.ground_edge_pipeline);
-                    world.draw_edges(rpass, slices, edge_instances);
-                }
-            }
+        let runs = [
+            world.map(|draw| (draw, under)),
+            stand_in.map(|draw| (draw, draw.ground.as_slice())),
+            world.map(|draw| (draw, over)),
+        ];
+        for (draw, slices) in runs.into_iter().flatten() {
+            self.paint_ground(rpass, pipelines, draw, slices, edge_instances);
         }
 
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
@@ -1630,7 +2024,18 @@ impl SceneRenderer {
                 } else {
                     &pipelines.base_pipeline
                 };
-                self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
+                let instanced = matches!(draw.target, Target::World { .. })
+                    .then(|| self.instanced())
+                    .flatten();
+                self.encode(
+                    rpass,
+                    pipelines,
+                    draw,
+                    decal_pass,
+                    base,
+                    edge_instances,
+                    instanced,
+                );
             }
         }
         // The explosions' spheres, opaque in true depth, before what the walk places: a prop,
@@ -1659,6 +2064,7 @@ impl SceneRenderer {
                         false,
                         &pipelines.sprite_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -1671,6 +2077,7 @@ impl SceneRenderer {
                         decal_pass,
                         &pipelines.base_pipeline,
                         edge_instances,
+                        None,
                     );
                 }
             }
@@ -1793,17 +2200,19 @@ impl SceneRenderer {
     }
 
     /// Encodes the modern look's sun shadow casters into `rpass`, the sun map's depth pass
-    /// (`--sun-shadows`), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
-    /// and decal slices the last [`Self::prepare`] chose, the world's (culled to the view), the
-    /// props' and the actors'; no ground shadow or sprite.
+    /// (`--sun-shadows`) of map `map`, through `pipelines` with `sun_bind_group` at `@group(0)`:
+    /// the base and decal slices the last [`Self::prepare`] chose, the world's (culled to the
+    /// view), the props' and the actors', and the instanced props the map touches; no ground
+    /// shadow or sprite.
     pub(crate) fn draw_sun_depth(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
+        pipelines: &SunDepthPipelines,
         sun_bind_group: &wgpu::BindGroup,
+        map: usize,
         sun_clip: Mat4,
     ) {
-        rpass.set_pipeline(pipeline);
+        rpass.set_pipeline(&pipelines.streamed);
         rpass.set_bind_group(0, sun_bind_group, &[]);
         let casts = |draw: &&PreparedDraw| {
             !draw.shadow
@@ -1824,6 +2233,19 @@ impl SceneRenderer {
                 self.encode_slices(rpass, draw, &draw.base);
                 self.encode_slices(rpass, draw, &draw.decals);
             }
+        }
+        // The instanced props, placed by the world draw's model uniform.
+        let world = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::World { .. }))
+            .and_then(|draw| self.resolve(draw.target));
+        if let (Some(instanced), Some(pipeline), Some((_, bind_group, offset))) =
+            (self.instanced(), &pipelines.instanced, world)
+        {
+            rpass.set_pipeline(pipeline);
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            instanced.draw_casters(rpass, map);
         }
     }
 
@@ -1880,7 +2302,17 @@ impl SceneRenderer {
         model.draw_slices(rpass, meshes);
     }
 
-    /// What the world draws from: its stream's buffer.
+    /// The frame's instanced props, with their pipelines' draws still to make; `None` when
+    /// the frame has none.
+    fn instanced(&self) -> Option<&WorldInstances> {
+        self.world
+            .as_ref()?
+            .instanced
+            .as_ref()
+            .filter(|instanced| !instanced.is_empty())
+    }
+
+    /// What the world's streamed slices draw from: the stream's buffer.
     fn world_drawable(&self) -> Option<Drawable<'_>> {
         self.world
             .as_ref()
@@ -1948,7 +2380,13 @@ impl SceneRenderer {
     }
 
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
-    /// with the world's outlines in `edge_instances` brush stamps after its slices.
+    /// with the world's outlines in `edge_instances` brush stamps after its slices. `instanced`
+    /// are the props taken out of those base slices, drawn with them: every fill before every
+    /// outline, streamed before instanced.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the pass, the draw and how this pass takes it"
+    )]
     fn encode(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -1957,6 +2395,7 @@ impl SceneRenderer {
         decal_pass: bool,
         base: &wgpu::RenderPipeline,
         edge_instances: u32,
+        instanced: Option<&WorldInstances>,
     ) {
         if let Some(runs) = &draw.paint_runs {
             if !decal_pass {
@@ -1965,7 +2404,11 @@ impl SceneRenderer {
             return;
         }
         let meshes = if decal_pass { &draw.decals } else { &draw.base };
-        if meshes.is_empty() {
+        // A frame whose base slices were all taken has an empty list and still draws them.
+        let instanced = instanced
+            .filter(|_| !decal_pass)
+            .zip(pipelines.instanced.as_ref());
+        if meshes.is_empty() && instanced.is_none() {
             return;
         }
         let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
@@ -2000,10 +2443,19 @@ impl SceneRenderer {
         }
         rpass.set_pipeline(base);
         model.draw_slices(rpass, meshes);
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.fill);
+            instanced.draw_fills(rpass);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+        }
         // Only the world has an outline list.
         if world {
             rpass.set_pipeline(&pipelines.edge_pipeline);
             model.draw_edges(rpass, meshes, edge_instances);
+        }
+        if let Some((instanced, twins)) = instanced {
+            rpass.set_pipeline(&twins.edge);
+            instanced.draw_edges(rpass, edge_instances);
         }
     }
 }
@@ -2428,6 +2880,98 @@ mod tests {
         });
         assert_eq!(kept, Some(vec![run(0, 12), run(18, 24)]));
         assert_eq!(steps, [vec![run(12, 18)], vec![run(24, 30), run(40, 43)]]);
+    }
+
+    /// The world draw's kept slices and each step's, when `sprites` follow those records and
+    /// `hidden` is left out.
+    fn cut_three(
+        sprites: &[&[u32]],
+        hidden: Option<usize>,
+    ) -> (Vec<GpuMeshSlice>, Vec<Vec<GpuMeshSlice>>) {
+        let world = three_props();
+        let rank = walk_ranks(world.spans.len(), sprites, hidden);
+        let slices = vec![(NodeId(0), run(0, 30)), (NodeId(5), run(40, 43))];
+        let mut steps = vec![Vec::new(); sprites.len() + 1];
+        let kept = world
+            .split(slices, &rank, false, &mut steps, |_, a, b| Some(run(a, b)))
+            .expect("every span lies in its slice");
+        (kept, steps)
+    }
+
+    /// A hidden prop leaves the draw alone: the others keep their spans, and each sprite's step
+    /// keeps the props it covered.
+    #[test]
+    fn a_hidden_prop_leaves_the_world_draw_and_the_others_stay() {
+        let (kept, steps) = cut_three(&[], Some(1));
+        assert_eq!(kept, [run(0, 12), run(18, 30), run(40, 43)]);
+        assert_eq!(steps, [vec![run(12, 18)]]);
+
+        // One sprite before the third prop and another before the first and third: the hidden
+        // middle one goes past both steps.
+        let (kept, steps) = cut_three(&[&[2], &[0, 2]], Some(1));
+        assert_eq!(kept, [run(0, 6), run(18, 24)]);
+        assert_eq!(
+            steps,
+            [
+                vec![run(6, 12)],
+                vec![run(24, 30), run(40, 43)],
+                vec![run(12, 18)]
+            ]
+        );
+
+        // A hidden prop a sprite would have covered is not redrawn after it.
+        let (kept, steps) = cut_three(&[&[1]], Some(1));
+        assert_eq!(kept, [run(0, 12), run(18, 30), run(40, 43)]);
+        assert_eq!(steps, [vec![], vec![run(12, 18)]]);
+    }
+
+    fn slices(nodes: &[u32]) -> Vec<(NodeId, GpuMeshSlice)> {
+        nodes.iter().map(|&n| (NodeId(n), run(0, 3))).collect()
+    }
+
+    /// A batched prop is drawn while its batch is, and any prop while a node made for it is.
+    #[test]
+    fn a_prop_is_drawn_while_the_walk_keeps_a_slice_of_it() {
+        let mut world = three_props();
+        let drawn = |world: &WorldPlacements, ground: &[u32], base: &[u32], decals: &[u32]| {
+            let tagged = TaggedSlices {
+                base: slices(base),
+                decals: slices(decals),
+            };
+            world.drawn(&slices(ground), &tagged)
+        };
+        // Record 3 has no spans.
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, true, false]);
+        // Record 2 has no span in the batch here: its own node alone holds it.
+        if let Some(Some(spans)) = world.spans.get_mut(2) {
+            spans.base = ArenaSpan::default();
+        }
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, false, false]);
+        assert_eq!(drawn(&world, &[5], &[0], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[0, 5], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[5], &[]), [false, false, true, false]);
+        // A decal batch likewise.
+        world.decal = Some((NodeId(1), span(0, 6)));
+        if let Some(Some(spans)) = world.spans.get_mut(0) {
+            spans.base = ArenaSpan::default();
+            spans.decal = span(0, 6);
+        }
+        assert_eq!(drawn(&world, &[], &[], &[1]), [true, false, false, false]);
+        assert_eq!(drawn(&world, &[], &[], &[]), [false; 4]);
+    }
+
+    /// A hidden prop's ground slices are taken out, and its replacement paints in their place.
+    #[test]
+    fn a_hidden_props_ground_slices_leave_their_place() {
+        let world = three_props();
+        let mut ground = vec![(NodeId(5), run(40, 43)), (NodeId(3), run(43, 46))];
+        assert_eq!(world.take_ground(2, &mut ground), 0);
+        assert_eq!(ground, [(NodeId(3), run(43, 46))]);
+        assert_eq!(world.take_ground(2, &mut Vec::new()), 0);
+        // With no ground slice of its own it paints under the later prop's and over the rest.
+        let mut ground = vec![(NodeId(3), run(43, 46)), (NodeId(5), run(40, 43))];
+        assert_eq!(world.take_ground(1, &mut ground), 1);
+        assert_eq!(ground.len(), 2);
     }
 
     #[test]

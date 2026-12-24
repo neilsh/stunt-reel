@@ -82,3 +82,19 @@ def test_summarize_lists_each_failed_slug_once_with_its_stage() -> None:
     assert "render" in failure_lines[0]
     assert "exit 3" in failure_lines[0]
     assert "timeout" not in summary
+
+
+def test_summarize_keeps_lowest_and_highest_ssim_disjoint() -> None:
+    few = [_record(f"f{i}", "score", "ok", ssim=i / 10) for i in range(3)]
+    few_summary = batch_ledger.summarize(few)
+    assert "lowest ssim:" in few_summary
+    assert "highest ssim:" not in few_summary
+
+    seven = [_record(f"f{i}", "score", "ok", ssim=i / 10) for i in range(7)]
+    summary = batch_ledger.summarize(seven)
+    lowest_part, highest_part = summary.split("highest ssim:\n")
+    lowest_slugs = [line.split()[1] for line in lowest_part.split("lowest ssim:\n")[1].splitlines()]
+    highest_slugs = [line.split()[1] for line in highest_part.splitlines()]
+    assert lowest_slugs == ["f0", "f1", "f2", "f3", "f4"]
+    assert highest_slugs == ["f6", "f5"]
+    assert set(lowest_slugs).isdisjoint(highest_slugs)

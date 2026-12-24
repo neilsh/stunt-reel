@@ -458,7 +458,7 @@ fn labelled_scene(font: bool) -> FilmScene {
 }
 
 /// `scene` with the synthetic font attached when `font`.
-fn with_font(scene: FilmScene, font: bool) -> FilmScene {
+pub(crate) fn with_font(scene: FilmScene, font: bool) -> FilmScene {
     if !font {
         return scene;
     }

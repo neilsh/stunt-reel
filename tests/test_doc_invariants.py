@@ -11,13 +11,13 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
 from git_helpers import run_git
+from stunt_reel import mise_tasks
 from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 from stunt_reel.doc_anchors import ANCHORS, BY_ID, CITATION_REGEX
 from stunt_reel.markdown_links import (
@@ -176,7 +176,7 @@ def _pre_commit_mode() -> bool:
 
 
 def _changed_work_notes(root: Path) -> set[str] | None:
-    """The dated work notes the branch changes over its base, as repo-relative POSIX paths."""
+    """The work folders under work/<month>/ that the branch changes, as repo-relative POSIX paths."""
     try:
         changed = changed_paths(root, default_base(root))
     except OSError, subprocess.CalledProcessError, ChangedPathsError:
@@ -746,7 +746,7 @@ def test_a_gitignored_target_fails_in_every_evergreen_directory(
 
 def test_the_pre_commit_task_asks_for_the_changed_work_scan() -> None:
     """`mise run test-docs` fast-scans; the gate's `test-py-docs` keeps every frozen record."""
-    tasks = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     assert tasks["test-docs"]["env"] == {CHANGED_WORK_ONLY_ENV: "1"}
     assert "env" not in tasks["test-py-docs"]
 

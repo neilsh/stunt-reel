@@ -1,0 +1,40 @@
+[game-builds]
+description = "Build the unpatched and Patch #3 game trees, with a manifest of the patch's changes"
+tags = ["exe"]
+run = "uv run python python/scripts/game_builds.py"
+
+[unlzexe]
+description = "Unpack the LZEXE-compressed PLAYONE.EXE for analysis"
+tags = ["exe"]
+run = "uv run python python/scripts/unlzexe.py"
+
+[ghidra-sod-table]
+description = "Create and name PLAYONE.EXE's .SOD opcode handlers in Ghidra"
+tags = ["exe"]
+run = "uv run python python/scripts/ghidra_sod_dispatch.py"
+
+[debug-x]
+description = "Run a breakpoint plan on DOSBox-X's debugger and record the hits"
+tags = ["exe"]
+run = "uv run python python/scripts/debug_x.py"
+
+[dosbox-x-build]
+description = "Build DOSBox-X with its debugger for Linux, for debug-x"
+tags = ["exe"]
+run = "uv run python python/scripts/dosbox_x_build.py"
+
+[pair-builds]
+description = "Match functions and offsets between two builds of PLAYONE.EXE"
+tags = ["exe"]
+run = "uv run python python/scripts/pair_builds.py"
+
+[re-tool]
+description = "Disassemble PLAYONE.EXE and find callers, cross-references and opcode handlers"
+tags = ["exe"]
+run = "uv run python python/scripts/re_tool.py"
+
+["exe:scene"]
+description = "Read PLAYONE.EXE's scene tree: ground, patches, draw walk or polygons"
+tags = ["exe"]
+extends = "rust-build"
+run = "uv run python python/scripts/exe_scene.py"

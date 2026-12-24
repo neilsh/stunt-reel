@@ -82,6 +82,7 @@ from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_b
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.doc_budgets import is_evergreen, size_budget
 from stunt_reel.expected_scores import clean_crates_tree, dirty_crates_paths
+from stunt_reel.git_env import git_stdout
 from stunt_reel.pr_body import attribution_failures, issue_links, title_closure_notes
 from stunt_reel.research_notes import SUMMARY_LIMIT, note_summary
 from stunt_reel.work_items import WorkFolderError, parse_folder
@@ -369,7 +370,7 @@ def budget_notes(repo: Path = REPO_ROOT, base: str | None = None) -> list[str]:
     """
     try:
         paths = changed_paths(repo, base)
-        merge_base = _git(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
+        merge_base = git_stdout(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
     except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
         return [f"the branch could not be read: {error}"]
     notes: list[str] = []
@@ -391,21 +392,10 @@ def budget_notes(repo: Path = REPO_ROOT, base: str | None = None) -> list[str]:
     return notes
 
 
-def _git(repo: Path, *args: str) -> str:
-    """git's standard output for *args* in *repo*; raises CalledProcessError when git fails."""
-    return subprocess.run(  # noqa: S603 - this module's own git verbs and paths
-        ["git", "-C", str(repo), *args],  # noqa: S607 - git from PATH
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    ).stdout
-
-
 def _base_size(repo: Path, merge_base: str, path: str) -> int | None:
     """The byte size of *path* at *merge_base*, or None when it did not exist there."""
     try:
-        return int(_git(repo, "cat-file", "-s", f"{merge_base}:{path}").strip())
+        return int(git_stdout(repo, "cat-file", "-s", f"{merge_base}:{path}").strip())
     except subprocess.CalledProcessError:
         return None
 
@@ -460,7 +450,9 @@ def _title(explicit: str | None) -> str | None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each failure of the branch and the body file on the command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("body", type=Path, help="the pull request body file")
     parser.add_argument(
         "base",

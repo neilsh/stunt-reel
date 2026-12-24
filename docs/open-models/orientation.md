@@ -12,7 +12,7 @@ The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns
 - An Exact mesh (`exact_bounds`, built in exact box metres by `FitMode::Exact`) turns only by its own `yaw` around its local floor centre and must stay inside its box after that turn.
   It is checked for yaw and containment, not the long-axis rule.
   An odd yaw swaps its local horizontal extents.
-- A Stretch mesh that keeps its orientation (`keep_orientation`, as the sand3d and stunt-gen packs declare) turns only by its row's `yaw`.
+- A Stretch mesh that keeps its orientation (`keep_orientation`, as the stunt-gen pack declares) turns only by its row's `yaw`.
 - Every other Stretch mesh turns once when its longer side and its box's disagree, plus its row's `yaw`.
 - A Stretch box or mesh whose two horizontal sides tie (within 0.05% of the longer) has no long axis to check, so it is exempt from the long-axis rule.
   Nothing else is exempt from the long-axis rule.
@@ -26,7 +26,7 @@ The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns
    An Exact row (`exact_bounds`) is checked for its own yaw alone and for staying inside its box.
    Every Stretch row must lie along the box's longer side.
    A Stretch failure names the id, the pack, the box and mesh sides and the turns.
-   It suggests a strict long axis (as `vehicle:` meshes have), or `:z` or `yaw`.
+   It suggests a strict long axis, or `:z` or `yaw`.
 2. **No new generator relies on a tie.**
    Only the generated pack is checked here.
    A generated Stretch mesh whose horizontal sides tie in a box at least 1.5 times as long as wide is named in [`square-meshes.toml`](../../data/open/rules/square-meshes.toml).

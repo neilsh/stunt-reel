@@ -21,7 +21,7 @@ const MAGIC: &[u8; 4] = b"FILM";
 const SLICE_END: u8 = 0xFF;
 /// The `tick_duration` byte that marks the epilogue (`flm.md` § 2.2 rule 2).
 const EPILOGUE_MARKER: u8 = 0xFF;
-/// Durations from here up read as the end-of-film marker in `PLAYONE.EXE` (`flm.md` § 2.2).
+/// Durations above this read as the end-of-film marker in `PLAYONE.EXE` (`flm.md` § 2.2).
 const MAX_TICK_DURATION: u8 = 0x7F;
 
 /// One `create` (`0x00`-`0x3F`): binds a slot's flags and, when it exists, its static pose.
@@ -265,6 +265,9 @@ impl FlmDocument {
     ///
     /// A back-pointer that disagrees with the previous slice's length is kept as written and
     /// reported in [`Self::warnings`]; slice 0's is kept without a check (`flm.md` § 2.1).
+    /// Its retained state is linear in the input length: at most one `Op` per opcode byte,
+    /// and one `Slice` plus at most one warning per 4 bytes, so it needs no retained-state
+    /// ceiling.
     ///
     /// # Errors
     /// [`FlmError::InvalidSignature`] without the `FILM` magic, [`FlmError::InvalidOpcode`] for an
@@ -514,8 +517,8 @@ fn read_op(
             0x90..=0x97 => Op::ViewObj(c & 0x0F),
             0x98 => Op::CreditsClear,
             0x99 => Op::CreditsSet {
-                line1: r.read_cstring()?,
-                line2: r.read_cstring()?,
+                line1: r.read_cstring()?.to_vec(),
+                line2: r.read_cstring()?.to_vec(),
             },
             0x9B => Op::MaxObj(r.read_u8()?),
             0x9C => Op::Sound {

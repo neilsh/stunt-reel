@@ -16,6 +16,7 @@ pub mod credits;
 pub mod flm;
 pub mod font;
 pub mod frame;
+pub mod gtl;
 pub mod island;
 pub mod island_palette;
 pub mod link;
@@ -32,5 +33,6 @@ pub mod sprite;
 mod test_support;
 pub mod vfs;
 pub mod world;
+pub mod xmidi;
 
 pub use reader::{ByteReader, Eof};

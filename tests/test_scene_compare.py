@@ -20,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import scene_compare  # noqa: E402
 
 from stunt_reel import parity_pipeline  # noqa: E402
+from stunt_reel.images import load_rgb  # noqa: E402
 
 Call = tuple[list[str], dict[str, str]]
 
@@ -119,7 +120,7 @@ def test_draw_sheet_pastes_panels_side_by_side_under_a_black_header(tmp_path: Pa
     Image.new("RGB", (2, 2), (0, 0, 255)).save(second)
     out = tmp_path / "nested" / "sheet.png"
     scene_compare.draw_sheet([first, second], ["game", "mod"], out)
-    image = scene_compare._load_rgb(out)
+    image = load_rgb(out)
     head, gap = scene_compare.HEADER, scene_compare.GAP
     assert image.size == (4 * 2 + gap, head + 3)
     strip = {image.getpixel((x, y)) for x in range(image.width) for y in range(head)}
@@ -182,7 +183,7 @@ def test_main_renders_the_game_and_each_variant_then_labels_the_sheet(
     out = tmp_path / scene_compare.COMPARE_DIR / "intro_42.png"
     lines = capsys.readouterr().out.splitlines()
     assert lines == [str(out), "panels: game | plain | mod"]
-    assert scene_compare._load_rgb(out).size == (
+    assert load_rgb(out).size == (
         4 * 3 + scene_compare.GAP * 2,
         scene_compare.HEADER + 3,
     )

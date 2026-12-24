@@ -22,6 +22,7 @@ use stunt_core::scene::FilmScene;
 use stunt_core::world::GROUND_NODE;
 use stunt_render::{
     Explosions, LAYER_FIRST_ACTOR, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+    SunPreset,
 };
 
 const BLAST: u16 = 0x0107;
@@ -142,7 +143,7 @@ fn options(look: Look) -> RenderOptions {
     }
 }
 
-fn assert_same_page(actual: &RenderedPage, expected: &RenderedPage) {
+pub(crate) fn assert_same_page(actual: &RenderedPage, expected: &RenderedPage) {
     assert_eq!(actual.size(), expected.size());
     assert_eq!(actual.rgba(), expected.rgba());
     assert_eq!(actual.indices(), expected.indices());
@@ -344,6 +345,94 @@ fn insets_leave_the_main_view_alone_in_both_looks() {
             if check_look(&scene, look).is_none() {
                 return;
             }
+        }
+    });
+}
+
+/// The main page, an inset open before `change` and one opened after it, of `scene` drawn by a
+/// renderer opened with `opened`.
+fn sun_pages(
+    scene: &FilmScene,
+    opened: RenderOptions,
+    change: Option<SunPreset>,
+) -> Option<[RenderedPage; 3]> {
+    let frame = scene.frame(0.0);
+    let mut test = common::gpu_or_skip_offscreen(scene, Offscreen::new(320, 240), opened)?;
+    let sinks = [RecordingSink::default(), RecordingSink::default()];
+    let before = test
+        .renderer
+        .open_inset_offscreen(Offscreen::new(160, 120), Box::new(sinks[0].clone()));
+    drop(test.draw(&frame));
+    if let Some(sun) = change {
+        test.renderer.set_sun(sun);
+    }
+    let after = test
+        .renderer
+        .open_inset_offscreen(Offscreen::new(160, 120), Box::new(sinks[1].clone()));
+    let main = test.draw(&frame);
+    test.renderer.draw_inset(before, &frame);
+    test.renderer.draw_inset(after, &frame);
+    test.renderer.finish().expect("inset pages read back");
+    Some([main, sinks[0].take(), sinks[1].take()])
+}
+
+/// A renderer given a preset with `set_sun` draws as one opened with it, on the main view and
+/// every inset, without and with sun shadows.
+#[test]
+fn set_sun_draws_as_a_renderer_opened_with_the_preset() {
+    common::gpu_test(|| {
+        let scene = crate::modern_sun_shadow::scene(true, false, crate::modern_sun_shadow::SUN_45);
+        for sun_shadows in [false, true] {
+            let options = |sun| RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    sun_shadows,
+                    sun,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            };
+            let Some(film) = sun_pages(&scene, options(SunPreset::Film), None) else {
+                return;
+            };
+            for sun in SunPreset::ALL {
+                let Some(opened) = sun_pages(&scene, options(sun), None) else {
+                    return;
+                };
+                // From a different preset each time, so the call always has something to change.
+                let from = if sun == SunPreset::Film {
+                    SunPreset::Dusk
+                } else {
+                    SunPreset::Film
+                };
+                let Some(changed) = sun_pages(&scene, options(from), Some(sun)) else {
+                    return;
+                };
+                for (actual, expected) in changed.iter().zip(&opened) {
+                    assert_same_page(actual, expected);
+                }
+                if sun == SunPreset::Dusk {
+                    for (dusk, film) in opened.iter().zip(&film) {
+                        assert_ne!(dusk.rgba(), film.rgba(), "dusk changes the page");
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn set_sun_leaves_the_parity_look_alone() {
+    common::gpu_test(|| {
+        let scene = scene();
+        let Some(plain) = sun_pages(&scene, options(Look::Mode13h), None) else {
+            return;
+        };
+        let Some(changed) = sun_pages(&scene, options(Look::Mode13h), Some(SunPreset::Dusk)) else {
+            return;
+        };
+        for (actual, expected) in changed.iter().zip(&plain) {
+            assert_same_page(actual, expected);
         }
     });
 }

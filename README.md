@@ -36,11 +36,11 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 | --- | --- |
 | File formats (`.RES`, `.ALL`, `.SOD`, `.FLM`, `.SET` and auxiliaries) | Documented in [`research/formats/`](research/formats/INDEX.md) with Kaitai Struct layouts; parsed in `stunt-core`. Some fields are still hypotheses — each claim carries an evidentiary tier. |
 | `.SOD` display-list VM and film timeline | Implemented; a few opcodes and timing details are still open. |
-| Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera. Terrain colours, some actor placement and level of detail do not yet match the original. |
-| glTF export | Shapes and single film frames. |
+| Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera, and with their music on `M`. Terrain colours, some actor placement and level of detail do not yet match the original. |
+| glTF export | Shapes, single film frames and whole films as animations. |
 | Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/measurement/method.md`](research/parity/measurement/method.md). |
-| Platforms | The build and test gate runs on Linux, macOS and Windows. Capture and parity need Windows, dosbox-automation and your own copy of the demo. |
-| Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`); audio output is deferred. See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
+| Platforms | The build and test gate runs on Linux, macOS and Windows. Capture needs dosbox-automation (Windows locally, Linux in a cloud session) and your own copy of the demo; parity also needs a capture. |
+| Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`). See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
 
 ---
 
@@ -60,7 +60,8 @@ To render a film you need the *Stunt Island* demo (`stisldem`) in the shared dat
 cargo run -p stunt-cli -- "<data root>/corpus/stisldem/VAULT/CTRY.FLM" --all "<data root>/corpus/stisldem/VAULT/CTRY.ALL"
 ```
 
-Space pauses, C toggles authored/free camera, WASD/QE fly the free camera, Esc exits.
+Space pauses, M turns sound on and off (off at start), C toggles authored/free camera, WASD/QE fly the free camera, Esc exits.
+On Linux, building `stuntreel`'s sound needs the ALSA headers (`sudo apt install libasound2-dev pkg-config`); see the [development guide](docs/development.md#requirements).
 Headless rendering, video and glTF export, reference capture and the parity loop are in the [development guide](docs/development.md).
 
 ---
@@ -71,7 +72,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | --- | --- |
 | [`docs/development.md`](docs/development.md) | Requirements, setup, project layout, the how-to index; the `mise` task map is in `docs/tasks.md` |
 | [`docs/quality-gate.md`](docs/quality-gate.md) | The gate's steps and scope, its pre-commit hook and CI, the test kinds, and the GPU and Windows `PermissionError` notes |
-| [`docs/modern-look.md`](docs/modern-look.md), [`modern-look-finishes.md`](docs/modern-look-finishes.md), [`modern-look-particles.md`](docs/modern-look-particles.md) | How `--look modern` draws a film: geometry, light, fog and sky; shadows, finishes and surface detail; explosions and smoke |
+| [`docs/modern-look.md`](docs/modern-look.md), [`modern-look-finishes.md`](docs/modern-look-finishes.md), [`modern-look-particles.md`](docs/modern-look-particles.md), [`modern-look-sky.md`](docs/modern-look-sky.md) | How `--look modern` draws a film: geometry, light and fog; shadows, finishes and surface detail; explosions and smoke; sky, time of day and lamps |
 | [`docs/toolchain.md`](docs/toolchain.md) | Running pinned tools, shared caches and target seeding, Python dependency policy and Renovate |
 | [`docs/windows-acl.md`](docs/windows-acl.md) | Windows mandatory integrity labels and ACL failures on checkouts and shared caches, diagnosis and owner repair |
 | [`docs/SPEC.md`](docs/SPEC.md) | Goals, invariants `[I1]`–`[I8]`, evidentiary tiers, verification matrix |
@@ -95,7 +96,7 @@ This is an unofficial, non-commercial research and preservation project: it is n
 
 The game's executables and data files are not part of this repository.
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
-Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are three small data files for a clean-room open-model island (`data/open/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
+Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are the small data files for a clean-room open-model island (`data/open/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.
 
 See [`NOTICE.md`](NOTICE.md) for provenance and third-party credits, and [License](#license) for the licence split.

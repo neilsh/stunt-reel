@@ -1,7 +1,8 @@
 //! Unit tests for the SOD `tessellate` stage, relocated from integration tests so the stage can stay crate-private.
 
 use crate::contracts::shape::{
-    NodeId, NodeKind, SodModelIr, SodVertex, VisibilityCondition, is_block_corner,
+    NodeId, NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    is_block_corner,
 };
 use crate::sod::tessellate::{check_shape_invariants, quantize_weld_key};
 use crate::sod::vm::RawPolygon;
@@ -33,6 +34,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
@@ -47,6 +49,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri2 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]],
         palette_index: 10,
@@ -61,6 +64,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri3 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, -2.0, 0.0]],
         palette_index: 20,
@@ -75,6 +79,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri4 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0]],
         palette_index: 10,
@@ -115,6 +120,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let base = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-10.0, -10.0, 0.0],
@@ -134,6 +140,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let decal1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
@@ -148,6 +155,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let decal2 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
@@ -193,6 +201,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_a = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -205,6 +214,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_b = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [0.00004, 0.0, 0.0],
@@ -230,6 +240,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_c = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -242,6 +253,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_d = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0003, 0.0, 0.0], [1.0003, 0.0, 0.0], [0.0, 1.0003, 0.0]],
         palette_index: 10,
@@ -266,6 +278,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -282,6 +295,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p3 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -296,6 +310,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p4 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 25,
@@ -456,6 +471,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
     let decal = |palette_index: u8, visibility| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index,
@@ -497,6 +513,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
     let square = |x0: f32, x1: f32| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [x0, 1.0, 0.0],
@@ -525,6 +542,7 @@ fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, y, 0.0], [2.0, y, 0.0], [0.0, y, 2.0]],
         palette_index: palette,
@@ -691,6 +709,7 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
     let flat = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
@@ -788,4 +807,33 @@ fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
     assert_eq!(ir.paint, None);
     assert_eq!(ir, build_painted(&polygons, false));
     assert_eq!(ir.rank_spheres.len(), 1);
+}
+
+/// A paint ramp changes no weld, so no vertex or triangle count.
+#[test]
+fn a_paint_ramp_welds_as_no_ramp_does() {
+    let model = |ramp| {
+        let square = |x0: f32, x1: f32, ramp| RawPolygon {
+            vertex_shade: Vec::new(),
+            vertex_normal: Vec::new(),
+            ramp,
+            floor_bias: Vec::new(),
+            vertices: vec![
+                [x0, 1.0, 0.0],
+                [x1, 1.0, 0.0],
+                [x1, 0.0, 0.0],
+                [x0, 0.0, 0.0],
+            ],
+            palette_index: 7,
+            normal: [0.0, 0.0, 1.0],
+            flags: VERTEX_FLAG_PRESHADED,
+            is_decal: false,
+            visibility: VisibilityCondition::Always,
+            sphere: false,
+        };
+        let polygons = [square(0.0, 1.0, ramp), square(1.0, 2.0, None)];
+        let ir = crate::sod::tessellate::build_sod_model_ir("RAMP", &polygons);
+        (ir.vertices.len(), ir.indices)
+    };
+    assert_eq!(model(Some([16, 47])), model(None));
 }

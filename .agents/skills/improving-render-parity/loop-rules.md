@@ -71,7 +71,7 @@ A range may hold a single scored frame.
 - Comparisons use unrounded values.
 - A sweep's figures file records the bounds its verdict applied; `mise run judge -- --recheck` judges it by those, and notes when today's would give another verdict.
 
-0.002 is a policy bound ([`method.md`](../../../research/parity/measurement/method.md) section 3).
+0.002 is a policy bound ([`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) section 3).
 A margin under 0.002 is unattributable; the sweep marks it on the winner line.
 The +0.010 target bar, the 0.025 per-frame bound and the 3-frame minimum are policy bounds too, chosen by rescoring known cases ([`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) section 3).
 

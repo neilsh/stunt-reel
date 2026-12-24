@@ -74,7 +74,6 @@ def verify_link_integrity(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="Link Integrity",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

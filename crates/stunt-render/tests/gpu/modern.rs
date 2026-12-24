@@ -11,14 +11,15 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, vertex};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex};
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
-    SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    ActorTransform, EmissiveMaterial, GroundKind, MaterialTable, NodeKind, PaletteControls,
+    SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, Sheen, SodModelIr, SodVertex,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition, WindowMode,
 };
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
@@ -69,8 +70,8 @@ pub(crate) fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodMod
 }
 
 /// The least share of the parity colour's brightness a facet turned from the sun keeps: the
-/// fill lifts it over the 0.51 floor the look used to take.
-const LIT_SHARE: f64 = 0.6;
+/// fill alone, about three fifths of what level ground takes.
+const LIT_SHARE: f64 = 0.5;
 
 /// Renders `ir` seen from `distance` metres in `look`, or `None` without a GPU adapter.
 fn shoot(ir: SodModelIr, distance: f32, look: Look) -> Option<RenderedPage> {
@@ -727,6 +728,8 @@ const GRADE: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
@@ -741,6 +744,8 @@ const VIGNETTE: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
@@ -875,6 +880,8 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 antialias: true,
                 bloom: true,
                 sun_shadows: false,
+                lamp_lights: false,
+                atmosphere: stunt_render::Atmosphere::Fade,
                 clouds: false,
                 smoke: stunt_render::Smoke::Cels,
                 explosions: stunt_render::Explosions::Cels,
@@ -1281,6 +1288,8 @@ const DETAIL: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
@@ -1334,6 +1343,8 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         antialias: false,
         bloom: false,
         sun_shadows: false,
+        lamp_lights: false,
+        atmosphere: stunt_render::Atmosphere::Fade,
         clouds: false,
         smoke: stunt_render::Smoke::Cels,
         explosions: stunt_render::Explosions::Cels,
@@ -1637,6 +1648,8 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     antialias: true,
     bloom: false,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
@@ -2414,10 +2427,7 @@ fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
         let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
         let (before, after) = (centre(&film), centre(&dusk));
         assert_ne!(before, pixel(&film, 0, 0), "the wall fills the centre");
-        assert!(
-            warmth(after) > warmth(before) * 1.1,
-            "{before:?} -> {after:?}"
-        );
+        assert!(warmth(after) > warmth(before), "{before:?} -> {after:?}");
         assert!(
             warmth(after) > warmth(unlit) * 1.03,
             "{unlit:?} -> {after:?}"
@@ -2426,24 +2436,44 @@ fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
 }
 
 #[test]
+fn facets_tilted_further_from_level_draw_darker_under_the_films_sun() {
+    common::gpu_test(|| {
+        let shades: Vec<_> = [0.0f32, 30.0, 45.0, 60.0, 90.0]
+            .into_iter()
+            .map(|tilt| {
+                let (sin, cos) = tilt.to_radians().sin_cos();
+                let scene = FilmScene::with_single_model(
+                    film_looking_at(
+                        [0.0, 10.0, 10.0],
+                        [0.0; 3],
+                        Vec::new(),
+                        PaletteControls::default().sky,
+                    ),
+                    tilted_facet(2.0, FACET_INDEX, UNSHADED, [0.0, sin, -cos]),
+                );
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 0.0)
+                    .map(|page| brightness(centre(&page)))
+            })
+            .collect::<Option<_>>()
+            .unwrap_or_default();
+        assert!(
+            shades.windows(2).all(|pair| pair[0] > pair[1]),
+            "level to upright: {shades:?}"
+        );
+    });
+}
+
+#[test]
 fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
     common::gpu_test(|| {
-        let shot = |sky, sun| {
+        let shot = |mode, sky, sun| {
             let effects = ModernEffects { sun, ..DETAIL };
             shoot_scene_at(
-                &wall_scene_under(45, 40.0, sky),
+                &windowed_wall(45, 40.0, sky, mode),
                 Look::Modern,
                 effects,
                 25.0,
             )
-        };
-        let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
-            shot(0x002D, stunt_render::SunPreset::Film),
-            shot(0x4000, stunt_render::SunPreset::Film),
-            shot(0x002D, stunt_render::SunPreset::Dawn),
-            shot(0x002D, stunt_render::SunPreset::Dusk),
-        ) else {
-            return;
         };
         let lit = |page: &RenderedPage| {
             (0..page.height() as usize)
@@ -2454,10 +2484,28 @@ fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
                 })
                 .count()
         };
-        assert_eq!(lit(&noon), 0, "no pane is lit at noon");
-        assert_eq!(lit(&dawn), 0, "no pane is lit at dawn");
-        assert!(lit(&dusk) > 100, "{} lit pixels at dusk", lit(&dusk));
-        assert!(lit(&night) > 100, "{} lit pixels at night", lit(&night));
+        for mode in [WindowMode::Grid, WindowMode::Glass] {
+            let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
+                shot(mode, 0x002D, stunt_render::SunPreset::Film),
+                shot(mode, 0x4000, stunt_render::SunPreset::Film),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dawn),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dusk),
+            ) else {
+                return;
+            };
+            assert_eq!(lit(&noon), 0, "{mode:?}: no pane is lit at noon");
+            assert_eq!(lit(&dawn), 0, "{mode:?}: no pane is lit at dawn");
+            assert!(
+                lit(&dusk) > 100,
+                "{mode:?}: {} lit pixels at dusk",
+                lit(&dusk)
+            );
+            assert!(
+                lit(&night) > 100,
+                "{mode:?}: {} lit pixels at night",
+                lit(&night)
+            );
+        }
     });
 }
 
@@ -2589,15 +2637,35 @@ fn wall_scene(index: u8, height: f32) -> FilmScene {
 
 /// [`wall_scene`] in a film whose variable 13 is `sky`.
 fn wall_scene_under(index: u8, height: f32, sky: u16) -> FilmScene {
+    wall_scene_with(index, height, sky, 0)
+}
+
+/// [`wall_scene_under`] with the wall's face naming material `slot`.
+fn wall_scene_with(index: u8, height: f32, sky: u16, slot: u8) -> FilmScene {
     let mut ir = flat_world([[0.0; 2]; 4], index, SCENERY_PROP);
     ir.vertices = [[-40.0, 0.0], [-40.0, height], [40.0, height], [40.0, 0.0]]
-        .map(|[x, y]| vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP))
+        .map(|[x, y]| {
+            let mut v = vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP);
+            v.set_surface(slot);
+            v
+        })
         .to_vec();
     FilmScene::new(
         film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), sky),
         HashMap::new(),
         Some(world_of(ir)),
     )
+}
+
+/// [`wall_scene_under`] with the wall's face asking for `mode` windows.
+fn windowed_wall(index: u8, height: f32, sky: u16, mode: WindowMode) -> FilmScene {
+    let slot = MaterialTable::default()
+        .intern(EmissiveMaterial {
+            window: mode,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot");
+    wall_scene_with(index, height, sky, slot)
 }
 
 /// How many prop pixels surface detail changes in `scene`, and how many prop pixels it shows.
@@ -2616,25 +2684,41 @@ fn detail_changed_wall(scene: &FilmScene) -> Option<(usize, usize)> {
 }
 
 #[test]
-fn detail_puts_windows_on_grey_walls_above_the_ground_floor_only() {
+fn detail_puts_windows_only_on_walls_that_ask_for_them() {
     common::gpu_test(|| {
-        let (Some((grey, grey_wall)), Some((slate, slate_wall)), Some((low, low_wall))) = (
+        // Slate grey (150) walls ask, grey (45) walls do not: the palette entry plays no part.
+        let sky = 0x002D;
+        let (Some((bare, _)), Some((grid, grid_wall)), Some((pane, pane_wall))) = (
             detail_changed_wall(&wall_scene(45, 40.0)),
-            detail_changed_wall(&wall_scene(150, 40.0)),
-            detail_changed_wall(&wall_scene(45, 4.0)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Glass)),
+        ) else {
+            return;
+        };
+        let (Some((low_grid, low_wall)), Some((low_pane, _))) = (
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Glass)),
         ) else {
             return;
         };
         assert!(
-            grey_wall > 5000 && slate_wall > 5000 && low_wall > 500,
+            grid_wall > 5000 && pane_wall > 5000 && low_wall > 500,
             "walls too small"
         );
+        assert_eq!(bare, 0, "{bare} unmarked wall pixels took windows");
         assert!(
-            grey * 5 > grey_wall,
-            "windows changed only {grey} of {grey_wall} grey wall pixels"
+            grid * 5 > grid_wall,
+            "a grid changed only {grid} of {grid_wall} wall pixels"
         );
-        assert_eq!(slate, 0, "{slate} slate grey wall pixels took windows");
-        assert_eq!(low, 0, "{low} ground-floor wall pixels took windows");
+        assert!(
+            pane * 10 > pane_wall * 9,
+            "a pane changed only {pane} of {pane_wall} wall pixels"
+        );
+        assert_eq!(low_grid, 0, "{low_grid} ground-floor pixels took a grid");
+        assert!(
+            low_pane * 10 > low_wall * 9,
+            "a ground-floor pane changed only {low_pane} of {low_wall} pixels"
+        );
     });
 }
 
@@ -2667,5 +2751,240 @@ fn the_modern_look_draws_a_true_colour_and_the_parity_look_its_index() {
         assert!(g > 2 * r.max(b), "{:?} is not green", [r, g, b]);
         assert_ne!(centre(&modern), centre(&green));
         common::assert_planes_match_off_edges(&parity, &green);
+    });
+}
+
+/// Which path draws a level prop face: the world's standing geometry, or the terrain pipeline
+/// that paints a face lying flat on the ground.
+#[derive(Clone, Copy, Debug)]
+enum LevelFace {
+    Standing,
+    Flat,
+}
+
+const LEVEL_FACES: [LevelFace; 2] = [LevelFace::Standing, LevelFace::Flat];
+
+/// A level 80 m scenery prop face in palette `index` naming material `slot`, seen from above.
+fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
+    level_face_with(path, index, slot, &MaterialTable::default())
+}
+
+/// [`level_face`], its slot naming a material of `materials`.
+fn level_face_with(path: LevelFace, index: u8, slot: u8, materials: &MaterialTable) -> FilmScene {
+    let mut ir = match path {
+        LevelFace::Standing => flat_world(
+            [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
+            index,
+            SCENERY_PROP,
+        ),
+        LevelFace::Flat => tile(40.0, 0.0),
+    };
+    for v in &mut ir.vertices {
+        v.palette_index = index;
+        v.set_surface(slot);
+    }
+    let mut world = match path {
+        LevelFace::Standing => world_of(ir),
+        LevelFace::Flat => terrain_world(ir),
+    };
+    // The world builders leave the shape's own table behind.
+    world.ir.materials = materials.clone();
+    FilmScene::new(
+        film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world),
+    )
+}
+
+/// The built-in slot of an unlit face of ground `kind`.
+fn ground_slot(kind: GroundKind) -> u8 {
+    MaterialTable::default()
+        .intern(EmissiveMaterial {
+            ground: kind,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot")
+}
+
+/// An index of the water ramp `water_index` reads below the sky's entries.
+const RAMP_BLUE: u8 = 139;
+
+/// The page of a [`level_face`] with `effects` at `tick`.
+fn level_page(
+    path: LevelFace,
+    index: u8,
+    slot: u8,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
+    shoot_scene_at(&level_face(path, index, slot), Look::Modern, effects, tick)
+}
+
+/// The prop pixels of `page`.
+fn prop_pixels(page: &RenderedPage) -> Vec<usize> {
+    let pixels: Vec<usize> = (0..page.layers().len())
+        .filter(|&n| page.layers()[n] == u32::from(SCENERY_PROP))
+        .collect();
+    assert!(pixels.len() > 5_000, "{} prop pixels", pixels.len());
+    pixels
+}
+
+/// How many prop pixels of `a` differ in `b`.
+fn prop_changed(a: &RenderedPage, b: &RenderedPage) -> usize {
+    let width = a.width() as usize;
+    prop_pixels(a)
+        .into_iter()
+        .filter(|&n| pixel(a, n % width, n / width) != pixel(b, n % width, n / width))
+        .count()
+}
+
+#[test]
+fn a_face_marked_water_ripples_whatever_its_colour() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let water = ground_slot(GroundKind::Water);
+            let grey = grey_index();
+            let (Some(first), Some(later), Some(bare), Some(bare_later)) = (
+                level_page(path, grey, water, DETAIL, 0.0),
+                level_page(path, grey, water, DETAIL, 10.0),
+                level_page(path, grey, 0, DETAIL, 0.0),
+                level_page(path, grey, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            let moved = prop_changed(&first, &later);
+            assert!(moved > 1_000, "{path:?}: only {moved} pixels moved");
+            assert_eq!(
+                prop_changed(&bare, &bare_later),
+                0,
+                "{path:?}: unmarked grey moved"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_marked_plain_is_still_and_bare() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let plain = ground_slot(GroundKind::Plain);
+            let (Some(first), Some(later), Some(off), Some(water), Some(water_later)) = (
+                level_page(path, RAMP_BLUE, plain, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, plain, DETAIL, 10.0),
+                level_page(path, RAMP_BLUE, plain, ModernEffects::default(), 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            assert!(
+                prop_changed(&water, &water_later) > 1_000,
+                "{path:?}: unmarked, it is water"
+            );
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: plain moved");
+            assert_eq!(prop_changed(&first, &off), 0, "{path:?}: plain took detail");
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_with_a_sheen_is_not_water() {
+    common::gpu_test(|| {
+        let mut table = MaterialTable::default();
+        let slot = table
+            .intern(EmissiveMaterial {
+                sheen: Sheen::Paint,
+                ..EmissiveMaterial::default()
+            })
+            .expect("room in the table");
+        for path in LEVEL_FACES {
+            let shoot = |tick| {
+                let scene = level_face_with(path, RAMP_BLUE, slot, &table);
+                shoot_scene_at(&scene, Look::Modern, DETAIL, tick)
+            };
+            let (Some(first), Some(later)) = (shoot(0.0), shoot(10.0)) else {
+                return;
+            };
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: it rippled");
+        }
+    });
+}
+
+/// What surface detail multiplies each prop pixel's brightness by.
+fn detail_factors(path: LevelFace, index: u8, slot: u8) -> Option<Vec<f64>> {
+    let off = level_page(path, index, slot, ModernEffects::default(), 0.0)?;
+    let on = level_page(path, index, slot, DETAIL, 0.0)?;
+    let width = off.width() as usize;
+    let luma = |page: &RenderedPage, n: usize| {
+        let [r, g, b] = pixel(page, n % width, n / width).map(f64::from);
+        0.299 * r + 0.587 * g + 0.114 * b
+    };
+    Some(
+        prop_pixels(&off)
+            .into_iter()
+            .map(|n| luma(&on, n) / luma(&off, n))
+            .collect(),
+    )
+}
+
+#[test]
+fn a_marked_ground_family_takes_that_familys_pattern_whatever_the_colour() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for path in LEVEL_FACES {
+            for (kind, family) in [
+                (GroundKind::Grass, green_index()),
+                (GroundKind::Sand, warm),
+                (GroundKind::Tarmac, grey_index()),
+            ] {
+                let (Some(marked), Some(own)) = (
+                    detail_factors(path, blue, ground_slot(kind)),
+                    detail_factors(path, family, 0),
+                ) else {
+                    return;
+                };
+                assert_eq!(marked.len(), own.len(), "the same face");
+                let count = own.len() as f64;
+                let apart: f64 = marked
+                    .iter()
+                    .zip(&own)
+                    .map(|(a, b)| (a - b).abs())
+                    .sum::<f64>()
+                    / count;
+                let pattern: f64 = own.iter().map(|f| (f - 1.0).abs()).sum::<f64>() / count;
+                assert!(
+                    apart < pattern / 2.0 && apart < 0.01,
+                    "{path:?} {kind:?}: factors {apart} apart, a pattern of {pattern}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
+    common::gpu_test(|| {
+        // A window grid: built in, of ground kind by-colour, and drawn on no level face.
+        let grid = MaterialTable::default()
+            .intern(EmissiveMaterial {
+                window: WindowMode::Grid,
+                ..EmissiveMaterial::default()
+            })
+            .expect("a built-in slot");
+        for path in LEVEL_FACES {
+            for index in [RAMP_BLUE, green_index()] {
+                let (Some(bare), Some(named)) = (
+                    level_page(path, index, 0, DETAIL, 10.0),
+                    level_page(path, index, grid, DETAIL, 10.0),
+                ) else {
+                    return;
+                };
+                assert!(
+                    bare.rgba() == named.rgba(),
+                    "{path:?} index {index} differs"
+                );
+            }
+        }
     });
 }

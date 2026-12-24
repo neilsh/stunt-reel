@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from cargo_bins import cargo_test_binary
+from stunt_reel import open_assets
 from stunt_reel.open_assets import OpenAssetsError, Split, build, credits_markdown, split
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,15 +103,6 @@ def test_a_licence_file_must_be_pinned_too(tmp_path: Path) -> None:
     )
     with pytest.raises(OpenAssetsError, match=r"License\.txt: no pin"):
         build(tmp_path, ["assets/packs/kit/Car Kit/car.glb"])
-
-
-def test_sand3d_rows_are_credited_by_their_glb_stem(tmp_path: Path) -> None:
-    toml = 'name = "kit"\nlicence = "CC-BY-4.0"\n\n[credits.0x3F53]\ntitle = "Table"\nauthor = "A. Person"\nurl = "https://example.org/t"\nlicence = "CC-BY-4.0"\nchanges = "refitted"\n'
-    _pack(tmp_path, {"glb/3f53.glb": b"g", "glb/3f54.glb": b"h"}, toml)
-    built = build(tmp_path, ["assets/packs/kit/glb/3f53.glb"])
-    assert built.credits[0].notes == [
-        '0x3F53: adapted from "Table" by A. Person (<https://example.org/t>), CC-BY-4.0; refitted'
-    ]
 
 
 def _argv(root: Path, *extra: str) -> list[str]:
@@ -255,6 +248,15 @@ def test_an_order_zip_holds_what_a_pack_reads_beyond_the_base(tmp_path: Path) ->
     assert parts.order == {"kenney": ["m/wall.glb"]}
 
 
+def test_a_file_two_orders_read_is_in_the_base(tmp_path: Path) -> None:
+    _tabled(tmp_path, ["kenney", "picks"])
+    both = ["data/open/features.toml", "m/shared.glb"]
+    only = {"kenney": [*both, "m/wall.glb"], "picks": [*both, "m/pick.glb"]}
+    parts = split(tmp_path, [], {}, ["data/open/features.toml"], only)
+    assert "m/shared.glb" in parts.base
+    assert parts.order == {"kenney": ["m/wall.glb"], "picks": ["m/pick.glb"]}
+
+
 def test_no_file_is_in_two_zips(tmp_path: Path) -> None:
     parts = _kenney_lists(tmp_path)
     zips = [parts.base, *parts.film.values(), *parts.order.values()]
@@ -262,11 +264,12 @@ def test_no_file_is_in_two_zips(tmp_path: Path) -> None:
     assert len(everything) == len(set(everything))
 
 
-def test_sample_orders_fit_from_the_zips_they_fetch() -> None:
+def test_sample_orders_fit_from_the_zips_they_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
     """For sample orders of the committed checkout, with and without the film zips fetched, every
     file the fit reads is in the base, the film zips fetched or the order zips the order needs."""
     from stunt_reel.open_assets import fit_files, split_checkout  # noqa: PLC0415
 
+    monkeypatch.setattr(open_assets, "FIT_FILES", [str(cargo_test_binary("stunt-open-assets"))])
     parts = split_checkout(ROOT, ["people"])
     people = set(parts.film["people"])
     base = set(parts.base)
@@ -276,7 +279,6 @@ def test_sample_orders_fit_from_the_zips_they_fetch() -> None:
         "kenney": ["kenney"],
         "picks": ["picks"],
         "generated": ["generated"],
-        "sand3d": ["sand3d"],
         "stunt-gen": ["stunt-gen"],
     }
     for order, packs in orders.items():

@@ -44,3 +44,14 @@ def test_the_encode_is_two_pass_at_the_bitrate() -> None:
     assert first[first.index("-pass") + 1] == "1"
     assert second[second.index("-pass") + 1] == "2"
     assert "1350k" in second
+
+
+def test_no_software_only_omits_the_flag() -> None:
+    default_args = readme_showcase.parse_args([])
+    default_cmd = readme_showcase.composite_command(
+        readme_showcase.CLIPS[0], Path("x.mp4"), default_args
+    )
+    assert "--software-only" in default_cmd
+    args = readme_showcase.parse_args(["--no-software-only"])
+    command = readme_showcase.composite_command(readme_showcase.CLIPS[0], Path("x.mp4"), args)
+    assert "--software-only" not in command

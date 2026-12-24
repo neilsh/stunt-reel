@@ -8,10 +8,12 @@
 
 use core::ops::Range;
 
-use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh};
+use stunt_core::contracts::{EmissiveMaterial, GroundKind, Sheen, WindowMode};
+use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
+use crate::colour::swatch;
 use crate::recipe::Budget;
-use crate::solid::{Solid, bounds, dot, facet, unit};
+use crate::solid::{Face, Solid, bounds, dot, facet, unit};
 use crate::space::{Axis, Box3, Frame};
 
 /// The ellipsoid a crown fills: its leaf normals lean away from its middle, so a crown of many
@@ -49,6 +51,8 @@ pub enum Look {
     Flat,
     /// The solid's own smooth normals on its smooth faces, one colour.
     Smooth,
+    /// As [`Self::Smooth`], and Mode 13h shades the smooth faces too, as Gouraud polygons.
+    Gouraud,
     /// Normals leaning to the canopy's, and corners darker low and inside it.
     Canopy(Canopy),
     /// Facet normals, and corners darker low and inside the canopy.
@@ -56,7 +60,32 @@ pub enum Look {
     /// Night-lit faces in palette index [`NIGHT_FACE_ENTRIES`]`[0]` (`213`), with facet normals and
     /// un-recoloured corners.
     NightLit,
+    /// As [`Self::Flat`], and the modern look adds the material's light to the faces.
+    Emissive(EmissiveMaterial),
+    /// As [`Self::Flat`], and the modern look draws these windows on the upright faces.
+    Windows(WindowMode),
 }
+
+impl Look {
+    /// The look with `f` applied to its canopy, if it has one.
+    fn map_canopy(self, f: impl FnOnce(Canopy) -> Canopy) -> Self {
+        match self {
+            Self::Canopy(c) => Self::Canopy(f(c)),
+            Self::FlatShaded(c) => Self::FlatShaded(f(c)),
+            other => other,
+        }
+    }
+}
+
+/// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
+/// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window. Only a face past it takes
+/// [`Model::ground`]'s kind.
+pub const UPRIGHT_COS: f32 = 0.1;
+
+/// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
+/// (`mode13h.wgsl`), above which an unmarked face in a water-ramp blue draws as water
+/// ([`Model::ground`]).
+pub const LEVEL_COS: f32 = 0.95;
 
 /// How much of a canopy leaf's normal is the canopy's, the rest its own.
 const CANOPY_LEAN: f32 = 0.65;
@@ -121,12 +150,23 @@ pub enum FitMode {
     Exact,
 }
 
+/// What the modern look is told a solid or a face is made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Marks {
+    ground: GroundKind,
+    sheen: Sheen,
+}
+
 /// A shaded solid: a placed solid, its colour and look.
 #[derive(Clone, Debug, PartialEq)]
 struct ShadedSolid {
     solid: Solid,
     rgb: [u8; 3],
+    /// One colour and marks per face, in the faces' order, or empty when every face takes
+    /// `rgb` and `marks`.
+    face_paint: Vec<([u8; 3], Marks)>,
     look: Look,
+    marks: Marks,
 }
 
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
@@ -170,9 +210,79 @@ impl Model {
         self.solids.push(ShadedSolid {
             solid,
             rgb: colour.into(),
+            face_paint: Vec::new(),
             look,
+            marks: Marks::default(),
         });
         self
+    }
+
+    /// Adds `solid` with one of `colours` for each face, in order, so smooth normals blend
+    /// across the colour changes; a face past the end of `colours` takes the first.
+    pub fn add_painted(&mut self, solid: Solid, colours: Vec<[u8; 3]>, look: Look) -> &mut Self {
+        self.solids.push(ShadedSolid {
+            solid,
+            rgb: colours.first().copied().unwrap_or_default(),
+            face_paint: colours
+                .into_iter()
+                .map(|rgb| (rgb, Marks::default()))
+                .collect(),
+            look,
+            marks: Marks::default(),
+        });
+        self
+    }
+
+    /// Makes the modern look draw as `kind` the level and sloped faces (`|normal.y|` above
+    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`; a solid added with
+    /// [`Self::add_painted`] is matched face by face.
+    pub fn ground(
+        &mut self,
+        kind: GroundKind,
+        matches_colour: impl Fn([u8; 3]) -> bool,
+    ) -> &mut Self {
+        self.mark(matches_colour, |marks| marks.ground = kind)
+    }
+
+    /// Makes the modern look reflect light as `sheen` off every face, at any slope, of every
+    /// solid added so far whose colour `matches_colour`, matched as [`Self::ground`] does.
+    ///
+    /// Call it only where every face so far in those colours is that material.
+    pub fn sheen(&mut self, sheen: Sheen, matches_colour: impl Fn([u8; 3]) -> bool) -> &mut Self {
+        self.mark(matches_colour, |marks| marks.sheen = sheen)
+    }
+
+    fn mark(
+        &mut self,
+        matches_colour: impl Fn([u8; 3]) -> bool,
+        set: impl Fn(&mut Marks),
+    ) -> &mut Self {
+        for shaded in &mut self.solids {
+            if matches_colour(shaded.rgb) {
+                set(&mut shaded.marks);
+            }
+            for (rgb, marks) in &mut shaded.face_paint {
+                if matches_colour(*rgb) {
+                    set(marks);
+                }
+            }
+        }
+        self
+    }
+
+    /// [`Self::ground`] for the role colours that name a ground: [`swatch::GRASS`] as grass,
+    /// [`swatch::SAND`] and [`swatch::DIRT`] as sand, [`swatch::ROAD`] and [`swatch::ASPHALT`]
+    /// as tarmac.
+    ///
+    /// Call it only where every face in those colours is ground.
+    pub fn ground_swatches(&mut self) -> &mut Self {
+        self.ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+            .ground(GroundKind::Sand, |c| {
+                c == swatch::SAND.0 || c == swatch::DIRT.0
+            })
+            .ground(GroundKind::Tarmac, |c| {
+                c == swatch::ROAD.0 || c == swatch::ASPHALT.0
+            })
     }
 
     /// Adds an always-lit lamp at `at` glowing in palette `index`.
@@ -209,6 +319,34 @@ impl Model {
         } else {
             false
         }
+    }
+
+    /// [`Self::try_add`] of one `solid` in `colour` with `look`.
+    pub fn try_add_solid(
+        &mut self,
+        budget: &mut Budget,
+        solid: Solid,
+        colour: impl Into<[u8; 3]>,
+        look: Look,
+    ) -> bool {
+        let mut child = Self::new();
+        child.add(solid, colour, look);
+        self.try_add(budget, child)
+    }
+
+    /// [`Self::try_add`] of a closed flat-shaded box from `lo` to `hi`; `false` when they make no
+    /// [`Box3`].
+    ///
+    /// A box with a zero extent is added: test [`Box3::has_volume`] first to skip it.
+    pub fn try_add_box(
+        &mut self,
+        budget: &mut Budget,
+        lo: [f32; 3],
+        hi: [f32; 3],
+        colour: impl Into<[u8; 3]>,
+    ) -> bool {
+        Box3::try_new(lo, hi)
+            .is_ok_and(|b| self.try_add_solid(budget, Solid::box_(b), colour, Look::Flat))
     }
 
     /// Adds a transformed copy of `child` moved into `frame`.
@@ -277,17 +415,10 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(shift);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                Look::FlatShaded(c) => Look::FlatShaded(Canopy {
-                    centre: shift(c.centre),
-                    ..c
-                }),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| Canopy {
+                centre: shift(c.centre),
+                ..c
+            });
         }
         for lamp in &mut self.lamps {
             lamp.0 = shift(lamp.0);
@@ -389,11 +520,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(rotated_canopy(c, frame)),
-                Look::FlatShaded(c) => Look::FlatShaded(rotated_canopy(c, frame)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| rotated_canopy(c, frame));
         }
         for lamp in &mut self.lamps {
             lamp.0 = frame.apply_point(lamp.0);
@@ -411,10 +538,115 @@ impl Model {
         self
     }
 
+    /// The model with every level face of the solids painted `from` repainted `to`.
+    ///
+    /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
+    /// to draw an unmarked level face in a water-ramp blue as water. A solid holding level and
+    /// other faces is split in two over the same vertices; the solid count and joint ranges follow.
+    /// A solid added with [`Self::add_painted`] is repainted face by face and never split.
+    /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
+    /// blending across the cut; use it on `Look::Flat` solids.
+    #[must_use]
+    pub fn recolour_level(mut self, from: impl Into<[u8; 3]>, to: impl Into<[u8; 3]>) -> Self {
+        let (from, to) = (from.into(), to.into());
+        let old = core::mem::take(&mut self.solids);
+        let mut starts = Vec::with_capacity(old.len() + 1);
+        for mut shaded in old {
+            starts.push(self.solids.len());
+            if !shaded.face_paint.is_empty() {
+                for (face, (rgb, _)) in shaded.solid.faces.iter().zip(&mut shaded.face_paint) {
+                    let normal = unit(facet(shaded.solid.corners(*face)));
+                    if *rgb == from && normal[1].abs() >= LEVEL_COS {
+                        *rgb = to;
+                    }
+                }
+                self.solids.push(shaded);
+                continue;
+            }
+            let level = |face: &Face| {
+                let normal = unit(facet(shaded.solid.corners(*face)));
+                normal[1].abs() >= LEVEL_COS
+            };
+            let (flat, rest): (Vec<Face>, Vec<Face>) = if shaded.rgb == from {
+                shaded.solid.faces.iter().copied().partition(level)
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            if flat.is_empty() {
+                self.solids.push(shaded);
+                continue;
+            }
+            let ShadedSolid {
+                solid, look, marks, ..
+            } = shaded;
+            if !rest.is_empty() {
+                self.solids.push(ShadedSolid {
+                    solid: Solid {
+                        verts: solid.verts.clone(),
+                        faces: rest,
+                    },
+                    rgb: from,
+                    face_paint: Vec::new(),
+                    look,
+                    marks,
+                });
+            }
+            self.solids.push(ShadedSolid {
+                solid: Solid {
+                    verts: solid.verts,
+                    faces: flat,
+                },
+                rgb: to,
+                face_paint: Vec::new(),
+                look,
+                marks,
+            });
+        }
+        starts.push(self.solids.len());
+        for span in &mut self.joints {
+            span.solid_range = starts[span.solid_range.start]..starts[span.solid_range.end];
+        }
+        self
+    }
+
     /// The model mirrored across the plane through the origin normal to `axis`.
     #[must_use]
     pub fn mirror(self, axis: Axis) -> Self {
         self.apply(Frame::mirror(axis))
+    }
+
+    /// The model with every vertex and lamp moved by `f`, such as a shear or a bend in plan.
+    ///
+    /// Faces keep their winding, so `f` must not reflect; a face `f` collapses to no area is
+    /// dropped. Joints and a canopy's direction are not moved: debug builds assert the model
+    /// has no joints.
+    #[must_use]
+    pub(crate) fn warp(mut self, f: impl Fn([f32; 3]) -> [f32; 3]) -> Self {
+        debug_assert!(self.joints.is_empty(), "warp on a jointed model");
+        for shaded in &mut self.solids {
+            let mut solid = core::mem::take(&mut shaded.solid).map(&f);
+            let faces = core::mem::take(&mut solid.faces);
+            let kept: Vec<bool> = faces
+                .iter()
+                .map(|face| {
+                    let n = facet(solid.corners(*face));
+                    dot(n, n) > 1e-12
+                })
+                .collect();
+            let mut keep = kept.iter();
+            solid.faces = faces
+                .into_iter()
+                .filter(|_| keep.next() == Some(&true))
+                .collect();
+            let mut keep = kept.iter();
+            shaded.face_paint.retain(|_| keep.next() == Some(&true));
+            shaded.solid = solid;
+        }
+        self.solids.retain(|shaded| !shaded.solid.faces.is_empty());
+        for lamp in &mut self.lamps {
+            lamp.0 = f(lamp.0);
+        }
+        self
     }
 
     /// The model with a mirrored copy of itself appended.
@@ -500,11 +732,7 @@ impl Model {
                     face.v.swap(1, 2);
                 }
             }
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, scale, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, scale, scale)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, scale, scale));
         }
         for lamp in &mut self.lamps {
             lamp.0 = scale(lamp.0);
@@ -524,11 +752,7 @@ impl Model {
         for shaded in &mut self.solids {
             let solid = core::mem::take(&mut shaded.solid);
             shaded.solid = solid.map(point);
-            shaded.look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(map_canopy(c, point, vector)),
-                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, point, vector)),
-                other => other,
-            };
+            shaded.look = shaded.look.map_canopy(|c| map_canopy(c, point, vector));
         }
         for lamp in &mut self.lamps {
             lamp.0 = point(lamp.0);
@@ -563,13 +787,16 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             let solid = shaded.solid.map(settle);
-            let look = match shaded.look {
-                Look::Canopy(c) => Look::Canopy(settled(c, settle, scale)),
-                Look::FlatShaded(c) => Look::FlatShaded(settled(c, settle, scale)),
-                other => other,
-            };
+            let look = shaded.look.map_canopy(|c| settled(c, settle, scale));
             emitted += solid.faces.len();
-            emit(&solid, shaded.rgb, look, &mut mesh);
+            emit(
+                &solid,
+                shaded.rgb,
+                &shaded.face_paint,
+                look,
+                shaded.marks,
+                &mut mesh,
+            );
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, settle);
@@ -597,7 +824,14 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             emitted += shaded.solid.faces.len();
-            emit(&shaded.solid, shaded.rgb, shaded.look, &mut mesh);
+            emit(
+                &shaded.solid,
+                shaded.rgb,
+                &shaded.face_paint,
+                shaded.look,
+                shaded.marks,
+                &mut mesh,
+            );
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, |p| p);
@@ -759,16 +993,32 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
     true
 }
 
-/// Appends `solid`'s triangles to `mesh` in `rgb` with `look`.
-fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
+/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `marks`, or in each face's
+/// own `face_paint`.
+fn emit(
+    solid: &Solid,
+    rgb: [u8; 3],
+    face_paint: &[([u8; 3], Marks)],
+    look: Look,
+    marks: Marks,
+    mesh: &mut OpenModelMesh,
+) {
     let smooth = smooth_normals(solid);
-    for (face, vertex_normals) in solid.faces.iter().zip(face_normals(solid, &smooth)) {
+    for (at, (face, vertex_normals)) in solid
+        .faces
+        .iter()
+        .zip(face_normals(solid, &smooth))
+        .enumerate()
+    {
+        let (rgb, Marks { ground, sheen }) = face_paint.get(at).copied().unwrap_or((rgb, marks));
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
             Look::NightLit => (NIGHT_FACE_ENTRIES[0], [flat; 3]),
-            Look::Flat | Look::FlatShaded(_) => (0, [flat; 3]),
-            Look::Smooth => (0, vertex_normals),
+            Look::Flat | Look::FlatShaded(_) | Look::Emissive(_) | Look::Windows(_) => {
+                (0, [flat; 3])
+            }
+            Look::Smooth | Look::Gouraud => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
                 for (k, p) in corners.iter().enumerate() {
@@ -792,9 +1042,46 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         };
         let colours = match look {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
-            Look::Flat | Look::Smooth | Look::NightLit => [rgb; 3],
+            Look::Flat
+            | Look::Smooth
+            | Look::Gouraud
+            | Look::NightLit
+            | Look::Emissive(_)
+            | Look::Windows(_) => [rgb; 3],
         };
         emit_face(mesh, corners, paint, colours, normals);
+        if look == Look::Gouraud && face.smooth {
+            // The pack loader sets the ramp once it has snapped the face to the palette.
+            mesh.smooth.push(SmoothTriangle {
+                triangle: mesh.triangles.len().saturating_sub(1),
+                normals,
+                ramp: [paint; 2],
+            });
+        }
+        let upright = flat[1].abs() <= UPRIGHT_COS;
+        let mut material = match look {
+            Look::Emissive(material) => Some(material),
+            Look::Windows(window) if upright => Some(EmissiveMaterial {
+                window,
+                ..EmissiveMaterial::default()
+            }),
+            _ => None,
+        };
+        if !upright && ground != GroundKind::ByColour {
+            material = Some(EmissiveMaterial {
+                ground,
+                ..material.unwrap_or_default()
+            });
+        }
+        if sheen != Sheen::Matt {
+            material = Some(EmissiveMaterial {
+                sheen,
+                ..material.unwrap_or_default()
+            });
+        }
+        if let Some(material) = material {
+            mesh.set_material(mesh.triangles.len().saturating_sub(1), material);
+        }
     }
 }
 
@@ -879,6 +1166,238 @@ mod tests {
     use super::*;
     use crate::solid::{BallTier, Face, ball, cross, facing, unit};
 
+    /// Each triangle of `model`'s mesh: whether it faces away from upright, and its material.
+    fn materials_of(model: Model) -> Vec<(bool, EmissiveMaterial)> {
+        let mesh = model.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        let table: Vec<EmissiveMaterial> = mesh.materials.slots().copied().collect();
+        mesh.triangles
+            .iter()
+            .enumerate()
+            .map(|(i, (c, _))| {
+                let level = unit(facet(*c))[1].abs() > UPRIGHT_COS;
+                (level, table[usize::from(mesh.material_slot(i))])
+            })
+            .collect()
+    }
+
+    const BLUE: [u8; 3] = [10, 20, 200];
+
+    fn cuboid_in(colour: [u8; 3], look: Look) -> Model {
+        let mut m = Model::new();
+        m.add(Solid::cuboid(2.0, 3.0, 2.0), colour, look);
+        m
+    }
+
+    #[test]
+    fn ground_marks_the_matching_solids_faces_past_upright() {
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), [200, 0, 0], Look::Flat);
+        m.ground(GroundKind::Plain, |c| c == BLUE);
+        let kinds: Vec<(bool, GroundKind)> = materials_of(m)
+            .into_iter()
+            .map(|(level, m)| (level, m.ground))
+            .collect();
+        let want: Vec<(bool, GroundKind)> = kinds
+            .iter()
+            .enumerate()
+            .map(|(i, &(level, _))| {
+                let blue = i < 12;
+                let kind = if blue && level {
+                    GroundKind::Plain
+                } else {
+                    GroundKind::ByColour
+                };
+                (level, kind)
+            })
+            .collect();
+        assert_eq!(kinds, want);
+        assert_eq!(
+            kinds.iter().filter(|k| k.1 == GroundKind::Plain).count(),
+            4,
+            "the blue cuboid's top and bottom"
+        );
+    }
+
+    #[test]
+    fn ground_marks_a_painted_solids_faces_by_their_own_colour() {
+        let slab = Solid::cuboid(1.0, 1.0, 1.0);
+        let colours: Vec<[u8; 3]> = (0..slab.faces.len())
+            .map(|i| if i % 2 == 0 { [200, 0, 0] } else { BLUE })
+            .collect();
+        let mut m = Model::new();
+        m.add_painted(slab, colours.clone(), Look::Flat);
+        m.ground(GroundKind::Water, |c| c == BLUE);
+        let marked: Vec<bool> = materials_of(m)
+            .into_iter()
+            .map(|(level, m)| level && m.ground == GroundKind::Water)
+            .collect();
+        let mut plain = cuboid_in(BLUE, Look::Flat);
+        plain.ground(GroundKind::Water, |c| c == BLUE);
+        let want: Vec<bool> = materials_of(plain)
+            .into_iter()
+            .zip(colours)
+            .map(|((level, _), c)| level && c == BLUE)
+            .collect();
+        assert!(want.iter().any(|w| *w), "a level blue face to mark");
+        assert_eq!(marked, want);
+    }
+
+    #[test]
+    fn ground_marks_only_the_solids_added_so_far() {
+        let mut m = Model::new();
+        m.ground(GroundKind::Sand, |_| true);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), BLUE, Look::Flat);
+        assert!(
+            materials_of(m)
+                .iter()
+                .all(|(_, m)| m.ground == GroundKind::ByColour)
+        );
+    }
+
+    #[test]
+    fn a_ground_kind_survives_push_transforms_and_a_level_recolour() {
+        let red = [200, 0, 0];
+        let mut child = cuboid_in(BLUE, Look::Flat);
+        child.ground(GroundKind::Water, |c| c == BLUE);
+        let mut m = Model::new();
+        m.push(child);
+        let m = m
+            .translate([1.0, 0.0, 0.0])
+            .scale([1.0, 2.0, 1.0])
+            .fit(Box3::try_new([0.0; 3], [2.0, 3.0, 2.0]).expect("a box"))
+            .yaw_deg(30.0)
+            .warp(|p| [p[0] + 0.1 * p[2], p[1], p[2]])
+            .recolour_level(BLUE, red);
+        assert_eq!(m.solids.len(), 2, "split in two");
+        assert!(m.solids.iter().all(|s| s.marks.ground == GroundKind::Water));
+        let materials = materials_of(m);
+        assert!(
+            materials
+                .iter()
+                .all(|&(level, m)| level == (m.ground == GroundKind::Water))
+        );
+        assert_eq!(materials.iter().filter(|m| m.0).count(), 4);
+    }
+
+    #[test]
+    fn a_windowed_solid_keeps_its_window_upright_and_takes_the_kind_past_it() {
+        let mut m = cuboid_in(BLUE, Look::Windows(WindowMode::Grid));
+        m.ground(GroundKind::Plain, |_| true);
+        for (level, material) in materials_of(m) {
+            let want = if level {
+                (WindowMode::None, GroundKind::Plain)
+            } else {
+                (WindowMode::Grid, GroundKind::ByColour)
+            };
+            assert_eq!((material.window, material.ground), want);
+        }
+    }
+
+    #[test]
+    fn an_emissive_face_keeps_its_light_and_gains_the_kind() {
+        let glow = EmissiveMaterial::night([200, 100, 0]);
+        let mut m = cuboid_in(BLUE, Look::Emissive(glow));
+        m.ground(GroundKind::Tarmac, |_| true);
+        for (level, material) in materials_of(m) {
+            let ground = if level {
+                GroundKind::Tarmac
+            } else {
+                GroundKind::ByColour
+            };
+            assert_eq!(material, EmissiveMaterial { ground, ..glow });
+        }
+    }
+
+    #[test]
+    fn sheen_marks_matching_faces_at_any_slope_and_only_those_added_so_far() {
+        let red = [200, 0, 0];
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.sheen(Sheen::Metal, |c| c == BLUE);
+        assert!(materials_of(m).iter().all(|(_, m)| m.sheen == Sheen::Metal));
+
+        let mut m = cuboid_in(red, Look::Flat);
+        m.sheen(Sheen::Metal, |c| c == BLUE);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), BLUE, Look::Flat);
+        assert!(materials_of(m).iter().all(|(_, m)| m.sheen == Sheen::Matt));
+    }
+
+    #[test]
+    fn sheen_marks_a_painted_solids_faces_by_their_own_colour() {
+        let red = [200, 0, 0];
+        let slab = Solid::cuboid(1.0, 1.0, 1.0);
+        let mut colours = vec![red; slab.faces.len()];
+        colours[0] = BLUE;
+        let mut m = Model::new();
+        m.add_painted(slab, colours, Look::Flat);
+        m.sheen(Sheen::Glass, |c| c == BLUE);
+        let marked = materials_of(m)
+            .iter()
+            .filter(|(_, m)| m.sheen == Sheen::Glass)
+            .count();
+        assert_eq!(marked, 1, "the one blue triangle");
+    }
+
+    #[test]
+    fn a_sheen_survives_push_place_and_recolour_and_joins_the_other_marks() {
+        let mut child = cuboid_in(BLUE, Look::Windows(WindowMode::Grid));
+        child
+            .sheen(Sheen::Paint, |_| true)
+            .ground(GroundKind::Plain, |_| true);
+        let mut pushed = Model::new();
+        pushed.push(child);
+        let mut m = Model::new();
+        m.place(&pushed, Frame::IDENTITY);
+        for (level, material) in materials_of(m.recolour_level(BLUE, [200, 0, 0])) {
+            assert_eq!(material.sheen, Sheen::Paint);
+            let want = if level {
+                (WindowMode::None, GroundKind::Plain)
+            } else {
+                (WindowMode::Grid, GroundKind::ByColour)
+            };
+            assert_eq!((material.window, material.ground), want);
+        }
+
+        let glow = EmissiveMaterial::night([200, 100, 0]);
+        let mut m = cuboid_in(BLUE, Look::Emissive(glow));
+        m.sheen(Sheen::Glass, |_| true);
+        let sheen = Sheen::Glass;
+        assert!(
+            materials_of(m)
+                .iter()
+                .all(|&(_, m)| m == EmissiveMaterial { sheen, ..glow })
+        );
+    }
+
+    #[test]
+    fn an_unmarked_model_has_no_materials() {
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.ground(GroundKind::Grass, |_| false);
+        let mesh = m.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        assert!(mesh.materials.is_empty());
+        assert!((0..mesh.triangles.len()).all(|i| mesh.material_slot(i) == 0));
+    }
+
+    #[test]
+    fn a_window_look_marks_the_upright_faces_only() {
+        let mut m = Model::new();
+        m.add(
+            Solid::cuboid(2.0, 3.0, 2.0),
+            [10, 20, 30],
+            Look::Windows(WindowMode::Glass),
+        );
+        let mesh = m.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        let marked: Vec<bool> = (0..mesh.triangles.len())
+            .map(|i| mesh.material_slot(i) != 0)
+            .collect();
+        let upright: Vec<bool> = mesh
+            .triangles
+            .iter()
+            .map(|(c, _)| unit(facet(*c))[1].abs() <= UPRIGHT_COS)
+            .collect();
+        assert_eq!(marked, upright);
+        assert_eq!(marked.iter().filter(|m| **m).count(), 8, "the four walls");
+    }
+
     fn tri() -> Solid {
         Solid {
             verts: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
@@ -935,6 +1454,31 @@ mod tests {
         for n in mesh.corner_normals.iter().flatten() {
             assert!((dot(*n, *n) - 1.0).abs() < 1e-4, "unit normal {n:?}");
         }
+    }
+
+    #[test]
+    fn warp_moves_every_vertex_and_lamp_and_keeps_winding() {
+        let mut m = one_solid(Look::Flat);
+        m.lamp([0.0, 1.0, 2.0], 0);
+        let shear = |p: [f32; 3]| [p[0] + 0.5 * p[2], p[1], p[2]];
+        let warped = m.clone().warp(shear);
+        assert_eq!(warped.tris(), m.tris(), "same triangles");
+        let (before, after) = (&m.solids[0].solid, &warped.solids[0].solid);
+        for (a, b) in before.verts.iter().zip(&after.verts) {
+            assert_near(*b, shear(*a));
+        }
+        assert_eq!(before.faces, after.faces, "winding kept");
+        assert_near(warped.lamps[0].0, [1.0, 1.0, 2.0]);
+        let flat = m.warp(|p| [p[0], 0.0, p[2]]);
+        let (_, hi) = flat.solids[0].solid.bounds();
+        assert!(hi[1] == 0.0, "flattened");
+        assert!(
+            flat.solids[0].solid.faces.iter().all(|face| {
+                let n = facet(flat.solids[0].solid.corners(*face));
+                dot(n, n) > 1e-12
+            }),
+            "faces collapsed to no area are dropped"
+        );
     }
 
     #[test]
@@ -1027,14 +1571,28 @@ mod tests {
             [[0.0, 1.0, 0.0]; 3],
         ];
         let mut smooth = OpenModelMesh::default();
-        emit(&solid, rgb, Look::Smooth, &mut smooth);
+        emit(
+            &solid,
+            rgb,
+            &[],
+            Look::Smooth,
+            Marks::default(),
+            &mut smooth,
+        );
         assert_eq!(smooth.triangles.len(), solid.faces.len());
         assert_eq!(smooth.corner_normals, want_normals.to_vec());
         assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
 
         let canopy = Canopy::new([0.5, 0.5, 0.5], [1.0; 3]);
         let mut shaded_mesh = OpenModelMesh::default();
-        emit(&solid, rgb, Look::Canopy(canopy), &mut shaded_mesh);
+        emit(
+            &solid,
+            rgb,
+            &[],
+            Look::Canopy(canopy),
+            Marks::default(),
+            &mut shaded_mesh,
+        );
         assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_colours.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_normals.len(), solid.faces.len());
@@ -1296,6 +1854,91 @@ mod tests {
     }
 
     #[test]
+    fn try_add_solid_and_box_add_what_the_budget_pays_for() {
+        let mut budget = Budget(12);
+        let mut m = Model::new();
+        assert!(m.try_add_box(&mut budget, [0.0; 3], [1.0; 3], BLUE));
+        assert_eq!((m.tris(), budget.left()), (12, 0));
+        assert!(!m.try_add_solid(&mut budget, tri(), BLUE, Look::Smooth));
+        assert_eq!(m.solids.len(), 1, "model untouched");
+
+        let mut budget = Budget(13);
+        assert!(!m.try_add_box(&mut budget, [1.0; 3], [0.0; 3], BLUE));
+        assert_eq!(budget.left(), 13, "an inverted box costs nothing");
+        assert!(m.try_add_box(&mut budget, [0.0; 3], [1.0, 0.0, 1.0], BLUE));
+        assert!(m.try_add_solid(&mut budget, tri(), BLUE, Look::Smooth));
+        assert_eq!(budget.left(), 0);
+        assert_eq!(m.solids.last().map(|s| s.look), Some(Look::Smooth));
+    }
+
+    #[test]
+    fn recolour_level_repaints_only_level_faces_of_the_named_colour() {
+        let blue = [90, 160, 220];
+        let grey = [100, 100, 100];
+        let slate = [105, 112, 126];
+        let mut m = Model::new();
+        m.add(Solid::cuboid(2.0, 1.0, 2.0), blue, Look::Flat);
+        m.add(
+            Solid::cuboid(1.0, 1.0, 1.0).translate([4.0, 0.0, 0.0]),
+            grey,
+            Look::Flat,
+        );
+        let tris = m.tris();
+        let out = m.recolour_level(blue, slate);
+        assert_eq!(out.tris(), tris, "no face is lost or added");
+        let mesh = out.finish_with([10.0; 3], FitMode::Exact);
+        let mut level = 0;
+        let mut side = 0;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            let normal = unit(facet(*corners));
+            let colour = colours[0];
+            if colour == grey {
+                continue;
+            }
+            if normal[1].abs() >= LEVEL_COS {
+                assert_eq!(colour, slate, "a level face is repainted");
+                level += 1;
+            } else {
+                assert_eq!(colour, blue, "a wall keeps its colour");
+                side += 1;
+            }
+        }
+        assert_eq!(
+            (level, side),
+            (4, 8),
+            "top and bottom repainted, four walls kept"
+        );
+    }
+
+    #[test]
+    fn recolour_level_keeps_joint_ranges_on_the_same_solids() {
+        let blue = [90, 160, 220];
+        let mut m = Model::new();
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), blue, Look::Flat);
+        let mut child = Model::new();
+        child.add(
+            Solid::cuboid(1.0, 1.0, 1.0).translate([3.0, 0.0, 0.0]),
+            blue,
+            Look::Flat,
+        );
+        child.add(tri(), [1, 2, 3], Look::Flat);
+        let joint = Joint {
+            pivot: [3.0, 0.0, 0.0],
+            axis: [0.0, 1.0, 0.0],
+            operand: 1,
+        };
+        m.add_joint(joint, child).unwrap();
+        assert_eq!(m.joints[0].solid_range, 1..3);
+        let out = m.recolour_level(blue, [105, 112, 126]);
+        assert_eq!(out.solids.len(), 5, "both blue cubes split in two");
+        assert_eq!(
+            out.joints[0].solid_range,
+            2..5,
+            "the span covers the child's solids"
+        );
+    }
+
+    #[test]
     fn night_lit_emits_palette_213_with_facet_normals_and_plain_corners() {
         let rgb = [70, 80, 90];
         let solid = tri();
@@ -1354,7 +1997,14 @@ mod tests {
             }],
         };
         let mut mesh = OpenModelMesh::default();
-        emit(&near_top, rgb, Look::Canopy(c), &mut mesh);
+        emit(
+            &near_top,
+            rgb,
+            &[],
+            Look::Canopy(c),
+            Marks::default(),
+            &mut mesh,
+        );
         for normals in &mesh.corner_normals {
             for normal in normals {
                 assert!(

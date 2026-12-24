@@ -16,6 +16,7 @@ from typing import Any
 lazy from pathlib import Path
 
 from stunt_reel import open_props
+from stunt_reel.open_packs import pack_files, pack_names
 
 MODEL = "model"
 BOX = "box"
@@ -73,7 +74,11 @@ def read_coverage(open_dir: Path) -> dict[int, str]:
     and ``[[recipe]]`` rows, ADR 0069) and ``skip.toml``.
     """
     props = [row for _, row in open_props.read_rows(open_dir)]
-    packs = sorted((open_dir / "packs").glob("*.toml"))
+    packs = [
+        path
+        for name in pack_names(open_dir / "packs")
+        for path in pack_files(open_dir / "packs", name)
+    ]
     assets = [
         *_table(open_dir / "prop_assets.toml", "asset"),
         *(row for path in packs for row in _table(path, "asset")),

@@ -44,7 +44,9 @@ It ranks them by body pixel-ticks over the catalogued films, then by census film
 The GAME file's actor cels and the Smoke sprite are on the sprite path, so they are left out.
 
 To catalogue more films than the ten `VAULT` ones, add `--films`: `kit` takes `<data root>/playone-dist/VAULT/*.FLM`, `community` takes every other distinct film under the corpus, and `all` takes both.
-Each extra film runs in its own process under `<out>/films/<slug>/` and is skipped once its `shapes.json` exists, so a film that panics only costs itself.
+Each extra film runs in its own process under `<out>/films/<slug>/`, so a film that panics only costs itself; `--jobs N` runs N at once.
+A rerun skips a film whose `shapes.json` came from the same film, `.RES` files, catalog schema and frame step, and runs it again otherwise.
+`kit` and `community` exit 2 when their films are absent.
 A film whose bytes match a `VAULT` film is not run twice.
 
 ```sh
@@ -53,3 +55,49 @@ mise run open-gaps -- --top 20
 ```
 
 `--films all` also reruns the `VAULT` films; use `community` or `kit` to add films alone.
+
+## Pinned catalog
+
+One catalog of every film is kept in the private cloud archive `catalog-shapes`, so a session need not rebuild it.
+Fetch it by name, into `<data root>/catalog/shapes/`:
+
+```sh
+mise run cloud-assets -- fetch catalog-shapes
+```
+
+Its films' `path` fields name the builder's files, so `mise run open-compare` and the shape atlas find a film only where the data root sits at the same path.
+
+To build it, on a data root that holds the fetched corpora and the kit:
+
+```sh
+mise run cloud-assets -- fetch corpus-stuntisl corpus-freeflight corpus-community-films
+mise run public-assets -- fetch
+mise run shape-catalog -- --films all --frame-step 5 --jobs 3
+```
+
+An `--films all` run without `--limit` writes `<data root>/catalog/shapes/provenance.toml`:
+
+| Field | Meaning |
+|---|---|
+| `archive`, `schema`, `frame_step` | the archive's name, the catalog schema and the frame step |
+| `film_set_sha256` | one digest over every expected film's role, name and content hash |
+| `vault_films`, `expected_films`, `catalogued_films` | the `VAULT` films run, the films the run meant to catalog, and the catalogs present afterwards |
+| `failed_films` | the slugs of the extra films that failed |
+| `built_from_commit` | HEAD at the last run, for information only; a skipped film's own `shapes.json` `commit` names its build |
+
+A failed film makes the run exit 1.
+A film folder left over from an older film set makes `catalogued_films` differ from `expected_films`; delete it and rerun.
+`mise run cloud-assets -- pack catalog-shapes` refuses unless no film failed and the two counts agree.
+Commit a copy of the record as `manifests/catalog-shapes.toml` with the new pin, then upload it ([Publish cloud archives](publish-cloud-archives.md)).
+To check an uploaded pin, fetch and verify it on an empty scratch root `S`:
+
+```sh
+mise run cloud-assets -- --data-root S fetch catalog-shapes
+mise run cloud-assets -- --data-root S verify --cache catalog-shapes
+mise run open-gaps -- --data-root S --catalog S/catalog/shapes --out S/open-gaps
+```
+
+`open-gaps` reports `over M catalogs`, and `M` is `1 + catalogued_films - vault_films`.
+A rerun keeps a film whose schema, frame step, `.RES` files and film file are unchanged.
+To refresh after a change to the renderer or the generator, delete `<data root>/catalog/shapes/films/` first.
+The record covers neither the `.RES` and `SIDATA` inputs nor the generator, so equal records do not show an equal catalog.

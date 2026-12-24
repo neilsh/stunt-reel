@@ -7,11 +7,11 @@ every column is aligned with the capture's tick log.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from stunt_reel.hashing import file_sha256
 from stunt_reel.parity_artifacts._fields import (
     CAPTURE_META,
     SCHEMA_VERSION,
@@ -218,14 +218,6 @@ def derive_columns(capture: VideoCapture) -> tuple[DerivedRules, DerivedColumns]
     )
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(1 << 20):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def derive_video(directory: Path, reference_check: ReferenceCheck | None = None) -> VideoDerived:
     """The derived document of the video capture in *directory*, from its two files."""
     capture = load_video_capture(directory)
@@ -234,8 +226,8 @@ def derive_video(directory: Path, reference_check: ReferenceCheck | None = None)
         schema_version=SCHEMA_VERSION,
         kind=DERIVED_KIND,
         source=DerivedSource(
-            meta_sha256=_sha256_file(directory / CAPTURE_META),
-            video_sha256=_sha256_file(directory / VIDEO_FILE),
+            meta_sha256=file_sha256(directory / CAPTURE_META),
+            video_sha256=file_sha256(directory / VIDEO_FILE),
         ),
         rules=rules,
         frames=columns,
@@ -371,8 +363,8 @@ def load_fresh_derived(directory: Path) -> VideoDerived:
     derived = read_video_derived(directory)
     derived.validate_against(
         load_video_capture(directory),
-        _sha256_file(directory / CAPTURE_META),
-        _sha256_file(directory / VIDEO_FILE),
+        file_sha256(directory / CAPTURE_META),
+        file_sha256(directory / VIDEO_FILE),
         directory / DERIVED_FILE,
     )
     return derived

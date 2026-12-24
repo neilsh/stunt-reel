@@ -6,10 +6,10 @@ An Antigravity cloud session: a non-root (`uid=1000`, `antigravity`) Ubuntu 24.0
 
 ## Bootstrap and shell
 
-- [`.agents/environment.json`](../../../.agents/environment.json) runs `bash .claude/cloud-setup.sh --antigravity`, installing `mise` into `~/.local/bin/mise`, pointing `RUSTUP_HOME` to `~/.local/share/mise/rustup` and `CARGO_HOME` to `~/.local/share/mise/cargo` (overriding `/opt/rustup` and `/opt/cargo`), installing the locked toolchain and `.venv`, and installing the canonical Ubuntu 24.04 lavapipe (`mesa-vulkan-drivers`, `libllvm20`, `libvulkan1` at the versions `.claude/cloud-setup.sh` and CI pin) via `sudo apt-get`.
+- [`.agents/environment.json`](../../../.agents/environment.json) runs `bash .claude/cloud-setup.sh --antigravity`, installing `mise` into `~/.local/bin/mise`, pointing `RUSTUP_HOME` to `~/.local/share/mise/rustup` and `CARGO_HOME` to `~/.local/share/mise/cargo` (overriding `/opt/rustup` and `/opt/cargo`), installing the locked toolchain and `.venv`, the ALSA headers (`libasound2-dev`), and installing the canonical Ubuntu 24.04 lavapipe (`mesa-vulkan-drivers`, `libllvm20`, `libvulkan1` at the versions `.claude/cloud-setup.sh` and CI pin) via `sudo apt-get`.
 - Each `run_command` starts a fresh non-interactive login `bash` sourcing `~/.profile` and `~/.bashrc`, where `--antigravity` strips the interactive-only guard, puts `~/.local/share/mise/shims` and `~/.local/bin` ahead of preinstalled tools, and exports `RUSTUP_HOME`, `CARGO_HOME`, `MISE_AUTO_INSTALL`, `MISE_USE_VERSIONS_HOST`, `MISE_LOCKED`, `STUNT_DATA_ROOT` and `STUNT_GPU_TEST_DEADLINE_S` (`180`).
   The base image's `/opt/pipx/bin/uv` (`0.13.9`) stays further down `PATH`, so `mise run init` or `ensure` may warn about it while `mise run check` passes.
-- `.claude/settings.json` `SessionStart` hooks do not run here (`CLAUDE_CODE_REMOTE` is unset); project-local `/home/antigravity/env-setup.sh` fetches the pinned archives from Google Drive via `gdrive` into `$STUNT_DATA_ROOT` (`~/stunt-reel.data`) and runs `mise run game-builds` and `mise run superset-all`.
+- `.claude/settings.json` `SessionStart` hooks do not run here (`CLAUDE_CODE_REMOTE` is unset); project-local `/home/antigravity/env-setup.sh` fetches the pinned archives from Google Drive via `gdrive` into `$STUNT_DATA_ROOT` (`~/stunt-reel.data`) and runs `mise run game-builds` and `mise run film:archive -- superset`.
 
 ## GitHub
 
@@ -25,6 +25,6 @@ On 2 vCPUs, `modern::a_wide_page_widens_the_viewer_looks_view_and_keeps_its_midd
 
 ## Handing work to local-windows
 
-This VM runs `dosbox-automation`, so `capture-ref` and `make-all` are available when `$STUNT_DATA_ROOT` is outside `/root`.
+This VM runs `dosbox-automation`, so `capture-ref` and `film:archive make` are available when `$STUNT_DATA_ROOT` is outside `/root`.
 Work that needs an RTX 4070 GPU, its agreement-batch `expected/gpu.toml` repin, DOSBox-X (`debug-x`: `mise run dosbox-x-build` is untried on this VM), interactive `play`, Orca, dsh, `wrangler login`, or unarchived corpus files goes to [`local-windows`](local-windows.md) with the `env:local-only` label.
 Until the `captures` pin is on Drive, a repin of `expected/lavapipe.toml` goes to a Claude cloud session or `local-windows` WSL, on the canonical lavapipe ([§ Rendering](#rendering)).

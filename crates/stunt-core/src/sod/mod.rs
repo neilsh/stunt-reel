@@ -31,12 +31,12 @@ pub use tessellate::{
 };
 pub use view::view_matrix;
 pub use vm::{
-    OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_END,
-    OP_GETV, OP_GOSUB, OP_GOTO, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_IFVIS, OP_INTV, OP_IPG,
-    OP_LINECOL, OP_MOVECENTRE, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_PERS, OP_POLYZ, OP_POPCENTRE,
-    OP_POPRELMAT, OP_PUSHCENTRE, OP_PUSHRELMAT, OP_PUTV, OP_REJ, OP_REJ2D, OP_REJVEC, OP_RETURN,
-    OP_ROTX, OP_ROTY, OP_ROTZ, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216, OP_SHADES, OP_SHLV,
-    OP_SHRV, OP_SORT, OP_SPECS, OP_SPHERE, OP_SUBV, OP_TAP, OP_VEC, OP_VECTORS, OP_ZLINETO, OpSpec,
+    OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV,
+    OP_GOSUB, OP_GOTO, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_IFVIS, OP_INTV, OP_IPG, OP_LINECOL,
+    OP_MOVECENTRE, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_PERS, OP_POLYZ, OP_POPCENTRE, OP_POPRELMAT,
+    OP_PUSHCENTRE, OP_PUSHRELMAT, OP_PUTV, OP_REJ, OP_REJ2D, OP_REJVEC, OP_RETURN, OP_ROTX,
+    OP_ROTY, OP_ROTZ, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216, OP_SHADES, OP_SHLV, OP_SHRV,
+    OP_SORT, OP_SPECS, OP_SPHERE, OP_SUBV, OP_TAP, OP_VEC, OP_VECTORS, OP_ZLINETO, OpSpec,
     Operands, RotAudit, RotUse, SOD_SCALE_TABLE, SodTrace, TraceStep, census_rotations,
     census_skip, compute_scale_factor, op_spec, opcode_mnemonic, trace_sod,
 };
@@ -87,6 +87,7 @@ impl SodStop {
 
 /// Errors that can occur during .SOD display-list parsing or transpilation.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodError {
     /// The input buffer was smaller than expected for reading a header or opcode payload.
     #[error("unexpected EOF: expected at least {expected} bytes, found {actual}")]
@@ -112,7 +113,7 @@ pub enum SodError {
         /// Byte offset of the opcode within the model payload.
         offset: usize,
     },
-    /// A polygon was malformed (e.g. fewer than 3 vertices or corrupted structure).
+    /// A polygon was malformed (e.g. fewer than 2 vertices or corrupted structure).
     #[error("malformed polygon: {reason}")]
     MalformedPolygon {
         /// Human-readable description of the malformed polygon.
@@ -143,6 +144,18 @@ pub enum SodError {
     InvariantViolation {
         /// Human-readable description of the violated invariant.
         reason: String,
+    },
+    /// The shapes already decoded from one source fill the retained-geometry ceiling, so
+    /// this chunk's shape is not kept.
+    ///
+    /// A resource guard, not a format limit: each shape's output is bounded per stream byte,
+    /// and this bounds the sum over a source's chunks.
+    #[error("archive retained-geometry limit: {retained} bytes kept, ceiling {limit} bytes")]
+    ArchiveRetainedLimit {
+        /// Bytes the shapes kept so far retain.
+        retained: usize,
+        /// Retained-geometry ceiling in bytes.
+        limit: usize,
     },
 }
 

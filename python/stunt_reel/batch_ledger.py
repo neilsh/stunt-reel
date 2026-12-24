@@ -98,7 +98,8 @@ def summarize(records: list[Record]) -> str:
         lines.append("")
         lines.append("lowest ssim:")
         lines.extend(f"  {record.ssim:.4f}  {record.slug}" for record in scored[:_EXTREMES])
-        lines.append("highest ssim:")
-        highest = scored[::-1][:_EXTREMES]
-        lines.extend(f"  {record.ssim:.4f}  {record.slug}" for record in highest)
+        highest = scored[_EXTREMES:][::-1][:_EXTREMES]
+        if highest:
+            lines.append("highest ssim:")
+            lines.extend(f"  {record.ssim:.4f}  {record.slug}" for record in highest)
     return "\n".join(lines)

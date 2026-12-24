@@ -7,8 +7,8 @@ when ``references.toml`` has an entry for the capture's film, the replacement en
 in a reviewed commit, with the capture the entry names now. It writes nothing; promoting
 stays an edit of ``research/parity/references.toml`` (ADR 0029).
 
-Usage: ``mise run capture-digest -- vault-ctry`` (film slug), or
-``mise run capture-digest -- --dir <capture directory>``.
+Usage: ``mise run capture:pin -- digest vault-ctry`` (film slug), or
+``mise run capture:pin -- digest --dir <capture directory>``.
 """
 
 from __future__ import annotations
@@ -135,7 +135,9 @@ def report(
 
 
 def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("film", nargs="?", help="film slug, e.g. vault-ctry")
     parser.add_argument(
         "--dir", type=dataroot.data_path_arg, help="a capture directory instead of a film slug"

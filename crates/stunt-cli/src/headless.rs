@@ -16,6 +16,7 @@ use stunt_render::{
 };
 
 use crate::config::CliConfig;
+use crate::detail_window::DetailRender;
 use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
 use stunt_scene::clock::capture_tick;
@@ -23,6 +24,7 @@ use stunt_scene::clock::capture_tick;
 use crate::playback::{Playback, SampleKey, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
+use crate::video_sound::SoundTrack;
 use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 
 /// File name written under --out-dir for an evenly spaced sample; whole ticks go to the
@@ -195,12 +197,13 @@ fn write_landed_pages(
 /// Executes headless rendering without window creation; a render store records `film`, the
 /// identity of the bytes `scene` was built from. The renderer takes `scene`'s world mesh
 /// ([`FilmScene::take_world_mesh`]). `scene_times` is how long `scene` took to
-/// build, for `--report-timing`.
+/// build, for `--report-timing`. With `detail`, each sample draws from its window's world.
 pub(crate) fn run_headless(
     config: &CliConfig,
     scene: &mut FilmScene,
     film: FilmId,
     scene_times: SceneTimes,
+    mut detail: Option<DetailRender>,
 ) -> Result<(), String> {
     println!("[stuntreel] Starting headless offscreen presentation...");
     let memory = MemoryReport::new(config.report_memory);
@@ -217,16 +220,19 @@ pub(crate) fn run_headless(
     let start_tick = range.start();
     let span_seconds = range.span_seconds();
 
+    let mut sound = None;
     let mut video_writer = if let Some(video_path) = &config.video_path {
         if !FfmpegVideoWriter::is_available() {
             return Err("ffmpeg executable not found on PATH. Video export requires ffmpeg (https://ffmpeg.org). Please install ffmpeg or add it to PATH.".to_string());
         }
+        sound = SoundTrack::mix(config, scene.timeline(), range)?;
         let writer = FfmpegVideoWriter::open_with_duration(
             video_path,
             config.width,
             config.height,
             config.fps,
             Some(span_seconds),
+            sound.as_ref().map(SoundTrack::path),
         )
         .map_err(|e| format!("Failed to open video writer: {e}"))?;
         Some(writer)
@@ -246,8 +252,6 @@ pub(crate) fn run_headless(
             .clone()
             .unwrap_or_else(|| PathBuf::from("stuntreel_capture.png"));
 
-        let frame = scene.frame(start_tick as f32);
-        let cam = frame.view;
         println!(
             "[stuntreel] camera forward: {}",
             if CAMERA_FORWARD[2] < 0.0 { "-Z" } else { "+Z" }
@@ -264,6 +268,11 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
         timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
         memory.stage("renderer opened");
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, start_tick as f32)?;
+        }
+        let frame = scene.frame(start_tick as f32);
+        let cam = frame.view;
         println!(
             "[stuntreel] tick {start_tick} camera: eye={:?}, target={:?}, fov={}; {} actor draws",
             cam.eye,
@@ -343,6 +352,9 @@ pub(crate) fn run_headless(
             ),
             SampleKey::Index(_) => (0, None),
         };
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, capture_tick(tick))?;
+        }
         let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
         renderer
             .submit(&frame, None)
@@ -377,6 +389,7 @@ pub(crate) fn run_headless(
     }
 
     sink.finish_video()?;
+    drop(sound);
     if let Some(video_path) = &config.video_path {
         let written_video_frames = sink.written_video_frames;
         println!(

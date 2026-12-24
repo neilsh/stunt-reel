@@ -10,13 +10,14 @@ use std::time::Duration;
 use crate::clock::Instant;
 
 use super::labels::ShapeNames;
-use crate::anchor::parse_anchor_table;
+use crate::anchor::{AnchorPoint, parse_anchor_table};
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
-    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, SodModelIr,
+    ActorTransform, BankVariables, CameraTransform, MaterialTable, PaletteControls, ShapeExtent,
+    SodModelIr,
 };
 use crate::credits::CreditLines;
-use crate::flm::{FilmTimeline, FlmError};
+use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
 use crate::font::PFont;
 use crate::link::LinkError;
 use crate::sod::{AngleBank, ShadeLight, faces_view};
@@ -33,17 +34,19 @@ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
-use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts, last_painted};
+use super::detail::{CameraPath, DetailSource, add_placed_extents};
+use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, ImpactMotions, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
-    lifted, lod_spans, max_magnification, transform_point,
+    lifted, transform_point,
 };
 use super::shadow::ground_shadow;
+use super::shape_override::{ActiveOverride, FIRST_SPARE_ID, OverrideTarget};
 use super::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
     decode_res_shapes_among,
 };
-use super::smoke::{SmokeDraw, SmokePuff, is_smoke, smoke_column};
+use super::smoke::{SmokeColumn, SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::spinner::SpinClock;
 use super::sprite::{cel_blend, sprite_gate_open};
 
@@ -135,6 +138,9 @@ pub struct SceneReport {
     pub world: Option<WorldStats>,
     /// Placed `OP_TAP` shapes the world drew partly or not at all ([`World::tap_failures`]).
     pub tap_failures: Vec<TapFailure>,
+    /// Open-model materials past the scene's [`MATERIAL_SLOTS`](crate::contracts::MATERIAL_SLOTS),
+    /// whose faces do not glow.
+    pub materials_dropped: usize,
 }
 
 /// Highest a car, train or plane open-model box's floor may ride above the flat open-model ground and still be
@@ -164,6 +170,7 @@ fn fill_open_model_shapes(
                 class: PropClass::Other,
                 solid: false,
                 pass_through: false,
+                hide_inside: None,
                 flat: false,
                 sprite: false,
                 plane: None,
@@ -173,35 +180,70 @@ fn fill_open_model_shapes(
                 scatter: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
-            let wheeled = matches!(
-                prop.class,
-                PropClass::Car | PropClass::Train | PropClass::Plane
-            );
-            let mut shape = open_model_shape(prop);
             let poses = poses.get(&id).map_or(&[][..], Vec::as_slice);
-            if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
-                let gap = lowest_point(&shape, poses);
-                if gap > 0.0 && gap <= MAX_GROUND_GAP {
-                    // Moving the box moves the turned floor by less than the gap, so a few rounds
-                    // close what one leaves.
-                    let mut grounded = prop.clone();
-                    let mut gap = gap;
-                    for _ in 0..GROUNDING_ROUNDS {
-                        grounded.min[1] -= gap;
-                        if prop.class == PropClass::Plane {
-                            grounded.max[1] -= gap;
-                        }
-                        shape = open_model_shape(&grounded);
-                        gap = lowest_point(&shape, poses);
-                        if gap.abs() < GROUNDING_TOLERANCE {
-                            break;
-                        }
-                    }
-                }
-            }
-            slot.insert(shape);
+            slot.insert(grounded_open_shape(prop, poses));
         }
     }
+}
+
+/// `prop`'s model for an actor posed by `poses`, a car, train or plane brought down to the
+/// ground as [`fill_open_model_shapes`] describes.
+fn grounded_open_shape(prop: &PropOpenModel, poses: &[[f32; 16]]) -> SodModelIr {
+    let wheeled = matches!(
+        prop.class,
+        PropClass::Car | PropClass::Train | PropClass::Plane
+    );
+    let mut shape = open_model_shape(prop);
+    if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+        let gap = lowest_point(&shape, poses);
+        if gap > 0.0 && gap <= MAX_GROUND_GAP {
+            // Moving the box moves the turned floor by less than the gap, so a few rounds
+            // close what one leaves.
+            let mut grounded = prop.clone();
+            let mut gap = gap;
+            for _ in 0..GROUNDING_ROUNDS {
+                grounded.min[1] -= gap;
+                if prop.class == PropClass::Plane {
+                    grounded.max[1] -= gap;
+                }
+                shape = open_model_shape(&grounded);
+                gap = lowest_point(&shape, poses);
+                if gap.abs() < GROUNDING_TOLERANCE {
+                    break;
+                }
+            }
+        }
+    }
+    shape
+}
+
+/// The world matrices each actor shape of `timeline` is posed by, over the whole film.
+fn actor_poses(
+    timeline: &FilmTimeline,
+    wanted: impl Fn(u16) -> bool,
+) -> HashMap<u16, Vec<[f32; 16]>> {
+    let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
+    let actors = timeline.slices().iter().flat_map(|s| &s.record.actors);
+    for actor in actors.filter(|a| wanted(a.shape_id)) {
+        poses
+            .entry(actor.shape_id)
+            .or_default()
+            .push(actor.compute_world_matrix());
+    }
+    poses
+}
+
+/// Moves every shape's materials into `table` in id order, so a scene numbers them the same way
+/// on every load; returns how many did not fit.
+fn adopt_materials(table: &mut MaterialTable, shapes: &mut HashMap<u16, SodModelIr>) -> usize {
+    let mut lit: Vec<(u16, &mut SodModelIr)> = shapes
+        .iter_mut()
+        .filter(|(_, ir)| !ir.materials.is_empty())
+        .map(|(id, ir)| (*id, ir))
+        .collect();
+    lit.sort_unstable_by_key(|(id, _)| *id);
+    lit.into_iter()
+        .fold(0, |n, (_, ir)| n.saturating_add(table.adopt(ir)))
 }
 
 /// Most stretches [`fill_open_model_shapes`] makes to ground one model.
@@ -235,13 +277,15 @@ const CAR_ROAD_RUN_ON: f32 = 30.0;
 /// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
 /// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
 /// where the car leaves the ground.
+/// Roads that close earlier come first, in time order; those still open at the end follow
+/// in actor-id order, so the result is the same on every run.
 fn car_roads(timeline: &FilmTimeline, props: &[PropOpenModel]) -> Vec<Rail> {
     let is_car = |id: u16| {
         props
             .iter()
             .any(|p| p.id == id && p.class == PropClass::Car)
     };
-    let mut open: HashMap<u32, Vec<[f32; 2]>> = HashMap::new();
+    let mut open: BTreeMap<u32, Vec<[f32; 2]>> = BTreeMap::new();
     let mut roads = Vec::new();
     for slice in timeline.slices() {
         for actor in &slice.record.actors {
@@ -478,14 +522,35 @@ struct FoundBlast {
 /// its column: the slot's actor id, its draw's index and the puff.
 type FoundPuff = (u32, usize, SmokePuff);
 
+/// Where a load's static world comes from.
+#[derive(Debug, Clone)]
+pub enum WorldFrom {
+    /// The load builds it.
+    Build,
+    /// The world, mesh and all, of an earlier load of the same film, shapes and island.
+    Resident(Box<World>),
+    /// The scene has none: for a load that only wants its [`DetailSource`].
+    Nothing,
+}
+
+/// What [`FilmScene::load_building`] built its world from, for a [`DetailSource`].
+struct BuiltFrom<'a> {
+    anchors: Vec<AnchorPoint>,
+    /// Every decoded shape, before [`FilmScene::drawn_only`] cuts them.
+    shapes: &'a HashMap<u16, SodModelIr>,
+    anchored: HashMap<u16, Vec<u8>>,
+    light: ShadeLight,
+    cameras: Vec<CameraTransform>,
+}
+
 /// A film with the shapes and static world it plays against.
 #[derive(Debug, Clone)]
 pub struct FilmScene {
     timeline: FilmTimeline,
-    shapes: HashMap<u16, SodModelIr>,
+    pub(super) shapes: HashMap<u16, SodModelIr>,
     world: Option<World>,
     /// The indices into [`World::view_facing`] of the props whose shape is in `shapes`, in
-    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` changes.
+    /// order; rebuilt by [`Self::index_facing`] whenever `shapes` or the world changes.
     facing: Vec<usize>,
     /// Set for a loose model bound with no actors in the film: drawn at the origin.
     origin_shape: Option<u16>,
@@ -500,8 +565,14 @@ pub struct FilmScene {
     /// The open-model island's palette, applied over every frame's film palette; `None` keeps
     /// the game's.
     island_palette: Option<IslandPalette>,
+    /// The materials every shape's and the world's [`SodVertex::surface`](crate::contracts::SodVertex::surface) slots name.
+    pub(super) materials: MaterialTable,
     /// The actors' shape streams, to decode again under each actor's light.
-    relit: RelitShapes,
+    pub(super) relit: RelitShapes,
+    /// The one occurrence drawn from another version of its shape ([`Self::set_override`]).
+    pub(super) overridden: Option<ActiveOverride>,
+    /// The next spare shape id an override tries.
+    pub(super) next_spare: u16,
     /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
     /// included even when choosing the shapes to decode ran it; zero for a scene
     /// built any other way. Read by `stuntreel --report-timing` only.
@@ -519,6 +590,8 @@ pub struct FilmScene {
     impacts: bool,
     /// The scene's ground impacts, built on the first frame that asks.
     impact_cache: OnceLock<Impacts>,
+    /// What the impacts are worked out from but the ground, kept across a world swap.
+    impact_motions: OnceLock<ImpactMotions>,
 }
 
 /// Ticks over which [`SpinClock::step`] averages var 10's change: a film's slices hold var 10
@@ -559,9 +632,14 @@ impl FilmScene {
     #[must_use]
     pub fn new(
         timeline: FilmTimeline,
-        shapes: HashMap<u16, SodModelIr>,
-        world: Option<World>,
+        mut shapes: HashMap<u16, SodModelIr>,
+        mut world: Option<World>,
     ) -> Self {
+        let mut materials = MaterialTable::default();
+        adopt_materials(&mut materials, &mut shapes);
+        if let Some(world) = &mut world {
+            materials.adopt(&mut world.ir);
+        }
         let mut scene = Self {
             timeline,
             shapes,
@@ -573,13 +651,17 @@ impl FilmScene {
             placed_extents: HashMap::new(),
             images: HashMap::new(),
             island_palette: None,
+            materials,
             relit: RelitShapes::default(),
+            overridden: None,
+            next_spare: FIRST_SPARE_ID,
             world_build: Duration::ZERO,
             blasts: false,
             smoke: false,
             blast_cache: OnceLock::new(),
             impacts: false,
             impact_cache: OnceLock::new(),
+            impact_motions: OnceLock::new(),
         };
         scene.index_facing();
         scene
@@ -621,41 +703,47 @@ impl FilmScene {
         self
     }
 
-    /// The scene's ground impacts ([`Impacts::new`]), built once.
+    /// The scene's ground impacts ([`Impacts::new`]), built once a world.
     pub fn impacts(&self) -> &Impacts {
         self.impact_cache.get_or_init(|| {
+            self.impact_motions().over(|p| {
+                let [x, y, z] = p;
+                let plane = self
+                    .world
+                    .as_ref()
+                    .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y));
+                let [nx, ny, nz] = plane.normal;
+                (ny.abs() > 1e-4).then(|| (plane.offset - nx * x - nz * z) / ny)
+            })
+        })
+    }
+
+    /// The timeline's impact motions, built once: each tick of the film is sampled for them.
+    /// They stay true across a world swap because every actor shape they took an extent from is
+    /// held as it was ([`Self::adopt_detail_shapes`] replaces none), and a window's shapes come
+    /// from the load's own, so it adds none an actor uses.
+    fn impact_motions(&self) -> &ImpactMotions {
+        self.impact_motions.get_or_init(|| {
             // Every actor of every tick asks for its shape's extent, so each shape's extent is
             // computed once; it is a pure function of the shape, so the output is identical.
             let extents: RefCell<HashMap<u16, Option<ShapeExtent>>> = RefCell::new(HashMap::new());
-            Impacts::new(
-                &self.timeline,
-                |p| {
-                    let [x, y, z] = p;
-                    let plane = self
-                        .world
-                        .as_ref()
-                        .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y));
-                    let [nx, ny, nz] = plane.normal;
-                    (ny.abs() > 1e-4).then(|| (plane.offset - nx * x - nz * z) / ny)
-                },
-                |actor| {
-                    let shape = self.shapes.get(&actor.shape_id)?;
-                    let extent = *extents
-                        .borrow_mut()
-                        .entry(actor.shape_id)
-                        .or_insert_with(|| shape.extent());
-                    let extent = extent?;
-                    let matrix = lifted(actor.compute_world_matrix(), shape);
-                    let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
-                    let lowest = [x0, x1]
-                        .into_iter()
-                        .flat_map(|x| [y0, y1].into_iter().map(move |y| (x, y)))
-                        .flat_map(|(x, y)| [z0, z1].into_iter().map(move |z| [x, y, z]))
-                        .map(|corner| transform_point(&matrix, corner)[1])
-                        .fold(f32::INFINITY, f32::min);
-                    Some((lowest, extent.radius))
-                },
-            )
+            ImpactMotions::new(&self.timeline, |actor| {
+                let shape = self.shapes.get(&actor.shape_id)?;
+                let extent = *extents
+                    .borrow_mut()
+                    .entry(actor.shape_id)
+                    .or_insert_with(|| shape.extent());
+                let extent = extent?;
+                let matrix = lifted(actor.compute_world_matrix(), shape);
+                let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
+                let lowest = [x0, x1]
+                    .into_iter()
+                    .flat_map(|x| [y0, y1].into_iter().map(move |y| (x, y)))
+                    .flat_map(|(x, y)| [z0, z1].into_iter().map(move |z| [x, y, z]))
+                    .map(|corner| transform_point(&matrix, corner)[1])
+                    .fold(f32::INFINITY, f32::min);
+                Some((lowest, extent.radius))
+            })
         })
     }
 
@@ -688,6 +776,12 @@ impl FilmScene {
         self
     }
 
+    /// The materials the scene's vertices name by [`SodVertex::surface`](crate::contracts::SodVertex::surface).
+    #[must_use]
+    pub const fn materials(&self) -> &MaterialTable {
+        &self.materials
+    }
+
     /// The open-model island's palette, when the scene draws in one.
     #[must_use]
     pub fn island_palette(&self) -> Option<&IslandPalette> {
@@ -702,7 +796,7 @@ impl FilmScene {
     }
 
     /// How long [`Self::load_with_timeline`] spent building the world: zero for a scene built
-    /// by [`Self::new`] or [`Self::with_single_model`].
+    /// by [`Self::new`] or [`Self::with_single_model`], or loaded without building one.
     #[must_use]
     pub fn world_build(&self) -> Duration {
         self.world_build
@@ -777,10 +871,24 @@ impl FilmScene {
     /// [`SceneReport`], not fatal. Anchors, map and scenery are optional.
     ///
     /// # Errors
-    /// Returns [`SceneError::Film`] if `inputs.film` fails [`FilmTimeline::from_bytes`], and
-    /// otherwise the errors of [`Self::load_with_timeline`].
+    /// Returns [`SceneError::Film`] if `inputs.film` fails [`FilmTimeline::from_bytes`] or
+    /// hits the retained-state ceiling, and otherwise the errors of
+    /// [`Self::load_with_timeline`].
     pub fn load(inputs: &SceneInputs<'_>) -> Result<(Self, SceneReport), SceneError> {
-        let timeline = FilmTimeline::from_bytes(inputs.film).map_err(SceneError::Film)?;
+        Self::load_within(inputs, FILM_RETAINED_BYTES_LIMIT)
+    }
+
+    /// Like [`Self::load`], with an injectable retained-state ceiling in bytes.
+    ///
+    /// # Errors
+    /// Returns [`SceneError::Film`] if `inputs.film` fails to parse or hits the ceiling.
+    pub(crate) fn load_within(
+        inputs: &SceneInputs<'_>,
+        limit: usize,
+    ) -> Result<(Self, SceneReport), SceneError> {
+        let timeline = FilmTimeline::from_bytes_within(inputs.film, limit)
+            .and_then(FilmTimeline::within_limit)
+            .map_err(SceneError::Film)?;
         Self::load_with_timeline(timeline, inputs)
     }
 
@@ -798,6 +906,56 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
     ) -> Result<(Self, SceneReport), SceneError> {
+        let detail = inputs.scenery_detail;
+        Self::load_building(timeline, inputs, detail, WorldFrom::Build, |_| ())
+            .map(|(scene, report, ())| (scene, report))
+    }
+
+    /// Like [`Self::load_with_timeline`], keeping what builds the worlds of the film's detail
+    /// windows at up to `source_detail` ([`DetailSource::build`]).
+    ///
+    /// The scene's own world is still built at `inputs.scenery_detail`, and `RES` files are
+    /// decoded for the greater of the two. `world` says where the scene's world comes from;
+    /// the features island always builds it.
+    ///
+    /// # Errors
+    /// As [`Self::load_with_timeline`].
+    pub fn load_with_detail_source(
+        timeline: FilmTimeline,
+        inputs: &SceneInputs<'_>,
+        source_detail: u8,
+        world: WorldFrom,
+    ) -> Result<(Self, SceneReport, DetailSource), SceneError> {
+        let windowed = inputs.open_models.is_none();
+        Self::load_building(
+            timeline,
+            inputs,
+            source_detail.max(inputs.scenery_detail),
+            if windowed { world } else { WorldFrom::Build },
+            |built| DetailSource {
+                anchors: built.anchors,
+                shapes: if windowed {
+                    built.shapes.clone()
+                } else {
+                    HashMap::new()
+                },
+                anchored: built.anchored,
+                open_hills: inputs.open_hills.to_vec(),
+                light: built.light,
+                cameras: if windowed { built.cameras } else { Vec::new() },
+            },
+        )
+    }
+
+    /// The load behind [`Self::load_with_timeline`]: `RES` shapes are chosen at `walk_detail`,
+    /// `world` says where the world comes from, and `keep` takes what the load read.
+    fn load_building<T>(
+        timeline: FilmTimeline,
+        inputs: &SceneInputs<'_>,
+        walk_detail: u8,
+        world: WorldFrom,
+        keep: impl FnOnce(BuiltFrom<'_>) -> T,
+    ) -> Result<(Self, SceneReport, T), SceneError> {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
 
         // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
@@ -815,18 +973,12 @@ impl FilmScene {
             .flat_map(|slice| &slice.record.actors)
             .map(|actor| actor.shape_id)
             .collect();
-        let eyes: Vec<[f32; 3]> = timeline
-            .slices()
-            .iter()
-            .map(|slice| slice.record.camera.eye)
-            .collect();
         let cameras: Vec<CameraTransform> = timeline
             .slices()
             .iter()
             .map(|slice| slice.record.camera)
             .collect();
-        let max_zoom = max_magnification(&cameras);
-        let lod_spans = lod_spans(&cameras);
+        let path = CameraPath::new(&cameras);
         // The scenery's placements when choosing the shapes walked it already, and how long
         // that walk took, which counts toward the world build.
         let mut placements = None;
@@ -844,10 +996,13 @@ impl FilmScene {
                     let walk_started = Instant::now();
                     let (wanted, placed) =
                         wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
-                            place_props_among(scenery, models, &lod_spans, inputs.scenery_detail)
+                            place_props_among(scenery, models, &path.lod_spans, walk_detail)
                         });
-                    placements = placed;
-                    walk_time = walk_started.elapsed();
+                    // A walk at another detail places other props than the build's.
+                    if walk_detail == inputs.scenery_detail {
+                        placements = placed;
+                        walk_time = walk_started.elapsed();
+                    }
                     wanted
                 };
                 let decoded = decode_res_shapes_among(files, &anchors, light, wanted, painted)
@@ -891,17 +1046,19 @@ impl FilmScene {
             }
         }
         if let Some(props) = inputs.open_model_props {
-            let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
-            for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
-                poses
-                    .entry(actor.shape_id)
-                    .or_default()
-                    .push(actor.compute_world_matrix());
-            }
+            let poses = actor_poses(&timeline, |_| true);
             fill_open_model_shapes(&mut decoded.shapes, &actor_shapes, props, &poses);
         }
+        // Before the world is built, which copies the shapes' slots.
+        let mut materials = MaterialTable::default();
+        let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
-        let world = if let Some(features) = inputs.open_models {
+        let builds = matches!(world, WorldFrom::Build);
+        let world = if let WorldFrom::Resident(world) = world {
+            Some(*world)
+        } else if !builds {
+            None
+        } else if let Some(features) = inputs.open_models {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
             // open model building swallows a shot or an actor.
             let clear: Vec<[f32; 3]> = timeline
@@ -919,16 +1076,18 @@ impl FilmScene {
                 &timeline,
                 inputs.open_model_props.unwrap_or_default(),
             ));
-            Some(build_open_model_world(&features, &clear))
+            let mut world = build_open_model_world(&features, &clear);
+            materials_dropped = materials_dropped.saturating_add(materials.adopt(&mut world.ir));
+            Some(world)
         } else {
             build_world_placed(
                 &WorldInputs {
                     anchors: &anchors,
                     map: inputs.map,
                     scenery: inputs.scenery,
-                    view_eyes: &eyes,
-                    max_zoom,
-                    lod_spans: &lod_spans,
+                    view_eyes: &path.eyes,
+                    max_zoom: path.max_zoom,
+                    lod_spans: &path.lod_spans,
                     scenery_detail: inputs.scenery_detail,
                     anchored_shapes: &decoded.anchored,
                     open_hills: inputs.open_hills,
@@ -939,10 +1098,22 @@ impl FilmScene {
                 placements,
             )
         };
-        let world_build = walk_time.saturating_add(world_started.elapsed());
+        let world_build = if builds {
+            walk_time.saturating_add(world_started.elapsed())
+        } else {
+            Duration::ZERO
+        };
+        let anchors_loaded = !anchors.is_empty();
+        let kept = keep(BuiltFrom {
+            anchors,
+            shapes: &decoded.shapes,
+            anchored: decoded.anchored,
+            light,
+            cameras,
+        });
         let report = SceneReport {
             skipped: decoded.skipped,
-            anchors_loaded: !anchors.is_empty(),
+            anchors_loaded,
             film_stop: timeline.stop_reason().copied(),
             world: world.as_ref().map(|w| WorldStats {
                 terrain_patches: w.terrain_patches,
@@ -951,19 +1122,60 @@ impl FilmScene {
                 scenery_stop: w.scenery_stop,
             }),
             tap_failures: world.as_ref().map_or_default(|w| w.tap_failures.clone()),
+            materials_dropped,
         };
         let mut streams = decoded.streams;
         streams.retain(|id, _| actor_shapes.contains(id));
         let relit = RelitShapes::new(streams, light)
             .with_paint(inputs.paint_actors)
             .with_posable(decoded.shapes.iter().map(|(&id, shape)| (id, shape)));
-        Ok((
-            Self::new(timeline, decoded.shapes, world)
-                .with_images(decoded.images)
-                .with_relit_shapes(relit)
-                .with_world_build(world_build),
-            report,
-        ))
+        let mut scene = Self::new(timeline, decoded.shapes, world)
+            .with_images(decoded.images)
+            .with_relit_shapes(relit)
+            .with_world_build(world_build);
+        scene.materials = materials;
+        Ok((scene, report, kept))
+    }
+
+    /// Adds a [`super::DetailWorld`]'s shapes and extents, before its world is first swapped
+    /// in; a shape already held is kept.
+    pub fn adopt_detail_shapes(
+        &mut self,
+        shapes: Vec<(u16, SodModelIr)>,
+        extents: HashMap<u16, ShapeExtent>,
+    ) {
+        for (id, shape) in shapes {
+            self.shapes.entry(id).or_insert(shape);
+        }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "filling a map; the order does not matter"
+        )]
+        for (id, extent) in extents {
+            self.placed_extents.entry(id).or_insert(extent);
+        }
+        self.index_facing();
+        self.blast_cache = OnceLock::new();
+    }
+
+    /// Plays against `world` from the next frame on, returning the world it replaces.
+    ///
+    /// `world` comes from this scene's own load or [`DetailSource::build`], its shapes already
+    /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
+    /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
+    /// its index naming the replaced world's occurrence; a slot's stays.
+    pub fn swap_world(&mut self, world: World) -> Option<World> {
+        if self
+            .overridden
+            .is_some_and(|o| !matches!(o.target, OverrideTarget::Actor(_)))
+        {
+            self.set_override(None);
+        }
+        let previous = self.world.replace(world);
+        self.index_facing();
+        self.impact_cache = OnceLock::new();
+        self.blast_cache = OnceLock::new();
+        previous
     }
 
     /// The film timeline (use `cues_between` for audio).
@@ -1011,18 +1223,8 @@ impl FilmScene {
             .flat_map(|w| &w.view_facing)
             .map(|prop| prop.shape);
         let drawn: HashSet<u16> = actors.chain(props).chain(self.origin_shape).collect();
-        let placed = self
-            .world
-            .iter()
-            .flat_map(|w| &w.placements.records)
-            .filter(|record| record.drawn)
-            .map(|record| record.shape);
-        for shape in placed {
-            if let Entry::Vacant(slot) = self.placed_extents.entry(shape)
-                && let Some(extent) = self.shapes.get(&shape).and_then(SodModelIr::extent)
-            {
-                slot.insert(extent);
-            }
+        if let Some(world) = &self.world {
+            add_placed_extents(&mut self.placed_extents, world, &self.shapes);
         }
         self.shapes.retain(|id, _| drawn.contains(id));
         self.index_facing();
@@ -1043,6 +1245,19 @@ impl FilmScene {
     /// [`Self::release_world_mesh`] does; `None` when the scene has no world.
     pub fn take_world_mesh(&mut self) -> Option<WorldMesh> {
         self.world.as_mut().map(World::take_mesh)
+    }
+
+    /// `prop`'s model as an actor of this film draws it on the open models: a car, train or
+    /// plane grounded by the poses the film gives the shape `prop.id`.
+    #[must_use]
+    pub fn open_actor_shape(&self, prop: &PropOpenModel) -> SodModelIr {
+        let poses = actor_poses(&self.timeline, |id| id == prop.id);
+        grounded_open_shape(prop, poses.get(&prop.id).map_or(&[][..], Vec::as_slice))
+    }
+
+    /// Drops what was worked out from the shapes' extents, for a changed shape set.
+    pub(super) fn forget_shape_extents(&mut self) {
+        self.blast_cache = OnceLock::new();
     }
 
     /// The static world, drawn with an identity transform.
@@ -1120,8 +1335,12 @@ impl FilmScene {
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
-            .filter_map(|a| self.shapes.get(&a.shape_id).map(|shape| (a, shape)))
-            .map(|(a, shape)| {
+            .filter(|a| self.shapes.contains_key(&a.shape_id))
+            .filter_map(|a| {
+                let shape_id = self.drawn_shape(OverrideTarget::Actor(a.actor_id), a.shape_id);
+                Some((a, shape_id, self.shapes.get(&shape_id)?))
+            })
+            .map(|(a, shape_id, shape)| {
                 let own = a.compute_world_matrix();
                 let faces = faces_view(shape);
                 let world_matrix = if faces {
@@ -1136,7 +1355,7 @@ impl FilmScene {
                 };
                 ActorDraw {
                     source: DrawSource::Actor(a.actor_id),
-                    shape_id: a.shape_id,
+                    shape_id,
                     world_matrix,
                     position: a.position_meters,
                     state_mask: a.state_mask,
@@ -1179,17 +1398,24 @@ impl FilmScene {
             .filter(|(_, p)| {
                 open.is_open(p.node) && p.reach.as_ref().is_none_or(|reach| gate_view.holds(reach))
             })
-            .map(|(index, p)| ActorDraw {
-                source: DrawSource::ViewFacing(index),
-                shape_id: p.shape,
-                world_matrix: facing_matrix(heading, p.position),
-                position: p.position,
-                state_mask: 0,
-                distance: distance(eye, p.position),
-                shadow_matrix: None,
-                shadow_only: false,
-                light: self.relit.light(),
-                bank: AngleBank::REST,
+            .map(|(index, p)| {
+                let shape_id = self.drawn_shape(OverrideTarget::ViewFacing(index), p.shape);
+                ActorDraw {
+                    source: DrawSource::ViewFacing(index),
+                    shape_id,
+                    world_matrix: if shape_id == p.shape {
+                        facing_matrix(heading, p.position)
+                    } else {
+                        self.override_matrix(heading, p.position)
+                    },
+                    position: p.position,
+                    state_mask: 0,
+                    distance: distance(eye, p.position),
+                    shadow_matrix: None,
+                    shadow_only: false,
+                    light: self.relit.light(),
+                    bank: AngleBank::REST,
+                }
             })
             .collect();
         if let Some(shape_id) = self
@@ -1229,6 +1455,9 @@ impl FilmScene {
             previous_actors.as_deref(),
             &terrain_ranks,
         );
+        // After the particles, whose solids already hold the placement it stands for.
+        let mut view_facing = view_facing;
+        view_facing.extend(self.placement_draw(eye, heading));
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(camera),
@@ -1362,7 +1591,7 @@ impl FilmScene {
                 let site = BlastSite {
                     centre: blast.centre,
                     size: blast.size,
-                    own: blast.actor,
+                    own: Some(blast.actor),
                     actors: draws,
                     moving,
                 };
@@ -1414,11 +1643,11 @@ impl FilmScene {
         columns
             .into_iter()
             .filter_map(|(actor, (id, puffs))| {
-                let (puffs, foot, size) = smoke_column(puffs)?;
+                let SmokeColumn { puffs, foot, size } = smoke_column(puffs)?;
                 let site = BlastSite {
                     centre: foot,
                     size,
-                    own: actor,
+                    own: Some(actor),
                     actors: draws,
                     moving,
                 };
@@ -1464,8 +1693,7 @@ impl FilmScene {
             .map(|impact| {
                 let own = draws
                     .iter()
-                    .position(|d| d.source == DrawSource::Actor(impact.slot))
-                    .unwrap_or(usize::MAX);
+                    .position(|d| d.source == DrawSource::Actor(impact.slot));
                 let site = BlastSite {
                     centre: impact.at,
                     size: IMPACT_DUST_SIZE,
@@ -1687,6 +1915,49 @@ mod tests {
         let low = lowest_point(&shape, &[pitched]);
         assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
         assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+    }
+
+    /// A scene numbers its shapes' materials in id order, whatever order its map holds them in,
+    /// then its world's, and leaves no shape a table of its own (#2500).
+    #[test]
+    fn a_scene_numbers_its_materials_by_shape_id_then_the_world() {
+        use crate::contracts::EmissiveMaterial;
+        let glow = |r: u8| EmissiveMaterial::night([r, 0, 0]);
+        let shape = |r: u8| {
+            let mut ir = SodModelIr::new("LIT");
+            let mut v = crate::contracts::SodVertex {
+                position: [0.0; 3],
+                normal: [0.0, 1.0, 0.0],
+                palette_index: r,
+                flags: 0,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            };
+            v.set_surface(ir.materials.intern(glow(r)).expect("room"));
+            ir.vertices.push(v);
+            ir
+        };
+        let ids: [u8; 6] = [9, 4, 30, 1, 17, 12];
+        let mut shapes: HashMap<u16, SodModelIr> =
+            ids.iter().map(|&id| (u16::from(id), shape(id))).collect();
+        let mut table = MaterialTable::default();
+        assert_eq!(adopt_materials(&mut table, &mut shapes), 0);
+        let mut world = shape(99);
+        assert_eq!(table.adopt(&mut world), 0);
+        let order: Vec<_> = table.slots().skip(8).copied().collect();
+        assert_eq!(order, [1, 4, 9, 12, 17, 30, 99].map(glow));
+        for ir in shapes.values().chain([&world]) {
+            let v = &ir.vertices[0];
+            assert!(ir.materials.is_empty());
+            assert_eq!(
+                table.slots().nth(usize::from(v.surface())),
+                Some(&glow(v.palette_index))
+            );
+        }
     }
 
     /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at
@@ -2364,6 +2635,20 @@ mod tests {
         assert_eq!(drawn(&scene.drawn_only()), expected);
     }
 
+    /// Swapping the world drops what was read off the old one; the impact motions, which no
+    /// terrain enters, stay.
+    #[test]
+    fn swapping_the_world_forgets_the_impacts_and_blasts_of_the_old_one() {
+        let mut scene = code_8_box_scene(&[(0, 0.0)]);
+        scene.impacts();
+        scene.blast_cache.get_or_init(|| scene.blast_cache());
+        let world = scene.world().expect("a world").clone();
+        scene.swap_world(world);
+        assert!(scene.impact_cache.get().is_none());
+        assert!(scene.impact_motions.get().is_some());
+        assert!(scene.blast_cache.get().is_none());
+    }
+
     /// A drawn-only scene keeps every actor shape of every slice and every view-facing prop,
     /// one reachable only behind a level-of-detail gate included, and nothing else.
     #[test]
@@ -2531,5 +2816,111 @@ mod tests {
             .map(|d| d.world_matrix[12])
             .collect();
         assert_eq!(drawn, [4.0, 7.0]);
+    }
+
+    /// Still-open car roads come out in actor-id order on every run, after any road that
+    /// closed earlier in time (#2848). Eight trailing cars, listed in descending actor-id
+    /// order in each slice, make the old `HashMap` drain match this order by chance about
+    /// once in 40,000 runs.
+    #[test]
+    fn car_roads_return_still_open_tracks_in_actor_id_order() {
+        use crate::contracts::{ActorTransform, TrajectoryRecord};
+        use crate::flm::SliceKeyframe;
+
+        let props = [PropOpenModel {
+            id: 1,
+            min: [0.0; 3],
+            max: [0.0; 3],
+            class: PropClass::Car,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: None,
+            dressing: None,
+            scatter: None,
+            colour: None,
+        }];
+        // Actor id encoded in the lane's x range, so each road names its car.
+        let lane = |actor_id: u32| actor_id as f32 * 100.0;
+        let actor = |actor_id: u32, x: f32, y: f32| ActorTransform {
+            actor_id,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [x, y, 0.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        // Descending actor ids in each slice; the early car (id 100) rises above
+        // `CAR_ROAD_MAX_Y` in the last slice, closing its road in time order.
+        let trailing: Vec<u32> = (0..8).rev().collect();
+        let slice = |tick: u32, step: usize, early_y: f32| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick,
+                camera: CameraTransform::default(),
+                actors: std::iter::once(actor(100, lane(100) + step as f32 * 10.0, early_y))
+                    .chain(
+                        trailing
+                            .iter()
+                            .map(|&id| actor(id, lane(id) + step as f32 * 10.0, 0.0)),
+                    )
+                    .collect(),
+                audio_cues: Vec::new(),
+                palette: PaletteControls::default(),
+                bank: BankVariables::default(),
+            },
+            tick,
+            tick_duration: 10,
+        };
+        let timeline = FilmTimeline::new(
+            vec![slice(0, 0, 0.0), slice(10, 1, 0.0), slice(20, 2, 10.0)],
+            Vec::new(),
+        );
+
+        let roads = car_roads(&timeline, &props);
+        // The closed road first, then the still-open roads in ascending actor-id order;
+        // each road runs on 30 m before its first kept point.
+        let mut expected: Vec<f32> = vec![lane(100) - CAR_ROAD_RUN_ON];
+        expected.extend((0..8).map(|id| lane(id) - CAR_ROAD_RUN_ON));
+        let starts: Vec<f32> = roads.iter().map(|road| road.points[0][0]).collect();
+        assert_eq!(starts.len(), expected.len(), "one road per car: {starts:?}");
+        for (start, want) in starts.iter().zip(&expected) {
+            assert!(
+                (start - want).abs() < 1e-6,
+                "road start {start}, want {want}"
+            );
+        }
+        assert_eq!(
+            car_roads(&timeline, &props),
+            roads,
+            "the same order every run"
+        );
+    }
+
+    #[test]
+    fn load_within_rejects_a_film_over_the_retained_limit() {
+        let film = include_bytes!("../../../../tests/fixtures/synthetic_minimal.flm");
+        let inputs = SceneInputs {
+            film,
+            shapes: None,
+            anchors: None,
+            map: None,
+            scenery: None,
+            scenery_detail: 1,
+            paint_actors: false,
+            open_models: None,
+            open_model_props: None,
+            open_model_scenery: &[],
+            open_hills: &[],
+        };
+        assert!(matches!(
+            FilmScene::load_within(&inputs, 1),
+            Err(SceneError::Film(FlmError::RetainedStateLimit { .. }))
+        ));
     }
 }

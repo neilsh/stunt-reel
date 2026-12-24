@@ -1,6 +1,6 @@
 """List the `GVPOLY` polygons in a `mise run debug-x` JSONL, by object and ramp base.
 
-`mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json]` decodes the
+`mise run exe:scene -- polygons <jsonl> [--handlers 0x995C,0x9A24] [--json out.json]` decodes the
 `mem:ES:SI:40` capture of every hit whose `cs_ip_image` is a `GVPOLY` handler. The defaults are
 the unpatched build's handler offsets; for a patched run, pass that build's offsets to
 `--handlers`.
@@ -23,7 +23,9 @@ CAPTURE = "mem:ES:SI:40"
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("jsonl", type=Path)
     parser.add_argument("--handlers", default=DEFAULT_HANDLERS, help="GVPOLY handler image offsets")
     parser.add_argument("--json", type=Path, help="write every polygon here")

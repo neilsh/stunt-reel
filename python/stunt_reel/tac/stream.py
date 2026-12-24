@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from stunt_reel.hashing import file_sha256
 from stunt_reel.tac.video import FRAME_RATE
 
 if TYPE_CHECKING:
@@ -193,14 +194,6 @@ def decode_stream(mkv: Path) -> Iterator[np.ndarray]:
             process.kill()  # a reader that stops early must not leave ffmpeg on a broken pipe
 
 
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(1 << 20):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _document(info: StreamInfo) -> dict[str, object]:
     """The ``stream.json`` document for *info*."""
     return {
@@ -313,7 +306,7 @@ def encode_stream(log: Path, out_dir: Path, *, delete_log: bool = False) -> Stre
         layout=found.layout,
         end=found.end,
         sha256_raw=raw.hexdigest(),
-        sha256_file=_sha256_file(mkv),
+        sha256_file=file_sha256(mkv),
     )
     (out_dir / JSON_NAME).write_text(json.dumps(_document(info), indent=2) + "\n", encoding="utf-8")
     if delete_log:

@@ -40,8 +40,13 @@ Successfully processed 1 files; Failed processing 0 files
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Point the shared cache lookup at an empty directory, so no host cargo shim is probed."""
+    """Point the shared cache lookup at an empty directory, so no host cargo shim is probed.
+
+    The checkout lookup points at a stand-in checkout with no ``.venv``, so the checkout
+    check probes no host environment either.
+    """
     monkeypatch.setattr(dataroot, "cache_root", lambda: tmp_path / "cache")
+    monkeypatch.setattr(dataroot, "REPO_ROOT", tmp_path / "checkout")
 
 
 def _data_root(tmp_path: Path) -> Path:
@@ -76,6 +81,32 @@ def _fake_icacls(
         return subprocess.CompletedProcess(argv, returncode, output, "")
 
     return run
+
+
+def _fake_icacls_low_only(
+    *paths: Path,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """A ``subprocess.run`` stand-in reporting a Low label only for *paths*."""
+    low = {str(path) for path in paths}
+
+    def run(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert argv[0] == "icacls"
+        output = LOW_ICACLS if argv[1] in low else MEDIUM_ICACLS
+        return subprocess.CompletedProcess(argv, 0, output, "")
+
+    return run
+
+
+def _checkout_paths(tmp_path: Path) -> dict[str, Path]:
+    """Create the three probed checkout paths under *tmp_path* and return them by name."""
+    paths = {
+        "root": tmp_path,
+        "uv_cache": tmp_path / ".cache" / "uv",
+        "venv": tmp_path / "checkout" / ".venv",
+    }
+    paths["uv_cache"].mkdir(parents=True)
+    paths["venv"].mkdir(parents=True)
+    return paths
 
 
 def _shared_shim(tmp_path: Path) -> Path:
@@ -116,6 +147,8 @@ def test_a_complete_cloud_environment_exits_0(
 ) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(MEDIUM_ICACLS))
     _use_data_root(monkeypatch, _data_root(tmp_path))
 
     assert doctor.main(["--cloud"]) == 0
@@ -126,6 +159,7 @@ def test_a_complete_cloud_environment_exits_0(
         "ok vulkan-icd",
         "ok uv",
         "ok cargo: /usr/bin/cargo",
+        "ok checkout",
         "ok archives",
     ]
 
@@ -225,6 +259,7 @@ def test_a_missing_shared_cargo_shim_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(MEDIUM_ICACLS))
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
     _use_data_root(monkeypatch, _data_root(tmp_path))
@@ -296,3 +331,96 @@ def test_without_cloud_blender_and_archives_are_informational(
     assert any(line.startswith("missing archives:") for line in lines)
     assert "missing cargo: cargo is not on PATH" in lines
     assert "ok uv" in lines
+
+
+@pytest.mark.parametrize("low_name", ["root", "uv_cache", "venv"])
+@pytest.mark.parametrize("argv", [[], ["--cloud"]])
+def test_a_low_labelled_checkout_path_exits_1(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    low_name: str,
+    argv: list[str],
+) -> None:
+    paths = _checkout_paths(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls_low_only(paths[low_name]))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(argv) == 1
+
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"missing checkout: {paths[low_name]} carries "
+        "Mandatory Label\\Low Mandatory Level; repair: docs/windows-acl.md"
+    ) in lines
+
+
+def test_an_unlabelled_checkout_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _checkout_paths(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(UNLABELLED_ICACLS))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok checkout" in capsys.readouterr().out.splitlines()
+
+
+def test_an_icacls_error_on_the_checkout_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _checkout_paths(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls("Access is denied.\n", returncode=1))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok checkout" in capsys.readouterr().out.splitlines()
+
+
+def test_an_icacls_timeout_on_the_checkout_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _checkout_paths(tmp_path)
+
+    def stalled(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(argv, timeout=10)
+
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", stalled)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok checkout" in capsys.readouterr().out.splitlines()
+
+
+def test_a_non_windows_host_does_not_probe_the_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _checkout_paths(tmp_path)
+
+    def forbidden(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise AssertionError(f"icacls probed off Windows: {argv}")
+
+    monkeypatch.setattr(doctor, "IS_WINDOWS", False)
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok checkout" in capsys.readouterr().out.splitlines()

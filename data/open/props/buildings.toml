@@ -19,7 +19,6 @@ id = 0x0212
 min = [-21.2, 0.0, -57.9]
 max = [22.1, 16.9, 30.9]
 solid = true
-generator = "landmark:alcatraz"
 
 [[prop]]
 id = 0x0260
@@ -31,7 +30,7 @@ generator = "prop:bar:bull"
 [[prop]]
 id = 0x0262
 solid = true
-generator = "barn:open"
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x035A
@@ -86,7 +85,7 @@ generator = "building:gable:grey"
 [[prop]]
 id = 0x03FB
 solid = true
-generator = "building:gable:grey"
+generator = "scenery:complex:2"
 
 [[prop]]
 id = 0x03FD
@@ -168,7 +167,7 @@ id = 0x0515
 min = [-1.5, 0.0, -2.0]
 max = [1.5, 2.5, 2.1]
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x057A
@@ -602,7 +601,7 @@ generator = "lot:house"
 id = 0x401A
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x401B
@@ -614,7 +613,6 @@ generator = "wall:brick"
 id = 0x401C
 class = "building"
 solid = true
-generator = "building:flat:brick"
 
 [[prop]]
 id = 0x401E
@@ -644,7 +642,7 @@ generator = "building:flat:tan"
 id = 0x4032
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x4037
@@ -709,7 +707,6 @@ generator = "lighthouse"
 id = 0x4046
 class = "building"
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x4047
@@ -721,7 +718,7 @@ generator = "building:gable:brick"
 id = 0x4048
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x404A
@@ -819,6 +816,7 @@ id = 0x4075
 class = "building"
 solid = true
 generator = "building:flat:tan"
+hide_inside = { min = [-2.2, -2.0, -3.1], max = [2.2, 1.8, 3.1] }
 
 [[prop]]
 id = 0x4076
@@ -873,7 +871,7 @@ generator = "building:flat:brick"
 id = 0x4094
 class = "building"
 solid = true
-generator = "wall:stone"
+generator = "scenery:block:olive"
 
 [[prop]]
 id = 0x4095

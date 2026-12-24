@@ -14,7 +14,6 @@ lazy from pathlib import Path
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
     "actors-billboard": "the actors' billboard rows, split out when actors outgrew 24 KiB",
-    "actors-boat": "the actors' boat rows, split out when actors outgrew 24 KiB",
     "actors-bridge": "the actors' bridge rows, split out when actors outgrew 24 KiB",
     "actors-fence": "the actors' fence rows, split out when actors outgrew 24 KiB",
     "actors-flag": "the actors' flag rows, split out when actors outgrew 24 KiB",
@@ -29,7 +28,7 @@ GROUPS: dict[str, str] = {
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
     "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
     "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
-    "actors-dock": "the actors' dock and pier rows, split out when actors outgrew 24 KiB",
+    "actors-dock": "the actors' dock rows, split out when actors outgrew 24 KiB",
     "actors-scenery": "the actors' one-off scenery rows (#2121), split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
     "actors-ramp": "the actors' ramp rows, split out when actors outgrew 24 KiB",
@@ -44,7 +43,7 @@ GROUPS: dict[str, str] = {
     "nature": "trees and bushes",
     "planes": "fixed-wing planes, the rows planes.toml dresses",
     "structures": "bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands",
-    "vehicles-air": "helicopters, balloons, airships, UFOs and the paraglider",
+    "vehicles-air": "helicopters, balloons and the paraglider",
     "vehicles-military": "tanks, missiles, guns and the rest of the MILITARY catalog",
     "vehicles-rail": "locomotives and rail cars",
     "vehicles-road": "cars, trucks, buses and other road vehicles",
@@ -93,7 +92,7 @@ WATER_GROUND = (
     "flat:tile:field:water",
     "flat:tile:none:water",
 )
-AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
+AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
 ACTOR_SPLIT_KINDS = frozenset(
     {
@@ -113,7 +112,6 @@ ACTOR_SPLIT_KINDS = frozenset(
         "post",
         "prop",
         "pylon",
-        "sign",
         "tower",
         "tree",
         "wall",
@@ -123,9 +121,8 @@ ACTOR_SPLIT_KINDS = frozenset(
 
 
 def _kind(generator: str) -> str:
-    """The generator's kind: ``tank`` for ``vehicle:tank:olive``, ``tree`` for ``tree:round``."""
-    parts = generator.split(":")
-    return parts[1] if parts[0] == "vehicle" and len(parts) > 1 else parts[0]
+    """The generator's kind: ``tree`` for ``tree:round``."""
+    return generator.split(":", maxsplit=1)[0]
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
@@ -163,11 +160,11 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "markers"
     if kind == "hill":
         return "hills"
-    if kind in {"tunnel", "stadium", "stonehenge"}:
+    if kind in {"tunnel", "stadium"}:
         return "structures"
     if cls == "train":
         return "vehicles-rail"
-    if cls == "car" or generator.startswith("vehicle:"):
+    if cls == "car":
         return "vehicles-road"
     if cls == "building":
         return "buildings"

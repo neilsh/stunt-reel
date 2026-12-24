@@ -140,7 +140,8 @@ fn every_plane_row_builds_inside_its_prop_box() {
                 "plane {id:#06x} index {index} is inside {vertices} vertices"
             );
         }
-        // Markings are lifted off their faces by a fifth of a percent of the box's diagonal.
+        // Markings are lifted off their faces by 1 cm plus a fifth of a percent of the box's
+        // diagonal.
         let diagonal = (0..3)
             .map(|a| (max[a] - min[a]).powi(2))
             .sum::<f32>()
@@ -159,10 +160,12 @@ fn every_plane_row_builds_inside_its_prop_box() {
     }
 }
 
-/// 0x7F09's position floats, indices and weighted position sum before #2349.
-const PINNED_FLOATS: usize = 2916;
-const PINNED_INDICES: usize = 1740;
-const PINNED_SUM: f64 = 4_621.501_184;
+/// 0x7F09's position floats, indices and weighted position sum, which follows the corner order.
+/// Repinned when its faces were turned outward (#3168) and when a loft's caps and points stopped
+/// storing triangles with no area (#3186).
+const PINNED_FLOATS: usize = 2772;
+const PINNED_INDICES: usize = 1596;
+const PINNED_SUM: f64 = 4_079.315_138;
 
 #[test]
 fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
@@ -285,6 +288,7 @@ fn the_first_flat_vertex_takes_its_palette_colour() {
         class: PropClass::Plane,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: Some(spec),
@@ -343,6 +347,7 @@ fn a_smooth_gouraud_corner_takes_its_shade_colour() {
         class: PropClass::Plane,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: Some(spec.clone()),

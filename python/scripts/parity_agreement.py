@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import labels
+from gh_api import GhError, gh_json
 
 from stunt_reel.class_agreement import (
     AGREEMENT_FILE,
@@ -67,6 +68,7 @@ from stunt_reel.class_agreement import (
 )
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.parity_artifacts import ArtifactError, RenderStore, read_report
+from stunt_reel.parity_pipeline import LAVAPIPE_DRIVER_COMMAND as _LAVAPIPE_DRIVER_COMMAND
 from stunt_reel.process_tree import stuntreel_running
 from stunt_reel.references import reference_films
 
@@ -75,6 +77,8 @@ if TYPE_CHECKING:
 
     from stunt_reel.parity_artifacts import Report
 
+#: The default command that prints the canonical lavapipe package's version.
+LAVAPIPE_DRIVER_COMMAND = _LAVAPIPE_DRIVER_COMMAND
 #: The GPU's pinned expected scores, which ``pin`` repins beside the agreement.
 GPU_FILE = AGREEMENT_FILE.parent / "gpu.toml"
 #: Where ``mise run parity`` leaves its renders and reports, relative to a checkout.
@@ -89,8 +93,6 @@ LABEL = labels.CLASS_AGREEMENT
 STANDING_TITLE = "Class agreement batch"
 #: The default command that renders every reference film on the canonical lavapipe.
 LAVAPIPE_COMMAND = "mise run parity -- --software-only"
-#: The default command that prints the canonical lavapipe package's version.
-LAVAPIPE_DRIVER_COMMAND = "dpkg-query -W -f ${Version} mesa-vulkan-drivers"
 #: The command that prints the GPU's driver version.
 GPU_DRIVER_COMMAND = ("nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader")
 #: A tick flag's issue title: its film and tick range.
@@ -123,24 +125,9 @@ def _output(argv: Sequence[str], cwd: Path) -> str | None:
     return text if done.returncode == 0 and text else None
 
 
-class GhError(RuntimeError):
-    """``gh`` failed or returned something other than JSON."""
-
-
 def _gh(*args: str) -> Any:
     """``gh api <args>``'s stdout parsed as JSON, run in the primary checkout."""
-    exe = shutil.which("gh")
-    if exe is None:
-        raise GhError("gh not found on PATH")
-    done = subprocess.run(  # noqa: S603 - gh with fixed arguments
-        [exe, "api", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False, timeout=60
-    )
-    if done.returncode != 0:
-        raise GhError(done.stderr.strip() or f"gh api exited {done.returncode}")
-    try:
-        return json.loads(done.stdout or "null")
-    except json.JSONDecodeError as err:
-        raise GhError(f"gh api returned no JSON: {err}") from err
+    return gh_json("api", *args, cwd=REPO_ROOT)
 
 
 def _commits(tree: str, repo: Path) -> list[str] | None:
@@ -671,7 +658,9 @@ def run_batch(
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="mise run agreement --", description=__doc__.split("\n", 1)[0]
+        prog="mise run agreement --",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands = parser.add_subparsers(dest="command", required=True)
     measure_cmd = commands.add_parser("measure", help="measure two render roots")

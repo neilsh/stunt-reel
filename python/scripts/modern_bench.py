@@ -13,7 +13,7 @@ variant in rotating order after ``--warmup`` untimed rounds. Writes ``<out>/figu
 run's loop time and the median ms/frame per film and variant) and ``<out>/table.md``, refusing
 to overwrite either. Like ``mise run ab`` it refuses to start while a ``stuntreel``, ``cargo`` or
 ``rustc`` runs and waits before each timed run until the machine is at most ``--max-load`` busy;
-``--force`` skips both. A failed render is run once more, and ``figures.json`` lists it under
+``--allow-busy`` skips both. A failed render is run once more, and ``figures.json`` lists it under
 ``retries``. With ``--baseline`` a cell whose ms/frame rose past ``--margin`` over the
 baseline's is a regression. Build the release binary first. Exit 0, 1 on a failed run or a
 regression, 2 on a refusal or bad arguments.
@@ -31,7 +31,15 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from stunt_reel import ab_timing, all_archive, dataroot, modern_bench, process_tree, references
+from stunt_reel import (
+    ab_timing,
+    all_archive,
+    cli_args,
+    dataroot,
+    modern_bench,
+    process_tree,
+    references,
+)
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_path
 from stunt_reel.parity_artifacts import read_capture
@@ -45,7 +53,9 @@ SCRATCH = REPO_ROOT / "build" / "scratch" / "modern-bench"
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="folder to write into")
     parser.add_argument("--films", default="", help="comma-separated references.toml rows")
     parser.add_argument("--variants", default="", help="comma-separated variant names")
@@ -53,7 +63,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--warmup", type=int, default=1, help="untimed rounds first")
     parser.add_argument("--adapter", choices=("lavapipe", "gpu"), default="lavapipe")
     parser.add_argument("--max-load", type=float, default=ab_timing.MAX_LOAD)
-    parser.add_argument("--force", action="store_true", help="skip the quiet-machine checks")
+    cli_args.add_renamed(
+        parser,
+        "--allow-busy",
+        old="--force",
+        dest="force",
+        action="store_true",
+        help="skip the quiet-machine checks",
+    )
     parser.add_argument("--baseline", type=dataroot.data_path_arg, help="figures to compare to")
     parser.add_argument("--margin", type=float, default=modern_bench.DEFAULT_MARGIN)
     parser.add_argument("--compare", type=dataroot.data_path_arg, help="figures to check only")
@@ -135,7 +152,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
     if args.rounds < 1 or args.warmup < 0:
         problems.append("--rounds must be at least 1 and --warmup at least 0")
     if not binary_path().is_file():
-        problems.append(f"missing {binary_path()} (mise run build-release first)")
+        problems.append(f"missing {binary_path()} (cargo build --release -p stunt-cli first)")
     if not args.force and (found := ab_timing.busy_processes(process_tree.process_names())):
         problems.append(f"{', '.join(found)} running: a timing needs a quiet machine")
     if problems:

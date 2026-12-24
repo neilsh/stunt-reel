@@ -152,7 +152,7 @@ fn every_model_lies_along_its_box() {
             if (tx >= tz) != (bx >= bz) {
                 failures.push(format!(
                     "{:#06x} ({pack}): box {bx:.2} x {bz:.2} m, mesh {sx:.2} x {sz:.2} m, turns {turns}; \
-                     give the mesh a strict long axis (as vehicle: meshes do), or use :z or yaw",
+                     give the mesh a strict long axis, or use :z or yaw",
                     p.id
                 ));
             }
@@ -222,6 +222,7 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
         class: PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,
@@ -266,6 +267,7 @@ fn exact_bounds_non_finite_vertices_fail_containment() {
         class: PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,

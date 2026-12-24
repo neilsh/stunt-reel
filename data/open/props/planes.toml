@@ -70,7 +70,7 @@ id = 0x7F0C
 min = [-2.16, -0.07, -2.11]
 max = [2.16, 0.88, 2.12]
 class = "plane"
-plane = "prop"
+plane = "jet"
 
 [[prop]]
 id = 0x7F0D

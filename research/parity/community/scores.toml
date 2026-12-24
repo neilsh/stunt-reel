@@ -1,0 +1,1343 @@
+schema = 1
+
+[measured]
+commit = "c22d98385059d5832160ce8623f55503606b0601"
+crates = "be5f74ecfd349585bfe46fa611cc94f58193a5bd"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+mesa_package_version = "25.2.8-0ubuntu0.24.04.5"
+corpus_key = "v2/corpus-community-films-all-bd292ba2ef579665.tar.zst"
+freeflight_key = "v1/corpus-freeflight-c22ecb5595cc6580.tar.zst"
+
+[[film]]
+slug = "amcrisis-ac"
+flm_sha256 = "9da3826258da2f4b70be1123b379f8eea66e27990d7946327664f08f1d031516"
+all_sha256 = "13ba8e5d4e531a590bbbf7a64ecd71070bc6255a8037bf28b2607336986af367"
+capture_key = "v2/captures-amcrisis-ac-ec64bbfd30f23a19.tar.zst"
+capture_sha256 = "fdf86f9112e7c04083fd63a21c2e57bca1bf54f0334cbe9d8ec384d9cef62557"
+reference_frames = 1362
+scored_frames = 1338
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "c17fdb7fa0aaee74f06ec3de004be919c84aee04dda1e70e5f1f05e804114a6c"
+mean_ssim_scored = 0.925555
+mean_iou_scored = 0.94966596
+
+[[film]]
+slug = "amcrisis-ac2"
+flm_sha256 = "7c0585826507a96ac1aae5e1a2da3e86906d8dfab42bd7754fae0803c39ef4b2"
+all_sha256 = "230aa19631aa893f23ae365b93059e0f43131eeee812e4668fa17e55d7c0e056"
+capture_key = "v2/captures-amcrisis-ac2-515a5faf6be6bb03.tar.zst"
+capture_sha256 = "358416c797e7b52dd0ec4194c1fe36c334cebae46532b445fff1b8c4157d69de"
+reference_frames = 1181
+scored_frames = 1174
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a70ad8998b6725742da3d187bc82e6dd5ddd29508f580e3f5a7a46c3fb36a0f9"
+mean_ssim_scored = 0.9589879
+mean_iou_scored = 0.9875357
+
+[[film]]
+slug = "boz-city"
+flm_sha256 = "0d7ae0292d9c3f6ee759221d3ed30f8bed99d8aa7a663abe1b595341d3d623e7"
+all_sha256 = "7f0b3b7fed01bc83b35257b5928d4e1917d9a67721a016745ace6b25a2ac8ba2"
+capture_key = "v2/captures-boz-city-971e834718279376.tar.zst"
+capture_sha256 = "6257d0e594a23e332bcb216b39ff30e391a38a28f19fcb99f1107d743fe8402f"
+reference_frames = 1962
+scored_frames = 1914
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a816ddb5cb035df94e0ea501bd10597bc66a4651b48b7b3876130c5a13dc0dcc"
+mean_ssim_scored = 0.9404029
+mean_iou_scored = 0.98826766
+
+[[film]]
+slug = "boz-end3"
+flm_sha256 = "ad2adce4c55ec40281626af1d5e1445af43945fb8a0258ab02decd4dbbdfb416"
+all_sha256 = "e1b6a7db0643ff8bd50b5273620c812d0dd54f96e8dd070d7ae995a2cdb33ead"
+capture_key = "v2/captures-boz-end3-5248aba3f04bfa5f.tar.zst"
+capture_sha256 = "f0135fcc13b3d3fbcc30db46a6ec8daa436941457da64403a084f4b2e125c75e"
+reference_frames = 1986
+scored_frames = 1950
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "587387e9ce423309cabc6df2cc99e76bfa05102a2be039354e873ef06e2929bd"
+mean_ssim_scored = 0.88888687
+mean_iou_scored = 0.9248365
+
+[[film]]
+slug = "boz-intro2a"
+flm_sha256 = "3ea46b2a54146f84cb00e2d64048cd84ab76358627227ce1bf0c16e8de774a87"
+all_sha256 = "df3a1ba217e47f5862f8648b10fdf554c551c1c145b4db2e0800271329861dbd"
+capture_key = "v2/captures-boz-intro2a-9a3ea3bcd1a71148.tar.zst"
+capture_sha256 = "8ecaacc6b2904e033b6139bff8d1feeb27b356fe594c9abe3a4d3e177edfaa59"
+reference_frames = 1957
+scored_frames = 1893
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "0cc1161c57600b494db4f2976752b39b1d50f614e249c41010c14038ea1f60f4"
+mean_ssim_scored = 0.8829416
+mean_iou_scored = 0.99037486
+
+[[film]]
+slug = "britain-bob1"
+flm_sha256 = "ba19d01e0684442434f1299d889901ec09dd41f986263ecf0c5f9465d30eb74e"
+all_sha256 = "184329dd2aeb0a79130fa31888172af64e7189aedd50b761fb52485a1be1afea"
+capture_key = "v2/captures-britain-bob1-96543b2ee518782e.tar.zst"
+capture_sha256 = "40db6b41695c85ab407d43a59e60894d64a360d2903de51439739ecc1cb8c6cd"
+reference_frames = 1998
+scored_frames = 1953
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "ba433f0f51f052eae48f2ecc800d3180c1e5bb3d3be1ed6c6eec6b93b991f5c1"
+mean_ssim_scored = 0.9323941
+mean_iou_scored = 0.8289968
+
+[[film]]
+slug = "britain-bob2"
+flm_sha256 = "884eccdc50403e569402a5c2b5bf92af75d6d61a8b4cbe999c593e46ee47eecc"
+all_sha256 = "71198cbd8b41babe33d24b2164c9642ef6fb97a5e07e34c7032de54a39a60c39"
+capture_key = "v2/captures-britain-bob2-f71ffebdb249690a.tar.zst"
+capture_sha256 = "d537828d1bfca3fc94937ca471a53d26af38747ef130676b15492511c070a53d"
+reference_frames = 1265
+scored_frames = 1122
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "2e573c4aef4e7b6dfad2fb0ed9c1b55e3e806e0b8b982aed917448ac551b095b"
+mean_ssim_scored = 0.9155305
+mean_iou_scored = 0.895722
+
+[[film]]
+slug = "collage3-col3-1"
+flm_sha256 = "bcaf9fa56563f2a16671c6a0d59c01a37bbd2099dc9592939c258866fe3e233f"
+all_sha256 = "7e6241e39c606ddf0fe0dcae008420660358c6cf23fba869b52f1728033bc08d"
+capture_key = "v2/captures-collage3-col3-1-d05bdeafaf4c5fc0.tar.zst"
+capture_sha256 = "23e4fd7bd95c61efd48bb8fb629861773f3754771f4bcb256fbe0a8e70d26ef4"
+reference_frames = 1920
+scored_frames = 1871
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "0e975119799599eaa12b727716ec6fed5a463b72173d43ea64f3f79a90bb0854"
+mean_ssim_scored = 0.8775946
+mean_iou_scored = 0.91521466
+
+[[film]]
+slug = "collage3-col3-2"
+flm_sha256 = "a6f29306d6d88869adfaeef5cd473ef0a9baa0cc3c658884103a80b3bc0ad90e"
+all_sha256 = "a683dae44abdae584f520cc0bcb69cb58f1f737a1ffcf1115abea00c81065a38"
+capture_key = "v2/captures-collage3-col3-2-45f1cb35a6e0eb3c.tar.zst"
+capture_sha256 = "9cce6ce7aa002674c4425829bb7991723e74db0682f1694afb65fd58cf741eae"
+reference_frames = 1798
+scored_frames = 1739
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "91b89af7b03bfcc1c78658266401d02a95119f1789227a955da815a70784fdf0"
+mean_ssim_scored = 0.89362055
+mean_iou_scored = 0.9590417
+
+[[film]]
+slug = "collage4-elbarto"
+flm_sha256 = "c432ffab0918d96fdcf28b6e7bb63ffd0f1849f094f54656c491f50807b3a2b7"
+all_sha256 = "69e0db4f5907387cb3028030e6aa32eca34a6948afa695f5b24de13ce785b1a5"
+capture_key = "v2/captures-collage4-elbarto-0a4f34440913cd82.tar.zst"
+capture_sha256 = "cc6721ed504084344318d55cef06d1a55758683b8544db386a20350e188204b1"
+reference_frames = 950
+scored_frames = 870
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "d942fe2ed5fd15c82423c8cb34978ef7da4abcaf7d891c328d680da74bb8c1ac"
+mean_ssim_scored = 0.87249
+mean_iou_scored = 0.9578077
+
+[[film]]
+slug = "collage4-gavin"
+flm_sha256 = "0f63dcdfe5b230965ac779a450ac62997a87a1719a12fd2bef09a0d23d33d6c0"
+all_sha256 = "dfbb597f3caf61c3676f2351b05ee762e5fbe98f244a531e3f439c1a9b02b1b7"
+capture_key = "v2/captures-collage4-gavin-11e90546d8ec8d03.tar.zst"
+capture_sha256 = "c579e520e2fbc7bd3b8df2a152743dcb5bee671e2a056ec61bfd102c46e03f5b"
+reference_frames = 1217
+scored_frames = 1191
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "407a67aeded457748657020d93a55652e9317d574d88b8b687e60434c677d4bb"
+mean_ssim_scored = 0.9143877
+mean_iou_scored = 0.97800195
+
+[[film]]
+slug = "collage4-josh"
+flm_sha256 = "c02f13c7ce42fa5e9d259b4ca229b03dd6d37233b260dcd2cd7e332d9328e356"
+all_sha256 = "c94396b6512645fc0b826b9c1f967c1a2cafcbbc1b16489ca21ae5c5d2802cab"
+capture_key = "v2/captures-collage4-josh-233ba75044c359a4.tar.zst"
+capture_sha256 = "53a01e5a48c9b82c46aab1ace486436adb3de69c58997bb4e39042bdd3dae5aa"
+reference_frames = 747
+scored_frames = 690
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a99e49a793649dc8ec2ba13506d3cf0edc277451af5dc460c34708396bf2fc75"
+mean_ssim_scored = 0.9159915
+mean_iou_scored = 0.97154284
+
+[[film]]
+slug = "collage4-rexbruce"
+flm_sha256 = "162f05fee5652ac7da3e471661f72bd452fb45a56766377ff6fac283d9242320"
+all_sha256 = "de97822bab247b88688cf0e34a7894735e82ed4c5cde56c13ebe0d15f465b9e1"
+capture_key = "v2/captures-collage4-rexbruce-93e42d9dc9b692ae.tar.zst"
+capture_sha256 = "d7df4bbfb4de621f4f2ff29a2572e37fd0ad001df1204ea322b4e8b7f7f51107"
+reference_frames = 1317
+scored_frames = 1317
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a33a886241c8003ba0cd9a6db4fa342ddb5be85788418959cdebfe62aad3bab3"
+mean_ssim_scored = 0.95168537
+mean_iou_scored = 0.97933066
+
+[[film]]
+slug = "collage4-romrod"
+flm_sha256 = "96e7a26e9fbad129b37df46a9b58e203b964a365e572c03a8f4219333ffd7adf"
+all_sha256 = "f966a692e3409fff71f9db3c1dd98205d80412721029d7abcb1a2879cc05e410"
+capture_key = "v2/captures-collage4-romrod-c38562129884e776.tar.zst"
+capture_sha256 = "ff375f24f8c19f72bc31969eb4bac3d3053d57fca65555811afaf6825089ba8e"
+reference_frames = 975
+scored_frames = 742
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "92e5f36e905e9fedaf5b3dad68cf0cc8ba340852494984607dcde11b961c1cb7"
+mean_ssim_scored = 0.8720032
+mean_iou_scored = 0.98871547
+
+[[film]]
+slug = "collage4-todd"
+flm_sha256 = "a9e57fac3c645b282c4ed241a6db1a156cbfe56849e37c9d352bdd10ae0ffb4b"
+all_sha256 = "35fbfcc4b796a18af7aad1850ea623f4f28e7ce56d93fd46e9f2fe93f02cf907"
+capture_key = "v2/captures-collage4-todd-f472e9feaab3d23b.tar.zst"
+capture_sha256 = "85a3687a48019ea4dad1c48344cfeb186f120cb9f1238fce1b758e1df50fa86f"
+reference_frames = 590
+scored_frames = 587
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "73d91fcb10d80aa6fda39dcae151b7c0889ac80bdf689dc84daef14a11acb735"
+mean_ssim_scored = 0.93975955
+mean_iou_scored = 0.99232787
+
+[[film]]
+slug = "collage4-tyler"
+flm_sha256 = "9fb6693bcd23c12509f433874475edfb2a9443fc97e86c816d77d08989311882"
+all_sha256 = "09dfed0ddb2ce478931afbbcb5aa8cdf8076d7663cd9e04046a272fc6db08c16"
+capture_key = "v2/captures-collage4-tyler-7bc05c0de67c717a.tar.zst"
+capture_sha256 = "346cf3ec219d74e832fa26c727fd94f322ef25b8dd92a7dd215f8f6715e70c11"
+reference_frames = 732
+scored_frames = 703
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "ec3caa037c5f1780b370103a872637a1bb6fbcbfdf17908fb828d7f388d6b2bc"
+mean_ssim_scored = 0.8995101
+mean_iou_scored = 0.9636944
+
+[[film]]
+slug = "collage5-col5-1"
+flm_sha256 = "ca37b6d75408688fa3849db2ac09e7d66c8a8fd8a4916e11b55c42842a77c813"
+all_sha256 = "42cda2f4e2ca261f65cc54b3f34893a6eb19f0160a07ac6d3654e8257311da5f"
+capture_key = "v2/captures-collage5-col5-1-5e6be1ae05084e88.tar.zst"
+capture_sha256 = "82a13d684561263d46af687b3f31a50ccd8e88f35adceeba2ade38ef4efab7fe"
+reference_frames = 489
+scored_frames = 446
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "300cb82bb0eb4a1d5a8e3235686007a19fdf5c77b031b4c5ebe04f64ec035f8e"
+mean_ssim_scored = 0.953827
+mean_iou_scored = 0.9892988
+
+[[film]]
+slug = "collage5-col5-2"
+flm_sha256 = "eddf2342a71c78b6938ec1d61c075b7fbcf64d21881086339167a77329bb7320"
+all_sha256 = "b3f50162134fcd4198aa76818e7b250c7f148ba89ef32055c779fc771ee6f993"
+capture_key = "v2/captures-collage5-col5-2-7994cc90eed6ad86.tar.zst"
+capture_sha256 = "e0885df6a6c5b4a63402178e5e827da27efbc38e172aba59702238a9fa8dd720"
+reference_frames = 874
+scored_frames = 820
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "5fcd0f95efdcba4f0c61649587ee2510bfa9d32aadc67df37607751d0f1a07ee"
+mean_ssim_scored = 0.9359218
+mean_iou_scored = 0.98886746
+
+[[film]]
+slug = "collage5-col5-3"
+flm_sha256 = "0b2ac1771a52bb23d5162a7b1d48012754a9dc3331022adc80302fadaf22416e"
+all_sha256 = "47fa98356f9176fa0958262d2c0fd2fb0553a6aa7e8fc68038ff0d8ad48bca6c"
+capture_key = "v2/captures-collage5-col5-3-bc9bed435d1fba50.tar.zst"
+capture_sha256 = "efde15fea13ebeb70104135fe1646948527cf9015bff4c66d4e0d8574577dcf0"
+reference_frames = 345
+scored_frames = 168
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "0c4fecb27544c09999a445994e592a8d6f6002f2e55adea7ee513d34ac3ac869"
+mean_ssim_scored = 0.95860946
+mean_iou_scored = 0.9920953
+
+[[film]]
+slug = "collage5-col5-4"
+flm_sha256 = "7a7c984ba33bf3c831ee3aaf1b566a8c2eb3047cf693eeaf2c8872436f2ba345"
+all_sha256 = "4719c0dd4ca9fdcaeb6a356993df9ca57a8bb188e530a573389027557d41f29d"
+capture_key = "v2/captures-collage5-col5-4-b04c644633f8af11.tar.zst"
+capture_sha256 = "530f98af7babf8f87afc6829b42118014d9143d7d06b0866bbe0d720cc45d3e1"
+reference_frames = 955
+scored_frames = 951
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "6650355463aef20abdcc6a9047b696ce1ba87c1fb14682f38e036baa5953fd8d"
+mean_ssim_scored = 0.91650647
+mean_iou_scored = 0.99788785
+
+[[film]]
+slug = "collage5-col5-5"
+flm_sha256 = "d0528107440bcf0644581d06e75c10bbb62f3d938053c9fbc2825f97df1d4319"
+all_sha256 = "ddf01430ed6ffc51a6ba31a367405e825e269c758768a83f1dc89d72903dfa21"
+capture_key = "v2/captures-collage5-col5-5-039e46776adde8ca.tar.zst"
+capture_sha256 = "b864e4d4eed0ea44116c7d4ad3a2034b602c7a7f1e68eb7d7f9eb705d7f19df9"
+reference_frames = 666
+scored_frames = 666
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "7d9d716314d96f1022580c95e1052613fa0eb09d609d7466e86ff99686848a21"
+mean_ssim_scored = 0.9550653
+mean_iou_scored = 0.98037785
+
+[[film]]
+slug = "collage5-col5-6"
+flm_sha256 = "282e4dae944e1a555f863a53ef2ff6d2cd7db5118cd380e6d63cbce209315794"
+all_sha256 = "ddcf19c34673f5d31fa32ed2dbbd8451af5cbcfa4576091f1b99e0d8403034b0"
+capture_key = "v2/captures-collage5-col5-6-84c12f41c5af5713.tar.zst"
+capture_sha256 = "f5568ae1cb75707f015683c93c36e6adecfa617f598d9751fdb49d1476799b9e"
+reference_frames = 315
+scored_frames = 293
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "58d7a7f5ef497424cb3fced896993239f1532319316846b6c7aae141fe2d7a7a"
+mean_ssim_scored = 0.8954482
+mean_iou_scored = 0.9048093
+
+[[film]]
+slug = "collage5-col5-7"
+flm_sha256 = "bc791ce4041d7254b50655d584092fe3a26e31015d74537fb75e8fafeb54b83e"
+all_sha256 = "71ebebdf709429f6143336172d8bb228f588f747e23be5409366011cc131c942"
+capture_key = "v2/captures-collage5-col5-7-a793efe5583ec200.tar.zst"
+capture_sha256 = "ca3d1089c582877a009819ec01eae4f3fa96bfefd3782f9ada7218d4b0e635c6"
+reference_frames = 377
+scored_frames = 365
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "452b24ab0c51928c1777af67f06700306ad01b6fd810e55e147fd1f8e3e66adc"
+mean_ssim_scored = 0.91629755
+mean_iou_scored = 0.98692214
+
+[[film]]
+slug = "collage5-col5-8"
+flm_sha256 = "c7f0a2de70531e6eebec3b517607482c1ed15ea577ee5e0d5349a06a347b94e9"
+all_sha256 = "5e230b4fb4bd1a3595d436ce65212e04c6c72579c0ad9d6a64bbe60b06336362"
+capture_key = "v2/captures-collage5-col5-8-df556d7772414e02.tar.zst"
+capture_sha256 = "1927a6b9523e286287d473a10cfcb15a74fc38684c46f2c76d9078a98a1d0014"
+reference_frames = 998
+scored_frames = 994
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "251aa3d92cc8d8ccf55808d337c0192d2888b834b0219c6cf9837ffeffca6f0d"
+mean_ssim_scored = 0.9099424
+mean_iou_scored = 0.9904507
+
+[[film]]
+slug = "collage5-credits"
+flm_sha256 = "2c06978775337dbb31548df60393df0bcb074cd98ccd54ce3ac6f314405ca385"
+all_sha256 = "af45111f7cd651b325246f52d7b8225bf55cc90b1ff5797b48229ec1a866ddb0"
+capture_key = "v2/captures-collage5-credits-087d4cbed16d62b1.tar.zst"
+capture_sha256 = "95c2e3e579e4046af46901aa68d79c584d6cd168374ec1398d88d0eb23e8f092"
+reference_frames = 176
+scored_frames = 100
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "543fe49e3bba1ccaa98117e7aee644cd5f405cc3a7b3843ba6328355a7ef25a4"
+mean_ssim_scored = 0.9292929
+mean_iou_scored = 0.9907471
+
+[[film]]
+slug = "egalloc-egallo10"
+flm_sha256 = "f2403dcd2da873be47c896e77e54c93dad266dddd9c5d3c7501d63e9a4ccbdce"
+all_sha256 = "dba70e0de30207ff21becc257769ee8ef79a8a60c6e46c2075229074ad7898da"
+capture_key = "v2/captures-egalloc-egallo10-5f792dda0aa8dff7.tar.zst"
+capture_sha256 = "c6ce8159738261e43ed8be950230774e351af4c6d5d27ab9e3d6ae92cf6f15f1"
+reference_frames = 375
+scored_frames = 349
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "5b59f9feb7b7262a1fa7b8e887fdbe748e84b3f546a08fd09254918e8d40df62"
+mean_ssim_scored = 0.94495344
+mean_iou_scored = 0.9418945
+
+[[film]]
+slug = "egalloc-egalloc0"
+flm_sha256 = "18b40f6654a6892902a3ab1c0ce47fd2ca71e8ca5834e7f4a5640ce715278bc7"
+all_sha256 = "1c20588b9aacac626bc19070a64d4aafda0a88523e3b8e37e17b6c54f6af1ace"
+capture_key = "v2/captures-egalloc-egalloc0-ebf83335b350b7f2.tar.zst"
+capture_sha256 = "cb060ce053e87565cd10cb584a47805d4af8022f485131012f02d442cd426e76"
+reference_frames = 1063
+scored_frames = 605
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a527e480d1dec57409faa077f2b83ddc52300ca1a070278a2bef0bbb9c077ec6"
+mean_ssim_scored = 0.8715677
+mean_iou_scored = 0.95543283
+
+[[film]]
+slug = "egalloc-egalloc1"
+flm_sha256 = "f59feed252fe0402990ecd2a7addf986e27448709eef6bece67bbc149a2aa4c8"
+all_sha256 = "363428ed46b093dca0f547780f962bf4fdf9c981266a3cadeb0cc209906fb39a"
+capture_key = "v2/captures-egalloc-egalloc1-cb28c319161506a9.tar.zst"
+capture_sha256 = "a543fc512047ff08d06301b228e26b8992841b060b7c5ab50b3ecbf7e04f502a"
+reference_frames = 1116
+scored_frames = 1116
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "645a96621cc5cdc871b2daaf02bb38ae22ad02189d37ea61f155808c78e65662"
+mean_ssim_scored = 0.82532555
+mean_iou_scored = 0.9965883
+
+[[film]]
+slug = "egalloc-egalloc2"
+flm_sha256 = "6cee6f2189d8e3de3b866a80082b0e121815ee94ae6c223c0314d1e740c54329"
+all_sha256 = "ff597d72a941847befe851d3361d7df165b5798f12473f3dcd53c83c449f0d58"
+capture_key = "v2/captures-egalloc-egalloc2-9718edf013a7bccf.tar.zst"
+capture_sha256 = "ffe4a893c3b13b5458772a9d57df1f60e57835270d5786a791dc05fe27369752"
+reference_frames = 1340
+scored_frames = 1313
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "e4100887e04f8a6b4b8e1b39764d82743aec283fec591f129e0c17d313b904ad"
+mean_ssim_scored = 0.9297391
+mean_iou_scored = 0.9736684
+
+[[film]]
+slug = "egalloc-egalloc3"
+flm_sha256 = "0c446ad6096337ccba823de4894a9a5e45639ac1e4cc595f9d8f7a6870d5bb2e"
+all_sha256 = "4668af6f08d487f819a7e535a9b89b97e5e5a03570dff5114681c16a73ef0ce0"
+capture_key = "v2/captures-egalloc-egalloc3-4fb60db5da359f31.tar.zst"
+capture_sha256 = "a3af18855af938cae4a471acfea396511ca29d943d59d823e3809a14b5baa012"
+reference_frames = 592
+scored_frames = 586
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "b42c8e7f6711a0e0d0c3ae63bef857f89736cbbc481ce250a8fe49fd2cc6ce02"
+mean_ssim_scored = 0.9697334
+mean_iou_scored = 0.98326504
+
+[[film]]
+slug = "egalloc-egalloc4"
+flm_sha256 = "3b68f9e824f9799e7926984e653a2a3ac37ed5dff45a078f665351dcaafe8878"
+all_sha256 = "6cab24171a231bc533824197d7de9e2f60269febe65cd5b0631c6acb5a985162"
+capture_key = "v2/captures-egalloc-egalloc4-70759a3bdf972779.tar.zst"
+capture_sha256 = "e7f48de8e6d223578405387ab50976e0a4fe1c7316df52aa4ef0b473b5d92250"
+reference_frames = 938
+scored_frames = 938
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "d58839d61654fe2f17d8ecdcf7e405b06c924b50caee5698a394451837bd3f81"
+mean_ssim_scored = 0.9210165
+mean_iou_scored = 0.9855392
+
+[[film]]
+slug = "egalloc-egalloc5"
+flm_sha256 = "ec5b9cc3b7104a9d325fc6aebfd058f2778c937193f63cad747e3648d6a170e3"
+all_sha256 = "c88e8d6c9ff287fdebf3b134d6aa3ad0e4e7d3a5f36bf842d282cd0fa66025d5"
+capture_key = "v2/captures-egalloc-egalloc5-5f5332de19888209.tar.zst"
+capture_sha256 = "18836fb32d50a76a422bfb5ea1edf6fd07670547b6776f4394ff54a8ad7a6f76"
+reference_frames = 1040
+scored_frames = 1040
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "3fcf3290b8fb6d6030fb01bfc1678787ce1e4fcaed749513e779461418c4dd2c"
+mean_ssim_scored = 0.8561344
+mean_iou_scored = 0.9516905
+
+[[film]]
+slug = "egalloc-egalloc6"
+flm_sha256 = "7b934a1cf7dd9e8456028c6fed80941340833f45204f305e95ed3369ad4076e5"
+all_sha256 = "13015935a4b926b994a4e6b0bfb2e3b5aeec4fa30ddf0e4833a3fdbdfb616428"
+capture_key = "v2/captures-egalloc-egalloc6-d8b11c8747b34b77.tar.zst"
+capture_sha256 = "9ba799dae30fef24af54605b2c104281056b5f375069e22b78d270d856fbb4e2"
+reference_frames = 1492
+scored_frames = 1455
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "3b95d43ed8c8a8e2f945cdf46f7b3a3d70e52a2eb9ba4b05456955961b8aa3dd"
+mean_ssim_scored = 0.8745041
+mean_iou_scored = 0.9805712
+
+[[film]]
+slug = "egalloc-egalloc7"
+flm_sha256 = "883479c5b5a574a88a75e3b16e47714abe10845a3f598b54ae1ea8abd9b63ffc"
+all_sha256 = "7343dabe7036bb669e00ec0f3bdbbd5afbcceae0389026da464e660b9f7dd0a1"
+capture_key = "v2/captures-egalloc-egalloc7-0df0211f0b8275fb.tar.zst"
+capture_sha256 = "800c3bf81523297990c1dc2d86252fdf41f8c3862e658ba6a904ce19f8f69739"
+reference_frames = 936
+scored_frames = 924
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "89132f30f717b1c44bb0d647b9dc349f267c33d0a1b344eacf38a1325e75d925"
+mean_ssim_scored = 0.868323
+mean_iou_scored = 0.9948456
+
+[[film]]
+slug = "egalloc-egalloc8"
+flm_sha256 = "ab9052993c8d74149c50ac76c8449c0dd8427bf432326d3df8dd2fc1e4ec9199"
+all_sha256 = "b2f6d7b6b0934c027fa86837b9426bc43bdffb5b8d3187254a6b6b5c9629b22b"
+capture_key = "v2/captures-egalloc-egalloc8-3d338476ff999ce8.tar.zst"
+capture_sha256 = "d8ba85969802c2443fc72cfc11667bbda09041ffc04320bbf16c544d944fa55b"
+reference_frames = 1109
+scored_frames = 1106
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "ecbbe21d4136e6df9c8de843002327fd6987729c0f93c97ad39c302390617ebe"
+mean_ssim_scored = 0.92969656
+mean_iou_scored = 0.99600357
+
+[[film]]
+slug = "egalloc-egalloc9"
+flm_sha256 = "9fb019fb49cb949dbc46e3cac57294a7c9a8efc456f5ff98ce6718d19ffda2b5"
+all_sha256 = "198d2f24f2473346d9e977f80add903400427390d94ad2652988dc917a48a832"
+capture_key = "v2/captures-egalloc-egalloc9-0a0a675cc058561c.tar.zst"
+capture_sha256 = "60f4a4dd1010339b858533528eaa568a75cb8985a6bcada2f596b568232a6971"
+reference_frames = 800
+scored_frames = 800
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "f1df80abbcd946e3eb247f5e5d13a47f1fa23c8750dba31a9d28ad2fef15b656"
+mean_ssim_scored = 0.9170074
+mean_iou_scored = 0.9466282
+
+[[film]]
+slug = "id5-id5"
+flm_sha256 = "9f67721e44895c82b09ab096302185a9c8d5608e9fffbf24069366994342ec62"
+all_sha256 = "5430ab0554af31c9cb7394f6460abcf65f87cc3f51193e927ab4e41b1869e4bd"
+capture_key = "v2/captures-id5-id5-ac7238af6251982b.tar.zst"
+capture_sha256 = "153e4015fc9b3fab61fc41e4c88054757194defbc3d6c04e9590c52f158bfca1"
+reference_frames = 1955
+scored_frames = 1718
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "76d13f58246f171db5b03182104d7a3e5c6a1cd27c103e7ff2308ee27019080c"
+mean_ssim_scored = 0.9377189
+mean_iou_scored = 0.98680574
+
+[[film]]
+slug = "id5-id5-2"
+flm_sha256 = "197c1727cb9f346c99c33a603a07fe5d5ce97fd996ad8870eb778d623f381b51"
+all_sha256 = "a53a92280f7a47cb12b60e9957b7783e5a45b0fc02c57791c81a0dd457439dcb"
+capture_key = "v2/captures-id5-id5-2-cc3255961c17a9cc.tar.zst"
+capture_sha256 = "a6e87ed108a30444324d3e4ae9716e1bbaa0b421fa2bd17a7df1c38652201d43"
+reference_frames = 1878
+scored_frames = 1767
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "05fb8345c5e026b1714fc527d842fc34f765ef3806eea8cb469834af9af762c2"
+mean_ssim_scored = 0.9294205
+mean_iou_scored = 0.9687956
+
+[[film]]
+slug = "intruder-intrud2"
+flm_sha256 = "a3f80263eef6a12ee3f160a220a736eead03786fab168fe49cdb2c0d6d73eb69"
+all_sha256 = "ce7c9d7f07bc975012f50241af83b32018743d4883675ab02e06be3009470973"
+capture_key = "v2/captures-intruder-intrud2-66d1a37b55e748a6.tar.zst"
+capture_sha256 = "5c5e6d0ae60e3ca85facba63db4c0860ca1141d6223aff6ec922264dccb734f2"
+reference_frames = 1572
+scored_frames = 1556
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "d93776bdad4904bcf0e8918c06829fd240f6e32dea2dedef0bdfb9190c41565a"
+mean_ssim_scored = 0.9405032
+mean_iou_scored = 0.9510774
+
+[[film]]
+slug = "intruder-intrud3"
+flm_sha256 = "201ef637688683319f73cea4c1a834814d1917da1e948b577fc249ca7d918393"
+all_sha256 = "789fb977b8676e2efa4905b94ac99b1bbdbe478a7daf27e5d6306194e0497c19"
+capture_key = "v2/captures-intruder-intrud3-14db216cbf99381a.tar.zst"
+capture_sha256 = "d4f2987dfbeef891fafe79734f9ca5266e3e0fa4ce65de651bfa0eba5c8583b9"
+reference_frames = 1277
+scored_frames = 1140
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "1cc332b1d1ec98530e2a383b63e0a26f92854a3fdef0a82e64cc27214b2a1298"
+mean_ssim_scored = 0.97506326
+mean_iou_scored = 0.9324505
+
+[[film]]
+slug = "intruder-intruder"
+flm_sha256 = "21ab8266cd6f8d96504d483c0d73333f75614afd6f0967a30e287c04b78cc061"
+all_sha256 = "ae0efa5918e6c15435b4dfdaeeba8586d9123f5ca0a86af0b936dd4c28bed130"
+capture_key = "v2/captures-intruder-intruder-4ba51589668cf724.tar.zst"
+capture_sha256 = "697a700895975ed375b35dc4286ce140f27bc366023b6a14e19e707d6c6b312e"
+reference_frames = 1578
+scored_frames = 1447
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "1a0bb3653189dbc749ee8aa644ec127859621e8281bbafbf326fbde34a4f8e7c"
+mean_ssim_scored = 0.9364912
+mean_iou_scored = 0.9616222
+
+[[film]]
+slug = "laborday-arbor1"
+flm_sha256 = "b102d6bf4c70f6ceee7f12ca4f6ae9177b9d62aa256312de7b6b6efced856a5e"
+all_sha256 = "8174f021bb9bdca8e1d93b8d18c1136cd5d90d9d0e95be7a40d7599c842b2b87"
+capture_key = "v2/captures-laborday-arbor1-5454792eba55b5ba.tar.zst"
+capture_sha256 = "c8efdf648b289f364eaab73f6a6e5476bf654888b45412f4e3b6b9ff6d066a7b"
+reference_frames = 1363
+scored_frames = 1228
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "6e90dc72ec52e794f9902f78778bbba57de98774b893e846beea5a7e3a2a8b31"
+mean_ssim_scored = 0.9040259
+mean_iou_scored = 0.9665921
+
+[[film]]
+slug = "laborday-arbor2"
+flm_sha256 = "6e0aa022d22b3d09f30e1c9dcc60b1da4eeceec64be35c7ca9a0605fdc78f843"
+all_sha256 = "9d51fd22f20b44319a60f7521d109a8691d41228f7ab6635e7677bbab816af21"
+capture_key = "v2/captures-laborday-arbor2-13a70acc72cf112f.tar.zst"
+capture_sha256 = "79b9d7a7e1edd2620a28df02305ad036da11ab7bf010f508a2ed2156e21ae347"
+reference_frames = 1360
+scored_frames = 1248
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "725f7d9b264c3a85b779491630b94b9f5cb9c63b8e8810fae3e2d6c9647bbb02"
+mean_ssim_scored = 0.8845679
+mean_iou_scored = 0.9991196
+
+[[film]]
+slug = "laborday-flagday1"
+flm_sha256 = "f95f8fe48d136495f5e010d4c174ebc1e649661ed8a23c79bf869b011956ee7f"
+all_sha256 = "137696854124cea8536a941f4f07f48e9ee557c3df5726ce90d66ff1a6a130d8"
+capture_key = "v2/captures-laborday-flagday1-166170f65080643d.tar.zst"
+capture_sha256 = "335de0e21021d9164a24e98014d06181cbcd60762aee2e2f41da53c6c13b54a6"
+reference_frames = 1987
+scored_frames = 1766
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "6c8890f5b092b1ff0c987d2c10f81300d5e821ad2e85d2fe1ce77116e327ae21"
+mean_ssim_scored = 0.9159757
+mean_iou_scored = 0.9854737
+
+[[film]]
+slug = "laborday-flagday2"
+flm_sha256 = "af40d5e98b64e56012e0bc32d85ffe87c2c294cce403bbd7e6f5c98710f0cee6"
+all_sha256 = "2b554419b7c75c1df25de51ba3afbed62b8cdc27a6e25224ce82c59ccc72532f"
+capture_key = "v2/captures-laborday-flagday2-477c2938e8e4236a.tar.zst"
+capture_sha256 = "116e47a982375e0c9bcfc5df2f4c63db6883061c44713f5151c39005272d01d5"
+reference_frames = 1907
+scored_frames = 1733
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "cc385aec5797017ba88860ac2c73e37e96b52f23ebfbe074f5afd37cbc6136ca"
+mean_ssim_scored = 0.90609354
+mean_iou_scored = 0.9944119
+
+[[film]]
+slug = "laborday-ld2-fnl"
+flm_sha256 = "9adf5d22a38f1e982e1f4ab937c4ca506b859c6a08f7b8f7929f1633c928f37f"
+all_sha256 = "416fd25a3a0a09f811d5e4a7d36f3047185a7a9f48f8776087710226556443fe"
+capture_key = "v2/captures-laborday-ld2-fnl-28c4453112c65d8d.tar.zst"
+capture_sha256 = "035d83a2d5e96d7e015e3551c8facd240e4d5979c206ba4b0e63a1b8447fa648"
+reference_frames = 1955
+scored_frames = 1826
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "66cd5515e76abf3539c52b0ad29838cbbf6fb0faf35a92cf2e360cd50d9a8f53"
+mean_ssim_scored = 0.94299495
+mean_iou_scored = 0.9548357
+
+[[film]]
+slug = "pittjet-pitjet3a"
+flm_sha256 = "a2b279f25932d368c5740c45227d6e353d79099c95ce5b742a635755c35e5d27"
+all_sha256 = "e8beca6acd6e0a0d8ab7c8ce0f687691e6a8f5a1b5bf52e4e55f03b9b16519a5"
+capture_key = "v2/captures-pittjet-pitjet3a-a4eb3bc3a6a80fa4.tar.zst"
+capture_sha256 = "6140fc56279b3a44454b8a769c022facadd4741cb2af14edd87f973df86e4417"
+reference_frames = 679
+scored_frames = 674
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "3b343c6cbcf9cf77d4b1b95d811bb4a58bcc96fca90e9bfbc4f39dbb2c93573f"
+mean_ssim_scored = 0.9642946
+mean_iou_scored = 0.9733042
+
+[[film]]
+slug = "pittjet-pitjet3b"
+flm_sha256 = "57151efec6bccdbf43cb6867cfe8c033f943bcf9ffd3fd1f87b2cc5a89c1e325"
+all_sha256 = "bd7df78918692cbd4dfa157e0c185f20fea9b23cc164e6692a4be20f3450ec47"
+capture_key = "v2/captures-pittjet-pitjet3b-96c929ea588913de.tar.zst"
+capture_sha256 = "4e63b265c5751e1916420791bac0b020bc6217fbe9e305f491bf223ca8b3151e"
+reference_frames = 1470
+scored_frames = 1084
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "df4a7079e1c386a60ee03a21f2d46536b4f71d93af5c294048d2899276112b39"
+mean_ssim_scored = 0.96216077
+mean_iou_scored = 0.97636
+
+[[film]]
+slug = "pittjet-pittjet1"
+flm_sha256 = "cb6296fd1c93103a070dd53761a554349598c9c7259a246b0838217027b54e2a"
+all_sha256 = "8285b071aadce9ba7b0298b7ce526320d74d50ef0a773aea554c1dfae8e99111"
+capture_key = "v2/captures-pittjet-pittjet1-e44fbf29c4362435.tar.zst"
+capture_sha256 = "9428a2d8d59c0efb35ab58433c91fba21f2301a3995f7300eaf178b64074137c"
+reference_frames = 1937
+scored_frames = 1863
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "b8496dfb1dd69bb1c8fde393fb0100bef38ec9ecd0d203f37e73b30bbeee79eb"
+mean_ssim_scored = 0.9529126
+mean_iou_scored = 0.9794872
+
+[[film]]
+slug = "pittjet-pittjet2"
+flm_sha256 = "54b34d5b7fab8de6d9731eed0cece5e3b006fb5ec7e4d14db1ed2503a051d8f6"
+all_sha256 = "6e89664de7e9169ae28c93f49cc4c77797a3c1e6501d4997174d03daddeef249"
+capture_key = "v2/captures-pittjet-pittjet2-be4d2e05388e224b.tar.zst"
+capture_sha256 = "df79d1c78bc09dcbb213017e74e17a86a087c3c308d6c06d34af68b938b6b152"
+reference_frames = 1479
+scored_frames = 1429
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "03df018dfb9bd121afebb18eff493f58823e998118a4634fe792411ba33f9411"
+mean_ssim_scored = 0.9599
+mean_iou_scored = 0.97847384
+
+[[film]]
+slug = "szilla-promoz"
+flm_sha256 = "8684442f89fa759d1979b03cf4b81a54bbf98fe611c5d6d718094e81c743e21d"
+all_sha256 = "5331ef7963c41ff2a71423ab7769a4f8ced39db66b7b0cdebbbf1a3b584b0a1d"
+capture_key = "v2/captures-szilla-promoz-8d04cc9a551d9e75.tar.zst"
+capture_sha256 = "9aa7a4a63949770da018fc317c804599deca380e574bcb6e5e717bdc1063b197"
+reference_frames = 200
+scored_frames = 195
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "625da1540c1a69790e0fdf559fad161e25b85ac102feab39ed9e1a78055005ac"
+mean_ssim_scored = 0.9389716
+mean_iou_scored = 0.9949238
+
+[[film]]
+slug = "szilla-sz1"
+flm_sha256 = "94ea7b0b2595d07f8a3a0600dfe76a9d7ef66b877a7d3b8b70ac569ade402896"
+all_sha256 = "c0c8f1c10b152b5531da34368409e103ee2eabca2f680a824ccb25f495618256"
+capture_key = "v2/captures-szilla-sz1-dae88f0d57c38ef8.tar.zst"
+capture_sha256 = "fe4d62904bfbd076b1614942e2e302020c77d03b7a73c8b9a24af1b9c6b9e3a2"
+reference_frames = 1027
+scored_frames = 1024
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "6f1e2a50e0e8d5f66c7d73781f946b8c7f4d904a55960babbd7a65c73057a76d"
+mean_ssim_scored = 0.93092424
+mean_iou_scored = 0.9949776
+
+[[film]]
+slug = "szilla-sz2"
+flm_sha256 = "d4484c0f758bfc6cefbe4c506ea357f7e3e5b0d04fc87ac024e87f9180bbc975"
+all_sha256 = "5d663323116bdfb8dcac34911d59b390f34675d704a742f955c2ce38c59f69fd"
+capture_key = "v2/captures-szilla-sz2-053ac9e1297e0238.tar.zst"
+capture_sha256 = "abc88657b8fdb3e2bb5098632763bd335eaf985987fde5590586e86e8eb9217b"
+reference_frames = 1129
+scored_frames = 1128
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "bcbb13cc895bf3096ef06f61be882d87fda5ecf0e754a5b4838ffbf648955101"
+mean_ssim_scored = 0.90464413
+mean_iou_scored = 0.9783965
+
+[[film]]
+slug = "szilla-sz3"
+flm_sha256 = "4ccd099d5b749a8c5381f350551e80530560354ff4c784c866ef2e53fc9b5615"
+all_sha256 = "ae6dab83685b3e8c0f307056fcc4e5fde2dc5da4c69fea80ac18ea9d22cb3850"
+capture_key = "v2/captures-szilla-sz3-fca4417429160d29.tar.zst"
+capture_sha256 = "c1f88fad2aa3f280f6242f46057e7cddfa33d4b987dbd01f62f81dbbb66c29f3"
+reference_frames = 895
+scored_frames = 894
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "4be8ece886878011f912703477e93c29083b2f4674684146793a895b312bae92"
+mean_ssim_scored = 0.9219585
+mean_iou_scored = 0.99295264
+
+[[film]]
+slug = "szilla-sz3promo"
+flm_sha256 = "3532811978cd9755a2d80ba5aae3208b3cec8e3a4aff5815bdda86fe8a959e76"
+all_sha256 = "2d2ec90f64472e5093af04116b1855b342384d5dd74c1b22b13f67a492a9231f"
+capture_key = "v2/captures-szilla-sz3promo-63c4afa73ec55e77.tar.zst"
+capture_sha256 = "6dc8991ac8945999d330476fa75f10c742c524fe0e983ea41c27526ff5a04356"
+reference_frames = 155
+scored_frames = 155
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "48a3e4e9675e696470fd8861259c46fe64dabf4d9399ce984a4ed86b48e435ff"
+mean_ssim_scored = 0.87281495
+mean_iou_scored = 0.98887706
+
+[[film]]
+slug = "szilla-sz4"
+flm_sha256 = "d352a18884e7ddb96d360900f2d9ce27b993f86f219b8ef3739e4ba25d388ce1"
+all_sha256 = "5a3970c33f21bab511ec8e07057ed168aa0acc854d1457aa807c27a4922656b9"
+capture_key = "v2/captures-szilla-sz4-b369f7b35c6882e7.tar.zst"
+capture_sha256 = "3ae86bfdef5fc0ed17336257e28074a595cecac043cdb119aba87979aa8e0136"
+reference_frames = 672
+scored_frames = 666
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "023d98beb48d3c0ef876072051230bd22b1fa75e41b77ed1263fdb366905f683"
+mean_ssim_scored = 0.9257391
+mean_iou_scored = 0.96797544
+
+[[film]]
+slug = "szilla-szpromo"
+flm_sha256 = "f72548aac4f5f46ff06b2f1e72f004e6af2671032f64c397a1df4f7f1382bf13"
+all_sha256 = "7e636a88e06ae8950710feba289b363fb281e9c7a73b1c103e8cf95a8a2a3d38"
+capture_key = "v2/captures-szilla-szpromo-c844a9cbea7a4427.tar.zst"
+capture_sha256 = "c9e51d361b69c543f65250b636b70c828b8220cb22d4ad3f5c953d6f51961db8"
+reference_frames = 155
+scored_frames = 151
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a1ef11faac3bca01685731203ffbd03fa68b10b8ddd51677256ae6b651b36433"
+mean_ssim_scored = 0.9423423
+mean_iou_scored = 0.9884793
+
+[[film]]
+slug = "twars-tw1-1"
+flm_sha256 = "d4ac1951426b3515641de82a29b3eaf10e2cd4bb074220818e36193333f5abeb"
+all_sha256 = "f1cddc016d6b7b17f182a84ffb1a8867b4a85895d0a1d7497db7f60546070490"
+capture_key = "v2/captures-twars-tw1-1-53148660690f7f2d.tar.zst"
+capture_sha256 = "85d49c331049a48c9696172d8d52d674d8e3c778c8e8c928903214d200e9e4c4"
+reference_frames = 1816
+scored_frames = 1688
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "1237c9b33963e2857b0738791fbb275d2cbeb3866aa754004de571c46dfe52ec"
+mean_ssim_scored = 0.88886213
+mean_iou_scored = 0.9342332
+
+[[film]]
+slug = "twars-tw1-2"
+flm_sha256 = "709c16862f005d9713c3320fcb83946d6dccf3952b84494260f343c8204983ec"
+all_sha256 = "12a35c9bf13d2fabee744954c54e4fea3ddd3263d7065c5b44a390a60181cf8f"
+capture_key = "v2/captures-twars-tw1-2-f7b969673c5936da.tar.zst"
+capture_sha256 = "0ac2535b8f5b933abec51acefd0ecefb56abffc0fd00c3e2d94e83d6f77f7841"
+reference_frames = 1924
+scored_frames = 1912
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "b3f193e9e90796bfb474eeb0d9423e01d01648aa5cd315ca4dbe32d2e5c99b32"
+mean_ssim_scored = 0.91729724
+mean_iou_scored = 0.9957188
+
+[[film]]
+slug = "twars-tw1-3"
+flm_sha256 = "a7386ad5892e005240b86cb9caa279a8476fc6d8a3ec076251346ba3ee618607"
+all_sha256 = "6af9b1d4a7a9c3a0e7cba37c25c04c12236d61c793779ae6339a69324b460343"
+capture_key = "v2/captures-twars-tw1-3-fd22e4192be1eb70.tar.zst"
+capture_sha256 = "218cf31c6a28a6aad9517aa3abadd2e47f90a0abed69371c553d09455df921f2"
+reference_frames = 1967
+scored_frames = 1933
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "84661c38a80d54e04440cdee8ed4a68349c2bd394733c7074e9d28e505cd9cf0"
+mean_ssim_scored = 0.93146974
+mean_iou_scored = 0.99859464
+
+[[film]]
+slug = "twars-tw1-4"
+flm_sha256 = "a636a6d8ab45d475806d5aeb0c22d4eb0fd8bd43304ba9baa057ccba5a4c4f1c"
+all_sha256 = "c7cd8ce47eeb70f8490845cca5ab65b0a200247946cd6d6b21b7c1f3e20e71da"
+capture_key = "v2/captures-twars-tw1-4-3eca13c30b75c54b.tar.zst"
+capture_sha256 = "242ed1c4c0c2331987c9c5a14a3dbab0c8f895fbc0d688b2e6dae4b87dde8cda"
+reference_frames = 1946
+scored_frames = 1926
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "f9354c9ec151516fe6843a3b4f4ab581c4a38d344d9b612d68adb01051d9753f"
+mean_ssim_scored = 0.9246402
+mean_iou_scored = 0.97908205
+
+[[film]]
+slug = "twars-twprev"
+flm_sha256 = "9211e53e09eaeb8902a9243a1aeb2cd25e58e237219c76081bf6672b67433bab"
+all_sha256 = "5ed7aa389c47ad27313233d9401b4ed4a50ea374d51b28722866b5df56dee5a6"
+capture_key = "v2/captures-twars-twprev-101bf4b9caa364ad.tar.zst"
+capture_sha256 = "d50a478a746e093f5edf5539172b8496d3b1d70e8426c0de1ebb3d67a2411679"
+reference_frames = 106
+scored_frames = 95
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "2308abaf56cfcae961d35b017c2b164af02e2e9df1564d025e0c1e485bb1ce24"
+mean_ssim_scored = 0.94000083
+mean_iou_scored = 0.9990163
+
+[[film]]
+slug = "twars2-a"
+flm_sha256 = "aeadd9ebae228c45b72cea5bc1472784e19bda21c3d6679afbf074715a6db13d"
+all_sha256 = "f1790ad3e277bf5c84c9a5c012959fa2ed21fd42af7f4d7feacca64541fb0d58"
+capture_key = "v2/captures-twars2-a-80582e2e04c435ed.tar.zst"
+capture_sha256 = "7641cd6d45fabd024c7c93b89417765a615fcfe0a33d67f8d5dfbeaa26a22df6"
+reference_frames = 837
+scored_frames = 825
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "90487c77228fcdbfd605ff07777f5de63f64f83efd6fe44528373bd533529765"
+mean_ssim_scored = 0.6630853
+mean_iou_scored = 0.99514997
+
+[[film]]
+slug = "twars2-b"
+flm_sha256 = "f13526b9b2dead7b25bf44e12b619a647500d0161fa8d7002b5672363b4546fe"
+all_sha256 = "fb05201f75ec61fa89d197fe09b50b890779000ffd26013c8645572d211ea7b2"
+capture_key = "v2/captures-twars2-b-9da4c35f8af5be41.tar.zst"
+capture_sha256 = "ab9dad798095e770a8ded960710cab8872c7862605763e7eb148f01a081c0ced"
+reference_frames = 1324
+scored_frames = 1312
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "62cb36624d3ece32d3f0714ec79576d317f907129d27958b804db15fb55260e5"
+mean_ssim_scored = 0.78778803
+mean_iou_scored = 0.9907316
+
+[[film]]
+slug = "twars2-c"
+flm_sha256 = "51a54d58c43340b34f59bcfcbd0ae98da67b5734c36130156f48f4fd0970e481"
+all_sha256 = "7940304a7e53d8c16a39e3831ead1430b221a39080cd8efe8ded2c7ffd32b5e8"
+capture_key = "v2/captures-twars2-c-fc4702a05daa67f3.tar.zst"
+capture_sha256 = "064f672b18c2c9628d015531a462530a1942ac8953b0f72886c03578c3c6cac5"
+reference_frames = 843
+scored_frames = 833
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "d48b5fe247764ce69e1537a236a015a090de513b38096a85ba351c72cc8e0c28"
+mean_ssim_scored = 0.8779952
+mean_iou_scored = 0.9756297
+
+[[film]]
+slug = "twars2-d"
+flm_sha256 = "213c83109d752347bcb228dbfb7decd5fa0aa5366fbc2e867dfe8d5535bd76b6"
+all_sha256 = "a66c5b729fc66d99899647b1c009c0868ea3ae9ad7f17cf827f0dd641f6801ca"
+capture_key = "v2/captures-twars2-d-3e81723f2d7f6010.tar.zst"
+capture_sha256 = "e173a46b97554c3d8b7862a4da445995685dab91812d5f060c05544747560581"
+reference_frames = 1877
+scored_frames = 1824
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a031d71ead2a479a3301b6805e164749530d03c605585e1e574fa2a910e3c32f"
+mean_ssim_scored = 0.9245121
+mean_iou_scored = 0.9996049
+
+[[film]]
+slug = "twars2-e"
+flm_sha256 = "04352e254c5f8813e8eb2c11ea3f7423b6fed581b379f30a3003e752401ab4bf"
+all_sha256 = "2551ca6bb26ba6437fae98bc76c6ebacbedc983bb7a9d99c1ab0724e3bacbc5a"
+capture_key = "v2/captures-twars2-e-80cc104ab7b716eb.tar.zst"
+capture_sha256 = "e784b07c2332d1a617ea95197d8d73bf96ea1bbce009cf92762c2ecac01d51df"
+reference_frames = 1603
+scored_frames = 1602
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "79c2655136c327953df79dbdf26f4d43ed0ab9d764e390fbbcbb9ca72d705e0e"
+mean_ssim_scored = 0.8829784
+mean_iou_scored = 0.9956128
+
+[[film]]
+slug = "twars2-e3teaser"
+flm_sha256 = "eea63c4ff6ec112129f807b1642a25ff273c8568f1391d6160473cbbabfaa08b"
+all_sha256 = "bc5c2c14ad7c6cbcf97034352b8995370d640178fc722f53cc316451c22ba481"
+capture_key = "v2/captures-twars2-e3teaser-e406c0af8f62c5bb.tar.zst"
+capture_sha256 = "4e2c70e28e327dbbc9bf7efb0965941276cd74b5b4ce6992b160064f109e5d40"
+reference_frames = 385
+scored_frames = 358
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "0b745e7e31dd9b60e1a1ff4898506403820d8c49594e962f508e30beb55514ad"
+mean_ssim_scored = 0.9204761
+mean_iou_scored = 0.99431974
+
+[[film]]
+slug = "twars2-ep2p2"
+flm_sha256 = "31d1c8a98e3274aa63680e3110153acd32f08d201aa40d0782b92e0a7c920315"
+all_sha256 = "831d328d06ce1ebc7579eeb5d84d017d43ae4ec1ae26bc0dfac303af83424a00"
+capture_key = "v2/captures-twars2-ep2p2-5ee2bf2b8bf38a1d.tar.zst"
+capture_sha256 = "f79a8bf19bb4b64c763b17e89c54d9b7fd239ad465a820126623eaa6d5071119"
+reference_frames = 381
+scored_frames = 373
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "b5f06615cfe2a9b7d85f7ca63a2315558e6945c7e9c1ccf7af33a085f4bd8c91"
+mean_ssim_scored = 0.85925955
+mean_iou_scored = 0.99803245
+
+[[film]]
+slug = "twars2-f"
+flm_sha256 = "659e51897d17f86595999281ca9921777a3af1685c63aa6c03738da5f7b23398"
+all_sha256 = "2af1ea1542d074930009437471784a750ff3193ac329da5de76b83c57f330e5c"
+capture_key = "v2/captures-twars2-f-bf28ae231b2b30dc.tar.zst"
+capture_sha256 = "adbf24c6122831de25f9e0e285e53f04baf209041de20865c47eec6be47a7d76"
+reference_frames = 1432
+scored_frames = 1422
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "31719b8cd704719d9a7310338f7eb60ed50e38287ccf191f8ef57987d7763cd5"
+mean_ssim_scored = 0.84535444
+mean_iou_scored = 0.99656546
+
+[[film]]
+slug = "twars2-g"
+flm_sha256 = "7d1cc9a4cf2cfeb1b06d18621c074c21b9506b4c6dfdda647fd187dab556f973"
+all_sha256 = "6df05c69161490cd76487420acbeb3cf665b604eb343b1b16501b21312924311"
+capture_key = "v2/captures-twars2-g-80fac05941cd5191.tar.zst"
+capture_sha256 = "c22dd2f611ea84ae423e1ee64b0ddefe3078042d34613103ba2b751adc5e950f"
+reference_frames = 742
+scored_frames = 738
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a4d4f8d51976da9d987c0875b1350b1e6092acd0dda66be24e112a92b47d5ca3"
+mean_ssim_scored = 0.94349873
+mean_iou_scored = 0.9932629
+
+[[film]]
+slug = "twars2-h"
+flm_sha256 = "6f5e4f31e4e651ce78e3e31a1ffbf5c5db878fb61d247bb3d9c0bfc0554e34c3"
+all_sha256 = "e6d0fa9adc6f67007b65662287fb6d896637a1eb0f59128741edbd313726c6c0"
+capture_key = "v2/captures-twars2-h-7198c7f31bfb3a7e.tar.zst"
+capture_sha256 = "c7d043de6beab95e57a3c6dc5010af809c9efffbbb908e9dd3688c0b5a65b8f1"
+reference_frames = 1555
+scored_frames = 1504
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "c19ab9cfa5c170de8a68afa6d9a26970fd50e8f48535f0ea91c925affb891a83"
+mean_ssim_scored = 0.9222179
+mean_iou_scored = 0.9767116
+
+[[film]]
+slug = "twars2-i"
+flm_sha256 = "0e30475640658e768d5dd4ffa770021ca13bb7373d04c6101ad2966fdf036b36"
+all_sha256 = "1f187bc235a4ac0841729b627787bed6ff8aaba6fd4fa5fd66739ebe62956a62"
+capture_key = "v2/captures-twars2-i-4d36d862bf480b0f.tar.zst"
+capture_sha256 = "313990e8e44b69948c39a241fe13d3443250ac854a572509bfb1afe7bb95b1ea"
+reference_frames = 1753
+scored_frames = 1732
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "f0a781a91a120c33d3590993b58d51a9db33000b46e81b85d8caa4d3f2454c80"
+mean_ssim_scored = 0.94882286
+mean_iou_scored = 0.9949959
+
+[[film]]
+slug = "twars2-j"
+flm_sha256 = "fb79e40b86b14ad50d03c9e7b24f21bf5722c7162b06a943ea31584a1b3ced42"
+all_sha256 = "97c048f95b9ebe97f75362ea06df555cef8646d9eace48f87179217e1824befe"
+capture_key = "v2/captures-twars2-j-06f13e28293de408.tar.zst"
+capture_sha256 = "36e6f7328898d1f5ef61c9878bf2eacbd3e37601646702ad2ffeeb96f6ad4d57"
+reference_frames = 1030
+scored_frames = 1028
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "fb6632e5e8bd81154d4c659a4cb0bc6485dd5cfca441d6d05119b48ae2113060"
+mean_ssim_scored = 0.95637405
+mean_iou_scored = 0.99860215
+
+[[film]]
+slug = "twars2-k"
+flm_sha256 = "f654e764ee96f61e6f71b8a805ffb471c33b38a717d90dcc09dd1b4c6d4c3a15"
+all_sha256 = "fc34556b762b6c9f84d85a939770b641054ca35489adcba19e883fcdba633551"
+capture_key = "v2/captures-twars2-k-f1f8932a2ebf9891.tar.zst"
+capture_sha256 = "585e83aa623dfe755f5aade86dafdad2370dc75a515060f5d1064d0ae562329a"
+reference_frames = 599
+scored_frames = 599
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "4ad4b01b38f5f851aed90c0211558a7765d41f57f3b57b5fdaefd44310226ffd"
+mean_ssim_scored = 0.935725
+mean_iou_scored = 0.9995859
+
+[[film]]
+slug = "twars2-l"
+flm_sha256 = "984f0987c481d4db32d8ff98488d3d3033c10f3fa8a9f8128f969b75ecc1a981"
+all_sha256 = "68f6ccff6198a8a0c1f538c54b2e217dfad033c13bfb31fb0ac3098211ea18a8"
+capture_key = "v2/captures-twars2-l-0975351056ca1df3.tar.zst"
+capture_sha256 = "9380caaf2c2e0fd9c176b96a3a09a3e1d3725c28148e8c5ae44695f294c119f6"
+reference_frames = 1808
+scored_frames = 1763
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "39a8f93485e2ce8ece3a4508f7fee6d15bd22f668ede43ac554d1c3e511bab13"
+mean_ssim_scored = 0.8953507
+mean_iou_scored = 0.9871907
+
+[[film]]
+slug = "twars2-m"
+flm_sha256 = "7b7cf72167501f7dd3125b0980ab5e07e2b5dec2dccb56c0dc42d30e8243c026"
+all_sha256 = "ea53aab77610984af0c36904f6030a66a5af70b259ab117371cbfb1dcdf056f9"
+capture_key = "v2/captures-twars2-m-cc2aea5077a354a9.tar.zst"
+capture_sha256 = "503377f0d8e1bf5864b099e67da8072938289643def55a90bedcf3897f0b2299"
+reference_frames = 603
+scored_frames = 603
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "3ecd7549957bfe2cf4b673d9fa2cced3d40516fc51162ea35745594d128089e6"
+mean_ssim_scored = 0.9400973
+mean_iou_scored = 0.9974726
+
+[[film]]
+slug = "twars2-n"
+flm_sha256 = "ece696b156545d0763a5c7fd0f25c0d41caa984a352bb9a345023720d659084d"
+all_sha256 = "5709c02010c5738905cb6c0bb18d9367285e2d8bbd1f1afda9cc3a93bb82712e"
+capture_key = "v2/captures-twars2-n-a887918ddb73b360.tar.zst"
+capture_sha256 = "d3444d2afe38e94c36c6a47bfb2dec5b4cdc0ab723bedae4446cdee15a11c20f"
+reference_frames = 557
+scored_frames = 557
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "338f224e005c383c19552178c013fa8bcd6146c851d82d9e6324fadfa542c3b4"
+mean_ssim_scored = 0.9049281
+mean_iou_scored = 0.99970084
+
+[[film]]
+slug = "twars2-o"
+flm_sha256 = "ea666eb9276f765b1bb480e091e704b82e873d237c88bbcad47ec0da2c2b1625"
+all_sha256 = "740e32cf31ffed38dbda30928d1cb46e25d0f3a469eaa087858aae9a0b2a43ed"
+capture_key = "v2/captures-twars2-o-e06ae07800ccca13.tar.zst"
+capture_sha256 = "e669a404d1bda32cd53276b51e94d892276701c70e1a1f0fbc38d4fa180d43b8"
+reference_frames = 1633
+scored_frames = 1628
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a783b143bc224eb7c9d2494a6a8987ab5ddb6123c1ec6d1c2999e2f4ab8927c8"
+mean_ssim_scored = 0.9471079
+mean_iou_scored = 0.9451222
+
+[[film]]
+slug = "twars2-p"
+flm_sha256 = "8b439d1de7a81747fce7b4d08aaade2fab8fe77ddf1c2c7e54baf95afd56dcb4"
+all_sha256 = "6cd47857ea60d112bf5ddfb68b1cdc2f890eebd7464b8fd5364517ee693d84cc"
+capture_key = "v2/captures-twars2-p-b3c15c516bcf0adc.tar.zst"
+capture_sha256 = "6e2b929478b13a7802b383ac8c937000f74b1f9d6f21d26108657eaf85a4085b"
+reference_frames = 834
+scored_frames = 827
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "e5e43a1de2f5296c6703fae4bbe4ef5e05bdd018ce913cb53a03c509072cff60"
+mean_ssim_scored = 0.9103883
+mean_iou_scored = 0.9999848
+
+[[film]]
+slug = "twars2-q"
+flm_sha256 = "1c7add8082dfb197b9237f4f8b08d7e9aae5d95a92238f35863dee0ade4aa805"
+all_sha256 = "83f535947991525ca05f865e12d248d51bce11544a2cee3600bd01b76902c0b6"
+capture_key = "v2/captures-twars2-q-f881391a3e6e1bc9.tar.zst"
+capture_sha256 = "385c6febd48482cc231e0e123f4a1d9c50ebbfb35631caf6490c97201629f3c6"
+reference_frames = 1301
+scored_frames = 1301
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a56c6f667d6c1470d4f6d382ce2ec2329500d4a26e090a136babbfbc9a39891d"
+mean_ssim_scored = 0.9517502
+mean_iou_scored = 0.99841946
+
+[[film]]
+slug = "twars2-r"
+flm_sha256 = "80cee38830dfc1cc1ae7898f73bb3e2f648cc014c539225b1fdadce1da76e41d"
+all_sha256 = "56d5fca69a4933fa221facb3a2da942e6c8e3a626b80c00c6e84b3ab978b1dff"
+capture_key = "v2/captures-twars2-r-3ba25aa961705b01.tar.zst"
+capture_sha256 = "135fedd84155ce9abd97e2103e1e8a5f2396aa12b1686c57b427264ec0a253f1"
+reference_frames = 924
+scored_frames = 924
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "10fa7926063c03511e206765dc4e73d55221b982b5054c7c2cf06c7149bdd785"
+mean_ssim_scored = 0.9353575
+mean_iou_scored = 0.9991852
+
+[[film]]
+slug = "twars2-s"
+flm_sha256 = "e29184a2a9020b6ee182091794e9c72ebbd1a232b0d7533e12ef1c2d457b3a09"
+all_sha256 = "ead66ec6f56dc5b252c8ab9ff3337673783074cf61e855a109cbdadc6fbc9a1a"
+capture_key = "v2/captures-twars2-s-4c9958c420021c8f.tar.zst"
+capture_sha256 = "f662a0fc71d5e2f8912b3f23c5f68ca7ae8c1fc2709014b30e1065940b77c560"
+reference_frames = 1214
+scored_frames = 1214
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "4df55462ca768a97f955676d186766a9257b1ba4dac90cafd67cc845b761d891"
+mean_ssim_scored = 0.9113818
+mean_iou_scored = 0.9998164
+
+[[film]]
+slug = "twars2-t"
+flm_sha256 = "a7119619f8d26c2c513d5f330a0af142620e41f4b297ee67ffa55e995d1986fd"
+all_sha256 = "3df098bfc0ff3ed98a68df58e4f69b440f7e3f91927c6ba29fe699f014016cd3"
+capture_key = "v2/captures-twars2-t-524c3b7924559108.tar.zst"
+capture_sha256 = "63667bf3ab9ad9810536d4eb055c2b54037be0c6369a8a7fa643d8447000bf20"
+reference_frames = 907
+scored_frames = 903
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "4a47221eb414e3cfa56369598e0ce95f5a0229fb99b9e597625eafc982c2b0ce"
+mean_ssim_scored = 0.7644967
+mean_iou_scored = 0.9961112
+
+[[film]]
+slug = "twars2-u"
+flm_sha256 = "346bfa47792e738b419976e0d00151fdcb76fe68d9a188ff5f3bf9c3dce3c028"
+all_sha256 = "5a0da2d76dab1a002f30a6c4fa96a56cefb0e1f23312222a8231a64809239be6"
+capture_key = "v2/captures-twars2-u-a6ee6138119625ea.tar.zst"
+capture_sha256 = "ec2af21c5febdb9bf4f5ff24f9bc7bbc902e3f16b93b9942c0a960e8ad520539"
+reference_frames = 1587
+scored_frames = 1585
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "776e1314f8e2e1d820c6b9bc94acf4e938997324e4897a62d708384edb2f1781"
+mean_ssim_scored = 0.7733884
+mean_iou_scored = 0.9998935
+
+[[film]]
+slug = "twars2-x"
+flm_sha256 = "c2340a29e4fe8201f390c479d470b00d5d13ca4011a721d4cb7112b64bea30b4"
+all_sha256 = "f5fed87d8fe0c3d4c80c8b873ea2b7a52b62907a8f1f357ae7b8081f72a3f33b"
+capture_key = "v2/captures-twars2-x-5d7bd6c65fa5c3e0.tar.zst"
+capture_sha256 = "f7e2535838be49807f8a4429a77c3ba827632eb437694309b31839954130278c"
+reference_frames = 246
+scored_frames = 246
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "a320c9409c0269b2f9d2253f24512bf8640feee9f1e0df247ac77dd3873b8663"
+mean_ssim_scored = 0.8783454
+mean_iou_scored = 1.0
+
+[[film]]
+slug = "ufoact2-devscn23"
+flm_sha256 = "7dbd5bc0b60cbb0f3a5ddf29c6b88e35227caaae7109fd0b33421495c03a162f"
+all_sha256 = "1b428863ea1403be0631252a0c357d44646b4735b5d55fa5782e034b0bcd893d"
+capture_key = "v2/captures-ufoact2-devscn23-24adda1fe7ee7869.tar.zst"
+capture_sha256 = "9235dcb3e72f11b3df814bdf73bb56c66a480a876f705c2d759f1c8a9f61baaa"
+reference_frames = 451
+scored_frames = 443
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "fc2427711690e5f09a9f6319be9975378a2356cca5a14bb8d80ec13c09a755e8"
+mean_ssim_scored = 0.57456625
+mean_iou_scored = 1.0
+
+[[film]]
+slug = "ufoact2-part01d"
+flm_sha256 = "313b4c0c7e106686795d2cb78bab4439dd4376658af783f788c6c84610eab6b6"
+all_sha256 = "35795c9dc46cd4c19ba8246506bc4ce35fe4ac902043a0f95a7ef6f991e19c23"
+capture_key = "v2/captures-ufoact2-part01d-faeb1bd368656dfa.tar.zst"
+capture_sha256 = "b4e49b0c879d4ff06f74436d8a3ac55dbb86633cf5058a1b78165478df74022c"
+reference_frames = 1721
+scored_frames = 1649
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "babf94fd032b255adeb0e31a4b0fafdd96544e05a1193105ffccdd1c7570ea63"
+mean_ssim_scored = 0.9225459
+mean_iou_scored = 0.97595775
+
+[[film]]
+slug = "ufoact2-part02b"
+flm_sha256 = "f605ed28248bd8346db36f7831a45208d8e1a1eb78da03608fc606fccd71e347"
+all_sha256 = "7c827d02b13c4c9b09b497e0a503d48f50c6feb6d2cb3356a465c8b521d1409f"
+capture_key = "v2/captures-ufoact2-part02b-ec51fa974215cb4a.tar.zst"
+capture_sha256 = "22865285ec80c3b7313fa0c50c4641b4b99909e82f75a0863bb2ef3af81454eb"
+reference_frames = 781
+scored_frames = 779
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "adc7efb0ff67b7f5ff26c53cb3720982b20372b25a9f3ab96a9f634c1d3e0f8f"
+mean_ssim_scored = 0.91031027
+mean_iou_scored = 0.9989413
+
+[[film]]
+slug = "unknown-soldier"
+flm_sha256 = "d5044faa0ab69a5e8dcec27fbedd113502fe6a960b8aa5d3d209c42b4bd4b760"
+all_sha256 = "0f60e77f877072073bdb775e4c9b87319b609d65be6a24b0f65c4f2003a9c4f5"
+capture_key = "v2/captures-unknown-soldier-be9436ebcd622622.tar.zst"
+capture_sha256 = "e10f8dd76a5fb61b751fec850bf8cb2b823467b71e1ccae2f446888bb5fe583d"
+reference_frames = 1987
+scored_frames = 1982
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "1299ac65d26a291be8784fd3f30852eeaa353e0c441ad421b0ce250ee06ddc0b"
+mean_ssim_scored = 0.9437505
+mean_iou_scored = 0.9773545
+
+[[film]]
+slug = "unknown-the"
+flm_sha256 = "732ea740f8ced769f6bcfd7432643b2545cd95445ae451bf8df3904ac648fe95"
+all_sha256 = "70192a9af2ec4a7d8920e43f44c98a781901d84389dd59f047c62771182ce67b"
+capture_key = "v2/captures-unknown-the-ce97d5a957fe36e9.tar.zst"
+capture_sha256 = "3746033a08b8a4f2effc43898ce65788ab5effd519d775ccdfa8d01d16db5bfb"
+reference_frames = 1981
+scored_frames = 1971
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "aba75048fca3ccdae0485266348f5b6558c7eac0b5bf24f1979b6f6cf3c27ab5"
+mean_ssim_scored = 0.9348618
+mean_iou_scored = 0.9657995
+
+[[film]]
+slug = "unknown-unknown"
+flm_sha256 = "26207aa55d609d6ef2600f8e86be51596b1b38b0f37cecdec4545cfcb33ba9d5"
+all_sha256 = "30b7b8840f29d4343a39b36a2c106e4b06676ec074465ccaf6ca7ea65613de28"
+capture_key = "v2/captures-unknown-unknown-1163bfc80a744167.tar.zst"
+capture_sha256 = "63242399044bd39763fa53422c73f50d97c0c8b53aad7c7851e879ee74804e98"
+reference_frames = 1987
+scored_frames = 1976
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "eaa2e3e96faacaf1dc7a63f5035ee22628ae62360dcfd8c27fb17f5f68b67445"
+mean_ssim_scored = 0.92427635
+mean_iou_scored = 0.9632968
+
+[[film]]
+slug = "windstrm-twiste"
+flm_sha256 = "c1e7a2ce3a7212428a1daef575a16e9b017a1b72ce3097360401b6a06aeb4cb8"
+all_sha256 = "060fb074d27c159107a265981810049bcc630c5139f6d039049031bffe435dd0"
+capture_key = "v2/captures-windstrm-twiste-840ae16e4953ecda.tar.zst"
+capture_sha256 = "346b9a1ffe164dc037f243bd13135ab530f1bb68145f48f950118a8660e26e8f"
+reference_frames = 1259
+scored_frames = 1259
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "12fd7654da060e7a9e1b4d12f38622a78253b096a2d09e5c986d4035914bdc29"
+mean_ssim_scored = 0.91951776
+mean_iou_scored = 0.9699585
+
+[[film]]
+slug = "windstrm-twiste2"
+flm_sha256 = "5cec3ccde142c14d02e567768ed59cfaddd5933f2dc871a42dc6a77a33e86e95"
+all_sha256 = "d73f23740b968918819c0295ac23d5cd10b101b1254ab048e0af44cfe87661af"
+capture_key = "v2/captures-windstrm-twiste2-2b3b4cfd9de4a31f.tar.zst"
+capture_sha256 = "907b0f6a80776ee1390c5769ed0d4196e634e444ea3a782382d44ebea378b2b5"
+reference_frames = 1147
+scored_frames = 1146
+min_fade_level = 0.25
+sky_indices = [227, 238]
+scored_frame_sha256 = "9e96e6628032b9f5690d41a527afb83ab523613583e8c9af212bade02bfb2b65"
+mean_ssim_scored = 0.89693475
+mean_iou_scored = 0.9807458
+
+[[unscored]]
+slug = "collage4-exit"
+flm_sha256 = "7e771f41747a3b037fdffb6ec1b1289bcaf5479e5d100b722adecd30d632cb8d"
+all_sha256 = "7f557bc76c21b35caa7163205c041815edbcff37953ab75ea282d9bae5f2ba4e"
+capture_key = "v2/captures-collage4-exit-96f032401a83c21a.tar.zst"
+capture_sha256 = "a25a5d8d5f434068027a0226faaf3437cf2864e5627b4a6e5200500128c5172e"
+reference_frames = 51
+reason = "no scored frame"
+
+[[unscored]]
+slug = "collage4-exit2"
+flm_sha256 = "7dcac19e6c52b0d988827cb5e05101e761ac6bb34436f9488ae0b35e1c6e456b"
+all_sha256 = "7f557bc76c21b35caa7163205c041815edbcff37953ab75ea282d9bae5f2ba4e"
+capture_key = "v2/captures-collage4-exit2-5a32eef257b7e465.tar.zst"
+capture_sha256 = "66a333ec523ed392152d94cbad61499f8ecd836756ce6558c048e6f5ab2a41c8"
+reference_frames = 51
+reason = "no scored frame"

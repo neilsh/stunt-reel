@@ -9,7 +9,7 @@ order around it. Evidence: ``research/playone-exe/scene-walk-actors.md`` section
 Reads proprietary files from the data root and the gitignored ``build/``; it prints positions,
 ids and node offsets only (see ``NOTICE.md``).
 
-Usage: mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11]
+Usage: mise run exe:scene -- walk corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11]
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ DEFAULT_CONTEXT = 3
 #: The ``.SOD`` header: ``OP_ID``, ``bounding_size`` (word at 2), ``ground_y_offset``, ``scale_index`` (byte at 6).
 SOD_HEADER = 7
 
-#: Where ``mise run superset-all`` writes the stock shapes, from the repository root.
+#: Where ``mise run film:archive -- superset`` writes the stock shapes, from the repository root.
 SUPERSET_ALL = Path("target/linked/superset/SUPERSET.ALL")
 
 #: Runs ``stuntreel film-slots`` for a film and a tick, returning its JSON text.
@@ -63,7 +63,9 @@ class Frame:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("flm", type=data_path_arg, help="the film to sample")
     parser.add_argument("--tick", type=float, required=True, help="the 50 Hz tick to sample")
     parser.add_argument("--slot", type=int, help="walk this slot's entry through the scene tree")

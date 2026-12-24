@@ -145,7 +145,7 @@ def recapture_noise(
     paired: list[int],
     ssim_deltas: list[float],
 ) -> dict[str, Any]:
-    """The whole-frame ``ssim`` noise of two captures over *paired* ticks (method.md § 2.2.1).
+    """The whole-frame ``ssim`` noise of two captures over *paired* ticks (metric-bench.md § 2.2.1).
 
     ``identical_pages`` counts paired ticks whose index planes match pixel for pixel;
     ``sigma`` is the sample standard deviation of *ssim_deltas*, and ``median``, ``p90``,

@@ -1,4 +1,5 @@
-//! Pins the modern look's sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
+//! Pins the modern look's light on level ground, a wall turned from the sun and a culled slab,
+//! and its sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
 //! ground where the film's sun puts its shadow, darkening it to 0.6 of its colour and leaving
 //! the sunlit ground as it is, a pre-shaded ground as well as a lit one; a near-zenith sun casts nothing beside the slab; a lone ground
 //! shadows nothing (no acne); an actor's flat PLAYONE shadow, kept in the planes, darkens
@@ -228,18 +229,26 @@ fn a_slab_shadows_the_ground_where_the_sun_puts_it() {
 #[test]
 fn a_slab_shadows_a_preshaded_ground_too() {
     common::gpu_test(|| {
-        let scene = scene_on(true, false, SUN_45, true);
-        let (Some(on), Some(off)) = (
-            shoot(&scene, Look::Modern, true),
-            shoot(&scene, Look::Modern, false),
-        ) else {
-            return;
-        };
-        let [x, _, z] = shadow_centre(SUN_45);
-        let shadowed = pixel(&scene, &on, [x, 0.0, z]);
-        assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
-        let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
-        assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+        let mut relit = square("GROUND", 20.0, GROUND_INDEX, true);
+        for v in &mut relit.vertices {
+            v.set_ramp([GROUND_INDEX, GROUND_INDEX + 15]);
+        }
+        for scene in [
+            scene_on(true, false, SUN_45, true),
+            scene_over(true, false, SUN_45, relit),
+        ] {
+            let (Some(on), Some(off)) = (
+                shoot(&scene, Look::Modern, true),
+                shoot(&scene, Look::Modern, false),
+            ) else {
+                return;
+            };
+            let [x, _, z] = shadow_centre(SUN_45);
+            let shadowed = pixel(&scene, &on, [x, 0.0, z]);
+            assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
+            let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
+            assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+        }
     });
 }
 
@@ -318,6 +327,35 @@ fn a_zenith_sun_shadows_nothing_beside_the_slab() {
     });
 }
 
+/// An actor left out for the eye in its `hide_inside` box casts no sun shadow either.
+#[test]
+fn an_actor_left_out_for_the_eye_inside_casts_no_sun_shadow() {
+    common::gpu_test(|| {
+        let mut slab = square("SLAB", 1.5, SLAB_INDEX, false);
+        slab.hide_inside = Some([[-20.0; 3], [20.0; 3]]);
+        let film = film_looking_at(
+            EYE,
+            [0.0; 3],
+            vec![
+                actor(0, GROUND, [0.0; 3], false),
+                actor(1, SLAB, [0.0, HEIGHT, 0.0], false),
+            ],
+            SUN_45,
+        );
+        let ground = square("GROUND", 20.0, GROUND_INDEX, false);
+        let hidden = FilmScene::new(film, HashMap::from([(SLAB, slab), (GROUND, ground)]), None);
+        let (Some(on), Some(without)) = (
+            shoot(&hidden, Look::Modern, true),
+            shoot(&scene(false, false, SUN_45), Look::Modern, true),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        let shadowed = pixel(&hidden, &on, [x, 0.0, z]);
+        assert_share(&on, &without, shadowed, 1.0, "where the slab would shadow");
+    });
+}
+
 #[test]
 fn a_lone_ground_shadows_nothing() {
     common::gpu_test(|| {
@@ -388,5 +426,90 @@ fn a_sun_too_low_to_cast_leaves_the_flat_shadow() {
             on.rgba() == off.rgba(),
             "the page with --sun-shadows differs under a sun too low to cast"
         );
+    });
+}
+
+/// Variable 13 for the afternoon's sun, 40 degrees up (`SunPreset::Afternoon`).
+const SUN_40: u16 = 0xDC72;
+
+#[test]
+fn level_ground_under_the_films_sun_draws_its_palette_colour() {
+    common::gpu_test(|| {
+        for sun in [SUN_ZENITH, 0xF02D] {
+            // A pre-shaded ground takes no light: it shows the palette colour itself.
+            let (lit, palette) = (
+                scene_on(false, false, sun, false),
+                scene_on(false, false, sun, true),
+            );
+            let (Some(page), Some(flat)) = (
+                shoot(&lit, Look::Modern, false),
+                shoot(&palette, Look::Modern, false),
+            ) else {
+                return;
+            };
+            let n = pixel(&lit, &page, [0.0; 3]);
+            let (got, want) = (rgb(&page, n), rgb(&flat, n));
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() <= 1.0, "{sun:#06x}: {got:?} for {want:?}");
+            }
+        }
+    });
+}
+
+#[test]
+fn a_wall_turned_from_the_sun_is_no_darker_under_the_sun_maps() {
+    common::gpu_test(|| {
+        // An upright square facing away from the sun's bearing, and the camera on that side.
+        let [x, _, z] = ShadeLight::world(SUN_45).sun_direction();
+        let [nx, nz] = [-x / x.hypot(z), -z / x.hypot(z)];
+        let [ax, az] = [nz, -nx];
+        let at = |along: f32, up: f32| {
+            vertex([ax * along, up, az * along], [nx, 0.0, nz], GROUND_INDEX, 0)
+        };
+        let mut wall = SodModelIr::new("WALL");
+        wall.vertices = vec![at(-3.0, -3.0), at(-3.0, 3.0), at(3.0, 3.0), at(3.0, -3.0)];
+        push_mesh(&mut wall, "WALL", 4, &[0, 1, 2, 0, 2, 3], true);
+        let film = film_looking_at(
+            [10.0 * nx, 0.0, 10.0 * nz],
+            [0.0; 3],
+            vec![actor(0, GROUND, [0.0; 3], false)],
+            SUN_45,
+        );
+        let scene = FilmScene::new(film, HashMap::from([(GROUND, wall)]), None);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let n = pixel(&scene, &on, [0.0; 3]);
+        assert_share(&on, &off, n, 1.0, "a wall turned from the sun");
+    });
+}
+
+#[test]
+fn a_culled_face_close_above_does_not_shadow_the_face_below_it() {
+    common::gpu_test(|| {
+        // A wing: the face drawn at the ground, and 8 cm above it one that faces down, which the
+        // view culls and the sun maps still hold.
+        let mut wing = square("GROUND", 20.0, GROUND_INDEX, false);
+        let first = u32::try_from(wing.vertices.len()).unwrap_or(0);
+        for [x, z] in [[-20.0, 20.0], [-20.0, -20.0], [20.0, -20.0], [20.0, 20.0]] {
+            wing.vertices
+                .push(vertex([x, 0.08, z], [0.0, -1.0, 0.0], SLAB_INDEX, 0));
+        }
+        let upper = [0, 2, 1, 0, 3, 2].map(|i| first + i);
+        push_mesh(&mut wing, "UPPER", 4, &upper, false);
+        let scene = scene_over(false, false, SUN_40, wing);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        for point in [[0.0; 3], [1.0, 0.0, 1.0], [-2.0, 0.0, -1.0]] {
+            let n = pixel(&scene, &on, point);
+            assert_share(&on, &off, n, 1.0, "under the culled face");
+        }
     });
 }

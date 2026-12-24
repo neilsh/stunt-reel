@@ -18,29 +18,86 @@
 //! the scene so it reads without the bloom; by day it is not encoded at all. An actor's lamps, a
 //! plane's or a car's running lights, lay none: they would flood the actor and the ground below.
 //!
+//! Under `--lamp-lights` the summed light pool takes the pools' place (#2489): the same lamps
+//! add their light to an off-screen image in a pass of its own, on the surfaces facing them
+//! (`fs_modern_lamp_light`), and the image then lays that light over the scene before the glows
+//! (`lamp_light.wgsl`). Nothing blocks a lamp's light, so it passes through walls.
+//!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 
 use crate::camera::CameraGpuResources;
 use crate::palette::PaletteLut;
-use crate::pipeline::RenderPipelines;
+use crate::pipeline::{LAMP_LIGHT_FORMAT, LampLightPipelines, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
 
 use super::shadow::ShadowTarget;
 
-/// Whether the lamps lay their night pools (`fs_modern_lamp_pool`) at night share
-/// `night_share` (`modern.fill.w`): only at night, so a day frame encodes nothing new. The one
-/// gate for the pools: opt-in lamp point lights (#2489) turn the pools off here.
-pub(crate) fn lamp_pools_on(night_share: f32) -> bool {
-    night_share > 0.0
+/// The summed light pool's light image, at least as large as any target drawn with it, and its
+/// bind group.
+pub(super) struct LampImage {
+    size: (u32, u32),
+    view: wgpu::TextureView,
+    bind_group: wgpu::BindGroup,
 }
 
-/// Encodes the lamp glow pass over `target` on `encoder` when the look has one, the lamps' night
-/// pools first when [`lamp_pools_on`]; otherwise encodes nothing. The pass has no depth
-/// attachment: it reads `target`'s depth as a texture.
+impl LampImage {
+    /// An image of `size` pixels, bound for `light`.
+    fn new(device: &wgpu::Device, light: &LampLightPipelines, size: (u32, u32)) -> Self {
+        let view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("stunt_lamp_light_image"),
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: LAMP_LIGHT_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stunt_lamp_light_image_bind_group"),
+            layout: &light.image_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        Self {
+            size,
+            view,
+            bind_group,
+        }
+    }
+}
+
+/// Whether the lamps lay their night pools (`fs_modern_lamp_pool`) at night share
+/// `night_share` (`modern.fill.w`): only at night, so a day frame encodes nothing new, and not
+/// when the summed light pool (`lamp_lights`) takes their place.
+pub(crate) fn lamp_pools_on(night_share: f32, lamp_lights: bool) -> bool {
+    night_share > 0.0 && !lamp_lights
+}
+
+/// Encodes the lamp glow pass over `target` on `encoder` when the look has one, with the lamps'
+/// night light first: their pools when [`lamp_pools_on`], else at night the summed light pool.
+/// Otherwise encodes nothing. No pass has a depth attachment: they read `target`'s depth as a
+/// texture. `image` keeps the light image between frames and is replaced when a target outgrows
+/// it, so an inset's smaller target shares the main view's.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the passes read every resource the main pass drew with"
+)]
 pub(super) fn encode(
     encoder: &mut wgpu::CommandEncoder,
     device: &wgpu::Device,
     pipelines: &RenderPipelines,
+    image: &mut Option<LampImage>,
     target: &ShadowTarget<'_>,
     scene: &SceneRenderer,
     camera_resources: &CameraGpuResources,
@@ -63,8 +120,47 @@ pub(super) fn encode(
             },
         ],
     });
+    if let Some(light) = &glow.light
+        && camera_resources.night_share() > 0.0
+    {
+        let (width, height) = target.size;
+        let held = image.as_ref().map_or((0, 0), |image| image.size);
+        if held.0 < width || held.1 < height {
+            *image = None;
+        }
+        let image = image.get_or_insert_with(|| {
+            LampImage::new(device, light, (held.0.max(width), held.1.max(height)))
+        });
+        {
+            let mut rpass =
+                target.begin(encoder, "stunt_lamp_light_pass", &image.view, true, false);
+            scene.draw_lamp_glow(
+                &mut rpass,
+                &light.patch,
+                &bind_group,
+                camera_resources,
+                palette,
+                true,
+            );
+        }
+        let mut rpass = target.begin(
+            encoder,
+            "stunt_lamp_light_apply_pass",
+            target.color,
+            false,
+            false,
+        );
+        rpass.set_bind_group(0, &image.bind_group, &[]);
+        // The multiply is split in two draws (`fs_lamp_multiply`).
+        for (pipeline, draws) in [(&light.multiply, 2), (&light.veil, 1)] {
+            rpass.set_pipeline(pipeline);
+            for _ in 0..draws {
+                rpass.draw(0..3, 0..1);
+            }
+        }
+    }
     let mut rpass = target.begin(encoder, "stunt_lamp_glow_pass", target.color, false, false);
-    if lamp_pools_on(camera_resources.night_share()) {
+    if lamp_pools_on(camera_resources.night_share(), glow.light.is_some()) {
         scene.draw_lamp_glow(
             &mut rpass,
             &glow.pool,
@@ -89,12 +185,13 @@ mod tests {
     use super::lamp_pools_on;
 
     #[test]
-    fn pools_are_encoded_only_at_night() {
+    fn pools_are_encoded_only_at_night_and_without_lamp_lights() {
         assert!(
-            !lamp_pools_on(0.0),
+            !lamp_pools_on(0.0, false),
             "a day frame encodes no pool, so it stays byte-identical"
         );
-        assert!(lamp_pools_on(0.01));
-        assert!(lamp_pools_on(1.0));
+        assert!(lamp_pools_on(0.01, false));
+        assert!(lamp_pools_on(1.0, false));
+        assert!(!lamp_pools_on(1.0, true), "lamp lights replace the pools");
     }
 }

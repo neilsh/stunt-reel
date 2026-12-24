@@ -6,7 +6,7 @@ T3 launch settings and harness limits live in [`docs/harness.md`](../harness.md)
 
 ## Before starting
 
-Run `mise run label-audit` to see label drift before moving anything.
+Run `mise run labels -- audit` to see label drift before moving anything.
 Read the tracker's open issues and build the roster from the live tracker, not from a summary.
 
 When the workflow is new, or a cluster has an unfamiliar shape, run a pilot session first and review its packets before launching the rest.
@@ -17,6 +17,41 @@ Use one orchestrator per batch, with read-only explorers (Ember or another model
 The maintainer names the orchestrator and explorer models; record any substitution when the named provider is unavailable.
 Every session stays read-only until the maintainer approves a specific move in that session, then applies only that approved move.
 Use a pattern batch only after the maintainer approves the pattern once; a deviating issue returns for an individual decision.
+
+## Daily digest
+* *Cadence*: once a day, a digest thread started by the coordinator from a scheduled trigger at a fixed morning time in the maintainer's time zone builds the roster from the live tracker (`status:plan-review` issues, plus `status:needs-plan` issues as titles and labels only) and posts one card per cluster in the project chat via the coordinator.
+* *Clustering*: the `model-tier:light` + `model-context:wide` role in [`models.md`](../harness/models.md) (today `opencode-go/muse-ember-1.1` through opencode, dsh `deepseek-flash` as fallback) reads each `status:plan-review` issue's body and comments, and each `status:needs-plan` issue's title, labels and parent link only, and proposes clusters of at most five related issues (shared code path, note, parent tracker or `area:`).
+  The "partition by workload" rule above still applies, so a repetitive family is one cluster.
+  Bodies and comments of `needs-plan` issues stay out of the input: with them the full roster ran about 1 MB (about 250K tokens), past the point where Haiku's price steps up (see [`models.md`](../harness/models.md)), and clustering needs only titles, labels and parent links.
+  Check `bash tools/opencode/setup.sh --smoke`, then `command -v dsh`.
+  If both are unavailable or fail (rate limit, bad JSON), fall back to Haiku when the clustering input fits about 100K tokens, else Opus at medium, and say which ran in the digest's report.
+  A thread without dsh may run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` once; if that prints `dsh unavailable`, do not retry (the install is tracked in [#2597](https://github.com/neilsh/stunt-reel/issues/2597)).
+* *Grouping check*: before dispatching, the digest thread checks the proposal against labels and parent links: no cluster over five, no issue in two clusters, each cluster's `area:` set sensible, blockers and sub-issue parents kept together.
+  It fixes the grouping itself and does not ask the maintainer about it.
+* *Stale-path pre-check*: before a cluster's subagent verifies an issue, the digest thread greps each plan's cited paths against `origin/main` and flags any that no longer exist, so the subagent starts from a short list of dead citations.
+  The pack and recipe renames ([#2638](https://github.com/neilsh/stunt-reel/issues/2638), [#2657](https://github.com/neilsh/stunt-reel/issues/2657)) left plans citing removed or moved files such as `data/open/packs/parts.toml` and `templates/tree.rs` (now `recipes/tree.rs`): in the test-fire, 9 of 12 `plan-review` issues had stale paths or unfolded amendments.
+  A flagged plan is verified against the renamed paths or sent to `status:needs-plan`, not approved as written.
+* *Per-cluster subagent*: one reviewer or planner subagent per cluster, at the highest `model-tier:` among its `status:plan-review` issues (`light` < `medium` < `heavy`, per [triage-labels.md Model roles](triage-labels.md#model-roles); `needs-plan` issues carry no tier, and a cluster with none routes as the tier its work fits), on a `wide` model if any issue has `model-context:wide`, so shared code and notes are read once.
+  A model the maintainer names overrides this default.
+  A `light` cluster routes to Ember; a `medium` one to Flash only with a dsh-ready plan, else Opus at `medium` ([harness.md](../harness.md), model routing).
+  Subagents run in the foreground, in parallel across clusters, and stay read-only until the maintainer approves a move; a `needs-plan` issue's plan comment is the one planner action carved out of that.
+  Each issue still gets its own packet from [Per-issue verification](#per-issue-verification).
+* *Opus check*: before a cluster's card posts, a fresh `Opus` reviewer (not the cluster's subagent) checks its packets and recommended picks, and the digest thread fixes what it finds.
+* *Card*: one card per cluster with a recommended pick per issue.
+  In cards and replies, refer to an option by its label, never by its number.
+  `request_decision` takes one question and 2-4 options (label up to 40 bytes, consequence up to 200 bytes), so a cluster of several issues does not get one question per issue.
+  Make each option a bundle: the label names the bundle (for example `2592 ready; rest needs-plan (rec.)`) and the consequence lists the pick for each issue in it, with the recommended bundle first.
+  Add an option that lets the maintainer split one issue out, and a decision reserved to the maintainer is named as such in its consequence.
+  Use `post_widget` instead when it lists a card type that takes one pick per issue, and in that case the cards carry the same picks.
+  Items under "Reserved to the maintainer" are marked as the maintainer's call.
+  Each issue stays individually approvable, so a move is applied only after the maintainer answers for that issue.
+* *Folding amendments*: a cluster subagent stays read-only until a move is approved, so a pick of "fold, review, then ready" is not one step.
+  After the maintainer approves it, the digest thread (or a planner it starts, at the issue's tier) folds the unfolded amendments into a revised `## Tentative plan` comment, a fresh-context reviewer checks that plan, and only then does the thread move the issue to `status:ready-for-agent` ([Amendment-only plans](#amendment-only-plans)).
+  The card's consequence says this, so "ready" never reads as immediate.
+* *Dedupe*: an issue whose card is unanswered is carried into the next digest with its recommendation re-verified, not posted as a new question; an issue that changed state since is dropped.
+* *Size*: no card cap; a roster over about 30 issues splits by `area:` across two days.
+* *Waiting on you*: the digest adds a short "Waiting on you" section listing only sample PRs awaiting a go and clean-reviewed PRs with auto-merge unset; issues at `status:plan-review` stay off it.
+  The coordinator, or whoever else records a go or change request on a sample, relays it as [Three sample rows first](../open-models/README.md#three-sample-rows-first) says.
 
 ## Per-issue verification
 

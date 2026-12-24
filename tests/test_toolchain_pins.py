@@ -8,22 +8,25 @@ version appears as a pin (`mise.toml`), a floor (`requires-python`), two targets
 it may not, and targets that follow the pin (mypy's equals it; ruff's may trail it by one minor
 until the apply-ruff PR); this is what makes the split enforceable instead of aspirational.
 
-The CI workflow and the cloud setup repeat pins from `mise.toml` and `Cargo.toml` (the two
-cargo tools, the MSRV job, lavapipe and LLVM), and the Kaitai compiler's version appears in
-three files. Renovate updates `mise.toml` and `Cargo.toml` but not a hand-written `tool:`
-string, so each copy is asserted equal to the file that owns it.
+CI reads the cargo tool and wasm-bindgen versions from `mise.toml` and `Cargo.toml`. The copies
+that remain (the MSRV job, the mise release, lavapipe and LLVM, the uv floor, the Kaitai
+compiler's three files) are asserted equal to the file that owns them.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from stunt_reel import mise_tasks
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -189,6 +192,16 @@ def test_every_renovate_rule_states_its_reason() -> None:
         assert rule.get("description"), f"a packageRules entry states no reason: {rule}"
 
 
+def test_renovate_moves_the_uv_floor_with_the_mise_pin() -> None:
+    """A uv bump that leaves `required-version` behind fails the floor test below."""
+    [manager] = _renovate_config()["customManagers"]
+    [pattern] = manager["matchStrings"]
+    python_pattern = pattern.replace("(?<", "(?P<")
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    [current] = re.findall(python_pattern, pyproject)
+    assert current == _pin(_mise_tools()["uv"])
+
+
 def test_nothing_auto_merges() -> None:
     assert '"automerge":' not in json.dumps(_renovate_config()), (
         "the repository leaves merging to a human; no rule may enable automerge"
@@ -201,6 +214,8 @@ _CLOUD_DOWNLOADS = (
     "python",
     "uv",
     "prek",
+    "github:gitleaks/gitleaks",
+    "github:EmbarkStudios/cargo-deny",
     "lychee",
     "github:kaitai-io/kaitai_struct_compiler",
     "http:dosbox-automation",
@@ -314,7 +329,7 @@ def test_the_cloud_setup_exports_kache_to_every_login_shell() -> None:
 
 def test_the_cloud_session_exports_kache_inside_the_wrapper_guard() -> None:
     """A setup that failed leaves cargo uncached, rather than pointing it at no wrapper."""
-    task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
+    task = _cloud_session_start_run()
     [guarded] = re.findall(
         r'^if \[ -x /opt/kache/bin/kache \] && \[ -n "\$\{CLAUDE_ENV_FILE:-\}" \]; then\n(.*?)^fi$',
         task,
@@ -368,37 +383,70 @@ def test_the_actionlint_pin_locks_linux_and_windows_downloads() -> None:
         assert locked["checksum"].startswith("sha256:")
 
 
-#: Pins the CI workflow and the cloud setup repeat from another file. Renovate moves the
-#: mise and Cargo declarations but cannot see a `tool:` string or an apt `package=version`,
-#: so each copy has to be checked against the declaration that owns it.
+def test_the_gitleaks_pin_locks_linux_and_windows_downloads() -> None:
+    """Issue #2614: the secret scanner installs on Linux and Windows from the lock."""
+    [entry] = _lock()["github:gitleaks/gitleaks"]
+    version = _pin(_mise_tools()["github:gitleaks/gitleaks"])
+    expected = {
+        "linux-x64": f"gitleaks_{version}_linux_x64.tar.gz",
+        "windows-x64": f"gitleaks_{version}_windows_x64.zip",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
+#: The workflow and setup files whose pins are checked below.
 _CI = Path(".github") / "workflows" / "ci.yml"
 _PAGES = Path(".github") / "workflows" / "pages.yml"
 _CLOUD_SETUP = Path(".claude") / "cloud-setup.sh"
+
+
+def _cloud_session_start_run() -> str:
+    """The Linux `run` of cloud-session-start, from its file: `mise tasks ls` reports
+    `run_windows` as `run` on Windows, so the task list cannot give the body the tests read."""
+    return str(_toml("mise-tasks/session.toml")["cloud-session-start"]["run"]).replace("\r\n", "\n")
 
 
 def _repo_text(relative: Path) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
 
 
-def _ci_install_action_pin(tool: str) -> str:
-    """The version ci.yml's `taiki-e/install-action` step installs for *tool*."""
-    versions = re.findall(
-        rf"^\s*tool:\s*{re.escape(tool)}@(\S+)\s*$", _repo_text(_CI), re.MULTILINE
+def test_the_cargo_deny_pin_locks_linux_and_windows_prebuilts() -> None:
+    """Issue #2615: `deny` is a gate step, so Linux and Windows install its prebuilt from the lock."""
+    [entry] = _lock()["github:EmbarkStudios/cargo-deny"]
+    version = _pin(_mise_tools()["github:EmbarkStudios/cargo-deny"])
+    expected = {
+        "linux-x64": f"cargo-deny-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "windows-x64": f"cargo-deny-{version}-x86_64-pc-windows-msvc.tar.gz",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
+@pytest.mark.parametrize("tool", ["cargo-llvm-cov"])
+def test_the_ci_cargo_tool_reads_the_mise_pin(tool: str) -> None:
+    """CI hands taiki-e/install-action the version mise.toml pins, never its own copy.
+
+    The action's whole `tool:` string comes from the step, since Renovate reads
+    `name@${{` as a version.
+    """
+    ci = _repo_text(_CI)
+    assert not re.search(rf"\btool:.*\b{tool}@", ci), f"ci.yml spells out a {tool} version"
+    reads = re.findall(
+        rf"^\s*id: {tool}\n\s*run: \|\n"
+        rf"\s*version=\$\(mise config get -f mise\.toml 'tools\.cargo:{tool}'\)\n"
+        rf'\s*echo "tool={tool}@\$version" >> "\$GITHUB_OUTPUT"$',
+        ci,
+        re.MULTILINE,
     )
-    assert versions, f"ci.yml has no `tool: {tool}@...` line; the install-action step is gone"
-    distinct = sorted(set(versions))
-    assert len(distinct) == 1, f"ci.yml pins {tool} at more than one version: {distinct}"
-    return str(distinct[0])
-
-
-@pytest.mark.parametrize("tool", ["cargo-deny", "cargo-llvm-cov"])
-def test_the_ci_cargo_tool_installs_the_mise_pin(tool: str) -> None:
-    """taiki-e/install-action downloads a binary, so mise.toml's pin is not what CI runs."""
-    pin = _pin(_mise_tools()[f"cargo:{tool}"])
-    ci = _ci_install_action_pin(tool)
-    assert ci == pin, (
-        f"mise.toml pins {tool} {pin}, but ci.yml installs {tool}@{ci}; update mise.toml and "
-        "the `tool:` line in ci.yml together, then regenerate mise.lock"
+    uses = re.findall(rf"^\s*tool: \$\{{\{{ steps\.{tool}\.outputs\.tool \}}\}}$", ci, re.MULTILINE)
+    assert uses, f"ci.yml no longer installs {tool} with taiki-e/install-action"
+    assert len(reads) == len(uses), (
+        f"each ci.yml job installing {tool} needs a step `id: {tool}` that reads mise.toml"
     )
 
 
@@ -505,8 +553,10 @@ def test_every_mise_action_use_pins_the_cloud_setup_mise_version() -> None:
             found += 1
             assert version == expected, (
                 f"{path} uses {_MISE_ACTION} with version {version!r}, but "
-                f".claude/cloud-setup.sh sets MISE_VERSION={expected}; pin the action's "
-                "`with.version` to the same release"
+                f".claude/cloud-setup.sh sets MISE_VERSION={expected}. The two move together "
+                "and Renovate moves only the workflows: by hand, set MISE_VERSION in "
+                ".claude/cloud-setup.sh to the workflows' version and MISE_SHA256 to the "
+                "mise-v<version>-linux-x64.tar.gz line of that release's SHASUMS256.txt"
             )
     assert found, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
 
@@ -656,35 +706,59 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
             assert str(entry.get("integrity", "")).startswith("sha512-"), (
                 f"the lockfile entry for {name} records no sha512 integrity"
             )
-    # Three dsh packages pin undici 8.11.2 exactly; the high-severity advisories
-    # against it are fixed only from 8.12.2, so the manifest overrides undici to
-    # a patched release and a regeneration must keep that override.
+    # rc.4 pins undici at 8.12.4, fflate at 0.8.2 and both MCP packages at
+    # 2.2.0. Its tar range (^7.5.22) admits vulnerable releases. A regeneration
+    # must keep every override, avoid lockfile copies at another version and
+    # never downgrade an exact request.
     overrides = manifest.get("overrides")
-    assert isinstance(overrides, dict), (
-        "tools/dsh/package.json must carry an overrides object, for undici"
+    assert isinstance(overrides, dict), "tools/dsh/package.json must carry an overrides object"
+    floors = {
+        "undici": (8, 12, 2),  # first release outside the high advisories against 8.11.2
+        "fflate": (0, 8, 3),  # first release outside the advisory against 0.8.2
+        "tar": (8, 1, 10),  # the node-tar 8 line, past every advisory against 7.x
+        "@modelcontextprotocol/server": (2, 6, 0),  # past GHSA-jm63-cq47-j5jp and two more
+        "@modelcontextprotocol/client": (2, 6, 0),  # past GHSA-6prh-2h8m-c8cw
+    }
+    assert set(overrides) == set(floors), (
+        f"tools/dsh/package.json must override exactly {sorted(floors)}, not {sorted(overrides)}"
     )
-    assert set(overrides) == {"undici"}, (
-        "tools/dsh/package.json must carry exactly one override, for undici"
-    )
-    undici_pin = str(overrides["undici"])
-    assert re.fullmatch(r"8\.\d+\.\d+", undici_pin), (
-        f"the undici override must be an exact 8.x version, not {undici_pin!r}"
-    )
-    assert tuple(map(int, undici_pin.split("."))) >= (8, 12, 2), (
-        "the undici override must stay at or above 8.12.2, the first release "
-        "outside the high-severity advisory ranges against 8.11.2"
-    )
-    for name, entry in packages.items():
-        if name.endswith("node_modules/undici"):
-            assert entry["version"] == undici_pin, (
-                f"the lockfile's undici entry at {name} must be the override version"
-            )
+    for dep, floor in floors.items():
+        override = str(overrides[dep])
+        assert re.fullmatch(r"\d+\.\d+\.\d+", override), (
+            f"the {dep} override must be an exact version, not {override!r}"
+        )
+        assert tuple(map(int, override.split("."))) >= floor, (
+            f"the {dep} override must stay at or above {'.'.join(map(str, floor))}"
+        )
+        copies = {
+            name: entry["version"]
+            for name, entry in packages.items()
+            if name == f"node_modules/{dep}" or name.endswith(f"/node_modules/{dep}")
+        }
+        assert copies, f"the lockfile must hold {dep}"
+        assert set(copies.values()) == {override}, (
+            f"every lockfile {dep} entry must be the override version {override}: {copies}"
+        )
+        for package_name, entry in packages.items():
+            requested = entry.get("dependencies", {}).get(dep)
+            if isinstance(requested, str) and re.fullmatch(r"\d+\.\d+\.\d+", requested):
+                assert tuple(map(int, override.split("."))) >= tuple(
+                    map(int, requested.split("."))
+                ), (
+                    f"the {dep} override {override} must not downgrade "
+                    f"{package_name}'s exact request {requested}"
+                )
     block = _install_dsh_block()
     assert "npm ci" in block
     assert "--ignore-scripts" in block
     assert '--prefix "$dsh_prefix"' in block
     assert "local dsh_prefix=/opt/dsh" in block
-    assert 'ln -sf "$dsh_bin" /usr/local/bin/dsh' in block
+    assert "for candidate in node /opt/node24/bin/node" in block, (
+        "the image's default node is too old for dsh, so its Node 24 is the fallback"
+    )
+    assert block.index("rm -f /usr/local/bin/dsh") < block.index(">/usr/local/bin/dsh"), (
+        "writing through an older symlink would overwrite dsh's own bin"
+    )
     assert "tools/dsh/package.json" in block
     assert "tools/dsh/package-lock.json" in block
     assert "npm install -g" not in block, "the floating global install must not return"
@@ -706,6 +780,69 @@ def test_the_cloud_dsh_install_skips_only_at_the_manifest_pin() -> None:
     assert block.count("timeout 300 npm ci") == 2, (
         "install_dsh must try npm ci, clear the tree, and retry once"
     )
+
+
+def test_overlapping_cloud_dsh_installs_take_turns() -> None:
+    """The background and foreground installs share a lock, so neither deletes the other's tree."""
+    block = _install_dsh_block()
+    locked = block[block.index("flock -w") : block.index("} 9>/opt/dsh.lock")]
+    assert "npm ci" in locked, "every npm ci must run under the install lock (#2597)"
+    assert 'rm -rf "$dsh_prefix/node_modules"' in locked, (
+        "the retry's tree clearing must run under the install lock (#2597)"
+    )
+    assert ">/usr/local/bin/dsh" in locked
+    # The hook's 600 s budget must still cover its fetches after a foreground wait.
+    wait = re.search(r'\[ "\$\{DSH_FOREGROUND:-\}" = 1 \] && dsh_lock_wait=(\d+)', block)
+    assert wait, "the hook's foreground install must wait a shorter time on the lock"
+    settings = json.loads(_repo_text(Path(".claude") / "settings.json"))
+    [hook_timeout] = [
+        hook["timeout"]
+        for entry in settings["hooks"]["SessionStart"]
+        for hook in entry["hooks"]
+        if hook["command"] == "mise run cloud-session-start"
+    ]
+    assert int(wait.group(1)) <= hook_timeout // 5, (
+        "the foreground lock wait must leave the hook's timeout for its fetches"
+    )
+    # The final smoke runs after the lock is released: it reads a held lock as "still installing".
+    assert block.index("} 9>/opt/dsh.lock") < block.rindex('dsh_smoke_state "$dsh_pin"')
+    smoke = _dsh_smoke_block()
+    assert "flock -n /opt/dsh.lock" in smoke, (
+        "the smoke must tell a running install from a failed one"
+    )
+    assert smoke.index("still installing") < smoke.index("dsh headless --help")
+
+
+@pytest.mark.skipif(shutil.which("flock") is None, reason="needs flock(1)")
+@pytest.mark.parametrize(
+    ("wrapper", "held", "expected"),
+    [
+        ("exit 1", True, "still installing"),
+        ("echo 0.0.1", True, "still installing"),
+        (None, True, "still installing"),
+        ("exit 1", False, "dsh --version fails"),
+        (None, False, "is missing or a broken link"),
+    ],
+)
+def test_a_reinstall_in_progress_reads_as_still_installing(
+    tmp_path: Path, wrapper: str | None, held: bool, expected: str
+) -> None:
+    """The wrapper outlives the tree it runs, so a held lock decides, not the wrapper's presence."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if wrapper is not None:
+        dsh = bin_dir / "dsh"
+        dsh.write_text(f"#!/bin/sh\n{wrapper}\n", encoding="utf-8")
+        dsh.chmod(0o755)
+    lock = tmp_path / "dsh.lock"
+    lock.touch()
+    body = _dsh_smoke_block().replace("/usr/local/bin", str(bin_dir))
+    script = f"smoke() {{\n{body.replace('/opt/dsh.lock', str(lock))}}}\nsmoke 1.0.0\n"
+    command = ["bash", "-c", script]
+    if held:
+        command = ["flock", str(lock), *command]
+    result = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # our own script
+    assert expected in result.stdout
 
 
 def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
@@ -742,7 +879,7 @@ def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
     assert 'echo "[dsh-setup] $(dsh_smoke_state)"' in script, (
         "the --dsh-smoke mode must print the shared smoke's state"
     )
-    task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
+    task = _cloud_session_start_run()
     assert "bash .claude/cloud-setup.sh --dsh-smoke" in task
     assert "dsh --version" not in task, (
         "the hook must not weaker-check dsh with dsh --version alone"
@@ -881,26 +1018,21 @@ def _wasm_bindgen_pin() -> str:
 @pytest.mark.parametrize("workflow", [_PAGES, _REPRO])
 def test_the_workflows_install_and_cache_the_cargo_wasm_bindgen_pin(workflow: Path) -> None:
     """The CLI the workflows build with must be the crate version Cargo.toml pins (#2610)."""
-    pin = _wasm_bindgen_pin()
-    assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"Cargo.toml's wasm-bindgen pin is {pin!r}"
     text = _repo_text(workflow)
-    caches = re.findall(r"-wasm-bindgen-(\S+)", text)
-    assert caches, f"{workflow} has no wasm-bindgen cache key"
-    assert set(caches) == {pin}, (
-        f"{workflow} caches wasm-bindgen at {sorted(set(caches))}, but Cargo.toml pins {pin}; "
-        "update the cache key with the pin"
-    )
+    output = "${{ steps.wasm-bindgen-pin.outputs.version }}"
+    assert "mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen" in text
+    assert 'echo "version=${version#=}" >> "$GITHUB_OUTPUT"' in text
+    assert re.findall(r"-wasm-bindgen-(\$\{\{[^}]*\}\}|\S+)", text) == [output]
+    assert f"WASM_BINDGEN_VERSION: {output}" in text
     installs = re.findall(r"wasm-bindgen-cli --version (\S+)", text)
-    assert installs, f"{workflow} never installs wasm-bindgen-cli"
-    assert set(installs) == {pin}, (
-        f"{workflow} installs wasm-bindgen-cli {sorted(set(installs))}, but Cargo.toml pins "
-        f"{pin}; update the install with the pin"
+    assert installs == ['"$WASM_BINDGEN_VERSION"'], (
+        f"{workflow} installs wasm-bindgen-cli {installs}; take the version from Cargo.toml"
     )
 
 
 def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() -> None:
     """Both wasm tasks share the pin check; `--reproducible` scopes the epoch/remap to the player."""
-    tasks = _toml("mise.toml")["tasks"]
+    tasks = mise_tasks.load()
     plane, player = str(tasks["wasm-plane"]["run"]), str(tasks["wasm-player"]["run"])
     for run in (plane, player):
         assert "python/scripts/wasm_build.py" in run
@@ -909,7 +1041,64 @@ def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() 
     script = _repo_text(Path("python") / "scripts" / "wasm_build.py")
     assert '"--locked"' in script, "the wasm builds must stay locked"
     pin = _wasm_bindgen_pin()
-    assert pin not in _repo_text(Path("mise.toml")), (
-        f"mise.toml must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
+    files = [Path("mise.toml"), *(REPO_ROOT / "mise-tasks").glob("*.toml")]
+    restating = [file.as_posix() for file in files if pin in _repo_text(file)]
+    assert not restating, (
+        f"{restating} must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
         "tasks read it there"
     )
+
+
+_OPENCODE = Path("tools") / "opencode"
+
+
+def test_the_cloud_opencode_install_is_locked_and_script_free() -> None:
+    """opencode installs one exactly pinned binary package from a committed lockfile, no scripts."""
+    manifest: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package.json"))
+    assert manifest["private"] is True, "tools/opencode/package.json is a private install project"
+    assert list(manifest["dependencies"]) == ["@opencode/cli-linux-x64"], (
+        "only the one platform binary: @opencode/cli's optional dependencies list twelve builds"
+    )
+    pin = str(manifest["dependencies"]["@opencode/cli-linux-x64"])
+    assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"opencode must be pinned exactly, not {pin!r}"
+    lock: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package-lock.json"))
+    packages: dict[str, Any] = lock["packages"]
+    assert packages[""]["dependencies"] == {"@opencode/cli-linux-x64": pin}
+    assert set(packages) == {"", "node_modules/@opencode/cli-linux-x64"}
+    locked = packages["node_modules/@opencode/cli-linux-x64"]
+    assert locked["version"] == pin, "the lockfile's opencode entry must be the manifest pin"
+    assert str(locked["integrity"]).startswith("sha512-")
+    setup = _repo_text(_OPENCODE / "setup.sh")
+    assert "npm ci --prefix" in setup
+    assert "--ignore-scripts" in setup
+    assert "flock -w" in setup, "installs must take the lock (#2597)"
+    assert '} 9>"$LOCK"' in setup, "installs must take the lock (#2597)"
+    assert ".dependencies['@opencode/cli-linux-x64']" in setup, "the pin is read from package.json"
+    assert pin not in setup, "the pin lives only in tools/opencode/package.json"
+    assert "npm install" not in setup
+
+
+def test_the_cloud_setup_installs_opencode_in_the_background() -> None:
+    """The setup starts opencode's install detached, so its download never holds up a session."""
+    script = _repo_text(_CLOUD_SETUP)
+    assert (
+        "(bash tools/opencode/setup.sh --install </dev/null >>/tmp/opencode-setup.log 2>&1 &)"
+        in (script)
+    )
+    assert "OPENCODE_FOREGROUND" not in script
+
+
+def test_headless_opencode_runs_pinned_config_without_self_update() -> None:
+    """The wrapper loads the committed config and turns off self-update and the catalogue fetch."""
+    wrapper = _repo_text(_OPENCODE / "headless")
+    for flag in ("OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1"):
+        assert flag in wrapper
+    # OPENCODE_CONFIG_CONTENT merges after a project opencode.json, OPENCODE_CONFIG before it.
+    assert 'OPENCODE_CONFIG_CONTENT="$(cat "$here/headless.json")"' in wrapper
+    assert "opencode run --standalone --format json --auto" in wrapper
+    config: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "headless.json"))
+    assert config["autoupdate"] is False
+    assert config["share"] == "disabled"
+    assert str(config["model"]).startswith("opencode-go/"), "headless runs use paid OpenCode Go"
+    assert not str(config["model"]).endswith("-free"), "-free models are not used (models.md)"
+    assert config["permission"]["webfetch"] == "deny"

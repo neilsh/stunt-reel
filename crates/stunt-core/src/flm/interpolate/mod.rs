@@ -32,6 +32,7 @@ pub(crate) const fn angle12(word: u16) -> u16 {
 /// camera-rig mock and no film sets `focal_dist`; films use
 /// [`PLAYONE_FOV_Y_DEGREES`](crate::contracts::trajectory::PLAYONE_FOV_Y_DEGREES), measured
 /// on square raster pixels.
+#[cfg(test)]
 pub(crate) fn focal_to_fov_y(focal_dist: f32) -> f32 {
     if focal_dist <= 0.0 {
         return 45.0;
@@ -324,33 +325,18 @@ pub(crate) fn interpolate_trajectory(
         {
             let pos = lerp_vec3(act_a.position_meters, act_b.position_meters, eff_alpha);
             let rot = slerp_quat(act_a.rotation_quat, act_b.rotation_quat, eff_alpha);
-            let state_mask = if eff_alpha < 0.5 {
-                act_a.state_mask
-            } else {
-                act_b.state_mask
-            };
+            // Fields that do not blend switch from one record to the other at the midpoint.
+            let src = if eff_alpha < 0.5 { act_a } else { act_b };
 
             actors.push(ActorTransform {
                 actor_id: act_a.actor_id,
-                model_name: act_a.model_name.clone(),
-                shape_id: if eff_alpha < 0.5 {
-                    act_a.shape_id
-                } else {
-                    act_b.shape_id
-                },
+                model_name: src.model_name.clone(),
+                shape_id: src.shape_id,
                 rotation_quat: rot,
                 position_meters: pos,
-                state_mask,
-                casts_shadow: if eff_alpha < 0.5 {
-                    act_a.casts_shadow
-                } else {
-                    act_b.casts_shadow
-                },
-                view: if eff_alpha < 0.5 {
-                    act_a.view
-                } else {
-                    act_b.view
-                },
+                state_mask: src.state_mask,
+                casts_shadow: src.casts_shadow,
+                view: src.view,
                 joint_angles_bam: interpolate_joints(
                     &act_a.joint_angles_bam,
                     &act_b.joint_angles_bam,

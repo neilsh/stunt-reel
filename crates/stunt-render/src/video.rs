@@ -97,7 +97,7 @@ impl FfmpegVideoWriter {
     /// - [`VideoExportError::FfmpegNotFound`] if `ffmpeg` is not on `PATH`.
     /// - [`VideoExportError::SpawnFailed`] if the process cannot be started for any other reason.
     pub fn open(path: &Path, width: u32, height: u32, fps: f32) -> Result<Self, VideoExportError> {
-        Self::open_with_duration(path, width, height, fps, None)
+        Self::open_with_duration(path, width, height, fps, None, None)
     }
 
     /// Spawns an `ffmpeg` process and trims the container to an authored duration.
@@ -107,6 +107,9 @@ impl FfmpegVideoWriter {
     /// adds ffmpeg's `-t` cut so the container length matches the film clock rather
     /// than the last encoded frame boundary.
     ///
+    /// `sound` is an audio file any `ffmpeg` reads, complete before the call: Opus in `.webm`,
+    /// PCM in `.avi`, AAC in any other. Without one the video has no sound track.
+    ///
     /// # Errors
     /// The same as [`Self::open`].
     pub fn open_with_duration(
@@ -115,6 +118,7 @@ impl FfmpegVideoWriter {
         height: u32,
         fps: f32,
         duration_seconds: Option<f32>,
+        sound: Option<&Path>,
     ) -> Result<Self, VideoExportError> {
         let mut cmd = Command::new("ffmpeg");
         cmd.arg("-y")
@@ -130,6 +134,11 @@ impl FfmpegVideoWriter {
             .arg(format!("{fps}"))
             .arg("-i")
             .arg("-");
+        if let Some(sound) = sound {
+            cmd.arg("-i")
+                .arg(sound)
+                .args(["-map", "0:v:0", "-map", "1:a:0"]);
+        }
 
         let ext = path
             .extension()
@@ -143,11 +152,19 @@ impl FfmpegVideoWriter {
             cmd.arg("-c:v").arg("libx264").arg("-preset").arg("fast");
         }
 
-        cmd.arg("-pix_fmt")
-            .arg("yuv420p")
-            .arg("-aspect")
-            .arg("4:3")
-            .arg("-an");
+        cmd.arg("-pix_fmt").arg("yuv420p").arg("-aspect").arg("4:3");
+
+        if sound.is_some() {
+            let codec = match ext.as_str() {
+                "webm" => "libopus",
+                // AVI cannot say how much encoder delay to skip, so a coded track starts late.
+                "avi" => "pcm_s16le",
+                _ => "aac",
+            };
+            cmd.args(["-c:a", codec, "-b:a", "128k"]);
+        } else {
+            cmd.arg("-an");
+        }
 
         if let Some(duration) = duration_seconds
             && duration.is_finite()
@@ -185,14 +202,6 @@ impl FfmpegVideoWriter {
             height,
             fps,
         }
-    }
-
-    /// Alias for [`open`][Self::open].
-    ///
-    /// # Errors
-    /// The same as [`Self::open`].
-    pub fn new(path: &Path, width: u32, height: u32, fps: f32) -> Result<Self, VideoExportError> {
-        Self::open(path, width, height, fps)
     }
 
     /// Configured frame width in pixels.

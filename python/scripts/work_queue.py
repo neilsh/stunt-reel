@@ -32,7 +32,6 @@ Usage: ``mise run queue``. Exit status: ``0`` on success, ``2`` when ``gh`` fail
 from __future__ import annotations
 
 import datetime as dt
-import os
 import re
 import shutil
 import subprocess
@@ -47,6 +46,7 @@ from gh_api import GhError, gh_json
 from stunt_reel import merge_bar
 from stunt_reel.class_agreement import AGREEMENT_FILE, due, read_agreement, renderer_commits_since
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.merge_bar import is_claude_code_cloud
 
 #: Seconds before the ``git`` call naming the primary checkout counts as failed.
 GIT_TIMEOUT = 60
@@ -311,11 +311,6 @@ def fetch() -> tuple[list[dict[str, Any]], dict[int, str], list[dict[str, Any]]]
 ANTIGRAVITY_HOME = Path("/home/antigravity")
 
 
-def is_claude_code_cloud() -> bool:
-    """True in a Claude Code cloud session (``CLAUDE_CODE_REMOTE=true``)."""
-    return os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true"
-
-
 def is_antigravity_cloud() -> bool:
     """True on an Antigravity cloud VM (``/home/antigravity`` exists)."""
     return ANTIGRAVITY_HOME.is_dir()
@@ -410,4 +405,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     sys.exit(main())

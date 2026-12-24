@@ -2,7 +2,7 @@
 //! island survive when every placement and actor draws as its open model
 //! (`research/parity/measurement/open-models.md`).
 //!
-//! Each island target gets a twin: the box [`OpenModels::lookup`] gives its shape, at the same
+//! Each island target whose shape has an open model gets a twin: the box [`OpenModels::lookup`] gives its shape, at the same
 //! position. Each subject-tick is tested against both, so the game's contact kind and ours can
 //! be compared placement by placement; framing compares the placements each tick frames.
 

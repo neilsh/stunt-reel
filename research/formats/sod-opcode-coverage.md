@@ -47,7 +47,7 @@ The handlers added on 2026-11-01 are community readings (FreeFlight `siobj.cpp`,
 
 ### 2.1 The side-view census: shapes that do not decode whole
 
-`[Bounded Observation]`: seven items of `SUPERSET.ALL` (`mise run superset-all`) exported a fragment or no geometry from `stuntreel export-gltf` when the census was taken; since #393 (`0x7F24`, `0x7F34`) and #392 (`0x07C6`) draw whole models, four remain with no `export-gltf` mesh geometry (`0x010D` and `0x3A80` emit sprites only, which `export-gltf` skips; `0x3C01` and `0x7F4B` are not shapes).
+`[Bounded Observation]`: seven items of `SUPERSET.ALL` (`mise run film:archive -- superset`) exported a fragment or no geometry from `stuntreel export-gltf` when the census was taken; since #393 (`0x7F24`, `0x7F34`) and #392 (`0x07C6`) draw whole models, four remain with no `export-gltf` mesh geometry (`0x010D` and `0x3A80` emit sprites only, which `export-gltf` skips; `0x3C01` and `0x7F4B` are not shapes).
 `stuntreel sod-trace --archive SUPERSET.ALL --shape 0xNNNN` prints each walk.
 Film counts are from the 2026-11-01 census (§ 3) and, for shapes it does not list, from a one-off print over the 22 films of one machine's corpus, so they are lower bounds.
 
@@ -136,8 +136,9 @@ The film counts in § 1 and § 2 come from the census before #222 and have no re
 
 * **Followed branches.**
   The walk follows `SORTON` subtrees, `GOTO` and `GOSUB` (each `RETURN` resumes the pending branch) and `BVGT` with its animation variable at zero, so the other arm of each `BVGT` is not walked.
-  A branch outside the stream, more than 4,096 branches, or more than 16 polygons per stream byte stops the walk (`SodStopReason::MalformedBranch`).
+  A branch outside the stream, more than 4,096 branches, or more than 16 polygons, 64 vertex units (a line or dot counts 4) or 2 kept sprite frames per stream byte stops the walk (`SodStopReason::MalformedBranch`); the shapes of one archive or `RES` set retain at most 512 MiB of vertices, indices and frame ids together, and a chunk past that is skipped (`SodError::ArchiveRetainedLimit`).
   No corpus model stops so in Lenient or Census mode (`sod_budget_corpus_test`, run by `mise run test-corpus`); the highest ratio, counted once with a temporary print over the 3,853 distinct models, is 1.03 polygons per byte (`E3TEASER.ALL` `MODEL_5B0B`).
+  Over the 2,473 distinct models of the cloud data root, the highest ratios are 4.57 vertex units per byte (`MISCELLA.RES` `CLOUD #1`) and 0.21 kept sprite frames per byte (`GAME.RES` `000A.BIN`), and every `stuntisl/RES` shape decoded together through `decode_res_shapes` over the 21 files, with no anchor table, retains 35,471,788 bytes.
 * **Assumed operand widths.**
   Skips use the widths in [`sod-opcodes.md` § 1](sod-opcodes.md#1-the-authoritative-107-opcode-reference-table--fmt-sod-opcodes) (the unhandled `OP_SPECS` entries in `vm.rs`), which come from `SOD.H`, not the binary (`OP_ANIMATE` and `OP_TAP` excepted).
   A wrong width desynchronises the walk and can invent or hide later opcodes.

@@ -1,0 +1,86 @@
+# Interchange rows: slip roads climbing grass banks to railed bridges over local roads (#2337),
+# diagonal fragments of two hills joined across a gap (#2330), and a whole crossing (#2345).
+
+# two hills, a road bridging the gap between them and four slip roads; far copies follow
+[[recipe]]
+id = 0x0449
+recipe = "interchange"
+params = { kind = "crossing" }
+
+# the far version of 0x0449
+[[recipe]]
+id = 0x044A
+recipe = "interchange"
+params = { kind = "crossing" }
+
+# the far version of 0x044A: its road runs high, from one hill's peak to the other's
+[[recipe]]
+id = 0x044B
+recipe = "interchange"
+params = { kind = "crossing", high_road = true }
+
+# two corner hills joined by a raised road: the far version of 0x044D, without the lattice
+[[recipe]]
+id = 0x044C
+recipe = "interchange"
+params = { kind = "road" }
+
+# two corner hills joined by a raised road with lattice parapets
+[[recipe]]
+id = 0x044D
+recipe = "interchange"
+params = { kind = "truss_road" }
+
+# the same hills and road without the lattice
+[[recipe]]
+id = 0x044E
+recipe = "interchange"
+params = { kind = "road" }
+
+# the same hills joined only by a thin cable
+[[recipe]]
+id = 0x044F
+recipe = "interchange"
+params = { kind = "cable" }
+
+# x-long slip quadrant: the slip road climbs to a railed bridge over the local road
+[[recipe]]
+id = 0x0454
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# x-long slip quadrant, the tighter-budget twin
+[[recipe]]
+id = 0x0455
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# the far version of 0x0455, in its box
+[[recipe]]
+id = 0x0456
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# z-long slip quadrant: the x-long design reflected across the box's anti-diagonal
+[[recipe]]
+id = 0x045C
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# z-long slip quadrant, the tighter-budget twin
+[[recipe]]
+id = 0x045D
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# the far version of 0x045D, in its box
+[[recipe]]
+id = 0x045E
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }

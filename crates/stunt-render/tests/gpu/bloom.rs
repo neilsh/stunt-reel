@@ -26,6 +26,8 @@ const BLOOM: ModernEffects = ModernEffects {
     antialias: false,
     bloom: true,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
@@ -39,6 +41,8 @@ fn with_bloom(effects: ModernEffects) -> ModernEffects {
     ModernEffects {
         bloom: true,
         sun_shadows: false,
+        lamp_lights: false,
+        atmosphere: stunt_render::Atmosphere::Fade,
         clouds: false,
         ..effects
     }
@@ -192,6 +196,8 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     antialias: true,
     bloom: false,
     sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,

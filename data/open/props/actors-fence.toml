@@ -3,21 +3,6 @@
 group = "actors-fence"
 
 [[prop]]
-id = 0x023A
-solid = true
-generator = "fence:edge"
-
-[[prop]]
-id = 0x0412
-solid = true
-generator = "fence:edge"
-
-[[prop]]
-id = 0x0414
-solid = true
-generator = "fence:edge"
-
-[[prop]]
 id = 0x3F3D
 pass_through = true
 generator = "fence:rail"

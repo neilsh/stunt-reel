@@ -87,7 +87,7 @@ KEY_PAIR_ENV = ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
 REST_HOST = "api.cloudflare.com"
 
 #: The file in each folder fetch unpacked that names the key it came from (ADR 0042).
-PIN_FILE = ".cloud-assets-pin"
+PIN_FILE = parity_layout.PIN_FILE
 
 #: The file in each folder fetch unpacked recording the sha256 of every extracted file (#2608).
 HASHES_FILE = ".cloud-assets-hashes"

@@ -16,9 +16,12 @@ import io
 import subprocess
 import tomllib
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
+
+from stunt_reel.open_packs import pack_files, pack_names, read_pack
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -159,14 +162,6 @@ def _credit(pack: str, meta: dict[str, Any], used: Sequence[PurePosixPath]) -> P
         row = meta.get(name)
         if isinstance(row, dict) and name not in _CREDIT_TABLES:
             credit.entries.append(_credit_entry(name, row))
-    # sand3d credits adapted rows by shape id, the GLB's stem.
-    stems = {p.stem.lower() for p in used}
-    for key, row in sorted(meta.get("credits", {}).items()):
-        if key.lower().removeprefix("0x") in stems and isinstance(row, dict):
-            credit.notes.append(
-                f'{key}: adapted from "{row.get("title", "")}" by {row.get("author", "")} '
-                f"(<{row.get('url', '')}>), {row.get('licence', '')}; {row.get('changes', '')}"
-            )
     if isinstance(font := meta.get("font"), dict):
         credit.notes.append(f"Glyphs extruded from {font.get('file', 'the font')}; see OFL.txt")
     return credit
@@ -256,12 +251,14 @@ def build(root: Path, files: Sequence[str], prefix: str = "open-assets") -> Open
 
 
 def pack_ids(root: Path, pack: str) -> list[int]:
-    """The prop ids the ``data/open/packs/<pack>.toml`` table's rows map, sorted."""
-    path = root / "data/open/packs" / f"{pack}.toml"
+    """The prop ids the ``data/open/packs/<pack>`` pack's rows map, sorted."""
+    packs_dir = root / "data/open/packs"
+    if not pack_files(packs_dir, pack):
+        raise OpenAssetsError(f"{packs_dir / pack}: no such pack table")
     try:
-        table = tomllib.loads(path.read_text(encoding="utf-8"))
+        table = read_pack(packs_dir, pack)
     except (OSError, tomllib.TOMLDecodeError) as err:
-        raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
+        raise OpenAssetsError(f"{packs_dir / pack}: unreadable pack table ({err})") from err
     ids = set()
     for kind in ("asset", "recipe"):
         for row in table.get(kind, []):
@@ -284,8 +281,8 @@ class Split:
 
 
 def table_packs(root: Path) -> list[str]:
-    """The packs with a ``data/open/packs/<name>.toml`` table below *root*, sorted."""
-    return sorted(p.stem for p in (root / "data/open/packs").glob("*.toml"))
+    """The packs below *root*'s ``data/open/packs/``, sorted."""
+    return pack_names(root / "data/open/packs")
 
 
 def split(
@@ -302,23 +299,32 @@ def split(
     is the fit with ``generated`` alone; *only* maps each table pack to the fit with that pack
     alone.
     The film zip holds what only its pack reads under the default order; the base holds the
-    rest of the default fit, the ``generated``-alone fit and every non-film table; an order zip
-    holds what a pack's own fit reads that the base and its film zip do not.
+    rest of the default fit, the ``generated``-alone fit, every non-film table and what the own
+    fits of two or more packs read beyond those; an order zip holds what only its pack's own fit
+    reads that the base and its film zip do not.
     A file sits in one zip.
     """
     default_set = set(default)
     film = {pack: sorted(default_set - set(files)) for pack, files in without.items()}
     film_all = {f for files in film.values() for f in files}
-    tables = {f"data/open/packs/{pack}.toml" for pack in table_packs(root) if pack not in without}
-    base = sorted((default_set | set(generated) | tables) - film_all)
-    held = set(base) | film_all
-    order = {}
-    for pack, files in sorted(only.items()):
-        rest = sorted(set(files) - held - set(film.get(pack, ())))
-        if rest:
-            order[pack] = rest
-            held |= set(rest)
-    return Split(base=base, film=film, order=order)
+    tables = {
+        str(path.relative_to(root).as_posix())
+        for pack in table_packs(root)
+        if pack not in without
+        for path in pack_files(root / "data/open/packs", pack)
+    }
+    held = (default_set | set(generated) | tables) - film_all
+    beyond = {pack: set(files) - held - film_all for pack, files in only.items()}
+    # A page fetches the order zips of the packs it draws alone, so a file two of them read has
+    # to be in the base.
+    readers = Counter(f for files in beyond.values() for f in files)
+    shared = {f for f, n in readers.items() if n > 1}
+    order = {pack: sorted(files - shared) for pack, files in sorted(beyond.items())}
+    return Split(
+        base=sorted(held | shared),
+        film=film,
+        order={pack: files for pack, files in order.items() if files},
+    )
 
 
 def fit_files(root: Path, *args: str) -> list[str]:

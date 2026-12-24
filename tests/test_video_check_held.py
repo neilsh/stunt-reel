@@ -1,7 +1,8 @@
 """Offline tests for --held: the stream's last finished picture over a frame it does not finish.
 
-Every test calls :func:`stunt_reel.video_check.hold_finished` directly, except the last, which
-encodes a synthetic stream and needs ffmpeg. No test decodes a real AVI or reads a capture.
+Most tests call :func:`stunt_reel.video_check.hold_finished` directly; a few call
+``read_stream_info`` or ``iter_held_frames``. Only the last encodes a synthetic stream and needs
+ffmpeg. No test decodes a real AVI or reads a capture.
 """
 
 from __future__ import annotations

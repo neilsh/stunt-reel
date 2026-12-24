@@ -44,7 +44,6 @@ __all__ = [
     "MAX_LOAD",
     "MODES",
     "PLANES",
-    "BusyError",
     "Cell",
     "CpuSample",
     "OtherLoad",
@@ -101,10 +100,6 @@ _BUSY = frozenset({"stuntreel", "cargo", "rustc"})
 _LOOP_LINE = re.compile(r"^\[stuntreel\] timing loop (\d+(?:\.\d+)?) ms\s*$", re.MULTILINE)
 #: Wall-clock seconds one render may take before its process tree is ended.
 RUN_TIMEOUT_S = 3600.0
-
-
-class BusyError(RuntimeError):
-    """A competing process runs; the message names it."""
 
 
 class RunError(RuntimeError):
@@ -188,12 +183,12 @@ class CpuSample(NamedTuple):
 def other_share(first: CpuSample, last: CpuSample) -> float:
     """The share of all logical CPUs that processes other than the render used between samples.
 
-    NaN when no time passed between them; never below 0.
+    NaN when no time passed between them; otherwise from 0 to 1.
     """
     total = last.total - first.total
     if total <= 0:
         return math.nan
-    return max(0.0, (last.busy - first.busy - (last.own - first.own)) / total)
+    return min(1.0, max(0.0, (last.busy - first.busy - (last.own - first.own)) / total))
 
 
 #: Seconds per tick of a Windows ``FILETIME`` duration.
@@ -331,7 +326,7 @@ def machine_load(seconds: float) -> float:
     last_busy, last_total = _system_seconds()
     if last_total <= total:
         return math.nan
-    return (last_busy - busy) / (last_total - total)
+    return min(1.0, max(0.0, (last_busy - busy) / (last_total - total)))
 
 
 def wait_for_quiet(

@@ -5,7 +5,7 @@ and reports labels outside ``labels.CATALOG_BY_NAME``, bad status/type/priority/
 shapes, and ``type:tracking`` parent violations. Report-only by default; ``--strict`` exits 1
 when any finding is reported.
 
-Usage: ``mise run label-audit [-- --strict] [--repo OWNER/NAME]``.
+Usage: ``mise run labels -- audit [--strict] [--repo OWNER/NAME]``.
 Exit status: ``0`` on success, ``1`` with ``--strict`` and findings, ``2`` when ``gh`` fails.
 """
 
@@ -156,7 +156,9 @@ def format_summary(findings: Sequence[Finding]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--strict", action="store_true", help="exit 1 when any finding is reported")
     parser.add_argument(
         "--repo",

@@ -78,16 +78,19 @@ self.addEventListener("fetch", (event) => {
   if (kind === "cache-first") event.respondWith(cacheFirst(event));
   else if (kind === "network-first") event.respondWith(networkFirst(event));
 });
-// The page lists the files this load used: those not cached yet (the first visit, which this
+// The page lists itself and the files this load used: those not cached yet (the first visit, which this
 // worker did not control) are fetched now. *retain* names files fetched only on demand (the lazy
 // and order zips): kept when cached, never fetched here. The other hashed files are old deploys.
 async function keep(urls, retain) {
   const cache = await caches.open(CACHE);
   for (const url of urls) {
-    if (route(url, BASE) !== "cache-first" || (await cache.match(url))) continue;
+    const kind = route(url, BASE);
+    if (kind === "network") continue;
+    const key = kind === "network-first" ? pageKey(url) : url;
+    if (await cache.match(key)) continue;
     try {
       const response = await fetch(url);
-      if (response.status === 200) await cache.put(url, response);
+      if (response.status === 200) await cache.put(key, response);
     } catch {
       // Fetched on a later visit.
     }

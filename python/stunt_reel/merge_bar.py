@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -29,6 +30,11 @@ GATED_PREFIXES = ("docs/adr/",)
 GATED_FILES = frozenset({"crates/stunt-core/Cargo.toml", "research/parity/references.toml"})
 #: Items per page of a REST list; a shorter page is the last.
 REST_PAGE = 100
+
+
+def is_claude_code_cloud() -> bool:
+    """True in a Claude Code cloud session (``CLAUDE_CODE_REMOTE=true``, case-insensitive)."""
+    return os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true"
 
 
 @dataclass

@@ -53,20 +53,25 @@ def _vault_films(game: Path) -> list[Path]:
 
 
 def inputs(
-    corpus: Path, vault_only: bool = False, limit: int | None = None
+    corpus: Path,
+    vault_only: bool = False,
+    limit: int | None = None,
+    films: list[Path] | None = None,
 ) -> tuple[Path, Path, list[Path]]:
     """The game tree, the ``SIDATA`` directory and the films under *corpus*.
 
     Raises :class:`MapContactsError` naming each one missing. ``vault_only`` takes the vault's
     films instead of :func:`stunt_reel.batch_films.discover`; ``limit`` keeps the first *limit*
-    films after that filter.
+    films after that filter. *films*, when given, replaces discovery and ``vault_only``.
     """
     game = corpus / GAME
     sidata = corpus / SIDATA
     missing = [str(p) for p in (game, sidata) if not p.is_dir()]
     if _find(game, "RES") is None:
         missing.append(str(game / "RES"))
-    if vault_only:
+    if films is not None:
+        pass
+    elif vault_only:
         films = _vault_films(game)
         if not films:
             missing.append(f"{game / 'VAULT'}/*.FLM")
@@ -131,7 +136,9 @@ def command(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--vault-only", action="store_true", help="survey only corpus/stuntisl/VAULT's films"
     )

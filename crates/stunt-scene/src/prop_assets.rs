@@ -7,19 +7,20 @@
 
 use crate::assets::OpenAssets;
 use crate::glb_import::{Import, Texture};
-use crate::packs::{PackOrder, Resolved, read_packs, resolve};
+use crate::packs::{GENERATED, PackOrder, Resolved, read_packs, resolve};
+use crate::provenance::{Origin, PropSources, RowRef, row_lines};
 use crate::{AssetError, LoadError};
 
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::rc::Rc;
-#[cfg(test)]
-use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::contracts::{Activation, EmissiveMaterial, MODE_13H_PALETTE};
 use stunt_core::island_palette::{IslandPalette, oklab};
 use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
     generator_mesh,
 };
+use stunt_gen::colour::swatch;
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -35,8 +36,8 @@ struct AssetsFile {
     letters: Option<LettersRow>,
 }
 
-/// A table pack, `packs/<name>.toml`: id rows of models, the composites they name, and id rows
-/// a built-in recipe builds (ADR 0069, #2449).
+/// A table pack, `packs/<name>.toml` or a `packs/<name>/` folder ([`parse_pack_dir`]): id rows
+/// of models, the composites they name, and id rows a built-in recipe builds (ADR 0069, #2449).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
@@ -48,6 +49,28 @@ pub(crate) struct PackFile {
     composite: Vec<CompositeRow>,
     #[serde(default)]
     pub(crate) recipe: Vec<RecipeRow>,
+    /// Whether the pack is a folder, each recipe's rows in `<recipe>.toml`.
+    #[serde(skip)]
+    pub(crate) sharded: bool,
+}
+
+impl PackFile {
+    /// The key, below the open-model folder, of the file holding pack `name`'s `row`.
+    pub(crate) fn row_key(&self, name: &str, row: &RecipeRow) -> String {
+        if self.sharded {
+            format!("packs/{name}/{}.toml", row.recipe)
+        } else {
+            format!("packs/{name}.toml")
+        }
+    }
+}
+
+/// One `<recipe>.toml` of a folder pack: that recipe's rows and nothing else.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShardFile {
+    #[serde(default)]
+    recipe: Vec<RecipeRow>,
 }
 
 /// A prop id whose model a [`stunt_gen`] recipe builds at load time from `params`, at the
@@ -61,6 +84,9 @@ pub(crate) struct RecipeRow {
     /// The seed the recipe varies the model by; the id when absent.
     #[serde(default)]
     pub(crate) seed: Option<u32>,
+    /// The row's header line in its file.
+    #[serde(skip)]
+    pub(crate) line: Option<u32>,
     /// Half turns as quarter turns about `+y`: 0 or 2, since the model is built at its box's
     /// size and an odd turn would swap its width and length.
     #[serde(default)]
@@ -81,10 +107,89 @@ pub(crate) struct PackHeader {
 
 /// Parses and checks a table pack ([`PackFile`]).
 pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
-    let file: PackFile = toml::from_str(text)?;
+    let mut file: PackFile = toml::from_str(text)?;
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
     check_recipe_rows(&file.recipe, &file.asset)?;
+    let lines = row_lines(text, "asset", file.asset.len());
+    for (row, line) in file.asset.iter_mut().zip(lines) {
+        row.line = line;
+    }
+    let lines = row_lines(text, "composite", file.composite.len());
+    for (row, line) in file.composite.iter_mut().zip(lines) {
+        row.line = line;
+    }
+    number_recipes(text, &mut file.recipe);
+    Ok(file)
+}
+
+/// Gives each of `rows`, parsed from `text`, its header line.
+fn number_recipes(text: &str, rows: &mut [RecipeRow]) {
+    let lines = row_lines(text, "recipe", rows.len());
+    for (row, line) in rows.iter_mut().zip(lines) {
+        row.line = line;
+    }
+}
+
+/// Parses and checks a folder pack (#2782): `header` is its `pack.toml`, holding the `[pack]`
+/// table and no rows, and `shards` each other `(key, text)` of its `*.toml`, in name order.
+///
+/// # Errors
+/// As [`parse_pack`], each naming its file; also a row in `pack.toml`, a shard holding anything
+/// but `[[recipe]]` rows, a row whose `recipe` is not its file's stem, ids not ascending in a
+/// shard, and an id in two shards.
+pub(crate) fn parse_pack_dir(
+    header: (&str, &str),
+    shards: &[(String, String)],
+) -> Result<PackFile, LoadError> {
+    let (header_key, header_text) = header;
+    let mut file = parse_pack(header_text).map_err(|e| LoadError::at(header_key, e))?;
+    if !(file.asset.is_empty() && file.composite.is_empty() && file.recipe.is_empty()) {
+        return Err(LoadError::at(
+            header_key,
+            LoadError::message("rows belong in a <recipe>.toml beside pack.toml"),
+        ));
+    }
+    file.sharded = true;
+    for (key, text) in shards {
+        let at = |e: LoadError| LoadError::at(key.clone(), e);
+        let stem = key
+            .rsplit('/')
+            .next()
+            .and_then(|f| f.strip_suffix(".toml"))
+            .unwrap_or(key);
+        let mut shard: ShardFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
+        number_recipes(text, &mut shard.recipe);
+        for row in &shard.recipe {
+            if row.recipe != stem {
+                return Err(at(LoadError::message(format!(
+                    "recipe row {:#06X} names recipe {:?}; it belongs in {}.toml",
+                    row.id, row.recipe, row.recipe
+                ))));
+            }
+        }
+        if let Some((a, b)) = shard
+            .recipe
+            .iter()
+            .zip(shard.recipe.iter().skip(1))
+            .find(|(a, b)| a.id >= b.id)
+        {
+            return Err(at(LoadError::message(format!(
+                "ids must ascend: {:#06X} comes before {:#06X}",
+                a.id, b.id
+            ))));
+        }
+        check_recipe_rows(&shard.recipe, &[]).map_err(at)?;
+        for row in &shard.recipe {
+            if let Some(other) = file.recipe.iter().find(|r| r.id == row.id) {
+                return Err(at(LoadError::message(format!(
+                    "prop {:#06X} is also named in {}.toml",
+                    row.id, other.recipe
+                ))));
+            }
+        }
+        file.recipe.extend(shard.recipe);
+    }
     Ok(file)
 }
 
@@ -129,6 +234,9 @@ struct CompositePlacement {
 struct CompositeRow {
     name: String,
     placements: Vec<CompositePlacement>,
+    /// The row's header line in its file.
+    #[serde(skip)]
+    line: Option<u32>,
 }
 
 /// The prefix of a `models` entry that names a [`CompositeRow`].
@@ -194,7 +302,7 @@ fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, LoadEr
         .iter()
         .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
     {
-        let Ok(Some(text)) = assets.text(path) else {
+        let Some(text) = assets.text(path)? else {
             continue;
         };
         let value: toml::Table =
@@ -246,6 +354,9 @@ struct DistrictRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AssetRow {
+    /// The row's header line in its file.
+    #[serde(skip)]
+    pub(crate) line: Option<u32>,
     #[serde(default)]
     pub(crate) id: Option<u16>,
     /// Several prop ids the row maps alike, in place of one `id`.
@@ -282,6 +393,34 @@ pub(crate) struct AssetRow {
     /// such as a kit's `Models/Textures/variation-a.png`.
     #[serde(default)]
     texture: Option<String>,
+    /// The materials of the model that glow, by name; every other one draws as before.
+    #[serde(default)]
+    emissive: Vec<EmissiveRow>,
+}
+
+/// A material of a row's `.glb` that glows in the modern look, in its glTF `emissiveFactor`
+/// unless `colour` is given.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Hash)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EmissiveRow {
+    /// The material's name in the file.
+    pub(crate) material: String,
+    /// The sRGB colour it glows in; needed when the file gives it no `emissiveFactor`.
+    #[serde(default)]
+    pub(crate) colour: Option<[u8; 3]>,
+    #[serde(default)]
+    pub(crate) activation: Activation,
+}
+
+/// What a row changes about the `.glb` it draws.
+#[derive(Clone, Copy, Default)]
+struct GlbPaint<'a> {
+    /// Multiplies the base colour.
+    tint: Option<[u8; 3]>,
+    /// The pack key of the image drawn in place of every base-colour texture.
+    texture: Option<&'a str>,
+    /// The materials that glow.
+    emissive: &'a [EmissiveRow],
 }
 
 impl AssetRow {
@@ -365,6 +504,11 @@ fn check_pack_rows(rows: &[AssetRow]) -> Result<(), LoadError> {
         if !row.split && row.lots.is_some() {
             return Err(LoadError::message("lots needs split = true"));
         }
+        if !row.emissive.is_empty() && row.models.iter().any(|m| m.starts_with(COMPOSITE_PREFIX)) {
+            return Err(LoadError::message(
+                "emissive names a model file's materials, not a composite's",
+            ));
+        }
     }
     Ok(())
 }
@@ -439,10 +583,11 @@ fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a A
 /// and texture.
 type CompositeKey = (String, String, u8, Option<[u8; 3]>, Option<String>);
 
-/// A decoded model file by its path, tint and texture: yaw only marks the finished mesh.
-type DecodeKey = (String, Option<[u8; 3]>, Option<String>);
+/// A decoded model file by its path, tint, texture and glowing materials: yaw only marks the
+/// finished mesh.
+type DecodeKey = (String, Option<[u8; 3]>, Option<String>, Vec<EmissiveRow>);
 
-/// Loads models from `assets/packs/`, each file decoded once per tint and texture, snapped to
+/// Loads models from `assets/packs/`, each file decoded once per [`DecodeKey`], snapped to
 /// `snap` and recoloured to `island`.
 struct Loader<'a, 's> {
     assets: &'a OpenAssets<'s>,
@@ -455,18 +600,20 @@ struct Loader<'a, 's> {
 
 impl Loader<'_, '_> {
     /// The model file `model` turned `yaw` quarters, its colours times `tint`, drawn with
-    /// `texture` in place of its own.
+    /// `texture` in place of its own and its `emissive` materials glowing.
     fn file(
         &mut self,
         model: &str,
         yaw: u8,
         tint: Option<[u8; 3]>,
-        texture: Option<&String>,
+        texture: Option<&str>,
+        emissive: &[EmissiveRow],
     ) -> Result<OpenModelMesh, LoadError> {
         let key = (
             self.assets.pack_key(model),
             tint,
             texture.map(|t| self.assets.pack_key(t)),
+            emissive.to_vec(),
         );
         let mut m = if let Some(m) = self.decoded.get(&key) {
             m.clone()
@@ -477,8 +624,11 @@ impl Loader<'_, '_> {
                 &key.0,
                 self.snap,
                 self.island,
-                tint,
-                key.2.as_deref(),
+                GlbPaint {
+                    tint,
+                    texture: key.2.as_deref(),
+                    emissive,
+                },
             )?;
             self.decoded.insert(key, m.clone());
             m
@@ -497,7 +647,13 @@ impl Loader<'_, '_> {
         scope: &str,
     ) -> Result<OpenModelMesh, LoadError> {
         let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) else {
-            return self.file(model, row.yaw, row.tint, row.texture.as_ref());
+            return self.file(
+                model,
+                row.yaw,
+                row.tint,
+                row.texture.as_deref(),
+                &row.emissive,
+            );
         };
         let key = (
             scope.to_owned(),
@@ -521,7 +677,8 @@ impl Loader<'_, '_> {
                     &placement.model,
                     placement.yaw,
                     row.tint,
-                    row.texture.as_ref(),
+                    row.texture.as_deref(),
+                    &[],
                 )
             },
             snap,
@@ -529,6 +686,36 @@ impl Loader<'_, '_> {
         m.yaw_quarters = row.yaw % 4;
         self.composed.insert(key, m.clone());
         Ok(m)
+    }
+}
+
+/// The origin of pack `name`'s `[[asset]]` `row` drawing `draws`, via the first composite of
+/// `pack` that `models` name.
+fn table_origin(
+    name: &str,
+    pack: &PackFile,
+    row: &AssetRow,
+    models: &[String],
+    draws: String,
+) -> Origin {
+    // `[[asset]]` and `[[composite]]` rows are only ever in a pack's one file.
+    let file = format!("packs/{name}.toml");
+    let via = models
+        .iter()
+        .filter_map(|m| m.strip_prefix(COMPOSITE_PREFIX))
+        .find_map(|wanted| pack.composite.iter().find(|c| c.name == wanted))
+        .map(|composite| RowRef {
+            file: file.clone(),
+            line: composite.line,
+        });
+    Origin {
+        pack: name.to_owned(),
+        row: RowRef {
+            file,
+            line: row.line,
+        },
+        via,
+        draws,
     }
 }
 
@@ -540,13 +727,15 @@ impl Loader<'_, '_> {
 /// Then `prop_assets.toml`, when present, gives a `generated` prop its `[letters]` glyph and
 /// its dress model, any prop with a mesh its scatter, and each city grid a `district` row
 /// names its buildings.
+/// Returns what draws each of `props`, in their order; `sources` says where the prop and plane
+/// rows sit, which the origins of those name.
 /// Models are read from `packs`; their colours snap to `snap`, the palette the island draws
 /// in, and their modern-look corner colours take `island`'s hues
 /// ([`IslandPalette::recolour`]).
 ///
 /// # Errors
-/// A pack named in `order` is missing, unreadable or invalid, or a readable
-/// `prop_assets.toml` is invalid.
+/// A pack named in `order` is missing, unreadable or invalid, or `prop_assets.toml`, or a
+/// props file read for its `[letters]`, is unreadable or invalid.
 /// Fitting a model or loading an asset it uses may also fail.
 pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
@@ -555,17 +744,18 @@ pub fn apply_prop_assets(
     order: &PackOrder,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-) -> Result<(), LoadError> {
+    sources: &PropSources,
+) -> Result<Vec<(u16, Origin)>, LoadError> {
     let packs = read_packs(assets, order)?;
     let mapping = assets.open_key("prop_assets.toml");
-    let file = match assets.text(&mapping) {
-        Ok(Some(text)) => {
+    let file = match assets.text(&mapping)? {
+        Some(text) => {
             let file: AssetsFile =
                 toml::from_str(&text).map_err(|e| LoadError::at(mapping.clone(), e))?;
             check_feature_rows(&file).map_err(|e| LoadError::at(mapping.clone(), e))?;
             Some(file)
         }
-        _ => None,
+        None => None,
     };
     let mut loader = Loader {
         assets,
@@ -579,21 +769,53 @@ pub fn apply_prop_assets(
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
     };
-    // Each prop id's `(tris, near)` from `shapes.csv`, read once the first recipe row needs it.
+    // Each prop id's `(tris, placed)` ([`shape_budgets`]), read once the first recipe row needs it.
     let mut budgets: Option<HashMap<u16, (u32, u32)>> = None;
+    let mut origins = Vec::with_capacity(props.len());
     for p in props.iter_mut() {
         let resolved = resolve(&packs, p);
         let generated = matches!(resolved, Resolved::Generated);
-        match resolved {
+        let source = sources.props.get(&p.id);
+        let prop_row = || {
+            source.map_or_else(
+                || RowRef {
+                    file: String::new(),
+                    line: None,
+                },
+                |s| s.row.clone(),
+            )
+        };
+        let origin = match resolved {
             Resolved::Generated => {
+                let mut glyph = None;
                 if let Some((row, tokens)) = &letters
                     && let Some(token) = tokens.get(&p.id)
                     && let Some(mesh) = &p.mesh
                 {
                     let path = format!("{}/{}", row.dir, letter_file(token));
                     if assets.bytes(&assets.pack_key(&path))?.is_some() {
-                        p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None)?);
+                        p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None, &[])?);
+                        glyph = Some(path);
                     }
+                }
+                // In the order `open_model_shape` picks: a mesh, a sprite, a plane, a flat quad.
+                let generator = source.and_then(|s| s.generator.clone());
+                let plane = p.mesh.is_none() && !p.sprite && p.plane.is_some();
+                let draws = glyph.or(generator).unwrap_or_else(|| {
+                    let kind = if p.sprite {
+                        "sprite"
+                    } else if plane {
+                        "plane"
+                    } else {
+                        "flat quad"
+                    };
+                    kind.to_owned()
+                });
+                Origin {
+                    pack: GENERATED.to_owned(),
+                    row: prop_row(),
+                    via: sources.planes.get(&p.id).filter(|_| plane).cloned(),
+                    draws,
                 }
             }
             Resolved::Table {
@@ -621,6 +843,7 @@ pub fn apply_prop_assets(
                     snap,
                 )?);
                 p.plane = None;
+                table_origin(name, pack, row, &row.models, row.models.join(", "))
             }
             Resolved::Table {
                 name,
@@ -638,6 +861,7 @@ pub fn apply_prop_assets(
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
+                table_origin(name, pack, row, std::slice::from_ref(model), model.clone())
             }
             Resolved::Recipe {
                 name,
@@ -648,18 +872,34 @@ pub fn apply_prop_assets(
                     Some(b) => b,
                     None => budgets.insert(shape_budgets(assets)?),
                 };
-                let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
-                let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, near), snap, island)
-                    .map_err(|e| LoadError::at(format!("packs/{name}.toml"), e))?;
+                let (tris, placed) = budgets.get(&p.id).copied().unwrap_or((0, 0));
+                let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, placed), snap, island)
+                    .map_err(|e| LoadError::at(pack.row_key(name, row), e))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
+                Origin {
+                    pack: name.to_owned(),
+                    row: RowRef {
+                        file: pack.row_key(name, row),
+                        line: row.line,
+                    },
+                    via: None,
+                    draws: format!("recipe {}", row.recipe),
+                }
             }
             Resolved::Floor => {
                 p.mesh = generator_mesh("wireframe");
                 p.plane = None;
+                Origin {
+                    pack: String::new(),
+                    row: prop_row(),
+                    via: None,
+                    draws: "wireframe box".to_owned(),
+                }
             }
-        }
+        };
+        origins.push((p.id, origin));
         let Some(file) = &file else {
             continue;
         };
@@ -686,7 +926,7 @@ pub fn apply_prop_assets(
             let models = row
                 .models
                 .iter()
-                .map(|model| loader.file(model, 0, row.tint, row.texture.as_ref()))
+                .map(|model| loader.file(model, 0, row.tint, row.texture.as_deref(), &row.emissive))
                 .collect::<Result<Vec<_>, _>>()?;
             p.scatter = Some(Scatter {
                 models,
@@ -697,7 +937,7 @@ pub fn apply_prop_assets(
         }
     }
     let Some(file) = file else {
-        return Ok(());
+        return Ok(origins);
     };
     features.districts = vec![None; features.grids.len()];
     for row in &file.district {
@@ -706,9 +946,9 @@ pub fn apply_prop_assets(
             .get_mut(row.grid)
             .ok_or_else(|| LoadError::message(format!("{mapping}: no grid {}", row.grid)))?;
         let models = std::iter::once(None)
-            .chain(row.textures.iter().map(Some))
+            .chain(row.textures.iter().map(|t| Some(t.as_str())))
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
-            .map(|(m, t)| loader.file(m, 0, row.tint, t))
+            .map(|(m, t)| loader.file(m, 0, row.tint, t, &[]))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -721,7 +961,7 @@ pub fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let mut load = |m: &String| loader.file(m, 0, None, None).map(pave_kerbs);
+            let mut load = |m: &str| loader.file(m, 0, None, None, &[]).map(pave_kerbs);
             Ok::<_, LoadError>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -730,7 +970,7 @@ pub fn apply_prop_assets(
             })
         })
         .transpose()?;
-    Ok(())
+    Ok(origins)
 }
 
 /// `row`'s model built at `p`'s box within `budget` triangles, turned by its `yaw`, each
@@ -774,8 +1014,75 @@ pub(crate) fn build_recipe(
     Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
 }
 
-/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
-/// night-lit faces and their corner colours untouched.
+/// How far, in palette entries, a Gouraud ramp reaches each side of its face's own entry.
+const RAMP_REACH: u8 = 5;
+
+/// The widest ramp a Gouraud face snapped to palette `index` can shade along, among the entries
+/// of nearly that colour: a palette holds some colours twice, once alone and once inside a ramp.
+fn gouraud_ramp(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let own = snap.get(usize::from(index)).copied().unwrap_or_default();
+    let close = |i: &u8| {
+        let other = snap.get(usize::from(*i)).copied().unwrap_or_default();
+        [(own.0, other.0), (own.1, other.1), (own.2, other.2)]
+            .iter()
+            .all(|&(a, b)| a.abs_diff(b) <= RAMP_TWIN)
+    };
+    (0..=u8::MAX)
+        .take(SNAP_ENTRIES)
+        .filter(close)
+        .map(|i| ramp_around(i, snap))
+        .max_by_key(|&[low, high]| high - low)
+        .unwrap_or([index; 2])
+}
+
+/// The most a channel may differ for two palette entries to count as one colour.
+const RAMP_TWIN: u8 = 8;
+
+/// The ends of the ramp a Gouraud face snapped to palette `index` shades along.
+///
+/// The ramp grows from `index` over neighbouring entries of `snap` while each is a darker (below)
+/// or lighter (above) shade of the face's own colour: a palette's groups are not all even ramps.
+fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let colour = |i: u8| {
+        let (r, g, b) = snap.get(usize::from(i)).copied().unwrap_or_default();
+        [f32::from(r), f32::from(g), f32::from(b)]
+    };
+    let luma = |[r, g, b]: [f32; 3]| 0.299 * r + 0.587 * g + 0.114 * b;
+    let hue = |c: [f32; 3]| c.map(|v| v / (c[0] + c[1] + c[2]).max(1.0));
+    let own = colour(index);
+    let shade = |i: u8| {
+        let ratio = luma(colour(i)) / luma(own).max(1.0);
+        let drift = hue(colour(i)).into_iter().zip(hue(own));
+        (0.7..=1.35).contains(&ratio) && drift.map(|(a, b)| (a - b).abs()).all(|d| d <= 0.04)
+    };
+    let mut low = index;
+    while let Some(next) = low.checked_sub(1)
+        && index - next <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) <= luma(colour(low))
+    {
+        low = next;
+    }
+    let mut high = index;
+    while let Some(next) = high.checked_add(1)
+        && usize::from(next) < SNAP_ENTRIES
+        && next - index <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) >= luma(colour(high))
+    {
+        high = next;
+    }
+    [low, high]
+}
+
+/// The palette entry of [`swatch::SIGNAL_ORANGE`], an effect colour at or above
+/// [`SNAP_ENTRIES`].
+const SIGNAL_ORANGE_ENTRY: u8 = 202;
+
+/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`.
+///
+/// Night-lit faces stay as they are. A face wholly in [`swatch::SIGNAL_ORANGE`] takes
+/// `SIGNAL_ORANGE_ENTRY` and keeps its corner colours.
 fn snap_recipe_mesh(
     mut mesh: OpenModelMesh,
     yaw: u8,
@@ -783,8 +1090,22 @@ fn snap_recipe_mesh(
     island: Option<&IslandPalette>,
 ) -> OpenModelMesh {
     let mut recoloured = HashMap::new();
-    for ((_, index), colours) in mesh.triangles.iter_mut().zip(&mut mesh.corner_colours) {
+    let mut smooth = mesh.smooth.iter_mut().peekable();
+    for (triangle, ((_, index), colours)) in mesh
+        .triangles
+        .iter_mut()
+        .zip(&mut mesh.corner_colours)
+        .enumerate()
+    {
+        let shaded = smooth.next_if(|s| s.triangle == triangle);
         if stunt_core::world::is_night_face(*index) {
+            continue;
+        }
+        if colours.iter().all(|c| *c == swatch::SIGNAL_ORANGE.0) {
+            *index = SIGNAL_ORANGE_ENTRY;
+            if let Some(shaded) = shaded {
+                shaded.ramp = [SIGNAL_ORANGE_ENTRY; 2];
+            }
             continue;
         }
         let mean = colours
@@ -797,6 +1118,9 @@ fn snap_recipe_mesh(
                 ]
             });
         *index = nearest_index_in(mean, snap, 0, SNAP_ENTRIES);
+        if let Some(shaded) = shaded {
+            shaded.ramp = gouraud_ramp(*index, snap);
+        }
         if let Some(island) = island {
             for c in colours.iter_mut() {
                 let (r, g, b) = *recoloured
@@ -810,8 +1134,9 @@ fn snap_recipe_mesh(
     mesh
 }
 
-/// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`
-/// ([`crate::island_features::parse_shapes`]), rows with no `tris` skipped; none without the file.
+/// Each prop id's `(tris, placed)`, `placed` its `near` placements in the open-model folder's
+/// `shapes.csv` ([`crate::island_features::parse_shapes`]) plus its [`far_placements`]; rows
+/// with no `tris` skipped, none without the file.
 pub(crate) fn shape_budgets(
     assets: &OpenAssets<'_>,
 ) -> Result<HashMap<u16, (u32, u32)>, LoadError> {
@@ -821,10 +1146,38 @@ pub(crate) fn shape_budgets(
     };
     let rows =
         crate::island_features::parse_shapes(&text).map_err(|e| LoadError::at(key.clone(), e))?;
+    let far = far_placements(assets)?;
     Ok(rows
         .into_iter()
-        .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
+        .filter_map(|r| {
+            let placed = r.near.saturating_add(far.get(&r.id).copied().unwrap_or(0));
+            r.tris.map(|tris| (r.id, (tris, placed)))
+        })
         .collect())
+}
+
+/// Each far version's island placements, from `far-shapes.csv`; empty when there is no file.
+///
+/// # Errors
+/// An unreadable file, or a row whose `far` or `placed` is not a number.
+pub fn far_placements(assets: &OpenAssets<'_>) -> Result<HashMap<u16, u32>, LoadError> {
+    let key = assets.open_key("far-shapes.csv");
+    let Some(text) = assets.text(&key)? else {
+        return Ok(HashMap::new());
+    };
+    text.lines()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(n, line)| {
+            let at = || format!("{key}: row {}", n + 1);
+            let mut fields = line.trim().split(',');
+            let id = fields.next().unwrap_or_default().trim_start_matches("0x");
+            let id = u16::from_str_radix(id, 16).map_err(|e| LoadError::at(at(), e))?;
+            let placed = fields.next_back().unwrap_or_default();
+            Ok((id, placed.parse().map_err(|e| LoadError::at(at(), e))?))
+        })
+        .collect()
 }
 
 /// The shortest piece of a generator mesh that counts as a building mass, in metres.
@@ -959,7 +1312,7 @@ fn lot_grid(
     choice.0
 }
 
-/// The listed triangles of each mesh in `parts` as one mesh; corner colours and normals are kept
+/// The listed triangles of each mesh in `parts` as one mesh with their materials; corner colours and normals are kept
 /// when any part has them, a part without them taking its palette colour and its facet normal.
 /// Jointed inputs are rejected rather than silently stripped of their joints.
 fn merge(
@@ -973,6 +1326,7 @@ fn merge(
     let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
     let mut out = OpenModelMesh::default();
     for (mesh, keep) in parts {
+        let slots = out.materials.absorb(&mesh.materials);
         let mut smooth = mesh.smooth.iter().peekable();
         for &index in keep {
             let Some(&(tri, paint)) = mesh.triangles.get(index) else {
@@ -998,6 +1352,11 @@ fn merge(
                 let face = facet_normal(tri);
                 out.corner_normals
                     .push(mesh.corner_normals.get(index).copied().unwrap_or([face; 3]));
+            }
+            let slot = slots.slot(mesh.material_slot(index));
+            if slot != 0 {
+                out.material_of.resize(out.triangles.len(), 0);
+                out.material_of.push(slot);
             }
             out.triangles.push((tri, paint));
         }
@@ -1062,15 +1421,20 @@ fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
 /// lightness (issue #1865).
 const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 
-/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 hold effect
-/// colours (orange, magenta, yellow), the sky gradient (224-238, which a film's night fade
-/// rewrites) and the interface's, so a texel snapped there drew orange or sky blue (issue #1928).
-const SNAP_ENTRIES: usize = 200;
+/// The palette entries a model snaps to: the scene ramps below 200.
+///
+/// Entries from 200 hold effect colours (orange, magenta, yellow), the sky gradient (224-238,
+/// which a film's night fade rewrites) and the interface's, so a texel snapped there drew orange
+/// or sky blue (issue #1928).
+/// A recipe face wholly in [`swatch::SIGNAL_ORANGE`] is the one exception (issue #2952).
+pub const SNAP_ENTRIES: usize = 200;
 
-/// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
-/// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
-#[cfg(test)]
-fn nearest_index(rgb: [f32; 3]) -> u8 {
+/// The [`MODE_13H_PALETTE`] index below [`SNAP_ENTRIES`] nearest `rgb` (0-255 sRGB per channel).
+///
+/// Nearest in `OKLab`, a palette entry less saturated than `rgb` counting its chroma loss again
+/// by `CHROMA_LOSS_WEIGHT`; a tie takes the lowest index.
+#[must_use]
+pub fn nearest_index(rgb: [f32; 3]) -> u8 {
     nearest_index_in(rgb, &MODE_13H_PALETTE, 0, SNAP_ENTRIES)
 }
 
@@ -1189,10 +1553,20 @@ fn snap_cost(lab: [f32; 4], rgb_lab: [f32; 4]) -> f32 {
     CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
 }
 
+/// Whether `rgb` (0-255 sRGB) is [`swatch::SIGNAL_ORANGE`].
+#[cfg(test)]
+fn is_signal_orange(rgb: [f32; 3]) -> bool {
+    rgb.map(f32::to_bits) == swatch::SIGNAL_ORANGE.0.map(|c| f32::from(c).to_bits())
+}
+
 /// How far `rgb` (0-255 sRGB) lies from the palette entry a model snaps it to: the square root
-/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`].
+/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`]; `0` for
+/// [`swatch::SIGNAL_ORANGE`], which has an entry of its own.
 #[cfg(test)]
 pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32 {
+    if is_signal_orange(rgb) {
+        return 0.0;
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -1209,6 +1583,9 @@ pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32
 /// The index among the entries a model snaps to that is nearest `rgb` (0-255 sRGB).
 #[cfg(test)]
 pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize {
+    if is_signal_orange(rgb) {
+        return usize::from(SIGNAL_ORANGE_ENTRY);
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -1301,8 +1678,11 @@ pub(crate) fn load_glb(
         path,
         snap,
         island,
-        tint,
-        texture,
+        GlbPaint {
+            tint,
+            texture,
+            emissive: &[],
+        },
     )
 }
 
@@ -1349,18 +1729,67 @@ impl ImageCache {
     }
 }
 
-/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls.
+/// The material each of `rows` gives `doc`'s own, by its index in `doc`.
+///
+/// # Errors
+/// A row names a material `doc` lacks, or one with no `emissiveFactor` and gives no `colour`.
+fn emissive_materials(
+    doc: &gltf::Document,
+    rows: &[EmissiveRow],
+) -> Result<HashMap<usize, EmissiveMaterial>, LoadError> {
+    let mut out = HashMap::new();
+    for row in rows {
+        let name = &row.material;
+        let mut found = false;
+        for material in doc.materials().filter(|m| m.name() == Some(name.as_str())) {
+            let lit = match (row.colour, material.emissive_factor()) {
+                (Some(rgb), _) => EmissiveMaterial::night(rgb),
+                (None, factor) if factor.iter().any(|c| *c > 0.0) => EmissiveMaterial {
+                    colour: factor,
+                    strength: 1.0,
+                    ..EmissiveMaterial::default()
+                },
+                _ => {
+                    return Err(LoadError::message(format!(
+                        "material {name:?} has no emissiveFactor; give its emissive row a colour"
+                    )));
+                }
+            };
+            found = true;
+            if let Some(index) = material.index() {
+                out.insert(
+                    index,
+                    EmissiveMaterial {
+                        activation: row.activation,
+                        ..lit
+                    },
+                );
+            }
+        }
+        if !found {
+            return Err(LoadError::message(format!("no material named {name:?}")));
+        }
+    }
+    Ok(out)
+}
+
+/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls, with
+/// `paint`'s changes.
 fn load_glb_cached(
     images: &mut ImageCache,
     assets: &OpenAssets<'_>,
     path: &str,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-    tint: Option<[u8; 3]>,
-    texture: Option<&str>,
+    GlbPaint {
+        tint,
+        texture,
+        emissive,
+    }: GlbPaint<'_>,
 ) -> Result<OpenModelMesh, LoadError> {
     let import = images.import(assets, path)?;
     let (doc, buffers, pack_images) = (&import.0, &import.1, &import.2);
+    let glowing = emissive_materials(doc, emissive).map_err(|e| LoadError::at(path, e))?;
     let swap = texture.map(|t| images.swap(assets, t)).transpose()?;
     let mut mesh = OpenModelMesh::default();
     // A model's texels repeat a few colours, so each is recoloured once.
@@ -1398,6 +1827,8 @@ fn load_glb_cached(
                 })
                 .collect()
             });
+            let glow = prim.material().index().and_then(|i| glowing.get(&i));
+            let first = mesh.triangles.len();
             let pbr = prim.material().pbr_metallic_roughness();
             let factor = pbr.base_color_factor();
             let texture = pbr.base_color_texture().and_then(|t| {
@@ -1479,6 +1910,11 @@ fn load_glb_cached(
                 }
                 mesh.triangles
                     .push(([a, b, c], nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)));
+            }
+            if let Some(&glow) = glow {
+                for index in first..mesh.triangles.len() {
+                    mesh.set_material(index, glow);
+                }
             }
         }
     }
@@ -1575,23 +2011,16 @@ mod tests {
 
     /// Each committed table pack under `data/open/packs/`, by name, in name order.
     fn committed_packs() -> Vec<(String, PackFile)> {
-        let root = crate::test_support::workspace_root();
-        let mut paths: Vec<_> = std::fs::read_dir(root.join("data/open/packs"))
-            .expect("packs folder")
-            .map(|e| e.expect("entry").path())
-            .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-            .collect();
-        paths.sort();
-        paths
-            .iter()
-            .map(|path| {
-                let text = std::fs::read_to_string(path).expect("pack reads");
-                let name = path
-                    .file_stem()
-                    .expect("stem")
-                    .to_string_lossy()
-                    .into_owned();
-                let file = parse_pack(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        crate::packs::pack_names(&assets)
+            .expect("pack names")
+            .into_iter()
+            .filter(|name| name != GENERATED)
+            .map(|name| {
+                let file = crate::packs::read_pack(&assets, &name)
+                    .unwrap_or_else(|e| panic!("{name}: {e}"))
+                    .unwrap_or_else(|| panic!("{name}: no table"));
                 (name, file)
             })
             .collect()
@@ -1636,6 +2065,7 @@ mod tests {
             &order.parse()?,
             &MODE_13H_PALETTE,
             None,
+            &PropSources::default(),
         )?;
         Ok(props)
     }
@@ -1710,6 +2140,27 @@ mod tests {
         );
         let (r, g, b) = MODE_13H_PALETTE[usize::from(nearest_index([255.0, 255.0, 255.0]))];
         assert!(r > 240 && g > 240 && b > 240);
+    }
+
+    #[test]
+    fn a_model_skips_the_effect_colours_a_cel_may_take() {
+        let magenta = [252.0, 0.0, 252.0];
+        assert_eq!(nearest_index(magenta), 30);
+        assert_eq!(MODE_13H_PALETTE.get(30), Some(&(248, 108, 176)));
+        assert_eq!(nearest_index_from(magenta, &MODE_13H_PALETTE, 0), 209);
+        assert_eq!(MODE_13H_PALETTE.get(209), Some(&(252, 0, 252)));
+    }
+
+    #[test]
+    fn an_exact_or_near_entry_below_200_is_taken_at_its_lowest_index() {
+        assert_eq!(nearest_index([128.0, 64.0, 32.0]), 133);
+        assert_eq!(nearest_index([120.0, 56.0, 24.0]), 133);
+        assert_eq!(MODE_13H_PALETTE.get(133), Some(&(120, 56, 24)));
+        // Indices 14, 39 and 214 all hold (116, 104, 104).
+        for i in [14, 39, 214] {
+            assert_eq!(MODE_13H_PALETTE.get(i), Some(&(116, 104, 104)));
+        }
+        assert_eq!(nearest_index([116.0, 104.0, 104.0]), 14);
     }
 
     #[test]
@@ -1854,6 +2305,22 @@ mod tests {
             assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{model}");
             assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{model}");
         }
+    }
+
+    #[test]
+    fn a_gouraud_ramp_stops_where_the_palette_stops_being_a_shade() {
+        let mut snap = [(0, 0, 0); 256];
+        for (i, v) in [(10, 80), (11, 90), (12, 100), (13, 110), (14, 120)] {
+            snap[i] = (v, v, v / 2);
+        }
+        // Too light at 15, and another hue below 10.
+        snap[15] = (216, 198, 146);
+        snap[9] = (40, 40, 120);
+        assert_eq!(ramp_around(12, &snap), [10, 14]);
+        assert_eq!(ramp_around(10, &snap), [10, 12]);
+        // A lone copy of 12's colour takes 12's ramp.
+        snap[100] = snap[12];
+        assert_eq!(gouraud_ramp(100, &snap), [10, 14]);
     }
 
     /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
@@ -2017,6 +2484,7 @@ mod tests {
                 &PackOrder::default(),
                 &MODE_13H_PALETTE,
                 None,
+                &PropSources::default(),
             )
             .expect("applies");
             props[0].mesh.clone()
@@ -2041,6 +2509,7 @@ mod tests {
             class: stunt_core::world::PropClass::Car,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2117,7 +2586,7 @@ mod tests {
         let kept = format!("[pack]\nkeep_orientation = true\n\n{row}");
         let source = mem_source(
             &[
-                ("open/packs/sand3d.toml", &kept),
+                ("open/packs/oriented.toml", &kept),
                 ("open/packs/kenney.toml", &row),
             ],
             &[
@@ -2125,7 +2594,7 @@ mod tests {
                 "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
             ],
         );
-        for (order, want) in [("sand3d", true), ("kenney", false)] {
+        for (order, want) in [("oriented", true), ("kenney", false)] {
             let after = applied(&source, order, vec![car(0x0102, None)]).expect("applies");
             let mesh = after[0].mesh.as_ref().expect("a pack mesh");
             assert_eq!(mesh.keep_orientation, want, "{order}");
@@ -2198,16 +2667,16 @@ mod tests {
         assert_eq!(dropped[0].plane, None);
     }
 
-    /// The tunnel portal's dress row stands its cave on the generator's open face, and on no
-    /// pack model ordered ahead of `generated`.
+    /// A dress row stands its cave on a generator's mesh, and on no pack model ordered ahead of
+    /// `generated`.
     #[test]
     fn a_dress_row_applies_only_over_a_generated_mesh() {
         let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
         let police = "kenney/Car Kit/Models/GLB format/police.glb";
         let dress = format!(
-            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
+            "[[asset]]\nid = 0x05E6\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
         );
-        let row = format!("[[asset]]\nid = 0x05F1\nmodels = [\"{police}\"]\n");
+        let row = format!("[[asset]]\nid = 0x05E6\nmodels = [\"{police}\"]\n");
         let source = mem_source(
             &[
                 ("open/prop_assets.toml", &dress),
@@ -2219,13 +2688,13 @@ mod tests {
                 "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
             ],
         );
-        let portal = || vec![car(0x05F1, generator_mesh("tunnel:portal"))];
-        let generated = applied(&source, "generated,other", portal()).expect("applies");
+        let hill = || vec![car(0x05E6, generator_mesh("tunnel:hill"))];
+        let generated = applied(&source, "generated,other", hill()).expect("applies");
         assert!(
             generated[0].dressing.is_some(),
-            "the cave stands on the portal"
+            "the cave stands on the hill"
         );
-        let other = applied(&source, "other,generated", portal()).expect("applies");
+        let other = applied(&source, "other,generated", hill()).expect("applies");
         assert!(
             other[0].dressing.is_none(),
             "no cave on another pack's model"
@@ -2314,6 +2783,160 @@ mod tests {
         }
     }
 
+    /// A folder pack's `pack.toml` header and per-recipe rows load like the one-file form, and
+    /// a recipe's error names its shard.
+    #[test]
+    fn a_folder_pack_reads_its_header_and_each_recipe_file() {
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
+        let source = mem_source(
+            &[
+                (
+                    "open/packs/stunt-gen/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                (
+                    "open/packs/stunt-gen/tree.toml",
+                    &format!("{TREE_ROW}yaw = 2\n"),
+                ),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let mut tree = car(1, None);
+        tree.max = [4.0, 9.0, 3.0];
+        let after = applied(&source, "stunt-gen", vec![tree]).expect("applies");
+        let mesh = after[0].mesh.as_ref().expect("a recipe mesh");
+        assert!(mesh.keep_orientation, "the header's keep_orientation");
+        assert_eq!(mesh.yaw_quarters, 2, "the row's yaw");
+        let file = crate::packs::read_pack(&mem_assets(&source), "stunt-gen")
+            .expect("reads")
+            .expect("a pack");
+        assert_eq!(
+            file.row_key("stunt-gen", &file.recipe[0]),
+            "packs/stunt-gen/tree.toml"
+        );
+    }
+
+    /// A folder pack refuses rows in its header, a row in another recipe's file, ids out of
+    /// order or in two files, anything but recipe rows in a shard, a missing header, and being a
+    /// file too.
+    #[test]
+    fn a_folder_pack_rejects_misplaced_rows() {
+        let tree2 = TREE_ROW.replace("id = 1", "id = 2");
+        let header = "[pack]\nkeep_orientation = true\n";
+        let cases: Vec<(&str, Vec<(&str, String)>)> = vec![
+            (
+                "rows belong",
+                vec![("pack.toml", format!("{header}\n{TREE_ROW}"))],
+            ),
+            (
+                "belongs in tree.toml",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("fence.toml", TREE_ROW.to_owned()),
+                ],
+            ),
+            (
+                "ids must ascend",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", format!("{tree2}\n{TREE_ROW}")),
+                ],
+            ),
+            (
+                "also named in",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", TREE_ROW.to_owned()),
+                    (
+                        "bin.toml",
+                        "[[recipe]]\nid = 1\nrecipe = \"bin\"\nparams = { kind = \"trash_can\" }\n"
+                            .to_owned(),
+                    ),
+                ],
+            ),
+            (
+                "unknown field",
+                vec![
+                    ("pack.toml", header.to_owned()),
+                    ("tree.toml", format!("{header}\n{TREE_ROW}")),
+                ],
+            ),
+            ("no pack.toml", vec![("tree.toml", TREE_ROW.to_owned())]),
+        ];
+        for (want, files) in cases {
+            let keyed: Vec<(String, String)> = files
+                .iter()
+                .map(|(f, t)| (format!("open/packs/stunt-gen/{f}"), t.clone()))
+                .collect();
+            let refs: Vec<(&str, &str)> = keyed
+                .iter()
+                .map(|(k, t)| (k.as_str(), t.as_str()))
+                .collect();
+            let source = mem_source(&refs, &[]);
+            let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen")
+                .err()
+                .unwrap_or_else(|| panic!("{want}: accepted"));
+            assert!(err.to_string().contains(want), "{want}: {err}");
+        }
+        let source = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", TREE_ROW),
+                ("open/packs/stunt-gen/pack.toml", header),
+            ],
+            &[],
+        );
+        let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
+        assert!(err.is_some_and(|e| e.to_string().contains("keep one")));
+        let source = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", TREE_ROW),
+                ("open/packs/stunt-gen/tree.toml", TREE_ROW),
+            ],
+            &[],
+        );
+        let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
+        assert!(
+            err.is_some_and(|e| e.to_string().contains("keep one")),
+            "file and shards"
+        );
+    }
+
+    /// A far version with no `near` placement is budgeted by its own placements.
+    #[test]
+    fn a_far_row_is_budgeted_by_its_own_placements() {
+        let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}");
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,0\n";
+        let built = |far: &str| {
+            let files = [
+                ("open/packs/stunt-gen.toml", table.as_str()),
+                ("open/shapes.csv", shapes),
+                ("open/far-shapes.csv", far),
+            ];
+            let source = mem_source(&files, &[]);
+            let mut tree = car(1, None);
+            tree.max = [4.0, 9.0, 3.0];
+            applied(&source, "stunt-gen", vec![tree]).map(|after| {
+                after[0]
+                    .mesh
+                    .as_ref()
+                    .expect("a recipe mesh")
+                    .triangles
+                    .len()
+            })
+        };
+        let header = "far,relation,finer,placed\n";
+        let few = built(&format!("{header}0x0001,one,0x0002,1\n")).expect("applies");
+        let many = built(&format!("{header}0x0001,one,0x0002,2000\n")).expect("applies");
+        assert!(few > 60, "placed once, it spends the floor of 200: {few}");
+        // budget(6, 2000): 60 tris, the share floor.
+        assert!(many <= 60, "placed 2,000 times: {many}");
+        let err = built(&format!("{header}0x0001,one,0x0002,x\n")).expect_err("not a count");
+        assert!(err.to_string().contains("far-shapes.csv: row 2"), "{err}");
+    }
+
     /// A recipe row's model fills its prop's box within the `shapes.csv` budget, keeps its
     /// orientation, turns by its yaw and takes palette indices from the snap.
     #[test]
@@ -2358,6 +2981,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn signal_orange_alone_reaches_an_effect_entry() {
+        use stunt_core::world::SmoothTriangle;
+        use stunt_gen::colour::swatch;
+        let mut mesh = OpenModelMesh::default();
+        for &(_, colour) in swatch::ALL {
+            mesh.triangles.push(([[0.0; 3]; 3], 0));
+            mesh.corner_colours.push([colour.0; 3]);
+        }
+        let smooth_orange = mesh.triangles.len();
+        mesh.triangles.push(([[0.0; 3]; 3], 0));
+        mesh.corner_colours.push([swatch::SIGNAL_ORANGE.0; 3]);
+        mesh.smooth.push(SmoothTriangle {
+            triangle: smooth_orange,
+            normals: [[0.0, 1.0, 0.0]; 3],
+            ramp: [0; 2],
+        });
+        let island = crate::island_features::parse_palette("anchors = [[96, 178, 80]]")
+            .expect("parses")
+            .expect("has anchors");
+        let snap = island.apply(&MODE_13H_PALETTE);
+        let after = snap_recipe_mesh(mesh, 0, &snap, Some(&island));
+        assert_eq!(after.smooth[0].ramp, [SIGNAL_ORANGE_ENTRY; 2]);
+        for (&(name, colour), ((_, index), corners)) in swatch::ALL
+            .iter()
+            .zip(after.triangles.iter().zip(&after.corner_colours))
+        {
+            if colour == swatch::SIGNAL_ORANGE {
+                assert_eq!(*index, SIGNAL_ORANGE_ENTRY, "{name}");
+                assert_eq!(*corners, [colour.0; 3], "{name} keeps its colour");
+            } else {
+                assert!(usize::from(*index) < SNAP_ENTRIES, "{name} took {index}");
+            }
+        }
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(SIGNAL_ORANGE_ENTRY)],
+            swatch::SIGNAL_ORANGE.0.into()
+        );
+    }
+
     /// The ids of a pack table's rows.
     fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
         pack.asset
@@ -2366,8 +3029,8 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 10 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
+    /// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
+    /// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2377,7 +3040,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 10, 261));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2387,18 +3050,30 @@ mod tests {
                 .and_then(|p| p.mesh.as_ref())
                 .is_some()
         };
-        assert!(
-            people.iter().chain(&picks).all(generator),
-            "each people and picks id has a generator"
-        );
+        let bare: Vec<u16> = people
+            .iter()
+            .chain(&picks)
+            .copied()
+            .filter(|id| !generator(id))
+            .collect();
+        assert_eq!(bare, [0x3E29], "people and picks ids with no generator");
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
-    /// 234 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
-    /// and the two #2637 arched bridges),
-    /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
-    /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
+    /// `floor`.
+    fn resolved_pack_name<'a>(packs: &'a [crate::packs::Pack], p: &PropOpenModel) -> &'a str {
+        match resolve(packs, p) {
+            Resolved::Generated => GENERATED,
+            Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
+            Resolved::Floor => "floor",
+        }
+    }
+
+    /// Under the default order, a committed prop a table pack before `generated` covers draws
+    /// from the first such pack covering it, every `stunt-gen` recipe row names a committed
+    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and no
+    /// prop draws the floor.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2406,37 +3081,91 @@ mod tests {
         let source = crate::test_support::repo_source();
         let assets = crate::test_support::repo_assets(&source);
         let packs = read_packs(&assets, &PackOrder::default()).expect("packs read");
-        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        let generated_at = packs
+            .iter()
+            .position(|pack| matches!(pack, crate::packs::Pack::Generated))
+            .expect("default order has generated");
         let mut floor = Vec::new();
         for p in &props {
-            let name = match resolve(&packs, p) {
-                Resolved::Generated => crate::packs::GENERATED,
-                Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
-                Resolved::Floor => {
-                    floor.push(p.id);
-                    "floor"
+            let got = resolved_pack_name(&packs, p);
+            if got == "floor" {
+                floor.push(p.id);
+            }
+            let expected = packs[..generated_at].iter().find_map(|pack| match pack {
+                crate::packs::Pack::Table { name, file }
+                    if file.asset.iter().any(|r| r.maps(p.id))
+                        || file.recipe.iter().any(|r| r.id == p.id) =>
+                {
+                    Some(name.as_str())
                 }
-            };
-            *counts.entry(name).or_default() += 1;
+                _ => None,
+            });
+            if let Some(expected) = expected {
+                assert!(
+                    matches!(
+                        resolve(&packs, p),
+                        Resolved::Table { .. } | Resolved::Recipe { .. }
+                    ) && got == expected,
+                    "prop {:#06X}: expected table/recipe pack {expected}, got pack {got}",
+                    p.id
+                );
+            }
         }
-        let want = [
-            ("floor", 1),
-            ("generated", 1960),
-            ("kenney", 17),
-            ("people", 23),
-            ("picks", 10),
-            ("sand3d", 140),
-            ("stunt-gen", 234),
-        ];
-        assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
-        assert_eq!(floor, [0x0101]);
-        assert_eq!(props.len(), 2385);
+        assert_eq!(floor, Vec::<u16>::new());
+        let committed: std::collections::BTreeSet<u16> = props.iter().map(|p| p.id).collect();
+        let stunt_gen = packs
+            .iter()
+            .find_map(|pack| match pack {
+                crate::packs::Pack::Table { name, file } if name == "stunt-gen" => Some(file),
+                _ => None,
+            })
+            .expect("stunt-gen pack in default order");
+        for row in &stunt_gen.recipe {
+            assert!(
+                committed.contains(&row.id),
+                "stunt-gen recipe row {:#06X} is not a committed prop",
+                row.id
+            );
+        }
+        let mut want = 0;
+        for entry in std::fs::read_dir(root.join("data/open/props")).expect("props folder") {
+            let path = entry.expect("entry").path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                let text = std::fs::read_to_string(&path).expect("props file reads");
+                want += text
+                    .lines()
+                    .filter(|line| line.trim() == "[[prop]]")
+                    .count();
+            }
+        }
+        assert_eq!(props.len(), want);
     }
 
-    /// The #2637 pilot rows resolve by pack order while keeping the generated fallback mesh,
-    /// their final box origin, and no dress, split or scatter rows.
+    /// Prints the default order's per-pack prop counts for a PR body: `cargo test -p stunt-scene
+    /// --lib print_default_order_pack_counts -- --ignored --nocapture`.
     #[test]
-    fn pilot_arched_bridges_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    #[ignore = "prints the counts for PR bodies"]
+    fn print_default_order_pack_counts() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let packs = read_packs(&assets, &PackOrder::default()).expect("packs read");
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for p in &props {
+            *counts.entry(resolved_pack_name(&packs, p)).or_default() += 1;
+        }
+        for (name, count) in &counts {
+            println!("{name}: {count}");
+        }
+        println!("total: {}", counts.values().sum::<usize>());
+    }
+
+    /// The #2637 pilot rows resolve by pack order, keep their final box origin and have no
+    /// dress, split or scatter rows. `0x058A` keeps its generated fallback mesh; `0x05D8` lost
+    /// its own with `bridge:piers` (#2330), so `generated` alone leaves it to the floor.
+    #[test]
+    fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -2447,8 +3176,8 @@ mod tests {
             crate::test_support::read_island_features(&root.join("data/open/features.toml"))
                 .expect("features read");
         let cases = [
-            (0x058Au16, "bridge:deck", "footbridge", 440u32),
-            (0x05D8, "bridge:piers", "pier_bent", 1740),
+            (0x058Au16, Some("bridge:deck"), "footbridge", 440u32),
+            (0x05D8, None, "pier_bent", 1740),
         ];
         for &(id, generator, kind, want_budget) in &cases {
             let prop = props
@@ -2470,8 +3199,8 @@ mod tests {
             }
             assert_eq!(
                 prop.mesh,
-                generator_mesh(generator),
-                "{id:#06X} keeps its {generator} fallback"
+                generator.and_then(generator_mesh),
+                "{id:#06X} fallback"
             );
             assert!(
                 features.asset.iter().all(|row| !row.maps(id)),
@@ -2529,6 +3258,12 @@ mod tests {
             ];
             let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order, want) in orders {
+                // With no fallback, only an order without `stunt-gen` misses the recipe.
+                let want = match generator {
+                    Some(_) => want,
+                    None if order.to_string().contains("stunt-gen") => "stunt-gen",
+                    None => "floor",
+                };
                 let packs = read_packs(&assets, &order).expect("packs read");
                 let winner = match resolve(&packs, prop) {
                     Resolved::Recipe { name, file, row } => {
@@ -2537,7 +3272,7 @@ mod tests {
                             file.pack.keep_orientation,
                             "stunt-gen pack keeps orientation"
                         );
-                        assert_eq!(row.recipe, "arched_bridge", "{id:#06X} {label}");
+                        assert_eq!(row.recipe, "bridge", "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert!(row.seed.is_none(), "{id:#06X} {label}: default seed");
                         assert_eq!(
@@ -2584,6 +3319,7 @@ mod tests {
                     }
                     Resolved::Generated => {
                         let mesh = prop.mesh.as_ref().expect("generated mesh");
+                        let generator = generator.expect("a generated prop has a generator");
                         assert_eq!(mesh, &generator_mesh(generator).expect(generator));
                         let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
                         for axis in 0..3 {
@@ -2601,9 +3337,15 @@ mod tests {
                     Resolved::Table { name, .. } => {
                         panic!("{id:#06X} {label}: unexpected pack {name}")
                     }
-                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                    Resolved::Floor => {
+                        assert!(generator.is_none(), "{id:#06X} {label}: unexpected floor");
+                        "floor"
+                    }
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
+                if winner == "floor" {
+                    continue;
+                }
                 assert!(
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"
@@ -2617,6 +3359,7 @@ mod tests {
                     &order,
                     &MODE_13H_PALETTE,
                     None,
+                    &PropSources::default(),
                 )
                 .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
                 let loaded = &loaded_props[0];
@@ -2641,10 +3384,9 @@ mod tests {
         }
     }
 
-    /// The ten #2576 named recipes resolve from `stunt-gen` in the default order, keep their
-    /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
+    /// The #2576 named recipes and #2525 vessels follow pack precedence in forward and reverse orders.
     #[test]
-    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -2663,7 +3405,7 @@ mod tests {
                 0x4014u16,
                 "building:flat:brick",
                 "building",
-                "garage",
+                "car_wash",
                 16404u32,
                 1570u32,
             ),
@@ -2671,25 +3413,32 @@ mod tests {
                 0x069C,
                 "building:gable:grey",
                 "building",
-                "lean_to",
-                1692,
+                "house",
+                1691,
                 200,
             ),
             (0x400F, "building:flat:tan", "monument", "tank", 16399, 2000),
             (
                 0x0383,
                 "building:gable:brick",
-                "channel",
-                "stepped",
+                "stadium",
+                "end_stand",
                 899,
                 200,
             ),
-            (0x0384, "building:gable:brick", "channel", "pit", 900, 580),
+            (
+                0x0384,
+                "building:gable:brick",
+                "stadium",
+                "end_stand",
+                900,
+                580,
+            ),
             (
                 0x0385,
                 "building:gable:brick",
-                "channel",
-                "trough",
+                "stadium",
+                "end_stand",
                 901,
                 200,
             ),
@@ -2697,18 +3446,34 @@ mod tests {
             (
                 0x06F9,
                 "building:flat:tan",
-                "ramp",
-                "low_platform",
-                1785,
+                "building",
+                "twin_pavilion",
+                1784,
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (0x07E1, "building:slab:d:t", "wall", "diagonal", 2017, 260),
+            (0x3E04, "", "vessel", "carrier", 15876, 670),
+            (0x3E19, "", "vessel", "submarine", 15897, 2000),
+            (0x3E25, "", "vessel", "warship", 15909, 480),
+            (0x3E26, "", "vessel", "gunboat", 15910, 2000),
+            (0x3E50, "", "vessel", "carrier", 15952, 760),
+            (0x4132, "", "vessel", "junk", 16754, 690),
+            (0x413B, "", "vessel", "liner", 16763, 950),
+            (0x413C, "", "vessel", "tanker", 16764, 880),
+            (0x413E, "", "vessel", "riverboat", 16766, 2000),
+            (0x4141, "", "vessel", "brigantine", 16769, 1370),
+            (0x414C, "", "vessel", "rowboat", 16780, 680),
+            (0x414D, "", "vessel", "sailboat", 16781, 520),
+            (0x414E, "", "vessel", "sailboat", 16782, 500),
+            (0x4153, "", "vessel", "sailboat", 16787, 500),
+            (0x4154, "", "vessel", "speedboat", 16788, 610),
+            (0x415F, "", "vessel", "tugboat", 16799, 1780),
+            (0x4162, "", "vessel", "patrol_boat", 16802, 2000),
         ];
-        let kenney_covers = |id: u16| {
+        let table_covers = |pack_name: &str, id: u16| {
             packs_in_tables
                 .iter()
-                .find(|(name, _)| name == "kenney")
+                .find(|(name, _)| name == pack_name)
                 .is_some_and(|(_, pack)| pack.asset.iter().any(|row| row.maps(id)))
         };
         let orders = [
@@ -2733,18 +3498,46 @@ mod tests {
             ),
             (
                 "reverse-default",
-                "kenney,generated,picks,people,sand3d,stunt-gen"
+                "kenney,generated,picks,people,stunt-gen"
                     .parse()
                     .expect("order"),
             ),
             (
                 "alternate",
-                "people,kenney,sand3d,picks,generated,stunt-gen"
+                "people,kenney,picks,generated,stunt-gen"
                     .parse()
                     .expect("order"),
             ),
         ];
-        for &(id, generator, recipe, kind, seed, want_budget) in &cases {
+        // Loading reads every table and model, so each order reads and applies once for all cases.
+        let ordered: Vec<_> = orders
+            .iter()
+            .map(|(label, order)| {
+                let packs = read_packs(&assets, order).expect("packs read");
+                let mut loaded: Vec<PropOpenModel> = cases
+                    .iter()
+                    .map(|&(id, ..)| {
+                        props
+                            .iter()
+                            .find(|p| p.id == id)
+                            .unwrap_or_else(|| panic!("no prop {id:#06X}"))
+                            .clone()
+                    })
+                    .collect();
+                apply_prop_assets(
+                    &mut loaded,
+                    &mut base_features.clone(),
+                    &assets,
+                    order,
+                    &MODE_13H_PALETTE,
+                    None,
+                    &PropSources::default(),
+                )
+                .unwrap_or_else(|e| panic!("{label} apply_prop_assets: {e}"));
+                (*label, packs, loaded)
+            })
+            .collect();
+        for (case, &(id, generator, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
             let prop = props
                 .iter()
                 .find(|p| p.id == id)
@@ -2752,7 +3545,7 @@ mod tests {
             assert_eq!(
                 prop.mesh,
                 generator_mesh(generator),
-                "{id:#06X} keeps its {generator} generated fallback"
+                "{id:#06X} has the expected generated fallback"
             );
             assert!(
                 features.asset.iter().all(|row| !row.maps(id)),
@@ -2765,26 +3558,44 @@ mod tests {
             let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
             let mut recipe_mesh: Option<OpenModelMesh> = None;
-            for (label, order) in &orders {
-                let packs = read_packs(&assets, order).expect("packs read");
-                let kenney = kenney_covers(id);
-                let want =
-                    match *label {
-                        "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
-                        "kenney,stunt-gen,generated" => {
-                            if kenney {
-                                "kenney"
-                            } else {
-                                "stunt-gen"
-                            }
+            for (label, packs, loaded_props) in &ordered {
+                let label = *label;
+                let kenney = table_covers("kenney", id);
+                let want = match label {
+                    "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
+                    "kenney,stunt-gen,generated" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "stunt-gen"
                         }
-                        "generated" | "generated,stunt-gen" => "generated",
-                        "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
-                            if kenney { "kenney" } else { "generated" }
+                    }
+                    "generated" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "floor"
                         }
-                        other => panic!("unexpected order label {other}"),
-                    };
-                let winner = match resolve(&packs, prop) {
+                    }
+                    "generated,stunt-gen" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
+                    "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
+                        if kenney {
+                            "kenney"
+                        } else if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
+                    other => panic!("unexpected order label {other}"),
+                };
+                let winner = match resolve(packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
                         assert!(
@@ -2792,7 +3603,9 @@ mod tests {
                             "stunt-gen pack keeps orientation"
                         );
                         assert_eq!(row.recipe, recipe, "{id:#06X} {label}");
-                        assert_eq!(row.seed, Some(seed), "{id:#06X} {label}");
+                        // A stadium row draws nothing from a seed, so it names none (#2689).
+                        let want_seed = (recipe != "stadium").then_some(seed);
+                        assert_eq!(row.seed, want_seed, "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert_eq!(
                             row.params.get("kind").and_then(toml::Value::as_str),
@@ -2838,28 +3651,17 @@ mod tests {
                         "generated"
                     }
                     Resolved::Table { name, .. } => {
-                        assert_eq!(name, "kenney", "{id:#06X} {label}");
-                        "kenney"
+                        assert!(name == "kenney", "{id:#06X} {label}: table pack {name}");
+                        name
                     }
-                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                    Resolved::Floor => "floor",
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
                 assert!(
                     recipe_mesh.is_some() || want != "stunt-gen",
                     "{id:#06X} {label}: built the recipe mesh"
                 );
-                let mut loaded_props = vec![prop.clone()];
-                let mut loaded_features = base_features.clone();
-                apply_prop_assets(
-                    &mut loaded_props,
-                    &mut loaded_features,
-                    &assets,
-                    order,
-                    &MODE_13H_PALETTE,
-                    None,
-                )
-                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
-                let loaded = &loaded_props[0];
+                let loaded = &loaded_props[case];
                 assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
                 assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
@@ -2874,6 +3676,11 @@ mod tests {
                         loaded_mesh,
                         prop.mesh.as_ref().expect("generated mesh"),
                         "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
+                    ),
+                    "floor" => assert_eq!(
+                        loaded_mesh,
+                        &generator_mesh("wireframe").expect("floor wireframe"),
+                        "{id:#06X} {label}: apply_prop_assets drew the floor wireframe"
                     ),
                     _ => {}
                 }
@@ -3070,9 +3877,175 @@ mod tests {
                 "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
                  [[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nscatter = 3\nmodels = [\"composite:a\"]\n"
             ),
+            format!(
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+                 [[asset]]\nid = 1\nmodels = [\"composite:a\"]\nemissive = [{{ material = \"m\" }}]\n"
+            ),
         ] {
             assert!(check(&bad).is_err(), "{bad}");
         }
+    }
+
+    /// A `.glb` of two triangles: one in material `lit`, whose `emissiveFactor` is a deep blue,
+    /// and one in `plain`, which has none.
+    fn two_material_glb() -> Vec<u8> {
+        let corners: [[f32; 3]; 3] = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]];
+        let bin: Vec<u8> = corners
+            .iter()
+            .flatten()
+            .flat_map(|c| c.to_le_bytes())
+            .collect();
+        let mut json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+            "nodes":[{"mesh":0}],"buffers":[{"byteLength":36}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,1]}],
+            "materials":[{"name":"plain"},{"name":"lit","emissiveFactor":[0,0.25,0.5]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":1},
+                {"attributes":{"POSITION":0},"material":0}]}]}"#
+            .to_owned();
+        while !json.len().is_multiple_of(4) {
+            json.push(' ');
+        }
+        let word = |n: usize| u32::try_from(n).expect("small").to_le_bytes();
+        let mut glb = b"glTF".to_vec();
+        glb.extend(word(2));
+        glb.extend(word(12 + 8 + json.len() + 8 + bin.len()));
+        glb.extend(word(json.len()));
+        glb.extend(b"JSON");
+        glb.extend(json.as_bytes());
+        glb.extend(word(bin.len()));
+        glb.extend(b"BIN\0");
+        glb.extend(bin);
+        glb
+    }
+
+    /// The synthetic [`two_material_glb`] with `emissive` rows, as a pack row's TOML gives them.
+    fn load_emissive(emissive: &str) -> Result<OpenModelMesh, LoadError> {
+        let pack = parse_pack(&format!(
+            "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\nemissive = {emissive}\n"
+        ))?;
+        let source = crate::MemSource::from_iter([("m.glb".to_owned(), two_material_glb())]);
+        load_glb_cached(
+            &mut ImageCache::default(),
+            &OpenAssets {
+                source: &source,
+                open: "".into(),
+                packs: "".into(),
+            },
+            "m.glb",
+            &MODE_13H_PALETTE,
+            None,
+            GlbPaint {
+                emissive: &pack.asset[0].emissive,
+                ..GlbPaint::default()
+            },
+        )
+    }
+
+    /// Each triangle's material, in the mesh's order.
+    fn materials_of(mesh: &OpenModelMesh) -> Vec<EmissiveMaterial> {
+        (0..mesh.triangles.len())
+            .map(|i| {
+                let slot = usize::from(mesh.material_slot(i));
+                *mesh
+                    .materials
+                    .slots()
+                    .nth(slot)
+                    .expect("the slot is in the table")
+            })
+            .collect()
+    }
+
+    /// Only a material a row names glows, in the file's own factor or the row's colour (#2500).
+    #[test]
+    fn an_emissive_row_lights_the_material_it_names() {
+        let plain = EmissiveMaterial::default();
+        let factor = EmissiveMaterial {
+            colour: [0.0, 0.25, 0.5],
+            strength: 1.0,
+            ..plain
+        };
+        for (rows, want) in [
+            ("[]", [plain; 2]),
+            ("[{ material = \"lit\" }]", [factor, plain]),
+            (
+                "[{ material = \"lit\", activation = \"always\" }]",
+                [
+                    EmissiveMaterial {
+                        activation: Activation::Always,
+                        ..factor
+                    },
+                    plain,
+                ],
+            ),
+            (
+                "[{ material = \"plain\", colour = [255, 0, 40] }]",
+                [plain, EmissiveMaterial::night([255, 0, 40])],
+            ),
+        ] {
+            let mesh = load_emissive(rows).expect(rows);
+            assert_eq!(materials_of(&mesh), want, "{rows}");
+        }
+        assert_eq!(
+            load_emissive("[]").expect("loads").triangles,
+            load_emissive("[{ material = \"lit\" }]")
+                .expect("loads")
+                .triangles,
+            "a glowing face keeps its day colour"
+        );
+    }
+
+    #[test]
+    fn an_emissive_row_that_cannot_glow_is_an_error() {
+        for (rows, want) in [
+            ("[{ material = \"glass\" }]", "no material named \"glass\""),
+            ("[{ material = \"plain\" }]", "no emissiveFactor"),
+        ] {
+            let err = load_emissive(rows).expect_err(rows).to_string();
+            assert!(err.contains(want) && err.contains("m.glb"), "{rows}: {err}");
+        }
+    }
+
+    /// A file drawn both plain and glowing decodes for each: the cache does not mix them.
+    #[test]
+    fn a_kit_window_glows_only_for_the_row_that_asks() {
+        let root = crate::test_support::workspace_root();
+        let source = crate::test_support::DirSource::new(&root);
+        let assets = OpenAssets {
+            source: &source,
+            open: "data/open/".into(),
+            packs: "assets/packs/".into(),
+        };
+        let mut loader = Loader {
+            assets: &assets,
+            snap: &MODE_13H_PALETTE,
+            island: None,
+            decoded: HashMap::new(),
+            composed: HashMap::new(),
+            images: ImageCache::default(),
+        };
+        let row = [EmissiveRow {
+            material: "windows".to_owned(),
+            colour: Some([255, 200, 120]),
+            activation: Activation::default(),
+        }];
+        let model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-flat-window.glb";
+        let mut load = |rows| loader.file(model, 0, None, None, rows).expect("loads");
+        let (before, lit, after) = (load(&[]), load(&row), load(&[]));
+        assert!(before.materials.is_empty());
+        assert_eq!(before, after);
+        assert_eq!(lit.triangles, before.triangles);
+        assert_eq!(lit.corner_colours, before.corner_colours);
+        let glowing = materials_of(&lit)
+            .iter()
+            .filter(|m| **m == EmissiveMaterial::night([255, 200, 120]))
+            .count();
+        assert!(
+            (1..lit.triangles.len()).contains(&glowing),
+            "{glowing} of {} triangles glow",
+            lit.triangles.len()
+        );
     }
 
     /// Two placements placed side by side give one mesh over the union of their boxes.
@@ -3184,6 +4157,7 @@ mod tests {
 
     fn tree_recipe_row() -> RecipeRow {
         RecipeRow {
+            line: None,
             id: 1,
             recipe: "tree".to_owned(),
             seed: Some(7),
@@ -3200,6 +4174,7 @@ mod tests {
             class: stunt_core::world::PropClass::Other,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat,
             sprite: false,
             plane: None,
@@ -3257,6 +4232,7 @@ mod tests {
     #[test]
     fn night_lit_recipe_faces_skip_snapping_and_recolouring() {
         let row = RecipeRow {
+            line: None,
             id: 1,
             recipe: "test_mixed_night".to_owned(),
             seed: Some(7),
@@ -3366,6 +4342,7 @@ mod tests {
             assert_ne!(width, depth, "the yawed box is genuinely non-square");
             let floor = min[1];
             let row = RecipeRow {
+                line: None,
                 id: 1,
                 recipe: "test_flat_canvas".to_owned(),
                 seed: Some(7),
@@ -3581,6 +4558,84 @@ mod tests {
         }
     }
 
+    /// The corner hedge 0x3F15 stands its arms on the game's +x and -z sides: halfway along each
+    /// side, the points 0.06 of the box in from the +x and -z sides are covered and those from the
+    /// -x and +z sides are not.
+    #[test]
+    fn the_corner_hedge_stands_on_its_games_sides() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let prop = props
+            .iter()
+            .find(|p| p.id == 0x3F15)
+            .expect("0x3F15 is a committed prop");
+        let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
+        let placed = mesh.fitted(prop.min, prop.max);
+        let [x0, _, z0] = prop.min;
+        let [x1, _, z1] = prop.max;
+        let (inset_x, inset_z) = (0.06 * (x1 - x0), 0.06 * (z1 - z0));
+        let (mid_x, mid_z) = (x0.midpoint(x1), z0.midpoint(z1));
+        let sides = [
+            ("+x", [x1 - inset_x, mid_z], true),
+            ("-z", [mid_x, z0 + inset_z], true),
+            ("-x", [x0 + inset_x, mid_z], false),
+            ("+z", [mid_x, z1 - inset_z], false),
+        ];
+        for (side, p, covered) in sides {
+            assert_eq!(
+                flat_covered_point(&placed.triangles, p),
+                covered,
+                "the {side} side at {p:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn merge_keeps_each_triangles_material() {
+        let glow = |r| EmissiveMaterial::night([r, 0, 0]);
+        let tri = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let part = |first: u8, r: u8| {
+            let mut mesh = OpenModelMesh {
+                triangles: (first..first + 3).map(|c| (tri, c)).collect(),
+                ..OpenModelMesh::default()
+            };
+            assert!(mesh.set_material(1, glow(r)));
+            mesh
+        };
+        let merged = merge(
+            &[(part(10, 1), vec![0, 1]), (part(20, 2), vec![2, 1, 0])],
+            &MODE_13H_PALETTE,
+        )
+        .expect("merges");
+        let lit: Vec<_> = merged
+            .triangles
+            .iter()
+            .enumerate()
+            .map(|(i, &(_, c))| {
+                let slot = usize::from(merged.material_slot(i));
+                (
+                    c,
+                    merged
+                        .materials
+                        .slots()
+                        .nth(slot)
+                        .copied()
+                        .filter(|_| slot != 0),
+                )
+            })
+            .collect();
+        assert_eq!(
+            lit,
+            [
+                (10, None),
+                (11, Some(glow(1))),
+                (22, None),
+                (21, Some(glow(2))),
+                (20, None)
+            ]
+        );
+    }
+
     #[test]
     fn merge_rejects_jointed_meshes() {
         let jointed = OpenModelMesh {
@@ -3660,5 +4715,129 @@ mod tests {
         let err = compose_masses(&prop, &generator, &[jointed(model)], 1, &MODE_13H_PALETTE)
             .expect_err("jointed replacement rejected");
         assert!(err.to_string().contains("jointed"), "{err}");
+    }
+
+    /// Each winner's origin names its own row: a grouped `ids` row, the pack the order picks, a
+    /// sharded recipe row, a composite, a generator, a plane and the floor.
+    #[test]
+    fn an_origin_names_the_winning_row_and_its_line() {
+        let car = "kenney/Car Kit/Models/GLB format/police.glb";
+        let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
+        // Five lines a row, so the `n`th row's header is on line `5 n + 1`.
+        let prop = |id: u16, extra: &str| {
+            format!(
+                "[[prop]]\nid = {id}\nmin = [-1.0, 0.0, -1.0]\nmax = [1.0, 2.0, 1.0]\n{extra}\n"
+            )
+        };
+        let props = [
+            prop(0x0201, "generator = \"hedge\""),
+            prop(0x0202, ""),
+            prop(0x0203, ""),
+            prop(0x0204, ""),
+            prop(0x0205, ""),
+            prop(0x0206, "plane = \"jet\""),
+            prop(0x0207, ""),
+        ]
+        .concat();
+        let planes = std::fs::read_to_string(
+            crate::test_support::workspace_root().join("data/open/planes.toml"),
+        )
+        .expect("planes");
+        let first = planes.split("[[plane]]").nth(1).expect("a plane row");
+        let planes = format!("# ours\n\n[[plane]]{}", first.replace("0x7F02", "0x0206"));
+        let a = format!(
+            "[[asset]]\nids = [0x0202, 0x0203]\nmodels = [\"{car}\"]\n\n\
+             [[asset]]\nid = 0x0205\nmodels = [\"composite:pair\"]\n\n\
+             [[composite]]\nname = \"pair\"\nplacements = [{{ model = \"{cave}\", \
+             min = [0.0, 0.0, 0.0], max = [1.0, 1.0, 1.0] }}]\n"
+        );
+        let b = format!("# b\n[[asset]]\nid = 0x0202\nmodels = [\"{cave}\"]\n");
+        let source = mem_source(
+            &[
+                (
+                    "open/features.toml",
+                    "[coast]\ncentre = [0, 0]\nradius = 10\n",
+                ),
+                ("open/props.toml", &props),
+                ("open/planes.toml", &planes),
+                ("open/packs/a.toml", &a),
+                ("open/packs/b.toml", &b),
+                (
+                    "open/packs/r/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                (
+                    "open/packs/r/tree.toml",
+                    "# one tree\n[[recipe]]\nid = 0x0204\nrecipe = \"tree\"\nparams = { species = \
+                     \"round\", leaf = \"#69781c\", bark = \"#839383\", trunk = 0.2, lobes = 4 }\n",
+                ),
+            ],
+            &[
+                car,
+                cave,
+                "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
+            ],
+        );
+        let load = |order: &str| {
+            crate::island_features::load_open_models(
+                &mem_assets(&source),
+                &order.parse().expect("order"),
+            )
+            .expect("loads")
+        };
+        let at = |file: &str, line: u32| RowRef {
+            file: file.to_owned(),
+            line: Some(line),
+        };
+        let origin = |pack: &str, row: RowRef, via: Option<RowRef>, draws: &str| {
+            Some(Origin {
+                pack: pack.to_owned(),
+                row,
+                via,
+                draws: draws.to_owned(),
+            })
+        };
+        let models = load("a,b,r,generated");
+        for (id, want) in [
+            (
+                0x0201,
+                origin("generated", at("props.toml", 1), None, "hedge"),
+            ),
+            (0x0202, origin("a", at("packs/a.toml", 1), None, car)),
+            (0x0203, origin("a", at("packs/a.toml", 1), None, car)),
+            (
+                0x0204,
+                origin("r", at("packs/r/tree.toml", 2), None, "recipe tree"),
+            ),
+            (
+                0x0205,
+                origin(
+                    "a",
+                    at("packs/a.toml", 5),
+                    Some(at("packs/a.toml", 9)),
+                    "composite:pair",
+                ),
+            ),
+            (
+                0x0206,
+                origin(
+                    "generated",
+                    at("props.toml", 26),
+                    Some(at("planes.toml", 3)),
+                    "plane",
+                ),
+            ),
+            (
+                0x0207,
+                origin("", at("props.toml", 31), None, "wireframe box"),
+            ),
+        ] {
+            assert_eq!(models.origin(id), want, "{id:#06X}");
+        }
+        assert_eq!(
+            load("b,a,r,generated").origin(0x0202),
+            origin("b", at("packs/b.toml", 2), None, cave),
+            "the origin follows the winner"
+        );
     }
 }

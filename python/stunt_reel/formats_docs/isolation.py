@@ -1,4 +1,4 @@
-"""Asset isolation: research/formats/ holds only UTF-8 Markdown and Kaitai YAML."""
+"""Asset isolation: research/formats/ holds only UTF-8 text (Markdown, Kaitai YAML, CSV, TOML)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ def verify_asset_isolation(repo_root: Path) -> VerificationResult:
     if not formats_dir.exists():
         return VerificationResult(
             category="Asset isolation",
-            passed=False,
             errors=[f"Directory does not exist: {formats_dir}"],
             details=[],
         )
@@ -27,7 +26,7 @@ def verify_asset_isolation(repo_root: Path) -> VerificationResult:
 
         rel_item = item.relative_to(repo_root)
 
-        # Invariant [I7]: Markdown prose and Kaitai YAML text only; no binaries
+        # Invariant [I7]: text only (ALLOWED_TEXT_SUFFIXES); no binaries
         if item.suffix not in ALLOWED_TEXT_SUFFIXES:
             errors.append(f"Prohibited non-text file in research/formats/: {rel_item}")
             continue
@@ -51,7 +50,6 @@ def verify_asset_isolation(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="Asset isolation",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

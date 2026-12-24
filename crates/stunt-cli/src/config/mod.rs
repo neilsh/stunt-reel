@@ -3,12 +3,14 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
 use stunt_render::{
-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks, SunPreset,
+    Atmosphere, Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend,
+    Sparks, SunPreset,
 };
 
 use crate::{
@@ -102,6 +104,10 @@ struct Options {
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
     video: Option<PathBuf>,
+    /// Leave the film's effects and music out of the --video file, which holds them when the
+    /// film's .ALL, or the --game tree, has them
+    #[arg(long, requires = "video")]
+    no_sound: bool,
     /// Tick stride for --out-dir frame extraction
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = parse_positive_usize)]
     frame_step: usize,
@@ -126,8 +132,8 @@ struct Options {
     /// Offscreen only: draw the scene into the top N rows (PLAYONE uses 185 of 200)
     #[arg(long, value_name = "N")]
     viewport_rows: Option<u32>,
-    /// Mode 13h palette index used to clear the framebuffer (default: 233 with an archive or
-    /// --game, else 180)
+    /// Mode 13h palette index used to clear the framebuffer (default: 233 with an archive,
+    /// --game or the kit island, else 180)
     #[arg(long, value_name = "I")]
     clear_index: Option<u8>,
     /// Render on the software adapter (lavapipe), even when a GPU is available
@@ -152,9 +158,9 @@ struct Options {
     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
     #[arg(long)]
     clouds: bool,
-    /// With --look modern: the time of day: the film's own sun (default), or a low dawn or dusk sun
-    #[arg(long, value_enum)]
-    sun: Option<SunArg>,
+    /// With --look modern: the time of day: the film's own sun (default), an afternoon sun, or a low dawn or dusk sun
+    #[arg(long, value_parser = sun_parser())]
+    sun: Option<SunPreset>,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
@@ -165,6 +171,10 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
+    /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
+    /// the light, in place of their ground pools; by day nothing changes
+    #[arg(long)]
+    lamp_lights: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -192,6 +202,11 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
+    /// With --look modern, headless only: draw each tick from the world of its detail window,
+    /// which is whole shots spanning at least this many ticks, built and swapped in as it is
+    /// reached; --report-timing prints each window's cost
+    #[arg(long, value_name = "MIN_TICKS", value_parser = clap::value_parser!(u32).range(1..))]
+    detail_window: Option<u32>,
     /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
     /// with no archive or game tree draws every shape as one on the kit island when the kit is
     /// found, else plays on DIR's features.toml island; with an archive or game tree, the
@@ -210,7 +225,7 @@ struct Options {
     #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
     force_open_models: bool,
     /// With open models: the shape packs to draw props from, comma-separated, first covering
-    /// a prop wins (default stunt-gen,sand3d,people,picks,generated,kenney); a pack with no table is an
+    /// a prop wins (default stunt-gen,people,picks,generated,kenney); a pack with no table is an
     /// error naming the known packs, and a pack left out draws nothing (ADR 0069)
     #[arg(long, value_name = "PACK,...", value_parser = clap::value_parser!(stunt_scene::PackOrder))]
     packs: Option<stunt_scene::PackOrder>,
@@ -287,22 +302,10 @@ impl From<ExplosionsArg> for Explosions {
     }
 }
 
-/// The `--sun` choices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-enum SunArg {
-    Film,
-    Dawn,
-    Dusk,
-}
-
-impl From<SunArg> for SunPreset {
-    fn from(sun: SunArg) -> Self {
-        match sun {
-            SunArg::Film => Self::Film,
-            SunArg::Dawn => Self::Dawn,
-            SunArg::Dusk => Self::Dusk,
-        }
-    }
+/// The `--sun` choices, [`SunPreset::ALL`] by name.
+fn sun_parser() -> impl TypedValueParser<Value = SunPreset> {
+    PossibleValuesParser::new(SunPreset::ALL.map(SunPreset::name))
+        .try_map(|name| name.parse::<SunPreset>())
 }
 
 /// The `--sparks` choices.
@@ -383,13 +386,15 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
-    /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
+    /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
+    /// `--detail-window`: the ticks each window world at least spans; `None` draws one world.
+    pub detail_window: Option<u32>,
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
@@ -411,6 +416,8 @@ pub(crate) struct CliConfig {
     pub output_png: Option<PathBuf>,
     pub max_ticks: Option<usize>,
     pub video_path: Option<PathBuf>,
+    /// `--no-sound`: the video has no sound track.
+    pub no_sound: bool,
     pub frame_step: usize,
     pub sample_count: Option<usize>,
     pub fps: f32,
@@ -463,6 +470,7 @@ impl CliConfig {
             font: font_path,
             player: player_path,
             video: video_path,
+            no_sound,
             frame_step,
             sample_count,
             fps,
@@ -480,12 +488,14 @@ impl CliConfig {
             no_antialias,
             no_bloom,
             sun_shadows,
+            lamp_lights,
             smoke,
             explosions,
             sparks,
             sparks_over_sprites,
             spark_width,
             scenery_detail,
+            detail_window,
             open_models,
             force_open_models,
             packs,
@@ -586,6 +596,14 @@ impl CliConfig {
             );
         }
 
+        if detail_window.is_some() && !headless {
+            return Err(
+                "--detail-window applies to offscreen renders only; add --headless, -o, --out-dir \
+                 or --video"
+                    .to_string(),
+            );
+        }
+
         if let (Some(_), Some(all)) = (&game_dir, &all_path) {
             return Err(format!(
                 "--game reads the shapes in place of an archive; drop {} or --game",
@@ -649,12 +667,14 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
+            ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
             ("--sparks-over-sprites", sparks_over_sprites),
             ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
+            ("--detail-window", detail_window.is_some()),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -721,6 +741,7 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
+                lamp_lights,
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
@@ -731,7 +752,8 @@ impl CliConfig {
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
                 dust: look == LookArg::Modern,
-                sun: sun.map_or(SunPreset::Film, Into::into),
+                atmosphere: Atmosphere::Fade,
+                sun: sun.unwrap_or_default(),
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
                     under_sprites: !sparks_over_sprites,
@@ -742,6 +764,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
+            detail_window,
             open_models,
             force_open_models,
             packs,
@@ -754,6 +777,7 @@ impl CliConfig {
             output_png,
             max_ticks,
             video_path,
+            no_sound,
             frame_step,
             sample_count,
             fps,
@@ -909,9 +933,10 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
+         M       Sound on / off (off at start)\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
          W / S   Free-Cam: Move Forward / Backward\n  \
          A / D   Free-Cam: Strafe Left / Right\n  \
@@ -919,14 +944,19 @@ fn after_help() -> String {
          Esc     Exit presentation",
         indent(&crate::parity::usage()),
         indent(&export::usage()),
+        indent(&crate::cad_export::usage()),
         indent(&shape_views::usage()),
         indent(&crate::shape_boxes::usage()),
+        indent(&crate::palette_nearest::usage()),
         indent(&shape_catalog::usage()),
         indent(&map_contacts::usage()),
         indent(&sod_census::usage()),
         indent(&sod_trace::usage()),
         indent(&film_slots::usage()),
         indent(&crate::film_catalogue::usage()),
+        indent(&crate::xmidi_catalogue::usage()),
+        indent(&crate::sound_catalogue::usage()),
+        indent(&crate::music_wav::usage()),
         indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
         indent(&link::usage()),

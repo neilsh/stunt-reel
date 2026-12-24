@@ -11,11 +11,14 @@ cargo run -p stunt-cli -- sod-trace --archive "<data root>/corpus/stisldem/VAULT
 ## Draw its views
 
 Draw orthographic top, side and front views of an archive's shapes, one `<ID>.png` each, with `manifest.json` recording each shape's geometry hash.
-`SUPERSET.ALL` is built by `mise run superset-all`, which needs the full game in the corpus:
+`--views` also takes `back`, which looks from −z (a sign's far face, lettering included), and `iso`, a three-quarter view from (+x, +y, +z) that shows a prop's depth; `mise run prop-sheet -- --ids 0x0390 --views front,back` passes them through.
+`SUPERSET.ALL` is built by `mise run film:archive -- superset`, which needs the full game in the corpus:
 
 ```powershell
 cargo run --release -p stunt-cli -- shape-views --archive target/linked/superset/SUPERSET.ALL --shapes 7F02..=7F38 --out build/scratch/views
 ```
+
+`--hash-only` writes `manifest.json` alone, with no images and no renderer; with `--open-models` the manifest also holds a hash of the island palette the views draw in.
 
 `--open-models` draws each shape that has an open-model prop in `data/open` as that open model instead, so a second run into another directory gives the game-vs-open-model pair for a contact sheet.
 
@@ -25,4 +28,4 @@ A PR that adds or changes an open model attaches that picture.
 ## Find the shapes a switch changes
 
 `mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]` runs `stuntreel shape-views` once per value of a `DBG_*` switch and lists the shapes whose geometry hash or decode failure changes; `build/scratch/shape-diff/sheet.png` draws only those shapes, one column per value.
-The archive defaults to `target/linked/superset/SUPERSET.ALL` (`mise run superset-all`).
+The archive defaults to `target/linked/superset/SUPERSET.ALL` (`mise run film:archive -- superset`).

@@ -1,5 +1,6 @@
-//! Corpus-gated: no retail `.SOD` model spends the VM's work budget (branches or polygons
-//! per stream byte), so the budget stops only crafted or corrupt streams.
+//! Corpus-gated: no retail `.SOD` model spends the VM's work budget (branches, polygons,
+//! vertex units or sprite frames per stream byte), so the budget stops only crafted or
+//! corrupt streams.
 //!
 //! `corpus/` is gitignored, so this runs only on a machine carrying the game files:
 //!

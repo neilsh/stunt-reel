@@ -16,13 +16,13 @@ pub(super) use build::push_spec as push_plane;
 )]
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
-    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear,
-    Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec, Pose,
+    Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
+    Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec, Pose,
     Profile, Ramp, Rider, Tail, TailKind, Wing, WingPattern,
 };
 
 use super::open_model::{
-    FLAGS_TWO_SIDED, OpenModelBox, PropOpenModel, box_faces, face_normal, push_quad,
+    FLAGS_TWO_SIDED, OpenModelBox, PropOpenModel, box_faces, face_normal, push_quad, push_triangle,
 };
 use crate::contracts::arena_index;
 use crate::contracts::shape::{GouraudPolygon, SodModelIr, SodVertex, VERTEX_FLAG_DISC};
@@ -154,7 +154,8 @@ pub(super) fn push_box(
 }
 
 /// Appends a closed loft through unit-box `rings` (each `[z, y, half_width, half_height]`,
-/// centred on `x = 0.5`), placed by `place`: sides and nose cap on `paint`, tail cap on `tail_cap`.
+/// centred on `x = 0.5`, in either order along `z`), placed by `place`: sides and the last ring's
+/// cap on `paint`, the first ring's cap on `tail_cap`.
 pub(super) fn push_loft(
     ir: &mut SodModelIr,
     place: &impl Fn([f32; 3]) -> [f32; 3],
@@ -162,6 +163,17 @@ pub(super) fn push_loft(
     paint: Paint,
     tail_cap: Paint,
 ) {
+    // The faces below wind by the rings running tail to nose.
+    let nose_first = rings
+        .first()
+        .zip(rings.last())
+        .is_some_and(|(first, last)| first[0] > last[0]);
+    let mut rings = rings.to_vec();
+    let mut caps = [tail_cap, paint];
+    if nose_first {
+        rings.reverse();
+        caps.reverse();
+    }
     let ring_at = |[z, y, rx, ry]: Ring| -> [[f32; 3]; RING_SIDES] {
         core::array::from_fn(|i| {
             #[expect(clippy::cast_precision_loss, reason = "i and RING_SIDES are below 8")]
@@ -229,12 +241,22 @@ pub(super) fn push_loft(
             push_smooth(ir, quad, normals, paint);
         }
     }
-    for (cap, cap_paint) in [(placed.first(), tail_cap), (placed.last(), paint)] {
+    let [back_paint, front_paint] = caps;
+    for (cap, cap_paint, back) in [
+        (placed.first(), back_paint, true),
+        (placed.last(), front_paint, false),
+    ] {
         let Some([hub, rest @ ..]) = cap else {
             continue;
         };
         for (&a, &b) in rest.iter().zip(rest.iter().skip(1)) {
-            push_lit(ir, [*hub, a, b, b], cap_paint);
+            // The rings turn one way, so the back cap takes them the other way to face back.
+            let quad = if back {
+                [*hub, b, a, a]
+            } else {
+                [*hub, a, b, b]
+            };
+            push_lit(ir, quad, cap_paint);
         }
     }
 }
@@ -250,11 +272,19 @@ pub(super) fn push_smooth(
     let first = arena_index(ir.vertices.len());
     let fan = arena_index(ir.indices.len());
     push_lit(ir, quad, paint);
+    // Three corners where `push_lit` stored a triangle.
+    let end = arena_index(ir.vertices.len());
+    let normals = drawn_order(normals);
+    let count = end.saturating_sub(first) as usize;
     ir.gouraud.push(GouraudPolygon {
-        corners: (first..first.saturating_add(4)).collect(),
-        values: normals.iter().map(|&n| shade_8_8(n, paint)).collect(),
-        normals: normals.to_vec(),
-        indices: fan..fan.saturating_add(6),
+        corners: (first..end).collect(),
+        values: normals
+            .iter()
+            .take(count)
+            .map(|&n| shade_8_8(n, paint))
+            .collect(),
+        normals: normals.iter().take(count).copied().collect(),
+        indices: fan..arena_index(ir.indices.len()),
     });
 }
 
@@ -294,11 +324,32 @@ pub(super) fn shade(normal: [f32; 3], paint: Paint) -> u8 {
     paint.base.saturating_add(paint.dim).saturating_add(step)
 }
 
-/// Appends `quad` on `paint`'s ramp by its facing, which the Mode 13h look draws as is; left
-/// unmarked as pre-shaded so the modern look lights it by its normal too.
+/// A quad's corners reordered to wind the other way, its first triangle keeping its three
+/// corners, so one with an area stays first.
+fn drawn_order<T>([a, b, c, d]: [T; 4]) -> [T; 4] {
+    [c, b, a, d]
+}
+
+/// Appends `quad`, given anticlockwise seen from outside, on `paint`'s ramp by its facing, which
+/// the Mode 13h look draws as is; left unmarked as pre-shaded so the modern look lights it by its
+/// normal too. It is stored wound clockwise, the side the pipeline draws, its normal outward.
+///
+/// A quad whose last corner repeats a neighbour is stored as one triangle: the outline pass draws
+/// the edges of a triangle with no area unlit and from both sides (#3186).
+#[expect(
+    clippy::float_cmp,
+    reason = "a repeated corner is the same computed value"
+)]
 pub(super) fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4], paint: Paint) {
     let normal = face_normal(quad);
-    push_quad(ir, quad, normal, shade(normal, paint), FLAGS_TWO_SIDED, 0);
+    let colour = shade(normal, paint);
+    let drawn = drawn_order(quad);
+    let [a, b, c, d] = drawn;
+    if d == a || d == c {
+        push_triangle(ir, [a, b, c], normal, colour, FLAGS_TWO_SIDED, 0);
+    } else {
+        push_quad(ir, drawn, normal, colour, FLAGS_TWO_SIDED, 0);
+    }
 }
 
 /// Appends `corners` as a closed slab swept by `offset`, so it fills from every side as a box
@@ -310,6 +361,12 @@ pub(super) fn push_slab(
     paint: Paint,
 ) {
     let lift = |c: [f32; 3]| [c[0] + offset[0], c[1] + offset[1], c[2] + offset[2]];
+    let mut corners = corners;
+    // The base faces away from the sweep, whichever way round it was given.
+    let normal = face_normal(corners);
+    if normal[0] * offset[0] + normal[1] * offset[1] + normal[2] * offset[2] > 0.0 {
+        corners.reverse();
+    }
     let [a, b, c, d] = corners;
     let top = corners.map(lift);
     let [ta, tb, tc, td] = top;
@@ -398,8 +455,9 @@ mod tests {
         let lowest = u16::from(BODY.base + BODY.dim) << 8;
         let highest = u16::from(BODY.base + BODY.bright) << 8;
         for polygon in &ir.gouraud {
-            assert_eq!(polygon.corners.len(), 4);
-            assert_eq!(polygon.indices.len(), 6);
+            // A segment that ends in a point is one triangle, so none has a zero-area half.
+            assert_eq!(polygon.corners.len(), 3);
+            assert_eq!(polygon.indices.len(), 3);
             for &value in &polygon.values {
                 assert!((lowest..=highest).contains(&value), "{value:#x}");
             }

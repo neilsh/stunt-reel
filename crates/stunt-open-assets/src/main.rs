@@ -7,8 +7,8 @@
 //! with the default order less `PACK`, so the list leaves out the files only that pack reads:
 //! the base zip of a lazily fetched pack (#2491). `--only PACK` fits with the order `[PACK]`
 //! alone, so the list holds what that pack's table and models need (#2403). With `--budget` it prints instead one JSON
-//! line of the fit's budget figures (`docs/open-models/budget.md`): `placed_triangles`, `fit_ms`
-//! (the best of three loads) and `peak_rss_bytes` (`null` off Linux).
+//! line of the fit's budget figures (`docs/open-models/budget.md`): `placed_triangles`,
+//! `placed_far_triangles`, `fit_ms` (the best of three loads) and `peak_rss_bytes` (`null` off Linux).
 
 #![allow(
     clippy::print_stderr,
@@ -18,12 +18,13 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use stunt_scene::island_features::{OpenModels, load_open_models};
+use stunt_scene::prop_assets::far_placements;
 use stunt_scene::{AssetError, AssetSource, LoadError, OpenAssets, PackOrder, PackOrderError};
 
 /// Why counting placed triangles overflowed `u64`.
@@ -181,16 +182,18 @@ impl AssetSource for RecordingDir {
     }
 }
 
+/// The open-model tables and packs below `source`'s root.
+fn assets(source: &RecordingDir) -> OpenAssets<'_> {
+    OpenAssets {
+        source,
+        open: "data/open/".into(),
+        packs: "assets/packs/".into(),
+    }
+}
+
 /// The open models of the checkout at `source`'s root, in the pack order `order`.
 fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, LoadError> {
-    load_open_models(
-        &OpenAssets {
-            source,
-            open: "data/open/".into(),
-            packs: "assets/packs/".into(),
-        },
-        order,
-    )
+    load_open_models(&assets(source), order)
 }
 
 /// A reader of the checkout at `root` that has read nothing yet.
@@ -208,16 +211,22 @@ fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, LoadError
     Ok(source.read.into_inner().into_iter().collect())
 }
 
-/// The triangles the island places: each prop mesh's triangles times its shape's `near`
-/// placements in `shapes.csv`; a prop without a mesh, or a shape without a row, counts 0.
-fn placed_triangles(models: &OpenModels) -> Result<u64, TriangleCountOverflow> {
-    let near: std::collections::HashMap<u16, u32> =
-        models.shapes.iter().map(|row| (row.id, row.near)).collect();
+/// Each shape's `near` placements in `shapes.csv`.
+fn near_placements(models: &OpenModels) -> HashMap<u16, u32> {
+    models.shapes.iter().map(|row| (row.id, row.near)).collect()
+}
+
+/// The triangles the island places: each prop mesh's triangles times its `placements`; a prop
+/// without a mesh or a placement counts 0.
+fn placed_triangles(
+    models: &OpenModels,
+    placements: &HashMap<u16, u32>,
+) -> Result<u64, TriangleCountOverflow> {
     models.props.iter().try_fold(0u64, |total, prop| {
         let Some(mesh) = prop.mesh.as_ref() else {
             return Ok(total);
         };
-        let Some(placed) = near.get(&prop.id) else {
+        let Some(placed) = placements.get(&prop.id) else {
             return Ok(total);
         };
         let placed = u64::from(*placed);
@@ -265,7 +274,7 @@ fn json_string(text: &str) -> String {
 /// The budget figures as one JSON object line; every string in it (the keys) goes
 /// through [`json_string`], so the shape stays valid JSON as it grows. Non-finite `fit_ms`
 /// is written as `null`.
-fn budget_json(triangles: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> String {
+fn budget_json(near: u64, far: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> String {
     let fit_ms = if fit_ms.is_finite() {
         format!("{fit_ms:.1}")
     } else {
@@ -273,7 +282,8 @@ fn budget_json(triangles: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> Stri
     };
     let peak = peak_rss_bytes.map_or_else(|| "null".to_owned(), |b| b.to_string());
     let fields = [
-        format!("{}: {triangles}", json_string("placed_triangles")),
+        format!("{}: {near}", json_string("placed_triangles")),
+        format!("{}: {far}", json_string("placed_far_triangles")),
         format!("{}: {fit_ms}", json_string("fit_ms")),
         format!("{}: {peak}", json_string("peak_rss_bytes")),
     ];
@@ -283,15 +293,17 @@ fn budget_json(triangles: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> Stri
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
 fn budget(root: &Path, order: &PackOrder) -> Result<String, CliError> {
     let mut best = f64::INFINITY;
-    let mut triangles = 0;
+    let placements = far_placements(&assets(&recording(root)))?;
+    let (mut near, mut far) = (0, 0);
     for _ in 0..3 {
         let started = std::time::Instant::now();
         let fitted = fit(&recording(root), order)?;
         best = best.min(started.elapsed().as_secs_f64() * 1000.0);
         // Each fit is dropped before the next, so the peak holds one set of models.
-        triangles = placed_triangles(&fitted)?;
+        near = placed_triangles(&fitted, &near_placements(&fitted))?;
+        far = placed_triangles(&fitted, &placements)?;
     }
-    Ok(budget_json(triangles, best, peak_rss_bytes()))
+    Ok(budget_json(near, far, best, peak_rss_bytes()))
 }
 
 /// The command line: `--budget`, the pack order less each `--without` pack, and the root.
@@ -468,10 +480,52 @@ mod tests {
             family: String::new(),
             tris: None,
             near,
+            films_create: None,
+            line: 0,
         };
         models.shapes = vec![row(a.id, 2), row(b.id, 3), row(c.id, 9)];
         models.props = vec![a, b, c];
-        assert_eq!(placed_triangles(&models), Ok(20));
+        assert_eq!(placed_triangles(&models, &near_placements(&models)), Ok(20));
+    }
+
+    /// The most triangles, over all its placements, a far version may cost beyond the near
+    /// shape it replaces one for one.
+    const FAR_EXCESS: u64 = 2_000;
+
+    #[test]
+    fn no_far_version_costs_much_more_than_its_near_shape() {
+        let root = workspace_root();
+        let models = fit(&recording(&root), &PackOrder::default()).unwrap();
+        let tris: HashMap<u16, u64> = models
+            .props
+            .iter()
+            .filter_map(|p| Some((p.id, p.mesh.as_ref()?.triangles.len() as u64)))
+            .collect();
+        let hex = |text: &str| u16::from_str_radix(text.trim_start_matches("0x"), 16).ok();
+        let table = std::fs::read_to_string(root.join("data/open/far-shapes.csv")).unwrap();
+        let mut over = Vec::new();
+        let mut checked = 0;
+        for line in table.lines() {
+            let fields: Vec<&str> = line.split(',').collect();
+            let &[far, "one", near, placed] = fields.as_slice() else {
+                continue;
+            };
+            let (Some(far_tris), Some(near_tris)) = (
+                hex(far).and_then(|id| tris.get(&id)),
+                hex(near).and_then(|id| tris.get(&id)),
+            ) else {
+                continue;
+            };
+            checked += 1;
+            let excess = far_tris.saturating_sub(*near_tris) * placed.parse::<u64>().unwrap();
+            if excess > FAR_EXCESS {
+                over.push(format!(
+                    "{far}: {far_tris} triangles against {near_tris} for {near}, {placed} times"
+                ));
+            }
+        }
+        assert!(checked > 500, "only {checked} pairs have two meshes");
+        assert!(over.is_empty(), "{}", over.join("\n"));
     }
 
     #[test]
@@ -486,18 +540,18 @@ mod tests {
     #[test]
     fn the_budget_is_one_json_object_line() {
         assert_eq!(
-            budget_json(42, 12.34, Some(2048)),
-            "{\"placed_triangles\": 42, \"fit_ms\": 12.3, \"peak_rss_bytes\": 2048}"
+            budget_json(42, 7, 12.34, Some(2048)),
+            "{\"placed_triangles\": 42, \"placed_far_triangles\": 7, \"fit_ms\": 12.3, \"peak_rss_bytes\": 2048}"
         );
         assert_eq!(
-            budget_json(0, 0.04, None),
-            "{\"placed_triangles\": 0, \"fit_ms\": 0.0, \"peak_rss_bytes\": null}"
+            budget_json(0, 0, 0.04, None),
+            "{\"placed_triangles\": 0, \"placed_far_triangles\": 0, \"fit_ms\": 0.0, \"peak_rss_bytes\": null}"
         );
         for non_finite in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(
-                budget_json(u64::MAX, non_finite, Some(u64::MAX)),
+                budget_json(u64::MAX, 0, non_finite, Some(u64::MAX)),
                 format!(
-                    "{{\"placed_triangles\": {}, \"fit_ms\": null, \"peak_rss_bytes\": {}}}",
+                    "{{\"placed_triangles\": {}, \"placed_far_triangles\": 0, \"fit_ms\": null, \"peak_rss_bytes\": {}}}",
                     u64::MAX,
                     u64::MAX
                 )

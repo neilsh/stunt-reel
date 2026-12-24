@@ -54,7 +54,7 @@ fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
 /// Each point builds directly through [`Recipe::build`] and through [`crate::build_row`], then
 /// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
 /// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
-/// other cases use standing sites. `row_budgets` holds `(tris, near)` pairs passed to
+/// other cases use standing sites. `row_budgets` holds `(tris, placed)` pairs passed to
 /// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Invalid
 /// TOML parameters must fail [`crate::check_row`], and budgets below [`Recipe::FLOOR`] must
 /// not panic.
@@ -335,7 +335,7 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
     }
 }
 
-fn is_closed(mesh: &OpenModelMesh) -> bool {
+pub(crate) fn is_closed(mesh: &OpenModelMesh) -> bool {
     fn bits(point: [f32; 3]) -> [u32; 3] {
         point.map(|v| if v.abs() > 0.0 { v.to_bits() } else { 0 })
     }

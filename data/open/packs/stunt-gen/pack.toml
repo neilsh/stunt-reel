@@ -1,0 +1,9 @@
+# The stunt-gen pack (ADR 0069, #2449): each row names a built-in stunt-gen recipe and says what
+# the model is; the recipe builds it at load time at the prop's box and shapes.csv budget.
+# First in the default pack order (#2507).
+# This file holds only the [pack] table; each <recipe>.toml beside it holds that recipe's
+# [[recipe]] rows, ascending by id (#2782).
+
+# Each model is built in its box's orientation: only a row's yaw turns it.
+[pack]
+keep_orientation = true

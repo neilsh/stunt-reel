@@ -1,6 +1,6 @@
 //! Panic-freedom fuzz tests for the byte parsers `vfs_fuzz.rs`, `sod_fuzz.rs` and `flm_fuzz.rs`
 //! leave out: `.SET`, the proportional font, sprites, anchor tables, `.SOD` collision blocks,
-//! scenery walks and the `.RES` / `.ALL` region readers.
+//! scenery walks, the `.RES` / `.ALL` region readers and the XMIDI songs.
 //!
 //! Each test passes when every call on every generated buffer returns rather than panics; the
 //! result itself is not inspected. Inputs come from fixed-seed PRNGs so a failure reproduces
@@ -13,11 +13,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use common::rng::{XorShift64, mutate};
 use stunt_core::anchor::parse_anchor_table;
 use stunt_core::font::PFont;
+use stunt_core::gtl::TimbreBank;
 use stunt_core::set::SetFile;
 use stunt_core::sod::decode_collision;
 use stunt_core::sprite::SpriteImage;
 use stunt_core::vfs::{all_chunks, res_names, res_regions};
 use stunt_core::world::scenery_shape_ids;
+use stunt_core::xmidi::read_song;
 
 const ITERATIONS: usize = 2_000;
 
@@ -78,6 +80,17 @@ fn exercise_res(buf: &[u8], _: &mut XorShift64) {
 
 fn exercise_all(buf: &[u8], _: &mut XorShift64) {
     drop(all_chunks(buf));
+}
+
+fn exercise_xmidi(buf: &[u8], _: &mut XorShift64) {
+    drop(read_song(buf));
+    let mut item = vec![3];
+    item.extend_from_slice(buf);
+    drop(read_song(&item));
+}
+
+fn exercise_gtl(buf: &[u8], _: &mut XorShift64) {
+    drop(TimbreBank::parse(buf));
 }
 
 /// Runs `call` on `ITERATIONS` random buffers whose length `len` picks from the iteration.
@@ -259,4 +272,31 @@ fn all_chunks_mutated_fixtures_never_panic() {
         &[ALL_MINIMAL, ALL_FILM],
         exercise_all,
     );
+}
+
+#[test]
+fn xmidi_random_bytes_never_panic() {
+    random_never_panics("read_song", 0x3_1D1, any_len, exercise_xmidi);
+}
+
+#[test]
+fn xmidi_mutated_songs_never_panic() {
+    let a = common::xmidi::item(&common::xmidi::EVENTS, Some(&[(68, 0), (36, 127)]));
+    let b = common::xmidi::item(&common::xmidi::DROPPED_EVENTS, None);
+    read_song(&a).unwrap();
+    read_song(&b).unwrap();
+    mutated_never_panics("read_song", 0x31D1_0A7E, &[&a, &b], exercise_xmidi);
+}
+
+#[test]
+fn timbre_library_random_bytes_never_panic() {
+    random_never_panics("TimbreBank::parse", 0x6_71, any_len, exercise_gtl);
+}
+
+#[test]
+fn timbre_library_mutations_never_panic() {
+    let mut a = vec![1, 0, 8, 0, 0, 0, 0xFF, 0xFF, 14, 0];
+    a.extend_from_slice(&[0; 12]);
+    TimbreBank::parse(&a).unwrap();
+    mutated_never_panics("TimbreBank::parse", 0x671_0A7E, &[&a], exercise_gtl);
 }

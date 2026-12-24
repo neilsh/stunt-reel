@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
+    mise run render:variants -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
         [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>]
 
 Every panel is one headless ``stuntreel`` render of the same film tick: ``game`` plays the
@@ -28,6 +28,7 @@ from PIL import Image, ImageDraw
 
 from stunt_reel import parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
 
 #: Where the panels and the sheet go, relative to the checkout.
@@ -111,19 +112,13 @@ def render_argv(
     return argv + extra
 
 
-def _load_rgb(png: Path) -> Image.Image:
-    """``png`` read into memory as RGB, its file closed."""
-    with Image.open(png) as image:
-        return image.convert("RGB")
-
-
 def draw_sheet(pngs: list[Path], labels: list[str], out: Path) -> None:
     """Writes ``pngs`` left to right under ``labels``, magenta between, and creates ``out``'s parent.
 
     Each cell is as large as the biggest panel; a smaller image sits at its top-left over black.
     The caller passes one label per PNG, in panel order.
     """
-    panels = [_load_rgb(png) for png in pngs]
+    panels = [load_rgb(png) for png in pngs]
     panel_width = max(image.width for image in panels)
     panel_height = max(image.height for image in panels)
     width = panel_width * len(panels) + GAP * (len(panels) - 1)
@@ -142,9 +137,11 @@ def draw_sheet(pngs: list[Path], labels: list[str], out: Path) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """The ``scene-compare`` arguments, with the extra stuntreel args in ``args.extra``."""
+    """The ``render:variants`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = split_argv(argv)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("film", type=Path, help="the .FLM to render")
     parser.add_argument("tick", help="the film tick to render")
     parser.add_argument(

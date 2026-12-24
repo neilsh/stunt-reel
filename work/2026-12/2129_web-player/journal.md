@@ -584,3 +584,426 @@ The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is rem
 Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR; the bench block above is what that run executes.
 A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
 
+## Release zip (#2428)
+
+`mise run player-release` (`python/stunt_reel/player_release.py`) packs the built player into `site/dist/player/stunt-reel-player-<sha256[:16]>.zip`: the two player pages, the `_astro/` files they need (the static-import closure and the relative `new URL` literals for the wasm and the fit worker; the lazy mermaid chunks a dynamic import names are left out), the three open zips, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE.md` and a `README.txt`.
+No `sw.js`, no kit and no films are in it.
+The zip's pages are rewritten relative (`_astro/`, `./credits/`, `../_astro/`, `../`), links to pages the copy does not hold go absolute on our site, and everything else is byte-identical.
+That works at any path because `vite.experimental.renderBuiltUrl` returns relative URLs for JS chunks, so the wasm and the worker load by `new URL(<file>, import.meta.url)` from their own chunk.
+A copy's body carries `data-remote-base` (empty on our site), and `libraryBase` in `site/src/player/remote.ts` points the film library at it, so a copy fetches the demo kit, the film catalogue and the films from `https://neilsh.github.io/stunt-reel/` and a takedown there reaches every copy.
+`enableOffline` returns before registering when the remote base is set, so a copy has no service worker and no offline mode.
+The catalogue fetch uses the stable `films/catalogue.json` alias the build now emits beside the hashed file; our page keeps the hashed name, so the service worker's cache-first pattern is unchanged.
+Before anything is written the builder checks every member's hash (and a `.gz` member's gunzipped hash) against the kit pin and the raw `.FLM` hashes in `data/films/catalogue.csv`, checks the catalogue alias matches the hashed file, and checks each open zip is valid and holds a `CREDITS.md`.
+The zip is deterministic (sorted names, a fixed 1980 timestamp), named by its own sha256, and replaces older zips; the deployed page's hidden "Host your own copy" link is then unhidden and pointed at it, and a second run gives the same zip.
+The Pages workflow builds it after `mise run site` and before the SBOM, kit and film staging and `SHA256SUMS`, so the link points at a zip in the same deploy.
+GitHub Pages sends `access-control-allow-origin: *` for the kit, the catalogue and the films (checked 2026-12-18 from the cloud), which is what a copy's cross-origin fetches need at that remote base.
+Any other remote base must send CORS headers for those fetches, which `README.txt` in the zip says along with how to host the copy.
+Checked in headless Chromium (lavapipe WebGPU, 2026-12-18): the unzipped copy, served with `python -m http.server` at `/` and at `/copy/` (the server sends `application/wasm`), plays CTRY from the kit and a library film (`?film=`), with no failed request or console error, no service worker registered, and the wasm, the fit worker and all three open zips loaded from the copy's own folder.
+The kit, `films/catalogue.json` and the film script came from a second local server standing in for our site (the live kit file, CORS `*`), with the copy's `data-remote-base` sed-pointed at it.
+Our own page, served by that second server at `/stunt-reel/player/`, still registers its service worker, fetches the hashed catalogue and links the release zip.
+Not checked: Firefox and Safari, a copy served over https from a real host, or a remote base other than GitHub Pages.
+
+## 2026-12-22: the inspector's open-model row, permalink and film count (#2280)
+
+- **Question**: can the `?debug` inspector name the table row that draws a picked shape's open model, and say how many catalogued films create the shape?
+- **Method**: PR 1 of the [implementation plan](https://github.com/neilsh/stunt-reel/issues/2280#issuecomment-7949742720), built on `030664c`.
+  `stunt_scene::provenance` records each winner where `apply_prop_assets` picks it and the line of its row's header; the origins ride in `OpenModels` to the page.
+  `mise run films-create` writes `shapes.csv`'s `films_create` from the catalogue, and the Pages build passes the head commit as `PUBLIC_COMMIT_SHA`.
+- **Result**: 407 catalogue rows give 2,467 ids: 837 created by at least one film, 1,630 by no film that reads (`SR71FLM.FLM` is unreadable); `0x0105` 202, `0x0101` 94, `0x02A7` 0.
+  `film-catalogue` rerun to a scratch file in a cloud session on 2026-12-22, over the fetched `corpus-community-films` archive, gave the committed `shapes` and `custom` values in all 407 rows, so no id added since the catalogue was committed, such as #2839's five, reads a stale 0 today.
+  The plan missed one reader of `shapes.csv` by position: a `stunt-gen` ramp test read `tris` and `near` by index.
+  Not run: the page in a browser, since the container has no `wasm-bindgen`.
+- **Verdict**: adopted; the native and `bun` tests pass, and the Chrome/WebGPU pass is left to a person.
+- **Lives in**: [`data/films/README.md`](../../../data/films/README.md) and [`NOTICE.md`](../../../NOTICE.md) for the count; the code for the rest.
+
+## 2026-12-22: Detail windows proved natively (#2494)
+
+**Question**: does a Modern world built for one cut-bounded window of a film, swapped in between frames, draw what the film-wide world draws, and what does a window cost?
+
+**Method**: release builds of `main` 5f73941 and the branch, 4-core cloud container, lavapipe, Modern look at scenery detail 32, open models (`--force-open-models`) for `CTRY`, `INTRO`, `ACCIDENT` and `BACKSTAB` and the captured archives for `CTRY.ALL` and `INTRO.ALL`.
+`stuntreel <film> --headless --software-only --look modern --width W --height H --at-ticks <ticks> --out-dir D`, with and without `--detail-window 500`, each still compared by bytes and its differing pixels counted.
+The ticks are every 1/120th of the film, its last tick, and each window's first tick and the one after.
+Cost: `--width 64 --height 48 --report-timing --report-memory --at-ticks` at half-window steps with `--detail-window` 250, 500 and 1000; the film-wide figures are three runs of `--ticks 1` without the flag.
+The branch was then merged with `main` a63d85c (894b77e), and the frame proof, the parity render, the stores, the instruction counts and `mise run test-gpu` were run on that merge; the cost figures were not remeasured.
+Per-window figures: [`detail-windows.csv`](detail-windows.csv); per-still-set figures: [`detail-window-frames.csv`](detail-window-frames.csv), whose `build` column says which run each row is from.
+
+**Result: three differences in the window world as first built, each fixed.**
+
+1. A node past `MODERN_DETAIL_REACH` from every camera of a window, but not of the film, drew its stand-in: on `CTRY` 640x480, 8 stills at ticks 331-408 (14 to 71 pixels) from four nodes 8,021 to 8,310 m from the window's path; forcing those four nodes made all 8 identical.
+   The fog's reach is now decided over the whole film.
+2. A node the film-wide walk keeps by its own split distance under a zoomed shot of another window drew its stand-in: on `INTRO` 640x480, tick 1148 (172 pixels) and tick 2450 (15 pixels); forcing the lost nodes made tick 1148 identical, and two nodes (extents 987 and 419, split distances 1000 and 750) are the smallest set that does.
+   A window now keeps what the film-wide walk keeps, where its own cameras reach the scaled split distance.
+3. The sub-pixel cull (`reaches_a_pixel`, a 0.5-pixel radius on the 320x200 raster) taken against the window's own cameras, the class the plan expected to be under a pixel.
+   Each culled prop was, but together they were not: on `ACCIDENT` 640x480 tick 6692, the far forest disappeared (8,322 pixels, 9,031 with sun shadows); `ACCIDENT` differed on 33 stills of 184 at 640x480 and 41 at 960x270, `BACKSTAB` on 64 of 266 at 640x480 (up to 1,792 pixels) and 86 at 960x270 (up to 889), `CTRY` on 9 and 39 of 125 (up to 9 and 56 pixels).
+   Every such still was identical to the film-wide one when the same window was culled against the film's cameras and largest zoom, which is what a window now does.
+
+**After the three fixes**, on the merged build, every still compared identical to the film-wide one: 24 sets (`CTRY`, `INTRO`, `ACCIDENT` and `BACKSTAB` on open models, `CTRY.ALL` and `INTRO.ALL`, each at 640x480 and 960x270, with and without sun shadows), 3,880 stills, 0 differing.
+
+The stand-in a window world may draw for a node behind the camera (the gate tests view depth, placement tests distance to the path) did not reach the screen in any sampled still: every difference left after fixes 1 and 2 went away when only the sub-pixel cull changed, sun shadows included (`CTRY`, `INTRO`, `ACCIDENT`).
+
+**Cost** at a 500-tick target, p50 / p95 / max in ms (nearest rank), planned-world bytes p50 / max in MiB:
+
+| Film | Windows | Longest shot, ticks | Build | Plan | Build + plan | Install | Impacts | Install + impacts | MiB | Retained source, MiB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `CTRY` | 2 | 765 | 386 / 392 / 392 | 146 / 147 / 147 | 533 / 538 / 538 | 1 / 11 / 11 | 1 / 1 / 1 | 1 / 11 / 11 | 72.9 / 74.1 | 31.7 |
+| `CTRY.ALL` | 2 | 765 | 37 / 58 / 58 | 2 / 2 / 2 | 39 / 61 / 61 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 2 / 2 | 1.5 / 1.5 | 0.6 |
+| `INTRO` | 6 | 760 | 1068 / 1711 / 1711 | 353 / 681 / 681 | 1421 / 2393 / 2393 | 27 / 54 / 54 | 15 / 27 / 27 | 47 / 80 / 80 | 138.5 / 193.2 | 32.1 |
+| `INTRO.ALL` | 6 | 760 | 376 / 474 / 474 | 144 / 216 / 216 | 520 / 690 / 690 | 34 / 48 / 48 | 9 / 16 / 16 | 43 / 63 / 63 | 50.2 / 68.7 | 2.1 |
+| `ACCIDENT` | 32 | 1472 | 1253 / 2246 / 4904 | 312 / 500 / 1144 | 1541 / 2746 / 6048 | 25 / 43 / 75 | 74 / 106 / 112 | 105 / 137 / 180 | 102.7 / 400.3 | 48.2 |
+| `BACKSTAB` | 73 | 4524 | 1455 / 3060 / 3433 | 248 / 520 / 689 | 1755 / 3552 / 4121 | 18 / 46 / 61 | 106 / 162 / 204 | 127 / 201 / 234 | 84.7 / 206.6 | 37.7 |
+
+At 250 and 1000 ticks:
+
+| Film | Ticks | Windows | Build + plan | Install + impacts | MiB |
+|---|---|---|---|---|---|
+| `CTRY` | 250 | 2 | 677 / 689 / 689 | 3 / 13 / 13 | 72.9 / 74.1 |
+| `CTRY` | 1000 | 1 | 604 / 604 / 604 | 1 / 1 / 1 | 74.5 / 74.5 |
+| `CTRY.ALL` | 250 | 2 | 46 / 55 / 55 | 1 / 2 / 2 | 1.5 / 1.5 |
+| `CTRY.ALL` | 1000 | 1 | 80 / 80 / 80 | 2 / 2 / 2 | 1.5 / 1.5 |
+| `INTRO` | 250 | 9 | 1025 / 2031 / 2031 | 41 / 60 / 60 | 89.6 / 193.2 |
+| `INTRO` | 1000 | 4 | 902 / 1912 / 1912 | 43 / 55 / 55 | 106.1 / 193.2 |
+| `INTRO.ALL` | 250 | 9 | 422 / 764 / 764 | 46 / 66 / 66 | 37.2 / 68.7 |
+| `INTRO.ALL` | 1000 | 4 | 386 / 688 / 688 | 27 / 55 / 55 | 37.2 / 68.7 |
+| `ACCIDENT` | 250 | 47 | 1591 / 2795 / 4130 | 98 / 168 / 224 | 100.7 / 400.3 |
+| `ACCIDENT` | 1000 | 17 | 2124 / 5057 / 5057 | 135 / 184 / 184 | 125.7 / 400.8 |
+| `BACKSTAB` | 250 | 101 | 1756 / 2724 / 4223 | 134 / 192 / 229 | 84.5 / 170.5 |
+| `BACKSTAB` | 1000 | 43 | 1888 / 3001 / 4712 | 146 / 223 / 242 | 90.5 / 216.4 |
+
+`install` is the scene and renderer swap; `impacts` is computing the film's ground impacts again, which a swap drops and the next Modern frame needs.
+Film-wide, one frame: `CTRY` 344-545 ms `world_build` (peak 720-724 MiB); `CTRY.ALL` 51-56 ms `world_build` (peak 392-392 MiB); `INTRO` 1220-1483 ms `world_build` (peak 842-847 MiB); `INTRO.ALL` 360-437 ms `world_build` (peak 582-582 MiB); `ACCIDENT` 3534-3916 ms `world_build` (peak 1483-1499 MiB); `BACKSTAB` 4558-4765 ms `world_build` (peak 1246-1247 MiB).
+
+Culling against the film's cameras rather than the window's (the fix to 3) grew the windows, 500-tick target, bytes summed over a film's windows: `CTRY` +0.5% (largest window 73.7 to 74.1 MiB), `CTRY.ALL` +0.0% (largest window 1.5 to 1.5 MiB), `INTRO` +4.1% (largest window 193.0 to 193.2 MiB), `INTRO.ALL` +1.8% (largest window 68.7 to 68.7 MiB), `ACCIDENT` +11.7% (largest window 400.2 to 400.3 MiB), `BACKSTAB` +25.6% (largest window 201.6 to 206.6 MiB).
+The first run, before fixes 2 and 3, had median builds of 495 ms (`ACCIDENT`) and 433 ms (`BACKSTAB`); the cull now measures each prop against every camera of the film with no index, the likely cause of the difference, not profiled.
+
+**Native stores unchanged**, merged build against `main` a63d85c: `mise run parity-residue` between their `mise run parity -- --no-build --software-only` roots, 0 differing pixels on all seven reference films; `cmp` identical for `frames.zst` and `layers.zst` on `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores.
+`mise run check` passed, and `mise run test-gpu` ran 266 tests with 0 failures and 1 ignored.
+
+**Instruction counts**: `mise run icount-suite`, three repeats, stores the same as the baseline's ([rows](detail-windows-icount/)); outside glibc's allocator, change of the medians:
+
+| Span | Change | Baseline repeat range | Suite's verdict |
+|---|---|---|---|
+| `LOCATION` 3680..=3709 | +9,047,303 (+0.0249%) | 0.0094% | inside the threshold |
+| `INTRO` 2500..=2529 | −4,684,208 (−0.0153%) | 0.0039% | inside the threshold |
+| `INTRO` 1350..=1379 | −2,018,662 (−0.0074%) | 0.0199% | inside the threshold |
+
+`LOCATION`'s rise is real although inside the threshold: its three counts on the branch all lie above its three baseline counts.
+It is paid at load, not per tick: Cachegrind on tick 3680 alone already differed by 4.7 M instructions on the branch binary as linked and 8.1 M on it relinked (whole run), against 9.2 M over the 30 ticks.
+Callgrind on that tick put 5.8 M of a 7.0 M difference on the main thread, 4.4 M of it in scene assembly (`build_world_placed` 4.5 M).
+The work looks the same (`SpanChunks::any_within` 51,502 calls on both, `malloc` 4,602,293 on `main` and 4,602,124 on the branch), and the functions whose counts moved include ones in `world/terrain.rs`, `world/mesh.rs`, `world/placed.rs` and `world/tap_props.rs`, which the branch does not edit, inlined differently on the two builds.
+So the rise is taken to be the compiler's code generation for the changed crate, which our source does not control `[Hypothesis]`.
+The one piece of added work found is that `place_props_within` builds the same `SpanChunks` twice on a load's walk, about 86,000 instructions, left as is.
+Valgrind 3.22 read no symbols from the branch binary as linked, so the Callgrind run and one of the Cachegrind runs used it relinked with `-C relro-level=off`.
+
+**Verdict**: adopted for P0; no sampled still on the merged build differs from the film-wide one.
+Against the long-task cap of 100 ms, build plus plan is far over it on the long films, so the build belongs in a worker, and install plus impacts is over it too, so P1 must keep the ground impacts across a swap or compute them off the page's thread.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+
+## 2026-12-22: Detail windows in the browser: baseline and one prototype swap (#2494)
+
+**Question**: what does a Modern switch cost in the browser today on two long films, what does the classic-detail-first prototype change, and which of the approved bars do they meet?
+
+**Bars** (approved on #2494, 2026-12-20): Modern moving within the classic load plus 10%; no task over 100 ms after that; page wasm heap high-water at most twice the classic load's; the build in a dedicated worker unless the page's thread holds its 95th percentile of build plus plan under the cap.
+
+**Method**: [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) on the site built from 2e34d1e plus this change, served by `astro preview`, 4-core cloud container, headless Chromium 159.0.8154.112.
+The adapter reported `swiftshader` (a fallback adapter), not lavapipe, under the same flags as the earlier runs, so the GPU-side figures are a software GPU's.
+`ACCIDENT` and `BACKSTAB`, each alone in a folder given to "Your files", play as scripts on the open models; both fetch the people zip before their classic load, which the load figures leave out.
+"Moving" is the first drawn frame whose tick advanced, timed from the load call for classic and from the Look change for Modern.
+Three fresh contexts a film, each a cold load then a warm reload.
+"Today" is the page as it is; "prototype" is `?detail=dev`, where Modern loads its world at classic detail, keeps what builds each window's, and installs a window when the bench asks.
+Raw results: [`images/2494-detail-stream/`](images/2494-detail-stream/); their `commit` is the parent of this change.
+
+**Time to a moving picture**, ms, median (min to max) of three, with the range of the per-run ratios:
+
+| Film, run | Today: classic | Today: Modern | Ratio | Prototype: classic | Prototype: Modern | Ratio |
+|---|---|---|---|---|---|---|
+| `ACCIDENT`, cold | 2,451 (2,409-2,780) | 12,730 (12,111-13,275) | 4.4-5.5 | 2,303 (2,293-2,703) | 8,187 (7,269-8,208) | 3.0-3.6 |
+| `ACCIDENT`, warm | 2,279 (2,255-2,416) | 13,523 (11,945-13,913) | 5.3-5.9 | 2,292 (2,271-2,610) | 8,651 (7,827-9,522) | 3.4-3.8 |
+| `BACKSTAB`, cold | 2,223 (2,125-2,268) | 14,045 (13,123-14,876) | 5.9-7.0 | 2,187 (2,055-2,291) | 8,047 (7,496-9,107) | 3.5-4.2 |
+| `BACKSTAB`, warm | 2,090 (2,040-2,108) | 14,967 (14,634-16,122) | 7.0-7.6 | 3,092 (2,049-3,306) | 8,422 (8,283-9,108) | 2.5-4.4 |
+
+The switch is one task on the page's thread in both.
+
+**Where the prototype's switch goes**: temporary `console.log` probes in `Player::load`, not committed, one run a film.
+The scene, world included, took 2.0-2.9 s against the classic load's 1.8 s, and opening the Modern renderer 5.7-6.4 s against classic's 0.3-0.5 s.
+A CDP CPU profile of one `ACCIDENT` switch (8.8 s under the profiler) put 6.4 s in `writeBuffer`, under `GpuModel::upload` of the scene's shapes in `SceneRenderer::new`, and 1.75 s in `Kit`'s scene build.
+The likely reading is that the page's thread waits there while the software GPU compiles the Modern pipelines just created, as #2445's trace showed on lavapipe `[Hypothesis]`: the GPU process was not traced, and no hardware GPU was available.
+The kit's `CTRY` opened its Modern renderer in 12 ms in the same build, so the wait is not a fixed cost of the look's open.
+
+**Page wasm heap high-water**, MiB, six runs a film (the Classic column is the "today" runs' classic loads; the prototype's own reach 407 and 429 MiB):
+
+| Film | Classic | Today: Modern | Ratio | Prototype: Modern, no window installed | Ratio | Prototype after installing each window on the page |
+|---|---|---|---|---|---|---|
+| `ACCIDENT` | 389-403 | 1,784-1,794 | 4.4-4.6 | 627-637 | 1.55-1.64 | 2,811 (about 7 times classic) |
+| `BACKSTAB` | 415-428 | 1,581 | 3.7-3.8 | 642 | 1.5 | 3,062 (about 7 times classic) |
+
+The fit worker's heap was 249 MiB in each run.
+Renderer / GPU process RSS after 10 s of Modern, MiB: `ACCIDENT` 1,830-1,839 / 546-553 today and 831-840 / 496-504 in the prototype; `BACKSTAB` 1,586-1,588 / 313-315 and 792-796 / 313-316.
+A warm reload's renderer peaked at 2,511 MiB (`ACCIDENT`) and 2,285 MiB (`BACKSTAB`) today.
+Detail bytes held in the prototype: the retained source 48.3 and 37.4 MiB, the classic world's plan 91.0 and 96.9 MiB, and a window's plan at the median 99 and 81 MiB and at most 393 and 200 MiB.
+
+**10 s of Modern play**, frame interval p50 / p95 in ms: `ACCIDENT` 133-150 / 183-200 today and 133-150 / 167-233 in the prototype; `BACKSTAB` 300-333 / 333-450 and 300-367 / 350-450.
+Long tasks: today `ACCIDENT`'s longest were 62-102 ms, one run of six over 100 ms, and `BACKSTAB` had none; the prototype had none on either film.
+Five of `ACCIDENT`'s six runs today also had a 101-143 ms gap in a 10 ms timer, the page's thread held across tasks; no gap over 100 ms was recorded in `BACKSTAB`'s runs or the prototype's.
+
+**Each window on the page's thread** (`Player::dev_install_window`, one run a film, paused, ms as p50 / p95 / max, nearest rank):
+
+| | `ACCIDENT`, 32 windows | `BACKSTAB`, 73 windows |
+|---|---|---|
+| Build | 2,252 / 4,126 / 5,301 | 3,331 / 5,782 / 7,171 |
+| Plan | 355 / 788 / 931 | 304 / 540 / 898 |
+| Build plus plan | 2,597 / 4,825 / 6,232 | 3,666 / 6,325 / 8,005 |
+| Install plus ground impacts | 94 / 141 / 150 | 149 / 218 / 275 |
+| The next frame's JavaScript | 109 / 388 / 543 | 127 / 518 / 624 |
+
+The page keeps drawing while paused, so these builds shared the 4 cores with the software GPU.
+
+**The worker estimate** (`measure_window_build` in a fresh worker; the windows of median, 95th-percentile and largest build plus plan above):
+
+| Film, window | Load, ms | Build + plan, ms | Worker heap, MiB | Plan, MiB | Vertex and index arrays, MiB (share) | Copy into the page, ms |
+|---|---|---|---|---|---|---|
+| `ACCIDENT` 3 | 2,769 | 2,462 | 645 | 105 | 75 (71%) | 39 |
+| `ACCIDENT` 26 | 2,019 | 4,506 | 1,043 | 196 | 141 (72%) | 87 |
+| `ACCIDENT` 6 | 2,588 | 6,612 | 1,846 | 393 | 299 (76%) | 186 |
+| `BACKSTAB` 34 | 2,476 | 4,415 | 453 | 82 | 50 (62%) | 14 |
+| `BACKSTAB` 4 | 2,190 | 6,221 | 674 | 149 | 96 (64%) | 36 |
+| `BACKSTAB` 71 | 2,917 | 6,993 | 932 | 200 | 140 (70%) | 96 |
+
+The worker loads its own copy of the inputs, classic-detail world included, and drops the scene before the build; its heap is the high-water mark.
+The transfer of the two buffers read 0 to 5 ms between the two threads' clocks, at the limit of what those resolve.
+The arrays are a lower bound on the hand-over: no wire format for the rest of the world exists yet.
+
+**Bars**:
+
+| Bar | Today | Prototype, or a worker design |
+|---|---|---|
+| Modern moving at most classic load + 10% | Not met: 4.4 to 7.6 times | Not met on this software GPU: 2.5 to 4.4 times, the renderer's open being most of the excess |
+| No task over 100 ms after that | 11 of 12 runs of 10 s play had no long task over 100 ms (one had a 102 ms task; `ACCIDENT`'s runs had timer gaps to 143 ms); no window is installed | Not met: on the page's thread a window's build and plan is seconds; a worker still leaves the page a copy (up to 186 ms measured), the ground impacts and the new world's first frame |
+| Page heap at most twice classic | Not met: 3.7 to 4.6 times | Met before any window (1.5 to 1.6 times); not met after building windows on the page (about 7 times). With a worker: not measured; adding `ACCIDENT`'s largest arrays (299 MiB) to the prototype's 630 MiB would pass twice classic, an estimate |
+
+**Verdict**: build in a dedicated worker; the page-thread 95th percentile of build plus plan is 4.8 s and 6.3 s against the 100 ms cap.
+P1 has three more costs to remove before the bars can hold: the Modern renderer's open on a look switch, the ground impacts after a swap, and the new world's first frame; a hardware GPU run of this bench would say how much of the first and last is the software GPU's.
+
+**One cut-boundary swap, before and after**: `ACCIDENT` window 10 (from tick 6691), our render, 320x240, 67 frames 4 ticks apart from tick 6591 to 6855, the classic world kept on the left and the window swapped in at the cut on the right.
+The same tick read twice on the same world differed by 0 pixels, and at the five ticks compared from the cut on, the two sides differ by 3,680 to 15,864 of 76,800 pixels: the far forest and town appear.
+The run that wrote the frames hit its 25-minute limit at 67 of 75 pairs; software-GPU frames of a window world took the bench many seconds each.
+The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before-after.mp4`, not in the repository.
+
+**Deviations from the plan**: `PlannedWorld::geometry_bytes` in `stunt-render` gives the worker its arrays; `Kit::detail_scene` and `Kit::window_world` hold the windowed load, so `stunt-scene`'s callers are unchanged; the bench also has `windows`, `worker` and `clip` modes.
+
+**Native stores** with and without this change (the build from its tree against 2e34d1e's), since it also removes the duplicate `SpanChunks` build the entry above left in `place_props_within`: `mise run parity-residue` between their `mise run parity -- --no-build --software-only` roots, 0 differing pixels on each of the seven reference films; `cmp` identical for `frames.zst` and `layers.zst` on the `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores, rendered with `--player` naming the patch3 `PLAYONE.EXE`.
+`mise run icount-suite` was not rerun, so the instructions that removal saves were not measured.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+
+## 2026-12-22: swapping the picked occurrence between game and open model (#2280)
+
+- **Question**: can the `?debug` inspector draw the one picked occurrence in the other version of its shape, and restore it, leaving every other occurrence, the clock and the camera alone?
+- **Method**: PR 2 of the [implementation plan](https://github.com/neilsh/stunt-reel/issues/2280#issuecomment-7949742720).
+  The scene draws the other version under a spare shape id, so the renderer's upload, relight and pose need no change.
+  A placement leaves the world's draw by the cut that already moves props after a sprite, and one extra draw stands in for it.
+  The page's own build was driven in headless Chromium with WebGPU on lavapipe, on `CTRY` with its `.ALL`: pick, swap, revert, comparing canvas pixels.
+- **Result**: the plan's "flat faces draw as decals" was wrong.
+  The world paints flat ground in walk order with no depth test, so a decal drawn afterwards covered a flat strip lying on a swapped field.
+  The replacement's flat faces are instead painted in the ground walk: a placement's where the original's were, a view-facing prop's after all the world's ground.
+  Their corners go exactly onto the plane, as the world build puts its own: left a few centimetres up, the ground's depth hid what stood on the original.
+  A placement's replacement takes the world build's vertex class and drops true colour, smooth normal and Gouraud shading.
+  On the synthetic tile, swapped for itself, the modern look's page is then unchanged in colour, layer and shape.
+  New open models (a new pack order, a later fit) drop the swap, since a film on the game's shapes is not redrawn for them.
+  In Chromium, one field placement and one actor swapped in both directions; each revert left 0 differing pixels, the tick and pause state were unchanged, the page made no request and logged no error.
+  `CTRY` refused `OP_TAP` shapes, and on open models one shape its `.ALL` lacks.
+  After review, the same page in the classic look swapped 21 picked occurrences: 18 changed pixels and 3 changed none, and a pack reorder dropped the swap.
+  Those 3 are picks of a level of detail the walk was not drawing (`0x0604` where its stand-in `0x0605` draws; a native GPU probe found that removing the picked record changed 0 pixels and removing its partner did not): the pick lists every placement the world mesh holds, and this entry's change leaves that as it was.
+  Limits left: a replacement is outlined as a shape is, not as the world outlines its props; a view-facing replacement's flat faces show where the film's own draw of such a face at ground height loses to the ground; a sprite the walk places draws over a replaced placement in front of it; the replacement draws only while the walk keeps some slice of the original, so a larger one can vanish at the screen's edge; a ground-snapped decal's replacement is not snapped; the lamps and collision of the original stay; an inset's lamp glow skips the replacement, as it does every shape.
+- **Verdict**: adopted; library scripts and a game folder were not tried in a browser, and the Chrome/WebGPU pass is left to a person.
+- **Lives in**: `crates/stunt-core/src/scene/shape_override.rs`, `crates/stunt-render/src/scene_renderer.rs`, `crates/stunt-player-wasm/src/alternate.rs`.
+
+## 2026-12-22: the inspector picks only the level of detail drawn (#3019)
+
+- **Question**: can the pick, and the diagnostic labels that share its list, leave out the world placements the scenery walk does not draw?
+- **Method**: `WorldPlacements::drawn` marks, once per view prepared and only while candidates are collected or a placement is swapped, each record the walk kept a slice of; `prepare_view` lists those alone.
+  An uncommitted native probe on `CTRY` in the classic look (lavapipe, 320x240, every 33rd tick, a pick every 4 pixels) swapped each picked placement for a 6 m square and compared the index plane, before and after.
+- **Result**: before, 86 placements were picked over 311 placement-frame pairs, and 48 of them changed no pixel on some frame (116 pairs), `0x0604`, `0x03DD` and `0x0263` among them.
+  After, 62 placements were picked over 210 pairs, and 1 changed no pixel on 1 frame: record 134 (shape `0x0395`) at tick 858.
+  There an empty replacement changed no pixel either, while a square 20 times as large changed 1381, so the walk keeps the record and its own geometry shows on no pixel; what hides it was not established.
+  `CTRY` mode 13h stores and unlabelled diagnostic stills at ticks 298, 694 and 1091 are byte-identical before and after; the labelled stills differ.
+- **Verdict**: adopted.
+  A swap stays on its own record: while the other level draws, the highlight hides and the other level draws as the film has it.
+- **Lives in**: `crates/stunt-render/src/scene_renderer.rs`.
+
+## 2026-12-23: The switch profiled, and the scene kept (#3158)
+
+- **Question**: where do the `?detail=dev` prototype's 5 s go on a hardware GPU, and how much of it can go without changing a pixel?
+- **Method**: `browser-bench/detail-stream.cjs profile` at 868cba1a0 (a CDP CPU profile and a Chrome trace of one switch, after one unprofiled switch), headed Chrome 159 on an RTX 4070 laptop with `--force_high_performance_gpu`, the player built locally.
+  The change was then checked with [`browser-bench/switch-frames.cjs`](browser-bench/switch-frames.cjs) in headless Chromium on SwiftShader, the build before it against the build with it, on `ACCIDENT`: Modern, Classic and Modern again, paused at ticks 100, 1500 and 4000.
+  In [`images/2494-switch-profile/`](images/2494-switch-profile/): the raw SwiftShader results, and an extract of the hardware runs' printed rows; their full JSON and traces are on the maintainer's machine, in `stunt-reel.data\bench\2494-switch-profile-rtx4070-20261223`.
+- **Result**: hardware, profiled (plain) switch: `ACCIDENT` 6.0 (6.6) s, `BACKSTAB` 5.1 (4.9) s; renderer open 3.1 and 2.9 s, scene build 2.8 and 2.1 s; 33 pipelines took 2.8 and 2.7 s in `APICreateRenderPipeline`, inside which fell 2,741 of 2,776 ms and 2,650 of 2,653 ms of the page's `WaitForToken`.
+  Software GPU: all 9 frames identical; first Modern switch over three runs 8.9-10.7 s before and 7.1-7.9 s after, the other switches too noisy to quote.
+- **Verdict**: keep the resident world on a look or quality change.
+  Pipeline compiles alone take 2.7-2.8 s, more than a classic load: the [hardware baseline](https://github.com/neilsh/stunt-reel/issues/2494#issuecomment-7983079678) puts 5.2-5.7 s at 2.8-3.0 times it, about 1.9 s; where to move them is the maintainer's call.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: A window built in a worker and installed on the page (#3158)
+
+- **Question**: can a detail window be built and planned off the page's thread and still draw what a page-thread build draws, and what does the page then pay?
+- **Method**: `browser-bench/detail-stream.cjs same` at 9bb2a1f, `?detail=dev` on a local build, headless Chromium 159 on SwiftShader, `ACCIDENT`, window 1, paused at ticks 664, 826, 957, 1087 and 1249: canvas shots at classic detail, after `playerDetail.install(1)` (page thread), and, after installing window 2, after `playerDetail.build(1)` (worker), which then builds it once more.
+  Raw results, with each shot's SHA-256: [`ACCIDENT-same.json`](images/3158-worker-window/ACCIDENT-same.json).
+- **Result**: the worker-built and page-built shots are byte-identical at all five ticks, and differ from the classic ones at four.
+  The window crosses as 72.3 MB of vertex, index and outline words plus 43.8 MB of `postcard` tables.
+  Worker, two builds of the window: build 1.51-1.67 s, plan 0.28-0.33 s, encode 62-87 ms, worker wasm heap 530 MiB; the first load of the film in the worker took 2.2 s.
+  Page: decode (with the facing shapes and extents) 69-85 ms, install 2 ms, impacts 89-132 ms.
+- **Verdict**: the hand-over works.
+  Decode, install and impacts run in one call, at least 176 and 203 ms in the two builds, over the 100 ms task bar on this software GPU, so the cut-boundary swap has to measure them on a hardware GPU and may have to split or shrink them.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-worker.ts`.
+
+## 2026-12-23: Windows swapped in as the film plays (#3158)
+
+- **Question**: under `?detail=stream`, do built windows install at cuts during play, and not while paused?
+- **Method**: [`browser-bench/stream-swaps.cjs`](browser-bench/stream-swaps.cjs) on the branch of this entry, a local build, headless Chromium on SwiftShader, `ACCIDENT` on the open models in Modern: seek to tick 1200 and play, pause, seek to 100, resume and seek to 1700.
+  Raw output: [`ACCIDENT-run.txt`](images/3158-stream/ACCIDENT-run.txt).
+- **Result**: window 2 installed once the clock passed its cut at 1282, and window 3 past 1792; the paused seek to tick 100 put the classic world back and installed nothing.
+  A window's planned bytes were 109 and 116 MB; the 688 MiB wasm heap the script prints was recorded at the switch to Modern, before any window was built.
+  This software GPU took seconds a frame with a window drawing, and in places with the classic world while a window built.
+- **Verdict**: the swaps work.
+  The acceptance bars (time to a moving picture, the 100 ms task cap, the heap cap) are not measured here.
+- **Lives in**: [ADR 0077](../../../docs/adr/0077-the-web-players-modern-world-streams-by-shot.md), [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player/src/detail.rs`.
+
+## 2026-12-23: Impact motions kept across a swap, and the swap frame profiled (#3158)
+
+- **Question**: can the ground impacts survive a world swap, and what else does the frame that swaps spend its time on?
+- **Change**: the part of the impacts no terrain enters (each tick's motions, sampled off the timeline and the actors' shape extents) is now kept across `FilmScene::swap_world`; the swap only asks the new ground under each motion.
+  `Impacts::new` is that part followed by that question, so a world's impacts are what they were.
+- **Method**: [`browser-bench/detail-stream.cjs swaps`](browser-bench/detail-stream.cjs) on the branch of this entry before its first commit (the JSON's `commit` is therefore the parent's), `mise run site`, headless Chromium 159 on SwiftShader, `ACCIDENT` on the open models, 150 s of play under `?detail=stream` with a CDP CPU profile, its samples cut to the frames that swapped.
+  Times, and the profile's totals cut to the rows about the swap frame: [`ACCIDENT-swaps.json`](images/3158-swaps/ACCIDENT-swaps.json).
+- **Result**: two swapping frames, 207 ms and 4,403 ms of JavaScript, 4,569 ms under the profiler between them.
+  4,473 ms of that is in `WorldInstances::partition`, the new world's first instanced frame, nearly all of it inside `writeBuffer`; `FilmScene::blast_cache` is 40 ms; no function of the impact build shows above 3 ms.
+- **Verdict**: the impacts no longer cost the swap frame a film-wide pass.
+  The arena upload is what is left on this software GPU, where a `writeBuffer` also waits for the frames in flight (`[Hypothesis]`), so the figure says little about a hardware GPU.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-core/src/scene/impact.rs`.
+
+## 2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)
+
+- **Question**: how does `?detail=stream` stand against #3158's bars on a hardware GPU?
+- **Method**: [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) `stream` (120 s of play), `baseline` (no `?detail`, 10 s of play) and `swaps` on an RTX 4070 laptop, headed Chrome 159 with `--force_high_performance_gpu`, `ACCIDENT` and `BACKSTAB` on the open models, three contexts each run cold then warm.
+  First round at `91e8fcd` and `cd991cf`, the second, after the fix below, at `196adb6` on `ACCIDENT` alone.
+  An extract of every run's figures: [`results.json`](images/3158-rtx4070/results.json); the full JSON and logs are on the maintainer's machine, under `stunt-reel.data\bench\3158-stream-20261223`.
+- **Result, first round** (ranges over the six runs of a film):
+
+  | | `ACCIDENT` stream | `ACCIDENT` default | `BACKSTAB` stream | `BACKSTAB` default |
+  |---|---|---|---|---|
+  | Classic moving, s | 1.74-1.90 | 1.66-1.82 | 1.70-1.81 | 1.66-1.77 |
+  | Modern moving, s | 4.72-7.24 | 14.73-16.30 | 4.22-4.58 | 12.19-13.19 |
+  | Classic page heap, MiB | 528-529 | 528-546 | 427-456 | 429-446 |
+  | Modern page heap, MiB | 1492-1649 | 2028-2043 | 945-1051 | 1590-1654 |
+  | Frame p95 in play, ms | 22.2-25.4 | 6.2 | 12.2-18.1 | 6.2 |
+  | Longest frame, ms | 166-291 | 36-43 | 85-97 | 11-43 |
+
+  The JavaScript of frames that swapped the world took 36 ms at the median, 69 at p95 and 70 at most on `ACCIDENT` (54 frames), and 23, 85 and 88 on `BACKSTAB` (42).
+  `ACCIDENT`'s every run had one task over 100 ms, 151-271 ms about 64 s into play; `BACKSTAB` and the default had none.
+  In the `swaps` run that task was 202 ms in `Player::detail_built`: 119 ms decoding the window's `postcard` tables, the rest mostly in the page's JavaScript copying the arrays in.
+  The renderer process's peak working set, one `stream` run a film, was 3587 MiB on `ACCIDENT` (default 2879-2883) and 2304 MiB on `BACKSTAB` (default 1949-3235).
+- **Change**: the copy, the world and the plan's tables are each a task of their own (`WindowDecode`, `Player::detail_decode`).
+- **Result, second round** (`ACCIDENT`): no task over 100 ms in the `swaps` run or the six `stream` runs; Modern moving 5.37-5.76 s; page heap 1564-1660 MiB; 54 swapping frames' JavaScript at 33 ms median, 65 p95, 67 most; frame p95 18.3 ms, longest 79-109.
+- **Verdict**: against the bars, the 100 ms task cap held in these runs (`BACKSTAB` before the split, `ACCIDENT` after it); Modern moving is 2.3 times classic's time or more, not within 10%; the page heap is 2.1 to 3.1 times classic's, not within twice.
+  The default stays off.
+  Why play under the stream has a longer p95 frame than the default is not known; the default's play is 10 s and the stream's 120 s, so their frame, task and heap figures cover different stretches of film.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/window_wire.rs`, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: Modern's pipelines compiled while Classic plays (#3158)
+
+- **Question**: does making Modern's pipelines under Classic shorten the switch?
+- **Change**: while Classic plays the player makes one of them a frame (`Renderer::prewarm`, `Prewarm::step`), sun depth passes included at High; the renderer the switch opens asks for equal descriptors.
+- **Method**: [`warm.cjs`](images/3158-prewarm/warm.cjs), `mise run site` on the branch of this entry, headless Chromium 159 on SwiftShader, the page's kit film: switch to Modern as soon as the film loads, or 90 s later, each twice, timing from the change to two animation frames and `onSubmittedWorkDone`.
+  The control is the same build with the player's `prewarm_modern` call commented out.
+  Raw output: [`run.txt`](images/3158-prewarm/run.txt), [`control.txt`](images/3158-prewarm/control.txt).
+- **Result**: 90 s after the load, the switch took 7.0 and 6.6 s with the preparation and 10.5 and 13.0 s without it.
+  At once it took 14.5 and 16.8 s with and 16.5 and 18.0 s without.
+  `createRenderPipeline` calls before the late switch: 49 with, 14 without (Classic's own).
+  A run of the build before the credits overlay's pipeline joined the preparation gave 6.7 and 5.6 s late and 18.5 and 20.5 s at once ([`run-without-credits.txt`](images/3158-prewarm/run-without-credits.txt)).
+- **Verdict**: on this software GPU the preparation shortens a switch made after it has finished; waiting alone shortens it too.
+  The calls do not show what the browser reuses.
+  A switch made at once was slower than the control in one of the two builds and faster in the other, so these runs do not say what the preparation does to it.
+  The switch time on a hardware GPU is not measured, and Classic's stutter while compiling is not recorded anywhere yet.
+  Each step rebuilds the shader modules and layouts to make its one pipeline; that cost is not measured.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-render/src/prewarm.rs`.
+
+## 2026-12-23: The window worker loaded without a world, and bounded (#3191)
+
+- **Question**: what does the window worker save by not building the classic world it throws away?
+- **Change**: the worker loads with `WorldFrom::Nothing` (`Kit::window_source`).
+  The page ends a worker whose reply says its heap is over 768 MiB, and ends it when the film or look playing streams no windows.
+- **Method**: a copy of [`browser-bench/detail-stream.cjs`](browser-bench/detail-stream.cjs) `worker` that also hashes each reply's four arrays (SHA-256), on `main` `5ecc879` and the branch, windows 1, 6 and 9 of `ACCIDENT` and `BACKSTAB` on the open models, headless Chromium on SwiftShader in one cloud container, one run each.
+- **Result**: all six windows' `meta`, `vertices`, `indices` and `edges` match `main`'s.
+  Figures: [`results.json`](images/3191-worker/results.json).
+
+  | | `ACCIDENT` `main` | `ACCIDENT` branch | `BACKSTAB` `main` | `BACKSTAB` branch |
+  |---|---|---|---|---|
+  | First load, ms | 2524 | 464 | 2662 | 666 |
+  | Worker heap after window 1, MiB | 532 | 428 | 656 | 695 |
+  | After window 6, MiB | 1564 | 1265, then ended | 656 | 695 |
+  | Load after that restart, ms | | 383 | | |
+
+- **Not measured**: the RTX 4070 figures of #3191 (worker heap over a whole stream, load time, tasks over 100 ms).
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `site/src/player/detail-dev.ts`, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-23: A detail window capped at 125 MiB (#3192)
+
+- **Question**: does capping each window's planned bytes bring the page's wasm heap within twice classic's?
+- **Change**: a window over 125 MiB (`WINDOW_MAX_BYTES`) is built again at scenery detail 16, 8, 4 or 2 (`stunt_player::detail::fit_window`), and the page asks for that detail the next time.
+- **Method**: `browser-bench/detail-stream.cjs seeks`, 20 seeks a film, twice each of ten large windows the plan chose, seven of them over the cap, headless Chromium on SwiftShader in one 4-core cloud container, one run a film on the open models, built from the branch of this entry (the raw output names its parent commit).
+  Raw output: [`ACCIDENT`](images/3192-cap/ACCIDENT-seeks.json), [`BACKSTAB`](images/3192-cap/BACKSTAB-seeks.json).
+- **Result**:
+
+  | | `ACCIDENT` | `BACKSTAB` |
+  |---|---|---|
+  | Page wasm heap after the classic load, MiB | 470 | 442 |
+  | Most after any seek, MiB | 915 (1.95 times) | 748 (1.69 times) |
+  | Growth from seek 11 to seek 20, MiB | 114 | 0 |
+  | Seeks whose window was in within 25 s | 6 of 20 | 10 of 20 |
+  | Worker starts | 2 | 1 |
+  | `ACCIDENT` window 6 | built at detail 2 | |
+
+- **Stills**: native `stuntreel --look modern --open-models` on the kit's island at 640x480, the whole film at detail 32 against the detail the run picked, three ticks each of `ACCIDENT` windows 6 (2) and 26 (8) and `BACKSTAB` window 71 (8): 0 to 0.5% of pixels differ.
+  These are whole-film builds at the lower detail, not the window worlds.
+- **Verdict**: on this software GPU the heap is within twice classic's on both films, by little on `ACCIDENT`, and its growth over the second round of seeks is over the plan's 64 MiB there; why is not known.
+  A seek's window was often not in within 25 s, on a software GPU that takes seconds a frame; no run without the cap was made to compare.
+- **Not measured**: the RTX 4070 figures of #3192 (heap after 120 s of play, long tasks, Modern's moving time, late windows, GPU process memory).
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player/src/detail.rs`, `crates/stunt-player-wasm/src/web/detail.rs`, `site/src/player/detail-dev.ts`.
+
+## 2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)
+
+- **Question**: what do #3193, #3196 and #3200 do on a hardware GPU?
+- **Method**: [`detail-stream.cjs`](browser-bench/detail-stream.cjs) from build A against three builds on one RTX 4070 laptop, headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models: A = `main` 20d42ce1, B = 5ecc8791 (before all three changes), C = f9e52bfc (before #3200).
+  `baseline` on A and B; `worker` (windows 1, 6, 10 of `ACCIDENT`; 1, 2, 4 of `BACKSTAB`) on A and B, one run each; `same` window 1 of `ACCIDENT` on A; `stream` with 120 s of play on A and C; `seeks` on A.
+  Figures per run, extracted from the result files: [`results.json`](images/3158-rtx4070-2/results.json).
+  B and C also lack whatever else merged after them.
+- **Preparation** (A against B, six runs a film): median switch 11.7 against 15.3 s (`ACCIDENT`) and 9.3 against 13.3 s (`BACKSTAB`).
+  A made 35 pipelines, the last 5.2 to 7.0 s after the kit film loaded; Classic's frames over 50 ms summed to 5.0 to 6.8 s against 1.2 to 1.3 s, 15 to 16 such frames against 1 or 2, the worst 1.25 to 1.36 s against 1.22 to 1.34 s.
+  The script waits until 8 s pass with no new pipeline, so A's window before the switch was 13.3 to 15.5 s and B's 8.2 to 8.4 s: the sums cover unequal windows, and A had about 5 s longer before switching.
+- **Worker** (#3191): after the last reply of `stream`, 666 and 435 MiB (bar 768; `ACCIDENT`'s peak was 1205 MiB, so it holds there by the restart); `loadMs` 752 against 1882 ms and 691 against 2009 ms, one load each; `ACCIDENT`'s `same` matched at 5 of 5 shots.
+- **Cap** (#3192): page heap 2.11 to 2.43 times classic's on `ACCIDENT` (C: 3.34 to 3.47) and 1.73 to 1.88 on `BACKSTAB` in `stream`; 888 of 416 MiB and 810 of 437 MiB in `seeks`, the same from the 11th seek to the 20th.
+  Median Modern moving, A against C: 2.08 against 2.50 s (`ACCIDENT`), 1.56 against 1.46 s (`BACKSTAB`, A later in 5 of 6).
+  `seeks` on `ACCIDENT` had seven tasks of 104 to 135 ms.
+  In `stream`, each switch to Modern had a task of 1.3 to 2.3 s on A and 1.3 to 2.6 s on C; `BACKSTAB`'s had a second of 120 to 125 ms on A and 113 to 117 ms on C.
+  During play A had none over 100 ms and C one of 168 ms (`BACKSTAB`).
+  One first visit a film was not in after 25 s.
+- **Verdict**: the worker's heap and `loadMs` bars are met, and `same` on `ACCIDENT`; the page heap bar is met on `BACKSTAB` and not on `ACCIDENT`; the preparation shortens the switch and stalls Classic for longer.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+
+## 2026-12-23: Reopening the game folder, in a headed Chromium (#3235)
+
+- **Question**: what does a real Chromium do with the folder picker, the kept handle and a game in a folder it will not hand over?
+- **Method**: the branch at 1d3fb92c, Chrome for Testing 159.0.8154.112 on Linux, headed under Xvfb, the built page on `localhost` with a patched copy of the game; the GTK picker and the browser's prompts were clicked with `xdotool`, and drops were sent with CDP `Input.dispatchDragEvent` carrying real folders, not dragged by hand.
+  Branded Chrome and Edge, and Windows, were not tried.
+- **Result**: see the items below.
+- **Picker**: it opens; picking asks "Allow this site to view and copy files?"; after a browser restart Reopen NAME is offered.
+  Reopen reported the same 11 films, game shapes and 5 sound files as the pick.
+- **Reopen**: the prompt offers "Allow this time", "Allow on every visit" and "Don't allow".
+  "Don't allow" shows the page's message and keeps the button; the next press asked again.
+  After "Allow on every visit" and another restart, Reopen opened with no prompt.
+- **Refused folders**: the picker answers "Can't open this folder" for the home folder's `Downloads`, and Cancel there does nothing on the page.
+  Dropping that folder shows the same message, and `getAsFileSystemHandle()` did not settle, even after OK.
+  So the drop opens the files without waiting for the handle; no Reopen is offered for that folder.
+- **Incognito**: offered within the window after a reload, and nothing once its windows were closed.
+- **Verdict**: adopted, with one change from the plan's trial patch, the drop not waiting for the handle, because the wait stopped a drop of `Downloads` from opening anything.
+- **Lives in**: `site/src/player/own/folder.ts`, `site/src/player/own/pick.ts`, `site/src/player/main.ts`.

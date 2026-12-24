@@ -68,7 +68,7 @@ struct PostUniform {
 }
 
 /// The post pipeline and what each destination's [`PostTargets`] bind to it.
-pub(super) struct PostChain {
+pub(crate) struct PostChain {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -101,7 +101,7 @@ struct BloomTargets {
 impl PostChain {
     /// The chain for a destination of colour `format` when `options` ask the modern look for a
     /// post effect; else `None`, and nothing is built.
-    pub(super) fn open(
+    pub(crate) fn open(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         options: RenderOptions,

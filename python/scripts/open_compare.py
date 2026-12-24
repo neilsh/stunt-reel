@@ -3,7 +3,7 @@
 Usage::
 
     mise run open-compare -- (--group G[,G] | --ids 0x..[,0x..]) [--catalog DIR]
-        [--per-group N] [--out-dir DIR] [--open-models DIR] [--packs P,..] [--no-build]
+        [--per-group N] [--out DIR] [--open-models DIR] [--packs P,..] [--no-build]
         [-- <extra stuntreel args>]
 
 The shape catalog (``mise run shape-catalog``, schema 2) records, for every shape and film, the
@@ -35,8 +35,16 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from stunt_reel import batch_films, dataroot, open_props, parity_pipeline, public_assets
+from stunt_reel import (
+    batch_films,
+    cli_args,
+    dataroot,
+    open_props,
+    parity_pipeline,
+    public_assets,
+)
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
 
 #: The catalog schema that first records each film's path and each shape's peak page.
@@ -138,6 +146,15 @@ def pick_frames(catalogs: list[dict[str, Any]], ids: set[int]) -> dict[int, Pick
     }
 
 
+def shown_tick(tick: int) -> int:
+    """The ``--at-ticks`` value that draws the page a catalog names ``tick``.
+
+    The catalog draws the scene at its tick, and ``stuntreel`` draws ``--at-ticks T`` one tick
+    behind, as a capture's page lags the film clock (``stunt_scene::clock::capture_tick``).
+    """
+    return tick + 1
+
+
 def scale_box(bounds: tuple[int, int, int, int], factor: int = SCALE) -> tuple[int, int, int, int]:
     """Inclusive catalog-page *bounds* as inclusive bounds on a page *factor* times larger."""
     x0, y0, x1, y1 = bounds
@@ -156,6 +173,8 @@ def side_argv(
     kit: Path,
     open_dir: Path | None = None,
     packs: str | None = None,
+    look: tuple[str, ...] = LOOK,
+    page: tuple[str, ...] = PAGE,
 ) -> list[str]:
     """One side's ``stuntreel --at-ticks`` command, writing ``out_dir/tick_NNNNN.png``.
 
@@ -171,9 +190,9 @@ def side_argv(
             argv.append(f"--open-models={open_dir}")
         if packs is not None:
             argv += ["--packs", packs]
-    elif not batch_films._has_sibling_all(film):
+    elif not batch_films.has_sibling_all(film):
         argv += ["--game", str(corpus / GAME)]
-    argv += ["--headless", *LOOK, *PAGE, "--player", str(kit / "PLAYONE.EXE")]
+    argv += ["--headless", *look, *page, "--player", str(kit / "PLAYONE.EXE")]
     argv += ["--at-ticks", ",".join(str(t) for t in sorted(set(ticks))), "--out-dir", str(out_dir)]
     return argv + extra
 
@@ -184,11 +203,6 @@ def label(shape: int, pick: Pick) -> str:
     return f"0x{shape:04X}  {pick.film.name} tick {pick.tick}  pixels {pick.pixels}{cut}"
 
 
-def _load_rgb(png: Path) -> Image.Image:
-    with Image.open(png) as image:
-        return image.convert("RGB")
-
-
 def draw_group_sheet(
     rows: list[tuple[Path, Path, tuple[int, int, int, int], str]], out: Path
 ) -> None:
@@ -197,7 +211,7 @@ def draw_group_sheet(
     The box is inclusive panel bounds, drawn on both panels; the label sits in a black strip over
     the row. Creates ``out``'s parent.
     """
-    loaded = [(_load_rgb(game), _load_rgb(opened), box, text) for game, opened, box, text in rows]
+    loaded = [(load_rgb(game), load_rgb(opened), box, text) for game, opened, box, text in rows]
     panel_w = max(max(g.width, o.width) for g, o, _, _ in loaded)
     panel_h = max(max(g.height, o.height) for g, o, _, _ in loaded)
     width = 2 * panel_w + GAP
@@ -241,46 +255,53 @@ def load_catalogs(directory: Path) -> list[dict[str, Any]]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in paths]
 
 
+def run_sides(
+    film: Path, ticks: list[int], folder: Path, side: functools.partial[list[str]]
+) -> tuple[Path, Path] | None:
+    """Renders *film* at ``--at-ticks`` *ticks* on both sides into an emptied *folder*.
+
+    Returns the game and open directories, or ``None`` after one stderr line per failed side.
+    """
+    shutil.rmtree(folder, ignore_errors=True)
+    dirs = (folder / "game", folder / "open")
+    argvs = [
+        side(film=film, ticks=ticks, out_dir=d, open_models=o)
+        for d, o in zip(dirs, (False, True), strict=True)
+    ]
+    with futures.ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(parity_pipeline.run_command, argv, dict(os.environ)) for argv in argvs]
+        results = [job.result() for job in jobs]
+    failed = [
+        (name, code, tail)
+        for name, (code, tail) in zip(("game", "open"), results, strict=True)
+        if code != 0
+    ]
+    for name, code, tail in failed:
+        last = tail.strip().splitlines()[-1:] or [""]
+        sys.stderr.write(f"open_compare: {film.name} {name} side exited {code}: {last[0]}\n")
+    return None if failed else dirs
+
+
 def render_films(
     picks: dict[int, Pick],
     work: Path,
     side: functools.partial[list[str]],
 ) -> dict[tuple[Path, int], tuple[Path, Path]]:
-    """Renders every picked film's ticks on both sides; the panel PNGs by ``(film, tick)``.
+    """Renders every picked film's frames on both sides; the panel PNGs by ``(film, tick)``.
 
-    A film either side fails on is left out, with one stderr line naming it.
+    ``tick`` is the pick's catalog tick. A film either side fails on is left out.
     """
-    by_film: dict[Path, list[int]] = defaultdict(list)
+    by_film: dict[Path, set[int]] = defaultdict(set)
     for pick in picks.values():
-        by_film[pick.film].append(pick.tick)
+        by_film[pick.film].add(pick.tick)
     panels: dict[tuple[Path, int], tuple[Path, Path]] = {}
     for number, (film, ticks) in enumerate(sorted(by_film.items())):
         folder = work / f"{number:03d}-{film.stem.lower()}"
-        shutil.rmtree(folder, ignore_errors=True)
-        dirs = (folder / "game", folder / "open")
-        argvs = [
-            side(film=film, ticks=ticks, out_dir=d, open_models=o)
-            for d, o in zip(dirs, (False, True), strict=True)
-        ]
-        with futures.ThreadPoolExecutor(max_workers=2) as pool:
-            jobs = [
-                pool.submit(parity_pipeline.run_command, argv, dict(os.environ)) for argv in argvs
-            ]
-            results = [job.result() for job in jobs]
-        failed = [
-            (name, code, tail)
-            for name, (code, tail) in zip(("game", "open"), results, strict=True)
-            if code != 0
-        ]
-        if failed:
-            for name, code, tail in failed:
-                last = tail.strip().splitlines()[-1:] or [""]
-                sys.stderr.write(
-                    f"open_compare: {film.name} {name} side exited {code}: {last[0]}\n"
-                )
+        dirs = run_sides(film, sorted(shown_tick(t) for t in ticks), folder, side)
+        if dirs is None:
             continue
-        for tick in set(ticks):
-            pair = tuple(d / f"tick_{tick:05d}.png" for d in dirs)
+        for tick in ticks:
+            pair = tuple(d / f"tick_{shown_tick(tick):05d}.png" for d in dirs)
             if all(p.is_file() for p in pair):
                 panels[(film, tick)] = (pair[0], pair[1])
             else:
@@ -291,7 +312,9 @@ def render_films(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The ``open-compare`` arguments, with the extra stuntreel args in ``args.extra``."""
     head, extra = _scene_compare().split_argv(argv)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--group", help="G[,G]: group file stems under data/open/props")
     which.add_argument("--ids", help="0x..[,0x..]: shape ids")
@@ -299,7 +322,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--catalog", type=Path, help="catalog directory (default <data root>/catalog/shapes)"
     )
     parser.add_argument("--per-group", type=int, default=6, help="shapes per sheet (6)")
-    parser.add_argument("--out-dir", type=Path, help=f"sheet directory (default {OUT})")
+    cli_args.add_renamed(
+        parser,
+        "--out",
+        old="--out-dir",
+        dest="out_dir",
+        type=Path,
+        help=f"sheet directory (default {OUT})",
+    )
     parser.add_argument(
         "--open-models", type=Path, help="open models directory (default data/open)"
     )

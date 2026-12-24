@@ -160,7 +160,6 @@ def verify_schema_conformance(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="Schema Conformance",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

@@ -1,0 +1,24 @@
+[package]
+name = "stunt-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Turns a film's sound into PCM, the same for the native and web players (#2894). No I/O and no
+# device: `oplon`, the OPL2 emulator, stays out of `stunt-core` (`[I7]`, ADR 0074).
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-core = { path = "../stunt-core" }
+# Yamaha YM3812 (AdLib) emulator: integer-only, no_std, MIT (ADR 0074).
+oplon = "1.0.0"
+
+[dev-dependencies]
+# SHA-256 pin of a rendered song (ADR 0074).
+sha2.workspace = true

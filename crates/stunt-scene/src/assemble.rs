@@ -13,9 +13,14 @@ use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
     CameraTransform, NodeKind, SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
-use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS};
+use stunt_core::flm::{
+    FILM_RETAINED_BYTES_LIMIT, FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS,
+};
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::scene::{
+    DetailSource, FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource,
+    WorldFrom,
+};
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{SceneryTree, scenery_shape_ids};
@@ -91,6 +96,11 @@ pub struct SceneFiles<'a> {
     pub scenery_detail: u8,
     /// Whether actors draw painted.
     pub paint_actors: bool,
+    /// Keeps a [`DetailSource`] for window worlds up to this scenery detail level.
+    pub source_detail: Option<u8>,
+    /// Where the scene's world comes from, a resident one built by an earlier assembly of
+    /// these files at `scenery_detail`; only read with a `source_detail`.
+    pub world: WorldFrom,
 }
 
 /// What assembly reports as it goes, in the order it happens.
@@ -111,6 +121,9 @@ pub struct Assembled {
     pub scene: FilmScene,
     /// How long the world took to build.
     pub world_build: Duration,
+    /// What builds the film's window worlds; `None` without a source detail or for a single
+    /// model.
+    pub detail: Option<DetailSource>,
 }
 
 /// Why a scene could not be assembled; its text is the CLI's message.
@@ -180,12 +193,25 @@ impl std::error::Error for AssembleError {}
 ///
 /// # Errors
 ///
-/// A film that does not parse or has no slices, naming the file.
+/// A film that does not parse, hits [`FILM_RETAINED_BYTES_LIMIT`], or has no slices,
+/// naming the file.
 pub fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
-    let timeline = FilmTimeline::from_bytes(&file.bytes).map_err(|e| AssembleError::Parse {
+    parse_film_within(file, FILM_RETAINED_BYTES_LIMIT)
+}
+
+/// Like [`parse_film`], with an injectable retained-state ceiling in bytes.
+///
+/// # Errors
+///
+/// A film that does not parse, hits the ceiling, or has no slices, naming the file.
+pub fn parse_film_within(file: &NamedBytes, limit: usize) -> Result<FilmTimeline, AssembleError> {
+    let parse_error = |e: stunt_core::flm::FlmError| AssembleError::Parse {
         name: file.name.clone(),
         error: e.to_string(),
-    })?;
+    };
+    let timeline = FilmTimeline::from_bytes_within(&file.bytes, limit)
+        .and_then(FilmTimeline::within_limit)
+        .map_err(parse_error)?;
     if timeline.slices().is_empty() {
         return Err(AssembleError::NoSlices {
             name: file.name.clone(),
@@ -211,6 +237,8 @@ pub fn assemble(
         kit,
         scenery_detail,
         paint_actors,
+        source_detail,
+        world,
     } = files;
     if let ShapeFiles::Single(loose) = &shapes {
         let model = decode_loose_model(loose.as_ref(), paint_actors)?;
@@ -218,6 +246,7 @@ pub fn assemble(
         return Ok(Assembled {
             scene: FilmScene::with_single_model(timeline, model),
             world_build: Duration::ZERO,
+            detail: None,
         });
     }
     let kit = open_models.filter(|_| kit && matches!(shapes, ShapeFiles::None));
@@ -280,8 +309,13 @@ pub fn assemble(
         open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
-    let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
-        .map_err(|e| describe(&shapes, e, &regions))?;
+    let (scene, report, detail) = match source_detail {
+        Some(detail) => FilmScene::load_with_detail_source(timeline, &inputs, detail, world)
+            .map(|(scene, report, source)| (scene, report, Some(source))),
+        None => FilmScene::load_with_timeline(timeline, &inputs)
+            .map(|(scene, report)| (scene, report, None)),
+    }
+    .map_err(|e| describe(&shapes, e, &regions))?;
     // Without shape files no image chunk is read, so the open models' explosion and smoke
     // shapes draw the pack's cels.
     let scene = match (&shapes, open_models) {
@@ -310,7 +344,11 @@ pub fn assemble(
         ShapeFiles::Res { .. } => scene.with_shape_names(ShapeNames::from_regions(&regions)),
         _ => scene,
     };
-    Ok(Assembled { scene, world_build })
+    Ok(Assembled {
+        scene,
+        world_build,
+        detail,
+    })
 }
 
 /// Splits each `RES` file (none otherwise), refusing a file that does not split and a set
@@ -494,4 +532,51 @@ fn create_default_aircraft_ir() -> SodModelIr {
         },
     );
     ir
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A log that says nothing.
+    struct Quiet;
+
+    impl AssemblyLog for Quiet {
+        fn single_model(&mut self, _: &str, _: &FilmTimeline) {}
+        fn res_shapes(&mut self, _: usize, _: &str) {}
+        fn loaded(&mut self, _: &FilmScene, _: &SceneReport, _: Option<&str>) {}
+    }
+
+    #[test]
+    fn a_source_detail_keeps_the_detail_source() {
+        let kept = |source_detail| {
+            let files = SceneFiles {
+                timeline: synthetic_orbit(Some(2)),
+                shapes: ShapeFiles::None,
+                island: Island::default(),
+                open_models: None,
+                kit: false,
+                scenery_detail: 1,
+                paint_actors: false,
+                source_detail,
+                world: WorldFrom::Build,
+            };
+            assemble(files, &mut Quiet).unwrap().detail.is_some()
+        };
+        assert!(kept(Some(32)));
+        assert!(!kept(None));
+    }
+
+    #[test]
+    fn parse_film_within_rejects_a_film_over_the_retained_limit() {
+        let file = NamedBytes {
+            name: "MINIMAL.FLM".to_owned(),
+            bytes: include_bytes!("../../../tests/fixtures/synthetic_minimal.flm").to_vec(),
+        };
+        assert!(matches!(
+            parse_film_within(&file, 1),
+            Err(AssembleError::Parse { name, .. }) if name == "MINIMAL.FLM"
+        ));
+        parse_film_within(&file, usize::MAX).unwrap();
+    }
 }

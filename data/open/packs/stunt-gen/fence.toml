@@ -1,0 +1,11 @@
+[[recipe]]
+id = 0x4030                    # rail pen, open inside (#3171)
+recipe = "fence"
+yaw = 0
+params = { kind = "paddock" }
+
+[[recipe]]
+id = 0x4061                    # barbed-wire wall panel between posts (#2359)
+recipe = "fence"
+yaw = 0
+params = { kind = "barbed_wall" }

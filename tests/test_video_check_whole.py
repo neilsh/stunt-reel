@@ -367,3 +367,12 @@ def test_the_whole_cli_refuses_a_capture_without_a_stream(
     monkeypatch.setattr(script.dataroot, "data_root_flag", lambda _root: tmp_path)
     assert script.main(["whole", "--dir", str(directory)]) == 2
     assert "no stream.json" in capsys.readouterr().err
+
+
+def test_derive_refuses_without_a_film_or_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_video_derive()
+    monkeypatch.setattr(script.dataroot, "data_root_flag", lambda _root: tmp_path)
+    assert script.main(["derive"]) == 2
+    assert "name a film or --dir" in capsys.readouterr().err

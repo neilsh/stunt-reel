@@ -8,6 +8,7 @@
 - [`formats/all.md`](formats/all.md): `.ALL` bundle from `MAKEONE.EXE` ([FMT-ALL-CHUNKS]): u16 count, id table, u32 offsets, EOF sentinel, id ranges, palettes 0x8042 and 0x801E, sound types; shipped chunks copy `.RES`/`.SMP` items.
 - [`formats/flm.md`](formats/flm.md): `.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header with the 50 Hz `tick_duration`, the end-of-film epilogue, padded and truncated corpus films, and the opcodes.
 - [`formats/res.md`](formats/res.md): `.RES` archive ([FMT-RES-HEADER]): RS magic, `res_index` and `item_count` bytes, u32 offset table; prop archives carry a name table, scenery archives do not; compound keys and the index catalog.
+- [`formats/shape-groups.md`](formats/shape-groups.md): How the original groups its shapes: by the RES archive in an id's high byte and a title per prop archive; no type field found in shape, set or film records. Our categories listed apart.
 - [`formats/sod-opcode-coverage.md`](formats/sod-opcode-coverage.md): Census work queue for Partial SOD shapes: what still stops the census since `OP_ANIMATE` sprites and two-vertex lines, the films placing them, and how to regenerate it.
 - [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]), `OP_TAP` and `OP_ANIMATE` semantics, the facing flags, the shape assembler's macro encodings, and si-tools readings as hypotheses.
 - [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic and entry offset, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate.
@@ -16,9 +17,14 @@
 ## formats/audio
 
 - [`formats/audio/music-analysis.md`](formats/audio/music-analysis.md): Song by song: chords per bar, form, instruments and a reading of mood and use for the 29 songs; chords and form are fits from the notes, moods are unheard readings.
+- [`formats/audio/music-driver.md`](formats/audio/music-driver.md): `DRIVER1-3.BIN`: the Miles AIL music drivers, their function table, description record and 120 Hz service, and how `DRIVER3` voices a note on the OPL2.
 - [`formats/audio/music-tracks.md`](formats/audio/music-tracks.md): The 29 songs of MUSIC1 and MUSIC2: chunk id, length, tempo, bars, channels, notes, best-fit key and how many corpus films carry each; 8 min 17 s in all.
-- [`formats/audio/sound-chunk.md`](formats/audio/sound-chunk.md): A sound item, in `RES\` or a `.ALL`: one type byte (0 raw PCM, 1 banked, 2 4-bit delta PCM, 3 XMIDI music, 4 PC speaker), then its data; the type-2 delta code.
-- [`formats/audio/sound-files.md`](formats/audio/sound-files.md): Every RES\ file that holds sound or music: res index, item count, item types, the sound setting it serves; which copies films carry; type counts across the corpus archives.
+- [`formats/audio/sound-chunk.md`](formats/audio/sound-chunk.md): A sound item, in `RES\` or a `.ALL`: a type byte (0 raw PCM, 1 companded blocks, 2 delta PCM, 3 XMIDI, 4 PC speaker), then its data; the type-1, type-2 and type-4 codes.
+- [`formats/audio/sound-dialogue.md`](formats/audio/sound-dialogue.md): The 110 spoken lines of DIALOG.RES: chunk id, text, length (117 s in all), how the lines group into greetings, messages, hospital reports and director calls, and that no corpus film cues one.
+- [`formats/audio/sound-effects.md`](formats/audio/sound-effects.md): The 212 effect items of COMMNSND, SNDFX1 and SNDFX2: chunk id, name, length (287 s in all), category, what it sounds like, cues by corpus film, and shared recordings.
+- [`formats/audio/sound-files.md`](formats/audio/sound-files.md): Every RES\ file that holds sound or music: res index, item count, item types, the sound setting it serves; what corpus films carry and cue, and the chunks no shipped item matches.
+- [`formats/audio/sound-triggers.md`](formats/audio/sound-triggers.md): `STUNT.EXE` puts the `0x9C` cues in films: engine, gun, missile and player crash, `.SET` rules and the editing room, with their ids and flags; `PLAYONE` plays them.
+- [`formats/audio/timbre-bank.md`](formats/audio/timbre-bank.md): `VDATA.BIN`: the AdLib timbre library, a directory of (patch, bank, offset) entries over 14-byte two-operator OPL2 timbres; which of them the player installs.
 - [`formats/audio/xmidi.md`](formats/audio/xmidi.md): Type-3 sound items are Miles XMIDI: FORM XDIR, CAT XMID, TIMB and EVNT; intervals of 1/120 s, note-ons with lengths, one tempo, no loop markers; how .XMA, .XMM, .XMI and .XMP differ.
 
 ## formats/auxiliary
@@ -98,7 +104,7 @@
 
 - [`parity/surveys/attribution.md`](parity/surveys/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/surveys/batch-vault-films.md`](parity/surveys/batch-vault-films.md): Reads the ten retail vault films through the batch survey: the vision-model error readout, their render-store scores and capture rates, and the suspects rescored on the stride plan.
-- [`parity/surveys/batch.md`](parity/surveys/batch.md): Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores.
+- [`parity/surveys/batch.md`](parity/surveys/batch.md): Corpus films through `batch-parity`: the community pixel baseline (94 scored films), and the October survey's score spread, stage costs and capture failures.
 - [`parity/surveys/island-feature-dependence.md`](parity/surveys/island-feature-dependence.md): Per film, which island features it touches, passes near, frames or walks on, by stuntreel map-contacts: 350 of 407 community and 7 of 10 vault films touch a placement; counts only, no shape names.
 - [`parity/surveys/reference-readouts.md`](parity/surveys/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 
@@ -134,7 +140,7 @@
 - [`playone-exe/sod-vm-spans.md`](playone-exe/sod-vm-spans.md): The SOD VM's inclusive polygon spans and our outlines, a polygon clipper with no near plane, and projectors that truncate a vertex's offset toward the centre.
 - [`playone-exe/sod-vm-tap.md`](playone-exe/sod-vm-tap.md): The SOD VM's `OP_TAP` [FMT-SOD-TAP]: its operand encoding, the 28-byte anchor records, what it writes to the vertex registers, the hill fins that use it, `HUGETAP` and the Rust mapping.
 - [`playone-exe/sod-vm.md`](playone-exe/sod-vm.md): The SOD display-list VM: self-patching dispatch slots, the vertex and vector registers, the transform stack, control flow, `SHADE` colour, and the per-frame routine that enters it.
-- [`playone-exe/sound.md`](playone-exe/sound.md): How PLAYONE.EXE plays a film's `sound` cue: two cue slots, starts only at normal speed, dispatch on the chunk's type to the mixer, music driver or PC speaker; mixer rate, channels, gains, loop.
+- [`playone-exe/sound.md`](playone-exe/sound.md): How PLAYONE.EXE plays a film's `sound` cue: GAME.CFG's devices and gates, two cue slots, the mixer; the music driver plays one song once, loops it on the cue's bit, stops it on a speed change.
 - [`playone-exe/startup.md`](playone-exe/startup.md): `PLAYONE.EXE` startup: LZEXE 0.91 packing, a command tail that honours only `?` (runs `install.exe`), the `game.cfg`, memory and disk checks, asset paths, and how to reproduce the static analysis.
 - [`playone-exe/static-tooling.md`](playone-exe/static-tooling.md): Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool` verbs, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions.
 - [`playone-exe/terrain-shade.md`](playone-exe/terrain-shade.md): `GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index, shaded from `N . L` with the light of light.md, filled by a two-pass edge walk; the ground is unlit.
@@ -145,6 +151,7 @@
 
 ## render-perf
 
+- [`render-perf/instanced-props.md`](render-perf/instanced-props.md): Instanced props in the modern look (#3139, #3150): dense SZ3 frames far faster in Chrome on an RTX 4070, with and without sun shadows; maps, memory and pages on lavapipe.
 - [`render-perf/lavapipe-ab-pair-count.md`](render-perf/lavapipe-ab-pair-count.md): Pairs mise run ab needs on Span B lavapipe under #1018's A/A rule: ±2% about 20, ±1% 42 to 192 at 90%; at 4 pairs a perfect runner passes ±1% 21% to 43% of the time.
 - [`render-perf/lavapipe-instruction-counts.md`](render-perf/lavapipe-instruction-counts.md): Valgrind counts of a lavapipe render moved up to 0.07% between repeats, almost all in glibc's malloc and memmove; outside them 0.01%, and #951's 0.13% to 0.23% cuts were 10x to 40x that range.
 - [`render-perf/lavapipe-render-time.md`](render-perf/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1791 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
@@ -152,7 +159,8 @@
 - [`render-perf/lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
 - [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015).
-- [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), lazy people zip (#2491), built trees (#2449).
+- [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm, in a browser: cheap fixes (#2190, #2135), a bake (#2369), the page's wait (#2445), people zip (#2491), built trees (#2449), window worlds (#2494).
+- [`render-perf/song-render-time.md`](render-perf/song-render-time.md): Time the web player's worker takes to render a song in wasm (#2920): 234 to 245 ms for songs of 27 to 32 s at 48 kHz, in headless Chromium on a 4-core cloud container.
 
 ## research
 

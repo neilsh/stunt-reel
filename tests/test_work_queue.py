@@ -441,7 +441,7 @@ def test_neither_cloud_check_holds_when_no_marker_is_present(
 ) -> None:
     monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     monkeypatch.setattr(q, "ANTIGRAVITY_HOME", tmp_path / "missing")
-    assert q.is_claude_code_cloud() is False
+    assert merge_bar.is_claude_code_cloud() is False
     assert q.is_antigravity_cloud() is False
 
 

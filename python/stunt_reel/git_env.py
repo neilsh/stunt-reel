@@ -1,4 +1,4 @@
-"""The environment for a git command that must act on the repository it names, not the caller's.
+"""Run git for its stdout, or build the environment that keeps it on the repository it names.
 
 A hook, ``git rebase --exec`` or a shell can leave ``GIT_DIR`` and its kin set; a git command
 inheriting them acts on that repository instead of the one its ``-C`` or ``cwd`` names.
@@ -10,8 +10,12 @@ import functools
 import os
 import shutil
 import subprocess
+from typing import TYPE_CHECKING
 
-__all__ = ["COMMAND_SCOPE", "INDEX_SCOPE", "git_location_vars", "isolated_env"]
+if TYPE_CHECKING:
+    from pathlib import Path
+
+__all__ = ["COMMAND_SCOPE", "INDEX_SCOPE", "git_location_vars", "git_stdout", "isolated_env"]
 
 #: Listed by every git ``--local-env-vars`` reports; kept so a failing git still strips them.
 _CORE = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"})
@@ -62,3 +66,17 @@ def isolated_env(*, keep_index: bool) -> dict[str, str]:
     """
     drop = git_location_vars() - INDEX_SCOPE if keep_index else git_location_vars()
     return {key: value for key, value in os.environ.items() if key not in drop}
+
+
+def git_stdout(repo: Path, *args: str) -> str:
+    """git's stdout for *args* in *repo*, env inherited; raises CalledProcessError or OSError."""
+    return subprocess.run(  # noqa: S603 - the caller's own git verbs and paths
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=repo,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    ).stdout

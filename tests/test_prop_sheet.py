@@ -160,8 +160,8 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     packs.mkdir()
     (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
     (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
-    (packs / "sand3d.toml").write_text("", encoding="utf-8")
-    (packs / "stunt-gen.toml").write_text("", encoding="utf-8")
+    (packs / "stunt-gen").mkdir()
+    (packs / "stunt-gen" / "pack.toml").write_text("", encoding="utf-8")
     (packs / "people.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
@@ -344,12 +344,60 @@ def test_views_argv_passes_the_pack_order_only_for_the_stand_in(
     assert "--packs" not in default
 
 
+def test_views_argv_passes_the_look_only_when_it_is_not_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+    archive = Path("SUPERSET.ALL")
+    modern = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True, look="modern"
+    )
+    default = prop_sheet.views_argv(archive, [0x1100], Path("out/stand-in"), open_models=True)
+
+    at = modern.index("--look")
+    assert modern[at : at + 2] == ["--look", "modern"]
+    assert "--look" not in default
+
+
+def test_views_argv_passes_sidata_to_both_runs_only_when_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+    archive = Path("SUPERSET.ALL")
+    sidata = Path("SIDATA")
+    standin = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True, sidata=sidata
+    )
+    original = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/original"), open_models=False, sidata=sidata
+    )
+    default_standin = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True
+    )
+    default_original = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/original"), open_models=False
+    )
+
+    for argv in (standin, original):
+        at = argv.index("--sidata")
+        assert argv[at : at + 2] == ["--sidata", str(sidata)]
+    assert "--sidata" not in default_standin
+    assert "--sidata" not in default_original
+
+
+@pytest.mark.parametrize(
+    ("look_args", "expected_look"), [([], "mode13h"), (["--look", "modern"], "modern")]
+)
 def test_main_writes_the_sheet_without_invoking_a_renderer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    look_args: list[str],
+    expected_look: str,
 ) -> None:
     packs, props, archive = _fixture(tmp_path)
     out = tmp_path / "sheet.png"
     calls: list[str] = []
+    looks: list[str] = []
 
     def fake_render(
         cells: list[prop_sheet.Cell],
@@ -359,8 +407,11 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
         views: str,
         tile: int | None,
         packs: list[str] | None = None,
+        sidata: Path | None = None,
+        look: str,
     ) -> list[prop_sheet.RenderedCell]:
-        del archive, work, packs, views, tile
+        del archive, work, packs, views, tile, sidata
+        looks.append(look)
         rendered = []
         for cell in cells:
             calls.append(cell.hex_id)
@@ -395,10 +446,12 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
             str(props),
             "--archive",
             str(archive),
+            *look_args,
         ]
     )
 
     assert code == 0
+    assert looks == [expected_look]
     assert calls == [
         f"0x{prop_id:04X}"
         for prop_id in (0x1100, 0x1101, 0x1102, 0x1103, 0x1110, 0x1111, 0x1120, 0x1130, 0x1140)
@@ -492,6 +545,27 @@ def test_a_bad_ids_row_is_rejected(tmp_path: Path, row: str) -> None:
     path.write_text("[[asset]]\n" + row, encoding="utf-8")
     with pytest.raises(ValueError, match="ids"):
         prop_sheet.read_assets(path)
+
+
+def test_render_cells_forwards_the_look_to_both_sides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cells = [prop_sheet.Cell(0x1100, "car", "picks", "police.glb")]
+    looks: list[str] = []
+
+    def fake_run(
+        argv: list[str], env: dict[str, str] | None = None, timeout: float | None = None
+    ) -> tuple[int, str]:
+        del env, timeout
+        looks.append(argv[argv.index("--look") + 1])
+        return 0, ""
+
+    monkeypatch.setattr(parity_pipeline, "run_command", fake_run)
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+
+    prop_sheet.render_cells(cells, tmp_path / "SUPERSET.ALL", tmp_path / "work", look="modern")
+
+    assert looks == ["modern", "modern"]
 
 
 def test_render_cells_runs_shape_views_once_per_side(

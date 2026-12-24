@@ -15,12 +15,13 @@ compatibility by the same build path but is outside the reproducibility claim.
 
 from __future__ import annotations
 
-import hashlib
 import re
 import subprocess
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from stunt_reel.hashing import file_sha256
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -173,15 +174,6 @@ def reproducible_env(
     return {"SOURCE_DATE_EPOCH": epoch, "RUSTFLAGS": rustflags}
 
 
-def sha256_file(path: Path) -> str:
-    """The lowercase hex SHA-256 of *path*'s bytes."""
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(1 << 20):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def artifact_hashes(root: Path) -> dict[str, str]:
     """SHA-256 by checkout-relative path of the shipped player artifacts below *root*.
 
@@ -195,17 +187,17 @@ def artifact_hashes(root: Path) -> dict[str, str]:
     if player.is_dir():
         for path in sorted(player.rglob("*")):
             if path.is_file():
-                entries[path.relative_to(base).as_posix()] = sha256_file(path)
+                entries[path.relative_to(base).as_posix()] = file_sha256(path)
     if not entries:
         raise WasmBuildError(f"{PLAYER_DIR}: no player artifacts under {root}")
     open_dir = base / OPEN_DIR
     if open_dir.is_dir():
         for path in sorted(open_dir.glob("open-*.zip")):
             if path.is_file():
-                entries[path.relative_to(base).as_posix()] = sha256_file(path)
+                entries[path.relative_to(base).as_posix()] = file_sha256(path)
         manifest = open_dir / "open-assets.json"
         if manifest.is_file():
-            entries[manifest.relative_to(base).as_posix()] = sha256_file(manifest)
+            entries[manifest.relative_to(base).as_posix()] = file_sha256(manifest)
     return entries
 
 

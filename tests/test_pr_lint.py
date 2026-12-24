@@ -6,14 +6,13 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from datetime import date, timedelta
 from pathlib import Path
 
 import pr_lint
 import pytest
 
-from stunt_reel import pr_body
+from stunt_reel import mise_tasks, pr_body
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "python" / "scripts" / "pr_lint.py"
@@ -258,7 +257,8 @@ def test_a_non_ascii_letter_before_a_drive_path_is_a_path() -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        # A URL: a scheme of two or more letters before ``://``, or file: or mailto:.
+        # A URL: a scheme (a letter, then one or more letters, digits, ``+`` or ``-``) before
+        # ``://``, or file: or mailto:.
         "https://x/C:/y",
         "See https://example.com/C:/Users/neil.",
         "See <https://example.com/C:/Users/neil>.",
@@ -415,12 +415,14 @@ def test_the_parsed_fields_name_the_tier_the_reason_and_the_refactor() -> None:
 _TEMPLATE = re.compile(r"`(Route: built by <model> [^`]+)`")
 
 
+@pytest.mark.docs
 def test_the_harness_route_template_matches_the_lint_template() -> None:
     """The failure quotes the policy's template, so the two cannot drift (#1295)."""
     text = (REPO_ROOT / "docs" / "harness.md").read_text(encoding="utf-8")
     assert [match.group(1) for match in _TEMPLATE.finditer(text)] == [pr_lint.ROUTE_TEMPLATE]
 
 
+@pytest.mark.docs
 def test_the_pr_template_route_line_passes_once_filled_in() -> None:
     """The pull request template's line is the shape a body copies, so it fills to a pass."""
     text = (REPO_ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
@@ -431,6 +433,36 @@ def test_the_pr_template_route_line_passes_once_filled_in() -> None:
 
 def test_a_route_line_with_no_tier_passes() -> None:
     line = "Route: built by dsh · no tier · escalated: no · refactor: none"
+    assert pr_lint.route_failures(line + "\n") == []
+
+
+#: Filled ``Route:`` examples from ``docs/harness.md``'s policy bullet.
+ROUTE_EXAMPLES = (
+    "Route: built by Ember · model-tier:medium · escalated: no · refactor: none",
+    "Route: built by Opus · model-tier:heavy · escalated: no · refactor: none",
+    (
+        "Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · "
+        "escalated: no · refactor: none"
+    ),
+    (
+        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "(unplanned: the plan names no test for a yawed camera) · refactor: none"
+    ),
+    "Route: built by dsh · model-tier:medium · escalated: no · refactor: small",
+    (
+        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "(context: it reached the context limit) · refactor: reviewed"
+    ),
+    "Route: built by dsh · no tier · escalated: no · refactor: none",
+)
+
+
+@pytest.mark.docs
+@pytest.mark.parametrize("line", ROUTE_EXAMPLES)
+def test_the_harness_route_examples_pass_and_stay_in_the_policy(line: str) -> None:
+    """Each filled example in ``docs/harness.md`` passes the linter it documents."""
+    text = (REPO_ROOT / "docs" / "harness.md").read_text(encoding="utf-8")
+    assert line in text
     assert pr_lint.route_failures(line + "\n") == []
 
 
@@ -599,8 +631,7 @@ def test_an_issue_less_folder_may_hold_entries_older_than_its_start(repo: Repo) 
 
 
 def test_mise_defines_the_pr_lint_task() -> None:
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    assert "pr_lint.py" in config["tasks"]["pr-lint"]["run"]
+    assert "pr_lint.py" in mise_tasks.load()["pr-lint"]["run"]
 
 
 def test_a_missing_attribution_is_a_note_not_a_failure(repo: Repo, tmp_path: Path) -> None:

@@ -11,7 +11,11 @@ const GROUND_SLACK: f32 = 0.3;
 const WELD: f32 = 1e-3;
 
 /// A welded piece: its triangle indices and its bounds.
-type Piece = (Vec<usize>, [f32; 3], [f32; 3]);
+struct Piece {
+    tris: Vec<usize>,
+    lo: [f32; 3],
+    hi: [f32; 3],
+}
 
 /// A mesh split into the triangles it keeps and the building masses a model replaces.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -66,12 +70,14 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
     let mut pieces: BTreeMap<usize, Piece> = BTreeMap::new();
     for (index, (tri, _)) in mesh.triangles.iter().enumerate() {
         let root = find(&mut parent, index);
-        let piece = pieces
-            .entry(root)
-            .or_insert_with(|| (Vec::new(), [f32::INFINITY; 3], [f32::NEG_INFINITY; 3]));
-        piece.0.push(index);
+        let piece = pieces.entry(root).or_insert_with(|| Piece {
+            tris: Vec::new(),
+            lo: [f32::INFINITY; 3],
+            hi: [f32::NEG_INFINITY; 3],
+        });
+        piece.tris.push(index);
         for corner in tri {
-            for ((lo, hi), v) in piece.1.iter_mut().zip(piece.2.iter_mut()).zip(corner) {
+            for ((lo, hi), v) in piece.lo.iter_mut().zip(piece.hi.iter_mut()).zip(corner) {
                 *lo = lo.min(*v);
                 *hi = hi.max(*v);
             }
@@ -79,7 +85,7 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
     }
     let floor = pieces
         .values()
-        .map(|(_, lo, _)| lo[1])
+        .map(|piece| piece.lo[1])
         .fold(f32::INFINITY, f32::min);
     // The topmost mass under the centre of `lo`..`hi` whose top is at or below its bottom: what
     // a piece there stands on.
@@ -99,10 +105,11 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
             .map(|(index, _)| index)
     };
     let mut pieces: Vec<_> = pieces.into_values().collect();
-    pieces.sort_by(|a, b| a.1[1].total_cmp(&b.1[1]));
+    pieces.sort_by(|a, b| a.lo[1].total_cmp(&b.lo[1]));
     let mut masses: Vec<([f32; 3], [f32; 3])> = Vec::new();
     let mut rest = Vec::new();
-    for (tris, lo, hi) in pieces {
+    for piece in pieces {
+        let Piece { lo, hi, .. } = piece;
         let tall = hi[1] - lo[1] >= min_height;
         let grounded = lo[1] <= floor + GROUND_SLACK;
         let stacked = under(&masses, lo, hi)
@@ -111,11 +118,11 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
         if tall && (grounded || stacked) {
             masses.push((lo, hi));
         } else {
-            rest.push((tris, lo, hi));
+            rest.push(piece);
         }
     }
     let mut keep = Vec::new();
-    for (tris, lo, hi) in rest {
+    for Piece { tris, lo, hi } in rest {
         let base = (lo[1] > floor + GROUND_SLACK)
             .then(|| under(&masses, lo, hi))
             .flatten();

@@ -146,7 +146,7 @@ impl<'a> ByteReader<'a> {
     ///
     /// # Errors
     /// Returns [`Eof`] if no zero byte lies at or after the cursor.
-    pub fn read_cstring(&mut self) -> Result<Vec<u8>, Eof> {
+    pub fn read_cstring(&mut self) -> Result<&'a [u8], Eof> {
         let rest = self.data.get(self.pos..).unwrap_or(&[]);
         let mut parts = rest.splitn(2, |&b| b == 0);
         let head = parts.next().unwrap_or(&[]);
@@ -161,7 +161,7 @@ impl<'a> ByteReader<'a> {
                     actual: self.data.len(),
                 })?;
             self.pos = end;
-            Ok(head.to_vec())
+            Ok(head)
         } else {
             self.pos = self.pos.max(self.data.len());
             Err(Eof {
@@ -226,8 +226,8 @@ mod tests {
     #[test]
     fn cstring_consumes_terminator() {
         let mut r = ByteReader::new(b"AB\0C\0");
-        assert_eq!(r.read_cstring(), Ok(b"AB".to_vec()));
-        assert_eq!(r.read_cstring(), Ok(b"C".to_vec()));
+        assert_eq!(r.read_cstring(), Ok(&b"AB"[..]));
+        assert_eq!(r.read_cstring(), Ok(&b"C"[..]));
         assert!(!r.has_more());
     }
 

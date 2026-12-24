@@ -46,7 +46,9 @@ from stunt_reel.parity_artifacts import (
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--data-root", type=Path, default=None, help="data root (default: configured)"
     )
@@ -161,7 +163,7 @@ def resolve_dir(args: argparse.Namespace, root: Path) -> Path:
         directory: Path = args.dir
         return directory
     if not args.film:
-        raise SystemExit("video-derive: name a film or --dir")
+        raise ValueError("name a film or --dir")
     pointer = references.read_reference(root, args.film)
     return root / parity_layout.video_path(pointer.slug)
 

@@ -112,8 +112,8 @@ fn tint_fire(rgb: [u8; 3]) -> [u8; 3] {
     out
 }
 
-/// `rgba` shrunk, keeping its aspect, to `fill` of the cel's side, centred, as palette indices,
-/// its colours moved along [`FIRE_RAMP`] first when `tint`.
+/// `rgba` shrunk to a square `fill` of the cel's side across (a non-square image is stretched), centred,
+/// as palette indices, its colours moved along [`FIRE_RAMP`] first when `tint`.
 fn cel(rgba: &image::RgbaImage, fill: f32, tint: bool, snap: &[(u8, u8, u8); 256]) -> SpriteImage {
     #[expect(
         clippy::cast_possible_truncation,

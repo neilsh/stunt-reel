@@ -17,6 +17,7 @@ use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::solid::{Solid, facing, unit};
 use crate::space::FaceFrame;
+use stunt_core::contracts::WindowMode;
 
 /// The door a wall `size` metres across and up gets.
 ///
@@ -80,6 +81,7 @@ pub fn emblem(
     let hole = Patch {
         rect: square,
         ink: None,
+        window: WindowMode::None,
     };
     let out = face.normal();
     let at = |ds: f32, dt: f32| face.point_at(s + ds * hs, t + dt * ht);

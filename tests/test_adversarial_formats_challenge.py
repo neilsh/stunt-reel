@@ -88,7 +88,7 @@ def _si_pal() -> bytes:
 
 
 def _all_with_8042() -> bytes:
-    """A readable .ALL whose 0x8042 chunk is the 720-colour palette behind a 0x02D0 prefix."""
+    """A readable .ALL whose 0x8042 chunk is 720 palette bytes (240 colours) behind a 0x02D0 prefix."""
     chunk = b"\xd0\x02" + _si_pal()[:720]
     return b"\x01\x00" + b"\x42\x80" + (8).to_bytes(4, "little") + chunk
 
@@ -312,6 +312,7 @@ def test_area3_fails_a_film_without_the_magic(
     assert "(1 film parsed, 1 skipped)" in output
 
 
+@pytest.mark.docs
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
@@ -340,6 +341,7 @@ def test_area4_fails_an_archive_shorter_than_its_header(
     assert f"short.ALL (ShortArchive: {reason})" in output
 
 
+@pytest.mark.docs
 def test_area4_records_an_archive_it_cannot_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -373,6 +375,7 @@ def test_area4_records_an_archive_it_cannot_open(
     assert findings["palette_bounds_passed"]
 
 
+@pytest.mark.docs
 def test_area4_fails_a_readable_archive_beside_an_unreadable_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -406,6 +409,7 @@ def test_area4_fails_a_readable_archive_beside_an_unreadable_one(
     assert Path(findings["skipped_archives"][0][0]).name == "bad.ALL"
 
 
+@pytest.mark.docs
 def test_area4_fails_when_no_archive_has_8042(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

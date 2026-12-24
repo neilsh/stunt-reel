@@ -72,7 +72,9 @@ def _answer(args: argparse.Namespace, owner: str, name: str) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """List, answer or resolve the review threads of the pull request on the command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("number", type=int, help="pull request number")
     parser.add_argument(
         "--all",

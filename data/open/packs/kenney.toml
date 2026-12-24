@@ -1,7 +1,7 @@
-# The `kenney` shape pack (ADR 0069, #2401): last in the default order `stunt-gen, sand3d, people, picks, generated, kenney`, so it
+# The `kenney` shape pack (ADR 0069, #2401): last in the default order `stunt-gen, people, picks, generated, kenney`, so it
 # draws only the ids no generator, plane, sprite or flat row covers; the building, lot, town-block
 # and wall rows here are behind their generators until a user orders `kenney` before `generated`
-# (`--packs stunt-gen,sand3d,people,picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
+# (`--packs stunt-gen,people,picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
 
 # Composite models (#2207): named placements, each fitted into its box in metres.
 
@@ -428,8 +428,8 @@ models = [
 [[asset]]
 split = true
 ids = [
-  0x0372, 0x03F1, 0x03F9, 0x03FB, 0x0462, 0x046D, 0x0471, 0x04BD,
-  0x04C5, 0x05A0, 0x0666, 0x0668, 0x0673, 0x067D, 0x0683,
+  0x0372, 0x03F1, 0x03F9, 0x03FB, 0x0471, 0x04BD,
+  0x04C5, 0x05A0, 0x0666, 0x0668, 0x067D, 0x0683,
   0x068C, 0x0690, 0x0691, 0x0694, 0x069B, 0x069C, 0x069D, 0x06A2,
   0x06A4, 0x06A7, 0x06A9, 0x06AD, 0x06BC, 0x06BD, 0x06BE, 0x06BF,
   0x06C0, 0x06C1, 0x06C2, 0x06C3, 0x06C4, 0x06C6, 0x06E0, 0x06E1,
@@ -503,7 +503,7 @@ models = [
 ]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
-# of the vehicle and military shapes draw props/ `vehicle:` generators.
+# draw `stunt-gen` rows or their props/ generator.
 
 [[asset]]
 id = 0x4120

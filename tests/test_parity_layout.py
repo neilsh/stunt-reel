@@ -12,7 +12,7 @@ from stunt_reel import dataroot, parity_layout
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "python" / "scripts"
 STUNTS = REPO_ROOT / "python" / "stunt_reel"
-#: The eight modules that used to spell the layout; ``clean`` is the one that deletes trees.
+#: The fourteen modules that used to spell the layout; ``clean`` is the one that deletes trees.
 CALLERS = (
     SCRIPTS / "parity_run.py",
     SCRIPTS / "parity_sweep.py",
@@ -85,7 +85,7 @@ def test_only_a_baseline_is_protected_from_the_rotation() -> None:
 
 
 def test_the_layout_literals_live_only_in_the_layout_module() -> None:
-    """Deleting the module would return the paths to eight callers; keep it the one home."""
+    """Deleting the module would return the paths to fourteen callers; keep it the one home."""
     offenders = {
         path.relative_to(REPO_ROOT).as_posix(): values
         for path in CALLERS
@@ -129,7 +129,7 @@ def test_require_slug() -> None:
 
 
 def test_a_film_has_one_capture_of_each_kind() -> None:
-    """Frame captures, video captures and archives share a film directory and differ by kind."""
+    """Frame captures and archives share a film directory; video captures have their own root."""
     film = Path("captures/vault-ctry")
     assert parity_layout.frames_path("vault-ctry") == film / "frames"
     assert parity_layout.video_path("vault-ctry") == Path("captures-video/vault-ctry")

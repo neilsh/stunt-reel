@@ -1,0 +1,69 @@
+# Harbours (#2358, recipes/harbour.rs): a rubble breakwater, a flat jetty tile and the piers (#3198).
+# 0x0353 is the far stand-in of 0x0352, itself that of 0x0351: the same kind, whose smaller
+# triangle budget sheds detail.
+
+[[recipe]]
+id = 0x0351                    # rubble breakwater beside a quay and basin
+recipe = "harbour"
+yaw = 0
+params = { kind = "breakwater" }
+
+[[recipe]]
+id = 0x0352                    # far stand-in of 0x0351, the same breakwater
+recipe = "harbour"
+yaw = 0
+params = { kind = "breakwater" }
+
+[[recipe]]
+id = 0x0353                    # far stand-in of the breakwater, in 0x0351's box
+recipe = "harbour"
+yaw = 0
+params = { kind = "breakwater" }
+
+[[recipe]]
+id = 0x03E7                    # flat water tile with a timber jetty
+recipe = "harbour"
+yaw = 0
+params = { kind = "jetty_tile" }
+
+[[recipe]]
+id = 0x03E8                    # a whole pier with a lighthouse, far version of 0x03EB, 0x03EC and 0x04F9
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier_light" }
+
+[[recipe]]
+id = 0x03EA                    # the landward end of a pier
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier_landing" }
+
+[[recipe]]
+id = 0x03EB                # far version of 0x03EA
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier_landing" }
+
+[[recipe]]
+id = 0x03EC                # four pier lengths, the far version of 0x03ED and 0x03EE
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier", bollards = true }
+
+[[recipe]]
+id = 0x03ED                    # a length of concrete pier
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier" }
+
+[[recipe]]
+id = 0x03EE                # a length of concrete pier with a bollard
+recipe = "harbour"
+yaw = 0
+params = { kind = "pier", bollards = true }
+
+[[recipe]]
+id = 0x416F                    # fixed portal crane with a lattice jib
+recipe = "harbour"
+yaw = 0
+params = { kind = "portal_crane" }

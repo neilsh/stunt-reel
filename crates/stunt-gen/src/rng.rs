@@ -1,7 +1,7 @@
 //! Repeatable variation drawn from a row's seed, one named stream per variation, so adding a
 //! variation never reshuffles another's draws.
 
-/// A well-spread 32-bit integer from `seed` and `k`, as the sand3d pack's `parts/style.py`
+/// A well-spread 32-bit integer from `seed` and `k`, as the retired sand3d pack's `parts/style.py`
 /// `mix`, so a ported recipe can draw the same variation.
 #[must_use]
 pub const fn mix(seed: u32, k: u32) -> u32 {

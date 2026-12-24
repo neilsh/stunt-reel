@@ -40,8 +40,18 @@ dsh_smoke_state() {
     fi
     local runnable_version
     runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
+    # A held install lock means an install is still running (install_dsh), so a dsh that is
+    # absent, broken or at another version is not yet a failure.
+    if [ "$runnable_version" != "$pin" ] && [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
+        echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits up to 120 s for it"
+        return 0
+    fi
+    if [ ! -e /usr/local/bin/dsh ]; then
+        echo "dsh unavailable: /usr/local/bin/dsh is missing or a broken link; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
+        return 0
+    fi
     if [ -z "$runnable_version" ]; then
-        echo "dsh unavailable: dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
+        echo "dsh unavailable: /usr/local/bin/dsh exists but dsh --version fails on PATH=/usr/local/bin:/usr/bin:/bin"
         return 0
     fi
     if [ "$runnable_version" != "$pin" ]; then
@@ -74,9 +84,10 @@ need_root() {
 }
 
 # To move the pin, set MISE_VERSION and take the sha256 of mise-v<version>-linux-x64.tar.gz
-# from that release's SHASUMS256.txt.
-MISE_VERSION=2026.12.9
-MISE_SHA256=3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
+# from that release's SHASUMS256.txt. The workflows' jdx/mise-action `version` moves with it;
+# Renovate moves only those, so its mise PR needs this edit by hand.
+MISE_VERSION=2026.12.11
+MISE_SHA256=d3e04d6c7681f02447d917a2a008b323c0d4aaee9997d2549e49820bd05d229f
 # The canonical lavapipe, an Ubuntu 24.04 package, its LLVM and the Vulkan loader
 # (research/parity/lavapipe/lavapipe.md section 6); ci.yml and pages.yml pin the same versions.
 # Install fails once Ubuntu supersedes them; moving them moves every lavapipe pixel, so repin
@@ -111,8 +122,31 @@ fi
 
 # The pinned binary, not whichever mise comes first on PATH.
 "$MISE_BIN" trust
-"$MISE_BIN" install rust python uv prek lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
+"$MISE_BIN" install rust python uv prek github:gitleaks/gitleaks github:EmbarkStudios/cargo-deny lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
 "$MISE_BIN" exec -- uv sync --locked --all-groups
+
+# The apt-get to run a system install with, set in apt_cmd: as root, or through sudo on an
+# Antigravity VM. $1 names the install for the message when neither is possible. Inside the hook
+# stdin is the hook's JSON, so every apt call reads /dev/null and never prompts.
+set_apt_cmd() {
+    if [ "$(id -u)" -eq 0 ]; then
+        apt_cmd=(env DEBIAN_FRONTEND=noninteractive apt-get)
+    elif [ "$MODE" = --antigravity ] && command -v sudo >/dev/null; then
+        apt_cmd=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
+    else
+        need_root "$1"
+    fi
+}
+
+# The ALSA headers cpal builds against, for the window's sound (ADR 0074), before the first
+# cargo build below. Unpinned, as ci.yml installs them: a small package that moves no pixel.
+if ! dpkg -s libasound2-dev >/dev/null 2>&1; then
+    set_apt_cmd "install libasound2-dev"
+    "${apt_cmd[@]}" install -y --no-install-recommends libasound2-dev </dev/null || {
+        "${apt_cmd[@]}" update </dev/null
+        "${apt_cmd[@]}" install -y --no-install-recommends libasound2-dev </dev/null
+    }
+fi
 
 # Cloud sessions only: a Rust build cache, kache 2.5.1 (#814). The gate, mise's tasks and local
 # worktrees keep none (ADR 0017, ADR 0030); the R2 remote that would share it with Jules is #878.
@@ -196,15 +230,8 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
     [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
     [ "$(dpkg-query -W -f '${Version}' libvulkan1 2>/dev/null)" != "$LAVAPIPE_LIBVULKAN_VERSION" ]; then
     # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
-    # (research/parity/lavapipe/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
-    # reads /dev/null and never prompts.
-    if [ "$(id -u)" -eq 0 ]; then
-        apt_cmd=(env DEBIAN_FRONTEND=noninteractive apt-get)
-    elif [ "$MODE" = --antigravity ] && command -v sudo >/dev/null; then
-        apt_cmd=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
-    else
-        need_root "install lavapipe"
-    fi
+    # (research/parity/lavapipe/lavapipe.md section 6).
+    set_apt_cmd "install lavapipe"
     "${apt_cmd[@]}" update </dev/null
     "${apt_cmd[@]}" install -y --no-install-recommends --allow-downgrades \
         "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" \
@@ -245,9 +272,9 @@ if [ "$MODE" = --antigravity ]; then
 fi
 
 # Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
-# warns and returns, never exits. It runs last, so no later step depends on it.
+# warns and returns, never exits. No later setup step depends on it.
 # By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm ci (hundreds of
-# packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
+# packages, about half a minute) left a project thread's setup output ended after apt with no [dsh-setup]
 # line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 # The install is locked: tools/dsh/package.json pins dsh exactly and its package-lock.json
 # records the integrity of every tarball in the tree, so `npm ci --ignore-scripts` into the
@@ -260,14 +287,22 @@ install_dsh() {
         return 0
     fi
 
-    # dsh needs Node >= 22.19
-    if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
-        unavailable "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
+    # The pinned dsh needs Node ^24.22.3 || >=26.13.1 (its package.json engines). The cloud
+    # image's default node is 22, so fall back to its Node 24, for dsh only.
+    local node_bin="" candidate
+    for candidate in node /opt/node24/bin/node; do
+        if "$candidate" -e 'const [a,b,c]=process.versions.node.split(".").map(Number); process.exit(a>26||(a===26&&(b>13||(b===13&&c>=1)))||(a===24&&(b>22||(b===22&&c>=3)))?0:1)' 2>/dev/null; then
+            node_bin="$(command -v "$candidate")"
+            break
+        fi
+    done
+    if [ -z "$node_bin" ]; then
+        unavailable "dsh needs Node ^24.22.3 or >=26.13.1, found $(node -v 2>/dev/null || echo none) and no /opt/node24; skipping install"
         return 0
     fi
 
-    # /usr/local/bin is on every shell's PATH; the locked tree lives in /opt/dsh and its bin
-    # is linked there.
+    # /usr/local/bin is on every shell's PATH; the locked tree lives in /opt/dsh, and a wrapper
+    # there runs its bin on the Node chosen above.
     local dsh_prefix=/opt/dsh
     local dsh_bin="$dsh_prefix/node_modules/.bin/dsh"
     local dsh_pin installed
@@ -276,33 +311,52 @@ install_dsh() {
         unavailable "cannot read the dsh pin from tools/dsh/package.json"
         return 0
     fi
-    # A rerun skips the install when the prefix already holds dsh at the manifest pin.
-    installed="$("$dsh_bin" --version 2>/dev/null || true)"
-    if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
-        :
-    elif ! { mkdir -p "$dsh_prefix" &&
-        cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
-        timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
-        # A half-installed tree makes the retry fail: clear it and try once more.
-        rm -rf "$dsh_prefix/node_modules"
-        if ! { mkdir -p "$dsh_prefix" &&
-            cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
-            timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
-            warn "npm ci for @deepseek-ai/dsh@$dsh_pin failed twice"
-            unavailable "npm ci failed twice"
+    # One install at a time: the setup script's background install and a thread's foreground
+    # cloud-session-start overlap when the thread starts before the background npm ci ends, and
+    # two npm ci runs in one prefix delete each other's tree (ENOTEMPTY, then neither has dsh,
+    # #2597). The later run waits on the lock, then installs only if the pin is still missing.
+    # The hook's run (DSH_FOREGROUND=1) waits 120 s at most, so its fetches still fit the hook's
+    # 600 s timeout; the smoke then reports "still installing". The lock is released before the
+    # smoke below, which reads a held lock that way.
+    local dsh_lock_wait=660
+    [ "${DSH_FOREGROUND:-}" = 1 ] && dsh_lock_wait=120
+    {
+        if ! flock -w "$dsh_lock_wait" 9; then
+            echo "[dsh-setup] $(dsh_smoke_state "$dsh_pin")"
             return 0
         fi
-    fi
-    if [ -x "$dsh_bin" ]; then
-        if [ -w /usr/local/bin ] && ln -sf "$dsh_bin" /usr/local/bin/dsh; then
+        # A rerun skips the install when the prefix already holds dsh at the manifest pin.
+        installed="$("$node_bin" "$dsh_bin" --version 2>/dev/null || true)"
+        if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
             :
-        else
-            warn "/usr/local/bin is not writable; dsh stays at $dsh_bin"
+        elif ! { mkdir -p "$dsh_prefix" &&
+            cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+            timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+            # A half-installed tree makes the retry fail: clear it and try once more.
+            rm -rf "$dsh_prefix/node_modules"
+            if ! { mkdir -p "$dsh_prefix" &&
+                cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+                timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+                warn "npm ci for @deepseek-ai/dsh@$dsh_pin failed twice"
+                unavailable "npm ci failed twice"
+                return 0
+            fi
         fi
-    else
-        unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
+        if [ -x "$dsh_bin" ]; then
+            # Remove first: writing through an older setup's symlink would overwrite dsh itself.
+            if ! { [ -w /usr/local/bin ] && rm -f /usr/local/bin/dsh &&
+                printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$node_bin" "$dsh_bin" >/usr/local/bin/dsh &&
+                chmod 0755 /usr/local/bin/dsh; }; then
+                warn "cannot write /usr/local/bin/dsh; dsh stays at $dsh_bin"
+            fi
+        else
+            unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
+            return 0
+        fi
+    } 9>/opt/dsh.lock || {
+        unavailable "cannot open the install lock /opt/dsh.lock"
         return 0
-    fi
+    }
 
     # Report from the same smoke check the hook's line uses (--dsh-smoke), so
     # the two can never disagree: ready only when every check passes.
@@ -317,5 +371,10 @@ case "$MODE" in
         echo "[dsh-setup] installing dsh in the background; log: /tmp/dsh-setup.log"
         (install_dsh </dev/null >>/tmp/dsh-setup.log 2>&1 &)
     fi
+    # opencode, for headless OpenCode Go runs (docs/harness/opencode.md): a locked install like
+    # dsh's, in its own script, always in the background, since nothing at session start needs it
+    # and its 200 MB download would eat the hook's timeout. A rerun at the pin costs nothing.
+    echo "[opencode-setup] installing opencode in the background; log: /tmp/opencode-setup.log"
+    (bash tools/opencode/setup.sh --install </dev/null >>/tmp/opencode-setup.log 2>&1 &)
     ;;
 esac

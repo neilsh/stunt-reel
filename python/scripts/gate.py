@@ -4,7 +4,7 @@
 gave a verdict, and the quiet halves ran a shorter step list than the full gate. This script
 runs the leaf steps, prints one line per step plus a failing step's tail, writes the complete
 output to ``target/check.log``, and ends with PASS or FAIL. The commands stay defined in
-``mise.toml``: each step is executed as ``mise run <task>``, so there is no second copy of the
+``mise-tasks/``: each step is executed as ``mise run <task>``, so there is no second copy of the
 gate to drift. See [ADR 0014](../docs/adr/0014-the-gate-is-one-ordered-script.md).
 
 Steps run as *lanes*: the steps in one lane run in order, and lanes run at the same time. A lane
@@ -20,6 +20,10 @@ change that touches no Python still runs them, since a Rust or Markdown change c
 path. ``classify`` sorts a changed path into a category, and ``scope_for`` turns the categories into
 the halves a run needs, or the full gate with a reason. See the scoped-gate plan,
 ``work/2026-11/scoped-gate/spec.md``.
+
+``gate.py all`` also decides apart from the halves whether stunt-render's ``gpu`` test binary runs
+(``gpu_needed``, ADR 0038). When no changed path reaches it, ``test-rust`` gets
+``STUNT_GPU_PART=0/1``, which makes ``test_rust.py`` run only ``cargo test --workspace``.
 
 ``STEP_ENV`` holds the environment a step runs with only inside the gate. The Python test steps
 set ``STUNT_REQUIRE_KSC=1``, so a missing Kaitai compiler fails the gate instead of skipping the
@@ -38,7 +42,11 @@ commit that has landed since. ``--base`` names another ref. ``gate.py scope`` pr
 (also when git cannot give the paths), and ``msrv_differs=true`` when Cargo.toml's
 ``rust-version`` and mise.toml's rust pin name different major.minor versions, or when either
 manifest cannot be read or names no version (else ``false``), and exits 0; CI's ``scope`` job
-reads both ([`ci.yml`](../../.github/workflows/ci.yml)).
+reads both ([`ci.yml`](../../.github/workflows/ci.yml)). With ``--changed-paths-file`` (a
+NUL-separated list), ``--cargo-toml`` and ``--mise-toml`` it classifies those files as data
+instead of reading this checkout's git and manifests, so CI can run the base revision's copy of
+this script over the pull request's paths and manifests (#2656): a pull request never supplies
+the classifier, only the data it classifies.
 
 A Rust test that finds no usable adapter writes a ``[test] Skipping ...`` line straight to stderr,
 past ``cargo test``'s capture of a passing test's output; the gate counts those lines in
@@ -78,7 +86,7 @@ import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, TextIO
 
 import python_pin
@@ -161,7 +169,16 @@ def uv_problem(pin: str, found: str | None, report: str, on_path: Sequence[str])
 
 
 _SCOPE_FLAGS = frozenset({"-h", "--help", "--full"})
-_SCOPE_VALUE_FLAGS = frozenset({"--base", "--tail", "--step-timeout"})
+_SCOPE_VALUE_FLAGS = frozenset(
+    {
+        "--base",
+        "--tail",
+        "--step-timeout",
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
+    }
+)
 
 
 def _is_scope_argv(argv: Sequence[str]) -> bool:
@@ -206,7 +223,15 @@ STEP_TIMEOUT_S = 1800.0
 # (check, fmt-check, lint, test) must never appear here or the gate recurses. A step added here
 # needs a STEP_LANES entry, and _lane_plan refuses to run without one.
 STEPS: dict[str, list[str]] = {
-    "rust": ["fmt-check-rust", "lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"],
+    "rust": [
+        "fmt-check-rust",
+        "deny",
+        "lint-rust",
+        "test-rust",
+        "doc",
+        "check-rust-matrix",
+        "check-wasm",
+    ],
     "py": ["fmt-check-py", "lint-py", "check-layers", "typecheck", "test-py"],
     "docs": ["test-py-docs"],
 }
@@ -218,6 +243,7 @@ STEPS: dict[str, list[str]] = {
 # target/check and so one lane; check-rust-matrix alone builds target/matrix and owns its lane.
 STEP_LANES: dict[str, str] = {
     "fmt-check-rust": "rust-fmt",
+    "deny": "rust-deny",
     "lint-rust": "rust-lint",
     "test-rust": "rust-build",
     "doc": "rust-lint",
@@ -231,12 +257,12 @@ STEP_LANES: dict[str, str] = {
     "test-py-docs": "py-docs",
 }
 
-# The scoped task that runs each half of STEPS (mise.toml: check-rust, check-py). A failing step
+# The scoped task that runs each half of STEPS (mise-tasks/gate.toml: check-rust, check-py). A failing step
 # names the task for its own half, so membership comes from STEPS and cannot drift from the plan.
 SCOPED_TASKS: dict[str, str] = {"rust": "check-rust", "py": "check-py", "docs": "check-docs"}
 
 # Steps whose failure `mise run fix` repairs mechanically: ruff's fixable lint findings, ruff
-# format and rustfmt. The task itself is defined in mise.toml beside the steps it mirrors.
+# format and rustfmt. The task itself is defined in mise-tasks/gate.toml beside the steps it mirrors.
 FIX_TASK = "fix"
 FIXABLE_STEPS = frozenset({"fmt-check-rust", "fmt-check-py", "lint-py"})
 
@@ -260,6 +286,27 @@ STEP_ENV: dict[str, dict[str, str]] = {
 SKIP_MARKER = "[test] Skipping"
 SKIP_HOWTO = "docs/howto/render-on-lavapipe.md"
 
+#: What stunt-render's ``gpu`` test binary is built or run from (ADR 0038); a trailing ``/`` names
+#: a tree and ``*`` one path segment. Every crate's manifest is in it, because cargo unifies
+#: features across the workspace. tests/test_gate_plan.py checks the binary's crates and the files
+#: they read against this list.
+GPU_INPUTS = (
+    "crates/stunt-render/",
+    "crates/stunt-core/",
+    "crates/*/Cargo.toml",
+    "tests/fixtures/",
+    ".cargo/",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "mise.toml",
+    "mise-tasks/",
+    "python/scripts/test_rust.py",
+    "python/scripts/gate.py",
+)
+# The test-rust environment that leaves the gpu binary unbuilt and unrun (test_rust.py).
+_NO_GPU_ENV = {"test-rust": {"STUNT_GPU_PART": "0/1"}}
+
 Category = Literal["rust", "python", "docs", "other"]
 
 # The full gate's halves; every other run is a subset of these plus ``docs``.
@@ -267,10 +314,21 @@ _FULL = ("rust", "py")
 #: Files cargo's tools read, not either test half: rustfmt and clippy configs, plus the manifest.
 _RUST_FILES = frozenset({"Cargo.toml", "Cargo.lock", "deny.toml", "rustfmt.toml", "clippy.toml"})
 #: Files Python's tests read: the packaging configs and prek, whose hooks' tests are Python.
-_PYTHON_FILES = frozenset({"pyproject.toml", "uv.lock", "tach.toml", "prek.toml"})
+_PYTHON_FILES = frozenset(
+    {"pyproject.toml", "uv.lock", "python-deps.toml", "tach.toml", "prek.toml"}
+)
 # Documents a Rust test reads from outside crates/ (report_doc.rs checks the parity report's
-# field tables). tests/test_gate_plan.py finds every such read, so this set cannot fall behind.
-_RUST_READS = frozenset({"research/parity/measurement/report-fields.md"})
+# field tables, sound_pages.rs the sound catalogue's). tests/test_gate_plan.py finds every such
+# read, so this set cannot fall behind.
+_RUST_READS = frozenset(
+    {
+        "research/parity/measurement/report-fields.md",
+        "research/formats/audio/sound-effects.md",
+        "research/formats/audio/sound-dialogue.md",
+        "research/formats/audio/sounds.csv",
+        "research/formats/audio/sound-labels.toml",
+    }
+)
 #: The parity data files Python's tests read. ``python``, not ``docs``: test_references,
 #: test_expected_file and test_parity_figures carry no ``docs`` marker, so the docs half would
 #: skip them, while ``test-py`` runs every test.
@@ -336,14 +394,48 @@ def classify(path: str) -> Category:
     return "other"
 
 
+def is_gpu_input(path: str) -> bool:
+    """Whether ``GPU_INPUTS`` names the changed *path*."""
+    return any(
+        path.startswith(entry) if entry.endswith("/") else PurePosixPath(path).full_match(entry)
+        for entry in GPU_INPUTS
+    )
+
+
+def gpu_needed(paths: list[str] | None, *, full_flag: bool, ci: bool) -> tuple[bool, str]:
+    """Whether the ``gpu`` test binary must run for *paths*, and why.
+
+    ``None`` and no paths need it, and so does an unclassified path outside ``data/``.
+    """
+    if full_flag:
+        return True, "--full"
+    if ci:
+        return True, "CI is set"
+    if paths is None:
+        return True, "changed paths unknown"
+    if not paths:
+        return True, "no changes"
+    for path in paths:
+        if is_gpu_input(path):
+            return True, f"GPU input: {path}"
+        if classify(path) == "other" and not path.startswith("data/"):
+            return True, f"unclassified path: {path}"
+    return False, "no changed path reaches it"
+
+
 @dataclass(frozen=True)
 class Scope:
-    """The halves one ``gate.py all`` run executes, and why it is the full gate when it is."""
+    """What one ``gate.py all`` run executes, and why.
+
+    ``reason`` says why it is the full gate, ``gpu_reason`` why the ``gpu`` binary runs or not.
+    """
 
     halves: tuple[str, ...]
     full: bool
     reason: str = ""
     paths: dict[Category, list[str]] = field(default_factory=dict)
+    gpu: bool = True
+    gpu_reason: str = ""
 
 
 def scope_for(
@@ -357,7 +449,8 @@ def scope_for(
     """Choose the halves for *paths*, or the full gate with the first reason that applies.
 
     *paths* is ``None`` when they could not be read, and *error* says why. A Rust change runs the
-    docs half too; a Python change does not need it, since ``test-py`` runs every test.
+    docs half too; a Python change does not need it, since ``test-py`` runs every test. A GPU
+    input, a Python one included, runs the Rust half.
     """
     grouped: dict[Category, list[str]] = {}
     for path in paths or []:
@@ -375,14 +468,18 @@ def scope_for(
         reason = f"no changes against {base}"
     else:
         reason = ""
+    gpu, gpu_reason = gpu_needed(paths, full_flag=full_flag, ci=ci)
     if reason:
-        return Scope(_FULL, full=True, reason=reason, paths=grouped)
+        return Scope(_FULL, full=True, reason=reason, paths=grouped, gpu=gpu, gpu_reason=gpu_reason)
     halves = [
         half for half, category in (("rust", "rust"), ("py", "python")) if category in grouped
     ]
     if "py" not in halves:
         halves.append("docs")
-    return Scope(tuple(halves), full=False, paths=grouped)
+    # test_rust.py and this script are GPU inputs that classify as Python.
+    if "rust" not in halves and any(is_gpu_input(path) for path in paths or []):
+        halves.insert(0, "rust")
+    return Scope(tuple(halves), full=False, paths=grouped, gpu=gpu, gpu_reason=gpu_reason)
 
 
 def docs_only(paths: list[str] | None) -> bool:
@@ -403,15 +500,15 @@ def _major_minor(version: object) -> tuple[int, int] | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-def msrv_differs(root: Path = Path()) -> bool:
-    """Whether Cargo.toml's ``rust-version`` differs from mise.toml's rust pin, by minor.
+def _msrv_differs_texts(cargo_text: str, mise_text: str) -> bool:
+    """Whether the manifest *texts* name different MSRV major.minor versions.
 
-    True when either manifest cannot be read or names no version, so a CI runner that cannot say
-    runs the ``msrv`` job instead of skipping it.
+    True when either cannot be parsed or names no version, so a runner that cannot say runs the
+    ``msrv`` job instead of skipping it.
     """
     try:
-        cargo = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
-        mise = tomllib.loads((root / "mise.toml").read_text(encoding="utf-8"))
+        cargo = tomllib.loads(cargo_text)
+        mise = tomllib.loads(mise_text)
         floor = cargo["workspace"]["package"]["rust-version"]
         pin = mise["tools"]["rust"]
     except _UNAVAILABLE:
@@ -421,6 +518,34 @@ def msrv_differs(root: Path = Path()) -> bool:
     if floor_version is None or pinned_version is None:
         return True
     return floor_version != pinned_version
+
+
+def msrv_differs(root: Path = Path()) -> bool:
+    """Whether Cargo.toml's ``rust-version`` differs from mise.toml's rust pin, by minor.
+
+    True when either manifest cannot be read or names no version.
+    """
+    try:
+        return _msrv_differs_texts(
+            (root / "Cargo.toml").read_text(encoding="utf-8"),
+            (root / "mise.toml").read_text(encoding="utf-8"),
+        )
+    except OSError:
+        return True
+
+
+def msrv_differs_from_files(cargo_path: Path, mise_path: Path) -> bool:
+    """Whether the manifests *cargo_path* and *mise_path* name different MSRV minors.
+
+    The texts are data read by the base revision's classifier (``scope --cargo-toml``), never
+    code run from them; unreadable files differ, so ``msrv`` runs.
+    """
+    try:
+        return _msrv_differs_texts(
+            cargo_path.read_text(encoding="utf-8"), mise_path.read_text(encoding="utf-8")
+        )
+    except OSError:
+        return True
 
 
 def ci_requested(env: Mapping[str, str]) -> bool:
@@ -443,10 +568,18 @@ def _scope_lines(scope: Scope) -> list[str]:
         lines = [f"[gate] scope: full ({scope.reason})"]
     else:
         halves, skipped = ", ".join(scope.halves), ", ".join(_not_run(scope.halves))
-        lines = [f"[gate] scope: {halves}; not run: {skipped}"]
+        not_run = f"; not run: {skipped}" if skipped else ""
+        lines = [f"[gate] scope: {halves}{not_run}"]
     for category, paths in scope.paths.items():
         more = f" (+{len(paths) - 3} more)" if len(paths) > 3 else ""
         lines.append(f"[gate]   {category}: {', '.join(paths[:3])}{more}")
+    if "rust" in scope.halves:
+        gpu = (
+            f"run ({scope.gpu_reason})"
+            if scope.gpu
+            else f"not run ({scope.gpu_reason}; --full runs it)"
+        )
+        lines.append(f"[gate] stunt-render gpu binary: {gpu}")
     return lines
 
 
@@ -468,11 +601,22 @@ def _reruns(failed: Sequence[str], half: str) -> list[str]:
     ]
 
 
-def _verdict(failed: Sequence[str], plan: Sequence[str], half: str, total: float) -> str:
-    """Return the gate's closing line: PASS, or FAIL naming the failing steps and what to run."""
+def _verdict(
+    failed: Sequence[str],
+    plan: Sequence[str],
+    half: str,
+    total: float,
+    *,
+    gpu_skipped: bool = False,
+) -> str:
+    """Return the gate's closing line: PASS, or FAIL naming the failing steps and what to run.
+
+    *gpu_skipped* makes a PASS say the ``gpu`` binary did not run.
+    """
     passed = len(plan) - len(failed)
     if not failed:
-        return f"[gate] PASS {passed}/{len(plan)} steps in {total:.0f}s; log: {LOG_PATH}"
+        line = f"[gate] PASS {passed}/{len(plan)} steps in {total:.0f}s; log: {LOG_PATH}"
+        return f"{line}; stunt-render gpu binary not run" if gpu_skipped else line
     line = f"[gate] FAIL ({', '.join(failed)}) {passed}/{len(plan)} steps in {total:.0f}s"
     line += f"; log: {LOG_PATH}"
     if any(task in FIXABLE_STEPS for task in failed):
@@ -584,27 +728,37 @@ def _git_local_env_vars() -> frozenset[str]:
     return frozenset(proc.stdout.split()) if proc.returncode == 0 else frozenset()
 
 
-def step_env(task: str, inherited: Mapping[str, str]) -> dict[str, str]:
-    """The environment `task` runs with: `inherited`, then the gate's own for it.
+def step_env(
+    task: str,
+    inherited: Mapping[str, str],
+    extra: Mapping[str, Mapping[str, str]] | None = None,
+) -> dict[str, str]:
+    """The environment `task` runs with: `inherited`, the gate's own for it, then `extra`'s.
 
     A step's `PYTEST_ADDOPTS` follows the gate's with the caller's, so CI can add flags such as
     `--durations` without dropping the gate's xdist ones.
     """
     env = {**inherited, "MISE_QUIET": "1", **STEP_ENV.get(task, {})}
-    extra = inherited.get("PYTEST_ADDOPTS", "").strip()
-    if extra and "PYTEST_ADDOPTS" in STEP_ENV.get(task, {}):
-        env["PYTEST_ADDOPTS"] = f"{STEP_ENV[task]['PYTEST_ADDOPTS']} {extra}"
+    addopts = inherited.get("PYTEST_ADDOPTS", "").strip()
+    if addopts and "PYTEST_ADDOPTS" in STEP_ENV.get(task, {}):
+        env["PYTEST_ADDOPTS"] = f"{STEP_ENV[task]['PYTEST_ADDOPTS']} {addopts}"
+    env.update((extra or {}).get(task, {}))
     return env
 
 
-def _step(mise: str, task: str, timeout: float) -> tuple[int, str, float]:
+def _step(
+    mise: str,
+    task: str,
+    timeout: float,
+    extra: Mapping[str, Mapping[str, str]] | None = None,
+) -> tuple[int, str, float]:
     """Run one mise task, returning its exit code, combined output and duration."""
     # A gate run under `git rebase --exec` or a hook inherits GIT_DIR and its kin; a step's git
     # (a test's `git config`, say) would act on the caller's repository instead of its own.
     inherited = {k: v for k, v in os.environ.items() if k not in _git_local_env_vars()}
     # MISE_QUIET silences the child mise's own tool-resolution chatter, which would
     # otherwise repeat once per step in the log.
-    env = step_env(task, inherited)
+    env = step_env(task, inherited, extra)
     started = time.monotonic()
     code, output = run_bounded([mise, "run", task], env, timeout)
     return code, output, time.monotonic() - started
@@ -617,13 +771,14 @@ def _run_lane(
     lock: threading.Lock,
     results: dict[str, tuple[int, str, float]],
     timeout: float,
+    extra: Mapping[str, Mapping[str, str]] | None = None,
 ) -> None:
     """Run one lane's steps in order, reporting each as it finishes, until cancelled."""
     for task in tasks:
         if _CANCEL.is_set():
             return
         try:
-            code, output, elapsed = _step(mise, task, timeout)
+            code, output, elapsed = _step(mise, task, timeout, extra)
         except Exception as exc:  # noqa: BLE001 - the failure is reported in the verdict
             # A step that cannot even start must still name the failure in the verdict.
             code, output, elapsed = 1, f"gate could not run the step: {exc!r}", 0.0
@@ -641,7 +796,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if prepared is not None:
         return prepared
     # `_is_scope_argv` matches flags by exact name, so a prefix must not parse here as the flag.
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
     parser.add_argument(
         "half",
         choices=("all", "rust", "py", "docs", "scope"),
@@ -659,20 +818,49 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=STEP_TIMEOUT_S,
         help=f"seconds before a step is killed (default: {STEP_TIMEOUT_S:.0f})",
     )
+    parser.add_argument(
+        "--changed-paths-file",
+        type=Path,
+        help="NUL-separated changed paths to classify as data (scope only, #2656)",
+    )
+    parser.add_argument(
+        "--cargo-toml",
+        type=Path,
+        help="the Cargo.toml whose rust-version scope compares, read as data (scope only)",
+    )
+    parser.add_argument(
+        "--mise-toml",
+        type=Path,
+        help="the mise.toml whose rust pin scope compares, read as data (scope only)",
+    )
     args = parser.parse_args(argv)
 
     half = str(args.half)
     if half == "scope":
-        base = str(args.base) if args.base else _changed().default_base(Path.cwd())
         changed: list[str] | None = None
-        try:
-            changed = _changed().changed_paths(Path.cwd(), base)
-        except _changed().ChangedPathsError as err:
-            print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        if args.changed_paths_file is not None:
+            try:
+                raw = args.changed_paths_file.read_bytes()
+                changed = [p for p in raw.decode("utf-8").split("\0") if p]
+            except (OSError, UnicodeDecodeError) as err:
+                print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        else:
+            base = str(args.base) if args.base else _changed().default_base(Path.cwd())
+            try:
+                changed = _changed().changed_paths(Path.cwd(), base)
+            except _changed().ChangedPathsError as err:
+                print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        if args.cargo_toml is not None or args.mise_toml is not None:
+            cargo = args.cargo_toml if args.cargo_toml is not None else Path("Cargo.toml")
+            mise = args.mise_toml if args.mise_toml is not None else Path("mise.toml")
+            differs = msrv_differs_from_files(cargo, mise)
+        else:
+            differs = msrv_differs()
         print(f"docs_only={'true' if docs_only(changed) else 'false'}")
-        print(f"msrv_differs={'true' if msrv_differs() else 'false'}")
+        print(f"msrv_differs={'true' if differs else 'false'}")
         return 0
     scope_lines: list[str] = []
+    gpu_skipped = False
     if half == "all":
         full_flag, ci = bool(args.full), ci_requested(os.environ)
         paths: list[str] | None = None
@@ -686,6 +874,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         scope = scope_for(paths, full_flag=full_flag, ci=ci, error=error, base=base)
         plan = [step for scoped in scope.halves for step in STEPS[scoped]]
         scope_lines = _scope_lines(scope)
+        gpu_skipped = "test-rust" in plan and not scope.gpu
     else:
         plan = _plan(half)
     for line in scope_lines:
@@ -716,7 +905,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         workers = max(1, min(len(lanes), os.cpu_count() or 1))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="gate") as pool:
             futures = [
-                pool.submit(_run_lane, mise, tasks, log, lock, results, args.step_timeout)
+                pool.submit(
+                    _run_lane,
+                    mise,
+                    tasks,
+                    log,
+                    lock,
+                    results,
+                    args.step_timeout,
+                    _NO_GPU_ENV if gpu_skipped else None,
+                )
                 for _, tasks in lanes
             ]
             try:
@@ -744,7 +942,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if note:
             print(note, flush=True)
             log.write(f"\n# {note.removeprefix('[gate] ')}\n")
-        verdict = _verdict(failed, plan, half, total)
+        verdict = _verdict(failed, plan, half, total, gpu_skipped=gpu_skipped)
         print(verdict, flush=True)
         log.write(f"\n# {verdict.removeprefix('[gate] ')}\n")
 

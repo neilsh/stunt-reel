@@ -1,17 +1,33 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls, the visitor's own files and game folder, and drag-and-drop to it.
-import init, { Player, default_packs, film_actor_shapes } from "../wasm/player/stunt_player_wasm.js";
+import init, { Player, default_packs, device_lost, film_actor_shapes, sun_presets } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
-import { Library } from "./library/dialog";
+import { exposeDetailHooks, streamDetail } from "./detail-dev";
+import { Library, withFilm } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
+import detailWorkerUrl from "./detail-worker.ts?worker&url";
+import fitWorkerUrl from "./fit-worker.ts?worker&url";
+import musicWorkerUrl from "./music-worker.ts?worker&url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
+import { FittedModels, fittedKey } from "./fitted";
 import { FpsMeter, formatFps } from "./fps";
+import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { forPage } from "./keys";
+import { runFrames } from "./frames";
+import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
+import { shapesStep } from "./shapes";
+import { libraryBase } from "./remote";
+import { keepList } from "./offline";
+import { sunLabel } from "./sun";
+import { followTab, soundRuns } from "./tab-sound";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
-import { chosenFiles, droppedFiles } from "./own/pick";
+import { folderProblem, forgetFolder, keepFolder, keptFolder, type FolderHandle } from "./own/folder";
+import { chosenFiles, droppedFiles, droppedFolder, folderFiles } from "./own/pick";
+import { startWorker, type StartedWorker } from "./worker-start";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -23,6 +39,7 @@ const lookSelect = $<HTMLSelectElement>("look");
 const qualitySelect = $<HTMLSelectElement>("quality");
 const shapesSelect = $<HTMLSelectElement>("shapes");
 const cameraSelect = $<HTMLSelectElement>("camera");
+const sunSelect = $<HTMLSelectElement>("sun");
 const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
@@ -34,12 +51,25 @@ const marks = $<HTMLDivElement>("marks");
 const recordButton = $<HTMLButtonElement>("record");
 const ownButton = $<HTMLButtonElement>("own");
 const ownInput = $<HTMLInputElement>("own-folder");
+const reopenButton = $<HTMLButtonElement>("own-reopen");
+const forgetButton = $<HTMLButtonElement>("own-forget");
 const ownGroup = $<HTMLOptGroupElement>("own-films");
 const previewsButton = $<HTMLButtonElement>("previews");
 const previewsStrip = $<HTMLDivElement>("previews-strip");
 
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
+/** `?detail=dev` (#2494 P0): the modern look loads at classic detail and `window.playerDetail`
+ *  installs a detail window's world, built on the page or in a worker, for the bench. */
+const detailDev = new URLSearchParams(location.search).get("detail") === "dev";
+/** `?detail=stream` (#3158, ADR 0077): a script on the open models opens in Modern at classic
+ *  detail and each detail window's world swaps in at a cut, seek, step or wrap. */
+const detailStream = new URLSearchParams(location.search).get("detail") === "stream";
+/** Asks for the window the stream wants next; `null` without `?detail=stream`. */
+let pumpDetail: ReturnType<typeof streamDetail> | null = null;
+/** Under either `?detail`, the fitted open models and the playing script, which a worker copies. */
+let devModels: Uint8Array | null = null;
+let devFlm: Uint8Array | null = null;
 /** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
 const noClip = new URLSearchParams(location.search).has("noclip");
 /** `?fps` in the address starts the frame-rate readout on (#2587); `g` toggles it. */
@@ -77,6 +107,7 @@ let quality = startQuality();
 qualitySelect.value = quality;
 
 function say(text: string, error = false) {
+  if (stopped) return;
   status.textContent = text;
   status.classList.toggle("error", error);
 }
@@ -157,17 +188,25 @@ let library: Library | null = null;
 /** Counts loads, so a load that waited on reading a file yields to a later one. */
 let loadCount = 0;
 
-// Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here.
+// Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here,
+// unless an earlier visit kept them (ADR 0078).
 // A film that needs them before they arrive waits, with a note, and loads when they do.
 type OpenState = "loading" | "ready" | "failed";
 let openState: OpenState = "loading";
 let openError = "";
-/** Encoded models that arrived before the player opened. */
-let openBytes: Uint8Array | null = null;
+/** Hands over encoded models that arrived before the player opened. */
+let landOnOpen: (() => void) | null = null;
+/** The models an earlier visit fitted (ADR 0078); none under the dev server, whose wasm address
+ *  does not change with its content. */
+const fittedModels = new FittedModels(import.meta.env.DEV ? undefined : (globalThis as { caches?: CachesLike }).caches);
 /** The film the visitor chose is waiting for the open models. */
 let waitingForModels = false;
+/** The Film menu value of the film the player holds. */
+let loadedFilm = "";
 /** The page's compiled wasm, which each fit worker instantiates. */
 let wasmModule: WebAssembly.Module | null = null;
+/** `wasmModule` once it is downloaded and compiled. */
+let compiling: Promise<WebAssembly.Module>;
 /** The lazy packs' zips (#2491), fetched only for a film naming one of their ids. */
 const lazy: LazyZip[] = JSON.parse(document.body.dataset.openLazy || "[]");
 /** Lazy zips asked for, in order, that have not failed: each fit fits all of them. */
@@ -181,7 +220,7 @@ const fits = new FitGeneration();
 /** Whether any fit's models have landed on the page. */
 let modelsLanded = false;
 /** The fit worker running. */
-let running: { worker: Worker } | null = null;
+let running: { worker: StartedWorker } | null = null;
 /** The order zips (#2403), fetched only for a non-default Shape packs order holding their pack. */
 const orderList: OrderZip[] = JSON.parse(document.body.dataset.openOrder || "[]");
 /** The packs this build offers, from the manifest. */
@@ -204,22 +243,50 @@ function mark(name: string, at = performance.now()) {
   stats[`${name}At`] = at;
   performance.mark(name, { startTime: at });
 }
+/** The tick the first moving frame after a load or a look switch must pass; `null` once it has. */
+let movingFrom: number | null = null;
+
+/** Marks `firstMovingFrame` at the first frame drawn with its tick past `tick`. */
+function awaitMoving(tick: number) {
+  delete stats.firstMovingFrameAt;
+  movingFrom = tick;
+}
+
 let paused = false;
+/** The frame loop ended for good: nothing calls the player again, and its message stays. */
+let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
-// played at their cue times through one voice per mixer channel.
+// played at their cue times through one voice per mixer channel, and its own songs, which a
+// worker renders, through one more. The wasm says what each voice does.
 let audio: AudioContext | null = null;
 let soundOn = false;
 let master: GainNode | null;
 let audioOut: MediaStreamAudioDestinationNode | null;
+/** The mix's limiter, which a film with songs plays through. */
+let limit: AudioNode | null = null;
 const buffers = new Map<number, AudioBuffer>();
 const voices: (AudioBufferSourceNode | null)[] = [null, null];
+/** The music voice, made with the audio context on the first Sound press. */
+let music: Music | null = null;
+
+/** Sends the mix to the speakers and the recorder: through the limiter for a film with songs,
+ *  and as it is for one without, whose effects then sound as they always have. */
+function routeMix() {
+  master!.disconnect();
+  if (player.has_songs()) master!.connect(limit!);
+  else {
+    master!.connect(audio!.destination);
+    master!.connect(audioOut!);
+  }
+}
 
 /** Fills `buffers` with a buffer per sample the loaded film can play, ready to start at a cue. */
 function buildBuffers() {
   buffers.clear();
   if (!audio) return;
+  routeMix();
   for (const id of player.sound_ids()) {
     const pcm = player.sound_samples(id);
     if (pcm.length === 0) continue;
@@ -229,15 +296,30 @@ function buildBuffers() {
   }
 }
 
-/** Stops every voice and forgets it: a seek, a step, a cut jump or a film load asks for it. */
+/** Stops the sample on mixer channel `channel` and forgets it. */
+function stopVoice(channel: number) {
+  try {
+    voices[channel]?.stop();
+  } catch {
+    // A source that already ended or stopped throws: there is nothing left to stop.
+  }
+  voices[channel] = null;
+}
+
+/** Stops every voice: a seek, a step, a cut jump, a wrap or a film load asks for it. */
 function stopVoices() {
-  for (let channel = 0; channel < voices.length; channel++) {
-    try {
-      voices[channel]?.stop();
-    } catch {
-      // A source that already ended or stopped throws: there is nothing left to stop.
-    }
-    voices[channel] = null;
+  for (let channel = 0; channel < voices.length; channel++) stopVoice(channel);
+  music?.stop();
+}
+
+/** Does what `Player.take_sound_actions` says, six numbers each. */
+function carryOut(actions: Float32Array) {
+  for (let i = 0; i + 5 < actions.length; i += 6) {
+    const [kind, a, b, c, d] = actions.subarray(i, i + 6);
+    if (kind === 0) stopVoice(a);
+    else if (kind === 1) playCue(a, b, c, d === 1);
+    else if (kind === 2) music?.stop();
+    else music?.start(actions.subarray(i + 1, i + 6));
   }
 }
 
@@ -245,12 +327,7 @@ function stopVoices() {
 function playCue(id: number, channel: number, gain: number, looped: boolean) {
   const buffer = buffers.get(id);
   if (!audio || !master || !buffer) return;
-  try {
-    voices[channel]?.stop();
-  } catch {
-    // Already ended or stopped.
-  }
-  voices[channel] = null;
+  stopVoice(channel);
   const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = looped;
@@ -265,6 +342,12 @@ function playCue(id: number, channel: number, gain: number, looped: boolean) {
   voices[channel] = source;
 }
 
+/** Runs the audio context while sound should be heard, and suspends it otherwise. */
+function syncAudio() {
+  if (!audio) return;
+  (soundRuns(soundOn, paused, document.hidden) ? audio.resume() : audio.suspend()).catch(() => {});
+}
+
 /** Turns the film's sound on or off; the first press makes the audio context inside the click. */
 function toggleSound() {
   soundOn = !soundOn;
@@ -272,15 +355,23 @@ function toggleSound() {
     if (!audio) {
       audio = new AudioContext();
       master = audio.createGain();
-      master.connect(audio.destination);
       audioOut = audio.createMediaStreamDestination();
-      master.connect(audioOut);
+      limit = limiter(audio, audio.destination, audioOut);
+      const worker = startWorker(musicWorkerUrl);
+      music = new Music(audio, master, worker, player, wasmModule!, Player.music_gain());
+      music.setSpeed(Number(speedSelect.value));
     }
     buildBuffers();
-    if (!paused) audio.resume().catch(() => {});
+    // A context made while the film is paused starts running: hold it until the film plays.
+    syncAudio();
+    music!.sync();
+    music!.setOn(true);
+    // Mid-film, the song that would be playing starts where it would be.
+    player.resume_sound();
   } else {
+    music?.setOn(false);
     stopVoices();
-    audio?.suspend().catch(() => {});
+    syncAudio();
   }
   soundButton.textContent = soundOn ? "Sound on" : "Sound off";
   soundButton.setAttribute("aria-pressed", String(soundOn));
@@ -333,11 +424,15 @@ function filmShapes(film: string, ownFlm: Uint8Array | undefined): number[] {
 function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
   if (shapesSelect.value !== "open" || lazy.length === 0) return false;
   const ids = filmShapes(film, ownFlm);
-  const fresh = zipsToFetch(ids, lazy, lazyDone, packSetting.order);
+  const wanted = zipsToFetch(ids, lazy, lazyDone, packSetting.order);
+  // Models an earlier visit kept can hold a zip nobody has asked for, which later fits then need
+  // too. While another fit runs they are about to be replaced by models without it.
+  const fresh = wanted.filter((zip) => !(fits.settled && lazyFitted.has(zip.url)));
+  for (const zip of wanted) lazyDone.add(zip.url);
+  lazyAsked.push(...wanted);
   if (fresh.length > 0) {
-    for (const zip of fresh) lazyDone.add(zip.url);
-    lazyAsked.push(...fresh);
     startFit(fresh);
+    return true;
   }
   return zipsToFetch(ids, lazyAsked, lazyFitted, packSetting.order).length > 0;
 }
@@ -353,7 +448,9 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
-async function load() {
+/** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
+async function load(): Promise<boolean> {
+  if (stopped) return false;
   const count = ++loadCount;
   const film = filmSelect.value;
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
@@ -363,9 +460,9 @@ async function load() {
       own = await readOwn(chosen);
     } catch (error) {
       say(`Could not read ${chosen.flm.path}: ${error}`, true);
-      return;
+      return false;
     }
-    if (count !== loadCount) return; // another film was chosen meanwhile
+    if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
   }
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
   syncShapes();
@@ -374,12 +471,12 @@ async function load() {
   if (needsOpenModels() && !player.has_open_models()) {
     waitingForModels = true;
     sayOpenModelsPending();
-    return;
+    return false;
   }
   if (lazyWait) {
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
-    return;
+    return false;
   }
   waitingForModels = false;
   const look = lookSelect.value;
@@ -397,12 +494,15 @@ async function load() {
     }
   } catch (error) {
     say(`Could not load the film: ${error}`, true);
-    return;
+    return false;
   }
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
+  awaitMoving(0);
+  if (detailDev || detailStream) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   // Which film the figures above are for, for the load bench (#2510).
+  loadedFilm = film;
   document.body.dataset.loadedFilm = film;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
@@ -411,13 +511,25 @@ async function load() {
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   if (audio) buildBuffers();
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote()}`);
+  return true;
+}
+
+/** What the status says of the loaded film's sound cues: how many can play, from its `.ALL` or,
+ *  without one, from the game folder's sound files. */
+function soundNote() {
   const [playable, total] = player.sound_cue_counts();
-  const soundNote = total === 0
-    ? " It has no sound cues."
-    : playable === 0
-      ? ` None of its ${total} sound cues has a sample in its archive, so it plays silent.`
-      : ` ${playable} of its ${total} sound cues have a sample${soundOn ? "" : "; click Sound off to turn sound on"}.`;
-  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote}`);
+  if (total === 0) return " It has no sound cues.";
+  const archive = player.has_own_shapes();
+  if (!archive && !player.has_game_sounds()) {
+    return ` None of its ${total} sound cues can play: it came without its .ALL, and no game sound files (MUSIC1.XMA, SNDFX1.SMP, …) are open.`;
+  }
+  if (playable === 0) {
+    const source = archive ? "has a sample or song in its archive" : "is in your game's sound files";
+    return ` None of its ${total} sound cues ${source}, so it plays silent.`;
+  }
+  const source = archive ? "" : " from your game's sound files";
+  return ` ${playable} of its ${total} sound cues can play${source}${soundOn ? "" : "; click Sound off to turn sound on"}.`;
 }
 
 /** What the status says of the loaded film's shapes: stand-ins, and shapes drawn as boxes. */
@@ -450,18 +562,30 @@ function syncShapes() {
 }
 
 function changeShapes() {
+  if (stopped) return;
   shapesChoice = shapesSelect.value;
   syncShapes();
-  if (needsOpenModels() && !player.has_open_models()) {
+  const own = ownFilm();
+  const step = shapesStep(
+    needsOpenModels() && !player.has_open_models(),
+    () => waitForLazy(filmSelect.value, own && ownScripts.get(own)),
+    loadedFilm,
+    filmSelect.value,
+  );
+  if (step === "models") {
     waitingForModels = true;
     sayOpenModelsPending();
     return;
   }
-  const own = ownFilm();
-  if (waitForLazy(filmSelect.value, own && ownScripts.get(own))) {
+  if (step === "posed") {
     // The film reloads from its start once the lazy zips are fitted.
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
+    return;
+  }
+  // The menu's film may never have loaded (it waited for the models, or they failed): load it now.
+  if (step === "load") {
+    void load();
     return;
   }
   waitingForModels = false;
@@ -482,38 +606,41 @@ function changeShapes() {
 /** The visitor's own Shapes choice, kept while a film offers it; kit films start on their own (D12). */
 let shapesChoice = "own";
 
-/** Hands encoded open models to the player, then plays a film that was waiting for them. */
-function takeOpenModels(bytes: Uint8Array) {
+/** Hands encoded open models to the player; why it refused them, or null. */
+function decodeOpenModels(bytes: Uint8Array): string | null {
   const started = performance.now();
   try {
     player.set_open_models(bytes);
   } catch (error) {
-    openState = "failed";
-    openError = String(error);
-    syncShapes();
-    if (waitingForModels) sayOpenModelsPending();
-    return;
+    return String(error);
   }
   stats.decodeMs = performance.now() - started;
+  if (detailDev || detailStream) devModels = bytes;
   mark("openOnPage");
   stats.modelsBytes = bytes.byteLength;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  return null;
+}
+
+/** Says the open models are there, then plays a film that was waiting for them. */
+function openModelsReady() {
   openState = "ready";
   syncShapes();
+  closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
   if (waitingForModels) void load();
 }
 
-/** Starts the worker that fits the open models from the site's open-assets zip, every lazy
- *  zip asked for (#2491) and the order zips the Shape packs order needs (#2403), handing it
- *  the page's compiled wasm so the module is downloaded and compiled once. `fresh` are the lazy
- *  zips this fit adds; `reorder` marks a fit for a changed order. Each fit takes the next
+/** Gets the open models of the site's open-assets zip, every lazy zip asked for (#2491) and the
+ *  order zips the Shape packs order needs (#2403): the ones an earlier visit kept (ADR 0078), else
+ *  a worker's fit, handing it the page's compiled wasm so the module is downloaded and compiled
+ *  once. `fresh` are the lazy zips this fit adds; `reorder` marks a fit for a changed order. Each fit takes the next
  *  generation and a reply from an older one is dropped; a lazy fit that fails leaves the models
  *  it would have replaced (the film plays on them, its posed people drawn by their generator),
- *  and so does a failed reorder. */
-function startFit(fresh: LazyZip[] = [], reorder = false) {
+ *  and so does a failed reorder. `lookUp` false fits without looking for kept models. */
+function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
   const { openUrl, openSha256 } = document.body.dataset;
-  if (!openUrl || !openSha256 || !wasmModule) {
+  if (!openUrl || !openSha256) {
     openState = "failed";
     openError = "this build of the site has no open-model assets";
     return;
@@ -524,24 +651,29 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
   const asked = [...lazyAsked];
   const isDefault = packsAreDefault();
   const extra = orderZipsToFetch(packSetting.order, isDefault, orderList);
-  const zips: FitZip[] = [{ url: openUrl, sha256: openSha256 }, ...asked, ...extra].map(({ url, sha256 }) => ({
-    url: new URL(url, location.href).href,
-    sha256,
-  }));
-  // The default order stays the wasm's own; another names its packs, less a film pack whose zip
-  // this fit lacks.
-  // The wasm rejects an empty order, so `generated` stands in when nothing else is fitted.
-  const order = isDefault
-    ? undefined
-    : effectiveOrder(packSetting.order, lazy, new Set(asked.map((zip) => zip.pack))).join(",") || "generated";
+  /** What a fit with the lazy zips `packs` reads, and the address its models are kept under. */
+  const inputs = (packs: LazyZip[]) => {
+    const zips: FitZip[] = [{ url: openUrl, sha256: openSha256 }, ...packs, ...extra].map(({ url, sha256 }) => ({
+      url: new URL(url, location.href).href,
+      sha256,
+    }));
+    // The default order stays the wasm's own; another names its packs, less a film pack whose zip
+    // this fit lacks.
+    // The wasm rejects an empty order, so `generated` stands in when nothing else is fitted.
+    const order = isDefault
+      ? undefined
+      : effectiveOrder(packSetting.order, lazy, new Set(packs.map((zip) => zip.pack))).join(",") || "generated";
+    const keepAs = fittedKey(location.href, { build: wasmUrl, zips: zips.map((zip) => zip.sha256), order });
+    return { zips, order, keepAs };
+  };
   const started = performance.now();
   mark(lazyFit ? "lazyFitSpawn" : "fitSpawn", started);
   // An older fit would only be dropped: stop it rather than fit twice at once.
   running?.worker.terminate();
-  const worker = new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" });
-  running = { worker };
+  running = null;
+  let worker: StartedWorker | null = null;
   const failed = (error: string) => {
-    if (!fits.isCurrent(generation)) return;
+    if (stopped || !fits.isCurrent(generation)) return;
     if (running?.worker === worker) running = null;
     if (lazyFit) {
       console.warn(`the lazy open models could not load, so their shapes draw as their generators: ${error}`);
@@ -562,7 +694,38 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
     if (player) syncShapes();
     if (waitingForModels) sayOpenModelsPending();
   };
-  worker.onmessage = (event: MessageEvent<FitReply>) => {
+  /** Takes the models fitted with the lazy zips `packs`, once the player is open. Models `kept`
+   *  by an earlier visit that do not decode are forgotten, and this fit runs instead. */
+  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean) => {
+    if (stopped || !fits.isCurrent(generation)) return;
+    if (!player) {
+      landOnOpen = () => land(models, packs, kept);
+      return;
+    }
+    const error = decodeOpenModels(models);
+    if (error !== null && kept) {
+      console.warn(`the open models kept from an earlier visit do not decode, so they are fitted again: ${error}`);
+      void fittedModels.clear();
+      startFit(fresh, reorder, false);
+      return;
+    }
+    if (error !== null) return failed(error);
+    modelsLanded = true;
+    fits.land(generation);
+    lazyFitted = new Set(packs.map((zip) => zip.url));
+    openModelsReady();
+    // A film playing on the open models redraws with the new ones where it is.
+    if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
+      try {
+        player.reload_keeping_time();
+        closeInspector(); // the new scene's objects are not the old one's
+        say("The open models follow the new pack order.");
+      } catch (error) {
+        say(`Could not redraw the film with the new pack order: ${error}`, true);
+      }
+    }
+  };
+  const onReply = (event: MessageEvent<FitReply>) => {
     mark(lazyFit ? "lazyReply" : "openReply");
     if (running?.worker === worker) running = null;
     const reply = event.data;
@@ -579,24 +742,28 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
-    if (!fits.isCurrent(generation)) return; // a later fit was started
-    modelsLanded = true;
-    lazyFitted = new Set(asked.map((zip) => zip.url));
-    if (player) {
-      takeOpenModels(reply.models);
-      // A film playing on the open models redraws with the new ones where it is.
-      if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
-        try {
-          player.reload_keeping_time();
-          say("The open models follow the new pack order.");
-        } catch (error) {
-          say(`Could not redraw the film with the new pack order: ${error}`, true);
-        }
-      }
-    } else openBytes = reply.models;
+    land(reply.models, asked, false);
   };
-  worker.onerror = (event) => failed(event.message || "the worker stopped");
-  worker.postMessage({ zips, module: wasmModule, order } satisfies FitRequest);
+  void (async () => {
+    const isStale = () => stopped || !fits.isCurrent(generation);
+    // Models kept with every lazy zip serve any film, so those come first.
+    const everything = [...asked, ...lazy.filter((zip) => !asked.includes(zip) && (isDefault || packSetting.order.includes(zip.pack)))];
+    for (const packs of lookUp ? (everything.length > asked.length ? [everything, asked] : [asked]) : []) {
+      const models = await fittedModels.get(inputs(packs).keepAs);
+      if (isStale()) return;
+      if (!models) continue;
+      mark("modelsRead");
+      return land(models, packs, true);
+    }
+    const module = await compiling;
+    if (isStale()) return;
+    worker = startWorker(fitWorkerUrl);
+    running = { worker };
+    worker.onmessage = onReply;
+    worker.onerror = (event) => failed(event.message || "the worker stopped");
+    const { zips, order, keepAs } = inputs(asked);
+    worker.postMessage({ zips, order, module, keepAs: import.meta.env.DEV ? undefined : keepAs } satisfies FitRequest);
+  })().catch((error) => failed(String(error)));
 }
 
 /** Saves the Shape packs setting, redraws its list and refits the open models for it. */
@@ -697,13 +864,22 @@ function showTime(force = false) {
   const t = player.tick();
   if (force || !seeking) seek.value = String(Math.round(t));
   time.textContent = `${(t / Player.ticks_per_second()).toFixed(paused ? 2 : 1)} s`;
+  const now = performance.now();
+  if (force || paused || now - spokenAt >= 1000) {
+    if (seek.getAttribute("aria-valuetext") !== time.textContent) seek.setAttribute("aria-valuetext", time.textContent);
+    spokenAt = now;
+  }
 }
 
+/** Whether a key press is for the page's shortcuts (`forPage`). */
+const pageKey = (event: KeyboardEvent) => !stopped && forPage(event.target as HTMLElement | null, $<HTMLDialogElement>("library").open);
+
+let spokenAt = 0;
 function setPaused(on: boolean) {
   paused = on;
   player.set_paused(paused);
   playButton.textContent = paused ? "Play" : "Pause";
-  if (audio && soundOn) (on ? audio.suspend() : audio.resume()).catch(() => {});
+  syncAudio();
 }
 
 /** Turns the frame-rate readout on or off; its figures start afresh. */
@@ -716,13 +892,8 @@ function setFps(on: boolean, show = on) {
 
 /** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
 function wireSeekKeys() {
-  const ignored = (event: KeyboardEvent) => {
-    const target = event.target;
-    if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return true;
-    return target instanceof HTMLInputElement && target.type !== "range";
-  };
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || ignored(event)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault(); // also stops a focused seek bar's own step
       if (!paused) setPaused(true);
@@ -736,18 +907,22 @@ function wireSeekKeys() {
     } else {
       return;
     }
-    showTime(true); // a focused seek bar counts as held until keyup
+    showTime(true);
   });
 }
 
 function changeLook() {
   const started = performance.now();
+  const before = player.tick();
   try {
     player.set_look(lookSelect.value);
   } catch (error) {
     say(`Could not switch the look: ${error}`, true);
     return;
   }
+  stats.lookSwitchMs = performance.now() - started;
+  awaitMoving(before);
+  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   closeInspector();
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
 }
@@ -764,6 +939,7 @@ function changeQuality() {
     return;
   }
   quality = value;
+  closeInspector(); // the new scene's objects are not the old one's
   try {
     localStorage.setItem(QUALITY_KEY, value);
   } catch {
@@ -771,6 +947,33 @@ function changeQuality() {
   }
   fitCanvas();
   say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
+}
+
+/** Shows the Sun menu only in the Modern look, the one it changes. */
+function showSunMenu() {
+  $<HTMLLabelElement>("sun-label").hidden = lookSelect.value !== "modern";
+}
+
+/** Fills the Sun menu from the player's presets and wires it; the choice lasts the visit. */
+function setUpSun() {
+  sunSelect.replaceChildren(...sun_presets().map((name) => new Option(sunLabel(name), name)));
+  // A browser can restore the menu's value across a reload; the choice is not remembered.
+  sunSelect.value = "film";
+  sunSelect.disabled = false;
+  sunSelect.addEventListener("change", () => player.set_sun(sunSelect.value));
+  lookSelect.addEventListener("change", showSunMenu);
+  showSunMenu();
+}
+
+/** Lets go of a menu once a pointer has chosen from it, so the movement keys reach the page; a
+ *  keyboard choice keeps the focus, so the arrows can go on past the first option. */
+function blurAfterPointerChoice(select: HTMLSelectElement) {
+  let pointed = false;
+  select.addEventListener("pointerdown", () => (pointed = true));
+  select.addEventListener("keydown", () => (pointed = false));
+  select.addEventListener("change", () => {
+    if (pointed) select.blur();
+  });
 }
 
 /** Lists the loaded film's own cameras under the picker's Film cameras group. A chosen camera
@@ -801,7 +1004,6 @@ function changeCamera() {
     say(`Could not switch the camera: ${error}`, true);
     return;
   }
-  cameraSelect.blur(); // so the movement keys reach the page, not the picker
   const steering = steerable();
   frameBox.classList.toggle("steerable", steering);
   if (!steering) {
@@ -821,6 +1023,7 @@ function pointerSpan() {
 }
 
 function sendMove() {
+  if (stopped) return;
   const axis = (plus: string, minus: string) => Number(held.has(plus)) - Number(held.has(minus));
   player.set_move(axis("w", "s"), axis("d", "a"), axis("e", "q"), held.has("shift"));
 }
@@ -828,7 +1031,7 @@ function sendMove() {
 /** One pointer drags (the mouse, or one finger); two fingers pinch, which scales the orbit's
  *  distance or moves the free camera. The wheel does the same; Free also flies with WASD. */
 function wireSteering() {
-  const steering = steerable;
+  const steering = () => !stopped && steerable();
   frameBox.addEventListener("pointerdown", (event) => {
     if (!steering()) return;
     frameBox.setPointerCapture(event.pointerId);
@@ -870,10 +1073,10 @@ function wireSteering() {
   );
   // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
   const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
-  const typing = (event: KeyboardEvent) =>
-    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
+  // The Camera menu passes them on too: no camera's name starts with one, and the keyboard's choice of Free stays on it.
+  const flying = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
   document.addEventListener("keydown", (event) => {
-    if (cameraSelect.value !== "free" || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (cameraSelect.value !== "free" || !flying(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf[event.code];
     if (key) held.add(key);
     if (event.shiftKey) held.add("shift");
@@ -894,13 +1097,33 @@ function wireSteering() {
   });
 }
 
-/** What `Player.pick` returns, as JSON. */
-interface Inspection {
-  shape: string;
-  archive: string;
-  role: string;
-  placements: number;
-  rect: [number, number, number, number];
+/** Fills the panel's link `id` with `row`; with no address it reads as plain text. */
+function showRow(id: string, row: RowLink) {
+  const link = $<HTMLAnchorElement>(id);
+  link.textContent = row.text;
+  if (row.href) link.href = row.href;
+  else link.removeAttribute("href");
+}
+
+/** Fills the panel's rows about the open model of `picked` (#2280). */
+function showOpenModel(picked: Inspection) {
+  const panel = inspectorPanel(picked, openState === "failed", document.body.dataset.revision ?? "");
+  $("inspect-films").textContent = panel.films;
+  $("inspect-films").title = panel.filmsTitle;
+  $("inspect-model").textContent = panel.model;
+  showRow("inspect-row", panel.row);
+  $("inspect-via-term").hidden = $("inspect-via-value").hidden = !panel.via;
+  if (panel.via) showRow("inspect-via", panel.via);
+}
+
+/** Labels the panel's swap button for `picked`, with why it is disabled under it. */
+function showSwap(picked: Inspection) {
+  const button = $<HTMLButtonElement>("inspect-swap");
+  const { label, disabled, note } = swapButton(picked);
+  button.textContent = label;
+  button.disabled = disabled;
+  $("inspect-swap-note").textContent = note;
+  $("inspect-swap-note").hidden = !note;
 }
 
 /** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
@@ -923,6 +1146,8 @@ function wireInspector() {
   frameBox.classList.add("inspecting");
   player.set_inspecting(true);
   let down: { x: number; y: number } | null = null;
+  // What the panel shows, which its swap button acts on.
+  let shown: Inspection | null = null;
   frameBox.addEventListener("pointerdown", (event) => {
     down = { x: event.clientX, y: event.clientY };
   });
@@ -940,8 +1165,17 @@ function wireInspector() {
     $("inspect-archive").textContent = picked.archive;
     $("inspect-role").textContent = picked.role;
     $("inspect-placements").textContent = String(picked.placements);
+    showOpenModel(picked);
+    shown = picked;
+    showSwap(picked);
     inspector.hidden = false;
     placePickBox(picked.rect);
+  });
+  // The player keeps its own pick, so the panel only flips what it shows.
+  $("inspect-swap").addEventListener("click", () => {
+    if (!shown || !(shown.swapped ? player.revert_swap() : player.swap_picked())) return;
+    shown.swapped = !shown.swapped;
+    showSwap(shown);
   });
   $("inspect-copy").addEventListener("click", () => {
     navigator.clipboard?.writeText($("inspect-shape").textContent ?? "").catch(() => say("Could not copy to the clipboard.", true));
@@ -978,7 +1212,10 @@ async function startLibrary() {
     const response = await fetch(document.body.dataset.catalogueUrl!);
     if (!response.ok) throw new Error(`${response.status}`);
     const catalogue = readCatalogue(await response.json());
-    const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    // A release copy's data-remote-base points the library at our site, which serves the kit,
+    // the catalogue and the films; on our site it is empty and the page's own base serves them.
+    const pageBase = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
     library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
@@ -1003,6 +1240,22 @@ const noCaches: CachesLike = {
   delete: () => Promise.resolve(false),
 };
 
+/** The library's id for the Film menu's film, or null for one the library does not list. */
+function listedId(): string | null {
+  const value = filmSelect.value;
+  const own = ownFilm();
+  if (own) {
+    const id = ownHeld.find((held) => held.film === own)?.id;
+    return id && library?.film(id) ? id : null;
+  }
+  return value.startsWith("lib:") ? value.slice(4) : (library?.kitFilm(value.slice(4)) ?? null);
+}
+
+/** Sets `?film=` to the Film menu's film, or clears it for one the library does not list. */
+function keepAddress() {
+  history.replaceState(null, "", withFilm(location.href, listedId()));
+}
+
 /** Plays the visitor's own copy of a library film. */
 function playOwnFromLibrary(film: Film) {
   const own = ownById.get(film.id);
@@ -1013,29 +1266,52 @@ function playOwnFromLibrary(film: Film) {
 
 /**
  * Takes the visitor's own files (#2416): a game folder's `RES` files become the game's shapes,
- * and its films, or films given alone with their `.ALL`s, join the Film menu under Your files.
- * One film given alone plays at once. Nothing leaves the browser.
+ * its sound files the sounds of films without an `.ALL`, and its films, or films given alone
+ * with their `.ALL`s, join the Film menu under Your files. One film given alone plays at once.
+ * Nothing leaves the browser. *folder* is the handle they came from, kept for the next visit
+ * when it holds the game. It is not waited for: for a folder the browser refuses (Downloads),
+ * a drop's handle never arrives.
  */
-async function takeOwnFiles(files: OwnFile[]) {
-  const { films, res } = sortOwnFiles(files);
-  if (films.length === 0 && res.length === 0) {
+async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<FolderHandle | null> | null = null) {
+  if (stopped) return;
+  const { films, res, sounds } = sortOwnFiles(files);
+  if (films.length === 0 && res.length === 0 && sounds.length === 0) {
     say("Give a film's .FLM, with its .ALL if it has one, or a folder holding the game or films.", true);
     return;
   }
-  const problems: string[] = [];
   if (res.length > 0) {
-    say(`Reading the game's ${res.length} .RES files…`);
+    void Promise.resolve(folder).then(async (handle) => {
+      if (handle && (await keepFolder(handle))) showKept(handle, true);
+    });
+  }
+  const problems: string[] = [];
+  const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
+  // Whether the film on screen may have to take other sounds.
+  let soundsChanged = sounds.length > 0;
+  if (res.length > 0 || sounds.length > 0) {
+    const reading = [res.length > 0 ? `${res.length} .RES files` : "", sounds.length > 0 ? soundFiles : ""].filter(Boolean);
+    say(`Reading the game's ${reading.join(" and ")}…`);
     // Read them all before swapping, so a film loading meanwhile never sees half a folder.
-    const read = await Promise.all(res.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
-    player.clear_game_files();
-    for (const one of read) {
-      try {
-        if ("error" in one) throw one.error;
-        player.add_game_file(one.file.path, one.bytes);
-      } catch (error) {
-        problems.push(`${one.file.path}: ${error}`);
+    const readAll = (list: OwnFile[]) =>
+      Promise.all(list.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
+    const [readRes, readSounds] = await Promise.all([readAll(res), readAll(sounds)]);
+    if (stopped) return;
+    // A folder's RES files replace everything held; sound files alone replace only the sounds.
+    soundsChanged ||= player.has_game_sounds();
+    if (res.length > 0) player.clear_game_files();
+    else player.clear_game_sounds();
+    const add = (read: typeof readRes, keep: (name: string, bytes: Uint8Array) => void) => {
+      for (const one of read) {
+        try {
+          if ("error" in one) throw one.error;
+          keep(one.file.path, one.bytes);
+        } catch (error) {
+          problems.push(`${one.file.path}: ${error}`);
+        }
       }
-    }
+    };
+    add(readRes, (name, bytes) => player.add_game_file(name, bytes));
+    add(readSounds, (name, bytes) => player.add_game_sound_file(name, bytes));
   }
   // New films join those given before, one entry per script and .ALL (holdFilm).
   let changed = false;
@@ -1053,10 +1329,14 @@ async function takeOwnFiles(files: OwnFile[]) {
       problems.push(`${film.flm.path}: ${error}`);
     }
   }
+  if (stopped) return;
   const before = ownFilms.length;
   if (changed) {
     ownFilms = ownHeld.map((h) => h.film);
+    // Replacing the options drops the selected one; the list only grows, so its value still names it.
+    const chosen = filmSelect.value;
     ownGroup.replaceChildren(...ownFilms.map((film, i) => new Option(ownLabel(film, ownFilms), `own:${i}`)));
+    filmSelect.value = chosen;
     ownGroup.hidden = false;
     library?.setOwn(new Set(ownById.keys()));
   }
@@ -1064,18 +1344,64 @@ async function takeOwnFiles(files: OwnFile[]) {
   const parts = [
     films.length > 0 ? `${films.length} ${films.length === 1 ? "film" : "films"} (${ownFilms.length - before} new) in the Film menu under Your files` : "",
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
+    sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
+    keepAddress();
     await load();
     if (problems.length > 0) say(problems.join("; "), true);
     return;
   }
-  // A game folder changes the shapes a film can take: redraw the chosen film with them.
-  if (res.length > 0 && game) await load();
-  say(`Opened ${parts.join(" and ")}.${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
+  // A game folder changes the shapes and sounds a film can take: redraw the chosen film with them.
+  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await load());
+  // The load's own message is replaced below, so say again what a film without an .ALL now plays.
+  const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
+  const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");
+  say(`Opened ${opened}.${note}${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
+}
+
+/** The game folder kept for the next visit, or null. */
+let kept: FolderHandle | null = null;
+
+/** Offers *folder* to be reopened, unless it is `open` already, and to be forgotten. */
+function showKept(folder: FolderHandle | null, open = false) {
+  kept = folder;
+  reopenButton.textContent = `Reopen ${folder?.name ?? ""}`;
+  reopenButton.hidden = !folder || open;
+  forgetButton.hidden = !folder;
+}
+
+/** Opens *folder*, first asking the visitor's leave (from a click) where the browser wants it. */
+async function openFolder(folder: FolderHandle) {
+  reopenButton.disabled = true;
+  try {
+    const leave = await folder.requestPermission({ mode: "read" });
+    if (leave !== "granted") throw new DOMException(leave, "NotAllowedError");
+    say(`Looking through ${folder.name}…`);
+    await takeOwnFiles(await folderFiles(folder), folder);
+  } catch (error) {
+    say(folderProblem(folder.name, error), true);
+  } finally {
+    reopenButton.disabled = false;
+  }
+}
+
+/** Your files: the browser's folder picker, whose folder can be kept; without one, the file input. */
+async function chooseFolder() {
+  const pick = (window as unknown as { showDirectoryPicker?(options: { id: string }): Promise<FolderHandle> }).showDirectoryPicker;
+  if (!pick) return ownInput.click();
+  let folder: FolderHandle;
+  try {
+    folder = await pick.call(window, { id: "game" });
+  } catch (error) {
+    // AbortError is a closed picker; any other refusal (an embedded page) leaves the file input.
+    if ((error as DOMException).name !== "AbortError") ownInput.click();
+    return;
+  }
+  await openFolder(folder);
 }
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
@@ -1112,15 +1438,29 @@ function stopRecording() {
   say("Clip saved as a WebM download.");
 }
 
+document.addEventListener("visibilitychange", () => {
+  syncAudio();
+  if (recorder) followTab(recorder, document.hidden);
+});
+
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
-  player.frame(Math.min(0.25, (now - last) / 1000));
+  const seconds = (now - last) / 1000;
+  player.frame(Math.min(0.25, seconds));
+  pumpDetail?.();
   last = now;
+  if (movingFrom !== null && player.tick() > movingFrom) {
+    movingFrom = null;
+    mark("firstMovingFrame");
+  }
+  // A longer frame left the film behind the sound: start the song again where the film is.
+  if (seconds > 0.25 && soundOn && !paused) player.resume_sound();
+  music?.sync();
   const stop = player.take_sound_stop();
-  const cues = player.take_cues();
+  const actions = player.take_sound_actions();
   if (stop) stopVoices();
-  if (soundOn && !paused) for (let i = 0; i + 3 < cues.length; i += 4) playCue(cues[i], cues[i + 1], cues[i + 2], cues[i + 3] === 1);
+  if (soundOn) carryOut(actions);
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   showTime();
@@ -1146,7 +1486,37 @@ function tick(now: number) {
     const text = formatFps(f, paused);
     if (fpsBox.textContent !== text) fpsBox.textContent = text;
   }
-  requestAnimationFrame(tick);
+}
+
+/** Ends play for good after the graphics device is lost or a frame throws: stops the sound and a
+ *  clip recording, takes the controls away and offers a reload. */
+function stopPlaying(error?: unknown) {
+  if (error !== undefined) console.error(error);
+  soundOn = false;
+  stopVoices();
+  music?.setOn(false); // a song rendered later would ask the player what sounds now
+  pumpDetail?.stop();
+  syncAudio();
+  if (recorder) stopRecording(); // before the message: it says its own
+  stopped = true;
+  $<HTMLDialogElement>("library").close();
+  $<HTMLDivElement>("controls").inert = true;
+  stage.inert = true;
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.textContent = "Reload";
+  reload.addEventListener("click", () => location.reload());
+  // `inert` blocks new gestures only: a slider being dragged, a captured pointer's click or an
+  // open menu still reaches its handler, so those events stop at the player's root.
+  for (const type of ["click", "input", "change"]) {
+    const block = (event: Event) => {
+      if (event.target !== reload) event.stopImmediatePropagation();
+    };
+    $<HTMLElement>("player").addEventListener(type, block, true);
+  }
+  const reason = device_lost() ? "The graphics connection was lost." : "The player stopped on an error.";
+  status.replaceChildren(`${reason} Reload the page to go on. `, reload);
+  status.classList.add("error");
 }
 
 /** The raw saved Shape packs setting, or `null` for none (or unreadable storage). */
@@ -1166,15 +1536,17 @@ async function main() {
     return;
   }
   mark("main");
+  startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   const kitBytes = fetchKit();
-  const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
-  mark("compiled");
-  wasmModule = module;
-  // The default order needs no saved setting, so its fit starts at once; a saved one needs the
-  // wasm's defaults to compare with, so its fit waits for the instance (#2403).
+  compiling = WebAssembly.compileStreaming(fetch(wasmUrl));
+  // The default order needs no saved setting, so its models are looked for at once; a saved one
+  // needs the wasm's defaults to compare with, so its fit waits for the instance (#2403).
   const saved = savedPacks();
   if (saved === null) startFit();
+  const module = await compiling;
+  mark("compiled");
+  wasmModule = module;
   const [wasm, kit] = await Promise.all([init({ module_or_path: module }), kitBytes]);
   mark("instantiated");
   setUpPacks();
@@ -1184,12 +1556,22 @@ async function main() {
   player = await Player.open(canvas, kit, !noClip);
   mark("playerOpen");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
+  if (detailDev) {
+    player.enable_detail_dev();
+    exposeDetailHooks(player, { module, kit, models: () => devModels, flm: () => devFlm }, () => startWorker(detailWorkerUrl));
+  } else if (detailStream) {
+    player.enable_detail_stream();
+    const inputs = { module, kit, models: () => devModels, flm: () => devFlm };
+    const failed = (error: unknown) => {
+      console.error(`a detail window could not build, so its stretch stays at classic detail: ${error}`);
+      stats.detailFailed = 1;
+    };
+    pumpDetail = streamDetail(player, inputs, failed, () => startWorker(detailWorkerUrl));
+  }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);
-  if (openBytes) {
-    takeOpenModels(openBytes);
-    openBytes = null;
-  }
+  landOnOpen?.();
+  landOnOpen = null;
   void load();
 
   for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
@@ -1210,19 +1592,28 @@ async function main() {
   wireSteering();
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
-  filmSelect.addEventListener("change", () => void load());
+  filmSelect.addEventListener("change", () => {
+    keepAddress();
+    void load();
+  });
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
   qualitySelect.addEventListener("change", changeQuality);
   speedSelect.addEventListener("change", () => {
     player.set_speed(Number(speedSelect.value));
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
+    music?.setSpeed(Number(speedSelect.value));
   });
+  setUpSun();
+  for (const select of [filmSelect, shapesSelect, lookSelect, qualitySelect, speedSelect, sunSelect, cameraSelect]) {
+    blurAfterPointerChoice(select);
+  }
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
-  for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));
-  for (const done of ["pointerup", "pointercancel", "keyup", "change"]) seek.addEventListener(done, () => (seeking = false));
+  // Only a pointer holds the bar: a key's step seeks at once, through `input`.
+  seek.addEventListener("pointerdown", () => (seeking = true));
+  for (const done of ["pointerup", "pointercancel", "change", "blur"]) seek.addEventListener(done, () => (seeking = false));
   seek.addEventListener("input", () => player.seek(Number(seek.value)));
   stage.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -1232,15 +1623,30 @@ async function main() {
   stage.addEventListener("drop", (event) => {
     event.preventDefault();
     stage.classList.remove("dragging");
-    if (event.dataTransfer) void droppedFiles(event.dataTransfer).then(takeOwnFiles, (error) => say(`Could not read the drop: ${error}`, true));
+    if (!event.dataTransfer) return;
+    // Both read the drop's items before their first await.
+    const files = droppedFiles(event.dataTransfer);
+    const folder = droppedFolder(event.dataTransfer);
+    void files.then(
+      (list) => takeOwnFiles(list, folder),
+      (error) => say(`Could not read the drop: ${error}`, true),
+    );
   });
   ownButton.disabled = false;
-  ownButton.addEventListener("click", () => ownInput.click());
+  ownButton.addEventListener("click", () => void chooseFolder());
+  reopenButton.addEventListener("click", () => kept && void openFolder(kept));
+  forgetButton.addEventListener("click", async () => {
+    const name = kept?.name;
+    if (!(await forgetFolder())) return say(`Could not forget ${name}.`, true);
+    showKept(null);
+    say(`Forgot ${name}. Films already opened from it stay until you leave the page.`);
+  });
+  void keptFolder().then((folder) => folder && !kept && showKept(folder));
   ownInput.addEventListener("change", () => {
     if (ownInput.files) void takeOwnFiles(chosenFiles(ownInput.files));
     ownInput.value = ""; // choosing the same folder again fires change again
   });
-  requestAnimationFrame(tick);
+  runFrames(tick, device_lost, stopPlaying);
   await startLibrary();
 }
 
@@ -1299,10 +1705,11 @@ document.addEventListener("fullscreenchange", () => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (event.key !== "Escape" && !pageKey(event)) return;
   if (event.key === "f" || event.key === "F") {
     event.preventDefault();
     toggleFullscreen();
-  } else if (event.key === "Escape" && filling) {
+  } else if (event.key === "Escape" && filling && !$<HTMLDialogElement>("library").open) {
     setFill(false);
   }
 });
@@ -1313,22 +1720,16 @@ document.addEventListener("keydown", (event) => {
  * those of earlier deploys. Needs a secure context; without one the player works online only.
  */
 async function enableOffline() {
+  // A release copy has no service worker: it carries no kit or films to cache (#2428).
+  if (document.body.dataset.remoteBase) return;
   if (!("serviceWorker" in navigator)) return;
   const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   try {
     const registration = await navigator.serviceWorker.register(`${base}player/sw.js`, { scope: `${base}player/` });
     const worker = (await navigator.serviceWorker.ready).active ?? registration.active;
-    const data = document.body.dataset;
-    // Files the page's own workers fetch are not in its resource list, so name them here. The
-    // lazy and order zips are fetched only when a film or the pack order needs them: kept when
-    // cached, never fetched ahead.
-    const named = [data.kitUrl, data.catalogueUrl, data.openUrl];
-    const onDemand = [data.openLazy, data.openOrder].flatMap((json) => JSON.parse(json ?? "[]") as { url: string }[]).map((zip) => zip.url);
-    const absolute = (url: string) => new URL(url, location.href).href;
-    const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name));
-    for (const url of named) if (url) urls.add(absolute(url));
-    const retain = onDemand.map(absolute);
-    worker?.postMessage({ type: "keep", urls: [...urls], retain });
+    const loaded = performance.getEntriesByType("resource").map((entry) => entry.name);
+    const workers = { named: [fitWorkerUrl, musicWorkerUrl], onDemand: [detailWorkerUrl] };
+    worker?.postMessage({ type: "keep", ...keepList(document.body.dataset, workers, loaded, location.href) });
   } catch (error) {
     console.warn(`offline play is unavailable: ${error}`);
   }

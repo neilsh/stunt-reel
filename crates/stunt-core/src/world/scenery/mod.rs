@@ -2,7 +2,7 @@
 //! the sub-pixel test the world applies once each placement has its model
 //! (GLOSSARY.md: **Placement**, **Scenery walk**).
 //!
-//! [`place_props`] and [`reaches_a_pixel`] are the whole interface. The walk starts at the tree's root, keeps both
+//! [`place_props`] and [`EyePath`] are the whole interface. The walk starts at the tree's root, keeps both
 //! branches of each `SP_1NODE` the camera path comes near enough to need (its LOD gate, tested
 //! per frame by the renderer) and only the far stand-in of the rest, and keeps only shapes the
 //! archive holds. Placements map raw island coordinates to `[I1]` as
@@ -97,6 +97,7 @@ impl Placement {
 
 /// A node of `SCENERY.scn`, by its word index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnNode(pub u32);
 
 impl ScnNode {
@@ -120,6 +121,7 @@ impl ScnNode {
 
 /// What a partition node splits on, with its words as the tree stores them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Split {
     /// `SP_2NODE`: the draw walk sends actors only to the second child.
     Pair,
@@ -160,6 +162,7 @@ pub enum Split {
 /// One partition node on the way from the tree's root to a placement, and the child the
 /// placement lies under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PartitionStep {
     /// The node.
     pub node: ScnNode,
@@ -256,11 +259,12 @@ pub(crate) struct GroundNode {
 
 /// Why a `SCENERY.scn` walk was cut short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ScnStopReason {
     /// A pointer led back to a node the walk was still inside, so following it would never
     /// end (a list that contains itself, or a chain that loops).
     Cycle,
-    /// The walk visited more nodes than `SCN_NODE_BUDGET` allows without repeating an
+    /// The walk visited more nodes than `SCN_VISITS_PER_WORD` per tree word allows without repeating an
     /// ancestor, such as a heavily shared tree that fans out exponentially.
     Budget,
     /// Subtrees nested deeper than `SCN_MAX_DEPTH`.
@@ -287,6 +291,7 @@ impl std::fmt::Display for ScnStopReason {
 /// Modelled on the shape decode record's `SodStop`. A stop that ends the walk (cycle, budget) is
 /// the one reported; otherwise the first skipped subtree or malformed node (depth, malformed) is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnStop {
     /// Byte offset in `SCENERY.scn` of the node the stop is charged to: the one whose visit was
     /// refused, or, for [`ScnStopReason::Malformed`], the one holding the bad operand or pointer.
@@ -356,7 +361,7 @@ impl LodSpan {
 /// carrying its gate chain ([`Placements::chains`]) for the renderer to test per frame; one
 /// farther away keeps only its stand-in. With no spans every subtree is kept ungated. Nothing is
 /// culled here: a prop's size is known only once it has its model, which for an `OP_TAP` shape
-/// depends on its placement, so the caller culls with [`reaches_a_pixel`].
+/// depends on its placement, so the caller culls with [`EyePath::reaches_a_pixel`].
 ///
 /// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
 /// ([`scaled_split`]). Above 1, a node only the scaled split distance reaches keeps both
@@ -388,8 +393,24 @@ pub(crate) fn place_props_among(
     spans: &[LodSpan],
     detail: u8,
 ) -> Placements {
+    place_props_within(scenery, models, spans, spans, detail)
+}
+
+/// [`place_props_among`] for `spans` that are part of the path `film`: a node some span
+/// reaches by its scaled split distance keeps both branches wherever the walk of all of `film`
+/// keeps them, by the fog's reach or by a node's own split distance.
+pub(crate) fn place_props_within(
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    spans: &[LodSpan],
+    film: &[LodSpan],
+    detail: u8,
+) -> Placements {
     let (words, link_bias) = scenery.words();
     let chunks = SpanChunks::new(spans);
+    // A load's walk has one path for both, whose chunks are built once.
+    let whole = (!std::ptr::eq(spans, film)).then(|| SpanChunks::new(film));
+    let film_chunks = whole.as_ref().unwrap_or(&chunks);
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if spans.is_empty() {
             return LodChoice::Near;
@@ -398,7 +419,8 @@ pub(crate) fn place_props_among(
             // Past the fog's end a node's finer models would draw only in the fog colour.
             chunks.any_within(pos, ext, splitdist)
                 || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
-                    && chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32))
+                    && (film_chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)
+                        || film_chunks.any_within(pos, ext, splitdist)))
         } else {
             chunks.any_within(pos, ext, splitdist)
         };
@@ -587,20 +609,11 @@ impl<'a> SpanChunks<'a> {
         let chunks = spans
             .chunks(32)
             .map(|run| {
-                let mut min = [f32::INFINITY; 3];
-                let mut max = [f32::NEG_INFINITY; 3];
-                let mut factor = 0.0f32;
-                for span in run {
-                    for point in [span.a, span.b] {
-                        for (low, &p) in min.iter_mut().zip(&point) {
-                            *low = low.min(p);
-                        }
-                        for (high, &p) in max.iter_mut().zip(&point) {
-                            *high = high.max(p);
-                        }
-                    }
-                    factor = factor.max(reach_slope(span.shift, span.corner_depth));
-                }
+                let (min, max) = box_around(run.iter().flat_map(|span| [span.a, span.b]));
+                let factor = run
+                    .iter()
+                    .map(|span| reach_slope(span.shift, span.corner_depth))
+                    .fold(0.0f32, f32::max);
                 SpanChunk {
                     spans: run,
                     min,
@@ -641,6 +654,19 @@ impl<'a> SpanChunks<'a> {
                     .any(|span| point_segment_distance(pos, span.a, span.b) <= metres)
         })
     }
+}
+
+/// The lowest and highest corners of the box around `points`.
+fn box_around(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    for point in points {
+        for ((low, high), p) in min.iter_mut().zip(&mut max).zip(point) {
+            *low = low.min(p);
+            *high = high.max(p);
+        }
+    }
+    (min, max)
 }
 
 /// Distance from `point` to the box `min`-`max`, zero inside it.
@@ -707,53 +733,95 @@ fn point_segment_distance(point: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
     (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
 }
 
-/// Nearest distance from `point` to the polyline through `eyes`; infinite when `eyes` is empty.
-fn path_distance(point: [f32; 3], eyes: &[[f32; 3]]) -> f32 {
-    if let &[only] = eyes {
-        point_segment_distance(point, only, only)
-    } else {
-        eyes.iter()
-            .zip(eyes.iter().skip(1))
-            .map(|(&a, &b)| point_segment_distance(point, a, b))
-            .fold(f32::INFINITY, f32::min)
-    }
+/// A run of consecutive camera-path segments inside one box.
+struct EyeRun<'a> {
+    /// The eyes the segments join; one eye alone is a segment of no length.
+    eyes: &'a [[f32; 3]],
+    /// The lowest corner of the box around them.
+    min: [f32; 3],
+    /// The highest corner of that box.
+    max: [f32; 3],
 }
 
-/// Whether a prop of bounding `radius` (metres about its origin) standing at `position` covers
-/// at least [`MIN_PROP_PIXELS`] somewhere along the camera path through `eyes`, seen at up to
-/// `zoom` times PLAYONE's default magnification (below 1 counts as 1). True with no eyes.
-///
-/// Consecutive eyes are joined by segments, so a camera cut only makes the test more
-/// conservative, and the distance is reduced to the corner depth ([`CORNER_DEPTH_FLOOR`]).
-pub(crate) fn reaches_a_pixel(
-    radius: f32,
-    position: [f32; 3],
-    eyes: &[[f32; 3]],
-    zoom: f32,
-) -> bool {
-    if eyes.is_empty() {
-        return true;
-    }
-    let depth = CORNER_DEPTH_FLOOR * path_distance(position, eyes);
-    radius * FOCAL_PIXELS * zoom.max(1.0) >= MIN_PROP_PIXELS * depth.max(1.0)
-}
-
-/// Whether `PLAYONE`'s distance cut (image `0x1B28`) may drop a shape of `scale_index` at
-/// `position` somewhere along the camera path through `eyes`: whether some eye puts the
-/// largest of its coordinates relative to `position` at `2^(22 - scale_index)` metres or more,
-/// where the cut falls at the smallest lens shift `0x229E`, 0. False with no eyes.
-///
-/// The largest coordinate is convex along each segment between eyes, so the eyes bound it.
-pub(crate) fn scale_reach_may_drop(scale_index: u8, position: [f32; 3], eyes: &[[f32; 3]]) -> bool {
-    let reach = 2f32.powi(22i32.saturating_sub(i32::from(scale_index)));
-    eyes.iter().any(|eye| {
-        position
+impl EyeRun<'_> {
+    /// Whether some segment of the run passes a point at a distance `near` accepts.
+    fn any_segment(&self, point: [f32; 3], near: impl Fn(f32) -> bool) -> bool {
+        if let &[only] = self.eyes {
+            return near(point_segment_distance(point, only, only));
+        }
+        self.eyes
             .iter()
-            .zip(eye)
-            .map(|(p, e)| (p - e).abs())
-            .fold(0.0f32, f32::max)
-            >= reach
-    })
+            .zip(self.eyes.iter().skip(1))
+            .any(|(&a, &b)| near(point_segment_distance(point, a, b)))
+    }
+}
+
+/// The camera path through a film's eyes, cut into runs so a per-prop test skips the stretches
+/// too far away to matter.
+///
+/// Consecutive eyes are joined by segments, so a camera cut only makes a test more conservative.
+pub(crate) struct EyePath<'a> {
+    runs: Vec<EyeRun<'a>>,
+}
+
+impl<'a> EyePath<'a> {
+    /// The path through `eyes`, in order; every test on it has its own answer for no eyes.
+    pub(crate) fn new(eyes: &'a [[f32; 3]]) -> Self {
+        /// Segments in one run.
+        const RUN: usize = 32;
+        let runs = (0..eyes.len().saturating_sub(1).max(1))
+            .step_by(RUN)
+            .filter_map(|start| {
+                // Neighbouring runs share an eye, so no segment falls between them.
+                let end = start.saturating_add(RUN).saturating_add(1).min(eyes.len());
+                let run = eyes.get(start..end).filter(|run| !run.is_empty())?;
+                let (min, max) = box_around(run.iter().copied());
+                Some(EyeRun {
+                    eyes: run,
+                    min,
+                    max,
+                })
+            })
+            .collect();
+        Self { runs }
+    }
+
+    /// Whether a prop of bounding `radius` (metres about its origin) standing at `position`
+    /// covers at least [`MIN_PROP_PIXELS`] somewhere along the path, seen at up to `zoom` times
+    /// PLAYONE's default magnification (below 1 counts as 1). True with no eyes.
+    ///
+    /// The distance is reduced to the corner depth ([`CORNER_DEPTH_FLOOR`]).
+    pub(crate) fn reaches_a_pixel(&self, radius: f32, position: [f32; 3], zoom: f32) -> bool {
+        let pixels = radius * FOCAL_PIXELS * zoom.max(1.0);
+        let shows =
+            |distance: f32| pixels >= MIN_PROP_PIXELS * (CORNER_DEPTH_FLOOR * distance).max(1.0);
+        // The slack covers rounding, so a box never rejects a run whose segments would show it.
+        let reach = pixels / (MIN_PROP_PIXELS * CORNER_DEPTH_FLOOR) * 1.001 + 1.0;
+        self.runs.is_empty()
+            || self.runs.iter().any(|run| {
+                box_distance(position, run.min, run.max) <= reach
+                    && run.any_segment(position, shows)
+            })
+    }
+
+    /// Whether `PLAYONE`'s distance cut (image `0x1B28`) may drop a shape of `scale_index` at
+    /// `position` somewhere along the path: whether some eye puts the largest of its coordinates
+    /// relative to `position` at `2^(22 - scale_index)` metres or more, where the cut falls at
+    /// the smallest lens shift `0x229E`, 0. False with no eyes.
+    ///
+    /// The largest coordinate is convex along each segment between eyes, so the eyes bound it,
+    /// and on each axis the farthest eye is one end of its run's box.
+    pub(crate) fn scale_reach_may_drop(&self, scale_index: u8, position: [f32; 3]) -> bool {
+        let reach = 2f32.powi(22i32.saturating_sub(i32::from(scale_index)));
+        self.runs.iter().any(|run| {
+            [run.min, run.max].iter().any(|end| {
+                position
+                    .iter()
+                    .zip(end)
+                    .any(|(p, e)| (p - e).abs() >= reach)
+            })
+        })
+    }
 }
 
 /// One scenery walk: its inputs, what it has placed, and the state shared by every frame.

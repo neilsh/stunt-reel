@@ -6,7 +6,7 @@ Reads proprietary files from the gitignored ``build/`` and ``corpus/``; it print
 indices and colour numbers only (see ``NOTICE.md``). Evidence:
 ``research/playone-exe/world-scene.md`` section 2.1.
 
-Usage: mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
+Usage: mise run exe:scene -- ground build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
 """
 
 from __future__ import annotations
@@ -22,7 +22,9 @@ from stunt_reel.dataroot import read_data_file_or_report
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("image", type=Path, help="unpacked PLAYONE.EXE load image")
     parser.add_argument("map_bin", type=Path, help="MAP.BIN to compare against")
     return parser.parse_args(argv)

@@ -1,6 +1,6 @@
-# The `picks` shape pack (ADR 0069, #2401): the 10 ids whose model draws ahead of their generator under
-# the default order `stunt-gen, sand3d, people, picks, generated, kenney`: the towers, the tanks and the hangars
-# the #2394 sheets showed better than the generator. Each `[[asset]]` row maps a prop `id`, or several
+# The `picks` shape pack (ADR 0069, #2401): the 2 ids whose model draws ahead of their generator under
+# the default order `stunt-gen, people, picks, generated, kenney`: the towers the #2394 sheets showed
+# better than the generator. The hangar and tank rows are the fallback under an order without `stunt-gen`. Each `[[asset]]` row maps a prop `id`, or several
 # `ids`, to models under assets/packs/ (several models pick one by the prop's id); `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box, and the model is
 # stretched on each axis to fill the box. `tint = [r, g, b]` multiplies its colours, `texture` draws
@@ -10,28 +10,6 @@
 # yaw }]`, boxes in metres) builds one model from its placements, named as `composite:<name>` (#2207)
 # by this table's rows only. A pack table has no `class`, `dress`, `look`, `scatter`, `size` or
 # `avoid` rows: those stay in ../prop_assets.toml.
-
-# Composite models (#2207): named placements, each fitted into its box in metres.
-
-[[composite]]
-name = "lighthouse-rock"
-placements = [
-  { model = "kenney/Nature Kit/Models/GLTF format/rock_largeC.glb", min = [0, 0, 0], max = [14, 3.6, 12] },
-  { model = "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb", min = [5.35, 3.4, 4.35], max = [6.65, 7.6, 5.65] },
-  { model = "kenney/Racing Kit/Models/GLTF format/pitsOfficeRoof.glb", min = [4.8, 7.6, 3.9], max = [7.2, 9.2, 6.3] },
-]
-
-[[composite]]
-name = "civic-tower"
-placements = [
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [0, 0, 6.5], max = [8, 3, 11] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [15.3, 0, 6.5], max = [23.3, 3, 11] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 0], max = [14.8, 3, 5.3] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 12.2], max = [14.8, 3, 17.5] },
-  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-d.glb", min = [9, 3, 6.5], max = [14.3, 17, 11] },
-  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-c.glb", min = [9.8, 17, 7.1], max = [13.5, 28, 10.4] },
-  { model = "kenney/Castle Kit/Models/GLB format/tower-square-top-roof-high.glb", min = [9.4, 28, 6.7], max = [13.9, 36, 10.8] },
-]
 
 # house on stilts
 
@@ -45,18 +23,8 @@ models = ["elbolilloduro/stilt-shed/stilt-shed.glb"]
 id = 0x407E
 models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
 
-# The lighthouse and civic tower (issue #2207): composites of Kenney pieces.
-
-[[asset]]
-ids = [0x04F8, 0x04F9]
-models = ["composite:lighthouse-rock"]
-
-[[asset]]
-id = 0x401E
-models = ["composite:civic-tower"]
-
 # Sheds (issue #2207): City Kit Industrial sheds where the original is a shed with a door or an arched barn;
-# 0x046F, 0x05C5, 0x05C6, 0x060A, 0x0692, 0x0745, 0x4067 and 0x4069 draw the hangar:truss generator.
+# 0x060A, 0x0692, 0x0745, 0x4067 and 0x4069 draw the hangar:truss generator.
 
 [[asset]]
 ids = [0x060C, 0x063E]
@@ -66,12 +34,8 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/building-k.glb"]
 id = 0x063C
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-j.glb"]
 
-# Tanks (issue #2106): Quaternius Tank2 for the two tank ids it fits within the 1.5x guard (1.41 and 1.42); the other six keep their generator.
+# Tanks (issue #2106): Quaternius Tank2 for 0x3E29 within the 1.5x guard (1.41); `0x3E29` is the fallback under an order without `stunt-gen`; `0x3E28`, `0x3E2A` and `0x3E33` draw `stunt-gen` and have no row here.
 
 [[asset]]
 id = 0x3E29
-models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
-
-[[asset]]
-id = 0x3E2A
 models = ["quaternius/Tank Pack/GLB/Tank2.glb"]

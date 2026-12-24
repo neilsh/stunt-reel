@@ -17,6 +17,10 @@ const field = (name: string) => {
 };
 const kitUrl = `${base}kit/${field("key")}`;
 const kitSha256 = field("sha256");
+// The commit the site is built from, which the ?debug inspector links the open-model tables at;
+// empty in a build that does not say (#2280).
+const sha = import.meta.env.PUBLIC_COMMIT_SHA ?? "";
+const revision = /^[0-9a-f]{40}$/.test(sha) ? sha : "";
 // The open-assets zip and its pin, which mise run open-assets writes before the build (#2136),
 // and the lazy packs' zips a film fetches only when it names one of their ids (#2491); a build
 // without them still plays films with their own .ALL.
@@ -37,6 +41,8 @@ try {
 }
 // The film library's catalogue (#2415), named by its content; films/[file].json.ts writes it.
 const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
+// The release zip's builder (python/stunt_reel/player_release.py) rewrites this page for a copy
+// hosted anywhere: data-remote-base and the hidden release link below are its hooks.
 ---
 <!doctype html>
 <html lang="en">
@@ -50,7 +56,10 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       /* The element the Fullscreen button enlarges: the controls and the stage stay in it, so
          they stay on top. Where the browser cannot fullscreen an element (iPhone Safari), the
          .fill class pins it to the viewport instead, hiding the page chrome behind it. */
-      #player { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      /* Fills the body but never shrinks below its controls and stage (#2988): in a short window the
+         page scrolls to the footer, rather than the footer lying over the controls. */
+      /* At least the first screen: the help text starts below it, so the picture gets the height. */
+      #player { display: flex; flex-direction: column; flex: 1 0 auto; min-height: 100vh; min-height: 100dvh; }
       #player:fullscreen { background: #000; height: 100%; }
       #player.fill { position: fixed; inset: 0; z-index: 10; background: #000; }
       #player:fullscreen header, #player.fill header { padding-top: 6px; }
@@ -60,6 +69,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #packs { flex-basis: 100%; }
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
+      #controls label[hidden] { display: none; }
       /* The camera previews (#2574): one button per film camera, each with its canvas. */
       #previews-strip { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; }
       #previews-strip[hidden] { display: none; }
@@ -91,21 +101,32 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #frame.steerable { touch-action: none; cursor: grab; }
       #frame.steerable.steering { cursor: grabbing; }
       /* The ?debug inspector (#2249): a dashed box round the picked object's bounding sphere and
-         a panel over the picture's top right corner with its shape id, archive line, role and
-         island placement count. Hidden without ?debug. */
+         a panel over the picture's top right corner with its shape id, archive line, role,
+         island placement count, film count, open-model row and swap button (#2280). Hidden
+         without ?debug. */
       #pick-box { position: absolute; border: 2px dashed #ff0; box-shadow: 0 0 0 1px rgb(0 0 0 / 70%); pointer-events: none; }
-      #inspector { position: absolute; right: 8px; top: 8px; min-width: 190px; padding: 8px 10px; background: rgb(16 16 24 / 88%); border: 1px solid #556; border-radius: 4px; font-size: 12px; }
+      #inspector { position: absolute; right: 8px; top: 8px; min-width: 190px; max-width: min(380px, calc(100% - 32px)); overflow-wrap: anywhere; padding: 8px 10px; background: rgb(16 16 24 / 88%); border: 1px solid #556; border-radius: 4px; font-size: 12px; }
       #inspector h2 { font-size: 12px; margin: 0 0 6px; color: #aaa; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
       #inspector dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 8px; }
       #inspector dt { color: #999; }
       #inspector dd { margin: 0; font-family: ui-monospace, monospace; }
       #inspector button { font-size: 12px; }
+      #inspect-swap-note { margin: 6px 0 0; color: #fc6; }
+      #inspector a { color: #9cf; }
+      #inspector a:not([href]) { color: inherit; }
       #frame.inspecting { cursor: crosshair; }
       #frame.inspecting.steerable { cursor: grab; }
       #frame.inspecting.steerable.steering { cursor: grabbing; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
+      /* Fullscreen: controls taller than the window (previews, Shape packs) scroll. In a short
+         window, such as a phone held sideways, the picture gets the title's and legend's room. */
+      :is(#player:fullscreen, #player.fill) { overflow-y: auto; }
+      @media (max-height: 500px) {
+        :is(#player:fullscreen, #player.fill) :is(h1, #legend, #status:not(.error)) { display: none; }
+        :is(#player:fullscreen, #player.fill) #stage { min-height: 120px; }
+      }
       /* The film library (#2415): a modal list of every film, by collection. */
       #library { width: min(1100px, 94vw); max-height: 88vh; padding: 0; background: #1b1b22; color: #eee; border: 1px solid #556; border-radius: 6px; }
       #library::backdrop { background: rgb(0 0 0 / 60%); }
@@ -134,13 +155,15 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks}>
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks} data-remote-base="" data-revision={revision}>
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
       <div id="controls">
         <button id="films" type="button" hidden>Films…</button>
         <button id="own" type="button" disabled title="Open a folder holding the game, or films with their .ALLs; they stay in your browser">Your files…</button>
+        <button id="own-reopen" type="button" title="Open the game folder of your last visit; your browser may ask first" hidden></button>
+        <button id="own-forget" type="button" title="Stop offering this folder; nothing in it is changed" hidden>Forget folder</button>
         <input id="own-folder" type="file" webkitdirectory multiple hidden />
         <label>Film <select id="film" disabled>
           <option value="kit:CTRY">CTRY (demo)</option>
@@ -162,6 +185,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="standard" selected>Standard</option>
           <option value="high">High</option>
         </select></label>
+        <label id="sun-label" title="The time of day in the Modern look" hidden>Sun <select id="sun" disabled></select></label>
         <details id="packs" hidden>
           <summary>Shape packs</summary>
           <p>The open models' packs, first wins: a prop takes its model from the first kept pack that covers it. Changing this refits the models.</p>
@@ -195,7 +219,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       </div>
       <div id="legend"><i class="cut"></i>camera cut<i class="explosion"></i>explosion<i class="title"></i>title
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
-      <div id="status">Loading…</div>
+      <div id="status" role="status">Loading…</div>
     </header>
     <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
@@ -204,8 +228,13 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <dt>Archive</dt><dd id="inspect-archive"></dd>
         <dt>Role</dt><dd id="inspect-role"></dd>
         <dt>Island placements</dt><dd id="inspect-placements"></dd>
+        <dt>Films creating this id</dt><dd id="inspect-films"></dd>
+        <dt>Open model</dt><dd id="inspect-model"></dd>
+        <dt>Model row</dt><dd><a id="inspect-row" target="_blank" rel="noopener"></a></dd>
+        <dt id="inspect-via-term" hidden>Leads to</dt><dd id="inspect-via-value" hidden><a id="inspect-via" target="_blank" rel="noopener"></a></dd>
       </dl>
-      <button id="inspect-copy" type="button">Copy id</button> <button id="inspect-close" type="button">Close</button>
+      <button id="inspect-swap" type="button"></button> <button id="inspect-copy" type="button">Copy id</button> <button id="inspect-close" type="button">Close</button>
+      <p id="inspect-swap-note" hidden></p>
     </aside></div></div>
     </main>
     <dialog id="library" aria-labelledby="library-title">
@@ -245,20 +274,25 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
+      <p>In the Modern look, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
+        Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
-      <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
+      <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role, how many times the island places it, how many catalogued films create it and which open-model row draws it; the box is its bounding sphere's, so a pick is coarse where objects overlap. The panel can also swap that one object between the game's shape and the open model, one object at a time, until you revert it, the film redraws or new open models arrive; the game's shape comes from the film's <code>.ALL</code> or your game folder.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
       <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
       <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
+        In Chrome and Edge the page offers to reopen your game folder on your next visit: the browser keeps a pointer to the folder, never a copy of its files, until you press Forget folder or clear the site's data.
         The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
         A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
         A film's own custom shape with no <code>.ALL</code> to draw it from shows as a plain box.
         Shapes switches between whichever of these a film can take.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
-      <p>Sound: press Sound to hear a film's own sound effects, from its <code>.ALL</code> archive, at the film's cue times; pitch follows the playback speed, where the original plays sound only at normal speed.
-        The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
-        Music is not played.</p>
+      <p>Sound: press Sound to hear a film's own sound effects and music, from its <code>.ALL</code> archive, at the film's cue times; speed and pitch follow the playback speed, where the original plays sound only at normal speed.
+        A film with no <code>.ALL</code>, such as a community film from the library, plays the stock effects and music it cues from your game folder once you open it with Your files; a sound from a user's own bank stays silent.
+        A seek starts the song that would be playing where it would be.
+        The music is our version of the game's AdLib driver on an emulated chip.
+        The demo's CTRY and INTRO films have music and a few PC-speaker effects, since their archives keep no digital samples; drop a film built with digital sound to hear sampled effects.</p>
       <p><strong>Browsers:</strong> needs WebGPU; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
         Where WebGPU lacks the <code>clip-distances</code> feature, as Firefox 162 did on a Windows laptop tested, the player switches to a shader variant that does without it, so Firefox on Windows should run it (not yet checked there) (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); <code>?noclip</code> in the address forces that variant.
         On Linux Firefox ran it on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.
@@ -266,7 +300,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         The open models are fitted in the background as the page opens, which takes a few seconds.</p>
       <p>Pre-alpha: parts of the rendering differ from the original.
         An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line; the demo's files are theirs, hosted on the strength of its handbook's statement that the player and its files may be copied freely (<a href="https://github.com/neilsh/stunt-reel/blob/main/NOTICE.md">NOTICE.md</a>).</p>
-      <p><a href={base}>Stunt Reel research</a> · <a href="https://github.com/neilsh/stunt-reel">GitHub</a></p>
+      <p><a href={base}>Stunt Reel research</a> · <a href="https://github.com/neilsh/stunt-reel">GitHub</a><span data-player-release hidden> · <a>Host your own copy</a></span></p>
     </footer>
     <script>
       import "../player/main.ts";

@@ -209,7 +209,7 @@ def _at_film_end(body: bytes, pos: int) -> bool:
 
 
 def test_area3_flm_timeline_and_cuts() -> dict[str, Any]:
-    """Adversarially verify the 3-byte slice header back-pointer relation and camera cut suppression."""
+    """Adversarially verify the 3-byte slice header back-pointer relation."""
     findings: dict[str, Any] = {}
 
     flm_paths = glob.glob(str(corpus_root() / "siarchive/Films/FLMOnly/*.FLM"))
@@ -288,7 +288,6 @@ def test_area3_flm_timeline_and_cuts() -> dict[str, Any]:
     findings["skipped_films"] = skipped_films
     findings["expected_truncations"] = expected_truncations
     findings["films_parsed"] = films_parsed
-    findings["camera_cut_verified"] = True
 
     return findings
 
@@ -478,4 +477,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     sys.exit(main())

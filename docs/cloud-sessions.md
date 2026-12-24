@@ -1,8 +1,8 @@
 # Cloud sessions
 
 A Claude Code cloud session has no data root.
-Its SessionStart hook fetches five archives from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
-Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md).
+Its SessionStart hook fetches the seven archives that are not `on_demand` from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
+Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md); fetching an on-demand archive and checking what a session holds is in [Fetch a cloud archive](howto/fetch-a-cloud-archive.md).
 
 ## The cloud environment
 
@@ -21,10 +21,17 @@ In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 
 The setup script is the claude.ai field; the *cloud setup* is [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), the checkout's script that does the work.
 The field holds only a bootstrap, so a change to the setup is reviewed and versioned with the repo, and no copy here can drift from it.
-The cloud setup installs mise at a pinned, checksum-checked release, then from the checkout's `mise.lock` the tools the gate needs, dosbox-automation's Linux build and the Python environment, then lavapipe as CI does ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), at the versions both pin (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`); a cloud session and local-windows under WSL drew the same pixels on that package ([`lavapipe-builds.md`](../research/parity/lavapipe/lavapipe-builds.md#one-build-on-two-machines)), and CI's runners have not been compared.
-It also installs dsh, the headless DeepSeek runner the `/delegate-to-deepseek` skill calls, from the locked tree in [`tools/dsh/`](../tools/dsh/package.json): that manifest pins `@deepseek-ai/dsh` exactly, records every tarball's integrity in its `package-lock.json`, and overrides `undici` to the patched `8.12.2` because three dsh packages pin the advisory-carrying `8.11.2` exactly (a lockfile regeneration must keep the override), so the setup runs `npm ci --ignore-scripts` into `/opt/dsh` and links `/opt/dsh/node_modules/.bin/dsh` to `/usr/local/bin/dsh`, skipping the install when the prefix already holds that pin; there is no environment override for its version.
+The cloud setup installs mise at a pinned, checksum-checked release, then from the checkout's `mise.lock` the tools the gate and commit hooks need, dosbox-automation's Linux build and the Python environment, the ALSA headers `stuntreel`'s sound builds against (`libasound2-dev`, unpinned), then lavapipe as CI does ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), at the versions both pin (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`); a cloud session and local-windows under WSL drew the same pixels on that package ([`lavapipe-builds.md`](../research/parity/lavapipe/lavapipe-builds.md#one-build-on-two-machines)), and CI's runners have not been compared.
+It also installs dsh, the headless DeepSeek runner the `/delegate-to-deepseek` skill calls, from the locked tree in [`tools/dsh/`](../tools/dsh/package.json).
+That manifest pins `@deepseek-ai/dsh` exactly and records every tarball's integrity in its `package-lock.json`.
+Its overrides keep releases with security advisories out of the tree: `undici` at `8.12.4`, matching rc.4's exact requests, and `fflate` at `0.8.4` for libreoffice-kit's exact `0.8.2` pin.
+They also hold `tar` at `8.1.10` because dsh permits `^7.5.22`, and the MCP SDK's `@modelcontextprotocol/client` and `/server` at `2.6.0` because `dsh-mcp-client` and `dsh-cua-mcp` pin `2.2.0` exactly.
+A lockfile regeneration must keep each override, and `npm audit --prefix tools/dsh --package-lock-only --audit-level=high` must pass.
+The setup runs `npm ci --ignore-scripts` into `/opt/dsh` and writes `/usr/local/bin/dsh` as a wrapper that runs `/opt/dsh/node_modules/.bin/dsh`, skipping the install when the prefix already holds that pin; there is no environment override for its version.
+The pinned dsh needs Node `^24.22.3 || >=26.13.1` and the image's default is 22, so the wrapper uses `/opt/node24` when `node` is outside that range; the commands dsh runs keep the session's own `PATH`.
 Its failures warn and never stop the session, but they are visible: the setup prints `[dsh-setup] dsh <version> ready` after a minimal-PATH smoke test (`dsh --version` at the pin, `command -v dsh`, `dsh headless --help`) passes, and `[dsh-setup] dsh unavailable: <reason>` when a check fails, and the `cloud-session-start` hook appends the same state to its printed line.
-The setup script starts that install in the background, logging to `/tmp/dsh-setup.log` with a `[dsh-setup] installing dsh in the background` pending line, because inline it left a project thread's setup without dsh; whether the snapshot keeps a background install is unverified, so a project thread gets dsh for sure from `CLAUDE_CODE_REMOTE=true mise run cloud-session-start`, whose hook run installs it inline (`DSH_FOREGROUND=1`).
+The setup script installs it in the background (log `/tmp/dsh-setup.log`), so a project thread can start before dsh is there; `--dsh-smoke` then says it is still installing, and `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` installs it inline (`DSH_FOREGROUND=1`).
+Both runs take `/opt/dsh.lock`, since two `npm ci` runs in `/opt/dsh` delete each other's tree; the inline run waits up to 120 s for the lock, then installs if it got the lock and the pin is still missing, or else reports still installing (#2597).
 It also installs kache for the Rust build, warms its store and exports the wrapper through `/etc/profile.d`, meant to reach a project thread where the hook does not run (unverified): [Cloud Rust build cache](cloud-rust-build-cache.md).
 It fetches no game archives: the setup script runs before the environment variables are set, so the hook fetches them.
 Each step skips work already done, and under `--cloud` it needs root on every run: to replace `/usr/local/bin/mise` or install system apt packages, and to install kache and write `/etc/kache` (cloud sessions run as root).
@@ -40,7 +47,7 @@ A session built lavapipe from Mesa's source, allowed per issue: [Build Mesa in a
 ## The SessionStart hook
 
 The repo's SessionStart hook (`.claude/settings.json`) runs `mise run cloud-session-start` on every session start and resume.
-Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run cloud-assets -- verify --cache`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
+Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run cloud-assets -- verify --cache`, `mise run game-builds` and `mise run film:archive -- superset`, with the environment variables set.
 `game-builds` makes `builds/unpatched` and `builds/patch3` from `corpus/stuntisl` and `corpus/patches`, the builds the reference rows name.
 The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files; otherwise each has a full-corpus build's file list, and Patch 3's five replaced files are byte-identical to it _Source: [the builds' file lists](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-the-cloud-builds-file-lists)._
 The setup script's install stamp outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, while a new kache pin clears the old store and its `.warmed` marker, so the warm runs on that rerun and counts against the hook's 600 s budget ([The Rust build cache](cloud-rust-build-cache.md)).
@@ -66,36 +73,20 @@ For a folder whose pin file names the pinned key, fetch skips it when every file
 A missing file, a hash mismatch, a legacy pin without a hash record, or a pin naming another key makes fetch replace the folder from a fresh download and write fresh records, so a session takes a newer pin at its next start or resume.
 The hash record and pin file stay out of packed archives, as the pin file already did.
 It never touches a folder without a pin file, such as the primary machine's corpus, unless given `--replace-unmarked`, which the SessionStart hook alone passes ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
-An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)).
-The video captures are such archives, one per film: fetch one with `mise run cloud-assets -- fetch captures-video-<film>` (for example `captures-video-ctry`), which unpacks `capture.avi` and `meta.json` (and `stream.mkv` and `stream.json`) into `captures-video/<slug>/` of the data root (`captures-video/vault-ctry/` for `captures-video-ctry`).
-The primary machine's patched install is another: `mise run cloud-assets -- fetch corpus-patched-retail` unpacks its `builds/patched` into `builds/patched/` of the data root.
-No task reads that folder ([harness setup](harness-setup.md)).
-The community sets, `BOMBING.SET` among them, are a third: `mise run cloud-assets -- fetch corpus-community-sets` unpacks them into `corpus/siarchive/Misc/Sets/`.
-The community films are a fourth: `mise run cloud-assets -- fetch corpus-community-films` unpacks the `.FLM` files under `corpus/siarchive/Films/` into that folder; `corpus-community-films-all` holds them and the `.ALL` archives, and is an alternative, not an addition: fetching either replaces the folder whole.
-A batch survey (`mise run batch-parity`) wants `corpus-community-films-all`: its `archive` stage skips a film with a same-stem `.ALL` beside it, and with `.FLM` files alone it asks `make-all` for the 102 films with custom shapes, which it refuses ([`driving.md`](../research/makeone-exe/driving.md) § 11).
-A community film's frame capture from that survey is one archive per film too: `mise run cloud-assets -- fetch captures-<slug>` (for example `captures-twars2-p`) unpacks its `frames/`, and its `archives/` when `make-all` built the film's `.ALL`, into `captures/<slug>/`; `captures-video-<slug>` holds a video for the few films recorded.
+An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)): the video captures, the patched install, the community sets and films, the per-film captures and the shape catalog (`catalog-shapes`, into `catalog/shapes/`), each fetched by name as [Fetch a cloud archive](howto/fetch-a-cloud-archive.md) says.
 The `captures/<slug>/` folders sit inside `captures/`, which the `captures` archive owns; a fetch that replaces `captures/` for a new pin keeps every folder below it that holds its own pin file ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
-An archive name may be a pattern: `mise run cloud-assets -- fetch 'captures-*'` fetches every per-film capture and video, the reference films' videos included, and `'captures-flmonly-*'` one family's captures.
-An archive with no pin stops `fetch` with `has no pin`.
-`mise run cloud-assets -- status` shows each pin and what its folder holds, reading nothing remote.
-From `fetch`, exit 2 means `R2_ACCOUNT_ID`, or one half of the key pair, is unset, and a 403 means the key pair or the network secret cannot read the bucket.
 
 Fetch re-hashes the files it recorded before skipping a folder, so a resumed container catches a tampered or incomplete cache.
 Re-hashing and `verify --cache` never contact R2; a folder that fails the check is downloaded again, which needs the R2 credentials and the network.
-`mise run cloud-assets -- verify [ARCHIVE...]` downloads each pinned archive (all when none is named) into a fresh temporary directory, signed as `fetch` signs it, checks its sha256 and that it unpacks, prints one line per archive (`verified`, or the failing step and its error) and deletes the directory.
-It never reads or writes the data root, and exits 1 if any archive fails, 2 if the R2 variables are unset.
-Use it to check a new or resumed cloud environment.
-`mise run cloud-assets -- verify --cache [ARCHIVE...]` instead checks the data-root folders against their pins and recorded per-file hashes without downloading, needing no credentials or network, and never modifying the data root.
-It selects archives as `fetch` does (named ones, or every archive not marked `on_demand`), prints one line per archive (`verified`, or `FAILED` naming the absent folder, the invalid pin or record, or the missing or mismatched file) and exits 1 if any selected archive is absent or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
-The SessionStart hook runs it after `fetch --replace-unmarked` and before `game-builds`.
+`verify` checks pinned archives in R2 and `verify --cache` the data root's folders against their records; the hook runs `verify --cache` after `fetch --replace-unmarked` and before `game-builds` ([Fetch a cloud archive](howto/fetch-a-cloud-archive.md#check-what-a-session-holds)).
 
 ## Running the emulator
 
-A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work there (#293), and on CTRY `make-all` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
+A cloud session runs dosbox-automation, so `capture-ref` and `film:archive make` work there (#293), and on CTRY `make-all` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
 Its output is working output only: a cloud capture or archive is never promoted to a parity reference.
 `capture-video` also runs there: CTRY recorded in about 47 s and INTRO in about 97 s, and CTRY captures made three at a time (beside an INTRO run) wrote the same file as one made alone _Source: [capture-video in a cloud thread](../work/2026-12/distill-cloud-sessions/journal.md#2026-12-10-capture-video-in-a-cloud-thread)._
 Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal rows; no Legion capture was compared byte for byte.
-`probe-light` launches the emulator through the same code but is untested in a cloud session.
+`python/scripts/probe_playone_light.py` launches the emulator through the same code but is untested in a cloud session.
 
 - **Pin.**
   `mise.toml` pins the release's `linux-x86_64` tarball through mise's `http` backend, by URL and checksum, beside the Windows zip's `github` pin, because the proxy passes GitHub release downloads but answers the releases API, which the `github` backend calls, with 403 _Source: [the emulator checks](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
@@ -104,7 +95,7 @@ Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal
   On Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, the launcher sets `SDL_VIDEODRIVER=offscreen` and `SDL_AUDIODRIVER=dummy` unless they are already set (`headless_env` in `python/stunt_reel/tac/automation.py`), which booted PLAYONE and MAKEONE to Mode 13h with no Xvfb _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
 - **The data root must lie outside `/root`.**
   dosbox-automation's mount policy refuses a mount under `/root` as a system path, and `mount_allowed_bases`, tried in the `-conf` file's `[webserver]` and `[dosbox]` sections, did not lift it _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
-  Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `make-all` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
+  Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `film:archive make` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
   So the environment's `STUNT_DATA_ROOT` names a path such as `/home/user/stunt-reel.data`.
 - **Music files.**
   The corpus archive leaves out `RES/MUSIC?.ESS`, `.XMI`, `.XMM` and `.XMP` and holds `MUSIC1.XMA` and `MUSIC2.XMA` (`manifests/cloud-assets.toml`); the Patch 3 tree also holds `MUSIC1.ESS` and `MUSIC2.ESS`.

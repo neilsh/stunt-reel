@@ -34,8 +34,13 @@ pub(crate) struct StreamLayout {
     pub indices: Range<u64>,
     /// The `u32` outline indices.
     pub edges: Range<u64>,
+}
+
+impl StreamLayout {
     /// The bytes the sections span.
-    pub len: u64,
+    pub(crate) fn len(&self) -> u64 {
+        self.edges.end
+    }
 }
 
 /// `count` items of `stride` bytes laid out from `start`, with the section's end.
@@ -69,7 +74,6 @@ fn sections(vertices: usize, indices: usize, edges: usize) -> StreamLayout {
     let indices = section(apex.end, indices, size_of::<u32>());
     let edges = section(indices.end, edges, size_of::<u32>());
     StreamLayout {
-        len: edges.end,
         vertices,
         apex,
         indices,
@@ -193,7 +197,7 @@ impl ChunkSpan {
 /// one alone passes `limit`.
 pub(crate) fn chunk_spans(ends: &[StreamEnd], limit: u64) -> (Vec<ChunkSpan>, usize) {
     let fits =
-        |start: StreamEnd, end: StreamEnd| ChunkSpan::between(start, end).layout().len <= limit;
+        |start: StreamEnd, end: StreamEnd| ChunkSpan::between(start, end).layout().len() <= limit;
     let mut spans = Vec::new();
     let mut left_out = 0usize;
     let mut start = StreamEnd::default();
@@ -315,7 +319,7 @@ impl StreamBuffers {
             indices: 0..arena_index(stream.indices.len()),
             edges: 0..arena_index(stream.edges.len()),
         };
-        let fits = whole.layout().len <= limit;
+        let fits = whole.layout().len() <= limit;
         let spans = if fits {
             vec![whole]
         } else {
@@ -339,10 +343,10 @@ impl StreamBuffers {
         for (chunk, span) in self.chunks.iter_mut().zip(spans) {
             chunk.layout = span.layout();
             chunk.span = span;
-            if chunk.layout.len == 0 {
+            if chunk.layout.len() == 0 {
                 continue;
             }
-            let Some(capacity) = grown_capacity(chunk.capacity, chunk.layout.len, limit) else {
+            let Some(capacity) = grown_capacity(chunk.capacity, chunk.layout.len(), limit) else {
                 chunk.layout = StreamLayout::default();
                 continue;
             };
@@ -368,11 +372,11 @@ impl StreamBuffers {
                 });
                 debug_assert_eq!(
                     self.staging.len() as u64,
-                    chunk.layout.len,
+                    chunk.layout.len(),
                     "the packed sections fill the layout"
                 );
                 let runs = dirty_runs(&self.staging, &chunk.resident);
-                self.bytes.add_frame(chunk.layout.len, &runs);
+                self.bytes.add_frame(chunk.layout.len(), &runs);
                 for run in runs {
                     let offset = run.start as u64;
                     if let Some(bytes) = self.staging.get(run) {
@@ -382,7 +386,7 @@ impl StreamBuffers {
                 std::mem::swap(&mut self.staging, &mut chunk.resident);
             } else {
                 chunk.resident = Vec::new();
-                let Some(size) = wgpu::BufferSize::new(chunk.layout.len) else {
+                let Some(size) = wgpu::BufferSize::new(chunk.layout.len()) else {
                     continue;
                 };
                 let Some(mut view) = queue.write_buffer_with(buffer, 0, size) else {
@@ -398,10 +402,11 @@ impl StreamBuffers {
                     at = end;
                 });
                 debug_assert_eq!(
-                    at as u64, chunk.layout.len,
+                    at as u64,
+                    chunk.layout.len(),
                     "the packed sections fill the layout"
                 );
-                self.bytes.add_whole(chunk.layout.len);
+                self.bytes.add_whole(chunk.layout.len());
             }
         }
     }
@@ -484,7 +489,7 @@ impl StreamBuffers {
         let at = chunks
             .partition_point(|chunk| range(chunk).start <= offset)
             .checked_sub(1)?;
-        let chunk = chunks.get(at).filter(|chunk| chunk.layout.len > 0)?;
+        let chunk = chunks.get(at).filter(|chunk| chunk.layout.len() > 0)?;
         let held = range(chunk);
         if offset.checked_add(count)? > held.end {
             return None;
@@ -535,7 +540,7 @@ mod tests {
         assert_eq!(layout.apex, 132..204);
         assert_eq!(layout.indices, 204..228);
         assert_eq!(layout.edges, 228..260);
-        assert_eq!(layout.len, 260);
+        assert_eq!(layout.len(), 260);
         for start in [
             layout.vertices.start,
             layout.apex.start,
@@ -690,7 +695,7 @@ mod tests {
             ]
         );
         for span in &spans {
-            assert!(span.layout().len <= 2 * slice);
+            assert!(span.layout().len() <= 2 * slice);
         }
         let (whole, _) = chunk_spans(&ends, 3 * slice);
         assert_eq!(whole, [ChunkSpan::between(StreamEnd::default(), ends[2])]);
@@ -735,7 +740,7 @@ mod tests {
         let mut staging = Vec::new();
         pack(&whole, &span, |bytes| staging.extend_from_slice(bytes));
         let layout = span.layout();
-        assert_eq!(staging.len() as u64, layout.len);
+        assert_eq!(staging.len() as u64, layout.len());
         assert_eq!(words(&staging, layout.indices), [0, 1, 0]);
         assert_eq!(words(&staging, layout.edges), [0, 1]);
         let from_zero = ChunkSpan {

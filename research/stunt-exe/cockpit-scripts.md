@@ -35,6 +35,7 @@ _Source: [The PLANES.RES tables are per-aircraft cockpit scripts that STUNT.EXE 
 | `0x4C15` | count the name table's strings, less one |
 
 Every cockpit script opens with opcode `0x22`, so its first 48 bytes are the opcode and a 46-byte block of flight parameters, read by the flight code (among others, `0xA979` reads `[0x33F4]` and `[0x33F8]`).
+The block's last word (`[0x3420]`) is the plane's engine sound id, `0xC302`-`0xC307` in the 55 scripts, which the flight cues ([`sound-triggers.md` § 2](../formats/audio/sound-triggers.md#2-the-trigger-table)).
 The rest is instrument drawing: opcode `0x00` draws resource `id` at `x, y`, `0x08` jumps on a flag mask, `0x0E` waits, `0x1C` loads a resource, and `0x32` and `0x34` print a number as digits (`[0x33EC]` less the actor's `[+0x08]`, and the actor's `[+0x3A]`).
 `0x7F4B`'s ids name `FASTSPR.RES` sprites (`0x1F15`..`0x1F3D`) at screen positions; a glider's 74-byte script waits (`0x0E`) right after its block.
 The same VM runs `STUNT.EXE`'s own screen scripts (`0x8101`..`0x8106`).
@@ -53,6 +54,6 @@ _Source: [The PLANES.RES tables are per-aircraft cockpit scripts that STUNT.EXE 
 
 ## Open questions
 
-1. What the 23 words of opcode `0x22`'s block mean (speeds, limits, the panel image), and which flight code reads each.
+1. What the other 22 words of opcode `0x22`'s block mean (speeds, limits, the panel image), and which flight code reads each.
 2. The operand widths of the other 27 opcodes, enough to walk every script to its end and write a `.ksy`.
 3. Whether `PLAYONE.EXE` draws a cockpit panel at all, for a film shot from the pilot's camera.

@@ -7,7 +7,6 @@
 //! names why the film is held.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -16,7 +15,6 @@ use clap::{CommandFactory as _, Parser};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde::Deserialize;
-use sha2::{Digest as _, Sha256};
 use stunt_core::flm::{FilmTimeline, FlmDocument};
 use stunt_core::island::PlayerIsland;
 use stunt_core::scene::film_prop_count;
@@ -24,6 +22,7 @@ use stunt_core::world::{EXPLOSION_SHAPES, SceneryTree, scenery_shape_ids};
 use stunt_player::events::{EventKind, film_events};
 
 use crate::film_shapes::shape_counts;
+use crate::sound_pages::split_line;
 
 /// The catalogue's header row.
 pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,props,shapes,custom,wrong_kind,title,author,year";
@@ -97,9 +96,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
         .map_err(|e| format!("{}: {e}", player.display()))?;
     let inputs = Inputs {
         sources: read_sources(&args.sources)?,
-        stock: csv_column(&args.stock, "id")?
+        stock: csv_cells(&args.stock, ["id"])?
             .iter()
-            .map(|id| parse_id(id))
+            .map(|[id]| parse_id(id))
             .collect::<Result<_, _>>()?,
         wrong_kind: wrong_kind(&args.verdicts)?,
         loads: if args.loads.exists() {
@@ -230,27 +229,35 @@ fn read_sources(path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(sources)
 }
 
-/// The `column` cell of every row of the CSV at `path` (plain fields, no quoting).
-fn csv_column(path: &Path, column: &str) -> Result<Vec<String>, String> {
-    Ok(csv_rows(path)?
+/// The `columns` cells of every row of the CSV at `path`; a row without one is an error,
+/// numbered as its line if no line above it is blank.
+fn csv_cells<const N: usize>(path: &Path, columns: [&str; N]) -> Result<Vec<[String; N]>, String> {
+    csv_rows(path)?
         .into_iter()
-        .filter_map(|mut row| row.remove(column))
-        .collect())
+        .enumerate()
+        .map(|(n, mut row)| {
+            let mut cells = [const { String::new() }; N];
+            for (cell, column) in cells.iter_mut().zip(columns) {
+                *cell = row.remove(column).ok_or_else(|| {
+                    format!("{}: row {} has no {column} column", path.display(), n + 2)
+                })?;
+            }
+            Ok(cells)
+        })
+        .collect()
 }
 
-/// Every row of the CSV at `path` as a header-keyed map (plain fields, no quoting).
+/// Every row of the CSV at `path` as a header-keyed map, quoted fields read whole; a field
+/// cannot span lines.
 fn csv_rows(path: &Path) -> Result<Vec<HashMap<String, String>>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let split = |line| split_line(line).map_err(|e| format!("{}: {e}", path.display()));
     let mut lines = text.lines();
-    let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
-    Ok(lines
+    let header = split(lines.next().unwrap_or_default())?;
+    lines
         .filter(|line| !line.is_empty())
-        .map(|line| {
-            (header.iter().map(|h| (*h).to_string()))
-                .zip(line.split(',').map(str::to_string))
-                .collect()
-        })
-        .collect())
+        .map(|line| Ok(header.iter().cloned().zip(split(line)?).collect()))
+        .collect()
 }
 
 fn parse_id(text: &str) -> Result<u16, String> {
@@ -259,10 +266,10 @@ fn parse_id(text: &str) -> Result<u16, String> {
 }
 
 fn wrong_kind(path: &Path) -> Result<BTreeSet<u16>, String> {
-    csv_rows(path)?
+    csv_cells(path, ["id", "verdict"])?
         .iter()
-        .filter(|row| row.get("verdict").is_some_and(|v| v == "wrong-kind"))
-        .map(|row| parse_id(row.get("id").map_or("", String::as_str)))
+        .filter(|[_, verdict]| verdict == "wrong-kind")
+        .map(|[id, _]| parse_id(id))
         .collect()
 }
 
@@ -272,22 +279,22 @@ fn read_loads(path: &Path) -> Result<HashMap<String, String>, String> {
 
 /// The `value` cell of each row of the CSV at `path`, by its `key` cell.
 fn column_map(path: &Path, key: &str, value: &str) -> Result<HashMap<String, String>, String> {
-    Ok(csv_rows(path)?
+    Ok(csv_cells(path, [key, value])?
         .into_iter()
-        .filter_map(|mut row| Some((row.remove(key)?, row.remove(value)?)))
+        .map(|[key, value]| (key, value))
         .collect())
 }
 
 fn creators(path: &Path) -> Result<HashMap<String, Creator>, String> {
-    Ok(csv_rows(path)?
+    Ok(csv_cells(path, ["id", "author", "year", "readme_title"])?
         .into_iter()
-        .filter_map(|mut row| {
+        .map(|[id, author, year, readme_title]| {
             let creator = Creator {
-                author: row.remove("author")?,
-                year: row.remove("year")?,
-                readme_title: row.remove("readme_title")?,
+                author,
+                year,
+                readme_title,
             };
-            Some((row.remove("id")?, creator))
+            (id, creator)
         })
         .collect())
 }
@@ -342,15 +349,6 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, byte| {
-            let _ = write!(hex, "{byte:02x}");
-            hex
-        })
-}
-
 /// A hash's first 16 hex digits, the catalogue's id.
 fn short(hash: &str) -> &str {
     hash.get(..16).unwrap_or(hash)
@@ -381,7 +379,7 @@ struct Facts {
 
 fn facts(bytes: &[u8], island: Option<&IslandTree>) -> Option<Facts> {
     let doc = FlmDocument::from_bytes(bytes).ok()?;
-    let timeline = FilmTimeline::from_bytes(bytes).ok()?;
+    let timeline = FilmTimeline::from_bytes(bytes).ok()?.within_limit().ok()?;
     let events = film_events(&timeline, |id| EXPLOSION_SHAPES.contains(&id));
     let count = |kind| events.iter().filter(|e| e.kind == kind).count();
     Some(Facts {
@@ -433,7 +431,7 @@ pub(crate) fn catalogue(films: &[FilmFile], inputs: &Inputs) -> String {
     let mut by_hash: BTreeMap<String, Vec<&FilmFile>> = BTreeMap::new();
     for film in films {
         by_hash
-            .entry(sha256_hex(&film.bytes))
+            .entry(stunt_score::sha256(&film.bytes))
             .or_default()
             .push(film);
     }
@@ -459,7 +457,7 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
     let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
     let alls: Vec<String> = (files.iter())
         .filter_map(|f| f.all.as_ref())
-        .map(|(name, all)| format!("{name}:{}:{}", short(&sha256_hex(all)), all.len()))
+        .map(|(name, all)| format!("{name}:{}:{}", short(&stunt_score::sha256(all)), all.len()))
         .collect();
     let facts = facts(bytes, inputs.island.as_ref());
     let (stock, custom): (Vec<u16>, Vec<u16>) = (facts.iter())
@@ -659,7 +657,7 @@ mod tests {
     #[test]
     fn only_a_community_stock_film_that_loaded_is_hosted() {
         let bytes = film_bytes(&[0x0201]);
-        let id = short(&sha256_hex(&bytes)).to_string();
+        let id = short(&stunt_score::sha256(&bytes)).to_string();
         let mut inputs = inputs();
         let films = [file("F/A.FLM", &bytes, None)];
         let hosting = |inputs: &Inputs| rows(&catalogue(&films, inputs))[0]["hosting"].to_string();
@@ -670,7 +668,7 @@ mod tests {
         assert_eq!(hosting(&inputs), "hosted");
         inputs
             .sources
-            .insert(sha256_hex(&bytes), "disney".to_string());
+            .insert(stunt_score::sha256(&bytes), "disney".to_string());
         assert_eq!(hosting(&inputs), "held:disney");
     }
 
@@ -738,6 +736,90 @@ mod tests {
                 ("Coll/Vault/LONE.FLM", None),
                 ("Coll/Vault/Real.flm", Some("Coll/Vault/REAL.ALL")),
             ]
+        );
+    }
+
+    /// What `read` makes of a CSV holding `text`, the file's path written as `CSV` in an error.
+    fn read_csv<T>(
+        name: &str,
+        text: &str,
+        read: impl FnOnce(&Path) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let path = std::env::temp_dir().join(format!("{name}-{}.csv", std::process::id()));
+        fs::write(&path, text).map_err(|e| e.to_string())?;
+        let out = read(&path);
+        fs::remove_file(&path).map_err(|e| e.to_string())?;
+        out.map_err(|e| e.replace(&path.display().to_string(), "CSV"))
+    }
+
+    #[test]
+    fn a_row_cut_off_before_the_column_is_an_error() {
+        let cells = read_csv("csv-cells", "res,id\nGAME,0x0101\nGAME\n", |p| {
+            csv_cells(p, ["id"])
+        });
+        assert_eq!(cells.unwrap_err(), "CSV: row 3 has no id column");
+    }
+
+    #[test]
+    fn a_verdict_row_cut_off_is_an_error() {
+        let text = "id,group,verdict\n0x0101,actors,wrong-kind\n0x0105,actors\n";
+        let ids = read_csv("csv-verdicts", text, wrong_kind);
+        assert_eq!(ids.unwrap_err(), "CSV: row 3 has no verdict column");
+    }
+
+    #[test]
+    fn a_loads_or_titles_row_cut_off_is_an_error_and_a_blank_cell_is_not() {
+        let titles = |text| read_csv("csv-titles", text, |p| column_map(p, "id", "title"));
+        assert_eq!(
+            titles("id,title\naaaa,\n"),
+            Ok(HashMap::from([("aaaa".to_string(), String::new())]))
+        );
+        assert_eq!(
+            titles("id,title\naaaa,\nbbbb\n").unwrap_err(),
+            "CSV: row 3 has no title column"
+        );
+        let loads = read_csv(
+            "csv-loads",
+            "id,commit,status\naaaa,c,ok\nbbbb,c\n",
+            read_loads,
+        );
+        assert_eq!(loads.unwrap_err(), "CSV: row 3 has no status column");
+    }
+
+    #[test]
+    fn a_creators_row_cut_off_is_an_error_and_a_blank_cell_is_not() {
+        let read = |text: String| read_csv("csv-creators", &text, creators);
+        let header = "id,author,year,readme_title\n";
+        let whole = read(format!("{header}aaaa,L.M.,,\n")).unwrap();
+        assert_eq!(whole["aaaa"].readme_title, "");
+        let cut = read(format!("{header}aaaa,L.M.,,\nbbbb,T.E.,1992\n"));
+        assert_eq!(cut.unwrap_err(), "CSV: row 3 has no readme_title column");
+    }
+
+    #[test]
+    fn a_quoted_field_with_a_comma_reads_whole() {
+        let text = "id,author,year,readme_title\naaaa,L.M.,1992,\"Truck Wars, Part 2\"\n";
+        let creators = read_csv("csv-comma-title", text, creators).unwrap();
+        assert_eq!(creators["aaaa"].readme_title, "Truck Wars, Part 2");
+        let text = "id,shape,verdict\n0x0101,\"a box, open\",wrong-kind\n";
+        let ids = read_csv("csv-comma-verdict", text, wrong_kind);
+        assert_eq!(ids, Ok(BTreeSet::from([0x0101])));
+    }
+
+    #[test]
+    fn a_doubled_quote_in_a_quoted_field_reads_as_one() {
+        let text = "id,title\naaaa,\"The \"\"Big\"\" One\"\n";
+        let titles = read_csv("csv-quotes", text, |p| column_map(p, "id", "title"));
+        assert_eq!(titles.unwrap()["aaaa"], "The \"Big\" One");
+    }
+
+    #[test]
+    fn an_unclosed_quote_is_an_error() {
+        let text = "id,title\naaaa,\"Truck Wars\n";
+        let titles = read_csv("csv-unclosed", text, |p| column_map(p, "id", "title"));
+        assert_eq!(
+            titles.unwrap_err(),
+            "CSV: unclosed quote in `aaaa,\"Truck Wars`"
         );
     }
 

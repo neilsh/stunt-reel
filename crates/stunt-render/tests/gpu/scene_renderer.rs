@@ -21,7 +21,7 @@ use stunt_core::world::{
     FacingProp, GROUND_NODE, GateNode, PlacementRecords, PropRun, TerrainSurface, World,
 };
 use stunt_render::{
-    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions,
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions,
 };
 
 const SHAPE_ID: u16 = 7;
@@ -498,6 +498,100 @@ fn a_shadow_casting_actor_skips_its_perfdisk_discs_in_the_shadow() {
             combined_shadow, floor_shadow,
             "adding a disc leaves the triangle's shadow pixel count unchanged"
         );
+    });
+}
+
+/// An actor's body is left out while the eye that draws is in its shape's `hide_inside` box,
+/// whatever eye the frame was sampled from; its flat shadow stays.
+#[test]
+fn an_actor_is_left_out_only_while_the_drawing_eye_is_in_its_box() {
+    common::gpu_test(|| {
+        let near = [[-1.0, -1.0, 5.0], [1.0, 1.0, 10.0]];
+        let far = [[-1.0, -1.0, 15.0], [1.0, 1.0, 25.0]];
+        // The film's eye is at z = 8, the free camera's at z = 20.
+        let mut free = CameraController::default();
+        free.set_authored_transform(ViewCamera {
+            eye: [0.0, 0.0, 20.0],
+            target: [0.0, 0.0, 0.0],
+            ..ViewCamera::default()
+        });
+        let body = |hide_inside, camera: Option<&CameraController>| {
+            let mut shape = triangle("TRI", VisibilityCondition::Always);
+            shape.hide_inside = hide_inside;
+            let shapes = HashMap::from([(SHAPE_ID, shape)]);
+            let scene = FilmScene::new(timeline(vec![actor_at(0.0, 0)]), shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw_with(&scene.frame(0.0), camera);
+            let drawn = page.layers().iter().filter(|&&l| l != LAYER_NONE);
+            Some(drawn.count())
+        };
+        let Some(unlisted) = body(None, None) else {
+            return;
+        };
+        assert!(unlisted > 100, "no box: {unlisted}");
+        assert_eq!(body(Some(near), None), Some(0), "the film's eye is inside");
+        assert_eq!(body(Some(far), None), Some(unlisted), "and here outside");
+        let outside = body(Some(near), Some(&free)).expect("adapter");
+        assert!(outside > 10, "the free camera is outside: {outside}");
+        assert_eq!(body(Some(far), Some(&free)), Some(0), "and here inside");
+    });
+}
+
+/// An actor left out for the eye in its box keeps its flat shadow.
+#[test]
+fn an_actor_left_out_for_the_eye_inside_keeps_its_flat_shadow() {
+    common::gpu_test(|| {
+        let counts = |hide_inside| {
+            let mut floor = triangle("FLOOR", VisibilityCondition::Always);
+            for (v, [x, z]) in floor
+                .vertices
+                .iter_mut()
+                .zip([[-3.0, 0.0], [3.0, 0.0], [0.0, -6.0]])
+            {
+                v.position = [x, 0.0, z];
+                v.normal = [0.0, 1.0, 0.0];
+            }
+            floor.indices = vec![0, 1, 2, 0, 2, 1];
+            if let Some(NodeKind::Mesh { index_count, .. }) =
+                floor.nodes.first_mut().map(|n| &mut n.kind)
+            {
+                *index_count = 6;
+            }
+            floor.hide_inside = hide_inside;
+            let mut actor = actor_at(0.0, 0);
+            actor.casts_shadow = true;
+            actor.position_meters = [0.0, 3.0, 0.0];
+            let above = common::still_timeline(CameraTransform {
+                eye: [0.0, 10.0, 10.0],
+                target: [0.0, 0.0, 0.0],
+                fov_degrees: 45.0,
+                ..Default::default()
+            });
+            let mut slice = above.slices().first().cloned()?;
+            slice.record.actors = vec![actor];
+            let film = FilmTimeline::new(vec![slice], Vec::new());
+            let shapes = HashMap::from([(SHAPE_ID, floor)]);
+            let scene = FilmScene::new(film, shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw(&scene.frame(0.0));
+            let of = |shadow: bool| {
+                page.indices()
+                    .iter()
+                    .zip(page.layers())
+                    .filter(|&(&index, &layer)| {
+                        layer == LAYER_FIRST_ACTOR && (index == 0) == shadow
+                    })
+                    .count()
+            };
+            Some((of(true), of(false)))
+        };
+        let Some((_, drawn)) = counts(None) else {
+            return;
+        };
+        assert!(drawn > 100, "the body draws: {drawn}");
+        let (shadow, body) = counts(Some([[-20.0; 3], [20.0; 3]])).expect("adapter");
+        assert_eq!(body, 0, "the body is left out");
+        assert!(shadow > 100, "its shadow stays: {shadow}");
     });
 }
 
@@ -1948,5 +2042,229 @@ fn a_cut_stream_is_written_whole_each_frame() {
             bytes.written, bytes.streamed,
             "an unchanged second frame is still written whole"
         );
+    });
+}
+
+/// Where the instanced fixtures' props stand: a local height of 4 m lands one ulp apart here
+/// under `(4 + 5.1) + 0.1`, the bake's order, and `4 + (5.1 + 0.1)`.
+const INSTANCED_POS_Y: f32 = 5.1;
+
+/// [`unbaked_props_world`] with no rank sphere, so its quad is instanced, raised to
+/// [`INSTANCED_POS_Y`] and coloured `tint` above its own indices. With `baked` false it has no
+/// baked slice beside the props.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper outside #[test]: an out-of-range index is the assertion failure"
+)]
+fn instanced_world(baked: bool, tint: u8) -> World {
+    let mut world = unbaked_props_world();
+    if !baked {
+        // Only the ground stays in the mesh, so no baked node gives the base list a slice.
+        let base = world
+            .ir
+            .nodes
+            .iter_mut()
+            .find(|n| n.name == "WORLD_BASE")
+            .expect("the baked prop");
+        base.kind = NodeKind::TransformGroup;
+        world.ir.vertices.truncate(3);
+        world.ir.indices.truncate(3);
+    }
+    let quad = &mut world.unbaked.meshes[0];
+    quad.rank_sphere = None;
+    for v in &mut quad.vertices {
+        v.position[1] += 3.0;
+        v.palette_index += tint;
+    }
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = INSTANCED_POS_Y;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    world
+}
+
+/// `world` with its un-baked props baked into the mesh, which the renderer only streams.
+fn baked_world(world: &World) -> World {
+    let (ir, prop_runs) = world.baked();
+    World {
+        ir,
+        prop_runs,
+        unbaked: stunt_core::world::UnbakedProps::default(),
+        ..world.clone()
+    }
+}
+
+/// A flat shared quad 3 m up over the origin of a 200 m ground, and with `far` a second 60 m
+/// beyond it, past the near sun map.
+fn casting_world(far: bool) -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    let square = |half: f32, index: u8| {
+        [[-half, half], [-half, -half], [half, -half], [half, half]]
+            .map(|[x, z]| crate::draw_order::vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0))
+            .to_vec()
+    };
+    ir.vertices = square(100.0, 40);
+    for v in &mut ir.vertices {
+        v.scenery_class = SCENERY_TERRAIN;
+    }
+    crate::draw_order::push_mesh(&mut ir, GROUND_NODE, 4, &[0, 1, 2, 0, 2, 3], false);
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    let places: &[f32] = if far { &[0.0, -60.0] } else { &[0.0] };
+    let nodes: Vec<UnbakedNode> = places
+        .iter()
+        .map(|&z| UnbakedNode {
+            node: ir.allocate_node(
+                "WORLD_CASTER",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty.clone(),
+            ),
+            mesh: 0,
+            pos: [0.0, 3.0, z],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        })
+        .collect();
+    let mut vertices = square(1.5, 45);
+    for v in &mut vertices {
+        v.scenery_class = SCENERY_PROP;
+    }
+    let props = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x31,
+            vertices,
+            indices: vec![0, 1, 2, 0, 2, 3],
+            rank_sphere: None,
+        }],
+        nodes,
+    };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// With sun shadows the instanced props cast what the same world baked casts, at 320 and 1280
+/// wide, in the near map and beyond it; under a sun too low to cast they still instance.
+#[test]
+fn instanced_props_cast_as_streamed_ones() {
+    common::gpu_test(|| {
+        // Variable 13 for suns 45 and about 1.4 degrees up.
+        const SUN_45: u16 = 0x2000;
+        const SUN_LOW: u16 = 0x3F00;
+        let drawn = |world: World, sun: u16, sun_shadows: bool, width: u32, height: u32| {
+            let film = crate::draw_order::film_looking_at(
+                [0.0, 12.0, 14.0],
+                [0.0, 0.0, -10.0],
+                Vec::new(),
+                sun,
+            );
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    sun_shadows,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            };
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let page = test.draw(&scene.frame(0.0));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for far in [false, true] {
+            for (sun, casts) in [(SUN_45, true), (SUN_LOW, false)] {
+                for (width, height) in [(320, 200), (1280, 720)] {
+                    let world = casting_world(far);
+                    let baked = baked_world(&world);
+                    let (Some((want, all)), Some((got, rest)), Some((unshadowed, _))) = (
+                        drawn(baked, sun, true, width, height),
+                        drawn(world.clone(), sun, true, width, height),
+                        drawn(world, sun, false, width, height),
+                    ) else {
+                        return;
+                    };
+                    let case = format!("far copy {far}, sun {sun:#x}, {width} wide");
+                    assert!(rest < all, "{case}: the props stay off the stream");
+                    assert!(got == want, "{case}: instancing draws another page");
+                    assert_eq!(got != unshadowed, casts, "{case}: the shadows");
+                }
+            }
+        }
+    })
+}
+
+/// The modern look draws shared props instanced, giving the page and planes of the same world
+/// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
+/// draws its own meshes.
+#[test]
+fn instanced_props_draw_as_streamed_ones() {
+    common::gpu_test(|| {
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let film = |world: World| FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+        // Level with the props, the gate open.
+        let level = |scene: &FilmScene| {
+            let mut frame = scene.frame(0.0);
+            frame.view.eye[1] = INSTANCED_POS_Y + 3.0;
+            frame.view.target[1] = INSTANCED_POS_Y + 3.0;
+            frame
+        };
+        let drawn = |scene: &FilmScene, width: u32, height: u32| {
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(scene, offscreen, options)?;
+            let page = test.draw(&level(scene));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for baked in [true, false] {
+            let world = instanced_world(baked, 0);
+            let (streamed, instanced) = (film(baked_world(&world)), film(world));
+            for (width, height) in [(320, 200), (1280, 720)] {
+                let (Some((want, all)), Some((got, rest))) = (
+                    drawn(&streamed, width, height),
+                    drawn(&instanced, width, height),
+                ) else {
+                    return;
+                };
+                let case = format!("baked slice {baked}, {width} wide");
+                assert!(
+                    want.shapes().contains(&(0x31 + 1)),
+                    "{case}: the props draw"
+                );
+                assert!(rest < all, "{case}: the props stay off the stream");
+                assert!(got == want, "{case}: instancing draws another page");
+            }
+        }
+
+        // One renderer swapped from an instanced world to another, streamed or instanced.
+        let swapped = |next: World| {
+            let mut scene = film(instanced_world(true, 0));
+            let offscreen = Offscreen::default();
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let _ = test.draw(&level(&scene));
+            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone());
+            scene.swap_world(next).expect("the first world");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            Some(test.draw(&level(&scene)))
+        };
+        let next = instanced_world(true, 40);
+        let (Some(want), Some(got)) = (swapped(baked_world(&next)), swapped(next)) else {
+            return;
+        };
+        assert!(got == want, "the swapped world draws its own props");
     });
 }

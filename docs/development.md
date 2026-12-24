@@ -8,9 +8,10 @@ The project overview is in the [README](../README.md); contributor and agent rul
 - **[mise](https://mise.jdx.dev/)** (recommended environment and tool manager)
 - **[Rust](https://www.rust-lang.org/)** 2024 edition (MSRV 1.100; the pinned toolchain is 1.100.0), managed via `mise` or `rustup`
 - **[uv](https://docs.astral.sh/uv/)** (installed by `mise`, which pins the exact version; `required-version` in [`pyproject.toml`](../pyproject.toml) refuses a standalone uv older than that pin) and **Python ≥ 3.15** (mise installs the pinned interpreter; under `mise`, `[tool.uv] python-preference` keeps uv on it instead of downloading a newer one the floor allows)
+- **ALSA headers, on Linux** (`sudo apt install libasound2-dev pkg-config`): `stuntreel`'s sound builds against them; `mise run ensure` prints this line when they are missing, and `cargo build -p stunt-cli --no-default-features` builds without them
 - **[ffmpeg](https://ffmpeg.org/)** on `PATH` (for `--video` export, `composite-video`, `video-derive` and `stream-encode`)
-- **[dosbox-automation](https://github.com/dosbox-automation/dosbox-automation) `0.85.1`** (a DOSBox Staging fork with a REST and Lua API; Windows x64 portable zip, installed by `mise`)
-- **Java 21 (Temurin)** and **Kaitai Struct Compiler `0.11`** (managed via `mise`; needed only for the `.ksy` corpus checks)
+- **[dosbox-automation](https://github.com/dosbox-automation/dosbox-automation) `0.85.1`** (a DOSBox Staging fork with a REST and Lua API; Windows x64 portable zip, or a Linux tarball in a cloud session; installed by `mise`)
+- **Java 21 (Temurin)** and **Kaitai Struct Compiler `0.11`** (managed via `mise`; needed for the `.ksy` checks: the gate's schema-compiling tests and the corpus checks)
 
 ---
 
@@ -25,15 +26,20 @@ mise run init  # optional: seed target/, set the hooks path and uv sync now
 ```
 
 Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sync`, which installs the `kaitaistruct==0.11` runtime for the schema checks.
-It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
+`mise run init` also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
+Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
+Each task carries one tag, its file's name, which `mise run help` groups by, and a one-sentence description.
+A Python task's usage goes in its script's docstring, or a subcommand's in that subparser's `description`, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
+A task that builds Rust takes `extends = "rust-build"`, the template in `mise.toml`.
+A new or renamed task is `family:name` or one word that is clear alone, and a renamed one keeps its old name as an `alias`, or as a hidden wrapper in `mise-tasks/old-names.toml` where it became a subcommand ([ADR 0076](adr/0076-mise-task-names-tags-and-aliases.md)).
 
 > [!NOTE]
 > The quality gate (`mise run check`) runs on Linux, macOS and Windows.
-> Capture, parity and corpus workflows are Windows + dosbox-automation + local-corpus only; elsewhere you can still build, test and render from synthetic fixtures.
+> Capture and corpus workflows need dosbox-automation (Windows locally, Linux in a cloud session) and a local corpus, and parity needs a capture; elsewhere you can still build, test and render from synthetic fixtures.
 
 ### 2. dosbox-automation
 
-`mise install` puts `dosbox` on the `mise` path; `capture-ref`, `make-all` and `play` find it through `mise exec` (or `DOSBOX_AUTOMATION_EXE`).
+`mise install` puts `dosbox` on the `mise` path; `capture-ref`, `film:archive make` and `play` find it through `mise exec` (or `DOSBOX_AUTOMATION_EXE`).
 Nothing is registered with an agent: each run stages a mount and a conf under the data root (`<data>/stage/<film>-<label>/`), starts the emulator on a free web-server port with a random bearer token passed in the environment, and talks to it over REST.
 A capture is a plan, a trace pass and a dump pass of Lua that Python checks against each other ([ADR 0025](adr/0025-capture-runs-are-plans-not-sessions.md)), so two runs never collide.
 
@@ -43,7 +49,7 @@ Several agents can work at once, each in its own `git worktree` under the primar
 The game files and the captures are gitignored, so they live once per machine instead of once per checkout:
 
 ```text
-<parent-of-checkout>\stunt-reel.data\   corpus\{stisldem,siarchive,stuntisl,patches}, captures\<film>\{frames,video,archives}\
+<parent-of-checkout>\stunt-reel.data\   corpus\{stisldem,siarchive,stuntisl,patches}, captures\<film>\{frames,archives}\, captures-video\<film>\
 ```
 
 Code reads them there through `stunt_reel.dataroot` (`data_root()`, `corpus_root()`, `resolve_data_path()`), so a worktree holds no link and needs no setup step; a `--film corpus/...` argument resolves against the data root too, and a clone that keeps its game files in its own `corpus/` is read there only when `STUNT_DATA_ROOT` is unset, the data root has no `corpus/` directory at all (an empty one still wins), and the primary checkout's `corpus/` holds a folder of game files ([ADR 0036](adr/0036-worktrees-reach-shared-state-by-configuration.md)).
@@ -51,14 +57,14 @@ Build outputs, the Python tool caches and `.venv` stay per worktree (see [Shared
 `STUNT_DATA_ROOT` names a different data root, and `mise run init -- --migrate` first converts an old-layout data root (`stisldem`, `si_archive`, `oracle`, `target_bin`, `reference`) to the layout above, refusing a root that holds both old and new names, then moves an existing in-checkout `corpus/` into it.
 Worktrees an older `init` linked keep their junctions until reaped: `reap` finds them as reparse points and unlinks them, and `LINK_TARGETS` in `python/stunt_reel/dataroot.py` names the old paths for `init`'s report and `--migrate`.
 
-A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from its committed manifest, or one `make-all` stored ([Make a film's archive](howto/make-a-films-archive.md)).
+A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from its committed manifest, or one `film:archive make` stored ([Make a film's archive](howto/make-a-films-archive.md)).
 Nothing writes `corpus/`.
 A film has one capture of each kind, and a successful `capture-video` replaces the old one by swap; the `capture-ref` replacement rule, `video-derive`, `stream-encode` and segmented replay are in [Manage a film's captures](howto/manage-a-films-captures.md).
 Parity scores a film against its frame capture only while the content hash [`research/parity/references.toml`](../research/parity/references.toml) pins still matches, so promoting a capture is a reviewed commit, and a machine without it, or with a replaced one, fails naming the film ([ADR 0022](adr/0022-captures-are-add-only-beside-a-read-only-corpus.md), [ADR 0028](adr/0028-a-film-has-one-capture-of-each-kind.md)).
 Retire a worktree the way its tool does, or an older linked one with `mise run reap -- --yes`, which unlinks the junctions before `git worktree remove` runs; `mise run clean -- --yes` only clears outputs of a checkout you are keeping.
 See [ADR 0008](adr/0008-worktrees-share-one-read-only-data-root.md) and [ADR 0018](adr/0018-reaping-unlinks-the-data-root-links-first.md).
 
-The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `make-all` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game-root`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
+The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
 
 ---
 
@@ -67,16 +73,17 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | Path | Contents |
 | --- | --- |
 | `crates/stunt-core/` | Seam contracts, `.RES`/`.ALL`/`.SOD`/`.FLM` parsers, and the `.SOD` bytecode VM |
+| `crates/stunt-audio/` | Our version of the game's AdLib music driver on the `oplon` chip emulator: a song and the `VDATA.BIN` timbres to PCM; reads no file ([ADR 0074](adr/0074-the-music-synth-is-our-driver-on-oplon.md)) |
 | `crates/stunt-render/` | `wgpu` pipelines, Mode 13h palette LUT, headless renderer |
 | `crates/stunt-parity/` | Parity artifact port: typed, versioned, validated render, capture, video and report documents, and their committed JSON Schemas in `schema/`, which the Python adapter is tested against ([ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)); the [crate docs](../crates/stunt-parity/src/lib.rs) say how to regenerate them |
-| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue` and `set` subcommands |
+| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue`, `xmidi-catalogue`, `sound-catalogue`, `music-wav`, `palette-nearest`, `cad-export` and `set` subcommands |
 | `crates/stunt-score/` | The parity engine as a library, with no GPU dependency: SSIM/IoU scoring, the render store, the render and capture documents' reader and writer; `stuntreel parity` calls it |
 | `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/dosbox-x-legacy.md`](../research/playone-exe/dosbox-x-legacy.md) |
 | `crates/stunt-gltf/` | glTF 2.0 (`.glb`) exporter for shapes, single scene frames and animated films, driven by `stunt-cli export-gltf` |
 | `python/scripts/` | Entry points for capture, parity, format and documentation checks (e.g. `capture_playone_reference.py`, `parity_run.py`, `parity_sweep.py`, `verify_schemas_corpus.py`, `verify_formats_docs.py`) plus maintenance tools |
-| `tests/` | Python suite and synthetic fixtures — [`tests/fixtures/README.md`](../tests/fixtures/README.md); Rust integration tests live in `crates/*/tests/it/` (one test binary per crate: add a test as a module in `it/main.rs`, run one with `cargo test -p <crate> --test it -- <module>::`), apart from stunt-render's GPU tests in `tests/gpu/`, which stay a second binary so the hang-rate loop can run them alone |
+| `tests/` | Python suite and synthetic fixtures — [`tests/fixtures/README.md`](../tests/fixtures/README.md); Rust integration tests live in `crates/*/tests/it/` (one `it` binary per crate that has one: add a test as a module in `it/main.rs`, run one with `cargo test -p <crate> --test it -- <module>::`), apart from stunt-render's GPU tests in `tests/gpu/`, which stay a second binary so the hang-rate loop can run them alone, and the separate test files of `stunt-gen` and `stunt-plane-wasm` |
 | `docs/` | Living spec, architecture routing, ADRs, and guides (`howto/`, `agents/`) |
-| `manifests/all/` | One committed TOML manifest per film whose `.ALL` `make-all` stored: the game items the archive is rebuilt from, with their hashes ([ADR 0032](adr/0032-a-films-archive-is-committed-as-a-manifest.md)) |
+| `manifests/all/` | One committed TOML manifest per film whose `.ALL` `film:archive make` stored: the game items the archive is rebuilt from, with their hashes ([ADR 0032](adr/0032-a-films-archive-is-committed-as-a-manifest.md)) |
 | `research/` | Format specifications beside their `.ksy` layouts plus `PLAYONE.EXE` analysis notes — [`research/formats/INDEX.md`](../research/formats/INDEX.md) |
 | `corpus/` | Gitignored demo, full retail install (`stuntisl/`), patches and archive data, kept in the shared data root (`<data root>/corpus/`) and read through `stunt_reel.dataroot`; the checkout's `corpus/` holds only the tracked READMEs — [`corpus/README.md`](../corpus/README.md) |
 | `build/` | Gitignored outputs: `build/parity/{ours,report}/` and `build/gltf_output/`; the captures live in the data root, `<data root>/captures/` (ADR 0036); `build/oracle/` holds the synthetic oracle trajectory |
@@ -100,18 +107,23 @@ One task per file in [`docs/howto/`](howto/):
 - [Export a set to glTF](howto/export-a-set.md)
 - [Edit a set in Blender](howto/edit-a-set-in-blender.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
+- [Browse shapes in the shape atlas](howto/browse-shapes-in-the-shape-atlas.md): each shape's game original, open models, film frames and notes, with `mise run shape-atlas`
+- [Review open models in 3D Builds](howto/review-open-models-in-3d-builds.md): spin, measure and comment on a model with `mise run cad-export`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
+- [Run the gate under a harness deadline](howto/run-the-gate-under-a-harness-deadline.md): the scoped half for a capped call
+- [Verify a site release](howto/verify-a-site-release.md): check the Pages attestation of `SHA256SUMS` or the SBOM
 - [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
 - [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
+- [Fetch a cloud archive](howto/fetch-a-cloud-archive.md): fetch an on-demand archive and check what a session holds
 - [Take down a hosted film](howto/take-down-a-hosted-film.md): hold a community film script off the site
 - [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ
 - [Measure a headless render's memory](howto/measure-a-renders-memory.md): `--report-memory` prints the stage and peak resident set
 - [Time a headless render](howto/time-a-headless-render.md): `--report-timing` prints the start-up phases and the loop time
-- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount-suite` is the standard three-span check
+- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount -- --suite` is the standard three-span check
 - [Take a commit from another session's branch](howto/take-a-commit-from-another-session.md)
 - [Manage a film's captures](howto/manage-a-films-captures.md): replace, derive from and segment a stored capture
 - [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md): a stack layer or another session's open PR

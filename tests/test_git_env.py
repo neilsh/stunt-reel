@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 lazy from pathlib import Path
 
 import pytest
 
-from stunt_reel.git_env import COMMAND_SCOPE, git_location_vars, isolated_env
+from stunt_reel.git_env import COMMAND_SCOPE, git_location_vars, git_stdout, isolated_env
 
 
 @pytest.fixture
@@ -74,3 +75,18 @@ def test_a_git_that_cannot_start_still_drops_the_core_four(
         )
     finally:
         git_location_vars.cache_clear()
+
+
+def test_git_stdout_returns_what_git_prints_in_the_repository(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git is not on PATH")
+    git_stdout(tmp_path, "init", "-q")
+    assert git_stdout(tmp_path, "rev-parse", "--show-prefix") == "\n"
+    assert Path(git_stdout(tmp_path, "rev-parse", "--show-toplevel").strip()).samefile(tmp_path)
+
+
+def test_git_stdout_raises_when_git_fails(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git is not on PATH")
+    with pytest.raises(subprocess.CalledProcessError):
+        git_stdout(tmp_path, "no-such-verb")

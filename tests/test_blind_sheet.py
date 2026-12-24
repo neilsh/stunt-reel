@@ -150,8 +150,8 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     packs.mkdir()
     (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
     (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
-    (packs / "sand3d.toml").write_text("", encoding="utf-8")
-    (packs / "stunt-gen.toml").write_text("", encoding="utf-8")
+    (packs / "stunt-gen").mkdir()
+    (packs / "stunt-gen" / "pack.toml").write_text("", encoding="utf-8")
     (packs / "people.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
@@ -168,9 +168,10 @@ def _fake_render(
     views: str,
     tile: int | None,
     packs: list[str] | None = None,
+    sidata: Path | None = None,
 ) -> list[prop_sheet.RenderedCell]:
     """Stand in for the renderer: a tiny stand-in and original PNG for every cell."""
-    del archive, packs, views, tile
+    del archive, packs, views, tile, sidata
     work.mkdir(parents=True, exist_ok=True)
     rendered = []
     for cell in cells:

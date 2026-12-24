@@ -23,7 +23,7 @@ PART_ENV = "STUNT_GPU_PART"  # test_rust.py validates it
 TARGET_DIR = Path("target") / "llvm-cov-target"
 OUT_DIR = Path("target") / "coverage"
 LLVM_COV = [shutil.which("cargo") or "cargo", "llvm-cov", "--locked"]
-# As in mise.toml's cov-rust: drop integration test files and registry sources.
+# As in the cov-rust task: drop integration test files and registry sources.
 IGNORE = "crates.[a-z-]+.tests.|.registry.src."
 
 
@@ -39,6 +39,9 @@ def parse_env(text: str) -> dict[str, str]:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)
+        return 0
     part = os.environ.get(PART_ENV, "").strip().partition("/")[0]
     if not part.isdigit():
         raise SystemExit(f"{PART_ENV} is not k/n: use `mise run cov-rust` for a whole run")

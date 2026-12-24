@@ -22,7 +22,7 @@ use crate::contracts::palette::PaletteControls;
 pub struct CameraTransform {
     /// Camera world position in meters `[x, y, z]` per `[I1]`.
     pub eye: [f32; 3],
-    /// Look-at point in meters `[x, y, z]`; `eye - target` is the view direction.
+    /// Look-at point in meters `[x, y, z]`; `target - eye` is the view direction.
     pub target: [f32; 3],
     /// Vertical field of view in degrees.
     pub fov_degrees: f32,
@@ -57,6 +57,27 @@ fn default_camera_lens() -> u16 {
     DEFAULT_CAMERA_LENS
 }
 
+/// The lens mantissa `0x229C` and shift `0x229E` for lens word `lens` (`0x11FC`):
+/// `lens * 0x7FFF` shifted left until bit 30 is set, at most three times; the mantissa is its
+/// high word and the shift the shifts left over.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at 3 \
+              and is only decremented while above 0"
+)]
+pub(crate) fn lens_words(lens: u16) -> (u16, u8) {
+    let mut product = u32::from(lens) * 0x7FFF;
+    let mut shifts_left = 3;
+    while product & 0x4000_0000 == 0 && shifts_left > 0 {
+        product <<= 1;
+        shifts_left -= 1;
+    }
+    (
+        u16::try_from(product >> 16).unwrap_or(u16::MAX),
+        shifts_left,
+    )
+}
+
 impl CameraTransform {
     /// PLAYONE's projection zoom for this camera, 1.0 at [`DEFAULT_CAMERA_LENS`].
     ///
@@ -74,22 +95,8 @@ impl CameraTransform {
     /// PLAYONE's lens words: the Q15 factor `0x229C` that scales the view matrix's two screen
     /// rows and the shift `0x229E` of its depth row (image `0x120A..0x1226`, `0x12DC`).
     #[must_use]
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at \
-                  3 and is only decremented while above 0"
-    )]
     pub fn lens_words(&self) -> (u16, u8) {
-        let mut product = u32::from(self.lens) * 0x7FFF;
-        let mut shifts_left = 3;
-        while product & 0x4000_0000 == 0 && shifts_left > 0 {
-            product <<= 1;
-            shifts_left -= 1;
-        }
-        (
-            u16::try_from(product >> 16).unwrap_or(u16::MAX),
-            shifts_left,
-        )
+        lens_words(self.lens)
     }
 
     /// PLAYONE's lens words for this camera: the level-of-detail mantissa `0x22A4` and the
@@ -101,18 +108,12 @@ impl CameraTransform {
     #[must_use]
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31; `shifts_left` stays in 0..=3; `0x229C * 0xFFFF * 2` is below 2^32"
+        reason = "`0x229C` is below 2^15, so `0x229C * 0xFFFF * 2` is below 2^32"
     )]
     pub fn lod_lens_words(&self) -> (u16, u8) {
-        let mut product = u32::from(self.lens) * 0x7FFF;
-        let mut shifts_left = 3u8;
-        while product & 0x4000_0000 == 0 && shifts_left > 0 {
-            product <<= 1;
-            shifts_left -= 1;
-        }
-        let scale = product >> 16;
+        let (scale, shift) = self.lens_words();
         let mantissa = u16::try_from((u64::from(scale) * 0xFFFF * 2) >> 16).unwrap_or(u16::MAX);
-        (mantissa, shifts_left)
+        (mantissa, shift)
     }
 
     /// Whether PLAYONE's `SP_1NODE` switch (image `0x2121..0x2147`) descends into the

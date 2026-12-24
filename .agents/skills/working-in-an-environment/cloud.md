@@ -43,13 +43,15 @@ The proxy refuses ref deletes: push no throwaway branch.
 
 Renders run on the canonical lavapipe, the one `expected/lavapipe.toml` is pinned on: render, score, judge, adopt and repin on it, and arm the PR like any other ([ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
 No PR waits for the GPU: the class agreement batch on local-windows measures where lavapipe and the GPU differ ([`run-the-agreement-batch.md`](../../../docs/howto/run-the-agreement-batch.md)).
+A lavapipe timing is never the *sole* decider on a speed question (a go/no-go, a budget or a default), since lavapipe does the GPU's work on the CPU and can hide a cost's share of the frame.
+#2263 failed its 10% floor on lavapipe (6 to 9% of the frame) and then measured 46 to 55% on an RTX 4070 at 320x200: get a GPU timing, or evidence that does not depend on the rasteriser, before deciding.
 When a sweep's stderr ends a film's line with `check it on the GPU`, more than half of its SSIM gain sits on the batch's hot ticks, where it may fit a lavapipe quirk: say so in the PR body; the verdict stands.
 
 `gh` has no `--attach` here, so a PR's comparison pictures are committed: [`pr-evidence.md`](../improving-render-parity/pr-evidence.md) step 6 says where.
 
 ## Handing work to local-windows
 
-`capture-ref`, `capture-video` and `make-all` run here (dosbox-automation; CTRY takes about 47 s; parallel runs were error-free for CTRY, and 6 community films under `--jobs 4` here logged no HTTP error in one run on 2026-12-10, though about 60 of 246 failed with HTTP 500 that way on Legion, #2225), when the data root lies outside `/root`.
+`capture-ref`, `capture-video` and `film:archive make` run here (dosbox-automation; CTRY takes about 47 s; parallel runs were error-free for CTRY, and 6 community films under `--jobs 4` here logged no HTTP error in one run on 2026-12-10, though about 60 of 246 failed with HTTP 500 that way on Legion, #2225), when the data root lies outside `/root`.
 `debug-x` breakpoint plans run here too, on DOSBox-X built from source: run `mise run dosbox-x-build` once per container first (about 6 minutes; [`cloud-sessions.md`](../../../docs/cloud-sessions.md#running-dosbox-xs-debugger)).
 The session lacks a window for `play`, GPU timing, Orca, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
 Work that needs one goes to [`local-windows`](local-windows.md):

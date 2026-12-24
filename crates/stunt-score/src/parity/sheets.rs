@@ -293,6 +293,11 @@ pub(super) fn write_contact_sheet(
 /// Writes 320x240 RGB panels side by side, separated by [`CONTACT_SHEET_GAP`] pixels, as one
 /// 8-bit RGB PNG.
 pub(super) fn write_panel_sheet(path: &Path, panels: &[&[u8]]) -> Result<(), ParityError> {
+    if panels.is_empty() {
+        return Err(ParityError::Input(
+            "cannot write a contact sheet with no panels".to_string(),
+        ));
+    }
     let width = MODE13H_WIDTH;
     let height = ASPECT_CORRECTED_HEIGHT;
     let panel_stride = width + CONTACT_SHEET_GAP;
@@ -462,5 +467,12 @@ mod tests {
             sheet_width * 3 * ASPECT_CORRECTED_HEIGHT,
             info.buffer_size()
         );
+    }
+
+    #[test]
+    fn write_panel_sheet_refuses_an_empty_panel_list() {
+        let tmp = crate::parity::test_support::TempDir::new("empty_panel_sheet");
+        let err = write_panel_sheet(&tmp.join("empty.png"), &[]).unwrap_err();
+        assert!(matches!(err, ParityError::Input(_)), "{err:?}");
     }
 }

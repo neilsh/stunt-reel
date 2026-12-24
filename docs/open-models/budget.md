@@ -5,8 +5,9 @@ Part of the [open-models brief](README.md).
 
 ## Per model
 
-A row's model may spend `stunt_gen::budget` triangles ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv): ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / near)` for a shape the island places often, and never below the game's own count.
-A recipe builds within it, and `every_sand3d_model_is_within_its_triangle_budget` ([`sand3d_gates.rs`](../../crates/stunt-scene/src/packs/sand3d_gates.rs)) holds the sand3d pack's models to it.
+A row's model may spend `stunt_gen::budget` triangles ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` column of [`shapes.csv`](../../data/open/shapes.csv) and the shape's placement count: ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / count)` for a shape the island places often, and never below the game's own count.
+The placement count is `near` in `shapes.csv` plus, for a far version, its `placed` in [`far-shapes.csv`](../../data/open/far-shapes.csv).
+A recipe builds within it, and the `stunt-gen` pack's gates ([`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)) hold each row's model to it.
 
 ## Per pull request
 
@@ -14,8 +15,9 @@ A recipe builds within it, and `every_sand3d_model_is_within_its_triangle_budget
 
 | Figure | What it counts | Gates |
 |---|---|---|
-| open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files and every non-film pack table, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
+| open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files, every non-film pack table and any file two order zips would share, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
 | placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
+| placed far-version triangles | The same sum over far versions, by `placed` in `far-shapes.csv` | no |
 | native fit ms | The best of three `load_open_models` calls, release build | no |
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |
 | wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun` on the base and `people` zips (the default order's whole fit), best of three, and the heap after it | no |
@@ -29,9 +31,12 @@ What the fit costs today, natively and as wasm, is in [Open-model load time § 1
 ## The check
 
 The `Open-model budget` workflow ([`open-model-budget.yml`](../../.github/workflows/open-model-budget.yml)) runs on a pull request that touches the open-model data, packs, the crates that fit them or `Cargo.lock`.
-Main's figures are never committed, so no pull request edits a shared baseline: each push to main that touches those paths, and a weekly run, saves them to the Actions cache, and a pull request's run restores the newest entry and compares.
-It fails when a figure [`data/open/rules/budget.toml`](../../data/open/rules/budget.toml) switches on grows past its `threshold_percent` (10) over main's, and writes the table to the job summary.
-With no main entry in the cache it prints the figures and passes.
+A pull request measures its own figures, and the base revision's copy of the budget script compares them with the committed [`data/open/rules/baseline.json`](../../data/open/rules/baseline.json) under the base rules and waiver handling (#2656), so a pull request editing the script or the rules cannot change its own verdict.
+Growth past the threshold in that compare fails the check unless waived, and its message says the head figures were measured by the pull request's own code; a missing or invalid trusted baseline fails distinctly (exit 2), naming the baseline.
+A pull request could fake its own figures, but one that could do so could also edit the workflow; that risk is accepted (#2656).
+A manual run still compares locally: `mise run open-model-budget -- --baseline <main's figures> --gate` fails when a figure [`data/open/rules/budget.toml`](../../data/open/rules/budget.toml) switches on grows past its `threshold_percent` (10) over main's, and writes the table to the job summary.
+With no main figures to compare with, a manual run prints the figures and passes.
+Push and weekly runs measure main and keep the figures as a workflow artifact for the owner-approved bootstrap of the committed baseline; a run never commits.
 
 A deliberate growth names its figure on a line of the pull request body, outside fenced code, with the reason after it:
 

@@ -1,11 +1,10 @@
-"""Tests for the hash-pinned asset bake setup (#2606): bpy and sand3d wheel checks, glyph deps."""
+"""Tests for the hash-pinned asset bake setup (#2606): the bpy wheel check, glyph deps."""
 
 from __future__ import annotations
 
 import hashlib
 import io
 import re
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -14,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from stunt_reel import bake_env
+from stunt_reel import bake_env, mise_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK_TOML = ROOT / "assets/packs/sand3d/PACK.toml"
+PACK_TOML = ROOT / "assets/packs/quantico-letters/PACK.toml"
 sys.path.insert(0, str(ROOT / "python/scripts"))
 import letter_glbs  # noqa: E402 - a script, beside the tests' path
 import runway_glyphs  # noqa: E402 - a script, beside the tests' path
@@ -27,14 +26,11 @@ def _response(body: bytes) -> io.BytesIO:
     return io.BytesIO(body)
 
 
-def test_the_pack_pin_table_records_hashes_outside_tools() -> None:
-    """bpy and sand3d hashes live beside tool_sha256, not in [tools] that program_hash covers."""
+def test_the_pack_pins_the_bpy_wheel() -> None:
+    """The bpy version has a wheel hash beside it."""
     pack = tomllib.loads(PACK_TOML.read_text(encoding="utf-8"))
-    assert pack["tools"] == {"sand3d": "1.7.0", "bpy": "5.3.1", "python": "3.13"}
-    hashes = pack["tool_sha256"]
-    assert set(hashes) == {"sand3d", "bpy"}
-    for name in ("sand3d", "bpy"):
-        assert re.fullmatch(r"[0-9a-f]{64}", hashes[name]), name
+    assert pack["tools"] == {"bpy": "5.3.1", "python": "3.13"}
+    assert re.fullmatch(r"[0-9a-f]{64}", pack["tool_sha256"]["bpy"])
 
 
 def test_letter_glbs_refuses_corrupted_bpy_bytes_before_uv_runs(
@@ -181,51 +177,6 @@ def test_letter_glbs_in_bpy_runs_without_stunt_reel() -> None:
     assert "No module named 'bpy'" in done.stderr, done.stderr
 
 
-def test_sand3d_setup_refuses_a_distribution_with_the_wrong_hash(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The documented setup verifies the sand3d wheel and leaves the venv untouched on mismatch."""
-    pack = tmp_path / "PACK.toml"
-    expected_sand3d = hashlib.sha256(b"good sand3d wheel").hexdigest()
-    expected_bpy = hashlib.sha256(b"good bpy wheel").hexdigest()
-    pack.write_text(
-        "[tools]\nsand3d = '1.7.0'\nbpy = '5.3.1'\npython = '3.13'\n"
-        f"[tool_sha256]\nsand3d = '{expected_sand3d}'\nbpy = '{expected_bpy}'\n",
-        encoding="utf-8",
-    )
-    calls: list[list[str]] = []
-
-    def fake_urlopen(url: str, **_kwargs: object) -> io.BytesIO:
-        if "sand3d" in url:
-            return _response(b"tampered sand3d wheel")
-        return _response(b"good bpy wheel")
-
-    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        calls.append(list(cmd))
-        return subprocess.CompletedProcess(cmd, 0)
-
-    def fake_bpy_url(_version: str) -> str:
-        return "https://example.test/bpy-5.3.1-cp313-cp313-manylinux_2_28_x86_64.whl"
-
-    def fake_pypi_url(_package: str, _version: str) -> str:
-        return "https://example.test/sand3d-1.7.0-py3-none-any.whl"
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(subprocess, "run", fake_run)
-    monkeypatch.setattr(shutil, "which", lambda _name: "uv")
-    monkeypatch.setattr(bake_env, "bpy_wheel_url", fake_bpy_url)
-    monkeypatch.setattr(bake_env, "_pypi_wheel_url", fake_pypi_url)
-    venv = tmp_path / "bpy-venv"
-    with pytest.raises(bake_env.DigestMismatchError) as raised:
-        bake_env.install_venv(venv, pack)
-    actual = hashlib.sha256(b"tampered sand3d wheel").hexdigest()
-    assert raised.value.package == "sand3d"
-    assert raised.value.expected == expected_sand3d
-    assert raised.value.actual == actual
-    assert calls == []
-    assert not venv.exists()
-
-
 def test_glyph_bake_runs_from_the_locked_dev_dependencies() -> None:
     """fonttools and shapely are dev-group members pinned in uv.lock; the task passes no --with."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -235,7 +186,7 @@ def test_glyph_bake_runs_from_the_locked_dev_dependencies() -> None:
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     locked = {package["name"] for package in lock["package"]}
     assert {"fonttools", "shapely"} <= locked
-    task = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    task = mise_tasks.load()
     run = task["runway-glyphs"]["run"]
     assert "--with" not in run
     assert run == "uv run python python/scripts/runway_glyphs.py"

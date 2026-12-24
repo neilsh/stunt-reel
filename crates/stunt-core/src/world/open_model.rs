@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
-    JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
-    SodVertex, VisibilityCondition, arena_index,
+    EmissiveMaterial, JointTurn, MaterialTable, NodeKind, SCENERY_OCEAN, SCENERY_PROP,
+    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VisibilityCondition, arena_index,
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
@@ -380,6 +380,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         class: PropClass::Building,
                         solid: false,
                         pass_through: false,
+                        hide_inside: None,
                         flat: false,
                         sprite: false,
                         plane: None,
@@ -415,11 +416,8 @@ fn road_piece(kit: &RoadKit, arms: Arms) -> Option<(&OpenModelMesh, u8)> {
     ];
     pieces.into_iter().find_map(|(mesh, open)| {
         (0..4u8).find_map(|q| {
-            let turned: Arms = core::array::from_fn(|i| {
-                open.get(i.wrapping_add(4).wrapping_sub(usize::from(q)) % 4)
-                    .copied()
-                    .unwrap_or(false)
-            });
+            let mut turned = open;
+            turned.rotate_right(usize::from(q));
             (turned == arms).then_some((mesh, q))
         })
     })
@@ -441,6 +439,7 @@ fn push_road_tile(
         class: PropClass::Other,
         solid: false,
         pass_through: false,
+        hide_inside: None,
         flat: false,
         sprite: false,
         plane: None,
@@ -974,6 +973,9 @@ pub struct PropOpenModel {
     pub scatter: Option<Scatter>,
     /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
     pub colour: Option<u8>,
+    /// Where the eye may stand to see through the model ([`SodModelIr::hide_inside`]), if
+    /// anywhere.
+    pub hide_inside: Option<[[f32; 3]; 2]>,
 }
 
 /// Models scattered over the sloped faces of a prop's mesh, kept off its top and off the
@@ -1028,6 +1030,13 @@ pub struct OpenModelMesh {
     /// swaps its local `x` and `z` extents.
     #[cfg_attr(feature = "serde", serde(default))]
     pub exact_bounds: bool,
+    /// The materials [`Self::material_of`] names.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub materials: MaterialTable,
+    /// Each triangle's slot in [`Self::materials`], in [`Self::triangles`]' order; a triangle past
+    /// its end has none.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub material_of: Vec<u8>,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -1068,6 +1077,7 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     }
     let colour = p.colour.unwrap_or_else(|| class_colour(p.class));
     let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
+    ir.hide_inside = p.hide_inside;
     let mut turns = Vec::new();
     let mut decals = None;
     if let Some(mesh) = &p.mesh {
@@ -1310,6 +1320,7 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
                 (-x).mul_add(sin, z * cos) + az,
             ]
         };
+        let slots = ir.materials.absorb(&model.materials);
         for (index, (t, colour)) in model.triangles.iter().enumerate() {
             let [a, c, b] = t.map(place);
             let normal = triangle_normal(a, c, b);
@@ -1325,6 +1336,9 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
                 for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
                     v.true_colour = [r, g, b, 255];
                 }
+            }
+            for v in ir.vertices.get_mut(start..).into_iter().flatten() {
+                v.set_surface(slots.slot(model.material_slot(index)));
             }
             let first = arena_index(start);
             ir.indices.extend([first, first + 1, first + 2]);
@@ -1367,8 +1381,8 @@ const DRESS_WIDTH: f32 = 0.8;
 const DRESS_DEPTH: f32 = 0.25;
 
 /// Appends `dress` as a [`VisibilityCondition::ModernLook`] node on the open face of `frame`,
-/// `p`'s mesh: the face at the frame's least `x`, as `tunnel_portal`'s lintel marks it, or with
-/// a `yaw` of two quarters the face opposite it.
+/// `p`'s mesh: the face at the frame's least `x`, or with a `yaw` of two quarters the face
+/// opposite it.
 ///
 /// The dressing's front (its greatest `z`, a glTF model's facing) turns to face `-x`, its width
 /// (`x`) spans [`DRESS_WIDTH`] of the face's `z` and its height the face's whole `y`, and it
@@ -1439,6 +1453,8 @@ fn push_dressing(
             .map(|n| n.map(face_normal))
             .collect(),
         lamps: dress.lamps.iter().map(|&(at, c)| (face(at), c)).collect(),
+        materials: dress.materials.clone(),
+        material_of: dress.material_of.clone(),
         ..OpenModelMesh::default()
     };
     let vertex_offset = arena_index(ir.vertices.len());
@@ -1526,11 +1542,14 @@ fn push_coast(ir: &mut SodModelIr, coast: &Coast) {
     }
 }
 
-/// Appends a box's faces, each with its outward normal.
+/// Appends a box's faces, each with its outward normal and wound clockwise seen from outside, the
+/// side the pipeline draws.
 pub(super) fn push_box_shape(ir: &mut SodModelIr, b: &OpenModelBox, scenery_class: u8) {
     for face in box_faces(b) {
         let normal = face_normal(face);
-        push_quad(ir, face, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
+        let [p0, p1, p2, p3] = face;
+        let drawn = [p0, p3, p2, p1];
+        push_quad(ir, drawn, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
     }
 }
 
@@ -1553,6 +1572,22 @@ pub(super) fn push_quad(
     }
     ir.indices
         .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+}
+
+/// Appends one triangle with an explicit normal, wound as given.
+pub(super) fn push_triangle(
+    ir: &mut SodModelIr,
+    corners: [[f32; 3]; 3],
+    normal: [f32; 3],
+    colour: u8,
+    flags: u8,
+    scenery_class: u8,
+) {
+    let start = arena_index(ir.vertices.len());
+    for position in corners {
+        push_vertex(ir, position, normal, colour, flags, scenery_class);
+    }
+    ir.indices.extend(start..start.saturating_add(3));
 }
 
 /// Appends one vertex with the fields an open model leaves zero.
@@ -1706,6 +1741,25 @@ fn emitted_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
 }
 
 impl OpenModelMesh {
+    /// The slot of triangle `index` in [`Self::materials`], 0 for none.
+    #[must_use]
+    pub fn material_slot(&self, index: usize) -> u8 {
+        self.material_of.get(index).copied().unwrap_or(0)
+    }
+
+    /// Gives triangle `index` `material`; returns false, leaving it with none, when
+    /// [`Self::materials`] is full.
+    pub fn set_material(&mut self, index: usize, material: EmissiveMaterial) -> bool {
+        let slot = self.materials.intern(material);
+        if self.material_of.len() <= index {
+            self.material_of.resize(index.saturating_add(1), 0);
+        }
+        if let Some(of) = self.material_of.get_mut(index) {
+            *of = slot.unwrap_or(0);
+        }
+        slot.is_some()
+    }
+
     /// The quarter turns [`Self::fitted`] applies to this mesh in the box from `min` to `max`.
     #[must_use]
     pub fn fit_turns(&self, min: [f32; 3], max: [f32; 3]) -> u8 {
@@ -1772,6 +1826,8 @@ impl OpenModelMesh {
                 })
                 .collect(),
             exact_bounds: false,
+            materials: self.materials.clone(),
+            material_of: self.material_of.clone(),
         }
     }
 }
@@ -1806,6 +1862,7 @@ fn push_framed_mesh(
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
     };
+    let slots = ir.materials.absorb(&mesh.materials);
     let mut smooth = mesh.smooth.iter().peekable();
     for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
         let [a, c, b] = tri.map(place);
@@ -1829,6 +1886,9 @@ fn push_framed_mesh(
                     let [x, y, z] = emitted_normal(n, turns, [sx, sy, sz]).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
+            }
+            for v in pushed {
+                v.set_surface(slots.slot(mesh.material_slot(index)));
             }
         }
         let fan = arena_index(ir.indices.len());
@@ -1968,6 +2028,16 @@ fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
     }
 }
 
+/// What [`crease_normals`] knows of one triangle.
+struct TriInfo {
+    /// Each corner's weld id.
+    ids: [usize; 3],
+    /// The face's unit normal; `None` for a face with no area.
+    facing: Option<[f32; 3]>,
+    /// The angle at each corner; `None` where an edge there has no length.
+    angles: [Option<f32>; 3],
+}
+
 /// Each triangle's corner normals in `mesh`'s space, for [`OpenModelMesh::corner_normals`]: the
 /// angle-weighted mean of the faces meeting at that corner's position that lie within `crease_deg`
 /// of this triangle's face, so an edge sharper than the crease stays hard. A triangle in
@@ -2006,9 +2076,7 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
     // triangles once each, in index order, which fixes the order the sums below add in.
     let mut welds: HashMap<[i64; 3], usize> = HashMap::with_capacity(count.saturating_mul(3));
     let mut at: Vec<Vec<usize>> = Vec::new();
-    let mut ids: Vec<[usize; 3]> = Vec::with_capacity(count);
-    let mut facing: Vec<Option<[f32; 3]>> = Vec::with_capacity(count);
-    let mut angles: Vec<[Option<f32>; 3]> = Vec::with_capacity(count);
+    let mut infos: Vec<TriInfo> = Vec::with_capacity(count);
     for (index, (t, _)) in mesh.triangles.iter().enumerate() {
         let corner_ids = t.map(|q| {
             let next = at.len();
@@ -2025,18 +2093,17 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
             }
             id
         });
-        ids.push(corner_ids);
         let [a, b, c] = *t;
         let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-        facing.push(unit([
+        let facing = unit([
             u[1] * v[2] - u[2] * v[1],
             u[2] * v[0] - u[0] * v[2],
             u[0] * v[1] - u[1] * v[0],
-        ]));
+        ]);
         // Each corner's angle, so a face split into triangles counts the same at each of its
         // corners.
-        angles.push([0, 1, 2].map(|k| {
+        let angles = [0, 1, 2].map(|k| {
             let [p, a, b] = match k {
                 0 => [t[0], t[1], t[2]],
                 1 => [t[1], t[2], t[0]],
@@ -2049,7 +2116,12 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
                     .clamp(-1.0, 1.0)
                     .acos(),
             )
-        }));
+        });
+        infos.push(TriInfo {
+            ids: corner_ids,
+            facing,
+            angles,
+        });
     }
     let cos_crease = crease_deg.to_radians().cos();
     (0..count)
@@ -2057,30 +2129,32 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
             if let Some(Some(normals)) = smooth.get(index) {
                 return *normals;
             }
-            let own = facing.get(index).copied().flatten();
-            let Some(own) = own.filter(|_| !turning.get(index).copied().unwrap_or(false)) else {
+            let Some(info) = infos.get(index) else {
                 return [[0.0; 3]; 3];
             };
-            let Some(corner_ids) = ids.get(index) else {
+            let turns = turning.get(index).copied().unwrap_or(false);
+            let Some(own) = info.facing.filter(|_| !turns) else {
                 return [[0.0; 3]; 3];
             };
-            corner_ids.map(|weld| {
+            info.ids.map(|weld| {
                 let mut sum = [0.0f32; 3];
                 for &other in at.get(weld).into_iter().flatten() {
                     if turning.get(other).copied().unwrap_or(true) {
                         continue;
                     }
-                    let Some(n) = facing.get(other).copied().flatten() else {
+                    let Some(near) = infos.get(other) else {
                         continue;
                     };
+                    let Some(n) = near.facing else { continue };
                     if n[0] * own[0] + n[1] * own[1] + n[2] * own[2] < cos_crease {
                         continue;
                     }
                     // The angle at `other`'s first corner on this weld.
-                    let angle = ids.get(other).and_then(|o| {
-                        let k = o.iter().position(|&w| w == weld)?;
-                        angles.get(other)?.get(k).copied().flatten()
-                    });
+                    let angle = near
+                        .ids
+                        .iter()
+                        .position(|&w| w == weld)
+                        .and_then(|k| near.angles.get(k).copied().flatten());
                     let Some(angle) = angle else { continue };
                     for (s, v) in sum.iter_mut().zip(n) {
                         *s = v.mul_add(angle, *s);
@@ -2500,6 +2574,7 @@ mod tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane,
@@ -2580,6 +2655,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2620,6 +2696,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2692,6 +2769,7 @@ mod tests {
                 class: PropClass::Building,
                 solid: true,
                 pass_through: false,
+                hide_inside: None,
                 flat: false,
                 sprite: false,
                 plane: None,
@@ -2763,6 +2841,7 @@ mod tests {
                 class: PropClass::Other,
                 solid: true,
                 pass_through: false,
+                hide_inside: None,
                 flat: false,
                 sprite: false,
                 plane: None,
@@ -2844,6 +2923,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -2928,6 +3008,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3022,6 +3103,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3162,6 +3244,7 @@ mod tests {
             class: PropClass::Building,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: true,
             sprite: false,
             plane: None,
@@ -3186,6 +3269,7 @@ mod tests {
             class: PropClass::Building,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat,
             sprite: false,
             plane: None,
@@ -3481,6 +3565,104 @@ mod tests {
         );
     }
 
+    /// A prop drawing `mesh` in the box from the origin to `max`.
+    fn material_prop(mesh: OpenModelMesh, max: [f32; 3]) -> PropOpenModel {
+        PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 0x05F1,
+            min: [0.0; 3],
+            max,
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            dressing: None,
+            scatter: None,
+        }
+    }
+
+    /// Two upward-facing slopes, the first in palette `colour` with no material, the second in `colour + 1`
+    /// glowing in `glow`.
+    fn half_lit(colour: u8, glow: EmissiveMaterial) -> OpenModelMesh {
+        let mut mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [0.0, 1.0, 1.0], [1.0, 0.0, 0.0]], colour),
+                (
+                    [[1.0, 1.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+                    colour.saturating_add(1),
+                ),
+            ],
+            ..OpenModelMesh::default()
+        };
+        assert!(mesh.set_material(1, glow));
+        mesh
+    }
+
+    /// A fitted mesh, its dressing and its scatter each keep their glowing triangles' materials
+    /// in the shape, and their plain ones keep none (#2500).
+    #[test]
+    fn every_placing_path_keeps_each_triangles_material() {
+        let [red, green, blue] =
+            [[200, 0, 0], [0, 200, 0], [0, 0, 200]].map(EmissiveMaterial::night);
+        let shape = open_model_shape(&PropOpenModel {
+            dressing: Some(half_lit(20, green)),
+            scatter: Some(Scatter {
+                models: vec![half_lit(30, blue)],
+                count: 40,
+                size: [0.1, 0.2],
+                avoid: Vec::new(),
+            }),
+            ..material_prop(
+                half_lit(10, red).fitted([0.0; 3], [4.0, 6.0, 5.0]),
+                [4.0, 6.0, 5.0],
+            )
+        });
+        for (palette, want) in [
+            (10, EmissiveMaterial::default()),
+            (11, red),
+            (20, EmissiveMaterial::default()),
+            (21, green),
+            (30, EmissiveMaterial::default()),
+            (31, blue),
+        ] {
+            let mut drawn = 0;
+            for v in shape.vertices.iter().filter(|v| v.palette_index == palette) {
+                let slot = usize::from(v.surface());
+                assert_eq!(shape.materials.slots().nth(slot), Some(&want), "{palette}");
+                drawn += 1;
+            }
+            assert!(drawn > 0, "nothing in palette {palette}");
+        }
+    }
+
+    /// A mesh's materials survive JSON, and a mesh saved before they existed loads with none.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn materials_roundtrip_and_default_to_none() {
+        let mesh = half_lit(
+            7,
+            EmissiveMaterial {
+                activation: crate::contracts::Activation::Always,
+                window: crate::contracts::WindowMode::Glass,
+                ..EmissiveMaterial::night([1, 2, 3])
+            },
+        );
+        let json = serde_json::to_string(&mesh).expect("serialize");
+        let back: OpenModelMesh = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, mesh);
+        let mut value = serde_json::to_value(&mesh).expect("to value");
+        let fields = value.as_object_mut().expect("object");
+        fields.remove("materials").expect("written");
+        fields.remove("material_of").expect("written");
+        let legacy: OpenModelMesh = serde_json::from_value(value).expect("legacy loads");
+        assert!(legacy.materials.is_empty());
+        assert_eq!([0, 1].map(|i| legacy.material_slot(i)), [0, 0]);
+    }
+
     /// A mesh's lamps survive JSON, and a mesh saved before they existed loads with none.
     #[cfg(feature = "serde")]
     #[test]
@@ -3545,6 +3727,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -3634,6 +3817,7 @@ mod tests {
             class: PropClass::Building,
             solid: true,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,

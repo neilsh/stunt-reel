@@ -39,6 +39,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     let args = Args::try_parse_from(argv).unwrap_or_else(|e| e.exit());
     let bytes = fs::read(&args.flm).map_err(|e| format!("read {}: {e}", args.flm.display()))?;
     let timeline = FilmTimeline::from_bytes(&bytes)
+        .and_then(FilmTimeline::within_limit)
         .map_err(|e| format!("parse {}: {e}", args.flm.display()))?;
     let record = timeline
         .sample(args.tick)

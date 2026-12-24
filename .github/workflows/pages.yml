@@ -15,6 +15,7 @@ on:
       - "docs/howto/**"
       - "docs/adr/**"
       - "site/**"
+      - "crates/stunt-audio/**"
       - "crates/stunt-core/**"
       - "crates/stunt-plane-wasm/**"
       - "crates/stunt-player/**"
@@ -45,6 +46,12 @@ on:
       - "python/scripts/site_sbom.py"
       - "python/stunt_reel/site_checksums.py"
       - "python/scripts/site_checksums.py"
+      - "python/stunt_reel/player_release.py"
+      - "python/scripts/player_release.py"
+      # The licences and notice the release zip carries (#2428).
+      - "LICENSE-MIT"
+      - "LICENSE-APACHE"
+      - "NOTICE.md"
       - "python/stunt_reel/public_assets.py"
       - "python/stunt_reel/open_assets.py"
       - "python/scripts/open_assets.py"
@@ -60,6 +67,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"
+      - "mise-tasks/**"
       - "mise.lock"
       - ".github/workflows/pages.yml"
   pull_request:
@@ -102,9 +110,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
           # library and this repository's package, so nothing needs a virtualenv. Rust and
           # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
@@ -127,14 +135,21 @@ jobs:
             exit 1
           fi
       # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to.
+      - name: Read the wasm-bindgen pin from Cargo.toml
+        id: wasm-bindgen-pin
+        run: |
+          version=$(mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen)
+          echo "version=${version#=}" >> "$GITHUB_OUTPUT"
       - name: Cache wasm-bindgen
         id: wasm-bindgen
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/wasm-bindgen
-          key: ${{ runner.os }}-wasm-bindgen-0.2.129
+          key: ${{ runner.os }}-wasm-bindgen-${{ steps.wasm-bindgen-pin.outputs.version }}
       - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
-        run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
+        env:
+          WASM_BINDGEN_VERSION: ${{ steps.wasm-bindgen-pin.outputs.version }}
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --root ~/.local/wasm-bindgen
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
         env:
@@ -142,6 +157,14 @@ jobs:
           # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
           # A non-main `workflow_dispatch` runs branch code, so only `main` gets the token.
           SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.token || '' }}
+          # The commit the player's ?debug inspector links the open-model tables at (#2280): a
+          # pull request's head, since github.sha there is a merge commit that is not kept.
+          PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The downloadable player release zip (#2428), packed from the built site after
+      # mise run site and before the SBOM, kit and film staging and SHA256SUMS, so the
+      # deployed player page's "Host your own copy" link points at a zip in the same deploy.
+      - name: Build the player release zip
+        run: mise run player-release
       # Same-run intermediate output for `stage` (#2596). This build is credential-free on
       # every run, pull requests included, so it references no R2 secrets; the output holds
       # no R2 bytes yet, so it may cross the job boundary, and private archive bytes never
@@ -174,9 +197,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           install_args: python rust cargo:cargo-sbom
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -233,7 +256,7 @@ jobs:
           subject-path: |
             site/dist/SHA256SUMS
             site/dist/sbom.cdx.json
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
   deploy:
@@ -270,9 +293,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           install_args: python
       - name: Check the hosted film scripts
         env:
@@ -297,9 +320,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.9
+          version: 2026.12.11
           install_args: python
       - name: Install lavapipe (software Vulkan)
         # The pins ci.yml's quality job installs (research/parity/lavapipe/lavapipe.md section 6).

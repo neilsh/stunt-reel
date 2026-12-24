@@ -73,9 +73,28 @@ const MAX_BRANCHES: usize = 4096;
 /// with an 8x margin; `sod_budget_corpus_test` checks no corpus model spends it. A looping
 /// stream otherwise emits geometry without bound.
 pub(super) const POLYGONS_PER_BYTE: usize = 16;
+/// Vertex units one walk may emit per stream byte before it is malformed, where a polygon of
+/// `n >= 3` vertices counts `n` and a line or dot counts 4 because tessellation draws it as a
+/// quad, so the IR holds at most one vertex and three indices per unit.
+/// The highest ratio counted among corpus models walked in Lenient and Census mode is 4.57
+/// (`MISCELLA.RES` `CLOUD #1`: 5,132 units from 1,122 bytes, over 2,473 models), so 64 is the
+/// smallest power of two with an 8x margin; `sod_budget_corpus_test` checks no corpus model
+/// spends it.
+pub(super) const VERTICES_PER_BYTE: usize = 64;
+/// Sprite frame ids `OP_ANIMATE` tables a walk may keep per stream byte before it is malformed.
+/// The highest ratio counted among corpus models walked in Lenient mode is 0.21 (`GAME.RES`
+/// `000A.BIN`: 12 frames from 58 bytes, over 2,473 models), so 2 is the smallest power of two
+/// with an 8x margin; Census keeps none and is not charged.
+/// `sod_budget_corpus_test` checks no corpus model spends it.
+pub(super) const SPRITE_FRAMES_PER_BYTE: usize = 2;
+// The vertex budget, not the polygon budget, ends a disc loop.
+const _: () = assert!(
+    VERTICES_PER_BYTE < POLYGONS_PER_BYTE * DISC_SEGMENTS,
+    "the vertex budget, not the polygon budget, ends a disc loop"
+);
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
-/// Batch-upload shading normal vectors (`count, ...triplets`).
+/// Batch-upload shading normal vectors (`first, count, ...triplets`).
 pub const OP_SHADES: u16 = 0x0156;
 /// Colour a following polygon from a front-facing lighting ramp (`normal, ramp base`).
 pub const OP_SHADE1: u16 = 0x0144;
@@ -83,7 +102,7 @@ pub const OP_SHADE1: u16 = 0x0144;
 pub const OP_SHADE2: u16 = 0x014D;
 /// Back-facing 16-level ramp (`normal, ramp base`).
 pub const OP_SHADE216: u16 = 0x02C7;
-/// Emit a normal-lit shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a normal-lit shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY: u16 = 0x0168;
 /// Run the next section while facing flag `flag` is set (`flag, size`; `PLAYONE` `0x9BCC`).
 pub const OP_IFVIS: u16 = 0x017A;
@@ -119,8 +138,6 @@ pub const OP_BVGT: u16 = 0x02FD;
 pub const OP_GOTO: u16 = 0x019E;
 /// Call by a signed byte offset from the operand word; `RETURN` resumes after it.
 pub const OP_GOSUB: u16 = 0x01A7;
-/// Alias for [`OP_RETURN`]: ends the display list (no operands).
-pub const OP_END: u16 = 0x0195;
 /// Facing test (`first_flag, count, count * (reg_a, reg_b, reg_c)`): face `i` sets flag
 /// `first_flag + i` when `(a - b) x (c - b)` points at the eye (`PLAYONE` `0x9567`).
 pub const OP_REJ: u16 = 0x01B9;
@@ -138,7 +155,7 @@ pub const OP_BZLT: u16 = 0x0318;
 pub const OP_TAP: u16 = 0x022E;
 /// Sample a 16-level directional lighting ramp (`normal_reg, ramp`); no geometry.
 pub const OP_SHADE16: u16 = 0x02B5;
-/// Emit a 16-level shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a 16-level shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY16: u16 = 0x02BE;
 /// Draw a single point at `regs[reg_off / 12]` (`reg_off: u16`).
 pub const OP_DOT: u16 = 0x02D0;
@@ -261,6 +278,12 @@ fn shade_colour(base: i32, level: i32) -> i32 {
     base + level.max(0)
 }
 
+/// The ramp `[base, base + top]`, `top` the highest level its shade word reaches, ending at the
+/// palette's last entry.
+fn ramp_ends(base: i32, top: i32) -> [u8; 2] {
+    [base, shade_colour(base, top)].map(|c| u8::try_from(c).unwrap_or(u8::MAX))
+}
+
 /// Computes the metric scale multiplier (meters per integer unit).
 #[must_use]
 pub fn compute_scale_factor(scale_index: usize) -> f32 {
@@ -296,6 +319,9 @@ pub(crate) struct RawPolygon {
     /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
     /// for none.
     pub floor_bias: Vec<f32>,
+    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
+    /// light being the place on it; `None` for any other. Only the modern look reads it.
+    pub ramp: Option<[u8; 2]>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -344,6 +370,7 @@ pub(crate) fn sphere_polygon(
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices,
         palette_index,
@@ -386,7 +413,17 @@ pub(crate) fn block_polygon(
 /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
 /// capture's, where 16 fell up to 3 px short
 /// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
-const DISC_SEGMENTS: usize = 64;
+pub(super) const DISC_SEGMENTS: usize = 64;
+
+/// The vertex units `polygon` charges against [`VERTICES_PER_BYTE`]: its vertex count, or 4 for
+/// a line or dot, which tessellation turns into a quad.
+pub(super) fn vertex_units(polygon: &RawPolygon) -> usize {
+    if polygon.vertices.len() < 3 {
+        4
+    } else {
+        polygon.vertices.len()
+    }
+}
 
 /// Builds an `OP_PERFDISK` disc: `DISC_SEGMENTS` vertices on a circle of `radius` about
 /// `centre`, in the plane perpendicular to `normal`, emitted with both windings because
@@ -451,6 +488,7 @@ fn disc_polygons(
         .map(|(vertices, normal)| RawPolygon {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
+            ramp: None,
             floor_bias: Vec::new(),
             vertices,
             palette_index,
@@ -481,6 +519,7 @@ fn line_polygons(
     Some(RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index,
@@ -500,6 +539,7 @@ fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) 
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        ramp: None,
         floor_bias: Vec::new(),
         vertices: vec![c, c],
         palette_index,
@@ -659,7 +699,7 @@ pub struct RotAudit {
     pub rot_uses: Vec<RotUse>,
     /// First blocking opcode the walk stopped on, if any.
     pub stop: Option<SodStop>,
-    /// Byte offset of the first `OP_RETURN`, or `None` if none ran.
+    /// Byte offset of the last `OP_RETURN`, or `None` if none ran.
     pub returned_at: Option<usize>,
 }
 
@@ -681,7 +721,7 @@ pub(crate) struct VmRun {
     pub stop: Option<SodStop>,
     /// Blocking opcodes a census run stepped over, in stream order.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// Images `OP_ANIMATE` drew before the stream ended, in stream order.
     pub sprites: Vec<ShapeSprite>,
@@ -774,8 +814,9 @@ struct Vm<'a> {
     cur_floor: f32,
     cur_vert: [f32; 3],
     cur_color: u8,
-    // Whether `cur_color` came from a `SHADE*` opcode, and so already carries the light.
-    cur_color_preshaded: bool,
+    // The ramp of a `cur_color` that came from a `SHADE*` opcode, and so already carries the
+    // light; `None` for any other colour.
+    cur_ramp: Option<[u8; 2]>,
     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
     shade_words: WrapTable<i32, 2048>,
     /// The raw stream normal `SHADES` dotted for each shade word, in the shape's raw frame;
@@ -812,11 +853,19 @@ struct Vm<'a> {
     // The register program for the `REJ` faces' per-draw verdicts.
     tape: TapeRecorder,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
-    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
-    // budget ends one that does).
+    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon,
+    // vertex and sprite-frame budgets end one that does).
     subs_run: usize,
     // Polygons the walk may hold: `POLYGONS_PER_BYTE` per byte of stream.
     polygon_budget: usize,
+    // Vertex units the walk may hold: `VERTICES_PER_BYTE` per byte of stream.
+    vertex_budget: usize,
+    // Vertex units the polygons kept so far charge.
+    vertices_held: usize,
+    // Sprite frames the walk may keep: `SPRITE_FRAMES_PER_BYTE` per byte of stream.
+    sprite_frame_budget: usize,
+    // Sprite frames the sprites kept so far hold.
+    sprite_frames_held: usize,
     flow: Flow,
 }
 
@@ -883,7 +932,7 @@ impl<'a> Vm<'a> {
             cur_floor: 0.0,
             cur_vert: [0.0f32; 3],
             cur_color: 0u8,
-            cur_color_preshaded: false,
+            cur_ramp: None,
             shade_words: WrapTable([0i32; 2048]),
             shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
@@ -905,6 +954,10 @@ impl<'a> Vm<'a> {
             tape: TapeRecorder::default(),
             subs_run: 0usize,
             polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
+            vertex_budget: data.len().saturating_mul(VERTICES_PER_BYTE),
+            vertices_held: 0usize,
+            sprite_frame_budget: data.len().saturating_mul(SPRITE_FRAMES_PER_BYTE),
+            sprite_frames_held: 0usize,
             flow: Flow::default(),
         })
     }
@@ -948,10 +1001,6 @@ impl<'a> Vm<'a> {
             self.flow = Flow::default();
 
             self.execute(op_offset, opcode)?;
-            if let Some(stop) = self.flow.stop.take() {
-                return Ok(self.into_run(Some(stop)));
-            }
-
             let jump = self.flow.jump;
             if let Some(steps) = trace.as_deref_mut() {
                 steps.push(TraceStep::new(
@@ -961,6 +1010,9 @@ impl<'a> Vm<'a> {
                     self.r.pos(),
                     jump,
                 ));
+            }
+            if let Some(stop) = self.flow.stop.take() {
+                return Ok(self.into_run(Some(stop)));
             }
             if let Some(target) = jump {
                 self.r.set_pos(target);
@@ -1003,18 +1055,37 @@ impl<'a> Vm<'a> {
         // `SHADE*` colour. A pen line or dot in the `OP_LINECOL` colour is not.
         let preshaded = match opcode {
             OP_GVPOLY | OP_GVPOLY16 => true,
-            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_color_preshaded,
-            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_color_preshaded,
+            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_ramp.is_some(),
+            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_ramp.is_some(),
             _ => false,
         };
         if preshaded {
             for polygon in self.polygons.iter_mut().skip(first_new) {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
+                if opcode == OP_POLYZ {
+                    polygon.ramp = self.cur_ramp;
+                }
             }
         }
-        // One instruction emits at most 64 polygons (`OP_PERFDISK`), so the overshoot is bounded.
-        if self.polygons.len() > self.polygon_budget {
-            self.polygons.truncate(self.polygon_budget);
+        // One instruction adds at most 2 polygons (`OP_PERFDISK`, 128 vertices) or the
+        // vertices its own operand words name (`POLYZ`, `GVPOLY`), so the overshoot is bounded.
+        // Keep the longest prefix of its polygons that fits both budgets.
+        let (polygon_budget, vertex_budget) = (self.polygon_budget, self.vertex_budget);
+        let mut held = self.vertices_held;
+        let mut keep = first_new;
+        for polygon in self.polygons.iter().skip(first_new) {
+            let Some(next) = held.checked_add(vertex_units(polygon)) else {
+                break;
+            };
+            if keep >= polygon_budget || next > vertex_budget {
+                break;
+            }
+            held = next;
+            keep = keep.saturating_add(1);
+        }
+        self.vertices_held = held;
+        if keep < self.polygons.len() {
+            self.polygons.truncate(keep);
             self.flow.malformed = Some(SodStopReason::MalformedBranch);
         }
         Ok(())
@@ -1029,7 +1100,7 @@ impl<'a> Vm<'a> {
             OP_VECTORS => self.load_vectors()?,
             OP_COLOR => {
                 self.cur_color = (self.r.read_u16_le()? & 0xFF) as u8;
-                self.cur_color_preshaded = false;
+                self.cur_ramp = None;
             }
             OP_LINECOL => {
                 // [Hypothesis] one word: line colour index, as OP_COLOR is for fills.
@@ -1428,6 +1499,7 @@ impl<'a> Vm<'a> {
             self.polygons.push(RawPolygon {
                 vertex_shade: Vec::new(),
                 vertex_normal: Vec::new(),
+                ramp: None,
                 floor_bias,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
@@ -1515,6 +1587,10 @@ impl<'a> Vm<'a> {
             self.polygons.push(RawPolygon {
                 vertex_shade,
                 vertex_normal,
+                ramp: Some(ramp_ends(
+                    base,
+                    gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
+                )),
                 floor_bias,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
@@ -1759,6 +1835,19 @@ impl<'a> Vm<'a> {
                 self.r.read_u16_le()?;
             }
         } else {
+            let reserved = self
+                .sprite_frames_held
+                .checked_add(usize::from(count))
+                .filter(|&held| held <= self.sprite_frame_budget);
+            let Some(held) = reserved else {
+                // Over budget: read past the table without keeping it, and stop.
+                for _ in 0..count {
+                    self.r.read_u16_le()?;
+                }
+                self.flow.malformed = Some(SodStopReason::MalformedBranch);
+                return Ok(());
+            };
+            self.sprite_frames_held = held;
             let frames = std::iter::repeat_with(|| self.r.read_u16_le())
                 .take(usize::from(count))
                 .collect::<Result<Vec<_>, _>>()?;
@@ -2027,7 +2116,12 @@ impl<'a> Vm<'a> {
         let level = shade_level(s, base);
         // `base` is a byte and `level.max(0)` is not negative, so only the top clamps.
         self.cur_color = u8::try_from(shade_colour(base, level)).unwrap_or(u8::MAX);
-        self.cur_color_preshaded = true;
+        let steps = if matches!(opcode, OP_SHADE16 | OP_SHADE216) {
+            0x1FFF
+        } else {
+            0x3FFF
+        };
+        self.cur_ramp = Some(ramp_ends(base, shade_level(steps, base)));
         Ok(())
     }
 

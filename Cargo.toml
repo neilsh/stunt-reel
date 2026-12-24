@@ -3,7 +3,7 @@ resolver = "3"
 members = [
     "crates/*",
 ]
-# The cargo-fuzz crate needs nightly, so it stays out of the stable workspace and the gate.
+# The cargo-fuzz crate needs nightly, so it stays out of the stable workspace and the gate never builds it.
 exclude = ["fuzz"]
 
 [workspace.package]
@@ -26,7 +26,7 @@ serde_json = "1.0"
 sha2 = "0.11"
 thiserror = "2.0"
 toml = "1.1"
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.130"
 
 # Lint levels are `warn` (except `unused_must_use` and `unsafe_code`): editors show warnings and
 # the gate (`-D warnings`) is the hard stop.
@@ -235,19 +235,19 @@ debug = false
 [profile.dev.package.naga]
 opt-level = 3
 
-# The test `every_split_row_composes_its_generator_into_its_box` composes 182 buildings;
-# unoptimised it took 107 s in stunt-cli (CI: ~360 s beside the other tests, test-rust
-# 128 -> 492 s after #2206) and 5 s at opt-level 2. It now lives in stunt-scene (#2226), so all
-# three crates opt in: their own code is the hot path, and rebuilding it optimised costs far
-# less than that test did.
+# These three crates' own code is the tests' hot path: unoptimised, stunt-gen's building sweep
+# took 186 s (#2968) and composing 182 buildings 107 s (#2206). Level 1 gets nearly all of that
+# back for less compile time than level 2: a cold test build of the workspace took about a fifth
+# to a quarter less CPU than with these three and stunt-cli at 2 (two runs each, 4 vCPUs).
+# stunt-cli's tests run in seconds unoptimised, so it stays at 0.
 [profile.dev.package.stunt-core]
-opt-level = 2
+opt-level = 1
 
-[profile.dev.package.stunt-cli]
-opt-level = 2
+[profile.dev.package.stunt-gen]
+opt-level = 1
 
 [profile.dev.package.stunt-scene]
-opt-level = 2
+opt-level = 1
 
 # Test builds keep none either: about 70 MB of `.pdb` per worktree. A failing test still reports
 # the panic's file and line and names every frame of its backtrace; the frames lose their lines.

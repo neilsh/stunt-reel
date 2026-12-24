@@ -37,6 +37,7 @@ pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] 
 /// `SCENERY_PROP`), indices into them, and the shape's rank sphere, if it has one, in shape
 /// space.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SharedMesh {
     /// Resource ID of the shape.
     pub shape: u16,
@@ -50,6 +51,7 @@ pub struct SharedMesh {
 
 /// One node of the world's IR whose geometry is a [`SharedMesh`] at a placement.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UnbakedNode {
     /// The node, whose mesh window is empty and sits where the geometry would be.
     pub node: NodeId,
@@ -66,6 +68,7 @@ pub struct UnbakedNode {
 
 /// The gated props a shared build keeps out of its mesh, and the meshes they share.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct UnbakedProps {
     /// The shared meshes, each drawn by one or more of [`Self::nodes`].
     pub meshes: Vec<SharedMesh>,
@@ -345,7 +348,7 @@ fn extent_of(positions: impl Iterator<Item = [f32; 3]>) -> Option<ShapeExtent> {
 mod tests {
     use std::collections::HashMap;
 
-    use super::super::mesh::{Bake, PropModels, build_world_ir_with};
+    use super::super::mesh::{Bake, PropModel, PropModels, build_world_ir_with};
     use super::super::placed::MeshSpans;
     use super::super::scenery::{LodGate, Placement};
     use super::super::terrain::TerrainSurface;
@@ -358,6 +361,11 @@ mod tests {
     const BASE_Y: f32 = 0.1;
     /// A placement height at which a 3 m peak lands one ulp apart under the two groupings.
     const ODD_Y: f32 = 5.1;
+
+    /// The palette index of [`with_tower`]'s triangle, in material slot 5.
+    const TOWER: u8 = 77;
+    /// The palette index of [`tower_on_a_tile`]'s square, in material slot 4.
+    const LIT_TILE: u8 = 78;
 
     /// The placement sums left to right on y, to the bits worked out apart from it, and keeps
     /// the sign of a zero sum.
@@ -389,9 +397,11 @@ mod tests {
     fn with_tower(mut ir: SodModelIr, peak_x: f32) -> SodModelIr {
         let start = arena_index(ir.vertices.len());
         let mut peak = ir.vertices[0];
-        // Corner colours and normals the bake leaves out of the world, so a shared mesh must too.
+        // Corner colours and normals the bake leaves out of the world, so a shared mesh must too,
+        // and a material slot both keep.
+        peak.palette_index = TOWER;
         peak.true_colour = [10, 20, 30, 255];
-        peak.smooth_normal = [0, 127, 0, 0];
+        peak.smooth_normal = [0, 127, 0, 5];
         for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [peak_x, 6.0, 0.0]]
             .into_iter()
             .enumerate()
@@ -418,9 +428,15 @@ mod tests {
         ir
     }
 
-    /// A two-mesh shape: a standing triangle, then a flat square at local height 0.
+    /// A two-mesh shape: a standing triangle, then a flat square at local height 0 in material
+    /// slot 4.
     fn tower_on_a_tile() -> SodModelIr {
-        let mut ir = with_tower(square_prop(None), 0.0);
+        let mut tile = square_prop(None);
+        for v in &mut tile.vertices {
+            v.palette_index = LIT_TILE;
+            v.smooth_normal = [0, 127, 0, 4];
+        }
+        let mut ir = with_tower(tile, 0.0);
         // The tower first, as the bake walks the shape's nodes.
         ir.nodes.swap(0, 1);
         for (k, node) in (0..).zip(&mut ir.nodes) {
@@ -496,7 +512,7 @@ mod tests {
             // Beyond the ocean, so the expanded extent depends on the placed vertices.
             lod(0x10, [40_000.0, 5.0, 0.0]),
         ];
-        let own = HashMap::from([(12, Some(square_prop(Some(3.0))))]);
+        let own = HashMap::from([(12, PropModel::Own(square_prop(Some(3.0))))]);
         let models = PropModels {
             shapes: &shapes,
             own,
@@ -587,6 +603,38 @@ mod tests {
             };
             assert_eq!(kind(&rest), kind(&baked), "{name}");
         }
+    }
+
+    /// A placed face keeps its material slot and drops its normal, standing or on the ground
+    /// plane, baked or on a shared mesh; a face with no material gets none (#2500).
+    #[test]
+    fn a_placed_face_keeps_its_material_slot() {
+        let (baked, ..) = fixture(Bake::All);
+        let (rest, rest_runs, _, unbaked) = fixture(Bake::Shared);
+        let (expanded, _) = unbaked.expand(&rest, &rest_runs);
+        for (name, ir) in [("baked", &baked), ("expanded", &expanded)] {
+            for (palette, slot) in [(TOWER, 5), (LIT_TILE, 4), (193, 0)] {
+                let mut faces = ir
+                    .vertices
+                    .iter()
+                    .filter(|v| v.palette_index == palette)
+                    .peekable();
+                assert!(faces.peek().is_some(), "{name}: nothing in {palette}");
+                for v in faces {
+                    assert_eq!(v.smooth_normal, [0, 0, 0, slot], "{name}: {palette}");
+                }
+            }
+        }
+        let tile = baked
+            .vertices
+            .iter()
+            .find(|v| v.palette_index == LIT_TILE)
+            .expect("the tile is placed");
+        assert_eq!(
+            tile.position[1].to_bits(),
+            BASE_Y.to_bits(),
+            "the tile lies on the ground"
+        );
     }
 
     /// A world with nothing kept out expands to itself.

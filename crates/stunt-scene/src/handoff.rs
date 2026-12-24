@@ -1,6 +1,7 @@
-//! Fitted open models as bytes, for the web player's worker to hand them to the page
-//! (ADR 0068): both ends are the same build, so the bytes are never stored and carry no
-//! version.
+//! Fitted open models as bytes, for the web player's worker to hand to the page.
+//!
+//! The page takes them from the worker (ADR 0068) or from the copy its last visit kept (ADR 0078).
+//! Both ends are the same build, which the copy's address names, so the bytes carry no version.
 
 use serde::{Deserialize, Serialize};
 use stunt_core::island_palette::IslandPalette;
@@ -8,6 +9,7 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{IslandFeatures, OpenHill, PropOpenModel};
 
 use crate::island_features::{OpenModels, ShapeRow};
+use crate::provenance::Origin;
 
 /// [`OpenModels`] as it is written, its cels sorted by image id so equal models give equal bytes.
 #[derive(Serialize)]
@@ -18,6 +20,7 @@ struct WireRef<'a> {
     hills: &'a [OpenHill],
     cels: Vec<(u16, &'a SpriteImage)>,
     palette: Option<&'a IslandPalette>,
+    origins: &'a [(u16, Origin)],
 }
 
 /// [`WireRef`] as it is read back; the fields must stay in step with it.
@@ -29,6 +32,7 @@ struct Wire {
     hills: Vec<OpenHill>,
     cels: Vec<(u16, SpriteImage)>,
     palette: Option<IslandPalette>,
+    origins: Vec<(u16, Origin)>,
 }
 
 /// `models` as `postcard` bytes for [`decode_open_models`].
@@ -46,6 +50,7 @@ pub fn encode_open_models(models: &OpenModels) -> Result<Vec<u8>, postcard::Erro
         hills: &models.hills,
         cels,
         palette: models.palette.as_ref(),
+        origins: &models.origins,
     };
     postcard::to_allocvec(&wire)
 }
@@ -63,6 +68,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
         hills: wire.hills,
         cels: wire.cels.into_iter().collect(),
         palette: wire.palette,
+        origins: wire.origins,
     })
 }
 
@@ -70,6 +76,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, read_open_models};
+    use stunt_core::contracts::EmissiveMaterial;
     use stunt_core::world::MeshJoint;
 
     /// The committed open models decode equal to the fitted ones, and encode the same twice.
@@ -83,6 +90,14 @@ mod tests {
                 .iter()
                 .any(|p| p.mesh.as_ref().is_some_and(|m| m.keep_orientation)),
             "a kept-orientation mesh rides the handoff"
+        );
+        assert!(!fitted.origins.is_empty(), "origins ride the handoff");
+        assert!(
+            fitted
+                .shapes
+                .iter()
+                .any(|r| r.films_create.is_some_and(|n| n > 0)),
+            "a film count rides the handoff"
         );
         let bytes = encode_open_models(&fitted).expect("encodes");
         assert!(
@@ -101,9 +116,9 @@ mod tests {
         decode_open_models(&[0xff; 4]).unwrap_err();
     }
 
-    /// Exact placement and joints survive a same-build Postcard round trip.
+    /// Exact placement, joints and materials survive a same-build Postcard round trip.
     #[test]
-    fn exact_bounds_and_joints_roundtrip_through_the_handoff() {
+    fn exact_bounds_joints_and_materials_roundtrip_through_the_handoff() {
         let mut models = read_open_models(&default_dir()).expect("committed open models");
         let mesh = models
             .props
@@ -118,6 +133,7 @@ mod tests {
             axis: [0.0, 1.0, 0.0],
             operand: 0x14,
         }];
+        assert!(mesh.set_material(0, EmissiveMaterial::night([10, 20, 200])));
         let bytes = encode_open_models(&models).expect("encodes");
         let decoded = decode_open_models(&bytes).expect("decodes");
         assert_eq!(decoded, models);
@@ -128,5 +144,10 @@ mod tests {
             .find(|m| m.exact_bounds)
             .expect("exact_bounds survives");
         assert_eq!(carried.joints.len(), 1);
+        assert_eq!(carried.material_slot(0), 8);
+        assert_eq!(
+            carried.materials.slots().nth(8),
+            Some(&EmissiveMaterial::night([10, 20, 200]))
+        );
     }
 }

@@ -2,16 +2,18 @@
 """Check a checkout's tools and data, one line each, without starting or fetching anything.
 
 Prints ``ok <name>`` or ``missing <name>: <reason>`` for dsh, blender, the lavapipe Vulkan
-ICD, uv, cargo and the data root's archives. ``uv`` is always required; ``cargo`` fails only
-on Windows when its selected executable cannot use the shared cargo cache's low-integrity
-``bin`` shim, in both plain and ``--cloud`` modes, and never fails when cargo is not on
-PATH. ``--cloud`` also requires dsh, the ICD and the archives. Without ``--cloud`` blender
-and the archives are informational, and so is every other check but uv.
+ICD, uv, cargo, checkout and the data root's archives. ``uv`` is always required; ``cargo``
+fails only on Windows when its selected executable cannot use the shared cargo cache's
+low-integrity ``bin`` shim, in both plain and ``--cloud`` modes, and never fails when cargo
+is not on PATH. ``checkout`` fails the same way when the primary checkout root, its
+``.cache/uv`` or this checkout's ``.venv`` carries a Low mandatory label.
+``--cloud`` also requires dsh, the ICD and the archives. Without ``--cloud`` blender
+and the archives are informational, and so is every other check but uv, cargo and checkout.
 
 Usage: ``mise run doctor -- [--cloud]``
 
-Exit status: 0 when every required check passes, 1 when one is missing or the shared cargo
-shim carries a Low integrity label.
+Exit status: 0 when every required check passes, 1 when one is missing, the shared cargo
+shim carries a Low integrity label, or a probed checkout path does.
 """
 
 from __future__ import annotations
@@ -19,11 +21,16 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 from stunt_reel import dataroot
+from stunt_reel.integrity_label import (
+    checkout_label_paths,
+    first_low_label,
+    shared_shim_paths,
+)
+from stunt_reel.integrity_label import low_mandatory_label as low_mandatory_label  # noqa: PLC0414 - re-exported for tests
 
 #: Whether this host is Windows; a seam for tests.
 IS_WINDOWS = sys.platform == "win32"
@@ -64,40 +71,11 @@ def check_icd() -> str | None:
     return f"no lvp_icd*.json under {directories}, and VK_ICD_FILENAMES names none"
 
 
-def low_mandatory_label(icacls_output: str) -> bool:
-    """Whether *icacls_output*, from ``icacls``, reports a Low mandatory label."""
-    return any(
-        "Mandatory Label\\Low Mandatory Level" in line for line in icacls_output.splitlines()
-    )
-
-
 def _shared_cargo_shim() -> Path | None:
     """The first Low-labelled shim in the shared cache's bin, or ``None``."""
     if not IS_WINDOWS:
         return None
-    bin_dir = dataroot.cache_root() / "cargo" / "bin"
-    # Mise runs the shared cache's rustup.exe when CARGO_HOME names that cache
-    # in mise's own environment, so probe it as well as cargo.exe.
-    for name in ("cargo.exe", "rustup.exe"):
-        shim = bin_dir / name
-        if shim.is_file() and _has_low_label(shim):
-            return shim
-    return None
-
-
-def _has_low_label(shim: Path) -> bool:
-    """Whether ``icacls`` reports a Low mandatory label on *shim*; an error or no label is not Low."""
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, icacls resolved from PATH
-            ["icacls", str(shim)],  # noqa: S607 - icacls from PATH
-            capture_output=True,
-            text=True,
-            errors="replace",
-            check=False,
-        )
-    except OSError:
-        return False
-    return result.returncode == 0 and low_mandatory_label(result.stdout)
+    return first_low_label(shared_shim_paths(dataroot.cache_root()))
 
 
 def check_cargo() -> tuple[bool, str]:
@@ -112,6 +90,21 @@ def check_cargo() -> tuple[bool, str]:
             "(Mandatory Label\\Low Mandatory Level); repair: docs/windows-acl.md"
         )
     return False, f"ok cargo: {cargo}"
+
+
+def check_checkout() -> tuple[bool, str]:
+    """Whether the checkout check fails, and its diagnostic line."""
+    if not IS_WINDOWS:
+        return False, "ok checkout"
+    path = first_low_label(
+        checkout_label_paths(dataroot.cache_root().parent, Path(dataroot.REPO_ROOT))
+    )
+    if path is not None:
+        return True, (
+            f"missing checkout: {path} carries "
+            "Mandatory Label\\Low Mandatory Level; repair: docs/windows-acl.md"
+        )
+    return False, "ok checkout"
 
 
 def check_archives() -> str | None:
@@ -129,7 +122,9 @@ def check_archives() -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     """Print one line per check and return 1 when a required one is missing."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--cloud",
         action="store_true",
@@ -155,6 +150,9 @@ def main(argv: list[str] | None = None) -> int:
     cargo_failed, cargo_line = check_cargo()
     print(cargo_line)
     failed = failed or cargo_failed
+    checkout_failed, checkout_line = check_checkout()
+    print(checkout_line)
+    failed = failed or checkout_failed
     archives_reason = check_archives()
     if archives_reason is None:
         print("ok archives")

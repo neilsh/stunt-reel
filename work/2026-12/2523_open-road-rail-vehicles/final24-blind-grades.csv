@@ -1,0 +1,42 @@
+row,verdict,game,ours
+01,ok,Red farm tractor,Red farm tractor
+02,ok,Blue passenger shuttle,Blue passenger shuttle
+03,ok,Low red wedge-shaped sports coupe,Low red sports coupe with cream trim
+04,ok,Tracked bulldozer with front blade,Tracked bulldozer with front blade
+05,ok,Tan delivery van,Tan delivery van
+06,wrong-look,Green truck hauling a tapered angular load,Green truck hauling a rounded segmented load
+07,ok,Blue truck with brown cargo,Blue flatbed with brown crates
+08,ok,Tan tow pickup,Tan tow pickup
+09,ok,White equipment truck with three roof fittings,White equipment truck with three roof fittings
+10,ok,White box van with red roof markings,White box van with red roof markings
+11,ok,Yellow tractor with rear digging arm,Tan tractor with rear digging arm
+12,ok,White postal delivery van,White delivery van with blue stripe
+13,ok,Red rescue truck,Red rescue truck
+14,ok,Light stretch limousine,White stretch limousine
+15,ok,Brown panel van,Brown panel van
+16,ok,Olive step van,Olive step van
+17,wrong-kind,Black stretch limousine,White long-body delivery van
+18,ok,Canvas-covered cargo truck,Cargo truck with raised gray cover
+19,ok,Olive open-top jeep,Olive open-top jeep
+20,wrong-look,Boxy silver number 55 race car,Low white sports coupe with red side stripes
+21,ok,Olive tractor with empty low trailer,Olive tractor with empty flat trailer
+22,ok,Brown passenger shuttle,Brown passenger shuttle
+23,ok,Red semi with gray box trailer,Red semi with tan box trailer
+24,ok,White motorhome with burgundy stripe,White motorhome with burgundy stripe
+25,ok,Blue and white SWAT van,Blue and white emergency van
+26,ok,Yellow checker taxi,Yellow checker taxi
+27,ok,Long green SUV with rear spare,Long green SUV
+28,ok,Red sports coupe with rear spoiler,Red sports coupe with rear spoiler
+29,ok,White step van,White step van with blue stripe
+30,ok,Yellow school bus,Yellow school bus
+31,wrong-kind,Olive rigid flatbed truck with tandem rear axles,Olive tractor with separate flatbed trailer
+32,ok,Olive military ambulance with red cross,Olive military ambulance with H marking
+33,ok,Gold wedge-shaped sports car with rear wing,Tan wedge-shaped sports car with rear wing
+34,ok,White equipment truck with exposed rigging,White equipment truck with projecting rigging
+35,ok,Brown flatbed pickup,Brown flatbed pickup
+36,ok,Gray tow truck with rear boom,Gray tow truck with green rear boom
+37,ok,Brown pickup carrying plants,Brown pickup carrying plants
+38,ok,Blue monster pickup with red graphics,Blue monster pickup with red accents
+39,ok,Maroon semi with box trailer,Maroon semi with box trailer
+40,ok,Blue and white police sedan,White police sedan with dark trim
+41,wrong-look,Long green boom truck with front blade,Compact olive boom vehicle with rounded front attachment

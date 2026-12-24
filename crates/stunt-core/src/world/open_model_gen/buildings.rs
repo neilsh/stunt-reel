@@ -72,20 +72,10 @@ pub(super) const NAMES: &[&str] = &[
     "lot:small:corner:br",
     "lot:small:trapezoid",
     "building:compound:three",
-    "building:diamond",
     "building:tower:pyramid",
     "building:tower:wings:diamond",
     "building:tower:wings:oval",
     "building:compound:mast:dark",
-    "building:compound:mast:pale",
-    "building:compound:low",
-    "building:slab:a",
-    "building:slab:b",
-    "building:slab:c",
-    "building:slab:d",
-    "building:slab:e",
-    "building:slab:f",
-    "building:gable:board",
 ];
 
 /// Appends the box `[u0, v0]..[u1, v1]` from `low` to `high`.
@@ -277,16 +267,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(mesh)
 }
 
-/// The slanted dark slabs `building:slab:a` to `f`: a plan, and how far the top shrinks.
-const SLABS: [(&[[f32; 2]], f32); 6] = [
-    (&[[0.15, 0.2], [0.5, 0.0], [1.0, 0.8], [0.6, 1.0]], 1.0),
-    (&[[0.15, 0.0], [0.7, 0.1], [0.9, 1.0], [0.35, 0.9]], 1.0),
-    (&[[0.0, 0.25], [1.0, 0.0], [1.0, 0.7], [0.0, 1.0]], 1.0),
-    (&[[0.0, 0.75], [0.8, 0.0], [1.0, 0.2], [0.2, 1.0]], 1.0),
-    (&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], 0.55),
-    (&[[0.2, 0.0], [0.7, 0.0], [1.0, 1.0], [0.0, 1.0]], 1.0),
-];
-
 /// A building mass named `name`, in sheet coordinates, or `None` for another name.
 fn mass(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = OpenModelMesh::default();
@@ -297,16 +277,6 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
             block(&mut mesh, [0.5, 0.3], [0.75, 0.9], 0.0, 0.4, MAUVE);
             block(&mut mesh, [0.82, 0.05], [1.0, 0.4], 0.0, 1.0, WALL_GREY);
             block(&mut mesh, [0.85, 0.08], [0.97, 0.37], 1.0, 1.0, ROOF_DARK);
-        }
-        "building:diamond" => {
-            plan_top(
-                &mut mesh,
-                &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]],
-                0.0,
-                1.0,
-                1.0,
-                ROOF_DARK,
-            );
         }
         "building:tower:pyramid" => {
             plan_top(
@@ -344,34 +314,13 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
                 round_prism(&mut mesh, (0.8, 0.5), 0.15, 0.0, 0.1, 8, GREY_GREEN);
             }
         }
-        "building:compound:mast:dark" | "building:compound:mast:pale" => {
-            let mast = if name.ends_with("dark") {
-                ROOF_DARK
-            } else {
-                WALL_WHITE
-            };
+        "building:compound:mast:dark" => {
             block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
             block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
             block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
-            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, mast);
+            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, ROOF_DARK);
         }
-        "building:compound:low" => {
-            block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
-            block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
-            block(&mut mesh, [0.65, 0.41], [0.67, 0.43], 0.0, 1.0, WALL_GREY);
-        }
-        "building:gable:board" => {
-            // Two triangular gable ends a long span apart.
-            gable_roof(&mut mesh, [0.0, 0.0, 0.0], [0.08, 1.0, 1.0], ROOF_DARK);
-            gable_roof(&mut mesh, [0.92, 0.0, 0.0], [1.0, 1.0, 1.0], ROOF_DARK);
-        }
-        _ => {
-            let letter = name.strip_prefix("building:slab:")?;
-            let index = usize::from(letter.bytes().next()?.checked_sub(b'a')?);
-            let &(points, top) = SLABS.get(index)?;
-            plan_top(&mut mesh, points, 0.0, 1.0, top, ROOF_DARK);
-        }
+        _ => return None,
     }
     Some(mesh)
 }

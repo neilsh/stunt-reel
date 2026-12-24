@@ -2,8 +2,8 @@
 # into Astro's `redirects` (site/src/generated/redirects.json). Each becomes a meta-refresh page,
 # which opens the new page at its top: an old link's #fragment is dropped.
 # Each [[redirect]] names repo paths, not URLs: `from` is where the note was, `to` where it is.
-# `mise run move-docs -- apply … --phase move` appends one for each published note whose URL it changes, and
-# retargets an older entry's `to` when that note moves again, so keep entries in this shape.
+# A doc move whose published URL changes adds its `[[redirect]]` entry by hand.
+# If a note moves again, retarget the older entry's `to`; keep entries in this shape.
 # site-prep fails when a `to` is not published, or when a `from` is outside every published
 # section or still has a published page's URL.
 

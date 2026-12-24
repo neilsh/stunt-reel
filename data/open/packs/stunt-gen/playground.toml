@@ -1,0 +1,17 @@
+[[recipe]]
+id = 0x3F37                    # sandbox: green frame, sand, blue bucket, red shovel (#2362)
+recipe = "playground"
+yaw = 0
+params = { kind = "sandbox" }
+
+[[recipe]]
+id = 0x3F3D                    # playground slide: ladder, platform, red chute (#2359)
+recipe = "playground"
+yaw = 0
+params = { kind = "slide" }
+
+[[recipe]]
+id = 0x3F53                    # picnic table: plank top and benches on trestles
+recipe = "playground"
+yaw = 0
+params = { kind = "picnic_table" }

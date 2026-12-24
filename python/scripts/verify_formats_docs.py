@@ -17,8 +17,7 @@ Programmatically validates:
 6. Synthetic Fixture Consistency: Documented headers, offsets, and opcodes align
    byte-for-byte with synthetic test fixtures in tests/fixtures/.
 
-Each pass lives in ``stunt_reel/formats_docs/``; they are re-exported here so the
-catalog tests can keep calling them from this module.
+Each pass lives in ``stunt_reel/formats_docs/``.
 """
 
 from __future__ import annotations
@@ -27,34 +26,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from stunt_reel.formats_docs.catalog import TIER_LIKE_REGEX, VerificationResult
-from stunt_reel.formats_docs.fixtures import verify_synthetic_fixtures_consistency
-from stunt_reel.formats_docs.isolation import verify_asset_isolation
-from stunt_reel.formats_docs.links import verify_link_integrity
-from stunt_reel.formats_docs.presence import verify_file_presence
-from stunt_reel.formats_docs.provenance import verify_provenance_and_attribution
 from stunt_reel.formats_docs.runner import default_repo_root, run_all_verifications
-from stunt_reel.formats_docs.schema import verify_schema_conformance
-from stunt_reel.formats_docs.tiers import verify_tier_vocabulary
-
-__all__ = [
-    "TIER_LIKE_REGEX",
-    "VerificationResult",
-    "run_all_verifications",
-    "verify_asset_isolation",
-    "verify_file_presence",
-    "verify_link_integrity",
-    "verify_provenance_and_attribution",
-    "verify_schema_conformance",
-    "verify_synthetic_fixtures_consistency",
-    "verify_tier_vocabulary",
-]
 
 
 def main() -> int:
     """CLI entry point for verification script."""
     parser = argparse.ArgumentParser(
-        description="Verify Stunt Island Technical Reference Catalog & Format Specifications"
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "--root",

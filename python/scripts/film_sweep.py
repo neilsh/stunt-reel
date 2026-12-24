@@ -2,13 +2,13 @@
 
 Usage::
 
-    mise run film-sweep [--jobs N] [--timeout S] [--only ID[,ID]] [--no-build] [--out-dir DIR]
+    mise run open-model:film-sweep [--jobs N] [--timeout S] [--films ID[,ID]] [--no-build] [--out DIR]
 
 The films are the rows of ``data/films/catalogue.csv`` whose source is ``community``, that read,
 have actors and bind no custom shape. Each plays headless on the kit island with
 ``--force-open-models`` and draws its middle tick. ``data/films/loads.csv`` gets one row per
 film: ``ok`` or ``fails``, the seconds, the peak memory and the last error line, stamped
-with the checkout's commit (``--only`` keeps the rows of the films it skips); the stills and their contact sheets go to
+with the checkout's commit (``--films`` keeps the rows of the films it skips); the stills and their contact sheets go to
 ``build/scratch/film-sweep/``. Rerun ``mise run film-catalogue`` afterwards to fold the
 results into the catalogue's ``hosting`` column.
 """
@@ -28,7 +28,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from stunt_reel import dataroot, parity_pipeline, public_assets
+from stunt_reel import cli_args, dataroot, parity_pipeline, public_assets
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
 
@@ -198,13 +198,19 @@ def head_commit() -> str:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """The ``film-sweep`` arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    """The ``open-model:film-sweep`` arguments."""
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--jobs", type=int, default=4, help="films loaded at once (4)")
     parser.add_argument("--timeout", type=float, default=180.0, help="seconds per film (180)")
-    parser.add_argument("--only", default=None, help="ID[,ID]: the films to sweep")
+    cli_args.add_renamed(
+        parser, "--films", old="--only", dest="only", help="ID[,ID]: the films to sweep"
+    )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
-    parser.add_argument("--out-dir", type=Path, default=None, help="the stills' directory")
+    cli_args.add_renamed(
+        parser, "--out", old="--out-dir", dest="out_dir", type=Path, help="the stills' directory"
+    )
     return parser.parse_args(argv)
 
 

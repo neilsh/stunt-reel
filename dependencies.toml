@@ -9,8 +9,16 @@
 # admission = "baseline"; the seeded baseline set is pinned in
 # tests/test_dependency_admissions.py, so a new dependency cannot take the
 # baseline exemption. Licence checking stays with deny.toml for Rust and
-# with issue #2599 for Python. mise.toml tool pins and the tools/* npm
+# with python-deps.toml (ADR 0073) for Python. mise.toml tool pins and the tools/* npm
 # projects are outside this first pass.
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "cpal"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "The window's audio output stream: ALSA on Linux, WASAPI on Windows; behind the default `audio` feature"
 
 [[admission]]
 ecosystem = "rust"
@@ -389,6 +397,22 @@ category = "dev"
 admission = "baseline"
 usage = "WGSL shader validation in tests"
 baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "postcard"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "a detail window's tables, handed from the web worker"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "derives for a detail window's tables"
 
 [[admission]]
 ecosystem = "rust"
@@ -794,3 +818,19 @@ category = "dev"
 admission = "baseline"
 usage = "TypeScript types for three"
 baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "oplon"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "OPL2 (AdLib) chip emulator: integer-only, no_std, MIT"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "sha2"
+category = "dev"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "SHA-256 pin of a rendered song in the synth's tests"

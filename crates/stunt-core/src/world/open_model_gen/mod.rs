@@ -1,9 +1,11 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 //!
-//! **Soft-frozen** (ADR 0072): bug fixes to existing legacy shapes remain allowed; add no new
-//! generators or families here.
+//! **Soft-frozen** (ADR 0072): only a data-only rebinding to an existing generator or a narrow
+//! defect fix that leaves its other users unchanged is allowed, plus a ground mark
+//! ([`GroundKind`](crate::contracts::shape::GroundKind)) on faces a generator already paints that
+//! changes no geometry, colour or row; add no new generators, families or changed shapes here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
-//! (`data/open/packs/stunt-gen.toml`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
+//! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
 //! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
@@ -30,22 +32,21 @@ mod scenery_misc;
 mod scenery_ship;
 mod signs;
 mod stadium;
-mod stonehenge;
 mod towers;
 mod tunnels;
 
 use super::open_model::{MeshJoint, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use crate::contracts::shape::{EmissiveMaterial, GroundKind};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
-    "boat",
     "bird",
     "camera_rig",
     "egg",
@@ -73,12 +74,10 @@ pub const GENERATORS: &[&str] = &[
     "tower:control:complex",
     "tower:watch",
     "tower:chimney",
-    "church",
     "lot:church",
     "lot:fire_hall",
     "lot:house",
     "lot:house:2",
-    "landmark:alcatraz",
     "building:tower:grey",
     "building:tower:tan",
     "town_block:0",
@@ -109,25 +108,14 @@ pub const GENERATORS: &[&str] = &[
     "lot:small:corner:br",
     "lot:small:trapezoid",
     "building:compound:three",
-    "building:diamond",
     "building:tower:pyramid",
     "building:tower:wings:diamond",
     "building:tower:wings:oval",
     "building:compound:mast:dark",
-    "building:compound:mast:pale",
-    "building:compound:low",
-    "building:slab:a",
-    "building:slab:b",
-    "building:slab:c",
-    "building:slab:d",
-    "building:slab:e",
-    "building:slab:f",
-    "building:gable:board",
     "pylon",
     "pylon:lattice",
     "crane:tower",
     "mast:radio",
-    "tower:eiffel",
     "swing:set",
     "seesaw",
     "transformer",
@@ -136,82 +124,27 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "lighthouse",
     "tower:bridge",
-    "tower:bridge:road",
     "billboard",
     "landmark:pyramid",
-    "landmark:pyramid:stepped",
-    "landmark:arch",
-    "landmark:arch:curve",
-    "landmark:skyscraper",
-    "landmark:skyscraper:spire",
-    "landmark:skyscraper:twin",
-    "landmark:tower:clock",
-    "landmark:tower:round",
-    "landmark:tower:mound",
     "landmark:tower:dome",
     "landmark:observatory",
-    "landmark:hall:dome",
-    "landmark:hall:columns",
-    "landmark:hall:tower",
-    "landmark:hall:pool",
-    "landmark:temple",
     "landmark:pagoda",
-    "landmark:stadium",
-    "landmark:ring:5",
-    "landmark:drum",
-    "landmark:fountain",
-    "landmark:butte",
-    "landmark:stones",
-    "landmark:head",
-    "landmark:statue",
-    "landmark:figure:dog",
-    "landmark:figure:sphinx",
-    "landmark:cafe",
-    "landmark:platform:oil",
-    "landmark:shells",
-    "landmark:ruin:0",
-    "landmark:ruin:1",
-    "landmark:ruin:2",
-    "landmark:ruin:3",
-    "landmark:ruin:4",
-    "landmark:ruin:5",
-    "landmark:ruin:6",
-    "stadium:hall",
-    "stadium:hall:plain",
-    "stadium:bowl:blue:brown",
-    "stadium:bowl:blue:green",
-    "stadium:bowl:blue:green:rim",
-    "stadium:bowl:brown:pitch",
     "stadium:seats",
-    "stadium:stand",
-    "stadium:terrace",
-    "stadium:terrace:end",
     "stadium:field",
-    "stonehenge:trilithon",
-    "stonehenge:row",
     "scenery:tower:suspension",
     "scenery:canopy:octagon",
-    "scenery:canopy:square",
     "scenery:plaza:figures",
-    "scenery:plant:flat:0",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
-    "scenery:statue:plinth",
     "scenery:statue:gold",
     "scenery:blocks:scattered",
     "scenery:fountain:tiers",
-    "scenery:complex:0",
     "scenery:complex:1",
     "scenery:complex:2",
     "scenery:complex:3",
     "scenery:yard:lines",
     "scenery:pad:cables",
-    "scenery:rail:yard",
-    "scenery:rail:outline",
-    "scenery:lawn:triangle",
     "scenery:wall:stepped",
-    "scenery:strip:maroon",
-    "scenery:plank",
     "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
@@ -232,11 +165,7 @@ pub const GENERATORS: &[&str] = &[
     "prop:gun:bipod:z",
     "prop:pool",
     "prop:lean-to:z:t",
-    "scenery:rail:posts",
-    "scenery:deck:stripe",
     "scenery:bridge:ramps",
-    "scenery:wires:span",
-    "scenery:tank:stack",
     "scenery:legs:four",
     "scenery:board:tan",
     "scenery:mailbox:dark",
@@ -244,20 +173,14 @@ pub const GENERATORS: &[&str] = &[
     "scenery:truss:twin",
     "scenery:ramp:legs",
     "scenery:blocks:scatter",
-    "scenery:ramp:diag",
-    "scenery:ramp:dogleg",
-    "scenery:ramp:slant",
     "scenery:rubble:olive",
     "scenery:blocks:pair",
-    "scenery:pennant:orange",
     "scenery:pennant:float",
     "scenery:block:brown",
-    "scenery:posts:wires",
     "scenery:rocket:cone",
     "scenery:sign:board:sage",
     "scenery:sign:board:green",
     "scenery:trailer:flat",
-    "scenery:trailer:legs",
     "scenery:crate:red",
     "scenery:post:crossbar",
     "scenery:lamp:street",
@@ -265,39 +188,20 @@ pub const GENERATORS: &[&str] = &[
     "scenery:posts:pair",
     "scenery:tank:round",
     "scenery:wire:diag",
-    "scenery:fence:broken",
-    "scenery:rubble:grey:0",
-    "scenery:rubble:grey:1",
-    "scenery:rubble:grey:2",
-    "scenery:rubble:grey:3",
     "scenery:sign:frame",
     "scenery:blocks:scatter:z",
-    "scenery:fence:broken:z",
     "scenery:lamp:street:z",
     "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
-    "scenery:pennant:orange:z",
-    "scenery:plank:z",
     "scenery:posts:pair:z",
-    "scenery:posts:wires:t",
-    "scenery:rail:posts:z",
-    "scenery:ramp:diag:z",
-    "scenery:ramp:dogleg:z",
     "scenery:ramp:legs:z",
-    "scenery:ramp:slant:z",
-    "scenery:rubble:grey:0:t",
-    "scenery:rubble:grey:1:t",
-    "scenery:rubble:grey:2:z",
-    "scenery:rubble:grey:3:z",
     "scenery:rubble:olive:t",
     "scenery:sign:board:green:z",
     "scenery:sign:board:sage:z",
     "scenery:sign:frame:z",
     "scenery:trailer:flat:z",
-    "scenery:trailer:legs:z",
     "scenery:truss:twin:z",
-    "ship:bow:0",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -323,13 +227,11 @@ pub const GENERATORS: &[&str] = &[
     "ship:hull:boat:z",
     "ship:island:0:z",
     "ship:stern:0:z",
-    "scenery:wedge:slate",
     "scenery:camo:sand",
     "scenery:camo:khaki",
     "scenery:hedge:tree:0",
     "scenery:hedge:tree:1",
     "scenery:hedge:line",
-    "scenery:plate:striped",
     "scenery:spikes:0",
     "scenery:spikes:1",
     "scenery:spikes:2",
@@ -337,19 +239,10 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lot:lights",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
-    "scenery:slab:railed",
-    "scenery:hills:crossroads",
-    "scenery:hills:crossroads:2",
-    "scenery:roads:sparse",
-    "scenery:roads:sparse:2",
-    "scenery:slab:ell",
     "scenery:patches:scrub",
     "scenery:roundabout",
-    "scenery:roundabout:wide",
-    "scenery:roads:diamond",
     "scenery:roads:pair",
     "scenery:roads:bend",
-    "scenery:roads:bend:thin",
     "scenery:road:kink",
     "scenery:road:diagonal",
     "scenery:lawn:road",
@@ -365,21 +258,11 @@ pub const GENERATORS: &[&str] = &[
     "scenery:line:water:0",
     "scenery:line:water:1",
     "scenery:line:water:2",
-    "scenery:lines:grid",
-    "scenery:lines:grid:2",
-    "scenery:rail:bands",
-    "scenery:rocks:0",
-    "scenery:rocks:1",
-    "scenery:rocks:2",
-    "scenery:rocks:3",
-    "scenery:rocks:4",
     "flat:road",
     "flat:road:4m",
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
-    "flat:road:bend",
-    "flat:road:bend2",
     "flat:runways",
     "flat:coast",
     "flat:lake",
@@ -424,13 +307,10 @@ pub const GENERATORS: &[&str] = &[
     "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
-    "tunnel:portal",
     "tunnel:hill",
     "tunnel:wall:slate:1",
     "tunnel:wall:slate:3:bent",
     "tunnel:block",
-    "tunnel:booth",
-    "tunnel:wing",
     "tunnel:portal:arched",
     "billboard:red:red:3",
     "billboard:maroon:red:3",
@@ -451,7 +331,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "barn:open",
     "bridge:deck",
     "bridge:arch",
     "bridge:cable",
@@ -459,11 +338,8 @@ pub const GENERATORS: &[&str] = &[
     "bridge:hangers",
     "bridge:hangers:up",
     "bridge:truss",
-    "bridge:piers",
-    "bridge:pier",
     "bridge:overpass",
     "ramp",
-    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -472,7 +348,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:notch:sand",
     "hill:crag:stone:0",
     "hill:tunnel:stone:0",
-    "hill:tunnel:stone:1",
     "hill:tunnel:stone:2",
     "hill:crag:stone:slope",
     "hill:crag:stone:wedge",
@@ -488,12 +363,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:crag:brown:tall",
     "hill:crag:brown:flat",
     "hill:crag:brown:flat:z",
-    "hill:crag:brown:blade",
-    "hill:crag:brown:steep",
-    "hill:crag:brown:low",
-    "hill:crag:brown:low:pad",
-    "hill:mesa:lighthouse",
-    "hill:mesa:lighthouse:z",
     "hill:wedge:olive:road",
     "hill:wedge:olive:road:2",
     "hill:wedge:stone:corner",
@@ -517,18 +386,7 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:2:z",
     "hill:patch:olive:3",
     "hill:patch:olive:4",
-    "hill:canyon:0",
-    "hill:canyon:1",
-    "hill:canyon:1:z",
-    "hill:canyon:2",
-    "hill:canyon:2:z",
-    "hill:canyon:3",
-    "hill:canyon:3:z",
-    "hill:canyon:4",
     "hill:canyon:water",
-    "hill:canyon:bridge",
-    "hill:canyon:bridge:z",
-    "hill:canyon:5",
     "prop:slide:water",
     "prop:slide:water:z",
     "crater",
@@ -560,7 +418,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:cut:earth:0:50x100:0:50x100",
     "flat:cut:earth:50x100:0:50x100:0",
     "flat:cut:khaki:0:0:0:50x100",
-    "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
     "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
     "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
@@ -593,22 +450,21 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
-    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
-    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
+    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
+    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
     "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
-    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
+    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
+    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
     "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
@@ -624,9 +480,9 @@ pub const GENERATORS: &[&str] = &[
     "flat:tile:none:khaki@186-306",
     "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
+    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -685,12 +541,8 @@ pub const GENERATORS: &[&str] = &[
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
     "flat:air:paint@t26/2/0-48,0-48",
-    "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42",
-    "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
-    "flat:air:white@0-21,0-48:white@27-48,0-48",
-    "flat:air:white@0-48,0-7:white@0-48,14-21:white@0-48,27-34:white@0-48,41-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -700,7 +552,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
-    "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31",
     "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27",
     "flat:plan:grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1",
     "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6-12,18-24:pale@6-12,30-42",
@@ -745,9 +596,7 @@ pub const GENERATORS: &[&str] = &[
     "bridge:arch:half",
     "ferris_wheel",
     "windmill",
-    "bridge:draw",
     "blank",
-    "sign",
     "sign:diamond:navy-white:block-white",
     "sign:diamond:gold-black:wiggle-black",
     "sign:bare-diamond:gold-black:wiggle-black",
@@ -776,7 +625,6 @@ pub const GENERATORS: &[&str] = &[
     "marker:race-flag:red-black",
     "marker:race-flag:hex",
     "marker:billboard:logo",
-    "marker:triangle:orange",
     "flag:bands-h:black-red-yellow",
     "flag:bands-h:green-yellow-red",
     "flag:bands-h:red-white",
@@ -804,12 +652,7 @@ pub const GENERATORS: &[&str] = &[
     "flag:hoist:blue-white-red",
     "flag:hoist:red-green-black",
     "flag:hoist:white-red",
-    "flag:plain:blue",
-    "flag:plain:green",
-    "flag:plain:navy",
     "flag:plain:red",
-    "flag:plain:white",
-    "flag:plain:yellow",
     "flag:pennant:olive",
     "flag:pennant:red",
     "flag:pennant:gold",
@@ -818,11 +661,7 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
     "dock:basin",
-    "dock:pier",
-    "dock:harbour",
-    "dock:harbour:blocks",
     "dock:basin:flat",
-    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.
@@ -843,14 +682,6 @@ const RINGS: [(f32, f32); 8] = [
 /// Canopy cells across the paraglider's span.
 const CELLS: usize = 8;
 
-/// The boat hull's cross-sections along `z`, as `(z, bottom half-width, top half-width)`.
-const HULL_SECTIONS: [(f32, f32, f32); 4] = [
-    (0.00, 0.30, 0.45),
-    (0.60, 0.30, 0.48),
-    (0.85, 0.15, 0.35),
-    (1.00, 0.00, 0.02),
-];
-
 /// The bird's rings along `z`, as `(z, centre y, half-width, half-height)`.
 const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (0.00, 0.50, 0.01, 0.01),
@@ -860,8 +691,8 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (1.00, 0.53, 0.01, 0.01),
 ];
 
-/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
-/// (`stuntreel sod-census --rot`).
+/// The bank operand the generated bird flaps its wings on; the game's `FLYDUCK` turns its legs
+/// with it (`research/playone-exe/angle-bank.md` § 5.1).
 const WING_OPERAND: u16 = 0x1A;
 
 /// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
@@ -938,8 +769,7 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
-/// A chimney's white tiers: the grey ramp's near-whites (59-63), outside the palette range 36-58 the modern look cuts
-/// building windows into (#2216).
+/// A chimney's white tiers: the grey ramp's near-whites (59-63).
 const CHIMNEY_CONCRETE: Paint = Paint {
     base: 59,
     dim: 0,
@@ -1018,23 +848,22 @@ const YOLK_SIDES: usize = 12;
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("vehicle:")
-        || name.starts_with("tree:lowpoly:")
+    if name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || name == "tower:chimney"
         || matches!(
             name,
-            "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
+            "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
-        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+        mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
 }
 
-/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
-const VEHICLE_CREASE_DEG: f32 = 40.0;
+/// The crease angle a generated model's corners round within, in degrees (#1994).
+const MODEL_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("letter:") {
@@ -1045,7 +874,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "blank" => Some(OpenModelMesh::default()),
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
-        "boat" => Some(boat()),
         "bird" => Some(bird()),
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
@@ -1071,12 +899,10 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "hangar:truss:blue" => Some(hangar(scenery::BLUE)),
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:chimney" => Some(tower_chimney()),
-        "church" => Some(church()),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "lot:house" => Some(lot_house()),
         "lot:house:2" => Some(lot_house_2()),
-        "landmark:alcatraz" => Some(landmark_alcatraz()),
         "building:tower:grey" => Some(tower_building(WALL_GREY)),
         "building:tower:tan" => Some(tower_building(WALL_TAN)),
         "town_block:0" => Some(town_block(0)),
@@ -1095,7 +921,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
-        "tower:bridge:road" => Some(tower_bridge_road()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -1119,11 +944,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
-            .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
-            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
@@ -1174,30 +997,8 @@ fn canopy_height(i: usize) -> f32 {
     0.80 + 0.15 * (core::f32::consts::PI * (i as f32 + 0.5) / CELLS as f32).sin()
 }
 
-/// The boat as a cream-decked hull, a cabin and a roof, in a unit box.
-fn boat() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let rings = HULL_SECTIONS.map(hull_ring);
-    loft(&mut mesh, &rings, HULL, CREAM, HULL);
-    cuboid(&mut mesh, [0.25, 0.35, 0.15], [0.75, 0.75, 0.50], CREAM);
-    cuboid(&mut mesh, [0.24, 0.58, 0.20], [0.76, 0.66, 0.45], GLASS);
-    cuboid(&mut mesh, [0.22, 0.75, 0.12], [0.78, 0.80, 0.53], TAIL);
-    mesh
-}
-
-/// The four corners of a hull cross-section, counter-clockwise about `+z`.
-fn hull_ring((z, bottom, top): (f32, f32, f32)) -> [[f32; 3]; 4] {
-    [
-        [0.5 - bottom, 0.0, z],
-        [0.5 + bottom, 0.0, z],
-        [0.5 + top, 0.35, z],
-        [0.5 - top, 0.35, z],
-    ]
-}
-
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
-/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
-/// `ROTX` turns its own (`stuntreel sod-census --rot`).
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`.
 fn bird() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);
@@ -1777,27 +1578,6 @@ pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32,
     loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
 }
 
-/// The church as a nave, a tower and a spire, in a unit box.
-fn church() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.72, 0.4, 1.0], WALL_WHITE);
-    gable_roof(&mut mesh, [0.0, 0.4, 0.0], [0.72, 0.6, 1.0], ROOF_RED);
-    cuboid(&mut mesh, [0.72, 0.0, 0.3], [1.0, 0.62, 0.7], WALL_WHITE);
-    let [a, b, c, d] = [
-        [0.72, 0.62, 0.3],
-        [1.0, 0.62, 0.3],
-        [1.0, 0.62, 0.7],
-        [0.72, 0.62, 0.7],
-    ];
-    let apex = [0.86, 1.0, 0.5];
-    quad(&mut mesh, [a, b, c, d], ROOF_DARK);
-    tri(&mut mesh, a, apex, b, ROOF_DARK);
-    tri(&mut mesh, b, apex, c, ROOF_DARK);
-    tri(&mut mesh, c, apex, d, ROOF_DARK);
-    tri(&mut mesh, d, apex, a, ROOF_DARK);
-    mesh
-}
-
 /// The lot as a lawn under a gabled house, in a unit box.
 fn lot_house() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1989,58 +1769,6 @@ fn lot_fire_hall() -> OpenModelMesh {
     mesh
 }
 
-/// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
-/// lighthouse whose lamp is the highest point, in a unit box.
-///
-/// The parts are laid out as the game's top view shows them, `s` across the page and `t` up
-/// it; the box is long in `t`, so the mesh stores `t` along `-x` and `s` along `-z` for the
-/// fitter's quarter turn to stand it the right way.
-fn landmark_alcatraz() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    // The low quay along the -z end, then the plateau tapering from its foot to its top.
-    cuboid(&mut mesh, [0.08, 0.0, 0.0], [0.72, 0.06, 0.32], ISLAND_ROCK);
-    hexahedron(
-        &mut mesh,
-        |x, y, z| {
-            if y {
-                [if x { 0.8 } else { 0.15 }, 0.44, if z { 0.9 } else { 0.42 }]
-            } else {
-                [f32::from(u8::from(x)), 0.0, if z { 1.0 } else { 0.28 }]
-            }
-        },
-        ISLAND_ROCK,
-    );
-    // The cell block on the plateau, a darker roof band on top.
-    cuboid(&mut mesh, [0.46, 0.44, 0.5], [0.74, 0.53, 0.73], WALL_GREY);
-    cuboid(&mut mesh, [0.48, 0.53, 0.52], [0.72, 0.56, 0.71], ROOF_DARK);
-    cuboid(&mut mesh, [0.24, 0.44, 0.46], [0.38, 0.5, 0.56], WALL_WHITE);
-    // Warehouses and barracks on the quay.
-    cuboid(&mut mesh, [0.2, 0.06, 0.06], [0.5, 0.13, 0.18], WALL_GREY);
-    cuboid(&mut mesh, [0.36, 0.06, 0.2], [0.6, 0.12, 0.27], ROOF_DARK);
-    // The lighthouse: a tapered white shaft, a dark gallery and a red lamp cap.
-    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
-        move |x: bool, y: bool, z: bool| {
-            let half = if y { half_high } else { half_low };
-            [
-                0.53 + if x { half } else { -half },
-                if y { high } else { low },
-                0.8 + if z { half } else { -half },
-            ]
-        }
-    };
-    hexahedron(&mut mesh, tower(0.44, 0.9, 0.04, 0.025), WALL_WHITE);
-    hexahedron(&mut mesh, tower(0.9, 0.93, 0.035, 0.035), ROOF_DARK);
-    hexahedron(&mut mesh, tower(0.93, 1.0, 0.03, 0.008), ROOF_RED);
-    // Map `(s, t)` to `(1 - t, 1 - s)`, a mirror, so each triangle's winding is swapped back.
-    for (corners, _) in &mut mesh.triangles {
-        for corner in corners.iter_mut() {
-            *corner = [1.0 - corner[2], corner[1], 1.0 - corner[0]];
-        }
-        corners.swap(1, 2);
-    }
-    mesh
-}
-
 /// The block of nine town buildings seeded by `seed`, in a unit box.
 fn town_block(seed: u32) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -2225,35 +1953,15 @@ fn lighthouse() -> OpenModelMesh {
     mesh
 }
 
-/// A bridge tower's two red legs and three cross beams, in a unit box.
-fn tower_bridge_frame() -> OpenModelMesh {
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
     cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
     for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
         cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
     }
-    mesh
-}
-
-/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
-fn tower_bridge() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
     cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
-    mesh
-}
-
-/// The Golden Gate tower (0x0248-0x024B) as the bridge tower's legs and beams carrying the road
-/// through: an 8 m deck along `z` between the legs at the game shape's height, so the bridge's
-/// road pieces either side meet it rather than a plate below them.
-fn tower_bridge_road() -> OpenModelMesh {
-    let mut mesh = tower_bridge_frame();
-    cuboid(
-        &mut mesh,
-        [0.25, 0.39, 0.0],
-        [0.75, 0.42, 1.0],
-        nature::ROADBED,
-    );
     mesh
 }
 
@@ -2417,6 +2125,18 @@ pub(super) fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3
     let len = (nx * nx + ny * ny + nz * nz).sqrt();
     let normal = [nx / len, ny / len, nz / len];
     mesh.triangles.push(([a, b, c], shade(normal, paint)));
+}
+
+/// Makes the modern look draw the triangles of `mesh` from `first` on as paving.
+fn mark_paving(mesh: &mut OpenModelMesh, first: usize) {
+    let paving = EmissiveMaterial {
+        ground: GroundKind::Tarmac,
+        ..Default::default()
+    };
+    for index in first..mesh.triangles.len() {
+        // A built-in slot, which the table always holds.
+        mesh.set_material(index, paving);
+    }
 }
 
 /// Appends the nonzero-area triangles of `corners` on `paint`.
@@ -2618,12 +2338,10 @@ mod tests {
             "hangar:truss:blue",
             "hangar:open:grey",
             "tower:control",
-            "church",
             "lot:church",
             "lot:fire_hall",
             "lot:house",
             "lot:house:2",
-            "landmark:alcatraz",
             "building:tower:grey",
             "building:tower:tan",
             "town_block:0",
@@ -2640,7 +2358,6 @@ mod tests {
             "tower:water",
             "lighthouse",
             "tower:bridge",
-            "tower:bridge:road",
             "billboard",
         ];
         for name in names {
@@ -2825,22 +2542,6 @@ mod tests {
     }
 
     #[test]
-    fn the_alcatraz_lighthouse_is_the_highest_point() {
-        let mesh = generator_mesh("landmark:alcatraz").expect("alcatraz has a mesh");
-        let top = mesh
-            .triangles
-            .iter()
-            .flat_map(|(corners, _)| corners.iter())
-            .max_by(|a, b| a[1].total_cmp(&b[1]))
-            .expect("the mesh has corners");
-        assert!((top[1] - 1.0).abs() < 1e-5, "the lamp reaches the box top");
-        assert!(
-            (top[0] - 0.2).abs() < 0.05 && (top[2] - 0.47).abs() < 0.05,
-            "the highest corner {top:?} is the lighthouse's"
-        );
-    }
-
-    #[test]
     fn blank_draws_no_triangles() {
         let mesh = generator_mesh("blank").expect("blank is a generator");
         assert!(mesh.triangles.is_empty());
@@ -2904,5 +2605,63 @@ mod tests {
     )]
     fn round_corner(corner: [f32; 3]) -> [i32; 3] {
         corner.map(|value| (value * 10_000.0).round() as i32)
+    }
+
+    #[test]
+    fn flat_paving_is_marked_and_nothing_else_is() {
+        use crate::contracts::shape::GroundKind;
+
+        // Each name with the palette indices of its faces that stay unmarked.
+        let paved: &[(&str, &[u8])] = &[
+            ("flat:fill:grey", &[]),
+            ("flat:road", &[47]),
+            ("flat:road:4m", &[47]),
+            ("flat:highway", &[47, 196]),
+            ("flat:tile:grey:olive@69-75+165-171", &[178]),
+            ("flat:apron:stands:48x80:2", &[63, 84]),
+            (
+                "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:\
+                 grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:\
+                 red@16-20,45-48:runway@0-48,19-26",
+                &[22, 45, 63],
+            ),
+        ];
+        let plain = [
+            "flat:lake",
+            "flat:fill:lawn",
+            "flat:fill:sand",
+            "flat:footprint:l:t",
+            "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
+            "town_block:0",
+        ];
+        let faces = |name: &str| {
+            let mesh = generator_mesh(name).expect(name);
+            (0..mesh.triangles.len())
+                .map(|i| {
+                    let slot = usize::from(mesh.material_slot(i));
+                    let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                    let colour = mesh.triangles.get(i).map(|&(_, colour)| colour);
+                    (colour.expect(name), ground.expect(name))
+                })
+                .collect::<Vec<_>>()
+        };
+        for &(name, unmarked) in paved {
+            let faces = faces(name);
+            assert!(faces.iter().any(|f| f.1 == GroundKind::Tarmac), "{name}");
+            for (colour, ground) in faces {
+                let expected = if unmarked.contains(&colour) {
+                    GroundKind::ByColour
+                } else {
+                    GroundKind::Tarmac
+                };
+                assert_eq!(ground, expected, "{name}: palette {colour}");
+            }
+        }
+        for name in plain {
+            assert!(
+                faces(name).iter().all(|f| f.1 == GroundKind::ByColour),
+                "{name}"
+            );
+        }
     }
 }

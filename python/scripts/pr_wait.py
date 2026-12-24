@@ -24,14 +24,13 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import sys
 import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from stunt_reel import pr_threads
-from stunt_reel.merge_bar import Pull, graphql_pull, rest_pull
+from stunt_reel.merge_bar import Pull, graphql_pull, is_claude_code_cloud, rest_pull
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -40,10 +39,6 @@ if TYPE_CHECKING:
 MAX_CONSECUTIVE_ERRORS = 3
 #: Summaries that end a pull's wait: it is never polled again.
 TERMINAL = frozenset({"pass", "fail", "merged", "closed"})
-
-
-def _is_cloud() -> bool:
-    return os.environ.get("CLAUDE_CODE_REMOTE") == "true"
 
 
 @dataclass
@@ -118,7 +113,7 @@ def _default_reader() -> tuple[str, Callable[[int], Pull | None]]:
     # REST, not `gh repo view`, which goes through GraphQL.
     repo = pr_threads._gh("api", "repos/{owner}/{repo}")["full_name"]
     owner, name = repo.split("/", 1)
-    if _is_cloud():
+    if is_claude_code_cloud():
         return repo, lambda number: rest_pull(owner, name, number)
     return repo, graphql_pull
 
@@ -137,7 +132,9 @@ def main(
     raises ``GhError``/``OSError`` on a transient failure; by default it is built from
     ``merge_bar``'s GraphQL/REST readers above. *now* and *sleep* are the clock; tests inject fakes.
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "numbers", nargs="+", type=int, metavar="number", help="pull request number(s)"
     )

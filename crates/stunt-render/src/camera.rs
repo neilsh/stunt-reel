@@ -10,11 +10,14 @@ use std::mem::offset_of;
 
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
-use stunt_core::contracts::{DrawWords, RegisterTape};
+use stunt_core::contracts::{
+    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, RegisterTape, Sheen,
+    WindowMode,
+};
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
-use crate::renderer::{Look, ModernEffects, SunPreset};
+use crate::renderer::{Atmosphere, Look, ModernEffects, SunPreset};
 use crate::sky::{SkyCamera, SkyLayout};
 use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
 
@@ -50,8 +53,9 @@ pub struct ModernUniform {
     /// The unit direction toward the sun in `[I1]` axes (`ShadeLight::sun_direction`), then
     /// [`SUN`](Self::SUN): the share of full brightness a facet facing the sun gains.
     pub sun: [f32; 4],
-    /// Fog start and end distance from the eye in metres, then padding: the fog colour mixes
-    /// in linearly between them.
+    /// Fog start and end distance from the eye in metres, then 1 when the atmosphere is
+    /// [`Atmosphere::Off`] and 0 when it fades. The fog colour mixes in linearly between the two
+    /// distances; off, neither the fog nor the haze takes a fragment.
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
     /// [`FILL_TINT`](Self::FILL_TINT), then the share, `0.0..=1.0`, by which faces in palette
@@ -63,7 +67,8 @@ pub struct ModernUniform {
     /// is a perspective one and 0 otherwise, where the sky is the horizon colour throughout.
     pub sky_ray: [[f32; 4]; 3],
     /// The sun's glow: the cosine of its inner angle (full strength inside), the cosine of its
-    /// outer angle (none outside), [`GLOW`](Self::GLOW), then padding.
+    /// outer angle (none outside), [`GLOW`](Self::GLOW), then what level ground takes of its
+    /// colour, 0 at dawn and dusk.
     pub glow: [f32; 4],
     /// The colour grade: [`GRADE_SATURATION`](Self::GRADE_SATURATION),
     /// [`GRADE_CONTRAST`](Self::GRADE_CONTRAST), [`GRADE_WARM`](Self::GRADE_WARM), then 1 when
@@ -94,7 +99,7 @@ pub struct ModernUniform {
     /// snapped to the world (`SunShadows::view_matrix`); zero when sun shadows are off.
     pub sun_view: [[[f32; 4]; 4]; SUN_CASCADES],
     /// The sun shadows: 1 when on and 0 when off, where the shader skips them; then the share
-    /// of the colour a facet with no direct sun keeps; then the maps' depth per metre toward the sun; then
+    /// of the colour a facet keeps in a cast shadow (and turned from a dawn or dusk sun); then the maps' depth per metre toward the sun; then
     /// padding.
     pub sun_shadow: [f32; 4],
     /// Each sun map's texel size in metres, near to far, then padding.
@@ -123,8 +128,15 @@ pub struct ModernUniform {
 
 /// A [`SunPreset`]'s constants ([`ModernUniform::with_sun_preset`]).
 struct TimeOfDay {
-    /// The side the sun stands toward: `1` for `+x`, `-1` for `-x`.
-    side: f32,
+    place: SunPlace,
+    /// The sun's strength.
+    strength: f32,
+    /// The fill on a facet facing up, then down.
+    fill_up_down: [f32; 2],
+    /// What level ground takes, or 0 where light is not scaled to it (`modern_sun_fill`).
+    level: f32,
+    /// The sun glow's outer angle in degrees.
+    glow_outer: f32,
     sun: [f32; 3],
     zenith: [f32; 3],
     horizon: [f32; 4],
@@ -132,8 +144,17 @@ struct TimeOfDay {
     warm: f32,
     windows: f32,
     lamps: f32,
-    /// The night lights' share at least ([`night_lights`]).
-    night_lights: f32,
+    /// The night lights' share at least ([`night_lights`]), or `None` for none even at night.
+    night_lights: Option<f32>,
+}
+
+/// Where a [`TimeOfDay`]'s sun stands.
+enum SunPlace {
+    /// [`ModernUniform::PRESET_SUN_ELEVATION_DEGREES`] up toward `+x` (`side` 1) or `-x`
+    /// (`side` -1), keeping the film sun's `z`.
+    Low { side: f32 },
+    /// Where the film's sun stands at this variable 13.
+    Path { variable_13: u16 },
 }
 
 /// `PLAYONE`'s night term for `variable_13`: `|variable 13| - 0x2000`, clamped to `0..=0x4000`
@@ -207,12 +228,21 @@ impl ModernUniform {
     pub const GLOW_OUTER_DEGREES: f32 = 5.0;
     /// How far the sky colour reaches toward the sun colour (index 239) at the glow's centre.
     pub const GLOW: f32 = 0.9;
-    /// The share of full brightness a facet facing the sun gains from it.
-    pub const SUN: f32 = 0.4;
-    /// The brightness the sky fill gives a facet facing straight up, a share of full.
-    pub const FILL_UP: f32 = 0.92;
-    /// The brightness the sky fill gives a facet facing straight down; a wall takes the mean.
-    pub const FILL_DOWN: f32 = 0.72;
+    /// The share of full brightness a facet facing the film's sun gains from it, before the
+    /// scaling to level ground ([`LEVEL_LOW_SUN`](Self::LEVEL_LOW_SUN)).
+    pub const SUN: f32 = 0.35;
+    /// The brightness the sky fill gives a facet facing straight up, before that scaling.
+    pub const FILL_UP: f32 = 0.65;
+    /// The fill on a facet facing straight down; a wall takes the mean.
+    pub const FILL_DOWN: f32 = 0.55;
+    /// What level ground takes of its colour under a sun on the horizon;
+    /// [`LEVEL_SUN_GAIN`](Self::LEVEL_SUN_GAIN) times the sine of the sun's elevation is added,
+    /// up to full. All light is scaled so
+    /// that level ground takes exactly this.
+    pub const LEVEL_LOW_SUN: f32 = 0.92;
+    /// What a sun straight overhead adds to [`LEVEL_LOW_SUN`](Self::LEVEL_LOW_SUN), before the
+    /// cap.
+    pub const LEVEL_SUN_GAIN: f32 = 0.4;
     /// How far the fill's colour leans from white toward the sky's, `0.0..=1.0`.
     pub const FILL_TINT: f32 = 0.2;
     /// Where the fog starts, in metres.
@@ -239,7 +269,7 @@ impl ModernUniform {
                 Self::GLOW_INNER_DEGREES.to_radians().cos(),
                 Self::GLOW_OUTER_DEGREES.to_radians().cos(),
                 Self::GLOW,
-                0.0,
+                (Self::LEVEL_LOW_SUN + Self::LEVEL_SUN_GAIN * y.max(0.0)).min(1.0),
             ],
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
@@ -262,10 +292,14 @@ impl ModernUniform {
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength, and the surface detail's and the clouds' flags. Off leaves the
-    /// identity grade, a vignette of zero, no detail and no clouds.
+    /// vignette's strength, the surface detail's and the clouds' flags, and the fog flag when the
+    /// atmosphere is [`Atmosphere::Off`]. Off leaves the identity grade, a vignette of zero, no
+    /// detail, no clouds and the atmosphere's fog and haze on.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
+        if effects.atmosphere == Atmosphere::Off {
+            self.fog[2] = 1.0;
+        }
         if effects.grade {
             self.grade = [
                 Self::GRADE_SATURATION,
@@ -290,6 +324,18 @@ impl ModernUniform {
     pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
     /// The strength of the dawn and dusk sun, in place of [`SUN`](Self::SUN).
     pub const PRESET_SUN: f32 = 0.55;
+    /// The fill on a facet facing up and down at dawn and dusk, whose light is not scaled to
+    /// level ground.
+    pub const PRESET_FILL: [f32; 2] = [0.92, 0.72];
+    /// Variable 13 whose sun [`SunPreset::Afternoon`] stands at, whatever the film's: 40 degrees
+    /// up toward `-x`.
+    pub const AFTERNOON_VARIABLE_13: u16 = 0xDC72;
+    /// The fill on a facet facing up and down in the afternoon.
+    pub const AFTERNOON_FILL: [f32; 2] = [0.60, 0.50];
+    /// The strength of the afternoon sun.
+    pub const AFTERNOON_SUN: f32 = 0.6;
+    /// What level ground takes of its colour in the afternoon.
+    pub const AFTERNOON_LEVEL: f32 = 0.92;
     /// The sun glow's outer angle in degrees at dawn and dusk, in place of
     /// [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES).
     pub const PRESET_GLOW_OUTER_DEGREES: f32 = 12.0;
@@ -305,7 +351,11 @@ impl ModernUniform {
     /// The dawn sun's colour, zenith sky and fill multipliers, warm horizon colour and its
     /// strength, and the grade's warm shift.
     const DAWN: TimeOfDay = TimeOfDay {
-        side: 1.0,
+        place: SunPlace::Low { side: 1.0 },
+        strength: Self::PRESET_SUN,
+        fill_up_down: Self::PRESET_FILL,
+        level: 0.0,
+        glow_outer: Self::PRESET_GLOW_OUTER_DEGREES,
         sun: [1.0, 0.78, 0.62],
         zenith: [0.70, 0.72, 0.92],
         horizon: [1.0, 0.72, 0.62, 0.55],
@@ -313,12 +363,35 @@ impl ModernUniform {
         warm: 0.020,
         windows: 0.0,
         lamps: 0.0,
-        night_lights: 0.0,
+        night_lights: Some(0.0),
+    };
+    /// A slightly warm sun on the game's own path with a neutral fill, the film's sky, glow and
+    /// grade, and nothing lit.
+    const AFTERNOON: TimeOfDay = TimeOfDay {
+        place: SunPlace::Path {
+            variable_13: Self::AFTERNOON_VARIABLE_13,
+        },
+        strength: Self::AFTERNOON_SUN,
+        fill_up_down: Self::AFTERNOON_FILL,
+        level: Self::AFTERNOON_LEVEL,
+        glow_outer: Self::GLOW_OUTER_DEGREES,
+        sun: [1.0, 0.96, 0.88],
+        zenith: [1.0; 3],
+        horizon: [1.0, 1.0, 1.0, 0.0],
+        fill: [1.0; 3],
+        warm: Self::GRADE_WARM,
+        windows: 0.0,
+        lamps: 0.0,
+        night_lights: None,
     };
     /// The dusk counterpart of [`DAWN`](Self::DAWN), with lit windows, brighter lamps and the
     /// night lights on.
     const DUSK: TimeOfDay = TimeOfDay {
-        side: -1.0,
+        place: SunPlace::Low { side: -1.0 },
+        strength: Self::PRESET_SUN,
+        fill_up_down: Self::PRESET_FILL,
+        level: 0.0,
+        glow_outer: Self::PRESET_GLOW_OUTER_DEGREES,
         sun: [1.0, 0.62, 0.34],
         zenith: [0.48, 0.52, 0.82],
         horizon: [1.0, 0.55, 0.28, 0.75],
@@ -326,24 +399,33 @@ impl ModernUniform {
         warm: 0.030,
         windows: Self::LIT_WINDOWS,
         lamps: Self::DUSK_LAMPS,
-        night_lights: 1.0,
+        night_lights: Some(1.0),
     };
 
-    /// This uniform under the time of day `preset`: a low sun toward `+x` or `-x` keeping the film sun's `z`, its
-    /// colour, a dimmer bluer fill, a re-tinted sky and haze, a wider glow and a warmer grade.
-    /// [`SunPreset::Film`] leaves it.
+    /// This uniform under the time of day `preset`: its sun (a low one toward `+x` or `-x`
+    /// keeping the film sun's `z`, or the afternoon's), colour, fill, sky and haze, glow, grade and
+    /// lit things. [`SunPreset::Film`] leaves it.
     #[must_use]
     pub fn with_sun_preset(mut self, preset: SunPreset) -> Self {
         let tod = match preset {
             SunPreset::Film => return self,
             SunPreset::Dawn => Self::DAWN,
+            SunPreset::Afternoon => Self::AFTERNOON,
             SunPreset::Dusk => Self::DUSK,
         };
-        let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
-        let across = tod.side * elevation.cos();
-        let (y, z) = (elevation.sin(), self.sun[2]);
-        let length = (across * across + y * y + z * z).sqrt();
-        self.sun = [across / length, y / length, z / length, Self::PRESET_SUN];
+        let [x, y, z] = match tod.place {
+            SunPlace::Low { side } => {
+                let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
+                let across = side * elevation.cos();
+                let (y, z) = (elevation.sin(), self.sun[2]);
+                let length = (across * across + y * y + z * z).sqrt();
+                [across / length, y / length, z / length]
+            }
+            SunPlace::Path { variable_13 } => ShadeLight::world(variable_13).sun_direction(),
+        };
+        self.sun = [x, y, z, tod.strength];
+        [self.fill[0], self.fill[1]] = tod.fill_up_down;
+        self.glow[3] = tod.level;
         let [r, g, b] = tod.sun;
         let [zr, zg, zb] = tod.zenith;
         let [fr, fg, fb] = tod.fill;
@@ -353,8 +435,10 @@ impl ModernUniform {
             tod.horizon,
             [fr, fg, fb, tod.lamps],
         ];
-        self.fill[3] = self.fill[3].max(tod.night_lights);
-        self.glow[1] = Self::PRESET_GLOW_OUTER_DEGREES.to_radians().cos();
+        self.fill[3] = tod
+            .night_lights
+            .map_or(0.0, |least| self.fill[3].max(least));
+        self.glow[1] = tod.glow_outer.to_radians().cos();
         if self.grade[3] != 0.0 {
             self.grade[2] = tod.warm;
         }
@@ -424,7 +508,8 @@ impl SunShadows {
     /// How far toward or away from the sun the maps hold casters and receivers, in metres either
     /// side of the eye.
     const DEPTH_RANGE: f32 = 4_000.0;
-    /// The share of the colour a facet keeps with no direct sun: in a cast shadow or turned away.
+    /// The share of the colour a facet keeps in a cast shadow, and at dawn and dusk turned away
+    /// from the sun.
     const KEEP: f32 = 0.6;
     /// The lowest sun, as the sine of its elevation, that casts: below it the maps are off.
     const LOWEST_SUN: f32 = 0.05;
@@ -802,8 +887,8 @@ impl CameraController {
     /// Enters free-camera mode from the authored eye and seeds yaw and pitch from its target.
     /// Sets `move_speed` in metres per second and `look_sensitivity` in radians per dragged pixel.
     pub fn use_free_cam(&mut self, move_speed: f32, look_sensitivity: f32) {
-        self.mode = CameraMode::Authored;
-        self.toggle_mode();
+        self.seed_free_cam();
+        self.mode = CameraMode::FreeCam;
         self.free_cam.move_speed = move_speed;
         self.free_cam.look_sensitivity = look_sensitivity;
     }
@@ -818,16 +903,19 @@ impl CameraController {
     pub fn toggle_mode(&mut self) {
         self.mode = match self.mode {
             CameraMode::Authored => {
-                // Initialize Free-Cam at current authored camera location
-                self.free_cam.position = Vec3::from(self.authored.eye);
-                let to_target =
-                    (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
-                self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
-                self.free_cam.yaw = to_target.x.atan2(-to_target.z);
+                self.seed_free_cam();
                 CameraMode::FreeCam
             }
             CameraMode::FreeCam => CameraMode::Authored,
         };
+    }
+
+    /// Puts the free camera at the authored eye, facing its target.
+    fn seed_free_cam(&mut self) {
+        self.free_cam.position = Vec3::from(self.authored.eye);
+        let to_target = (Vec3::from(self.authored.target) - self.free_cam.position).normalize();
+        self.free_cam.pitch = to_target.y.asin().clamp(-1.55, 1.55);
+        self.free_cam.yaw = to_target.x.atan2(-to_target.z);
     }
 
     /// Updates the authored camera transform from a simulation tick.
@@ -1135,6 +1223,68 @@ impl CameraController {
     }
 }
 
+/// One slot of `FaceMaterials` (`mode13h.wgsl`): the linear light a face adds, times its strength,
+/// then `[1 when it always glows, 1 for a window grid and 2 for a pane, the ground kind, the
+/// sheen]`, the kind 0 (by colour) to 5 (water) in the order of [`GroundKind`] and the sheen 0
+/// (matt) to 3 (paint) in the order of [`Sheen`].
+type GpuMaterial = [[f32; 4]; 2];
+
+/// `table` as `mode13h.wgsl`'s `FaceMaterials` holds it, the slots past its end dark.
+fn gpu_materials(table: &MaterialTable) -> [GpuMaterial; MATERIAL_SLOTS] {
+    let mut slots = [[[0.0; 4]; 2]; MATERIAL_SLOTS];
+    for (slot, m) in slots.iter_mut().zip(table.slots()) {
+        let [r, g, b] = m.colour.map(|c| c * m.strength);
+        let always = match m.activation {
+            Activation::NightGated => 0.0,
+            Activation::Always => 1.0,
+        };
+        let window = match m.window {
+            WindowMode::None => 0.0,
+            WindowMode::Grid => 1.0,
+            WindowMode::Glass => 2.0,
+        };
+        let ground = match m.ground {
+            GroundKind::ByColour => 0.0,
+            GroundKind::Plain => 1.0,
+            GroundKind::Grass => 2.0,
+            GroundKind::Sand => 3.0,
+            GroundKind::Tarmac => 4.0,
+            GroundKind::Water => 5.0,
+        };
+        let sheen = match m.sheen {
+            Sheen::Matt => 0.0,
+            Sheen::Metal => 1.0,
+            Sheen::Glass => 2.0,
+            Sheen::Paint => 3.0,
+        };
+        *slot = [[r, g, b, 0.0], [always, window, ground, sheen]];
+    }
+    slots
+}
+
+/// The uniform buffer holding `table`, which a renderer's cameras share
+/// ([`CameraGpuResources::new`]).
+#[expect(
+    clippy::expect_used,
+    reason = "the buffer is created with `mapped_at_creation: true`, so its range is mapped"
+)]
+pub(crate) fn material_buffer(device: &wgpu::Device, table: &MaterialTable) -> wgpu::Buffer {
+    let slots = gpu_materials(table);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("stunt_material_uniform_buffer"),
+        size: size_of_val(&slots) as u64,
+        usage: wgpu::BufferUsages::UNIFORM,
+        mapped_at_creation: true,
+    });
+    buffer
+        .slice(..)
+        .get_mapped_range_mut()
+        .expect("the material uniform buffer is mapped at creation")
+        .copy_from_slice(bytemuck::bytes_of(&slots));
+    buffer.unmap();
+    buffer
+}
+
 /// GPU-resident buffer and bind group manager for camera uniforms.
 #[derive(Debug)]
 pub(crate) struct CameraGpuResources {
@@ -1143,13 +1293,16 @@ pub(crate) struct CameraGpuResources {
     /// Uniform buffer containing `ModernUniform`, bound for every look and read by the modern one
     /// and, for its view, by every look's outline brush.
     pub(crate) modern_buffer: wgpu::Buffer,
+    /// The scene's materials ([`material_buffer`]), read by the modern look.
+    pub(crate) materials: wgpu::Buffer,
     /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`
     /// all but its view, which every look writes ([`Self::upload_view`]).
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
-    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, and the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`.
+    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
+    /// `@binding(5)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
@@ -1181,6 +1334,23 @@ pub(crate) struct SunMap {
 }
 
 impl SunMap {
+    /// [`Self::layout`], for a caller that wants the depth passes' pipelines and no maps.
+    pub(crate) fn create_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stunt_sun_depth_layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })
+    }
+
     /// Each map's matrix from eye-relative position to its clip space, near to far, as the last
     /// [`CameraGpuResources::upload_look`] wrote it.
     pub(crate) fn clips(&self) -> [Mat4; SUN_CASCADES] {
@@ -1225,6 +1395,19 @@ impl CameraGpuResources {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     count: None,
                 },
+                // Binding 4 is the sun depth passes' own ([`SunMap::layout`]).
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(size_of::<
+                            [GpuMaterial; MATERIAL_SLOTS],
+                        >() as u64),
+                    },
+                    count: None,
+                },
             ],
         })
     }
@@ -1236,7 +1419,7 @@ impl CameraGpuResources {
     }
 
     /// Instantiates buffer and bind group on the device, sizing the sun maps for a page
-    /// `page_height` rows tall ([`SunShadows::new`]).
+    /// `page_height` rows tall ([`SunShadows::new`]); `materials` is a [`material_buffer`].
     #[expect(
         clippy::expect_used,
         reason = "the buffer is created with `mapped_at_creation: true`, so its range is mapped"
@@ -1246,6 +1429,7 @@ impl CameraGpuResources {
         look: Look,
         effects: ModernEffects,
         page_height: u32,
+        materials: wgpu::Buffer,
     ) -> Self {
         let bind_group_layout = Self::create_bind_group_layout(device);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1326,22 +1510,14 @@ impl CameraGpuResources {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: materials.as_entire_binding(),
+                },
             ],
         });
         let sun = shadows.map(|shadows| {
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("stunt_sun_depth_layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
+            let layout = SunMap::create_layout(device);
             let buffers = [(); SUN_CASCADES].map(|()| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("stunt_sun_cascade_buffer"),
@@ -1382,6 +1558,7 @@ impl CameraGpuResources {
         Self {
             buffer,
             modern_buffer,
+            materials,
             look,
             effects,
             bind_group_layout,
@@ -1389,6 +1566,11 @@ impl CameraGpuResources {
             sun,
             night_share: std::cell::Cell::new(0.0),
         }
+    }
+
+    /// The time of day the next [`Self::upload_look`] writes.
+    pub(crate) fn set_sun(&mut self, sun: SunPreset) {
+        self.effects.sun = sun;
     }
 
     /// Uploads updated camera uniform data to the GPU buffer.
@@ -1500,6 +1682,38 @@ fn lens_unit_scales(zoom: f32) -> (f32, f32) {
 mod tests {
     use super::*;
 
+    /// `world_instances` stops testing a copy against nearer maps once a map rejects it.
+    #[test]
+    fn each_sun_map_lies_inside_the_next() {
+        let shadows = SunShadows::new(720);
+        let suns = [[0.0, 1.0, 0.0], [0.7, 0.7, 0.1], [-0.5, 0.2, 0.8]];
+        let forwards = [Vec3::X, Vec3::NEG_Z, Vec3::new(0.6, -0.8, 0.0)];
+        let eyes = [Vec3::ZERO, Vec3::new(-4_321.3, 512.7, 9_876.1)];
+        for sun in suns {
+            for forward in forwards {
+                for eye in eyes {
+                    let maps = [0, 1, 2].map(|cascade| {
+                        shadows
+                            .view_matrix(cascade, sun, eye, forward)
+                            .expect("the sun casts")
+                    });
+                    for (cascade, pair) in maps.windows(2).enumerate() {
+                        let &[near, far] = pair else {
+                            unreachable!("windows of 2")
+                        };
+                        assert!(near.row(2).abs_diff_eq(far.row(2), 1e-6), "one depth row");
+                        let (small, big) = (shadows.ranges[cascade], shadows.ranges[cascade + 1]);
+                        for axis in 0..2 {
+                            // The centres' gap and the two half widths, in metres.
+                            let gap = (near.row(axis).w * small - far.row(axis).w * big).abs();
+                            assert!(gap + small + 50.0 <= big, "{sun:?} {forward:?} {axis}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// The effects with time of day `sun` and the surface detail, which draws the windows.
     fn at(sun: SunPreset) -> ModernEffects {
         ModernEffects {
@@ -1541,6 +1755,27 @@ mod tests {
         );
         assert_eq!(film.grade[2], ModernUniform::GRADE_WARM);
         assert_eq!(film.tod, [[0.0; 4]; 4]);
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each field is copied from a constant, never recomputed"
+    )]
+    fn the_atmosphere_is_on_in_a_film_and_its_fog_flag_is_set_only_when_off() {
+        let film = ModernUniform::for_sun(0x002D).with_effects(ModernEffects::default());
+        assert_eq!(
+            film.fog,
+            [ModernUniform::FOG_START, ModernUniform::FOG_END, 0.0, 0.0]
+        );
+        let sheet = ModernUniform::for_sun(0x002D).with_effects(ModernEffects {
+            atmosphere: Atmosphere::Off,
+            ..ModernEffects::default()
+        });
+        assert_eq!(
+            sheet.fog,
+            [ModernUniform::FOG_START, ModernUniform::FOG_END, 1.0, 0.0]
+        );
     }
 
     #[test]
@@ -1594,6 +1829,63 @@ mod tests {
         );
         let no_detail = ModernUniform::for_view(0x4000, &camera, ModernEffects::default(), 0.0);
         assert_eq!(no_detail.tod[1][3], 0.0, "no windows without the detail");
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each value is copied from a constant"
+    )]
+    fn the_afternoon_sun_stands_40_degrees_up_toward_minus_x_in_every_film_with_nothing_lit() {
+        let camera = CameraController::default();
+        let at_film = |variable_13| {
+            ModernUniform::for_view(variable_13, &camera, at(SunPreset::Afternoon), 0.0)
+        };
+        let [x, y, z, strength] = at_film(0x002D).sun;
+        let elevation = y.asin().to_degrees();
+        assert!((39.0..41.0).contains(&elevation), "{elevation}");
+        assert!(x < -0.7, "toward -x: {x}");
+        assert_eq!(strength, ModernUniform::AFTERNOON_SUN);
+        for variable_13 in [0x360B, 0x4000] {
+            let uniform = at_film(variable_13);
+            assert_eq!(uniform.sun, [x, y, z, strength], "{variable_13:#06x}");
+            assert_eq!(uniform.tod[1][3], 0.0, "no windows: {variable_13:#06x}");
+            assert!(
+                uniform.tod[3][3] <= 1.0,
+                "no lamp boost: {variable_13:#06x}"
+            );
+            assert_eq!(uniform.fill[3], 0.0, "no night faces: {variable_13:#06x}");
+        }
+    }
+
+    #[test]
+    fn dawn_and_dusk_keep_their_own_strength_fill_and_unscaled_light() {
+        for preset in [SunPreset::Dawn, SunPreset::Dusk] {
+            let uniform = ModernUniform::for_sun(0x002D).with_effects(at(preset));
+            assert_eq!(uniform.sun[3], 0.55, "{preset:?}");
+            assert_eq!(uniform.fill[..2], [0.92, 0.72], "{preset:?}");
+            assert_eq!(
+                uniform.glow[3], 0.0,
+                "{preset:?}: not scaled to level ground"
+            );
+        }
+    }
+
+    #[test]
+    #[expect(clippy::float_cmp_const, reason = "the levels are copied or capped")]
+    fn level_ground_takes_full_colour_under_a_high_sun_and_less_under_a_low_one() {
+        assert_eq!(ModernUniform::for_sun(0x002D).glow[3], 1.0, "noon");
+        assert_eq!(
+            ModernUniform::for_sun(0x4000).glow[3],
+            ModernUniform::LEVEL_LOW_SUN,
+            "the sun below the horizon"
+        );
+        assert_eq!(
+            ModernUniform::for_sun(0x002D)
+                .with_effects(at(SunPreset::Afternoon))
+                .glow[3],
+            ModernUniform::AFTERNOON_LEVEL
+        );
     }
 
     #[test]
@@ -2069,5 +2361,38 @@ mod tests {
         assert_eq!(controller.mode, CameraMode::Authored);
         // The free camera keeps its place for the next seeding decision.
         assert_eq!(controller.free_cam.position, Vec3::new(10.0, 20.0, 30.0));
+    }
+
+    #[test]
+    fn a_material_reaches_the_shader_as_its_light_and_modes() {
+        let mut table = MaterialTable::default();
+        table.intern(stunt_core::contracts::EmissiveMaterial {
+            colour: [0.5, 0.25, 0.0],
+            strength: 2.0,
+            activation: Activation::Always,
+            window: WindowMode::Grid,
+            ground: GroundKind::Water,
+            sheen: Sheen::Matt,
+        });
+        for sheen in [Sheen::Metal, Sheen::Glass, Sheen::Paint] {
+            table.intern(stunt_core::contracts::EmissiveMaterial {
+                sheen,
+                ..Default::default()
+            });
+        }
+        let slots = gpu_materials(&table);
+        assert_eq!(size_of_val(&slots), 4096, "the WGSL array's size");
+        let unlit = |window: f32, ground: f32| [[0.0; 4], [0.0, window, ground, 0.0]];
+        let built_in: Vec<_> = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+            .into_iter()
+            .chain((1..=5u8).map(|g| (0.0, f32::from(g))))
+            .map(|(window, ground)| unlit(window, ground))
+            .collect();
+        assert_eq!(slots[..8], built_in[..]);
+        assert_eq!(slots[8], [[1.0, 0.5, 0.0, 0.0], [1.0, 1.0, 5.0, 0.0]]);
+        for (slot, sheen) in slots[9..12].iter().zip([1.0, 2.0, 3.0]) {
+            assert_eq!(*slot, [[0.0; 4], [0.0, 0.0, 0.0, sheen]]);
+        }
+        assert!(slots[12..].iter().all(|s| *s == unlit(0.0, 0.0)));
     }
 }

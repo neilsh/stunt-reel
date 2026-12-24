@@ -1,7 +1,7 @@
 //! Internal mass design for `building` and the named non-building recipes (#2519, #2576): up to
 //! four box masses with roofs, painted walls and a dressed front.
 //!
-//! Each mass is a rectangle or octagon on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
+//! Each mass is a rectangle, octagon, fan or half-ellipse on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
 //! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
 //!
 //! A design gives each mass's plan rectangle and height as box fractions on the 0.05 grid, read by
@@ -16,6 +16,7 @@
 
 use serde::Deserialize;
 
+use super::trim::{self, Trim};
 use crate::parts::bands::{Patch, checks, paint, stripes, windows};
 use crate::parts::front::{SIGN, Shape, awning, door, emblem};
 use crate::parts::roof::{Roof, roof};
@@ -24,6 +25,7 @@ use crate::parts::text::letters;
 use crate::parts::wall::{Plan, facing, footprint, walls};
 use crate::prelude::*;
 use crate::solid::{facing as fan, taper_box};
+use stunt_core::contracts::{GroundKind, WindowMode};
 
 /// The fewest triangles the masses design draws recognisably.
 pub(crate) const FLOOR: u32 = 10;
@@ -104,7 +106,7 @@ pub struct Mass {
     /// Where it starts above the floor, a share of the box's height.
     #[serde(default)]
     pub y0: f32,
-    /// A rectangle or an octagon in it.
+    /// A rectangle, octagon, fan or half-ellipse in it.
     #[serde(default)]
     pub plan: Plan,
     /// Its roof.
@@ -128,7 +130,7 @@ pub struct Mass {
     /// Its window colour; the row's when absent.
     #[serde(default)]
     pub windows: Option<Colour>,
-    /// Its storeys of windows; the row's when absent, 0 for none.
+    /// Its storeys of windows; the row's when absent, one when there are windows and this is 0.
     #[serde(default)]
     pub storeys: Option<u8>,
     /// Paint on its walls in place of windows.
@@ -167,6 +169,16 @@ pub struct Mass {
     /// Battlements along the top of a flat roof, inside the mass's height (#2565).
     #[serde(default)]
     pub crenel: bool,
+    /// Draws no windows; set by designs, never by a row.
+    #[serde(skip)]
+    pub blank: bool,
+    /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
+    #[serde(skip)]
+    pub trim: Option<Trim>,
+    /// Open ground (a lawn, plaza, drive, dirt patch, patio or paved lot): green, sand and dirt
+    /// colours are marked as grass and sand, and any other colour as paving; set by designs, never by a row.
+    #[serde(skip)]
+    pub open_ground: bool,
 }
 
 /// What a building row says.
@@ -244,6 +256,21 @@ impl Roof {
 
 /// Adds the model of `p` at `site` to `m`.
 pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
+    let mut own = building(p, site);
+    // A blue roof or awning is paint, not water.
+    own.ground(GroundKind::Plain, blue_paint);
+    m.push(own);
+}
+
+/// Whether `colour` is a blue paint: its blue above its red and at least 1.5 times it. That takes
+/// `BLUE`, `DARK_BLUE` and their darker shades, and leaves the bluish greys `ROCK`, `ROAD` and
+/// `ASPHALT`.
+fn blue_paint([r, _, b]: [u8; 3]) -> bool {
+    b > r && 2 * u16::from(b) >= 3 * u16::from(r)
+}
+
+/// The model of `p` at `site`, at the most detail its budget pays.
+fn building(p: &BuildingParams, site: &Site) -> Model {
     // Windows: panes, then strips, then none; lettering is dropped last.
     let levels = [
         BuildingDetail {
@@ -288,11 +315,19 @@ pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
             && let Ok(bounds) = site.box3()
         {
             let solid = fallback.fit(bounds.min(), bounds.max());
-            m.add(solid, p.wall, Look::Flat);
+            let windowed = p.windows.is_some() || p.masses.iter().any(|m| m.windows.is_some());
+            let look = if windowed {
+                Look::Windows(WindowMode::Grid)
+            } else {
+                Look::Flat
+            };
+            let mut own = Model::new();
+            own.add(solid, p.wall, look);
+            return own;
         }
-        return;
+        return Model::new();
     }
-    m.push(design(p, site, chosen));
+    design(p, site, chosen)
 }
 
 /// How much detail a building draws.
@@ -321,6 +356,22 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
     let [w, h, l] = bounds.size();
     let mut out = Model::new();
     for mass in &p.masses {
+        if mass.open_ground {
+            let alone = BuildingParams {
+                masses: vec![Mass {
+                    open_ground: false,
+                    ..mass.clone()
+                }],
+                ..p.clone()
+            };
+            let mut ground = design(&alone, site, d);
+            ground
+                .ground(GroundKind::Tarmac, |_| true)
+                .ground(GroundKind::Grass, |c| c == swatch::GREEN.0)
+                .ground_swatches();
+            out.push(ground);
+            continue;
+        }
         let wall = mass.wall.unwrap_or(p.wall);
         let roof_colour = mass
             .roof_colour
@@ -342,6 +393,18 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             if overlaps && mass.y0 > 0.0 && (under.y0 + under.h - mass.y0).abs() < 1e-3 {
                 y0 -= merlon_height(under, h, d);
             }
+        }
+        if let Some(trim) = mass.trim {
+            if let Ok(bounds) = Box3::try_new([rect[0], y0, rect[1]], [rect[2], top, rect[3]]) {
+                let placed = trim::Placed {
+                    bounds,
+                    front: p.front,
+                    wall,
+                    roof: roof_colour,
+                };
+                out.push(trim::draw(trim, &placed, d.text));
+            }
+            continue;
         }
         let merlon_top = top;
         top -= merlon_h;
@@ -383,9 +446,15 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
         for (k, face) in faces.iter().enumerate() {
             let [fw, fh] = face.size();
             let mut patches: Vec<Patch> = Vec::new();
+            // What the modern look draws on the wall itself: nothing, unless it has a window
+            // colour (below).
+            let mut glazing = WindowMode::None;
             if let Some(bands_) = &mass.bands {
                 patches.extend(wall_bands(bands_));
-            } else if let (Some(ink), true) = (win, d.windows) {
+            } else if let (Some(_), false, false) = (win, d.windows, mass.blank) {
+                // Its windows did not fit the budget: the modern look's grid stands in.
+                glazing = WindowMode::Grid;
+            } else if let (Some(ink), true) = (win, d.windows && !mass.blank) {
                 let panes = if d.panes {
                     (fw / PANE_PITCH).round().clamp(1.0, 10.0)
                 } else {
@@ -398,7 +467,15 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 )]
                 let panes = panes as u8;
                 let margin = (0.6 / fw.max(1e-6)).min(0.08);
-                patches.extend(windows(ink, storeys, panes, margin));
+                patches.extend(
+                    windows(ink, storeys, panes, margin)
+                        .into_iter()
+                        .map(|p| p.with_window(WindowMode::Glass)),
+                );
+            }
+            if glazing != WindowMode::None {
+                let whole = Patch::new([0.0, 0.0, 1.0, 1.0], wall).with_window(glazing);
+                patches.insert(0, whole);
             }
             let mut extra = Model::new();
             if Some(k) == front {
@@ -746,6 +823,7 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesE
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, RecipeSpec, check_harness, recipe_case, toml_row};
+    use stunt_core::world::OpenModelMesh;
 
     fn parse_row(text: &str) -> Result<BuildingParams, RecipeError> {
         let p: BuildingParams = toml_row(text)
@@ -761,6 +839,75 @@ mod tests {
         r##"{ wall = "#7c7c4c", masses = [ { plan = "octagon", box = [0, 0, 1, 1], h = 1, roof = "cone", roof_colour = "#5c643c" } ] }"##,
         r##"{ wall = "#d8d8d0", windows = "#405060", storeys = 3, masses = [ { box = [0, 0, 1, 1], h = 1, roof = "barrel", emblem = { shape = "cross", colour = "#c03030", at = [0.5, 0.8], size = 0.2 } }, { box = [0.1, 0, 0.3, 0.2], h = 0.3, roof = "hip", roof_bands = { colours = ["#c03030", "#f0f0f0"], n = 4, check = true } } ] }"##,
     ];
+
+    /// The triangles of `mesh` asking for no windows, a grid and a pane.
+    fn windows_of(mesh: &OpenModelMesh) -> [usize; 3] {
+        let modes: Vec<WindowMode> = mesh.materials.slots().map(|m| m.window).collect();
+        let mut n = [0; 3];
+        for i in 0..mesh.triangles.len() {
+            n[match modes[usize::from(mesh.material_slot(i))] {
+                WindowMode::None => 0,
+                WindowMode::Grid => 1,
+                WindowMode::Glass => 2,
+            }] += 1;
+        }
+        n
+    }
+
+    #[test]
+    fn painted_windows_are_panes_and_a_wall_that_lost_them_takes_the_grid() {
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let drawn = |p: &BuildingParams, windows| {
+            let d = BuildingDetail {
+                panes: windows,
+                windows,
+                text: false,
+                crenel: false,
+            };
+            windows_of(&design(p, &site, d).finish_with(site.size, FitMode::Exact))
+        };
+        let p = parse_row(
+            r##"{ wall = "#8a5c3c", windows = "#3c3c4c", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        )
+        .unwrap();
+        let [_, grid, glass] = drawn(&p, true);
+        assert!(glass > 0 && grid == 0, "{glass} pane, {grid} grid");
+        let [bare, grid, glass] = drawn(&p, false);
+        assert_eq!([grid, glass], [8, 0], "four walls, {bare} others bare");
+        // A wall painted in its window colour is all glass.
+        let curtain = parse_row(
+            r##"{ wall = "#3c3c4c", windows = "#3c3c4c", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        )
+        .unwrap();
+        let [_, grid, glass] = drawn(&curtain, true);
+        assert_eq!([grid, glass], [0, 8]);
+        // A row with no window colour asks for none.
+        let plain =
+            parse_row(r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##)
+                .unwrap();
+        for windows in [true, false] {
+            let [_, grid, glass] = drawn(&plain, windows);
+            assert_eq!([grid, glass], [0, 0]);
+        }
+        // The box a building too poor for any detail falls back to keeps the grid on its sides,
+        // whether the row or a mass names the window colour. Two masses cost more than it does.
+        let rows = [
+            r##"{ wall = "#8a5c3c", windows = "#3c3c4c", masses = [ { box = [0, 0, 0.5, 1], h = 1 }, { box = [0.5, 0, 1, 1], h = 0.5 } ] }"##,
+            r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 0.5, 1], h = 1, windows = "#3c3c4c" }, { box = [0.5, 0, 1, 1], h = 0.5 } ] }"##,
+        ];
+        for text in rows {
+            let p = parse_row(text).unwrap();
+            let mut model = Model::new();
+            build(&p, &Site { budget: 12, ..site }, &mut model);
+            let fallback = model.finish_with(site.size, FitMode::Exact);
+            assert_eq!(fallback.triangles.len(), 10, "one box, no bottom");
+            assert_eq!(windows_of(&fallback), [2, 8, 0]);
+        }
+    }
 
     /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
     #[test]
@@ -815,6 +962,36 @@ mod tests {
         let top = model.bounds().expect("the mass has geometry").max()[1];
         assert_eq!(top.to_bits(), (p.masses[0].h * site.size[1]).to_bits());
         assert!(top > site.size[1]);
+    }
+
+    /// A blank mass draws no windows; without the mark a storeys of 0 still draws one storey.
+    #[test]
+    fn a_blank_mass_draws_no_windows() {
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let detail = BuildingDetail {
+            panes: true,
+            windows: true,
+            text: true,
+            crenel: true,
+        };
+        let mut p: BuildingParams = toml::Value::try_into(toml_row(
+            r##"{ wall = "#808080", windows = "#102030", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1, storeys = 0 } ] }"##,
+        ))
+        .unwrap();
+        let ink = p.windows.expect("the row gives a window colour");
+        let draws_windows = |p: &BuildingParams| {
+            let mesh = design(p, &site, detail).finish_with(site.size, FitMode::Exact);
+            mesh.corner_colours.iter().any(|c| c.contains(&ink.0))
+        };
+        assert!(draws_windows(&p), "0 storeys still draws one");
+        for mass in &mut p.masses {
+            mass.blank = true;
+        }
+        assert!(!draws_windows(&p), "a blank mass draws none");
     }
 
     #[test]

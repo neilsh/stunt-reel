@@ -231,7 +231,7 @@ pub enum TailKind {
     Conventional,
     /// One fin, the tailplane on its top.
     T,
-    /// Two fins at the tailplane's tips.
+    /// Two fins, at the tailplane's tips unless [`Tail::fin_spread`] is set.
     Twin,
     /// No tail (flying wings, hang gliders).
     None,
@@ -257,6 +257,16 @@ pub struct Tail {
     pub tailplane_span: f32,
     /// The tailplane's root chord (share of the fuselage's length).
     pub tailplane_chord: f32,
+    /// Where the tail's trailing end sits, as a share of the fuselage's length from its tail end;
+    /// negative behind it, on booms (P-38).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub along: f32,
+    /// The distance between twin fins (share of `x`); the tailplane's span when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_spread: Option<f32>,
+    /// How far outward each twin fin's top leans from its foot (share of `x`).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_lean: f32,
     /// The fin's paint.
     #[cfg_attr(feature = "serde", serde(default))]
     pub paint: Ramp,
@@ -370,6 +380,9 @@ pub struct Engine {
     pub length: f32,
     /// Its nacelle's radius and, for a propeller, its blade length (share of `y`).
     pub radius: f32,
+    /// Its nacelle's radius as a share of [`Engine::radius`]; `1` when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub nacelle: Option<f32>,
 }
 
 /// The landing gear.
@@ -548,6 +561,9 @@ pub struct Insignia {
     /// Its station along the fuselage (share of its length from the tail end).
     #[cfg_attr(feature = "serde", serde(default = "default_insignia_along"))]
     pub along: f32,
+    /// Its station over a wing's outer panel (share of the span from root to tip).
+    #[cfg_attr(feature = "serde", serde(default = "default_insignia_span"))]
+    pub span: f32,
 }
 
 impl Default for Insignia {
@@ -557,8 +573,14 @@ impl Default for Insignia {
             colours: Vec::new(),
             on: InsigniaOn::default(),
             along: default_insignia_along(),
+            span: default_insignia_span(),
         }
     }
+}
+
+/// The wing station an insignia sits at unless a row says otherwise.
+const fn default_insignia_span() -> f32 {
+    0.7
 }
 
 /// The fuselage station an insignia sits at unless a row says otherwise.
@@ -651,7 +673,7 @@ impl Code {
         &self.0
     }
 
-    fn validate(text: &str) -> Result<(), String> {
+    fn validate(text: &str) -> Result<(), CodeError> {
         let fits = (1..=Self::MAX_LEN).contains(&text.chars().count())
             && text
                 .chars()
@@ -659,16 +681,18 @@ impl Code {
         if fits {
             Ok(())
         } else {
-            Err(format!(
-                "code {text:?} is not 1 to {} of A-Z, 0-9 and -",
-                Self::MAX_LEN
-            ))
+            Err(CodeError(text.to_owned()))
         }
     }
 }
 
+/// Why a string is not a [`Code`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("code {0:?} is not 1 to {max} of A-Z, 0-9 and -", max = Code::MAX_LEN)]
+pub struct CodeError(String);
+
 impl TryFrom<&str> for Code {
-    type Error = String;
+    type Error = CodeError;
 
     fn try_from(text: &str) -> Result<Self, Self::Error> {
         Self::validate(text)?;
@@ -677,7 +701,7 @@ impl TryFrom<&str> for Code {
 }
 
 impl TryFrom<String> for Code {
-    type Error = String;
+    type Error = CodeError;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
         Self::validate(&text)?;
@@ -686,7 +710,7 @@ impl TryFrom<String> for Code {
 }
 
 impl FromStr for Code {
-    type Err = String;
+    type Err = CodeError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::try_from(text)
@@ -729,9 +753,14 @@ mod tests {
         assert_eq!(max.to_string(), "Q-AB1234");
         for bad in ["", "q-ab12", "Q_AB12", "ABCDEFGHI", "É"] {
             let want = Err(format!("code {bad:?} is not 1 to 8 of A-Z, 0-9 and -"));
-            assert_eq!(bad.parse::<Code>(), want, "{bad:?}");
-            assert_eq!(Code::try_from(bad), want, "{bad:?}");
-            assert_eq!(Code::try_from(bad.to_owned()), want, "{bad:?}");
+            let message = |e: CodeError| e.to_string();
+            assert_eq!(bad.parse::<Code>().map_err(message), want, "{bad:?}");
+            assert_eq!(Code::try_from(bad).map_err(message), want, "{bad:?}");
+            assert_eq!(
+                Code::try_from(bad.to_owned()).map_err(message),
+                want,
+                "{bad:?}"
+            );
         }
     }
 }

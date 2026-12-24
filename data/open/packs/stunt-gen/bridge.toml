@@ -1,0 +1,241 @@
+[[recipe]]
+id = 0x0234                    # far twin of 0x0239 (its partner's seed): a ramp deck on posts
+recipe = "bridge"
+seed = 569
+yaw = 0
+params = { kind = "post_ramp" }
+
+[[recipe]]
+id = 0x0238                    # sloping grey road deck rising to a two-leg bent with a cap beam
+recipe = "bridge"
+yaw = 0
+params = { kind = "approach" }
+
+[[recipe]]
+id = 0x0239                    # full-width grey ramp deck on four pairs of posts
+recipe = "bridge"
+yaw = 0
+params = { kind = "post_ramp" }
+
+[[recipe]]
+id = 0x023A                    # far line of 0x0234 (its partner's seed)
+recipe = "bridge"
+seed = 569
+yaw = 0
+params = { kind = "post_ramp" }
+
+[[recipe]]
+id = 0x023C                    # far twin of 0x023D: grey road deck between ochre lattice truss side panels
+recipe = "bridge"
+params = { kind = "truss_deck" }
+
+[[recipe]]
+id = 0x023D                    # grey road deck between ochre lattice truss side panels
+recipe = "bridge"
+params = { kind = "truss_deck" }
+
+[[recipe]]
+id = 0x023E                    # grey ramp deck to half height over two olive pier walls with portals
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_ramp" }
+
+[[recipe]]
+id = 0x023F                    # thin sloping grey ramp deck
+recipe = "bridge"
+yaw = 2
+params = { kind = "ramp_deck" }
+
+[[recipe]]
+id = 0x0240                    # thin sloping grey ramp deck
+recipe = "bridge"
+yaw = 0
+params = { kind = "ramp_deck" }
+
+[[recipe]]
+id = 0x0241                    # far line of 0x023E (#3132)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_ramp" }
+
+[[recipe]]
+id = 0x0242                    # far version of 0x0243: the wall with one square window
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["window"] }
+
+[[recipe]]
+id = 0x0243                    # far version of 0x0244: the same wall with coarser arches
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["twin_arches"] }
+
+[[recipe]]
+id = 0x0244                    # olive bridge tower wall with two pointed openings (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["twin_arches"] }
+
+[[recipe]]
+id = 0x0245                    # far version of 0x0242: horns either side of a notch
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["notch"] }
+
+[[recipe]]
+id = 0x0246                    # narrower grey ramp deck through two A-frame trestles
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x0247                    # far line of 0x0246 (#3132)
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x0248                    # far version of 0x0249, drawn as 0x024A
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x0249                    # far version of 0x024A, drawn as it
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x024A                    # grey A-frame bridge pylon with a road stub and stays (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
+
+[[recipe]]
+id = 0x024B                    # far version of 0x0248: the pylon and its road, no stays
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck"] }
+
+[[recipe]]
+id = 0x024F                    # long level grey deck on four corner legs under a bowstring truss
+recipe = "bridge"
+yaw = 0
+params = { kind = "bowstring" }
+
+[[recipe]]
+id = 0x0251                    # long level deck under a symmetric tied arch rib
+recipe = "bridge"
+yaw = 0
+params = { kind = "cable_span" }
+
+[[recipe]]
+id = 0x03C4                    # a deck on two legs with olive knee braces
+recipe = "bridge"
+params = { kind = "braced_span" }
+
+[[recipe]]
+id = 0x03D3                    # balustraded road deck on two thin arched end walls
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_wall" }
+
+[[recipe]]
+id = 0x0444                    # deck on two legs with olive knee braces
+recipe = "bridge"
+yaw = 0
+params = { kind = "braced_span" }
+
+[[recipe]]
+id = 0x0576                    # pink-brown block pillar with a grey top slab
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_block" }
+
+[[recipe]]
+id = 0x0577                    # battered pier under a gabled pointed gate, with a road ledge
+recipe = "bridge"
+yaw = 0
+params = { kind = "abutment" }
+
+[[recipe]]
+id = 0x058A                    # olive-brown humped footbridge (pilot, #2637)
+recipe = "bridge"
+yaw = 0
+params = { kind = "footbridge" }
+
+[[recipe]]
+id = 0x058B                    # far twin of 0x058A: olive-brown humped footbridge
+recipe = "bridge"
+yaw = 0
+params = { kind = "footbridge" }
+
+[[recipe]]
+id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot, #2637)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_bent" }
+
+[[recipe]]
+id = 0x05D9                    # two-leg pinkish trestle bent under a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_bent" }
+
+[[recipe]]
+id = 0x05DA                    # far twin of 0x05D9: two-leg pinkish trestle bent under a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_bent" }
+
+[[recipe]]
+id = 0x05E0                    # pinkish arched pier portal with a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "portal" }
+
+[[recipe]]
+id = 0x05E1                    # far twin of 0x05E0: pinkish arched pier portal with a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "portal" }
+
+[[recipe]]
+id = 0x065F                    # pair of light-grey pillars standing on footing blocks
+recipe = "bridge"
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x0660                    # far twin of 0x065F: pair of light-grey pillars standing on footing blocks
+recipe = "bridge"
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x0661                    # pair of separate light-grey pillars standing on footing blocks
+recipe = "bridge"
+yaw = 0
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x0662                    # far twin of 0x0661: pair of separate light-grey pillars standing on footing blocks
+recipe = "bridge"
+yaw = 0
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x4029                    # flat brown wooden deck with board lines
+recipe = "bridge"
+yaw = 0
+params = { kind = "plank_deck" }
+
+[[recipe]]
+id = 0x406A                    # brown plank footbridge between four corner posts with hand ropes
+recipe = "bridge"
+params = { kind = "rope_footbridge" }
+
+[[recipe]]
+id = 0x407F                    # grey viaduct section on thin posts and braces (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "viaduct" }

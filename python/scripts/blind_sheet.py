@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run python python/scripts/blind_sheet.py draw --group vehicles-air --rows 10
+    uv run python python/scripts/blind_sheet.py draw [--sidata DIR] --group vehicles-air --rows 10
     uv run python python/scripts/blind_sheet.py join build/scratch/blind/key.csv grades.csv
 
 ``draw`` renders the selected props as ``prop_sheet`` does, then shuffles their rows and labels
@@ -26,6 +26,7 @@ from typing import Any, Protocol
 
 from PIL import Image
 
+from stunt_reel import cli_args
 from stunt_reel.dataroot import REPO_ROOT
 
 #: The sibling script whose drawing and rendering this one reuses.
@@ -262,7 +263,9 @@ def join(key: list[dict[str, str]], grades: list[dict[str, str]], *, all_rows: b
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """The parsed ``draw`` or ``join`` command line."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     draw = commands.add_parser("draw", help="draw blind sheets and their key")
@@ -271,8 +274,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--rows", type=int, default=DEFAULT_ROWS, help="rows drawn on one sheet (default: 10)"
     )
     draw.add_argument("--seed", type=int, default=None, help="shuffle seed (default: random)")
-    draw.add_argument(
-        "--out-dir",
+    cli_args.add_renamed(
+        draw,
+        "--out",
+        old="--out-dir",
+        dest="out_dir",
         type=Path,
         default=None,
         help="folder for the sheets, key.csv and labelled/ (default: build/scratch/blind)",
@@ -336,6 +342,7 @@ def _draw(args: argparse.Namespace) -> int:
                 packs=args.packs,
                 views=args.views,
                 tile=args.tile,
+                sidata=args.sidata,
             )
         except prop_sheet.RenderError as err:
             print(f"blind_sheet: {err}", file=sys.stderr)

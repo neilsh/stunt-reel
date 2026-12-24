@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run icount-suite -- --out work/2026-11/<issue>_<slug> \\
+    mise run icount -- --suite --out work/2026-11/<issue>_<slug> \\
         --baseline build/old --new build/new [--repeats 3] [--jobs 3]
 
 Runs ``mise run icount``'s counting (``python/scripts/icount.py``) on each span of :data:`SPANS`,
@@ -10,6 +10,9 @@ one thread a span so the spans run at once, then prints per span the change outs
 allocator against the baseline's repeat range and the measured spread, and a verdict
 (``docs/howto/count-a-renders-instructions.md`` § 2). Exit 0 when every run counted and the
 stores match, 1 on a failed run or a store that differs, 2 on a refusal.
+
+The spans are LOCATION 3680..=3709, INTRO 2500..=2529 and INTRO 1350..=1379. This is the
+standard cloud check for a CPU-side performance change.
 """
 
 from __future__ import annotations
@@ -80,7 +83,9 @@ def report(span: Span, counts: dict[str, list[int]]) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="the work folder to write into")
     parser.add_argument("--baseline", type=dataroot.data_path_arg, help="the baseline binary")
     parser.add_argument("--new", type=dataroot.data_path_arg, help="the binary under test")

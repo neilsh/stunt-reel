@@ -13,7 +13,8 @@
 //! stock shape of a game tree with what each film shows of it; `map-contacts` surveys which
 //! island placements each film touches, passes near or frames and the ground runs under its
 //! actors; `link` records a film's `.ALL` as a manifest and rebuilds it; `set` prints and edits
-//! a `.SET`. Every film-to-frame
+//! a `.SET`; `palette-nearest` looks up a colour's
+//! nearest classic palette entry in the model snap range. Every film-to-frame
 //! decision goes through [`stunt_core::scene::FilmScene`] and
 //! [`stunt_render::Renderer`], the same path for headless and windowed playback.
 //!
@@ -25,7 +26,10 @@
 //!   widen a wider page's view (Hor+).
 
 mod assets;
+mod audio;
+mod cad_export;
 mod config;
+mod detail_window;
 mod export;
 mod film_catalogue;
 mod film_shapes;
@@ -35,7 +39,9 @@ mod island_features;
 mod link;
 mod map_contacts;
 mod memory_report;
+mod music_wav;
 mod page_slot;
+mod palette_nearest;
 mod parity;
 mod playback;
 mod scene;
@@ -45,17 +51,22 @@ mod shape_catalog;
 mod shape_views;
 mod sod_census;
 mod sod_trace;
+mod sound_catalogue;
+mod sound_pages;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
+mod video_sound;
+mod wav;
 mod window;
 mod workers;
+mod xmidi_catalogue;
 
 use std::env;
 use std::process::ExitCode;
 
 use config::CliConfig;
-use scene::{SceneSources, attach_label_font, build_timed_scene};
+use scene::{SceneSources, attach_label_font, build_timed_scene, build_windowed_scene};
 use stunt_render::Explosions;
 use winit::event_loop::{ControlFlow, EventLoop};
 
@@ -90,6 +101,9 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("parity") => report(parity::run(args)),
         Some("sod-census") => report(sod_census::run(args)),
         Some("film-catalogue") => report(film_catalogue::run(args)),
+        Some("xmidi-catalogue") => report(xmidi_catalogue::run(args)),
+        Some("sound-catalogue") => report(sound_catalogue::run(args)),
+        Some("music-wav") => report(music_wav::run(args)),
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
@@ -98,8 +112,10 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-views") => report(shape_views::run(args)),
         Some("map-contacts") => report(map_contacts::run(args)),
         Some("shape-boxes") => report(shape_boxes::run(args)),
+        Some("palette-nearest") => report(palette_nearest::run(args)),
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
+        Some("cad-export") => report(cad_export::run(args)),
         _ => return None,
     };
     Some(code)
@@ -184,10 +200,20 @@ fn main() -> ExitCode {
         player: kit_player.as_deref().or(config.player_path.as_deref()),
         kit_layout: kit_player.is_some(),
         max_ticks: config.max_ticks,
-        scenery_detail: config.scenery_detail,
+        // With window worlds the scene's own world is never drawn, so it is built at
+        // `PLAYONE`'s detail, as the web player would open it.
+        scenery_detail: if config.detail_window.is_some() {
+            1
+        } else {
+            config.scenery_detail
+        },
         paint_actors: config.paint_actors,
     };
-    let (mut scene, film, scene_times) = match build_timed_scene(&sources) {
+    let built = match config.detail_window {
+        None => build_timed_scene(&sources).map(|(scene, film, times)| (scene, film, times, None)),
+        Some(_) => build_windowed_scene(&sources, config.scenery_detail),
+    };
+    let (mut scene, film, scene_times, detail_files) = match built {
         Ok(built) => built,
         Err(e) => {
             eprintln!("[stuntreel error] {e}");
@@ -209,11 +235,23 @@ fn main() -> ExitCode {
     }
 
     if config.headless {
+        let detail = config.detail_window.and_then(|min_ticks| {
+            detail_files.map(|files| {
+                detail_window::DetailRender::new(
+                    &scene,
+                    files,
+                    min_ticks,
+                    config.scenery_detail,
+                    config.report_timing,
+                )
+            })
+        });
         return report(headless::run_headless(
             &config,
             &mut scene,
             film,
             scene_times,
+            detail,
         ));
     }
 

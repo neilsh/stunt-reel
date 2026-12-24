@@ -5,6 +5,8 @@
 //! - `[I5]` Ordered decal pass: `GreaterEqual` under reversed depth, no depth write, hardware
 //!   depth bias toward the viewer (`constant: 2, slope_scale: 2.0, clamp: 0.0`).
 
+use std::mem::offset_of;
+
 use crate::mesh::ApexVertex;
 use stunt_core::contracts::SodVertex;
 
@@ -103,6 +105,33 @@ impl Default for ModelUniform {
     }
 }
 
+/// Everything a set of scene pipelines depends on beyond the device, formats and layouts, so
+/// looks and effects with equal keys can share one set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PipelineKey {
+    look: Look,
+    /// The sparks' blend, when explosions draw particles.
+    sparks: Option<SparkBlend>,
+    /// Whether billboard smoke or dust draws the particle discs.
+    cards: bool,
+    /// [`ModernEffects::lamp_lights`].
+    lamp_lights: bool,
+}
+
+impl PipelineKey {
+    /// The key of `look` with `effects`, which only the modern look reads.
+    pub(crate) fn new(look: Look, effects: ModernEffects) -> Self {
+        let modern = look == Look::Modern;
+        Self {
+            look,
+            sparks: (modern && effects.explosions != Explosions::Cels)
+                .then_some(effects.sparks.blend),
+            cards: modern && (effects.smoke == Smoke::Billboards || effects.dust),
+            lamp_lights: modern && effects.lamp_lights,
+        }
+    }
+}
+
 /// The `[I5]` decal pass's constant depth bias, toward the viewer: two steps of the
 /// `Depth24Plus` buffer (ADR 0046's magnitude, its sign flipped by reversed depth;
 /// `docs/adr/0054-depth-is-reversed-and-infinite.md`).
@@ -169,6 +198,23 @@ pub(crate) struct RenderPipelines {
     pub(crate) sprites: Option<SpritePipelines>,
     /// The modern look's lamp glow; `None` in every other look.
     pub(crate) lamp_glow: Option<LampGlowPipeline>,
+    /// The modern look's instanced prop draws (`crate::world_instances`); `None` in every
+    /// other look.
+    pub(crate) instanced: Option<InstancedPipelines>,
+}
+
+/// The pipelines for the shared props (`crate::world_instances`): the world's
+/// base fill and outline, with their depth and primitive state and fragment entries, over a
+/// vertex buffer of `SodVertex`es alone. Their own pipeline layout, whose `@group(3)` is
+/// [`Self::layout`].
+#[derive(Debug)]
+pub(crate) struct InstancedPipelines {
+    /// [`RenderPipelines::terrain_pipeline`] through `vs_terrain_instanced`.
+    pub(crate) fill: wgpu::RenderPipeline,
+    /// [`RenderPipelines::edge_pipeline`] through `vs_modern_edge_instanced`.
+    pub(crate) edge: wgpu::RenderPipeline,
+    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances.
+    pub(crate) layout: wgpu::BindGroupLayout,
 }
 
 /// The modern look's lamp glow (`renderer::lamps`): `vs_modern_lamp` and `fs_modern_lamp_glow`
@@ -186,7 +232,28 @@ pub(crate) struct LampGlowPipeline {
     pub(crate) layout: wgpu::BindGroupLayout,
     /// The zeroed corner at binding 0.
     pub(crate) no_corner: wgpu::Buffer,
+    /// The summed light pool, which takes [`Self::pool`]'s place; `None` without
+    /// [`ModernEffects::lamp_lights`].
+    pub(crate) light: Option<LampLightPipelines>,
 }
+
+/// The summed light pool (`--lamp-lights`, #2489, `renderer::lamps`).
+#[derive(Debug)]
+pub(crate) struct LampLightPipelines {
+    /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
+    /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
+    pub(crate) patch: wgpu::RenderPipeline,
+    /// `fs_lamp_multiply` (`lamp_light.wgsl`), blended over the scene as `scene * (1 + out)`.
+    pub(crate) multiply: wgpu::RenderPipeline,
+    /// `fs_lamp_veil`, screened over the scene.
+    pub(crate) veil: wgpu::RenderPipeline,
+    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image.
+    pub(crate) image_layout: wgpu::BindGroupLayout,
+}
+
+/// Format of the summed light pool's light image: a normalised one, which screening never takes
+/// past full.
+pub(crate) const LAMP_LIGHT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// The modern look's `OP_ANIMATE` sprites (#1697): each one textured quad sampling its cel from
 /// the scene's sprite atlas (`crate::sprite_atlas`), feathered at the silhouette, smoothly
@@ -275,48 +342,63 @@ impl RenderPipelines {
             "SodVertex is a 44-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
+        // The offsets the shaders' vertex inputs are laid out against.
+        const _: () = assert!(
+            offset_of!(SodVertex, position) == 0
+                && offset_of!(SodVertex, normal) == 12
+                && offset_of!(SodVertex, palette_index) == 24
+                && offset_of!(SodVertex, flags) == 25
+                && offset_of!(SodVertex, scenery_class) == 26
+                && offset_of!(SodVertex, decal_tie) == 27
+                && offset_of!(SodVertex, list_rank) == 28
+                && offset_of!(SodVertex, floor_bias) == 32
+                && offset_of!(SodVertex, true_colour) == 36
+                && offset_of!(SodVertex, smooth_normal) == 40,
+            "SodVertex's fields lie where vertex_buffer_layout reads them"
+        );
 
         const ATTRIBUTES: [wgpu::VertexAttribute; 7] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
-                offset: 0,
+                offset: offset_of!(SodVertex, position) as u64,
                 shader_location: 0,
             },
             // Location 1: normal [nx, ny, nz] (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
-                offset: 12,
+                offset: offset_of!(SodVertex, normal) as u64,
                 shader_location: 1,
             },
-            // Location 2: packed attributes (palette_index, flags, scenery_class, decal_tie) (4 bytes)
+            // Location 2: packed attributes (palette_index, flags, scenery_class, decal_tie) (4 bytes);
+            // palette_index's offset, with the other three in the bytes after it
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Uint8x4,
-                offset: 24,
+                offset: offset_of!(SodVertex, palette_index) as u64,
                 shader_location: 2,
             },
             // Location 4: list_rank (4 bytes); location 3 is the apex stream's
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Uint32,
-                offset: 28,
+                offset: offset_of!(SodVertex, list_rank) as u64,
                 shader_location: 4,
             },
             // Location 6: floor_bias (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32,
-                offset: 32,
+                offset: offset_of!(SodVertex, floor_bias) as u64,
                 shader_location: 6,
             },
             // Location 8: true_colour, the modern look's sRGB corner colour (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Unorm8x4,
-                offset: 36,
+                offset: offset_of!(SodVertex, true_colour) as u64,
                 shader_location: 8,
             },
             // Location 9: smooth_normal, the modern look's corner normal (4 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Snorm8x4,
-                offset: 40,
+                offset: offset_of!(SodVertex, smooth_normal) as u64,
                 shader_location: 9,
             },
         ];
@@ -394,8 +476,7 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
         Self::build(
             device,
@@ -404,8 +485,7 @@ impl RenderPipelines {
             depth_format,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         )
     }
 
@@ -417,8 +497,7 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
         Self::build(
             device,
@@ -427,15 +506,10 @@ impl RenderPipelines {
             depth_format,
             camera_layout,
             palette_layout,
-            look,
-            effects,
+            key,
         )
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the formats, layouts, look and effects each vary"
-    )]
     fn build(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
@@ -443,9 +517,14 @@ impl RenderPipelines {
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
-        look: Look,
-        effects: ModernEffects,
+        key: PipelineKey,
     ) -> Self {
+        let PipelineKey {
+            look,
+            sparks,
+            cards,
+            lamp_lights,
+        } = key;
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
         } else {
@@ -838,11 +917,7 @@ impl RenderPipelines {
             });
 
             let particles = spawn(scope, || {
-                // Only what the effects draw: the sparks' blend for particle explosions, the
-                // discs for billboard smoke; the rotor blur always draws.
-                let sparks =
-                    (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
-                let cards = effects.smoke == Smoke::Billboards || effects.dust;
+                // The rotor blur always draws, whatever `key` leaves out.
                 (look == Look::Modern).then(|| {
                     particle_pipelines(
                         device,
@@ -879,6 +954,21 @@ impl RenderPipelines {
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         color_format,
                         model_primitive,
+                        lamp_lights,
+                    )
+                })
+            });
+
+            let instanced = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    instanced_pipelines(
+                        device,
+                        &shader_module,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        &targets,
+                        [terrain_fragment, scene_fragment],
+                        &base_depth_stencil,
+                        [model_primitive, edge_primitive],
                     )
                 })
             });
@@ -929,8 +1019,75 @@ impl RenderPipelines {
                 shadows: join(shadows),
                 sprites: join(sprites),
                 lamp_glow: join(lamp_glow),
+                instanced: join(instanced),
             }
         })
+    }
+}
+
+/// The [`InstancedPipelines`] over the scene's `groups` (camera, palette, model) and colour
+/// `targets`, `fragments` the fill's and the outline's entries, `primitives` theirs.
+fn instanced_pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    groups: [&wgpu::BindGroupLayout; 3],
+    targets: &[Option<wgpu::ColorTargetState>],
+    fragments: [&str; 2],
+    depth: &wgpu::DepthStencilState,
+    primitives: [wgpu::PrimitiveState; 2],
+) -> InstancedPipelines {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_instanced_props_layout"),
+        entries: &[
+            gouraud_corner_entry(),
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(size_of::<
+                        crate::world_instances::PropInstance,
+                    >() as u64),
+                },
+                count: None,
+            },
+        ],
+    });
+    let [camera, palette, model] = groups;
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_instanced_props_pipeline_layout"),
+        bind_group_layouts: &[Some(camera), Some(palette), Some(model), Some(&layout)],
+        immediate_size: 0,
+    });
+    let buffers = [Some(RenderPipelines::vertex_buffer_layout())];
+    let make = |label: &str, entry: &str, fragment: &str, primitive: wgpu::PrimitiveState| {
+        create_pipeline(
+            device,
+            label,
+            Some(&pipeline_layout),
+            vertex_state(shader, entry, &buffers),
+            fragment_state(shader, fragment, targets),
+            primitive,
+            depth.clone(),
+        )
+    };
+    let [fill_fragment, edge_fragment] = fragments;
+    let [fill_primitive, edge_primitive] = primitives;
+    InstancedPipelines {
+        fill: make(
+            "stunt_instanced_fill_pipeline",
+            "vs_terrain_instanced",
+            fill_fragment,
+            fill_primitive,
+        ),
+        edge: make(
+            "stunt_instanced_edge_pipeline",
+            "vs_modern_edge_instanced",
+            edge_fragment,
+            edge_primitive,
+        ),
+        layout,
     }
 }
 
@@ -943,6 +1100,7 @@ fn lamp_glow_pipeline(
     groups: [&wgpu::BindGroupLayout; 3],
     color_format: wgpu::TextureFormat,
     primitive: wgpu::PrimitiveState,
+    lamp_lights: bool,
 ) -> LampGlowPipeline {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("stunt_lamp_glow_layout"),
@@ -971,23 +1129,72 @@ fn lamp_glow_pipeline(
         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         write_mask: wgpu::ColorWrites::ALL,
     })];
-    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_modern_lamp_glow_pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: vertex_state(shader, "vs_modern_lamp", buffers),
-        fragment: Some(fragment_state(shader, "fs_modern_lamp_glow", &targets)),
-        primitive,
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    let pipeline = crate::prewarm::render_pipeline(
+        device,
+        &wgpu::RenderPipelineDescriptor {
+            label: Some("stunt_modern_lamp_glow_pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: vertex_state(shader, "vs_modern_lamp", buffers),
+            fragment: Some(fragment_state(shader, "fs_modern_lamp_glow", &targets)),
+            primitive,
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+    );
+    let screen = [Some(screen_target(color_format))];
+    let pool = crate::prewarm::render_pipeline(
+        device,
+        &wgpu::RenderPipelineDescriptor {
+            label: Some("stunt_modern_lamp_pool_pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: vertex_state(shader, "vs_modern_lamp_pool", buffers),
+            fragment: Some(fragment_state(shader, "fs_modern_lamp_pool", &screen)),
+            primitive,
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+    );
+    let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("stunt_lamp_glow_no_corner"),
+        size: size_of::<crate::gouraud::GpuCorner>() as u64,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
     });
-    let screen = [Some(wgpu::ColorTargetState {
-        format: color_format,
+    let light = lamp_lights.then(|| {
+        lamp_light_pipelines(
+            device,
+            shader,
+            &pipeline_layout,
+            buffers,
+            color_format,
+            primitive,
+        )
+    });
+    LampGlowPipeline {
+        pipeline,
+        pool,
+        layout,
+        no_corner,
+        light,
+    }
+}
+
+/// A `format` target blended as `src_factor * src + dst_factor * dst`, its alpha kept.
+fn blend_target(
+    format: wgpu::TextureFormat,
+    src_factor: wgpu::BlendFactor,
+    dst_factor: wgpu::BlendFactor,
+) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format,
         blend: Some(wgpu::BlendState {
             color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrc,
+                src_factor,
+                dst_factor,
                 operation: wgpu::BlendOperation::Add,
             },
             alpha: wgpu::BlendComponent {
@@ -997,29 +1204,94 @@ fn lamp_glow_pipeline(
             },
         }),
         write_mask: wgpu::ColorWrites::ALL,
-    })];
-    let pool = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_modern_lamp_pool_pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: vertex_state(shader, "vs_modern_lamp_pool", buffers),
-        fragment: Some(fragment_state(shader, "fs_modern_lamp_pool", &screen)),
-        primitive,
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
+    }
+}
+
+/// [`blend_target`] screening the fragment over the target.
+fn screen_target(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
+    blend_target(
+        format,
+        wgpu::BlendFactor::One,
+        wgpu::BlendFactor::OneMinusSrc,
+    )
+}
+
+/// [`LampLightPipelines`] whose patches take the glow's `patch_layout`, onto a `color_format`
+/// scene.
+fn lamp_light_pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    patch_layout: &wgpu::PipelineLayout,
+    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    color_format: wgpu::TextureFormat,
+    primitive: wgpu::PrimitiveState,
+) -> LampLightPipelines {
+    let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_lamp_light_image_layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
     });
-    let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("stunt_lamp_glow_no_corner"),
-        size: size_of::<crate::gouraud::GpuCorner>() as u64,
-        usage: wgpu::BufferUsages::STORAGE,
-        mapped_at_creation: false,
+    let apply_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_lamp_light_apply_layout"),
+        bind_group_layouts: &[Some(&image_layout)],
+        immediate_size: 0,
     });
-    LampGlowPipeline {
-        pipeline,
-        pool,
-        layout,
-        no_corner,
+    let apply_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/lamp_light.wgsl"));
+    let pipeline = |label, layout, vertex, fragment, primitive| {
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(layout),
+                vertex,
+                fragment: Some(fragment),
+                primitive,
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
+    let times = [Some(blend_target(
+        color_format,
+        wgpu::BlendFactor::Dst,
+        wgpu::BlendFactor::One,
+    ))];
+    let screen = [Some(screen_target(color_format))];
+    let apply = |label, entry, targets| {
+        pipeline(
+            label,
+            &apply_layout,
+            vertex_state(&apply_shader, "vs_lamp_apply", &[]),
+            fragment_state(&apply_shader, entry, targets),
+            primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        )
+    };
+    LampLightPipelines {
+        patch: pipeline(
+            "stunt_modern_lamp_light_pipeline",
+            patch_layout,
+            vertex_state(shader, "vs_modern_lamp_light", buffers),
+            fragment_state(shader, "fs_modern_lamp_light", &image),
+            primitive,
+        ),
+        multiply: apply(
+            "stunt_lamp_light_multiply_pipeline",
+            "fs_lamp_multiply",
+            &times,
+        ),
+        veil: apply("stunt_lamp_light_veil_pipeline", "fs_lamp_veil", &screen),
+        image_layout,
     }
 }
 
@@ -1215,17 +1487,20 @@ fn shadow_composite(
         write_mask: wgpu::ColorWrites::ALL,
     })];
     let pipeline = |label, entry, targets| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&layout),
-            vertex: vertex_state(&shader, "vs_shadow_composite", &[]),
-            fragment: Some(fragment_state(&shader, entry, targets)),
-            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        })
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, "vs_shadow_composite", &[]),
+                fragment: Some(fragment_state(&shader, entry, targets)),
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
     };
     (
         pipeline(
@@ -1310,17 +1585,20 @@ pub(crate) fn post_pipeline(
         immediate_size: 0,
     });
     let targets = color_targets(color_format, None);
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_post_pipeline"),
-        layout: Some(&layout),
-        vertex: vertex_state(shader, "vs_post", &[]),
-        fragment: Some(fragment_state(shader, "fs_finish", &targets)),
-        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    crate::prewarm::render_pipeline(
+        device,
+        &wgpu::RenderPipelineDescriptor {
+            label: Some("stunt_post_pipeline"),
+            layout: Some(&layout),
+            vertex: vertex_state(shader, "vs_post", &[]),
+            fragment: Some(fragment_state(shader, "fs_finish", &targets)),
+            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+    )
 }
 
 /// The window's credits overlay (`shaders/credits.wgsl`): a full-screen triangle that copies the
@@ -1361,17 +1639,20 @@ pub(crate) fn credits_overlay_pipeline(
     });
     let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/credits.wgsl"));
     let targets = color_targets(color_format, None);
-    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_credits_overlay_pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: vertex_state(&shader, "vs_main", &[]),
-        fragment: Some(fragment_state(&shader, "fs_main", &targets)),
-        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    });
+    let pipeline = crate::prewarm::render_pipeline(
+        device,
+        &wgpu::RenderPipelineDescriptor {
+            label: Some("stunt_credits_overlay_pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: vertex_state(&shader, "vs_main", &[]),
+            fragment: Some(fragment_state(&shader, "fs_main", &targets)),
+            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+    );
     (pipeline, layout)
 }
 
@@ -1410,55 +1691,99 @@ pub(crate) fn bloom_pipelines(
             blend,
             write_mask: wgpu::ColorWrites::ALL,
         })];
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("stunt_bloom_pipeline"),
-            layout: Some(&layout),
-            vertex: vertex_state(shader, "vs_post", &[]),
-            fragment: Some(fragment_state(shader, entry_point, &targets)),
-            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        })
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some("stunt_bloom_pipeline"),
+                layout: Some(&layout),
+                vertex: vertex_state(shader, "vs_post", &[]),
+                fragment: Some(fragment_state(shader, entry_point, &targets)),
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
     })
 }
 
-/// The modern look's sun shadow map pass (`--sun-shadows`): `vs_sun_depth` into a
-/// [`crate::camera::SUN_MAP_FORMAT`] target with no colour, nearer the sun winning, no face
-/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the cascade's matrix alone
-/// (binding 4); `@group(2)` the per-draw model uniform.
-pub(crate) fn sun_depth_pipeline(
+/// The modern look's sun shadow map passes (`--sun-shadows`).
+#[derive(Debug)]
+pub(crate) struct SunDepthPipelines {
+    /// Draws streamed slices and shapes, through `vs_sun_depth`.
+    pub(crate) streamed: wgpu::RenderPipeline,
+    /// Draws the instanced props, through `vs_sun_depth_instanced`; `None` when
+    /// [`RenderPipelines::instanced`] is.
+    pub(crate) instanced: Option<wgpu::RenderPipeline>,
+}
+
+/// The [`SunDepthPipelines`], each into a [`crate::camera::SUN_MAP_FORMAT`] target with no
+/// colour, nearer the sun winning, no face culled so an open shape still casts. `@group(0)` is
+/// `sun_layout`, the cascade's matrix alone (binding 4); `@group(2)` the per-draw model uniform;
+/// the instanced pipeline's `@group(3)` the instanced props' layout.
+pub(crate) fn sun_depth_pipelines(
     device: &wgpu::Device,
     sun_layout: &wgpu::BindGroupLayout,
-    model_layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("stunt_sun_depth_pipeline_layout"),
-        bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
-        immediate_size: 0,
-    });
+    pipelines: &RenderPipelines,
+) -> SunDepthPipelines {
     let shader = crate::shader::mode13h_module(device);
-    let buffers = [
-        Some(RenderPipelines::vertex_buffer_layout()),
-        Some(RenderPipelines::apex_buffer_layout()),
-    ];
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("stunt_sun_depth_pipeline"),
-        layout: Some(&layout),
-        vertex: vertex_state(&shader, "vs_sun_depth", &buffers),
-        fragment: None,
-        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        depth_stencil: Some(depth_stencil(
-            crate::camera::SUN_MAP_FORMAT,
-            true,
-            wgpu::CompareFunction::Less,
-            wgpu::DepthBiasState::default(),
-        )),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    let model_layout = &pipelines.model_bind_group_layout;
+    let make = |label: &str,
+                entry: &str,
+                buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+                groups: &[Option<&wgpu::BindGroupLayout>]| {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        });
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, entry, buffers),
+                fragment: None,
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: Some(depth_stencil(
+                    crate::camera::SUN_MAP_FORMAT,
+                    true,
+                    wgpu::CompareFunction::Less,
+                    wgpu::DepthBiasState::default(),
+                )),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let streamed = make(
+        "stunt_sun_depth_pipeline",
+        "vs_sun_depth",
+        &[
+            Some(RenderPipelines::vertex_buffer_layout()),
+            Some(RenderPipelines::apex_buffer_layout()),
+        ],
+        &[Some(sun_layout), None, Some(model_layout)],
+    );
+    let instanced = pipelines.instanced.as_ref().map(|instanced| {
+        make(
+            "stunt_instanced_sun_depth_pipeline",
+            "vs_sun_depth_instanced",
+            &[Some(RenderPipelines::vertex_buffer_layout())],
+            &[
+                Some(sun_layout),
+                None,
+                Some(model_layout),
+                Some(&instanced.layout),
+            ],
+        )
+    });
+    SunDepthPipelines {
+        streamed,
+        instanced,
+    }
 }
 
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
@@ -1552,17 +1877,20 @@ fn create_pipeline<'a>(
     primitive: wgpu::PrimitiveState,
     depth_stencil: wgpu::DepthStencilState,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout,
-        vertex,
-        fragment: Some(fragment),
-        primitive,
-        depth_stencil: Some(depth_stencil),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    crate::prewarm::render_pipeline(
+        device,
+        &wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout,
+            vertex,
+            fragment: Some(fragment),
+            primitive,
+            depth_stencil: Some(depth_stencil),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+    )
 }
 
 /// The parity look's pipelines for an actor painted in list order (`crate::paint`).
@@ -1824,6 +2152,85 @@ fn join<T>(job: Job<'_, T>) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effects_no_pipeline_reads_share_a_key() {
+        use crate::renderer::{Atmosphere, Sparks, SunPreset};
+
+        let plain = ModernEffects::default();
+        let key = |effects| PipelineKey::new(Look::Modern, effects);
+        // Every field is named, so a new effect does not compile until it is placed here.
+        let shared = ModernEffects {
+            grade: true,
+            vignette: true,
+            detail: true,
+            antialias: true,
+            bloom: true,
+            sun_shadows: true,
+            clouds: true,
+            smoke: Smoke::Particles,
+            explosions: plain.explosions,
+            sparks: plain.sparks,
+            dust: plain.dust,
+            sun: SunPreset::Dusk,
+            lamp_lights: plain.lamp_lights,
+            atmosphere: Atmosphere::Off,
+        };
+        assert_eq!(key(shared), key(plain));
+
+        let blasts = |explosions, sparks| {
+            key(ModernEffects {
+                explosions,
+                sparks,
+                ..plain
+            })
+        };
+        let sparks = |blend| Sparks {
+            blend,
+            ..Sparks::DEFAULT
+        };
+        let restyled = Sparks {
+            under_sprites: false,
+            width_percent: 100,
+            ..Sparks::DEFAULT
+        };
+        assert_eq!(
+            blasts(Explosions::Faceted, restyled),
+            blasts(Explosions::Spheres, Sparks::DEFAULT)
+        );
+
+        let dust = ModernEffects {
+            dust: true,
+            ..plain
+        };
+        let billboards = ModernEffects {
+            smoke: Smoke::Billboards,
+            ..plain
+        };
+        assert_eq!(key(billboards), key(dust));
+
+        let lamps = ModernEffects {
+            lamp_lights: true,
+            ..plain
+        };
+        let keys = [
+            key(plain),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Added)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Over)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Halo)),
+            blasts(Explosions::Spheres, sparks(SparkBlend::Hot)),
+            key(dust),
+            key(lamps),
+            PipelineKey::new(Look::Mode13h, plain),
+            PipelineKey::new(Look::Diagnostic, plain),
+        ];
+        for (at, one) in keys.iter().enumerate() {
+            assert!(!keys[..at].contains(one), "{one:?} has a set of its own");
+        }
+        for look in [Look::Mode13h, Look::Diagnostic] {
+            assert_eq!(PipelineKey::new(look, lamps), PipelineKey::new(look, plain));
+        }
+    }
 
     #[test]
     fn test_model_uniform_size() {

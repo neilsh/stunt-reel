@@ -22,13 +22,14 @@ The `stisldem/` folder is reserved for the official MS-DOS promotional demo of *
 
 ### Expected Contents
 
-The demo's `VAULT/` holds a complete `.FLM` + `.ALL` pair only for `INTRO` and `CTRY`. The full game (`corpus/stuntisl/`, when supplied) ships further `.FLM` files with no `.ALL`; `mise run make-all` generates one with `MAKEONE.EXE` and stores it under `<data root>/captures/<film>/archives/` ([ADR 0028](../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)), never here. When the archive can be rebuilt from the game files it also writes the film's manifest, `manifests/all/<film>.toml`; otherwise it writes none and the stored archive stays the record ([Make a film's archive](../docs/howto/make-a-films-archive.md)).
+The demo's `VAULT/` holds a complete `.FLM` + `.ALL` pair only for `INTRO` and `CTRY`. The full game (`corpus/stuntisl/`, when supplied) ships further `.FLM` files with no `.ALL`; `mise run film:archive -- make` generates one with `MAKEONE.EXE` and stores it under `<data root>/captures/<film>/archives/` ([ADR 0028](../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)), never here. When the archive can be rebuilt from the game files it also writes the film's manifest, `manifests/all/<film>.toml`; otherwise it writes none and the stored archive stays the record ([Make a film's archive](../docs/howto/make-a-films-archive.md)).
 
 - `PLAYONE.EXE` — Standalone film reel playback utility.
 - `VAULT/` — Directory containing sample film reels (`.FLM`), takes (`.TKE`), and camera setups.
 - `DRIVER1.BIN`, `DRIVER2.BIN`, `DRIVER3.BIN` — Audio drivers.
 - `GAME.CFG`, `INSTALL.CFG`, `INSTALL.EXE` — Configuration tools.
-- `PFONT.BIN`, `VDATA.BIN` — Font and visual resources.
+- `PFONT.BIN` — The credits and dialog font.
+- `VDATA.BIN` — The AdLib timbre library ([`timbre-bank.md`](../research/formats/audio/timbre-bank.md)).
 - `SETUP.BAT`, `README.TXT` — Setup script and original release notes.
 
 ---

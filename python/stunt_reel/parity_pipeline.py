@@ -55,6 +55,7 @@ from stunt_reel.parity_artifacts import (
 lazy from stunt_reel.batch_films import BatchFilm
 
 __all__ = [
+    "LAVAPIPE_DRIVER_COMMAND",
     "RENDER_FLAGS",
     "RENDER_PROCESS_BYTES",
     "REPO_ROOT",
@@ -92,6 +93,8 @@ __all__ = [
     "score_film",
 ]
 
+#: The command that prints the canonical lavapipe package's version.
+LAVAPIPE_DRIVER_COMMAND = "dpkg-query -W -f ${Version} mesa-vulkan-drivers"
 #: Render geometry for parity: captures are 320x200 with a 185-row viewport.
 RENDER_FLAGS = ("--width", "320", "--height", "200", "--viewport-rows", "185")
 #: The sprite data directory every render reads, relative to the corpus.
@@ -608,7 +611,7 @@ else:
 
 
 def captured_ticks(job: FilmJob) -> int:
-    """How many frames the job's capture holds, which is how many ticks its render draws."""
+    """How many frames the job's capture holds; its render draws the whole tick range covering them."""
     return len(read_capture(job.capture).frames)
 
 
@@ -743,7 +746,7 @@ def run_films(
 type Attempt = FilmScore | FilmFailure
 
 #: The errors a pair may raise that become a :class:`FilmFailure` rather than end the run.
-_PAIR_ERRORS = (RuntimeError, ValueError, OSError, KeyError)
+_PAIR_ERRORS = (RuntimeError, ValueError, OSError)
 
 #: Seconds the calling thread waits between checks, so Ctrl+C reaches it on Windows too.
 _WAIT_SECONDS = 0.5

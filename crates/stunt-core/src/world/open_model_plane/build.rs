@@ -10,11 +10,11 @@ use super::resolve::{
 use super::{
     BODY, CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear,
     Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, Pilot, PlaneSpec, Pose, Profile,
-    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab,
-    push_wheel, unit_to_box,
+    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel,
+    unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
-use crate::contracts::{JointTurn, arena_index};
+use crate::contracts::{EmissiveMaterial, JointTurn, Sheen, arena_index};
 
 /// Fuselage section half-sizes at the six stations along `z`, as shares of its widest section.
 const FIGHTER_PROFILE: [f32; 6] = [0.15, 0.45, 1.0, 1.0, 0.8, 0.5];
@@ -62,8 +62,8 @@ pub(super) fn ramp(r: Ramp) -> Paint {
         },
         Ramp::Olive => Paint {
             base: 96,
-            dim: 6,
-            bright: 31,
+            dim: 8,
+            bright: 25,
         },
         Ramp::Green => Paint {
             base: 192,
@@ -428,7 +428,16 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedC
                 ])
                 .map(|(t, [rx, ry])| [c.z[0] + (c.z[1] - c.z[0]) * t, centre, rx, ry])
                 .collect();
+            let first = ir.vertices.len();
             push_loft(ir, &place, &rings, GLASS, GLASS);
+            // A full table leaves the canopy matt.
+            let slot = ir.materials.intern(EmissiveMaterial {
+                sheen: Sheen::Glass,
+                ..EmissiveMaterial::default()
+            });
+            for v in ir.vertices.iter_mut().skip(first) {
+                v.set_surface(slot.unwrap_or(0));
+            }
         }
         // Cabin windows are painted on the fuselage sides with its markings.
         CanopyKind::None | CanopyKind::Windows => {}
@@ -525,15 +534,7 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let rise = wing_rise(p);
     let paint = ramp(wing.paint);
     for (_, _, corners) in wing_panels(wing) {
-        // One half's corners run the other way round; wind both halves alike, as every other
-        // open-model face is, so from above the pipeline culls each upper face and draws the
-        // lower one, a wing's thickness under the markings. Wound the other way, one half's
-        // upper face drew and its coplanar markings lost the [I5] depth tie with it (#1973).
-        let mut corners = corners.map(place);
-        if face_normal(corners)[1] > 0.0 {
-            corners.reverse();
-        }
-        push_slab(ir, corners, [0.0, rise, 0.0], paint);
+        push_slab(ir, corners.map(place), [0.0, rise, 0.0], paint);
     }
 }
 
@@ -570,8 +571,8 @@ fn push_struts(ir: &mut SodModelIr, p: &PropOpenModel, wings: &[PlacedWing]) {
 /// corners) and the slab thickness along `x` in metres.
 pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (Vec<Panel>, f32) {
     let x_offset = 0.02 * (p.max[0] - p.min[0]);
-    let z0 = f.z[0];
-    let half_span = tail.tailplane_span * 0.5;
+    let z0 = tail.z;
+    let half_span = tail.fin_spread * 0.5;
     let xs: &[f32] = match tail.kind {
         TailKind::None => &[],
         TailKind::Twin => &[0.5 - half_span, 0.5 + half_span],
@@ -580,11 +581,16 @@ pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (
     let fins = xs
         .iter()
         .map(|&x| {
+            let top = match tail.kind {
+                TailKind::Twin if x < 0.5 => x - tail.fin_lean,
+                TailKind::Twin => x + tail.fin_lean,
+                _ => x,
+            };
             [
                 [x, f.y, z0],
                 [x, f.y, z0 + tail.fin_chord],
-                [x, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
-                [x, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
             ]
         })
         .collect();
@@ -613,7 +619,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &Placed
         };
         let wing = PlacedWing {
             y,
-            z: f.z[0] + tail.tailplane_chord,
+            z: tail.z + tail.tailplane_chord,
             span: tail.tailplane_span,
             chord: [tail.tailplane_chord, 0.6 * tail.tailplane_chord],
             sweep: 0.3 * tail.tailplane_chord,
@@ -637,7 +643,7 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, radii:
         .into_iter()
         .zip(radii)
         .map(|(t, radius)| {
-            let r = e.radius * radius;
+            let r = e.nacelle * radius;
             [back + (front - back) * t, e.at[1], r * aspect, r]
         })
         .collect();
@@ -829,6 +835,7 @@ fn push_loft_at(
 
 #[cfg(test)]
 mod tests {
+    use super::super::face_normal;
     use super::*;
     use crate::sod::{AngleBank, pose_joints};
     use crate::world::{PropClass, PropOpenModel, open_model_shape};
@@ -847,6 +854,7 @@ mod tests {
             class: PropClass::Plane,
             solid: false,
             pass_through: false,
+            hide_inside: None,
             flat: false,
             sprite: false,
             plane: None,
@@ -900,10 +908,52 @@ mod tests {
         sum.map(|total| total / count)
     }
 
-    /// Both wing halves' upper faces wind alike, as the rest of an open model does, so the
-    /// markings over them never meet the depth tie one half lost (#1973).
     #[test]
-    fn both_wing_halves_wind_their_upper_faces_up() {
+    fn twin_fins_take_their_own_place_spread_and_lean() {
+        let mut spec = jet_preset();
+        let tail = spec.tail.as_mut().expect("the jet preset has a tail");
+        tail.kind = TailKind::Twin;
+        tail.along = -0.25;
+        tail.fin_spread = Some(0.2);
+        tail.fin_lean = 0.05;
+        let placed = place(&spec);
+        let (f, tail) = (
+            placed.fuselage.expect("a body"),
+            placed.tail.expect("a tail"),
+        );
+        let (fins, _) = fin_quads(&test_box(), &f, &tail);
+        let xs: Vec<[f32; 2]> = fins.iter().map(|q| [q[0][0], q[2][0]]).collect();
+        for (got, want) in xs.iter().zip([[0.4, 0.35], [0.6, 0.65]]) {
+            assert!(
+                got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6),
+                "{xs:?}"
+            );
+        }
+        let z = f.z[0] - 0.25 * (f.z[1] - f.z[0]);
+        assert!(fins.iter().all(|q| (q[0][2] - z).abs() < 1e-6));
+    }
+
+    #[test]
+    fn a_nacelle_slims_without_shortening_the_propeller() {
+        let mut spec = prop_preset();
+        let width = |spec: &PlaneSpec| {
+            let e = place(spec).engines[0];
+            let mut ir = SodModelIr::new("nacelle");
+            push_nacelle(&mut ir, &test_box(), &e, [1.0; 4]);
+            let xs = ir.vertices.iter().map(|v| v.position[0]);
+            let max = xs.clone().fold(f32::MIN, f32::max);
+            (max - xs.fold(f32::MAX, f32::min), e.radius)
+        };
+        let (full, radius) = width(&spec);
+        spec.engines[0].nacelle = Some(0.5);
+        let (slim, same_radius) = width(&spec);
+        assert!((slim - 0.5 * full).abs() < 1e-5, "{slim} of {full}");
+        assert_eq!(radius, same_radius);
+    }
+
+    /// The two halves' corners run opposite ways round, and both upper faces must still draw.
+    #[test]
+    fn both_wing_halves_draw_their_upper_faces() {
         let p = test_box();
         for gull in [None, Some([0.4, 0.05])] {
             let wing = PlacedWing {
@@ -929,7 +979,7 @@ mod tests {
                 .collect();
             assert_eq!(tops.len(), if gull.is_some() { 4 } else { 2 });
             for top in tops {
-                assert!(face_normal(top)[1] > 0.0, "{top:?} winds the other way");
+                assert!(face_normal(top)[1] < 0.0, "{top:?} is culled from above");
             }
         }
     }
@@ -1095,6 +1145,7 @@ mod tests {
         let p = test_box();
         let mut spec = empty_spec();
         let engine = |x: f32| Engine {
+            nacelle: None,
             kind: EngineKind::Prop,
             on: EngineOn::Part(EnginePart::Fuselage),
             at: [x, 0.5, 0.5],
@@ -1160,6 +1211,7 @@ mod tests {
         let mut spec = prop_preset();
         spec.wings[0].along = 0.5;
         spec.engines = vec![Engine {
+            nacelle: None,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(0),
             at: [0.5, -0.05, 0.02],
@@ -1192,6 +1244,31 @@ mod tests {
             canopy_after[0] > canopy_before[0],
             "the canopy moves with the fuselage"
         );
+    }
+
+    #[test]
+    fn a_bubble_canopy_alone_has_a_glass_sheen() {
+        let p = test_box();
+        let build = |spec: &PlaneSpec| {
+            let mut ir = SodModelIr::new(String::new());
+            spec_builder(&mut ir, &p, spec);
+            ir
+        };
+        for spec in [prop_preset(), jet_preset()] {
+            let mut bare = spec.clone();
+            bare.canopy = None;
+            let (ir, bare) = (build(&spec), build(&bare));
+            let materials: Vec<_> = ir.materials.slots().collect();
+            let glass = ir
+                .vertices
+                .iter()
+                .filter(|v| v.surface() != 0)
+                .inspect(|v| assert_eq!(materials[usize::from(v.surface())].sheen, Sheen::Glass))
+                .count();
+            assert_eq!(glass, ir.vertices.len() - bare.vertices.len());
+            assert!(glass > 0);
+            assert!(bare.materials.is_empty());
+        }
     }
 
     #[test]
@@ -1291,6 +1368,7 @@ mod tests {
     fn an_engine_on_a_missing_wing_is_dropped() {
         let mut spec = empty_spec();
         spec.engines = vec![Engine {
+            nacelle: None,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(3),
             at: [0.5, 0.0, 0.0],

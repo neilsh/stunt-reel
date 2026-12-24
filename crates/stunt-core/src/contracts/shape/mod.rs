@@ -9,9 +9,11 @@
 use std::fmt;
 
 mod collision;
+mod material;
 mod register_tape;
 
 pub use collision::*;
+pub use material::*;
 pub use register_tape::*;
 
 /// Scenery class of an ocean vertex, stored in `SodVertex::scenery_class`.
@@ -82,7 +84,8 @@ pub const fn is_block_corner(flags: u8) -> bool {
 /// the CPU (`research/playone-exe/terrain-shade.md` section 3).
 /// An `OP_ANIMATE` sprite's quads carry it too, being drawn art.
 /// The parity look ignores it.
-/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied twice.
+/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied
+/// twice, or repaints it from [`SodVertex::ramp`] and lights that.
 /// The decoder's weld key leaves it out, so it changes no weld.
 pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 
@@ -92,6 +95,7 @@ pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 /// with `bytemuck::Pod` and `bytemuck::Zeroable` without padding gaps.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodVertex {
     /// Vertex position in metric units `[x, y, z]` per `[I1]`.
     pub position: [f32; 3],
@@ -134,13 +138,41 @@ pub struct SodVertex {
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
     /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,
-    /// A true colour for the modern look, sRGB `[r, g, b, 255]`, interpolated across the
-    /// triangle in place of `palette_index`; all zero for none. Only open models set it, and
-    /// only `Look::Modern` reads it, so a scored look still draws the palette index (`[I3]`).
+    /// The modern look's own paint for the vertex, tagged by alpha, all zero for none. A true
+    /// colour, sRGB `[r, g, b, 255]`, is interpolated across the triangle in place of
+    /// `palette_index`; only open models set it. A palette ramp, `[hi, lo, 0, 1]`
+    /// ([`Self::ramp`]), is what a filled pre-shaded polygon's paint runs along. Only
+    /// `Look::Modern` reads either, so a scored look still draws the palette index (`[I3]`).
     pub true_colour: [u8; 4],
     /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
-    /// 8-bit `[x, y, z, 0]` over 127; all zero to light by the facet.
+    /// 8-bit `[x, y, z]` over 127, all zero to light by the facet; then the slot of the face's
+    /// material in a [`MaterialTable`], `0..=127` ([`Self::surface`]).
     pub smooth_normal: [i8; 4],
+}
+
+/// The [`SodVertex::true_colour`] alpha that tags a palette ramp.
+const RAMP_TAG: u8 = 1;
+
+impl SodVertex {
+    /// The palette ramp `[lo, hi]` the vertex's paint runs along, or `None` for none.
+    #[must_use]
+    pub const fn ramp(&self) -> Option<[u8; 2]> {
+        match self.true_colour {
+            [hi, lo, _, RAMP_TAG] => Some([lo, hi]),
+            _ => None,
+        }
+    }
+
+    /// Sets [`Self::ramp`], replacing any true colour.
+    pub const fn set_ramp(&mut self, [lo, hi]: [u8; 2]) {
+        self.true_colour = [hi, lo, 0, RAMP_TAG];
+    }
+
+    /// Whether [`Self::true_colour`] holds a colour of its own, not a ramp or nothing.
+    #[must_use]
+    pub const fn is_true_colour(&self) -> bool {
+        self.true_colour[3] == u8::MAX
+    }
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -253,8 +285,8 @@ pub enum VisibilityCondition {
         /// Visibility threshold on the dot product between `normal` and the view direction.
         max_dot: f32,
     },
-    /// Visible only under the renderer's modern look: an open-model dressing such as a cave
-    /// mouth on a tunnel portal (issue #1965), which the parity look never draws.
+    /// Visible only under the renderer's modern look: an open-model dressing such as the stones
+    /// scattered over a sand mesa (issue #1965), which the parity look never draws.
     ModernLook,
 }
 
@@ -351,13 +383,14 @@ pub struct SodHeader {
 
 /// Why a decode stopped before the end of the bytecode stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodStopReason {
     /// The opcode is outside the decoded table.
     UnknownOpcode,
     /// `OP_TAP` was reached without a usable anchor table.
     MissingAnchors,
     /// A branch (`GOTO`, `GOSUB`, `BVGT`) targets outside the stream, or the walk exceeded
-    /// its branch budget or its polygon budget.
+    /// its branch, polygon, vertex or sprite-frame budget.
     MalformedBranch,
     /// A polygon opcode (`POLYZ`, `GVPOLY`) with fewer than two vertices.
     MalformedPolygon,
@@ -378,6 +411,7 @@ impl fmt::Display for SodStopReason {
 
 /// Location, opcode, and reason of a bytecode stream that stopped early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodStop {
     /// Byte offset of the stopping opcode within the model payload.
     pub offset: usize,
@@ -413,7 +447,7 @@ pub struct DecodeRecord {
     /// Blocking opcodes a census decode stepped over, in stream order: the first is the
     /// blocking opcode and the rest were masked behind it.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// The angle-bank operands the walk's `OP_ROTX`, `OP_ROTY`, `OP_ROTZ` and `OP_BVGT` read,
     /// ascending and without repeats; empty for a shape with no articulated parts. A draw
@@ -426,6 +460,7 @@ pub struct DecodeRecord {
 
 /// Axis-aligned extent of a shape's vertices in `[I1]` metres, plus its bounding radius.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShapeExtent {
     /// Smallest vertex coordinate on each of `X`, `Y`, `Z`.
     pub min: [f32; 3],
@@ -528,6 +563,12 @@ pub struct SodModelIr {
     /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
     /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
     pub paint: Option<ListPaint>,
+    /// The materials its vertices' [`SodVertex::surface`] slots name; empty for a decoded shape,
+    /// and for one whose slots a scene's table holds ([`MaterialTable::adopt`]).
+    pub materials: MaterialTable,
+    /// The box, by its minimum and maximum corner in the shape's own space, that an actor's body
+    /// is not drawn while the eye is in; `None` for a decoded shape, which is always drawn.
+    pub hide_inside: Option<[[f32; 3]; 2]>,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
 }
@@ -561,12 +602,13 @@ pub struct SortBranches {
 /// further per rank, so the shape's polygons cover each other in display-list order as
 /// `PLAYONE` paints them (`docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md`).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RankSphere {
     /// The vertices it covers, as indices into [`SodModelIr::vertices`].
     pub vertices: std::ops::Range<u32>,
     /// The centre of the ranked vertices' bounding box, in the model's frame.
     pub centre: [f32; 3],
-    /// The distance from `centre` to the farthest ranked vertex, at least 1 mm.
+    /// The distance from `centre` to the farthest point the ranked vertices cover (an `OP_SPHERE` corner stands for its whole sphere), at least 1 mm.
     pub radius: f32,
 }
 
@@ -582,7 +624,7 @@ pub struct GouraudPolygon {
     /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
     /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
     /// normal; empty when a decode wrote none.
-    /// Only the modern look reads it, for its highlight (`[I3]` exempt).
+    /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
     pub indices: std::ops::Range<u32>,
@@ -615,6 +657,8 @@ impl SodModelIr {
             gouraud: Vec::new(),
             register_tape: RegisterTape::default(),
             paint: None,
+            materials: MaterialTable::default(),
+            hide_inside: None,
             decode: None,
         }
     }
@@ -696,7 +740,7 @@ impl SodModelIr {
 
     /// Looks up a node by its handle.
     #[must_use]
-    pub fn get_node(&self, id: NodeId) -> Option<&SodNode> {
+    pub fn node(&self, id: NodeId) -> Option<&SodNode> {
         self.nodes.get(id.0 as usize)
     }
 

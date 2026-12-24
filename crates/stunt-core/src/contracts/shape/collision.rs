@@ -9,10 +9,12 @@
 
 /// Handle of one list in [`ShapeCollision::lists`] per `[I2]`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionListId(pub u32);
 
 /// Type 0, 12 bytes: a cube about `centre`, tested by `0x2F8E`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionCube {
     /// Words `+2`, `+4`, `+6`: the centre `x`, `y`, `z`.
     pub centre: [i16; 3],
@@ -25,6 +27,7 @@ pub struct CollisionCube {
 /// What a type-2 box's code word (`+0xE`) makes of an overlap
 /// (`research/playone-exe/scene-walk-actors.md` section 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum BoxCode {
     /// Code 0: no bucket, top or nested list. An actor with no collision list of its own that
     /// overlaps it ends the probe with a carry (`0x2A0C`).
@@ -41,6 +44,7 @@ pub enum BoxCode {
 
 /// Type 2, 16 bytes: an axis-aligned box, tested by `0x3047`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionBox {
     /// Words `+2`, `+6`, `+0xA`: the least `x`, `y`, `z`.
     pub min: [i16; 3],
@@ -64,6 +68,7 @@ impl CollisionBox {
 
 /// Type 4, 12 bytes: a plane, tested by `0x3104`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionPlane {
     /// Words `+2`, `+4`, `+6`: the normal's `x`, `y`, `z`, which the probe does not shift.
     pub normal: [i16; 3],
@@ -75,6 +80,7 @@ pub struct CollisionPlane {
 
 /// One record of a collision list, by its type word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CollisionRecord {
     /// Type 0.
     Cube(CollisionCube),
@@ -102,6 +108,7 @@ impl CollisionRecord {
 
 /// One list: its records in stream order, up to its `0xFFFF` type word.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionList {
     /// Where the list starts, as the shape's own pointer words name it: a shape-segment
     /// offset, two more than the offset in the `.SOD` file.
@@ -112,6 +119,7 @@ pub struct CollisionList {
 
 /// Why a collision-list decode stopped before a list's `0xFFFF` type word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CollisionStopReason {
     /// A list pointer or record lies outside the file.
     OutOfBounds,
@@ -123,6 +131,7 @@ pub enum CollisionStopReason {
 
 /// Where and why a collision-list decode stopped early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CollisionStop {
     /// Shape-segment offset of the record or pointer the stop is charged to.
     pub offset: u16,
@@ -136,6 +145,7 @@ pub struct CollisionStop {
 /// that names itself or a list that leads back to it is kept as a cycle of ids; a walk over
 /// it bounds itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShapeCollision {
     /// The header's list first, then each nested list in the order first named, breadth first.
     pub lists: Vec<CollisionList>,

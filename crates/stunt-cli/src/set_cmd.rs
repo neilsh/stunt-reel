@@ -17,7 +17,6 @@ use std::path::{Path, PathBuf};
 use clap::{CommandFactory as _, Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use sha2::{Digest as _, Sha256};
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::scene::{ArchiveShapes, decode_res_shapes};
 use stunt_core::set::{SetEvent, SetFile, SetProp, ThenSlot};
@@ -294,7 +293,7 @@ fn export_glb_cmd(
         "stuntreel_set": {
             "header": &doc.header,
             "events": &doc.events,
-            "sha256": sha256_hex(&bytes),
+            "sha256": stunt_score::sha256(&bytes),
         }
     });
     let mut props = Vec::with_capacity(set.props().len());
@@ -357,16 +356,6 @@ fn read_res_shapes(dir: &Path, anchors: &[AnchorPoint]) -> Result<ArchiveShapes,
         })
         .collect::<Result<Vec<_>, _>>()?;
     decode_res_shapes(&regions, anchors, ShadeLight::default()).map_err(|e| e.to_string())
-}
-
-/// Lowercase hex SHA-256 of `bytes`.
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
 }
 
 /// Writes `input`'s JSON document to `out`, or to stdout.
@@ -455,7 +444,6 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
     let position = prop.position();
     let behavior_flags = prop.behavior_flags();
     let placement_flags = prop.placement_flags();
-    let display_flags = prop.as_bytes().get(0x34).copied().unwrap_or(0);
     PropDoc {
         slot: prop.slot(),
         position_x: position[0],
@@ -463,7 +451,7 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
         position_z: position[2],
         behavior_flags,
         placement_flags,
-        display_flags,
+        display_flags: prop.display_flags(),
         object_model_id: prop.object_model_id(),
         roll: prop.roll(),
         pitch: prop.pitch(),
@@ -481,7 +469,7 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
         explode: behavior_flags & 0b10_0000 != 0,
         shadow: placement_flags & 0b100 != 0,
         placed: placement_flags & 0b1 != 0,
-        locked: display_flags & 0x80 != 0,
+        locked: prop.locked(),
     }
 }
 
@@ -895,11 +883,7 @@ fn apply_prop(prop: &mut SetProp, start: &PropDoc, want: &PropDoc) {
         prop.set_acceleration(want.acceleration);
     }
     if want.display_flags != start.display_flags {
-        let mut bytes = *prop.as_bytes();
-        if let Some(byte) = bytes.get_mut(0x34) {
-            *byte = want.display_flags;
-        }
-        *prop = SetProp::from_raw(bytes);
+        prop.set_display_flags(want.display_flags);
     }
     if want.hidden != start.hidden {
         prop.set_hidden(want.hidden);
@@ -953,15 +937,7 @@ fn apply_prop(prop: &mut SetProp, start: &PropDoc, want: &PropDoc) {
         });
     }
     if want.locked != start.locked {
-        let mut bytes = *prop.as_bytes();
-        if let Some(byte) = bytes.get_mut(0x34) {
-            if want.locked {
-                *byte |= 0x80;
-            } else {
-                *byte &= !0x80;
-            }
-        }
-        *prop = SetProp::from_raw(bytes);
+        prop.set_locked(want.locked);
     }
 }
 

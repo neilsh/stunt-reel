@@ -2,7 +2,7 @@
 title: "Tracker: sand3d shape pack for every discrete open-model object"
 started: 2026-12-11
 issue: 2394
-outcome: ""
+outcome: "The ordered pack list stays (ADR 0069). The sand3d pack shipped, was frozen on 2026-12-12 and is retired by #2647; its rows are now stunt-gen recipes."
 ---
 
 # Tracker: sand3d shape pack for every discrete open-model object

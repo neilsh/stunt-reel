@@ -24,7 +24,7 @@ Once per `PLAYONE` build: `mise run capture-ref`; another film: `mise run captur
 A default run replaces the film's stored capture, `<data root>/captures/<slug>/frames`, by swap, except that it exits 2 before launching when that capture hashes to the film's `research/parity/references.toml` pin: pass `--replace` to recapture in place, or `--out <dir>` to capture beside it and replace nothing.
 A stored capture that matches no pin is replaced by swap as before, and until `research/parity/references.toml` is updated a replaced reference fails its pinned hash.
 A capture meant to become a reference is taken with the default parameters, so it lands in the store ([ADR 0028](../adr/0028-a-film-has-one-capture-of-each-kind.md)), and recapturing in place over the pinned capture needs `--replace`.
-Promoting it is a reviewed commit to `references.toml`, which names it by film slug and content hash, and `mise run capture-digest -- <slug>` prints the entry that pins it.
+Promoting it is a reviewed commit to `references.toml`, which names it by film slug and content hash, and `mise run capture:pin -- digest <slug>` prints the entry that pins it.
 The film-clock tags are read at the player's `DS`, which differs per build: the capture takes it from the layout matching `PLAYONE.EXE`'s SHA-256 ([`tac/playone.py`](../../python/stunt_reel/tac/playone.py); `0x0F46` for the unpatched demo under dosbox-automation).
 
 ## 3. Keep a baseline
@@ -61,7 +61,7 @@ It refuses a render whose ticks were drawn at another bank span or with another 
   A directory without one, with a `render.json` older than schema 4, or with a listed plane whose file is missing or differs from its listing, is refused: re-render it.
 * `--frame-step N` samples every N ticks, which keeps long films from filling the disk.
 * `--sample-count` or `--video` samples off whole ticks, written as `sample_%04d.png` (1-based); these are not parity inputs.
-* `--video <path>` (`.mp4`, `.webm`, `.mkv`, `.avi`) pipes frames to `ffmpeg` at `--fps` (default 30) from the 50 Hz timeline with 4:3 correction (320x240, `[I6]`), interpolating between slice keyframes, and trims the container to the authored span with `-t`.
+* `--video <path>` (`.mp4`, `.webm`, `.mkv`, `.avi`) pipes frames to `ffmpeg` at `--fps` (default 30) from the 50 Hz timeline with 4:3 correction (320x240, `[I6]`), interpolating between slice keyframes, and trims the container to the authored span with `-t`; `--no-sound` leaves out the sound track (see [Export a film](export-a-film.md#video)).
   `--fps` then drives the loop and `--frame-step` is ignored.
   Without `ffmpeg` on `PATH` the command exits with a diagnostic.
   `CTRY.FLM` (1,342 ticks, 26.84 s) samples 806 frames at 30 fps; ffmpeg encodes 805 and reports 26.833 s (26.84 s exactly at `--fps 50`).

@@ -404,7 +404,7 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
-    use stunt_render::{Explosions, ModernEffects, Sparks};
+    use stunt_render::{Atmosphere, Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     let finished = ModernEffects {
         grade: true,
@@ -413,6 +413,8 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         antialias: true,
         bloom: true,
         sun_shadows: false,
+        lamp_lights: false,
+        atmosphere: Atmosphere::Fade,
         clouds: false,
         smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
@@ -535,6 +537,26 @@ fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
 }
 
 #[test]
+fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look() {
+    let on = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .lamp_lights
+    };
+    assert!(!on(&["--look", "modern", "x.FLM"]));
+    assert!(on(&["--look", "modern", "--lamp-lights", "x.FLM"]));
+    parse(&["--look", "modern", "--lamp-lights=8", "x.FLM"]).expect_err("takes no value");
+    let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
+    let message = error.to_string();
+    assert!(
+        message.contains("--lamp-lights") && message.contains("--look modern"),
+        "{message}"
+    );
+}
+
+#[test]
 fn test_the_finish_flags_are_refused_without_the_modern_look() {
     for flag in [
         "--no-grade",
@@ -576,6 +598,19 @@ fn test_scenery_detail_is_thirty_two_by_default_in_the_modern_look_and_one_elsew
     assert_eq!(detail(&["x.FLM"]), 1);
     assert_eq!(detail(&["--look", "diagnostic", "x.FLM"]), 1);
     parse(&["--look", "modern", "--scenery-detail", "0", "x.FLM"]).expect_err("0 is below 1");
+}
+
+#[test]
+fn test_detail_window_needs_the_modern_look_and_an_offscreen_render() {
+    let windows = |args: &[&str]| parse(args).map(|config| config.detail_window);
+    let modern = ["--look", "modern", "--headless", "x.FLM"];
+    assert_eq!(windows(&modern).expect("parses"), None);
+    let asked = [&["--detail-window", "500"], &modern[..]].concat();
+    assert_eq!(windows(&asked).expect("parses"), Some(500));
+    windows(&["--detail-window", "500", "--headless", "x.FLM"]).expect_err("Mode 13h");
+    windows(&["--detail-window", "500", "--look", "modern", "x.FLM"]).expect_err("a window");
+    let zero = [&["--detail-window", "0"], &modern[..]].concat();
+    windows(&zero).expect_err("0 ticks");
 }
 
 #[test]
@@ -722,11 +757,49 @@ fn test_the_sun_is_the_films_by_default_and_a_preset_reaches_the_render_options(
         sun(&["--look", "modern", "--sun", "dawn", "-o", "s.png", "x.FLM"]),
         SunPreset::Dawn
     );
+    assert_eq!(
+        sun(&[
+            "--look",
+            "modern",
+            "--sun",
+            "afternoon",
+            "-o",
+            "s.png",
+            "x.FLM"
+        ]),
+        SunPreset::Afternoon
+    );
+    let err = parse(&["--sun", "afternoon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--sun needs the modern look"),
+        "{err}"
+    );
     let err = parse(&["--sun", "dusk", "-o", "s.png", "x.FLM"]).unwrap_err();
     assert!(
         err.to_string().contains("--sun needs the modern look"),
         "{err}"
     );
+}
+
+#[test]
+fn test_sun_takes_every_preset_by_name_and_a_bad_value_lists_them() {
+    for sun in SunPreset::ALL {
+        let args = [
+            "--look",
+            "modern",
+            "--sun",
+            sun.name(),
+            "-o",
+            "s.png",
+            "x.FLM",
+        ];
+        let cfg = parse(&args).expect("parses");
+        assert_eq!(cfg.render_options().effects.sun, sun);
+    }
+    let err = parse(&["--look", "modern", "--sun", "noon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    for sun in SunPreset::ALL {
+        assert!(err.to_string().contains(sun.name()), "{err}");
+    }
 }
 
 #[test]
@@ -774,4 +847,36 @@ fn a_malformed_pack_order_fails_at_parse() {
         };
         assert!(err.to_string().contains("--packs"), "{err}");
     }
+}
+
+#[test]
+fn after_help_lists_the_window_s_sound_key() {
+    assert!(after_help().contains("M       Sound on / off (off at start)"));
+}
+
+#[test]
+fn after_help_lists_xmidi_catalogue() {
+    assert!(after_help().contains("stuntreel xmidi-catalogue"));
+}
+
+#[test]
+fn after_help_lists_sound_catalogue() {
+    assert!(after_help().contains("stuntreel sound-catalogue"));
+}
+
+#[test]
+fn after_help_lists_palette_nearest() {
+    assert!(after_help().contains("stuntreel palette-nearest"));
+}
+
+#[test]
+fn test_no_sound_needs_a_video() {
+    parse(&["--no-sound", "x.FLM"]).unwrap_err();
+    let silent = parse(&["--video", "v.mp4", "--no-sound", "x.FLM"]).expect("a silent video");
+    assert!(silent.no_sound);
+    assert!(
+        !parse(&["--video", "v.mp4", "x.FLM"])
+            .expect("a video")
+            .no_sound
+    );
 }

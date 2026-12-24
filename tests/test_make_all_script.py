@@ -1,4 +1,4 @@
-"""The make-all command: ids, refusals, validation and what gets published."""
+"""The film:archive make command: ids, refusals, validation and what gets published."""
 
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def _stored_meta(slug: str = "vault-ctry") -> ArchiveMeta:
 
 
 def _publish(script: Any, monkeypatch: pytest.MonkeyPatch, film: Path, game_root: Path) -> Path:
-    """Runs make-all once with the fixture's no-op extract; returns the stored archive."""
+    """Runs film:archive make once with the fixture's no-op extract; returns the stored archive."""
     launch, _state = makeone_launcher(text_after=1, archive=ARCHIVE)
     assert script.run(_args(script, monkeypatch, film, game_root), launch) == 0
     (directory,) = _archives()
@@ -443,7 +443,7 @@ def test_manifest_only_for_an_archive_of_an_unknown_makeone_asks_for_a_game_root
 
     assert script.run(script.parse_args(), None, extract) == 2
 
-    assert "pass --game-root" in capsys.readouterr().err
+    assert "pass --game " in capsys.readouterr().err
     assert extract.calls == []
 
 
@@ -457,7 +457,7 @@ def test_manifest_only_without_a_stored_archive_exits_2(
     extract = FakeExtract()
     args = _args(script, monkeypatch, staged_repo.film, game_root, "--manifest-only")
     assert script.run(args, None, extract) == 2
-    assert "mise run make-all -- --film" in capsys.readouterr().err
+    assert "mise run film:archive -- make --film" in capsys.readouterr().err
     assert extract.calls == []
 
 

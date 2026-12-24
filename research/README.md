@@ -26,7 +26,7 @@ No game assets are distributed; see [`NOTICE.md`](../NOTICE.md).
 | [`parity/aircraft/`](parity/aircraft/) | Where actors and aircraft differ from PLAYONE's: orientation, placement, shadow, shading | [`hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md) |
 | [`parity/drawing/`](parity/drawing/) | How our drawing differs from PLAYONE's: depth buffer against painter's order, vertex snapping, crossed quads, projection and camera, and where prop and terrain loss lies | [`render-model.md`](parity/drawing/render-model.md), [`painter-order.md`](parity/drawing/painter-order.md) |
 | [`parity/film-scenes/`](parity/film-scenes/) | Scenes in particular films that PLAYONE shows and we did not, and why a film's mask IoU was low | [`film-segments.md`](parity/film-scenes/film-segments.md) |
-| [`render-perf/`](render-perf/) | How fast a headless render runs and how we time it: render time, workers, draw cost, timing noise, instruction counts | [`lavapipe-render-time.md`](render-perf/lavapipe-render-time.md), [`lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md) |
+| [`render-perf/`](render-perf/) | How fast our renders run, headless and in the browser, and how we time them: render time, workers, draw cost, timing noise, instruction counts | [`lavapipe-render-time.md`](render-perf/lavapipe-render-time.md), [`lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md) |
 | [`parity/readouts/`](parity/readouts/) | The error-readout baseline: one `readout.json` per reference film (grades only) and `baseline.toml` naming the commit and adapter they came from | [`baseline.toml`](parity/readouts/baseline.toml) |
 | [`parity/error-examples/`](parity/error-examples/) | The only images kept in `research/`: error-category example sheets, indexed by [`parity/error-categories.toml`](parity/error-categories.toml). Every other comparison image a note cites lives in a work folder's `images/` | [`work/README.md`](../work/README.md#images) |
 
@@ -75,7 +75,7 @@ End each subject note with two headings, since the link check finds a Ruled out 
 The notes are published as the research site ([`site/`](../site/published.toml), built by `mise run site`).
 A note needs a `# ` heading, or front matter with `title:`, or the site build fails.
 Give it a file name in `[A-Za-z0-9-]`: the build fails when a published page links to a note named otherwise.
-Move a note with `mise run move-docs`, which adds a redirect to [`site/redirects.toml`](../site/redirects.toml) for each published note whose page URL the move changes; a note moved by hand needs that entry added by hand.
+Move a note with `git mv`, then run the link checker (`mise run test-py-docs`, which also checks the frozen work records) to find links to repair; a published note whose page URL changes needs its `[[redirect]]` entry added to [`site/redirects.toml`](../site/redirects.toml) by hand.
 
 Give a note whose title is longer than 40 characters a shorter `sidebar_label:` in its front matter for the sidebar; the page keeps its full title.
 

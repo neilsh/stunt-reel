@@ -49,14 +49,14 @@ _JVM_SUITES = {
 #: marked test still imports the module, so an entry cannot outlive its coverage.
 _COVERED_ELSEWHERE = {
     "stunt_reel.dataroot": (
-        "create_link and remove_link branch on os.name; test_dataroot, test_worktree_reap and "
-        "test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
+        "create_link and remove_link branch on os.name; test_worktree_clean, test_worktree_reap "
+        "and test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
         "data_root() and corpus_root()"
     ),
     "stunt_reel.link": (
         "binary_path and binary_locked branch on os.name; test_link runs them on Windows, while "
-        "test_flight_sets only calls ensure_binary, whose cargo release build would take the "
-        "Windows smoke job, which builds no Rust, about five minutes"
+        "test_flight_sets stubs ensure_binary with a cargo build, which would take the Windows "
+        "smoke job, which builds no Rust, minutes"
     ),
     "stunt_reel.parity_pipeline": (
         "physical_memory branches on sys.platform; test_parity_pipeline runs it on Windows, while "
