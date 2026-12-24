@@ -238,7 +238,7 @@ fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const SPAN_ROW: &str = r#"{ kind = "power_span" }"#;
@@ -246,26 +246,7 @@ mod tests {
     const POLE_ROW: &str = r#"{ kind = "pole_row" }"#;
 
     fn build(row: &str, size: [f32; 3]) -> OpenModelMesh {
-        let value = crate::testing::toml_row(row);
-        let site = Site {
-            size,
-            seed: 0,
-            budget: 200,
-        };
-        build_row(Line::NAME, value, &site).unwrap_or_else(|err| panic!("{row}: {err}"))
-    }
-
-    fn corners(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        let want: [u8; 3] = colour.into();
-        let mut out = Vec::new();
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (corner, rgb) in corners.iter().zip(colours) {
-                if *rgb == want {
-                    out.push(*corner);
-                }
-            }
-        }
-        out
+        row_mesh::<Line>(row, size, 0, 200)
     }
 
     #[test]
@@ -289,20 +270,20 @@ mod tests {
     #[test]
     fn a_power_span_has_its_pole_at_the_low_x_end() {
         let mesh = build(SPAN_ROW, [96.0, 12.0, 4.0]);
-        let timber = corners(&mesh, TIMBER);
+        let timber = corners_in(&mesh, TIMBER);
         assert!(!timber.is_empty());
         assert!(timber.iter().all(|c| c[0] < -47.0), "pole at low x");
-        let wire = corners(&mesh, WIRE);
+        let wire = corners_in(&mesh, WIRE);
         assert!(wire.iter().any(|c| c[0] > 47.0), "cables reach the far end");
     }
 
     #[test]
     fn a_power_span_runs_along_the_longer_side() {
         let mesh = build(SPAN_ROW, [4.0, 12.0, 96.0]);
-        let timber = corners(&mesh, TIMBER);
+        let timber = corners_in(&mesh, TIMBER);
         assert!(!timber.is_empty());
         assert!(timber.iter().all(|c| c[2] < -47.0), "pole at low z");
-        let wire = corners(&mesh, WIRE);
+        let wire = corners_in(&mesh, WIRE);
         assert!(wire.iter().any(|c| c[2] > 47.0), "cables reach the far end");
     }
 
@@ -317,11 +298,11 @@ mod tests {
         ] {
             let mesh = build(POLE_ROW, size);
             assert_eq!(mesh.triangles.len(), poles * 36, "{size:?}");
-            assert!(corners(&mesh, WIRE).is_empty(), "{size:?}: no wires");
+            assert!(corners_in(&mesh, WIRE).is_empty(), "{size:?}: no wires");
             let axis = if size[0] > size[2] { 0 } else { 2 };
             let half = 0.5 * size[axis];
             let gap = size[axis] / (poles - 1) as f32;
-            let timber = corners(&mesh, TIMBER);
+            let timber = corners_in(&mesh, TIMBER);
             for i in 0..poles {
                 let at = -half + gap * i as f32;
                 assert!(
@@ -345,7 +326,7 @@ mod tests {
     fn an_end_pole_stands_across_the_longer_side() {
         for (size, long, short) in [([4.0, 12.0, 3.0], 0, 2), ([3.0, 12.0, 4.0], 2, 0)] {
             let mesh = build(END_POLE_ROW, size);
-            let timber = corners(&mesh, TIMBER);
+            let timber = corners_in(&mesh, TIMBER);
             let span = |axis: usize| {
                 let lo = timber.iter().map(|c| c[axis]).fold(f32::INFINITY, f32::min);
                 let hi = timber
@@ -358,7 +339,7 @@ mod tests {
             assert!(hi - lo > 0.8 * size[long], "{size:?}: A-frame {lo}..{hi}");
             let (_, hi) = span(short);
             assert!(hi < 0.0, "{size:?}: legs at the low end, {hi}");
-            let reach = corners(&mesh, WIRE)
+            let reach = corners_in(&mesh, WIRE)
                 .iter()
                 .map(|c| c[short])
                 .fold(f32::NEG_INFINITY, f32::max);

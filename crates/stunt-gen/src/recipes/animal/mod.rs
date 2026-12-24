@@ -57,7 +57,7 @@ impl Recipe for Animal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const HORSE_ROW: &str = r#"{ kind = "horse" }"#;
@@ -65,24 +65,7 @@ mod tests {
     const SIZE: [f32; 3] = [0.24, 1.0, 1.31];
 
     fn built(budget: u32) -> OpenModelMesh {
-        let doc: toml::Value = toml::from_str(&format!("p = {HORSE_ROW}")).expect("TOML row");
-        let row = doc.get("p").cloned().expect("row value");
-        let site = Site {
-            size: SIZE,
-            seed: 0,
-            budget,
-        };
-        build_row(Animal::NAME, row, &site).expect("horse builds")
-    }
-
-    fn corners_with(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, rgb)| **rgb == colour.0)
-            .map(|(corner, _)| *corner)
-            .collect()
+        row_mesh::<Animal>(HORSE_ROW, SIZE, 0, budget)
     }
 
     #[test]
@@ -104,10 +87,10 @@ mod tests {
     #[test]
     fn the_horse_faces_plus_z_and_stands_on_its_hooves() {
         let mesh = built(670);
-        let blaze = corners_with(&mesh, swatch::WHITE);
+        let blaze = corners_in(&mesh, swatch::WHITE);
         assert!(!blaze.is_empty(), "blaze corners");
         assert!(blaze.iter().all(|p| p[2] > 0.25 * SIZE[2]), "face at +z");
-        let hooves = corners_with(&mesh, horse::HOOF);
+        let hooves = corners_in(&mesh, horse::HOOF);
         assert!(hooves.iter().any(|p| p[1] < 1e-4), "hooves on the floor");
         let top = mesh
             .triangles
@@ -123,10 +106,10 @@ mod tests {
     #[test]
     fn the_floor_budget_keeps_the_coat_parts() {
         let mesh = built(Animal::FLOOR);
-        let coat = corners_with(&mesh, horse::COAT);
+        let coat = corners_in(&mesh, horse::COAT);
         assert!(coat.iter().any(|p| p[1] < 0.2 * SIZE[1]), "legs");
         assert!(coat.iter().any(|p| p[2] > 0.4 * SIZE[2]), "head");
-        assert!(!corners_with(&mesh, horse::HAIR).is_empty(), "tail");
+        assert!(!corners_in(&mesh, horse::HAIR).is_empty(), "tail");
     }
 
     #[test]
@@ -143,9 +126,9 @@ mod tests {
             budget: Animal::FLOOR,
         };
         let mesh = build_row(Animal::NAME, row, &site).expect("duck builds");
-        let bill = corners_with(&mesh, duck::BILL);
+        let bill = corners_in(&mesh, duck::BILL);
         assert!(!bill.is_empty(), "bill");
         assert!(bill.iter().all(|p| p[2] > 0.25 * size[2]), "bill at +z");
-        assert!(!corners_with(&mesh, duck::WING).is_empty(), "wings");
+        assert!(!corners_in(&mesh, duck::WING).is_empty(), "wings");
     }
 }

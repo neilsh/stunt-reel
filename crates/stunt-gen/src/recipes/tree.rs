@@ -666,21 +666,7 @@ fn scatter(m: &mut Model, b: &mut Budget, bounds: Box3, seed: u32, lobes: u8, he
 mod tests {
     use super::*;
     use crate::recipe::build_row;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, TreeParams> {
-        let params: TreeParams = row(text).try_into().unwrap();
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
 
     const ROWS: [&str; 7] = [
         r##"{ species = "round", leaf = "#647718" }"##,
@@ -697,26 +683,26 @@ mod tests {
     #[test]
     fn every_species_fills_its_box_within_budget() {
         let cases = [
-            case("round", ROWS[0]),
-            case("pine", ROWS[1]),
-            case("poplar", ROWS[2]),
-            case("clump", ROWS[3]),
-            case("palm", ROWS[4]),
-            case("bare-less pine", ROWS[5]),
-            case("scatter", ROWS[6]),
-            case(
+            recipe_case("round", ROWS[0]),
+            recipe_case("pine", ROWS[1]),
+            recipe_case("poplar", ROWS[2]),
+            recipe_case("clump", ROWS[3]),
+            recipe_case("palm", ROWS[4]),
+            recipe_case("bare-less pine", ROWS[5]),
+            recipe_case("scatter", ROWS[6]),
+            recipe_case(
                 "hedge n",
                 r#"{ species = "scatter", lobes = 3, hedge = "n" }"#,
             ),
-            case(
+            recipe_case(
                 "hedge s",
                 r#"{ species = "scatter", lobes = 3, hedge = "s" }"#,
             ),
-            case(
+            recipe_case(
                 "hedge e",
                 r#"{ species = "scatter", lobes = 27, hedge = "e" }"#,
             ),
-            case("hedge w", r#"{ species = "scatter", hedge = "w" }"#),
+            recipe_case("hedge w", r#"{ species = "scatter", hedge = "w" }"#),
         ];
         check_recipe::<Tree>(
             &cases,
@@ -753,7 +739,7 @@ mod tests {
     )]
     fn ns_per_tri() {
         for text in ROWS {
-            let p: TreeParams = row(text).try_into().unwrap();
+            let p: TreeParams = toml_row(text).try_into().unwrap();
             for budget in [60, 200, 980, 2000] {
                 let site = Site {
                     size: [6.0, 9.0, 6.0],
@@ -790,7 +776,7 @@ mod tests {
             seed: 3,
             budget: 980,
         };
-        let mesh = build_row("tree", row(ROWS[0]), &site).unwrap();
+        let mesh = build_row("tree", toml_row(ROWS[0]), &site).unwrap();
         let leaf = Colour::rgb(0x64, 0x77, 0x18);
         let bark = bark().scale(1.0 + TONE);
         for c in mesh.corner_colours.iter().flatten() {
@@ -809,7 +795,7 @@ mod tests {
             budget: 200,
         };
         let text = r##"{ species = "pine", leaf = "#384b0c", trunk = 0.0, lobes = 1 }"##;
-        let mesh = build_row("tree", row(text), &site).unwrap();
+        let mesh = build_row("tree", toml_row(text), &site).unwrap();
         assert_eq!(mesh.triangles.len(), 10, "one six-sided tier");
         let bark = bark();
         for c in mesh.corner_colours.iter().flatten() {
@@ -824,15 +810,14 @@ mod tests {
             r#"{ species = "round", leaf = "green" }"#,
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
         ] {
-            assert!(check_row("tree", row(bad)).is_err(), "{bad}");
+            assert!(check_row("tree", toml_row(bad)).is_err(), "{bad}");
         }
     }
 
     /// The corners' least and greatest of each connected piece of the built, finished mesh,
     /// and its triangle count.
     fn pieces(text: &str, size: [f32; 3], seed: u32, budget: u32) -> Vec<Piece> {
-        let site = Site { size, seed, budget };
-        let mesh = build_row("tree", row(text), &site).unwrap();
+        let mesh = row_mesh::<Tree>(text, size, seed, budget);
         let mut found: Vec<Joined> = Vec::new();
         for (tri, _) in &mesh.triangles {
             let mut keys: Vec<[u32; 3]> = tri.iter().map(|p| p.map(f32::to_bits)).collect();
@@ -924,9 +909,9 @@ mod tests {
             r#"{ species = "round" }"#,
             r#"{ species = "palm" }"#,
         ] {
-            assert!(check_row("tree", row(bad)).is_err(), "{bad}");
+            assert!(check_row("tree", toml_row(bad)).is_err(), "{bad}");
         }
-        check_row("tree", row(r#"{ species = "scatter" }"#)).unwrap();
+        check_row("tree", toml_row(r#"{ species = "scatter" }"#)).unwrap();
     }
 
     #[test]

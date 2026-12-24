@@ -8,6 +8,7 @@
 use serde::de::DeserializeOwned;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
+use crate::colour::Colour;
 use crate::model::{FitMode, Model};
 use crate::recipe::{Recipe, RecipeError, Site};
 use crate::solid::{dot, facet};
@@ -193,6 +194,29 @@ pub(crate) fn toml_row(text: &str) -> toml::Value {
     doc.get("p")
         .cloned()
         .unwrap_or_else(|| panic!("test row has no value: {text}"))
+}
+
+/// The mesh `T` builds from the TOML inline table `row`.
+pub(crate) fn row_mesh<T: Recipe>(
+    row: &str,
+    size: [f32; 3],
+    seed: u32,
+    budget: u32,
+) -> OpenModelMesh {
+    let site = Site { size, seed, budget };
+    crate::build_row(T::NAME, toml_row(row), &site).unwrap_or_else(|err| panic!("{row}: {err}"))
+}
+
+/// Every triangle corner of `mesh` drawn in `colour`, repeats included.
+#[must_use]
+pub(crate) fn corners_in(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+    mesh.triangles
+        .iter()
+        .zip(&mesh.corner_colours)
+        .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+        .filter(|(_, rgb)| **rgb == colour.0)
+        .map(|(corner, _)| *corner)
+        .collect()
 }
 
 /// One standing test row with its typed parameters parsed from `text`.
