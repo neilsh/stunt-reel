@@ -529,8 +529,7 @@ impl Seeded {
 }
 
 /// A road's markings: `centre` a yellow centre line and dashed grey lanes, `edges` a yellow
-/// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed grey centre, `three` two dashed grey lines (three lanes),
+/// centre line and white edge lines, `dashed` yellow edge lines and a dashed grey centre,
 /// `taxiway` an airfield taxiway's solid yellow centre line between double yellow edge lines,
 /// `plain` none.
 #[derive(Clone, Copy)]

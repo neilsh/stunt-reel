@@ -1,5 +1,5 @@
-//! Generators for the one-off scenery of issue #2121: plants, canopies, statues, a fountain,
-//! a pad, a bridge tower and rail yards, each a clean-room mesh named by its form in a unit box
+//! Generators for the one-off scenery of issue #2121: plants, canopies, a fountain,
+//! a pad and rail yards, each a clean-room mesh named by its form in a unit box
 //! standing on `y = 0`; the flat ones are thin slabs the fitting presses onto the ground.
 
 use super::geometry::hexahedron;

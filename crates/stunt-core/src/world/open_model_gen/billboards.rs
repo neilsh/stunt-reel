@@ -1,6 +1,6 @@
-//! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:<count>[:<glyph>-<colour>]`
+//! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:2[:<glyph>-<colour>]`
 //! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, `prop:pavilion` (a striped
-//! parasol over a tent), and a table of `prop:` one-offs (call box, signpost, bar sign, hung signs,
+//! parasol over a tent), and a table of `prop:` one-offs (bar sign, hung signs,
 //! the Rx cut-out, the braced TOXIC board, the upright satellite and the drive-in). Colours and layouts are read by eye
 //! from pictures of the game shapes; no geometry is taken from them.
 
@@ -529,7 +529,7 @@ mod tests {
     #[test]
     fn an_unknown_billboard_or_blade_has_no_mesh() {
         for name in [
-            "billboard:purple:red:3",
+            "billboard:purple:red:2",
             "billboard:red:red:4",
             "billboard:red",
             "billboard:red:red:3",
