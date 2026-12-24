@@ -494,9 +494,10 @@ fn wire_pair(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds the transformer into `m`, all positions as shares of the box: a concrete pad and an
-/// olive cabinet along one face, an octagonal tank with cooling fins and three bushings on the
-/// pad, and four conductors rising from the bushings to the box's top corners.
+/// Builds the transformer into `m`, all positions as shares of the box: a thin concrete pad and
+/// an olive cabinet along one face, two open braced frames on the pad each carrying one tan
+/// bushing on its top bar, a small squat octagonal tank with fins between the frames, and four
+/// conductors rising from the bushing tips to the box's top corners.
 fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
     let frac = |f: [f32; 3]| b.point_at(f);
     let [width, height, length] = b.size();
@@ -504,7 +505,7 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         frac([0.25, 0.0, 0.0]),
-        frac([0.75, 0.07, 0.26]),
+        frac([0.75, 0.04, 0.26]),
         ANCHOR,
     );
     // The cabinet overlaps the pad by a hair, so their shared face is not two coincident faces.
@@ -516,7 +517,7 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
         OLIVE,
     );
     // The conductors first, so that at the floor budget they still fill the box to its top and
-    // far corners; the tank and bushings follow.
+    // far corners; the frames, bushings and tank follow.
     let r = 0.008 * width.min(height).min(length);
     for start_x in [0.35f32, 0.65] {
         let end_x = if start_x < 0.5 { 0.01 } else { 0.99 };
@@ -524,7 +525,7 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
             m.try_add_solid(
                 budget,
                 rod(
-                    frac([start_x, 0.40, 0.12]),
+                    frac([start_x, 0.31, 0.12]),
                     frac([end_x, 0.99, end_z]),
                     r,
                     3,
@@ -534,7 +535,50 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    if let Ok(span) = Box3::try_new(frac([0.3, 0.07, 0.04]), frac([0.7, 0.32, 0.2])) {
+    // Two open braced frames on the pad, one at each conductor's foot: thin three-sided posts
+    // joined by a top bar, an X of thinner braces between them, and one tan cone bushing on the
+    // middle of the top bar, where the conductors start.
+    for fx in [0.35f32, 0.65] {
+        for fz in [0.06f32, 0.18] {
+            m.try_add_solid(
+                budget,
+                rod(frac([fx, 0.04, fz]), frac([fx, 0.24, fz]), 0.07, 3),
+                STEEL,
+                Look::Flat,
+            );
+        }
+        m.try_add_solid(
+            budget,
+            rod(frac([fx, 0.24, 0.06]), frac([fx, 0.24, 0.18]), 0.05, 3),
+            STEEL,
+            Look::Flat,
+        );
+        for (lo_z, hi_z) in [(0.06f32, 0.18f32), (0.18, 0.06)] {
+            m.try_add_solid(
+                budget,
+                rod(frac([fx, 0.04, lo_z]), frac([fx, 0.24, hi_z]), 0.035, 3),
+                STEEL,
+                Look::Flat,
+            );
+        }
+        add_loft(
+            m,
+            budget,
+            &[
+                tri_ring(
+                    frac([fx, 0.24, 0.12]),
+                    [1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0],
+                    0.18,
+                ),
+                vec![frac([fx, 0.31, 0.12]); 3],
+            ],
+            BUSHING_TAN,
+        );
+    }
+    // A small squat eight-sided tank on the pad between the frames, with three thin wedge fins
+    // on its flat `+z` face.
+    if let Ok(span) = Box3::try_new(frac([0.44, 0.04, 0.07]), frac([0.56, 0.13, 0.17])) {
         m.try_add_solid(
             budget,
             prism(PrismSpec {
@@ -549,36 +593,15 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    // Five thin fins on the tank's flat `+z` face, tips at `z = 0.235`.
-    for cx in [0.44f32, 0.47, 0.50, 0.53, 0.56] {
-        add_box(
-            m,
-            budget,
-            frac([cx - 0.008, 0.10, 0.15]),
-            frac([cx + 0.008, 0.29, 0.235]),
-            STEEL,
-        );
-    }
-    // Three pointed bushings standing on the tank top.
-    for bx in [0.35f32, 0.5, 0.65] {
-        if let Ok(span) = Box3::try_new(
-            frac([bx - 0.035, 0.32, 0.085]),
-            frac([bx + 0.035, 0.42, 0.155]),
-        ) {
-            m.try_add_solid(
-                budget,
-                prism(PrismSpec {
-                    sides: 6,
-                    top_radius: 0.0,
-                    phase_radians: 0.0,
-                    side_shading: SideShading::Faceted,
-                    bottom_cap: BottomCap::Capped,
-                })
-                .fit_box(span),
-                BUSHING_TAN,
-                Look::Flat,
-            );
-        }
+    for cx in [0.485f32, 0.50, 0.515] {
+        let ring = |dx: f32| {
+            vec![
+                frac([cx + dx, 0.06, 0.14]),
+                frac([cx + dx, 0.11, 0.14]),
+                frac([cx + dx, 0.11, 0.20]),
+            ]
+        };
+        add_loft(m, budget, &[ring(-0.004), ring(0.004)], STEEL);
     }
 }
 
