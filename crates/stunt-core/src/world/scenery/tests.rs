@@ -871,12 +871,12 @@ fn a_prop_that_stays_sub_pixel_along_the_camera_path_does_not_reach_a_pixel() {
     // A 1 cm prop 1,000 m from the path covers 2.56 px against the 402 px the cull asks of
     // it there; the same prop 2 m away reaches one.
     let eyes = [[0.0, 0.0, 0.0]];
-    assert!(!reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], &eyes, 1.0));
-    assert!(reaches_a_pixel(0.01, [2.0, 0.0, 0.0], &eyes, 1.0));
+    assert!(!EyePath::new(&eyes).reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], 1.0));
+    assert!(EyePath::new(&eyes).reaches_a_pixel(0.01, [2.0, 0.0, 0.0], 1.0));
     // Zoomed 200 times, the far prop covers 512 px.
-    assert!(reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], &eyes, 200.0));
+    assert!(EyePath::new(&eyes).reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], 200.0));
     // With no camera path every prop does.
-    assert!(reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], &[], 1.0));
+    assert!(EyePath::new(&[]).reaches_a_pixel(0.01, [1000.0, 0.0, 0.0], 1.0));
 }
 
 #[test]
@@ -884,18 +884,75 @@ fn the_distance_cut_may_drop_a_prop_only_where_an_eye_puts_it_past_its_scale() {
     // `scale_index` 9 is cut at 8192 m at the smallest lens shift; the path's far eye puts
     // the prop there, the near one alone does not.
     let path = [[0.0, 0.0, 0.0], [-9000.0, 0.0, 0.0]];
-    assert!(scale_reach_may_drop(9, [0.0, 0.0, 100.0], &path));
-    assert!(!scale_reach_may_drop(9, [0.0, 0.0, 100.0], &path[..1]));
+    assert!(EyePath::new(&path).scale_reach_may_drop(9, [0.0, 0.0, 100.0]));
+    assert!(!EyePath::new(&path[..1]).scale_reach_may_drop(9, [0.0, 0.0, 100.0]));
     // `scale_index` 8 is cut at 16,384 m, past every eye here.
-    assert!(!scale_reach_may_drop(8, [0.0, 0.0, 100.0], &path));
-    assert!(!scale_reach_may_drop(9, [0.0, 0.0, 100.0], &[]));
+    assert!(!EyePath::new(&path).scale_reach_may_drop(8, [0.0, 0.0, 100.0]));
+    assert!(!EyePath::new(&[]).scale_reach_may_drop(9, [0.0, 0.0, 100.0]));
+}
+
+/// The runs' boxes only skip work: each test answers as a scan of every segment and eye does.
+#[test]
+fn a_long_camera_path_answers_as_a_scan_of_all_of_it() {
+    // A winding path with a jump every 50 eyes, as a cut makes, ending both on and off a run.
+    let eye = |i: usize| {
+        let t = i as f32;
+        [
+            t * 7.0 + (i / 50 % 3) as f32 * 4000.0,
+            20.0 + (t * 0.3).sin() * 15.0,
+            (t * 0.05).cos() * 900.0,
+        ]
+    };
+    let (mut shown, mut dropped, mut tested) = (0, 0, 0);
+    for eyes in [1, 2, 32, 33, 34, 400].map(|n| (0..n).map(eye).collect::<Vec<_>>()) {
+        let path = EyePath::new(&eyes);
+        for i in 0..600 {
+            let t = i as f32;
+            let at = [t * 23.0 - 2000.0, (t * 0.7).sin() * 60.0, t * 11.0 - 3000.0];
+            let radius = 0.05 * (1.0 + (i % 40) as f32);
+            let nearest = eyes
+                .iter()
+                .zip(eyes.iter().skip(1).chain(eyes.last()))
+                .map(|(&a, &b)| point_segment_distance(at, a, b))
+                .fold(f32::INFINITY, f32::min);
+            let shows =
+                radius * FOCAL_PIXELS >= MIN_PROP_PIXELS * (CORNER_DEPTH_FLOOR * nearest).max(1.0);
+            assert_eq!(path.reaches_a_pixel(radius, at, 1.0), shows, "prop {i}");
+            let far = eyes
+                .iter()
+                .any(|e| at.iter().zip(e).any(|(p, e)| (p - e).abs() >= 4096.0));
+            assert_eq!(path.scale_reach_may_drop(10, at), far, "prop {i}");
+            shown += usize::from(shows);
+            dropped += usize::from(far);
+            tested += 1;
+        }
+    }
+    assert!(0 < shown && shown < tested, "{shown} of {tested} shown");
+    assert!(
+        0 < dropped && dropped < tested,
+        "{dropped} of {tested} dropped"
+    );
+}
+
+#[test]
+fn a_prop_beside_only_the_segment_between_two_runs_reaches_a_pixel() {
+    // The path jumps between its 32nd and 33rd eyes, and the prop stands under the jump.
+    let mut eyes = [[0.0; 3]; 64];
+    eyes[32..].fill([10_000.0, 0.0, 0.0]);
+    assert!(EyePath::new(&eyes).reaches_a_pixel(0.01, [5000.0, 0.0, 0.0], 1.0));
+}
+
+#[test]
+fn the_distance_cut_looks_at_both_ends_of_a_run() {
+    let eyes = [[0.0; 3], [9000.0, 0.0, 0.0]];
+    assert!(EyePath::new(&eyes).scale_reach_may_drop(9, [0.0; 3]));
 }
 
 #[test]
 fn a_zoom_below_one_counts_as_one() {
     // A 1 m prop 500 m away needs 201 px: it reaches them at 256 px unzoomed, and would
     // not at 128 px were a zoom of 0.5 applied.
-    assert!(reaches_a_pixel(1.0, [500.0, 0.0, 0.0], &[[0.0; 3]], 0.5));
+    assert!(EyePath::new(&[[0.0; 3]]).reaches_a_pixel(1.0, [500.0, 0.0, 0.0], 0.5));
 }
 
 #[test]
