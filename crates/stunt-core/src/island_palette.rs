@@ -5,6 +5,8 @@
 //! palette, and pixel parity is judged on that path alone. Indices stay indices `[I3]`: only the colours the
 //! 256 entries hold change.
 
+use crate::contracts::{MODE_13H_PALETTE, PaletteControls};
+
 /// Scene entries the remap rewrites: below 200, as entries from 200 hold the effect colours,
 /// the sky gradient and the interface's.
 pub const ISLAND_PALETTE_ENTRIES: usize = 200;
@@ -37,11 +39,29 @@ impl IslandPalette {
 
     /// `palette` with each entry below [`ISLAND_PALETTE_ENTRIES`] given the hue and chroma of
     /// its nearest anchor (or a cool blue-grey when it is a grey) at its own `OKLab` lightness.
+    ///
+    /// For the day palette: a film's faded one is [`Self::film_palette`].
     #[must_use]
     pub fn apply(&self, palette: &[(u8, u8, u8); 256]) -> [(u8, u8, u8); 256] {
         let mut out = *palette;
         for entry in out.iter_mut().take(ISLAND_PALETTE_ENTRIES) {
             *entry = self.recolour(*entry);
+        }
+        out
+    }
+
+    /// The palette `controls` produce, with each scene entry recoloured by day and then faded
+    /// by [`PaletteControls::film_tone`]'s scene brightness and saturation, at 8 bits.
+    #[must_use]
+    pub fn film_palette(&self, controls: PaletteControls) -> [(u8, u8, u8); 256] {
+        let [scene, _, saturation] = controls.film_tone();
+        let mut out = controls.film_palette();
+        for (entry, day) in out
+            .iter_mut()
+            .zip(MODE_13H_PALETTE)
+            .take(ISLAND_PALETTE_ENTRIES)
+        {
+            *entry = fade(self.recolour(day), scene, saturation);
         }
         out
     }
@@ -73,6 +93,20 @@ impl IslandPalette {
             .min_by(|x, y| dist(x).total_cmp(&dist(y)))
             .map_or([a, b], |k| [k[1], k[2]])
     }
+}
+
+/// `colour` mixed from its grey by `saturation`, then scaled by `scene`, as the shader fades
+/// an open model's own colour.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "both levels are at most 1, so each channel is in 0..=255"
+)]
+fn fade(colour: (u8, u8, u8), scene: f32, saturation: f32) -> (u8, u8, u8) {
+    let [r, g, b] = rgb(colour);
+    let grey = 0.125f32.mul_add(b, 0.375f32.mul_add(r, 0.5 * g));
+    let [r, g, b] = [r, g, b].map(|c| ((c - grey).mul_add(saturation, grey) * scene).round() as u8);
+    (r, g, b)
 }
 
 fn rgb((r, g, b): (u8, u8, u8)) -> [f32; 3] {
@@ -138,7 +172,7 @@ fn srgb(c: [f32; 3]) -> (u8, u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contracts::MODE_13H_PALETTE;
+    use crate::contracts::PALETTE_CONTROL_FULL;
 
     fn kenney() -> IslandPalette {
         IslandPalette::new(&[(96, 178, 80), (230, 212, 160), (200, 80, 75)]).expect("anchors")
@@ -198,6 +232,69 @@ mod tests {
             distance((108, 104, 60)) < distance((96, 178, 80)),
             "{out:?}"
         );
+    }
+
+    #[test]
+    fn a_film_at_full_levels_draws_the_recoloured_day_palette() {
+        let controls = PaletteControls::default();
+        assert_eq!(
+            kenney().film_palette(controls),
+            kenney().apply(&controls.film_palette())
+        );
+    }
+
+    #[test]
+    fn a_film_with_no_saturation_draws_the_scene_entries_grey() {
+        for brightness in [PALETTE_CONTROL_FULL, PALETTE_CONTROL_FULL / 2] {
+            let out = kenney().film_palette(PaletteControls {
+                saturation: 0,
+                brightness,
+                ..PaletteControls::default()
+            });
+            for (index, (r, g, b)) in out.into_iter().enumerate().take(ISLAND_PALETTE_ENTRIES) {
+                assert!(r == g && g == b, "entry {index} is {r},{g},{b}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_scene_entries_fade_in_small_steps() {
+        let at = |level: u16| {
+            kenney().film_palette(PaletteControls {
+                brightness: level * 512,
+                ..PaletteControls::default()
+            })
+        };
+        for level in (0..64).rev() {
+            let (above, below) = (at(level + 1), at(level));
+            for index in 0..ISLAND_PALETTE_ENTRIES {
+                let (a, b) = (above[index], below[index]);
+                assert!(
+                    a.0.abs_diff(b.0) <= 4 && a.1.abs_diff(b.1) <= 4 && a.2.abs_diff(b.2) <= 4,
+                    "entry {index} jumps from {a:?} to {b:?} below level {}",
+                    level + 1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_faded_film_keeps_the_games_entries_from_200() {
+        for controls in [
+            PaletteControls {
+                sky: 0x6000,
+                ..PaletteControls::default()
+            },
+            PaletteControls {
+                saturation: PALETTE_CONTROL_FULL / 2,
+                ..PaletteControls::default()
+            },
+        ] {
+            assert_eq!(
+                kenney().film_palette(controls)[ISLAND_PALETTE_ENTRIES..],
+                controls.film_palette()[ISLAND_PALETTE_ENTRIES..]
+            );
+        }
     }
 
     #[test]

@@ -30,8 +30,7 @@ const FOLD_LEAST: f32 = 0.13;
 const FOLD_MOST: f32 = 0.18;
 /// How high a dry pan lies, as a share of the box height.
 const PAN_HEIGHT: f32 = 0.02;
-/// The rock of a dry pan: a rosy tan. Local, as no swatch is one. A pinker entry turns slate
-/// blue at dusk, which would read as water.
+/// The rock of a dry pan: a rosy tan. Local, as no swatch is one.
 pub(super) const PLAYA: Colour = Colour::hex(0xbc_93_6f);
 
 /// The plan triangles of the ring `ring`, each with its own heights, or none when the ring

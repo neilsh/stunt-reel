@@ -2,9 +2,8 @@
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
-use super::scenery::LAWN;
 use super::scenery_ship::{orient, prism, suffixes};
-use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_GREY, WALL_TAN, WALL_WHITE};
+use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_TAN, WALL_WHITE};
 
 /// The mauve grey of the game's rubble, rails and tanks: the roof ramp's light end.
 const MAUVE: Paint = Paint {
@@ -20,13 +19,6 @@ pub(super) const ORANGE: Paint = Paint {
     bright: 1,
 };
 
-/// The grey green of the road signs' boards.
-const GREY_GREEN: Paint = Paint {
-    base: 160,
-    dim: 2,
-    bright: 6,
-};
-
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
 pub(super) struct Part(
     pub(super) &'static [[f32; 2]],
@@ -38,103 +30,6 @@ pub(super) struct Part(
 
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        "scenery:legs:four",
-        &[
-            Part(
-                &[[0.12, 0.12], [0.27, 0.12], [0.12, 0.27]],
-                0.0,
-                0.75,
-                0.3,
-                WALL_GREY,
-            ),
-            Part(
-                &[
-                    [0.194, 0.151],
-                    [0.151, 0.194],
-                    [0.089, 0.194],
-                    [0.046, 0.151],
-                    [0.046, 0.089],
-                    [0.089, 0.046],
-                    [0.151, 0.046],
-                    [0.194, 0.089],
-                ],
-                0.75,
-                1.0,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.88, 0.12], [0.73, 0.12], [0.88, 0.27]],
-                0.0,
-                0.75,
-                0.3,
-                WALL_GREY,
-            ),
-            Part(
-                &[
-                    [0.954, 0.151],
-                    [0.911, 0.194],
-                    [0.849, 0.194],
-                    [0.806, 0.151],
-                    [0.806, 0.089],
-                    [0.849, 0.046],
-                    [0.911, 0.046],
-                    [0.954, 0.089],
-                ],
-                0.75,
-                1.0,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.12, 0.88], [0.27, 0.88], [0.12, 0.73]],
-                0.0,
-                0.75,
-                0.3,
-                WALL_GREY,
-            ),
-            Part(
-                &[
-                    [0.194, 0.911],
-                    [0.151, 0.954],
-                    [0.089, 0.954],
-                    [0.046, 0.911],
-                    [0.046, 0.849],
-                    [0.089, 0.806],
-                    [0.151, 0.806],
-                    [0.194, 0.849],
-                ],
-                0.75,
-                1.0,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.88, 0.88], [0.73, 0.88], [0.88, 0.73]],
-                0.0,
-                0.75,
-                0.3,
-                WALL_GREY,
-            ),
-            Part(
-                &[
-                    [0.954, 0.911],
-                    [0.911, 0.954],
-                    [0.849, 0.954],
-                    [0.806, 0.911],
-                    [0.806, 0.849],
-                    [0.849, 0.806],
-                    [0.911, 0.806],
-                    [0.954, 0.849],
-                ],
-                0.75,
-                1.0,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-        ],
-    ),
     (
         "scenery:board:tan",
         &[
@@ -412,58 +307,6 @@ const TABLE: &[(&str, &[Part])] = &[
                 1.0,
                 1.0,
                 MAUVE,
-            ),
-        ],
-    ),
-    (
-        "scenery:sign:board:sage",
-        &[
-            Part(
-                &[[0.45, 0.0], [0.55, 0.0], [0.55, 1.0], [0.45, 1.0]],
-                0.45,
-                1.0,
-                1.0,
-                GREY_GREEN,
-            ),
-            Part(
-                &[[0.45, 0.02], [0.55, 0.02], [0.55, 0.06], [0.45, 0.06]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-            Part(
-                &[[0.45, 0.94], [0.55, 0.94], [0.55, 0.98], [0.45, 0.98]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-        ],
-    ),
-    (
-        "scenery:sign:board:green",
-        &[
-            Part(
-                &[[0.45, 0.0], [0.55, 0.0], [0.55, 1.0], [0.45, 1.0]],
-                0.45,
-                1.0,
-                1.0,
-                LAWN,
-            ),
-            Part(
-                &[[0.45, 0.02], [0.55, 0.02], [0.55, 0.06], [0.45, 0.06]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-            Part(
-                &[[0.45, 0.94], [0.55, 0.94], [0.55, 0.98], [0.45, 0.98]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
             ),
         ],
     ),

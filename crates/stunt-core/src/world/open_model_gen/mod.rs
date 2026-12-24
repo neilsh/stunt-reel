@@ -21,7 +21,6 @@ mod flat_plan;
 mod geometry;
 mod hills;
 mod infrastructure;
-mod landmark;
 mod letters;
 mod lowpoly_tree;
 mod marker;
@@ -92,14 +91,8 @@ pub const GENERATORS: &[&str] = &[
     "wires",
     "tower:castle",
     "tower:water",
-    "lighthouse",
-    "landmark:pyramid",
-    "landmark:tower:dome",
-    "landmark:observatory",
-    "landmark:pagoda",
     "stadium:seats",
     "stadium:field",
-    "scenery:canopy:octagon",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
@@ -127,7 +120,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:gun:bipod:z",
     "prop:pool",
     "prop:lean-to:z:t",
-    "scenery:legs:four",
     "scenery:board:tan",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
@@ -135,8 +127,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:blocks:scatter",
     "scenery:rubble:olive",
     "scenery:blocks:pair",
-    "scenery:sign:board:sage",
-    "scenery:sign:board:green",
     "scenery:post:crossbar",
     "scenery:lamp:street",
     "scenery:posts:wire",
@@ -149,8 +139,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:mailbox:light:z",
     "scenery:ramp:legs:z",
     "scenery:rubble:olive:t",
-    "scenery:sign:board:green:z",
-    "scenery:sign:board:sage:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -468,20 +456,6 @@ pub const GENERATORS: &[&str] = &[
     "hedge:maze",
     "fence:edge",
     "ferris_wheel",
-    "sign:diamond:navy-white:block-white",
-    "sign:diamond:gold-black:wiggle-black",
-    "sign:bare-diamond:gold-black:wiggle-black",
-    "sign:diamond:gold-black:merge-black",
-    "sign:octagon:red-white:bar-white",
-    "sign:round:green",
-    "sign:round:green-white:block-white",
-    "sign:shield:navy-red:block-white",
-    "sign:round:white-green:block-black",
-    "sign:square:white-red-red:bar-white",
-    "sign:square:white-black-red:uturn-black",
-    "sign:square:white-black:turn-black",
-    "sign:street",
-    "barricade:stop",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -683,7 +657,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
-        "lighthouse" => Some(lighthouse()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
         "tent:camo" => Some(nature::tent()),
@@ -691,7 +664,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
             .or_else(|| infrastructure::mesh(name))
-            .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -1231,28 +1203,6 @@ fn tower_water() -> OpenModelMesh {
     mesh
 }
 
-/// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
-/// at one end, a dark gallery and a white lamp cap, in a unit box.
-fn lighthouse() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
-    gable_roof(&mut mesh, [0.0, 0.045, 0.0], [1.0, 0.07, 1.0], WALL_BRICK);
-    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
-        move |x: bool, y: bool, z: bool| {
-            let half = if y { half_high } else { half_low };
-            [
-                0.86 + if x { half } else { -half } * 0.75,
-                if y { high } else { low },
-                0.88 + if z { half } else { -half } * 0.85,
-            ]
-        }
-    };
-    hexahedron(&mut mesh, tower(0.0, 0.86, 0.1, 0.09), WALL_GREY);
-    hexahedron(&mut mesh, tower(0.86, 0.92, 0.1, 0.1), ROOF_DARK);
-    hexahedron(&mut mesh, tower(0.92, 1.0, 0.07, 0.005), WALL_WHITE);
-    mesh
-}
-
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 pub(super) fn prism(
     mesh: &mut OpenModelMesh,
@@ -1464,7 +1414,6 @@ mod tests {
             "wires",
             "tower:castle",
             "tower:water",
-            "lighthouse",
         ];
         for name in names {
             let mesh = generator_mesh(name).expect("a known building has a mesh");

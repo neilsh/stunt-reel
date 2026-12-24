@@ -9,6 +9,7 @@
 # A hand-picked school-bus yellow anchor was added for #2523 with Neil's approval in the project thread on 2026-12-21.
 # A hand-picked warm stone grey was added for the Stonehenge stones (#2769): without it a warm
 # grey drew brown or blue-grey.
+# A film's night, brightness and saturation fades apply after the recolouring.
 # A film drawn without open models keeps the game's palette.
 anchors = [
   [96, 178, 80], [72, 150, 70], [58, 120, 62], [140, 196, 90], # grass and leaf greens
