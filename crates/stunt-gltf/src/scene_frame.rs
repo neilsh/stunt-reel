@@ -175,7 +175,8 @@ pub(crate) fn yfov(fov_degrees: f32) -> f32 {
 /// `authored_up` does: `+Z` for a view within about 0.057 degrees of `+Y` or `-Y`
 /// (`VERTICAL_SIN2`, a squared sine), where `+Y` leaves the side axis undefined, and `+Y`
 /// otherwise. Roll then turns that up about the view axis (right-hand rule about the forward
-/// direction), and a zero-length view yields the identity.
+/// direction), and a zero-length view yields the identity. As the renderer does, it then takes
+/// [`ViewCamera::matrix_up`]'s vector where that gives one.
 #[must_use]
 pub fn camera_rotation(camera: &ViewCamera) -> [f32; 4] {
     let forward = (Vec3::from(camera.target) - Vec3::from(camera.eye)).normalize_or_zero();
@@ -191,6 +192,9 @@ pub fn camera_rotation(camera: &ViewCamera) -> [f32; 4] {
     };
     if camera.roll_radians.abs() > 1e-4 {
         up = Quat::from_axis_angle(forward, camera.roll_radians) * up;
+    }
+    if let Some(own) = camera.matrix_up(forward.to_array(), up.to_array()) {
+        up = Vec3::from(own);
     }
     let right = forward.cross(up).normalize();
     let true_up = right.cross(forward);

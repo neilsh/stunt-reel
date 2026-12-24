@@ -22,6 +22,7 @@ The 41 fall in two runs:
   The authored camera looks straight down (eye and target share x and z; `render.json` holds that camera from tick 601 to 796, field of view 8.3 degrees).
   The capture shows the balloon from above over grass; our layer plane is empty and every pixel is sky index 238, so IoU is 0 and SSIM 0.480 on average.
   The view matrix took up `Vec3::Y`, undefined for a view parallel to it; since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z` and the frames draw, turned as the capture's are (`[Bounded Observation]`, `balloon` only); the figures in this section are from before that fix. ([picture](../../../work/2026-11/477_vault-attribution/images/balloon-606-straight-down-camera.png))
+  Since [#3381](https://github.com/neilsh/stunt-reel/issues/3381) a camera with view words takes the up vector of `PLAYONE`'s view matrix where that differs, so a straight-down shot keeps its heading and `+Z` holds at heading 0.
 
 Of the seven references' cameras only `balloon`'s and `intro`'s point straight down, and `intro`'s only on frames faded to black and unscored.
 Widening the capture sky to 224..=238 raises `bomb` 0.9118 -> 0.9540 but lowers `traintnl` 0.9659 -> 0.9608, because shapes paint 224 to 226 too, so the scorer keeps 227..=238 as its index band ([`method.md`](../measurement/method.md) section 2.0).

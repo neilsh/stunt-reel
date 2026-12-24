@@ -861,17 +861,6 @@ impl Default for CameraController {
 /// the up vector: `look_at` normalises their cross product, which is not finite there.
 const VERTICAL_SIN2: f32 = 1e-6;
 
-/// Cosine of the angle past which the view matrix's up vector is taken over the one derived
-/// from the look-at point: about 2.6 degrees, above the matrix's own 12-bit rounding.
-const UP_AGREES_COS: f32 = 0.999;
-
-/// The screen-up axis of `PLAYONE`'s view matrix in `[I1]` axes: its screen-down row
-/// turned about, then `x` and `y` negated.
-fn matrix_up(matrix: [[i16; 3]; 3]) -> Vec3 {
-    let [x, y, z] = matrix[1].map(f32::from);
-    Vec3::new(x, y, -z).normalize_or_zero()
-}
-
 /// The up vector of an authored camera: [`authored_up`] rolled about `forward`, unless the
 /// view matrix disagrees, as it does straight down or up with a heading, or past vertical.
 fn camera_up(camera: &ViewCamera, forward: Vec3) -> Vec3 {
@@ -879,19 +868,15 @@ fn camera_up(camera: &ViewCamera, forward: Vec3) -> Vec3 {
     if camera.roll_radians.abs() > 1e-4 && forward.length_squared() > 1e-4 {
         up = glam::Quat::from_axis_angle(forward, camera.roll_radians) * up;
     }
-    let Some(own) = camera.view_matrix.map(matrix_up) else {
-        return up;
-    };
-    let across = up.reject_from_normalized(forward).normalize_or_zero();
-    if own == Vec3::ZERO || own.dot(across) >= UP_AGREES_COS {
-        up
-    } else {
-        own
-    }
+    camera
+        .matrix_up(forward.to_array(), up.to_array())
+        .map_or(up, Vec3::from)
 }
 
 /// The up vector of an authored camera before roll: `+Y`, or `+Z` when `forward` runs along
 /// `+Y` or `-Y`, where `+Y` leaves the view's side axis undefined.
+///
+/// A camera with a view matrix overrides this ([`ViewCamera::matrix_up`]).
 ///
 /// `+Z` is the orientation of the `vault-balloon` capture at tick 606 (gondola right of the
 /// envelope, tree upper left); a straight-up view has no capture, so it takes the same vector.
@@ -2236,7 +2221,19 @@ mod tests {
         assert!(north.y > 0.99, "{north}");
         // A quarter turn of heading puts the world `X` axis upright instead.
         let (east, _) = turned([0, 0xC000, 0x4000]);
-        assert!(east.y.abs() > 0.99, "{east}");
+        assert!(east.y > 0.99, "{east}");
+        // Past vertical the camera is upside down, which `+Y` cannot say.
+        let mut camera = CameraController::default();
+        let past = [0, 0xA000, 0];
+        camera.set_authored_transform(ViewCamera {
+            eye: [0.0, 100.0, 0.0],
+            target: [0.0, 29.3, -70.7],
+            fov_degrees: PLAYONE_FOV_Y_DEGREES,
+            roll_radians: 0.0,
+            view_matrix: Some(stunt_core::sod::view_matrix(past, 0x0100)),
+        });
+        let up = camera.compute_view_matrix().transform_vector3(Vec3::Y);
+        assert!(up.y < -0.5, "{up}");
     }
 
     #[test]
