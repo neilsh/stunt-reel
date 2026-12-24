@@ -23,8 +23,8 @@ Sections 1 to 3 below are the October survey with its later notes, and the 236 s
 * **Lowest SSIM:** `ufoact2-devscn23` 0.575, `twars2-a` 0.663, `twars2-t` 0.764, `twars2-u` 0.773, `twars2-b` 0.788, `egalloc-egalloc1` 0.825.
   Their IoU is 0.99 or more.
   **Lowest IoU:** `britain-bob1` 0.829, `britain-bob2` 0.896.
-* **Captions missing.** These renders were given no `PFONT.BIN`, so the captions a community film sets are not drawn and their ink counts against its score ([#3349](https://github.com/neilsh/stunt-reel/issues/3349)).
-  Renders since that fix name the corpus's font, so a rescore of such a film differs from this baseline.
+* **Captions missing.** These renders were given no `PFONT.BIN`, so the captions a community film sets are not drawn, and their ink counts against it on scored frames ([#3349](https://github.com/neilsh/stunt-reel/issues/3349)).
+  Renders since that fix name the corpus's font, so a rescore of such a film can differ from this baseline.
 * **Capped captures.** 17 captures stop short of a longer film near tick 22,000, at the 2,000-frame cap: 16 at ticks 22,001 to 22,003 and `collage3-col3-1` at 21,947 of 33,000.
   Their scores cover only the start of the film.
 * **Repaired films.** The six whose score stage failed at capture time now score.

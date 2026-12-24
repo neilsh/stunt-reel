@@ -99,7 +99,7 @@ LAVAPIPE_DRIVER_COMMAND = "dpkg-query -W -f ${Version} mesa-vulkan-drivers"
 RENDER_FLAGS = ("--width", "320", "--height", "200", "--viewport-rows", "185")
 #: The sprite data directory every render reads, relative to the corpus.
 SIDATA = Path("siarchive/Developer/FreeFlight/SIDATA")
-#: The credits font every render is given, relative to the corpus: a community film's folder holds none.
+#: The credits font every render is given, relative to the corpus: the community film archives pack none.
 CREDITS_FONT = Path("stisldem/PFONT.BIN")
 #: How much of a command's combined output :func:`run_command` keeps, from the end.
 _TAIL_CHARS = 4000

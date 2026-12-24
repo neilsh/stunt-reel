@@ -428,7 +428,7 @@ def test_stage_scripts_come_from_this_checkout_not_the_survey_root(tmp_path: Pat
 
 
 def test_render_names_the_corpus_credits_font_when_it_is_there(tmp_path: Path) -> None:
-    """A community film's folder holds no PFONT.BIN, so without this its captions go undrawn."""
+    """The community film archives pack no PFONT.BIN, so without this their captions go undrawn."""
     film = _render_film(tmp_path, [7, 9])
     font = tmp_path / "corpus" / parity_pipeline.CREDITS_FONT
     font.parent.mkdir(parents=True, exist_ok=True)
