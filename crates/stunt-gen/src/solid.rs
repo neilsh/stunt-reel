@@ -367,6 +367,26 @@ impl Solid {
         conical(r0, r1, h, facets)
     }
 
+    /// The closed plate cut to `outline` and spanning `span` along `axis`, all in shares of `b`.
+    ///
+    /// The outline reads as [`Solid::extrude`]'s. `None` when either cannot be built.
+    #[must_use]
+    pub fn plate(b: Box3, axis: Axis, outline: &[[f32; 2]], span: [f32; 2]) -> Option<Self> {
+        let k = axis.index();
+        let (i, j) = [(1, 2), (0, 2), (0, 1)][k];
+        let points: Vec<_> = outline
+            .iter()
+            .map(|&[u, v]| {
+                let mut f = [0.0; 3];
+                (f[i], f[j]) = (u, v);
+                let p = b.point_at(f);
+                [p[i], p[j]]
+            })
+            .collect();
+        let [from, to] = span.map(|s| b.point_at([s; 3])[k]);
+        Self::extrude(&Profile::poly(&points).ok()?, axis, from..to, Caps::Both).ok()
+    }
+
     /// The planar `profile` extruded along `axis` over `span`, with the requested `caps`.
     ///
     /// The outline reads `[y, z]` on [`Axis::X`], `[x, z]` on [`Axis::Y`] and `[x, y]` on

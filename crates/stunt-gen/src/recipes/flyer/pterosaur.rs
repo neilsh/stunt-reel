@@ -64,16 +64,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.860, 0.640],
         [0.740, 0.690],
         [0.700, 0.750],
-    ]
-    .map(|[y, z]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.494, 0.0, 0.0])[0]..b.point_at([0.506, 0.0, 0.0])[0];
-    if let Some(crest) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(crest) = Solid::plate(b, Axis::X, &outline, [0.494, 0.506]) {
         m.try_add_solid(budget, crest, CREST, Look::Flat);
     }
     tail(b, budget, m);
@@ -192,16 +184,8 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.535, 0.065],
         [0.500, 0.130],
         [0.465, 0.065],
-    ]
-    .map(|[x, z]| {
-        let p = b.point_at([x, 0.0, z]);
-        [p[0], p[2]]
-    });
-    let span = b.point_at([0.0, 0.395, 0.0])[1]..b.point_at([0.0, 0.440, 0.0])[1];
-    if let Some(vane) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(vane) = Solid::plate(b, Axis::Y, &outline, [0.395, 0.440]) {
         m.try_add_solid(budget, vane, CREST, Look::Flat);
     }
 }

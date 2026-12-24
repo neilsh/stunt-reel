@@ -111,15 +111,8 @@ fn mane(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.940, 0.805],
         [0.860, 0.728],
         [0.730, 0.665],
-    ]
-    .map(|[y, z]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.46, 0.0, 0.0])[0]..b.point_at([0.54, 0.0, 0.0])[0];
-    let crest = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
+    ];
+    let crest = Solid::plate(b, Axis::X, &outline, [0.46, 0.54]);
     if let Some(crest) = crest {
         m.try_add_solid(budget, crest, HAIR, Look::Flat);
     }
