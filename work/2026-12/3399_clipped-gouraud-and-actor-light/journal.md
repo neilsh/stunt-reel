@@ -41,6 +41,7 @@
   The reference films' mean SSIM over scored frames, `main` then this change: `ctry` 0.976591 and 0.976591, `intro` 0.970418 and 0.970419, `land` 0.974598 and 0.974598, `balloon` 0.963610 and 0.963650, `traintnl` 0.968006 and 0.968006, `bomb` 0.970902 and 0.970902, `location` 0.953593 and 0.953594.
   The largest frame fall among them is 0.00018, on `balloon`.
   `expected/lavapipe.toml` is repinned on this change.
+  On `balloon` at tick 1057, the captured tick that gained the most matching pixels, all 142 changed pixels match the capture: ![balloon tick 1057](images/balloon-1057-actor-light.png)
   `LOCATION`'s median loop time was 3355.9 ms before and 3226.7 ms after, faster in 2 of 4 rounds, with byte-identical render stores ([actor-light-summary.md](actor-light-summary.md)).
 - **Verdict**: adopted on the community films, as no reference film fell (the plan's decision 2).
 - **Lives in**: [`light.md` § 1.3](../../../research/playone-exe/light.md#13-a-rotated-actor-is-lit-by-r--l).
