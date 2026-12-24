@@ -380,7 +380,7 @@ fn hill(colour: u8) -> FilmScene {
             ..PlacedIsland::default()
         }),
         paint_actors: false,
-        open_model_props: None,
+        stand_ins: None,
     };
     let (scene, _) = FilmScene::load_with_timeline(film(), &inputs).expect("load");
     scene

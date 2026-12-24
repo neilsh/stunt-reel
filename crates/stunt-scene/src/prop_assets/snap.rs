@@ -315,3 +315,119 @@ pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize 
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map_or(0, |(i, _)| i)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn black_and_white_map_to_their_palette_entries() {
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(nearest_index([0.0, 0.0, 0.0]))],
+            (0, 0, 0)
+        );
+        let (r, g, b) = MODE_13H_PALETTE[usize::from(nearest_index([255.0, 255.0, 255.0]))];
+        assert!(r > 240 && g > 240 && b > 240);
+    }
+
+    #[test]
+    fn a_model_skips_the_effect_colours_a_cel_may_take() {
+        let magenta = [252.0, 0.0, 252.0];
+        assert_eq!(nearest_index(magenta), 30);
+        assert_eq!(MODE_13H_PALETTE.get(30), Some(&(248, 108, 176)));
+        assert_eq!(nearest_index_from(magenta, &MODE_13H_PALETTE, 0), 209);
+        assert_eq!(MODE_13H_PALETTE.get(209), Some(&(252, 0, 252)));
+    }
+
+    #[test]
+    fn an_exact_or_near_entry_below_200_is_taken_at_its_lowest_index() {
+        assert_eq!(nearest_index([128.0, 64.0, 32.0]), 133);
+        assert_eq!(nearest_index([120.0, 56.0, 24.0]), 133);
+        assert_eq!(MODE_13H_PALETTE.get(133), Some(&(120, 56, 24)));
+        // Indices 14, 39 and 214 all hold (116, 104, 104).
+        for i in [14, 39, 214] {
+            assert_eq!(MODE_13H_PALETTE.get(i), Some(&(116, 104, 104)));
+        }
+        assert_eq!(nearest_index([116.0, 104.0, 104.0]), 14);
+    }
+
+    #[test]
+    fn a_saturated_green_keeps_its_colour() {
+        // Kenney's roof green snapped by RGB distance to a grey-green of equal lightness.
+        let i = nearest_index([97.0, 203.0, 139.0]);
+        let (r, g, b) = MODE_13H_PALETTE
+            .get(usize::from(i))
+            .copied()
+            .unwrap_or_default();
+        assert!(
+            g > r && g > b && u16::from(g) > u16::from(b) + 40,
+            "{i}: {r},{g},{b}"
+        );
+    }
+
+    #[test]
+    fn a_pure_red_stays_red() {
+        let i = nearest_index([255.0, 0.0, 0.0]);
+        let (r, g, b) = MODE_13H_PALETTE
+            .get(usize::from(i))
+            .copied()
+            .unwrap_or_default();
+        assert!(r > 150 && g < 100 && b < 100, "{i}: {r},{g},{b}");
+    }
+
+    #[test]
+    fn a_gouraud_ramp_stops_where_the_palette_stops_being_a_shade() {
+        let mut snap = [(0, 0, 0); 256];
+        for (i, v) in [(10, 80), (11, 90), (12, 100), (13, 110), (14, 120)] {
+            snap[i] = (v, v, v / 2);
+        }
+        // Too light at 15, and another hue below 10.
+        snap[15] = (216, 198, 146);
+        snap[9] = (40, 40, 120);
+        assert_eq!(ramp_around(12, &snap), [10, 14]);
+        assert_eq!(ramp_around(10, &snap), [10, 12]);
+        // A lone copy of 12's colour takes 12's ramp.
+        snap[100] = snap[12];
+        assert_eq!(gouraud_ramp(100, &snap), [10, 14]);
+    }
+
+    #[test]
+    fn signal_orange_alone_reaches_an_effect_entry() {
+        use stunt_core::world::SmoothTriangle;
+        use stunt_gen::colour::swatch;
+        let mut mesh = OpenModelMesh::default();
+        for &(_, colour) in swatch::ALL {
+            mesh.triangles.push(([[0.0; 3]; 3], 0));
+            mesh.corner_colours.push([colour.0; 3]);
+        }
+        let smooth_orange = mesh.triangles.len();
+        mesh.triangles.push(([[0.0; 3]; 3], 0));
+        mesh.corner_colours.push([swatch::SIGNAL_ORANGE.0; 3]);
+        mesh.smooth.push(SmoothTriangle {
+            triangle: smooth_orange,
+            normals: [[0.0, 1.0, 0.0]; 3],
+            ramp: [0; 2],
+        });
+        let island = crate::island_features::parse_palette("anchors = [[96, 178, 80]]")
+            .expect("parses")
+            .expect("has anchors");
+        let snap = island.apply(&MODE_13H_PALETTE);
+        let after = snap_recipe_mesh(mesh, 0, &snap, Some(&island));
+        assert_eq!(after.smooth[0].ramp, [SIGNAL_ORANGE_ENTRY; 2]);
+        for (&(name, colour), ((_, index), corners)) in swatch::ALL
+            .iter()
+            .zip(after.triangles.iter().zip(&after.corner_colours))
+        {
+            if colour == swatch::SIGNAL_ORANGE {
+                assert_eq!(*index, SIGNAL_ORANGE_ENTRY, "{name}");
+                assert_eq!(*corners, [colour.0; 3], "{name} keeps its colour");
+            } else {
+                assert!(usize::from(*index) < SNAP_ENTRIES, "{name} took {index}");
+            }
+        }
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(SIGNAL_ORANGE_ENTRY)],
+            swatch::SIGNAL_ORANGE.0.into()
+        );
+    }
+}

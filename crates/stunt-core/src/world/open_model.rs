@@ -2,14 +2,20 @@
 
 use std::collections::HashMap;
 
+use crate::anchor::AnchorPoint;
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
     EmissiveMaterial, JointTurn, MaterialTable, NodeKind, SCENERY_OCEAN, SCENERY_PROP,
     SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VisibilityCondition, arena_index,
 };
+use crate::sod::snorm8;
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
+use super::open_hill::OpenHill;
+use super::open_model_gen::generator_mesh;
 use super::open_model_plane::{Paint, PlaneSpec, shade_8_8};
+use super::open_model_sprites::open_model_sprite_extent;
+use super::stand_in::{HillModel, ShapeStandIns};
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
 
 /// Palette index of the open-model sea (`[I3]`).
@@ -1623,13 +1629,130 @@ fn push_lamp(ir: &mut SodModelIr, position: [f32; 3], index: u8, scenery_class: 
     }
 }
 
-/// `v` in `-1..=1` as a signed 8-bit unit, over 127.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the value is clamped to -127..=127 first"
-)]
-pub(crate) fn snorm8(v: f32) -> i8 {
-    (v.clamp(-1.0, 1.0) * 127.0).round() as i8
+/// Largest gap above `y = 0` that [`grounded_open_shape`] brings a wheeled actor down to close.
+const MAX_GROUND_GAP: f32 = 0.6;
+/// Most stretches [`grounded_open_shape`] makes to ground one model.
+const GROUNDING_ROUNDS: usize = 4;
+/// A grounded model's floor is this close to `y = 0`, in `[I1]` metres.
+const GROUNDING_TOLERANCE: f32 = 0.005;
+
+/// `prop`'s model for an actor posed by `poses`; a car, train or plane whose lowest point over
+/// `poses` stays up to `0.6 m` above `y = 0` is brought down to touch the flat
+/// open-model ground.
+///
+/// A car or train box's floor is stretched down; a plane's whole box is lowered, since stretching
+/// a pitched plane would grow it well past the game's.
+#[must_use]
+pub fn grounded_open_shape(prop: &PropOpenModel, poses: &[[f32; 16]]) -> SodModelIr {
+    let wheeled = matches!(
+        prop.class,
+        PropClass::Car | PropClass::Train | PropClass::Plane
+    );
+    let mut shape = open_model_shape(prop);
+    if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+        let gap = lowest_point(&shape, poses);
+        if gap > 0.0 && gap <= MAX_GROUND_GAP {
+            // Moving the box moves the turned floor by less than the gap, so a few rounds
+            // close what one leaves.
+            let mut grounded = prop.clone();
+            let mut gap = gap;
+            for _ in 0..GROUNDING_ROUNDS {
+                grounded.min[1] -= gap;
+                if prop.class == PropClass::Plane {
+                    grounded.max[1] -= gap;
+                }
+                shape = open_model_shape(&grounded);
+                gap = lowest_point(&shape, poses);
+                if gap.abs() < GROUNDING_TOLERANCE {
+                    break;
+                }
+            }
+        }
+    }
+    shape
+}
+
+/// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
+/// infinite with no pose or vertex.
+fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
+    poses
+        .iter()
+        .flat_map(|m| {
+            shape.vertices.iter().map(move |v| {
+                let [x, y, z] = v.position;
+                m[1] * x + m[5] * y + m[9] * z + m[13]
+            })
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+
+/// Stand-in shapes backed by the open-model tables, hills and sprite extents.
+#[derive(Clone, Debug, Default)]
+pub struct OpenModelStandIns {
+    /// Models for missing actor shapes; `None` leaves them undrawn, `Some(&[])` still draws
+    /// a 1 m wireframe box for each missing actor shape.
+    pub actors: Option<Vec<PropOpenModel>>,
+    /// Models for missing placed scenery shapes when no shape source is given.
+    pub scenery: Vec<PropOpenModel>,
+    /// Open models of `OP_TAP` hills, drawn from `anchors` at each placement.
+    pub hills: Vec<OpenHill>,
+}
+
+impl ShapeStandIns for OpenModelStandIns {
+    fn actor(&self, id: u16, poses: &[[f32; 16]]) -> Option<SodModelIr> {
+        let props = self.actors.as_deref()?;
+        let fallback = PropOpenModel {
+            id,
+            min: [-0.5, 0.0, -0.5],
+            max: [0.5, 1.0, 0.5],
+            class: PropClass::Other,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: generator_mesh("wireframe"),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
+        Some(grounded_open_shape(prop, poses))
+    }
+
+    fn placed(&self, id: u16, anchors: &[AnchorPoint]) -> Option<SodModelIr> {
+        if let Some(prop) = self.scenery.iter().find(|p| p.id == id) {
+            return Some(open_model_shape(prop));
+        }
+        // A hill is placed only if it has a shared model; the world draws each placement
+        // from the anchors instead (`OpenHill`).
+        self.hills
+            .iter()
+            .find(|h| h.id == id)
+            .and_then(|hill| hill.placed(anchors, [0.0; 3]))
+            .map(|prop| open_model_shape(&prop))
+    }
+
+    fn hill(&self, id: u16, anchors: &[AnchorPoint], position: [f32; 3]) -> Option<HillModel> {
+        self.hills.iter().find(|h| h.id == id).map(|hill| {
+            hill.placed(anchors, position)
+                .map_or(HillModel::Dropped, |prop| {
+                    HillModel::Model(Box::new(open_model_shape(&prop)))
+                })
+        })
+    }
+
+    fn sprite_extent(&self, id: u16) -> Option<i32> {
+        open_model_sprite_extent(id)
+    }
+
+    fn retained_bytes(&self) -> usize {
+        self.hills
+            .iter()
+            .map(|hill| size_of_val(hill).saturating_add(size_of_val(&*hill.anchors)))
+            .fold(0, usize::saturating_add)
+    }
 }
 
 /// Turns `[x, y, z]` a quarter about `+y`, `+x` toward `-z`.
@@ -3908,5 +4031,41 @@ mod tests {
         assert!(is_night_face(214));
         assert!(!is_night_face(212));
         assert!(!is_night_face(215));
+    }
+
+    /// A pose's turn counts: a model pitched nose-up about its origin reaches lower than its
+    /// unturned floor, at its tail.
+    #[test]
+    fn the_lowest_point_turns_each_vertex_by_its_pose() {
+        let vertex = |position: [f32; 3]| SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut shape = SodModelIr::new("PLANE");
+        shape.vertices = vec![vertex([0.0, 0.0, 1.0]), vertex([0.0, 0.0, -1.0])];
+        let mut level = [0.0; 16];
+        for i in [0, 5, 10, 15] {
+            level[i] = 1.0;
+        }
+        level[13] = 0.5;
+        assert!((lowest_point(&shape, &[level]) - 0.5).abs() < 1e-6);
+        // Nose up 30 degrees about x: y' = y cos - z sin, so the tail (-z) falls by 0.5.
+        let (sin, cos) = 30.0f32.to_radians().sin_cos();
+        let mut pitched = level;
+        pitched[6] = sin;
+        pitched[9] = -sin;
+        pitched[5] = cos;
+        pitched[10] = cos;
+        let low = lowest_point(&shape, &[pitched]);
+        assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
+        assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
     }
 }

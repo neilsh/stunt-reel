@@ -5,7 +5,6 @@ group = "actors-scenery"
 [[prop]]
 id = 0x0211
 solid = true
-generator = "scenery:wall:stepped"
 
 [[prop]]
 id = 0x0250
@@ -17,14 +16,12 @@ id = 0x0295
 min = [-10.0, 0.0, -4.0]
 max = [10.0, 83.0, 4.0]
 solid = true
-generator = "scenery:tower:suspension"
 
 [[prop]]
 id = 0x0296
 min = [-10.0, 0.0, -4.0]
 max = [10.0, 83.0, 4.0]
 solid = true
-generator = "scenery:tower:suspension"
 
 [[prop]]
 id = 0x02A2
@@ -49,7 +46,6 @@ generator = "scenery:canopy:octagon"
 [[prop]]
 id = 0x02B8
 solid = true
-generator = "scenery:plaza:figures"
 
 [[prop]]
 id = 0x02FA
@@ -94,12 +90,10 @@ generator = "scenery:blocks:scattered"
 [[prop]]
 id = 0x0371
 solid = true
-generator = "scenery:camo:sand"
 
 [[prop]]
 id = 0x0373
 solid = true
-generator = "scenery:sign:frame:z"
 
 [[prop]]
 id = 0x0374
@@ -126,7 +120,6 @@ generator = "scenery:blocks:scatter:z"
 [[prop]]
 id = 0x03FA
 solid = true
-generator = "scenery:complex:1"
 
 [[prop]]
 id = 0x03FC
@@ -136,7 +129,6 @@ generator = "scenery:complex:2"
 [[prop]]
 id = 0x03FE
 solid = true
-generator = "scenery:complex:3"
 
 [[prop]]
 id = 0x0464
@@ -236,12 +228,10 @@ generator = "scenery:block:brick"
 [[prop]]
 id = 0x05A6
 solid = true
-generator = "scenery:block:brown"
 
 [[prop]]
 id = 0x05AB
 solid = true
-generator = "scenery:rocket:cone"
 
 [[prop]]
 id = 0x05C9
@@ -274,22 +264,18 @@ generator = "scenery:line:water:2"
 [[prop]]
 id = 0x05F9
 solid = true
-generator = "scenery:trailer:flat:z"
 
 [[prop]]
 id = 0x05FA
 solid = true
-generator = "scenery:trailer:flat:z"
 
 [[prop]]
 id = 0x0608
 solid = true
-generator = "scenery:block:olive"
 
 [[prop]]
 id = 0x060B
 solid = true
-generator = "scenery:crate:red"
 
 [[prop]]
 id = 0x0648
@@ -313,14 +299,12 @@ id = 0x0660
 min = [-2.0, 0.0, -16.0]
 max = [-1.0, 8.0, 2.0]
 solid = true
-generator = "scenery:posts:pair:z"
 
 [[prop]]
 id = 0x0662
 min = [1.0, 0.0, -16.0]
 max = [2.0, 8.0, 2.0]
 solid = true
-generator = "scenery:posts:pair:z"
 
 [[prop]]
 id = 0x0668
@@ -330,7 +314,6 @@ generator = "scenery:tank:round"
 [[prop]]
 id = 0x06B8
 solid = true
-generator = "scenery:statue:gold"
 
 [[prop]]
 id = 0x0780
@@ -382,7 +365,6 @@ generator = "scenery:hedge:line"
 
 [[prop]]
 id = 0x07D0
-generator = "scenery:blocks:pair"
 
 [[prop]]
 id = 0x3F4F
