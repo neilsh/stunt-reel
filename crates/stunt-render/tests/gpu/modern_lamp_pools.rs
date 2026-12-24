@@ -7,7 +7,7 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::film_looking_at;
+use crate::draw_order::{NIGHT_SKY, assert_fades, film_looking_at, shoot_fades};
 use crate::modern::{UNSHADED, pixel, tilted_facet};
 use crate::modern_lamps::{PLAIN, centre, changed, page_radius, world_dot};
 use crate::scene_renderer::world_of;
@@ -30,9 +30,8 @@ const DECK_INDEX: u8 = 56;
 /// A level slab: its shape id, metres below the lamp, half-width and palette index.
 type Slab = (u16, f32, f32, u8);
 
-/// The page of a world lamp at the origin over level `slabs`, under `sun`; with `lamp` false
-/// the same page without the lamp. `None` without a GPU adapter.
-fn shoot_over(lamp: bool, slabs: &[Slab], sun: SunPreset) -> Option<RenderedPage> {
+/// A world lamp at the origin over level `slabs`; with `lamp` false the same scene without it.
+fn scene_over(lamp: bool, slabs: &[Slab]) -> FilmScene {
     let actors = slabs
         .iter()
         .enumerate()
@@ -64,7 +63,12 @@ fn shoot_over(lamp: bool, slabs: &[Slab], sun: SunPreset) -> Option<RenderedPage
     } else {
         SodModelIr::new("EMPTY")
     };
-    let scene = FilmScene::new(film, shapes, Some(world_of(world)));
+    FilmScene::new(film, shapes, Some(world_of(world)))
+}
+
+/// The page of [`scene_over`] under `sun`, or `None` without a GPU adapter.
+fn shoot_over(lamp: bool, slabs: &[Slab], sun: SunPreset) -> Option<RenderedPage> {
+    let scene = scene_over(lamp, slabs);
     let effects = ModernEffects { sun, ..PLAIN };
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
@@ -174,5 +178,36 @@ fn a_raised_deck_takes_the_pool_and_the_ground_far_below_it_none() {
             on(DECK_INDEX)
         );
         assert_eq!(on(FLOOR_INDEX), 0, "the ground 20 m below takes no pool");
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_a_pool() {
+    common::gpu_test(|| {
+        let slabs = [(FLOOR_SHAPE, 2.0, 30.0, FLOOR_INDEX)];
+        let effects = ModernEffects {
+            sun: SunPreset::Dusk,
+            ..PLAIN
+        };
+        let shot = |lamp| {
+            let scene = scene_over(lamp, &slabs);
+            shoot_fades(&scene, Offscreen::new(1280, 960), effects, Some(NIGHT_SKY))
+        };
+        let (Some(lit), Some(unlit)) = (shot(true), shot(false)) else {
+            return;
+        };
+        let gain = |i: usize, (x, y): (usize, usize)| {
+            let (a, b) = (pixel(&lit[i], x, y), pixel(&unlit[i], x, y));
+            a.iter()
+                .zip(b)
+                .map(|(&a, b)| i32::from(a) - i32::from(b))
+                .sum::<i32>()
+        };
+        let brightest = beyond_the_disc(&lit[0], &unlit[0])
+            .into_iter()
+            .max_by_key(|&at| gain(0, at))
+            .expect("a pool");
+        assert_fades("pool", [0, 1, 2].map(|i| gain(i, brightest)));
+        assert!(lit[2].rgba() == unlit[2].rgba(), "a pool on a black screen");
     });
 }

@@ -35,6 +35,10 @@ Faces in palette entries 213 and 214, which `PLAYONE` switches from greys to nig
 Under the film's own sun or `dawn`, a film whose night term stays 0 draws byte-identical to before this rule; LOCATION, whose night term reaches `0x160b` (variable 13 up to `0x360b`), draws them about three quarters lit there, where `PLAYONE` still shows grey.
 Neil chose the smooth fade and the dusk lights on 2026-12-12. _Source: [#2484](https://github.com/neilsh/stunt-reel/issues/2484)_
 
+The film's brightness and saturation variables fade the lights as they fade `PLAYONE`'s entries 213 and 214, without the night darkening ([#3499](https://github.com/neilsh/stunt-reel/issues/3499), `film_light` in `mode13h.wgsl`): night-lit faces, material glows, lit window panes, lamp cores, lamp pools and `--lamp-lights`, and the highlights on actors and discs take the brightness, so a film faded to black shows none of them.
+`--lamp-lights` multiplies the surface it lights, which fades too, so its light fades faster than the rest of the picture.
+The clouds and unlit window glass darken as the palette's scene entries do, night included.
+
 An open-model face with a material of its own glows in any colour ([#2500](https://github.com/neilsh/stunt-reel/issues/2500), `modern_glow`): the material's linear light, times that same night share, is added to the face's shaded colour as linear light and capped at white, so by day the face draws byte-identical to one with no material.
 A material whose `activation` is `always` glows by day too.
 It lights no other surface, though the bloom may halo it, and no other look reads it.

@@ -12,7 +12,8 @@
 
 use crate::common;
 use crate::draw_order::{
-    film_in_palette, film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex,
+    NIGHT_SKY, assert_fades, film_in_palette, film_looking_at, film_with_sky, push_mesh,
+    shoot_fades, terrain_world, tile, vertex,
 };
 use crate::scene_renderer::world_of;
 
@@ -3138,5 +3139,60 @@ fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
                 );
             }
         }
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_lit_panes_unlit_glass_and_clouds() {
+    common::gpu_test(|| {
+        let total = |page: &RenderedPage, (x, y): (usize, usize)| {
+            pixel(page, x, y).iter().map(|&c| i32::from(c)).sum::<i32>()
+        };
+        for mode in [WindowMode::Grid, WindowMode::Glass] {
+            let scene = windowed_wall(45, 40.0, NIGHT_SKY, mode);
+            let Some(wall) = shoot_fades(&scene, Offscreen::default(), DETAIL, None) else {
+                return;
+            };
+            let width = wall[0].width() as usize;
+            let panes: Vec<(usize, usize)> = (0..wall[0].layers().len())
+                .filter(|&n| wall[0].layers()[n] == u32::from(SCENERY_PROP))
+                .map(|n| (n % width, n / width))
+                .collect();
+            let lit = panes
+                .iter()
+                .copied()
+                .max_by_key(|&at| total(&wall[0], at))
+                .expect("a wall");
+            assert!(total(&wall[0], lit) > 400, "{mode:?}: no lit pane");
+            assert_fades(
+                &format!("{mode:?} pane"),
+                wall.each_ref().map(|p| total(p, lit)),
+            );
+            let glowing = panes.iter().filter(|&&at| total(&wall[2], at) > 0).count();
+            assert_eq!(glowing, 0, "{mode:?}: glass on a black screen");
+        }
+        let scene = FilmScene::with_single_model(
+            film_looking_at([0.0; 3], pitched(20.0), Vec::new(), NIGHT_SKY),
+            nothing(),
+        );
+        let clouds = ModernEffects {
+            clouds: true,
+            ..ModernEffects::default()
+        };
+        let clear = ModernEffects::default();
+        let (Some(cloudy), Some(bare)) = (
+            shoot_fades(&scene, Offscreen::default(), clouds, None),
+            shoot_fades(&scene, Offscreen::default(), clear, None),
+        ) else {
+            return;
+        };
+        let width = cloudy[0].width() as usize;
+        let gain = |i: usize, at| total(&cloudy[i], at) - total(&bare[i], at);
+        let thickest = (0..cloudy[0].layers().len())
+            .map(|n| (n % width, n / width))
+            .max_by_key(|&at| gain(0, at))
+            .expect("a page");
+        assert!(gain(0, thickest) > 40, "no cloud in view");
+        assert_fades("cloud", [0, 1, 2].map(|i| total(&cloudy[i], thickest)));
     });
 }

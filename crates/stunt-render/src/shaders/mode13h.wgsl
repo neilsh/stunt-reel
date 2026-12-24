@@ -1788,8 +1788,9 @@ struct ModernUniform {
     // [1] the zenith sky's multiplier, w the share of window panes lit; [2] the horizon's warm
     // colour, w its strength; [3] the fill's multiplier, w the lamps' strength (below 1 is 1).
     tod: array<vec4<f32>, 4>,
-    // The film's fades (`film_tone`): x: the scene brightness, night darkening included; y: the
-    // plain brightness; z: the saturation; w unused. 1, 1, 1 changes nothing.
+    // The film's fades (`film_tone`, `film_light`): x: the scene brightness, night darkening
+    // included; y: the plain brightness; z: the saturation; w: the plain brightness as linear
+    // light. All 1 changes nothing.
     film: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
@@ -2196,10 +2197,33 @@ fn modern_palette(index: i32) -> vec3<f32> {
     return textureLoad(palette_lut, vec2<i32>(index, 31), 0).rgb;
 }
 
+// `c` toward its grey by the film's saturation, then by `brightness`; `c` itself, to the bit,
+// where neither fades.
+fn film_fade(c: vec3<f32>, brightness: f32) -> vec3<f32> {
+    if (brightness == 1.0 && modern.film.z == 1.0) {
+        return c;
+    }
+    let grey = vec3<f32>(dot(c, vec3<f32>(0.375, 0.5, 0.125)));
+    return mix(grey, c, modern.film.z) * brightness;
+}
+
+// `c`, a colour of the scene's own, under the film's fades, as `PLAYONE` darkens the palette's
+// scene entries (`PaletteControls::film_palette`), night included.
+fn film_tone(c: vec3<f32>) -> vec3<f32> {
+    return film_fade(c, modern.film.x);
+}
+
+// `c`, a light's colour, under the film's fades, as `PLAYONE` darkens its night lights (entries
+// 213 and 214): without the night darkening.
+fn film_light(c: vec3<f32>) -> vec3<f32> {
+    return film_fade(c, modern.film.y);
+}
+
 // `colour` with the share `k` of white mixed in: the emissive core of a lamp (`lamp_core`) or of a
-// sprite's fire (`sprite_colour`), which lifts it past the bloom's bright pass (`post.wgsl`).
+// sprite's fire (`sprite_colour`), which lifts it past the bloom's bright pass (`post.wgsl`). The
+// white fades with the film's brightness, so a black screen stays black.
 fn modern_emissive(colour: vec3<f32>, k: f32) -> vec3<f32> {
-    return mix(colour, vec3<f32>(1.0), k);
+    return mix(colour, vec3<f32>(modern.film.y), k);
 }
 
 // `colour` scaled to unit luminance (Rec. 601 weights): a tint that changes no brightness.
@@ -2705,7 +2729,7 @@ fn modern_windows(
     let sky = modern_sky_ray(normalize(vec3<f32>(r.x, abs(r.y) * 0.6 + 0.05, r.z)));
     let far = smoothstep(0.08, 0.3, fpx);
     let h = mix(detail_hash(cell), 0.5, far);
-    let glass = mix(WINDOW_GLASS, sky * 0.85, 0.45 + 0.3 * h);
+    let glass = mix(film_tone(WINDOW_GLASS), sky * 0.85, 0.45 + 0.3 * h);
     // A grid's panes cover 0.64 of a cell across and 0.55 up; a pane is all glass.
     var mask = 1.0;
     if (mode == WINDOW_GRID) {
@@ -2716,7 +2740,7 @@ fn modern_windows(
     if (modern.tod[1].w > 0.0) {
         let on = select(0.0, 1.0, detail_hash(cell + vec2<i32>(7919, 104729)) < modern.tod[1].w);
         let lit = mix(on, modern.tod[1].w, far);
-        let lit_glass = mix(glass, modern_emissive(WINDOW_LIT, 0.25), lit);
+        let lit_glass = mix(glass, modern_emissive(film_light(WINDOW_LIT), 0.25), lit);
         return mix(colour, lit_glass, mask * mix(clear, 1.0, 0.5));
     }
     return mix(colour, glass, mask * clear);
@@ -3087,7 +3111,7 @@ fn modern_night_light(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
         return colour;
     }
     let light = select(NIGHT_LIGHT_WHITE, NIGHT_LIGHT_AMBER, index == 213u);
-    return mix(colour, modern_emissive(light, NIGHT_LIGHT_EMISSIVE), k);
+    return mix(colour, modern_emissive(film_light(light), NIGHT_LIGHT_EMISSIVE), k);
 }
 
 // `c`, sRGB, as linear light.
@@ -3109,7 +3133,7 @@ fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
         return colour;
     }
     let material = face_materials[slot];
-    let light = material.light.rgb * max(modern.fill.w, material.mode.x);
+    let light = film_fade(material.light.rgb, modern.film.w) * max(modern.fill.w, material.mode.x);
     if (all(light <= vec3<f32>(0.0))) {
         return colour;
     }
@@ -3145,7 +3169,7 @@ fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
     let strength = select(SPECULAR_GREY, SPECULAR_STEEL, steel);
     let power = select(SPECULAR_GREY_POWER, SPECULAR_STEEL_POWER, steel);
     let peak = pow(max(dot(n, half_way), 0.0), power);
-    return strength * peak * modern_tint(modern_palette(239));
+    return strength * peak * modern.film.y * modern_tint(modern_palette(239));
 }
 
 // The sun shadow map's depth pass: a vertex where the sun's orthographic view puts it, unsnapped.
@@ -3339,17 +3363,6 @@ fn modern_sheen(
     return colour;
 }
 
-// `c`, a colour of a face's own, under the film's fades, as `PLAYONE` darkens the palette's scene
-// entries (`PaletteControls::film_palette`): toward its grey by the saturation, then by the scene
-// brightness. `c` itself, to the bit, where neither fades.
-fn film_tone(c: vec3<f32>) -> vec3<f32> {
-    if (modern.film.x == 1.0 && modern.film.z == 1.0) {
-        return c;
-    }
-    let grey = vec3<f32>(dot(c, vec3<f32>(0.375, 0.5, 0.125)));
-    return mix(grey, c, modern.film.z) * modern.film.x;
-}
-
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -3486,7 +3499,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
         let peak = pow(max(dot(n, half_way), 0.0), disc.power);
-        specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
+        specular = specular + disc.shine * peak * modern.film.y * modern_tint(modern_palette(239));
     }
     if (cel()) {
         // A highlight is a hard-edged spot, not a soft glow.
@@ -3691,7 +3704,7 @@ fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let fall = (1.0 - r2) * (1.0 - r2);
     let fade = 1.0 - smoothstep(POOL_DROP, POOL_FADE * POOL_DROP, drop);
     let clear = 1.0 - modern_fog_amount(surface);
-    let k = POOL_STRENGTH * fall * fade * clear * modern.fill.w * modern_lamp_boost();
+    let k = POOL_STRENGTH * fall * fade * clear * modern.fill.w * modern.film.y * modern_lamp_boost();
     let own = modern_palette(i32(in.palette_index));
     let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
     return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
@@ -3818,7 +3831,7 @@ fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let fade = (1.0 - smoothstep(POOL_DROP, POOL_FADE * POOL_DROP, drop))
         * (1.0 - smoothstep(0.5 * LIGHT_ABOVE, LIGHT_ABOVE, -drop));
     let clear = 1.0 - modern_fog_amount(surface);
-    let k = LIGHT_STRENGTH * fall * fade * facing * clear * modern.fill.w;
+    let k = LIGHT_STRENGTH * fall * fade * facing * clear * modern.fill.w * modern.film.y;
     let own = modern_palette(i32(in.palette_index));
     let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
     return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
@@ -4577,7 +4590,7 @@ fn modern_clouds(ray: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
     let d = modern_cloud_density(modern.eye.xz + ray.xz * t);
     let lit = mix(vec3<f32>(1.0, 0.99, 0.96), vec3<f32>(0.72, 0.75, 0.80), d * d);
     let sunward = pow(max(dot(ray, modern.sun.xyz), 0.0), 8.0);
-    let c = mix(min(lit + 0.15 * sunward, vec3<f32>(1.0)), modern_palette(FOG_INDEX), smoothstep(3000.0, 20000.0, t));
+    let c = mix(film_tone(min(lit + 0.15 * sunward, vec3<f32>(1.0))), modern_palette(FOG_INDEX), smoothstep(3000.0, 20000.0, t));
     return mix(sky, c, 0.9 * d * (1.0 - smoothstep(6000.0, 30000.0, t)));
 }
 

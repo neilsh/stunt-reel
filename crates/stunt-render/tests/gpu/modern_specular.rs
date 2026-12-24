@@ -7,7 +7,7 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::draw_order::{assert_fades, film_looking_at, push_mesh, shoot_fades, vertex};
 
 use std::collections::HashMap;
 
@@ -16,7 +16,7 @@ use stunt_core::contracts::{
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
-use stunt_render::{Look, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
 
 /// The film's sun is nearly straight up and the eye is on `+z`, so this normal faces the
 /// half-way vector, where the highlight peaks.
@@ -58,9 +58,8 @@ fn gouraud_square(index: u8, normal: Option<[f32; 3]>) -> SodModelIr {
     ir
 }
 
-/// `ir` drawn as an actor at the origin, seen from 10 m on `+z` in `look`, or `None` without a
-/// GPU adapter.
-fn shoot_actor(ir: SodModelIr, look: Look) -> Option<RenderedPage> {
+/// `ir` as an actor at the origin, seen from 10 m on `+z`.
+fn scene_of(ir: SodModelIr) -> FilmScene {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "GLOSS".to_string(),
@@ -73,7 +72,12 @@ fn shoot_actor(ir: SodModelIr, look: Look) -> Option<RenderedPage> {
         joint_angles_bam: Vec::new(),
     };
     let film = film_looking_at([0.0, 0.0, 10.0], [0.0; 3], vec![actor], 0x2D);
-    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
+    FilmScene::new(film, HashMap::from([(1, ir)]), None)
+}
+
+/// The first frame of [`scene_of`] `ir` in `look`, or `None` without a GPU adapter.
+fn shoot_actor(ir: SodModelIr, look: Look) -> Option<RenderedPage> {
+    let scene = scene_of(ir);
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
         Offscreen::new(320, 200),
@@ -213,5 +217,27 @@ fn a_modern_look_node_draws_only_in_the_modern_look() {
         let modern_bare =
             shoot_actor(gouraud_square(GREY, None), Look::Modern).expect("a GPU drew a page");
         assert_ne!(modern.rgba(), modern_bare.rgba(), "the dressing draws");
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_a_highlight() {
+    common::gpu_test(|| {
+        let shot = |normal| {
+            let actor = scene_of(gouraud_square(GREY, normal));
+            shoot_fades(
+                &actor,
+                Offscreen::new(320, 200),
+                ModernEffects::default(),
+                None,
+            )
+        };
+        let (Some(shiny), Some(bare)) = (shot(Some(TOWARD)), shot(None)) else {
+            return;
+        };
+        let gain = |i: usize| {
+            centre_brightness(&shiny[i]).cast_signed() - centre_brightness(&bare[i]).cast_signed()
+        };
+        assert_fades("highlight", [0, 1, 2].map(gain));
     });
 }

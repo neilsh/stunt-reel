@@ -7,7 +7,7 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky};
+use crate::draw_order::{NIGHT_SKY, assert_fades, film_looking_at, film_with_sky, shoot_fades};
 use crate::modern_lamps::{LAMP_INDEX, PLAIN, changed, core_luma, footprint};
 use crate::scene_renderer::world_of;
 
@@ -310,5 +310,57 @@ fn the_worlds_faces_glow_as_a_shapes_do() {
         assert_one_patch_glows(&lit, &plain, 0);
         let rgb = centre(&lit);
         assert!(rgb[2] > 180 && rgb[2] > rgb[0] + 100, "glows blue: {rgb:?}");
+    });
+}
+
+/// The summed RGB of `rgb`.
+fn sum(rgb: [u8; 3]) -> i32 {
+    rgb.iter().map(|&c| i32::from(c)).sum()
+}
+
+#[test]
+fn a_films_brightness_fades_night_faces_materials_and_lamps() {
+    common::gpu_test(|| {
+        let scene = |ir, distance| {
+            let film = film_with_sky([0.0, 0.0, distance], Vec::new(), NIGHT_SKY);
+            FilmScene::with_single_model(film, ir)
+        };
+        let shot = |ir, distance| {
+            shoot_fades(&scene(ir, distance), Offscreen::new(1280, 960), PLAIN, None)
+        };
+        let night_face = open_model_shape(&prop(
+            OpenModelMesh {
+                triangles: square(0.0, 213),
+                ..OpenModelMesh::default()
+            },
+            [-1.0, -1.0, 0.0],
+            [1.0, 1.0, 0.0],
+        ));
+        let blue = EmissiveMaterial::night([0, 60, 220]);
+        let (Some(face), Some(material), Some(lamp)) = (
+            shot(night_face, 6.0),
+            shot(half_lit(Some(blue)), 6.0),
+            shot(lamp_model(true), 40.0),
+        ) else {
+            return;
+        };
+        // Full light at night: only the plain brightness, not the night darkening, fades it.
+        assert!(centre(&face[0])[0] > 220, "{:?}", centre(&face[0]));
+        assert!(pixel(&material[0], [720, 480])[2] > 180);
+        assert!(core_luma(&lamp[0]) > 0.9, "{}", core_luma(&lamp[0]));
+        assert_fades("night face", face.each_ref().map(|p| sum(centre(p))));
+        assert_fades(
+            "material",
+            material.each_ref().map(|p| sum(pixel(p, [720, 480]))),
+        );
+        let core = footprint(&lamp[0])
+            .into_iter()
+            .max_by_key(|&(x, y)| sum(crate::modern::pixel(&lamp[0], x, y)))
+            .expect("the lamp's core draws");
+        assert_fades(
+            "lamp",
+            lamp.each_ref()
+                .map(|p| sum(crate::modern::pixel(p, core.0, core.1))),
+        );
     });
 }
