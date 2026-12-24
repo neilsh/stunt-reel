@@ -55,10 +55,12 @@
     Pictures: [`ctry` 948](images/ctry-948-decal-depth.png), [`location` 6678](images/location-6678-decal-depth.png).
   - Modern look: the frames of the first entry change as it describes, the fin no longer shows at `traintnl` 1189, and `traintnl` 630 to 660 and `bomb` 1915 do not change.
     The plan's trial saw no mark lost in the frames it looked at.
+  - Of the plan's named frames, `location` 5640 is fixed by eye, both crosses keep their black at `traintnl` 942 at 640 × 480 and at 1920 × 1440, and `location` 3580 at 1920 × 1440 loses see-through ink lines and no wall outline seen.
   - Lines needed a rule of their own.
     Tried and set aside: the depth draw at the bias toward the eye (the white edging of the triplane's crosses hid their black at `traintnl` 942), filled faces only (a wing seen edge-on at `intro` 2730 is mostly outline), and a 32 times steeper slope for outlines (the crosses were painted over).
   - An outline corner takes the farthest depth of its triangle.
     A synthetic wing seen at a graze then showed one row of an earlier decal's far edge through a later decal that reached farther.
+    In the same synthetic runs a later decal's outline can lose part of its width to an earlier decal's fill.
     Pushing the corner a further triangle's depth closed that row, but on `traintnl` 880 the rotor blur then showed through the far edge of the middle wing, so it was set aside.
   - Cel shading's ink depth pass is still needed: without it `traintnl` 740 to 800 show a second line inside a wing's edge.
   - Speed, `main` against the change on lavapipe in the classic look: `intro` 2380-2440 −2.9% ([summary](ab-intro-13h-summary.md)), `location` 3500-3620 +10.2% in four rounds ([summary](ab-location-13h-summary.md)) and +1.4% in ten ([summary](ab-location-13h-again-summary.md)).
