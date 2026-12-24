@@ -77,12 +77,12 @@ def test_each_coverage_part_uploads_only_its_own_tracefile() -> None:
 
 
 def test_the_coverage_job_runs_pytest_with_the_gates_options() -> None:
-    """Issue #889: the coverage job and ``STEP_ENV`` carry the same pytest options."""
+    """Issue #889: the ``coverage-py`` job and ``STEP_ENV`` carry the same pytest options."""
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     job = workflow.split("\n  coverage-py:\n", 1)[1].split("\n  coverage-report:\n", 1)[0]
     step = job.split("- name: Python test coverage", 1)[1].split("- name: Keep", 1)[0]
     match = re.search(r'PYTEST_ADDOPTS: "([^"]+)"', step)
-    assert match is not None, "the coverage job must set PYTEST_ADDOPTS"
+    assert match is not None, "the coverage-py job must set PYTEST_ADDOPTS"
     assert match.group(1) == gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
 
 

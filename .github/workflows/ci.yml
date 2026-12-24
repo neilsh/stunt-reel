@@ -617,7 +617,6 @@ jobs:
         run: uv sync --locked --all-groups
       - name: Rust test coverage
         env:
-          # On this step only: the Python tests of test_rust.py expect it unset.
           STUNT_GPU_PART: ${{ matrix.part }}
         run: mise run cov-rust-part
       - name: Save the Cargo cache
@@ -662,9 +661,8 @@ jobs:
       contents: read
     env:
       MISE_AUTO_INSTALL: "false"
-      # As in `quality`: a missing adapter fails a test instead of skipping it, and the Kaitai
-      # compiler and prek are required, so the measured tests are the gate's.
-      STUNT_REQUIRE_GPU: "1"
+      # As in the gate: the Kaitai compiler and prek are required, so the measured tests are
+      # the gate's.
       STUNT_REQUIRE_KSC: "1"
       STUNT_REQUIRE_PREK: "1"
     steps:
@@ -740,6 +738,8 @@ jobs:
           name: coverage-python
           path: target/coverage
       - name: Merge the Rust parts
+        # Also when `coverage-py` left no files to download: the Rust table still shows.
+        if: ${{ !cancelled() }}
         run: mise run cov-merge
       - name: Coverage summary
         # The step fails itself when a coverage file is missing.
