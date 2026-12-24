@@ -761,19 +761,7 @@ fn add_gable(
     zb: f32,
     colour: Colour,
 ) {
-    let outline: Vec<[f32; 2]> = points
-        .iter()
-        .map(|&[fx, fy]| {
-            let [x, y, _] = bounds.point_at([fx, fy, 0.0]);
-            [x, y]
-        })
-        .collect();
-    let Ok(profile) = Profile::poly(&outline) else {
-        return;
-    };
-    let [_, _, start] = bounds.point_at([0.0, 0.0, za]);
-    let [_, _, end] = bounds.point_at([0.0, 0.0, zb]);
-    if let Ok(solid) = Solid::extrude(&profile, Axis::Z, start..end, Caps::Both) {
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, points, [za, zb]) {
         add_solid(m, budget, solid, colour);
     }
 }
@@ -849,13 +837,6 @@ fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour:
     }
 }
 
-/// The closed box over box fractions `lo` to `hi`, when it has volume.
-fn boxed(bounds: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Solid> {
-    Box3::from_min_max(bounds.point_at(lo), bounds.point_at(hi))
-        .ok()
-        .map(Solid::box_)
-}
-
 /// A squat pyramid frustum over box fractions `lo` to `hi` with no floor.
 fn heap(bounds: Box3, lo: [f32; 3], hi: [f32; 3], phase: f32) -> Solid {
     prism(PrismSpec {
@@ -929,7 +910,10 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_solid(m, budget, facing(&mouth, [0.0, 0.0, 1.0]), FIREPLACE);
     let mut jambs = Model::new();
     for [x0, x1] in [[0.28, 0.32], [0.48, 0.52]] {
-        if let Some(jamb) = boxed(bounds, [x0, 0.02, 0.60], [x1, 0.21, 0.66]) {
+        if let Some(jamb) = bounds
+            .part([x0, 0.02, 0.60], [x1, 0.21, 0.66])
+            .map(Solid::box_)
+        {
             jambs.add(jamb, RUIN_BRICK, Look::Flat);
         }
     }
@@ -948,7 +932,10 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, heaps);
     let mut courses = Model::new();
     for y in [0.52, 0.70] {
-        if let Some(course) = boxed(bounds, [0.32, y, 0.27], [0.48, y + 0.02, 0.57]) {
+        if let Some(course) = bounds
+            .part([0.32, y, 0.27], [0.48, y + 0.02, 0.57])
+            .map(Solid::box_)
+        {
             courses.add(course, CHIMNEY_COURSE, Look::Flat);
         }
     }

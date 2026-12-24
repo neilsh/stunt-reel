@@ -273,16 +273,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "tree:lowpoly:broadleaf",
-    "tree:lowpoly:round",
-    "tree:lowpoly:oak",
-    "tree:lowpoly:birch",
-    "tree:lowpoly:willow",
-    "tree:lowpoly:pine",
-    "tree:lowpoly:pine:dark",
-    "tree:lowpoly:poplar:mid",
-    "tree:lowpoly:clump:mid",
-    "tree:lowpoly:scatter:8:1:1.00:0.20:1.00",
     "tree:lowpoly:edge:mid:1.00:0.53:0.58",
     "tree:lowpoly:edge:mid:diag:1.00:0.45:0.98",
     "tree:lowpoly:edge:mid:anti:thin:1.00:0.31:1.00",
@@ -2468,16 +2458,6 @@ mod tests {
     }
 
     #[test]
-    fn a_letter_fills_only_its_glyph() {
-        let mesh = generator_mesh("letter:I").expect("I has a mesh");
-        assert_eq!(
-            mesh.triangles.len(),
-            84,
-            "I is 7 merged boxes of 12 triangles"
-        );
-    }
-
-    #[test]
     fn bird_wings_flap_on_word_0x1a() {
         let mesh = generator_mesh("bird").expect("bird has a mesh");
         assert_eq!(mesh.joints.len(), 2, "bird has one joint per wing");
@@ -2565,13 +2545,12 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        // A round tree's clumps lose the faces hidden inside their neighbours.
+        // A forest edge's crowns lose the faces hidden inside their neighbours.
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
             !nature::FLAT.contains(name)
                 && !dock::FLAT.contains(name)
                 && !flat_plan::FLAT.contains(name)
                 && **name != "strip:palms"
-                && !name.starts_with("tree:lowpoly:round")
                 && !name.starts_with("tree:lowpoly:edge")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");

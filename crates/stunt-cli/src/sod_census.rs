@@ -1371,7 +1371,8 @@ mod tests {
     }
 
     fn flm_with_actor(shape_id: u16) -> Vec<u8> {
-        let mut slice = vec![0x02, 0x03];
+        // max_obj 3, then slot 2.
+        let mut slice = vec![0x9B, 3, 0x02, 0x03];
         slice.extend_from_slice(&shape_id.to_le_bytes());
         slice.extend_from_slice(&[0u8; 18]); // static pos (12) + rot (6)
         slice.push(0xFF);

@@ -25,11 +25,6 @@ pub(super) fn lofted(rings: &[Vec<[f32; 3]>], shading: SideShading) -> Solid {
     Solid::loft(rings, Caps::Both, shading).unwrap_or_default()
 }
 
-/// The closed box from the shares `lo` to the shares `hi` of `b`.
-pub(super) fn block(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
-    Box3::try_new(b.point_at(lo), b.point_at(hi)).map_or_else(|_| Solid::default(), Solid::box_)
-}
-
 /// Adds `child` as a rotor turning about `pivot` on `axis` with the propeller word, when
 /// `budget` can pay for it.
 pub(super) fn spinner(

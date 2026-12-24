@@ -13,7 +13,10 @@ _Found 2026-11-05 for [#99](https://github.com/neilsh/stunt-reel/issues/99); see
 ## 1. The scene walk queues a shadow
 
 The scene walk `0x1DD5` loops over the film's slots (list at `state + 0x2E`, count at `state + 0x1E`) at `0x1E07..0x1E3A`.
+The list holds slots 0 to 39 in index order (`0x374A..0x376B`), so only the slots below the count are walked.
+The count is opcode `0x9B`'s byte, `max_obj` (`0x3DD0..0x3DD4`), and film reset sets it to 0 (`0x37BA`), all `[Established]` (static).
 For each slot it skips unless the flag byte `[si+1]` has bit 1 (draw) and bit 0 (exists) and the shape word `[si+2]` is nonzero, queues the actor with `0x1A90` (not for the slot equal to `[0x22DE]`, the view camera's, `0x1E26`; that skip leaves the shadow test below, so a view slot with draw, exists and shadow set and a shape still queues its shadow, which the cull keeps or drops like any other: `[Bounded Observation]`, read live in § 6; 151 corpus films, none a reference film, view from such a slot by the #510 census, 160 by #478's), and when `[si+1]` bit 2 is set also calls `0x19FC` at `0x1E35`.
+So a film switches an object off by re-creating its slot without bit 1, or by lowering `max_obj`, and our evaluator lists neither. _Source: [the walk's slot count and draw bit](../../work/2026-12/3409_switched-off-slots/journal.md#2026-12-24-the-walks-slot-count-and-draw-bit)._
 Those three bits are `SIF_DRAW`, `SIF_EXISTS` and `SIF_SHADOW` ([`flm.md`](../formats/flm.md#32-object-type-flags-type_flags-u8)): the create handler `0x3CF2` stores the create's `type_flags` byte verbatim at slot `+1` (`0x3CFD`, `[Established]`, static).
 
 | Image offset | Role |

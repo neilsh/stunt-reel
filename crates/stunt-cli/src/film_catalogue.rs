@@ -573,6 +573,9 @@ mod tests {
     /// drawn), each at rest at the origin.
     fn film_bytes(shapes: &[u16]) -> Vec<u8> {
         let mut slice = Slice::new(10).unwrap();
+        slice
+            .ops_mut()
+            .push(Op::MaxObj(u8::try_from(shapes.len() + 1).unwrap()));
         for (slot, &shape) in (1u8..).zip(shapes) {
             slice.ops_mut().push(Op::Create(Create {
                 slot,
