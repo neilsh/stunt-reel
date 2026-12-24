@@ -320,6 +320,8 @@ impl ModernUniform {
         self.with_sun_preset(effects.sun)
     }
 
+    /// How far, in metres, a surface occludes another's sky (`modern.raster.w`).
+    pub const OCCLUSION_RADIUS: f32 = 3.0;
     /// The elevation in degrees of the [`SunPreset::Dawn`] and [`SunPreset::Dusk`] sun.
     pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
     /// The strength of the dawn and dusk sun, in place of [`SUN`](Self::SUN).
@@ -1304,8 +1306,18 @@ pub(crate) struct CameraGpuResources {
     /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
     /// `@binding(5)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
-    /// Bind group containing the buffer.
+    /// The main pass's bind group, naming [`Self::occlusion`]'s views when there are any.
     pub(crate) bind_group: wgpu::BindGroup,
+    /// [`Self::bind_group`] with the occlusion stand-ins, for the pass that draws the depth and
+    /// normals the occlusion is found from.
+    pub(crate) bare_bind_group: wgpu::BindGroup,
+    map_view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+    no_occlusion: [wgpu::TextureView; 3],
+    /// The view's occlusion targets, made at its first occluded frame.
+    pub(crate) occlusion: Option<crate::renderer::OcclusionTargets>,
+    /// [`Self::occluding`].
+    occluding: std::cell::Cell<bool>,
     /// The sun shadow maps when the modern look has `--sun-shadows` ([`ModernEffects::sun_shadows`]).
     pub(crate) sun: Option<SunMap>,
     /// [`Self::night_share`].
@@ -1358,12 +1370,57 @@ impl SunMap {
     }
 }
 
+/// What a camera bind group names besides the occlusion views.
+struct CameraBindings<'a> {
+    layout: &'a wgpu::BindGroupLayout,
+    buffer: &'a wgpu::Buffer,
+    modern_buffer: &'a wgpu::Buffer,
+    map_view: &'a wgpu::TextureView,
+    sampler: &'a wgpu::Sampler,
+    materials: &'a wgpu::Buffer,
+}
+
+impl CameraBindings<'_> {
+    fn bind(
+        &self,
+        device: &wgpu::Device,
+        [open, depth, normal]: [&wgpu::TextureView; 3],
+    ) -> wgpu::BindGroup {
+        let view = wgpu::BindingResource::TextureView;
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stunt_camera_bind_group"),
+            layout: self.layout,
+            entries: &[
+                entry(0, self.buffer.as_entire_binding()),
+                entry(1, self.modern_buffer.as_entire_binding()),
+                entry(2, view(self.map_view)),
+                entry(3, wgpu::BindingResource::Sampler(self.sampler)),
+                entry(5, self.materials.as_entire_binding()),
+                entry(6, view(open)),
+                entry(7, view(depth)),
+                entry(8, view(normal)),
+            ],
+        })
+    }
+}
+
 /// The sun shadow map's format.
 pub(crate) const SUN_MAP_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 impl CameraGpuResources {
     /// Creates the bind group layout for `@group(0) @binding(0) var<uniform> camera: CameraUniform;`.
     pub(crate) fn create_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let [camera, modern] = [0, 1].map(|binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
@@ -1408,8 +1465,41 @@ impl CameraGpuResources {
                     },
                     count: None,
                 },
+                // Ambient occlusion (`--ambient-occlusion`, `renderer::occlusion`): the openness
+                // the main pass looks up, and the depth and facet normals it was found from.
+                texture(6, wgpu::TextureSampleType::Float { filterable: false }),
+                texture(7, wgpu::TextureSampleType::Depth),
+                texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             ],
         })
+    }
+
+    /// A camera bind group naming `occlusion`'s openness, depth and normal views.
+    pub(crate) fn occlusion_bind_group(
+        &self,
+        device: &wgpu::Device,
+        occlusion: [&wgpu::TextureView; 3],
+    ) -> wgpu::BindGroup {
+        CameraBindings {
+            layout: &self.bind_group_layout,
+            buffer: &self.buffer,
+            modern_buffer: &self.modern_buffer,
+            map_view: &self.map_view,
+            sampler: &self.sampler,
+            materials: &self.materials,
+        }
+        .bind(device, occlusion)
+    }
+
+    /// The openness, depth and normal stand-ins: one texel each.
+    pub(crate) fn no_occlusion(&self) -> [&wgpu::TextureView; 3] {
+        self.no_occlusion.each_ref()
+    }
+
+    /// Whether the last [`Self::upload_look`] left the frame to take ambient occlusion: the
+    /// modern look with [`ModernEffects::ambient_occlusion`] through a perspective lens.
+    pub(crate) fn occluding(&self) -> bool {
+        self.occluding.get()
     }
 
     /// The look the renderer draws in.
@@ -1490,32 +1580,16 @@ impl CameraGpuResources {
             ..Default::default()
         });
 
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("stunt_camera_bind_group"),
+        let no_occlusion = crate::renderer::occlusion_views(device, [1, 1]);
+        let bind_group = CameraBindings {
             layout: &bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: modern_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&map_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: materials.as_entire_binding(),
-                },
-            ],
-        });
+            buffer: &buffer,
+            modern_buffer: &modern_buffer,
+            map_view: &map_view,
+            sampler: &sampler,
+            materials: &materials,
+        }
+        .bind(device, no_occlusion.each_ref());
         let sun = shadows.map(|shadows| {
             let layout = SunMap::create_layout(device);
             let buffers = [(); SUN_CASCADES].map(|()| {
@@ -1562,7 +1636,13 @@ impl CameraGpuResources {
             look,
             effects,
             bind_group_layout,
-            bind_group,
+            bind_group: bind_group.clone(),
+            bare_bind_group: bind_group,
+            map_view,
+            sampler,
+            no_occlusion,
+            occlusion: None,
+            occluding: std::cell::Cell::new(false),
             sun,
             night_share: std::cell::Cell::new(0.0),
         }
@@ -1592,7 +1672,14 @@ impl CameraGpuResources {
     ) {
         if self.look != Look::Mode13h {
             let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            let occluding = self.look == Look::Modern
+                && self.effects.ambient_occlusion
+                && matches!(controller.projection, Projection::Perspective);
+            self.occluding.set(occluding);
             if self.look == Look::Modern {
+                if occluding {
+                    uniform.raster[3] = ModernUniform::OCCLUSION_RADIUS;
+                }
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
             }

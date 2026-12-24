@@ -1644,7 +1644,8 @@ struct ModernUniform {
     // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
     // pixels, 0 for 320 (`raster_columns`); z: 1 when an OP_DOT is a lamp (`is_lamp`), the modern
-    // look alone, 0 when it is PLAYONE's pixel; w unused.
+    // look alone, 0 when it is PLAYONE's pixel; w: how far in metres a surface occludes another's
+    // sky (`--ambient-occlusion`), 0 when off.
     raster: vec4<f32>,
     // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
     // eye-relative position to each map's clip space; zero when sun shadows are off.
@@ -2133,6 +2134,13 @@ fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
         fill = fill * scale;
     }
     return SunFill(sun, fill);
+}
+
+// [`modern_light`] with the sky fill scaled for a facet that sees the share `open` of its sky
+// (`modern_openness`); 1 gives `modern_light`'s value.
+fn modern_light_open(n: vec3<f32>, tinted: bool, open: f32) -> vec3<f32> {
+    let light = modern_sun_fill(n, tinted);
+    return min(light.sun + light.fill * mix(1.0 - OCCLUSION_STRENGTH, 1.0, open), vec3<f32>(1.0));
 }
 
 // [`modern_sun_fill`]'s two parts summed and capped.
@@ -3244,6 +3252,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     let unlit = base;
+    let open = modern_openness(in);
     // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
     // eye; zero for a shadow and a line with neither facet nor ramp.
     var exploded = vec3<f32>(0.0);
@@ -3257,7 +3266,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (dot(n, n) > 0.0) {
         exploded = n;
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
-        base = base * modern_light(n, true);
+        base = base * modern_light_open(n, true, open);
         let sphere = lit_sphere(in.disc);
         if (sphere) {
             base = base * sphere_rim(modern_disc(in.disc));
@@ -3287,7 +3296,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     } else {
         if (dot(relit, relit) > 0.0) {
-            base = base * modern_light(relit, true);
+            base = base * modern_light_open(relit, true, open);
             exploded = relit;
         }
         if (dot(facet, facet) > 0.0) {
@@ -4825,4 +4834,249 @@ fn fs_sky_diagnostic_plane(in: SkyVertexOutput) -> PlaneOutput {
     out.color = vec4<f32>(DIAG_SKY, 1.0);
     out.plane = vec2<u32>(sky_index(in.ndc), 0u);
     return out;
+}
+
+// The modern look's ambient occlusion (`--ambient-occlusion`, `renderer/occlusion.rs`): the
+// horizon search of Jimenez and others, "Practical Realtime Strategies for Accurate Indirect
+// Occlusion" (2016), over the depth and facet normals of the opaque scene.
+// The share of the sky fill a facet that sees no sky loses.
+const OCCLUSION_STRENGTH: f32 = 0.6;
+// The farthest the search reaches, as a share of the view's height, so it stays bounded up close.
+const OCCLUSION_REACH: f32 = 0.2;
+// The radius in pixels at and below which there is no occlusion, and from which it is full.
+const OCCLUSION_FADE: vec2<f32> = vec2<f32>(2.0, 8.0);
+// How far, as a share of the expected depth, a texel may lie from the facet and still be on it,
+// and the least cosine between its normal and the facet's.
+const OCCLUSION_MATCH: f32 = 0.0005;
+const OCCLUSION_MATCH_NORMAL: f32 = 0.99;
+// Directions searched either way, and depth reads each way.
+const OCCLUSION_SLICES: i32 = 3;
+const OCCLUSION_STEPS: i32 = 4;
+
+// The openness image, read by the main pass, and the depth and normals it was found from.
+@group(0) @binding(6) var openness_map: texture_2d<f32>;
+@group(0) @binding(7) var occlusion_depth: texture_depth_2d;
+@group(0) @binding(8) var occlusion_normals: texture_2d<f32>;
+
+struct OcclusionVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) facet: vec3<f32>,
+};
+
+// A line, a disc, a sphere, a block and a ground shadow occlude nothing (each vertex sent
+// outside the clip volume).
+fn occlusion_vertex(in: VertexInput) -> OcclusionVertexOutput {
+    var out: OcclusionVertexOutput;
+    let flags = in.attr.y;
+    if ((flags & FLAG_LINE) != 0u || (flags & FLAG_DISC) != 0u || model.layer.y != 0u) {
+        out.clip_position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
+        return out;
+    }
+    let v = modern_vertex(in);
+    out.clip_position = v.clip_position;
+    out.facet = v.facet;
+    return out;
+}
+
+@vertex
+fn vs_occlusion_depth(in: VertexInput) -> OcclusionVertexOutput {
+    return occlusion_vertex(in);
+}
+
+// `vs_occlusion_depth` for a shared mesh's vertex, one instance a copy.
+@vertex
+fn vs_occlusion_depth_instanced(v: SharedVertexInput, @builtin(instance_index) instance: u32) -> OcclusionVertexOutput {
+    return occlusion_vertex(placed_input(v, prop_instances[instance]));
+}
+
+// The facet's normal, `0.5 + 0.5 * n`, with alpha 1; alpha 0 where there is no facet. A facet's
+// side toward the eye is settled by the reader.
+@fragment
+fn fs_occlusion_depth(in: OcclusionVertexOutput) -> @location(0) vec4<f32> {
+    let has_facet = select(0.0, 1.0, dot(in.facet, in.facet) > 0.0);
+    return vec4<f32>(0.5 + 0.5 * in.facet, has_facet);
+}
+
+@vertex
+fn vs_occlusion_search(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let corner = vec2<f32>(f32((vertex_index << 1u) & 2u), f32(vertex_index & 2u));
+    return vec4<f32>(2.0 * corner - 1.0, 0.0, 1.0);
+}
+
+// The projection's `w` row: its dot with an eye-relative point is that point's view depth; zero
+// for a parallel view.
+fn view_depth_row() -> vec3<f32> {
+    return vec3<f32>(camera.rotation_proj[0][3], camera.rotation_proj[1][3], camera.rotation_proj[2][3]);
+}
+
+// The eye-relative ray through the target pixel position `at`, scaled to a view depth of 1.
+fn occlusion_ray(at: vec2<f32>) -> vec3<f32> {
+    let ndc = vec2<f32>(
+        2.0 * (at.x - modern.view.x) / modern.view.z - 1.0,
+        1.0 - 2.0 * (at.y - modern.view.y) / modern.view.w,
+    );
+    let ray = pixel_ray(ndc);
+    return ray / dot(view_depth_row(), ray);
+}
+
+// Whether the texel `at` lies in the view rectangle.
+fn occlusion_in_view(at: vec2<i32>) -> bool {
+    let p = vec2<f32>(at) + 0.5;
+    return all(p >= modern.view.xy) && all(p < modern.view.xy + modern.view.zw);
+}
+
+// The eye-relative point the depth texel `at` shows, `w` 0 where it shows nothing. Depth is
+// `near / view depth` (ADR 0054).
+fn occlusion_point(at: vec2<i32>) -> vec4<f32> {
+    let depth = textureLoad(occlusion_depth, at, 0);
+    if (depth <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(occlusion_ray(vec2<f32>(at) + 0.5) * (camera.rotation_proj[3][2] / depth), 1.0);
+}
+
+// A 4x4 ordered pattern's value at `at`, in `0..1`: it turns the directions and shifts the
+// steps, and the main pass's 4x4 average takes it out again. It depends on the pixel alone.
+fn occlusion_pattern(at: vec2<i32>) -> f32 {
+    let x = u32(at.x) & 3u;
+    let y = u32(at.y) & 3u;
+    let low = ((x ^ y) & 1u) * 2u + (y & 1u);
+    let high = (((x ^ y) >> 1u) & 1u) * 2u + ((y >> 1u) & 1u);
+    return (f32(low * 4u + high) + 0.5) / 16.0;
+}
+
+// The share of the hemisphere's sky light, weighted by the cosine, the facet at this pixel
+// takes past what stands round it; 1 on a lone plane.
+@fragment
+fn fs_occlusion_search(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let at = vec2<i32>(position.xy);
+    let centre = occlusion_point(at);
+    let stored = textureLoad(occlusion_normals, at, 0);
+    let w_row = view_depth_row();
+    if (centre.w == 0.0 || stored.a < 0.5 || modern.raster.w <= 0.0 || dot(w_row, w_row) == 0.0) {
+        return vec4<f32>(1.0);
+    }
+    let p = centre.xyz;
+    var n = normalize(2.0 * stored.xyz - 1.0);
+    if (dot(n, p) > 0.0) {
+        n = -n;
+    }
+    let radius = modern.raster.w;
+    let depth = dot(w_row, p);
+    // The radius in pixels down the view at this depth.
+    let row_y = vec3<f32>(camera.rotation_proj[0][1], camera.rotation_proj[1][1], camera.rotation_proj[2][1]);
+    let pixels = min(radius * length(row_y) * 0.5 * modern.view.w / depth, OCCLUSION_REACH * modern.view.w);
+    let fade = clamp((pixels - OCCLUSION_FADE.x) / (OCCLUSION_FADE.y - OCCLUSION_FADE.x), 0.0, 1.0);
+    if (fade <= 0.0) {
+        return vec4<f32>(1.0);
+    }
+    let v = -normalize(p);
+    let turn = occlusion_pattern(at);
+    let shift = occlusion_pattern(vec2<i32>(at.y + 1, at.x + 2));
+    var seen = 0.0;
+    var whole = 0.0;
+    for (var slice = 0; slice < OCCLUSION_SLICES; slice = slice + 1) {
+        let angle = (f32(slice) + turn) * 3.14159265 / f32(OCCLUSION_SLICES);
+        let step = vec2<f32>(cos(angle), sin(angle));
+        // The slice's direction, at right angles to the view vector, and the normal in the
+        // slice's plane.
+        let along = occlusion_ray(position.xy + step) * depth - p;
+        let tangent = normalize(along - v * dot(along, v));
+        let axis = normalize(cross(tangent, v));
+        let projected = n - axis * dot(n, axis);
+        let len = length(projected);
+        if (len < 1e-4) {
+            continue;
+        }
+        let cos_n = clamp(dot(projected, v) / len, -1.0, 1.0);
+        let gamma = select(-1.0, 1.0, dot(tangent, projected) >= 0.0) * acos(cos_n);
+        var arcs = 0.0;
+        for (var side = 0; side < 2; side = side + 1) {
+            let way = select(-1.0, 1.0, side == 0);
+            // The horizon of the facet itself, where nothing rises above it.
+            let flat_horizon = cos(gamma + way * 1.57079633);
+            var horizon = flat_horizon;
+            for (var k = 0; k < OCCLUSION_STEPS; k = k + 1) {
+                let t = (f32(k) + shift) / f32(OCCLUSION_STEPS);
+                let texel = vec2<i32>(floor(position.xy + way * step * max(t * t * pixels, 1.0)));
+                if (!occlusion_in_view(texel)) {
+                    continue;
+                }
+                let other = occlusion_point(texel);
+                if (other.w == 0.0) {
+                    continue;
+                }
+                let delta = other.xyz - p;
+                // What lies on the facet's own plane hides no sky; the depth's rounding would
+                // otherwise ripple a level plane.
+                if (dot(delta, n) <= OCCLUSION_MATCH * depth) {
+                    continue;
+                }
+                let distance = length(delta);
+                // Whole within half the radius and nothing beyond it, so a thing high over far
+                // ground leaves no halo.
+                let weight = clamp(2.0 * (radius - distance) / radius, 0.0, 1.0);
+                let rise = mix(flat_horizon, dot(delta / max(distance, 1e-6), v), weight);
+                horizon = max(horizon, rise);
+            }
+            let limit = acos(clamp(horizon, -1.0, 1.0));
+            let h = gamma + clamp(way * limit - gamma, -1.57079633, 1.57079633);
+            arcs = arcs + 0.25 * (cos_n + 2.0 * h * sin(gamma) - cos(2.0 * h - gamma));
+        }
+        seen = seen + len * arcs;
+        // What the same slice takes with nothing above the facet.
+        whole = whole + len * (cos_n + gamma * sin(gamma));
+    }
+    if (whole <= 1e-4) {
+        return vec4<f32>(1.0);
+    }
+    // A little over, so rounding does not darken an open facet.
+    let open = clamp(seen / whole + 1.0 / 255.0, 0.0, 1.0);
+    return vec4<f32>(mix(1.0, open, fade));
+}
+
+// The share of its sky the fragment `in`'s facet sees: the mean openness of the 4x4 texels round
+// the pixel that lie on that facet; 1 with occlusion off, where there is no facet, and where no
+// texel lies on it.
+fn modern_openness(in: ModernVertexOutput) -> f32 {
+    if (modern.raster.w <= 0.0 || dot(in.facet, in.facet) == 0.0) {
+        return 1.0;
+    }
+    var n = in.facet;
+    if (dot(n, in.eye_pos) > 0.0) {
+        n = -n;
+    }
+    let plane = dot(n, in.eye_pos);
+    let base = vec2<i32>(in.clip_position.xy) - vec2<i32>(1, 1);
+    var sum = 0.0;
+    var count = 0.0;
+    for (var j = 0; j < 4; j = j + 1) {
+        for (var i = 0; i < 4; i = i + 1) {
+            let at = base + vec2<i32>(i, j);
+            if (!occlusion_in_view(at)) {
+                continue;
+            }
+            let stored = textureLoad(occlusion_normals, at, 0);
+            let normal = 2.0 * stored.xyz - 1.0;
+            if (stored.a < 0.5 || abs(dot(normal, n)) < OCCLUSION_MATCH_NORMAL) {
+                continue;
+            }
+            let ray = occlusion_ray(vec2<f32>(at) + 0.5);
+            let facing = dot(n, ray);
+            if (facing == 0.0 || plane / facing <= 0.0) {
+                continue;
+            }
+            // `ray` has a view depth of 1, so `plane / facing` is the facet's view depth here.
+            let expected = camera.rotation_proj[3][2] * facing / plane;
+            if (abs(textureLoad(occlusion_depth, at, 0) - expected) > OCCLUSION_MATCH * expected) {
+                continue;
+            }
+            sum = sum + textureLoad(openness_map, at, 0).r;
+            count = count + 1.0;
+        }
+    }
+    if (count == 0.0) {
+        return 1.0;
+    }
+    return sum / count;
 }

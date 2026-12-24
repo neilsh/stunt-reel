@@ -29,6 +29,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--clouds`](../modern-look-sky.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun`](../modern-look-sky.md#time-of-day) | `film` | the time of day: the film's own sun, an `afternoon` sun 40 degrees up, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
+| [`--ambient-occlusion`](../modern-look-finishes.md#ambient-occlusion) | off | corners, the feet of walls and the ground under things take less of the sky's fill |
 | [`--lamp-lights`](../modern-look-sky.md#lamps) | off | at night the lamps light the surfaces facing them, in place of their ground pools |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |

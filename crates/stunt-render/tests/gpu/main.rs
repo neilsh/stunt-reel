@@ -21,6 +21,7 @@ mod gouraud_walk;
 mod inset;
 mod lines;
 mod modern;
+mod modern_ambient_occlusion;
 mod modern_disc;
 mod modern_dust;
 mod modern_lamp_lights;

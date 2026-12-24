@@ -37,7 +37,8 @@ use crate::camera::{
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{
-    PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
+    OcclusionPipelines, PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines,
+    occlusion_pipelines, sun_depth_pipelines,
 };
 use crate::prewarm::Prewarm;
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
@@ -49,6 +50,7 @@ mod credits_overlay;
 mod labels;
 mod lamps;
 mod letterbox;
+mod occlusion;
 mod offscreen;
 mod post;
 mod readback;
@@ -67,6 +69,7 @@ pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
 use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
+pub(crate) use occlusion::{OcclusionTargets, occlusion_views};
 use offscreen::OffscreenTarget;
 pub(crate) use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
@@ -282,6 +285,9 @@ pub struct ModernEffects {
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,
+    /// Ambient occlusion: facets take less of the sky's fill where nearby geometry hides the
+    /// sky from them (`renderer::occlusion`). `stuntreel --ambient-occlusion` turns it on.
+    pub ambient_occlusion: bool,
     /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
     pub clouds: bool,
     /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`; `stuntreel --look modern`
@@ -714,6 +720,8 @@ pub struct Renderer {
     lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<SunDepthPipelines>,
+    /// The ambient occlusion passes (`--ambient-occlusion`), which the insets share.
+    occlusion: Option<OcclusionPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
     /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
@@ -932,6 +940,15 @@ impl Renderer {
         let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
+        let occlusion =
+            (options.look == Look::Modern && options.effects.ambient_occlusion).then(|| {
+                occlusion_pipelines(
+                    &device,
+                    &camera_resources.bind_group_layout,
+                    &palette_lut.bind_group_layout,
+                    &pipelines,
+                )
+            });
         Self {
             adapter: AdapterIdentity::of(&context.adapter),
             device,
@@ -947,6 +964,7 @@ impl Renderer {
             shadow_mask: None,
             lamp_image: None,
             sun_depth,
+            occlusion,
             color_format: COLOR_FORMAT,
             options,
             insets: Vec::new(),
@@ -1043,6 +1061,15 @@ impl Renderer {
             .sun
             .as_ref()
             .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
+        let occlusion =
+            (options.look == Look::Modern && options.effects.ambient_occlusion).then(|| {
+                occlusion_pipelines(
+                    &device,
+                    &camera_resources.bind_group_layout,
+                    &palette_lut.bind_group_layout,
+                    &pipelines,
+                )
+            });
         let labels = LabelPass::open(
             &device,
             surface_target.config.format,
@@ -1071,6 +1098,7 @@ impl Renderer {
             shadow_mask: None,
             lamp_image: None,
             sun_depth,
+            occlusion,
             options,
             insets: Vec::new(),
             next_inset_id: InsetId(0),
@@ -1309,6 +1337,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth: _,
+            occlusion,
             color_format: _,
             options: _,
             insets,
@@ -1335,6 +1364,19 @@ impl Renderer {
                     camera_resources,
                     sun_depth.as_ref(),
                     scene_pass,
+                );
+                let [x, y, width, height] = target.frame();
+                let view = [x as f32, y as f32, width as f32, height as f32];
+                camera_resources.upload_view(queue, view);
+                occlusion::encode(
+                    device,
+                    queue,
+                    camera_resources,
+                    occlusion.as_ref(),
+                    pipelines,
+                    scene_pass,
+                    palette_lut,
+                    view,
                 );
                 let surface_texture = match target.surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(texture)
@@ -1474,6 +1516,16 @@ impl Renderer {
                 );
                 let view = target.view_rect();
                 camera_resources.upload_view(queue, view);
+                occlusion::encode(
+                    device,
+                    queue,
+                    camera_resources,
+                    occlusion.as_ref(),
+                    pipelines,
+                    scene_pass,
+                    palette_lut,
+                    view,
+                );
                 let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
                 let queued = target.submit(
                     device,
@@ -1648,6 +1700,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth,
+            occlusion,
             color_format: _,
             options: _,
             insets: _,
@@ -1681,6 +1734,16 @@ impl Renderer {
         );
         let view = target.view_rect();
         camera_resources.upload_view(queue, view);
+        occlusion::encode(
+            device,
+            queue,
+            camera_resources,
+            occlusion.as_ref(),
+            pipelines,
+            scene_pass,
+            palette_lut,
+            view,
+        );
         let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
         if let Some(labels) = labels {
             labels.upload(queue, scene_pass.label_candidates());
@@ -1765,6 +1828,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth,
+            occlusion,
             color_format: _,
             options: _,
             insets: _,
@@ -1797,6 +1861,19 @@ impl Renderer {
             camera_resources,
             sun_depth.as_ref(),
             scene_pass,
+        );
+        let [x, y, width, height] = scene_frame;
+        let view_rect = [x as f32, y as f32, width as f32, height as f32];
+        camera_resources.upload_view(queue, view_rect);
+        occlusion::encode(
+            device,
+            queue,
+            camera_resources,
+            occlusion.as_ref(),
+            pipelines,
+            scene_pass,
+            palette_lut,
+            view_rect,
         );
 
         let surface_texture = match target.surface.get_current_texture() {
