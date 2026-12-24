@@ -122,9 +122,8 @@ Read the README's [module table](../../crates/stunt-gen/README.md#current-public
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
 A part that is not on main yet (hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
-For a shape round about one axis (a bin, a shell, an egg), give `Solid::revolve` a `Round` and its `[metres along the axis, share of the radii]` stations.
-For other ring shapes, give `Solid::loft` the rings, taking round ones from `Round::ring`.
-Caller-driven `sweep` is deferred to #2634.
+Spin a shape round one axis with `Solid::revolve`; `Solid::loft` other rings, round ones from `Round::ring`.
+`sweep` waits on #2634.
 
 ## 7. Bind the rows
 

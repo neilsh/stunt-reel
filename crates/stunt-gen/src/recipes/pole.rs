@@ -730,7 +730,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     m.try_add(budget, child);
 }
 
-/// A ring of `n` corners of circumradius `r` about `centre`, in the plane normal to `axis`
+/// A ring of `sides` corners of circumradius `r` about `centre`, in the plane normal to `axis`
 /// (`y` or `z`), its first corner half a side round from `+x`.
 fn ring(sides: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
     Round {

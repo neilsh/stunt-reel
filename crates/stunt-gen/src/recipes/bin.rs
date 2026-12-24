@@ -56,8 +56,8 @@ impl Recipe for Bin {
     }
 }
 
-/// The corners of a level `sides`-gon whose flat sides stand `r` of the half extents `half`
-/// (`[x, z]`) from the axis at height `y`, a flat side facing `+z`.
+/// A level `sides`-gon whose flat sides at share 1 stand the half extents `half` (`[x, z]`)
+/// from the axis, a flat side facing `+z`.
 fn round(sides: usize, half: [f32; 2]) -> Round {
     let reach = 1.0 / (std::f32::consts::PI / sides as f32).cos();
     Round {
