@@ -1298,7 +1298,9 @@ fn deck_h(c: f32) -> f32 {
 }
 
 /// Builds the stand into `m`, spending from `budget` in piece order. `a` runs along
-/// the box's long side and `c` from the `front` (field) side to the back.
+/// the box's long side and `c` from the `front` (field) side to the back: the front
+/// edge is full width and the back edge is inset by `e` at each end, so the back wall
+/// is the short side and the end walls angle outward toward the open front.
 fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut Model) {
     let [w, height, l] = bounds.size();
     let [min_x, _y, min_z] = bounds.min();
@@ -1342,12 +1344,12 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         }
     };
 
-    // 1. The seat deck.
+    // 1. The seat deck: full width at the front, inset by `e` at the back.
     let deck_top = [
-        point(e, 0.02, 0.06),
-        point(1.0 - e, 0.02, 0.06),
-        point(1.0, 0.90, 0.72),
-        point(0.0, 0.90, 0.72),
+        point(0.0, 0.02, 0.06),
+        point(1.0, 0.02, 0.06),
+        point(1.0 - e, 0.90, 0.72),
+        point(e, 0.90, 0.72),
     ];
     let deck_bottom = deck_top.map(|p| [p[0], 0.001 * height, p[2]]);
     m.try_add(
@@ -1355,9 +1357,9 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         solid_model(hexa(deck_top, deck_bottom), painted.seat),
     );
 
-    // 2. The back wall, up to the canopy.
-    let bw_a = point(0.0, 0.90, 0.0);
-    let bw_b = point(1.0, 1.0, 0.92);
+    // 2. The back wall, up to the canopy: the short, inset back edge.
+    let bw_a = point(e, 0.90, 0.0);
+    let bw_b = point(1.0 - e, 1.0, 0.92);
     m.try_add(
         budget,
         box_model(
@@ -1383,17 +1385,17 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         // edge, so it never lies in the deck face's plane.
         let corners: [[f32; 2]; 4] = if left {
             [
-                [e + 0.008, 0.02],
-                [0.008, 0.90],
-                [0.015, 0.90],
-                [e + 0.015, 0.02],
+                [0.008, 0.02],
+                [e + 0.008, 0.90],
+                [e + 0.015, 0.90],
+                [0.015, 0.02],
             ]
         } else {
             [
-                [1.0 - e - 0.008, 0.02],
-                [0.992, 0.90],
-                [0.985, 0.90],
-                [1.0 - e - 0.015, 0.02],
+                [0.992, 0.02],
+                [1.0 - e - 0.008, 0.90],
+                [1.0 - e - 0.015, 0.90],
+                [0.985, 0.02],
             ]
         };
         let top: [[f32; 3]; 4] = corners.map(|[a, c]| point(a, c, deck_h(c) + 0.04));
@@ -1401,27 +1403,33 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         m.try_add(budget, solid_model(hexa(top, bottom), painted.wall));
     }
 
-    // 4. The canopy slab; its top at the front reaches h 1.0.
+    // 4. The canopy slab; its top at the front reaches h 1.0, its back edge
+    // spans the inset back wall and its sides angle outward toward the front.
+    // The back edge sits 0.008 inside the back wall's ends, so its corners do not
+    // coincide with the wall's top corners while still resting on the wall.
     let canopy_top = [
         point(0.04, 0.50, 1.0),
         point(0.96, 0.50, 1.0),
-        point(0.96, 1.0, 0.96),
-        point(0.04, 1.0, 0.96),
+        point(1.0 - e - 0.008, 1.0, 0.96),
+        point(e + 0.008, 1.0, 0.96),
     ];
     let canopy_under = [
         point(0.04, 0.50, 0.96),
         point(0.96, 0.50, 0.96),
-        point(0.96, 1.0, 0.92),
-        point(0.04, 1.0, 0.92),
+        point(1.0 - e - 0.008, 1.0, 0.92),
+        point(e + 0.008, 1.0, 0.92),
     ];
     m.try_add(
         budget,
         solid_model(hexa(canopy_top, canopy_under), painted.concrete),
     );
 
-    // 5. Canopy posts from the deck to the canopy underside.
+    // 5. Canopy posts from the deck to the canopy underside, spaced across the
+    // deck's width at their depth so each stands on the deck under the canopy.
     let mut posts = Model::new();
-    for a in [0.2, 0.5, 0.8] {
+    let post_left = e * (0.52 - 0.02) / 0.88;
+    for frac in [0.25, 0.5, 0.75] {
+        let a = post_left + frac * (1.0 - 2.0 * post_left);
         let deck = deck_h(0.52);
         let under = 0.96 - ((0.52 - 0.50) / 0.50) * 0.04;
         posts.push(post(
@@ -1433,21 +1441,24 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     }
     m.try_add(budget, posts);
 
-    // 6. Three aisle strips down the deck.
+    // 6. Three aisle strips down the deck, drawn toward the middle as the deck
+    // narrows toward its inset back edge.
     let mut aisles = Model::new();
     for a in [0.35, 0.5, 0.65] {
+        let back_a = 0.5 + (a - 0.5) * (1.0 - 2.0 * e);
         let hw = 0.0075;
+        let back_hw = hw * (1.0 - 2.0 * e);
         let top = [
             point(a - hw, 0.02, deck_h(0.02) + 0.005),
             point(a + hw, 0.02, deck_h(0.02) + 0.005),
-            point(a + hw, 0.90, deck_h(0.90) + 0.005),
-            point(a - hw, 0.90, deck_h(0.90) + 0.005),
+            point(back_a + back_hw, 0.90, deck_h(0.90) + 0.005),
+            point(back_a - back_hw, 0.90, deck_h(0.90) + 0.005),
         ];
         let bottom = [
             point(a - hw, 0.02, deck_h(0.02) - 0.01),
             point(a + hw, 0.02, deck_h(0.02) - 0.01),
-            point(a + hw, 0.90, deck_h(0.90) - 0.01),
-            point(a - hw, 0.90, deck_h(0.90) - 0.01),
+            point(back_a + back_hw, 0.90, deck_h(0.90) - 0.01),
+            point(back_a - back_hw, 0.90, deck_h(0.90) - 0.01),
         ];
         aisles.add(hexa(top, bottom), painted.concrete, Look::Flat);
     }
@@ -2251,7 +2262,7 @@ mod tests {
             // the same side's line (the back wall's front face touches both
             // lines at its corners without lying in either plane).
             let on_side = |s: [f32; 3], left: bool, tol: f32| {
-                let a_diag = 0.45 * (0.90 - s[1]) / 0.88;
+                let a_diag = 0.45 * (s[1] - 0.02) / 0.88;
                 let line = if left { a_diag } else { 1.0 - a_diag };
                 (s[0] - line).abs() < tol
             };
@@ -2642,15 +2653,15 @@ mod tests {
                 || (fz > 0.98 && ((fx - 0.25).abs() < 0.02 || (fx - 0.75).abs() < 0.02));
             assert!(on_edge, "field edge point {p:?} at fractions {fx}, {fz}");
         }
-        // The stand's end inset e = 16 / 64 = 0.25 at its game size: its low front
+        // The stand's end inset e = 16 / 64 = 0.25 at its game size: its high back
         // seat corners sit a quarter of the long (z) side in from each end.
-        let stand_low = seat_corners_at(&stand_mesh, stand_size[1], 0.06);
-        assert!(!stand_low.is_empty(), "stand has low front corners");
-        for p in &stand_low {
+        let stand_back = seat_corners_at(&stand_mesh, stand_size[1], 0.72);
+        assert!(!stand_back.is_empty(), "stand has high back corners");
+        for p in &stand_back {
             let fz = fraction(*p, stand_size, 2);
             assert!(
                 (fz - 0.25).abs() < 0.02 || (fz - 0.75).abs() < 0.02,
-                "stand front corner {p:?} inset fraction {fz} is not 0.25"
+                "stand back corner {p:?} inset fraction {fz} is not 0.25"
             );
         }
     }
@@ -2711,6 +2722,58 @@ mod tests {
                 "{front:?}: deck rises {} of {}",
                 high_h - low_h,
                 size[1]
+            );
+        }
+    }
+
+    #[test]
+    fn a_stands_back_wall_is_opposite_its_front_and_narrower_there() {
+        for front in [Side::N, Side::S, Side::E, Side::W] {
+            let size = match front {
+                Side::N | Side::S => [64.0, 10.0, 16.0],
+                Side::E | Side::W => [16.0, 10.0, 64.0],
+            };
+            let mesh = exact_mesh(&plain(Kind::Stand, front), &site(size, 200));
+            // The tallest wall geometry is the back wall, on the side opposite `front`
+            // (front fraction 0 there, 1 at the front edge).
+            let mut wall_top = 0.0f32;
+            let mut wall_corners: Vec<(f32, f32)> = Vec::new();
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                let Some(colours) = mesh.corner_colours.get(index) else {
+                    continue;
+                };
+                if !colours.iter().all(|c| *c == WALL_STONE.0) {
+                    continue;
+                }
+                for &p in corners {
+                    let h = p[1] / size[1];
+                    wall_top = wall_top.max(h);
+                    wall_corners.push((front_fraction(p, size, front), h));
+                }
+            }
+            assert!(!wall_corners.is_empty(), "{front:?}: no wall corners");
+            assert!(
+                (wall_top - 0.92).abs() < 0.01,
+                "{front:?}: tallest wall at {wall_top}"
+            );
+            for &(f, h) in &wall_corners {
+                if h > wall_top - 0.01 {
+                    assert!(f < 0.15, "{front:?}: tallest wall front fraction {f}");
+                }
+            }
+            // The plan is full width at the front and narrower at the back.
+            let corners = shares(&mesh, size, front);
+            let span = |keep: &dyn Fn(&[f32; 3]) -> bool| {
+                let across: Vec<f32> = corners.iter().filter(|c| keep(c)).map(|c| c[1]).collect();
+                across.iter().copied().fold(f32::MIN, f32::max)
+                    - across.iter().copied().fold(f32::MAX, f32::min)
+            };
+            let front_span = span(&|c| c[0] > 0.9);
+            let back_span = span(&|c| c[0] < 0.15);
+            assert!(front_span > 0.99, "{front:?}: front width {front_span}");
+            assert!(
+                back_span < front_span,
+                "{front:?}: back width {back_span} not narrower than front {front_span}"
             );
         }
     }
