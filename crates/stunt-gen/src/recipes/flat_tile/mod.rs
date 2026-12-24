@@ -266,7 +266,7 @@ const DASH_M: f32 = 1.0;
 /// The diamond's corners are W `(0.32, 0.5)`, N `(0.55, 0.06)`, E `(0.78, 0.5)` and
 /// S `(0.55, 0.94)`.
 /// Each edge runs from 0.06 to 0.94 of the way along it, so the diamond breaks at every corner.
-/// Each arm stops short of the joint it would meet by half the line width.
+/// Each arm stops short of the joint it would meet, so no two segments overlap.
 const ROUNDABOUT_LINES: [[[f32; 2]; 2]; 7] = [
     // The diamond: W-N, N-E, E-S and S-W.
     [[0.3338, 0.4736], [0.5362, 0.0864]],
@@ -297,7 +297,7 @@ fn roundabout_lines(bounds: Box3) -> Model {
                 [pb[0] + n[0], pb[1] + n[1]],
                 [pa[0] + n[0], pa[1] + n[1]],
             ],
-            LEGACY_ROAD,
+            swatch::ROAD,
         );
     }
     c.into_model()

@@ -185,7 +185,7 @@ fn dist2(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)
 }
 
-/// Paints every band in `bounds`, no piece lying on another.
+/// Paints every band in `bounds`; the row keeps its bands apart, as overlap is not checked.
 pub(super) fn paint(bounds: Box3, bands: &[Band]) -> Model {
     let mut c = Paving::new(bounds);
     for band in bands {
