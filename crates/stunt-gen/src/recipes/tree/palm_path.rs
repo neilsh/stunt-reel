@@ -106,6 +106,10 @@ pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare
         m.try_add(b, tmp.apply(Frame::translate([pos[0], y0, pos[1]])));
     }
 
+    // Too few palms to have added the sides above.
+    if let Some(side) = side.take() {
+        m.try_add_solid(b, side, swatch::GRASS.darker(0.3), Look::Flat);
+    }
     // 3. A bench beside the path on the `+x +z` side, lying along it.
     bench(m, b, w, l, h, y0, along, side_dir, half_path, edge);
 
@@ -324,6 +328,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn one_palm_still_stands_on_a_tile_with_sides() {
+        let row = r##"{ species = "palm_path", leaf = "#4c6a1e", lobes = 1 }"##;
+        let site = Site {
+            size: SIZE,
+            seed: 7,
+            budget: 660,
+        };
+        let m = build_row("tree", toml_row(row), &site).unwrap();
+        let upright =
+            m.triangles.iter().zip(&m.corner_colours).any(|(t, c)| {
+                c[0] == swatch::GRASS.darker(0.3).0 && t.0.iter().any(|p| p[1] < 1e-3)
+            });
+        assert!(upright, "no tile sides");
     }
 
     #[test]

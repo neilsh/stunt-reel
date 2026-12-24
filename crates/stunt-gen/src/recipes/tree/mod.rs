@@ -71,8 +71,8 @@ pub enum Run {
 pub struct TreeParams {
     /// The kind.
     pub species: Species,
-    /// Crown balls, pine tiers or palm fronds; 0 takes the species' own. The budget may draw
-    /// fewer.
+    /// Crown balls, pine tiers, palm fronds, a row's main crowns, a stalk's leaves (at least
+    /// four) or a palm path's palms; 0 takes the species' own. The budget may draw fewer.
     #[serde(default)]
     pub lobes: u8,
     /// The bare trunk's share of the height, under the crown; the species' own when absent.
@@ -195,6 +195,11 @@ impl Recipe for Tree {
         );
         if plant && p.pot.is_some() {
             return Err(RecipeError::invalid("a plant takes no pot"));
+        }
+        if p.species == Species::FlowerStalk && (p.trunk.is_some() || p.bark.is_some()) {
+            return Err(RecipeError::invalid(
+                "a flower stalk takes no trunk or bark",
+            ));
         }
         if p.species == Species::Scatter {
             if p.leaf.is_some() || p.bark.is_some() || p.trunk.is_some() || p.pot.is_some() {
@@ -855,6 +860,8 @@ mod tests {
             r##"{ species = "oak", leaf = "#647718" }"##,
             r#"{ species = "round", leaf = "green" }"#,
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
+            r##"{ species = "flower_stalk", leaf = "#647718", trunk = 0.2 }"##,
+            r##"{ species = "round", leaf = "#647718", run = "diagonal" }"##,
         ] {
             assert!(check_row("tree", toml_row(bad)).is_err(), "{bad}");
         }

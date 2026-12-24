@@ -6,8 +6,8 @@ use super::{Run, Tones};
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
 
-/// A row along `run`, or along the box's longer side, of at most `lobes` crowns over a `bare`
-/// share of bare trunk.
+/// A row along `run`, or along the box's longer side, of at most `lobes` main crowns (smaller
+/// ones fill between them) over a `bare` share of bare trunk.
 pub(super) fn build(
     m: &mut Model,
     b: &mut Budget,

@@ -13,7 +13,7 @@ const FOOT_RADIUS: f32 = 0.09;
 /// The number of bells in the plume.
 const BELLS: usize = 10;
 
-/// A stalk filling the box with at most `lobes` long leaves.
+/// A stalk filling the box with `lobes` long leaves, four of them basal whatever `lobes` says.
 pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, lobes: u8) {
     let [width, height, length] = bounds.size();
     let narrow = width.min(length);
