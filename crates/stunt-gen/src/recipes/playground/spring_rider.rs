@@ -1,11 +1,12 @@
-//! A playground spring rider: a faceted pony facing `+z`, seated on a real coil spring over a
-//! low base plate, with a chrome hand bar through its head and foot pegs at its sides.
+//! A playground spring rider: a friendly bull calf facing `+z`, curved dark-red horns sweeping
+//! out and up from its head, seated on a real coil spring over a low base plate, with a chrome
+//! hand bar through its head and foot pegs at its sides.
 
 use crate::prelude::*;
 use crate::solid::{SideShading, ball, circle, rod, taper_box};
 
-/// Builds it into `m`, spending from `budget` in piece order, so the base plate, hand bar, ears,
-/// tail and head alone already fill the box on every axis at the floor budget.
+/// Builds it into `m`, spending from `budget` in piece order, so the base plate, hand bar, horns,
+/// tail, head and muzzle alone already fill the box on every axis at the floor budget.
 pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, depth] = bounds.size();
     let at = |fx: f32, fy: f32, fz: f32| {
@@ -42,46 +43,127 @@ pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let bar_r = 0.035 * round_r;
     m.try_add_solid(
         budget,
-        rod(at(0.0, 0.815, 0.85), at(1.0, 0.815, 0.85), bar_r, 8),
+        rod(at(0.0, 0.815, 0.85), at(1.0, 0.815, 0.85), bar_r, 6),
         swatch::CHROME,
         Look::Flat,
     );
 
-    // Two pointed ears: pyramids whose bases are buried in the poll and whose tips are the box top.
-    for fxc in [0.39f32, 0.61] {
-        m.try_add_solid(
-            budget,
-            taper_box([0.5; 4], true).fit(at(fxc - 0.05, 0.84, 0.72), at(fxc + 0.05, 1.0, 0.815)),
-            swatch::WALL,
-            Look::Flat,
-        );
+    // Two curved horns: diamond-section lofts from a pole buried in the poll, sweeping out
+    // sideways then up to pole tips at the top corners, near the full width. Thick at the base
+    // so they read at a small size, tapering to the tips.
+    let horn_r = 0.105 * round_r;
+    let horn_stations: [(f32, f32, f32, f32); 4] = [
+        // Sideways share, height share, in-plane radius share, front-back radius share.
+        (0.04, 0.820, 0.0, 0.0),
+        (0.13, 0.855, 0.85, 0.70),
+        (0.30, 0.920, 0.62, 0.52),
+        (0.455, 1.0, 0.0, 0.0),
+    ];
+    for sign in [1.0f32, -1.0] {
+        let centres: Vec<[f32; 3]> = horn_stations
+            .iter()
+            .map(|&(side, fy, _, _)| at(0.5 + sign * side, fy, 0.79))
+            .collect();
+        let horn_rings: Vec<_> = centres
+            .iter()
+            .zip(&horn_stations)
+            .enumerate()
+            .map(|(i, (&c, &(_, _, r_in_share, r_z_share)))| {
+                let lo = centres.get(i.saturating_sub(1)).copied().unwrap_or(c);
+                let hi = centres.get(i + 1).copied().unwrap_or(c);
+                let (dx, dy) = (hi[0] - lo[0], hi[1] - lo[1]);
+                let len = dx.hypot(dy).max(f32::EPSILON);
+                let perp = [-dy / len, dx / len, 0.0];
+                let (r_in, r_z) = (horn_r * r_in_share, horn_r * r_z_share);
+                vec![
+                    [c[0] + perp[0] * r_in, c[1] + perp[1] * r_in, c[2]],
+                    [c[0], c[1], c[2] + r_z],
+                    [c[0] - perp[0] * r_in, c[1] - perp[1] * r_in, c[2]],
+                    [c[0], c[1], c[2] - r_z],
+                ]
+            })
+            .collect();
+        if let Ok(horn) = Solid::loft(&horn_rings, Caps::Both, SideShading::Faceted) {
+            m.try_add_solid(budget, horn, swatch::DARK_RED, Look::Flat);
+        }
     }
 
-    // The tail: a flattened diamond-section plume sweeping down and back from inside the body to
-    // the back face of the box, its tip a pole at the rear end.
-    let tail_tip = at(0.5, 0.48, 0.0);
+    // The short tail: a stubby three-sided loft from inside the rump down to a pole on the back
+    // face of the box. Its dark tuft is added later, once the floor pieces are in.
     let tail_rings = vec![
-        ring(0.20, 0.5, 0.68, 0.045, 0.055, 4, 0.0),
-        ring(0.10, 0.5, 0.60, 0.040, 0.090, 4, 0.0),
-        vec![tail_tip; 4],
+        ring(
+            0.16,
+            0.5,
+            0.64,
+            0.030,
+            0.040,
+            3,
+            std::f32::consts::FRAC_PI_2,
+        ),
+        ring(
+            0.06,
+            0.5,
+            0.60,
+            0.022,
+            0.032,
+            3,
+            std::f32::consts::FRAC_PI_2,
+        ),
+        vec![at(0.5, 0.545, 0.0); 3],
     ];
     if let Ok(tail) = Solid::loft(&tail_rings, Caps::Both, SideShading::Faceted) {
-        m.try_add_solid(budget, tail, swatch::ROOF_BROWN, Look::Flat);
+        m.try_add_solid(budget, tail, swatch::WALL, Look::Flat);
     }
 
-    // The head: a smooth seven-sided loft from the poll down the face to a small nose ring on the
-    // front face of the box. Its back ring is buried in the neck.
+    // The head: a smooth six-sided loft from the poll down the face to a blunt ring buried in
+    // the muzzle. Its back ring is buried in the neck.
     let head_rings: Vec<_> = [
-        [0.70f32, 0.820, 0.100, 0.105],
-        [0.82, 0.835, 0.105, 0.110],
-        [0.92, 0.815, 0.085, 0.088],
-        [1.00, 0.790, 0.050, 0.055],
+        [0.68f32, 0.825, 0.100, 0.105],
+        [0.83, 0.830, 0.105, 0.110],
+        [0.95, 0.790, 0.062, 0.080],
     ]
     .iter()
-    .map(|&[fz, cy, ry, rx]| ring(fz, 0.5, cy, rx, ry, 7, std::f32::consts::FRAC_PI_2))
+    .map(|&[fz, cy, ry, rx]| ring(fz, 0.5, cy, rx, ry, 6, std::f32::consts::FRAC_PI_2))
     .collect();
     if let Ok(head) = Solid::loft(&head_rings, Caps::Both, SideShading::Smooth) {
         m.try_add_solid(budget, head, swatch::WALL, Look::Smooth);
+    }
+
+    // The muzzle: a blunt tan block standing proud of the face to the front face of the box, its
+    // back buried in the head so the head's front cap stays inside it.
+    m.try_add_solid(
+        budget,
+        taper_box([0.18, 0.18, 0.18, 0.18], true).fit(at(0.41, 0.715, 0.925), at(0.59, 0.855, 1.0)),
+        swatch::DESERT,
+        Look::Flat,
+    );
+
+    // Two small side ears below the horns: diamond-section lofts out of the head's sides to
+    // pole tips, roots buried in the head.
+    for sign in [1.0f32, -1.0] {
+        let ear_stations: [(f32, f32, f32, f32); 3] = [
+            // Sideways share, height share, vertical radius share, depth radius share.
+            (0.06, 0.795, 0.072, 0.086),
+            (0.17, 0.785, 0.058, 0.072),
+            (0.245, 0.775, 0.0, 0.0),
+        ];
+        let ear_rings: Vec<_> = ear_stations
+            .iter()
+            .map(|&(side, fy, ry_share, rz_share)| {
+                let c = at(0.5 + sign * side, fy, 0.775);
+                let (ry_m, rz_m) = (ry_share * round_r, rz_share * round_r);
+                [
+                    [c[0], c[1] + ry_m, c[2]],
+                    [c[0], c[1], c[2] + rz_m],
+                    [c[0], c[1] - ry_m, c[2]],
+                    [c[0], c[1], c[2] - rz_m],
+                ]
+                .to_vec()
+            })
+            .collect();
+        if let Ok(ear) = Solid::loft(&ear_rings, Caps::Both, SideShading::Faceted) {
+            m.try_add_solid(budget, ear, swatch::DESERT, Look::Flat);
+        }
     }
 
     // The body: a smooth eight-sided loft, small at the rump and widest under the saddle. The
@@ -115,47 +197,44 @@ pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, neck, swatch::WALL, Look::Smooth);
     }
 
-    // The mane: a dark crest extruded across the centreline, its inner edge buried in the neck
-    // and withers so a band of it stands proud behind the neck, between poll and withers.
-    let mane_profile: Vec<[f32; 2]> = [
-        [0.950f32, 0.720f32],
-        [0.905, 0.650],
-        [0.850, 0.570],
-        [0.805, 0.490],
-        [0.790, 0.440],
-        [0.735, 0.490],
-        [0.800, 0.580],
-        [0.855, 0.670],
-        [0.905, 0.740],
-    ]
-    .iter()
-    .map(|&[fy, fz]| {
-        let p = at(0.5, fy, fz);
-        [p[1], p[2]]
-    })
-    .collect();
-    if let Ok(profile) = Profile::poly(&mane_profile) {
-        let x_lo = at(0.465, 0.0, 0.0)[0];
-        let x_hi = at(0.535, 0.0, 0.0)[0];
-        if let Ok(mane) = Solid::extrude(&profile, Axis::X, x_lo..x_hi, Caps::Both) {
-            m.try_add_solid(budget, mane, swatch::ROOF_BROWN, Look::Flat);
-        }
-    }
+    // No mane: the calf's poll and neck stay plain cream-grey.
 
-    // The saddle: a chamfered seat wedge buried in the back, with a raised pommel knob at its
-    // front, itself buried in the seat's sloping face.
+    // The saddle: a brown chamfered seat wedge buried in the back, with a raised pommel knob at
+    // its front, itself buried in the seat's sloping face.
     m.try_add_solid(
         budget,
         taper_box([0.18, 0.18, 0.15, 0.15], true).fit(at(0.36, 0.72, 0.34), at(0.64, 0.845, 0.60)),
-        swatch::RED,
+        swatch::DARK_WOOD,
         Look::Flat,
     );
     m.try_add_solid(
         budget,
         taper_box([0.25; 4], true).fit(at(0.455, 0.80, 0.545), at(0.545, 0.895, 0.625)),
-        swatch::DARK_RED,
+        swatch::ROOF_BROWN,
         Look::Flat,
     );
+
+    // Two brown hide patches: flattened balls half-buried in the flanks, their outer halves
+    // standing proud of the body on faces no other piece shares a plane with.
+    for (fx_lo, fx_hi) in [(0.655f32, 0.725f32), (0.275, 0.345)] {
+        m.try_add_solid(
+            budget,
+            ball(BallTier::Ring).fit(at(fx_lo, 0.565, 0.365), at(fx_hi, 0.695, 0.515)),
+            swatch::ROOF_BROWN,
+            Look::Flat,
+        );
+    }
+
+    // The tail tuft: a dark diamond-section loft around the tail stub's end, from a pole above
+    // the stub through a ring straddling it to a pole on the back face of the box.
+    let tuft_rings = vec![
+        vec![at(0.5, 0.58, 0.055); 4],
+        ring(0.025, 0.5, 0.552, 0.068, 0.052, 4, 0.0),
+        vec![at(0.5, 0.525, 0.0); 4],
+    ];
+    if let Ok(tuft) = Solid::loft(&tuft_rings, Caps::Both, SideShading::Faceted) {
+        m.try_add_solid(budget, tuft, swatch::BLACK, Look::Flat);
+    }
 
     // The belly mount plate under the body, its top buried in the belly.
     m.try_add_solid(
@@ -308,28 +387,49 @@ mod tests {
     }
 
     #[test]
-    fn ears_nose_tail_and_bar_mark_the_extremes() {
+    fn horns_muzzle_tail_and_bar_mark_the_extremes() {
         let mesh = mesh_at(1270);
         let (lo, hi) = bounds_of(&mesh);
-        let cream = corners_in(&mesh, swatch::WALL);
+        let horns = corners_in(&mesh, swatch::DARK_RED);
         assert!(
-            cream.iter().any(|p| (p[1] - hi[1]).abs() < 1e-3),
-            "the ears reach the top"
+            horns.iter().any(|p| (p[1] - hi[1]).abs() < 1e-3),
+            "the horn tips reach the top"
         );
         assert!(
-            cream.iter().any(|p| (p[2] - hi[2]).abs() < 1e-3),
-            "the nose reaches the front"
+            horns.iter().any(|p| p[0] < lo[0] + 0.06 * SIZE[0])
+                && horns.iter().any(|p| p[0] > hi[0] - 0.06 * SIZE[0]),
+            "the horn tips reach near the full width on both sides"
         );
-        let mane = corners_in(&mesh, swatch::ROOF_BROWN);
+        let muzzle = corners_in(&mesh, swatch::DESERT);
         assert!(
-            mane.iter().any(|p| (p[2] - lo[2]).abs() < 1e-3),
-            "the tail reaches the back"
+            muzzle.iter().any(|p| (p[2] - hi[2]).abs() < 1e-3),
+            "the muzzle reaches the front"
+        );
+        assert!(
+            muzzle.iter().any(|p| p[0] > hi[0] - 0.35 * SIZE[0]),
+            "the side ears stick out below the horns"
+        );
+        let tuft = corners_in(&mesh, swatch::BLACK);
+        assert!(
+            tuft.iter().any(|p| (p[2] - lo[2]).abs() < 1e-3),
+            "the tail tuft reaches the back"
         );
         let chrome = corners_in(&mesh, swatch::CHROME);
         assert!(
             chrome.iter().any(|p| (p[0] - lo[0]).abs() < 1e-3)
                 && chrome.iter().any(|p| (p[0] - hi[0]).abs() < 1e-3),
             "the hand bar gives the full width"
+        );
+        let saddle = corners_in(&mesh, swatch::DARK_WOOD);
+        assert!(
+            saddle.iter().any(|p| p[1] > 0.75 * SIZE[1]),
+            "the brown saddle sits on the back"
+        );
+        let patches = corners_in(&mesh, swatch::ROOF_BROWN);
+        assert!(
+            patches.iter().any(|p| p[0] > 0.18 * SIZE[0])
+                && patches.iter().any(|p| p[0] < -0.18 * SIZE[0]),
+            "the brown hide patches stand proud of both flanks"
         );
     }
 
