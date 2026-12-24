@@ -20,7 +20,6 @@ mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
-mod infrastructure;
 mod letters;
 mod lowpoly_tree;
 mod marker;
@@ -86,8 +85,6 @@ pub const GENERATORS: &[&str] = &[
     "pylon:lattice",
     "crane:tower",
     "mast:radio",
-    "swing:set",
-    "seesaw",
     "transformer",
     "wires",
     "tower:castle",
@@ -97,16 +94,12 @@ pub const GENERATORS: &[&str] = &[
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
-    "scenery:fountain:tiers",
     "scenery:complex:2",
     "scenery:yard:lines",
     "scenery:pad:cables",
     "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
-    "prop:bench:plank",
-    "prop:bench:plank:z",
-    "prop:bench:slats",
     "prop:booth",
     "prop:toilet",
     "prop:post:basin",
@@ -119,10 +112,8 @@ pub const GENERATORS: &[&str] = &[
     "prop:beams:1:z",
     "prop:beams:2:z",
     "prop:gun:bipod:z",
-    "prop:pool",
     "prop:lean-to:z:t",
     "scenery:bridge:ramps",
-    "scenery:board:tan",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
     "scenery:truss:twin",
@@ -229,7 +220,6 @@ pub const GENERATORS: &[&str] = &[
     "blade:dark:orange",
     "blade:red:tan",
     "blade:red:tan:wedge",
-    "prop:pavilion",
     "prop:satellite:upright",
     "prop:bar-sign",
     "prop:hung-sign:board",
@@ -285,8 +275,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:3",
     "hill:patch:olive:4",
     "hill:canyon:water",
-    "prop:slide:water",
-    "prop:slide:water:z",
     "crater",
     "crater:edge",
     "crater:pool",
@@ -430,7 +418,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
     "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
-    "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
@@ -453,7 +440,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
-    "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
     "tile:towel:stripes",
@@ -468,7 +454,6 @@ pub const GENERATORS: &[&str] = &[
     "hedge:maze",
     "fence:edge",
     "bridge:arch:half",
-    "ferris_wheel",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -601,13 +586,6 @@ const HANGAR_OLIVE: Paint = Paint {
     bright: 16,
 };
 
-/// An island's bare rock: the olive ramp's darker levels.
-const ISLAND_ROCK: Paint = Paint {
-    base: 96,
-    dim: 2,
-    bright: 10,
-};
-
 /// A house lot's lawn: the green ramp.
 const GRASS: Paint = Paint {
     base: 192,
@@ -649,7 +627,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
-        "bench:wood" => Some(bench_wood()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
@@ -676,7 +653,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
-            .or_else(|| infrastructure::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -1360,16 +1336,6 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
     ] {
         quad(mesh, corners, paint);
     }
-}
-
-/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
-fn bench_wood() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
-    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
-    mesh
 }
 
 #[cfg(test)]
