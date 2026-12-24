@@ -29,7 +29,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         (0.28, 0.38, 0.62, 0.74)
     };
     let race_profile = cx.has(Feature::Stripes);
-    // The race sedan's glass sits on its body top (y 0.54-0.56) instead of sinking into it.
+    // The race sedan's glass is seated just into its body top (y 0.54-0.56), leaving no gap.
     let glass_base = if race_profile { 0.535 } else { 0.50 };
     let glass_end = if race_profile { 0.55 } else { 0.52 };
     let glass_peak = 0.84;

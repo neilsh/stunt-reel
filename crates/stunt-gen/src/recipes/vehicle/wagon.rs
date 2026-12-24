@@ -163,8 +163,9 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
 
 /// A thin board through `ring`, seen from both sides: `out` is the way its near face looks.
 ///
-/// The top rim is always closed; `close_ends` also closes the two side edges (for a
-/// free-standing board, not one plank of a stack).
+/// The top rim is always closed; `close_ends` also closes the two side edges, which
+/// only the ladder rails do: closing the wagon bed boards' corners too would take
+/// 0x412C over its triangle budget.
 fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour, close_ends: bool) -> Model {
     let length = out.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);
     let back = out.map(|v| -v);
@@ -172,8 +173,7 @@ fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour, close_ends: bool) -
     let behind = ring.map(|[x, y, z]| [x - dx, y - dy, z - dz]);
     let mut solid = facing(&ring, out);
     solid.append(facing(&behind, back));
-    // Close the top edge (ring edge 2) and, for a free-standing board, the side edges
-    // (1 and 3), so no rim or corner shows through to the back face. The bottom stays
+    // Close the top edge (ring edge 2) and, with `close_ends`, the side edges (1 and 3). The bottom stays
     // open: closing it would duplicate the next plank's bottom edge where planks stack.
     let centre = ring.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
         [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
