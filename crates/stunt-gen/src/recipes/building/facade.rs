@@ -606,7 +606,7 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// A soundstage: a tall plain box shed with a wide door and a lower stage house behind.
+/// A soundstage: one tall plain box shed.
 pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let wall = pick(&mut r.tone, &[SAND, DIRT]);
     let roof = pick(&mut r.tone, &[ASPHALT, ROAD, DARK_RED]);
@@ -616,11 +616,7 @@ pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     main.storeys = Some(0);
     main.door = Some(wall.darker(0.6));
     main.door_at = Some([0.3, 0.1, 0.7]);
-    let mut stage = mass(f, [0.0, 0.6, 1.0, 1.0], 0.6);
-    stage.roof = Roof::Flat;
-    stage.wall = Some(wall.darker(0.08));
-    stage.storeys = Some(0);
-    let mut p = params(wall, roof, None, vec![main, stage]);
+    let mut p = params(wall, roof, None, vec![main]);
     p.storeys = 0;
     p
 }
@@ -1033,6 +1029,28 @@ mod tests {
             assert_eq!(middle.roof, Roof::Gable, "seed {seed}");
             assert_eq!([left.roof, right.roof], [Roof::Flat; 2], "seed {seed}");
             assert!(left.h < middle.h && right.h < middle.h, "seed {seed}");
+            check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+
+    #[test]
+    fn the_soundstage_is_one_shed() {
+        for seed in 0..4 {
+            let p = KindParams {
+                kind: Kind::Soundstage,
+                front: Some(Side::S),
+                style: None,
+                features: Vec::new(),
+            };
+            let site = Site {
+                size: [12.0, 7.0, 9.0],
+                seed,
+                budget: 2000,
+            };
+            let d = design(&p, &site);
+            // A second mass inside the footprint shares its end planes, and one
+            // inset to avoid that leaves a ledge showing at the wall top.
+            assert_eq!(d.masses.len(), 1, "seed {seed}");
             check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }

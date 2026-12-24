@@ -74,7 +74,8 @@ use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
 use crate::pick::PickedObject;
 use crate::pipeline::{
-    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines, SunDepthPipelines,
+    LAYER_PROP, ModelUniform, OcclusionPipelines, RenderPipelines, ShadowPipelines,
+    SpritePipelines, SunDepthPipelines,
 };
 use crate::renderer::{Look, ModernEffects, ShadowTarget, UploadTimes};
 use crate::rotors::{Rotors, leave_out, rotor_spin};
@@ -2330,6 +2331,50 @@ impl SceneRenderer {
         }
     }
 
+    /// Encodes the depth and facet normals of the opaque scene into `rpass` for the modern
+    /// look's ambient occlusion: the flat ground, then the base and decal slices of the world,
+    /// the props and the actors, and the instanced props; no ground shadow or sprite. `rpass`
+    /// holds the camera's bind group of stand-ins.
+    pub(crate) fn draw_occlusion_depth(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &OcclusionPipelines,
+        scene: &RenderPipelines,
+        palette: &PaletteLut,
+    ) {
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        rpass.set_bind_group(3, &scene.no_gouraud, &[]);
+        let steps = || {
+            self.steps
+                .iter()
+                .flat_map(|step| std::iter::once(&step.props).chain(&step.actors))
+        };
+        let solid =
+            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        rpass.set_pipeline(&pipelines.ground);
+        for draw in self.prepared.iter().filter(solid) {
+            self.encode_slices(rpass, draw, &draw.ground);
+        }
+        rpass.set_pipeline(&pipelines.streamed);
+        for draw in self.prepared.iter().chain(steps()).filter(solid) {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
+        // The instanced props, placed by the world draw's model uniform.
+        let world = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::World { .. }))
+            .and_then(|draw| self.resolve(draw.target));
+        if let (Some(instanced), Some(pipeline), Some((_, bind_group, offset))) =
+            (self.instanced(), &pipelines.instanced, world)
+        {
+            rpass.set_pipeline(pipeline);
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            instanced.draw_fills(rpass);
+        }
+    }
+
     /// Encodes the modern look's lamp glow (`renderer::lamps`) into `rpass` through `pipeline`,
     /// with `glow_group` at `@group(3)`: every slice the main pass drew that may hold an `OP_DOT`
     /// lamp, the world's ground, base and decal slices and the props' and actors'; no ground
@@ -2626,17 +2671,25 @@ impl RasterSquare {
     /// against our 92.5) less half the side, and the square half a pixel right of and below
     /// that corner, so the pixel centre `j + ½` samples source texel `trunc(j × step)` as
     /// `0x7DE6` does (`research/playone-exe/sod-animate.md` § 3).
-    /// `None` for a side of 0 pixels, which `PLAYONE` does not draw; a sprite at or behind the
-    /// eye plane keeps its square.
+    /// `None` for a side of 0 pixels, or a centre at or behind the eye plane or [`SIDE_PIXELS`]
+    /// or more from the view centre on either axis, which `PLAYONE`'s clip flag skips (`0xA9E9`,
+    /// `research/playone-exe/sod-animate.md` § 1).
     fn snap(&self, view: &Mat4, eye: Vec3, sprite: &SpriteDraw) -> Option<Square> {
         let rotation = Mat4::from_cols(view.x_axis, view.y_axis, view.z_axis, glam::Vec4::W);
         let at = rotation.transform_vector3(Vec3::from_array(sprite.centre) - eye);
         let depth = -at.z;
         if depth <= 0.0 {
-            return Some(Square::of(sprite));
+            return None;
         }
         let [fx, fy] = self.focal;
         let [cx, cy] = self.centre;
+        let off = [fx * at.x / depth, fy * at.y / depth];
+        if off
+            .into_iter()
+            .any(|offset| f64::from(offset.abs()) >= SIDE_PIXELS)
+        {
+            return None;
+        }
         let side = (fx * sprite.size / depth).floor();
         if side < 1.0 {
             return None;
