@@ -58,11 +58,11 @@ fn tent(b: Box3, p0: f32, p1: f32, q0: f32, q1: f32, top: f32) -> Solid {
 
 /// The distant army camp, drawn whole within 200 triangles: a hangar with a gabled roof
 /// at `p` 0.03..0.28, `q` 0.78..0.94 (walls to 0.30 of the height, ridge at 0.48); three
-/// armoured vehicles in a row at `p` 0.33..0.66, `q` 0.81..0.89 (hulls to 0.16, turrets
-/// to 0.26); five square pads in a diamond at `p` 0.74..1.0, `q` 0.62..1.0 (flat, at 0.02,
+/// armoured vehicles in a row at `p` 0.33..0.66, `q` 0.81..0.89 (hulls to 0.32, turrets
+/// to 0.46); five square pads in a diamond at `p` 0.74..1.0, `q` 0.62..1.0 (flat, at 0.02,
 /// in a darker olive); a 2×2 grid of ridge tents at `p` 0.33..0.57, `q` 0.57..0.73
-/// (ridges at 0.14); and supply truck hulls in two columns, three at `p` 0.07..0.12,
-/// `q` 0.04..0.50 and two at `p` 0.26..0.32, `q` 0.03..0.30 (hulls to 0.15).
+/// (ridges at 0.40); and supply truck hulls in two columns, three at `p` 0.07..0.12,
+/// `q` 0.04..0.50 and two at `p` 0.26..0.32, `q` 0.03..0.30 (hulls to 0.34).
 pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model) {
     item(
         site,
@@ -82,14 +82,14 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         item(
             site,
             &format!("camp-vehicle-{i}-hull"),
-            rect(bounds, *p0, *p0 + 0.09, 0.81, 0.89, 0.0, 0.16),
+            rect(bounds, *p0, *p0 + 0.09, 0.81, 0.89, 0.0, 0.32),
             budget,
             m,
         );
         item(
             site,
             &format!("camp-vehicle-{i}-turret"),
-            rect(bounds, *p0 + 0.02, *p0 + 0.07, 0.83, 0.87, 0.16, 0.26),
+            rect(bounds, *p0 + 0.02, *p0 + 0.07, 0.83, 0.87, 0.32, 0.46),
             budget,
             m,
         );
@@ -122,7 +122,7 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         item(
             site,
             &format!("camp-tent-{i}"),
-            tent(bounds, *p0, *p0 + 0.09, *q0, *q0 + 0.07, 0.14),
+            tent(bounds, *p0, *p0 + 0.09, *q0, *q0 + 0.07, 0.40),
             budget,
             m,
         );
@@ -131,7 +131,7 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         item(
             site,
             &format!("camp-truck-{i}"),
-            rect(bounds, 0.07, 0.12, *q0, *q0 + 0.12, 0.0, 0.15),
+            rect(bounds, 0.07, 0.12, *q0, *q0 + 0.12, 0.0, 0.34),
             budget,
             m,
         );
@@ -140,7 +140,7 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         item(
             site,
             &format!("camp-truck-{}", i + 3),
-            rect(bounds, 0.26, 0.32, *q0, *q0 + 0.12, 0.0, 0.15),
+            rect(bounds, 0.26, 0.32, *q0, *q0 + 0.12, 0.0, 0.34),
             budget,
             m,
         );
