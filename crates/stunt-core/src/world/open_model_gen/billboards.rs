@@ -112,15 +112,6 @@ const GLYPHS: &[(&str, &[[f32; 4]])] = &[
             [0.66, 0.18, 0.78, 0.42],
         ],
     ),
-    // An aeroplane seen from below: fuselage, wings and tailplane.
-    (
-        "plane",
-        &[
-            [0.66, 0.45, 0.92, 0.55],
-            [0.74, 0.2, 0.8, 0.8],
-            [0.66, 0.35, 0.69, 0.65],
-        ],
-    ),
 ];
 
 /// The board's glyph slab, a little thicker than the board.
@@ -143,19 +134,17 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(mesh)
 }
 
-/// The billboard `<face>:<legs>:<count>[:<glyph>-<colour>]`: a board in `face` over `count`
-/// legs in `legs` on a dark foot plate. Three legs carry a shallow board high up, as the plain
-/// `billboard` does; two legs at the ends carry a deep road-side board. `None` for an unknown
-/// colour, count or glyph.
+/// The billboard `<face>:<legs>:2[:<glyph>-<colour>]`: a deep road-side board in `face` on a
+/// leg in `legs` at each end, over a dark foot plate. `None` for an unknown colour or glyph, or
+/// another leg count.
 fn billboard(rest: &str) -> Option<OpenModelMesh> {
     let mut parts = rest.split(':');
     let face = colour(parts.next()?)?;
     let legs = colour(parts.next()?)?;
-    let (bottom, xs): (f32, &[f32]) = match parts.next()? {
-        "2" => (0.4, &[0.08, 0.92]),
-        "3" => (0.7, &[0.2, 0.5, 0.8]),
-        _ => return None,
-    };
+    if parts.next()? != "2" {
+        return None;
+    }
+    let bottom = 0.4;
     let glyph = match parts.next() {
         Some(spec) => {
             let (glyph, paint) = spec.split_once('-')?;
@@ -175,7 +164,7 @@ fn billboard(rest: &str) -> Option<OpenModelMesh> {
         [1.0, bottom, 0.56],
         legs,
     );
-    for &x in xs {
+    for x in [0.08, 0.92] {
         cuboid(
             &mut mesh,
             [x - 0.03, 0.0, 0.47],
@@ -336,27 +325,6 @@ macro_rules! slab {
 /// The one-off signs and roadside objects, laid out as the prop sheet's top view shows the
 /// original (`u` across, `v` down), with heights as its side and front views show them.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        // 0x02B9: a call box half-way up a tall post, a blue sign on top, on a tan pad.
-        "prop:callbox:post",
-        &[
-            slab!(0.4, 0.02, 0.6, 0.13, 0.0, 0.86, WOOD),
-            slab!(0.0, 0.15, 1.0, 1.0, 0.45, 0.6, WALL_TAN),
-            slab!(0.0, 0.01, 1.0, 0.15, 0.84, 1.0, BLUE),
-            slab!(0.15, 0.0, 0.85, 0.2, 0.88, 0.96, WALL_WHITE),
-        ],
-    ),
-    (
-        // 0x02BA: a brown post with a tan plate half-way up and a round brown head.
-        "prop:signpost:round",
-        &[
-            slab!(0.36, 0.02, 0.64, 0.13, 0.0, 0.84, WOOD),
-            slab!(0.0, 0.15, 1.0, 1.0, 0.46, 0.57, WALL_TAN),
-            slab!(0.15, 0.0, 0.85, 0.15, 0.8, 0.84, BROWN),
-            slab!(0.0, 0.0, 1.0, 0.15, 0.84, 0.96, BROWN),
-            slab!(0.15, 0.0, 0.85, 0.15, 0.96, 1.0, BROWN),
-        ],
-    ),
     (
         // 0x3D06: a dark blade sign lettered BAR in gold down both faces, a cocktail glass on top,
         // on a single grey pole between two low footings.
@@ -548,7 +516,7 @@ mod tests {
     fn a_coloured_billboard_has_its_face_and_leg_paints() {
         let board = mesh("billboard:green:red:2").expect("a coloured billboard");
         assert!(has(&board, GRASS) && has(&board, STEEL_RED));
-        let board = mesh("billboard:olive:dark:3:lines-red").expect("a billboard with a glyph");
+        let board = mesh("billboard:olive:dark:2:lines-red").expect("a billboard with a glyph");
         assert!(has(&board, HANGAR_OLIVE) && has(&board, ROOF_DARK) && has(&board, STEEL_RED));
     }
 
@@ -564,9 +532,10 @@ mod tests {
             "billboard:purple:red:3",
             "billboard:red:red:4",
             "billboard:red",
-            "billboard:red:red:3:star-red",
-            "billboard:red:red:3:lines-purple",
-            "billboard:red:red:3:lines-red:x",
+            "billboard:red:red:3",
+            "billboard:red:red:2:star-red",
+            "billboard:red:red:2:lines-purple",
+            "billboard:red:red:2:lines-red:x",
             "blade:red",
             "blade:red:purple",
             "blade:red:red:red",

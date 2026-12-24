@@ -2692,11 +2692,10 @@ mod tests {
     }
 
     /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
-    /// and the helicopter's main and tail rotors turn on it about `-y` and `+x`, their pivots
-    /// inside the box.
+    /// and a mesh's main and tail rotor joints keep their axes and pivots inside the box.
     #[test]
-    fn prop_planes_and_the_helicopter_turn_their_rotors_on_word_0x14() {
-        use crate::world::{PROPELLER_OPERAND, PlaneKind, generator_mesh};
+    fn prop_planes_and_jointed_meshes_turn_their_rotors_on_word_0x14() {
+        use crate::world::{MeshJoint, PROPELLER_OPERAND, PlaneKind};
         let prop = |plane, mesh| PropOpenModel {
             id: 7,
             min: [-4.4, -0.2, -5.8],
@@ -2743,7 +2742,25 @@ mod tests {
             "the jet preset has no propeller, got {jet_turns:?}"
         );
 
-        let heli = prop(None, generator_mesh("helicopter"));
+        // Longer in `z`, as the box is, so the fit gives it no quarter turn.
+        let blade = [[0.2, 0.0, 0.0], [0.8, 0.0, 0.0], [0.5, 1.0, 1.0]];
+        let joint = |triangles, pivot, axis| MeshJoint {
+            triangles,
+            pivot,
+            axis,
+            operand: PROPELLER_OPERAND,
+        };
+        let heli = prop(
+            None,
+            Some(OpenModelMesh {
+                triangles: vec![(blade, 7), (blade, 7)],
+                joints: vec![
+                    joint(0..1, [0.5, 0.94, 0.6], [0.0, -1.0, 0.0]),
+                    joint(1..2, [0.56, 0.58, 0.05], [1.0, 0.0, 0.0]),
+                ],
+                ..OpenModelMesh::default()
+            }),
+        );
         let ir = open_model_shape(&heli);
         let turns: Vec<_> = ir.joint_turns().copied().collect();
         let [main, tail] = turns.as_slice() else {

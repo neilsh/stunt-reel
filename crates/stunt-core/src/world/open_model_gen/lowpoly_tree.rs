@@ -271,21 +271,12 @@ fn parse_aspect(parts: &[&str]) -> Option<Aspect> {
         .then_some([w, h, d])
 }
 
-/// The crown paint of leaf band `leaf` (`light`, `mid`, `middark`, `dark`).
-fn leaf_band(leaf: &str) -> Option<Paint> {
-    let (dim, bright) = match leaf {
-        "light" => (9, 16),
-        "mid" => (6, 13),
-        "middark" => (4, 10),
-        "dark" => (1, 7),
-        _ => return None,
-    };
-    Some(Paint {
-        base: 168,
-        dim,
-        bright,
-    })
-}
+/// The crowns' leaf paint.
+const LEAF: Paint = Paint {
+    base: 168,
+    dim: 9,
+    bright: 16,
+};
 
 /// The hash seed of a forest edge's crowns.
 const CROWN_SEED: f32 = 43.0;
@@ -352,13 +343,13 @@ fn block(tris: &mut Tris, corners: [[f32; 2]; 4], [y0, y1]: [f32; 2], paint: Pai
     }
 }
 
-/// `tree:lowpoly:edge:<leaf>[:diag|:anti][:thin]:<w>:<h>:<d>`: a forest edge, a canopy block
+/// `tree:lowpoly:edge:light[:diag|:anti][:thin]:<w>:<h>:<d>`: a forest edge, a canopy block
 /// filling the box with round crowns studding its outer faces and its top, no trunks. Plain
 /// runs along the box's longer side; `diag` runs corner to corner as `/` seen from above
 /// (`x` falling as `z` rises), `anti` as `\`; `thin` is a single line of crowns. Crowns are
 /// round in world units by `aspect`.
-fn edge(leaf: &str, diag: Option<bool>, thin: bool, aspect: Aspect) -> Option<Tris> {
-    let shades = leaf_shades(leaf_band(leaf)?);
+fn edge(diag: Option<bool>, thin: bool, aspect: Aspect) -> Tris {
+    let shades = leaf_shades(LEAF);
     let [w, h, d] = aspect;
     // Crown centres by level: `true` for the high row, which stands on the block's top.
     let mut spots: Vec<(f32, f32, bool)> = Vec::new();
@@ -499,7 +490,7 @@ fn edge(leaf: &str, diag: Option<bool>, thin: bool, aspect: Aspect) -> Option<Tr
         clumps.push(round_crown(&mut tris, index, [x, y, z], rho, &shades));
     }
     drop_hidden(&mut tris, &clumps, IRREGULARITY);
-    Some(tris)
+    tris
 }
 
 /// Grass crossed corner to corner by a sand strip, with four palms where 0x04F7 has them,
@@ -591,9 +582,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if name == "strip:palms" {
         return Some(fit(palm_strip(), [1.0; 3]));
     }
-    let rest = name.strip_prefix("tree:lowpoly:edge:")?;
+    let rest = name.strip_prefix("tree:lowpoly:edge:light:")?;
     let mut parts: Vec<&str> = rest.split(':').collect();
-    let leaf = parts.remove(0);
     let mut diag = None;
     let mut thin = false;
     while let Some(&flag) = parts.first() {
@@ -608,7 +598,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     // The fit turns a mesh to match the box's long side, so a mesh in the unit box would be
     // turned for a z-long box.
     let aspect = parse_aspect(&parts)?;
-    Some(fit(edge(leaf, diag, thin, aspect)?, aspect))
+    Some(fit(edge(diag, thin, aspect), aspect))
 }
 
 /// `tris` scaled into the box of `proportions`, grounded at y = 0, less any zero-area face.
@@ -683,18 +673,16 @@ mod tests {
     #[test]
     fn every_layout_variant_has_a_mesh_and_a_bad_one_none() {
         let aspect = "1.00:0.40:0.50";
-        for leaf in ["light", "mid", "middark", "dark"] {
-            for flags in ["", "thin:", "diag:", "anti:thin:"] {
-                let name = format!("tree:lowpoly:edge:{leaf}:{flags}{aspect}");
-                assert!(mesh(&name).is_some(), "{name}");
-            }
+        for flags in ["", "thin:", "diag:", "anti:thin:"] {
+            let name = format!("tree:lowpoly:edge:light:{flags}{aspect}");
+            assert!(mesh(&name).is_some(), "{name}");
         }
         for bad in [
-            "tree:lowpoly:edge:mid:0.50:0.20:0.70",
+            "tree:lowpoly:edge:light:0.50:0.20:0.70",
             "tree:lowpoly:edge:pink:1.00:0.40:0.50",
-            "tree:lowpoly:edge:mid",
-            "tree:lowpoly:edge:mid:diag",
-            "tree:lowpoly:edge:mid:1.00:0.40",
+            "tree:lowpoly:edge:light",
+            "tree:lowpoly:edge:light:diag",
+            "tree:lowpoly:edge:light:1.00:0.40",
         ] {
             assert!(mesh(bad).is_none(), "{bad}");
         }
