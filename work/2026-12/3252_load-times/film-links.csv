@@ -1,0 +1,17 @@
+build,run,visit,main_at_ms,film_loaded_at_ms,first_moving_frame_at_ms
+before,1,cold,220,5989,6690
+before,1,warm,3124,3496,9127
+after,1,cold,168,3615,3630
+after,1,warm,1991,2264,2274
+after,2,cold,171,3249,3264
+after,2,warm,4251,4542,4547
+before,2,cold,176,4539,7051
+before,2,warm,3265,3662,9893
+before,3,cold,177,4813,7088
+before,3,warm,3323,3847,9801
+after,3,cold,175,3223,3239
+after,3,warm,2064,2464,2473
+after,4,cold,177,3249,3264
+after,4,warm,2466,2772,2782
+before,4,cold,173,4542,6658
+before,4,warm,3221,3594,9057

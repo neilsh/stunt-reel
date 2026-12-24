@@ -52,3 +52,23 @@ The cold visits are not compared: the software GPU holds the page's thread for s
 **Verdict**: adopted.
 
 **Lives in**: [ADR 0078](../../../docs/adr/0078-the-web-player-keeps-the-fitted-open-models-between-visits.md), [`open-model-load.md`](../../../research/render-perf/open-model-load.md) § 5.
+
+## 2026-12-23: A film link downloads its film beside the player (#3255)
+
+**Question**: how much sooner a film named in the address (`?film=`) moves when its download starts with the page, and the demo film no longer plays before it.
+
+**Method**: `747.FLM` from the address in headless Chromium on a software GPU, 4-core cloud container, the browser's network held to 20 Mbit/s with 40 ms latency, a cold visit and then a reload, four interleaved runs a build: #3254's build and this change on it ([`film-links.csv`](film-links.csv)).
+Then [`film-links.cjs`](film-links.cjs), which exits 1 at the first case that ends wrong: no film named, a library film, a kit film, an unknown film, a film whose download fails, a library that does not load, a player that does not start, and a film chosen from the menu while the linked one fails.
+Separately, the player's wasm built with link-time optimisation, without it at `opt-level = "s"`, and with `wasm-opt -O3` after it, for its size.
+
+**Result**: median ms to the named film's first moving frame, before then after: cold 6,871 → 3,264 from navigation; reload 6,241 → 306 from the page script's start.
+The named film was loaded after 4,678 → 3,249 ms cold, and 385 → 299 ms after the script's start on the reload.
+The reload counts from the script's start because the page torn down before it holds the software GPU for 2.0 to 4.3 s.
+Much of the moving-frame gain is the demo film's own pipelines and first frame, which the software GPU takes seconds over; a hardware GPU will gain less there.
+In the first six cases the page loaded one film and requested the wasm once, and the three film and library failures left the demo film playing under their message; a player that did not start kept its own message, and the film chosen meanwhile was not loaded again.
+The wasm is 2.68 MB gzipped, 2.44 MB with link-time optimisation, 2.30 MB at `opt-level = "s"`, 2.27 MB with both link-time optimisation and `wasm-opt -O3`, and 2.48 MB without its function names.
+
+**Verdict**: the early downloads adopted.
+The build settings are left alone: link-time optimisation would save about 0.1 s at 20 Mbit/s on a first visit only, for slower builds; dropping the function names would save about as much, but browser profiles and error traces need them.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) § 5.

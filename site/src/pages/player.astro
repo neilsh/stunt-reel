@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { catalogueFile } from "../player/library/source";
 import { lazyZips, orderZips } from "../player/lazy-packs";
+import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // Astro builds from site/; import.meta.url points into the build output, not here.
@@ -50,6 +51,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Stunt Reel film player</title>
+    {/* The largest download: started with the page rather than once its script has run. */}
+    <link rel="preload" href={wasmUrl} as="fetch" type="application/wasm" crossorigin="anonymous" />
     <style is:global>
       html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 13px system-ui, sans-serif; }
       body { display: flex; flex-direction: column; }

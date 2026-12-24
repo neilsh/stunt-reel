@@ -141,6 +141,11 @@ async function webgpuProblem(): Promise<string | null> {
 }
 
 let player: Player;
+/** Resolves once `player` is open and takes films. */
+let playerReady!: () => void;
+const playerOpened = new Promise<void>((resolve) => (playerReady = resolve));
+/** The film id the address asks for on arrival, or null. */
+const filmAsked = new URLSearchParams(location.search).get("film");
 /** The camera preview strip, made on first use. */
 let strip: PreviewStrip | null = null;
 
@@ -253,7 +258,8 @@ function awaitMoving(tick: number) {
 }
 
 let paused = false;
-/** The frame loop ended for good: nothing calls the player again, and its message stays. */
+/** The player never started, or the frame loop ended for good: nothing calls the player again,
+ *  and its message stays. */
 let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -755,6 +761,9 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       mark("modelsRead");
       return land(models, packs, true);
     }
+    // A film named in the address draws on these models, so they download beside the wasm; the
+    // worker then reads them from the browser's cache.
+    if (filmAsked !== null && !wasmModule) for (const { url } of inputs(asked).zips) void fetch(url).then((zip) => zip.arrayBuffer()).catch(() => {});
     const module = await compiling;
     if (isStale()) return;
     worker = startWorker(fitWorkerUrl);
@@ -1183,8 +1192,10 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
-/** Plays a film the library chose: a kit film from the Film menu, a script under its own entry. */
-function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+/** Plays a film the library chose, once the player is open: a kit film from the Film menu, a
+ *  script under its own entry. */
+async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+  await playerOpened;
   if (!script) {
     filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
     void load();
@@ -1202,12 +1213,10 @@ function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean
 }
 
 /**
- * Opens the film library; a `?film=<id>` in the address plays that film. A catalogue that does
- * not load leaves the page as it was, with the kit films.
+ * Opens the film library and plays the film the address asks for, if any; whether that film is
+ * to play. A catalogue that does not load leaves the page as it was, with the kit films.
  */
-async function startLibrary() {
-  const params = new URLSearchParams(location.search);
-  const wanted = params.get("film");
+async function startLibrary(): Promise<boolean> {
   try {
     const response = await fetch(document.body.dataset.catalogueUrl!);
     if (!response.ok) throw new Error(`${response.status}`);
@@ -1223,15 +1232,23 @@ async function startLibrary() {
     await library.start();
   } catch (error) {
     say(`Could not load the film library: ${error instanceof Error ? error.message : error}`, true);
-    return;
+    return false;
   }
   const button = $<HTMLButtonElement>("films");
-  button.hidden = false;
+  void playerOpened.then(() => (button.hidden = false));
   button.addEventListener("click", () => library!.open());
-  if (wanted) {
-    if (library.film(wanted)) await library.choose(wanted);
-    else say(`No film ${wanted} in the library.`, true);
-  }
+  if (!filmAsked) return false;
+  if (library.film(filmAsked)) return library.choose(filmAsked);
+  say(`No film ${filmAsked} in the library.`, true);
+  return false;
+}
+
+/** Plays the film the address asks for once `asked` has it, or the Film menu's own, under the
+ *  message that says why, when it cannot. A film the visitor chose meanwhile plays on. */
+async function playAsked(asked: Promise<boolean>) {
+  if ((await asked) || loadCount > 0) return;
+  const [why, error] = [status.textContent ?? "", status.classList.contains("error")];
+  if (await load()) say(why, error);
 }
 
 /** Cache Storage where the page has none (an insecure origin): every film is fetched afresh. */
@@ -1538,6 +1555,8 @@ async function main() {
   mark("main");
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
+  // The film the address asks for downloads beside the player, and no other plays before it.
+  const asked = filmAsked ? startLibrary() : null;
   const kitBytes = fetchKit();
   compiling = WebAssembly.compileStreaming(fetch(wasmUrl));
   // The default order needs no saved setting, so its models are looked for at once; a saved one
@@ -1572,7 +1591,9 @@ async function main() {
   if (quality !== "standard") player.set_quality(quality);
   landOnOpen?.();
   landOnOpen = null;
-  void load();
+  playerReady();
+  if (asked) void playAsked(asked);
+  else void load();
 
   for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
   previewsButton.disabled = false;
@@ -1647,7 +1668,7 @@ async function main() {
     ownInput.value = ""; // choosing the same folder again fires change again
   });
   runFrames(tick, device_lost, stopPlaying);
-  await startLibrary();
+  await (asked ?? startLibrary());
 }
 
 /** Fullscreen: the whole #player element (controls and stage) goes fullscreen; where the
@@ -1737,4 +1758,7 @@ async function enableOffline() {
 
 main()
   .then(enableOffline)
-  .catch((error) => say(`The player could not start: ${error}`, true));
+  .catch((error) => {
+    say(`The player could not start: ${error}`, true);
+    stopped = true; // the library may still be loading, and must not replace the message
+  });
