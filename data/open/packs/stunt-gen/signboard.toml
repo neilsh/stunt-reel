@@ -27,6 +27,11 @@ yaw = 0
 params = { kind = "yield_sign" }
 
 [[recipe]]
+id = 0x05C7                    # highway board, lettered face east
+recipe = "signboard"
+params = { kind = "highway_board", front = "e" }
+
+[[recipe]]
 id = 0x05C8                    # highway board, lettered face west
 recipe = "signboard"
 params = { kind = "highway_board", front = "w" }
@@ -36,6 +41,12 @@ id = 0x05C9                    # far twin of 0x05C8
 recipe = "signboard"
 seed = 0x05C8
 params = { kind = "highway_board", front = "w" }
+
+[[recipe]]
+id = 0x05CA                    # far twin of 0x05C7
+recipe = "signboard"
+seed = 0x05C7
+params = { kind = "highway_board", front = "e" }
 
 [[recipe]]
 id = 0x05F7                    # dark scoreboard on two legs with pennant masts, twin of 0x3F38 (#2345)
@@ -55,6 +66,96 @@ recipe = "signboard"
 params = { kind = "airport_sign" }
 
 [[recipe]]
+id = 0x3D0B                    # A-frame barricade with a stop octagon and lamp
+recipe = "signboard"
+params = { kind = "barricade" }
+
+[[recipe]]
+id = 0x3D0E                    # diamond bus road sign with a header panel
+recipe = "signboard"
+params = { kind = "road_sign", plate = "diamond", symbol = "bus" }
+
+[[recipe]]
+id = 0x3D10                    # diamond winding-road road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
+
+[[recipe]]
+id = 0x3D16                    # diamond winding-road road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
+
+[[recipe]]
+id = 0x3D19                    # square no-entry road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "square", symbol = "no_entry" }
+
+[[recipe]]
+id = 0x3D22                    # shield route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number" }
+
+[[recipe]]
+id = 0x3D23                    # shield route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number" }
+
+[[recipe]]
+id = 0x3D24                    # shield route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number" }
+
+[[recipe]]
+id = 0x3D25                    # shield route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number" }
+
+[[recipe]]
+id = 0x3D26                    # shield route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number" }
+
+[[recipe]]
+id = 0x3D27                    # dome route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "dome", symbol = "number" }
+
+[[recipe]]
+id = 0x3D2C                    # route-marker number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "route_marker", symbol = "number" }
+
+[[recipe]]
+id = 0x3D2D                    # dome route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "dome", symbol = "number" }
+
+[[recipe]]
+id = 0x3D2E                    # dome route number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "dome", symbol = "number" }
+
+[[recipe]]
+id = 0x3D3A                    # diamond merging-traffic road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "diamond", symbol = "merge" }
+
+[[recipe]]
+id = 0x3D44                    # square no U-turn road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "square", symbol = "no_uturn" }
+
+[[recipe]]
+id = 0x3D4C                    # square turn-right road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "square", symbol = "turn_right" }
+
+[[recipe]]
+id = 0x3D4D                    # route-marker number road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "route_marker", symbol = "number" }
+
+[[recipe]]
 id = 0x3D50                    # octagonal road sign with word bars
 recipe = "signboard"
 params = { kind = "road_sign", plate = "octagon", symbol = "words" }
@@ -63,6 +164,11 @@ params = { kind = "road_sign", plate = "octagon", symbol = "words" }
 id = 0x3D51                    # street-name blades at right angles on one post
 recipe = "signboard"
 params = { kind = "street_name" }
+
+[[recipe]]
+id = 0x3D5B                    # diamond bend-left road sign
+recipe = "signboard"
+params = { kind = "road_sign", plate = "diamond", symbol = "bend_left" }
 
 [[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)

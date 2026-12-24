@@ -719,7 +719,6 @@ generator = "pylon:lattice"
 [[prop]]
 id = 0x05C7
 solid = true
-generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05C8

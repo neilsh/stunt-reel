@@ -240,7 +240,6 @@ solid = true
 [[prop]]
 id = 0x05CA
 solid = true
-generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05CE
