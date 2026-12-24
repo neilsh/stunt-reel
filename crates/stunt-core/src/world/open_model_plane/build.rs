@@ -9,9 +9,9 @@ use super::resolve::{
 };
 use super::{
     BODY, CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear,
-    Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, Pilot, PlaneSpec, Pose, Profile,
-    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel,
-    unit_to_box,
+    Hull, Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, Pilot, PlaneSpec, Pose, Profile,
+    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, push_box, push_lit, push_loft, push_slab,
+    push_wheel, unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{EmissiveMaterial, JointTurn, Sheen, arena_index};
@@ -172,6 +172,9 @@ fn build_parts(
     }
     for wing in &spec.wings {
         push_wing(ir, p, wing);
+    }
+    for hull in &spec.hulls {
+        push_hull(ir, p, hull);
     }
     if let Some(fuselage) = spec.fuselage {
         push_high_wing_cabin(ir, p, &fuselage, spec);
@@ -640,6 +643,99 @@ fn push_high_wing_cabin(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, sp
     );
 }
 
+/// Appends a hull triangle, anticlockwise from outside, unless it has no area.
+fn push_hull_triangle(ir: &mut SodModelIr, [a, b, c]: [[f32; 3]; 3], paint: Paint) {
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let cross = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if cross.iter().map(|n| n * n).sum::<f32>() <= 1e-12 {
+        return;
+    }
+    push_lit(ir, [a, b, c, c], paint);
+}
+
+/// Appends `hull`: both halves off the shared centreline section, capped at the outer
+/// station when it has area.
+fn push_hull(ir: &mut SodModelIr, p: &PropOpenModel, hull: &Hull) {
+    if hull.stations.len() < 2 {
+        return;
+    }
+    let paint = ramp(hull.paint);
+    let sides: Vec<(f32, Vec<[[f32; 3]; 4]>)> = [-1.0f32, 1.0]
+        .iter()
+        .map(|&side| {
+            let stations = hull
+                .stations
+                .iter()
+                .map(|&[u, le, te, crest, top, bottom]| {
+                    let x = 0.5 + side * u;
+                    [
+                        unit_to_box(p, [x, hull.edge, le]),
+                        unit_to_box(p, [x, top, crest]),
+                        unit_to_box(p, [x, hull.edge, te]),
+                        unit_to_box(p, [x, bottom, crest]),
+                    ]
+                })
+                .collect();
+            (side, stations)
+        })
+        .collect();
+    for (side, stations) in &sides {
+        for pair in stations.windows(2) {
+            let [back, front] = pair else { continue };
+            let edges = back
+                .iter()
+                .zip(back.iter().cycle().skip(1))
+                .zip(front.iter().zip(front.iter().cycle().skip(1)));
+            for ((&a, &b), (&d, &c)) in edges {
+                let tris = if *side > 0.0 {
+                    [[a, d, c], [a, c, b]]
+                } else {
+                    [[a, b, c], [a, c, d]]
+                };
+                for tri in tris {
+                    push_hull_triangle(ir, tri, paint);
+                }
+            }
+        }
+    }
+    let Some(&[_, le, te, crest, top, bottom]) = hull.stations.last() else {
+        return;
+    };
+    let section = [
+        (le, hull.edge),
+        (crest, top),
+        (te, hull.edge),
+        (crest, bottom),
+    ];
+    let area: f32 = section
+        .iter()
+        .zip(section.iter().cycle().skip(1))
+        .take(4)
+        .map(|((z0, y0), (z1, y1))| z0 * y1 - z1 * y0)
+        .sum();
+    if area.abs() <= 2.0 * f32::EPSILON {
+        return;
+    }
+    for (side, stations) in &sides {
+        let Some([l, t, e, b]) = stations.last() else {
+            continue;
+        };
+        let tris = if *side > 0.0 {
+            [[*l, *e, *t], [*l, *b, *e]]
+        } else {
+            [[*l, *t, *e], [*l, *e, *b]]
+        };
+        for tri in tris {
+            push_hull_triangle(ir, tri, paint);
+        }
+    }
+}
+
 /// Appends `wing`'s two halves, split at a gull bend if it has one.
 fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
@@ -811,7 +907,21 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, radii:
             [back + (front - back) * t, e.at[1], r * aspect, r]
         })
         .collect();
-    push_loft_at(ir, &place, &rings, e.at[0], ramp(Ramp::Grey), DARK);
+    let paint = e.paint.map_or_else(|| ramp(Ramp::Grey), ramp);
+    push_loft_at(ir, &place, &rings, e.at[0], paint, DARK);
+}
+
+/// Appends a jet intake spike: a cone from just inside the nacelle front to a point
+/// [`PlacedEngine::spike`] ahead of it.
+fn push_spike(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine) {
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let aspect = (p.max[1] - p.min[1]) / (p.max[0] - p.min[0]).max(f32::EPSILON);
+    let r = e.nacelle * 0.9;
+    let rings: [Ring; 2] = [
+        [e.at[2] - 0.1 * e.spike, e.at[1], r * aspect, r],
+        [e.at[2] + e.spike, e.at[1], 0.0, 0.0],
+    ];
+    push_loft_at(ir, &place, &rings, e.at[0], DARK, DARK);
 }
 
 /// Appends a propeller at `prop_z` and its [`JointTurn`]; `direction` points its spinner.
@@ -876,6 +986,42 @@ fn push_propeller(
     }
 }
 
+/// Whether `(x, zs)` at `axis_y` lies inside a hull section: its axis set into the hull.
+fn hull_covers(hulls: &[Hull], x: f32, zs: [f32; 2], axis_y: f32) -> bool {
+    let u = (x - 0.5).abs();
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    hulls.iter().any(|hull| {
+        hull.stations.windows(2).any(|pair| {
+            let [a, b] = pair else { return false };
+            if u < a[0] || u > b[0] || b[0] <= a[0] {
+                return false;
+            }
+            let t = (u - a[0]) / (b[0] - a[0]);
+            let [_, le, te, crest, top, bottom] = core::array::from_fn(|i| {
+                a.iter().zip(b).nth(i).map_or(0.0, |(&a, &b)| lerp(a, b, t))
+            });
+            if zs[1] < te.min(le) || zs[0] > te.max(le) {
+                return false;
+            }
+            let z = zs[0].midpoint(zs[1]).clamp(te.min(le), te.max(le));
+            let on = |ridge: f32| {
+                if z >= crest {
+                    if le > crest {
+                        lerp(hull.edge, ridge, (le - z) / (le - crest))
+                    } else {
+                        ridge
+                    }
+                } else if crest > te {
+                    lerp(ridge, hull.edge, (crest - z) / (crest - te))
+                } else {
+                    ridge
+                }
+            };
+            on(bottom) <= axis_y && axis_y <= on(top)
+        })
+    })
+}
+
 /// Appends a jet nacelle's pylon: up to a wing above it, else a stub to the fuselage centreline.
 fn push_jet_pylon(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, spec: &Placed) {
     let length = if e.length > f32::EPSILON {
@@ -904,7 +1050,7 @@ fn push_jet_pylon(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, spec
             })
         })
     });
-    if in_a_wing {
+    if in_a_wing || hull_covers(&spec.hulls, x, [back, e.at[2]], axis_y) {
         return;
     }
     for wing in wings_lowest_first(&spec.wings) {
@@ -977,6 +1123,9 @@ fn push_engine(
     match e.kind {
         EngineKind::Jet => {
             push_nacelle(ir, p, e, [0.9, 1.0, 1.0, 0.9]);
+            if e.spike > f32::EPSILON {
+                push_spike(ir, p, e);
+            }
             push_jet_pylon(ir, p, e, spec);
             None
         }
@@ -1142,7 +1291,7 @@ mod tests {
     use crate::world::{PropClass, PropOpenModel, open_model_shape};
 
     use super::super::resolve::place;
-    use super::super::{Dome, Engine, EngineOn, EnginePart, Markings, Rider, Wing};
+    use super::super::{Dome, Engine, EngineOn, EnginePart, Hull, Markings, Rider, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
     use crate::contracts::shape::{SodVertex, VERTEX_FLAG_DISC};
@@ -1174,6 +1323,7 @@ mod tests {
             canopy: None,
             dome: None,
             wings: Vec::new(),
+            hulls: Vec::new(),
             struts: false,
             tail: None,
             engines: Vec::new(),
@@ -1448,6 +1598,8 @@ mod tests {
         let mut spec = empty_spec();
         let engine = |x: f32| Engine {
             nacelle: None,
+            paint: None,
+            spike: 0.0,
             kind: EngineKind::Prop,
             on: EngineOn::Part(EnginePart::Fuselage),
             at: [x, 0.5, 0.5],
@@ -1514,6 +1666,8 @@ mod tests {
         spec.wings[0].along = 0.5;
         spec.engines = vec![Engine {
             nacelle: None,
+            paint: None,
+            spike: 0.0,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(0),
             at: [0.5, -0.05, 0.02],
@@ -1671,6 +1825,8 @@ mod tests {
         let mut spec = empty_spec();
         spec.engines = vec![Engine {
             nacelle: None,
+            paint: None,
+            spike: 0.0,
             kind: EngineKind::Jet,
             on: EngineOn::Wing(3),
             at: [0.5, 0.0, 0.0],
@@ -1866,6 +2022,8 @@ mod tests {
         let mut spec = jet_preset();
         spec.engines = vec![Engine {
             nacelle: None,
+            paint: None,
+            spike: 0.0,
             kind: EngineKind::Jet,
             on: EngineOn::Part(EnginePart::Fuselage),
             at: [0.18, 0.8, 0.5],
@@ -1891,6 +2049,87 @@ mod tests {
                 && (z0 - 2e-3..=z1 + 2e-3).contains(&u[2])
         });
         assert!(on_pylon, "no pylon reaches the fuselage centreline");
+    }
+
+    /// The signed volume of each closed part of `ir`, in emission order, as
+    /// `every_plane_part_faces_outward` (stunt-scene) reckons them: a part ends where every
+    /// edge has been walked once each way.
+    fn part_volumes(ir: &SodModelIr) -> Vec<f32> {
+        let mut open: std::collections::HashMap<([u32; 3], [u32; 3]), i32> =
+            std::collections::HashMap::new();
+        let mut volume = 0.0;
+        let mut parts = Vec::new();
+        for triangle in ir.indices.as_chunks::<3>().0 {
+            let corners = triangle.map(|i| &ir.vertices[i as usize]);
+            if corners.iter().any(|v| v.flags & VERTEX_FLAG_DISC != 0) {
+                continue;
+            }
+            let [a, b, c] = corners.map(|v| v.position);
+            let key = |pos: [f32; 3]| pos.map(|v| (v * 1e4).round().to_bits());
+            let [ka, kb, kc] = [a, b, c].map(key);
+            if ka == kb || kb == kc || kc == ka {
+                continue;
+            }
+            for (from, to) in [(ka, kb), (kb, kc), (kc, ka)] {
+                let (edge, step) = if from < to {
+                    ((from, to), 1)
+                } else {
+                    ((to, from), -1)
+                };
+                let walked = open.entry(edge).or_insert(0);
+                *walked = walked.saturating_add(step);
+                if *walked == 0 {
+                    open.remove(&edge);
+                }
+            }
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.0;
+            if open.is_empty() {
+                parts.push(volume);
+                volume = 0.0;
+            }
+        }
+        assert!(open.is_empty(), "a part never closes");
+        parts
+    }
+
+    #[test]
+    fn a_hull_and_a_spiked_nacelle_close_and_face_outward() {
+        let p = test_box();
+        let mut spec = empty_spec();
+        spec.hulls = vec![Hull {
+            paint: Ramp::Black,
+            edge: 0.4,
+            stations: vec![
+                [0.00, 1.00, 0.02, 0.70, 0.90, 0.10],
+                [0.065, 0.90, 0.12, 0.62, 0.75, 0.15],
+                [0.13, 0.80, 0.02, 0.55, 0.82, 0.15],
+                [0.24, 0.64, 0.19, 0.46, 0.55, 0.28],
+                [0.36, 0.45, 0.01, 0.30, 0.50, 0.33],
+                [0.465, 0.29, 0.17, 0.24, 0.43, 0.38],
+                [0.50, 0.24, 0.24, 0.24, 0.40, 0.40],
+            ],
+        }];
+        spec.engines = vec![Engine {
+            nacelle: None,
+            paint: Some(Ramp::Black),
+            spike: 0.09,
+            kind: EngineKind::Jet,
+            on: EngineOn::Part(EnginePart::Fuselage),
+            at: [0.25, 0.4, 0.65],
+            mirror: false,
+            length: 0.3,
+            radius: 0.12,
+        }];
+        let mut ir = SodModelIr::new("HULL");
+        spec_builder(&mut ir, &p, &spec);
+        let volumes = part_volumes(&ir);
+        assert_eq!(volumes.len(), 3, "hull, nacelle and spike: {volumes:?}");
+        for volume in &volumes {
+            assert!(*volume < -1e-7, "a part faces inward: {volume}");
+        }
     }
 
     #[test]
