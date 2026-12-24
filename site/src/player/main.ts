@@ -450,9 +450,11 @@ async function readOwn(film: OwnFilm) {
 
 /** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
 function loadFailed(why: string) {
+  waitingForModels = false; // or the playing film would restart when the models arrive
   if (loadedFilm) {
     filmSelect.value = loadedFilm;
     syncShapes();
+    shapesSelect.value = player.shapes(); // what is drawn, not what the failed film was to draw
     keepAddress();
   }
   say(why, true);
