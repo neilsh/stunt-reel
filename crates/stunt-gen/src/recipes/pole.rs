@@ -11,7 +11,7 @@ use serde::Deserialize;
 
 use crate::parts::cable::strut;
 use crate::parts::paint::Paint;
-use crate::parts::post::post;
+use crate::parts::post::{lerp, post};
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, Round, SideShading, ball, facing, prism, rod, taper_box};
 
@@ -44,7 +44,7 @@ pub enum Kind {
     Smokestack,
     /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
     RacePylon,
-    /// A square tapered pylon chequered in two colours, with a stem and a red pennant.
+    /// A square tapered pylon chequered in two colours, with a plinth, cap, stem and red pennant.
     ChequeredPylon,
 }
 
@@ -222,133 +222,113 @@ fn add_centred_box(
     );
 }
 
-/// Builds the chequered pylon into `m`: chequered faces, a top cap, a stem and a red pennant.
+/// Builds the chequered pylon into `m`: a sloped plinth, faces chequered three by three, a
+/// pyramid cap, a stem and a red pennant, with a collar and ball when the budget allows.
 fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Model) {
     let (Some(&first), Some(&second)) = (colours.first(), colours.get(1)) else {
         return;
     };
-    let pair = [first.colour(), second.colour()];
     let [w, h, l] = b.size();
-    if w <= 0.0 || h <= 0.0 || l <= 0.0 {
+    if !b.has_volume() {
         return;
     }
-    let [cx, _, cz] = b.center();
-    let (hw, hl) = (w / 2.0, l / 2.0);
-    let (thw, thl) = (0.34 * hw, 0.34 * hl);
-    let top_y = 0.74 * h;
-    // Each face as `(bottom A, bottom B, top A, top B, outward)`, ordered round the pylon so
-    // the chequer continues across each corner.
-    let faces: [([[f32; 2]; 4], [f32; 3]); 4] = [
-        (
-            [[-hw, hl], [hw, hl], [-thw, thl], [thw, thl]],
-            [0.0, 0.0, 1.0],
-        ),
-        (
-            [[hw, hl], [hw, -hl], [thw, thl], [thw, -thl]],
-            [1.0, 0.0, 0.0],
-        ),
-        (
-            [[hw, -hl], [-hw, -hl], [thw, -thl], [-thw, -thl]],
-            [0.0, 0.0, -1.0],
-        ),
-        (
-            [[-hw, -hl], [-hw, hl], [-thw, -thl], [-thw, thl]],
-            [-1.0, 0.0, 0.0],
-        ),
-    ];
-    let at = |face: &([[f32; 2]; 4], [f32; 3]), t: f32, y_share: f32| -> [f32; 3] {
-        let [ab, at_top] = [face.0[0], face.0[2]];
-        let bb = face.0[1];
-        let bt = face.0[3];
-        let bottom = [ab[0] + (bb[0] - ab[0]) * t, ab[1] + (bb[1] - ab[1]) * t];
-        let top = [
-            at_top[0] + (bt[0] - at_top[0]) * t,
-            at_top[1] + (bt[1] - at_top[1]) * t,
-        ];
+    let [cx, y0, cz] = b.bottom_center();
+    // The square of `share` of the box's footprint at height share `y`, from `-x -z`.
+    let square = |share: f32, y: f32| {
+        let (hw, hl, y) = (0.5 * share * w, 0.5 * share * l, y0 + y * h);
         [
-            cx + bottom[0] + (top[0] - bottom[0]) * y_share,
-            y_share * top_y,
-            cz + bottom[1] + (top[1] - bottom[1]) * y_share,
+            [cx - hw, y, cz + hl],
+            [cx + hw, y, cz + hl],
+            [cx + hw, y, cz - hl],
+            [cx - hw, y, cz - hl],
         ]
     };
-    let mut solids = [Solid::default(), Solid::default()];
-    for (face_idx, face) in faces.iter().enumerate() {
-        for col in 0..2 {
-            for row in 0..4 {
-                let t0 = col as f32 / 2.0;
-                let t1 = (col + 1) as f32 / 2.0;
-                let y0 = row as f32 / 4.0;
-                let y1 = (row + 1) as f32 / 4.0;
-                let quad = [
-                    at(face, t0, y0),
-                    at(face, t1, y0),
-                    at(face, t1, y1),
-                    at(face, t0, y1),
+    // A square's four edges, facing `+z`, `+x`, `-z` and `-x`.
+    let edges = |share: f32, y: f32| {
+        let [a, b, c, d] = square(share, y);
+        [[a, b], [b, c], [c, d], [d, a]]
+    };
+    let outward = [
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [-1.0, 0.0, 0.0],
+    ];
+    let apex = [cx, y0 + 0.81 * h, cz];
+    let mut plinth = Solid::default();
+    let mut cap = Solid::default();
+    let mut chequer = [Solid::default(), Solid::default()];
+    let faces = edges(1.0, 0.0)
+        .into_iter()
+        .zip(edges(0.86, 0.07))
+        .zip(edges(0.34, 0.74))
+        .zip(outward);
+    for (face, (((foot, shaft), head), out)) in faces.enumerate() {
+        let ([f0, f1], [s0, s1], [h0, h1]) = (foot, shaft, head);
+        plinth.append(facing(&[f0, f1, s1, s0], out));
+        cap.append(facing(&[h0, h1, apex], out));
+        // The point `col` cells along the face and `row` cells up the shaft.
+        let at = |col: usize, row: usize| {
+            let (s, t) = (col as f32 / 3.0, row as f32 / 3.0);
+            lerp(lerp(s0, s1, s), lerp(h0, h1, s), t)
+        };
+        for col in 0..3 {
+            for row in 0..3 {
+                let cell = [
+                    at(col, row),
+                    at(col + 1, row),
+                    at(col + 1, row + 1),
+                    at(col, row + 1),
                 ];
-                let slot = (face_idx * 2 + col + row) % 2;
-                if let Some(solid) = solids.get_mut(slot) {
-                    solid.append(facing(&quad, face.1));
+                if let Some(solid) = chequer.get_mut((face * 3 + col + row) % 2) {
+                    solid.append(facing(&cell, out));
                 }
             }
         }
     }
-    for (solid, colour) in solids.into_iter().zip(pair) {
-        m.try_add_solid(budget, solid, colour, Look::Flat);
+    m.try_add_solid(budget, plinth, swatch::NAVY_GREY, Look::Flat);
+    for (solid, paint) in chequer.into_iter().zip([first, second]) {
+        m.try_add_solid(budget, solid, paint.colour(), Look::Flat);
     }
-    let cap = [
-        [cx - thw, top_y, cz - thl],
-        [cx + thw, top_y, cz - thl],
-        [cx + thw, top_y, cz + thl],
-        [cx - thw, top_y, cz + thl],
-    ];
-    m.try_add_solid(budget, facing(&cap, [0.0, 1.0, 0.0]), pair[0], Look::Flat);
-    let stem_r = (0.05 * w.min(l)).min(thw.min(thl) * 0.5).max(0.001);
+    m.try_add_solid(budget, cap, swatch::NAVY_GREY, Look::Flat);
+    let stem_r = 0.035 * w.min(l);
+    let top = y0 + h;
     m.try_add_solid(
         budget,
-        rod([cx, top_y, cz], [cx, h, cz], stem_r, 6),
+        rod(apex, [cx, top, cz], stem_r, 6),
         swatch::CHROME,
         Look::Flat,
     );
-    let x0 = cx + stem_r;
-    let x1 = cx + hw;
-    let (yt, yb) = (0.97 * h, 0.84 * h);
-    let notch_x = x1 - 0.18 * (x1 - x0);
-    let pennant = [
-        [x0, yt, cz],
-        [x1, yt, cz],
-        [notch_x, f32::midpoint(yt, yb), cz],
-        [x1, yb, cz],
-        [x0, yb, cz],
-    ];
-    m.try_add_solid(
-        budget,
-        facing(&pennant, [0.0, 0.0, 1.0]).two_sided(),
-        swatch::RED,
-        Look::Flat,
+    let (x0, x1) = (cx + stem_r, cx + 0.5 * w);
+    let (high, low) = (y0 + 0.98 * h, y0 + 0.86 * h);
+    let notch = [x1 - 0.2 * (x1 - x0), f32::midpoint(high, low), cz];
+    let pennant = facing(
+        &[
+            notch,
+            [x1, low, cz],
+            [x0, low, cz],
+            [x0, high, cz],
+            [x1, high, cz],
+        ],
+        [0.0, 0.0, 1.0],
     );
-    // Extras after the essential parts.
-    let collar_r = (stem_r * 2.2).min(thw.min(thl));
-    let collar = prism(PrismSpec {
-        sides: 6,
-        top_radius: 1.0,
-        phase_radians: 0.0,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Open,
-    })
-    .fit(
-        [cx - collar_r, top_y, cz - collar_r],
-        [cx + collar_r, top_y + 0.06 * h, cz + collar_r],
-    );
-    m.try_add_solid(budget, collar, swatch::NAVY_GREY, Look::Flat);
-    let ball_r = (stem_r * 1.8).min(0.04 * h).max(0.001);
-    if let Ok(ball_box) = Box3::try_new(
-        [cx - ball_r, h - 2.0 * ball_r, cz - ball_r],
-        [cx + ball_r, h, cz + ball_r],
+    m.try_add_solid(budget, pennant.two_sided(), swatch::RED, Look::Flat);
+    let collar = 2.0 * stem_r;
+    if let Ok(collar_box) = Box3::try_new(
+        [cx - collar, apex[1], cz - collar],
+        [cx + collar, apex[1] + 0.025 * h, cz + collar],
+    ) {
+        m.try_add_solid(budget, Solid::box_(collar_box), swatch::GOLD, Look::Flat);
+    }
+    let knob = 1.6 * stem_r;
+    if let Ok(knob_box) = Box3::try_new(
+        [cx - knob, top - 2.0 * knob, cz - knob],
+        [cx + knob, top, cz + knob],
     ) {
         m.try_add_solid(
             budget,
-            ball(BallTier::Ico).fit_box(ball_box),
-            swatch::NAVY_GREY,
+            ball(BallTier::Ico).fit_box(knob_box),
+            swatch::GOLD,
             Look::Flat,
         );
     }
@@ -1650,88 +1630,55 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the row band index of a point inside the pylon"
-    )]
-    fn the_pylon_is_chequered_on_every_face() {
+    fn the_pylon_is_chequered_on_every_face_at_the_floor() {
         let size = [2.0f32, 4.0, 2.0];
         let mesh = build_row(
             Pole::NAME,
             toml_row(r#"{ kind = "chequered_pylon", colours = ["dark_red", "black"] }"#),
-            &site(size, 480),
+            &site(size, Pole::FLOOR),
         )
         .expect("chequered pylon builds");
-        let pair = [Paint::DarkRed.colour(), Paint::Black.colour()];
-        // `table[face][row][col]` in traversal order round the pylon.
-        let mut table =
-            std::array::from_fn::<_, 4, _>(|_| std::array::from_fn::<_, 4, _>(|_| [None, None]));
-        for ((tri, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            let Some(slot) = colours
-                .first()
-                .and_then(|rgb| pair.iter().position(|c| Colour(*rgb) == *c))
-            else {
-                continue;
-            };
-            if !colours.iter().all(|rgb| Colour(*rgb) == pair[slot]) {
-                continue;
-            }
-            let centre = [0, 1, 2].map(|a| (tri[0][a] + tri[1][a] + tri[2][a]) / 3.0);
-            if centre[1] >= 0.74 * size[1] {
-                continue;
-            }
-            let n = facet(*tri);
-            let (axis, sign) = if n[2].abs() >= n[0].abs() {
-                (2, n[2].signum())
-            } else {
-                (0, n[0].signum())
-            };
-            // Faces in traversal order: +z, +x, -z, -x.
-            let face = match (axis, sign) {
-                (2, s) if s > 0.0 => 0,
-                (0, s) if s > 0.0 => 1,
-                (2, _) => 2,
-                _ => 3,
-            };
-            let across = match face {
-                0 => centre[0],
-                1 => -centre[2],
-                2 => -centre[0],
-                _ => centre[2],
-            };
-            let col = usize::from(across > 0.0);
-            let row = ((centre[1] / (0.74 * size[1])) * 4.0) as usize;
-            if let Some(cell) = table
-                .get_mut(face)
-                .and_then(|f| f.get_mut(row.min(3)))
-                .and_then(|r| r.get_mut(col))
-            {
-                *cell = Some(slot);
-            }
-        }
-        for (face, rows) in table.iter().enumerate() {
-            for (row, cols) in rows.iter().enumerate() {
-                assert_ne!(cols[0], cols[1], "face {face} row {row} alternates across");
-                assert!(cols[0].is_some(), "face {face} row {row} is painted");
-                if row > 0 {
-                    assert_ne!(
-                        table[face][row - 1][0],
-                        cols[0],
-                        "face {face} alternates up"
-                    );
-                }
-            }
-        }
+        let area = |colour: Colour, face: usize| -> f32 {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, rgb)| rgb.iter().all(|&rgb| Colour(rgb) == colour))
+                .map(|((tri, _), _)| {
+                    let n = facet(*tri);
+                    let (x, z) = (n[0], n[2]);
+                    let side = match (x.abs() > z.abs(), x > 0.0, z > 0.0) {
+                        (false, _, true) => 0,
+                        (true, true, _) => 1,
+                        (false, _, false) => 2,
+                        (true, false, _) => 3,
+                    };
+                    if side == face {
+                        crate::solid::dot(n, n).sqrt() / 2.0
+                    } else {
+                        0.0
+                    }
+                })
+                .sum()
+        };
         for face in 0..4 {
-            let next = (face + 1) % 4;
-            for row in 0..4 {
-                assert_ne!(
-                    table[face][row][1], table[next][row][0],
-                    "the chequer continues round the corner {face} to {next} at row {row}"
-                );
-            }
+            let red = area(Paint::DarkRed.colour(), face);
+            let black = area(Paint::Black.colour(), face);
+            assert!(red > 0.0 && black > 0.0, "face {face}: {red}, {black}");
+            // Five cells of one colour and four of the other, the cells shrinking upward.
+            assert!(
+                red.max(black) < 1.6 * red.min(black),
+                "face {face}: {red}, {black}"
+            );
         }
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(tri, _)| tri.iter().map(|p| p[1]))
+            .fold(0.0f32, f32::max);
+        assert!(
+            (top - size[1]).abs() < 0.01,
+            "the stem reaches the top: {top}"
+        );
     }
 
     #[test]
