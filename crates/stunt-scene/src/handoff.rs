@@ -1,6 +1,7 @@
-//! Fitted open models as bytes, for the web player's worker to hand them to the page
-//! (ADR 0068): both ends are the same build, so the bytes are never stored and carry no
-//! version.
+//! Fitted open models as bytes, for the web player's worker to hand to the page.
+//!
+//! The page takes them from the worker (ADR 0068) or from the copy its last visit kept (ADR 0078).
+//! Both ends are the same build, which the copy's address names, so the bytes carry no version.
 
 use serde::{Deserialize, Serialize};
 use stunt_core::island_palette::IslandPalette;

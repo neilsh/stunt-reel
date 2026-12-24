@@ -10,6 +10,7 @@ import detailWorkerUrl from "./detail-worker.ts?worker&url";
 import fitWorkerUrl from "./fit-worker.ts?worker&url";
 import musicWorkerUrl from "./music-worker.ts?worker&url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
+import { FittedModels, fittedKey } from "./fitted";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
@@ -187,19 +188,25 @@ let library: Library | null = null;
 /** Counts loads, so a load that waited on reading a file yields to a later one. */
 let loadCount = 0;
 
-// Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here.
+// Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here,
+// unless an earlier visit kept them (ADR 0078).
 // A film that needs them before they arrive waits, with a note, and loads when they do.
 type OpenState = "loading" | "ready" | "failed";
 let openState: OpenState = "loading";
 let openError = "";
-/** Encoded models that arrived before the player opened. */
-let openBytes: Uint8Array | null = null;
+/** Hands over encoded models that arrived before the player opened. */
+let landOnOpen: (() => void) | null = null;
+/** The models an earlier visit fitted (ADR 0078); none under the dev server, whose wasm address
+ *  does not change with its content. */
+const fittedModels = new FittedModels(import.meta.env.DEV ? undefined : (globalThis as { caches?: CachesLike }).caches);
 /** The film the visitor chose is waiting for the open models. */
 let waitingForModels = false;
 /** The Film menu value of the film the player holds. */
 let loadedFilm = "";
 /** The page's compiled wasm, which each fit worker instantiates. */
 let wasmModule: WebAssembly.Module | null = null;
+/** `wasmModule` once it is downloaded and compiled. */
+let compiling: Promise<WebAssembly.Module>;
 /** The lazy packs' zips (#2491), fetched only for a film naming one of their ids. */
 const lazy: LazyZip[] = JSON.parse(document.body.dataset.openLazy || "[]");
 /** Lazy zips asked for, in order, that have not failed: each fit fits all of them. */
@@ -417,6 +424,12 @@ function filmShapes(film: string, ownFlm: Uint8Array | undefined): number[] {
 function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
   if (shapesSelect.value !== "open" || lazy.length === 0) return false;
   const ids = filmShapes(film, ownFlm);
+  // Models an earlier visit kept can hold a zip nobody has asked for: a later fit needs it too.
+  for (const zip of zipsToFetch(ids, lazy, lazyDone, packSetting.order)) {
+    if (!lazyFitted.has(zip.url)) continue;
+    lazyDone.add(zip.url);
+    lazyAsked.push(zip);
+  }
   const fresh = zipsToFetch(ids, lazy, lazyDone, packSetting.order);
   if (fresh.length > 0) {
     for (const zip of fresh) lazyDone.add(zip.url);
@@ -595,24 +608,24 @@ function changeShapes() {
 /** The visitor's own Shapes choice, kept while a film offers it; kit films start on their own (D12). */
 let shapesChoice = "own";
 
-/** Hands encoded open models to the player, then plays a film that was waiting for them. */
-function takeOpenModels(bytes: Uint8Array) {
-  if (stopped) return;
+/** Hands encoded open models to the player; why it refused them, or null. */
+function decodeOpenModels(bytes: Uint8Array): string | null {
   const started = performance.now();
   try {
     player.set_open_models(bytes);
   } catch (error) {
-    openState = "failed";
-    openError = String(error);
-    syncShapes();
-    if (waitingForModels) sayOpenModelsPending();
-    return;
+    return String(error);
   }
   stats.decodeMs = performance.now() - started;
   if (detailDev || detailStream) devModels = bytes;
   mark("openOnPage");
   stats.modelsBytes = bytes.byteLength;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  return null;
+}
+
+/** Says the open models are there, then plays a film that was waiting for them. */
+function openModelsReady() {
   openState = "ready";
   syncShapes();
   closeInspector(); // the panel's rows are the old models'
@@ -620,16 +633,16 @@ function takeOpenModels(bytes: Uint8Array) {
   if (waitingForModels) void load();
 }
 
-/** Starts the worker that fits the open models from the site's open-assets zip, every lazy
- *  zip asked for (#2491) and the order zips the Shape packs order needs (#2403), handing it
- *  the page's compiled wasm so the module is downloaded and compiled once. `fresh` are the lazy
- *  zips this fit adds; `reorder` marks a fit for a changed order. Each fit takes the next
+/** Gets the open models of the site's open-assets zip, every lazy zip asked for (#2491) and the
+ *  order zips the Shape packs order needs (#2403): the ones an earlier visit kept (ADR 0078), else
+ *  a worker's fit, handing it the page's compiled wasm so the module is downloaded and compiled
+ *  once. `fresh` are the lazy zips this fit adds; `reorder` marks a fit for a changed order. Each fit takes the next
  *  generation and a reply from an older one is dropped; a lazy fit that fails leaves the models
  *  it would have replaced (the film plays on them, its posed people drawn by their generator),
- *  and so does a failed reorder. */
-function startFit(fresh: LazyZip[] = [], reorder = false) {
+ *  and so does a failed reorder. `lookUp` false fits without looking for kept models. */
+function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
   const { openUrl, openSha256 } = document.body.dataset;
-  if (!openUrl || !openSha256 || !wasmModule) {
+  if (!openUrl || !openSha256) {
     openState = "failed";
     openError = "this build of the site has no open-model assets";
     return;
@@ -640,22 +653,27 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
   const asked = [...lazyAsked];
   const isDefault = packsAreDefault();
   const extra = orderZipsToFetch(packSetting.order, isDefault, orderList);
-  const zips: FitZip[] = [{ url: openUrl, sha256: openSha256 }, ...asked, ...extra].map(({ url, sha256 }) => ({
-    url: new URL(url, location.href).href,
-    sha256,
-  }));
-  // The default order stays the wasm's own; another names its packs, less a film pack whose zip
-  // this fit lacks.
-  // The wasm rejects an empty order, so `generated` stands in when nothing else is fitted.
-  const order = isDefault
-    ? undefined
-    : effectiveOrder(packSetting.order, lazy, new Set(asked.map((zip) => zip.pack))).join(",") || "generated";
+  /** What a fit with the lazy zips `packs` reads, and the address its models are kept under. */
+  const inputs = (packs: LazyZip[]) => {
+    const zips: FitZip[] = [{ url: openUrl, sha256: openSha256 }, ...packs, ...extra].map(({ url, sha256 }) => ({
+      url: new URL(url, location.href).href,
+      sha256,
+    }));
+    // The default order stays the wasm's own; another names its packs, less a film pack whose zip
+    // this fit lacks.
+    // The wasm rejects an empty order, so `generated` stands in when nothing else is fitted.
+    const order = isDefault
+      ? undefined
+      : effectiveOrder(packSetting.order, lazy, new Set(packs.map((zip) => zip.pack))).join(",") || "generated";
+    const keepAs = fittedKey(location.href, { build: wasmUrl, zips: zips.map((zip) => zip.sha256), order });
+    return { zips, order, keepAs };
+  };
   const started = performance.now();
   mark(lazyFit ? "lazyFitSpawn" : "fitSpawn", started);
   // An older fit would only be dropped: stop it rather than fit twice at once.
   running?.worker.terminate();
-  const worker = startWorker(fitWorkerUrl);
-  running = { worker };
+  running = null;
+  let worker: StartedWorker | null = null;
   const failed = (error: string) => {
     if (stopped || !fits.isCurrent(generation)) return;
     if (running?.worker === worker) running = null;
@@ -678,7 +696,37 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
     if (player) syncShapes();
     if (waitingForModels) sayOpenModelsPending();
   };
-  worker.onmessage = (event: MessageEvent<FitReply>) => {
+  /** Takes the models fitted with the lazy zips `packs`, once the player is open. Models `kept`
+   *  by an earlier visit that do not decode are forgotten, and this fit runs instead. */
+  const land = (models: Uint8Array, packs: LazyZip[], kept: boolean) => {
+    if (stopped || !fits.isCurrent(generation)) return;
+    if (!player) {
+      landOnOpen = () => land(models, packs, kept);
+      return;
+    }
+    const error = decodeOpenModels(models);
+    if (error !== null && kept) {
+      console.warn(`the open models kept from an earlier visit do not decode, so they are fitted again: ${error}`);
+      void fittedModels.clear();
+      startFit(fresh, reorder, false);
+      return;
+    }
+    if (error !== null) return failed(error);
+    modelsLanded = true;
+    lazyFitted = new Set(packs.map((zip) => zip.url));
+    openModelsReady();
+    // A film playing on the open models redraws with the new ones where it is.
+    if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
+      try {
+        player.reload_keeping_time();
+        closeInspector(); // the new scene's objects are not the old one's
+        say("The open models follow the new pack order.");
+      } catch (error) {
+        say(`Could not redraw the film with the new pack order: ${error}`, true);
+      }
+    }
+  };
+  const onReply = (event: MessageEvent<FitReply>) => {
     mark(lazyFit ? "lazyReply" : "openReply");
     if (running?.worker === worker) running = null;
     const reply = event.data;
@@ -695,25 +743,28 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
     for (const [name, at] of Object.entries(reply.marks)) {
       mark(`${lazyFit ? "lazyWorker" : "worker"}${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
     }
-    if (!fits.isCurrent(generation) || stopped) return; // a later fit was started, or the player stopped
-    modelsLanded = true;
-    lazyFitted = new Set(asked.map((zip) => zip.url));
-    if (player) {
-      takeOpenModels(reply.models);
-      // A film playing on the open models redraws with the new ones where it is.
-      if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
-        try {
-          player.reload_keeping_time();
-          closeInspector(); // the new scene's objects are not the old one's
-          say("The open models follow the new pack order.");
-        } catch (error) {
-          say(`Could not redraw the film with the new pack order: ${error}`, true);
-        }
-      }
-    } else openBytes = reply.models;
+    land(reply.models, asked, false);
   };
-  worker.onerror = (event) => failed(event.message || "the worker stopped");
-  worker.postMessage({ zips, module: wasmModule, order } satisfies FitRequest);
+  void (async () => {
+    const isStale = () => stopped || !fits.isCurrent(generation);
+    // Models kept with every lazy zip serve any film, so those come first.
+    const everything = [...asked, ...lazy.filter((zip) => !asked.includes(zip) && (isDefault || packSetting.order.includes(zip.pack)))];
+    for (const packs of lookUp ? (everything.length > asked.length ? [everything, asked] : [asked]) : []) {
+      const models = await fittedModels.get(inputs(packs).keepAs);
+      if (isStale()) return;
+      if (!models) continue;
+      mark("modelsRead");
+      return land(models, packs, true);
+    }
+    const module = await compiling;
+    if (isStale()) return;
+    worker = startWorker(fitWorkerUrl);
+    running = { worker };
+    worker.onmessage = onReply;
+    worker.onerror = (event) => failed(event.message || "the worker stopped");
+    const { zips, order, keepAs } = inputs(asked);
+    worker.postMessage({ zips, order, module, keepAs: import.meta.env.DEV ? undefined : keepAs } satisfies FitRequest);
+  })().catch((error) => failed(String(error)));
 }
 
 /** Saves the Shape packs setting, redraws its list and refits the open models for it. */
@@ -1489,13 +1540,14 @@ async function main() {
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");
   const kitBytes = fetchKit();
-  const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
-  mark("compiled");
-  wasmModule = module;
-  // The default order needs no saved setting, so its fit starts at once; a saved one needs the
-  // wasm's defaults to compare with, so its fit waits for the instance (#2403).
+  compiling = WebAssembly.compileStreaming(fetch(wasmUrl));
+  // The default order needs no saved setting, so its models are looked for at once; a saved one
+  // needs the wasm's defaults to compare with, so its fit waits for the instance (#2403).
   const saved = savedPacks();
   if (saved === null) startFit();
+  const module = await compiling;
+  mark("compiled");
+  wasmModule = module;
   const [wasm, kit] = await Promise.all([init({ module_or_path: module }), kitBytes]);
   mark("instantiated");
   setUpPacks();
@@ -1519,10 +1571,8 @@ async function main() {
   }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);
-  if (openBytes) {
-    takeOpenModels(openBytes);
-    openBytes = null;
-  }
+  landOnOpen?.();
+  landOnOpen = null;
   void load();
 
   for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;

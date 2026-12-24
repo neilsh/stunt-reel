@@ -5,6 +5,7 @@
 accepted 2026-12-10 (proposed the same day) for [#2369](https://github.com/neilsh/stunt-reel/issues/2369), a step of the web player's phase 1 ([#2135](https://github.com/neilsh/stunt-reel/issues/2135)).
 The owner chose the worker over a bake, a fit on the page's thread and shrinking the geometry first, in the project thread.
 It replaces the bake that the [web player plan](../../work/2026-12/2129_web-player/plan.md) (D3's fallback) and #2369 call for, and amends the plan's 1 s budget for loading open models: the budget holds for the page's own thread, not for the fit.
+Amended 2026-12-23 by [ADR 0078](0078-the-web-player-keeps-the-fitted-open-models-between-visits.md): the worker's bytes are kept for the next visit.
 
 ## Context
 
