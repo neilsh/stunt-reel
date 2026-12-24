@@ -4,6 +4,56 @@ recipe = "fence"
 params = { kind = "rail" }
 
 [[recipe]]
+id = 0x0319                    # goat pen: rail fence round a few white goats
+recipe = "fence"
+params = { kind = "goat_pen" }
+
+[[recipe]]
+id = 0x031A                    # goat pen: rail fence round a few white goats
+recipe = "fence"
+params = { kind = "goat_pen" }
+
+[[recipe]]
+id = 0x0388                    # low rail fence of pointed posts and two rails
+recipe = "fence"
+params = { kind = "rail" }
+
+[[recipe]]
+id = 0x0389                    # low rail fence of pointed posts and two rails
+recipe = "fence"
+params = { kind = "rail" }
+
+[[recipe]]
+id = 0x038A                    # low rail fence of pointed posts and two rails
+recipe = "fence"
+params = { kind = "rail" }
+
+[[recipe]]
+id = 0x038B                    # low rail fence of pointed posts and two rails
+recipe = "fence"
+params = { kind = "rail" }
+
+[[recipe]]
+id = 0x038C                    # rail fence on two adjoining sides
+recipe = "fence"
+params = { kind = "edge_pair", front = "n" }
+
+[[recipe]]
+id = 0x038D                    # rail fence on two adjoining sides
+recipe = "fence"
+params = { kind = "edge_pair", front = "w" }
+
+[[recipe]]
+id = 0x038E                    # rail fence on two adjoining sides
+recipe = "fence"
+params = { kind = "edge_pair", front = "s" }
+
+[[recipe]]
+id = 0x038F                    # rail fence on two adjoining sides
+recipe = "fence"
+params = { kind = "edge_pair", front = "e" }
+
+[[recipe]]
 id = 0x4030                    # rail pen, open inside (#3171)
 recipe = "fence"
 yaw = 0

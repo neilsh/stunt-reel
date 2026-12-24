@@ -13,6 +13,7 @@ use serde::Deserialize;
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
 use crate::prelude::*;
+use crate::recipes::quarter_turned;
 use crate::solid::{BottomCap, PrismSpec, SideShading, facing, prism, taper_box};
 
 /// The wall recipe.
@@ -183,7 +184,8 @@ impl Recipe for Wall {
                 let style = p.style.unwrap_or(Style::Grey);
                 let lawn = p.features.contains(&Feature::Lawn);
                 let beams = p.features.contains(&Feature::Beams);
-                turned_z_long(bounds, m, |b, child| {
+                let [w, _, l] = bounds.size();
+                quarter_turned(bounds, w > l, m, |b, child| {
                     ruin_shell(b, style, lawn, &mut budget, child);
                     if beams {
                         fallen_beams(b, &mut budget, child);
@@ -515,23 +517,6 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
             add_box(m, budget, bounds, lo, hi, IVY);
         }
     }
-}
-
-/// Builds `draw` z-long: straight into `m` when `bounds` is no longer in x than in z, else into
-/// the box turned a quarter and then turned back about `+y`, so the design's long axis follows
-/// the box's.
-fn turned_z_long(bounds: Box3, m: &mut Model, draw: impl FnOnce(Box3, &mut Model)) {
-    let [w, h, l] = bounds.size();
-    if w <= l {
-        draw(bounds, m);
-        return;
-    }
-    let Ok(turned) = Box3::from_size([l, h, w]) else {
-        return;
-    };
-    let mut child = Model::new();
-    draw(turned, &mut child);
-    m.push(child.yaw_deg(90.0));
 }
 
 /// An L of rust-brown wall stepping down from the `+x -z` corner, with fallen blocks.

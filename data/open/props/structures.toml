@@ -369,44 +369,34 @@ generator = "scenery:board:tan"
 [[prop]]
 id = 0x0388
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x0389
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038A
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038B
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038C
 solid = true
-generator = "fence:edge"
-yaw = 2
 
 [[prop]]
 id = 0x038D
 solid = true
-generator = "fence:edge"
-yaw = 2
 
 [[prop]]
 id = 0x038E
 solid = true
-generator = "fence:edge"
 
 [[prop]]
 id = 0x038F
 solid = true
-generator = "fence:edge"
 
 [[prop]]
 id = 0x0390
@@ -431,7 +421,6 @@ id = 0x03CE
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 19.1, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x03CF
@@ -505,7 +494,6 @@ solid = true
 
 [[prop]]
 id = 0x03EF
-generator = "wall:stone"
 
 [[prop]]
 id = 0x03F5

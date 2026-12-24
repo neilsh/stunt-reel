@@ -5,10 +5,27 @@ seed = 795
 params = { kind = "castle_tower" }
 
 [[recipe]]
+id = 0x0291                    # far stand-in for the round castle tower 0x03CE
+recipe = "wall"
+seed = 974
+params = { kind = "castle_tower" }
+
+[[recipe]]
 id = 0x031B                    # small round castle tower with an open top
 recipe = "wall"
 seed = 795
 params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x03CE                    # round castle tower with an open top
+recipe = "wall"
+seed = 974
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x03EF                    # thin green panel
+recipe = "wall"
+params = { kind = "flat", style = "olive" }
 
 [[recipe]]
 id = 0x0641                    # stone portal house with a deep dark mouth (#3086)

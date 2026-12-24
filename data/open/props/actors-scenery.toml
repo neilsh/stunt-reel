@@ -65,12 +65,10 @@ generator = "scenery:plant:flat:1"
 [[prop]]
 id = 0x0319
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x031A
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x0355
