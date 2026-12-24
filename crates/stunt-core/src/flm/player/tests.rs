@@ -534,7 +534,7 @@ fn a_slot_recreated_without_draw_is_not_listed_until_redrawn() {
         assert_eq!(step_actor_ids(&mut player), [1]);
         assert_eq!(
             step_actor_ids(&mut player),
-            [0_u32; 0],
+            Vec::<u32>::new(),
             "flags {hidden:#04x}"
         );
         assert_eq!(step_actor_ids(&mut player), [1]);
@@ -552,7 +552,7 @@ fn only_the_slots_below_max_obj_are_listed() {
     push_slice(&mut film, &[0x9B, 4, 0xFF]);
 
     let mut player = FlmPlayer::new(&film).unwrap();
-    assert_eq!(step_actor_ids(&mut player), [0_u32; 0]);
+    assert_eq!(step_actor_ids(&mut player), Vec::<u32>::new());
     assert_eq!(step_actor_ids(&mut player), [2]);
     assert_eq!(step_actor_ids(&mut player), [2, 3]);
 }
