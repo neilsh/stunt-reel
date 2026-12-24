@@ -633,6 +633,14 @@ Maximized, the three modern cases that matter (median of three, fps closed to op
 | `CTRY`, open models | 20.3 to 19.8 (−2.6%) | 1.7 |
 
 At 1280x800, one pass over all six pairs, classic and modern, each lost under 3%.
+JavaScript time per frame at 1280x800 (`drive.mjs`, median / p95 ms, closed to open), since the classic pairs start near the 165 Hz cap:
+
+| | classic | modern |
+|---|---|---|
+| `CTRY` | 1.0 / 1.3 to 1.1 / 1.4 | 1.9 / 2.4 to 2.1 / 3.0 |
+| `INTRO` | 0.7 / 0.8 to 0.7 / 1.2 | 1.6 / 1.9 to 1.6 / 2.1 |
+| `CTRY`, open models | 1.0 / 1.3 to 1.0 / 1.5 | 4.2 / 8.6 to 4.3 / 10.1 |
+
 One `CTRY` run with the strip closed was an unexplained outlier, which the median drops.
 No browser crash was seen.
 The frame-rate check the plan set (within 5% with the strip open) is met.
