@@ -68,14 +68,16 @@ test("what a download showed is called off when it fails or another film is chos
   globalThis.fetch = (() => new Promise<Response>((done) => fetches.push(done))) as unknown as typeof fetch;
   try {
     const calledOff: string[] = [];
+    const said: string[] = [];
     const subject = new Library({
       catalogue: { films: [film("a"), film("b")] } as Catalogue,
       cache: { get: async () => null } as unknown as FilmCache,
       base: "/",
       play: () => {},
       playOwn: () => {},
-      say: () => {},
-      fetching: (chosen) => () => calledOff.push(chosen.id),
+      say: (text) => said.push(text),
+      // A failure's call comes once its message is up.
+      fetching: (chosen) => (failed) => calledOff.push(failed ? `${chosen.id} failed: ${said.at(-1)}` : chosen.id),
     });
     const gone = () => new Response("", { status: 404 });
     const first = subject.choose("a");
@@ -88,9 +90,10 @@ test("what a download showed is called off when it fails or another film is chos
     expect(calledOff).toEqual(["a"]);
     fetches[1](gone());
     await second;
-    expect(calledOff).toEqual(["a", "b"]);
+    const failed = "b failed: b.FLM is not available on this site.";
+    expect(calledOff).toEqual(["a", failed]);
     subject.supersede();
-    expect(calledOff).toEqual(["a", "b"]);
+    expect(calledOff).toEqual(["a", failed]);
   } finally {
     globalThis.fetch = realFetch;
   }

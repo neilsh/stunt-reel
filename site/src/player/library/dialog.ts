@@ -21,9 +21,9 @@ export interface LibraryOptions {
   say: (text: string, error?: boolean) => void;
   /** Told of each film chosen here. */
   chosen?: () => void;
-  /** Told of each film about to be downloaded; returns what to call if the download fails or
-   *  another film is chosen first. */
-  fetching?: (film: Film) => () => void;
+  /** Told of each film about to be downloaded; returns what to call if the download fails, with
+   *  `failed` true once its message is up, or another film is chosen first. */
+  fetching?: (film: Film) => (failed: boolean) => void;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,7 +45,7 @@ export class Library {
   /** Counts choices, so a download that lands after a later one does not play. */
   private choices = 0;
   /** What `fetching` returned for the download on its way. */
-  private calledOff: (() => void) | undefined;
+  private calledOff: ((failed: boolean) => void) | undefined;
   /** Download all is running, which does not stop a film being chosen. */
   private bulk = false;
 
@@ -114,11 +114,11 @@ export class Library {
   /** Takes note of a film chosen elsewhere: one still downloading here no longer plays. */
   supersede(): void {
     this.choices++;
-    this.callOff();
+    this.callOff(false);
   }
 
-  private callOff() {
-    this.calledOff?.();
+  private callOff(failed: boolean) {
+    this.calledOff?.(failed);
     this.calledOff = undefined;
   }
 
@@ -162,9 +162,9 @@ export class Library {
       return true;
     } catch (error) {
       if (choice !== this.choices) return false;
-      this.callOff();
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
+      this.callOff(true);
       return false;
     }
   }

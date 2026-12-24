@@ -313,19 +313,41 @@ function filmPanel(film: string): Loading {
 
 /** Shows the download of a library film; what it returns is called if the download fails or
  *  another film is chosen first. */
-function fetchingFilm(film: Film): () => void {
+function fetchingFilm(film: Film): (failed: boolean) => void {
   // Until the player opens, the page's own panel is up, and goes on.
   const panel = (!player && loading.current) || loading.show("", "", FILM_STEPS);
   panel.film = `lib:${film.id}`;
   panel.name(filmTitle(film), filmFacts(film));
+  panel.include("models", true); // a library film draws on the open models
   panel.start("script", formatBytes(film.gz));
   const starting = !player;
-  return () => {
-    if (!starting) return panel.hide();
-    panel.film = null;
-    panel.name(START_TITLE, "");
-    panel.reset("script");
+  return (failed) => {
+    if (starting) {
+      panel.film = null;
+      panel.name(START_TITLE, "");
+      panel.reset("script");
+      panel.include("models", false);
+      return;
+    }
+    panel.hide();
+    // A film left waiting for the models gets its panel back.
+    if (failed) void resumeWaiting(true);
   };
+}
+
+/** Whether a library film is downloading under the panel. */
+function downloading() {
+  const panel = loading.current;
+  return !!panel?.film?.startsWith("lib:") && panel.steps.state("script") === "running";
+}
+
+/** Loads the film waiting for the open models, under the status line's message when `keep`. Not
+ *  while a library film chosen since is downloading: that one plays, and if it does not, this does. */
+async function resumeWaiting(keep = false) {
+  if (!waitingForModels || downloading()) return;
+  const [why, error] = [status.textContent ?? "", status.classList.contains("error")];
+  const loaded = load();
+  if (keep && ((await loaded) || waitingForModels)) say(why, error);
 }
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
@@ -531,6 +553,7 @@ function modelsHere(film: string, ownFlm: Uint8Array | undefined, panel: Loading
   const missing = needed && !player.has_open_models();
   panel.include("models", needed || lazyWait);
   if (!missing && !lazyWait) {
+    waitingPanel = null;
     if (needed) panel.finish("models", modelsNote);
     return true;
   }
@@ -703,6 +726,8 @@ function changeShapes() {
     return;
   }
   waitingForModels = false;
+  waitingPanel?.hide(); // a load still waiting is dropped
+  waitingPanel = null;
   const names: Record<string, string> = { open: "Open models", game: "Your game's shapes", own: "The film's own shapes" };
   void switches.run("shapes", names[shapesSelect.value], () => {
     if (filmSelect.value !== loadedFilm) return; // the load on its way reads Shapes
@@ -745,7 +770,7 @@ function openModelsReady() {
   syncShapes();
   closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
-  if (waitingForModels) void load();
+  void resumeWaiting();
 }
 
 /** Gets the open models of the site's open-assets zip, every lazy zip asked for (#2491) and the
@@ -798,12 +823,12 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       for (const zip of fresh) lazyAsked.splice(lazyAsked.indexOf(zip), 1);
       // The fit this one stopped is fitted again without it.
       if (!modelsLanded) startFit();
-      else if (waitingForModels) void load();
+      else void resumeWaiting();
       return;
     }
     if (reorder && modelsLanded) {
       say(`The open models could not be refitted for the new pack order, so the old ones stay: ${error}`, true);
-      if (waitingForModels) void load();
+      void resumeWaiting();
       return;
     }
     openState = "failed";
@@ -1708,6 +1733,7 @@ async function main() {
   }
   mark("main");
   const starting = loading.show(START_TITLE, "", START_STEPS);
+  starting.include("models", false); // until a film that draws on them is known
   starting.start("player", "downloading it and the demo kit");
   startWorker.preload(fitWorkerUrl);
   say("Downloading the player and the demo kit…");

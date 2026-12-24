@@ -166,6 +166,80 @@ const WAIT = 90_000;
   done("a film chosen while another downloads takes its panel, and the late one stays away");
   await context.close();
 
+  // Waits for the models: dropped by going back to the film's own shapes, resumed or not by a
+  // library film's download, and kept up through the second fit the posed people take.
+  const held = async (pattern) => {
+    let open;
+    const opened = new Promise((resolve) => (open = resolve));
+    await context.route(pattern, async (route) => {
+      await opened;
+      await route.continue();
+    });
+    return open;
+  };
+  const waiting = async (page) => {
+    await page.goto(PLAYER);
+    await loaded(page, "kit:CTRY");
+    await page.selectOption("#shapes", "open");
+    await page.selectOption("#film", "kit:INTRO");
+    await until(page, "a film waiting for the models", (s) => !s.hidden);
+  };
+
+  context = await fresh();
+  page = await open(context);
+  let models = await held("**/open/*.zip");
+  await waiting(page);
+  await page.selectOption("#film", "kit:CTRY");
+  await until(page, "the wait's panel", (s) => !s.hidden);
+  await page.selectOption("#shapes", "own");
+  await until(page, "the dropped wait", (s) => s.hidden);
+  assert.equal(await moving(page), true);
+  models();
+  done("going back to the film's own shapes drops the wait and its panel");
+  await context.close();
+
+  context = await fresh();
+  page = await open(context);
+  models = await held("**/open/*.zip");
+  let fail;
+  await page.route(`**/${LONG}*`, async (route) => {
+    await new Promise((resolve) => (fail = resolve));
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await waiting(page);
+  await page.waitForFunction(() => !document.getElementById("films").hidden);
+  await choose(page, LONG);
+  models();
+  await page.waitForFunction(() => window.playerStats.openOnPageAt, null, { timeout: WAIT });
+  await page.waitForTimeout(1500);
+  seen = await state(page);
+  assert.deepEqual([seen.hidden, seen.film], [false, "kit:CTRY"], "the waiting film started under the download");
+  assert.match(seen.panels.at(-1).title, /ACCIDENT/);
+  while (!fail) await page.waitForTimeout(50);
+  fail();
+  seen = await loaded(page, "kit:INTRO");
+  assert.match(seen.status, /ACCIDENT/);
+  done("a waiting film holds back while a later one downloads, and plays if that fails");
+  await context.close();
+
+  context = await fresh();
+  page = await open(context);
+  const people = await held("**/open/open-people*");
+  await page.goto(PLAYER);
+  await loaded(page, "kit:CTRY");
+  // The first fit has landed, so the posed people take a second one.
+  await page.waitForFunction(() => window.playerStats.openOnPageAt && !document.getElementById("films").hidden, null, { timeout: WAIT });
+  await choose(page, LONG);
+  await page.waitForTimeout(2000);
+  seen = await state(page);
+  assert.equal(seen.hidden, false);
+  assert.equal(steps(seen)["Open models"][0], "running");
+  people();
+  seen = await loaded(page, `lib:${LONG}`);
+  assert.equal(steps(seen)["Open models"][0], "done");
+  done("the posed-people wait keeps the open models running until the second fit lands");
+  await context.close();
+
   // A switch during a ?film= download that then fails.
   context = await fresh();
   page = await open(context);

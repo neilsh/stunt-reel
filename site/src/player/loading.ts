@@ -260,7 +260,8 @@ export class Switches {
     if (this.page.pending()) return apply();
     const panel = this.page.show(title);
     await this.page.painted();
-    if (this.page.stopped() || this.turns.get(kind) !== turn) return;
+    // The newer one may show no panel of its own, so this one's goes with it.
+    if (this.page.stopped() || this.turns.get(kind) !== turn) return panel.hide();
     try {
       apply();
     } finally {

@@ -174,10 +174,11 @@ test("a newer switch of a kind replaces the one waiting, and never another kind'
 });
 
 test("a superseded switch does not run, and none runs once stopped", async () => {
-  const { switches, choose, paint, applied, stop } = pickers();
+  const { panels, switches, choose, paint, applied, stop } = pickers();
   void choose("shapes", "open");
   switches.supersede("shapes");
   await paint();
+  expect(panels.current).toBeNull();
   void choose("look", "modern");
   stop();
   await paint();
