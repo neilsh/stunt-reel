@@ -7,6 +7,7 @@
 [notice]: ../NOTICE.md
 [adr0054]: adr/0054-depth-is-reversed-and-infinite.md
 [adr0066]: adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md
+[adr0080]: adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md
 
 ---
 
@@ -84,6 +85,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
   * *Decoder:* a polygon coplanar with an earlier polygon of its shape's stream (runway markings, insignias, roundels) is a decal: matched by its front normal (the side `FrontFace::Cw` keeps) against the stream's earlier polygons as decoded, flagged, and left where it lies; `SodModelIr` carries no decal offset ([ADR 0046](adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
   * *Phase 2 (`wgpu` Engine):* decals draw after all base geometry, in stream order, with `GreaterEqual` (nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054][adr0054]) and no depth write, so a later coplanar decal covers an earlier one.
+    Before it, every decal's depth alone is drawn with the bias turned away from the viewer, so a decal that overhangs its base or has none hides what is drawn later behind it ([ADR 0080][adr0080]).
     Outlines follow their fills per fan in a shape and per slice in the world; ungated world decals share one `WORLD_DECAL` node, whose outlines follow all fills of each draw slice.
     World decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.
     An actor's ground shadow goes through this pass, flattened 1 mm above the ground.

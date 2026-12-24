@@ -39,3 +39,24 @@
   `[Bounded Observation]`: lavapipe, seven films, the frames named; only `ctry` 914 was checked against a capture.
   The switch is not a fix as it stands: it was not scored, a decal the original's painter means to cover would now hide what covers it, and a partial overhang is left.
 - **Lives in**: [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.
+
+## 2026-12-24: a pushed-back depth draw before the decal pass
+
+- **Question**: does drawing every decal's depth alone, pushed away from the eye by the decal bias, before the decal pass fix the frames above without losing a mark?
+- **Method**: `main` `85895cc` plus the change of [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md), behind a scratch switch, lavapipe.
+  The classic look was swept on the heuristic track (targets `ctry:890-1010`, `location:3560-3800`, `location:6600-6700`; figures [`sweeps/decal-depth.toml`](sweeps/decal-depth.toml)).
+  The Modern look was rendered on the seven films at 640 × 480 with `--no-cel`, every tenth tick.
+- **Result**:
+  - Sweep: `winner: none adopts`, target index agreement +0.0007 against a bar of +0.010.
+    No film mean falls, no frame falls by more than 0.005 (worst −0.0021), and `ctry` 914 rises by 0.0048.
+    Pictures: [`ctry` 948](images/ctry-948-decal-depth.png), [`location` 6678](images/location-6678-decal-depth.png).
+  - Modern look: the frames of the first entry change as it describes, and `traintnl` 630 to 660 and `bomb` 1915 do not change.
+  - Lines needed a rule of their own.
+    Tried and set aside: the depth draw at the bias toward the eye (the white edging of the triplane's crosses hid their black at `traintnl` 942), filled faces only (a wing seen edge-on at `intro` 2730 is mostly outline), and a 32 times steeper slope for outlines (the crosses were painted over).
+  - An outline corner takes the farthest depth of its triangle.
+    A synthetic wing seen at a graze then showed one row of an earlier decal's far edge through a later decal that reached farther.
+    Pushing the corner a further triangle's depth closed that row, but on `traintnl` 880 the rotor blur then showed through the far edge of the middle wing, so it was set aside.
+  - Cel shading's ink depth pass is still needed: without it `traintnl` 740 to 800 show a second line inside a wing's edge.
+- **Verdict**: adopted in all three looks, in the classic look by the owner's choice of 2026-12-24 against the adoption rule.
+  `[Bounded Observation]`: lavapipe, seven films; no GPU was timed.
+- **Lives in**: [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md) and [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.

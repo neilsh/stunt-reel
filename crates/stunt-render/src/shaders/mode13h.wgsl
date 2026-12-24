@@ -4857,3 +4857,75 @@ fn fs_sky_diagnostic_plane(in: SkyVertexOutput) -> PlaneOutput {
     out.plane = vec2<u32>(sky_index(in.ndc), 0u);
     return out;
 }
+
+// The decal depth draw (`RenderPipelines::decal_depth_pipeline`, ADR 0080): each decal's depth
+// alone, pushed away from the eye by the `[I5]` bias, before the decal pass. A base under the
+// decal is nearer than the pushed depth and stays; where the decal overhangs its base or has none,
+// it then hides what is drawn later behind it. Each look places the vertex as its colour draw does.
+
+// `clip` for the decal depth draw. A widened line quad does not lie in its face, and its own
+// depth would hide a later decal in the face's plane beside the line. So an outline corner takes
+// the farthest depth of the triangle its edge bounds. A line that bounds no face (a ZLINETO, a
+// lamp) writes no depth.
+fn decal_depth_clip(in: VertexInput, clip: vec4<f32>) -> vec4<f32> {
+    if ((in.attr.y & FLAG_LINE) == 0u) {
+        return clip;
+    }
+    if (all(in.apex.xyz == in.position)) {
+        return vec4<f32>(0.0);
+    }
+    // Depth is reversed, so smaller is farther.
+    var far = 1.0;
+    let points = array<vec3<f32>, 3>(in.position, in.position + in.normal, in.apex.xyz);
+    for (var k = 0u; k < 3u; k++) {
+        let p = camera.rotation_proj * (model.model_matrix * vec4<f32>(points[k], 1.0));
+        if (p.w > 0.0) {
+            far = min(far, p.z / p.w);
+        }
+    }
+    return vec4<f32>(clip.xy, far * clip.w, clip.w);
+}
+
+@vertex
+fn vs_decal_depth(in: VertexInput) -> VertexOutput {
+    var out = vertex_output(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+// Discards what `fs_main` discards: outside a walked Gouraud polygon's span, or off a disc.
+@fragment
+fn fs_decal_depth(in: VertexOutput) {
+    _ = drawn_index(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+}
+
+@vertex
+fn vs_modern_decal_depth(in: VertexInput) -> ModernVertexOutput {
+    var out = modern_lamp_vertex(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+@fragment
+fn fs_modern_decal_depth(in: ModernVertexOutput) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
+        discard;
+    }
+}
+
+@vertex
+fn vs_diagnostic_decal_depth(in: VertexInput) -> DiagnosticVertexOutput {
+    var out = diagnostic_vertex(in);
+    out.clip_position = decal_depth_clip(in, out.clip_position);
+    return out;
+}
+
+@fragment
+fn fs_diagnostic_decal_depth(in: DiagnosticVertexOutput) {
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+}

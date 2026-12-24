@@ -166,6 +166,10 @@ pub(crate) struct RenderPipelines {
     /// Decal mesh pipeline conforming to `[I5]`: hardware depth bias, `GreaterEqual` compare and
     /// no depth write, so decals drawn in stream order cover the earlier ones on their base.
     pub(crate) decal_pipeline: wgpu::RenderPipeline,
+    /// The depth of decals alone, pushed away from the eye by the `[I5]` bias, drawn before the
+    /// decal pass: where a decal overhangs its base or has none it hides what is drawn later
+    /// behind it (docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md).
+    pub(crate) decal_depth_pipeline: wgpu::RenderPipeline,
     /// The decal pipeline without back-face culling, for an actor's ground shadow: its
     /// faces are flattened onto the ground, so a face's winding there no longer says whether
     /// it faces the eye, and culling dropped every face wound downward (a wing's underside)
@@ -551,6 +555,11 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
+        let (decal_depth_vertex, decal_depth_fragment) = match look {
+            Look::Mode13h => ("vs_decal_depth", "fs_decal_depth"),
+            Look::Modern => ("vs_modern_decal_depth", "fs_modern_decal_depth"),
+            Look::Diagnostic => ("vs_diagnostic_decal_depth", "fs_diagnostic_decal_depth"),
+        };
         // The world's base slice draws terrain through entry points that take its depth per
         // fragment from its own plane, in every look (`vs_terrain`; ADR 0059, #1247).
         let terrain_fragment = match (look, plane_format.is_some()) {
@@ -605,10 +614,10 @@ impl RenderPipelines {
         // A decal is coplanar with the surface it sits on, so it has to be nudged toward the
         // viewer to win that tie. Depth is reversed (nearer is larger), so the bias toward the
         // viewer is positive; under the standard depth it was negative, and a bias away from the
-        // viewer hid decals (work/2026-10/parity-log/log.md, 2026-10-23). Decals write no depth,
-        // so each is tested against the base geometry's depth, not other decals', and a later
-        // coplanar decal covers an earlier one, as PLAYONE's painter does. The values are
-        // in docs/adr/0054-depth-is-reversed-and-infinite.md.
+        // viewer hid decals (work/2026-10/parity-log/log.md, 2026-10-23). The decal pass writes
+        // no depth, so a later coplanar decal covers an earlier one, as PLAYONE's painter does;
+        // `decal_depth_pipeline` writes theirs first, behind them, so overhangs still hide. The
+        // values are in docs/adr/0054-depth-is-reversed-and-infinite.md.
         let decal_depth_stencil = depth_stencil(
             depth_format,
             false,
@@ -722,6 +731,30 @@ impl RenderPipelines {
                     "stunt_mode13h_decal_pipeline",
                     model_primitive,
                     decal_depth_stencil.clone(),
+                )
+            });
+            // The colour targets are masked: the draw writes depth alone, in the main pass.
+            let decal_depth_pipeline = spawn(scope, || {
+                let mut targets = targets.clone();
+                for target in targets.iter_mut().flatten() {
+                    target.write_mask = wgpu::ColorWrites::empty();
+                }
+                create_pipeline(
+                    device,
+                    "stunt_decal_depth_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, decal_depth_vertex, &vertex_buffers),
+                    fragment_state(&shader_module, decal_depth_fragment, &targets),
+                    model_primitive,
+                    wgpu::DepthStencilState {
+                        depth_write_enabled: Some(true),
+                        bias: wgpu::DepthBiasState {
+                            constant: -DECAL_DEPTH_BIAS_CONSTANT,
+                            slope_scale: -DECAL_DEPTH_BIAS_SLOPE_SCALE,
+                            clamp: 0.0,
+                        },
+                        ..decal_depth_stencil.clone()
+                    },
                 )
             });
             // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
@@ -1032,6 +1065,7 @@ impl RenderPipelines {
                 terrain_pipeline: join(terrain_pipeline),
                 sprite_pipeline: join(sprite_pipeline),
                 decal_pipeline: join(decal_pipeline),
+                decal_depth_pipeline: join(decal_depth_pipeline),
                 shadow_pipeline: join(shadow_pipeline),
                 edge_pipeline: join(edge_pipeline),
                 edge_decal_pipeline: join(edge_decal_pipeline),

@@ -1113,3 +1113,215 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
         }
     });
 }
+
+// ---- A decal over nothing, and one past its base's edge (ADR 0080) ----------------------------
+
+const BEHIND: u8 = 33;
+
+/// The decal of [`decal_on_base`] in the plane `z = 0` over a base of half-width `0.3 s`, or
+/// with `base` false over nothing, then a later decal of half-width `s` at `z = -behind`,
+/// facing the same way. The first decal reaches `0.6 s`, so it overhangs the base.
+fn decal_before_one_behind(s: f32, behind: f32, base: bool, class: u8) -> SodModelIr {
+    let at = |x: f32, y: f32, z: f32, index: u8| SodVertex {
+        decal_tie: u8::from(class != 0),
+        ..vertex([x, y, z], [0.0, 0.0, 1.0], index, class)
+    };
+    // Clockwise from the camera.
+    let square = |h: f32, z: f32, index: u8| {
+        [(-h, -h), (-h, h), (h, h), (h, -h)].map(|(x, y)| at(x, y, z, index))
+    };
+    let quad = |ir: &mut SodModelIr, name: &str, corners: [SodVertex; 4], is_decal: bool| {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        ir.vertices.extend(corners);
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+        push_mesh(ir, name, 4, &indices, is_decal);
+    };
+    let mut ir = SodModelIr::new("OVERHANG");
+    if base {
+        quad(&mut ir, "BASE", square(0.3 * s, 0.0, BASE), false);
+    }
+    let r = 0.6 * s;
+    let diamond = [(0.0, -r), (-r, 0.0), (0.0, r), (r, 0.0)].map(|(x, y)| at(x, y, 0.0, DECAL));
+    quad(&mut ir, "DECAL", diamond, true);
+    quad(&mut ir, "LATER", square(s, -behind, BEHIND), true);
+    ir
+}
+
+/// How a scene holds a shape under test.
+#[derive(Clone, Copy, Debug)]
+enum HeldAs {
+    Model,
+    WorldProp,
+    Actor,
+}
+
+/// [`decal_before_one_behind`] held each way, near and far and in every look.
+fn assert_a_decal_hides_a_later_one_behind_it(base: bool) {
+    common::gpu_test(|| {
+        let holders = [HeldAs::Model, HeldAs::WorldProp, HeldAs::Actor];
+        for (((range, d), look), held) in RANGES
+            .into_iter()
+            .flat_map(|r| LOOKS.map(|l| (r, l)))
+            .flat_map(|at| holders.map(|h| (at, h)))
+        {
+            let label = format!("{range}, {look:?}, {held:?}");
+            let s = 0.2 * d;
+            let class = match held {
+                HeldAs::WorldProp => SCENERY_PROP,
+                HeldAs::Model | HeldAs::Actor => 0,
+            };
+            let ir = decal_before_one_behind(s, 0.05 * d, base, class);
+            let eye = [0.0, 0.0, d];
+            let scene = match held {
+                HeldAs::Model => FilmScene::with_single_model(film(eye, Vec::new()), ir),
+                HeldAs::WorldProp => {
+                    FilmScene::new(film(eye, Vec::new()), HashMap::new(), Some(world_of(ir)))
+                }
+                HeldAs::Actor => FilmScene::new(
+                    film(eye, vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]),
+                    HashMap::from([(ACTOR_SHAPE, ir)]),
+                    None,
+                ),
+            };
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            let on_decal = |x: f32, y: f32| ([x * s, y * s, 0.0], DECAL);
+            // The middle, then past the base's edge at 0.3 s, then clear of the first decal.
+            assert_winners(
+                &label,
+                &shot,
+                &[
+                    on_decal(0.0, 0.0),
+                    on_decal(0.45, 0.0),
+                    on_decal(-0.45, 0.0),
+                    on_decal(0.0, 0.45),
+                    on_decal(0.0, -0.45),
+                    ([0.8 * s, 0.8 * s, 0.0], BEHIND),
+                    ([-0.8 * s, -0.8 * s, 0.0], BEHIND),
+                ],
+            );
+        }
+    });
+}
+
+#[test]
+fn a_decal_over_nothing_hides_a_later_decal_behind_it_near_and_far() {
+    assert_a_decal_hides_a_later_one_behind_it(false);
+}
+
+#[test]
+fn a_decal_that_overhangs_its_base_hides_a_later_decal_behind_it_near_and_far() {
+    assert_a_decal_hides_a_later_one_behind_it(true);
+}
+
+/// A wing almost flat to the eye: a decal of half-width `w` in the plane `y = 0`, then a later
+/// one in the same plane over all of it, from the same far edge to past its near edge, so the
+/// later fill covers the earlier outline where that runs across the screen.
+fn two_decals_on_a_flat_wing(w: f32) -> SodModelIr {
+    let mut ir = SodModelIr::new("WING");
+    for (name, half, near, index) in [
+        ("EARLIER", w, w, DECAL),
+        ("LATER", 1.6 * w, 1.6 * w, BEHIND),
+    ] {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        // Clockwise from above.
+        ir.vertices.extend(
+            [(-half, -w), (half, -w), (half, near), (-half, near)]
+                .map(|(x, z)| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0)),
+        );
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+        push_mesh(&mut ir, name, 4, &indices, true);
+    }
+    ir
+}
+
+#[test]
+fn a_later_decal_covers_an_earlier_outline_on_a_wing_almost_flat_to_the_eye() {
+    common::gpu_test(|| {
+        for ((range, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            for height in [0.02, 0.05] {
+                for (width, page) in [(640, 480), (1920, 1440)] {
+                    let scene = FilmScene::with_single_model(
+                        film([0.0, height * d, d], Vec::new()),
+                        two_decals_on_a_flat_wing(0.15 * d),
+                    );
+                    let Some(mut test) = common::gpu_or_skip_offscreen(
+                        &scene,
+                        Offscreen::new(width, page),
+                        RenderOptions {
+                            look,
+                            ..RenderOptions::default()
+                        },
+                    ) else {
+                        return;
+                    };
+                    let drawn = test.draw(&scene.frame(0.0));
+                    let count = |index: u8| {
+                        drawn
+                            .indices()
+                            .iter()
+                            .zip(drawn.layers())
+                            .filter(|&(&i, &layer)| i == index && layer != LAYER_NONE)
+                            .count()
+                    };
+                    let label = format!("{range}, {look:?}, eye {height} d up, {width}x{page}");
+                    assert!(count(BEHIND) > 100, "{label}: {}", count(BEHIND));
+                    assert_eq!(count(DECAL), 0, "{label}: the earlier decal shows");
+                }
+            }
+        }
+    });
+}
+
+/// A flat, level shape of half-width `h` in `index`, facing up.
+fn level_square(h: f32, index: u8, is_decal: bool) -> SodModelIr {
+    let mut ir = SodModelIr::new("LEVEL");
+    // Clockwise from above.
+    ir.vertices = [(-h, -h), (h, -h), (h, h), (-h, h)]
+        .map(|(x, z)| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0))
+        .to_vec();
+    push_mesh(&mut ir, "LEVEL", 4, &[0, 1, 2, 0, 2, 3], is_decal);
+    ir
+}
+
+/// A ground shadow lies over whatever is under it in the picture only by being painted: it
+/// writes no depth, so a later decal behind it, here a second actor's under the ground, still
+/// draws over it.
+#[test]
+fn a_ground_shadow_writes_no_depth() {
+    const CASTER: u16 = 21;
+    const UNDER: u16 = 22;
+    common::gpu_test(|| {
+        for look in LOOKS {
+            let shadow_pixels = |under: bool| {
+                let caster = ActorTransform {
+                    casts_shadow: true,
+                    ..actor_at(0, CASTER, [0.0, 2.0, 0.0])
+                };
+                let mut actors = vec![caster];
+                if under {
+                    actors.push(actor_at(1, UNDER, [0.0, -1.0, 0.0]));
+                }
+                let scene = FilmScene::new(
+                    film([0.0, 10.0, 10.0], actors),
+                    HashMap::from([
+                        (CASTER, level_square(1.0, ACTOR, false)),
+                        (UNDER, level_square(6.0, BEHIND, true)),
+                    ]),
+                    None,
+                );
+                let shot = shoot_in(&scene, look)?;
+                Some((shot.covering(0).len(), shot.covering(BEHIND).len()))
+            };
+            let (Some((alone, _)), Some((over, behind))) =
+                (shadow_pixels(false), shadow_pixels(true))
+            else {
+                return;
+            };
+            assert!(alone > 100, "{look:?}: no shadow to test ({alone})");
+            assert!(behind > 100, "{look:?}: the decal under is not drawn");
+            assert_eq!(over, 0, "{look:?}: the shadow hid the later decal");
+        }
+    });
+}

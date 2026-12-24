@@ -17,7 +17,8 @@
 //! [`SceneRenderer::prepare`] (uploads camera and matrices, may grow the uniform buffer), then
 //! [`SceneRenderer::draw`] inside the pass. Opaque base meshes of every draw precede the
 //! decal meshes of every draw per `[I5]`, which write no depth, so a later decal covers an
-//! earlier one wherever both pass against the base. An actor that casts a shadow gets a second draw of
+//! earlier one wherever both pass against the base. Before those, every decal's depth is written
+//! behind it, so one with nothing under it hides what is drawn later behind it. An actor that casts a shadow gets a second draw of
 //! its shape, flattened onto the ground and filled in palette index 0, which lies on the
 //! terrain and so goes in the decal pass whole, through a pipeline that culls no faces.
 //!
@@ -2015,6 +2016,9 @@ impl SceneRenderer {
         // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
         let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
         for decal_pass in [false, true] {
+            if decal_pass {
+                self.draw_decal_depth(rpass, pipelines, &self.prepared);
+            }
             for draw in &self.prepared {
                 if modern_sprites.is_some() && matches!(draw.target, Target::Image { .. }) {
                     continue;
@@ -2069,6 +2073,10 @@ impl SceneRenderer {
                 }
             }
             for decal_pass in [false, true] {
+                if decal_pass {
+                    let draws = std::iter::once(&step.props).chain(&step.actors);
+                    self.draw_decal_depth(rpass, pipelines, draws);
+                }
                 for draw in std::iter::once(&step.props).chain(&step.actors) {
                     self.encode(
                         rpass,
@@ -2127,7 +2135,8 @@ impl SceneRenderer {
     }
 
     /// Under cel shading, writes the depth of actors' decals, and of a replaced prop's stand-in's,
-    /// which the colour passes leave out, for the post chain to outline; otherwise does nothing.
+    /// at the decals (the colour passes write it only behind them), for the post chain to
+    /// outline; otherwise does nothing.
     /// Run after every pass that reads the main pass's depth, so only the ink lines see it.
     pub(crate) fn encode_ink_depth(
         &self,
@@ -2387,6 +2396,29 @@ impl SceneRenderer {
         };
         let (bind_group, offset) = self.uniforms.binding(uniform)?;
         Some((model, bind_group, offset))
+    }
+
+    /// Writes the depth of the decals of `draws` behind them, ahead of their decal pass
+    /// ([`RenderPipelines::decal_depth_pipeline`]). A ground shadow hides nothing, and a painted
+    /// actor writes its own depth ([`Self::encode_painted`]).
+    fn draw_decal_depth<'d>(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draws: impl IntoIterator<Item = &'d PreparedDraw>,
+    ) {
+        for draw in draws {
+            if draw.shadow || draw.paint_runs.is_some() || draw.decals.is_empty() {
+                continue;
+            }
+            let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+                continue;
+            };
+            rpass.set_pipeline(&pipelines.decal_depth_pipeline);
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+            model.draw_slices(rpass, &draw.decals);
+        }
     }
 
     /// Encodes a painted actor's body in the base pass: its `runs` in painted order, then its
