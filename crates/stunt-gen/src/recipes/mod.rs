@@ -31,6 +31,7 @@ pub mod monument;
 pub mod paraglider;
 pub mod playground;
 pub mod pole;
+pub mod prod_tool;
 pub mod ramp;
 pub mod set_piece;
 pub mod signboard;
