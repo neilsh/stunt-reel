@@ -2,7 +2,6 @@
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
-use super::scenery::LAWN;
 use super::scenery_ship::{orient, prism, suffixes};
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE,
@@ -20,13 +19,6 @@ pub(super) const ORANGE: Paint = Paint {
     base: 200,
     dim: 0,
     bright: 1,
-};
-
-/// The grey green of the road signs' boards.
-const GREY_GREEN: Paint = Paint {
-    base: 160,
-    dim: 2,
-    bright: 6,
 };
 
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
@@ -488,58 +480,6 @@ const TABLE: &[(&str, &[Part])] = &[
                 1.0,
                 1.0,
                 MAUVE,
-            ),
-        ],
-    ),
-    (
-        "scenery:sign:board:sage",
-        &[
-            Part(
-                &[[0.45, 0.0], [0.55, 0.0], [0.55, 1.0], [0.45, 1.0]],
-                0.45,
-                1.0,
-                1.0,
-                GREY_GREEN,
-            ),
-            Part(
-                &[[0.45, 0.02], [0.55, 0.02], [0.55, 0.06], [0.45, 0.06]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-            Part(
-                &[[0.45, 0.94], [0.55, 0.94], [0.55, 0.98], [0.45, 0.98]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-        ],
-    ),
-    (
-        "scenery:sign:board:green",
-        &[
-            Part(
-                &[[0.45, 0.0], [0.55, 0.0], [0.55, 1.0], [0.45, 1.0]],
-                0.45,
-                1.0,
-                1.0,
-                LAWN,
-            ),
-            Part(
-                &[[0.45, 0.02], [0.55, 0.02], [0.55, 0.06], [0.45, 0.06]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
-            ),
-            Part(
-                &[[0.45, 0.94], [0.55, 0.94], [0.55, 0.98], [0.45, 0.98]],
-                0.0,
-                0.45,
-                1.0,
-                WALL_GREY,
             ),
         ],
     ),
