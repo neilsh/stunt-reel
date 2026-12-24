@@ -3,8 +3,8 @@
 ## 2026-12-24: The scout's door windows laid on the pod
 
 - **Question**: whether the scout `0x3E3E`'s door windows still stand out of the pod once they follow its sides.
-- **Method**: modern stills, `--force-open-models --sun afternoon --software-only` at 1280x960, of `TACPREV` 2190, `LIBERTY` 6170 and `INCOMMIN` 7400, built on `210cfac` with and without the change.
-  `mise run open-model-score -- --vault-only` on both builds.
+- **Method**: modern stills, `--force-open-models --sun afternoon --software-only` at 1280x960, of `TACPREV` 2190, `LIBERTY` 6170 and `INCOMMIN` 7400, built on `1307c04` with and without the change.
+  `mise run open-model-score -- --vault-only` with and without the change, on `210cfac`.
 - **Result**: the wedge-shaped box at the rear door is gone in all three stills, and a thin rim in the body colour remains.
   The score totals are the same on both builds: recall 99.0% (49840/50353), actor_in_rock 3, missed_solid 4.
   The trial behind the 3.5 cm and the body-coloured rim is in the plan on [#3250](https://github.com/neilsh/stunt-reel/issues/3250).
