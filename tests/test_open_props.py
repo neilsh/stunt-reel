@@ -318,19 +318,22 @@ def test_a_flat_tile_at_ground_height_is_not_sunk_below_it() -> None:
     assert not sunk, f"give these a min and max with a floor within 0.1 m of the ground: {sunk}"
 
 
-def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:
+def _marker_boxes(generator: str, kind: str) -> dict[int, tuple[list[float], list[float]]]:
+    """Boxes of the rows the ``generator`` or the ``prod_tool`` recipe's ``kind`` draws."""
+    rows = (OPEN / "packs" / "stunt-gen" / "prod_tool.toml").read_text(encoding="utf-8")
+    ids = {r["id"] for r in tomllib.loads(rows)["recipe"] if r["params"]["kind"] == kind}
+    ids |= {r["id"] for _, r in open_props.read_rows(OPEN) if r.get("generator") == generator}
     shapes = open_props.read_shapes(OPEN)
     boxes = {}
-    for _, row in open_props.read_rows(OPEN):
-        if row.get("generator") == generator:
-            box = _expected_box(shapes[row["id"]])
-            assert box is not None, f"{row['id']:#06x} has no shapes.csv box"
-            boxes[row["id"]] = box
+    for ident in ids:
+        box = _expected_box(shapes[ident])
+        assert box is not None, f"{ident:#06x} has no shapes.csv box"
+        boxes[ident] = box
     return boxes
 
 
 def test_a_plate_row_is_thin_on_one_axis() -> None:
-    plates = _generated_boxes("plate:outline")
+    plates = _marker_boxes("plate:outline", "frame")
     assert plates
     for ident, (lo, hi) in plates.items():
         sizes = sorted(hi[a] - lo[a] for a in range(3))
@@ -345,7 +348,7 @@ SPHERE_CUBE_TOLERANCE = 0.02
 
 
 def test_a_sphere_row_is_a_centred_cube() -> None:
-    spheres = _generated_boxes("sphere")
+    spheres = _marker_boxes("sphere", "ball")
     assert spheres
     for ident, (lo, hi) in spheres.items():
         for a in range(3):
