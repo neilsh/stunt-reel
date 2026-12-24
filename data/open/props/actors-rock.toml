@@ -70,7 +70,6 @@ solid = true
 [[prop]]
 id = 0x3F09
 solid = true
-generator = "rock:stone"
 
 [[prop]]
 id = 0x3F0A

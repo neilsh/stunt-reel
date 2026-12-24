@@ -1,0 +1,23 @@
+# Rock crags (recipes/crag.rs): a grey field boulder, two low grey rock shelves split by a
+# water inlet, and a triangular bank beside a road.
+
+[[recipe]]
+id = 0x02A5
+recipe = "crag"
+params = { kind = "ledge", stone = "grey", features = ["water"] }
+
+[[recipe]]
+id = 0x0452
+recipe = "crag"
+params = { kind = "wedge", stone = "grey" }
+
+[[recipe]]
+id = 0x0453
+recipe = "crag"
+seed = 0x0452
+params = { kind = "wedge", stone = "grey" }
+
+[[recipe]]
+id = 0x3F09
+recipe = "crag"
+params = { kind = "boulder", stone = "grey" }

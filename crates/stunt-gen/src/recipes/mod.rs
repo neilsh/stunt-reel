@@ -11,6 +11,7 @@ pub mod building;
 pub mod canal;
 pub mod canyon;
 pub mod channel;
+pub mod crag;
 pub mod egg;
 pub mod fence;
 pub mod flat_tile;
