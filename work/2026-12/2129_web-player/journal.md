@@ -993,9 +993,11 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 ## 2026-12-23: Reopening the game folder, in a headed Chromium (#3235)
 
 - **Question**: what does a real Chromium do with the folder picker, the kept handle and a game in a folder it will not hand over?
-- **Method**: Chrome for Testing 159.0.8154.112 on Linux, headed under Xvfb, the built page on `localhost` with a patched copy of the game; the GTK picker and the browser's prompts were clicked with `xdotool`, and drops were sent with CDP `Input.dispatchDragEvent` carrying real folders, not dragged by hand.
+- **Method**: the branch at 1d3fb92c, Chrome for Testing 159.0.8154.112 on Linux, headed under Xvfb, the built page on `localhost` with a patched copy of the game; the GTK picker and the browser's prompts were clicked with `xdotool`, and drops were sent with CDP `Input.dispatchDragEvent` carrying real folders, not dragged by hand.
   Branded Chrome and Edge, and Windows, were not tried.
+- **Result**: see the items below.
 - **Picker**: it opens; picking asks "Allow this site to view and copy files?"; after a browser restart Reopen NAME is offered.
+  Reopen reported the same 11 films, game shapes and 5 sound files as the pick.
 - **Reopen**: the prompt offers "Allow this time", "Allow on every visit" and "Don't allow".
   "Don't allow" shows the page's message and keeps the button; the next press asked again.
   After "Allow on every visit" and another restart, Reopen opened with no prompt.
@@ -1003,3 +1005,5 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   Dropping that folder shows the same message, and `getAsFileSystemHandle()` did not settle, even after OK.
   So the drop opens the files without waiting for the handle; no Reopen is offered for that folder.
 - **Incognito**: offered within the window after a reload, and nothing once its windows were closed.
+- **Verdict**: adopted, with one change from the plan's trial patch, the drop not waiting for the handle, because the wait stopped a drop of `Downloads` from opening anything.
+- **Lives in**: `site/src/player/own/folder.ts`, `site/src/player/own/pick.ts`, `site/src/player/main.ts`.

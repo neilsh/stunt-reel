@@ -38,16 +38,17 @@ export function exposeDetailHooks(player: Player, inputs: DetailInputs, spawn: (
 /** Builds the window the player wants, one at a time: call `pump` once a frame. `failed` hears
  *  of a window the loaded film will draw at classic detail. */
 export function streamDetail(player: Player, inputs: DetailInputs, failed: (error: unknown) => void, spawn: () => StartedWorker) {
-  const { build, drop, figures, details } = windowBuilder(player, inputs, spawn);
+  const { build, drop, figures, details } = windowBuilder(player, inputs, spawn, () => halted);
   let busy = false;
+  let halted = false;
   (window as unknown as { playerDetail: unknown }).playerDetail = {
     stats: () => {
       const stats = JSON.parse(player.detail_stats() ?? "null");
       return stats && { ...stats, ...figures, details: [...details] };
     },
   };
-  return async function pump() {
-    if (busy) return;
+  async function pump() {
+    if (busy || halted) return;
     // A film or look with no windows wants no worker, nor the heap it holds.
     if (!player.detail_streams()) {
       drop();
@@ -59,18 +60,25 @@ export function streamDetail(player: Player, inputs: DetailInputs, failed: (erro
     busy = true;
     try {
       const { meta, vertices, indices, edges } = await build(index, WINDOW_MAX_BYTES);
+      if (halted) return;
       // Copying the arrays in and reading each part are tasks of their own, so a frame can be
       // drawn between them: together they pass 100 ms.
       player.detail_built(generation, index, meta, vertices, indices, edges);
       do await nextTask();
-      while (player.detail_decode(generation, index));
+      while (!halted && player.detail_decode(generation, index));
     } catch (error) {
       // A film picked meanwhile makes the build no one's: the player says whether it was wanted.
-      if (player.detail_failed(generation, index)) failed(error);
+      if (!halted && player.detail_failed(generation, index)) failed(error);
     } finally {
       busy = false;
     }
+  }
+  /** Ends the building for good: a window still on its way is not handed to the player. */
+  pump.stop = () => {
+    halted = true;
+    drop();
   };
+  return pump;
 }
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -97,7 +105,7 @@ function adoptingBuilder(player: Player, inputs: DetailInputs, spawn: () => Star
  *  `figures` are the workers' heap after the last reply, its peak, and the workers started.
  *  `details` is the detail each capped window was built at, asked for again on its next build
  *  until another film or models play. */
-export function windowBuilder(player: Player, { module, kit, models, flm }: DetailInputs, spawn: () => StartedWorker) {
+export function windowBuilder(player: Player, { module, kit, models, flm }: DetailInputs, spawn: () => StartedWorker, halted: () => boolean = () => false) {
   let held: { worker: StartedWorker; flm: Uint8Array; models: Uint8Array } | null = null;
   let busy = false;
   const details = new Map<number, number>();
@@ -139,7 +147,7 @@ export function windowBuilder(player: Player, { module, kit, models, flm }: Deta
       figures.workerPeakBytes = Math.max(figures.workerPeakBytes, reply.heapBytes);
       if (reply.heapBytes > WORKER_KEEP_BYTES) drop();
       // A film picked while the window built is not the one it was built for.
-      if (flm() !== script || models() !== fitted || !player.on_open_models()) throw new Error("the film changed while the window built");
+      if (halted() || flm() !== script || models() !== fitted || !player.on_open_models()) throw new Error("the film changed while the window built");
       return { ...reply, receivedAt };
     } catch (error) {
       drop();

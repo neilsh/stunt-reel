@@ -20,7 +20,8 @@ A model is the same kind of object as the game shape, keeps its general dimensio
 A little different or more detailed is preferred: spend spare triangles on detail the game leaves out, rather than on copying its faces.
 Avoid blocky models: an organic or curved subject (an animal, a rounded prop) does not take a plain box silhouette when its triangle budget allows more.
 Other objects that are not boxy buildings prefer facets and angles (tapers, wedges, chamfers, angled planes) to stacked axis-aligned boxes.
-Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
+Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, a colour or pattern that tells what the object is, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
+Aircraft, vehicles and ships are judged by their parts, not their paint ([#3203](https://github.com/neilsh/stunt-reel/issues/3203)).
 The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives `too-close`, while `same-lettering` takes a written reason (#2559).
 
 A kind-based family's row says what, and the recipe says how: `kind` (a snake_case enum of the family), `seed` as a row field, and optionally family-specific fields such as `front`, `style`, `features`, `paint` and `trim`.
