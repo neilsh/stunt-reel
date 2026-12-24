@@ -230,7 +230,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
             }
         }
         if let Some(tail) = &spec.tail {
-            let (fins, thickness) = fin_quads(p, f, tail);
+            let (fins, thickness) = fin_quads(p, f, tail, &spec.wings);
             for fin in fins {
                 let inner = fin.map(place);
                 let outer = inner.map(|c| [c[0] + thickness, c[1], c[2]]);

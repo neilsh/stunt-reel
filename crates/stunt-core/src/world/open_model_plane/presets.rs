@@ -43,6 +43,7 @@ pub fn prop_preset() -> PlaneSpec {
             paint: Ramp::White,
             pattern: None,
         }],
+        hulls: Vec::new(),
         struts: false,
         tail: Some(Tail {
             along: 0.0,
@@ -57,6 +58,8 @@ pub fn prop_preset() -> PlaneSpec {
         }),
         engines: vec![Engine {
             nacelle: None,
+            paint: None,
+            spike: 0.0,
             kind: EngineKind::Prop,
             on: EngineOn::Part(EnginePart::Nose),
             at: [0.0, 0.0, 0.0],
@@ -101,6 +104,7 @@ pub fn jet_preset() -> PlaneSpec {
             paint: Ramp::White,
             pattern: None,
         }],
+        hulls: Vec::new(),
         struts: false,
         tail: Some(Tail {
             along: 0.0,
