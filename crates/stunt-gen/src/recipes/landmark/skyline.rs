@@ -217,12 +217,22 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The profile of the Eiffel Tower's outer leg edge: height share and its half width from the
 /// axis, in shares of the box width.
-const EIFFEL_LEG: [[f32; 2]; 5] = [
+pub(super) const EIFFEL_LEG: [[f32; 2]; 5] = [
     [0.0, 0.50],
     [0.17, 0.33],
     [0.35, 0.17],
     [0.55, 0.065],
     [0.84, 0.03],
+];
+
+/// The arches under the first platform: `(share along the face, share up)` from leg to leg.
+pub(super) const EIFFEL_ARCH: [(f32, f32); 6] = [
+    (0.04, 0.02),
+    (0.26, 0.09),
+    (0.38, 0.14),
+    (0.62, 0.14),
+    (0.74, 0.09),
+    (0.96, 0.02),
 ];
 
 /// The Eiffel Tower in `b`: the 330 m wrought-iron lattice tower of Paris (1889), four curved
@@ -268,14 +278,7 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The arches between the legs, under the first platform, on each of the four faces.
-    let arch = [
-        (0.18, 0.02),
-        (0.26, 0.09),
-        (0.38, 0.14),
-        (0.62, 0.14),
-        (0.74, 0.09),
-        (0.82, 0.02),
-    ];
+    let arch = EIFFEL_ARCH;
     for (alongx, edge) in [(true, 0.04), (true, 0.96), (false, 0.04), (false, 0.96)] {
         let point = |s: f32, y: f32| {
             if alongx {

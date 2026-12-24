@@ -311,7 +311,9 @@ const BOWSTRING_MEMBER_HALF: f32 = 0.02;
 
 const CABLE_SPAN_DECK_Q: [f32; 2] = [0.20, 0.80];
 const CABLE_SPAN_DECK_T: [f32; 2] = [0.0, 0.10];
-const CABLE_SPAN_RIB_Q: f32 = 0.90;
+const CABLE_SPAN_RIB_Q: f32 = 0.78;
+/// The hangers' foot, as a share of the box height: midway into the deck slab.
+const CABLE_SPAN_HANGER_BOTTOM_T: f32 = 0.05;
 /// The arch rib's `(p, t)` points, rising from both deck ends to a crown.
 const CABLE_SPAN_RIB_P_T: [[f32; 2]; 7] = [
     [0.01, 0.10],
@@ -1361,7 +1363,11 @@ fn cable_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for p in CABLE_SPAN_HANGER_P {
         let t = rib_height(p);
         let top = [frame_x(bounds, p), frame_y(bounds, t), z];
-        let bottom = [frame_x(bounds, p), frame_y(bounds, CABLE_SPAN_DECK_T[1]), z];
+        let bottom = [
+            frame_x(bounds, p),
+            frame_y(bounds, CABLE_SPAN_HANGER_BOTTOM_T),
+            z,
+        ];
         rib.add(
             Solid::beam(top, bottom, across, half),
             BOWSTRING_TRUSS,
@@ -2541,6 +2547,31 @@ mod tests {
             let along = foot[2].abs() - 0.35 * size[2];
             assert!(along.abs() <= 0.025 * size[2], "a foot is outside its post");
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::assertions_on_constants,
+        reason = "the span shares are the geometry under test"
+    )]
+    fn the_cable_span_rib_overlaps_the_deck_edge_and_hangers_enter_it() {
+        let rib = [
+            CABLE_SPAN_RIB_Q - CABLE_SPAN_MEMBER_HALF,
+            CABLE_SPAN_RIB_Q + CABLE_SPAN_MEMBER_HALF,
+        ];
+        let overlap = rib[1].min(CABLE_SPAN_DECK_Q[1]) - rib[0].max(CABLE_SPAN_DECK_Q[0]);
+        assert!(
+            overlap > 0.0,
+            "rib z {rib:?} misses deck {CABLE_SPAN_DECK_Q:?}"
+        );
+        assert!(
+            CABLE_SPAN_HANGER_BOTTOM_T < CABLE_SPAN_DECK_T[1]
+                && CABLE_SPAN_HANGER_BOTTOM_T > CABLE_SPAN_DECK_T[0],
+            "hanger foot {} is not inside the deck {}..{}",
+            CABLE_SPAN_HANGER_BOTTOM_T,
+            CABLE_SPAN_DECK_T[0],
+            CABLE_SPAN_DECK_T[1]
+        );
     }
 
     #[test]

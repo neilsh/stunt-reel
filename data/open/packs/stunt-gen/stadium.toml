@@ -72,26 +72,26 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "bowl", style = "blue", features = ["rim"] }
 
-# stand facing west to its field
+# stand facing east to its field
 [[recipe]]
 id = 0x026C
 recipe = "stadium"
 yaw = 0
-params = { kind = "stand", style = "blue", front = "w" }
+params = { kind = "stand", style = "blue", front = "e" }
 
-# stand facing west to its field
+# stand facing east to its field
 [[recipe]]
 id = 0x026D
 recipe = "stadium"
 yaw = 0
-params = { kind = "stand", style = "blue", front = "w" }
+params = { kind = "stand", style = "blue", front = "e" }
 
-# stand facing east to its field
+# stand facing west to its field
 [[recipe]]
 id = 0x026E
 recipe = "stadium"
 yaw = 0
-params = { kind = "stand", style = "blue", front = "e" }
+params = { kind = "stand", style = "blue", front = "w" }
 
 # stand facing west to its field
 [[recipe]]
@@ -100,19 +100,19 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "stand", style = "blue", front = "w" }
 
-# stand facing north to its field
+# stand facing south to its field
 [[recipe]]
 id = 0x0270
 recipe = "stadium"
 yaw = 0
-params = { kind = "stand", style = "blue", front = "n" }
+params = { kind = "stand", style = "blue", front = "s" }
 
-# stand facing north to its field
+# stand facing south to its field
 [[recipe]]
 id = 0x0271
 recipe = "stadium"
 yaw = 0
-params = { kind = "stand", style = "blue", front = "n" }
+params = { kind = "stand", style = "blue", front = "s" }
 
 # rust bowl with a pitch
 [[recipe]]

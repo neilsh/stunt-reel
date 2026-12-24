@@ -143,9 +143,14 @@ _Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_
   `stunt-render` draws such a sprite after the depth-tested world, with no depth test or write, then those props again from their own runs of the world mesh (`MeshSpans`), depth-tested, and the actors whose slots lie nearer the eye along the view axis than its own slot (`ActorDraw::position`, not the model matrix's origin, [`scene-walk-actors.md`](scene-walk-actors.md) § 6); the world's main draw leaves those props out, and the world stays depth-tested otherwise.
   Two placed sprites go in walk order, the one with more props after it first, then the one whose centre is farther from the eye, and a prop goes after as many of them as the walk puts it after; that is the walk's order when the sprites' sets of props after them nest, as for sprites of one slot, and an approximation of it for sprites of different slots, which the sweeps did not test.
   A sprite the walk gives no place, or one whose props cannot be cut from the world draw's slices (`split` in `scene_renderer.rs`), is depth-tested as before.
-* `vm.rs` does not read the register flag (`+0x0A`), so a flagged register still yields a sprite.
-  A trial that skipped a sprite whose centre fails the § 1 clip test, taken against the authored camera, left all seven reference films' `expected.gpu` scores unchanged to 0.0000001, so no scored frame changes (a sprite more than 256 pixels off-centre can exist and be off-screen anyway); it was not adopted.
-  _Source: [which bank words and tests OP_ANIMATE needs](../../work/2026-11/408_animate-selectors/journal.md#2026-11-11-which-bank-words-and-tests-op_animate-needs)._. It would also drop sprites a free camera sees.
+* The § 1 clip flag is applied by `stunt-render`, not `vm.rs`: in the parity look under a perspective camera, `RasterSquare::snap` draws no sprite whose centre is at or behind the eye plane, or 256 or more raster pixels from the view centre on either axis.
+  The viewer looks and parallel views keep every sprite.
+  `britain-bob1` pages 198 and 199, an explosion 0.33 m in front of the eye and far off to one side, went from 12% and 15% index agreement to 95% each (evidence-backed, adopted on community films, as no reference film moved; one run on lavapipe).
+  Ours tests every sprite, where `PLAYONE` tests only on the § 1 clipping path.
+  It takes the other path only when the object's view depth word `work:0x8088`, lens-shifted, is at least its bounding size (`0x9124..0x912B`).
+  `0x9100` shifts that size and the sprite's size scale `work:0x8070` by the same count (`0x911F..0x9124`).
+  Of 3,432 distinct shapes in the `.ALL` archives of a cloud data root, 20 draw sprites, each with a bounding size at least 1.74 times its largest sprite, so on that path a sprite at the object's origin is at most 74 px wide at any lens, and one centred 256 px off does not reach the view; sprites anchored away from the origin were not bounded (`[Bounded Observation]`, one census).
+  _Source: [the sprite clip flag](../../work/2026-12/3398_sprite-clip-flag/journal.md#2026-12-24-the-sprite-clip-flag)._
 * The `SIF_ANIMATES` test (`0x3EF8`) needs no code: the slot player reads `animate` only from a slot with the flag and holds the word otherwise, as the record does.
   The held word is the last key's; `PLAYONE`'s record may hold the last interpolated step instead (`[Hypothesis]`: the `0x39AE` snapshot was not read for it).
 
@@ -205,8 +210,6 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 * **Bank words other than `0x10` and `0x16`.**
   The scene reads them as 0.
   No corpus table uses `0x12`..`0x1A`, and the tables using selector `0` have one frame, so deferred: nothing would draw differently (`[Bounded Observation]`, one census).
-* **Register-flag skip.**
-  Deferred: no reference film's scored frames change with it (§ 4).
 * **Visibility gates.**
   Only an `ActorState` gate is evaluated for a sprite; no gated `OP_ANIMATE` was seen in the corpus's shapes (`[Bounded Observation]`, not counted by a tool).
 * **Live check.**

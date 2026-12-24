@@ -10,6 +10,7 @@ mod bridge_towers;
 pub mod building;
 pub mod canal;
 pub mod canyon;
+pub mod carrier_section;
 pub mod channel;
 pub mod egg;
 pub mod fence;

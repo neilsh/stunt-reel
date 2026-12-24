@@ -1,0 +1,169 @@
+# Aircraft-carrier sections (#3387): flight decks meeting at 5 m, island sections on the -x sponson.
+
+# 0x032F: bow section, long raked hull to +z.
+[[recipe]]
+id = 0x032F
+recipe = "carrier_section"
+params = { kind = "bow", deck = "brown" }
+
+# 0x0330: stern section, hull bottom raking up toward +z.
+[[recipe]]
+id = 0x0330
+recipe = "carrier_section"
+params = { kind = "stern", deck = "brown" }
+
+# 0x0331: plain rectangular deck section.
+[[recipe]]
+id = 0x0331
+recipe = "carrier_section"
+params = { kind = "deck", deck = "brown" }
+
+# 0x0332: bridge tower and mast with two gun mounts toward +z.
+[[recipe]]
+id = 0x0332
+recipe = "carrier_section"
+params = { kind = "island_tower_guns", deck = "brown" }
+
+# 0x0333: raked funnel in the +z half, gun mounts toward -z.
+[[recipe]]
+id = 0x0333
+recipe = "carrier_section"
+params = { kind = "island_funnel_guns", deck = "brown" }
+
+# 0x0334: deck widening to +z, slanted hull end, whip aerials.
+[[recipe]]
+id = 0x0334
+recipe = "carrier_section"
+params = { kind = "deck_taper", deck = "brown" }
+
+# 0x0335: thin bow with a short rake to +z.
+[[recipe]]
+id = 0x0335
+recipe = "carrier_section"
+params = { kind = "bow_thin", deck = "brown" }
+
+# 0x0336: long island section with deckhouse, funnel, bridge and guns.
+[[recipe]]
+id = 0x0336
+recipe = "carrier_section"
+params = { kind = "island_long", deck = "brown" }
+
+# 0x0337: thin stern with a short rake to -z.
+[[recipe]]
+id = 0x0337
+recipe = "carrier_section"
+params = { kind = "stern_thin", deck = "brown" }
+
+# 0x0338: a complete small carrier.
+[[recipe]]
+id = 0x0338
+recipe = "carrier_section"
+params = { kind = "whole", deck = "brown" }
+
+# 0x0339: a complete small carrier.
+[[recipe]]
+id = 0x0339
+recipe = "carrier_section"
+params = { kind = "whole", deck = "brown" }
+
+# 0x033A: bow section, long raked hull to +z.
+[[recipe]]
+id = 0x033A
+recipe = "carrier_section"
+params = { kind = "bow", deck = "brown" }
+
+# 0x033B: deck narrowing toward +z.
+[[recipe]]
+id = 0x033B
+recipe = "carrier_section"
+params = { kind = "deck_flare", deck = "brown" }
+
+# 0x033D: deck narrowing toward +z.
+[[recipe]]
+id = 0x033D
+recipe = "carrier_section"
+params = { kind = "deck_flare", deck = "brown" }
+
+# 0x033E: two gun turrets and a lattice crane on a wedge sponson.
+[[recipe]]
+id = 0x033E
+recipe = "carrier_section"
+params = { kind = "island_guns", deck = "brown" }
+
+# 0x033F: gun turrets, crane and a sponson railing.
+[[recipe]]
+id = 0x033F
+recipe = "carrier_section"
+params = { kind = "island_guns_rails", deck = "brown" }
+
+# 0x0340: three-tier bridge tower with a tall mast.
+[[recipe]]
+id = 0x0340
+recipe = "carrier_section"
+params = { kind = "island_bridge", deck = "brown" }
+
+# 0x0341: three-tier bridge tower with a tall mast.
+[[recipe]]
+id = 0x0341
+recipe = "carrier_section"
+params = { kind = "island_bridge", deck = "brown" }
+
+# 0x0342: one large raked funnel on a low deckhouse.
+[[recipe]]
+id = 0x0342
+recipe = "carrier_section"
+params = { kind = "island_funnel", deck = "brown" }
+
+# 0x0343: one large raked funnel on a low deckhouse.
+[[recipe]]
+id = 0x0343
+recipe = "carrier_section"
+params = { kind = "island_funnel", deck = "brown" }
+
+# 0x0344: mirror of 0x033E along z: turrets toward +z, crane toward -z.
+[[recipe]]
+id = 0x0344
+recipe = "carrier_section"
+params = { kind = "island_guns", deck = "brown", mirror_z = true }
+
+# 0x0345: mirror of 0x033F along z, with a sponson railing.
+[[recipe]]
+id = 0x0345
+recipe = "carrier_section"
+params = { kind = "island_guns_rails", deck = "brown", mirror_z = true }
+
+# 0x0346: narrowed deck with posts leaning out from each side.
+[[recipe]]
+id = 0x0346
+recipe = "carrier_section"
+params = { kind = "deck_posts", deck = "brown" }
+
+# 0x0347: the leaning posts with safety-net wires along each side.
+[[recipe]]
+id = 0x0347
+recipe = "carrier_section"
+params = { kind = "deck_nets", deck = "brown" }
+
+# 0x0348: deck widening to +z, slanted hull end.
+[[recipe]]
+id = 0x0348
+recipe = "carrier_section"
+params = { kind = "deck_end", deck = "brown" }
+
+# 0x0349: deck widening to +z, slanted hull end.
+[[recipe]]
+id = 0x0349
+recipe = "carrier_section"
+params = { kind = "deck_end", deck = "brown" }
+
+# 0x034A: dark hangar door on the -x hull side.
+[[recipe]]
+id = 0x034A
+recipe = "carrier_section"
+params = { kind = "deck_hangar", deck = "brown" }
+
+# 0x034B: hangar door with tiny deck-edge bollards.
+[[recipe]]
+id = 0x034B
+recipe = "carrier_section"
+params = { kind = "deck_hangar", deck = "brown" }
