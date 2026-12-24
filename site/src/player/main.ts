@@ -1272,7 +1272,7 @@ async function startLibrary(): Promise<boolean> {
   void playerOpened.then(() => (button.hidden = false));
   button.addEventListener("click", () => library!.open());
   if (!filmAsked) return false;
-  if (library.film(filmAsked)) return library.choose(filmAsked);
+  if (library.film(filmAsked)) return picks === 0 ? library.choose(filmAsked) : false; // a film chosen since stands
   say(`No film ${filmAsked} in the library.`, true);
   return false;
 }
