@@ -88,7 +88,7 @@ The flat routes load one shade offset, the first after the ramp word, which name
 `GVPOLY16`'s is the `idx = base + (s >> 11)` above, half the step of its Gouraud corners (`base + (s >> 10)`).
 `GVPOLY`'s (`0x9988..0x999C`) loads that offset into `BX` but never reads the word (`0x9A58`'s `mov ax, [bx+0x7468]` has no counterpart), so it shifts whatever `AX` the edge builder left; `idx = base` follows only if that is below 512.
 `[Established]`, static, unpatched image, for both routes.
-In one community film's captures `GVPOLY16`'s colour shows: at `twars2-b` tick 9801 the capture holds the flat index 7 on 826 pixels where the gradient gave 15; `GVPOLY`'s has not been seen in a capture.
+In one community film's captures `GVPOLY16`'s colour shows: at `twars2-b` tick 9801 of the 2,040 pixels the flat fill changes, the capture holds the flat index 7 on 826 and the gradient's 15 on 959, unexplained; `GVPOLY`'s has not been seen in a capture.
 _Source: [the flat fill of a clipped Gouraud polygon](../../work/2026-12/3399_clipped-gouraud-and-actor-light/journal.md#2026-12-24-the-flat-fill-of-a-clipped-gouraud-polygon)._
 
 **The global offset `G` is 0 in the shipped build.**
