@@ -523,19 +523,10 @@ mod tests {
             &mut m,
         );
         let mesh = m.finish_with(size, Bin::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
-        let opening = corners(swatch::BLACK);
+        let opening = corners_in(&mesh, swatch::BLACK);
         assert!(!opening.is_empty());
         assert!(opening.iter().all(|p| p[2] > 0.0 && p[1] > 0.7 * size[1]));
-        let hood = corners(swatch::CHROME);
+        let hood = corners_in(&mesh, swatch::CHROME);
         let front_top = hood
             .iter()
             .filter(|p| p[2] > 0.37 * size[2])

@@ -1438,7 +1438,7 @@ mod tests {
         let shaft_top = 0.62 * size[1];
         let mut levels: Vec<(f32, f32)> = Vec::new();
         for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
-            for p in corners_in(&mesh, Colour(colour.into())) {
+            for p in corners_in(&mesh, colour) {
                 if p[1] > shaft_top + 1e-3 {
                     continue;
                 }

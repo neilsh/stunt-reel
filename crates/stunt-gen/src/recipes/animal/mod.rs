@@ -114,18 +114,8 @@ mod tests {
 
     #[test]
     fn the_duck_keeps_its_bill_at_plus_z_and_wings_at_the_floor_budget() {
-        let row = toml::from_str::<toml::Value>(&format!("p = {DUCK_ROW}"))
-            .expect("TOML row")
-            .get("p")
-            .cloned()
-            .expect("row value");
         let size = [0.1, 0.11, 0.2];
-        let site = Site {
-            size,
-            seed: 0,
-            budget: Animal::FLOOR,
-        };
-        let mesh = build_row(Animal::NAME, row, &site).expect("duck builds");
+        let mesh = row_mesh::<Animal>(DUCK_ROW, size, 0, Animal::FLOOR);
         let bill = corners_in(&mesh, duck::BILL);
         assert!(!bill.is_empty(), "bill");
         assert!(bill.iter().all(|p| p[2] > 0.25 * size[2]), "bill at +z");

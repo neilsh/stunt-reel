@@ -1163,12 +1163,9 @@ mod tests {
         );
         let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
         let z_of = |colour: [u8; 3]| -> Vec<f32> {
-            mesh.corner_colours
+            corners_in(&mesh, Colour(colour))
                 .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-                .filter(|(c, _)| **c == colour)
-                .map(|(_, p)| p[2])
+                .map(|p| p[2])
                 .collect()
         };
         // Mesh z is centred on the 2.6 long box.
@@ -1592,17 +1589,8 @@ mod tests {
             vec![Feature::Box, Feature::Mark],
         );
         let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
-        let ink: Vec<[f32; 3]> = mesh
-            .corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, _)| **c == swatch::RED.0)
-                    .map(|(_, p)| *p)
-            })
+        let ink: Vec<[f32; 3]> = corners_in(&mesh, swatch::RED)
+            .into_iter()
             .filter(|p| p[1] > 0.5)
             .collect();
         let east = ink.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
