@@ -2112,14 +2112,36 @@ fn modern_sky_tint(up: f32) -> vec3<f32> {
     );
 }
 
+// Cel shading (on by default in the modern look).
+fn cel() -> bool {
+    return modern.vignette.w != 0.0;
+}
+
+// How far cel shading moves the lambert toward its three tones, and the share of the ground
+// materials' pattern it keeps: the look is meant to be faint.
+const CEL_BANDING: f32 = 0.35;
+const CEL_GROUND: f32 = 0.7;
+
+// `lambert`, leaned under cel shading toward three flat tones with a narrow soft step between them.
+fn cel_lambert(lambert: f32) -> f32 {
+    if (cel()) {
+        let tone = 0.55 * smoothstep(0.08, 0.12, lambert) + 0.40 * smoothstep(0.66, 0.70, lambert);
+        return mix(lambert, tone, CEL_BANDING);
+    }
+    return lambert;
+}
+
 // The light on a facet of unit normal `n`. With `modern.glow.w` set, it is measured channel by
 // channel against what level ground takes, which then gets exactly `glow.w`, so slopes keep
 // distinct shades and the sky's tint does not colour the ground. At 0 (dawn and dusk) it is the
 // sun and fill as they stand, the fill tinted only when `tinted`.
 fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
     let level = modern.glow.w;
-    let lambert = max(dot(n, modern.sun.xyz), 0.0);
-    let up = 0.5 + 0.5 * n.y;
+    let lambert = cel_lambert(max(dot(n, modern.sun.xyz), 0.0));
+    var up = 0.5 + 0.5 * n.y;
+    if (cel()) {
+        up = 0.5 * smoothstep(0.20, 0.25, up) + 0.5 * smoothstep(0.55, 0.60, up);
+    }
     var sun = modern.sun.w * lambert * modern_sun_colour();
     var fill = vec3<f32>(mix(modern.fill.y, modern.fill.x, up));
     if (tinted || level != 0.0) {
@@ -2127,7 +2149,7 @@ fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
     }
     fill = fill * modern_fill_colour();
     if (level != 0.0) {
-        let on_level = modern.sun.w * max(modern.sun.y, 0.0) * modern_sun_colour()
+        let on_level = modern.sun.w * cel_lambert(max(modern.sun.y, 0.0)) * modern_sun_colour()
             + modern.fill.x * modern_sky_tint(1.0) * modern_fill_colour();
         let scale = level / on_level;
         sun = sun * scale;
@@ -2436,7 +2458,7 @@ fn ground_material(
         let rock = (1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle);
         k = k * mix(vec3<f32>(1.0), vec3<f32>(rock), slope);
     }
-    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP);
+    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * mix(1.0, CEL_GROUND, modern.vignette.w));
 }
 
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point
@@ -3112,7 +3134,7 @@ const RAMP_FILL: f32 = 0.5;
 fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
     let hi = c.r * 255.0;
     let lo = c.g * 255.0;
-    let at = mix(lo, hi, RAMP_FILL + (1.0 - RAMP_FILL) * max(dot(n, modern.sun.xyz), 0.0));
+    let at = mix(lo, hi, RAMP_FILL + (1.0 - RAMP_FILL) * cel_lambert(max(dot(n, modern.sun.xyz), 0.0)));
     let i0 = i32(floor(at));
     let i1 = min(i0 + 1, i32(round(hi)));
     return mix(modern_palette(i0), modern_palette(i1), at - floor(at));
@@ -3269,7 +3291,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = base * modern_light_open(n, true, open);
         let sphere = lit_sphere(in.disc);
         if (sphere) {
-            base = base * sphere_rim(modern_disc(in.disc));
+            var rim = sphere_rim(modern_disc(in.disc));
+            if (cel()) {
+                rim = select(0.82, 1.0, rim > 0.88);
+            }
+            base = base * rim;
         }
         base = base * mix(1.0, DISC_RIM_DARK, disc.rim);
         if (modern.sun_shadow.x != 0.0) {
@@ -3328,6 +3354,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
         let peak = pow(max(dot(n, half_way), 0.0), disc.power);
         specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
+    }
+    if (cel()) {
+        // A highlight is a hard-edged spot, not a soft glow.
+        let k = max(specular.r, max(specular.g, specular.b));
+        specular = specular / max(k, 1e-4) * 0.3 * smoothstep(0.14, 0.18, k);
     }
     base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
     if (sheen != 0.0 && dot(exploded, exploded) > 0.0) {

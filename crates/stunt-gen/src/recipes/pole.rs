@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, rod, taper_box};
+use crate::solid::{BottomCap, PrismSpec, Round, SideShading, ball, facing, prism, rod, taper_box};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -581,12 +581,14 @@ fn traffic_light_face(
 
 /// The corners of a level ten-sided ring at height share `y`, `r` a share of the half-width.
 fn stack_ring(b: Box3, y: f32, r: f32) -> Vec<[f32; 3]> {
-    (0..10)
-        .map(|k| {
-            let a = (18.0 + 36.0 * k as f32).to_radians();
-            at(b, [0.5 + 0.5 * r * a.cos(), y, 0.5 + 0.5 * r * a.sin()])
-        })
-        .collect()
+    Round {
+        axis: Axis::Y,
+        centre: at(b, [0.5, y, 0.5]),
+        radii: [0.5 * b.width(), 0.5 * b.length()],
+        sides: 10,
+        turn: 0.5,
+    }
+    .ring(0.0, r)
 }
 
 /// The consecutive corner pairs round the closed `ring`.
@@ -728,23 +730,17 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     m.try_add(budget, child);
 }
 
-/// A ring of `n` corners of circumradius `r` about `centre`, in the plane normal to `axis`
+/// A ring of `sides` corners of circumradius `r` about `centre`, in the plane normal to `axis`
 /// (`y` or `z`), its first corner half a side round from `+x`.
-fn ring(n: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
-    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-    let step = std::f32::consts::TAU / n as f32;
-    (0..n)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-            let a = step * (k as f32 + 0.5);
-            let (sin, cos) = a.sin_cos();
-            let [x, y, z] = centre;
-            match axis {
-                Axis::Z => [x + r * cos, y + r * sin, z],
-                _ => [x + r * cos, y, z + r * sin],
-            }
-        })
-        .collect()
+fn ring(sides: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
+    Round {
+        axis,
+        centre,
+        radii: [r; 2],
+        sides,
+        turn: 0.5,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// Adds the closed faceted loft through `rings` when `budget` can pay it.

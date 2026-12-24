@@ -55,6 +55,7 @@ mod offscreen;
 mod post;
 mod readback;
 mod shadow;
+pub(crate) use shadow::ShadowTarget;
 mod surface;
 
 pub use adapter::AdapterIdentity;
@@ -72,7 +73,7 @@ use labels::LabelPass;
 pub(crate) use occlusion::{OcclusionTargets, occlusion_views};
 use offscreen::OffscreenTarget;
 pub(crate) use post::PostChain;
-use shadow::{ShadowMask, ShadowTarget};
+use shadow::ShadowMask;
 use surface::SurfaceTarget;
 
 pub use stunt_core::frame::{ASPECT_CORRECTED_HEIGHT, MODE13H_HEIGHT, MODE13H_WIDTH};
@@ -263,8 +264,8 @@ pub enum Atmosphere {
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
-/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
-/// post passes over the finished colour and leave the planes untouched.
+/// finish. `grade` and `vignette` finish each fragment; `bloom`, `antialias` and `cel`'s ink lines
+/// then run as post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is an independent switch, one per CLI flag"
@@ -282,6 +283,9 @@ pub struct ModernEffects {
     pub antialias: bool,
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
+    /// Cel shading, `stuntreel --look modern`'s default (`--no-cel` leaves it out), kept faint: light leaned toward flat bands,
+    /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows.
+    pub cel: bool,
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,
@@ -682,6 +686,16 @@ pub enum RenderError {
     /// The rendered pixels or plane could not be read back.
     #[error("failed to read the rendered page back: {0}")]
     Readback(String),
+    /// The offscreen page is wider or taller than the adapter's largest texture.
+    #[error("a {width}x{height} page is larger than this GPU's limit of {limit} pixels a side")]
+    PageTooLarge {
+        /// The page's width in pixels.
+        width: u32,
+        /// The page's height in pixels.
+        height: u32,
+        /// The adapter's largest texture side in pixels.
+        limit: u32,
+    },
     /// The page sink rejected a page; a sink failure is terminal.
     #[error(transparent)]
     Sink(#[from] SinkError),
@@ -859,6 +873,7 @@ impl Renderer {
     /// # Errors
     /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
     /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
+    /// - [`RenderError::PageTooLarge`] if *target* is larger than the adapter's textures.
     pub fn offscreen(
         scene: &mut FilmScene,
         target: Offscreen,
@@ -866,6 +881,14 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
         let context = GpuContext::offscreen(options)?;
+        let limit = context.device.limits().max_texture_dimension_2d;
+        if target.size.width > limit || target.size.height > limit {
+            return Err(RenderError::PageTooLarge {
+                width: target.size.width,
+                height: target.size.height,
+                limit,
+            });
+        }
         let taken = scene.take_world_mesh();
         Ok(Self::open_offscreen(
             &context, scene, taken, target, sink, options,
@@ -1479,6 +1502,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    &mut encoder,
+                    pipelines,
+                    &shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
                 if let Some((chain, targets)) = chain {
                     chain.encode(
                         &mut encoder,
@@ -1563,6 +1593,13 @@ impl Renderer {
                             lamp_image,
                             shadow_target,
                             scene_pass,
+                            camera_resources,
+                            palette_lut,
+                        );
+                        scene_pass.encode_ink_depth(
+                            encoder,
+                            pipelines,
+                            shadow_target,
                             camera_resources,
                             palette_lut,
                         );
@@ -1807,6 +1844,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    encoder,
+                    pipelines,
+                    shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
             },
             credits,
         )
@@ -1991,6 +2035,13 @@ impl Renderer {
             lamp_image,
             &shadow_target,
             scene_pass,
+            camera_resources,
+            palette_lut,
+        );
+        scene_pass.encode_ink_depth(
+            &mut encoder,
+            pipelines,
+            &shadow_target,
             camera_resources,
             palette_lut,
         );

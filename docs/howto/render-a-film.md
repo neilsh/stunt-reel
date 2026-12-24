@@ -54,7 +54,7 @@ Without the kit, such a film plays as before, and `--open-models` plays it on th
 stuntreel --look modern <film and flags as above>
 ```
 
-`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, smooths polygon edges, and grades, vignettes, blooms and adds surface detail, each of which a `--no-` flag turns off; `--sun-shadows` adds to it.
+`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, smooths polygon edges, and grades, blooms, adds surface detail and cel-shades faintly, each of which a `--no-` flag turns off; `--sun-shadows` adds to it.
 [Render the modern look](render-the-modern-look.md) covers each flag, and [The modern look](../modern-look.md) each part.
 
 ## See what each pixel is
@@ -158,7 +158,7 @@ For the modern look, or a film with no capture, see [Render quick stills of a fi
 
 `mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--fps N] [--software-only] [--as-seen|--held]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
 Each look renders at 320x200 and is scaled up `--scale` times without smoothing; with `--sharp` the modern and diagnostic panels render at the scaled size instead, while the capture and Mode 13h panels stay pixel-scaled.
-`--modern-extras` passes modern-look switches to the modern panel, comma-separated from `clouds`, `no-bloom`, `no-detail`, `no-grade`, `no-vignette` and `sun-shadows` (each the `stuntreel` flag of that name).
+`--modern-extras` passes modern-look switches to the modern panel, comma-separated from `clouds`, `no-bloom`, `no-cel`, `no-detail`, `no-grade`, `no-vignette` and `sun-shadows` (each the `stuntreel` flag of that name).
 The capture holds each frame until the next, each starting at the render tick the scorer pairs it with (the first from tick 0), so the panels share one real-time clock; CTRY's capture, a frame about every 11 ticks, looks choppier than the renders.
 
 With `--as-seen` (and `--video-dir DIR`, default the film's `captures-video/<slug>`) the capture panel is instead the film's full-rate video recording, at the frame rate its `meta.json` records (PLAYONE's 2190197/31250 Hz when it records none); `--fps` is ignored with `--as-seen`.
@@ -174,7 +174,7 @@ It needs a recording made with `capture-video --stream` and encoded by `stream-e
 
 `mise run readme-showcase -- [--out PATH] [--bitrate-kbps N] [--modern-extras LIST] [--reuse]` rebuilds the README's stitched video from the current renderer.
 It runs `composite-video --held --sharp --columns 2 --scale 2` once per film (INTRO, LOCATION, TRAINTNL, BOMB), cuts the five clips listed in `python/scripts/readme_showcase.py` (film tick `T` is at `(T - 4) / 50` s of a `--held` composite), joins them with hard cuts and encodes two-pass H.264 at `--bitrate-kbps` (default 1350), writing the mp4 and its poster to `target/readme-showcase/`.
-The Modern panel passes `--modern-extras sun-shadows`; bloom, detail, grade and vignette are on by default, and `--modern-extras sun-shadows,clouds` adds the cloud layer.
+The Modern panel passes `--modern-extras sun-shadows`; bloom, detail, grade and faint cel shading are on by default, and `--modern-extras sun-shadows,clouds` adds the cloud layer.
 Each film needs its recording first: `mise run cloud-assets -- fetch captures-video-<film>`, which the default fetch omits.
 The command exits 2 when the mp4 exceeds [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)'s 5 MB cap; rerun with `--reuse` and a lower bitrate.
 Committing the result and swapping the README's links is a separate step, and the inline player needs an uploaded `user-attachments` URL that the web upload (or `gh` 2.103's `--attach`) makes, which a cloud session cannot do.

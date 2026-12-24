@@ -76,7 +76,7 @@ pub struct ModernUniform {
     pub grade: [f32; 4],
     /// The vignette: [`VIGNETTE`](Self::VIGNETTE) (0 when off), then
     /// [`VIGNETTE_START`](Self::VIGNETTE_START) and [`VIGNETTE_END`](Self::VIGNETTE_END), then
-    /// padding.
+    /// 1 when cel shading is on and 0 when it is off.
     pub vignette: [f32; 4],
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
@@ -311,6 +311,9 @@ impl ModernUniform {
         }
         if effects.vignette {
             self.vignette[0] = Self::VIGNETTE;
+        }
+        if effects.cel {
+            self.vignette[3] = 1.0;
         }
         if effects.detail {
             self.detail[0] = 1.0;

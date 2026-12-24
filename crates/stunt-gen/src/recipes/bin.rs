@@ -9,7 +9,7 @@ use crate::parts::bands;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
 use crate::recipes::building::MASSES_FLOOR;
-use crate::solid::{SideShading, taper_box};
+use crate::solid::{Round, SideShading, taper_box};
 
 /// The bin recipe.
 #[derive(Clone, Copy, Debug)]
@@ -56,19 +56,17 @@ impl Recipe for Bin {
     }
 }
 
-/// The corners of a level `sides`-gon whose flat sides stand `r` of the half extents `half`
-/// (`[x, z]`) from the axis at height `y`, a flat side facing `+z`.
-fn ring(sides: usize, half: [f32; 2], y: f32, r: f32) -> Vec<[f32; 3]> {
-    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-    let step = std::f32::consts::TAU / sides as f32;
-    let reach = r / (step / 2.0).cos();
-    (0..sides)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-            let (sin, cos) = (step * (k as f32 + 0.5)).sin_cos();
-            [reach * half[0] * cos, y, reach * half[1] * sin]
-        })
-        .collect()
+/// A level `sides`-gon whose flat sides at share 1 stand the half extents `half` (`[x, z]`)
+/// from the axis, a flat side facing `+z`.
+fn round(sides: usize, half: [f32; 2]) -> Round {
+    let reach = 1.0 / (std::f32::consts::PI / sides as f32).cos();
+    Round {
+        axis: Axis::Y,
+        centre: [0.0; 3],
+        radii: half.map(|h| reach * h),
+        sides,
+        turn: 0.5,
+    }
 }
 
 /// One loft of a round body: its `(y share, radius share)` rings in a box `height` tall of half
@@ -81,11 +79,8 @@ fn turned(
     caps: Caps,
     shading: SideShading,
 ) -> Option<Solid> {
-    let rings: Vec<_> = profile
-        .iter()
-        .map(|&(y, r)| ring(sides, half, y * height, r))
-        .collect();
-    Solid::loft(&rings, caps, shading).ok()
+    let stations: Vec<_> = profile.iter().map(|&(y, r)| [y * height, r]).collect();
+    Solid::revolve(round(sides, half), &stations, caps, shading).ok()
 }
 
 /// A model of the one solid `solid`, or an empty one.
@@ -160,7 +155,8 @@ fn drum(site: &Site, m: &mut Model) {
         let rings: Vec<Vec<[f32; 3]>> = [0.96, 0.99]
             .into_iter()
             .map(|y| {
-                ring(8, half, y * height, r)
+                round(8, half)
+                    .ring(y * height, r)
                     .into_iter()
                     .map(|p| [p[0] + x * half[0], p[1], p[2] + z * half[1]])
                     .collect()

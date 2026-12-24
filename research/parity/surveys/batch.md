@@ -23,6 +23,8 @@ Sections 1 to 3 below are the October survey with its later notes, and the 236 s
 * **Lowest SSIM:** `ufoact2-devscn23` 0.575, `twars2-a` 0.663, `twars2-t` 0.764, `twars2-u` 0.773, `twars2-b` 0.788, `egalloc-egalloc1` 0.825.
   Their IoU is 0.99 or more.
   **Lowest IoU:** `britain-bob1` 0.829, `britain-bob2` 0.896.
+* **Captions missing.** These renders were given no `PFONT.BIN`, so the captions a community film sets are not drawn, and their ink counts against it on scored frames ([#3349](https://github.com/neilsh/stunt-reel/issues/3349)).
+  Renders since that fix name the corpus's font, so a rescore of such a film can differ from this baseline.
 * **Capped captures.** 17 captures stop short of a longer film near tick 22,000, at the 2,000-frame cap: 16 at ticks 22,001 to 22,003 and `collage3-col3-1` at 21,947 of 33,000.
   Their scores cover only the start of the film.
 * **Repaired films.** The six whose score stage failed at capture time now score.
@@ -33,7 +35,7 @@ Sections 1 to 3 below are the October survey with its later notes, and the 236 s
 * **Open-model lane** (146 films, `open-model-score`, [columns](../measurement/open-models.md)): 8,370,138 of 8,593,378 contact ticks matched (97.4%), 1,343 `actor_in_rock` and 142 `missed_solid` placement-film cases (per-film counts summed), no pass threshold.
   Per film: _Source: [`open-model-lane.md`](../../../work/2026-12/2133_community-captures/open-model-lane.md)._
 * **Cost** (4-core container, `--jobs 2`): about three hours for the 96 renders, median 146 s a film.
-  Films can pass the fixed 600 s render limit: `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
+  Films can pass the default 600 s render limit (`--render-timeout`): `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
   `windstrm-twiste2` took 575 s beside one other render.
 
 ## 1. How to Run

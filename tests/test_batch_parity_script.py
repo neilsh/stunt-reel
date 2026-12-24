@@ -195,6 +195,26 @@ def test_only_selects_slugs_and_unknown_slug_is_refused(
     assert "nope" in capsys.readouterr().err
 
 
+def test_render_timeout_flag_reaches_render_and_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch)
+    (tmp_path / "corpus" / "VAULT").mkdir(parents=True)
+    (tmp_path / "corpus" / "VAULT" / "CTRY.FLM").write_bytes(b"ctry")
+    monkeypatch.setattr(batch_parity, "run_command", _no_process)
+    seen: list[dict[str, float]] = []
+
+    def record(*_args: Any, timeouts: dict[str, float], **_kwargs: Any) -> int:
+        seen.append(timeouts)
+        return 0
+
+    monkeypatch.setattr(batch_parity, "process", record)
+    args = ["--data-root", str(tmp_path), "--films", "vault-ctry"]
+    assert batch_parity.main(args) == 0
+    assert batch_parity.main([*args, "--render-timeout", "2400"]) == 0
+    assert [(t["render"], t["score"]) for t in seen] == [(600.0, 600.0), (2400.0, 2400.0)]
+
+
 def test_summary_prints_and_runs_no_stage(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

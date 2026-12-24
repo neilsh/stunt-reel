@@ -56,14 +56,10 @@ fn line([r, g, b]: [u8; 3]) -> String {
     format!("{r},{g},{b} -> {index} ({pr},{pg},{pb})")
 }
 
-/// One [`line()`] per `--rgb` of `args`, in command-line order; exits after printing `--help`.
-fn lines(args: impl IntoIterator<Item = String>) -> Result<Vec<String>, String> {
+/// One [`line()`] per `--rgb` of `args`, in command-line order.
+fn lines(args: impl IntoIterator<Item = String>) -> Result<Vec<String>, clap::Error> {
     let argv = std::iter::once("stuntreel palette-nearest".to_string()).chain(args);
-    let args = match Args::try_parse_from(argv) {
-        Ok(args) => args,
-        Err(e) if e.use_stderr() => return Err(e.to_string()),
-        Err(help) => help.exit(),
-    };
+    let args = Args::try_parse_from(argv)?;
     Ok(args.colours.into_iter().map(line).collect())
 }
 
@@ -74,13 +70,12 @@ pub(crate) fn usage() -> String {
 
 /// Runs `stuntreel palette-nearest` with `args` (without the subcommand name).
 ///
-/// # Errors
-/// When no `--rgb` is given or a value is not three integers in `0..=255`.
-pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> {
-    for line in lines(args)? {
+/// When no `--rgb` is given or a value is not three integers in `0..=255`, clap prints why
+/// and exits with code 2, as for every subcommand.
+pub(crate) fn run(args: impl IntoIterator<Item = String>) {
+    for line in lines(args).unwrap_or_else(|e| e.exit()) {
         println!("{line}");
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -88,7 +83,7 @@ mod tests {
     use super::*;
 
     fn run_on(args: &[&str]) -> Result<Vec<String>, String> {
-        lines(args.iter().map(ToString::to_string))
+        lines(args.iter().map(ToString::to_string)).map_err(|e| e.to_string())
     }
 
     #[test]

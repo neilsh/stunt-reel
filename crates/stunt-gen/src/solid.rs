@@ -8,7 +8,8 @@
 //! are intentionally single-sided or missing a cap.
 //!
 //! 3D boolean CSG (`hole`, `pocket`, `fillet`) is an explicit non-goal of this kernel.
-//! `Solid::loft` joins caller-given rings; `Solid::revolve` and `Solid::sweep` are deferred to #2634.
+//! `Solid::loft` joins caller-given rings and `Solid::revolve` spins stations round a [`Round`];
+//! `Solid::sweep` is deferred to #2634.
 
 #![expect(
     clippy::indexing_slicing,
@@ -491,7 +492,8 @@ impl Solid {
     ///
     /// Every ring must have the same corner count of at least three, corresponding by index.
     /// A ring collapsed to one point (a pole) or to one segment (a stem) joins without
-    /// degenerate triangles and is never capped. Caps fan from corner 0, whose ring must be
+    /// degenerate triangles and is never capped; a pole is one vertex, so a smooth tip shades
+    /// as one point. Triangles under about 0.5 square millimetres are dropped. Caps fan from corner 0, whose ring must be
     /// planar and convex. Winding is outward whatever the point order or ring order.
     ///
     /// # Errors
@@ -577,7 +579,38 @@ impl Solid {
                 face.v.swap(1, 2);
             }
         }
+        // One vertex a pole, so a smooth tip shades as one point.
+        for (k, _) in rings
+            .iter()
+            .enumerate()
+            .filter(|(_, ring)| ring_is_pole(ring))
+        {
+            let pole = ix(k * n)..ix((k + 1) * n);
+            for v in faces.iter_mut().flat_map(|face| &mut face.v) {
+                if pole.contains(v) {
+                    *v = pole.start;
+                }
+            }
+        }
         Ok(Self { verts, faces })
+    }
+
+    /// The solid spun through `stations` of `[metres along the axis, share of the radii]` about
+    /// `round`.
+    ///
+    /// # Errors
+    /// As [`Self::loft`].
+    pub fn revolve(
+        round: Round,
+        stations: &[[f32; 2]],
+        caps: Caps,
+        shading: SideShading,
+    ) -> Result<Self, LoftError> {
+        let rings: Vec<_> = stations
+            .iter()
+            .map(|&[along, share]| round.ring(along, share))
+            .collect();
+        Self::loft(&rings, caps, shading)
     }
 
     /// A closed square beam of half-width `half` from `a` to `b`, its sides square to `across`.
@@ -1085,6 +1118,41 @@ pub enum SideShading {
     Faceted,
     /// The sides share averaged normals, as a round column's do.
     Smooth,
+}
+
+/// The round section of a [`Solid::revolve`]: `sides` corners about an axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Round {
+    /// The axis it is spun about.
+    pub axis: Axis,
+    /// A point on the axis, from which stations are measured.
+    pub centre: [f32; 3],
+    /// The radii in metres: along `x` then the other axis, or `z` then `y` about `x`.
+    pub radii: [f32; 2],
+    /// The corners round it.
+    pub sides: usize,
+    /// How far round the first corner stands from the first radius, in sides.
+    pub turn: f32,
+}
+
+impl Round {
+    /// The corners `along` metres from the centre, at `share` of the radii.
+    #[must_use]
+    pub fn ring(&self, along: f32, share: f32) -> Vec<[f32; 3]> {
+        let step = std::f32::consts::TAU / self.sides as f32;
+        let [cx, cy, cz] = self.centre;
+        (0..self.sides)
+            .map(|k| {
+                let (sin, cos) = (step * (k as f32 + self.turn)).sin_cos();
+                let (u, v) = (share * self.radii[0] * cos, share * self.radii[1] * sin);
+                match self.axis {
+                    Axis::X => [cx + along, cy + v, cz + u],
+                    Axis::Y => [cx + u, cy + along, cz + v],
+                    Axis::Z => [cx + u, cy + v, cz + along],
+                }
+            })
+            .collect()
+    }
 }
 
 /// Whether a prism has a floor.
@@ -1958,6 +2026,94 @@ mod tests {
             let n = unit(facet(solid.corners(*face)));
             n.iter().all(|v| v.is_finite())
         })
+    }
+
+    #[test]
+    fn revolved_solids_close_outward_about_each_axis() {
+        for axis in [Axis::X, Axis::Y, Axis::Z] {
+            let round = Round {
+                axis,
+                centre: [1.0, 2.0, 3.0],
+                radii: [0.5, 0.7],
+                sides: 7,
+                turn: 0.5,
+            };
+            for shading in [SideShading::Faceted, SideShading::Smooth] {
+                for (label, stations) in [
+                    ("capped", [[0.0, 1.0], [0.5, 0.5], [1.0, 1.0]]),
+                    ("poled", [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]),
+                    ("downward", [[1.0, 1.0], [0.5, 0.5], [0.0, 0.0]]),
+                ] {
+                    let solid = Solid::revolve(round, &stations, Caps::Both, shading)
+                        .expect("a revolved solid");
+                    let label = format!("{label} {axis:?} {shading:?}");
+                    assert!(closed(&solid), "{label} is closed");
+                    assert_model_closed(&solid);
+                    assert!(volume(&solid) > 0.0, "{label} is outward");
+                    assert!(finite_normals(&solid), "{label} normals are finite");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_smooth_pole_has_one_normal() {
+        let round = Round {
+            axis: Axis::Y,
+            centre: [0.0; 3],
+            radii: [1.0; 2],
+            sides: 8,
+            turn: 0.0,
+        };
+        let solid = Solid::revolve(
+            round,
+            &[[0.0, 1.0], [1.0, 0.6], [2.0, 0.0]],
+            Caps::Both,
+            SideShading::Smooth,
+        )
+        .expect("a domed solid");
+        let mut model = crate::model::Model::new();
+        model.add(solid, [100, 120, 140], crate::model::Look::Gouraud);
+        let mesh = model.finish([2.0, 2.0, 2.0]);
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t)
+            .map(|p| p[1])
+            .fold(f32::MIN, f32::max);
+        let normals: Vec<_> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_normals)
+            .flat_map(|((t, _), n)| t.iter().zip(n))
+            .filter(|(p, _)| (p[1] - top).abs() < 1e-5)
+            .map(|(_, n)| *n)
+            .collect();
+        assert_eq!(normals.len(), 8, "one corner of each tip triangle");
+        assert!(
+            normals.iter().all(|n| Some(n) == normals.first()),
+            "the tip shades as one point: {normals:?}"
+        );
+    }
+
+    #[test]
+    fn a_half_turn_puts_a_flat_side_on_the_axis() {
+        let round = Round {
+            axis: Axis::Y,
+            centre: [0.0; 3],
+            radii: [1.0; 2],
+            sides: 4,
+            turn: 0.5,
+        };
+        let ring = round.ring(0.0, 1.0);
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        let want = [[half, half], [-half, half], [-half, -half], [half, -half]];
+        assert!(
+            ring.iter()
+                .zip(want)
+                .all(|(p, [x, z])| (p[0] - x).abs() < 1e-6 && (p[2] - z).abs() < 1e-6),
+            "a square with its sides on the axes: {ring:?}"
+        );
     }
 
     #[test]

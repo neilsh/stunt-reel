@@ -3,7 +3,7 @@
 
 use super::lofted;
 use crate::prelude::*;
-use crate::solid::{cross, unit};
+use crate::solid::{Round, SideShading, cross, unit};
 
 /// The paler pads.
 const PAD: Colour = swatch::GREEN;
@@ -107,15 +107,20 @@ fn fruit(budget: &mut Budget, m: &mut Model) {
             continue;
         };
         let c = p.point(across, along, 0.0);
-        let ring = |dy: f32, r: f32| {
-            (0..6)
-                .map(|i| {
-                    let (sin, cos) = (std::f32::consts::TAU * i as f32 / 6.0).sin_cos();
-                    [c[0] + cos * r, c[1] + dy, c[2] + sin * r]
-                })
-                .collect::<Vec<_>>()
+        let round = Round {
+            axis: Axis::Y,
+            centre: c,
+            radii: [0.0072; 2],
+            sides: 6,
+            turn: 0.0,
         };
-        let solid = lofted(&[ring(-0.008, 0.0), ring(0.001, 0.0072), ring(0.011, 0.0)]);
+        let solid = Solid::revolve(
+            round,
+            &[[-0.008, 0.0], [0.001, 1.0], [0.011, 0.0]],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .unwrap_or_default();
         m.try_add_solid(budget, solid, FRUIT, Look::Flat);
     }
 }

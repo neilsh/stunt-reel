@@ -130,17 +130,17 @@ impl ShadowMask {
 }
 
 /// The target one frame's shadow passes draw over.
-pub(super) struct ShadowTarget<'a> {
+pub(crate) struct ShadowTarget<'a> {
     /// The colour attachment the main pass drew.
-    pub(super) color: &'a wgpu::TextureView,
+    pub(crate) color: &'a wgpu::TextureView,
     /// The main pass's depth attachment, stored.
-    pub(super) depth: &'a wgpu::TextureView,
+    pub(crate) depth: &'a wgpu::TextureView,
     /// The target's size in pixels.
-    pub(super) size: (u32, u32),
+    pub(crate) size: (u32, u32),
     /// The main pass's viewport, `[x, y, width, height]` in target pixels.
-    pub(super) viewport: [f32; 4],
+    pub(crate) viewport: [f32; 4],
     /// The rectangle the passes may change, `[x, y, width, height]` in target pixels.
-    pub(super) scissor: [u32; 4],
+    pub(crate) scissor: [u32; 4],
 }
 
 impl ShadowTarget<'_> {

@@ -43,11 +43,11 @@ A parallel view takes no occlusion, and the web player has no control for it.
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 
-Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
+Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given, the vignette only with `--no-cel`; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
 
 The grade raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 The vignette darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
@@ -58,6 +58,20 @@ A bright pass takes the finished colour, graded, with the vignette undone so a b
 It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, the first level a quarter of the page (`BLOOM_FIRST_DIVISOR`, 4) and each later level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 128 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
 A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
+
+## Cel shading
+
+The modern look has a faint cartoon finish by default.
+`--no-cel`, or the web player's look `Modern, no cel shading`, leaves it out.
+The sun's lambert moves 0.35 of the way toward three tones (none, 0.55 and 0.95, `CEL_BANDING` and `cel_lambert` in `mode13h.wgsl`), the sky fill's facing falls into three, a sphere's limb darkening into two, and the sun's highlight on a pre-shaded actor or a disc is a hard-edged spot (a sheen's and the water's glint stay soft).
+The ground takes 0.7 of its material pattern (`CEL_GROUND`); water, windows and the other surface detail are as with `--no-cel`.
+The vignette is drawn only without cel shading.
+Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.3 of its colour.
+A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+The lines fade out between 350 m and 1,600 m.
+A line darkens what is there, so a frame faded to black shows none.
+Actors' decals write no depth for the colour passes, so under cel shading their depth, and that of a replaced prop's stand-in, is written once more after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline.
+Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
 
 ## Surface detail
 

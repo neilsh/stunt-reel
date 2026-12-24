@@ -58,7 +58,7 @@ The rules that matter operationally:
   Every bot PR runs the full gate like any other.
 - **Groups split by what a failure implicates.**
   Patch and minor crate bumps share a PR; majors get their own, because a red `msrv` or `deny` should name one crate rather than hide behind a green action bump.
-  Actions, Python dev dependencies, the mise pins and the mise release itself have their own groups.
+  Actions, Python dev dependencies, the mise pins, the mise release itself, the research site and dsh have their own groups.
 - **Copies that follow a pin.**
   CI reads the `cargo-llvm-cov` version from `mise.toml` and wasm-bindgen's from `Cargo.toml`, mise installs `cargo-deny` from the release `mise.lock` pins (so a version bump needs its URLs and checksums there), and a custom manager moves `[tool.uv] required-version` with the uv pin.
 - **A mise release needs a hand edit.**

@@ -233,6 +233,7 @@ const PLAIN: ModernEffects = ModernEffects {
     vignette: false,
     detail: false,
     antialias: false,
+    cel: false,
     bloom: false,
     sun_shadows: false,
     ambient_occlusion: false,
