@@ -65,6 +65,8 @@
   - Cel shading's ink depth pass is still needed: without it `traintnl` 740 to 800 show a second line inside a wing's edge.
   - Speed, `main` against the change on lavapipe in the classic look: `intro` 2380-2440 −2.9% ([summary](ab-intro-13h-summary.md)), `location` 3500-3620 +10.2% in four rounds ([summary](ab-location-13h-summary.md)) and +1.4% in ten ([summary](ab-location-13h-again-summary.md)).
     `mise run ab` renders into the render store, which holds the classic look only, so in the Modern look six alternated runs of every second tick were timed by wall clock with loading: `location` +0.4%, `intro` −2.6%, both inside the spread of the runs.
+  - Web player, Modern look, headless Chromium on the software adapter with Mesa's shader cache off, ten alternated visits each of `main` and the change: the median `firstMovingFrame` mark is 293 ms on `main` and 291 ms with the change.
+    That mark does not wait for the GPU process; waiting for the first submitted work to finish took 21 to 60 s on both sides (13 visits), which hides any difference of the size of a pipeline compile.
 - **Verdict**: adopted in all three looks, in the classic look by the owner's choice of 2026-12-24 against the adoption rule.
   `[Bounded Observation]`: lavapipe, seven films; the Diagnostic look was checked by the synthetic GPU tests and not on the films; no GPU was timed.
 - **Lives in**: [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md) and [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.
