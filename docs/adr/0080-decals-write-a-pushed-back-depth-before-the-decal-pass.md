@@ -15,25 +15,25 @@ A polygon can be flagged a decal though nothing lies under it, or overhang its b
 ## Decision
 
 * **A depth-only draw before each decal pass.**
-  Every decal is drawn with depth write on, the `[I5]` bias turned away from the eye (`constant: -2, slope_scale: -2.0`) and every colour target masked.
+  The decals are drawn with depth write on, the `[I5]` bias turned away from the eye (`constant: -2, slope_scale: -2.0`) and every colour target masked.
   Where a base lies under the decal it is nearer than the pushed depth and nothing changes.
   Elsewhere the decal's depth now hides what lies behind it.
   The decal pass after it is unchanged, so its bias toward the eye still lets each decal, and a later one in the same plane, win over that depth.
 * **Outlines have their own rule**, because a widened line quad does not lie in its face.
   A line that bounds no face (a `ZLINETO`, a lamp) writes no depth.
-  An outline corner takes the farthest depth of the triangle its edge bounds.
+  An outline corner takes the farthest depth of the three points of the triangle its edge bounds, as decoded rather than as snapped.
 * **Left out:** ground shadows, which are paint on whatever is under them, and actors the parity look paints in list order, which write their own depth ([ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)).
   The world's decal outlines are a line list and write none.
 
 ## Consequences
 
-* A decal over nothing, or past its base's edge, now hides what is behind it in all three looks, for props and actors.
-* At a graze, an earlier decal's far edge can show, one pixel row wide, through a later decal in its plane that reaches farther, and a later decal's outline can lose part of its width to an earlier fill (synthetic cases; no reference film shows a lost mark).
+* A filled decal over nothing, or past its base's edge, now hides what is behind it in all three looks, for props and actors, and so does the outline of a face in one; a `ZLINETO` or a lamp still hides nothing.
+* At a graze, an earlier decal's far edge can show, one pixel row wide, through a later decal in its plane that reaches farther, and a later decal's outline can lose part of its width to an earlier fill (synthetic cases; no lost mark was seen in the reference film frames looked at).
 * The decals are drawn twice.
 
 ## Considered Options
 
-Each was tried on the reference films ([journal](../../work/2026-12/1728_lone-decal-paint-through/journal.md)).
+All but the last were tried on the reference films ([journal](../../work/2026-12/1728_lone-decal-paint-through/journal.md)).
 
 * **Only polygons over no base write depth**: leaves every partial overhang.
 * **The depth draw at the decal bias toward the eye**: a later decal loses to an earlier one's outline.

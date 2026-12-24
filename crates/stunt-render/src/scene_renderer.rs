@@ -17,8 +17,8 @@
 //! [`SceneRenderer::prepare`] (uploads camera and matrices, may grow the uniform buffer), then
 //! [`SceneRenderer::draw`] inside the pass. Opaque base meshes of every draw precede the
 //! decal meshes of every draw per `[I5]`, which write no depth, so a later decal covers an
-//! earlier one wherever both pass against the base. Before those, every decal's depth is written
-//! behind it, so one with nothing under it hides what is drawn later behind it. An actor that casts a shadow gets a second draw of
+//! earlier one wherever both pass against the base. Before those, decals write their depth behind
+//! them, ground shadows aside, so one with nothing under it hides what is drawn later behind it. An actor that casts a shadow gets a second draw of
 //! its shape, flattened onto the ground and filled in palette index 0, which lies on the
 //! terrain and so goes in the decal pass whole, through a pipeline that culls no faces.
 //!

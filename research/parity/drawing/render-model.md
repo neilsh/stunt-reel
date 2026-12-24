@@ -94,7 +94,7 @@ Where a rule's net is wrong, we differ:
 - **Overhangs:** the decal pass writes no depth, so a decal that overhangs its base or has none would let whatever is drawn later behind it paint over that part.
   Two cases are traced (`[Bounded Observation]`): on `TRAINTNL` 1189 the biplane's underside centre panel, shape `0x7F04` (list ordinal 42), lies in the lower wing's plane between its halves, over no polygon, and the edge-on tail fin (ordinal 94), a later decal behind it, showed through it; on `ctry` 914 the barn, shape `0x0262`, had its far gable over its near one.
   In the Modern look smoke and the rotor blur showed through such decals too.
-  So before each decal pass every decal's depth alone is drawn, pushed away from the eye by the bias ([ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)); in the parity look an actor's painted draw writes its own depth instead (ADR 0066).
+  So before each decal pass the decals' depth alone is drawn, ground shadows aside, pushed away from the eye by the bias ([ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)); in the parity look an actor's painted draw writes its own depth instead (ADR 0066).
   Flagging a decal only over an earlier coplanar polygon it shares area with is ruled out below.
   _Source: [the reference films with and without lone decals writing depth](../../../work/2026-12/1728_lone-decal-paint-through/journal.md#2026-12-24-the-reference-films-rendered-with-and-without-lone-decals-writing-depth)._
   _Source: [face 94 is the tail fin](../../../work/2026-12/1711_traintnl-sliver-face/journal.md#2026-12-03-face-94-is-the-tail-fin-behind-the-underside-painted-over-it-by-the-decal-pass)._

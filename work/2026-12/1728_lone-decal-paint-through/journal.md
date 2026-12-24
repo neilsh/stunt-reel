@@ -46,11 +46,14 @@
 - **Method**: `main` `85895cc` plus the change of [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md), behind a scratch switch, lavapipe.
   The classic look was swept on the heuristic track (targets `ctry:890-1010`, `location:3560-3800`, `location:6600-6700`; figures [`sweeps/decal-depth.toml`](sweeps/decal-depth.toml)).
   The Modern look was rendered on the seven films at 640 × 480 with `--no-cel`, every tenth tick.
+  The frames named below were also rendered with cel shading at their own ticks, and `traintnl` 630 and 942 and `location` 3580 at 1920 × 1440.
+  The plan's trial of the same draw looked at about 20 changed frames of a `--no-cel` render closely ([plan](https://github.com/neilsh/stunt-reel/issues/1728#issuecomment-8026143333)).
 - **Result**:
   - Sweep: `winner: none adopts`, target index agreement +0.0007 against a bar of +0.010.
-    No film mean falls, no frame falls by more than 0.005 (worst −0.0021), and `ctry` 914 rises by 0.0048.
+    No film mean falls by more than 0.00001, no frame falls by more than 0.005 (worst −0.0021), and `ctry` 914 rises by 0.0048.
     Pictures: [`ctry` 948](images/ctry-948-decal-depth.png), [`location` 6678](images/location-6678-decal-depth.png).
-  - Modern look: the frames of the first entry change as it describes, and `traintnl` 630 to 660 and `bomb` 1915 do not change.
+  - Modern look: the frames of the first entry change as it describes, the fin no longer shows at `traintnl` 1189, and `traintnl` 630 to 660 and `bomb` 1915 do not change.
+    The plan's trial saw no mark lost in the frames it looked at.
   - Lines needed a rule of their own.
     Tried and set aside: the depth draw at the bias toward the eye (the white edging of the triplane's crosses hid their black at `traintnl` 942), filled faces only (a wing seen edge-on at `intro` 2730 is mostly outline), and a 32 times steeper slope for outlines (the crosses were painted over).
   - An outline corner takes the farthest depth of its triangle.
@@ -60,5 +63,5 @@
   - Speed, `main` against the change on lavapipe in the classic look: `intro` 2380-2440 −2.9% ([summary](ab-intro-13h-summary.md)), `location` 3500-3620 +10.2% in four rounds ([summary](ab-location-13h-summary.md)) and +1.4% in ten ([summary](ab-location-13h-again-summary.md)).
     `mise run ab` renders into the render store, which holds the classic look only, so in the Modern look six alternated runs of every second tick were timed by wall clock with loading: `location` +0.4%, `intro` −2.6%, both inside the spread of the runs.
 - **Verdict**: adopted in all three looks, in the classic look by the owner's choice of 2026-12-24 against the adoption rule.
-  `[Bounded Observation]`: lavapipe, seven films; no GPU was timed.
+  `[Bounded Observation]`: lavapipe, seven films; the Diagnostic look was checked by the synthetic GPU tests and not on the films; no GPU was timed.
 - **Lives in**: [ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md) and [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.

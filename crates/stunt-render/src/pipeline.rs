@@ -188,8 +188,8 @@ pub(crate) struct RenderPipelines {
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
     /// Under cel shading, the depth-only pipeline for actors' decals
-    /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves no depth
-    /// for its outline.
+    /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves its depth
+    /// only behind it, which outlines it in the wrong place.
     pub(crate) ink_depth: Option<wgpu::RenderPipeline>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
