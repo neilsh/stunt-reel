@@ -305,7 +305,6 @@ yaw = 1
 
 [[prop]]
 id = 0x034E
-generator = "hill:crag:stone:water"
 
 [[prop]]
 id = 0x034F

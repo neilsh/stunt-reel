@@ -1485,8 +1485,9 @@ mod tests {
             })
     }
 
-    /// Hills with a closed part wound both ways, a few turned faces each.
-    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
+    /// Hills with a closed part wound both ways: none, since the crag turf wedges were
+    /// redrawn with every closed part facing outward.
+    const MIXED_WINDING: [u16; 0] = [];
 
     #[test]
     fn every_closed_part_of_an_open_model_faces_outward() {

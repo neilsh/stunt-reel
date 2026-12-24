@@ -6,6 +6,18 @@ use std::collections::{HashMap, HashSet};
 use crate::prelude::*;
 use crate::solid::{Face, SideShading, dot, facet};
 
+/// How a [`Rock`] rises from its outline to its summit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    /// The domed profile: rings move inward 0.08..0.22 at height shares 0.3..0.5 of the
+    /// span, then 0.42..0.65 at 0.65..0.92, rounding over to the summit.
+    Domed,
+    /// The pointed profile: each ring moves inward about as far as it rises, or further —
+    /// 0.35..0.45 at height shares 0.26..0.34, 0.7..0.8 at 0.60..0.70 and 0.88..0.94 at
+    /// 0.78..0.84 — so the silhouette runs straight to concave into a sharp point.
+    Pointed,
+}
+
 /// A rock over a plan outline, rising to one summit.
 ///
 /// Plan points are `[p, q]` shares of a box: `p` runs left to right on a sheet's top view and
@@ -20,12 +32,19 @@ pub struct Rock<'a> {
     pub height: f32,
     /// The ground height share (usually 0.0).
     pub foot: f32,
+    /// The summit ring's span as a share of the outline about the peak: 0 meets at the peak
+    /// point, above 0 leaves a flat ring at `height` spanning that share of the outline.
+    pub crown: f32,
+    /// How the rock rises: see [`Profile`].
+    pub profile: Profile,
 }
 
 /// The faceted rock of `r` in the box `b`, jittered by `rng`; empty when it cannot be lofted.
 ///
 /// Corners move only inward toward the peak, so the rock never leaves the outline or passes
-/// `height`. The foot ring is never jittered, so the rock keeps to its tile sides.
+/// `height`. The foot ring is never jittered, so the rock keeps to its tile sides. With
+/// `crown` above 0 the summit is that flat ring at `height`, capped flat; at 0 it meets at
+/// the peak point.
 #[must_use]
 pub fn rock(b: Box3, r: &Rock<'_>, rng: &mut Rng) -> Solid {
     let [peak_p, peak_q] = r.peak;
@@ -42,16 +61,46 @@ pub fn rock(b: Box3, r: &Rock<'_>, rng: &mut Rng) -> Solid {
             })
             .collect::<Vec<_>>()
     };
-    let rings = vec![
+    let summit: Vec<[f32; 3]> = if r.crown > 0.0 {
+        r.outline
+            .iter()
+            .map(|&[p, q]| {
+                at(
+                    [
+                        peak_p + (p - peak_p) * r.crown,
+                        peak_q + (q - peak_q) * r.crown,
+                    ],
+                    r.height,
+                )
+            })
+            .collect()
+    } else {
+        vec![at(r.peak, r.height); r.outline.len()]
+    };
+    let mut rings = vec![
         r.outline
             .iter()
             .map(|&corner| at(corner, r.foot))
             .collect::<Vec<_>>(),
-        ring((0.08, 0.22), (0.3, 0.5), rng),
-        ring((0.42, 0.65), (0.65, 0.92), rng),
-        vec![at(r.peak, r.height); r.outline.len()],
     ];
-    Solid::loft(&rings, Caps::Start, SideShading::Faceted).unwrap_or_default()
+    match r.profile {
+        Profile::Domed => {
+            rings.push(ring((0.08, 0.22), (0.3, 0.5), rng));
+            rings.push(ring((0.42, 0.65), (0.65, 0.92), rng));
+        }
+        Profile::Pointed => {
+            rings.push(ring((0.35, 0.45), (0.26, 0.34), rng));
+            rings.push(ring((0.7, 0.8), (0.60, 0.70), rng));
+            rings.push(ring((0.88, 0.94), (0.78, 0.84), rng));
+        }
+    }
+    rings.push(summit);
+    let caps = if r.crown > 0.0 {
+        Caps::Both
+    } else {
+        Caps::Start
+    };
+    Solid::loft(&rings, caps, SideShading::Faceted).unwrap_or_default()
 }
 
 /// A flat closed prism: `outline` lofted from height share `foot` to a level top at `top`,
@@ -79,16 +128,18 @@ fn ix(v: usize) -> u32 {
 
 /// The index of the midpoint of edge `x`–`y`, creating it in `pts` on first use.
 ///
-/// A boundary edge's midpoint (in `boundary`) is the exact average of its ends, height
-/// included, with no jitter, so neighbouring tiles meet. An interior midpoint's height is
-/// the average of its ends' heights times a draw from `0.8..1.1`, clamped to `0..1`, and
-/// its `p` and `q` each move by a draw from `-0.02..0.02`.
+/// A boundary edge's midpoint (in `boundary`), and the midpoint of an edge whose both ends
+/// are in `fixed`, are the exact average of their ends, height included, with no jitter, so
+/// neighbouring tiles meet and fixed regions stay at their given heights. Any other
+/// interior midpoint's height is the average of its ends' heights times a draw from
+/// `0.8..1.1`, clamped to `0..1`, and its `p` and `q` each move by a draw from `-0.02..0.02`.
 fn midpoint(
     x: usize,
     y: usize,
     pts: &mut Vec<[f32; 3]>,
     cache: &mut HashMap<(usize, usize), usize>,
     boundary: &HashSet<(usize, usize)>,
+    fixed: &mut HashSet<usize>,
     rng: &mut Rng,
 ) -> usize {
     let key = (x.min(y), x.max(y));
@@ -105,7 +156,8 @@ fn midpoint(
         f32::midpoint(ah, bh),
     ];
     let [avg_p, avg_q, avg_h] = avg;
-    let point = if boundary.contains(&key) {
+    let both_fixed = fixed.contains(&x) && fixed.contains(&y);
+    let point = if boundary.contains(&key) || both_fixed {
         avg
     } else {
         let h = (avg_h * rng.range(0.8, 1.1)).clamp(0.0, 1.0);
@@ -117,6 +169,9 @@ fn midpoint(
     };
     let m = pts.len();
     pts.push(point);
+    if both_fixed {
+        fixed.insert(m);
+    }
     cache.insert(key, m);
     m
 }
@@ -136,13 +191,14 @@ fn push_face(solid: &mut Solid, corners: [[f32; 3]; 3]) {
     });
 }
 
-/// A broken rock surface over the `[p, q, height]` points `points`, triangulated by `tris`
-/// and subdivided `levels` times, jittered by `rng`.
+/// A broken rock surface over `[p, q, height]` points, subdivided `levels` times.
 ///
-/// Each subdivision splits every triangle into four, sharing midpoints between neighbouring
-/// triangles (see `midpoint`). Surface triangles wind upward. Below every boundary edge
+/// Points in `fixed` never jitter: a midpoint of an edge whose both ends are fixed is
+/// their exact average. Each subdivision splits every triangle into four, sharing
+/// midpoints between neighbouring triangles (see `midpoint`). Surface triangles wind
+/// upward. Below every boundary edge
 /// with an end above height 0, vertical walls drop to height 0 (two triangles, or one where
-/// only one end is above 0), wound away from the mean of those edges' ends that are above 0.
+/// only one end is above 0), each wound away from its owning triangle's third corner.
 /// Plan points read as in [`Rock`]; heights are shares of the box height. Triangles naming a
 /// missing point are dropped.
 #[must_use]
@@ -151,9 +207,11 @@ pub fn surface(
     points: &[[f32; 3]],
     tris: &[[usize; 3]],
     levels: u32,
+    fixed: &[usize],
     rng: &mut Rng,
 ) -> Solid {
     let mut pts: Vec<[f32; 3]> = points.to_vec();
+    let mut fixed_set: HashSet<usize> = fixed.iter().copied().collect();
     let mut faces: Vec<[usize; 3]> = tris
         .iter()
         .copied()
@@ -176,9 +234,9 @@ pub fn surface(
         let mut next = Vec::with_capacity(faces.len() * 4);
         for [a, b, c] in &faces {
             let (ab, bc, ca) = (
-                midpoint(*a, *b, &mut pts, &mut cache, &boundary, rng),
-                midpoint(*b, *c, &mut pts, &mut cache, &boundary, rng),
-                midpoint(*c, *a, &mut pts, &mut cache, &boundary, rng),
+                midpoint(*a, *b, &mut pts, &mut cache, &boundary, &mut fixed_set, rng),
+                midpoint(*b, *c, &mut pts, &mut cache, &boundary, &mut fixed_set, rng),
+                midpoint(*c, *a, &mut pts, &mut cache, &boundary, &mut fixed_set, rng),
             );
             next.extend([[*a, ab, ca], [ab, *b, bc], [ca, bc, *c], [ab, bc, ca]]);
         }
@@ -193,7 +251,8 @@ pub fn surface(
         }
         push_face(&mut solid, corners);
     }
-    // Walls below the boundary edges, wound away from the raised ends' mean.
+    // Walls below the boundary edges, each wound away from the third corner of the one
+    // surface triangle that owns its edge (the outward side of that edge in plan).
     let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
     for t in &faces {
         for edge in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
@@ -202,62 +261,52 @@ pub fn surface(
         }
     }
     let mut seen: HashSet<(usize, usize)> = HashSet::new();
-    let mut edges: Vec<[usize; 2]> = Vec::new();
+    let mut edges: Vec<([usize; 2], usize)> = Vec::new();
     for t in &faces {
         for (x, y) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
             let key = (x.min(y), x.max(y));
             if counts.get(&key) == Some(&1) && seen.insert(key) {
-                edges.push([x, y]);
+                let third = [t[0], t[1], t[2]]
+                    .iter()
+                    .copied()
+                    .find(|&i| i != x && i != y)
+                    .unwrap_or(x);
+                edges.push(([x, y], third));
             }
         }
     }
-    let raised: Vec<[f32; 3]> = edges
-        .iter()
-        .flat_map(|&[x, y]| [pts.get(x), pts.get(y)])
-        .flatten()
-        .copied()
-        .filter(|p| p[2] > 0.0)
-        .collect();
-    if !raised.is_empty() {
-        let n = raised.len() as f32;
-        let middle = raised
-            .iter()
-            .fold([0.0; 2], |sum, &[p, q, _]| [sum[0] + p / n, sum[1] + q / n]);
-        let middle3 = at([middle[0], middle[1], 0.0]);
-        for [x, y] in edges {
-            let (Some(&[pu, qu, hu]), Some(&[pv, qv, hv])) = (pts.get(x), pts.get(y)) else {
-                continue;
-            };
-            if hu <= 0.0 && hv <= 0.0 {
-                continue;
+    for ([x, y], third) in edges {
+        let (Some(&[pu, qu, hu]), Some(&[pv, qv, hv]), Some(&third_pt)) =
+            (pts.get(x), pts.get(y), pts.get(third))
+        else {
+            continue;
+        };
+        if hu <= 0.0 && hv <= 0.0 {
+            continue;
+        }
+        let (top_u, top_v) = (at([pu, qu, hu]), at([pv, qv, hv]));
+        let (bot_u, bot_v) = (at([pu, qu, 0.0]), at([pv, qv, 0.0]));
+        let mut wall: Vec<[[f32; 3]; 3]> = if hu > 0.0 && hv > 0.0 {
+            vec![[top_u, top_v, bot_v], [top_u, bot_v, bot_u]]
+        } else if hu > 0.0 {
+            vec![[top_u, top_v, bot_u]]
+        } else {
+            vec![[top_u, top_v, bot_v]]
+        };
+        let mid = [
+            f32::midpoint(top_u[0], top_v[0]),
+            f32::midpoint(top_u[1], top_v[1]),
+            f32::midpoint(top_u[2], top_v[2]),
+        ];
+        let third3 = at(third_pt);
+        let away = [mid[0] - third3[0], mid[1] - third3[1], mid[2] - third3[2]];
+        if wall.first().is_some_and(|tri| dot(facet(*tri), away) < 0.0) {
+            for tri in &mut wall {
+                tri.swap(1, 2);
             }
-            let (top_u, top_v) = (at([pu, qu, hu]), at([pv, qv, hv]));
-            let (bot_u, bot_v) = (at([pu, qu, 0.0]), at([pv, qv, 0.0]));
-            let mut wall: Vec<[[f32; 3]; 3]> = if hu > 0.0 && hv > 0.0 {
-                vec![[top_u, top_v, bot_v], [top_u, bot_v, bot_u]]
-            } else if hu > 0.0 {
-                vec![[top_u, top_v, bot_u]]
-            } else {
-                vec![[top_u, top_v, bot_v]]
-            };
-            let mid = [
-                f32::midpoint(top_u[0], top_v[0]),
-                f32::midpoint(top_u[1], top_v[1]),
-                f32::midpoint(top_u[2], top_v[2]),
-            ];
-            let away = [
-                mid[0] - middle3[0],
-                mid[1] - middle3[1],
-                mid[2] - middle3[2],
-            ];
-            if wall.first().is_some_and(|tri| dot(facet(*tri), away) < 0.0) {
-                for tri in &mut wall {
-                    tri.swap(1, 2);
-                }
-            }
-            for tri in wall {
-                push_face(&mut solid, tri);
-            }
+        }
+        for tri in wall {
+            push_face(&mut solid, tri);
         }
     }
     solid
@@ -294,7 +343,14 @@ mod tests {
             [0.5, 0.5, 0.8],
         ];
         let tris: [[usize; 3]; 4] = [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]];
-        let solid = surface(unit, &points, &tris, 2, &mut Rng::new(0, "surface-test"));
+        let solid = surface(
+            unit,
+            &points,
+            &tris,
+            2,
+            &[],
+            &mut Rng::new(0, "surface-test"),
+        );
         let mut checked = 0;
         for face in &solid.faces {
             let corners = solid.corners(*face);
