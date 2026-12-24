@@ -887,7 +887,13 @@ fn cab_ring(cx: &Cx, y: f32, x: f32, front: f32) -> Vec<[f32; 3]> {
 
 /// A window on the planar quad `quad` (bottom-left, bottom-right, top-right, top-left), covering
 /// the `u` (across) and `v` (up) shares and standing just proud of it toward `hint`.
-fn pane(quad: [[f32; 3]; 4], u: [f32; 2], v: [f32; 2], hint: [f32; 3], proud: f32) -> Solid {
+pub(super) fn pane(
+    quad: [[f32; 3]; 4],
+    u: [f32; 2],
+    v: [f32; 2],
+    hint: [f32; 3],
+    proud: f32,
+) -> Solid {
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
         let [ax, ay, az] = a;
         let [bx, by, bz] = b;

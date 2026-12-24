@@ -102,6 +102,51 @@ pub(super) fn hull(b: Box3, section: &[[f32; 2]], x: f32, stations: &[[f32; 4]])
     lofted(&rings, SideShading::Smooth)
 }
 
+/// A pane on the `side` of a hull through `stations` of `[z, bottom, top, half width]`, `proud`
+/// metres off the skin and as far sunk into it.
+///
+/// `outline` is `[y, z]` shares on the hull's flat side, and `[rim, glass]` its colours.
+pub(super) fn pane(
+    b: Box3,
+    stations: &[[f32; 4]],
+    side: f32,
+    proud: f32,
+    outline: &[[f32; 2]],
+    [rim, glass]: [Colour; 2],
+) -> Model {
+    let sheet = |off: f32| {
+        outline
+            .iter()
+            .map(|&[y, z]| {
+                let p = b.point_at([0.5 + side * half_width(stations, z), y, z]);
+                [p[0] + side * off, p[1], p[2]]
+            })
+            .collect::<Vec<_>>()
+    };
+    let solid = lofted(&[sheet(-proud), sheet(proud)], SideShading::Faceted);
+    // The loft lists its rim before its two sheets; a rim in the hull's colour hides the step.
+    let edges = 2 * outline.len();
+    let colours = (0..solid.faces.len())
+        .map(|i| if i < edges { rim.0 } else { glass.0 })
+        .collect();
+    let mut model = Model::new();
+    model.add_painted(solid, colours, Look::Flat);
+    model
+}
+
+/// The hull's half width at the share `z`, as a share of the box width.
+fn half_width(stations: &[[f32; 4]], z: f32) -> f32 {
+    stations
+        .windows(2)
+        .find_map(|pair| match pair {
+            &[[z0, _, _, h0], [z1, _, _, h1]] if (z0..=z1).contains(&z) => {
+                Some(h0 + (h1 - h0) * (z - z0) / (z1 - z0))
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// A rotor's place, reach and blades; `hub` is in box shares, the lengths in metres.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Rotor<'a> {
