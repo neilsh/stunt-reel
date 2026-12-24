@@ -911,7 +911,7 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
 
 /// The #2576 named recipes and #2525 vessels follow pack precedence in forward and reverse orders.
 #[test]
-fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
+fn migrated_recipe_rows_resolve_by_pack_order_and_have_no_generated_fallback() {
     let root = crate::test_support::workspace_root();
     let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
     let source = crate::test_support::repo_source();
@@ -926,32 +926,32 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
     )
     .expect("shapes parse");
     let cases = [
-        (0x4014u16, "", "building", "car_wash", 16404u32, 1570u32),
-        (0x069C, "", "building", "house", 1691, 200),
-        (0x400F, "", "monument", "tank", 16399, 2000),
-        (0x0383, "", "stadium", "end_stand", 899, 200),
-        (0x0384, "", "stadium", "end_stand", 900, 580),
-        (0x0385, "", "stadium", "end_stand", 901, 200),
-        (0x0386, "", "channel", "ditch", 902, 200),
-        (0x06F9, "", "building", "twin_pavilion", 1784, 360),
-        (0x3F4C, "", "bin", "trash_can", 16204, 500),
-        (0x3E04, "", "vessel", "carrier", 15876, 670),
-        (0x3E19, "", "vessel", "submarine", 15897, 2000),
-        (0x3E25, "", "vessel", "warship", 15909, 480),
-        (0x3E26, "", "vessel", "gunboat", 15910, 2000),
-        (0x3E50, "", "vessel", "carrier", 15952, 760),
-        (0x4132, "", "vessel", "junk", 16754, 690),
-        (0x413B, "", "vessel", "liner", 16763, 950),
-        (0x413C, "", "vessel", "tanker", 16764, 880),
-        (0x413E, "", "vessel", "riverboat", 16766, 2000),
-        (0x4141, "", "vessel", "brigantine", 16769, 1370),
-        (0x414C, "", "vessel", "rowboat", 16780, 680),
-        (0x414D, "", "vessel", "sailboat", 16781, 520),
-        (0x414E, "", "vessel", "sailboat", 16782, 500),
-        (0x4153, "", "vessel", "sailboat", 16787, 500),
-        (0x4154, "", "vessel", "speedboat", 16788, 610),
-        (0x415F, "", "vessel", "tugboat", 16799, 1780),
-        (0x4162, "", "vessel", "patrol_boat", 16802, 2000),
+        (0x4014u16, "building", "car_wash", 16404u32, 1570u32),
+        (0x069C, "building", "house", 1691, 200),
+        (0x400F, "monument", "tank", 16399, 2000),
+        (0x0383, "stadium", "end_stand", 899, 200),
+        (0x0384, "stadium", "end_stand", 900, 580),
+        (0x0385, "stadium", "end_stand", 901, 200),
+        (0x0386, "channel", "ditch", 902, 200),
+        (0x06F9, "building", "twin_pavilion", 1784, 360),
+        (0x3F4C, "bin", "trash_can", 16204, 500),
+        (0x3E04, "vessel", "carrier", 15876, 670),
+        (0x3E19, "vessel", "submarine", 15897, 2000),
+        (0x3E25, "vessel", "warship", 15909, 480),
+        (0x3E26, "vessel", "gunboat", 15910, 2000),
+        (0x3E50, "vessel", "carrier", 15952, 760),
+        (0x4132, "vessel", "junk", 16754, 690),
+        (0x413B, "vessel", "liner", 16763, 950),
+        (0x413C, "vessel", "tanker", 16764, 880),
+        (0x413E, "vessel", "riverboat", 16766, 2000),
+        (0x4141, "vessel", "brigantine", 16769, 1370),
+        (0x414C, "vessel", "rowboat", 16780, 680),
+        (0x414D, "vessel", "sailboat", 16781, 520),
+        (0x414E, "vessel", "sailboat", 16782, 500),
+        (0x4153, "vessel", "sailboat", 16787, 500),
+        (0x4154, "vessel", "speedboat", 16788, 610),
+        (0x415F, "vessel", "tugboat", 16799, 1780),
+        (0x4162, "vessel", "patrol_boat", 16802, 2000),
     ];
     let table_covers = |pack_name: &str, id: u16| {
         packs_in_tables
@@ -1020,16 +1020,12 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
             (*label, packs, loaded)
         })
         .collect();
-    for (case, &(id, generator, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
+    for (case, &(id, recipe, kind, seed, want_budget)) in cases.iter().enumerate() {
         let prop = props
             .iter()
             .find(|p| p.id == id)
             .unwrap_or_else(|| panic!("no prop {id:#06X}"));
-        assert_eq!(
-            prop.mesh,
-            generator_mesh(generator),
-            "{id:#06X} has the expected generated fallback"
-        );
+        assert_eq!(prop.mesh, None, "{id:#06X} fallback");
         assert!(
             features.asset.iter().all(|row| !row.maps(id)),
             "#2576 {id:#06X} has a prop_assets dress or scatter row"
@@ -1045,37 +1041,20 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
             let label = *label;
             let kenney = table_covers("kenney", id);
             let want = match label {
-                "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
-                "kenney,stunt-gen,generated" => {
+                "default" | "stunt-gen" | "stunt-gen,generated" | "generated,stunt-gen" => {
+                    "stunt-gen"
+                }
+                "kenney,stunt-gen,generated"
+                | "kenney,generated,stunt-gen"
+                | "reverse-default"
+                | "alternate" => {
                     if kenney {
                         "kenney"
                     } else {
                         "stunt-gen"
                     }
                 }
-                "generated" => {
-                    if prop.mesh.is_some() {
-                        "generated"
-                    } else {
-                        "floor"
-                    }
-                }
-                "generated,stunt-gen" => {
-                    if prop.mesh.is_some() {
-                        "generated"
-                    } else {
-                        "stunt-gen"
-                    }
-                }
-                "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
-                    if kenney {
-                        "kenney"
-                    } else if prop.mesh.is_some() {
-                        "generated"
-                    } else {
-                        "stunt-gen"
-                    }
-                }
+                "generated" => "floor",
                 other => panic!("unexpected order label {other}"),
             };
             let winner = match resolve(packs, prop) {
@@ -1128,11 +1107,7 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
                     }
                     "stunt-gen"
                 }
-                Resolved::Generated => {
-                    let mesh = prop.mesh.as_ref().expect("generated mesh");
-                    assert_eq!(mesh, &generator_mesh(generator).expect(generator));
-                    "generated"
-                }
+                Resolved::Generated => "generated",
                 Resolved::Table { name, .. } => {
                     assert!(name == "kenney", "{id:#06X} {label}: table pack {name}");
                     name
@@ -1154,11 +1129,6 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
                     loaded_mesh,
                     recipe_mesh.as_ref().expect("recipe mesh"),
                     "{id:#06X} {label}: apply_prop_assets built recipe mesh"
-                ),
-                "generated" => assert_eq!(
-                    loaded_mesh,
-                    prop.mesh.as_ref().expect("generated mesh"),
-                    "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
                 ),
                 "floor" => assert_eq!(
                     loaded_mesh,
