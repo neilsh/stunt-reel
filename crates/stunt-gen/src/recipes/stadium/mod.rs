@@ -21,6 +21,8 @@ use crate::solid::{
     BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, facing, prism,
 };
 
+mod racetrack;
+
 /// The stadium recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Stadium;
@@ -48,6 +50,8 @@ pub enum Kind {
     Arena,
     /// A small free-standing block of stepped seating, low at `front` and tall at its back.
     SeatBlock,
+    /// An oval dirt track round an infield, a roofed grandstand and small buildings.
+    Racetrack,
 }
 
 /// A stadium row's paint style.
@@ -216,6 +220,7 @@ impl Recipe for Stadium {
             Kind::EndStand => end_stand(p, bounds, front, painted, &mut budget, m),
             Kind::Arena => arena(bounds, &mut budget, m),
             Kind::SeatBlock => seat_block(bounds, front, painted, &mut budget, m),
+            Kind::Racetrack => racetrack::build(bounds, &mut budget, m),
         }
         m.ground_swatches();
     }
@@ -232,7 +237,7 @@ impl Recipe for Stadium {
             ],
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
-            Kind::Stand | Kind::Arena | Kind::SeatBlock => &[],
+            Kind::Stand | Kind::Arena | Kind::SeatBlock | Kind::Racetrack => &[],
             Kind::LightTower => &[Feature::Supports],
             Kind::SideStand => &[Feature::PressBox, Feature::Doorway],
             Kind::EndStand => &[
@@ -2637,10 +2642,10 @@ mod tests {
     #[test]
     fn every_stand_row_has_its_rim_level_in_metres() {
         let pack: toml::Value = toml::from_str(include_str!(
-            "../../../../data/open/packs/stunt-gen/stadium.toml"
+            "../../../../../data/open/packs/stunt-gen/stadium.toml"
         ))
         .unwrap();
-        let shapes = include_str!("../../../../data/open/shapes.csv");
+        let shapes = include_str!("../../../../../data/open/shapes.csv");
         let rows = pack.get("recipe").and_then(toml::Value::as_array).unwrap();
         let mut seen = 0;
         for row in rows {
