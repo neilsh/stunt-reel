@@ -1,6 +1,7 @@
 //! The boombox: a dark-red chamfered body with a chrome face, two round speakers, a cassette
 //! window and tuner strip between them, piano keys and knobs on top, an arched carry handle,
-//! and a battery hatch with a folded antenna at the back.
+//! silver grille bars on both ends, and a grey back panel with vent slots, a battery hatch, a
+//! round bass port and a folded antenna along its top edge.
 
 use super::lofted;
 use crate::prelude::*;
@@ -76,16 +77,17 @@ fn spun(
 
 /// Builds the boombox into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
-    // The chamfered body, across the lower four fifths of the box.
+    // The chamfered body, across the lower four fifths of the box, its ends inset so the
+    // silver grille bars can stand proud of them inside the box.
     let outline = [
-        [0.10, 0.00],
-        [0.90, 0.00],
-        [1.00, 0.14],
-        [1.00, 0.66],
-        [0.90, 0.80],
-        [0.10, 0.80],
-        [0.00, 0.66],
-        [0.00, 0.14],
+        [0.125, 0.00],
+        [0.875, 0.00],
+        [0.975, 0.14],
+        [0.975, 0.66],
+        [0.875, 0.80],
+        [0.125, 0.80],
+        [0.025, 0.66],
+        [0.025, 0.14],
     ];
     let body = lofted(&[ring(b, 0.03, &outline), ring(b, 0.92, &outline)]);
     m.try_add_solid(budget, body, BODY, Look::Flat);
@@ -95,12 +97,12 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.93, 0.05],
         [0.98, 0.14],
         [0.98, 0.66],
-        [0.93, 0.75],
-        [0.07, 0.75],
+        [0.94, 0.77],
+        [0.06, 0.77],
         [0.02, 0.66],
         [0.02, 0.14],
     ];
-    if let Some(plate) = Solid::plate(b, Axis::Z, &face, [0.90, 0.94]) {
+    if let Some(plate) = Solid::plate(b, Axis::Z, &face, [0.90, 0.96]) {
         m.try_add_solid(budget, plate, swatch::GREY.darker(0.08), Look::Flat);
     }
     handle(b, budget, m);
@@ -115,9 +117,10 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(
         budget,
         slab(b, [0.05, 0.05, 0.008], [0.95, 0.75, 0.05]),
-        BODY.darker(0.18),
+        swatch::GREY,
         Look::Flat,
     );
+    end_grilles(b, budget, m);
     speakers(b, budget, m);
     cassette(b, budget, m);
     tuner(b, budget, m);
@@ -160,6 +163,18 @@ fn handle(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// Adds two silver grille bars proud of each end of the body, reaching the box's `x` faces.
+fn end_grilles(b: Box3, budget: &mut Budget, m: &mut Model) {
+    for (lo, hi) in [
+        ([0.000, 0.26, 0.14], [0.040, 0.35, 0.86]),
+        ([0.960, 0.26, 0.14], [1.000, 0.35, 0.86]),
+        ([0.000, 0.45, 0.14], [0.040, 0.54, 0.86]),
+        ([0.960, 0.45, 0.14], [1.000, 0.54, 0.86]),
+    ] {
+        m.try_add_solid(budget, slab(b, lo, hi), CHROME, Look::Flat);
+    }
+}
+
 /// Adds the two speakers: a chrome disc proud of the face, a black cone recessed inside its
 /// rim, and a grey dome cap at each cone's centre.
 fn speakers(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -170,8 +185,8 @@ fn speakers(b: Box3, budget: &mut Budget, m: &mut Model) {
             Axis::Z,
             [cx, 0.40, 0.90],
             r,
-            10,
-            &[(0.90, 1.0), (0.965, 1.0)],
+            8,
+            &[(0.90, 1.0), (0.975, 1.0)],
             SideShading::Smooth,
         );
         m.try_add_solid(budget, disc, CHROME.lighter(0.25), Look::Gouraud);
@@ -180,7 +195,7 @@ fn speakers(b: Box3, budget: &mut Budget, m: &mut Model) {
             Axis::Z,
             [cx, 0.40, 0.94],
             r,
-            10,
+            8,
             &[(0.94, 0.82), (1.00, 0.80), (0.978, 0.30)],
             SideShading::Smooth,
         );
@@ -251,27 +266,41 @@ fn top_controls(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let r = (0.10 * b.height()).min(0.06 * b.width());
     for cx in [0.14f32, 0.86] {
-        let knob = spun(
-            b,
-            Axis::Y,
-            [cx, 0.78, 0.45],
+        let knob = rod(
+            b.point_at([cx, 0.78, 0.45]),
+            b.point_at([cx, 0.875, 0.45]),
             r,
-            8,
-            &[(0.78, 1.0), (0.875, 0.88)],
-            SideShading::Smooth,
+            6,
         );
-        m.try_add_solid(budget, knob, CONE, Look::Gouraud);
+        m.try_add_solid(budget, knob, CONE, Look::Flat);
     }
 }
 
-/// Adds the battery hatch on the back panel and the telescopic antenna folded along its top edge.
+/// Adds the black battery hatch, vent slots and round bass port on the grey back panel, then
+/// the telescopic antenna folded along its top edge.
 fn back(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(
         budget,
         slab(b, [0.36, 0.16, 0.000], [0.64, 0.46, 0.018]),
-        BODY.darker(0.32),
+        CONE,
         Look::Flat,
     );
+    for (y0, y1) in [(0.59f32, 0.63f32), (0.68, 0.72)] {
+        m.try_add_solid(
+            budget,
+            slab(b, [0.13, y0, 0.000], [0.87, y1, 0.014]),
+            CONE,
+            Look::Flat,
+        );
+    }
+    let port_r = (0.13 * b.height()).min(0.07 * b.width());
+    let port = rod(
+        b.point_at([0.80, 0.32, 0.002]),
+        b.point_at([0.80, 0.32, 0.022]),
+        port_r,
+        6,
+    );
+    m.try_add_solid(budget, port, CONE, Look::Flat);
     m.try_add_solid(
         budget,
         slab(b, [0.06, 0.71, 0.005], [0.14, 0.79, 0.05]),
@@ -280,11 +309,7 @@ fn back(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     let h = b.height().min(b.length());
     let mut antenna = Model::new();
-    for (x0, x1, r) in [
-        (0.10f32, 0.54f32, 0.027 * h),
-        (0.52, 0.78, 0.021 * h),
-        (0.76, 0.92, 0.016 * h),
-    ] {
+    for (x0, x1, r) in [(0.10f32, 0.56f32, 0.027 * h), (0.54, 0.92, 0.020 * h)] {
         antenna.add(
             rod(
                 b.point_at([x0, 0.765, 0.035]),
@@ -302,7 +327,8 @@ fn back(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::super::SetPiece;
-    use super::CONE;
+    use super::{CHROME, CONE};
+    use crate::swatch;
     use crate::testing::{corners_in, row_mesh, smooth_corners_in};
 
     const SIZE: [f32; 3] = [0.30, 0.14, 0.12];
@@ -321,8 +347,35 @@ mod tests {
                 "a speaker on side {side}"
             );
             assert!(
-                smooth.iter().any(|p| side * p[0] > outer),
+                smooth
+                    .iter()
+                    .any(|p| side * p[0] > outer && p[2] > 0.3 * SIZE[2]),
                 "its cone is round-shaded on side {side}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_back_panel_and_both_ends_carry_detail() {
+        let mesh = row_mesh::<SetPiece>(r#"{ kind = "boombox" }"#, SIZE, 0, 660);
+        let panel = corners_in(&mesh, swatch::GREY);
+        assert!(
+            panel.iter().any(|p| p[2] < -0.35 * SIZE[2]),
+            "a grey panel near the back face"
+        );
+        let dark = corners_in(&mesh, CONE);
+        assert!(
+            dark.iter()
+                .any(|p| p[2] < -0.35 * SIZE[2] && p[1] > 0.55 * SIZE[1]),
+            "dark ventwork on the back panel"
+        );
+        let chrome = corners_in(&mesh, CHROME);
+        for side in [-1.0f32, 1.0] {
+            assert!(
+                chrome
+                    .iter()
+                    .any(|p| side * p[0] > 0.45 * SIZE[0] && p[2].abs() < 0.45 * SIZE[2]),
+                "a chrome grille bar on end {side}"
             );
         }
     }

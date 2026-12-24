@@ -5,7 +5,7 @@ use crate::prelude::*;
 use crate::solid::SideShading;
 
 /// The tunnel cross-section's half width, floor share, spring share and arch rise share.
-const BODY: (f32, f32, f32, f32) = (0.36, 0.70, 0.86, 0.09);
+const BODY: (f32, f32, f32, f32) = (0.36, 0.75, 0.85, 0.09);
 
 /// A closed tunnel along `z`: flat floor, straight sides, an eight-segment arch.
 fn tunnel(
@@ -56,7 +56,7 @@ fn block(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
 
 /// The raised pennant: a tapered plate in the `yz` plane, thin along `x`.
 fn pennant(b: Box3) -> Solid {
-    let outline = [[0.805f32, 0.85], [0.805, 1.0], [0.60, 0.945], [0.60, 0.865]];
+    let outline = [[0.805f32, 0.80], [0.805, 1.0], [0.52, 0.96], [0.52, 0.82]];
     let points: Vec<[f32; 2]> = outline
         .iter()
         .map(|&[z, y]| {
@@ -85,7 +85,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
         &[
             octagon(b, 0.0, 0.5, 0.42, 0.16, 0.080),
             octagon(b, 0.35, 0.5, 0.42, 0.145, 0.072),
-            octagon(b, 0.695, 0.5, 0.42, 0.130, 0.065),
+            octagon(b, 0.745, 0.5, 0.42, 0.130, 0.065),
         ],
         Caps::Both,
         SideShading::Faceted,
@@ -110,7 +110,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     // The cross-arm under the box, reaching both `x` sides.
     m.try_add_solid(
         budget,
-        block(b, [0.0, 0.652, 0.32], [1.0, 0.704, 0.52]),
+        block(b, [0.0, 0.702, 0.32], [1.0, 0.754, 0.52]),
         swatch::DARK_WOOD.darker(0.12),
         Look::Flat,
     );
@@ -118,7 +118,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(
         budget,
         crate::solid::rod(
-            b.point_at([0.905, 0.70, 0.80]),
+            b.point_at([0.905, 0.75, 0.80]),
             b.point_at([0.905, 1.0, 0.80]),
             0.028 * w,
             6,
@@ -129,8 +129,8 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(
         budget,
         crate::solid::rod(
-            b.point_at([0.5, 0.76, 0.90]),
-            b.point_at([0.5, 0.76, 1.0]),
+            b.point_at([0.5, 0.80, 0.90]),
+            b.point_at([0.5, 0.80, 1.0]),
             0.045 * w,
             8,
         ),
@@ -188,23 +188,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
         swatch::RED.darker(0.1),
         Look::Flat,
     );
-    // Two bands round the arch and a plate closing the back.
-    for z in [0.30f32, 0.64] {
-        m.try_add_solid(
-            budget,
-            tunnel(
-                b,
-                half + 0.015,
-                floor - 0.004,
-                spring + 0.006,
-                rise + 0.006,
-                [z - 0.013, z + 0.013],
-                SideShading::Smooth,
-            ),
-            colour.darker(0.22),
-            Look::Flat,
-        );
-    }
+    // No bands along the tunnel; only the rear rim plate closing the back.
     m.try_add_solid(
         budget,
         tunnel(
@@ -224,7 +208,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
         budget,
         Solid::beam(
             b.point_at([0.5, 0.40, 0.42]),
-            b.point_at([0.84, 0.66, 0.42]),
+            b.point_at([0.84, 0.71, 0.42]),
             [0.0, 0.0, 1.0],
             0.09 * w,
         ),
@@ -257,12 +241,12 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     for x in [0.20f32, 0.73] {
         m.try_add_solid(
             budget,
-            block(b, [x, 0.685, 0.08], [x + 0.07, 0.712, 0.88]),
+            block(b, [x, 0.735, 0.08], [x + 0.07, 0.762, 0.88]),
             swatch::DARK_WOOD.darker(0.12),
             Look::Flat,
         );
     }
-    for y in [0.74f32, 0.80] {
+    for y in [0.78f32, 0.84] {
         m.try_add_solid(
             budget,
             block(b, [0.175, y, 0.96], [0.24, y + 0.04, 0.995]),
@@ -272,13 +256,13 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add_solid(
         budget,
-        block(b, [0.36, 0.82, 0.975], [0.64, 0.845, 0.99]),
+        block(b, [0.36, 0.815, 0.975], [0.64, 0.84, 0.99]),
         swatch::BLACK,
         Look::Flat,
     );
     m.try_add_solid(
         budget,
-        block(b, [0.44, 0.725, 0.978], [0.56, 0.775, 0.996]),
+        block(b, [0.44, 0.775, 0.978], [0.56, 0.825, 0.996]),
         swatch::CHROME.darker(0.2),
         Look::Flat,
     );

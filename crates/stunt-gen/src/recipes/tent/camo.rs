@@ -23,25 +23,20 @@ fn ridge_y(t: f32) -> f32 {
     1.0 - 0.07 * (core::f32::consts::PI * t.clamp(0.0, 1.0)).sin()
 }
 
-/// Profile point `i` of 0..=14 (left foot, eave, ridge, eave, right foot) at ridge height `ry`.
+/// Profile point `i` of 0..=6 (left foot, eave, ridge, eave, right foot) at ridge height `ry`:
+/// one wall panel and two roof panels per side, so each cloth patch stays large.
 fn profile(i: usize, ry: f32) -> [f32; 2] {
     let lerp = |a: f32, b: f32, u: f32| a + (b - a) * u;
     match i {
-        0..=3 => {
-            let u = i as f32 / 3.0;
+        0..=1 => {
+            let u = i as f32;
             [lerp(0.0, 0.07, u), lerp(0.0, 0.45, u)]
         }
-        4..=6 => {
-            let u = (i - 3) as f32 / 4.0;
-            [lerp(0.07, 0.5, u), lerp(0.45, ry, u)]
-        }
-        7 => [0.5, ry],
-        8..=10 => {
-            let u = (i - 7) as f32 / 4.0;
-            [lerp(0.5, 0.93, u), lerp(ry, 0.45, u)]
-        }
+        2 => [lerp(0.07, 0.5, 0.5), lerp(0.45, ry, 0.5)],
+        3 => [0.5, ry],
+        4 => [lerp(0.5, 0.93, 0.5), lerp(ry, 0.45, 0.5)],
         _ => {
-            let u = (i - 11) as f32 / 3.0;
+            let u = (i - 5) as f32;
             [lerp(0.93, 1.0, u), lerp(0.45, 0.0, u)]
         }
     }
@@ -106,22 +101,27 @@ fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
 
 /// Builds the camouflage tent into `m`, in budget order; `guys` adds end poles and lines.
 pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mut Model) {
-    const NZ: usize = 14;
-    const NC: usize = 8;
+    const NZ: usize = 5;
+    const NC: usize = 3;
     let (z0, z1) = if guys { (0.10, 0.88) } else { (0.0, 1.0) };
     let mut rng = site.rng("camo");
+    // Muted desert-camp cloths, olive the largest share; roofs darker than walls, to stand off the ground.
     let cloths = [
-        (0.34, swatch::OLIVE_DRAB),
-        (0.60, swatch::FOLIAGE_DARK),
-        (0.86, swatch::FOLIAGE_OLIVE),
-        (1.01, swatch::OCHRE.darker(0.30)),
+        (0.56, swatch::OLIVE_DRAB),
+        (0.80, swatch::OCHRE.darker(0.30)),
+        (1.01, swatch::DESERT.darker(0.10)),
     ];
-    let pick = |rng: &mut Rng| {
+    let pick = |rng: &mut Rng, shade: u8| {
         let u = rng.unit();
-        cloths
+        let base = cloths
             .iter()
             .find(|&&(cut, _)| u < cut)
-            .map_or(swatch::OLIVE_DRAB, |&(_, c)| c)
+            .map_or(swatch::OLIVE_DRAB, |&(_, c)| c);
+        match shade {
+            0 => base.darker(0.24),
+            1 => base.lighter(0.08),
+            _ => base,
+        }
     };
     // The shared wall/roof grid: profile seams and end rows stay exact, interiors jitter.
     let (mut nominal, mut grid) = (Vec::new(), Vec::new());
@@ -131,10 +131,10 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
         let ry = ridge_y(t);
         let mut nrow = Vec::new();
         let mut grow = Vec::new();
-        for i in 0..=14usize {
+        for i in 0..=6usize {
             let [x, y] = profile(i, ry);
             nrow.push([x, y, z]);
-            let seam = matches!(i, 0 | 3 | 7 | 11 | 14) || j == 0 || j == NZ;
+            let seam = matches!(i, 0 | 1 | 3 | 5 | 6) || j == 0 || j == NZ;
             let p = if seam {
                 [x, y, z]
             } else {
@@ -142,12 +142,12 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
                 let [qx, qy] = profile(i + 1, ry);
                 let (dx, dy) = (qx - px, qy - py);
                 let len = (dx * dx + dy * dy).sqrt().max(1e-6);
-                let along = rng.range(-0.018, 0.018);
-                let lift = rng.range(-0.010, 0.016);
+                let along = rng.range(-0.040, 0.040);
+                let lift = rng.range(-0.020, 0.035);
                 [
                     (x + dx / len * along - dy / len * lift).clamp(0.002, 0.998),
                     (y + dy / len * along + dx / len * lift).clamp(0.002, 0.998),
-                    (z + rng.range(-0.020, 0.020)).clamp(z0 + 0.002, z1 - 0.002),
+                    (z + rng.range(-0.045, 0.045)).clamp(z0 + 0.002, z1 - 0.002),
                 ]
             };
             grow.push(p);
@@ -166,7 +166,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
             });
         };
     for j in 0..NZ {
-        for i in 0..14usize {
+        for i in 0..6usize {
             let (a, b, c, d) = (
                 grid[j][i],
                 grid[j + 1][i],
@@ -180,22 +180,24 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
                 nominal[j][i + 1],
             );
             let prio = u8::from(!(j == 0 || j == NZ - 1));
-            let (c1, c2) = (pick(&mut rng), pick(&mut rng));
-            push([a, b, c], [na, nb, nc], c1, prio, &mut tris);
-            push([a, c, d], [na, nc, nd], c2, prio, &mut tris);
+            // One colour per panel, roofs darker than walls so the fold reads.
+            let shade = u8::from(!(1..=4).contains(&i));
+            let colour = pick(&mut rng, shade);
+            push([a, b, c], [na, nb, nc], colour, prio, &mut tris);
+            push([a, c, d], [na, nc, nd], colour, prio, &mut tris);
         }
     }
     // One floor quad closing the body underneath.
     push(
-        [grid[0][0], grid[0][14], grid[NZ][14]],
-        [grid[0][0], grid[0][14], grid[NZ][14]],
+        [grid[0][0], grid[0][6], grid[NZ][6]],
+        [grid[0][0], grid[0][6], grid[NZ][6]],
         swatch::DARK_WOOD.darker(0.25),
         1,
         &mut tris,
     );
     push(
-        [grid[0][0], grid[NZ][14], grid[NZ][0]],
-        [grid[0][0], grid[NZ][14], grid[NZ][0]],
+        [grid[0][0], grid[NZ][6], grid[NZ][0]],
+        [grid[0][0], grid[NZ][6], grid[NZ][0]],
         swatch::DARK_WOOD.darker(0.25),
         1,
         &mut tris,
@@ -204,9 +206,9 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
     for (front, zend) in [(false, z0), (true, z1)] {
         let mut rows: Vec<Vec<[f32; 3]>> = Vec::new();
         let mut nrows: Vec<Vec<[f32; 3]>> = Vec::new();
-        for r in 0..=6usize {
+        for r in 0..=2usize {
             let lp = profile(r, 1.0);
-            let rp = profile(14 - r, 1.0);
+            let rp = profile(6 - r, 1.0);
             let mut row = Vec::new();
             let mut nrow = Vec::new();
             for c in 0..=NC {
@@ -217,14 +219,14 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
                 let p = if edge {
                     [x, y, zend]
                 } else {
-                    let mut disp = rng.range(-0.016, 0.014);
+                    let mut disp = rng.range(-0.030, 0.028);
                     if front && in_door([x, y]) {
-                        disp = -0.020;
+                        disp = -0.035;
                     }
                     let z = (zend + disp).clamp(0.001, 0.999);
                     [
-                        (x + rng.range(-0.018, 0.018)).clamp(0.004, 0.996),
-                        (y + rng.range(-0.018, 0.018)).clamp(0.004, 0.996),
+                        (x + rng.range(-0.035, 0.035)).clamp(0.004, 0.996),
+                        (y + rng.range(-0.035, 0.035)).clamp(0.004, 0.996),
                         z,
                     ]
                 };
@@ -235,7 +237,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
         }
         let ridge_pt = [0.5, 1.0, zend];
         let rev = |t: [[f32; 3]; 3]| [t[0], t[2], t[1]];
-        for r in 0..6usize {
+        for r in 0..2usize {
             for c in 0..NC {
                 let (a, b, d, e) = (
                     rows[r][c],
@@ -249,14 +251,14 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
                     nrows[r + 1][c + 1],
                     nrows[r + 1][c],
                 );
-                let (c1, c2) = (pick(&mut rng), pick(&mut rng));
+                let colour = pick(&mut rng, 2);
                 // The diagonal flips at random, so no two panels break the same way.
                 let pair = if rng.chance(0.5) {
                     ([a, b, d], [na, nb, nd], [a, d, e], [na, nd, ne])
                 } else {
                     ([a, b, e], [na, nb, ne], [b, d, e], [nb, nd, ne])
                 };
-                for (p, n, col) in [(pair.0, pair.1, c1), (pair.2, pair.3, c2)] {
+                for (p, n, col) in [(pair.0, pair.1, colour), (pair.2, pair.3, colour)] {
                     let (p, n) = if front { (p, n) } else { (rev(p), rev(n)) };
                     push(p, n, col, 0, &mut tris);
                 }
@@ -265,16 +267,16 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
         for c in 0..NC {
             let (p, n) = if front {
                 (
-                    [rows[6][c], rows[6][c + 1], ridge_pt],
-                    [nrows[6][c], nrows[6][c + 1], ridge_pt],
+                    [rows[2][c], rows[2][c + 1], ridge_pt],
+                    [nrows[2][c], nrows[2][c + 1], ridge_pt],
                 )
             } else {
                 (
-                    rev([rows[6][c], rows[6][c + 1], ridge_pt]),
-                    rev([nrows[6][c], nrows[6][c + 1], ridge_pt]),
+                    rev([rows[2][c], rows[2][c + 1], ridge_pt]),
+                    rev([nrows[2][c], nrows[2][c + 1], ridge_pt]),
                 )
             };
-            push(p, n, pick(&mut rng), 0, &mut tris);
+            push(p, n, pick(&mut rng, 2), 0, &mut tris);
         }
     }
     tris.sort_by_key(|t| t.prio);
@@ -285,7 +287,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
         add_chunk(m, budget, cx, chunk);
     }
     // Dark doorway proud of the front gable, with two folded-back flaps.
-    let door_z = if guys { z1 + 0.012 } else { 0.999 };
+    let door_z = if guys { z1 + 0.035 } else { 0.999 };
     let door_tri = [
         [0.33, 0.0, door_z],
         [0.67, 0.0, door_z],
@@ -299,7 +301,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
     );
     let mut flaps = Solid::default();
     let flap_front = (door_z + 0.006).min(0.998);
-    for (base_x, outer_x) in [(0.33f32, 0.10f32), (0.67, 0.90)] {
+    for (base_x, outer_x) in [(0.33f32, 0.18f32), (0.67, 0.82)] {
         let apex = [0.5, 0.74, door_z];
         let base = [base_x, 0.0, door_z];
         let outer = [outer_x, 0.04, (door_z + 0.045).min(0.999)];
@@ -313,7 +315,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
     add(m, budget, flaps, swatch::SAND.darker(0.15));
     if guys {
         // End poles just outside the gables; the front one starts near the doorway's apex, leaving
-        // the opening clear.
+        // all but its tip clear.
         add(
             m,
             budget,
@@ -348,7 +350,7 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
 #[cfg(test)]
 mod tests {
     use super::super::Tent;
-    use crate::colour::swatch;
+    use crate::colour::{Colour, swatch};
     use crate::testing::{corners_in, row_mesh};
 
     #[test]
@@ -361,16 +363,25 @@ mod tests {
             door.iter().all(|p| p[2] > 0.3),
             "doorway not at the front: {door:?}"
         );
-        let cloths = [
+        let bases = [
             swatch::OLIVE_DRAB,
-            swatch::FOLIAGE_DARK,
-            swatch::FOLIAGE_OLIVE,
             swatch::OCHRE.darker(0.30),
+            swatch::DESERT.darker(0.10),
         ];
+        let cloths: Vec<Colour> = bases
+            .iter()
+            .flat_map(|&c| [c, c.darker(0.24), c.lighter(0.08)])
+            .collect();
         let seen = cloths
             .iter()
             .filter(|&&c| !corners_in(&mesh, c).is_empty())
             .count();
         assert!(seen >= 3, "only {seen} camouflage colours");
+        for vivid in [swatch::FOLIAGE_DARK, swatch::FOLIAGE] {
+            assert!(
+                corners_in(&mesh, vivid).is_empty(),
+                "vivid {vivid:?} returned"
+            );
+        }
     }
 }
