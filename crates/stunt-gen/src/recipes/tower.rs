@@ -342,8 +342,7 @@ fn oil_rig(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         p.point_at([0.13, DECK_Y[1] + 0.035, 0.96]),
         p.point_at([0.13, DECK_Y[1] + 0.055, 0.90]),
     ];
-    let mut flag = facing(&pennant, [1.0, 0.0, 0.0]);
-    flag.append(facing(&pennant, [-1.0, 0.0, 0.0]));
+    let flag = facing(&pennant, [1.0, 0.0, 0.0]).two_sided();
     add(m, budget, flag, swatch::DARK_RED);
     crane(p, b.min()[2], far, budget, m);
 }
