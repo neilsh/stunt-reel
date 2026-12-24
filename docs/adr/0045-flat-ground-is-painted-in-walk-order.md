@@ -9,6 +9,7 @@ ground-lying prop off that plane, such as a tile on a hill. The `[I5]` lift that
 ground** subtracts is gone under [ADR 0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)
 (accepted 2026-11-14). Amended 2026-11-20 for [#651](https://github.com/neilsh/stunt-reel/issues/651):
 a prop triangle is flat ground when its corners lie within 0.1 m of the plane, not 0.1 mm (below).
+Amended 2026-12-24 by [ADR 0081](0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md) for [#3411](https://github.com/neilsh/stunt-reel/issues/3411): the ground's depth never hides an actor painted in the scenery walk's order.
 
 ## Context
 

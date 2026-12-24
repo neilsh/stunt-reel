@@ -6,6 +6,7 @@ accepted 2026-11-27 for [#1066](https://github.com/neilsh/stunt-reel/issues/1066
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1: within a list-ranked shape, depth follows the display list instead of geometry.
 Amended 2026-11-30 for [#1166](https://github.com/neilsh/stunt-reel/issues/1166): a sphere is now drawn as one screen-disc polygon, not 20 faces; the decision is unchanged and the wording below follows.
 Amended 2026-12-04 by [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md) for [#1751](https://github.com/neilsh/stunt-reel/issues/1751): in the parity look an actor's shape that this rule does not rank is painted in list order, each `OP_SORT` in facing order and each `ZLINETO` line at its list place; the **`OP_SORT` is unchanged** bullet and the unranked `ZLINETO` line hold for every other shape.
+Amended 2026-12-24 by [ADR 0081](0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md) for [#3411](https://github.com/neilsh/stunt-reel/issues/3411): a ranked shape drawn as an actor in the parity look is painted in list order too.
 
 ## Context
 
