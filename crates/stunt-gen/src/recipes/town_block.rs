@@ -402,7 +402,7 @@ fn parapet_block(block: &Block) -> Model {
             [0.0, 1.0, 0.0],
         ));
     }
-    model.push(plain_level(coping, block.colour.lighter(0.4)));
+    model.push(plain_level(coping, block.colour.lighter(0.25)));
     let ring: Vec<[f32; 3]> = inner.iter().map(|&[x, z]| [x, roof_y, z]).collect();
     model.push(plain_level(
         crate::solid::facing(&ring, [0.0, 1.0, 0.0]),
@@ -879,7 +879,10 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
                 for band in window_bands(block, &courts_m, bounds) {
                     child.push(band);
                 }
-                m.try_add(&mut budget, child);
+                // A lower block never gets strips while a taller one stays blank.
+                if !m.try_add(&mut budget, child) {
+                    break;
+                }
             }
         }
     }
@@ -944,7 +947,12 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
     // given to another choice: they are reserved here, before any selection, and kept out
     // of the free pool the shuffle draws houses and trees from.
     let road_w = (size[0] * 0.08).min(5.0);
-    let road_rect: [f32; 4] = [-road_w / 2.0, -size[2] / 2.0, road_w / 2.0, size[2] / 2.0];
+    // A row without a road keeps nothing clear: the strip then lies far outside the box.
+    let road_rect: [f32; 4] = if road {
+        [-road_w / 2.0, -size[2] / 2.0, road_w / 2.0, size[2] / 2.0]
+    } else {
+        [2.0 * size[0], 2.0 * size[2], 2.0 * size[0], 2.0 * size[2]]
+    };
     let mut free: Vec<(usize, usize)> = Vec::new();
     for i in 0..6usize {
         for j in 0..6usize {
@@ -1144,20 +1152,11 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
                     break;
                 }
             }
-            placed.unwrap_or_else(|| {
-                let frac_w = 0.5;
-                let frac_d = 0.5;
-                let w = cell_w * frac_w;
-                let d = cell_d * frac_d;
-                let off_x = (cell_w - w) / 2.0;
-                let off_z = (cell_d - d) / 2.0;
-                [
-                    cell[0] + off_x,
-                    cell[1] + off_z,
-                    cell[0] + off_x + w,
-                    cell[1] + off_z + d,
-                ]
-            })
+            // A house with no clear spot is left out rather than stood on a neighbour.
+            let Some(rect) = placed else {
+                continue;
+            };
+            rect
         };
         planned.push(House {
             rect,
@@ -1172,7 +1171,7 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
         });
     }
     // Trees jitter round their cell centre and must not meet a house, the road or
-    // another tree; the cell centre is the fallback.
+    // another tree; one with no clear spot is left out.
     let mut tree_plan: Vec<([f32; 2], f32, f32, Colour)> = Vec::new();
     for &(i, j) in &tree_cells {
         let cell_cx =
@@ -1213,8 +1212,9 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
                 break;
             }
         }
-        let spot = spot.unwrap_or([cell_cx, cell_cz]);
-        tree_plan.push((spot, th, radius, leaf));
+        if let Some(spot) = spot {
+            tree_plan.push((spot, th, radius, leaf));
+        }
     }
 
     let mut budget = site.budget();
@@ -1690,5 +1690,47 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Dropping every roof detail must not change the height the blocks give the model.
+    #[test]
+    fn quilt_blocks_alone_reach_the_box_top() {
+        for (density, height) in [
+            (Density::Open, 28.0f32),
+            (Density::Close, 28.0),
+            (Density::Open, 4.0),
+            (Density::Close, 4.0),
+        ] {
+            for seed in 0..64u32 {
+                let size = [36.0, height, 36.0];
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 200,
+                };
+                let mut model = Model::new();
+                TownBlock::build(&quilt(density), &site, &mut model);
+                let top = model.bounds().map_or(0.0, |b| b.max()[1]);
+                assert!(
+                    (top - height).abs() < 1e-3,
+                    "{density:?} seed {seed}: top {top} != {height}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_skylight_stays_low_under_a_tall_box() {
+        let block = Block {
+            metres: [0.0, 0.0, 15.0, 15.0],
+            top: 7.0,
+            colour: swatch::WALL,
+            roof: swatch::ROAD,
+            polygon: rect_poly([0.0, 0.0, 15.0, 15.0]),
+        };
+        let top = skylight(&block, 7.0, 10.0)
+            .bounds()
+            .map_or(0.0, |b| b.max()[1]);
+        assert!(top > 7.0 && top <= 7.0 + 1.4 + 1e-3, "skylight top {top}");
     }
 }
