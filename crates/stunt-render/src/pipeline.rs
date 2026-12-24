@@ -116,6 +116,8 @@ pub(crate) struct PipelineKey {
     cards: bool,
     /// [`ModernEffects::lamp_lights`].
     lamp_lights: bool,
+    /// Cel shading, whose ink lines need [`RenderPipelines::ink_depth`].
+    cel: bool,
 }
 
 impl PipelineKey {
@@ -128,6 +130,7 @@ impl PipelineKey {
                 .then_some(effects.sparks.blend),
             cards: modern && (effects.smoke == Smoke::Billboards || effects.dust),
             lamp_lights: modern && effects.lamp_lights,
+            cel: modern && effects.cel,
         }
     }
 }
@@ -180,6 +183,10 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
+    /// Under cel shading, the depth-only pipeline for actors' decals
+    /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves no depth
+    /// for its outline.
+    pub(crate) ink_depth: Option<wgpu::RenderPipeline>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
     /// Solid-black fullscreen pipeline used to paint `[I6]` letterbox bars.
@@ -524,6 +531,7 @@ impl RenderPipelines {
             sparks,
             cards,
             lamp_lights,
+            cel,
         } = key;
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -747,6 +755,24 @@ impl RenderPipelines {
                             base_depth_stencil.clone(),
                         )
                     },
+                })
+            });
+
+            let ink_depth = spawn(scope, || {
+                cel.then(|| {
+                    create_pipeline(
+                        device,
+                        "stunt_ink_depth_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                        // No colour: the fragment shader only discards.
+                        fragment_state(&shader_module, scene_fragment, &[]),
+                        model_primitive,
+                        wgpu::DepthStencilState {
+                            depth_write_enabled: Some(true),
+                            ..decal_depth_stencil.clone()
+                        },
+                    )
                 })
             });
 
@@ -1011,6 +1037,7 @@ impl RenderPipelines {
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
+                ink_depth: join(ink_depth),
                 sky_pipeline: join(sky_pipeline),
                 bar_pipeline: join(bar_pipeline),
                 model_bind_group_layout: model_bind_group_layout.clone(),
@@ -2165,6 +2192,7 @@ mod tests {
             vignette: true,
             detail: true,
             antialias: true,
+            cel: false,
             bloom: true,
             sun_shadows: true,
             clouds: true,

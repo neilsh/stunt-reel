@@ -33,7 +33,7 @@ Sections 1 to 3 below are the October survey with its later notes, and the 236 s
 * **Open-model lane** (146 films, `open-model-score`, [columns](../measurement/open-models.md)): 8,370,138 of 8,593,378 contact ticks matched (97.4%), 1,343 `actor_in_rock` and 142 `missed_solid` placement-film cases (per-film counts summed), no pass threshold.
   Per film: _Source: [`open-model-lane.md`](../../../work/2026-12/2133_community-captures/open-model-lane.md)._
 * **Cost** (4-core container, `--jobs 2`): about three hours for the 96 renders, median 146 s a film.
-  Films can pass the fixed 600 s render limit: `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
+  Films can pass the default 600 s render limit (`--render-timeout`): `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
   `windstrm-twiste2` took 575 s beside one other render.
 
 ## 1. How to Run

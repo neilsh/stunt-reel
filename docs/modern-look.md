@@ -45,6 +45,8 @@ On the whole BOMB film, 8 (the old default) drew 18% slower than 1 on lavapipe a
 
 ## Lighting and fog
 
+The default [cel shading](modern-look-finishes.md#cel-shading) leans this light toward flat tones; the rest of this section is the light under `--no-cel`.
+
 A facet takes its palette colour at full brightness times its light, the sun by the facet's lambert plus a sky fill, capped at 1 per channel.
 The fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky.
 The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT`, `LEVEL_LOW_SUN` and `LEVEL_SUN_GAIN` in `camera.rs`).

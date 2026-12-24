@@ -55,7 +55,7 @@ def test_a_coverage_task_starts_without_a_coverage_directory(task: str, tmp_path
 
 def _coverage_job() -> str:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    return workflow.split("\n  coverage:\n", 1)[1].split("\n  coverage-report:\n", 1)[0]
+    return workflow.split("\n  coverage:\n", 1)[1].split("\n  coverage-py:\n", 1)[0]
 
 
 def test_the_coverage_job_drops_the_measured_files_its_cache_restores() -> None:
@@ -77,12 +77,12 @@ def test_each_coverage_part_uploads_only_its_own_tracefile() -> None:
 
 
 def test_the_coverage_job_runs_pytest_with_the_gates_options() -> None:
-    """Issue #889: the coverage job and ``STEP_ENV`` carry the same pytest options."""
+    """Issue #889: the ``coverage-py`` job and ``STEP_ENV`` carry the same pytest options."""
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    job = workflow.split("\n  coverage:\n", 1)[1].split("\n  windows-smoke:\n", 1)[0]
-    step = job.split("- name: Python test coverage", 1)[1].split("- name: Coverage summary", 1)[0]
+    job = workflow.split("\n  coverage-py:\n", 1)[1].split("\n  coverage-report:\n", 1)[0]
+    step = job.split("- name: Python test coverage", 1)[1].split("- name: Keep", 1)[0]
     match = re.search(r'PYTEST_ADDOPTS: "([^"]+)"', step)
-    assert match is not None, "the coverage job must set PYTEST_ADDOPTS"
+    assert match is not None, "the coverage-py job must set PYTEST_ADDOPTS"
     assert match.group(1) == gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
 
 
