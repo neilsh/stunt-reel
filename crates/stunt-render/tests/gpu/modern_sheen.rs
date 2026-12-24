@@ -147,6 +147,31 @@ fn glossy_paint_is_nowhere_darker_than_matt() {
     });
 }
 
+/// Glossy paint tints its reflection, so a blue-white sky does not turn red paint pink, and
+/// white and black paint keep the sky's own colour.
+#[test]
+fn glossy_red_paint_stays_red_at_a_grazing_angle() {
+    common::gpu_test(|| {
+        let grazing = Vec3::new(0.97, 0.0, 0.243).normalize();
+        let gain = |colour| {
+            let paint = centre(grazing, colour, Sheen::Paint)?;
+            let matt = centre(grazing, colour, Sheen::Matt)?;
+            Some(std::array::from_fn::<f64, 3, _>(|i| paint[i] - matt[i]))
+        };
+        let (Some(red), Some(white), Some(black)) = (gain(RED), gain([230; 3]), gain([34; 3]))
+        else {
+            return;
+        };
+        assert!(
+            red[0] > red[1].max(red[2]),
+            "red paint gains {red:?}, which whitens it"
+        );
+        for grey in [white, black] {
+            assert!(grey[2] > grey[0], "white or black paint gains {grey:?}");
+        }
+    });
+}
+
 #[test]
 fn glass_reflects_more_sky_at_a_grazing_angle() {
     common::gpu_test(|| {
