@@ -80,6 +80,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
          half the range's thumb, so a mark sits over the thumb's centre at its tick. */
       #timeline { display: inline-flex; flex-direction: column; width: min(420px, 60vw); }
       #seek { width: 100%; margin: 0; }
+      /* Wide enough for any film's time, so the controls after it hold still as it counts. */
+      #time { min-width: 8ch; font-variant-numeric: tabular-nums; }
       #marks { position: relative; height: 12px; margin: 0 8px; }
       .mark { position: absolute; bottom: 0; width: 2px; margin-left: -1px; cursor: pointer; }
       .mark.cut { height: 6px; background: #888; }
