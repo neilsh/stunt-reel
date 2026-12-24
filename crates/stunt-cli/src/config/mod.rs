@@ -167,6 +167,10 @@ struct Options {
     /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
     #[arg(long)]
     no_bloom: bool,
+    /// With --look modern: smooth shading, no ink outlines, and the vignette, in place of the
+    /// default faint cel shading
+    #[arg(long)]
+    no_cel: bool,
     /// With --look modern: cast shadows from the film's sun (buildings, terrain and
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
@@ -385,8 +389,8 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
-    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
+    /// The finish `--look modern` adds (grade, detail, bloom, antialiasing and cel shading unless
+    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias` or `--no-cel`, the vignette with `--no-cel`, `--sun-shadows`,
     /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
@@ -488,6 +492,7 @@ impl CliConfig {
             sun,
             no_antialias,
             no_bloom,
+            no_cel,
             sun_shadows,
             lamp_lights,
             smoke,
@@ -583,6 +588,19 @@ impl CliConfig {
             ));
         }
 
+        // H.264 with 4:2:0 chroma has no odd sizes; VP9 (.webm) does.
+        if let Some(path) = &video_path
+            && !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+            && (width % 2 != 0 || height % 2 != 0)
+        {
+            return Err(format!(
+                "--video {width}x{height}: H.264 needs an even --width and --height; \
+                 change them or write a .webm"
+            ));
+        }
+
         if report_memory && !headless {
             return Err(
                 "--report-memory applies to offscreen renders only; add --headless, -o, --out-dir or --video"
@@ -667,6 +685,7 @@ impl CliConfig {
             ("--sun", sun.is_some()),
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
+            ("--no-cel", no_cel),
             ("--sun-shadows", sun_shadows),
             ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
@@ -747,10 +766,11 @@ impl CliConfig {
             look: look.into(),
             effects: ModernEffects {
                 grade: look == LookArg::Modern && !no_grade,
-                vignette: look == LookArg::Modern && !no_vignette,
+                vignette: look == LookArg::Modern && !no_vignette && no_cel,
                 detail: look == LookArg::Modern && !no_detail,
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
+                cel: look == LookArg::Modern && !no_cel,
                 sun_shadows,
                 lamp_lights,
                 clouds,
