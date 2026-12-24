@@ -143,6 +143,7 @@ impl OffscreenTarget {
                 size.width,
                 size.height,
                 view_pixels(frame, target.viewport_rows),
+                &depth_view,
             );
             (chain, targets)
         });
