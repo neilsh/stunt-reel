@@ -52,6 +52,7 @@ fn gouraud_square(index: u8, normal: Option<[f32; 3]>) -> SodModelIr {
         corners: vec![0, 1, 2, 3],
         values: vec![u16::from(index) << 8; 4],
         normals: normal.map_or_else(Vec::new, |n| vec![n; 4]),
+        flat: None,
         indices: 0..6,
     });
     ir

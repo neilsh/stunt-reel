@@ -21,6 +21,7 @@
 //! (props' coplanar decals go into a separate batch so renderers can depth-bias them).
 
 mod actor_cull;
+mod actor_walk;
 mod assemble;
 mod ground_order;
 mod ground_split;
@@ -43,6 +44,7 @@ mod terrain;
 mod unbaked;
 
 pub use actor_cull::{ActorCull, QueuedActor};
+pub use actor_walk::{ActorWalk, WalkEntry};
 pub(crate) use assemble::build_world_placed;
 pub use assemble::{
     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,

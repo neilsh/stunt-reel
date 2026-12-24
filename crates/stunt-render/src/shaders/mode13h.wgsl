@@ -13,7 +13,8 @@ struct CameraUniform {
     // The lens zoom over PLAYONE's default lens, the factor a disc is squeezed by along the
     // view's depth (`squeeze_disc`).
     disc_depth_scale: f32,
-    _pad1: f32,
+    // The eye-relative height of the ground plane, world height 0 (`painted_depth`).
+    ground_y: f32,
     // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies past edge i
     // (`beyond_sky_edge`). The walk's step in columns a row, integer and 16-bit fraction.
     sky_step: vec2<u32>,
@@ -173,7 +174,8 @@ struct ModelUniform {
 struct GouraudCorner {
     // The corner in the shape's frame; w its `SodVertex::floor_bias`.
     position: vec4<f32>,
-    // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
+    // x: its 8.8 shade, (palette index << 8) | fraction, in the low half, and in the high half
+    // the polygon's flat index plus 1 (0 for none); y: its polygon's first corner;
     // z: the polygon's corner count; w: its authored normal in the shape's frame, as
     // `pack4x8snorm` packs it (0 for none), which only the modern look's highlight reads.
     info: vec4<u32>,
@@ -321,19 +323,43 @@ const OFF_SPAN: u32 = 0xFFFFFFFEu;
 // The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
 const MAX_WALK_CORNERS: u32 = 16u;
 
+// Whether PLAYONE clips any of the `count` corners from `first`: one behind the eye, or 256 or
+// more pixels from the view's centre on either axis
+// (research/playone-exe/sod-vm-spans.md, "The clip volume has no near plane").
+fn any_corner_clipped(first: u32, count: u32) -> bool {
+    for (var i = 0u; i < count; i++) {
+        let eye = model.model_matrix * vec4<f32>(gouraud_corners[first + i].position.xyz, 1.0);
+        let clip = camera.rotation_proj * eye;
+        let out_of_reach = abs(clip.xy) * 0.5 / camera.line_half_ndc >= vec2<f32>(256.0 * clip.w);
+        if (!(clip.w > 0.0) || any(out_of_reach)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
 // from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
 // is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
 // specification this follows integer for integer; research/playone-exe/terrain-shade.md
 // section 6). `OFF_SPAN` when the walk runs and the filler does not write `pix`
-// (`walk_covers`). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off the
-// view (which PLAYONE's clipper would cut and its Gouraud route draw flat), in an orthographic
-// view, or when `pix` is not finite.
+// (`walk_covers`). A polygon with a flat index and a clipped corner (`any_corner_clipped`)
+// is that index throughout, as PLAYONE's Gouraud route gives up and fills it flat. `NO_WALK`
+// when the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off
+// the view, in an orthographic view, or when `pix` is not finite.
 fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
     let own = gouraud_corners[gouraud - 1u].info;
     let count = own.z;
-    if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
-        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
+    if (count < 1u || camera.rotation_proj[3][3] != 0.0) {
+        return NO_WALK;
+    }
+    // Before `pix` is looked at: lavapipe gives a non-finite one on a triangle the near plane
+    // cuts.
+    let flat_index = own.x >> 16u;
+    if (flat_index != 0u && any_corner_clipped(own.y, count)) {
+        return flat_index - 1u;
+    }
+    if (count > MAX_WALK_CORNERS || is_non_finite(pix.x) || is_non_finite(pix.y)) {
         return NO_WALK;
     }
     let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
@@ -352,7 +378,7 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
             return NO_WALK;
         }
         columns[i] = vec2<i32>(p.y, p.x);
-        shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+        shades[i] = vec2<i32>(p.y, i32(corner.info.x & 0xFFFFu));
     }
     let pixel = vec2<i32>(floor(pix));
     let shade = walk_shade(&columns, &shades, i32(count), pixel);
@@ -975,7 +1001,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     out.gouraud = 0u;
     if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {
         out.gouraud = in.prop_shape;
-        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x & 0xFFFFu) / 256.0;
     }
     let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
     out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
@@ -1499,6 +1525,99 @@ fn fs_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = base.color;
     out.plane = base.plane;
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+// An actor painted in the scenery walk's order (ADR 0081): `vs_main`'s output, and the clip
+// position's `x`, `y` and `w` as `TerrainVertexOutput` carries them.
+struct PaintedVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) palette_index: u32,
+    @location(1) @interpolate(flat) light_level: u32,
+    @location(2) @interpolate(flat) layer: u32,
+    @location(3) @interpolate(linear) shade: f32,
+    @location(4) @interpolate(perspective) shade_w: f32,
+    @location(5) @interpolate(perspective) w: f32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
+    @location(10) @interpolate(perspective) clip_xyw: vec3<f32>,
+};
+
+@vertex
+fn vs_painted(in: VertexInput) -> PaintedVertexOutput {
+    let v = vertex_output(in);
+    var out: PaintedVertexOutput;
+    out.clip_position = v.clip_position;
+    out.palette_index = v.palette_index;
+    out.light_level = v.light_level;
+    out.layer = v.layer;
+    out.shade = v.shade;
+    out.shade_w = v.shade_w;
+    out.w = v.w;
+    out.shape = v.shape;
+    out.disc = v.disc;
+    out.pix = v.pix;
+    out.gouraud = v.gouraud;
+    out.clip_xyw = v.clip_position.xyw;
+    return out;
+}
+
+// The depth a painted actor's fragment is tested at: its own, or just in front of the ground
+// plane's along the same ray where that is nearer, so flat ground never hides an actor, as
+// PLAYONE paints the ground first. Anything else standing before the ground still hides it.
+fn painted_depth(in: PaintedVertexOutput) -> f32 {
+    let on_ray = pixel_ray(in.clip_xyw.xy / in.clip_xyw.z);
+    let t_ground = camera.ground_y / on_ray.y;
+    if (!(camera.ground_y < 0.0 && t_ground > 0.0)) {
+        return in.clip_position.z;
+    }
+    let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
+    // Depth is reversed: nearer is larger. The margin beats the ground's own rounding: a
+    // share of the depth, and two steps of a 24-bit buffer.
+    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
+    return max(in.clip_position.z, ground);
+}
+
+// The `VertexOutput` `fragment_index` reads, rebuilt from `in`.
+fn painted_input(in: PaintedVertexOutput) -> VertexOutput {
+    var v: VertexOutput;
+    v.clip_position = in.clip_position;
+    v.palette_index = in.palette_index;
+    v.light_level = in.light_level;
+    v.layer = in.layer;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    v.shape = in.shape;
+    v.disc = in.disc;
+    v.pix = in.pix;
+    v.gouraud = in.gouraud;
+    return v;
+}
+
+@fragment
+fn fs_painted(in: PaintedVertexOutput) -> TerrainOutput {
+    var out: TerrainOutput;
+    out.color = main_colour(painted_input(in));
+    out.depth = painted_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_painted_plane(in: PaintedVertexOutput) -> TerrainPlaneOutput {
+    let base = main_plane(painted_input(in));
+    var out: TerrainPlaneOutput;
+    out.color = base.color;
+    out.plane = base.plane;
+    out.depth = painted_depth(in);
     if (outside_sphere(in.disc)) {
         discard;
     }

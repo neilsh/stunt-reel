@@ -41,11 +41,12 @@ A modern graphics card does it differently, and Stunt Reel's renderer uses the c
 The two agree wherever the nearer surface is also painted later, which is most of the frame.
 They part ways in five places.
 On ties, a depth buffer keeps whichever surface rounds nearer, so for markings, flat ground tiles and the ground itself we add rules that copy the painter's later-wins order.
-Where the painter's order puts a far surface over a near one, we copy it in one case: an explosion or other flat image that a model stamps on the screen goes where the original's walk of the scenery puts it, so in one frame the notes traced it covers a tower that stands nearer than it, as the original does (the modern look's default particle explosions are the exception: they are 3D and hidden by what stands nearer).
+Where the painter's order puts a far surface over a near one, we copy it between moving models (below) and in one other case: an explosion or other flat image that a model stamps on the screen goes where the original's walk of the scenery puts it, so in one frame the notes traced it covers a tower that stands nearer than it, as the original does (the modern look's default particle explosions are the exception: they are 3D and hidden by what stands nearer).
 Inside a model where many of the parts are spheres, such as a tree or a bush, we copy the painter's order too: its later parts cover its earlier ones, so the leaves hide the trunk as they do in the original.
-In the look that copies the original, each moving model, such as an aircraft or a car, is painted the same way inside itself: its polygons and markings in the order the model lists them, with the part it draws first chosen by which way it faces, as the original chooses; the depth buffer still decides which model or prop stands in front.
+In the look that copies the original, each moving model, say an aircraft or car, is painted this way inside itself, in the order the model lists its parts, choosing by facing which to draw first, as the original does.
+Under the film's camera that look also paints moving models over each other and the ground in the original's order.
 The nearer surface should otherwise win; a fault lets things behind a marking over nothing show, explosions too.
-And a couple of choices the original makes every frame, which flat props count as ground tiles and which surfaces are the flat ground itself, we make once per film.
+And two choices the original makes every frame, which flat props are ground tiles and which surfaces are flat ground, we make once per film.
 The [render model note](../../research/parity/drawing/render-model.md) lists each stage and where our picture differs.
 
 ## Colour comes from ramps

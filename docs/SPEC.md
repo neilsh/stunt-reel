@@ -41,9 +41,10 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
 * **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).
+  Under the film's camera the parity look orders actors against each other on the CPU, as `PLAYONE`'s scenery walk does, and the GPU paints them in that order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
   Exceptions that follow `PLAYONE`:
   * inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list, not geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md));
-  * in the parity look with a perspective camera, the CPU orders the triangles of an actor's shape ADR 0056 leaves unranked in display-list order, each `OP_SORT`'s branches as its facing flag picks; depth still orders the actor against everything else ([ADR 0066][adr0066]);
+  * in the parity look with a perspective camera, the CPU orders the triangles of an actor's shape in display-list order, each `OP_SORT`'s branches as its facing flag picks; depth orders the actor against the world, and against other actors under cameras other than the film's ([ADR 0066][adr0066], [ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md));
   * inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md));
   * the Mode 13h look's world draw (ground, base and decal lists) is cut by Sutherland-Hodgman on the CPU at the eye plane and `PLAYONE`'s four side planes before its vertices snap; the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
 
@@ -92,7 +93,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
     With a perspective camera, the parity look paints an actor's decals at their list place in its draw, through the same biased pipeline, so the bias settles only ties with other objects ([ADR 0066][adr0066]); the Modern and Diagnostic looks keep this pass.
   * *glTF 2.0 export:* core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
     `cad-export` uses 0.2% of the largest extent.
-  * *Flat ground (`wgpu` Engine):* the ocean quad below the ground plane `y = base_y`, the `MAP.BIN` patches flat on it and the prop triangles within 0.1 m of it draw outside the depth-bias pass, first and in walk order (which follows `PLAYONE`'s painter order only in part), each slice replacing what is under it while writing depth ([ADR 0045](adr/0045-flat-ground-is-painted-in-walk-order.md)).
+  * *Flat ground (`wgpu` Engine):* the ocean quad below the ground plane `y = base_y`, the `MAP.BIN` patches flat on it and the prop triangles within 0.1 m of it draw outside the depth-bias pass, first and in walk order (which follows `PLAYONE`'s painter order only in part), each slice replacing what is under it while writing depth ([ADR 0045](adr/0045-flat-ground-is-painted-in-walk-order.md)); that depth never hides an actor painted in walk order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
 
 #### [I6] Visual Parity Acceptance Thresholds & VGA 1:1.2 Aspect Ratio Correction
 
