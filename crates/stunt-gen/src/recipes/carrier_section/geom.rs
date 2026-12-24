@@ -148,8 +148,8 @@ pub(super) fn hull_bottom_points(kind: Kind) -> &'static [(f32, f32)] {
         Kind::Stern => &[(-1.0, 0.0), (0.3, 0.0), (1.0, 0.85)],
         Kind::DeckTaper => &[(-1.0, 1.0), (-0.8, 0.0), (1.0, 0.0)],
         Kind::DeckEnd => &[(-1.0, 1.0), (-0.76, 0.0), (1.0, 0.0)],
-        Kind::BowThin => &[(-1.0, 0.55), (0.6, 0.55), (1.0, 1.0)],
-        Kind::SternThin => &[(-1.0, 1.0), (-0.84, 0.55), (1.0, 0.55)],
+        Kind::BowThin => &[(-1.0, 0.0), (0.6, 0.0), (1.0, 1.0)],
+        Kind::SternThin => &[(-1.0, 1.0), (-0.84, 0.0), (1.0, 0.0)],
         Kind::Whole => &[(-1.0, 0.9), (-0.75, 0.0), (0.75, 0.0), (1.0, 0.9)],
         _ => &[(-1.0, 0.0), (1.0, 0.0)],
     }
@@ -189,9 +189,19 @@ pub(super) fn taperm(lo: [f32; 3], hi: [f32; 3], insets: [f32; 4], colour: Colou
     model
 }
 
-/// One three-sided rod from `a` to `b`, when it has any area.
-pub(super) fn rodm(model: &mut Model, a: [f32; 3], b: [f32; 3], radius: f32, colour: Colour) {
-    let solid = rod(a, b, radius, 3);
+/// One three-sided rod from `a` to `b`, when it has any area, held inside the box: a rod
+/// poking out would make the fit shrink the whole section and move its deck.
+pub(super) fn rodm(
+    model: &mut Model,
+    d: Dims,
+    a: [f32; 3],
+    b: [f32; 3],
+    radius: f32,
+    colour: Colour,
+) {
+    let (hw, hl) = (d.w / 2.0, d.l / 2.0);
+    let solid = rod(a, b, radius, 3)
+        .map(|[x, y, z]| [x.clamp(-hw, hw), y.clamp(0.0, d.h), z.clamp(-hl, hl)]);
     if solid.tris() > 0 {
         model.add(solid, colour, Look::Flat);
     }

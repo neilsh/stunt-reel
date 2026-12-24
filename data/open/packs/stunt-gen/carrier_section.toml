@@ -36,7 +36,7 @@ id = 0x0334
 recipe = "carrier_section"
 params = { kind = "deck_taper", deck = "brown" }
 
-# 0x0335: thin bow with a shallow hull.
+# 0x0335: thin bow with a short rake to +z.
 [[recipe]]
 id = 0x0335
 recipe = "carrier_section"
@@ -48,7 +48,7 @@ id = 0x0336
 recipe = "carrier_section"
 params = { kind = "island_long", deck = "brown" }
 
-# 0x0337: thin stern with a shallow hull.
+# 0x0337: thin stern with a short rake to -z.
 [[recipe]]
 id = 0x0337
 recipe = "carrier_section"

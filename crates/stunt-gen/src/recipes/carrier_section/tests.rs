@@ -84,22 +84,18 @@ fn every_kind_fills_its_box_within_budget() {
 }
 
 #[test]
-fn the_deck_top_is_at_five_metres_on_plain_and_island_rows() {
-    for (kind, size) in [
-        ("deck", [12.0, 5.0, 16.0]),
-        ("island_bridge", [14.0, 16.25, 8.0]),
-    ] {
-        let mesh = row_mesh::<CarrierSection>(&row(kind), size, 0, 100_000);
-        let tops: Vec<f32> = corners_in(&mesh, Paint::Brown.colour())
+fn every_rows_deck_is_at_five_metres_after_the_fit() {
+    for (id, kind, size, tris, near) in ROWS {
+        let mesh = row_mesh::<CarrierSection>(&row_for(id, kind), size, 0, budget(tris, near));
+        let hi = corners_in(&mesh, Paint::Brown.colour())
             .iter()
             .map(|p| p[1])
-            .collect();
-        let hi = tops.iter().copied().fold(0.0f32, f32::max);
-        assert!((hi - 4.98).abs() < 0.01, "{kind}: deck slab top {hi}");
+            .fold(0.0f32, f32::max);
+        assert!((hi - 4.98).abs() < 0.001, "{id} {kind}: deck slab top {hi}");
         let marks = corners_in(&mesh, paint_white());
         assert!(
-            marks.iter().any(|p| (p[1] - 5.0).abs() < 0.01),
-            "{kind}: marking top"
+            marks.iter().any(|p| (p[1] - 5.0).abs() < 0.001),
+            "{id} {kind}: marking top"
         );
     }
 }

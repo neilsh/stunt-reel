@@ -31,9 +31,9 @@ pub enum Kind {
     Deck,
     /// Deck widening toward `+z`, slanted hull end at `-z`, whip aerials to the box top.
     DeckTaper,
-    /// Full width for the `-z` 55%, then tapering to 0.6; shallow hull.
+    /// Full width for the `-z` 55%, then tapering to 0.6; short rake at `+z`.
     BowThin,
-    /// Full width for the `+z` 55%, tapering to 0.5 at `-z`; shallow hull.
+    /// Full width for the `+z` 55%, tapering to 0.5 at `-z`; short rake there.
     SternThin,
     /// Deck narrowing from full at `-z` to 0.83 at `+z`.
     DeckFlare,
@@ -159,6 +159,7 @@ impl Recipe for CarrierSection {
                     let x = if side < 0.0 { xl + 0.15 } else { xr - 0.15 };
                     rodm(
                         &mut piece,
+                        d,
                         [x, top, t * l / 2.0],
                         [x, h, t * l / 2.0],
                         0.03,
@@ -178,7 +179,7 @@ impl Recipe for CarrierSection {
                         [[foot, foot_y, t * l], [sx * w / 2.0, h, t * l]]
                     });
                     for [foot, tip] in posts {
-                        rodm(&mut piece, foot, tip, 0.07, dark);
+                        rodm(&mut piece, d, foot, tip, 0.07, dark);
                     }
                     if p.kind == Kind::DeckNets {
                         let [aft, fore] = posts;
@@ -190,7 +191,7 @@ impl Recipe for CarrierSection {
                                     z0 + (z1 - z0) * share,
                                 ]
                             };
-                            rodm(&mut piece, at(aft), at(fore), 0.03, dark);
+                            rodm(&mut piece, d, at(aft), at(fore), 0.03, dark);
                         }
                     }
                 }

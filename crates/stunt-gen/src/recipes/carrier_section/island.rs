@@ -95,7 +95,7 @@ pub(super) fn bridge_island(
     let mz = if lean { block_zc } else { block_zc + lz * 0.12 };
     let mut mast = Model::new();
     let dark = swatch::BLACK;
-    rodm(&mut mast, [cx, mast_base, mz], [cx, d.h, mz], 0.05, dark);
+    rodm(&mut mast, d, [cx, mast_base, mz], [cx, d.h, mz], 0.05, dark);
     let arms: &[(f32, f32)] = if lean {
         &[(0.5, 0.95)]
     } else {
@@ -106,6 +106,7 @@ pub(super) fn bridge_island(
         let half = half.min(d.spon_w * 0.3);
         rodm(
             &mut mast,
+            d,
             [cx - half, cy, mz],
             [cx + half, cy, mz],
             0.035,
@@ -256,12 +257,12 @@ pub(super) fn gun(
             start[1] + 0.45,
             (start[2] + aim * 1.05).clamp(-d.l / 2.0 + 0.12, d.l / 2.0 - 0.12),
         ];
-        rodm(&mut piece, start, end, 0.06, swatch::BLACK);
+        rodm(&mut piece, d, start, end, 0.06, swatch::BLACK);
     }
     add(m, budget, piece);
 }
 
-/// A small lattice crane toward `+z`, its tip at the box top.
+/// A small lattice crane at share `t` of the length, its tip at the box top.
 pub(super) fn crane(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f32) {
     let width = interp(&spon_stations(kind, d), t);
     let cx = spon_centre(d);
@@ -280,7 +281,7 @@ pub(super) fn crane(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: 
     let mut piece = Model::new();
     let dark = swatch::NAVY_GREY.darker(0.15);
     for corner in corners {
-        rodm(&mut piece, corner, tip, 0.045, dark);
+        rodm(&mut piece, d, corner, tip, 0.045, dark);
     }
     let mid = corners.map(|c| {
         [
@@ -290,10 +291,11 @@ pub(super) fn crane(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: 
         ]
     });
     for (a, b) in mid.iter().zip(mid.iter().cycle().skip(1)).take(mid.len()) {
-        rodm(&mut piece, *a, *b, 0.03, dark);
+        rodm(&mut piece, d, *a, *b, 0.03, dark);
     }
     rodm(
         &mut piece,
+        d,
         [cx, d.h - 0.3, zc - dz],
         [cx, d.h - 0.3, zc + dz],
         0.035,
