@@ -47,3 +47,29 @@ pub(crate) fn closed() -> ! {
 fn cause(payload: &(dyn Any + Send)) -> Option<&str> {
     payload.downcast_ref::<String>()?.strip_prefix(PREFIX)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn a_closed_stdout_drops_what_the_run_holds() {
+        static DROPPED: AtomicBool = AtomicBool::new(false);
+        struct Held;
+        impl Drop for Held {
+            fn drop(&mut self) {
+                DROPPED.store(true, Ordering::SeqCst);
+            }
+        }
+        let code = run(|| {
+            let _held = Held;
+            closed();
+        });
+        assert!(DROPPED.load(Ordering::SeqCst));
+        assert_eq!(
+            format!("{code:?}"),
+            format!("{:?}", ExitCode::from(BROKEN_PIPE_EXIT))
+        );
+    }
+}
