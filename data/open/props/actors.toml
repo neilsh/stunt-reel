@@ -156,7 +156,6 @@ id = 0x0290
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x02C7
@@ -248,8 +247,6 @@ generator = "town_block:6"
 [[prop]]
 id = 0x032E
 solid = true
-generator = "arch:tan"
-yaw = 1
 
 [[prop]]
 id = 0x0351

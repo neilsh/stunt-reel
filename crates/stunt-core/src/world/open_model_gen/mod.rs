@@ -35,7 +35,6 @@ mod scenery_ship;
 mod signs;
 mod stadium;
 mod towers;
-mod tunnels;
 
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{GLASS, Paint, TAIL, shade};
@@ -128,12 +127,10 @@ pub const GENERATORS: &[&str] = &[
     "prop:gun:bipod:z",
     "prop:pool",
     "prop:lean-to:z:t",
-    "scenery:bridge:ramps",
     "scenery:legs:four",
     "scenery:board:tan",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
-    "scenery:truss:twin",
     "scenery:ramp:legs",
     "scenery:blocks:scatter",
     "scenery:rubble:olive",
@@ -154,7 +151,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:rubble:olive:t",
     "scenery:sign:board:green:z",
     "scenery:sign:board:sage:z",
-    "scenery:truss:twin:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -230,8 +226,6 @@ pub const GENERATORS: &[&str] = &[
     "fence:rail",
     "wall:stone",
     "hedge",
-    "arch",
-    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
@@ -248,11 +242,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "bridge:deck",
-    "bridge:cable",
-    "bridge:cable:fall",
-    "bridge:truss",
-    "bridge:overpass",
     "hill:peak:sand",
     "hill:peak:olive",
     "hill:corner:sand",
@@ -478,7 +467,6 @@ pub const GENERATORS: &[&str] = &[
     "mound:fairway",
     "hedge:maze",
     "fence:edge",
-    "bridge:arch:half",
     "ferris_wheel",
     "sign:diamond:navy-white:block-white",
     "sign:diamond:gold-black:wiggle-black",
@@ -720,7 +708,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
-            .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }

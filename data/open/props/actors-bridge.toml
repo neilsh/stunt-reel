@@ -13,22 +13,18 @@ solid = true
 [[prop]]
 id = 0x0228
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0229
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022B
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x022C
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x022E
@@ -41,12 +37,10 @@ solid = true
 [[prop]]
 id = 0x0231
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0232
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x023C
@@ -65,42 +59,34 @@ solid = true
 [[prop]]
 id = 0x024C
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x024D
 solid = true
-generator = "bridge:truss"
 
 [[prop]]
 id = 0x0252
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0254
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0256
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0258
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0272
@@ -322,12 +308,10 @@ solid = true
 [[prop]]
 id = 0x03D1
 solid = true
-generator = "bridge:overpass"
 
 [[prop]]
 id = 0x03D2
 solid = true
-generator = "bridge:overpass"
 
 [[prop]]
 id = 0x044C

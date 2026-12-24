@@ -13,7 +13,11 @@
 
 use serde::Deserialize;
 
-use super::{bridge_approach, bridge_arched, bridge_cable, bridge_portal, bridge_towers};
+use super::{
+    bridge_approach, bridge_arched, bridge_cable, bridge_gate, bridge_half_arch, bridge_long_truss,
+    bridge_mound_span, bridge_overpass, bridge_portal, bridge_road_span, bridge_towers,
+    bridge_twin_beam,
+};
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
@@ -80,6 +84,20 @@ pub enum Kind {
     Cable,
     /// A stone tunnel mouth facing `+z`: an arch in a leaning face between two wing walls.
     ArchedPortal,
+    /// Half a braced steel arch over a deck chord along `x`, rising to the `+x` end.
+    HalfArch,
+    /// A level road deck along `x` with a lattice side rail on each `z` edge.
+    RoadSpan,
+    /// A stone gatehouse with a pointed passage along `z` and battlements.
+    GateArch,
+    /// A road overpass along `z` between two end piers.
+    Overpass,
+    /// Two beams along `x` on a trestle at each end, joined by cross ties.
+    TwinBeam,
+    /// A road bridge along `x` between two grassed mounds, under a bow arch.
+    MoundSpan,
+    /// A long, flat truss bridge along `z` with two humps, seen from far off.
+    LongTruss,
 }
 
 /// A feature a tower kind adds.
@@ -185,6 +203,8 @@ const ROPE_CABLE_HALF: f32 = 0.02;
 
 /// The new deck and stone colours.
 const ROAD_GREY: Colour = Colour::rgb(124, 124, 124);
+/// The blue of the grey bridge's arches and rails.
+const STEEL_BLUE: Colour = Colour::rgb(60, 90, 170);
 const STRIPE: Colour = Colour::rgb(205, 205, 195);
 const PLANK: Colour = Colour::rgb(140, 100, 60);
 const OLIVE: Colour = Colour::rgb(110, 110, 60);
@@ -382,9 +402,18 @@ impl Recipe for Bridge {
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
             Kind::Cable => bridge_cable::cable(bounds, &mut budget, m),
             Kind::ArchedPortal => bridge_portal::arched_portal(bounds, &mut budget, m),
+            Kind::HalfArch => bridge_half_arch::half_arch(bounds, &mut budget, m),
+            Kind::RoadSpan => bridge_road_span::road_span(bounds, &mut budget, m),
+            Kind::GateArch => bridge_gate::gate_arch(bounds, &mut budget, m),
+            Kind::Overpass => bridge_overpass::overpass(bounds, &mut budget, m),
+            Kind::TwinBeam => bridge_twin_beam::twin_beam(bounds, &mut budget, m),
+            Kind::MoundSpan => bridge_mound_span::mound_span(bounds, &mut budget, m),
+            Kind::LongTruss => bridge_long_truss::long_truss(bounds, &mut budget, m),
         }
         // Each piece in these greys is a road deck, or the slab one rests on.
         m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
+        // Level faces of the blue steelwork are paint, not water.
+        m.ground(GroundKind::Plain, |c| c == STEEL_BLUE.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

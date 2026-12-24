@@ -1,4 +1,44 @@
 [[recipe]]
+id = 0x0228                     # far line of 0x022A (its partner's seed)
+recipe = "bridge"
+seed = 554
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x0229                     # far line of 0x022A (its partner's seed)
+recipe = "bridge"
+seed = 554
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x022A                     # half main cable falling toward +z, with cable bands
+recipe = "bridge"
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x022B                     # far line of 0x022D (its partner's seed)
+recipe = "bridge"
+seed = 557
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x022C                     # far line of 0x022D (its partner's seed)
+recipe = "bridge"
+seed = 557
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x022D                     # half main cable rising toward +z, with cable bands
+recipe = "bridge"
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
 id = 0x022E                    # far line of 0x022F, drawn as 0x0230 (its partner's seed)
 recipe = "bridge"
 seed = 560
@@ -19,11 +59,43 @@ yaw = 2
 params = { kind = "cable" }
 
 [[recipe]]
+id = 0x0231                     # far line of 0x0233 (its partner's seed)
+recipe = "bridge"
+seed = 563
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x0232                     # far line of 0x0233 (its partner's seed)
+recipe = "bridge"
+seed = 563
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x0233                     # half main cable rising toward +z, with cable bands
+recipe = "bridge"
+yaw = 0
+params = { kind = "cable" }
+
+[[recipe]]
 id = 0x0234                    # far twin of 0x0239 (its partner's seed): a ramp deck on posts
 recipe = "bridge"
 seed = 569
 yaw = 0
 params = { kind = "post_ramp" }
+
+[[recipe]]
+id = 0x0235                     # first 2 m climb of the road ramp
+recipe = "bridge"
+yaw = 0
+params = { kind = "approach" }
+
+[[recipe]]
+id = 0x0236                     # second 2 m climb of the road ramp
+recipe = "bridge"
+yaw = 0
+params = { kind = "approach" }
 
 [[recipe]]
 id = 0x0237                    # third 2 m climb of the road ramp, on a two-leg pier
@@ -145,10 +217,36 @@ yaw = 0
 params = { kind = "pylon_frame", features = ["deck"] }
 
 [[recipe]]
+id = 0x024C                     # far deck of 0x024E, twice as long (its partner's seed)
+recipe = "bridge"
+seed = 590
+yaw = 0
+params = { kind = "road_span" }
+
+[[recipe]]
+id = 0x024D                     # far deck of 0x024E (its partner's seed)
+recipe = "bridge"
+seed = 590
+yaw = 0
+params = { kind = "road_span" }
+
+[[recipe]]
+id = 0x024E                     # road deck piece between two lattice side rails
+recipe = "bridge"
+yaw = 0
+params = { kind = "road_span" }
+
+[[recipe]]
 id = 0x024F                    # long level grey deck on four corner legs under a bowstring truss
 recipe = "bridge"
 yaw = 0
 params = { kind = "bowstring" }
+
+[[recipe]]
+id = 0x0250                     # road bridge between two grassed mounds under a bow arch
+recipe = "bridge"
+yaw = 0
+params = { kind = "mound_span" }
 
 [[recipe]]
 id = 0x0251                    # long level deck under a symmetric tied arch rib
@@ -157,9 +255,106 @@ yaw = 0
 params = { kind = "cable_span" }
 
 [[recipe]]
+id = 0x0252                     # far half of 0x0253 (its partner's seed)
+recipe = "bridge"
+seed = 595
+yaw = 0
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0253                     # half a braced steel arch, rising toward +x
+recipe = "bridge"
+yaw = 0
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0254                     # far half of 0x0255 (its partner's seed)
+recipe = "bridge"
+seed = 597
+yaw = 2
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0255                     # half a braced steel arch, falling toward +x
+recipe = "bridge"
+yaw = 2
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0256                     # far half of 0x0257 (its partner's seed)
+recipe = "bridge"
+seed = 599
+yaw = 0
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0257                     # half a braced steel arch, rising toward +x
+recipe = "bridge"
+yaw = 0
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0258                     # far half of 0x0259 (its partner's seed)
+recipe = "bridge"
+seed = 601
+yaw = 2
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0259                     # half a braced steel arch, falling toward +x
+recipe = "bridge"
+yaw = 2
+params = { kind = "half_arch" }
+
+[[recipe]]
+id = 0x0290                     # far gatehouse of 0x0328 (its partner's seed)
+recipe = "bridge"
+seed = 808
+yaw = 0
+params = { kind = "gate_arch" }
+
+[[recipe]]
+id = 0x0328                     # stone gatehouse with a pointed passage and battlements
+recipe = "bridge"
+yaw = 0
+params = { kind = "gate_arch" }
+
+[[recipe]]
+id = 0x032D                     # two beams on end trestles with cross ties
+recipe = "bridge"
+yaw = 0
+params = { kind = "twin_beam" }
+
+[[recipe]]
+id = 0x032E                     # far version of 0x032D (its partner's seed)
+recipe = "bridge"
+seed = 813
+yaw = 0
+params = { kind = "twin_beam" }
+
+[[recipe]]
 id = 0x03C4                    # a deck on two legs with olive knee braces
 recipe = "bridge"
 params = { kind = "braced_span" }
+
+[[recipe]]
+id = 0x03D0                     # long red truss bridge seen from far off
+recipe = "bridge"
+yaw = 0
+params = { kind = "long_truss" }
+
+[[recipe]]
+id = 0x03D1                     # road overpass between two end piers
+recipe = "bridge"
+yaw = 0
+params = { kind = "overpass" }
+
+[[recipe]]
+id = 0x03D2                     # far version of 0x03D1 (its partner's seed)
+recipe = "bridge"
+seed = 977
+yaw = 0
+params = { kind = "overpass" }
 
 [[recipe]]
 id = 0x03D3                    # balustraded road deck on two thin arched end walls
