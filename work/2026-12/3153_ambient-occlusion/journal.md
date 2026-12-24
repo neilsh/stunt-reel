@@ -58,5 +58,21 @@
 - The 4x4 average moved to a half-size pass of its own, so the main pass reads four texels rather than sixteen.
 - Stills at 960x600, share of pixels changed by more than 8 levels: `LOCATION` 2700 5.6%, `LAND` 650 5.7%, `BOMB` 2700 3.9%, `CTRY` 900 4.7%, `BOMB` 300 2.2%, `PLANES` 900 0.5%.
   By eye the darkening looks as it did at full size, and the dashed line at `BOMB` 2700's wall foot is still there.
-- **Not measured yet**: the RTX 4070 timing of this version.
-  If it fails, close the PR.
+
+## 2026-12-24: the half-size version also misses the speed bar
+
+- **Method**: as for the full size, on the same laptop, build `9fbfb247`, before cel shading landed on `main`.
+  Ticks in both rounds: Chrome and native headless `LOCATION` 2650..=2850 and `BOMB` 2600..=2800, `modern-bench` 3988..=4287 and 1721..=2020.
+- **Result**:
+
+| Run | `LOCATION`, off → on | `BOMB`, off → on |
+|---|---|---|
+| Chrome, 1920x1080 | 8.27 → 11.44 ms | 9.60 → 12.05 ms |
+| Native headless, 1920x1080 | 44.99 → 45.72 ms | 40.13 → 40.98 ms |
+
+  `modern-bench` at 320x200, defaults against the option: 11.3 → 12.3 and 4.7 → 4.9 ms.
+  GPU time per render, `LOCATION` and `BOMB`: depth 0.06 and 0.07 ms, search 0.19 and 0.17, average 0.10 and 0.09, the main pass's lookup 1.8 and 2.2 more.
+  The split is indicative only: the pass timings seem to overlap.
+- **Verdict**: fails, by 0.45 to 1.17 ms; most of the cost looks to be the lookup.
+  Whether to merge it off by default, try a cheaper lookup or drop it is with the owner.
+
