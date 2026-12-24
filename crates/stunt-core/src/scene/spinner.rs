@@ -451,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn an_open_models_joint_turn_on_word_0x14_gives_the_same_rotor() {
+    fn a_joint_turn_on_word_0x14_gives_the_same_rotor() {
         let ir = authored();
         let bank = AngleBank::REST.with(WHEEL_OPERAND, 0x4000);
         let posed = find_spinners(|b| crate::sod::pose_joints(&ir, b), bank);

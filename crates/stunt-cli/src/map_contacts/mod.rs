@@ -229,7 +229,7 @@ fn load_island(args: &Args) -> Result<Island, String> {
             lod_spans: &LodSpan::path(&[], 0, 1.0),
             scenery_detail: 1,
             anchored_shapes: &decoded.anchored,
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         },
         &decoded.shapes,

@@ -12,15 +12,12 @@ generator = "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4
 
 [[prop]]
 id = 0x041E
-generator = "flat:road"
 
 [[prop]]
 id = 0x0420
-generator = "flat:tile:none:grey@9-9+80-80+100-100+152-168"
 
 [[prop]]
 id = 0x0422
-generator = "flat:tile:none:grey@36-48+124-124+156-168"
 
 [[prop]]
 id = 0x0423
@@ -36,27 +33,21 @@ generator = "flat:plan:grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0
 
 [[prop]]
 id = 0x042E
-generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x042F
-generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x0430
-generator = "flat:plan:grey@p0,0/4,0/14,48/9,48:grey@p44,0/48,0/26,48/20,48"
 
 [[prop]]
 id = 0x0439
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x043A
-generator = "flat:plan:grey@p0,8/29,8/43,0/48,16/10,48/5,32/10,24/0,24"
 
 [[prop]]
 id = 0x043B
-generator = "flat:plan:grey@p0,12/15,12/12,6/20,0/48,48/36,48/8,24/0,24"
 
 [[prop]]
 id = 0x043C
@@ -210,7 +201,6 @@ generator = "flat:curve:top-to-corner:mirror:lines"
 
 [[prop]]
 id = 0x055A
-generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x0566

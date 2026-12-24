@@ -3,13 +3,14 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::{CameraTransform, ShapeExtent, SodModelIr};
 use crate::flm::FilmTimeline;
 use crate::sod::ShadeLight;
 use crate::world::{
-    Bake, LodSpan, OpenHill, SceneryTree, World, WorldInputs, build_world_placed,
+    Bake, LodSpan, SceneryTree, ShapeStandIns, World, WorldInputs, build_world_placed,
     place_props_within,
 };
 
@@ -109,7 +110,7 @@ pub struct DetailSource {
     pub(super) anchors: Vec<AnchorPoint>,
     pub(super) shapes: HashMap<u16, SodModelIr>,
     pub(super) anchored: HashMap<u16, Vec<u8>>,
-    pub(super) open_hills: Vec<OpenHill>,
+    pub(super) stand_ins: Option<Arc<dyn ShapeStandIns>>,
     pub(super) light: ShadeLight,
     /// The slices' cameras; empty when the world is not built from scenery.
     pub(super) cameras: Vec<CameraTransform>,
@@ -161,7 +162,7 @@ impl DetailSource {
                 lod_spans: &path.lod_spans,
                 scenery_detail: detail,
                 anchored_shapes: &self.anchored,
-                open_hills: &self.open_hills,
+                stand_ins: self.stand_ins.as_deref(),
                 light: self.light,
             },
             &self.shapes,
@@ -193,16 +194,16 @@ impl DetailSource {
     /// records aside.
     #[must_use]
     pub fn retained_bytes(&self) -> usize {
-        let hills = self
-            .open_hills
-            .iter()
-            .map(|hill| size_of_val(hill).saturating_add(size_of_val(&*hill.anchors)));
+        let stand_ins = self
+            .stand_ins
+            .as_deref()
+            .map_or(0, ShapeStandIns::retained_bytes);
         let held = self
             .anchored
             .values()
             .map(Vec::len)
             .chain(self.shapes.values().map(shape_bytes));
-        hills
+        std::iter::once(stand_ins)
             .chain(held)
             .chain([size_of_val(&*self.anchors), size_of_val(&*self.cameras)])
             .fold(0, usize::saturating_add)

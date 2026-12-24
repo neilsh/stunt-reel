@@ -3188,7 +3188,7 @@ mod tests {
             lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         let shared = build_world(&inputs, &shapes).expect("world");
@@ -3381,7 +3381,7 @@ mod tests {
             lod_spans: &LodSpan::path(&[[0.0, -20.0, 40.0]], 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         let world = build_world(&inputs, &shapes).expect("world");
