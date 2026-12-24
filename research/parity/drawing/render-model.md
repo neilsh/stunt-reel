@@ -20,7 +20,7 @@ sidebar_label: "Render model: painter vs depth"
 4. The palette, built per frame from film variables, gives the colours.
 
 Our renderer replaces the painting with a GPU depth buffer, by design: [`docs/SPEC.md`](../../../docs/SPEC.md) section 2.1 makes "CPU-side Painter's Algorithm / BSP polygon sorting" a non-goal.
-- It builds the world once per film (`crates/stunt-core/src/world/mod.rs`) and draws a sky pass, a world ground pass (`Always`, depth write) that paints the flat ground in walk order ([ADR 0045](../../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)), a base pass (`Greater`) and an `[I5]` decal pass (`GreaterEqual`, bias `2, 2.0`, no depth write; `crates/stunt-render/src/pipeline.rs`, [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
+- It builds the world once per film (`crates/stunt-core/src/world/mod.rs`) and draws a sky pass, a world ground pass (`Always`, depth write) that paints the flat ground in walk order ([ADR 0045](../../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)), a base pass (`Greater`), a depth-only draw of the decals pushed away from the eye ([ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)) and an `[I5]` decal pass (`GreaterEqual`, bias `2, 2.0`, no depth write; `crates/stunt-render/src/pipeline.rs`, [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
 - Depth is reversed and infinite in `Depth24Plus`: `0.1 m / w` (the near plane is a sweep pick, not read from `PLAYONE`, whose polygon clipper has none; [`attribution.md` § 2](../surveys/attribution.md#2-current-breakdown)), 1 at the near plane and 0 at infinity, with no far plane ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); `renderer/mod.rs`, `camera.rs`).
 - Polygons are flat at their palette index through the `[I3]` 256 × 32 lookup, with no lighting (`shaders/mode13h.wgsl`).
 - The exception is inside an actor's shape in the parity look: its triangles are painted in list order, each `OP_SORT` in facing order, against the depth drawn so far and writing none, then its depth is written ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md); `crates/stunt-render/src/paint.rs`).
@@ -70,7 +70,7 @@ Each place we imitate `PLAYONE`'s order is a rule that says which surface is "la
 
 The first two draw the decal after its base with `GreaterEqual` (depth is reversed), a bias toward the viewer and no depth write.
 A decal therefore wins any near-tie, not only the one against its own base, while still losing to anything clearly in front, as in the painter.
-Writing no depth makes the decal pass an ordered one: each decal is tested against the base geometry's depth, not against other decals, so a later decal covers an earlier one stacked on the same facet, as the painter does; a decal's outline is drawn right after its fill, per fan in a shape and per slice in the world, for the same reason.
+Writing no depth makes the decal pass an ordered one: a later decal covers an earlier one stacked on the same facet, as the painter does, since the only depth a decal writes lies behind it (Overhangs below); a decal's outline is drawn right after its fill, per fan in a shape and per slice in the world, for the same reason.
 No decal is moved off its facet.
 `[Supported Inference]`: the rule is the painter's of section 1, and the pass that follows it was scored on all seven reference films and adopted on the evidence track, BOMB's target frames rising most (+0.0190 SSIM).
 
@@ -91,13 +91,14 @@ Where a rule's net is wrong, we differ:
   _Source: [the production painter swept on every film](../../../work/2026-12/1751_actor-painter-adoption/journal.md#2026-12-04-the-production-painter-swept-on-every-film)._
 - **Edge pixels between coplanar decals:** on `LOCATION`'s facades, pixels where coplanar bands and a roof edge meet changed owner (tick 3202, 343 pixels, −0.0152, the worst frame of the judge's list); in the two rows looked at, the capture matches the old render.
   The outlines of one world decal slice are drawn after all of its fills, while an earlier slice's outline now lies under every later slice; which of the two moves these pixels is not attributed. `[Bounded Observation]`.
-- **Overhangs:** a decal that overhangs its base writes no depth there, so a decal drawn later behind it can paint over the overhang.
-  One case is traced (`[Bounded Observation]`): on `TRAINTNL` 1189 the biplane's underside centre panel, shape `0x7F04` (list ordinal 42), lies in the lower wing's plane between its halves, over no polygon, and the edge-on tail fin (ordinal 94), a later decal behind it, shows through it as a column of eight pixels; drawing the panel as base geometry puts the panel there, as the capture shows.
-  In the parity look the actor painter now draws that panel as the capture shows it; the overhang rule still holds for world decals and for actors in the other looks.
-  In the Modern look whatever is drawn later and lies behind a decal over no base shows through it, smoke and the rotor blur as well as later decals, seen in the largest differences of five reference films when lone decals are made to write depth; on `ctry` 914 the barn, shape `0x0262`, shows it in the Mode 13h look too (`[Bounded Observation]`, lavapipe).
+- **Overhangs:** the decal pass writes no depth, so a decal that overhangs its base or has none would let whatever is drawn later behind it paint over that part.
+  Two cases are traced (`[Bounded Observation]`): on `TRAINTNL` 1189 the biplane's underside centre panel, shape `0x7F04` (list ordinal 42), lies in the lower wing's plane between its halves, over no polygon, and the edge-on tail fin (ordinal 94), a later decal behind it, showed through it; on `ctry` 914 the barn, shape `0x0262`, had its far gable over its near one.
+  In the Modern look smoke and the rotor blur showed through such decals too.
+  So before each decal pass the decals' depth alone is drawn, ground shadows aside, pushed away from the eye by the bias ([ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)); in the parity look an actor's painted draw writes its own depth instead (ADR 0066).
   Flagging a decal only over an earlier coplanar polygon it shares area with is ruled out below.
   _Source: [the reference films with and without lone decals writing depth](../../../work/2026-12/1728_lone-decal-paint-through/journal.md#2026-12-24-the-reference-films-rendered-with-and-without-lone-decals-writing-depth)._
   _Source: [face 94 is the tail fin](../../../work/2026-12/1711_traintnl-sliver-face/journal.md#2026-12-03-face-94-is-the-tail-fin-behind-the-underside-painted-over-it-by-the-decal-pass)._
+  _Source: [the depth draw before the decal pass](../../../work/2026-12/1728_lone-decal-paint-through/journal.md#2026-12-24-a-pushed-back-depth-draw-before-the-decal-pass)._
 
 _Source: [decals in stream order, no depth write, hardware depth bias](../../../work/2026-11/489_ordered-decal-pass/depth-bias.md#2026-11-13-decals-in-stream-order-no-depth-write-hardware-depth-bias)._
 
