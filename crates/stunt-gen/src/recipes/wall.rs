@@ -37,6 +37,10 @@ pub enum Kind {
     RuinWall,
     /// A tapered stone foot carrying a deep dark round-headed mouth between sloping shoulders.
     PortalHouse,
+    /// A concrete road barrier with a green anti-glare screen on top.
+    JerseyBarrier,
+    /// A small round castle tower with an open, sunken top.
+    CastleTower,
 }
 
 /// A flat's canvas colour, or a ruin shell's wall colour.
@@ -156,6 +160,8 @@ const WINGS: [[f32; 2]; 2] = [[0.04, 0.10], [0.90, 0.96]];
 const FOOTLIGHTS: [f32; 4] = [0.2, 0.4, 0.6, 0.8];
 /// A footlight's width, as a fraction of the box width.
 const FOOTLIGHT_WIDTH: f32 = 0.04;
+/// The jersey barrier's dark drainage slots and top rail.
+const BARRIER_DARK: Colour = Colour::hex(0x44_44_44);
 
 impl Recipe for Wall {
     const NAME: &'static str = "wall";
@@ -186,6 +192,8 @@ impl Recipe for Wall {
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
             Kind::PortalHouse => portal_house(bounds, &mut budget, m),
+            Kind::JerseyBarrier => jersey_barrier(bounds, &mut budget, m),
+            Kind::CastleTower => castle_tower(bounds, &mut budget, m),
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
         // fills its box at the floor.
@@ -221,7 +229,9 @@ impl Recipe for Wall {
             | Kind::RuinArch
             | Kind::RuinChimney
             | Kind::RuinWall
-            | Kind::PortalHouse => {
+            | Kind::PortalHouse
+            | Kind::JerseyBarrier
+            | Kind::CastleTower => {
                 if p.style.is_some() {
                     return Err(RecipeError::invalid(
                         "style is only for flat and ruin_shell",
@@ -751,6 +761,295 @@ fn inward(mut solid: Solid) -> Solid {
     solid
 }
 
+/// Builds a concrete jersey barrier with drainage slots, a slatted green screen, its rail and reflectors.
+fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [w, h, d] = bounds.size();
+    let concrete = swatch::CONCRETE.lighter(0.2);
+    // The New Jersey profile in (y, z), metres: full-depth foot, gentle then steep slopes, flat top.
+    let yz = |fy: f32, fz: f32| {
+        let p = bounds.point_at([0.0, fy, fz]);
+        [p[1], p[2]]
+    };
+    let profile = [
+        yz(0.0, 0.0),
+        yz(0.0, 1.0),
+        yz(0.10, 1.0),
+        yz(0.25, 0.78),
+        yz(0.60, 0.66),
+        yz(0.60, 0.34),
+        yz(0.25, 0.22),
+        yz(0.10, 0.0),
+    ];
+    if let Ok(profile) = Profile::poly(&profile)
+        && let Ok(solid) = Solid::extrude(
+            &profile,
+            Axis::X,
+            bounds.min()[0]..bounds.max()[0],
+            Caps::Both,
+        )
+    {
+        add_solid(m, budget, solid, concrete);
+    }
+    // Painted drainage slots in the foot, flush with each face (a hair proud so paint shows).
+    for [x0, x1] in [[0.22, 0.34], [0.66, 0.78]] {
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x0, 0.02, -0.0015],
+            [x1, 0.08, 0.015],
+            BARRIER_DARK,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x0, 0.02, 0.985],
+            [x1, 0.08, 1.0015],
+            BARRIER_DARK,
+        );
+    }
+    // Eight slanted vanes, their outer ends reaching both x ends of the box.
+    let vane_w = 0.11 * w;
+    let vane_h = 0.40 * h;
+    let vane_t = 0.035 * d;
+    let (s30, c30) = (30.0f32.to_radians()).sin_cos();
+    let extent_x = vane_w * c30 + vane_t * s30;
+    let outline = [
+        [-vane_w / 2.0, 0.0],
+        [vane_w / 2.0, 0.0],
+        [vane_w / 2.0, 0.78 * vane_h],
+        [0.18 * vane_w, vane_h],
+        [-vane_w / 2.0, vane_h],
+    ];
+    if let Ok(profile) = Profile::poly(&outline)
+        && let Ok(vane) = Solid::extrude(&profile, Axis::Z, -vane_t / 2.0..vane_t / 2.0, Caps::Both)
+    {
+        let base_y = bounds.point_at([0.0, 0.60, 0.0])[1];
+        let centre_z = bounds.point_at([0.0, 0.0, 0.5])[2];
+        for k in 0..8 {
+            let cx = bounds.min()[0] + extent_x / 2.0 + k as f32 * (w - extent_x) / 7.0;
+            let vane = vane.clone().yaw_deg(30.0).translate([cx, base_y, centre_z]);
+            add_solid(m, budget, vane, swatch::FOLIAGE);
+        }
+    }
+    // The dark rail along the barrier top that carries the vanes.
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.0, 0.60, 0.40],
+        [1.0, 0.64, 0.60],
+        BARRIER_DARK,
+    );
+    // Two yellow reflectors on the steep slope of each long face, parallel to the slope.
+    let (dy, dz) = (0.35 * h, 0.12 * d);
+    let slope = dy.hypot(dz);
+    let tilt = dz.atan2(dy).to_degrees();
+    let chip_t = 0.02 * d;
+    let chip = Solid::cuboid(0.07 * w, 0.32 * slope, chip_t).translate([0.0, -0.16 * slope, 0.0]);
+    for s in [1.0f32, -1.0] {
+        for fx in [0.28, 0.72] {
+            let on_slope = bounds.point_at([fx, 0.425, 0.5 + s * 0.22]);
+            let normal = [0.0, dz / slope, s * dy / slope];
+            let centre = [
+                on_slope[0],
+                on_slope[1] + normal[1] * chip_t * 0.25,
+                on_slope[2] + normal[2] * chip_t * 0.25,
+            ];
+            let chip = chip
+                .clone()
+                .rotate_deg(Axis::X, -s * tilt)
+                .translate(centre);
+            add_solid(m, budget, chip, swatch::YELLOW);
+        }
+    }
+}
+
+/// The castle tower's dark arrow-slit paint; a warm black no swatch role names.
+const CASTLE_SLIT: Colour = Colour::rgb(38, 28, 26);
+/// The castle tower's shaft, batter and dressed stone: all on the warm grey anchor, which a
+/// lighter tone than the trim would leave for tan or blue-grey.
+const CASTLE_STONE: Colour = Colour::rgb(113, 95, 86);
+const CASTLE_BASE: Colour = Colour::rgb(99, 81, 72);
+const CASTLE_TRIM: Colour = Colour::rgb(143, 123, 114);
+/// Cosine of half the 12-sided drum's face angle, the face apothem over its corner radius.
+const DRUM_APOTHEM: f32 = 0.965_925_8;
+
+/// A level 12-sided ring at height share `y`, corners at `mult` times half the box width,
+/// turned so a flat face looks along `+z`.
+fn drum_ring(bounds: Box3, mult: f32, y: f32) -> Vec<[f32; 3]> {
+    (0..12)
+        .map(|k| {
+            let a = PI / 12.0 + k as f32 * PI / 6.0;
+            let (s, c) = a.sin_cos();
+            bounds.point_at([0.5 + 0.5 * mult * c, y, 0.5 + 0.5 * mult * s])
+        })
+        .collect()
+}
+
+/// The point `radial` (times half the width) along face angle `a`, `u` sideways, at height `y`.
+fn face_point(bounds: Box3, a: f32, radial: f32, u: f32, y: f32) -> [f32; 3] {
+    let (s, c) = a.sin_cos();
+    bounds.point_at([
+        0.5 + 0.5 * (radial * c - u * s),
+        y,
+        0.5 + f32::midpoint(radial * s, u * c),
+    ])
+}
+
+/// A flat plate on the face at angle `a`, between radii `r0` and `r1`, `u` half-width and
+/// heights `y0..y1`, all in shares of half the width or of the height.
+fn face_plate(bounds: Box3, a: f32, r0: f32, r1: f32, u: f32, y0: f32, y1: f32) -> Option<Solid> {
+    let ring = |r: f32| {
+        [
+            face_point(bounds, a, r, -u, y0),
+            face_point(bounds, a, r, u, y0),
+            face_point(bounds, a, r, u, y1),
+            face_point(bounds, a, r, -u, y1),
+        ]
+        .to_vec()
+    };
+    Solid::loft(&[ring(r0), ring(r1)], Caps::Both, SideShading::Faceted).ok()
+}
+
+/// An arch outline in `(x, y)` box fractions: half-width `half` (times half the width), springing
+/// at `spring`, with a semicircular head of the same metre radius.
+fn arch_fractions(bounds: Box3, half: f32, spring: f32) -> Vec<[f32; 2]> {
+    let [w, h, _] = bounds.size();
+    let rise = 0.5 * half * w / h;
+    let mut out = vec![[0.5 - 0.5 * half, 0.0], [0.5 + 0.5 * half, 0.0]];
+    for k in 0..=6 {
+        let (s, c) = (PI * k as f32 / 6.0).sin_cos();
+        out.push([0.5 + 0.5 * half * c, spring + rise * s]);
+    }
+    out
+}
+
+/// Builds a round castle tower: a battered drum with a corbelled parapet and sunken floor,
+/// merlons, arrow slits, an arched door and a string course.
+fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    // The drum: one closed loft up the outside, over the rim and down to the sunken floor.
+    let stations: [[f32; 2]; 7] = [
+        [0.0, 1.0],
+        [0.16, 0.86],
+        [0.76, 0.86],
+        [0.82, 0.97],
+        [0.88, 0.97],
+        [0.88, 0.78],
+        [0.74, 0.78],
+    ];
+    let mut rings: Vec<_> = stations
+        .iter()
+        .map(|&[y, r]| drum_ring(bounds, r, y))
+        .collect();
+    rings.push(vec![bounds.point_at([0.5, 0.74, 0.5]); 12]);
+    if let Ok(drum) = Solid::loft(&rings, Caps::Start, SideShading::Faceted) {
+        let bands: [(Colour, usize); 7] = [
+            (CASTLE_BASE, 24),
+            (CASTLE_STONE, 24),
+            (CASTLE_TRIM, 24),
+            (CASTLE_TRIM, 24),
+            (CASTLE_TRIM, 24),
+            (CASTLE_STONE, 24),
+            (CASTLE_BASE, 12),
+        ];
+        let mut colours: Vec<[u8; 3]> = Vec::new();
+        for (colour, count) in bands {
+            colours.extend(std::iter::repeat_n(colour.0, count));
+        }
+        colours.resize(drum.faces.len(), CASTLE_BASE.0);
+        colours.truncate(drum.faces.len());
+        let mut child = Model::new();
+        child.add_painted(drum, colours, Look::Flat);
+        m.try_add(budget, child);
+    }
+    // Six merlons on every other parapet face, their tops sloping down outward.
+    let apothem = 0.97 * DRUM_APOTHEM;
+    for k in 0..6 {
+        let a = PI / 2.0 + k as f32 * PI / 3.0;
+        let profile: [[f32; 2]; 4] = [[0.80, 0.88], [apothem, 0.88], [apothem, 0.96], [0.80, 1.0]];
+        let rings: Vec<_> = [-0.15, 0.15]
+            .iter()
+            .map(|&u| {
+                profile
+                    .iter()
+                    .map(|&[r, y]| face_point(bounds, a, r, u, y))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        if let Ok(merlon) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+            add_solid(m, budget, merlon, CASTLE_TRIM);
+        }
+    }
+    // Arrow slits on four faces, alternating low and high, with a cross-bar each.
+    let shaft_face = 0.86 * DRUM_APOTHEM;
+    let slits: [(f32, f32, f32); 4] = [
+        (PI / 2.0, 0.34, 0.46),
+        (PI, 0.52, 0.64),
+        (3.0 * PI / 2.0, 0.34, 0.46),
+        (0.0, 0.52, 0.64),
+    ];
+    for &(a, y0, y1) in &slits {
+        if let Some(slit) = face_plate(
+            bounds,
+            a,
+            shaft_face - 0.03,
+            shaft_face + 0.008,
+            0.032,
+            y0,
+            y1,
+        ) {
+            add_solid(m, budget, slit, CASTLE_SLIT);
+        }
+        let mid = f32::midpoint(y0, y1);
+        if let Some(bar) = face_plate(
+            bounds,
+            a,
+            shaft_face - 0.03,
+            shaft_face + 0.012,
+            0.075,
+            mid - 0.016,
+            mid + 0.016,
+        ) {
+            add_solid(m, budget, bar, CASTLE_SLIT);
+        }
+    }
+    // A gabled porch standing out of the battered foot on `+z`, and the arched door on its face.
+    let porch = [
+        [0.36, 0.0],
+        [0.64, 0.0],
+        [0.64, 0.23],
+        [0.5, 0.29],
+        [0.36, 0.23],
+    ];
+    if let Some(porch) = Solid::plate(bounds, Axis::Z, &porch, [0.88, 0.982]) {
+        add_solid(m, budget, porch, CASTLE_TRIM);
+    }
+    let door = arch_fractions(bounds, 0.16, 0.13);
+    if let Some(door) = Solid::plate(bounds, Axis::Z, &door, [0.97, 0.992]) {
+        add_solid(m, budget, door, swatch::DARK_WOOD);
+    }
+    // A dark iron band across the door.
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.42, 0.087, 0.985],
+        [0.58, 0.113, 1.0],
+        CASTLE_SLIT,
+    );
+    // The string course: a chamfered band proud of the shaft at `y` 0.66.
+    let course: [[f32; 2]; 4] = [[0.645, 0.84], [0.66, 0.905], [0.675, 0.905], [0.69, 0.84]];
+    let rings: Vec<_> = course
+        .iter()
+        .map(|&[y, r]| drum_ring(bounds, r, y))
+        .collect();
+    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Faceted) {
+        add_solid(m, budget, band, CASTLE_TRIM);
+    }
+}
+
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
 fn add_gable(
     m: &mut Model,
@@ -1178,6 +1477,137 @@ mod tests {
     }
 
     #[test]
+    fn jersey_barrier_fills_its_box_within_budget() {
+        let cases = [recipe_case(
+            "jersey-barrier",
+            r#"{ kind = "jersey_barrier" }"#,
+        )];
+        check_recipe::<Wall>(
+            &cases,
+            &[(38, 0)],
+            CheckOpts {
+                fit: Wall::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_jersey_barrier_at_its_row_budget_draws_all_its_triangles() {
+        let params = Params {
+            kind: Kind::JerseyBarrier,
+            style: None,
+            features: Vec::new(),
+        };
+        let size = [1.28, 0.48, 0.36];
+        let at = |budget| {
+            mesh(
+                &params,
+                &Site {
+                    size,
+                    seed: 0,
+                    budget,
+                },
+            )
+        };
+        let row = at(380);
+        let huge = at(100_000);
+        assert_eq!(
+            row.triangles.len(),
+            huge.triangles.len(),
+            "row budget draws {} of {} triangles",
+            row.triangles.len(),
+            huge.triangles.len()
+        );
+        assert!(row.triangles.len() <= 380, "over the row budget");
+    }
+
+    #[test]
+    fn castle_tower_fills_its_box_within_budget() {
+        let cases = [
+            recipe_case("castle-tower-0x031b", r#"{ kind = "castle_tower" }"#),
+            recipe_case("castle-tower-0x0282", r#"{ kind = "castle_tower" }"#),
+        ];
+        check_recipe::<Wall>(
+            &cases,
+            &[(341, 7), (54, 7)],
+            CheckOpts {
+                fit: Wall::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_castle_tower_at_its_row_budget_draws_all_its_triangles() {
+        let params: Params = toml_row(r#"{ kind = "castle_tower" }"#)
+            .try_into()
+            .expect("params");
+        let size = [12.0, 12.4, 12.0];
+        let at = |budget| {
+            mesh(
+                &params,
+                &Site {
+                    size,
+                    seed: 795,
+                    budget,
+                },
+            )
+        };
+        let row = at(budget(54, 7));
+        let huge = at(100_000);
+        assert_eq!(
+            row.triangles.len(),
+            huge.triangles.len(),
+            "row budget draws {} of {} triangles",
+            row.triangles.len(),
+            huge.triangles.len()
+        );
+        assert!(
+            row.triangles.len() <= budget(54, 7) as usize,
+            "over the row budget"
+        );
+    }
+
+    #[test]
+    fn the_castle_tower_top_is_open() {
+        let size = [12.0, 12.4, 12.0];
+        let params: Params = toml_row(r#"{ kind = "castle_tower" }"#)
+            .try_into()
+            .expect("params");
+        let mesh = exact_mesh(
+            &params,
+            &Site {
+                size,
+                seed: 795,
+                budget: budget(54, 7),
+            },
+        );
+        let mut high = 0;
+        for &(corners, _) in &mesh.triangles {
+            if !corners.iter().all(|p| p[1] > 0.9 * size[1]) {
+                continue;
+            }
+            high += 1;
+            let [[x0, z0], [x1, z1], [x2, z2]] = corners.map(|p| [p[0], p[2]]);
+            let d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0);
+            assert!(d.abs() > f32::EPSILON, "degenerate projection");
+            let u = (-x0 * (z2 - z0) + (x2 - x0) * z0) / d;
+            let v = ((x1 - x0) * (-z0) + x0 * (z1 - z0)) / d;
+            // The centre (0, 0) in xz must not lie in a high triangle:
+            // barycentric weights are u, v and 1-u-v for corner 0.
+            let w0 = 1.0 - u - v;
+            assert!(
+                !(w0 >= -1e-4 && u >= -1e-4 && v >= -1e-4),
+                "triangle {corners:?} covers the centre above 0.9 of the height"
+            );
+        }
+        assert!(high > 0, "the merlons rise above 0.9 of the height");
+    }
+
+    #[test]
     fn an_x_long_shell_turns_its_gables_to_the_x_ends() {
         let size = [10.0, 4.0, 6.0];
         let site = Site {
@@ -1217,6 +1647,8 @@ mod tests {
             r#"{ kind = "ruin_arch", features = ["beams"] }"#,
             r#"{ kind = "flat", style = "dark" }"#,
             r#"{ kind = "ruin_shell", style = "olive" }"#,
+            r#"{ kind = "jersey_barrier", style = "olive" }"#,
+            r#"{ kind = "jersey_barrier", features = ["lawn"] }"#,
         ] {
             let err = check_row("wall", toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains("wall"), "{bad}: {err}");

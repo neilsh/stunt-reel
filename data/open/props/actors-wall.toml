@@ -18,7 +18,6 @@ solid = true
 [[prop]]
 id = 0x4033
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x403B

@@ -1,4 +1,16 @@
 [[recipe]]
+id = 0x0282                    # far stand-in for the round castle tower 0x031B
+recipe = "wall"
+seed = 795
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x031B                    # small round castle tower with an open top
+recipe = "wall"
+seed = 795
+params = { kind = "castle_tower" }
+
+[[recipe]]
 id = 0x0641                    # stone portal house with a deep dark mouth (#3086)
 recipe = "wall"
 params = { kind = "portal_house" }
@@ -22,6 +34,11 @@ params = { kind = "backdrop" }
 id = 0x401B                    # small stage with a painted mountain back wall and footlights
 recipe = "wall"
 params = { kind = "mural_stage" }
+
+[[recipe]]
+id = 0x4033
+recipe = "wall"
+params = { kind = "jersey_barrier" }
 
 [[recipe]]
 id = 0x403B                    # olive flat wall canvas on a back frame, pale front trim

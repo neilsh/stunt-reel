@@ -37,7 +37,6 @@ id = 0x0282
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 12.4, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x0291

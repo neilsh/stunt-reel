@@ -1,15 +1,18 @@
-//! Fence structures (#2359): a barbed-wire wall panel between posts, and a rail paddock (#3171).
+//! Fence structures (#2359): a barbed-wire wall panel between posts, a rail paddock (#3171) and
+//! a low rail fence.
 //!
-//! Both build from the box's fractions in the final box orientation: `x` is the long axis, `y` up
+//! All build from the box's fractions in the final box orientation: `x` is the long axis, `y` up
 //! and `z` across. The wall is a panel, coping, three posts, angled wire arms, three straight
 //! strands and the top strand's barbs. The paddock is posts and two rails round the edge with a
-//! gateway, open inside. Kind is the only row parameter.
+//! gateway, open inside. The rail fence is pointed posts and two chamfered rails along one run.
+//! Kind is the only row parameter.
 
 use serde::Deserialize;
 
 use crate::parts::cable::cable;
 use crate::parts::post::{post_row, spaced};
 use crate::prelude::*;
+use crate::solid::SideShading;
 
 /// The fence recipe.
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +26,8 @@ pub enum Kind {
     BarbedWall,
     /// Posts and two rails round the edge of the box with a gateway, open inside.
     Paddock,
+    /// A low run of pointed posts and two chamfered rails.
+    Rail,
 }
 
 /// What a fence row says.
@@ -57,6 +62,7 @@ impl Recipe for Fence {
         match p.kind {
             Kind::BarbedWall => barbed_wall(bounds, site.detail(), &mut budget, m),
             Kind::Paddock => paddock(bounds, &mut budget, m),
+            Kind::Rail => rail_fence(bounds, &mut budget, m),
         }
     }
 }
@@ -201,6 +207,73 @@ fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// Builds the low rail fence into `m`: rails and end posts first, then the middle posts.
+fn rail_fence(b: Box3, budget: &mut Budget, m: &mut Model) {
+    // Hexagonal rails first, so they stand even when the budget runs short.
+    for (y0, y1) in [(0.28, 0.42), (0.58, 0.72)] {
+        if let Some(rail) = rail_prism(b, y0, y1) {
+            m.try_add_solid(budget, rail, swatch::WOOD, Look::Flat);
+        }
+    }
+    // End posts, then the middle posts centre-out, so a short budget keeps an even run.
+    for index in [0, 8, 4, 2, 6, 1, 3, 5, 7] {
+        if let Some(post) = rail_post(b, index) {
+            m.try_add_solid(budget, post, swatch::DARK_WOOD, Look::Flat);
+        }
+    }
+}
+
+/// A rail-fence post's width, as a share of the box width.
+const RAIL_POST_WIDTH: f32 = 0.008;
+
+/// Returns one pointed rail-fence post as a closed loft, or `None` if it cannot be built.
+fn rail_post(b: Box3, index: usize) -> Option<Solid> {
+    // The outer posts sit flush with the ends of the box.
+    let pitch = (1.0 - RAIL_POST_WIDTH) / 8.0;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a post index is a handful of segments"
+    )]
+    let x0 = index as f32 * pitch;
+    let x1 = x0 + RAIL_POST_WIDTH;
+    let ring = |y: f32| {
+        [
+            b.point_at([x0, y, 0.0]),
+            b.point_at([x1, y, 0.0]),
+            b.point_at([x1, y, 1.0]),
+            b.point_at([x0, y, 1.0]),
+        ]
+        .to_vec()
+    };
+    let apex = b.point_at([f32::midpoint(x0, x1), 1.0, 0.5]);
+    Solid::loft(
+        &[ring(0.0), ring(0.78), vec![apex; 4]],
+        Caps::Both,
+        SideShading::Faceted,
+    )
+    .ok()
+}
+
+/// Returns one chamfered hexagonal rail along `x`, or `None` if it cannot be built.
+fn rail_prism(b: Box3, y0: f32, y1: f32) -> Option<Solid> {
+    let ym = f32::midpoint(y0, y1);
+    let section = [
+        [y0, 0.40],
+        [y0, 0.60],
+        [ym, 0.70],
+        [y1, 0.60],
+        [y1, 0.40],
+        [ym, 0.30],
+    ];
+    let ring = |x: f32| {
+        section
+            .iter()
+            .map(|&[y, z]| b.point_at([x, y, z]))
+            .collect::<Vec<_>>()
+    };
+    Solid::loft(&[ring(0.0), ring(1.0)], Caps::Both, SideShading::Faceted).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,6 +283,8 @@ mod tests {
     const BARBED_WALL_ROW: &str = r#"{ kind = "barbed_wall" }"#;
 
     const PADDOCK_ROW: &str = r#"{ kind = "paddock" }"#;
+
+    const RAIL_ROW: &str = r#"{ kind = "rail" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -238,10 +313,11 @@ mod tests {
         let cases = [
             recipe_case("barbed-wall", BARBED_WALL_ROW),
             recipe_case("paddock", PADDOCK_ROW),
+            recipe_case("rail", RAIL_ROW),
         ];
         check_recipe::<Fence>(
             &cases,
-            &[(38, 0)],
+            &[(38, 0), (10, 136)],
             CheckOpts {
                 fit: Fence::FIT,
                 closed_solids: false,
@@ -324,6 +400,29 @@ mod tests {
         assert!(
             x_span > 3.0 * z_span,
             "x span {x_span} should be more than three times z span {z_span}"
+        );
+    }
+
+    #[test]
+    fn rail_fence_at_its_row_budget_draws_the_whole_fence() {
+        let size = [20.0, 0.4, 0.2];
+        let at_row = build_row(
+            Fence::NAME,
+            toml_row(RAIL_ROW),
+            &site(size, budget(10, 136)),
+        )
+        .expect("rail fence builds");
+        let at_huge =
+            build_row(Fence::NAME, toml_row(RAIL_ROW), &site(size, 10_000)).expect("rail builds");
+        assert_eq!(
+            at_row.triangles.len(),
+            at_huge.triangles.len(),
+            "the row budget drops part of the fence"
+        );
+        assert!(
+            at_huge.triangles.len() < 200,
+            "the fence draws {} triangles, over 200",
+            at_huge.triangles.len()
         );
     }
 }

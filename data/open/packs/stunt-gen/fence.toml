@@ -1,4 +1,9 @@
 [[recipe]]
+id = 0x0264                    # low rail fence of pointed posts and two rails
+recipe = "fence"
+params = { kind = "rail" }
+
+[[recipe]]
 id = 0x4030                    # rail pen, open inside (#3171)
 recipe = "fence"
 yaw = 0
