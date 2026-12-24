@@ -2,7 +2,7 @@
 //! builder.
 
 use super::{
-    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, Pilot,
+    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Hull, Markings, Pilot,
     PlaneSpec, Ramp, Tail, TailKind, Wing, WingPattern,
 };
 
@@ -60,6 +60,8 @@ pub(super) struct PlacedEngine {
     pub(super) length: f32,
     pub(super) radius: f32,
     pub(super) nacelle: f32,
+    pub(super) paint: Option<Ramp>,
+    pub(super) spike: f32,
 }
 
 /// A whole plane placed in the unit box.
@@ -69,6 +71,7 @@ pub(super) struct Placed {
     pub(super) canopy: Option<PlacedCanopy>,
     pub(super) dome: Option<PlacedDome>,
     pub(super) wings: Vec<PlacedWing>,
+    pub(super) hulls: Vec<Hull>,
     pub(super) struts: bool,
     pub(super) tail: Option<PlacedTail>,
     pub(super) engines: Vec<PlacedEngine>,
@@ -78,12 +81,14 @@ pub(super) struct Placed {
     pub(super) pilot: Option<Pilot>,
 }
 
-/// A rider placed over its host: its box in the host's unit box, the host fuselage's top `y`,
+/// A rider placed over its host: its box in the host's unit box, the host fuselage's centreline
+/// and top `y`,
 /// and the rider's own parts in its box.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PlacedRider {
     pub(super) lo: [f32; 3],
     pub(super) hi: [f32; 3],
+    pub(super) host_mid: f32,
     pub(super) host_top: f32,
     pub(super) struts: u8,
     pub(super) plane: Box<Placed>,
@@ -107,6 +112,7 @@ fn place_rider(spec: &PlaneSpec) -> Option<PlacedRider> {
             bottom + rider.height,
             frame.z(rider.along[1]),
         ],
+        host_mid: f.y,
         host_top,
         struts: rider.struts,
         plane: Box::new(place(&plane)),
@@ -196,6 +202,8 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
                     length: e.length,
                     radius: e.radius,
                     nacelle: e.radius * e.nacelle.unwrap_or(1.0),
+                    paint: e.paint,
+                    spike: e.spike,
                 });
             }
         }
@@ -214,6 +222,7 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
             paint: d.paint,
         }),
         wings,
+        hulls: spec.hulls.clone(),
         struts: spec.struts,
         tail: spec.tail.map(|t: Tail| PlacedTail {
             kind: t.kind,

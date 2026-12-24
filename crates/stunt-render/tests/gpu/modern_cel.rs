@@ -60,7 +60,8 @@ fn cel_shading_inks_a_silhouette_and_leaves_flat_surfaces() {
 #[test]
 fn cel_shading_inks_a_facet_that_is_all_decal() {
     common::gpu_test(|| {
-        // A decal writes no depth for the colour passes: the ink depth pass alone outlines it.
+        // The colour passes write a decal's depth only behind it: the ink depth pass writes it at
+        // the decal for the lines.
         let page = Offscreen::new(640, 480);
         let mut decal = preshaded(FACET_INDEX);
         for node in &mut decal.nodes {

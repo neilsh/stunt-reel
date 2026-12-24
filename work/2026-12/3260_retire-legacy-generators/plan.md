@@ -170,6 +170,8 @@ The other 35 split rows wait for their family's redraw.
 
 ## Later slices: one family each
 
+Superseded by [plan-family-redraws.md](plan-family-redraws.md), which plans each family; the table below is the first sketch.
+
 Each is a [recipe issue](../../../docs/howto/write-a-stunt-gen-recipe.md) with the § 11 `Consolidation` block, a sample round with Neil's go, blind grades, and the § 10 checklist.
 It drops the family's `generator` lines and deletes its code in the same PR.
 Tier `medium` once its samples are approved, `heavy` for the sample round of a new family.

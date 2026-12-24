@@ -66,11 +66,6 @@ fn lofted(rings: &[Vec<[f32; 3]>]) -> Solid {
     Solid::loft(rings, Caps::Both, SideShading::Faceted).unwrap_or_default()
 }
 
-/// The closed box from the shares `lo` to the shares `hi` of `b`.
-fn block_of(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
-    Box3::try_new(b.point_at(lo), b.point_at(hi)).map_or_else(|_| Solid::default(), Solid::box_)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

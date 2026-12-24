@@ -226,6 +226,8 @@ pub(crate) struct FlmPlayer<'a> {
     slots: [SlotState; SIFILM_MAX_OBJ],
     variables: [u16; 16],
     view_obj: u8,
+    /// Film state `+0x1E`: how many slots the scene walk scans, 0 at film start (`0x37BA`).
+    max_obj: u8,
     last_view_obj: Option<u8>,
     last_error: Option<FlmError>,
     default_camera_target: [f32; 3],
@@ -266,6 +268,7 @@ impl<'a> FlmPlayer<'a> {
             slots: std::array::from_fn(|_| SlotState::default()),
             variables: initial_variables(),
             view_obj: 0,
+            max_obj: 0,
             last_view_obj: None,
             last_error: None,
             default_camera_target: [0.0, 0.0, 0.0],
@@ -529,10 +532,7 @@ impl<'a> FlmPlayer<'a> {
                                 lines: Some(CreditLines::new(first, second)),
                             });
                         }
-                        // `max_obj` bounds the original engine's slot scan, not this one.
-                        0x9B => {
-                            self.read_u8()?;
-                        }
+                        0x9B => self.max_obj = self.read_u8()?,
                         0x9C => {
                             // `arg1` flags, then `arg2` the sample's chunk id (flm.md § 3.6).
                             let arg1 = self.read_u8()?;
@@ -635,16 +635,17 @@ impl<'a> FlmPlayer<'a> {
                 .collect(),
         };
 
-        // Every active slot, and the view slot only for its shadow: PLAYONE's scene walk
-        // skips the view slot's actor draw (image `0x1E26`) but still queues the shadow of a
-        // drawn, shadowed slot with a nonzero shape (`0x1E35`; research/playone-exe/actor-shadow.md
-        // § 6).
+        // As PLAYONE's scene walk requires, a slot is listed only below `max_obj` (image
+        // `0x1E0A`, `0x1E3A`) and with the draw bit (`0x1E13`); its shape-0 skip (`0x1E1F`) is
+        // applied to the view slot only. It skips the view slot's actor draw (`0x1E26`)
+        // but still queues the shadow of a shadowed one with a nonzero shape (`0x1E35`;
+        // research/playone-exe/actor-shadow.md § 1).
         let mut actors = Vec::new();
-        for (actor_id, (idx, slot)) in (0u32..).zip(self.slots.iter().enumerate()) {
+        let walked = self.slots.iter().take(usize::from(self.max_obj));
+        for (actor_id, (idx, slot)) in (0u32..).zip(walked.enumerate()) {
             let view = idx == view_idx;
-            let view_shadow = SIF_DRAW | SIF_SHADOW;
-            let shadow_queued = slot.type_flags & view_shadow == view_shadow && slot.shape_id != 0;
-            if !slot.active || (view && !shadow_queued) {
+            let shadow_queued = slot.type_flags & SIF_SHADOW != 0 && slot.shape_id != 0;
+            if !slot.active || slot.type_flags & SIF_DRAW == 0 || (view && !shadow_queued) {
                 continue;
             }
 

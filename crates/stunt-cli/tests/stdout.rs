@@ -1,18 +1,17 @@
 //! A closed or full stdout ends `stuntreel` without a panic.
 
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 #[test]
 fn a_closed_stdout_ends_quietly() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_stuntreel"))
+    // Closed before the child is spawned, so its first write fails.
+    let (reader, writer) = std::io::pipe().expect("pipe");
+    drop(reader);
+    let out = Command::new(env!("CARGO_BIN_EXE_stuntreel"))
         .args(["set", "vocab"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stdout(writer)
+        .output()
         .expect("run stuntreel");
-    // Closed before the child has started up, so its first write fails.
-    drop(child.stdout.take());
-    let out = child.wait_with_output().expect("wait");
     assert_eq!(out.status.code(), Some(141), "{out:?}");
     assert!(out.stderr.is_empty(), "{out:?}");
 }

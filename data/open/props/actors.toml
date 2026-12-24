@@ -161,7 +161,6 @@ generator = "arch"
 [[prop]]
 id = 0x02C7
 solid = true
-generator = "town_block:0"
 
 [[prop]]
 id = 0x02C8
@@ -205,7 +204,6 @@ id = 0x02D4
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 32.0, 21.0]
 solid = true
-generator = "town_block:5"
 
 [[prop]]
 id = 0x02D7
@@ -584,22 +582,18 @@ generator = "lot:fire_hall"
 [[prop]]
 id = 0x0677
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x067A
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x067C
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x067E
 solid = true
-generator = "lot:small:gable:t"
 
 [[prop]]
 id = 0x0680
@@ -608,7 +602,6 @@ solid = true
 [[prop]]
 id = 0x0682
 solid = true
-generator = "lot:small:pair:t"
 
 [[prop]]
 id = 0x0684
@@ -621,17 +614,14 @@ solid = true
 [[prop]]
 id = 0x0688
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x068A
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x068D
 solid = true
-generator = "lot:small:corner:br:t"
 
 [[prop]]
 id = 0x0692
@@ -640,12 +630,10 @@ solid = true
 [[prop]]
 id = 0x0696
 solid = true
-generator = "lot:small:trapezoid:z"
 
 [[prop]]
 id = 0x0698
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x069A
@@ -658,27 +646,22 @@ solid = true
 [[prop]]
 id = 0x06A0
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06A3
 solid = true
-generator = "lot:small:corner:br:t"
 
 [[prop]]
 id = 0x06A6
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06AB
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06AF
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06B1
@@ -691,27 +674,22 @@ solid = true
 [[prop]]
 id = 0x06B5
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06BA
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06DF
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06EA
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06EE
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0754

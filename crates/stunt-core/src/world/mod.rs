@@ -20,6 +20,7 @@
 //! mapping. Mesh output follows `[I2]` (flat arena), `[I3]` (palette indices), and `[I5]`
 //! (props' coplanar decals go into a separate batch so renderers can depth-bias them).
 
+mod actor_cull;
 mod assemble;
 mod ground_order;
 mod ground_split;
@@ -41,6 +42,7 @@ mod tap_props;
 mod terrain;
 mod unbaked;
 
+pub use actor_cull::{ActorCull, QueuedActor};
 pub(crate) use assemble::build_world_placed;
 pub use assemble::{
     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
@@ -61,9 +63,9 @@ pub use open_model_masses::{Masses, building_masses};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_plane::{
     Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
-    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,
-    PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider, Tail,
-    TailKind, Wing, WingPattern,
+    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Hull, Insignia, InsigniaKind, InsigniaOn, Markings,
+    Nose, PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider,
+    Tail, TailKind, Wing, WingPattern,
 };
 pub use open_model_sprites::{
     EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,

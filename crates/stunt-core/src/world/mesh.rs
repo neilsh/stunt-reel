@@ -605,6 +605,9 @@ fn push_gated_props(
     // `lod_parent`'s answer by chain id, once a placement behind that chain has asked.
     let mut parents: Vec<Option<NodeId>> = vec![None; ir_models.chains.len()];
     let mut scratch = Scratch::default();
+    // The shared mesh of each shape, mesh ordinal and height (its bits) at which the shared
+    // decode lays no triangle flat: the next such placement draws it unclassified.
+    let mut standing: HashMap<(u16, usize, u32), u32> = HashMap::new();
     for (
         index,
         (
@@ -684,6 +687,18 @@ fn push_gated_props(
                 other => other,
             };
 
+            let gated = gated_by_lod || mesh.node.visibility != VisibilityCondition::Always;
+            let is_decal = ground.is_some() || mesh.is_decal();
+            let stands_at = (shape_id, ordinal, pos[1].to_bits());
+            if gated
+                && shared_decode
+                && let Some(sharing) = sharing.as_deref_mut()
+                && let Some(&shared) = standing.get(&stands_at)
+            {
+                let props = &mut sharing.props;
+                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
+                continue;
+            }
             // One node per run, all over the mesh's appended vertices, so a run's outline
             // is drawn before the run after it.
             scratch.classify(&mesh, placed);
@@ -706,34 +721,18 @@ fn push_gated_props(
                 );
             }
 
-            if !gated_by_lod && mesh.node.visibility == VisibilityCondition::Always {
+            if !gated {
                 continue;
             }
-            let is_decal = ground.is_some() || mesh.is_decal();
             if shared_decode
                 && let Some(sharing) = sharing.as_deref_mut()
                 && let Some(shared) = sharing.share(&mesh, &scratch.triangles, ordinal, placed)
             {
-                let node = ir.allocate_node(
-                    "WORLD_GATED",
-                    Some(parent),
-                    IDENTITY_MATRIX,
-                    visibility,
-                    NodeKind::Mesh {
-                        vertex_offset: arena_index(ir.vertices.len()),
-                        vertex_count: 0,
-                        index_offset: arena_index(ir.indices.len()),
-                        index_count: 0,
-                        is_decal,
-                    },
-                );
-                sharing.props.nodes.push(UnbakedNode {
-                    node,
-                    mesh: shared,
-                    pos,
-                    base_y,
-                    rank_sphere_at: arena_index(ir.rank_spheres.len()),
-                });
+                if scratch.triangles.iter().flatten().all(|t| !t.flat) {
+                    standing.insert(stands_at, shared);
+                }
+                let props = &mut sharing.props;
+                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
                 continue;
             }
             push_mesh_node(ir, "WORLD_GATED", parent, visibility, is_decal, |ir| {
@@ -748,6 +747,39 @@ fn push_gated_props(
         }
     }
     runs_of
+}
+
+/// Appends a `WORLD_GATED` node with no geometry of its own, which `props` records as drawing
+/// its shared mesh `mesh` at `placed`.
+fn push_unbaked_node(
+    ir: &mut SodModelIr,
+    props: &mut UnbakedProps,
+    parent: NodeId,
+    visibility: VisibilityCondition,
+    is_decal: bool,
+    mesh: u32,
+    placed: Placed<'_>,
+) {
+    let node = ir.allocate_node(
+        "WORLD_GATED",
+        Some(parent),
+        IDENTITY_MATRIX,
+        visibility,
+        NodeKind::Mesh {
+            vertex_offset: arena_index(ir.vertices.len()),
+            vertex_count: 0,
+            index_offset: arena_index(ir.indices.len()),
+            index_count: 0,
+            is_decal,
+        },
+    );
+    props.nodes.push(UnbakedNode {
+        node,
+        mesh,
+        pos: placed.pos,
+        base_y: placed.base_y,
+        rank_sphere_at: arena_index(ir.rank_spheres.len()),
+    });
 }
 
 /// The node a placement behind gate chain `chain` hangs under: `root` for the empty chain,

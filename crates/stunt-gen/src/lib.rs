@@ -31,7 +31,7 @@ pub use profile::{Profile, ProfileError};
 pub use recipe::{Budget, RECIPES, Recipe, RecipeError, Site, budget, build_row, check_row};
 pub use recipes::{building, tree};
 pub use rng::{Rng, mix};
-pub use solid::{BallTier, Caps, ExtrudeError, LoftError, Round, SlopeAxis, Solid};
+pub use solid::{BallTier, Caps, Ends, ExtrudeError, LoftError, Round, SlopeAxis, Solid};
 pub use space::{
     Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Path, PathSample,
     Side,

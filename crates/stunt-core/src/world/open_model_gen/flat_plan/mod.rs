@@ -6,7 +6,7 @@
 //! faces share a point of the plane, and nothing fights for depth.
 
 use super::geometry::{Path, area, counter_clockwise, dedup};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, tri};
+use super::{OpenModelMesh, Paint, mark_paving, tri};
 
 mod air;
 mod airfield;
@@ -16,7 +16,6 @@ mod runway_glyphs;
 #[cfg(test)]
 /// Every name of this module's families that a prop row draws, or a test pins.
 pub(super) const FLAT: &[&str] = &[
-    "flat:fill:beige",
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
@@ -60,11 +59,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:dark@0-36+84-114+168-180:j89",
     "flat:tile:water:field@24-48+126-132:j27",
     "flat:tile:field:water@180-198+108-180:j31",
-    "flat:tile:none:grey@9-9+80-80+100-100+152-168",
-    "flat:tile:none:grey@36-48+124-124+156-168",
-    "flat:tile:none:grey@24-48~4:grey@96-120~4:grey@165-171~21:none@167-169~21",
-    "flat:tile:none:grey@160-320",
-    "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
     "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
     "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
@@ -102,35 +96,26 @@ pub(super) const FLAT: &[&str] = &[
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
-    "flat:link:lanes:132-168:24-60",
     "flat:link:centre:180-216:72-108",
     "flat:link:edges:180-216:72-108",
-    "flat:link:dashed:180-216:72-108",
     "flat:link:centre:36-72:120-156",
     "flat:link:edges:120-156:36-72",
-    "flat:link:lanes:120-156:36-72",
     "flat:link:centre:84-120:168-204",
     "flat:link:plain:84-120:168-204",
-    "flat:link:lanes:84-120:168-204",
-    "flat:link:dashed:80-108:168-192~0",
     "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26",
     "flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31",
     "flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31",
     "flat:air:apron@0-48,0-15:roof@6-18,0-11:roof@21-33,0-11:roof@36-48,0-11:grey@0-48,15-19:grey@0-48,46-48:runway@0-48,22-31",
     "flat:air:apron@0-48,0-22:grey@0-48,22-48:none@0-48,26-32:none@0-48,38-44:grey@6,32-12,26~2:grey@36,26-42,32~2:grey@14,38-20,44~2:grey@28,44-34,38~2:runway@0-48,32-38:none@5-43,19-21:pale@o7-17,0-10:pale@o31-41,0-10",
-    "flat:air:apron@0-48,0-48:brown@0-48,3-6:brown@0-48,42-45:brown@10-14,0-6:brown@34-38,0-6:brown@10-14,42-48:brown@34-38,42-48:pale@0-12,10-22:pale@0-12,26-38:pale@36-48,10-22:pale@36-48,26-38:field@18-30,10-17:field@18-30,31-38:slate@v24,24,6,6",
-    "flat:air:apron@0-48,0-48:brown@0-48,3-7:brown@10-14,0-7:brown@34-38,0-7:none@18-30,10-45:none@30-45,28-45:pale@30-42,14-27:none@v48,10,6,3:none@v48,48,6,7",
     "flat:air:apron@0-48,0-48:none@0-31,4-44:pale@34-45,6-22:pale@34-45,26-42",
     "flat:air:apron@0-48,32-48:grey@0-48,0-4:grey@0-48,28-32:grey@13,10-33,22~6:runway@0-48,5-13:runway@0-48,19-26:pale@o7-17,38-48:pale@o31-41,38-48",
     "flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,0-48:grey@3,46-17,28~5:grey@22,20-36,4~6:runway@15-24,0-48",
     "flat:air:apron@41-48,0-48:apron@39-48,40-48:grey@33-39,0-48:grey@0-6,0-48:grey@3,2-17,20~5:grey@23,25-35,46~6:runway@15-24,0-48",
-    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,0-2:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:grey@39-46,0-2:apron@24,0-24,19~1:apron@21-27,18-21:apron@21,21-18,25~1:apron@27,21-30,25~1:apron@18-19,25-48:apron@29-30,25-48:mark@41,3-44,15:mark@44,3-41,15",
     "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,46-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48",
     "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-30,0-48:none@19-29,0-25",
     "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-37,0-48:none@19-28,18-44:none@18-20,44-48:none@28-30,40-48:roof@22-28,30-42:pale@v34,13,3,5:pale@v34,35,3,5",
     "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@8-37,0-48:pale@20-28,0-12:pale@20-28,36-48:pale@v14,13,3,5:pale@v14,35,3,5:pale@v34,13,3,5:pale@v34,35,3,5:field@16-19,19-30:field@29-32,19-30:slate@v24,24,3,6",
     "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@25-39,0-48:keys@25-39,18-22",
-    "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:runway@25-39,0-48",
     "flat:air:grey@0-3,0-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48",
     "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-42:keys@8-15,25-30:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48:keys@25-39,25-30",
     "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48",
@@ -162,7 +147,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
-    "flat:plan:dirt@0-48,0-48:dash@1,1-47,47:dash@47,1-1,47",
     "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
     "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
@@ -180,13 +164,10 @@ pub(super) const FLAT: &[&str] = &[
     "flat:curve:side-to-bottom",
     "flat:curve:side-to-bottom:lines",
     "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48:dash@14,0-33,48",
-    "flat:plan:grey@p0,0/4,0/14,48/9,48:grey@p44,0/48,0/26,48/20,48",
     "flat:plan:grey@p0,0/48,0/48,12/43,24/39,30/29,36/19,36/10,30/5,24/0,12:grey@10-19,30-48:field@p10,0/38,0/39,8/36,16/30,22/24,25/18,22/12,16/9,8:edge@11,30-11,48:edge@18,30-18,48:dash@14,31-14,48",
     "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p24,3/42,3/24,9:none@p45,6/45,24/39,24",
-    "flat:plan:grey@p0,12/15,12/12,6/20,0/48,48/36,48/8,24/0,24",
     "flat:plan:grey@p0,32/48,0/12,48/0,48",
     "flat:curve:top-to-corner:mirror:lines",
-    "flat:plan:grey@p0,8/29,8/43,0/48,16/10,48/5,32/10,24/0,24",
     "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
@@ -276,9 +257,6 @@ fn colour(name: &str) -> Option<Paint> {
 
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
-    if let Some(rest) = name.strip_prefix("ground:") {
-        return ground_solid(rest);
-    }
     let parts: Vec<&str> = name.strip_prefix("flat:")?.split(':').collect();
     let canvas = match parts.as_slice() {
         ["fill", c] => Canvas::filled(colour(c)?),
@@ -530,35 +508,6 @@ fn quantise(v: f32) -> u32 {
     key
 }
 
-/// The solid ground pieces `slab:<colour>` (a block filling the box) and `ridge:<colour>` (a
-/// gabled ridge along `x` on a low plinth), shaded.
-fn ground_solid(name: &str) -> Option<OpenModelMesh> {
-    let (form, paint) = name.split_once(':')?;
-    let paint = match paint {
-        "olive" => Paint {
-            base: 112,
-            dim: 0,
-            bright: 4,
-        },
-        "stone" => Paint {
-            base: 32,
-            dim: 10,
-            bright: 16,
-        },
-        _ => return None,
-    };
-    let mut mesh = OpenModelMesh::default();
-    match form {
-        "slab" => cuboid(&mut mesh, [0.0; 3], [1.0; 3], paint),
-        "ridge" => {
-            cuboid(&mut mesh, [0.0; 3], [1.0, 0.06, 1.0], paint);
-            gable_roof(&mut mesh, [0.0, 0.06, 0.0], [1.0; 3], paint);
-        }
-        _ => return None,
-    }
-    Some(mesh)
-}
-
 /// A seeded generator of fractions in `0..1`, hashed as `town_block` hashes its seed.
 struct Seeded(u32);
 
@@ -580,17 +529,14 @@ impl Seeded {
 }
 
 /// A road's markings: `centre` a yellow centre line and dashed grey lanes, `edges` a yellow
-/// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed grey centre, `three` two dashed grey lines (three lanes),
+/// centre line and white edge lines, `dashed` yellow edge lines and a dashed grey centre,
 /// `taxiway` an airfield taxiway's solid yellow centre line between double yellow edge lines,
 /// `plain` none.
 #[derive(Clone, Copy)]
 enum RoadStyle {
-    Three,
     Centre,
     Taxiway,
     Edges,
-    Lanes,
     Dashed,
     Plain,
 }
@@ -606,9 +552,7 @@ impl RoadStyle {
         Some(match name {
             "centre" => Self::Centre,
             "edges" => Self::Edges,
-            "lanes" => Self::Lanes,
             "dashed" => Self::Dashed,
-            "three" => Self::Three,
             "plain" => Self::Plain,
             "taxiway" => Self::Taxiway,
             _ => return None,
@@ -940,12 +884,6 @@ impl Canvas {
                 solid(self, -half * 0.85, MARKING);
                 solid(self, half * 0.85, MARKING);
             }
-            RoadStyle::Lanes => {
-                solid(self, -half * 0.85, YELLOW);
-                solid(self, half * 0.85, YELLOW);
-                solid(self, -half / 3.0, MARKING);
-                solid(self, half / 3.0, MARKING);
-            }
             RoadStyle::Dashed => {
                 solid(self, -half * 0.85, YELLOW);
                 solid(self, half * 0.85, YELLOW);
@@ -957,10 +895,6 @@ impl Canvas {
                     solid(self, side * half * 0.8, YELLOW);
                     solid(self, side * half * 0.92, YELLOW);
                 }
-            }
-            RoadStyle::Three => {
-                dashed(self, -half / 3.0);
-                dashed(self, half / 3.0);
             }
             RoadStyle::Plain => {}
         }
@@ -1227,12 +1161,7 @@ mod tests {
     #[test]
     fn the_older_ground_pieces_are_unchanged() {
         // Pinned before this module landed (#2306): its families leave the older pieces alone.
-        for (name, want) in [
-            ("flat:road", PINNED_ROAD),
-            ("flat:runways", PINNED_RUNWAYS),
-            ("flat:highway", PINNED_HIGHWAY),
-            ("flat:coast", PINNED_COAST),
-        ] {
+        for (name, want) in [("flat:road", PINNED_ROAD), ("flat:coast", PINNED_COAST)] {
             let got = fingerprint(&super::super::generator_mesh(name).expect(name));
             assert_eq!(got.0, want.0, "{name} triangle count");
             assert!((got.1 - want.1).abs() < 1e-3, "{name}: {got:?} is {want:?}");
@@ -1240,8 +1169,6 @@ mod tests {
     }
 
     const PINNED_ROAD: (usize, f64) = (36, 39_361.619_797);
-    const PINNED_RUNWAYS: (usize, f64) = (90, 273_475.393_191);
-    const PINNED_HIGHWAY: (usize, f64) = (58, 121_743.639_236);
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]
@@ -1280,11 +1207,14 @@ mod tests {
     #[test]
     fn a_marked_band_adds_markings_and_needs_two_spans() {
         let plain = mesh("flat:tile:none:grey@48-96+144-192").expect("plain");
-        let marked = mesh("flat:tile:none:grey@48-96+144-192/three").expect("marked");
+        let marked = mesh("flat:tile:none:grey@48-96+144-192/dashed").expect("marked");
         assert!(marked.triangles.len() > plain.triangles.len());
-        assert!((covered(&marked) - covered(&plain)).abs() < 1e-4);
+        assert!(
+            covered(&marked) >= covered(&plain) - 1e-4,
+            "no road is lost"
+        );
         for name in [
-            "flat:tile:none:grey@48-96/three",
+            "flat:tile:none:grey@48-96/dashed",
             "flat:tile:none:grey@48-96+144-192/zigzag",
         ] {
             assert!(mesh(name).is_none(), "{name}");
@@ -1362,8 +1292,6 @@ mod tests {
             "flat:curve:top-to-bottom:lines:mirror",
             "flat:fill:mauve",
             "flat:cut:lawn:0:0:0",
-            "ground:slab:mauve",
-            "ground:dome:olive",
             "flat:link:wavy:0-24:96-120",
             "flat:link:centre:0-24",
             "flat:link:centre:24-12:96-120",

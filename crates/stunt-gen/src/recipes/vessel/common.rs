@@ -53,18 +53,6 @@ pub(super) fn single(solid: Solid, colour: Colour) -> Model {
     model
 }
 
-/// `solid` with a reversed-winding copy appended.
-#[must_use]
-pub(super) fn both_windings(solid: Solid) -> Solid {
-    let mut reversed = solid.clone();
-    for face in &mut reversed.faces {
-        face.v.swap(1, 2);
-    }
-    let mut out = solid;
-    out.append(reversed);
-    out
-}
-
 /// `rings` lofted closed, or open-ended and drawn from both sides, with Gouraud shading.
 #[must_use]
 pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -> Model {
@@ -75,7 +63,7 @@ pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -
     let solid = if caps == Caps::Both {
         solid
     } else {
-        both_windings(solid)
+        solid.two_sided()
     };
     model.add(solid, colour, Look::Gouraud);
     model
@@ -97,9 +85,7 @@ pub(super) fn sheet(b: Box3, corners: &[[f32; 3]], colour: Colour) -> Model {
         points.get(1).copied().unwrap_or_default(),
         points.get(2).copied().unwrap_or_default(),
     ]);
-    let mut solid = facing(&points, normal);
-    solid.append(facing(&points, normal.map(|v| -v)));
-    single(solid, colour)
+    single(facing(&points, normal).two_sided(), colour)
 }
 
 /// A rectangle in plan `[x0, x1, z0, z1]` with cut corners at share height `y`, pulled in by
@@ -240,9 +226,7 @@ pub(super) fn painted_box(b: Box3, bounds: [f32; 6], base: Colour, patches: &[Pa
 #[must_use]
 pub(super) fn triangle_sail(b: Box3, x: f32, corners: [[f32; 2]; 3], colour: Colour) -> Model {
     let points = corners.map(|[y, z]| at(b, x, y, z));
-    let mut solid = facing(&points, [1.0, 0.0, 0.0]);
-    solid.append(facing(&points, [-1.0, 0.0, 0.0]));
-    single(solid, colour)
+    single(facing(&points, [1.0, 0.0, 0.0]).two_sided(), colour)
 }
 
 /// A double-sided transverse sail with a straight head and a bowed, notched foot.
@@ -275,10 +259,8 @@ pub(super) fn transverse_sail(
         at(b, 0.5 + top_half_width, y_top, z),
         at(b, 0.5 + bottom_half_width, y_bottom, z),
     ];
-    let mut solid = facing(&left, [0.0, 0.0, 1.0]);
-    solid.append(facing(&left, [0.0, 0.0, -1.0]));
-    solid.append(facing(&right, [0.0, 0.0, 1.0]));
-    solid.append(facing(&right, [0.0, 0.0, -1.0]));
+    let mut solid = facing(&left, [0.0, 0.0, 1.0]).two_sided();
+    solid.append(facing(&right, [0.0, 0.0, 1.0]).two_sided());
     single(solid, colour)
 }
 
