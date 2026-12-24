@@ -1373,7 +1373,22 @@ mod tests {
     const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
     const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
-    const ALL_ROWS: [&str; 27] = [
+    const HALF_ARCH_ROW: &str = r#"{ kind = "half_arch" }"#;
+    const ROAD_SPAN_ROW: &str = r#"{ kind = "road_span" }"#;
+    const GATE_ARCH_ROW: &str = r#"{ kind = "gate_arch" }"#;
+    const OVERPASS_ROW: &str = r#"{ kind = "overpass" }"#;
+    const TWIN_BEAM_ROW: &str = r#"{ kind = "twin_beam" }"#;
+    const MOUND_SPAN_ROW: &str = r#"{ kind = "mound_span" }"#;
+    const LONG_TRUSS_ROW: &str = r#"{ kind = "long_truss" }"#;
+
+    const ALL_ROWS: [&str; 34] = [
+        HALF_ARCH_ROW,
+        ROAD_SPAN_ROW,
+        GATE_ARCH_ROW,
+        OVERPASS_ROW,
+        TWIN_BEAM_ROW,
+        MOUND_SPAN_ROW,
+        LONG_TRUSS_ROW,
         CABLE_ROW,
         ARCHED_PORTAL_ROW,
         TRUSS_DECK_ROW,
@@ -1578,6 +1593,13 @@ mod tests {
             recipe_case("window-wall", WINDOW_WALL_ROW),
             recipe_case("notch-wall", NOTCH_WALL_ROW),
             recipe_case("cable", CABLE_ROW),
+            recipe_case("half-arch", HALF_ARCH_ROW),
+            recipe_case("road-span", ROAD_SPAN_ROW),
+            recipe_case("gate-arch", GATE_ARCH_ROW),
+            recipe_case("overpass", OVERPASS_ROW),
+            recipe_case("twin-beam", TWIN_BEAM_ROW),
+            recipe_case("mound-span", MOUND_SPAN_ROW),
+            recipe_case("long-truss", LONG_TRUSS_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
