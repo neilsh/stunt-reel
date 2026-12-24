@@ -9,8 +9,10 @@ const SHARE: f32 = 0.03;
 /// The most time a slow preview keeps the next one waiting, in seconds of frames.
 const MAX_WAIT: f32 = 2.0;
 
-/// Takes the strip's previews in turn and spaces them so they cost at most 3% of the frame
-/// time: each preview's cost is paid off by the frames after it.
+/// Takes the strip's previews in turn and paces them to at most 3% of the frame time.
+///
+/// Each preview's cost is paid off by the frames after it. A preview over 60 ms passes that
+/// share, since none waits more than 2 s of frames.
 ///
 /// After [`Self::restart`] each preview is drawn once, a frame apiece, whatever it costs, so an
 /// opened strip fills at once.

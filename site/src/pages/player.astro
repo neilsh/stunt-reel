@@ -75,19 +75,14 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #controls label[hidden] { display: none; }
       /* The camera previews (#2574): one button per film camera, each with its canvas. They lie
          over the stage, so opening them never resizes the picture (#2276): along its bottom, or
-         down its left side where the stage is wider than the picture, shrunk to fit that bar. */
-      #previews-strip { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 6px; overflow: auto; --preview-width: 120px; }
+         down its left side where the stage is wider than 4:3, shrunk to fit the bar there. The
+         strip is only as large as its buttons, so the picture beside them still takes drags. */
+      #previews-strip { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; width: fit-content; max-width: 100%; margin-inline: auto; box-sizing: border-box; display: flex; gap: 6px; padding: 6px; overflow: auto; --preview-width: 120px; }
       #previews-strip[hidden] { display: none; }
-      /* Auto margins centre a strip that fits and leave one that does not scrollable to its start. */
       #previews-strip button { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: rgb(34 34 34 / 85%); color: #eee; border: 1px solid #556; }
-      #previews-strip button:first-child { margin-left: auto; }
-      #previews-strip button:last-child { margin-right: auto; }
       #previews-strip canvas { display: block; width: var(--preview-width); aspect-ratio: 4 / 3; }
       @container (min-aspect-ratio: 4 / 3) {
-        #previews-strip { right: auto; top: 0; flex-direction: column; --preview-width: clamp(96px, (100cqw - 100cqh * 4 / 3) / 2 - 22px, 160px); }
-        #previews-strip button:first-child { margin: auto 0 0; }
-        #previews-strip button:last-child { margin: 0 0 auto; }
-        #previews-strip button:only-child { margin: auto 0; }
+        #previews-strip { right: auto; top: 0; height: fit-content; max-height: 100%; margin: auto 0; flex-direction: column; --preview-width: clamp(96px, (100cqw - 100cqh * 4 / 3) / 2 - 22px, 160px); }
       }
       /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
          cuts, taller orange ones for explosions and blue ones for titles. The strip is inset by
@@ -136,7 +131,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
-      /* Fullscreen: controls taller than the window (previews, Shape packs) scroll. In a short
+      /* Fullscreen: controls taller than the window (Shape packs) scroll. In a short
          window, such as a phone held sideways, the picture gets the title's and legend's room. */
       :is(#player:fullscreen, #player.fill) { overflow-y: auto; }
       @media (max-height: 500px) {

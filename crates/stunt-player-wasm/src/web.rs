@@ -575,7 +575,8 @@ impl Player {
 
     /// Hands over the preview strip's canvases, one per film camera in [`Self::film_cameras`]
     /// order, and opens an inset on each; an error while the counts disagree or no film is
-    /// loaded. Frames then draw one preview per frame while the strip stays open, and a
+    /// loaded. Frames then draw at most one preview each, paced by [`PreviewPacer`], while the
+    /// strip stays open, and a
     /// renderer rebuild (a film, look or quality change) reopens them on the new renderer.
     pub fn set_previews(
         &mut self,

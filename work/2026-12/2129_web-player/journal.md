@@ -601,7 +601,7 @@ The same profile then gave 14 ms a frame open against 8.1 ms closed; lavapipe's 
 The cost of a slow preview is a low update rate and an uneven frame: the frames that draw one take longer than their neighbours.
 From the laptop's JavaScript times, each camera would refresh under once a second on INTRO in modern, and several times a second or more on CTRY and INTRO in classic (an estimate, not measured).
 Coarser scenery for the previews (the plan's decision 4(c)) would raise the rate and is not built.
-`browser-bench/drive.mjs` now records the picture's size with each paired timing, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
+`browser-bench/drive.mjs` now records the picture's size with each paired timing, times CTRY on the open models in modern as well as classic, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
 The laptop rerun is still to do.
 
 ## Release zip (#2428)
