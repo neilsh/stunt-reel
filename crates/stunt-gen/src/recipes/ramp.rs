@@ -1569,7 +1569,7 @@ fn dirt(p: &Params, site: &Site, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     /// The sample rows' params and their game boxes (w, h, l).
@@ -1618,15 +1618,7 @@ mod tests {
     ];
 
     fn mesh(text: &'static str, size: [f32; 3], budget: u32) -> OpenModelMesh {
-        let params: Params = crate::testing::toml_row(text).try_into().unwrap();
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        let mut m = Model::new();
-        Ramp::build(&params, &site, &mut m);
-        m.finish_with(size, Ramp::FIT)
+        row_mesh::<Ramp>(text, size, 1, budget)
     }
 
     fn corners_of(mesh: &OpenModelMesh, colours: &[Colour]) -> Vec<[f32; 3]> {
