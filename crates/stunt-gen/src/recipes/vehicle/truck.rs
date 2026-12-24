@@ -829,19 +829,9 @@ fn lofted(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
 
 /// A closed prism along `x` over the width shares `x`, through `(z, y)` share corners.
 fn side_prism(cx: &Cx, x: [f32; 2], outline: &[(f32, f32)], colour: Colour) -> Model {
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&(z, y)| {
-            let p = cx.pt(0.0, y, z);
-            [p[1], p[2]]
-        })
-        .collect();
-    let span = cx.pt(x[0], 0.0, 0.0)[0]..cx.pt(x[1], 0.0, 0.0)[0];
+    let points: Vec<[f32; 2]> = outline.iter().map(|&(z, y)| [y, z]).collect();
     let mut model = Model::new();
-    if let Ok(solid) = Profile::poly(&points)
-        .map_err(|_| ())
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).map_err(|_| ()))
-    {
+    if let Some(solid) = Solid::plate(cx.b, Axis::X, &points, x) {
         model.add(solid, colour, Look::Flat);
     }
     model

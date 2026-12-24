@@ -600,19 +600,7 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
 
 /// A plan polygon of share points `(x, z)`, extruded between the share heights `y0` and `y1`.
 fn slab(b: Box3, plan: &[[f32; 2]], y0: f32, y1: f32, colour: Colour) -> Model {
-    let points: Vec<[f32; 2]> = plan
-        .iter()
-        .map(|&[x, z]| {
-            let [x, _, z] = at(b, x, 0.0, z);
-            [x, z]
-        })
-        .collect();
-    let [_, lo, _] = at(b, 0.0, y0, 0.0);
-    let [_, hi, _] = at(b, 0.0, y1, 0.0);
-    Profile::poly(&points)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, lo..hi, Caps::Both).ok())
-        .map_or_else(Model::new, |s| single(s, colour))
+    Solid::plate(b, Axis::Y, plan, [y0, y1]).map_or_else(Model::new, |s| single(s, colour))
 }
 
 /// A carrier with a diagonal landing strip, its island on an outrigger to starboard (`-x`).
