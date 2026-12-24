@@ -893,8 +893,11 @@ impl<T: bytemuck::Pod> InstanceBuffer<T> {
     }
 }
 
-/// The palette grey smoke takes: the entry outside the sky's with the least chroma and a luma
-/// nearest 0.45 under the day palette, and that luma.
+/// The palette grey smoke takes: the entry below 200 with the least chroma and a luma nearest
+/// 0.45 under the day palette, and that luma.
+///
+/// Entries from 200 are effect colours, night lights and other greys, some of which skip the
+/// night darkening, so smoke's fade would not follow the scene's.
 fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
     let measure = |(r, g, b): (u8, u8, u8)| {
         let c = [r, g, b].map(|v| f32::from(v) / 255.0);
@@ -906,11 +909,27 @@ fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
         let (chroma, luma) = measure(day.get(usize::from(i)).copied().unwrap_or_default());
         chroma * 4.0 + (luma - 0.45).abs()
     };
-    let index = (1..=223u8)
+    let index = (1..=199u8)
         .min_by(|&a, &b| score(a).total_cmp(&score(b)))
         .unwrap_or(1);
     let colour = day.get(usize::from(index)).copied().unwrap_or_default();
     (index, measure(colour).1)
+}
+
+/// Rec. 601 luma of `colour`, 0 to 1.
+fn luma((r, g, b): (u8, u8, u8)) -> f32 {
+    0.299 * f32::from(r) / 255.0 + 0.587 * f32::from(g) / 255.0 + 0.114 * f32::from(b) / 255.0
+}
+
+/// How far `palette` has faded entry `index` from `day_luma`, its luma by day: 1 by day, and at
+/// most 1.5.
+fn smoke_fade(palette: &[(u8, u8, u8); 256], index: u8, day_luma: f32) -> f32 {
+    if day_luma > 0.0 {
+        let colour = palette.get(usize::from(index)).copied().unwrap_or_default();
+        (luma(colour) / day_luma).clamp(0.0, 1.5)
+    } else {
+        1.0
+    }
 }
 
 /// A scene's particle state on the GPU: the mode, the sphere mesh and each frame's instances.
@@ -1026,18 +1045,7 @@ impl ParticleGpu {
                 chunks.extend(bits.into_iter().map(|s| (actor, s)));
             }
         }
-        let (r, g, b) = palette
-            .get(usize::from(self.smoke_index))
-            .copied()
-            .unwrap_or_default();
-        let luma = 0.299 * f32::from(r) / 255.0
-            + 0.587 * f32::from(g) / 255.0
-            + 0.114 * f32::from(b) / 255.0;
-        let fade = if self.day_luma > 0.0 {
-            (luma / self.day_luma).clamp(0.0, 1.5)
-        } else {
-            1.0
-        };
+        let fade = smoke_fade(palette, self.smoke_index, self.day_luma);
         let smooth_texture = if self.mode == Explosions::TexturedFacets {
             1.0
         } else {
@@ -1191,8 +1199,26 @@ impl ParticleGpu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stunt_core::contracts::PaletteControls;
     use stunt_core::scene::{BlastGround, SmokePuff};
     use stunt_core::world::GroundPlane;
+
+    #[test]
+    fn smoke_grey_fades_with_the_scene_in_the_island_palette() {
+        let island = IslandPalette::new(&[(81, 85, 102)]).expect("one anchor");
+        let day = island.apply(&PaletteControls::default().film_palette());
+        let (index, day_luma) = smoke_grey(&day);
+        // Full night at half brightness leaves the scene entries at 8/64 of their DAC levels.
+        let night = PaletteControls {
+            sky: 0x6000,
+            brightness: 0x4000,
+            ..PaletteControls::default()
+        };
+        let fade = smoke_fade(&island.apply(&night.film_palette()), index, day_luma);
+        // Entries from 200 up hold effect colours and night lights, which night need not darken.
+        assert!(index < 200, "index {index}");
+        assert!((fade - 0.125).abs() <= 0.03, "fade {fade}");
+    }
 
     fn blast(solids: Vec<BlastSolid>) -> BlastDraw {
         BlastDraw {
