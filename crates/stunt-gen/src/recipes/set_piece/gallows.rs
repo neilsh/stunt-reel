@@ -4,6 +4,7 @@
 
 use super::{block_of, lofted};
 use crate::prelude::*;
+use crate::solid::{Ends, SideShading, circle};
 
 /// The deck's and crossbar's timber.
 pub(super) const DECK: Colour = swatch::WOOD;
@@ -102,23 +103,27 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     ladder(b, budget, m);
 }
 
-/// Adds the eight-sided loop at the rope's end, facing `+z`.
+/// Adds the rope loop at the rope's end, facing `+z`.
 fn noose(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let at = |k: usize| {
-        let (sin, cos) = (std::f32::consts::TAU * k as f32 / 8.0).sin_cos();
-        b.point_at([0.5 + 0.055 * sin, 0.705 + 0.075 * cos, 0.427])
-    };
-    let mut loop_ = Model::new();
-    for k in 0..8 {
-        // Alternate thicknesses, so neighbouring lengths share no edge.
-        let half = if k % 2 == 0 { 0.011 } else { 0.0095 } * b.width();
-        loop_.add(
-            Solid::beam(at(k), at(k + 1), [0.0, 0.0, 1.0], half),
-            ROPE,
-            Look::Flat,
-        );
+    let loop_: Vec<_> = (0..12)
+        .map(|k| {
+            let (sin, cos) = (std::f32::consts::TAU * k as f32 / 12.0).sin_cos();
+            (
+                b.point_at([0.5 + 0.055 * sin, 0.705 + 0.075 * cos, 0.427]),
+                1.0,
+            )
+        })
+        .collect();
+    let rope = circle(0.0115 * b.width(), 4, 0.5);
+    if let Ok(solid) = Solid::sweep(
+        &rope,
+        &loop_,
+        [0.0, 0.0, 1.0],
+        Ends::Closed,
+        SideShading::Smooth,
+    ) {
+        m.try_add_solid(budget, solid, ROPE, Look::Gouraud);
     }
-    m.try_add(budget, loop_);
 }
 
 /// Adds crossed braces between the legs on all four sides.

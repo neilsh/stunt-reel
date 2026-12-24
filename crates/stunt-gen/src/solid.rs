@@ -8,8 +8,8 @@
 //! are intentionally single-sided or missing a cap.
 //!
 //! 3D boolean CSG (`hole`, `pocket`, `fillet`) is an explicit non-goal of this kernel.
-//! `Solid::loft` joins caller-given rings and `Solid::revolve` spins stations round a [`Round`];
-//! `Solid::sweep` is deferred to #2634.
+//! `Solid::loft` joins caller-given rings, `Solid::revolve` spins stations round a [`Round`] and
+//! `Solid::sweep` carries a section along a path.
 
 #![expect(
     clippy::indexing_slicing,
@@ -19,7 +19,7 @@
 use crate::profile::Profile;
 use crate::rng::Rng;
 pub use crate::space::Axis;
-use crate::space::{Box3, Frame};
+use crate::space::{Box3, Frame, station_basis};
 
 /// One face: three vertex indices, wound outward, and whether it shades smooth with the
 /// smooth faces it shares a vertex with.
@@ -613,6 +613,89 @@ impl Solid {
         Self::loft(&rings, caps, shading)
     }
 
+    /// The solid of `section` (`[across, up]` in metres) carried along `path`, a list of
+    /// `(point, scale)`, each copy square to the bisector of its two segments, or to the only
+    /// segment at an open end.
+    ///
+    /// `up` leans the section's `up`, and must stay more than about 8 degrees from the path
+    /// everywhere, or the section jumps.
+    /// A bend is not mitred, so the tube thins there by the cosine of half the angle the path bends.
+    /// [`Ends::Open`] caps both ends from the first corner, so the section must be convex;
+    /// [`Ends::Closed`] joins the last point to the first and shares those corners.
+    ///
+    /// # Errors
+    /// As [`Self::loft`], reading the path's points as rings, or [`LoftError::NoDirection`] where
+    /// a point repeats or the path doubles back.
+    pub fn sweep(
+        section: &[[f32; 2]],
+        path: &[([f32; 3], f32)],
+        up: [f32; 3],
+        ends: Ends,
+        shading: SideShading,
+    ) -> Result<Self, LoftError> {
+        let n = path.len();
+        if n < 2 {
+            return Err(LoftError::TooFewRings);
+        }
+        if path.iter().any(|(p, _)| p.iter().any(|v| !v.is_finite())) {
+            return Err(LoftError::NonFinite);
+        }
+        let closed = ends == Ends::Closed;
+        // The unit direction of the segment leaving point `k`, wrapping round a closed path.
+        let leaving = |k: usize| {
+            let next = if closed { (k + 1) % n } else { k + 1 };
+            let d = sub(path.get(next)?.0, path.get(k)?.0);
+            (dot(d, d) > 1e-12).then(|| unit(d))
+        };
+        let mut rings = Vec::with_capacity(n + 1);
+        for (k, &(at, scale)) in path.iter().enumerate() {
+            let before = match k.checked_sub(1) {
+                Some(j) => leaving(j),
+                None if closed => leaving(n - 1),
+                None => leaving(k),
+            };
+            let after = if closed || k + 1 < n {
+                leaving(k)
+            } else {
+                before
+            };
+            let (Some(before), Some(after)) = (before, after) else {
+                return Err(LoftError::NoDirection);
+            };
+            let bisector = [0, 1, 2].map(|i| before[i] + after[i]);
+            if dot(bisector, bisector) < 1e-6 {
+                return Err(LoftError::NoDirection);
+            }
+            let [right, lean, _] = station_basis(bisector, up);
+            rings.push(
+                section
+                    .iter()
+                    .map(|&[a, b]| [0, 1, 2].map(|i| at[i] + scale * (a * right[i] + b * lean[i])))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        if !closed {
+            return Self::loft(&rings, Caps::Both, shading);
+        }
+        if let Some(first) = rings.first().cloned() {
+            rings.push(first);
+        }
+        let mut solid = Self::loft(&rings, Caps::Neither, shading)?;
+        // The last ring is the first one again: share its corners, so the seam shades smoothly.
+        let seam = ix(n * section.len());
+        solid.verts.truncate(n * section.len());
+        for face in &mut solid.faces {
+            face.v = face.v.map(|v| if v >= seam { v - seam } else { v });
+        }
+        // An uncapped loft winds by its travel, which a loop has none of.
+        if signed_volume(&solid.verts, &solid.faces) < 0.0 {
+            for face in &mut solid.faces {
+                face.v.swap(1, 2);
+            }
+        }
+        Ok(solid)
+    }
+
     /// A closed square beam of half-width `half` from `a` to `b`, its sides square to `across`.
     #[must_use]
     pub fn beam(a: [f32; 3], b: [f32; 3], across: [f32; 3], half: f32) -> Self {
@@ -1120,6 +1203,28 @@ pub enum SideShading {
     Smooth,
 }
 
+/// The `[across, up]` corners of a round section of radius `r` for [`Solid::sweep`], the first
+/// one `turn` sides round from `across`.
+#[must_use]
+pub fn circle(r: f32, sides: usize, turn: f32) -> Vec<[f32; 2]> {
+    let step = std::f32::consts::TAU / sides as f32;
+    (0..sides)
+        .map(|k| {
+            let (sin, cos) = (step * (k as f32 + turn)).sin_cos();
+            [r * cos, r * sin]
+        })
+        .collect()
+}
+
+/// Whether a [`Solid::sweep`] path has two ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ends {
+    /// Two ends, both capped.
+    Open,
+    /// The last point joins the first.
+    Closed,
+}
+
 /// The round section of a [`Solid::revolve`]: `sides` corners about an axis.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Round {
@@ -1206,7 +1311,7 @@ impl std::fmt::Display for ExtrudeError {
 
 impl std::error::Error for ExtrudeError {}
 
-/// Why a [`Solid::loft`] could not be built.
+/// Why a [`Solid::loft`] or [`Solid::sweep`] could not be built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoftError {
     /// Fewer than two rings were given.
@@ -1217,6 +1322,8 @@ pub enum LoftError {
     TooFewPoints,
     /// A corner coordinate is NaN or infinite.
     NonFinite,
+    /// A swept path repeats a point or doubles back on itself.
+    NoDirection,
 }
 
 impl std::fmt::Display for LoftError {
@@ -1226,6 +1333,7 @@ impl std::fmt::Display for LoftError {
             Self::RingSizesDiffer => write!(f, "loft rings have different corner counts"),
             Self::TooFewPoints => write!(f, "a loft ring needs at least three corners"),
             Self::NonFinite => write!(f, "loft corner coordinates must be finite"),
+            Self::NoDirection => write!(f, "a swept path repeats a point or doubles back"),
         }
     }
 }
@@ -2136,6 +2244,104 @@ mod tests {
             let signed = volume(&solid);
             assert!(signed > 0.0, "{label} is outward: {signed}");
             assert!((signed - 16.0).abs() < 1e-4, "{label} volume {signed}");
+        }
+    }
+
+    /// A 12-point loop that leaves its plane, its scale varying.
+    fn bent_loop() -> Vec<([f32; 3], f32)> {
+        (0..12)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::TAU * k as f32 / 12.0).sin_cos();
+                ([c, s, 0.6 * s * c], 1.0 - 0.3 * s)
+            })
+            .collect()
+    }
+
+    const SLAT: [[f32; 2]; 4] = [[-0.2, -0.1], [0.2, -0.1], [0.2, 0.1], [-0.2, 0.1]];
+
+    #[test]
+    fn swept_loops_and_helices_close_outward() {
+        let helix: Vec<_> = (0..20)
+            .map(|k| {
+                let (s, c) = (0.5 * k as f32).sin_cos();
+                ([c, 0.2 * k as f32, s], 1.0)
+            })
+            .collect();
+        for shading in [SideShading::Faceted, SideShading::Smooth] {
+            for up in [[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]] {
+                for (label, path, ends) in [
+                    ("loop", bent_loop(), Ends::Closed),
+                    ("helix", helix.clone(), Ends::Open),
+                ] {
+                    let solid = Solid::sweep(&SLAT, &path, up, ends, shading).expect(label);
+                    assert_model_closed(&solid);
+                    assert!(volume(&solid) > 0.0, "{label} is outward");
+                    assert!(finite_normals(&solid), "{label} normals are finite");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_swept_loop_winds_outward_from_a_clockwise_section() {
+        let mut clockwise = SLAT;
+        clockwise.reverse();
+        let solid = Solid::sweep(
+            &clockwise,
+            &bent_loop(),
+            [0.0, 0.0, 1.0],
+            Ends::Closed,
+            SideShading::Faceted,
+        )
+        .expect("a loop");
+        assert_model_closed(&solid);
+        assert!(volume(&solid) > 0.0, "a clockwise section is outward");
+    }
+
+    #[test]
+    fn a_smooth_swept_loop_has_one_normal_at_each_seam_corner() {
+        let solid = Solid::sweep(
+            &circle(0.2, 6, 0.0),
+            &bent_loop(),
+            [0.0, 0.0, 1.0],
+            Ends::Closed,
+            SideShading::Smooth,
+        )
+        .expect("a loop");
+        let mut model = crate::model::Model::new();
+        model.add(solid, [100, 120, 140], crate::model::Look::Gouraud);
+        let mesh = model.finish([2.0, 2.0, 2.0]);
+        let corners: Vec<([f32; 3], [f32; 3])> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_normals)
+            .flat_map(|((at, _), normals)| at.iter().copied().zip(normals.iter().copied()))
+            .collect();
+        assert_eq!(corners.len(), 12 * 6 * 2 * 3, "every corner has a normal");
+        let bits = |v: [f32; 3]| v.map(f32::to_bits);
+        for &(at, normal) in &corners {
+            assert!(
+                corners
+                    .iter()
+                    .all(|&(p, n)| bits(p) != bits(at) || bits(n) == bits(normal)),
+                "one normal at {at:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_swept_path_with_no_direction_is_refused() {
+        let at = |x: f32| ([x, 0.0, 0.0], 1.0);
+        for ends in [Ends::Open, Ends::Closed] {
+            let sweep = |path: &[([f32; 3], f32)]| {
+                Solid::sweep(&SLAT, path, [0.0, 1.0, 0.0], ends, SideShading::Faceted)
+                    .expect_err("no solid")
+            };
+            assert_eq!(sweep(&[at(0.0), at(0.0), at(1.0)]), LoftError::NoDirection);
+            assert_eq!(sweep(&[at(0.0), at(2.0), at(1.0)]), LoftError::NoDirection);
+            assert_eq!(sweep(&[]), LoftError::TooFewRings);
+            assert_eq!(sweep(&[at(0.0)]), LoftError::TooFewRings);
+            assert_eq!(sweep(&[at(f32::NAN), at(1.0)]), LoftError::NonFinite);
         }
     }
 
