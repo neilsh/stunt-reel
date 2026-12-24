@@ -217,7 +217,13 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
     let glass = if cx.has_trim { cx.trim } else { swatch::GLASS };
     let dark = shade(cx.paint, 0.2);
     let mut pieces = vec![
-        box_piece(cx, [0.22, 0.78], [0.14, 0.20], [0.0, 1.0], swatch::BLACK),
+        box_piece(
+            cx,
+            [0.22, 0.78],
+            [0.14, 0.20],
+            [0.012, 0.988],
+            swatch::BLACK,
+        ),
         box_piece(cx, [0.14, 0.86], [0.20, 0.68], [0.09, 0.91], cx.paint),
         box_piece(cx, [0.08, 0.92], [0.68, 0.73], [0.02, 0.98], dark),
         box_piece(cx, [0.20, 0.80], [0.73, 0.91], [0.60, 0.84], cx.paint),
@@ -299,7 +305,8 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
     for x in [[0.14, 0.26], [0.74, 0.86]] {
         for z in [[0.0, 0.07], [0.93, 1.0]] {
             pieces.push(box_piece(cx, x, [0.08, 0.12], z, cx.paint));
-            pieces.push(box_piece(cx, x, [0.12, 0.20], z, dark));
+            // Top below the underframe top (y 0.20) it overlaps, so the faces share no plane.
+            pieces.push(box_piece(cx, x, [0.12, 0.19], z, dark));
         }
     }
     let thin = 0.014 * cx.b.width();
@@ -396,11 +403,15 @@ pub(super) fn coach(cx: &Cx) -> Vec<Model> {
         }
     }
     for z in [[0.12, 0.20], [0.80, 0.88]] {
-        for x in [[0.112 - out, 0.120 - out], [0.880 + out, 0.888 + out]] {
+        // The door window stands proud of the door panel under it.
+        for (x, window) in [
+            ([0.112 - out, 0.120 - out], [0.100 - out, 0.120 - out]),
+            ([0.880 + out, 0.888 + out], [0.880 + out, 0.900 + out]),
+        ] {
             pieces.push(box_piece(cx, x, [0.26, 0.76], z, shade(cx.paint, 0.12)));
             pieces.push(box_piece(
                 cx,
-                x,
+                window,
                 [0.52, 0.70],
                 [z[0] + 0.015, z[1] - 0.015],
                 swatch::GLASS,

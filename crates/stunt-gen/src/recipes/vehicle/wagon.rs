@@ -117,9 +117,11 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
         ring(radius, x0),
         ring(radius, x1),
         ring(0.80 * radius, x1),
+        // Closing band: the rim's inner face, back to the first ring.
+        ring(0.80 * radius, x0),
     ];
     let mut rim = Solid::default();
-    for pair in rings.windows(2) {
+    for (band, pair) in rings.windows(2).enumerate() {
         let [near, far] = pair else {
             continue;
         };
@@ -134,9 +136,11 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
             let [x, y, z] = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });
-            // Mostly across the wheel, so the rim's two sides face apart.
+            // Mostly across the wheel, so the rim's two sides face apart; the closing
+            // inner band faces the hub instead.
             let [cx0, cy0, cz0] = c;
-            let out = [(x - cx0) * 1000.0, (y - cy0) * 0.1, (z - cz0) * 0.1];
+            let radial = if band == 3 { -0.1 } else { 0.1 };
+            let out = [(x - cx0) * 1000.0, (y - cy0) * radial, (z - cz0) * radial];
             rim.append(facing(&quad, out));
         }
     }
@@ -158,33 +162,58 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
 }
 
 /// A thin board through `ring`, seen from both sides: `out` is the way its near face looks.
-fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour) -> Model {
+///
+/// The top rim is always closed; `close_ends` also closes the two side edges (for a
+/// free-standing board, not one plank of a stack).
+fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour, close_ends: bool) -> Model {
     let length = out.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);
     let back = out.map(|v| -v);
     let [dx, dy, dz] = out.map(|v| 0.012 * v / length);
     let behind = ring.map(|[x, y, z]| [x - dx, y - dy, z - dz]);
     let mut solid = facing(&ring, out);
     solid.append(facing(&behind, back));
+    // Close the top edge (ring edge 2) and, for a free-standing board, the side edges
+    // (1 and 3), so no rim or corner shows through to the back face. The bottom stays
+    // open: closing it would duplicate the next plank's bottom edge where planks stack.
+    let centre = ring.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+        [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+    });
+    let [a, b, c, d] = ring;
+    let [e, f, g, h] = behind;
+    for (quad, rim) in [
+        ([b, c, g, f], close_ends),
+        ([c, d, h, g], true),
+        ([d, a, e, h], close_ends),
+    ] {
+        if !rim {
+            continue;
+        }
+        let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+            [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+        });
+        let hint = [mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2]];
+        solid.append(facing(&quad, hint));
+    }
     let mut model = Model::new();
     model.add(solid, colour, Look::Flat);
     model
 }
 
-/// A covered-wagon wheel: a twelve-sided rim with a dark tread, eight spokes and a hub that
+/// A covered-wagon wheel: a ten-sided rim with a dark tread, eight spokes and a hub that
 /// sticks out past the rim on the outer face, its lowest rim corners on the floor.
 fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let radius = radius_share * cx.b.height();
     let base = cx.pt(x, 0.0, z);
     let ctr = [
         base[0],
-        base[1] + radius * (std::f32::consts::PI / 12.0).cos(),
+        base[1] + radius * (std::f32::consts::PI / 10.0).cos(),
         base[2],
     ];
     let half = 0.065 * radius;
     let ring = |r: f32, off: f32| -> Vec<[f32; 3]> {
-        (0..12u8)
+        (0..10u8)
             .map(|k| {
-                let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 12.0).sin_cos();
+                let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 10.0).sin_cos();
                 [ctr[0] + off, ctr[1] + r * s, ctr[2] + r * o]
             })
             .collect()
@@ -194,6 +223,8 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
         ring(radius, -half),
         ring(radius, half),
         ring(0.80 * radius, half),
+        // Closing band: the rim's inner face, back to the first ring.
+        ring(0.80 * radius, -half),
     ];
     let edges = |ring: &[[f32; 3]]| -> Vec<([f32; 3], [f32; 3])> {
         ring.iter()
@@ -211,11 +242,13 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
             let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });
-            // Mostly across the wheel, so the rim's sides face apart and its tread faces out.
+            // Mostly across the wheel, so the rim's sides face apart and its tread faces out;
+            // the closing inner band faces the hub instead.
+            let radial = if band == 3 { -0.1 } else { 0.1 };
             let out = [
                 (mid[0] - ctr[0]) * 1000.0,
-                (mid[1] - ctr[1]) * 0.1,
-                (mid[2] - ctr[2]) * 0.1,
+                (mid[1] - ctr[1]) * radial,
+                (mid[2] - ctr[2]) * radial,
             ];
             if band == 1 {
                 tread.append(facing(&quad, out));
@@ -294,7 +327,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
                 cx.pt(x1, hi, z11),
                 cx.pt(x1, hi, z10),
             ];
-            pieces.push(board(quad, [side, 0.0, 0.0], shade));
+            pieces.push(board(quad, [side, 0.0, 0.0], shade, false));
         }
     }
     // Tail and front boards, likewise raked out toward their rim.
@@ -311,7 +344,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
                 cx.pt(lerp(0.86, 0.95, t1), hi, lerp(z_foot, z_rim, t1)),
                 cx.pt(lerp(0.14, 0.05, t1), hi, lerp(z_foot, z_rim, t1)),
             ];
-            pieces.push(board(quad, [0.0, 0.0, fwd], shade));
+            pieces.push(board(quad, [0.0, 0.0, fwd], shade, false));
         }
     }
     pieces.push(box_piece(
@@ -323,7 +356,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
     ));
     // Axles to the wheels outside the body, the rear pair the larger.
     for (z, r_share) in [(0.13f32, 0.30f32), (0.48, 0.23)] {
-        let cy = r_share * (std::f32::consts::PI / 12.0).cos();
+        let cy = r_share * (std::f32::consts::PI / 10.0).cos();
         pieces.push(rod_piece(
             cx,
             [0.03, cy, z],
@@ -484,7 +517,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
             cx.pt(x, 0.275, 0.068),
             cx.pt(x, 0.275, 0.032),
         ];
-        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col));
+        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col, false));
     }
     for (y, zc) in [(0.07f32, 0.026f32), (0.14, 0.034), (0.21, 0.042)] {
         ladder.push(rod_piece(
@@ -519,20 +552,21 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
             pieces.push(spoked_wheel(cx, x, z, radius * cx.b.height()));
         }
     }
-    // Flared side boards, then the tail and foot boards.
+    // Flared side boards, then the tail and foot boards. Their feet sit just below the
+    // floor box, so no board face meets a floor face along a shared edge line.
     for (foot, rim) in [(0.12f32, 0.03f32), (0.88, 0.97)] {
         let quad = [
-            cx.pt(foot, floor + 0.04, 0.02),
-            cx.pt(foot, floor + 0.04, 0.56),
+            cx.pt(foot, floor - 0.02, 0.02),
+            cx.pt(foot, floor - 0.02, 0.56),
             cx.pt(rim, rim_y, 0.59),
             cx.pt(rim, rim_y, 0.0),
         ];
-        pieces.push(board(quad, [(rim - foot).signum(), -0.2, 0.0], wood));
+        pieces.push(board(quad, [(rim - foot).signum(), -0.2, 0.0], wood, false));
     }
     for (foot, rim) in [(0.02f32, 0.0f32), (0.56, 0.59)] {
         let quad = [
-            cx.pt(0.12, floor + 0.04, foot),
-            cx.pt(0.88, floor + 0.04, foot),
+            cx.pt(0.12, floor - 0.02, foot),
+            cx.pt(0.88, floor - 0.02, foot),
             cx.pt(0.95, rim_y - 0.04, rim),
             cx.pt(0.05, rim_y - 0.04, rim),
         ];
@@ -540,6 +574,7 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
             quad,
             [0.0, 0.0, (rim - foot).signum()],
             wood.darker(0.12),
+            false,
         ));
     }
     pieces.push(box_piece(

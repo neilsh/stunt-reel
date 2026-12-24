@@ -29,6 +29,9 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         (0.28, 0.38, 0.62, 0.74)
     };
     let race_profile = cx.has(Feature::Stripes);
+    // The race sedan's glass sits on its body top (y 0.54-0.56) instead of sinking into it.
+    let glass_base = if race_profile { 0.545 } else { 0.50 };
+    let glass_end = if race_profile { 0.55 } else { 0.52 };
     let glass_peak = 0.84;
     let glass_roof = if race_profile { 0.76 } else { 0.72 };
     let glass_colour = if stretched && cx.paint == Paint::Black.colour() {
@@ -170,16 +173,16 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         &[
             Section {
                 at: glass_front,
-                y0: 0.50,
-                belt: 0.52,
-                y1: 0.52,
+                y0: glass_base,
+                belt: glass_end,
+                y1: glass_end,
                 bottom: 0.86,
                 shoulder: 0.86,
                 top: 0.86,
             },
             Section {
                 at: glass_front_shoulder,
-                y0: 0.50,
+                y0: glass_base,
                 belt: 0.60,
                 y1: glass_peak,
                 bottom: 0.86,
@@ -188,7 +191,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
             },
             Section {
                 at: glass_back_shoulder,
-                y0: 0.50,
+                y0: glass_base,
                 belt: 0.60,
                 y1: glass_peak,
                 bottom: 0.86,
@@ -197,9 +200,9 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
             },
             Section {
                 at: glass_back,
-                y0: 0.50,
-                belt: 0.52,
-                y1: 0.52,
+                y0: glass_base,
+                belt: glass_end,
+                y1: glass_end,
                 bottom: 0.86,
                 shoulder: 0.86,
                 top: 0.86,
@@ -259,7 +262,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     let stripes = pieces.len();
     if cx.has(Feature::Stripes) {
         for x in [[0.0, 0.03], [0.97, 1.0]] {
-            for y in [[0.38, 0.43], [0.46, 0.48]] {
+            for y in [[0.365, 0.415], [0.445, 0.465]] {
                 pieces.push(box_piece(cx, x, y, [0.28, 0.72], cx.trim));
             }
         }
@@ -281,8 +284,8 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         for y in [0.375, 0.41, 0.445, 0.48] {
             pieces.push(rod_piece(
                 cx,
-                [0.32, y, 0.998],
-                [0.68, y, 0.998],
+                [0.32, y, 1.004],
+                [0.68, y, 1.004],
                 0.005,
                 6,
                 swatch::GREY,
@@ -292,17 +295,21 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         // the windows, so none floats above the body (the deck top is y 0.50-0.56).
         for x in [[0.34, 0.42], [0.50, 0.55]] {
             for (y, z) in [
-                ([0.47, 0.545], [0.015, 0.13]),
-                ([0.84, 0.86], [0.24, 0.80]),
-                ([0.50, 0.565], [0.91, 0.985]),
+                // Rear end proud of the tail cap face (z 0.015) under it.
+                ([0.47, 0.545], [0.003, 0.13]),
+                // Rear end proud of the roof panel rear face (z 0.80) under it.
+                ([0.835, 0.87], [0.26, 0.812]),
+                // Front end proud of the nose cap face (z 0.985) under it.
+                ([0.50, 0.565], [0.91, 0.997]),
             ] {
                 pieces.push(box_piece(cx, x, y, z, cx.trim));
             }
         }
         // Blank side roundels keep this a race sedan without adding the game's number.
-        for x in [[0.0, 0.03], [0.97, 1.0]] {
-            pieces.push(box_piece(cx, x, [0.49, 0.64], [0.40, 0.57], cx.trim));
-            pieces.push(box_piece(cx, x, [0.51, 0.62], [0.42, 0.55], cx.paint));
+        // The white centre stands proud of the red ring under it.
+        for (ring, centre) in [([0.014, 0.03], [0.0, 0.03]), ([0.97, 0.986], [0.97, 1.0])] {
+            pieces.push(box_piece(cx, ring, [0.49, 0.64], [0.40, 0.57], cx.trim));
+            pieces.push(box_piece(cx, centre, [0.51, 0.62], [0.42, 0.55], cx.paint));
         }
         if let Some(added) = pieces.get_mut(stripes..) {
             cx.shine(added, &[cx.paint, cx.trim], glass_colour);
@@ -631,7 +638,8 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
         [0.04, 0.065],
         swatch::GLASS,
     ));
-    for x in [[0.065, 0.09], [0.91, 0.935]] {
+    // Outer faces clear the cabin's slanted shoulder facet (widest x 0.06 and 0.94).
+    for x in [[0.053, 0.078], [0.922, 0.947]] {
         // A patrol wagon has one long pane behind its front-door window.
         let panes: &[[f32; 2]] = if cx.is_patrol() {
             &[[0.14, 0.46], [0.50, 0.64]]
@@ -642,15 +650,9 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
             pieces.push(box_piece(cx, x, [0.56, 0.73], z, swatch::GLASS));
         }
     }
-    for x in [0.12, 0.88] {
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.83, 0.12],
-            [x, 0.83, 0.64],
-            0.012,
-            6,
-            swatch::BLACK,
-        ));
+    for x in [[0.105, 0.135], [0.865, 0.895]] {
+        // Buried below the roof top (y 0.82), so no rail face shares the roof plane.
+        pieces.push(box_piece(cx, x, [0.80, 0.845], [0.12, 0.64], swatch::BLACK));
     }
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     if cx.is_patrol() {
@@ -753,16 +755,16 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
             &[
                 Section {
                     at: 0.34,
-                    y0: 0.40,
-                    belt: 0.42,
-                    y1: 0.42,
+                    y0: 0.465,
+                    belt: 0.47,
+                    y1: 0.47,
                     bottom: 0.80,
                     shoulder: 0.80,
                     top: 0.80,
                 },
                 Section {
                     at: 0.43,
-                    y0: 0.40,
+                    y0: 0.465,
                     belt: 0.50,
                     y1: 0.70,
                     bottom: 0.80,
@@ -771,7 +773,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                 },
                 Section {
                     at: 0.61,
-                    y0: 0.40,
+                    y0: 0.465,
                     belt: 0.50,
                     y1: 0.70,
                     bottom: 0.80,
@@ -780,9 +782,9 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                 },
                 Section {
                     at: 0.70,
-                    y0: 0.40,
-                    belt: 0.42,
-                    y1: 0.42,
+                    y0: 0.465,
+                    belt: 0.47,
+                    y1: 0.47,
                     bottom: 0.80,
                     shoulder: 0.80,
                     top: 0.80,
@@ -805,15 +807,16 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         [0.985, 1.0],
         trim,
     ));
+    // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
     pieces.push(axle(
-        cx.at([0.11, 0.89], [0.0, 1.0], [0.0, 1.0]),
+        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
         0.20,
         cx.wheel(0.16, 0.15, 0.40),
         swatch::TYRE,
         swatch::CHROME,
     ));
     pieces.push(axle(
-        cx.at([0.11, 0.89], [0.0, 1.0], [0.0, 1.0]),
+        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
         0.80,
         cx.wheel(0.16, 0.15, 0.40),
         swatch::TYRE,
@@ -823,8 +826,9 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         if cx.has(Feature::RearFins) {
             // Small muted shoulder marks replace the broad full-length pink panels.
             let accent = trim.darker(0.08);
-            for x in [[0.0, 0.03], [0.97, 1.0]] {
-                pieces.push(box_piece(cx, x, [0.56, 0.64], [0.05, 0.15], accent));
+            // Centred on each fin blade (centres x 0.13 and 0.87), straddling its top edge.
+            for x in [[0.08, 0.18], [0.82, 0.92]] {
+                pieces.push(box_piece(cx, x, [0.52, 0.59], [0.04, 0.14], accent));
             }
         } else {
             for x in [[0.08, 0.12], [0.88, 0.92]] {
