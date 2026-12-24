@@ -13,6 +13,10 @@ const STRIP: Paint = super::scenery::SAGE;
 /// The deck's thickness, below `h = 1` or the island's foot.
 const DECK: f32 = 0.06;
 
+/// How far the island's strip stands proud of the deck's top, so a strip lying on
+/// the deck (the `hull:boat` pad under its block) never shares the deck's plane.
+const STRIP_PROUD: f32 = 0.04;
+
 /// One hull section.
 struct Section {
     /// The deck's plan, `[u, v]`.
@@ -217,7 +221,17 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         prism(
             &mut mesh,
             strip,
-            |[u, v], end| [u, if end { top } else { top - DECK }, v],
+            |[u, v], end| {
+                [
+                    u,
+                    if end {
+                        top + STRIP_PROUD
+                    } else {
+                        top + STRIP_PROUD - DECK
+                    },
+                    v,
+                ]
+            },
             STRIP,
         );
         let (u0, u1) = strip

@@ -11,19 +11,19 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
-    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, SceneInputs, SceneReport,
-    ShapeSource, WorldFrom, detail_windows,
+    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, PlacedIsland, SceneInputs,
+    SceneReport, ShapeSource, WorldFrom, WorldSource, detail_windows,
 };
 use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
 use stunt_core::vfs::{ResRegions, res_regions, write_all};
 use stunt_core::world::SceneryTree;
 
 /// Each node's fine shapes, one view-facing and one baked, and its baked stand-in.
-const TREE: u16 = 0x0101;
-const HOUSE: u16 = 0x0102;
-const STAND_IN: u16 = 0x0103;
+pub(crate) const TREE: u16 = 0x0101;
+pub(crate) const HOUSE: u16 = 0x0102;
+pub(crate) const STAND_IN: u16 = 0x0103;
 /// Metres between the two nodes, along `+X`.
-const APART: i32 = 20_000;
+pub(crate) const APART: i32 = 20_000;
 
 /// A triangle 100 m long (`scale_index` 0), which reaches a pixel from the other node, with
 /// header `flags`.
@@ -36,18 +36,18 @@ fn triangle(flags: u16) -> Vec<u8> {
     .collect()
 }
 
-fn shapes() -> [Vec<u8>; 3] {
+pub(crate) fn shapes() -> [Vec<u8>; 3] {
     [triangle(0x0100), triangle(0), triangle(0)]
 }
 
-fn archive() -> Vec<u8> {
+pub(crate) fn archive() -> Vec<u8> {
     let [tree, house, stand_in] = shapes();
     write_all(&[(TREE, &tree), (HOUSE, &house), (STAND_IN, &stand_in)]).expect("archive")
 }
 
 /// The `SCENERY.scn` words of a node `x` metres along `+X`, starting at word `at`: an `SP_POS`
 /// over an `SP_1NODE` standing in for an `SP_LIST` of the tree and the house.
-fn node(at: i32, x: i32) -> [i32; 18] {
+pub(crate) fn node(at: i32, x: i32) -> [i32; 18] {
     let ptr = |word: i32| (at + word) * 2;
     [
         0,
@@ -72,7 +72,7 @@ fn node(at: i32, x: i32) -> [i32; 18] {
 }
 
 /// An `SP_LIST` of the two nodes.
-fn scenery() -> Vec<u8> {
+pub(crate) fn scenery() -> Vec<u8> {
     let mut words = vec![0, 20, 5 * 2, 23 * 2, 0];
     words.extend(node(5, 0));
     words.extend(node(23, APART));
@@ -82,7 +82,7 @@ fn scenery() -> Vec<u8> {
 /// Two shots of three slices, ten ticks apart, each camera looking `+X` from just short of its
 /// node: the second node lies ahead of the first shot and the first behind the second.
 /// `actors` stand in every slice.
-fn film_with(actors: &[ActorTransform]) -> FilmTimeline {
+pub(crate) fn film_with(actors: &[ActorTransform]) -> FilmTimeline {
     let slices = (0u32..6)
         .map(|index| {
             let x = if index < 3 { 0.0 } else { APART as f32 };
@@ -109,27 +109,30 @@ fn film_with(actors: &[ActorTransform]) -> FilmTimeline {
     FilmTimeline::new(slices, Vec::new())
 }
 
-fn film() -> FilmTimeline {
+pub(crate) fn film() -> FilmTimeline {
     film_with(&[])
 }
 
-fn inputs<'a>(shapes: ShapeSource<'a>, scenery: &'a [u8], detail: u8) -> SceneInputs<'a> {
+pub(crate) fn inputs<'a>(
+    shapes: ShapeSource<'a>,
+    scenery: &'a [u8],
+    detail: u8,
+) -> SceneInputs<'a> {
     SceneInputs {
         film: &[],
         shapes: Some(shapes),
         anchors: None,
-        map: None,
-        scenery: Some(scenery.into()),
-        scenery_detail: detail,
+        world: WorldSource::Placed(PlacedIsland {
+            scenery: Some(scenery.into()),
+            scenery_detail: detail,
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     }
 }
 
-fn load(
+pub(crate) fn load(
     timeline: FilmTimeline,
     inputs: &SceneInputs<'_>,
     source_detail: u8,
@@ -145,7 +148,7 @@ fn build(source: &DetailSource, scenery: &[u8], window: &DetailWindow, detail: u
 }
 
 /// Installs `built` and returns the world it replaced.
-fn install(scene: &mut FilmScene, built: DetailWorld) -> stunt_core::world::World {
+pub(crate) fn install(scene: &mut FilmScene, built: DetailWorld) -> stunt_core::world::World {
     scene.adopt_detail_shapes(built.facing_shapes, built.placed_extents);
     scene.swap_world(built.world).expect("a resident world")
 }
@@ -160,11 +163,11 @@ fn ticks(scene: &FilmScene, window: &DetailWindow) -> Vec<f32> {
 }
 
 /// A prop's shape and a point it is drawn at, as bits.
-type Drawn = BTreeSet<(u16, [u32; 3])>;
+pub(crate) type Drawn = BTreeSet<(u16, [u32; 3])>;
 
 /// What the world draws of its props at `tick` through its open gates: each view-facing prop's
 /// position and each baked prop's vertices; with `ahead_only`, those ahead of the camera.
-fn drawn(scene: &FilmScene, tick: f32, ahead_only: bool) -> Drawn {
+pub(crate) fn drawn(scene: &FilmScene, tick: f32, ahead_only: bool) -> Drawn {
     let camera = scene.timeline().sample(tick).expect("a record").camera;
     let view = GateView::new(&camera);
     let seen = |p: [f32; 3]| {
@@ -210,7 +213,7 @@ fn drawn(scene: &FilmScene, tick: f32, ahead_only: bool) -> Drawn {
     out
 }
 
-fn shapes_of(drawn: &Drawn) -> BTreeSet<u16> {
+pub(crate) fn shapes_of(drawn: &Drawn) -> BTreeSet<u16> {
     drawn.iter().map(|(shape, _)| *shape).collect()
 }
 
@@ -599,7 +602,7 @@ fn the_features_island_has_no_window_worlds() {
     let scenery = scenery();
     let all = archive();
     let inputs = SceneInputs {
-        open_models: Some(&features),
+        world: WorldSource::Features(&features),
         ..inputs(ShapeSource::Archive(&all), &scenery, 1)
     };
     let (_, _, source) = load(film(), &inputs, 32);
