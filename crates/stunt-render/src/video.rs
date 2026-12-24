@@ -289,8 +289,9 @@ mod tests {
 
     /// Stand-in encoder body, run as a child process by [`finish_with_stub`].
     ///
-    /// It returns at once unless `STUNT_VIDEO_STUB` is set. When set, it floods stderr before it
-    /// reads stdin, so a writer that never drains stderr deadlocks here.
+    /// It returns at once unless `STUNT_VIDEO_STUB` is set. `quit` exits at once with a marker on
+    /// stderr; any other value floods stderr before it reads stdin, so a writer that never drains
+    /// stderr deadlocks here.
     #[test]
     fn stderr_stub_child() {
         let Ok(mode) = std::env::var("STUNT_VIDEO_STUB") else {
