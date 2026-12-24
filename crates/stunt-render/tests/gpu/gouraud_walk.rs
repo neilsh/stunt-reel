@@ -305,6 +305,7 @@ fn pentagon_at(nudge: f32, walked: bool) -> stunt_core::contracts::SodModelIr {
             corners: vec![0, 1, 2, 3, 4],
             values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
             normals: Vec::new(),
+            flat: None,
             indices: 0..9,
         });
     }
@@ -510,5 +511,99 @@ fn an_actor_corner_whose_slide_misses_its_plane_is_drawn_on_its_pixel() {
             return;
         };
         assert_eq!(rows, vec![92, 93]);
+    });
+}
+
+/// The flat colour of the clipped pentagons below, outside its own shades' range.
+const FLAT: u8 = 0x55;
+
+/// The actor palette indices of the pentagon drawn through the whole renderer with corner `k`
+/// moved to `moved` (metres; the eye is at `z` = the lens distance, ten pixels a metre at
+/// `z` = 0) and the flat colour `flat`; `None` without a GPU.
+fn pentagon_indices(k: usize, moved: [f32; 3], flat: Option<u8>) -> Option<Vec<u8>> {
+    use std::collections::HashMap;
+    use stunt_core::contracts::ActorTransform;
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{LAYER_FIRST_ACTOR, Offscreen, RenderOptions};
+    let distance = 100.0 / 22.5f32.to_radians().tan() / 10.0;
+    let mut ir = pentagon_shape();
+    ir.vertices[k].position = moved;
+    ir.gouraud[0].flat = flat;
+    let actor = ActorTransform {
+        actor_id: 0,
+        model_name: "PENTA".to_string(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: [0.0, 0.0, 0.0],
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let film =
+        crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
+    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let page = test.draw(&scene.frame(0.0));
+    Some(
+        page.layers()
+            .iter()
+            .zip(page.indices())
+            .filter(|&(&l, _)| l == LAYER_FIRST_ACTOR)
+            .map(|(_, &i)| i)
+            .collect(),
+    )
+}
+
+/// The distinct values of `indices`.
+fn distinct(indices: &[u8]) -> std::collections::BTreeSet<u8> {
+    indices.iter().copied().collect()
+}
+
+/// A corner behind the eye, or 256 or more pixels from the view's centre, makes `PLAYONE` fill
+/// the whole polygon flat.
+#[test]
+fn a_clipped_actor_polygon_is_filled_with_its_flat_colour() {
+    common::gpu_test(|| {
+        let behind_the_eye = [-3.0, 1.0, 100.0];
+        let off_centre = [-26.1, 1.0, 0.0];
+        for moved in [behind_the_eye, off_centre] {
+            let Some(indices) = pentagon_indices(4, moved, Some(FLAT)) else {
+                return;
+            };
+            assert!(
+                indices.len() > 500,
+                "corner at {moved:?}: {}",
+                indices.len()
+            );
+            assert_eq!(
+                distinct(&indices),
+                [FLAT].into(),
+                "corner at {moved:?} is clipped"
+            );
+        }
+    });
+}
+
+/// A polygon in full view, one with a corner off the view but within 256 pixels of its centre,
+/// and a clipped one with no flat colour keep their gradient.
+#[test]
+fn an_unclipped_or_ruleless_polygon_keeps_its_gradient() {
+    common::gpu_test(|| {
+        for (moved, flat) in [
+            ([-3.0, 1.0, 0.0], Some(FLAT)),
+            ([-25.0, 1.0, 0.0], Some(FLAT)),
+            ([-26.1, 1.0, 0.0], None),
+        ] {
+            let Some(indices) = pentagon_indices(4, moved, flat) else {
+                return;
+            };
+            let got = distinct(&indices);
+            assert!(
+                got.len() > 4 && !got.contains(&FLAT),
+                "corner at {moved:?}, flat {flat:?}: {got:?}"
+            );
+        }
     });
 }

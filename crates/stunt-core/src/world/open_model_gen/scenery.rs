@@ -43,7 +43,7 @@ fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) 
     super::cuboid(mesh, [x0, y0.min(y1), z0], [x1, y0.max(y1), z1], paint);
 }
 
-/// Appends [`super::landmark::frustum`] about `(x, z)`, turned.
+/// Appends [`super::geometry::frustum`] about `(x, z)`, turned.
 fn frustum(
     mesh: &mut OpenModelMesh,
     (x, z): (f32, f32),
@@ -55,7 +55,7 @@ fn frustum(
 ) {
     let turned = (1.0 - x, 1.0 - z);
     let phase = phase + core::f32::consts::PI;
-    super::landmark::frustum(mesh, turned, radii, heights, sides, phase, paint);
+    super::geometry::frustum(mesh, turned, radii, heights, sides, phase, paint);
 }
 
 /// Appends [`super::geometry::beam`] from `a` to `b`, turned.
@@ -85,7 +85,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = OpenModelMesh::default();
     let m = &mut mesh;
     match name {
-        "scenery:canopy:octagon" => canopy(m, 8, core::f32::consts::PI / 8.0),
         "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
@@ -143,40 +142,6 @@ pub(super) fn line(
     let pull = |v: f32| v.clamp(2.0 * half, 1.0 - 2.0 * half);
     let [ax, az, bx, bz] = [ax, az, bx, bz].map(pull);
     beam(mesh, [ax, y, az], [bx, y, bz], [0.0, 1.0, 0.0], half, paint);
-}
-
-/// A pavilion: a floor, `sides` posts and a low `sides`-sided pyramid canopy.
-fn canopy(mesh: &mut OpenModelMesh, sides: u8, phase: f32) {
-    let r = 0.5 / (core::f32::consts::PI / f32::from(sides)).cos();
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (r, r),
-        (0.0, 0.04),
-        sides.into(),
-        phase,
-        WALL_GREY,
-    );
-    for corner in 0..sides {
-        let angle = phase + core::f32::consts::TAU * f32::from(corner) / f32::from(sides);
-        let (sin, cos) = angle.sin_cos();
-        let (x, z) = (0.5 + 0.4 * r * cos, 0.5 + 0.4 * r * sin);
-        cuboid(
-            mesh,
-            [x - 0.015, 0.04, z - 0.015],
-            [x + 0.015, 0.7, z + 0.015],
-            WALL_WHITE,
-        );
-    }
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (r, 0.0),
-        (0.7, 1.0),
-        sides.into(),
-        phase,
-        PERIWINKLE,
-    );
 }
 
 /// A plant drawn flat on the ground: grey yards, a blue roof and antenna masts; `masts` swaps

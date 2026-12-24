@@ -187,6 +187,20 @@ pub(crate) fn film_looking_at(
     actors: Vec<ActorTransform>,
     sky: u16,
 ) -> FilmTimeline {
+    let palette = PaletteControls {
+        sky,
+        ..Default::default()
+    };
+    film_in_palette(eye, target, actors, palette)
+}
+
+/// [`film_looking_at`] with all three palette variables.
+pub(crate) fn film_in_palette(
+    eye: [f32; 3],
+    target: [f32; 3],
+    actors: Vec<ActorTransform>,
+    palette: PaletteControls,
+) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -199,10 +213,7 @@ pub(crate) fn film_looking_at(
         },
         actors,
         audio_cues: Vec::new(),
-        palette: PaletteControls {
-            sky,
-            ..Default::default()
-        },
+        palette,
         bank: Default::default(),
     };
     FilmTimeline::new(
@@ -1113,6 +1124,122 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
                 return;
             };
             assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
+        }
+    });
+}
+
+// ---- Actors painted over each other in the scenery walk's order (ADR 0081) -------------------
+
+/// A one-slice film from `height` metres over the origin toward `+z` with zero view words, so
+/// the game's own words cull and order its `actors`.
+fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
+    let record = TrajectoryRecord {
+        tick: 0,
+        camera: CameraTransform {
+            eye: [0.0, height, 0.0],
+            target: [0.0, height, 1000.0],
+            view_bam: Some([0; 3]),
+            ..CameraTransform::default()
+        },
+        actors,
+        audio_cues: Vec::new(),
+        palette: PaletteControls::default(),
+        bank: Default::default(),
+    };
+    FilmTimeline::new(
+        vec![SliceKeyframe {
+            record,
+            tick: 0,
+            tick_duration: 1,
+        }],
+        Vec::new(),
+    )
+}
+
+/// A painted square of half-width `a` in the plane `z` of its model, wound both ways.
+fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, -1.0], index, 0);
+    let mut ir = SodModelIr::new("SQUARE");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "SQUARE", 4, &both_ways(0), false);
+    painted(ir, vec![0; 4], Vec::new())
+}
+
+/// The parity look paints the actor whose slot is nearer over the farther one, though its
+/// square lies behind the other's; the modern look keeps the nearer square. Given in either
+/// slot order.
+#[test]
+fn actors_are_painted_in_the_walks_order_not_by_their_faces_depths() {
+    common::gpu_test(|| {
+        for swap in [false, true] {
+            // The far slot's square at 70 m, the near slot's at 100 m.
+            let far_slot = (ACTOR_SHAPE, [0.0, 0.0, 100.0]);
+            let near_slot = (ACTOR_SHAPE + 1, [0.0, 0.0, 80.0]);
+            let slots = if swap {
+                [near_slot, far_slot]
+            } else {
+                [far_slot, near_slot]
+            };
+            let actors = (0u32..)
+                .zip(slots)
+                .map(|(id, (shape, at))| actor_at(id, shape, at))
+                .collect();
+            let shapes = HashMap::from([
+                (ACTOR_SHAPE, painted_square(5.0, -30.0, EARLIER)),
+                (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
+            ]);
+            let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
+            for (look, want) in [(Look::Mode13h, LATER), (Look::Modern, EARLIER)] {
+                let Some(shot) = shoot_in(&scene, look) else {
+                    return;
+                };
+                assert_winners(
+                    &format!("swap {swap} {look:?}"),
+                    &shot,
+                    &[([0.0, 0.0, 70.0], want)],
+                );
+            }
+        }
+    });
+}
+
+/// A painted actor still loses to a nearer scenery polygon.
+#[test]
+fn an_actor_painted_in_the_walks_order_stays_behind_a_nearer_wall() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(5.0, 0.0, ACTOR))]);
+        let film = film_the_game_orders(0.0, vec![actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 100.0])]);
+        let at = |x: f32, y: f32| vertex([x, y, 50.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+        let mut wall = SodModelIr::new("WORLD_SCENERY");
+        wall.vertices = vec![
+            at(-15.0, -15.0),
+            at(-15.0, 15.0),
+            at(15.0, 15.0),
+            at(15.0, -15.0),
+        ];
+        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        let scene = FilmScene::new(film, shapes, Some(world_of(wall)));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        assert_winners("wall", &shot, &[([0.0, 0.0, 100.0], WALL)]);
+    });
+}
+
+/// The parity look paints an actor wholly under the ground over it, as `PLAYONE` paints the
+/// ground first; the modern look hides it.
+#[test]
+fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(3.0, 0.0, ACTOR))]);
+        let at = [0.0, -5.0, 100.0];
+        let film = film_the_game_orders(30.0, vec![actor_at(0, ACTOR_SHAPE, at)]);
+        let scene = FilmScene::new(film, shapes, Some(terrain_world(tile(0.5, 0.0))));
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, TERRAIN)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
         }
     });
 }

@@ -11,7 +11,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex};
+use crate::draw_order::{
+    film_in_palette, film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex,
+};
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
@@ -21,6 +23,7 @@ use stunt_core::contracts::{
     SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, Sheen, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition, WindowMode,
 };
+use stunt_core::flm::FilmTimeline;
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
@@ -756,6 +759,7 @@ const GRADE: ModernEffects = ModernEffects {
     cel: false,
     bloom: false,
     sun_shadows: false,
+    ambient_occlusion: false,
     lamp_lights: false,
     atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
@@ -773,6 +777,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     cel: false,
     bloom: false,
     sun_shadows: false,
+    ambient_occlusion: false,
     lamp_lights: false,
     atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
@@ -910,6 +915,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 cel: false,
                 bloom: true,
                 sun_shadows: false,
+                ambient_occlusion: false,
                 lamp_lights: false,
                 atmosphere: stunt_render::Atmosphere::Fade,
                 clouds: false,
@@ -1319,6 +1325,7 @@ const DETAIL: ModernEffects = ModernEffects {
     cel: false,
     bloom: false,
     sun_shadows: false,
+    ambient_occlusion: false,
     lamp_lights: false,
     atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
@@ -1375,6 +1382,7 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         cel: false,
         bloom: false,
         sun_shadows: false,
+        ambient_occlusion: false,
         lamp_lights: false,
         atmosphere: stunt_render::Atmosphere::Fade,
         clouds: false,
@@ -1681,6 +1689,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     cel: false,
     bloom: false,
     sun_shadows: false,
+    ambient_occlusion: false,
     lamp_lights: false,
     atmosphere: stunt_render::Atmosphere::Fade,
     clouds: false,
@@ -2787,6 +2796,97 @@ fn the_modern_look_draws_a_true_colour_and_the_parity_look_its_index() {
     });
 }
 
+/// The draw paths an own colour reaches the modern look by.
+#[derive(Clone, Copy, Debug)]
+enum ColouredFace {
+    Actor,
+    Prop(LevelFace),
+}
+
+/// The centre colour of a face drawn by `path` in palette `index`, with `own`, where given, as an
+/// open model's own colour over it, in a film whose variables 13 to 15 are `palette`.
+fn faded_face(
+    path: ColouredFace,
+    index: u8,
+    own: Option<[u8; 3]>,
+    palette: PaletteControls,
+) -> Option<[u8; 3]> {
+    let true_colour = own.map_or([0; 4], |[r, g, b]| [r, g, b, 255]);
+    let scene = match path {
+        ColouredFace::Actor => {
+            let mut ir = facet(2.0, index, UNSHADED);
+            for v in &mut ir.vertices {
+                v.true_colour = true_colour;
+            }
+            let film = film_in_palette([0.0, 0.0, 10.0], [0.0; 3], Vec::new(), palette);
+            FilmScene::with_single_model(film, ir)
+        }
+        ColouredFace::Prop(level) => {
+            let film = film_in_palette([0.0, 30.0, 30.0], [0.0; 3], Vec::new(), palette);
+            let ir = level_ir(level, index, 0);
+            level_scene(level, ir, &MaterialTable::default(), true_colour, film)
+        }
+    };
+    let page = shoot_scene(&scene, Look::Modern, ModernEffects::default())?;
+    Some(centre(&page))
+}
+
+#[test]
+fn an_own_colour_takes_the_films_night_brightness_and_saturation() {
+    common::gpu_test(|| {
+        // A saturated red entry, below the night lights and the sky's, and a grey under the own
+        // colour, so a path that drops the own colour shows.
+        let index = 28;
+        let under = grey_index();
+        let (r, g, b) = PaletteControls::default().film_palette()[usize::from(index)];
+        let day = PaletteControls::default();
+        let half = PaletteControls {
+            brightness: 0x4000,
+            ..day
+        };
+        let night = PaletteControls { sky: 0x6000, ..day };
+        let black = PaletteControls {
+            brightness: 0,
+            ..day
+        };
+        let grey = PaletteControls {
+            saturation: 0,
+            ..day
+        };
+        let paths = [ColouredFace::Actor]
+            .into_iter()
+            .chain(LEVEL_FACES.map(ColouredFace::Prop));
+        for path in paths {
+            for (name, palette) in [
+                ("day", day),
+                ("half", half),
+                ("night", night),
+                ("black", black),
+                ("grey", grey),
+            ] {
+                let (Some(own), Some(game)) = (
+                    faded_face(path, under, Some([r, g, b]), palette),
+                    faded_face(path, index, None, palette),
+                ) else {
+                    return;
+                };
+                let label = format!("{path:?} {name}: own {own:?}, palette {game:?}");
+                // The game floors the faded entry to 6-bit levels, twice over.
+                let apart = own.into_iter().zip(game).map(|(a, b)| a.abs_diff(b)).max();
+                let slack = if name == "day" { 0 } else { 12 };
+                assert!(apart <= Some(slack), "{label}");
+                let spread = own.into_iter().max().zip(own.into_iter().min());
+                let (most, least) = spread.expect("three channels");
+                match name {
+                    "black" => assert_eq!(own, [0; 3], "{label}"),
+                    "grey" => assert!(most - least <= 12, "{label}"),
+                    _ => assert!(most - least > 30, "{label}"),
+                }
+            }
+        }
+    });
+}
+
 /// Which path draws a level prop face: the world's standing geometry, or the terrain pipeline
 /// that paints a face lying flat on the ground.
 #[derive(Clone, Copy, Debug)]
@@ -2804,6 +2904,12 @@ fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
 
 /// [`level_face`], its slot naming a material of `materials`.
 fn level_face_with(path: LevelFace, index: u8, slot: u8, materials: &MaterialTable) -> FilmScene {
+    let film = film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D);
+    level_scene(path, level_ir(path, index, slot), materials, [0; 4], film)
+}
+
+/// The mesh of a [`level_face`].
+fn level_ir(path: LevelFace, index: u8, slot: u8) -> SodModelIr {
     let mut ir = match path {
         LevelFace::Standing => flat_world(
             [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
@@ -2816,17 +2922,30 @@ fn level_face_with(path: LevelFace, index: u8, slot: u8, materials: &MaterialTab
         v.palette_index = index;
         v.set_surface(slot);
     }
+    ir
+}
+
+/// `ir`, a [`level_ir`], standing in the world of `film`, its corners in `true_colour`.
+fn level_scene(
+    path: LevelFace,
+    ir: SodModelIr,
+    materials: &MaterialTable,
+    true_colour: [u8; 4],
+    film: FilmTimeline,
+) -> FilmScene {
     let mut world = match path {
         LevelFace::Standing => world_of(ir),
         LevelFace::Flat => terrain_world(ir),
     };
     // The world builders leave the shape's own table behind.
     world.ir.materials = materials.clone();
-    FilmScene::new(
-        film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D),
-        HashMap::new(),
-        Some(world),
-    )
+    // Nor do they keep an own colour, which the open-model build writes on the finished world.
+    for v in &mut world.ir.vertices {
+        if v.scenery_class == SCENERY_PROP {
+            v.true_colour = true_colour;
+        }
+    }
+    FilmScene::new(film, HashMap::new(), Some(world))
 }
 
 /// The built-in slot of an unlit face of ground `kind`.
