@@ -90,9 +90,7 @@ pub const GENERATORS: &[&str] = &[
     "seesaw",
     "transformer",
     "wires",
-    "tower:castle",
     "tower:water",
-    "stadium:seats",
     "stadium:field",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
@@ -176,7 +174,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:spikes:1",
     "scenery:spikes:2",
     "scenery:park:pond",
-    "scenery:lot:lights",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
     "scenery:patches:scrub",
@@ -215,8 +212,6 @@ pub const GENERATORS: &[&str] = &[
     "rock:stone",
     "cactus:green",
     "tent:camo",
-    "fence:rail",
-    "wall:stone",
     "hedge",
     "arch",
     "arch:tan",
@@ -466,7 +461,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "fence:edge",
     "bridge:arch:half",
     "ferris_wheel",
     "marker:bullseye",
@@ -513,7 +507,6 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:green-red-white-black",
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
-    "dock:basin",
     "dock:basin:flat",
 ];
 
@@ -668,7 +661,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "pylon:lattice" => Some(pylon_lattice()),
         "transformer" => Some(transformer()),
         "wires" => Some(wires()),
-        "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -1172,25 +1164,6 @@ fn wires() -> OpenModelMesh {
     mesh
 }
 
-/// The castle tower as an eight-sided drum under eight merlons, in a unit box.
-fn tower_castle() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.88, 8, WALL_GREY);
-    for k in 0..8 {
-        let angle = core::f32::consts::TAU * k as f32 / 8.0;
-        let (sin, cos) = angle.sin_cos();
-        let x = 0.5 + 0.42 * cos;
-        let z = 0.5 + 0.42 * sin;
-        cuboid(
-            &mut mesh,
-            [x - 0.06, 0.88, z - 0.06],
-            [x + 0.06, 1.0, z + 0.06],
-            WALL_GREY,
-        );
-    }
-    mesh
-}
-
 /// The water tower as a tank on four legs under an eight-sided roof, in a unit box.
 fn tower_water() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1426,7 +1399,6 @@ mod tests {
             "town_block:5",
             "town_block:6",
             "wires",
-            "tower:castle",
             "tower:water",
         ];
         for name in names {
