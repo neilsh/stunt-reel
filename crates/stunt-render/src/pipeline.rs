@@ -260,7 +260,8 @@ pub(crate) struct LampGlowPipeline {
 #[derive(Debug)]
 pub(crate) struct LampLightPipelines {
     /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
-    /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
+    /// image, the colour screened (`One`, `OneMinusSrc`), the alpha the film's saturation
+    /// ([`light_image_target`]); same layout as the glow.
     pub(crate) patch: wgpu::RenderPipeline,
     /// `fs_lamp_apply` (`lamp_light.wgsl`), which writes the lit scene over the colour target.
     pub(crate) apply: wgpu::RenderPipeline,

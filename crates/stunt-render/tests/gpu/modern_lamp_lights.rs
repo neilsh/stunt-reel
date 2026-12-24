@@ -473,6 +473,13 @@ fn a_films_brightness_fades_a_lamps_light() {
         // The light multiplies the scene, which fades too, so half brightness leaves less than half.
         let [full, half] = [0, 1].map(|i| gain(i, brightest));
         assert!(full > 40, "no light to fade: {full}");
+        // The apply pass's gain stays warm in a colour film.
+        let (a, b) = (
+            pixel(&lit[0], brightest.0, brightest.1),
+            pixel(&unlit[0], brightest.0, brightest.1),
+        );
+        let [red, blue] = [0, 2].map(|c| i32::from(a[c]) - i32::from(b[c]));
+        assert!(red > 5 * blue, "a warm light: red {red}, blue {blue}");
         assert!(
             (full / 5..=full / 2).contains(&half),
             "{full} at full brightness, {half} at half"
