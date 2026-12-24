@@ -113,21 +113,22 @@ fn canopy(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
             .collect()
         })
         .collect();
-    let glass = lofted(&rings, SideShading::Smooth);
+    let mut glass = lofted(&rings, SideShading::Smooth);
     // The loft lists each band's sides in ring order, the underside last, then the rear cap.
     let n = 6;
     let sides = 2 * n * (rings.len() - 1);
     let rear = sides..sides + n - 2;
-    let colours = (0..glass.faces.len())
-        .map(|i| {
-            let underside = i < sides && (i / 2) % n == n - 1;
-            if underside || rear.contains(&i) {
-                BODY.0
-            } else {
-                GLASS.0
-            }
-        })
-        .collect();
+    let mut colours = Vec::with_capacity(glass.faces.len());
+    for (i, face) in glass.faces.iter_mut().enumerate() {
+        let underside = i < sides && (i / 2) % n == n - 1;
+        // Smoothed, the underside would tip the lower edge's normals down into a bright strip.
+        face.smooth &= !underside;
+        colours.push(if underside || rear.contains(&i) {
+            BODY.0
+        } else {
+            GLASS.0
+        });
+    }
     let mut canopy = Model::new();
     // Smooth, so the glass shows a streak and not hard triangles.
     canopy.add_painted(glass, colours, Look::Smooth);
@@ -366,7 +367,7 @@ mod tests {
                     continue;
                 }
                 let [p, q, r] = *triangle;
-                // Near each corner and in the middle, so a mismatched quad split shows.
+                // Near each corner and in the middle.
                 for w in [[8.0, 1.0, 1.0], [1.0, 8.0, 1.0], [1.0, 1.0, 8.0], [1.0; 3]] {
                     let total: f32 = w.iter().sum();
                     let from: [f32; 3] =
