@@ -2288,4 +2288,32 @@ mod tests {
             assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
         }
     }
+
+    #[test]
+    fn the_streamlined_windscreens_lie_on_the_cab_roof() {
+        let params = row_params(
+            Kind::Locomotive,
+            Paint::Olive,
+            Some(Paint::Blue),
+            vec![Feature::WedgeCab, Feature::Streamlined],
+        );
+        let [w, h, l] = [0.7, 0.94, 3.45];
+        let mesh = mesh_for(&params, [w, h, l], 2455);
+        let mut corners = 0;
+        for ((triangle, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, rgb) in triangle.iter().zip(colours) {
+                let [x, y, z] = [p[0] / w, p[1] / h, p[2] / l + 0.5];
+                // Blue above the side stripes is the windscreen glass.
+                if *rgb != Paint::Blue.colour().0 || x.abs() > 0.4 || z < 0.8 || y < 0.7 {
+                    continue;
+                }
+                // The roof fans, at 0.94 of the height, set the fit.
+                let off = y - (0.90 - 1.8 * (z - 0.80)) / 0.94;
+                assert!((0.0..0.02).contains(&off), "{off} off the roof at {p:?}");
+                assert!(x.abs() < 0.36, "over the roof's edge at {p:?}");
+                corners += 1;
+            }
+        }
+        assert_eq!(corners, 2 * 2 * 3, "two sheets of two triangles");
+    }
 }
