@@ -14,7 +14,7 @@ Amended 2026-12-23 for [#2647](https://github.com/neilsh/stunt-reel/issues/2647)
 
 ## Context
 
-An open-model prop (`data/open/props/*.toml`) draws one of four things today, picked in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs) (`pick_row` and `apply_prop_assets`) and [`open_model.rs`](../../crates/stunt-core/src/world/open_model.rs) (`open_model_shape`):
+An open-model prop (`data/open/props/*.toml`) draws one of four things today, picked in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets/mod.rs) (`pick_row` and `apply_prop_assets`) and [`open_model.rs`](../../crates/stunt-core/src/world/open_model.rs) (`open_model_shape`):
 
 * a model an id row of `data/open/prop_assets.toml` names, which beats the prop's generator mesh (`split` rows instead cut the generator's building masses into lots and fill each with a model);
 * the mesh of its `generator`, or its `plane` model; a `class` row's model replaces neither a generator mesh (the test `a_class_row_skips_a_generator_mesh_and_an_id_row_does_not`) nor, today, a plane, though `pick_row` tests only for a mesh, so a class row matching a plane would replace it (none does);

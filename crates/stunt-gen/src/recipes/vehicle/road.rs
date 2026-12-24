@@ -183,21 +183,22 @@ fn van(cx: &Cx) -> Vec<Model> {
     if cx.light_bar {
         if cx.has_trim {
             let bands = pieces.len();
-            pieces.push(side_band(cx, [0.20, 0.54], [0.08, 0.97], cx.trim));
+            pieces.push(side_band(cx, [0.20, 0.54], [0.068, 0.97], cx.trim));
             // A white cab door breaks the wide black band, like a police van's.
             pieces.push(side_band_at(
                 cx,
-                [[0.055, 0.065], [0.935, 0.945]],
+                [[0.055, 0.075], [0.925, 0.945]],
                 [0.24, 0.62],
                 [0.74, 0.90],
                 Paint::White.colour(),
             ));
             let slate = Paint::Slate.colour();
+            // Wider than the body sides (x 0.07 and 0.93), so the band stands proud.
             pieces.push(box_piece(
                 cx,
-                [0.07, 0.93],
+                [0.058, 0.942],
                 [0.845, 0.875],
-                [0.08, 0.906],
+                [0.068, 0.92],
                 slate,
             ));
             pieces.push(box_piece(
@@ -550,7 +551,14 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
 /// A pickup with a short cab and open bed, optionally carrying plants or a flat deck.
 fn pickup(cx: &Cx) -> Vec<Model> {
     let mut pieces = vec![
-        box_piece(cx, [0.08, 0.92], [0.19, 0.30], [0.05, 0.98], swatch::BLACK),
+        // Inset from the cab sides (x 0.08 and 0.92), so no face shares their plane.
+        box_piece(
+            cx,
+            [0.095, 0.905],
+            [0.19, 0.30],
+            [0.05, 0.98],
+            swatch::BLACK,
+        ),
         body::cab(
             cx.at([0.08, 0.92], [0.28, 0.78], [0.48, 0.80]),
             0.30,
@@ -831,8 +839,9 @@ pub(super) fn dozer(cx: &Cx) -> Vec<Model> {
         [0.10, 0.82],
         cx.paint,
     ));
+    // Wider than the body sides (x 0.22 and 0.78), so the cab band stands proud of them.
     pieces.push(body::cab(
-        cx.at([0.22, 0.78], [0.54, 0.98], [0.18, 0.52]),
+        cx.at([0.208, 0.792], [0.54, 0.98], [0.18, 0.52]),
         0.0,
         cx.trim,
         swatch::GLASS,

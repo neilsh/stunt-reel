@@ -115,7 +115,7 @@ pub struct DetailSource {
     pub(super) cameras: Vec<CameraTransform>,
 }
 
-/// One window's world, with what its scene lacks to draw it.
+/// One window's or flight's world, with what its scene lacks to draw it.
 #[derive(Debug, Clone)]
 pub struct DetailWorld {
     /// The world, mesh and all.

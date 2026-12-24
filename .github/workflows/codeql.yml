@@ -17,6 +17,11 @@ on:
   schedule:
     - cron: '20 19 * * 5'
 
+# A newer push supersedes a pull request's analysis; the weekly run is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

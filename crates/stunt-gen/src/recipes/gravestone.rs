@@ -500,7 +500,7 @@ impl Recipe for Gravestone {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
 
     #[test]
     fn gravestones_fill_their_boxes_within_their_budgets() {
@@ -579,22 +579,12 @@ mod tests {
 
     /// The corners of the mesh of `text`, in a 1 by 2 by 1 box, that carry `colour`.
     fn corners(text: &str, colour: Colour) -> Vec<[f32; 3]> {
-        let mut model = Model::new();
-        let site = Site {
-            size: [1.0, 2.0, 1.0],
-            seed: 0,
-            budget: 2000,
-        };
-        let params: Params = toml::from_str(text).expect("params");
-        Gravestone::build(&params, &site, &mut model);
-        let mesh = model.finish_with(site.size, Gravestone::FIT);
-        mesh.corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-            .filter(|(c, _)| **c == colour.0)
-            .map(|(_, p)| *p)
-            .collect()
+        // The tests write rows as TOML lines; an inline table separates its keys with commas.
+        let row = format!("{{ {} }}", text.replace('\n', ", "));
+        corners_in(
+            &row_mesh::<Gravestone>(&row, [1.0, 2.0, 1.0], 0, 2000),
+            colour,
+        )
     }
 
     #[test]
