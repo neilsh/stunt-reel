@@ -33,7 +33,7 @@
   `stuntreel --at-ticks 209,210,221,441,451,452,9835` on `twars2-b` at 320x200 for the matching-pixel shares (equal palette indices over rows 0 to 184 against the capture page of that film tick).
   `mise run batch-parity -- --films twars2-b,britain-bob1,britain-bob2,collage4-todd --stages render,score --rerun render --software-only --no-build` once with each binary, and `mise run parity -- --no-build --software-only` likewise for the seven reference films.
   `mise run ab -- --span 3680..=3979 --adapter lavapipe --rounds 4 --order alternate` for the loop time on `LOCATION`.
-  The arithmetic was read with `mise run re-tool -- disasm` on the unpatched image: `0x8725..0x8811` (each product, or sum of two products, floored with `shl ax, 1; rcl dx, 1`), `0x895D..0x8967` calling `0x88FB..0x8967` (the three products summed to a high word) and `0x1D20..0x1D56` (the sum doubled).
+  The arithmetic was read with `mise run re-tool -- disasm` on the unpatched image: `0x8725..0x8811` (each product, or sum of two products, floored with `shl ax, 1; rcl dx, 1`), `0x895D..0x8967` calling `0x88FB..0x895C` (the three products summed to a high word) and `0x1D20..0x1D56` (the sum doubled).
   How far the read-back angle words move the light was measured with a Python copy of the rule, 6,000 random poses (seed 3421) for each of the lights `(99, 32766, -17)`, `(-12259, 30310, 2147)` and `(0, 32766, 0)`, comparing the film's words with the set of the same rotation that the quaternion gives back.
   With the pitch past 90 degrees 88 to 89% of the sampled poses differ, by up to 4 units in this sample; at exactly 90 degrees 78 to 79% differ, by up to 6 in this sample.
   Neither figure is a bound.
