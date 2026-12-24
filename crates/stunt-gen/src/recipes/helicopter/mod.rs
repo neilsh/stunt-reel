@@ -64,6 +64,7 @@ impl Recipe for Helicopter {
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::contracts::Sheen;
     use stunt_core::world::{OpenModelMesh, PROPELLER_OPERAND};
 
     const BLACK_HAWK_ROW: &str = r#"{ kind = "black_hawk" }"#;
@@ -210,6 +211,33 @@ mod tests {
                 corners_with(&mesh, gear).iter().any(|p| p[1] < 1e-3),
                 "{row}: stands on its gear"
             );
+        }
+    }
+
+    /// Every glass face, the flat windows too, has a sheen, and the airframe has none; the canopy is smooth.
+    #[test]
+    fn the_new_kinds_glass_alone_has_a_sheen_and_the_canopy_is_smooth() {
+        for (row, size) in [
+            (SCOUT_ROW, [8.68, 2.28, 11.9]),
+            (TANDEM_ROW, [2.94, 1.92, 4.0]),
+        ] {
+            let mesh = built_row(row, size, 2000);
+            let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+            let mut curved = false;
+            for (i, (colours, normals)) in mesh
+                .corner_colours
+                .iter()
+                .zip(&mesh.corner_normals)
+                .enumerate()
+            {
+                let glass = colours.iter().all(|&rgb| rgb == parts::GLASS.0);
+                let sheen = slots[usize::from(mesh.material_slot(i))];
+                let want = if glass { Sheen::Glass } else { Sheen::Matt };
+                assert_eq!(sheen, want, "{row}: triangle {i}");
+                curved |= glass
+                    && normals.map(|n| n.map(f32::to_bits)) != [normals[0].map(f32::to_bits); 3];
+            }
+            assert!(curved, "{row}: smooth canopy normals");
         }
     }
 }

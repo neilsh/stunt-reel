@@ -38,6 +38,9 @@ const extension = (path: string) => {
   const dot = name.lastIndexOf(".");
   return dot < 0 ? "" : name.slice(dot + 1).toUpperCase();
 };
+/** Whether `sortOwnFiles` can use the file at *path*; it leaves every other file out. */
+export const isUsable = (path: string) =>
+  ["FLM", "ALL", "RES"].includes(extension(path)) || SOUND_FILES.has(baseName(path).toUpperCase());
 /** The path without its extension, upper-cased: an `.FLM` and its `.ALL` share it. */
 const stemKey = (path: string) => path.slice(0, path.length - extension(path).length - 1).toUpperCase();
 
