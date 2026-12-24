@@ -2626,17 +2626,25 @@ impl RasterSquare {
     /// against our 92.5) less half the side, and the square half a pixel right of and below
     /// that corner, so the pixel centre `j + ½` samples source texel `trunc(j × step)` as
     /// `0x7DE6` does (`research/playone-exe/sod-animate.md` § 3).
-    /// `None` for a side of 0 pixels, which `PLAYONE` does not draw; a sprite at or behind the
-    /// eye plane keeps its square.
+    /// `None` for a side of 0 pixels, or a centre at or behind the eye plane or [`SIDE_PIXELS`]
+    /// or more from the view centre on either axis, which `PLAYONE`'s clip flag skips (`0xA9E9`,
+    /// `research/playone-exe/sod-animate.md` § 1).
     fn snap(&self, view: &Mat4, eye: Vec3, sprite: &SpriteDraw) -> Option<Square> {
         let rotation = Mat4::from_cols(view.x_axis, view.y_axis, view.z_axis, glam::Vec4::W);
         let at = rotation.transform_vector3(Vec3::from_array(sprite.centre) - eye);
         let depth = -at.z;
         if depth <= 0.0 {
-            return Some(Square::of(sprite));
+            return None;
         }
         let [fx, fy] = self.focal;
         let [cx, cy] = self.centre;
+        let off = [fx * at.x / depth, fy * at.y / depth];
+        if off
+            .into_iter()
+            .any(|offset| f64::from(offset.abs()) >= SIDE_PIXELS)
+        {
+            return None;
+        }
         let side = (fx * sprite.size / depth).floor();
         if side < 1.0 {
             return None;
