@@ -61,7 +61,7 @@ _STAGE_OUTPUT = {"render": "render", "score": "report"}
 _DEFAULT_CAPTURE_TIMEOUT = 3600.0
 #: A MAKEONE run plays the film once in real time; 900 s covers the longest archive.
 _DEFAULT_ARCHIVE_TIMEOUT = 900.0
-_RENDER_TIMEOUT = 600.0
+_DEFAULT_RENDER_TIMEOUT = 600.0
 _DEFAULT_MAX_RENDERS = 2
 _DEFAULT_MIN_FREE_GB = 8.0
 _DISK_POLL_SECONDS = 30.0
@@ -424,6 +424,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="seconds per capture",
     )
     parser.add_argument(
+        "--render-timeout",
+        type=float,
+        default=_DEFAULT_RENDER_TIMEOUT,
+        help="seconds per render and per score",
+    )
+    parser.add_argument(
         "--skip",
         default=None,
         help="comma list of film slugs whose capture is skipped, added to the known stalls",
@@ -494,8 +500,8 @@ def main(argv: list[str] | None = None) -> int:
     timeouts = {
         "archive": args.archive_timeout,
         "capture": args.capture_timeout,
-        "render": _RENDER_TIMEOUT,
-        "score": _RENDER_TIMEOUT,
+        "render": args.render_timeout,
+        "score": args.render_timeout,
     }
     if not args.no_build and {"render", "score"} & set(stages):
         print("[batch] cargo build --release -p stunt-cli", file=sys.stderr)
