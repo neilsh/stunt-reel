@@ -94,7 +94,9 @@ Where a rule's net is wrong, we differ:
 - **Overhangs:** a decal that overhangs its base writes no depth there, so a decal drawn later behind it can paint over the overhang.
   One case is traced (`[Bounded Observation]`): on `TRAINTNL` 1189 the biplane's underside centre panel, shape `0x7F04` (list ordinal 42), lies in the lower wing's plane between its halves, over no polygon, and the edge-on tail fin (ordinal 94), a later decal behind it, shows through it as a column of eight pixels; drawing the panel as base geometry puts the panel there, as the capture shows.
   In the parity look the actor painter now draws that panel as the capture shows it; the overhang rule still holds for world decals and for actors in the other looks.
+  In the Modern look whatever is drawn later and lies behind a decal over no base shows through it, smoke and the rotor blur as well as later decals, seen in the largest differences of five reference films when lone decals are made to write depth; on `ctry` 914 the barn, shape `0x0262`, shows it in the Mode 13h look too (`[Bounded Observation]`, lavapipe).
   Flagging a decal only over an earlier coplanar polygon it shares area with is ruled out below.
+  _Source: [the reference films with and without lone decals writing depth](../../../work/2026-12/1728_lone-decal-paint-through/journal.md#2026-12-24-the-reference-films-rendered-with-and-without-lone-decals-writing-depth)._
   _Source: [face 94 is the tail fin](../../../work/2026-12/1711_traintnl-sliver-face/journal.md#2026-12-03-face-94-is-the-tail-fin-behind-the-underside-painted-over-it-by-the-decal-pass)._
 
 _Source: [decals in stream order, no depth write, hardware depth bias](../../../work/2026-11/489_ordered-decal-pass/depth-bias.md#2026-11-13-decals-in-stream-order-no-depth-write-hardware-depth-bias)._
