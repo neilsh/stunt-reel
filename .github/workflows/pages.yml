@@ -174,11 +174,11 @@ jobs:
           name: site-dist
           path: site/dist
           include-hidden-files: true
-  # R2-backed staging on main only (#2596). The `r2-staging` environment, restricted to the
-  # main branch in the repository settings, is the hard boundary for the three R2 credentials:
-  # this job receives them only through that environment, so a pull request -- including one
-  # that edits this workflow -- never does. The job guard and the step guards are
-  # defense-in-depth, since a branch that can edit this file can remove them.
+  # R2-backed staging on main only (#2596). `stage` reads the three R2 credentials under the
+  # `r2-staging` environment, restricted to the main branch in the repository settings. That
+  # restriction keeps them from a pull request that edits this workflow only once the
+  # repository-level copies are deleted. The job and step guards are defense-in-depth, since a
+  # branch that can edit this file can remove them.
   stage:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
@@ -208,7 +208,7 @@ jobs:
       # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
       # site at its pinned key, so the site serves it under manifests/public-assets.toml's
       # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
-      # warning until the R2 read secrets exist in the `r2-staging` environment.
+      # warning when the R2 read secrets are unset.
       - name: Stage the PLAYONE kit
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
