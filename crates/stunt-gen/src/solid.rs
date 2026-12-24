@@ -2283,6 +2283,22 @@ mod tests {
     }
 
     #[test]
+    fn a_swept_loop_winds_outward_from_a_clockwise_section() {
+        let mut clockwise = SLAT;
+        clockwise.reverse();
+        let solid = Solid::sweep(
+            &clockwise,
+            &bent_loop(),
+            [0.0, 0.0, 1.0],
+            Ends::Closed,
+            SideShading::Faceted,
+        )
+        .expect("a loop");
+        assert_model_closed(&solid);
+        assert!(volume(&solid) > 0.0, "a clockwise section is outward");
+    }
+
+    #[test]
     fn a_smooth_swept_loop_has_one_normal_at_each_seam_corner() {
         let solid = Solid::sweep(
             &circle(0.2, 6, 0.0),
