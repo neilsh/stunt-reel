@@ -218,6 +218,27 @@ pub struct Wing {
     pub pattern: Option<WingPattern>,
 }
 
+/// A closed, flat-faceted body mirrored about `x = 0.5`: a flying wing, a faceted jet, a chined
+/// forebody.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Hull {
+    /// Its paint.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub paint: Ramp,
+    /// The unit `y` of the sharp rim between its upper and lower facets.
+    pub edge: f32,
+    /// Cross-sections, centreline first, each `[u, le, te, crest, top, bottom]`: `u` is the
+    /// distance from the centreline (share of `x`), `le`/`te` the unit `z` of the leading and
+    /// trailing edges, `crest` the `z` of the ridge between them, and `top`/`bottom` that ridge's
+    /// unit `y` above and below.
+    pub stations: Vec<[f32; 6]>,
+}
+
 /// The tail's arrangement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[cfg_attr(
@@ -253,9 +274,10 @@ pub struct Tail {
     /// The fin's root chord (share of the fuselage's length); its leading edge sweeps back to
     /// the top.
     pub fin_chord: f32,
-    /// The tailplane's span (share of `x`); `0` for none.
+    /// The tailplane's span (share of `x`); `0` for none. With no tailplane, it still spreads twin
+    /// fins that set no `fin_spread`.
     pub tailplane_span: f32,
-    /// The tailplane's root chord (share of the fuselage's length).
+    /// The tailplane's root chord (share of the fuselage's length); `0` for none.
     pub tailplane_chord: f32,
     /// Where the tail's trailing end sits, as a share of the fuselage's length from its tail end;
     /// negative behind it, on booms (P-38).
@@ -383,6 +405,12 @@ pub struct Engine {
     /// Its nacelle's radius as a share of [`Engine::radius`]; `1` when unset.
     #[cfg_attr(feature = "serde", serde(default))]
     pub nacelle: Option<f32>,
+    /// Its nacelle's paint; the grey jet paint when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub paint: Option<Ramp>,
+    /// A jet intake spike's length (share of `z`); `0` for none.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub spike: f32,
 }
 
 /// The landing gear.
@@ -422,6 +450,9 @@ pub struct PlaneSpec {
     /// Every wing, top to bottom: two for a biplane, three for a triplane.
     #[cfg_attr(feature = "serde", serde(default))]
     pub wings: Vec<Wing>,
+    /// Flat-faceted hulls mirrored about the centreline.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub hulls: Vec<Hull>,
     /// Interplane struts: whether struts join each pair of stacked wings.
     #[cfg_attr(feature = "serde", serde(default))]
     pub struts: bool,
@@ -500,7 +531,7 @@ pub struct Rider {
     /// The gap from the host fuselage's top to the rider box's bottom, in host half-heights.
     #[cfg_attr(feature = "serde", serde(default))]
     pub gap: f32,
-    /// Struts from the host's top to the rider's belly, spread along the rider's middle.
+    /// Struts from the host's centreline to the rider's, spread along the rider's middle.
     #[cfg_attr(feature = "serde", serde(default))]
     pub struts: u8,
     /// The rider itself, in its own unit box.
