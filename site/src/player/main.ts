@@ -24,6 +24,7 @@ import { libraryBase } from "./remote";
 import { keepList } from "./offline";
 import { sunLabel } from "./sun";
 import { followTab, soundRuns } from "./tab-sound";
+import { takeFileDrops } from "./own/drop";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { folderProblem, forgetFolder, keepFolder, keptFolder, type FolderHandle } from "./own/folder";
 import { chosenFiles, droppedFiles, droppedFolder, folderFiles } from "./own/pick";
@@ -1647,23 +1648,20 @@ async function main() {
   seek.addEventListener("pointerdown", () => (seeking = true));
   for (const done of ["pointerup", "pointercancel", "change", "blur"]) seek.addEventListener(done, () => (seeking = false));
   seek.addEventListener("input", () => player.seek(Number(seek.value)));
-  stage.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    stage.classList.add("dragging");
-  });
-  stage.addEventListener("dragleave", () => stage.classList.remove("dragging"));
-  stage.addEventListener("drop", (event) => {
-    event.preventDefault();
-    stage.classList.remove("dragging");
-    if (!event.dataTransfer) return;
-    // Both read the drop's items before their first await.
-    const files = droppedFiles(event.dataTransfer);
-    const folder = droppedFolder(event.dataTransfer);
-    void files.then(
-      (list) => takeOwnFiles(list, folder),
-      (error) => say(`Could not read the drop: ${error}`, true),
-    );
-  });
+  // Anywhere on the page: the browser opens a drop it is left with.
+  takeFileDrops(
+    document,
+    (data) => {
+      // Both read the drop's items before their first await.
+      const files = droppedFiles(data);
+      const folder = droppedFolder(data);
+      void files.then(
+        (list) => takeOwnFiles(list, folder),
+        (error) => say(`Could not read the drop: ${error}`, true),
+      );
+    },
+    (hovering) => stage.classList.toggle("dragging", hovering),
+  );
   ownButton.disabled = false;
   ownButton.addEventListener("click", () => void chooseFolder());
   reopenButton.addEventListener("click", () => kept && void openFolder(kept));
