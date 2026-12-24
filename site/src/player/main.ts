@@ -25,6 +25,7 @@ import { shapesStep } from "./shapes";
 import { libraryBase } from "./remote";
 import { keepList } from "./offline";
 import { sunLabel } from "./sun";
+import { readLink, withMoment, withView, type Link, type View } from "./link";
 import { followTab, soundRuns } from "./tab-sound";
 import { takeFileDrops } from "./own/drop";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
@@ -54,6 +55,7 @@ const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
 const marks = $<HTMLDivElement>("marks");
 const recordButton = $<HTMLButtonElement>("record");
+const linkButton = $<HTMLButtonElement>("copy-link");
 const ownButton = $<HTMLButtonElement>("own");
 const ownInput = $<HTMLInputElement>("own-folder");
 const reopenButton = $<HTMLButtonElement>("own-reopen");
@@ -151,6 +153,10 @@ let playerReady!: () => void;
 const playerOpened = new Promise<void>((resolve) => (playerReady = resolve));
 /** The film id the address asks for on arrival, or null. */
 const filmAsked = new URLSearchParams(location.search).get("film");
+/** The moment and view the address asks for on arrival (link.ts). */
+const linked = readLink(location.search);
+/** `linked` until the first film loads, or the visitor chooses one. */
+let arriving: Link | null = linked;
 /** The camera preview strip, made on first use. */
 let strip: PreviewStrip | null = null;
 
@@ -672,8 +678,58 @@ async function load(): Promise<boolean> {
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   if (audio) buildBuffers();
+  arrive();
   say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote()}`);
   return true;
+}
+
+/** Whether `select` offers `value`. */
+const offers = (select: HTMLSelectElement, value: string | undefined): value is string =>
+  [...select.options].some((option) => option.value === value);
+
+/** Takes the first loaded film to the linked camera and moment, if it is the film the address
+ *  names. The camera waits for this, since a film brings its own cameras. */
+function arrive() {
+  const link = arriving;
+  arriving = null;
+  if (!link || (filmAsked !== null && listedId() !== filmAsked)) return;
+  if (offers(cameraSelect, link.camera)) {
+    cameraSelect.value = link.camera;
+    changeCamera();
+  }
+  if (link.at !== undefined) player.seek(Math.min(link.at * Player.ticks_per_second(), player.total_ticks()));
+  if (link.paused) setPaused(true);
+}
+
+/** The view the menus show, less their defaults. */
+function shownView(): View {
+  return {
+    look: lookSelect.value === "classic" ? undefined : lookSelect.value,
+    camera: cameraSelect.value === "film" ? undefined : cameraSelect.value,
+    sun: sunSelect.value === "film" ? undefined : sunSelect.value,
+    shapes: shapesChoice === "own" ? undefined : shapesChoice,
+  };
+}
+
+/** Puts the menus' view in the address, so it can be shared or reloaded. */
+function keepView() {
+  history.replaceState(null, "", withView(location.href, shownView()));
+}
+
+/** Copies a link to this film, moment and view. */
+async function copyLink() {
+  const id = listedId();
+  if (!id || filmSelect.value !== loadedFilm) {
+    say("No link for this film: only a loaded film from the library or the demo can be linked.", true);
+    return;
+  }
+  const url = withMoment(withFilm(location.href, id), shownView(), player.tick() / Player.ticks_per_second(), paused);
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Copied a link to this moment.");
+  } catch {
+    say(`Could not copy to the clipboard. The link to this moment is ${url}`);
+  }
 }
 
 /** What the status says of the loaded film's sound cues: how many can play, from its `.ALL` or,
@@ -1911,6 +1967,9 @@ async function main() {
   }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);
+  // The linked look and shapes go on the menus before the first film loads on them.
+  if (offers(lookSelect, linked.look)) lookSelect.value = linked.look;
+  if (offers(shapesSelect, linked.shapes)) shapesChoice = linked.shapes;
   landOnOpen?.();
   landOnOpen = null;
   playerReady();
@@ -1936,6 +1995,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
+    arriving = null;
     supersedeLibrary();
     keepAddress();
     void load();
@@ -1949,6 +2009,14 @@ async function main() {
     music?.setSpeed(Number(speedSelect.value));
   });
   setUpSun();
+  if (offers(sunSelect, linked.sun)) {
+    sunSelect.value = linked.sun;
+    player.set_sun(linked.sun);
+  }
+  // After each menu's own handler, which may put the old value back.
+  for (const select of [shapesSelect, lookSelect, sunSelect, cameraSelect]) select.addEventListener("change", keepView);
+  linkButton.disabled = false;
+  linkButton.addEventListener("click", () => void copyLink());
   for (const select of [filmSelect, shapesSelect, lookSelect, qualitySelect, speedSelect, sunSelect, cameraSelect]) {
     blurAfterPointerChoice(select);
   }
