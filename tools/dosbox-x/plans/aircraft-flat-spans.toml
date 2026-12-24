@@ -1,0 +1,114 @@
+# #1628: every flat polygon's span table and every line's ends as PLAYONE hands them to its driver,
+# beside #1552's Gouraud corners and levels (aircraft-face-corners.toml, whose probes follow
+# unchanged), around one shading frame of research/parity/aircraft/aircraft-shading.md.
+# Run: --build patch3 --film <dir holding the film beside its pinned .ALL>, once per frame, with the
+# arm and stop ticks moved as work/2026-12/1628_flat-face-trace/trace.sh does.
+#
+# The flat gateways 0x8010, 0x8040 and 0x8069 set DS to 0x0D51 and call the driver's flat filler
+# through [0x2246] with SI on the span table (x0, x1, y0, y1, 0, then (left, right) per row from
+# y0 to y1) and CX the colour; ES is still the caller's stream segment. 0x8038 and 0x8062 are the
+# shadow-mode calls (colour 0). 810 bytes hold 200 rows. Breaks on the line and dot gateways'
+# driver calls (0x7FE4, 0x7FF4, 0x8009) were dropped: with them armed, runs on BOMB reached the
+# stop tick with no hit on any probe (#1628's journal).
+[run]
+stop_tick = 964
+
+[[probe]]
+name = "flat-8010"
+kind = "break"
+at = 0x8027
+arm = { tick = 946 }
+hits = 60000
+capture = ["mem:DS:SI:810"]
+
+[[probe]]
+name = "flat-8010-shadow"
+kind = "break"
+at = 0x8038
+arm = { tick = 946 }
+hits = 60000
+capture = ["mem:DS:SI:810"]
+
+[[probe]]
+name = "flat-8040"
+kind = "break"
+at = 0x8052
+arm = { tick = 946 }
+hits = 60000
+capture = ["mem:DS:SI:810"]
+
+[[probe]]
+name = "flat-8040-shadow"
+kind = "break"
+at = 0x8062
+arm = { tick = 946 }
+hits = 60000
+capture = ["mem:DS:SI:810"]
+
+[[probe]]
+name = "flat-8069"
+kind = "break"
+at = 0x806E
+arm = { tick = 946 }
+hits = 60000
+capture = ["mem:DS:SI:810"]
+
+[[probe]]
+name = "actor-light"
+kind = "break"
+at = 0x1D49
+arm = { tick = 946 }
+hits = 2000
+capture = ["mem:DS:0x2A68:12"]
+
+# The object segment in ES at the call of 0x9100: its header names the shape.
+[[probe]]
+name = "actor-object"
+kind = "break"
+at = 0x1D8D
+arm = { tick = 946 }
+hits = 2000
+capture = ["mem:ES:0:16"]
+
+# After the column pass of GVPOLY's Gouraud route (0xC9D4 returned with no carry, so no corner
+# was clipped): ES:SI on the ramp word (base << 8 | count), work:0x41F2 the polygon's stream
+# offset (ES:[0x41F2] its count), and work:0x4250 each corner's (row, column) in stream order. The
+# lin: addresses are on the work segment 0x1CE3 seen live on Patch #3 under DOSBox-X 2026.10.01
+# (#1518).
+[[probe]]
+name = "gv-cols"
+kind = "break"
+at = 0x99C1
+patched_at = 0x8BCC
+arm = { tick = 946 }
+hits = 8000
+capture = ["mem:ES:SI:2", "lin:0x21022:2", "lin:0x21080:64"]
+
+# Before the shade pass's span builder 0xCA5D: work:0x4250 each corner's (row, 8.8 level).
+[[probe]]
+name = "gv-levels"
+kind = "break"
+at = 0x9A03
+patched_at = 0x8C0E
+arm = { tick = 946 }
+hits = 8000
+capture = ["lin:0x21080:64"]
+
+# The same two points on GVPOLY16's Gouraud route (0x9A75), whose shade is the word >> 2.
+[[probe]]
+name = "gv16-cols"
+kind = "break"
+at = 0x9A90
+patched_at = 0x8C9B
+arm = { tick = 946 }
+hits = 8000
+capture = ["mem:ES:SI:2", "lin:0x21022:2", "lin:0x21080:64"]
+
+[[probe]]
+name = "gv16-levels"
+kind = "break"
+at = 0x9AD3
+patched_at = 0x8CDE
+arm = { tick = 946 }
+hits = 8000
+capture = ["lin:0x21080:64"]

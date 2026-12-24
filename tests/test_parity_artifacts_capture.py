@@ -23,6 +23,8 @@ from stunt_reel.parity_artifacts import (
     Geometry,
     read_capture,
     read_capture_palette,
+    set_bank_words,
+    set_previous_slot_words,
     write_capture,
 )
 
@@ -184,3 +186,92 @@ def test_the_clock_words_round_trip_and_pair_the_page_with_the_state_before_the_
     # A ticks word above the clock is not a state before the film began: the tag stands.
     assert replace(back, slot_clock=1, slot_ticks=2).render_tick == 9
     assert replace(back, slot_ticks=None).render_tick == 9
+
+
+def test_the_previous_frame_words_round_trip_and_are_omitted_when_absent(tmp_path: Path) -> None:
+    document = write_capture(tmp_path, sample_capture())
+    assert document["frames"][0]["prev_slot_clock"] == 8
+    assert document["frames"][0]["prev_slot_ticks"] == 1
+    assert "prev_slot_clock" not in document["frames"][1]
+    assert "prev_slot_ticks" not in document["frames"][1]
+    back = read_capture(tmp_path)
+    assert (back.frames[0].prev_slot_clock, back.frames[0].prev_slot_ticks) == (8, 1)
+    assert back.frames[1].prev_slot_clock is None
+    assert back.frames[1].prev_slot_ticks is None
+    # Words other than the previous frame's keep ADR 0057's tick; a stale page shows its own.
+    assert back.frames[0].render_tick == 9
+    assert replace(back.frames[0], prev_slot_clock=9).render_tick == 10
+    largest = 2**32 - 1
+    stale_at_largest = replace(
+        back.frames[0], slot_clock=largest, prev_slot_clock=largest, slot_ticks=1, prev_slot_ticks=1
+    )
+    assert stale_at_largest.render_tick == back.frames[0].film_tick
+
+
+def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
+    write_capture(
+        tmp_path,
+        sample_capture(),
+        frame_diagnostics=[{"emu_frame": 120}, {"emu_frame": 130}],
+    )
+    before = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+
+    set_previous_slot_words(tmp_path, {1: (4, 2), 2: (5, 0)})
+
+    after = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert (after["frames"][0]["prev_slot_clock"], after["frames"][0]["prev_slot_ticks"]) == (
+        4,
+        2,
+    )
+    assert (after["frames"][1]["prev_slot_clock"], after["frames"][1]["prev_slot_ticks"]) == (
+        5,
+        0,
+    )
+    assert after["frames"][0]["emu_frame"] == 120
+    assert after["frames"][1]["emu_frame"] == 130
+    assert {key: value for key, value in after.items() if key != "frames"} == {
+        key: value for key, value in before.items() if key != "frames"
+    }
+    back = read_capture(tmp_path)
+    assert (back.frames[0].prev_slot_clock, back.frames[0].prev_slot_ticks) == (4, 2)
+    assert (back.frames[1].prev_slot_clock, back.frames[1].prev_slot_ticks) == (5, 0)
+
+    text = (tmp_path / "meta.json").read_text(encoding="utf-8")
+    with pytest.raises(ArtifactError, match="frame 3"):
+        set_previous_slot_words(tmp_path, {3: (1, 1)})
+    assert (tmp_path / "meta.json").read_text(encoding="utf-8") == text
+
+
+def test_set_bank_words_round_trips_and_refuses_an_unknown_frame(tmp_path: Path) -> None:
+    write_capture(tmp_path, sample_capture(), frame_diagnostics=[{"emu_frame": 120}, {}])
+
+    set_bank_words(tmp_path, {1: (0x100, 0), 2: (0, 0xFF00)})
+
+    after = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert after["frames"][0]["emu_frame"] == 120
+    back = read_capture(tmp_path)
+    assert (back.frames[0].bank_word_12, back.frames[0].prev_bank_word_12) == (0x100, 0)
+    assert (back.frames[1].bank_word_12, back.frames[1].prev_bank_word_12) == (0, 0xFF00)
+    rewritten = tmp_path / "rewritten"
+    rewritten.mkdir()
+    write_capture(rewritten, back)
+    assert read_capture(rewritten) == back
+    with pytest.raises(ArtifactError, match="frame 3"):
+        set_bank_words(tmp_path, {3: (0, 0)})
+
+
+def test_every_shared_slot_word_case_has_its_render_tick_and_span() -> None:
+    fixture = Path(__file__).parent / "fixtures" / "parity" / "bank_span.json"
+    cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
+    assert cases
+    base = sample_capture().frames[0]
+    for case in cases:
+        frame = replace(
+            base,
+            slot_clock=case["slot_clock"],
+            slot_ticks=case["slot_ticks"],
+            prev_slot_clock=case["prev_slot_clock"],
+            prev_slot_ticks=case["prev_slot_ticks"],
+        )
+        assert frame.render_tick == case["render_tick"], case["why"]
+        assert frame.bank_span == case["bank_span"], case["why"]

@@ -1,16 +1,16 @@
 """Batch parity survey: every distinct corpus film through archive, capture, render and score.
 
 Usage:
-    mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score]
-        [--retry-errors] [--force STAGE,...] [--summary] [--archive-timeout S]
+    mise run batch-parity -- [--films SLUG,...] [--limit N] [--stages archive,capture,render,score]
+        [--retry-errors] [--rerun STAGE,...] [--summary] [--archive-timeout S]
         [--capture-timeout S] [--data-root DIR] [--skip SLUG,...] [--jobs N] [--max-renders M]
-        [--min-free-gb G] [--no-build]
+        [--min-free-gb G] [--no-build] [--software-only] [--community-evidence]
 
 Every stage outcome is appended to the ledger under the data root (`batch_root()/ledger.jsonl`),
 and every progress line to `batch.log` beside it, in UTF-8 whatever shell started the run. A stage
 whose latest record is ok or skipped is not repeated, so rerunning the same command resumes where
 it stopped. A film stops at its first error and the batch moves on to the next film;
-`--retry-errors` reruns the stages whose latest record is an error, and `--force` reruns the named
+`--retry-errors` reruns the stages whose latest record is an error, and `--rerun` reruns the named
 stages and every stage after them. A run that renders or scores first builds the release binary
 those stages run. The contact sheets of a scored film are copied into its frames directory.
 """
@@ -29,10 +29,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import batch_stages, dataroot, parity_layout
+from stunt_reel import (
+    batch_stages,
+    cli_args,
+    cloud_assets,
+    community_evidence,
+    dataroot,
+    parity_layout,
+)
 from stunt_reel.batch_films import discover
 from stunt_reel.batch_ledger import STAGES, Record, append, latest, read, summarize
 from stunt_reel.parity_pipeline import REPO_ROOT, build_release, run_command
+lazy from stunt_reel.community_evidence import EvidenceKeys
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -60,9 +68,9 @@ _DISK_POLL_SECONDS = 30.0
 _GIB = 1024**3
 
 
-def _stage_function(stage: str) -> Callable[[BatchFilm, Path, Run, float], Record]:
+def _stage_function(stage: str) -> Callable[..., Record]:
     """The stage runner for *stage*, looked up at call time."""
-    functions = {
+    functions: dict[str, Callable[..., Record]] = {
         "archive": batch_stages.run_archive,
         "capture": batch_stages.run_capture,
         "render": batch_stages.run_render,
@@ -96,6 +104,8 @@ def process(
     min_free_gb: float = 0.0,
     free_bytes: Callable[[Path], int] = _free_bytes,
     sleep: Callable[[float], None] = time.sleep,
+    software_only: bool = False,
+    evidence: EvidenceKeys | None = None,
 ) -> int:
     """Run the requested stages of each film; return how many stage errors this call recorded.
 
@@ -122,6 +132,8 @@ def process(
         min_free=int(min_free_gb * _GIB),
         free_bytes=free_bytes,
         sleep=sleep,
+        software_only=software_only,
+        evidence=evidence,
         records=read(ledger),
     )
     selected = films[:limit]
@@ -157,6 +169,8 @@ class _Shared:
     free_bytes: Callable[[Path], int]
     sleep: Callable[[float], None]
     records: list[Record]
+    software_only: bool = False
+    evidence: EvidenceKeys | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def prior(self, slug: str, stage: str) -> Record | None:
@@ -200,10 +214,15 @@ def _process_film(film: BatchFilm, shared: _Shared) -> int:
         function = _stage_function(stage)
         if forcing:
             _clear_output(film.slug, stage, shared.root)
+        kwargs: dict[str, object] = {}
+        if stage == "render" and shared.software_only:
+            kwargs["software_only"] = True
+        if stage == "score" and shared.evidence is not None:
+            kwargs["evidence"] = shared.evidence
         if stage == "render":
-            record = _render_guarded(function, film, shared)
+            record = _render_guarded(function, film, shared, kwargs)
         else:
-            record = function(film, shared.root, shared.run, shared.timeouts[stage])
+            record = function(film, shared.root, shared.run, shared.timeouts[stage], **kwargs)
         shared.commit(record)
         if record.status == "error":
             if forcing:
@@ -257,7 +276,10 @@ def _mark_stale(slug: str, stages: Iterable[str], message: str, shared: _Shared)
 
 
 def _render_guarded(
-    function: Callable[[BatchFilm, Path, Run, float], Record], film: BatchFilm, shared: _Shared
+    function: Callable[..., Record],
+    film: BatchFilm,
+    shared: _Shared,
+    kwargs: dict[str, object] | None = None,
 ) -> Record:
     """Run the render stage when a render slot and enough free disk are available."""
     with shared.renders:
@@ -269,7 +291,7 @@ def _render_guarded(
                     shared.say(f"{film.slug} render waiting for free disk")
                 announced = True
             shared.sleep(_DISK_POLL_SECONDS)
-        return function(film, shared.root, shared.run, shared.timeouts["render"])
+        return function(film, shared.root, shared.run, shared.timeouts["render"], **(kwargs or {}))
 
 
 def _copy_contact_sheets(slug: str, root: Path) -> None:
@@ -321,33 +343,73 @@ def _metric(value: object) -> str:
     return f"{value:.3f}" if isinstance(value, int | float) else "-"
 
 
+def _evidence_invocation_problem(args: argparse.Namespace) -> str | None:
+    """Why an evidence-mode invocation cannot run, or ``None`` when it may (issue #2624)."""
+    if args.summary:
+        return "--community-evidence runs stages; it cannot be combined with --summary"
+    if not args.software_only:
+        return "--community-evidence requires --software-only"
+    if set(_names(args.stages)) != {"render", "score"}:
+        return "--community-evidence requires --stages render,score"
+    if "render" not in _names(args.force):
+        return "--community-evidence requires --rerun render"
+    if args.no_build:
+        return "--community-evidence refuses --no-build"
+    if _names(args.skip):
+        return "--community-evidence refuses --skip"
+    return None
+
+
 def _names(value: str | None) -> list[str]:
     """The non-empty, stripped items of a comma list."""
     return [] if value is None else [name.strip() for name in value.split(",") if name.strip()]
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", default=None, help="comma list of film slugs; default: all")
-    parser.add_argument("--limit", type=int, default=None, help="at most N films, after --only")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    cli_args.add_renamed(
+        parser,
+        "--films",
+        old="--only",
+        dest="only",
+        default=None,
+        help="comma list of film slugs; default: all",
+    )
+    parser.add_argument("--limit", type=int, default=None, help="at most N films, after --films")
     parser.add_argument(
         "--stages", default=",".join(STAGES), help="comma list from archive,capture,render,score"
     )
     parser.add_argument(
         "--retry-errors", action="store_true", help="rerun stages whose latest record is an error"
     )
-    parser.add_argument(
-        "--force",
+    cli_args.add_renamed(
+        parser,
+        "--rerun",
+        old="--force",
+        dest="force",
         default=None,
         help="comma list of stages to rerun whatever their latest record, with every later stage",
     )
     parser.add_argument(
         "--summary",
         action="store_true",
-        help="print the ledger summary, or with --only one report row per film, and run nothing",
+        help="print the ledger summary, or with --films one report row per film, and run nothing",
     )
     parser.add_argument(
         "--no-build", action="store_true", help="render and score with the release binary as it is"
+    )
+    parser.add_argument(
+        "--software-only",
+        action="store_true",
+        help="render on the software adapter even beside a GPU",
+    )
+    parser.add_argument(
+        "--community-evidence",
+        action="store_true",
+        help="score as community evidence (#2624): requires --software-only, "
+        "--stages render,score and --rerun render; refuses --no-build and --skip",
     )
     parser.add_argument(
         "--archive-timeout",
@@ -398,6 +460,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.data_root is not None:
         root = dataroot.use_data_root(args.data_root)
     ledger = root / parity_layout.batch_root() / _LEDGER_NAME
+    if args.community_evidence:
+        evidence_problem = _evidence_invocation_problem(args)
+        if evidence_problem is not None:
+            print(f"batch_parity: {evidence_problem}", file=sys.stderr)
+            return 2
     if args.summary:
         slugs = _names(args.only)
         print(film_rows(root, slugs) if slugs else summarize(read(ledger)))
@@ -406,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     force = frozenset(_names(args.force))
     if not stages or any(name not in STAGES for name in (*stages, *force)):
         print(
-            f"batch_parity: --stages and --force take names from {', '.join(STAGES)}",
+            f"batch_parity: --stages and --rerun take names from {', '.join(STAGES)}",
             file=sys.stderr,
         )
         return 2
@@ -437,6 +504,16 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as err:
             print(f"batch_parity: build failed: {err}", file=sys.stderr)
             return 1
+    evidence: EvidenceKeys | None = None
+    if args.community_evidence:
+        try:
+            manifest = cloud_assets.read_manifest()
+            evidence = community_evidence.evidence_keys(
+                {name: archive.key for name, archive in manifest.archives.items()}
+            )
+        except (cloud_assets.CloudAssetsError, community_evidence.CommunityEvidenceError) as err:
+            print(f"batch_parity: {err}", file=sys.stderr)
+            return 2
     known = () if args.retry_errors else batch_stages.KNOWN_CAPTURE_STALLS
     skip = frozenset({*known, *_names(args.skip)} - wanted)
     errors = process(
@@ -453,6 +530,8 @@ def main(argv: list[str] | None = None) -> int:
         jobs=args.jobs,
         max_renders=args.max_renders,
         min_free_gb=args.min_free_gb,
+        software_only=args.software_only,
+        evidence=evidence,
     )
     _emit(
         f"batch-parity: {len(films)} films, {errors} new stage errors; ledger {ledger}",

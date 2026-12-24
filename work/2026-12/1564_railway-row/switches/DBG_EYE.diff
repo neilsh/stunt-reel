@@ -1,0 +1,37 @@
+diff --git a/crates/stunt-core/src/scene/projection.rs b/crates/stunt-core/src/scene/projection.rs
+index db9a771..b10890f 100644
+--- a/crates/stunt-core/src/scene/projection.rs
++++ b/crates/stunt-core/src/scene/projection.rs
+@@ -30,9 +30,30 @@ impl ViewCamera {
+     /// Applies the authored lens zoom to a trajectory record's camera.
+     #[must_use]
+     pub fn from_authored(camera: &CameraTransform) -> Self {
++        let dy: f32 = std::env::var("DBG_EYE_DY").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let pitch_px: f32 = std::env::var("DBG_PITCH_PX").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let dz: f32 = std::env::var("DBG_EYE_DZ").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let dx: f32 = std::env::var("DBG_EYE_DX").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let q: f32 = std::env::var("DBG_EYE_Q").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let qf = |v: f32| if q > 0.0 { (f64::from(v) * f64::from(q)).trunc() as f32 / q } else { v };
++        let fl = |v: f32| if q < 0.0 { (f64::from(v) * f64::from(-q)).floor() as f32 / -q } else { qf(v) };
++        // DOS axes: x, y negated
++        let e = [-fl(-camera.eye[0]), -fl(-camera.eye[1]), fl(camera.eye[2])];
++        let (dx0, dy0, dz0) = (e[0] - camera.eye[0], e[1] - camera.eye[1], e[2] - camera.eye[2]);
++        let (dx, dy, dz) = (dx + dx0, dy + dy0, dz + dz0);
++        let eye = [camera.eye[0] + dx, camera.eye[1] + dy, camera.eye[2] + dz];
++        let mut target = [camera.target[0] + dx, camera.target[1] + dy, camera.target[2] + dz];
++        if pitch_px != 0.0 {
++            let f = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
++            let horiz = (f[0] * f[0] + f[2] * f[2]).sqrt();
++            let len = (horiz * horiz + f[1] * f[1]).sqrt();
++            let ang = f[1].atan2(horiz) - pitch_px / 256.0;
++            let (s, c) = ang.sin_cos();
++            target = [eye[0] + f[0] / horiz * c * len, eye[1] + s * len, eye[2] + f[2] / horiz * c * len];
++        }
+         Self {
+-            eye: camera.eye,
+-            target: camera.target,
++            eye,
++            target,
+             fov_degrees: camera.lens_fov_degrees(camera.fov_degrees),
+             roll_radians: camera.roll_radians,
+         }

@@ -9,8 +9,12 @@
 use std::fmt;
 
 mod collision;
+mod material;
+mod register_tape;
 
 pub use collision::*;
+pub use material::*;
+pub use register_tape::*;
 
 /// Scenery class of an ocean vertex, stored in `SodVertex::scenery_class`.
 pub const SCENERY_OCEAN: u8 = 1;
@@ -22,8 +26,8 @@ pub const SCENERY_PROP: u8 = 3;
 /// `SodVertex::flags` bit of a line vertex, a corner of a one-pixel screen line.
 ///
 /// The renderer draws the segment one Mode 13h pixel wide whatever its distance
-/// (`research/playone-exe/sod-vm-generators.md` section 8.9). The vertex's `position` is its endpoint and
-/// its `normal` the vector to the segment's other endpoint.
+/// (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`). The vertex's `position` is
+/// its endpoint and its `normal` the vector to the segment's other endpoint.
 pub const VERTEX_FLAG_LINE: u8 = 0x08;
 /// `SodVertex::flags` bit of a line vertex on the positive side of its segment, which the
 /// renderer offsets half a pixel along the segment's minor screen axis (negative without it).
@@ -34,8 +38,45 @@ pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
 /// from the vertex to the disc's centre.
 ///
 /// The renderer squeezes the disc along the view's depth about its centre by the lens zoom,
-/// as `PLAYONE`'s outline does (`research/playone-exe/sod-vm-generators.md` section 8.8).
+/// as `PLAYONE`'s outline does
+/// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 pub const VERTEX_FLAG_DISC: u8 = 0x40;
+/// `SodVertex::flags` value, under the mask of the same bits, of an `OP_SPHERE` corner:
+/// [`VERTEX_FLAG_DISC`] with [`VERTEX_FLAG_LINE_SIDE`], a pair no other vertex carries.
+///
+/// A sphere is one four-corner polygon, a regular tetrahedron about the sphere's centre whose
+/// corners lie at `centre + R · (±1, ±1, ±1)` with an even count of minus signs, so its
+/// vertices bound the sphere's box. A corner's `normal` is the vector from it to the centre,
+/// `R·√3` long, and the signs of its `x` and `y` name the corner of the screen square the
+/// renderer moves it to. The renderer draws the sphere as `PLAYONE`'s filled screen disc
+/// (`0x9DB5`, `0xCF39`; `research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc`),
+/// not as the tetrahedron.
+pub const VERTEX_FLAG_SPHERE: u8 = VERTEX_FLAG_DISC | VERTEX_FLAG_LINE_SIDE;
+/// `SodVertex::flags` value, under the mask of the same bits, of an `OP_BLOCK` corner:
+/// [`VERTEX_FLAG_SPHERE`] with [`VERTEX_FLAG_LINE_END`], a combination no line corner carries.
+///
+/// A line corner always has [`VERTEX_FLAG_LINE`], and `LINE_END` appears only under it.
+/// A block polygon is the same regular tetrahedron as a sphere's ([`VERTEX_FLAG_SPHERE`]), over
+/// the block's `size`, so [`is_sphere_corner`] holds for its corners and the tessellator,
+/// the world mesh and the render mesh treat them as sphere corners. The renderer draws it as
+/// the axis-aligned screen square of half-side `h` pixels about the centre pixel that
+/// `PLAYONE`'s `0x7FFB`/`0xBECE` fill
+/// (`research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`), and glTF export
+/// emits a cube of half-side `size`. [`is_block_corner`] tells the two apart.
+pub const VERTEX_FLAG_BLOCK: u8 = VERTEX_FLAG_SPHERE | VERTEX_FLAG_LINE_END;
+
+/// Whether `flags` (`SodVertex::flags`) mark an `OP_SPHERE` corner ([`VERTEX_FLAG_SPHERE`]),
+/// which a [`VERTEX_FLAG_BLOCK`] corner also is.
+#[must_use]
+pub const fn is_sphere_corner(flags: u8) -> bool {
+    flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_SPHERE
+}
+
+/// Whether `flags` (`SodVertex::flags`) mark an `OP_BLOCK` corner ([`VERTEX_FLAG_BLOCK`]).
+#[must_use]
+pub const fn is_block_corner(flags: u8) -> bool {
+    flags & VERTEX_FLAG_BLOCK == VERTEX_FLAG_BLOCK
+}
 /// `SodVertex::flags` bit of a vertex whose palette index already carries its light.
 ///
 /// A polygon coloured by `OP_SHADE1`, `OP_SHADE2`, `OP_SHADE16` or `OP_SHADE216`, or shaded per
@@ -43,7 +84,8 @@ pub const VERTEX_FLAG_DISC: u8 = 0x40;
 /// the CPU (`research/playone-exe/terrain-shade.md` section 3).
 /// An `OP_ANIMATE` sprite's quads carry it too, being drawn art.
 /// The parity look ignores it.
-/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied twice.
+/// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied
+/// twice, or repaints it from [`SodVertex::ramp`] and lights that.
 /// The decoder's weld key leaves it out, so it changes no weld.
 pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 
@@ -53,12 +95,14 @@ pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 /// with `bytemuck::Pod` and `bytemuck::Zeroable` without padding gaps.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodVertex {
     /// Vertex position in metric units `[x, y, z]` per `[I1]`.
     pub position: [f32; 3],
     /// Computed unit surface normal `[nx, ny, nz]`; for a [`VERTEX_FLAG_LINE`] vertex, the
-    /// vector to its segment's other endpoint, and for a [`VERTEX_FLAG_DISC`] vertex, the
-    /// vector to its disc's centre.
+    /// vector to its segment's other endpoint, and for a [`VERTEX_FLAG_DISC`] vertex (a
+    /// [`VERTEX_FLAG_SPHERE`] or [`VERTEX_FLAG_BLOCK`] corner included), the vector to its
+    /// disc's, sphere's or block's centre.
     pub normal: [f32; 3],
     /// Authentic 8-bit VGA Mode 13h palette index (`0..=255`) per `[fmt mtl]`.
     pub palette_index: u8,
@@ -66,10 +110,13 @@ pub struct SodVertex {
     /// - Bit 0: Coplanar decal face, matched by the decoder and kept in place (`[I5]`); the
     ///   mesh node's `is_decal`, not this bit, decides the decal pass and the glTF-export lift
     /// - Bit 1: Two-sided polygon
-    /// - Bit 2: Emissive / unshaded indicator (a lighting look still lights it unless bit 7 is set)
+    /// - Bit 2: Unshaded ground marker (the ocean quad, terrain and open-model flat ground); no
+    ///   shader reads it, so a lighting look still lights it unless bit 7 is set
     /// - Bits 3..=5: Screen-space line corner ([`VERTEX_FLAG_LINE`], [`VERTEX_FLAG_LINE_SIDE`],
     ///   [`VERTEX_FLAG_LINE_END`])
-    /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`])
+    /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`
+    ///   corner ([`VERTEX_FLAG_SPHERE`]); with bits 4 and 5, an `OP_BLOCK` corner
+    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3
     /// - Bit 7: Palette index already lit on the CPU ([`VERTEX_FLAG_PRESHADED`])
     pub flags: u8,
     /// Scenery class of a world vertex (`SCENERY_OCEAN`, `SCENERY_TERRAIN`, `SCENERY_PROP`),
@@ -79,12 +126,53 @@ pub struct SodVertex {
     /// coplanar with a decal that overlaps it within their plane; 0 otherwise. A world prop's
     /// vertex with it slides in its facet's plane where any other world-mesh vertex slides
     /// horizontally, so the decal keeps its tie on a steep facet
-    /// (`research/playone-exe/sod-vm-lines-spans.md` section 8.14).
+    /// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`).
     pub decal_tie: u8,
     /// The vertex's polygon's place in its shape's display list, from 1, when the shape
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
     /// depth, otherwise.
     pub list_rank: u32,
+    /// What `PLAYONE`'s integer registers are expected to lose to floors at this vertex, in
+    /// the object's register unit: the vertex loader's own floor, the `OP_INTV` midpoints and
+    /// `OP_SHRV` shifts that built it, and the object origin
+    /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
+    /// many register units left, up and nearer in view space; 0 moves nothing.
+    pub floor_bias: f32,
+    /// The modern look's own paint for the vertex, tagged by alpha, all zero for none. A true
+    /// colour, sRGB `[r, g, b, 255]`, is interpolated across the triangle in place of
+    /// `palette_index`; only open models set it. A palette ramp, `[hi, lo, 0, 1]`
+    /// ([`Self::ramp`]), is what a filled pre-shaded polygon's paint runs along. Only
+    /// `Look::Modern` reads either, so a scored look still draws the palette index (`[I3]`).
+    pub true_colour: [u8; 4],
+    /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
+    /// 8-bit `[x, y, z]` over 127, all zero to light by the facet; then the slot of the face's
+    /// material in a [`MaterialTable`], `0..=127` ([`Self::surface`]).
+    pub smooth_normal: [i8; 4],
+}
+
+/// The [`SodVertex::true_colour`] alpha that tags a palette ramp.
+const RAMP_TAG: u8 = 1;
+
+impl SodVertex {
+    /// The palette ramp `[lo, hi]` the vertex's paint runs along, or `None` for none.
+    #[must_use]
+    pub const fn ramp(&self) -> Option<[u8; 2]> {
+        match self.true_colour {
+            [hi, lo, _, RAMP_TAG] => Some([lo, hi]),
+            _ => None,
+        }
+    }
+
+    /// Sets [`Self::ramp`], replacing any true colour.
+    pub const fn set_ramp(&mut self, [lo, hi]: [u8; 2]) {
+        self.true_colour = [hi, lo, 0, RAMP_TAG];
+    }
+
+    /// Whether [`Self::true_colour`] holds a colour of its own, not a ramp or nothing.
+    #[must_use]
+    pub const fn is_true_colour(&self) -> bool {
+        self.true_colour[3] == u8::MAX
+    }
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -130,8 +218,9 @@ pub enum VisibilityCondition {
     ///
     /// The SOD decoder no longer emits it: `OP_IFVIS` is a facing gate ([`Self::FacesEye`]).
     LodDistanceSq(f32),
-    /// Facing gate of `OP_IFVIS`: visible only while the eye is on the side of the plane
-    /// through `point` that `normal` points to, i.e. `normal · (point - eye) < 0`.
+    /// Facing gate of `OP_IFVIS`: visible while the eye is on the side of the plane through
+    /// `point` that `normal` points to, i.e. `normal · (point - eye) < 0`, unless `replay`
+    /// names a verdict of the draw's [`RegisterTape`], which then decides it.
     ///
     /// Both vectors are in the space of the model that owns the node; `normal` need not be
     /// unit length.
@@ -140,6 +229,11 @@ pub enum VisibilityCondition {
         point: [f32; 3],
         /// The face normal; the gate opens when it points toward the eye.
         normal: [f32; 3],
+        /// The index of the [`RegisterTape::replay`] verdict that decides this gate per draw
+        /// on `PLAYONE`'s integer registers, in the owning shape's
+        /// [`SodModelIr::register_tape`]; `None` tests the plane above.
+        #[cfg_attr(feature = "serde", serde(default))]
+        replay: Option<u16>,
     },
     /// Actor state bitmask gate: visible if `(state_mask & mask) == expected`.
     ActorState {
@@ -156,7 +250,8 @@ pub enum VisibilityCondition {
         point: [f32; 3],
         /// The node's extent word.
         ext: i32,
-        /// The node's signed split distance.
+        /// The node's signed split distance, scaled by the world's scenery detail
+        /// (`WorldInputs::scenery_detail`) unless the gate keeps `PLAYONE`'s.
         splitdist: i32,
         /// True for the subtree, false for the stand-in.
         near: bool,
@@ -190,6 +285,9 @@ pub enum VisibilityCondition {
         /// Visibility threshold on the dot product between `normal` and the view direction.
         max_dot: f32,
     },
+    /// Visible only under the renderer's modern look: an open-model dressing such as the stones
+    /// scattered over a sand mesa (issue #1965), which the parity look never draws.
+    ModernLook,
 }
 
 /// Functional classification of an intermediate scene graph node.
@@ -217,7 +315,30 @@ pub enum NodeKind {
         joint_tag: String,
         /// Column-major 4x4 rest-pose transform applied before animation.
         rest_matrix: [f32; 16],
+        /// The angle-bank word that turns the joint's vertices, for an authored shape; `None`
+        /// for a joint nothing turns. A decoded shape's `ROT*` turn its parts as it decodes
+        /// instead.
+        #[cfg_attr(feature = "serde", serde(default))]
+        turn: Option<JointTurn>,
     },
+}
+
+/// How an authored shape's part turns with the angle bank, as a decoded shape's part turns
+/// under `OP_ROTX`, `OP_ROTY` or `OP_ROTZ` (`crate::sod::pose_joints`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct JointTurn {
+    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    pub operand: u16,
+    /// The point the part turns about, in model metres (`[I1]`).
+    pub pivot: [f32; 3],
+    /// Unit axis the part turns about, right-handed: a word of a quarter turn turns it a quarter
+    /// turn counter-clockwise looking down the axis toward the pivot.
+    pub axis: [f32; 3],
+    /// First vertex of the part in the model's vertex buffer.
+    pub vertex_offset: u32,
+    /// Number of vertices the part owns.
+    pub vertex_count: u32,
 }
 
 /// A single node in the flat arena-allocated scene hierarchy.
@@ -262,13 +383,14 @@ pub struct SodHeader {
 
 /// Why a decode stopped before the end of the bytecode stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodStopReason {
     /// The opcode is outside the decoded table.
     UnknownOpcode,
     /// `OP_TAP` was reached without a usable anchor table.
     MissingAnchors,
     /// A branch (`GOTO`, `GOSUB`, `BVGT`) targets outside the stream, or the walk exceeded
-    /// its branch budget.
+    /// its branch, polygon, vertex or sprite-frame budget.
     MalformedBranch,
     /// A polygon opcode (`POLYZ`, `GVPOLY`) with fewer than two vertices.
     MalformedPolygon,
@@ -279,7 +401,9 @@ impl fmt::Display for SodStopReason {
         match self {
             Self::UnknownOpcode => f.write_str("unknown opcode"),
             Self::MissingAnchors => f.write_str("missing anchor table"),
-            Self::MalformedBranch => f.write_str("branch outside the stream"),
+            Self::MalformedBranch => {
+                f.write_str("branch target outside the stream or work budget spent")
+            }
             Self::MalformedPolygon => f.write_str("polygon with fewer than two vertices"),
         }
     }
@@ -287,6 +411,7 @@ impl fmt::Display for SodStopReason {
 
 /// Location, opcode, and reason of a bytecode stream that stopped early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SodStop {
     /// Byte offset of the stopping opcode within the model payload.
     pub offset: usize,
@@ -322,7 +447,7 @@ pub struct DecodeRecord {
     /// Blocking opcodes a census decode stepped over, in stream order: the first is the
     /// blocking opcode and the rest were masked behind it.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// The angle-bank operands the walk's `OP_ROTX`, `OP_ROTY`, `OP_ROTZ` and `OP_BVGT` read,
     /// ascending and without repeats; empty for a shape with no articulated parts. A draw
@@ -335,6 +460,7 @@ pub struct DecodeRecord {
 
 /// Axis-aligned extent of a shape's vertices in `[I1]` metres, plus its bounding radius.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShapeExtent {
     /// Smallest vertex coordinate on each of `X`, `Y`, `Z`.
     pub min: [f32; 3],
@@ -425,8 +551,49 @@ pub struct SodModelIr {
     /// The bounds each run of list-ranked vertices ([`SodVertex::list_rank`]) takes its
     /// depth from, one per ranked shape, runs not overlapping.
     pub rank_spheres: Vec<RankSphere>,
+    /// Each Gouraud polygon of three or more corners, in decode order, with its 8.8 corner
+    /// shades, which `PLAYONE`'s edge walk interpolates (`crate::sod::gouraud`). A shape's
+    /// decode fills it; a world built from shapes leaves it empty, and the renderer reads it
+    /// only for shapes it places per frame.
+    pub gouraud: Vec<GouraudPolygon>,
+    /// The vector program its `REJ` faces are computed by, which decides each facing gate
+    /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
+    /// it empty, and the renderer reads it only for shapes it places per frame.
+    pub register_tape: RegisterTape,
+    /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
+    /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
+    pub paint: Option<ListPaint>,
+    /// The materials its vertices' [`SodVertex::surface`] slots name; empty for a decoded shape,
+    /// and for one whose slots a scene's table holds ([`MaterialTable::adopt`]).
+    pub materials: MaterialTable,
+    /// The box, by its minimum and maximum corner in the shape's own space, that an actor's body
+    /// is not drawn while the eye is in; `None` for a decoded shape, which is always drawn.
+    pub hide_inside: Option<[[f32; 3]; 2]>,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
+}
+
+/// How a shape painted in display-list order orders its triangles
+/// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListPaint {
+    /// Each triangle of [`SodModelIr::indices`]' polygon's place in the display list, from 0.
+    pub places: Vec<u32>,
+    /// Each `OP_SORT` the walk ran, in the order it ran.
+    pub sorts: Vec<SortBranches>,
+}
+
+/// One `OP_SORT`: its inline branch emits places `start..mid`, its second `mid..end`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SortBranches {
+    /// The inline branch's first place.
+    pub start: u32,
+    /// The second branch's first place.
+    pub mid: u32,
+    /// The first place after both branches.
+    pub end: u32,
+    /// The facing gate of its flag: the inline branch runs first while it holds.
+    pub gate: VisibilityCondition,
 }
 
 /// A list-ranked shape's bounds, which its vertices take their depth from.
@@ -435,13 +602,32 @@ pub struct SodModelIr {
 /// further per rank, so the shape's polygons cover each other in display-list order as
 /// `PLAYONE` paints them (`docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md`).
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RankSphere {
     /// The vertices it covers, as indices into [`SodModelIr::vertices`].
     pub vertices: std::ops::Range<u32>,
     /// The centre of the ranked vertices' bounding box, in the model's frame.
     pub centre: [f32; 3],
-    /// The distance from `centre` to the farthest ranked vertex, at least 1 mm.
+    /// The distance from `centre` to the farthest point the ranked vertices cover (an `OP_SPHERE` corner stands for its whole sphere), at least 1 mm.
     pub radius: f32,
+}
+
+/// One Gouraud polygon of a shape, as decoded or as a stand-in builds it: its corners, their
+/// shades and normals, and its fan.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GouraudPolygon {
+    /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
+    /// vertices may be shared with other polygons.
+    pub corners: Vec<u32>,
+    /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
+    pub values: Vec<u16>,
+    /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
+    /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
+    /// normal; empty when a decode wrote none.
+    /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
+    pub normals: Vec<[f32; 3]>,
+    /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
+    pub indices: std::ops::Range<u32>,
 }
 
 /// A length or position in a shape's node, vertex or index arena, as the `u32` that
@@ -468,6 +654,11 @@ impl SodModelIr {
             indices: Vec::new(),
             sprites: Vec::new(),
             rank_spheres: Vec::new(),
+            gouraud: Vec::new(),
+            register_tape: RegisterTape::default(),
+            paint: None,
+            materials: MaterialTable::default(),
+            hide_inside: None,
             decode: None,
         }
     }
@@ -479,6 +670,29 @@ impl SodModelIr {
     #[must_use]
     pub fn decode(&self) -> Option<&DecodeRecord> {
         self.decode.as_ref()
+    }
+
+    /// Each [`JointTurn`] of the shape's joints, in node order.
+    pub fn joint_turns(&self) -> impl Iterator<Item = &JointTurn> {
+        self.nodes.iter().filter_map(|node| match &node.kind {
+            NodeKind::ArticulatedJoint {
+                turn: Some(turn), ..
+            } => Some(turn),
+            _ => None,
+        })
+    }
+
+    /// The bank operands the shape's part turns read, ascending and once each: its decode's
+    /// `ROT*` operands, else its [`JointTurn`]s'.
+    #[must_use]
+    pub fn bank_operands(&self) -> Vec<u16> {
+        if let Some(decode) = &self.decode {
+            return decode.bank_operands.clone();
+        }
+        let mut operands: Vec<u16> = self.joint_turns().map(|t| t.operand).collect();
+        operands.sort_unstable();
+        operands.dedup();
+        operands
     }
 
     /// The collision lists of the decoded stream; `None` for an authored shape.
@@ -526,8 +740,14 @@ impl SodModelIr {
 
     /// Looks up a node by its handle.
     #[must_use]
-    pub fn get_node(&self, id: NodeId) -> Option<&SodNode> {
+    pub fn node(&self, id: NodeId) -> Option<&SodNode> {
         self.nodes.get(id.0 as usize)
+    }
+
+    /// The vertex at `index` in [`Self::vertices`], or `None` when `index` is past them.
+    #[must_use]
+    pub fn vertex(&self, index: u32) -> Option<&SodVertex> {
+        self.vertices.get(index as usize)
     }
 
     /// Every mesh slice of the shape, in arena order.

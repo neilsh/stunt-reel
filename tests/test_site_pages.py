@@ -6,8 +6,8 @@ import json
 lazy from pathlib import Path
 
 import pytest
-from formats_docs.catalog import EVIDENTIARY_TIERS
 
+from stunt_reel.formats_docs.catalog import EVIDENTIARY_TIERS
 from stunt_reel.site_pages import (
     REPO_URL,
     Site,
@@ -295,6 +295,7 @@ def test_evidence_tiers_is_empty_for_a_spec_without_them() -> None:
     assert evidence_tiers("## 1. Goals\n") == []
 
 
+@pytest.mark.docs
 def test_evidence_tiers_of_the_real_spec_match_the_shared_vocabulary() -> None:
     spec = (Path(__file__).resolve().parent.parent / "docs" / "SPEC.md").read_text(encoding="utf-8")
     names = [t["name"] for t in evidence_tiers(spec)]
@@ -316,10 +317,11 @@ def test_evidence_tiers_joins_a_meaning_split_across_lines() -> None:
     ]
 
 
+@pytest.mark.docs
 def test_evidence_tiers_of_the_real_spec_keep_every_sentence() -> None:
     spec = (Path(__file__).resolve().parent.parent / "docs" / "SPEC.md").read_text(encoding="utf-8")
     meanings = {t["name"]: t["meaning"] for t in evidence_tiers(spec)}
-    assert meanings["Hypothesis"].endswith("Never cite as fact.")
+    assert meanings["Hypothesis"].endswith("never cite as fact.")
 
 
 _MATH_CASES = [

@@ -1,0 +1,50 @@
+[blender-set-zip]
+description = "Zip the Blender .SET add-on for Blender's Install from Disk"
+tags = ["film"]
+run = "uv run python python/scripts/blender_set_zip.py"
+
+["film:archive"]
+description = "Make, pad or stub a film's .ALL archive, or build one with every stock shape"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/film_archive.py"
+
+[film-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for sod-census.
+description = "Write data/films/catalogue.csv, one row per community or retail film"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- film-catalogue --out data/films/catalogue.csv"
+
+[xmidi-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for film-catalogue.
+description = "Print a CSV catalogue of the game's music songs"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
+
+[sound-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
+description = "Print a table of the game's effect and dialogue sound samples"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
+
+["sets:flip-bytes"]
+alias = "typeset-flip"
+# Builds the release binary: prop variants come from `stuntreel set edit`.
+description = "Flip bytes in a .SET file and diff what TYPESET.EXE reads from each variant"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/typeset_flip.py"
+
+[flm-events]
+description = "Dump the film-level events of one .FLM film"
+tags = ["film"]
+run = "uv run python python/scripts/flm_events.py"
+
+[map-contacts]
+description = "Survey which island placements each corpus film touches, passes or frames"
+tags = ["film"]
+extends = "rust-build"
+run = "uv run python python/scripts/map_contacts.py"

@@ -7,7 +7,7 @@ outcome: "All seven reference films are recaptured and pinned on Patch 3; `corpu
 
 # Reference films are captured on the unpatched builds, not Patch 3
 
-All seven reference films are recaptured on Patch 3 from Patch 3 `MAKEONE` archives and promoted; none moved by more than 0.0031 SSIM ([journal](journal.md)). Recapture noise on Patch 3 is in [`method.md`](../../../research/parity/method.md) § 2.2.1.
+All seven reference films are recaptured on Patch 3 from Patch 3 `MAKEONE` archives and promoted; none moved by more than 0.0031 SSIM ([journal](journal.md)). Recapture noise on Patch 3 is in [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1.
 
 ## Handoff
 

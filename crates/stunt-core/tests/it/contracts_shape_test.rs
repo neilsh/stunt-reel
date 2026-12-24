@@ -69,16 +69,16 @@ fn test_sod_model_ir_allocation_and_hierarchy() {
     assert_eq!(ir.root_nodes, vec![root_id]);
 
     // Verify parent-child links per Invariant [I2]
-    let root_node = ir.get_node(root_id).expect("root node exists");
+    let root_node = ir.node(root_id).expect("root node exists");
     assert_eq!(root_node.children, vec![child_id]);
     assert_eq!(root_node.parent, None);
 
-    let child_node = ir.get_node(child_id).expect("child node exists");
+    let child_node = ir.node(child_id).expect("child node exists");
     assert_eq!(child_node.parent, Some(root_id));
     assert!(child_node.children.is_empty());
 
     // Non-existent node lookup
-    assert!(ir.get_node(NodeId(999)).is_none());
+    assert!(ir.node(NodeId(999)).is_none());
 }
 
 #[test]
@@ -132,6 +132,9 @@ fn mesh_ir() -> SodModelIr {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         })
         .collect();
     ir.indices = vec![0, 1, 2];
@@ -203,6 +206,9 @@ fn extent_bounds_vertices_and_radius_is_a_vertex_distance() {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         },
         SodVertex {
             position: [2.0, 1.0, 0.0],
@@ -212,6 +218,9 @@ fn extent_bounds_vertices_and_radius_is_a_vertex_distance() {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         },
     ];
     let extent = ir.extent().expect("two vertices");
@@ -245,7 +254,7 @@ fn sprite_frame_sweeps_the_table_once_per_turn() {
 #[test]
 fn test_sod_vertex_layout_and_size() {
     // Invariant [I1]: Metric vertex struct alignment
-    assert_eq!(size_of::<SodVertex>(), 32);
+    assert_eq!(size_of::<SodVertex>(), 44);
     assert_eq!(align_of::<SodVertex>(), 4);
 }
 
@@ -260,9 +269,12 @@ fn test_sod_vertex_bytemuck() {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.25,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let bytes = bytemuck::bytes_of(&vertex);
-    assert_eq!(bytes.len(), 32);
+    assert_eq!(bytes.len(), 44);
     let recovered: SodVertex = *bytemuck::from_bytes(bytes);
     assert_eq!(recovered, vertex);
 }
@@ -335,4 +347,281 @@ fn collision_fixture_decodes_every_record_type() {
     };
     let (_, max) = top_box.bounds(header.scale_factor);
     assert!((max[1] - 5.0).abs() < 1e-6, "box top at {} m", max[1]);
+}
+
+/// `VERTEX_FLAG_SPHERE` is `VERTEX_FLAG_DISC` with `VERTEX_FLAG_LINE_SIDE`, which no
+/// `OP_PERFDISK` rim vertex or line corner carries, whatever else is set.
+#[test]
+fn sphere_corner_flag_is_a_pair_no_other_vertex_carries() {
+    assert_eq!(VERTEX_FLAG_SPHERE, 0x50);
+    assert!(is_sphere_corner(VERTEX_FLAG_SPHERE));
+    assert!(is_sphere_corner(VERTEX_FLAG_SPHERE | VERTEX_FLAG_PRESHADED));
+    assert!(!is_sphere_corner(VERTEX_FLAG_DISC));
+    assert!(!is_sphere_corner(VERTEX_FLAG_DISC | VERTEX_FLAG_PRESHADED));
+    assert!(!is_sphere_corner(
+        VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END
+    ));
+    assert_eq!(size_of::<SodVertex>(), 44);
+}
+
+/// `synthetic_sphere.sod`'s one `OP_SPHERE` decodes to one polygon of four sphere corners about
+/// its centre, each carrying the vector to the centre, `√3` radii long.
+#[test]
+fn sphere_fixture_decodes_to_one_corner_polygon() {
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_sphere.sod"),
+    )
+    .expect("read sphere fixture");
+    let ir = stunt_core::sod::decode_sod(&bytes, "SPHERE", None, DecodeMode::Strict)
+        .expect("the sphere fixture decodes");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
+    for v in &ir.vertices {
+        assert!(is_sphere_corner(v.flags), "flags {:#x}", v.flags);
+        assert_eq!(v.palette_index, 45);
+        let centre: Vec<f32> = (0..3).map(|k| v.position[k] + v.normal[k]).collect();
+        for (got, want) in centre.iter().zip([2.0, 3.0, 4.0]) {
+            assert!((got - want).abs() < 1e-5, "centre {centre:?}");
+        }
+        for (k, d) in v.normal.iter().enumerate() {
+            assert!((d.abs() - 5.0).abs() < 1e-5, "axis {k}: {d}");
+        }
+        // An even count of minus signs from the centre: a regular tetrahedron.
+        let minus = v.normal.iter().filter(|&&d| d > 0.0).count();
+        assert_eq!(minus % 2, 0, "{:?}", v.position);
+    }
+}
+
+/// `VERTEX_FLAG_BLOCK` is `VERTEX_FLAG_SPHERE` with `VERTEX_FLAG_LINE_END`: a sphere corner
+/// is a block corner only under the line-end bit, and no line corner carries it (a line corner
+/// has `VERTEX_FLAG_LINE`, which a block corner lacks), so no line mask reads it as a line end.
+#[test]
+fn block_corner_flag_is_the_sphere_pair_with_line_end() {
+    assert_eq!(VERTEX_FLAG_BLOCK, 0x70);
+    assert_eq!(VERTEX_FLAG_BLOCK, VERTEX_FLAG_SPHERE | VERTEX_FLAG_LINE_END);
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK));
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK | VERTEX_FLAG_PRESHADED));
+    assert!(!is_block_corner(VERTEX_FLAG_SPHERE));
+    assert!(!is_block_corner(VERTEX_FLAG_DISC));
+    assert!(!is_block_corner(
+        VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END
+    ));
+    assert!(is_sphere_corner(VERTEX_FLAG_BLOCK));
+    assert_eq!(VERTEX_FLAG_BLOCK & VERTEX_FLAG_LINE, 0);
+}
+
+/// `synthetic_block.sod`'s one `OP_BLOCK` decodes to one polygon of four `VERTEX_FLAG_BLOCK`
+/// corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+#[test]
+fn block_fixture_decodes_to_one_square_corner_polygon() {
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_block.sod"),
+    )
+    .expect("read block fixture");
+    let ir = stunt_core::sod::decode_sod(&bytes, "BLOCK", None, DecodeMode::Strict)
+        .expect("the block fixture decodes");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
+    for v in &ir.vertices {
+        assert!(is_block_corner(v.flags), "flags {:#x}", v.flags);
+        assert!(is_sphere_corner(v.flags), "flags {:#x}", v.flags);
+        assert_eq!(v.palette_index, 45);
+        let centre: Vec<f32> = (0..3).map(|k| v.position[k] + v.normal[k]).collect();
+        for (got, want) in centre.iter().zip([2.0, 3.0, 4.0]) {
+            assert!((got - want).abs() < 1e-5, "centre {centre:?}");
+        }
+        for (k, d) in v.normal.iter().enumerate() {
+            assert!((d.abs() - 5.0).abs() < 1e-5, "axis {k}: {d}");
+        }
+    }
+}
+
+/// A facing gate keeps its register verdict through a JSON round trip, and JSON written before
+/// the field existed loads with none, testing its plane.
+#[cfg(feature = "serde")]
+#[test]
+fn test_faces_eye_replay_serde_roundtrip() {
+    let gate = VisibilityCondition::FacesEye {
+        point: [1.0, -2.0, 3.5],
+        normal: [0.0, 0.0, 4.0],
+        replay: Some(7),
+    };
+    let json = serde_json::to_string(&gate).expect("serialize");
+    let back: VisibilityCondition = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(back, gate);
+    let legacy = r#"{"FacesEye":{"point":[1.0,-2.0,3.5],"normal":[0.0,0.0,4.0]}}"#;
+    let old: VisibilityCondition = serde_json::from_str(legacy).expect("legacy gate still loads");
+    assert_eq!(
+        old,
+        VisibilityCondition::FacesEye {
+            point: [1.0, -2.0, 3.5],
+            normal: [0.0, 0.0, 4.0],
+            replay: None,
+        }
+    );
+}
+
+/// `synthetic_rej_tape.sod`'s register tape holds the cube's loads, its negated corners and the
+/// `SHRV` program up to the `REJ` face on them; the face on the quad's registers, which the tape
+/// does not model, keeps its plane.
+#[test]
+fn rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_plane() {
+    use stunt_core::sod::{DecodeMode, decode_sod};
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_rej_tape.sod"),
+    )
+    .expect("read rej tape fixture");
+    let ir = decode_sod(&bytes, "REJ_TAPE", None, DecodeMode::Strict).expect("strict decode");
+    let tape = &ir.register_tape;
+    assert_eq!((tape.scale_index, tape.ground_y_offset), (0, 0));
+    assert_eq!(
+        tape.steps,
+        [
+            TapeStep::Load {
+                reg: 0,
+                raw: [4, 4, -4]
+            },
+            TapeStep::Load {
+                reg: 1,
+                raw: [4, 4, 4]
+            },
+            TapeStep::Load {
+                reg: 2,
+                raw: [-4, 4, 4]
+            },
+            TapeStep::Load {
+                reg: 3,
+                raw: [-4, 4, -4]
+            },
+            TapeStep::Negate { reg: 4, of: 2 },
+            TapeStep::Negate { reg: 5, of: 3 },
+            TapeStep::Negate { reg: 6, of: 0 },
+            TapeStep::Negate { reg: 7, of: 1 },
+            TapeStep::Get(0),
+            TapeStep::Shr(1),
+            TapeStep::Put(8),
+            TapeStep::Face { corners: [8, 1, 2] },
+        ]
+    );
+    let replays: Vec<Option<u16>> = ir
+        .nodes
+        .iter()
+        .filter_map(|node| match node.visibility {
+            VisibilityCondition::FacesEye { replay, .. } => Some(replay),
+            _ => None,
+        })
+        .collect();
+    assert!(replays.contains(&Some(0)), "{replays:?}");
+    assert!(replays.contains(&None), "{replays:?}");
+}
+
+/// The floors of one draw's registers can turn a grazing face toward the eye where the exact
+/// points turn it away (#1707). The face is built in code: registers 0 to 2 load exactly
+/// through a quarter-scale matrix (`a = (−2, 3, −7)`, `b = (0, 4, −3)`, `c = (−3, −4, −4)`),
+/// and `a` is halved by `SHRV 1`, floored to `(−1, 1, −4)` where the exact half is
+/// `(−1, 1.5, −3.5)`. With the origin `(−2, 2, 51)`, `REJ`'s dot on the floored registers is
+/// negative, so its flag is set, while on the exact points it is `+30`.
+#[test]
+fn register_floors_turn_a_grazing_face_toward_the_eye() {
+    let tape = RegisterTape {
+        steps: vec![
+            TapeStep::Load {
+                reg: 0,
+                raw: [-8, 12, -28],
+            },
+            TapeStep::Load {
+                reg: 1,
+                raw: [0, 16, -12],
+            },
+            TapeStep::Load {
+                reg: 2,
+                raw: [-12, -16, -16],
+            },
+            TapeStep::Get(0),
+            TapeStep::Shr(1),
+            TapeStep::Put(3),
+            TapeStep::Face { corners: [3, 1, 2] },
+            TapeStep::Away { of: 0 },
+        ],
+        scale_index: 0,
+        ground_y_offset: 0,
+    };
+    let words = DrawWords {
+        matrix: [[16384, 0, 0], [0, 16384, 0], [0, 0, 16384]],
+        shift: 0,
+        origin: [-2, 2, 51],
+    };
+    assert_eq!(tape.verdicts(), 2);
+    assert_eq!(tape.replay(&words), [true, false]);
+    // The same face on the exact points, `n = (a − b) × (c − b)`, `n · (b + o)`.
+    let (a, b, c, o) = (
+        [-1.0f64, 1.5, -3.5],
+        [0.0f64, 4.0, -3.0],
+        [-3.0f64, -4.0, -4.0],
+        [-2.0f64, 2.0, 51.0],
+    );
+    let u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let dot: f64 = (0..3).map(|i| n[i] * (b[i] + o[i])).sum();
+    assert!((dot - 30.0).abs() < 1e-9, "{dot}");
+}
+
+/// A painted decode records each triangle's place and the `OP_SORT`'s branches with its
+/// flag's facing gate; an unpainted one records neither and keeps its welds.
+#[test]
+fn sort_fixture_records_its_branches_when_painted() {
+    use stunt_core::sod::{
+        AngleBank, DecodeMode, ShadeLight, decode_sod_painted, decode_sod_posed,
+    };
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_sort.sod"),
+    )
+    .expect("read sort fixture");
+    let decode = |painted: bool| {
+        let f = if painted {
+            decode_sod_painted
+        } else {
+            decode_sod_posed
+        };
+        f(
+            &bytes,
+            "SORT",
+            None,
+            DecodeMode::Strict,
+            ShadeLight::default(),
+            AngleBank::REST,
+        )
+        .expect("strict decode")
+    };
+    let painted = decode(true);
+    let paint = painted.paint.as_ref().expect("a painted shape");
+    assert_eq!(paint.places, [0, 1, 2]);
+    let [sort] = paint.sorts[..] else {
+        panic!("one sort, got {:?}", paint.sorts);
+    };
+    assert_eq!((sort.start, sort.mid, sort.end), (0, 1, 2));
+    assert!(matches!(sort.gate, VisibilityCondition::FacesEye { .. }));
+
+    let plain = decode(false);
+    assert_eq!(plain.paint, None);
+    // Three triangles share the register at offset 0; only colour keeps them apart.
+    assert_eq!(plain.vertices.len(), 9);
+    assert_eq!(painted.vertices.len(), 9);
 }

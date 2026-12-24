@@ -1,0 +1,791 @@
+diff --git a/crates/stunt-core/src/contracts/shape/mod.rs b/crates/stunt-core/src/contracts/shape/mod.rs
+index 472ba62..2fe2a71 100644
+--- a/crates/stunt-core/src/contracts/shape/mod.rs
++++ b/crates/stunt-core/src/contracts/shape/mod.rs
+@@ -490,10 +490,29 @@ pub struct SodModelIr {
+     /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
+     /// it empty, and the renderer reads it only for shapes it places per frame.
+     pub register_tape: RegisterTape,
++    /// DBG_ACTOR_PAINT (#1736 prototype): whether the renderer paints this shape in list order.
++    pub dbg_painted: bool,
++    /// DBG_ACTOR_PAINT (#1736 prototype): each `OP_SORT`'s branches, as polygon index ranges.
++    pub dbg_sorts: Vec<DbgSort>,
+     /// Provenance of the decode that produced this shape; `None` for authored shapes.
+     decode: Option<DecodeRecord>,
+ }
+ 
++/// DBG_ACTOR_PAINT (#1736 prototype): one `OP_SORT`, its inline branch emitting polygons
++/// `start..mid` and its second `mid..end`; `gate` is its flag's facing gate, set running the
++/// inline branch first.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct DbgSort {
++    /// First polygon of the inline branch.
++    pub start: u32,
++    /// First polygon of the second branch.
++    pub mid: u32,
++    /// First polygon after both.
++    pub end: u32,
++    /// The flag's gate.
++    pub gate: VisibilityCondition,
++}
++
+ /// A list-ranked shape's bounds, which its vertices take their depth from.
+ ///
+ /// A ranked vertex draws at the depth of the sphere's point nearest the eye, one step
+@@ -552,6 +571,8 @@ impl SodModelIr {
+             rank_spheres: Vec::new(),
+             gouraud: Vec::new(),
+             register_tape: RegisterTape::default(),
++            dbg_painted: false,
++            dbg_sorts: Vec::new(),
+             decode: None,
+         }
+     }
+diff --git a/crates/stunt-core/src/scene/film.rs b/crates/stunt-core/src/scene/film.rs
+index 730b491..739a669 100644
+--- a/crates/stunt-core/src/scene/film.rs
++++ b/crates/stunt-core/src/scene/film.rs
+@@ -582,6 +582,20 @@ impl FilmScene {
+             None => ArchiveShapes::default(),
+         };
+ 
++        // DBG_ACTOR_PAINT (#1736 prototype): only actor shapes stay painted; the world is not.
++        let mut decoded = decoded;
++        let dbg_world_shapes = decoded.shapes.values().any(|ir| ir.dbg_painted).then(|| {
++            let mut shapes = decoded.shapes.clone();
++            for ir in shapes.values_mut() {
++                crate::sod::dbg_unpaint(ir);
++            }
++            for (id, ir) in &mut decoded.shapes {
++                if !actor_shapes.contains(id) {
++                    crate::sod::dbg_unpaint(ir);
++                }
++            }
++            shapes
++        });
+         let world_started = Instant::now();
+         let world = build_world_placed(
+             &WorldInputs {
+@@ -595,7 +609,7 @@ impl FilmScene {
+                 anchored_shapes: &decoded.anchored,
+                 light,
+             },
+-            &decoded.shapes,
++            dbg_world_shapes.as_ref().unwrap_or(&decoded.shapes),
+             Bake::Shared,
+             placements,
+         );
+diff --git a/crates/stunt-core/src/sod/mod.rs b/crates/stunt-core/src/sod/mod.rs
+index 5565d55..8cfa6fb 100644
+--- a/crates/stunt-core/src/sod/mod.rs
++++ b/crates/stunt-core/src/sod/mod.rs
+@@ -25,7 +25,9 @@ pub use bank::AngleBank;
+ pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
+ pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
+ pub use light::ShadeLight;
+-pub use tessellate::{IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_posed};
++pub use tessellate::{
++    IDENTITY_MATRIX, dbg_unpaint, decode_sod, decode_sod_lit, decode_sod_posed,
++};
+ pub use view::view_matrix;
+ pub use vm::{
+     OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_END,
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 8c68251..4b2fcaa 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -159,12 +159,26 @@ pub(crate) fn build_tied_sod_model_ir(
+         }
+     }
+ 
+-    if ranks.is_some() {
++    // DBG_ACTOR_PAINT (#1736 prototype): a painted shape's ranks order its triangles; it takes
++    // no rank sphere, so its depth is its own.
++    if ranks.is_some() && !dbg_paint_active() {
+         ir.rank_spheres.extend(rank_sphere(&ir.vertices));
+     }
+     ir
+ }
+ 
++/// DBG_ACTOR_PAINT (#1736 prototype): `ir` as an unpainted shape: no ranks, no sorts.
++pub fn dbg_unpaint(ir: &mut SodModelIr) {
++    if !ir.dbg_painted {
++        return;
++    }
++    for v in &mut ir.vertices {
++        v.list_rank = 0;
++    }
++    ir.dbg_painted = false;
++    ir.dbg_sorts.clear();
++}
++
+ /// A polygon on its way to the arena, with its decal tie and its list rank
+ /// ([`SodVertex::list_rank`]).
+ #[derive(Clone, Copy)]
+@@ -191,7 +205,46 @@ fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
+             rank
+         })
+         .collect();
+-    (spheres > 0 && spheres.saturating_mul(10) >= rank).then_some(ranks)
++    let sphere_ranked = spheres > 0 && spheres.saturating_mul(10) >= rank;
++    // DBG_ACTOR_PAINT (#1736 prototype): ADR 0056's sphere shapes keep their path.
++    if sphere_ranked {
++        DBG_PAINT.with(|c| c.set(false));
++    }
++    (sphere_ranked || dbg_paint_active()).then_some(ranks)
++}
++
++thread_local! {
++    /// DBG_ACTOR_PAINT (#1736 prototype): whether the shape decoding on this thread is painted.
++    static DBG_PAINT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): whether the shape decoding on this thread is painted.
++pub(crate) fn dbg_paint_active() -> bool {
++    DBG_PAINT.with(std::cell::Cell::get)
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): whether shape `name` (`MODEL_%04X.SOD`) is in
++/// `DBG_ACTOR_PAINT_SHAPES` (hex ids, comma-separated), or that list is `all` (the default),
++/// while `DBG_ACTOR_PAINT` is not 0.
++fn dbg_paint_named(name: &str) -> bool {
++    let on = std::env::var("DBG_ACTOR_PAINT")
++        .ok()
++        .and_then(|v| v.parse::<u32>().ok())
++        .is_some_and(|v| v != 0);
++    if !on {
++        return false;
++    }
++    let list = std::env::var("DBG_ACTOR_PAINT_SHAPES").unwrap_or_else(|_| "all".to_owned());
++    let Some(id) = name
++        .strip_prefix("MODEL_")
++        .and_then(|n| n.strip_suffix(".SOD"))
++        .and_then(|h| u16::from_str_radix(h, 16).ok())
++    else {
++        return false;
++    };
++    list.split(',').any(|t| {
++        t.trim() == "all" || u16::from_str_radix(t.trim(), 16).is_ok_and(|want| want == id)
++    })
+ }
+ 
+ /// The sphere a ranked shape's `vertices` take their depth from: their bounding box's centre
+@@ -263,7 +316,7 @@ fn process_polygon_batch(
+ 
+     for &Tessellated { poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+-            push_line(ir, poly, weld_map);
++            push_line(ir, poly, weld_map, if dbg_paint_active() { rank } else { 0 });
+             continue;
+         }
+         let num_v = poly.vertices.len();
+@@ -371,6 +424,7 @@ fn push_line(
+     ir: &mut SodModelIr,
+     poly: &RawPolygon,
+     weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
++    rank: u32,
+ ) {
+     let [a, b] = poly.vertices[..] else {
+         return;
+@@ -389,7 +443,7 @@ fn push_line(
+         let key = (
+             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
+             false,
+-            0,
++            rank,
+         );
+         *slot = *weld_map.entry(key).or_insert_with(|| {
+             let index = arena_index(ir.vertices.len());
+@@ -400,7 +454,7 @@ fn push_line(
+                 flags,
+                 scenery_class: 0,
+                 decal_tie: 0,
+-                list_rank: 0,
++                list_rank: rank,
+                 floor_bias: 0.0,
+             });
+             index
+@@ -475,7 +529,9 @@ pub fn decode_sod_posed(
+         DecodeMode::Lenient => (Policy::Lenient, anchors, true),
+         DecodeMode::Census => (Policy::Census, None, false),
+     };
+-    let run = run_vm(data, policy, anchors, light, bank, None)?;
++    DBG_PAINT.with(|c| c.set(dbg_paint_named(name)));
++    let run = run_vm(data, policy, anchors, light, bank, None);
++    let run = run.inspect_err(|_| DBG_PAINT.with(|c| c.set(false)))?;
+     let polygons = if geometry {
+         identify_coplanar_decals(&run.polygons, 1e-4, 1e-4)
+     } else {
+@@ -483,6 +539,23 @@ pub fn decode_sod_posed(
+     };
+     let ties = decal_ties(&polygons, 1e-4, 1e-4);
+     let mut ir = build_tied_sod_model_ir(name, &polygons, &ties);
++    if dbg_paint_active() {
++        ir.dbg_painted = true;
++        ir.dbg_sorts = run
++            .dbg_sorts
++            .iter()
++            .filter_map(|&(start, mid, end, gate)| {
++                let (mid, end) = (mid?, end?);
++                (start <= mid && mid <= end).then(|| crate::contracts::DbgSort {
++                    start: arena_index(start),
++                    mid: arena_index(mid),
++                    end: arena_index(end),
++                    gate,
++                })
++            })
++            .collect();
++    }
++    DBG_PAINT.with(|c| c.set(false));
+     if geometry {
+         ir.sprites = run.sprites;
+         ir.register_tape = run.register_tape;
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index 2693e31..38c52c6 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -691,6 +691,8 @@ pub(crate) struct VmRun {
+     pub rot_uses: Vec<RotUse>,
+     /// The register program the walk's `REJ` faces read.
+     pub register_tape: RegisterTape,
++    /// DBG_ACTOR_PAINT (#1736 prototype): each SORT's polygon ranges and flag gate.
++    pub dbg_sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
+ }
+ 
+ /// One instruction a traced VM walk executed.
+@@ -796,6 +798,10 @@ struct Vm<'a> {
+     // Where each pending `RETURN` resumes, with the `IFVIS` scope to restore there: a SORT
+     // pushes its second branch and its continuation, a GOSUB the instruction after it.
+     branch_resume: Vec<(usize, VisibilityCondition, usize)>,
++    // DBG_ACTOR_PAINT (#1736 prototype): each SORT's (start, mid, end, gate) in polygons, and
++    // which pending resume sets which: (branch_resume index, sort, true for the continuation).
++    dbg_sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
++    dbg_marks: Vec<(usize, usize, bool)>,
+     // Rotation-centre origin (raw units) added to every emitted vertex, and its stack.
+     relpos: [f32; 3],
+     centre_stack: Vec<([f32; 3], f32)>,
+@@ -889,6 +895,8 @@ impl<'a> Vm<'a> {
+             outer_scopes: Vec::new(),
+             faces: HashMap::new(),
+             branch_resume: Vec::new(),
++            dbg_sorts: Vec::new(),
++            dbg_marks: Vec::new(),
+             relpos: [0.0f32; 3],
+             centre_stack: Vec::new(),
+             relpos_floor: 0.0,
+@@ -908,6 +916,7 @@ impl<'a> Vm<'a> {
+             stepped_over: self.stepped_over,
+             returned_at: self.returned_at,
+             sprites: self.sprites,
++            dbg_sorts: self.dbg_sorts,
+             bank_operands: self.bank_operands,
+             rot_uses: self.rot_uses,
+             register_tape: self.tape.finish(&self.header),
+@@ -1566,7 +1575,7 @@ impl<'a> Vm<'a> {
+         // must lie ahead; a SORT re-entered through a loop spends the branch budget.
+         let first = usize::from(self.r.read_u16_le()?);
+         let second = usize::from(self.r.read_u16_le()?);
+-        self.r.read_u16_le()?;
++        let flag = self.r.read_u16_le()?;
+         let pos = self.r.pos();
+         let total_len = self.data.len();
+         let target = |skip: usize, delta: usize| {
+@@ -1582,6 +1591,13 @@ impl<'a> Vm<'a> {
+                 self.flow.malformed = Some(SodStopReason::MalformedBranch);
+             } else {
+                 let scope = (self.current_visibility, self.visibility_scope_end);
++                if crate::sod::tessellate::dbg_paint_active() {
++                    let at = self.dbg_sorts.len();
++                    let gate = parse_visibility_condition(flag, &self.faces);
++                    self.dbg_sorts.push((self.polygons.len(), None, None, gate));
++                    self.dbg_marks.push((self.branch_resume.len(), at, true));
++                    self.dbg_marks.push((self.branch_resume.len() + 1, at, false));
++                }
+                 self.branch_resume.push((after_at, scope.0, scope.1));
+                 self.branch_resume.push((second_at, scope.0, scope.1));
+             }
+@@ -2016,6 +2032,22 @@ impl<'a> Vm<'a> {
+     fn return_op(&mut self, op_offset: usize) {
+         self.returned_at = Some(op_offset);
+         // End of a SORT branch: run the next one; the last RETURN ends the stream.
++        let popped = self.branch_resume.len().checked_sub(1);
++        while let Some(&(index, sort, after)) = self.dbg_marks.last()
++            && Some(index) >= popped
++        {
++            self.dbg_marks.pop();
++            if Some(index) == popped
++                && let Some(record) = self.dbg_sorts.get_mut(sort)
++            {
++                let at = Some(self.polygons.len());
++                if after {
++                    record.2 = at;
++                } else {
++                    record.1 = at;
++                }
++            }
++        }
+         if let Some((resume, visibility, scope_end)) = self.branch_resume.pop() {
+             self.flow.jump = Some(resume);
+             self.current_visibility = visibility;
+diff --git a/crates/stunt-render/src/mesh.rs b/crates/stunt-render/src/mesh.rs
+index d53896b..23b4832 100644
+--- a/crates/stunt-render/src/mesh.rs
++++ b/crates/stunt-render/src/mesh.rs
+@@ -371,6 +371,192 @@ pub(crate) struct GpuModel {
+     /// The shape's register program, which decides its facing gates per draw
+     /// ([`SodModelIr::register_tape`]); empty for the world.
+     pub(crate) register_tape: stunt_core::contracts::RegisterTape,
++    /// DBG_ACTOR_PAINT (#1736 prototype): what painting it in list order needs.
++    pub(crate) dbg_paint: Option<DbgPaint>,
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): a painted shape's indices, each triangle's list rank,
++/// and its `OP_SORT`s.
++#[derive(Debug)]
++pub(crate) struct DbgPaint {
++    indices: Vec<u32>,
++    tri_rank: Vec<u32>,
++    sorts: Vec<stunt_core::contracts::DbgSort>,
++    polygons: u32,
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): `vertices` with no list rank.
++fn dbg_unranked(vertices: &[SodVertex]) -> Vec<SodVertex> {
++    vertices
++        .iter()
++        .map(|v| SodVertex { list_rank: 0, ..*v })
++        .collect()
++}
++
++/// DBG_ACTOR_PAINT_TRACE: print each painted draw's SORT flags.
++fn dbg_trace() -> bool {
++    std::env::var("DBG_ACTOR_PAINT_TRACE").is_ok_and(|v| v == "1")
++}
++
++impl DbgPaint {
++    fn of(ir: &SodModelIr) -> Self {
++        let tri_rank: Vec<u32> = ir
++            .indices
++            .chunks_exact(3)
++            .map(|t| ir.vertices.get(t[0] as usize).map_or(0, |v| v.list_rank))
++            .collect();
++        let polygons = tri_rank.iter().copied().max().unwrap_or(0);
++        Self {
++            indices: ir.indices.clone(),
++            tri_rank,
++            sorts: ir.dbg_sorts.clone(),
++            polygons,
++        }
++    }
++
++    /// Each polygon's place in the painted order, its `OP_SORT`s' branches swapped where
++    /// `flags` is false.
++    fn places(&self, flags: &[bool]) -> Vec<u32> {
++        let n = self.polygons;
++        let mut cands: Vec<usize> = (0..self.sorts.len())
++            .filter(|&i| self.sorts.get(i).is_some_and(|s| s.end <= n && s.start < s.end))
++            .collect();
++        cands.sort_by_key(|&i| {
++            let s = &self.sorts[i];
++            (s.start, std::cmp::Reverse(s.end))
++        });
++        let mut order: Vec<u32> = Vec::with_capacity(n as usize);
++        self.emit(0, n, &cands, flags, &mut order);
++        let mut places = vec![0u32; n as usize];
++        for (place, &poly) in (0u32..).zip(&order) {
++            if let Some(slot) = places.get_mut(poly as usize) {
++                *slot = place;
++            }
++        }
++        places
++    }
++
++    fn emit(&self, lo: u32, hi: u32, cands: &[usize], flags: &[bool], out: &mut Vec<u32>) {
++        let mut i = lo;
++        let mut k = 0;
++        while let Some(&c) = cands.get(k) {
++            let s = self.sorts[c];
++            if s.start < i || s.end > hi {
++                k += 1;
++                continue;
++            }
++            out.extend(i..s.start);
++            let mut j = k + 1;
++            while cands.get(j).is_some_and(|&d| self.sorts[d].start < s.end) {
++                j += 1;
++            }
++            let kids = &cands[k + 1..j];
++            if flags.get(c).copied().unwrap_or(true) {
++                self.emit(s.start, s.mid, kids, flags, out);
++                self.emit(s.mid, s.end, kids, flags, out);
++            } else {
++                self.emit(s.mid, s.end, kids, flags, out);
++                self.emit(s.start, s.mid, kids, flags, out);
++            }
++            i = s.end;
++            k = j;
++        }
++        out.extend(i..hi);
++    }
++}
++
++impl GpuModel {
++    /// DBG_ACTOR_PAINT (#1736 prototype): the triangles of `slices` in painted order, each
++    /// polygon's fill before its outline, with the runs of them that are decal slices';
++    /// `None` for a model that is not painted.
++    ///
++    /// `DBG_ACTOR_SORT` (default 2 under `DBG_ACTOR_PAINT=2`, else 0): 0 runs every `OP_SORT`'s
++    /// inline branch first, 1 its second, 2 the one its flag picks: the gate's register verdict
++    /// in `verdicts`, else the face tested at `eye`.
++    pub(crate) fn dbg_paint_order(
++        &self,
++        slices: &[GpuMeshSlice],
++        eye: Vec3,
++        verdicts: &[bool],
++    ) -> Option<(Vec<u32>, Vec<(u32, bool)>)> {
++        let paint = self.dbg_paint.as_ref()?;
++        let var = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
++        // DBG_ACTOR_PAINT=2 paints in facing order unless DBG_ACTOR_SORT says otherwise.
++        let mode = var("DBG_ACTOR_SORT").unwrap_or(match var("DBG_ACTOR_PAINT") {
++            Some(2 | 3) => 2,
++            _ => 0,
++        });
++        let flags: Vec<bool> = paint
++            .sorts
++            .iter()
++            .map(|s| match (mode, s.gate) {
++                (1, _) => false,
++                (
++                    2,
++                    VisibilityCondition::FacesEye {
++                        point,
++                        normal,
++                        replay,
++                    },
++                ) => replay
++                    .and_then(|at| verdicts.get(usize::from(at)).copied())
++                    .unwrap_or_else(|| {
++                        Vec3::from_array(normal).dot(Vec3::from_array(point) - eye) < 0.0
++                    }),
++                _ => true,
++            })
++            .collect();
++        if dbg_trace() {
++            eprintln!("[dbg_paint] sorts {:?} flags {flags:?}", paint.sorts.iter().map(|s| (s.start, s.mid, s.end)).collect::<Vec<_>>());
++        }
++        let places = paint.places(&flags);
++        let mut tris: Vec<(u32, u32, bool)> = Vec::new();
++        for slice in slices {
++            let first = slice.index_offset / 3;
++            for t in first..first + slice.index_count / 3 {
++                let rank = paint.tri_rank.get(t as usize).copied().unwrap_or(0);
++                let key = if rank == 0 {
++                    0
++                } else {
++                    places.get(rank as usize - 1).map_or(rank, |p| p + 1)
++                };
++                tris.push((key, t, slice.is_decal));
++            }
++        }
++        tris.sort_unstable();
++        let mut runs: Vec<(u32, bool)> = Vec::new();
++        for &(_, _, decal) in &tris {
++            match runs.last_mut() {
++                Some((count, d)) if *d == decal => *count += 3,
++                _ => runs.push((3, decal)),
++            }
++        }
++        let indices = tris
++            .iter()
++            .flat_map(|&(_, t, _)| {
++                let at = t as usize * 3;
++                paint.indices.get(at..at + 3).unwrap_or_default().iter().copied()
++            })
++            .collect();
++        Some((indices, runs))
++    }
++
++    /// DBG_ACTOR_PAINT (#1736 prototype): draws `range` of `indices`, which index this
++    /// model's vertices.
++    pub(crate) fn dbg_draw_indices(
++        &self,
++        rpass: &mut wgpu::RenderPass<'_>,
++        indices: &wgpu::Buffer,
++        range: Range<u32>,
++    ) {
++        let Some(buffers) = self.buffers.as_ref() else {
++            return;
++        };
++        rpass.set_vertex_buffer(0, buffers.vertices.slice(..));
++        rpass.set_vertex_buffer(1, buffers.apex.slice(..));
++        rpass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
++        rpass.draw_indexed(range, 0, 0..1);
++    }
+ }
+ 
+ /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
+@@ -506,6 +692,7 @@ impl GpuModel {
+                 }),
+             corners: None,
+             register_tape: ir.register_tape.clone(),
++            dbg_paint: ir.dbg_painted.then(|| DbgPaint::of(ir)),
+         };
+         (model, edges, unbaked_slices)
+     }
+@@ -565,7 +752,9 @@ impl GpuModel {
+             return false;
+         }
+         if let Some(buffers) = &self.buffers {
+-            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex, &shape.word);
++            let unranked = ir.dbg_painted.then(|| dbg_unranked(&ir.vertices));
++            let vertices = unranked.as_deref().unwrap_or(&ir.vertices);
++            buffers.rewrite_vertices(queue, vertices, &shape.apex, &shape.word);
+         }
+         if let Some(c) = &self.corners {
+             queue.write_buffer(&c.buffer, 0, bytemuck::cast_slice(corners));
+@@ -805,7 +994,10 @@ impl GpuBuffers {
+         word: &[u32],
+     ) -> Self {
+         let vertex_count = ir.vertices.len();
+-        let vertex_bytes: &[u8] = bytemuck::cast_slice(&ir.vertices);
++        // DBG_ACTOR_PAINT (#1736 prototype): a painted shape's ranks order its triangles on the
++        // CPU; on the GPU it keeps its own depth.
++        let unranked = ir.dbg_painted.then(|| dbg_unranked(&ir.vertices));
++        let vertex_bytes: &[u8] = bytemuck::cast_slice(unranked.as_deref().unwrap_or(&ir.vertices));
+         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+             label: Some(&format!("{}_vertex_buffer", ir.name)),
+             size: (vertex_count.max(1) * size_of::<SodVertex>()) as u64,
+@@ -1698,6 +1890,7 @@ mod tests {
+             discs,
+             corners: None,
+             register_tape: stunt_core::contracts::RegisterTape::default(),
++            dbg_paint: None,
+         }
+     }
+ 
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 34f53f6..84e95e2 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -146,6 +146,14 @@ pub(crate) struct RenderPipelines {
+     /// allows depth bias only on triangles, so it compares `GreaterEqual` without the `[I5]`
+     /// bias.
+     pub(crate) edge_decal_pipeline: wgpu::RenderPipeline,
++    /// DBG_ACTOR_PAINT (#1736 prototype): an actor painted in list order, `Greater` against
++    /// the scene drawn so far, writing no depth.
++    pub(crate) dbg_paint_pipeline: wgpu::RenderPipeline,
++    /// DBG_ACTOR_PAINT (#1736 prototype): [`Self::dbg_paint_pipeline`] for a decal run,
++    /// `GreaterEqual` with the `[I5]` bias.
++    pub(crate) dbg_paint_decal_pipeline: wgpu::RenderPipeline,
++    /// DBG_ACTOR_PAINT (#1736 prototype): the painted actor's own depth, writing no colour.
++    pub(crate) dbg_paint_depth_pipeline: wgpu::RenderPipeline,
+     /// The modern look's particle explosions (`crate::particles`); `None` in every other look.
+     pub(crate) particles: Option<ParticlePipelines>,
+     /// Fullscreen pipeline that paints the sky bands behind all geometry.
+@@ -575,6 +583,37 @@ impl RenderPipelines {
+             decal_depth_stencil.clone(),
+         );
+ 
++        let dbg_paint_pipeline = scene_pipeline(
++            "stunt_dbg_paint_pipeline",
++            model_primitive,
++            depth_stencil(
++                depth_format,
++                false,
++                wgpu::CompareFunction::Greater,
++                wgpu::DepthBiasState::default(),
++            ),
++        );
++        let dbg_paint_decal_pipeline = scene_pipeline(
++            "stunt_dbg_paint_decal_pipeline",
++            model_primitive,
++            decal_depth_stencil.clone(),
++        );
++        let dbg_paint_depth_pipeline = {
++            let mut targets = targets.clone();
++            for target in targets.iter_mut().flatten() {
++                target.write_mask = wgpu::ColorWrites::empty();
++            }
++            create_pipeline(
++                device,
++                "stunt_dbg_paint_depth_pipeline",
++                Some(&pipeline_layout),
++                vertex_state(&shader_module, scene_vertex, &vertex_buffers),
++                fragment_state(&shader_module, scene_fragment, &targets),
++                model_primitive,
++                base_depth_stencil.clone(),
++            )
++        };
++
+         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
+         let ground_edge_pipeline = scene_pipeline(
+             "stunt_ground_edge_pipeline",
+@@ -792,6 +831,9 @@ impl RenderPipelines {
+             shadow_pipeline,
+             edge_pipeline,
+             edge_decal_pipeline,
++            dbg_paint_pipeline,
++            dbg_paint_decal_pipeline,
++            dbg_paint_depth_pipeline,
+             particles,
+             sky_pipeline,
+             bar_pipeline,
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 9d598b3..5aa1e2d 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -297,6 +297,9 @@ struct PreparedDraw {
+     /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
+     /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
+     body: bool,
++    /// DBG_ACTOR_PAINT (#1736 prototype): this draw's painted triangles in
++    /// [`SceneRenderer::dbg_paint`]'s indices.
++    paint: Option<Vec<(std::ops::Range<u32>, bool)>>,
+ }
+ 
+ /// A frame's per-draw uniforms: [`ModelUniform`]s `stride` bytes apart, staged during
+@@ -596,6 +599,8 @@ pub(crate) struct SceneRenderer {
+     labels: Option<LabelSource>,
+     /// The frame's objects that may carry a label; empty without [`Self::labels`].
+     candidates: Vec<Candidate>,
++    /// DBG_ACTOR_PAINT (#1736 prototype): the frame's painted indices and their buffer.
++    dbg_paint: (Vec<u32>, Option<wgpu::Buffer>),
+ }
+ 
+ impl SceneRenderer {
+@@ -690,6 +695,7 @@ impl SceneRenderer {
+             steps: Vec::new(),
+             labels: None,
+             candidates: Vec::new(),
++            dbg_paint: (Vec::new(), None),
+             upload_times: UploadTimes {
+                 shapes: shapes_time,
+                 world: world_time,
+@@ -783,6 +789,7 @@ impl SceneRenderer {
+         self.prepared.clear();
+         self.steps.clear();
+         self.uniforms.clear();
++        self.dbg_paint.0.clear();
+         self.candidates.clear();
+         let mut world_slices = None;
+         if frame.world
+@@ -817,6 +824,7 @@ impl SceneRenderer {
+                 decals: untag(&decals),
+                 shadow: false,
+                 body: false,
++                paint: None,
+             });
+             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
+         }
+@@ -912,6 +920,13 @@ impl SceneRenderer {
+                 Some(&view),
+                 &verdicts,
+             );
++            let paint = (camera_resources.look() == Look::Mode13h
++                && controller.projection == Projection::Perspective)
++                .then(|| {
++                    let all: Vec<GpuMeshSlice> = base.iter().chain(&decals).copied().collect();
++                    model.dbg_paint_order(&all, local_eye, &verdicts)
++                })
++                .flatten();
+             // The shadow draw's facing gates test the flattened faces, as `PLAYONE`'s `REJ`
+             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
+             // inside its shape).
+@@ -963,6 +978,19 @@ impl SceneRenderer {
+             let uniform = ModelUniform::new(eye_relative_matrix(eye, &actor.world_matrix), layer);
+             let mut draw = self.stage(target, &uniform, (base, decals));
+             draw.body = casts;
++            if let Some((paint, runs)) = paint {
++                let mut at = u32::try_from(self.dbg_paint.0.len()).unwrap_or(u32::MAX);
++                self.dbg_paint.0.extend(paint);
++                draw.paint = Some(
++                    runs.into_iter()
++                        .map(|(count, decal)| {
++                            let run = at..at + count;
++                            at += count;
++                            (run, decal)
++                        })
++                        .collect(),
++                );
++            }
+             self.prepared.push(draw);
+             if let Some(&depth) = actor_depths.get(slot) {
+                 actor_draws.push((self.prepared.len() - 1, depth));
+@@ -1060,6 +1088,21 @@ impl SceneRenderer {
+             });
+         self.stream_world(device, queue, eye_clip);
+         self.uniforms.upload(device, queue, &self.model_layout);
++        let (indices, buffer) = &mut self.dbg_paint;
++        if !indices.is_empty() {
++            let bytes: &[u8] = bytemuck::cast_slice(indices);
++            if buffer.as_ref().is_none_or(|b| b.size() < bytes.len() as u64) {
++                *buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
++                    label: Some("dbg_paint_indices"),
++                    size: (bytes.len() as u64).next_power_of_two(),
++                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
++                    mapped_at_creation: false,
++                }));
++            }
++            if let Some(buffer) = buffer.as_ref() {
++                queue.write_buffer(buffer, 0, bytes);
++            }
++        }
+     }
+ 
+     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
+@@ -1198,6 +1241,7 @@ impl SceneRenderer {
+                     decals,
+                     shadow: false,
+                     body: false,
++                    paint: None,
+                 },
+                 actors,
+             });
+@@ -1287,6 +1331,7 @@ impl SceneRenderer {
+             decals,
+             shadow: shadow != 0,
+             body: false,
++            paint: None,
+         }
+     }
+ 
+@@ -1576,6 +1621,39 @@ impl SceneRenderer {
+         base: &wgpu::RenderPipeline,
+         edge_instances: u32,
+     ) {
++        // DBG_ACTOR_PAINT (#1736 prototype): a painted actor, base pass only: its triangles in
++        // list order against the scene so far, then its own depth.
++        if let Some(runs) = draw.paint.as_ref() {
++            if decal_pass {
++                return;
++            }
++            let (Some((model, bind_group, offset)), Some(indices)) =
++                (self.resolve(draw.target), self.dbg_paint.1.as_ref())
++            else {
++                return;
++            };
++            let Drawable::Model(gpu) = model else {
++                return;
++            };
++            rpass.set_bind_group(2, bind_group, &[offset]);
++            rpass.set_bind_group(3, gpu.corner_group(&pipelines.no_gouraud), &[]);
++            // DBG_ACTOR_PAINT=3: its decal runs keep the [I5] bias against other objects.
++            let biased = std::env::var("DBG_ACTOR_PAINT").is_ok_and(|v| v == "3");
++            for (range, decal) in runs {
++                rpass.set_pipeline(if biased && *decal {
++                    &pipelines.dbg_paint_decal_pipeline
++                } else {
++                    &pipelines.dbg_paint_pipeline
++                });
++                gpu.dbg_draw_indices(rpass, indices, range.clone());
++            }
++            rpass.set_pipeline(&pipelines.dbg_paint_depth_pipeline);
++            // Its decals too: a decal whose base is gated off or culled still covers what
++            // lies behind it.
++            gpu.draw_slices(rpass, &draw.base);
++            gpu.draw_slices(rpass, &draw.decals);
++            return;
++        }
+         let meshes = if decal_pass { &draw.decals } else { &draw.base };
+         if meshes.is_empty() {
+             return;

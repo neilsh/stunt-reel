@@ -1,0 +1,20 @@
+bomb 958 poly: px  456 ours!=cap  291 fan!=cap  287 scan!=cap  238 scan!=fan  192
+bomb 958 tri : px  400 ours!=cap  115 fan!=cap  115 scan!=cap  114 scan!=fan   38
+bomb 1277 poly: px  800 ours!=cap  651 fan!=cap  639 scan!=cap  480 scan!=fan  518
+bomb 1277 tri : px  871 ours!=cap  294 fan!=cap  311 scan!=cap  290 scan!=fan  113
+bomb 1585 poly: px  611 ours!=cap  335 fan!=cap  343 scan!=cap  300 scan!=fan  139
+bomb 1585 tri : px  389 ours!=cap  139 fan!=cap  128 scan!=cap  145 scan!=fan   37
+bomb 1904 poly: px  516 ours!=cap  292 fan!=cap  288 scan!=cap  239 scan!=fan  154
+bomb 1904 tri : px  405 ours!=cap  125 fan!=cap  128 scan!=cap  123 scan!=fan   33
+bomb 2850 poly: px 1028 ours!=cap  623 fan!=cap  624 scan!=cap  546 scan!=fan  429
+bomb 2850 tri : px  572 ours!=cap  158 fan!=cap  156 scan!=cap  151 scan!=fan   64
+bomb 3158 poly: px  515 ours!=cap  308 fan!=cap  316 scan!=cap  331 scan!=fan  281
+bomb 3158 tri : px  110 ours!=cap   93 fan!=cap   93 scan!=cap   94 scan!=fan    6
+location 134 poly: px 1111 ours!=cap  206 fan!=cap  306 scan!=cap  417 scan!=fan  261
+location 134 tri : px 1140 ours!=cap  206 fan!=cap  214 scan!=cap  210 scan!=fan   71
+location 1233 poly: px 2085 ours!=cap  442 fan!=cap  581 scan!=cap  492 scan!=fan  366
+location 1233 tri : px 3261 ours!=cap  613 fan!=cap  605 scan!=cap  616 scan!=fan  128
+land 12 poly: px 1989 ours!=cap  681 fan!=cap 1011 scan!=cap 1185 scan!=fan 1237
+land 12 tri : px  212 ours!=cap  134 fan!=cap  169 scan!=cap  158 scan!=fan   81
+intro 1002 poly: px 4454 ours!=cap  639 fan!=cap 2499 scan!=cap 2744 scan!=fan 2443
+intro 1002 tri : px   62 ours!=cap   48 fan!=cap   48 scan!=cap   51 scan!=fan   13

@@ -1,0 +1,547 @@
+diff --git a/crates/stunt-cli/src/config/mod.rs b/crates/stunt-cli/src/config/mod.rs
+index 1f0bdc8..e841c45 100644
+--- a/crates/stunt-cli/src/config/mod.rs
++++ b/crates/stunt-cli/src/config/mod.rs
+@@ -8,7 +8,7 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
+ 
+ use stunt_core::scene::RotorArm;
+ use stunt_render::{
+-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks,
++    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks, SunPreset,
+ };
+ 
+ use crate::{
+@@ -151,6 +151,9 @@ struct Options {
+     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
+     #[arg(long)]
+     clouds: bool,
++    /// With --look modern: the time of day (#2253 prototype; hidden until a preset is picked)
++    #[arg(long, value_enum, hide = true)]
++    sun: Option<SunArg>,
+     /// With --look modern: leave polygon edges jagged (no FXAA pass)
+     #[arg(long)]
+     no_antialias: bool,
+@@ -278,6 +281,30 @@ impl From<ExplosionsArg> for Explosions {
+     }
+ }
+ 
++/// The `--sun` prototype choices (#2253).
++#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
++enum SunArg {
++    Film,
++    GradedDawn,
++    GradedDusk,
++    GameDawn,
++    GameDusk,
++    LitDusk,
++}
++
++impl From<SunArg> for SunPreset {
++    fn from(sun: SunArg) -> Self {
++        match sun {
++            SunArg::Film => Self::Film,
++            SunArg::GradedDawn => Self::GradedDawn,
++            SunArg::GradedDusk => Self::GradedDusk,
++            SunArg::GameDawn => Self::GameDawn,
++            SunArg::GameDusk => Self::GameDusk,
++            SunArg::LitDusk => Self::LitDusk,
++        }
++    }
++}
++
+ /// The `--sparks` choices.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+ enum SparkBlendArg {
+@@ -447,6 +474,7 @@ impl CliConfig {
+             no_vignette,
+             no_detail,
+             clouds,
++            sun,
+             no_antialias,
+             no_bloom,
+             sun_shadows,
+@@ -614,6 +642,7 @@ impl CliConfig {
+             ("--no-vignette", no_vignette),
+             ("--no-detail", no_detail),
+             ("--clouds", clouds),
++            ("--sun", sun.is_some()),
+             ("--no-antialias", no_antialias),
+             ("--no-bloom", no_bloom),
+             ("--sun-shadows", sun_shadows),
+@@ -699,6 +728,7 @@ impl CliConfig {
+                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
+                 },
+                 dust: look == LookArg::Modern,
++                sun: sun.map_or(SunPreset::Film, Into::into),
+                 sparks: Sparks {
+                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
+                     under_sprites: !sparks_over_sprites,
+diff --git a/crates/stunt-cli/src/export.rs b/crates/stunt-cli/src/export.rs
+index 86a12e1..8b003aa 100644
+--- a/crates/stunt-cli/src/export.rs
++++ b/crates/stunt-cli/src/export.rs
+@@ -184,6 +184,7 @@ fn film_scene(
+         max_ticks: None,
+         scenery_detail: 1,
+         paint_actors: false,
++        variable_13: None,
+         open_models: None,
+         kit_layout: false,
+     })
+diff --git a/crates/stunt-cli/src/main.rs b/crates/stunt-cli/src/main.rs
+index 7bd9dae..ef954ba 100644
+--- a/crates/stunt-cli/src/main.rs
++++ b/crates/stunt-cli/src/main.rs
+@@ -216,6 +216,7 @@ fn main() {
+         max_ticks: config.max_ticks,
+         scenery_detail: config.scenery_detail,
+         paint_actors: config.paint_actors,
++        variable_13: config.effects.sun.variable_13(),
+     };
+     let (mut scene, film, scene_times) = match build_timed_scene(&sources) {
+         Ok(built) => built,
+diff --git a/crates/stunt-cli/src/map_contacts/mod.rs b/crates/stunt-cli/src/map_contacts/mod.rs
+index 04aaa1c..290004d 100644
+--- a/crates/stunt-cli/src/map_contacts/mod.rs
++++ b/crates/stunt-cli/src/map_contacts/mod.rs
+@@ -406,6 +406,7 @@ fn film_pass(
+         max_ticks: None,
+         scenery_detail: 1,
+         paint_actors: false,
++        variable_13: None,
+         open_models: None,
+         kit_layout: false,
+     }) {
+diff --git a/crates/stunt-cli/src/playback.rs b/crates/stunt-cli/src/playback.rs
+index 6d06f27..44b8ae3 100644
+--- a/crates/stunt-cli/src/playback.rs
++++ b/crates/stunt-cli/src/playback.rs
+@@ -280,6 +280,7 @@ mod tests {
+             max_ticks: None,
+             scenery_detail: 1,
+             paint_actors: false,
++            variable_13: None,
+             open_models: None,
+             kit_layout: false,
+             font: None,
+diff --git a/crates/stunt-cli/src/scene/mod.rs b/crates/stunt-cli/src/scene/mod.rs
+index fed7a18..68f9e55 100644
+--- a/crates/stunt-cli/src/scene/mod.rs
++++ b/crates/stunt-cli/src/scene/mod.rs
+@@ -209,6 +209,8 @@ pub(crate) struct SceneSources<'a> {
+     /// display-list order, as the parity look draws them
+     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+     pub(crate) paint_actors: bool,
++    /// The film variable 13 (the sun) every slice takes in place of its own (`--sun game-*`).
++    pub(crate) variable_13: Option<u16>,
+     /// The clean-room open-model island (`--open-models`): the world is built from it, never
+     /// from the scenery files, and its boxes fill in for missing actor shapes.
+     pub(crate) open_models: Option<&'a OpenModels>,
+@@ -342,6 +344,10 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
+         Some(file) => parse_film(file).map_err(|e| e.to_string())?,
+         None => synthetic_orbit(src.max_ticks),
+     };
++    let timeline = match src.variable_13 {
++        Some(variable_13) => timeline.with_variable_13(variable_13),
++        None => timeline,
++    };
+ 
+     // Scenery is searched for from the archive, or from the film when the shapes come from a
+     // game tree, as `PLAYONE`'s own files sit beside `VAULT`.
+diff --git a/crates/stunt-cli/src/scene/tests.rs b/crates/stunt-cli/src/scene/tests.rs
+index e0c80b7..67a71fb 100644
+--- a/crates/stunt-cli/src/scene/tests.rs
++++ b/crates/stunt-cli/src/scene/tests.rs
+@@ -166,6 +166,7 @@ fn sources<'a>(
+         max_ticks: None,
+         scenery_detail: 1,
+         paint_actors: false,
++        variable_13: None,
+         open_models: None,
+         kit_layout: false,
+     }
+diff --git a/crates/stunt-cli/src/set_cmd.rs b/crates/stunt-cli/src/set_cmd.rs
+index 2deafca..dd6087e 100644
+--- a/crates/stunt-cli/src/set_cmd.rs
++++ b/crates/stunt-cli/src/set_cmd.rs
+@@ -280,6 +280,7 @@ fn export_glb_cmd(
+             max_ticks: None,
+             scenery_detail: 1,
+             paint_actors: false,
++            variable_13: None,
+             open_models: None,
+             kit_layout: false,
+         })?;
+diff --git a/crates/stunt-cli/src/shape_catalog/mod.rs b/crates/stunt-cli/src/shape_catalog/mod.rs
+index 598bef1..b6a5f82 100644
+--- a/crates/stunt-cli/src/shape_catalog/mod.rs
++++ b/crates/stunt-cli/src/shape_catalog/mod.rs
+@@ -176,6 +176,7 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
+         max_ticks: None,
+         scenery_detail: 1,
+         paint_actors: false,
++        variable_13: None,
+         open_models: None,
+         kit_layout: false,
+     })?;
+diff --git a/crates/stunt-core/src/flm/timeline.rs b/crates/stunt-core/src/flm/timeline.rs
+index acc2d87..08506e1 100644
+--- a/crates/stunt-core/src/flm/timeline.rs
++++ b/crates/stunt-core/src/flm/timeline.rs
+@@ -86,6 +86,15 @@ impl FilmTimeline {
+         self
+     }
+ 
++    /// This timeline with every slice's film variable 13 (the sun) set to `variable_13`.
++    #[must_use]
++    pub fn with_variable_13(mut self, variable_13: u16) -> Self {
++        for slice in &mut self.slices {
++            slice.record.palette.sky = variable_13;
++        }
++        self
++    }
++
+     /// Attach the film's credits changes, in film order.
+     #[must_use]
+     pub fn with_credits(mut self, credits: Vec<CreditsChange>) -> Self {
+diff --git a/crates/stunt-render/src/camera.rs b/crates/stunt-render/src/camera.rs
+index b20e6af..a698778 100644
+--- a/crates/stunt-render/src/camera.rs
++++ b/crates/stunt-render/src/camera.rs
+@@ -14,7 +14,7 @@ use stunt_core::contracts::{DrawWords, RegisterTape};
+ use stunt_core::scene::ViewCamera;
+ use stunt_core::sod::ShadeLight;
+ 
+-use crate::renderer::{Look, ModernEffects};
++use crate::renderer::{Look, ModernEffects, SunPreset};
+ use crate::sky::{SkyCamera, SkyLayout};
+ use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
+ 
+@@ -106,6 +106,12 @@ pub struct ModernUniform {
+     /// ([`CLOUD_CELL`](Self::CLOUD_CELL)), and the share of the colour a cloud's shadow takes
+     /// away ([`CLOUD_SHADOW`](Self::CLOUD_SHADOW)).
+     pub clouds: [f32; 4],
++    /// The time of day (#2253 prototype, [`SunPreset`]); all zero for [`SunPreset::Film`], where
++    /// the shader skips it. `tod[0]`: the sun's colour, then 1 when on; `tod[1]`: the zenith
++    /// sky's colour multiplier, then the share of window panes lit; `tod[2]`: the horizon's warm
++    /// colour toward the sun, then its strength; `tod[3]`: the sky fill's colour multiplier, then
++    /// the lamps' strength (0 is 1).
++    pub tod: [[f32; 4]; 4],
+     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
+     /// then the width and height; zero until the renderer writes it where it sets the viewport,
+     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
+@@ -208,6 +214,7 @@ impl ModernUniform {
+                 Self::CLOUD_CELL,
+                 Self::CLOUD_SHADOW,
+             ],
++            tod: [[0.0; 4]; 4],
+             view: [0.0; 4],
+         }
+     }
+@@ -234,6 +241,55 @@ impl ModernUniform {
+         if effects.clouds {
+             self.clouds[0] = 1.0;
+         }
++        self.with_sun_preset(effects.sun)
++    }
++
++    /// The elevation in degrees of a [`SunPreset`]'s dawn or dusk sun.
++    pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
++
++    /// This uniform under the time of day `preset`: a low sun on the film's sun plane, its
++    /// colour, a dimmer bluer fill, a re-tinted sky and haze, a wider glow and a warmer grade.
++    /// [`SunPreset::Film`] and the `Game*` presets, which change variable 13 instead, leave it.
++    #[must_use]
++    pub fn with_sun_preset(mut self, preset: SunPreset) -> Self {
++        let (side, sun, zenith, horizon, fill, warm, windows, lamps) = match preset {
++            SunPreset::Film | SunPreset::GameDawn | SunPreset::GameDusk => return self,
++            SunPreset::GradedDawn => (
++                1.0,
++                [1.0, 0.78, 0.62],
++                [0.70, 0.72, 0.92],
++                [1.0, 0.72, 0.62, 0.55],
++                [0.62, 0.64, 0.80],
++                0.020,
++                0.0,
++                0.0,
++            ),
++            SunPreset::GradedDusk | SunPreset::LitDusk => (
++                -1.0,
++                [1.0, 0.62, 0.34],
++                [0.48, 0.52, 0.82],
++                [1.0, 0.55, 0.28, 0.75],
++                [0.55, 0.58, 0.78],
++                0.030,
++                if preset == SunPreset::LitDusk { 0.4 } else { 0.0 },
++                if preset == SunPreset::LitDusk { 1.5 } else { 0.0 },
++            ),
++        };
++        let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
++        let across = side * elevation.cos();
++        let (z, y) = (self.sun[2], elevation.sin());
++        let length = (across * across + y * y + z * z).sqrt();
++        self.sun = [across / length, y / length, z / length, 0.55];
++        self.tod = [
++            [sun[0], sun[1], sun[2], 1.0],
++            [zenith[0], zenith[1], zenith[2], windows],
++            horizon,
++            [fill[0], fill[1], fill[2], lamps],
++        ];
++        self.glow[1] = 12.0_f32.to_radians().cos();
++        if self.grade[3] != 0.0 {
++            self.grade[2] = warm;
++        }
+         self
+     }
+ 
+@@ -1669,7 +1725,7 @@ mod tests {
+ 
+     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
+     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
+-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-three
++    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-seven
+     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
+     #[test]
+     fn only_the_viewer_looks_draw_unsnapped() {
+@@ -1682,8 +1738,8 @@ mod tests {
+         );
+         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
+         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
+-        assert_eq!(offset_of!(ModernUniform, view), 43 * 16);
+-        assert_eq!(size_of::<ModernUniform>(), 44 * 16);
++        assert_eq!(offset_of!(ModernUniform, view), 47 * 16);
++        assert_eq!(size_of::<ModernUniform>(), 48 * 16);
+     }
+ 
+     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
+diff --git a/crates/stunt-render/src/lib.rs b/crates/stunt-render/src/lib.rs
+index cb6340d..fa54465 100644
+--- a/crates/stunt-render/src/lib.rs
++++ b/crates/stunt-render/src/lib.rs
+@@ -48,7 +48,7 @@ pub use renderer::{
+     BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW, DEFAULT_CLEAR_PALETTE_INDEX,
+     DEFAULT_PAGE_HEIGHT, DEFAULT_PAGE_WIDTH, Explosions, GpuContext, Look, MODE13H_HEIGHT,
+     MODE13H_WIDTH, ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
+-    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, UploadTimes,
++    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, SunPreset, UploadTimes,
+ };
+ pub use stream_buffers::StreamBytes;
+ pub use video::{FfmpegVideoWriter, VideoExportError};
+diff --git a/crates/stunt-render/src/renderer/mod.rs b/crates/stunt-render/src/renderer/mod.rs
+index 1508c38..35c7d23 100644
+--- a/crates/stunt-render/src/renderer/mod.rs
++++ b/crates/stunt-render/src/renderer/mod.rs
+@@ -261,6 +261,40 @@ pub struct ModernEffects {
+     /// (`crate::particles`); the scene must be built [`FilmScene::with_impacts`] for the
+     /// ground impacts. `stuntreel --look modern` turns it on.
+     pub dust: bool,
++    /// The time of day (#2253 prototype): [`SunPreset::Film`] keeps the film's own sun.
++    pub sun: SunPreset,
++}
++
++/// The modern look's time of day (#2253 prototype, `stuntreel --sun`): the film's own sun, or a
++/// low dawn or dusk sun. `Graded*` and `LitDusk` re-light the modern look alone; `Game*` set the
++/// film's variable 13 (`SunPreset::variable_13`), so `PLAYONE`'s own night term draws them.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum SunPreset {
++    /// The film's own sun, as before.
++    #[default]
++    Film,
++    /// A sun 10 degrees up on the `+x` side, pink-gold, with a re-tinted sky, fill, haze and grade.
++    GradedDawn,
++    /// A sun 10 degrees up on the `-x` side, orange, with a re-tinted sky, fill, haze and grade.
++    GradedDusk,
++    /// Variable 13 `0xCC00`: `PLAYONE`'s own low morning sun and night term.
++    GameDawn,
++    /// Variable 13 `0x3400`: `PLAYONE`'s own low evening sun and night term.
++    GameDusk,
++    /// [`GradedDusk`](Self::GradedDusk) with lit windows and brighter lamps.
++    LitDusk,
++}
++
++impl SunPreset {
++    /// The variable 13 this preset gives the film in place of its own, if any.
++    #[must_use]
++    pub fn variable_13(self) -> Option<u16> {
++        match self {
++            Self::GameDawn => Some(0xCC00),
++            Self::GameDusk => Some(0x3400),
++            _ => None,
++        }
++    }
+ }
+ 
+ /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
+diff --git a/crates/stunt-render/src/shaders/labels.wgsl b/crates/stunt-render/src/shaders/labels.wgsl
+index fb65dc3..cd91880 100644
+--- a/crates/stunt-render/src/shaders/labels.wgsl
++++ b/crates/stunt-render/src/shaders/labels.wgsl
+@@ -6,9 +6,9 @@
+ // discards where the image is transparent. The pipeline's plane target, when the pass has one,
+ // has an empty write mask, so the index, layer and shape planes keep what the scene wrote.
+ 
+-// camera.rs `ModernUniform`: forty-three vec4 fields, then the view rectangle `x, y, width, height`.
++// camera.rs `ModernUniform`: forty-seven vec4 fields, then the view rectangle `x, y, width, height`.
+ struct ModernView {
+-    before_view: array<vec4<f32>, 43>,
++    before_view: array<vec4<f32>, 47>,
+     view: vec4<f32>,
+ };
+ 
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index cf273cc..8f34750 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -1594,6 +1594,11 @@ struct ModernUniform {
+     // skipped; y: the layer's height in metres; z: the noise's base cell in metres; w: the share
+     // of a lit facet's colour the thickest cloud's shadow takes away.
+     clouds: vec4<f32>,
++    // The time of day (camera.rs `ModernUniform::tod`, #2253 prototype); all zero for the film's
++    // own sun. [0]: the sun's colour, w 1 when on; [1]: the zenith sky's multiplier, w the share
++    // of window panes lit; [2]: the horizon's warm colour, w its strength; [3]: the fill's
++    // multiplier, w the lamps' strength.
++    tod: array<vec4<f32>, 4>,
+     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
+     // then its width and height. Written where the viewport is set, after the rest.
+     view: vec4<f32>,
+@@ -1957,6 +1962,38 @@ fn modern_tint(colour: vec3<f32>) -> vec3<f32> {
+     return colour / max(dot(colour, vec3<f32>(0.299, 0.587, 0.114)), 1e-4);
+ }
+ 
++// The time of day's sun colour, white for the film's own sun.
++fn modern_sun_colour() -> vec3<f32> {
++    return select(vec3<f32>(1.0), modern.tod[0].rgb, modern.tod[0].w != 0.0);
++}
++
++// The time of day's sky fill multiplier, white for the film's own sun.
++fn modern_fill_colour() -> vec3<f32> {
++    return select(vec3<f32>(1.0), modern.tod[3].rgb, modern.tod[0].w != 0.0);
++}
++
++// The sky or air `colour` seen along the unit `dir` under the time of day: deeper toward the
++// zenith, warm near the horizon toward the sun's bearing; unchanged for the film's own sun.
++fn modern_tod_sky(colour: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
++    if (modern.tod[0].w == 0.0) {
++        return colour;
++    }
++    let up = smoothstep(0.0, 0.6, dir.y);
++    var c = colour * mix(mix(vec3<f32>(1.0), modern.tod[1].rgb, 0.4), modern.tod[1].rgb, up);
++    let flat_dir = dir.xz / max(length(dir.xz), 1e-4);
++    let sun_flat = modern.sun.xz / max(length(modern.sun.xz), 1e-4);
++    let facing = 0.5 + 0.5 * dot(flat_dir, sun_flat);
++    let band = 1.0 - smoothstep(-0.02, 0.45, dir.y);
++    let warm = modern.tod[2].w * band * (0.2 + 0.8 * pow(facing, 4.0));
++    c = mix(c, modern.tod[2].rgb * max(max(c.r, c.g), c.b) * 1.15, warm);
++    return min(c, vec3<f32>(1.0));
++}
++
++// The lamps' strength under the time of day: 1 for the film's own sun.
++fn modern_lamp_boost() -> f32 {
++    return max(modern.tod[3].w, 1.0);
++}
++
+ // The optional finish on a modern fragment's colour, in the target's sRGB values: `grade` then
+ // `vignette`, each skipped when off so that with both off the colour is untouched. The grade
+ // scales the colour's distance from its luma by the saturation, its distance from mid-grey by the
+@@ -2297,6 +2334,14 @@ fn modern_windows(
+     let glass = mix(WINDOW_GLASS, sky * 0.85, 0.45 + 0.3 * h);
+     // The panes cover 0.64 of a cell across and 0.55 up.
+     let mask = mix(wx * wy, 0.64 * 0.55, far);
++    // Lit panes at dusk (#2253 prototype): a share of cells, hashed, glow warm past bloom's pass.
++    var lit_glass = glass;
++    if (modern.tod[1].w > 0.0) {
++        let on = select(0.0, 1.0, detail_hash(cell + vec2<i32>(7919, 104729)) < modern.tod[1].w);
++        let lit = mix(on, modern.tod[1].w, far);
++        lit_glass = mix(glass, modern_emissive(vec3<f32>(1.0, 0.72, 0.38), 0.25), lit);
++        return mix(colour, lit_glass, mask);
++    }
+     return mix(colour, glass, mask * clear);
+ }
+ 
+@@ -2352,10 +2397,12 @@ fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
+     let d = length(surface);
+     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
+     let h = HAZE_MAX * (1.0 - exp(-max(d - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
+-    let blue = mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5);
+-    let toward_sun = pow(max(dot(surface / max(d, 1e-3), modern.sun.xyz), 0.0), 4.0);
+-    let haze = mix(blue, modern_palette(i32(SUN_INDEX)), 0.3 * toward_sun);
+-    return mix(mix(colour, haze, h * (1.0 - amount)), modern_palette(FOG_INDEX), amount);
++    let dir = surface / max(d, 1e-3);
++    let fog = modern_tod_sky(modern_palette(FOG_INDEX), dir);
++    let blue = modern_tod_sky(mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5), dir);
++    let toward_sun = pow(max(dot(dir, modern.sun.xyz), 0.0), 4.0);
++    let haze = mix(blue, modern_tod_sky(modern_palette(i32(SUN_INDEX)), dir), 0.3 * toward_sun);
++    return mix(mix(colour, haze, h * (1.0 - amount)), fog, amount);
+ }
+ 
+ // Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
+@@ -2815,7 +2862,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
+             modern.fill.z,
+         );
+         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+-        base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
++        base = base * min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+         let sphere = lit_sphere(in.disc);
+         if (sphere) {
+             base = base * sphere_rim(modern_disc(in.disc));
+@@ -2866,7 +2913,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
+         specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
+     }
+     base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
+-    base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
++    base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
+     let amount = modern_fog_amount(surface);
+     if (modern.detail.x != 0.0) {
+         base = modern_windows(base, in, surface, fw, 1.0 - amount);
+@@ -2931,7 +2978,7 @@ fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
+     if (!seen || textureLoad(lamp_depth, here, 0) > in.clip_position.z) {
+         discard;
+     }
+-    let a = LAMP_GLOW * (1.0 - d2) / (1.0 - core2);
++    let a = min(LAMP_GLOW * modern_lamp_boost() * (1.0 - d2) / (1.0 - core2), 1.0);
+     return vec4<f32>(colour * a, a);
+ }
+ 
+@@ -3295,7 +3342,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
+         modern.fill.z,
+     );
+     let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+-    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
++    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+     var colour: vec3<f32>;
+     if (in.info.y == 0u) {
+         let heat = in.look.x;
+@@ -3396,7 +3443,7 @@ fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
+         modern.fill.z,
+     );
+     let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+-    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
++    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+     let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
+     var colour = modern_atmosphere(grey * light, in.eye_pos);
+     colour = modern_finish(colour, in.clip_position.xy);
+@@ -3604,7 +3651,7 @@ fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
+         let toward = smoothstep(modern.glow.y, modern.glow.x, dot(ray, modern.sun.xyz));
+         colour = mix(colour, modern_palette(i32(SUN_INDEX)), toward * modern.glow.z);
+     }
+-    return modern_clouds(ray, colour);
++    return modern_clouds(ray, modern_tod_sky(colour, ray));
+ }
+ 
+ // The cloud cover at world `xz` on the layer, 0 (clear) to 1 (thickest): three octaves of value
+diff --git a/crates/stunt-render/src/shaders/shadow.wgsl b/crates/stunt-render/src/shaders/shadow.wgsl
+index 64b873c..7c5567e 100644
+--- a/crates/stunt-render/src/shaders/shadow.wgsl
++++ b/crates/stunt-render/src/shaders/shadow.wgsl
+@@ -12,9 +12,9 @@ struct CameraLine {
+     line_half_ndc: vec2<f32>,
+ };
+ 
+-// camera.rs `ModernUniform`: forty-three vec4 fields, then the view rectangle `x, y, width, height`.
++// camera.rs `ModernUniform`: forty-seven vec4 fields, then the view rectangle `x, y, width, height`.
+ struct ModernView {
+-    before_view: array<vec4<f32>, 43>,
++    before_view: array<vec4<f32>, 47>,
+     view: vec4<f32>,
+ };
+ 

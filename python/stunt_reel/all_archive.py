@@ -57,7 +57,7 @@ class ArchiveError(RuntimeError):
 
 
 class ArchiveMissing(ArchiveError):  # noqa: N818 - the agreed interface name
-    """No archive exists for the film; ``make-all`` generates one."""
+    """No archive exists for the film; ``film:archive make`` generates one."""
 
 
 @dataclass(frozen=True)
@@ -125,16 +125,39 @@ def archive_chunks(data: bytes) -> list[tuple[int, bytes]]:
     return [(ids[n], data[offsets[n] : offsets[n + 1]]) for n in range(count)]
 
 
+def _stubbable_chunks(data: bytes) -> list[tuple[int, bytes]]:
+    """:func:`archive_chunks`, but a file that ends inside its last chunk passes when that chunk
+    is a sound sample, whose payload a stub replaces: ``ufoact2``'s ``BRIEFING.ALL`` (#2411).
+    """
+    try:
+        return archive_chunks(data)
+    except ArchiveError:
+        if len(data) < 2:
+            raise
+        count: int = struct.unpack_from("<H", data)[0]
+        sentinel_at = 2 + 2 * count + 4 * count
+        if count == 0 or len(data) < sentinel_at + 4:
+            raise
+        last_id: int = struct.unpack_from("<H", data, 2 * count)[0]
+        last_start, end = struct.unpack_from("<2I", data, sentinel_at - 4)
+        if last_id not in SOUND_IDS or not last_start <= len(data) < end:
+            raise
+        return archive_chunks(
+            data[:sentinel_at] + struct.pack("<I", len(data)) + data[sentinel_at + 4 :]
+        )
+
+
 def stub_sound_samples(archive: bytes, *, sound_ids_from: bytes | None = None) -> bytes:
     """*archive* with every sound sample's payload replaced by :data:`SOUND_STUB`.
 
     With *sound_ids_from*, each sound id of that archive missing from *archive* is added as a
     stub and all chunks are written in ascending id order; without it the order is kept. An
     archive with nothing to change comes back as is. Raises ArchiveError when either archive
-    fails :func:`check_archive`.
+    fails :func:`check_archive`, unless the file only ends inside a last chunk that is a sound
+    sample.
     """
-    chunks = archive_chunks(archive)
-    wanted = [] if sound_ids_from is None else archive_chunks(sound_ids_from)
+    chunks = _stubbable_chunks(archive)
+    wanted = [] if sound_ids_from is None else _stubbable_chunks(sound_ids_from)
     present = {chunk_id for chunk_id, _ in chunks}
     stubbed = [
         (chunk_id, SOUND_STUB if chunk_id in SOUND_IDS else payload) for chunk_id, payload in chunks
@@ -254,7 +277,7 @@ def _from_manifest(
         raise ArchiveError(
             f"manifest {manifest} names the game tree {game}, outside the checkout, which "
             f"exists only on the machine that wrote it; record it against a tree here with: "
-            f"mise run make-all -- --film {flm} --game-root <tree>"
+            f"mise run film:archive -- make --film {flm} --game <tree>"
         )
     # A corpus/, captures/ or builds/ tree is the data root's (ADR 0036); any other relative
     # tree is the checkout's.
@@ -322,7 +345,7 @@ def resolve_all(
     )
     if linked is not None:
         return linked
-    make = f"run: mise run make-all -- --film {flm}"
+    make = f"run: mise run film:archive -- make --film {flm}"
     stored = _stored(slug, data)
     if pinned is not None:
         if (
@@ -378,7 +401,7 @@ def _checked(flm: Path, directory: Path, meta: ArchiveMeta) -> Path:
     if not archive.is_file() or file_sha256(archive) != meta.all_sha256:
         raise ArchiveError(
             f"stored archive {directory} no longer matches its meta.json; "
-            f"delete it and rerun make-all"
+            f"delete it and rerun film:archive make"
         )
     return archive
 

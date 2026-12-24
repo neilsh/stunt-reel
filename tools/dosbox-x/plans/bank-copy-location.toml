@@ -1,0 +1,64 @@
+# #1679: how the slot passes, bank writes and A000 copies interleave on LOCATION.FLM, around the
+# rotor's near view. Per call of 0x49F9 the main path runs the film step (0x4A07), the slot pass
+# 0x13EA (its words read at 0x4A1A), the render step 0x0EE9 (the bank writer 0x1D96 returns at
+# 0x1DD4) and 0x31C0, whose [0x2242] is 0x738C: it swaps the composed-page words 0x22CA/0x22CC
+# and diff-copies the page that was 0x22CA to A000, ending at 0x7417. 0x4A4F is reached on both
+# paths; the 0x4A05 branch reaches it without 0x4A07. Each hit records its own film tick, and the
+# order is read from the words captured (slot clock, page words), not from the order of hits.
+# `patched_at` gives each site on Patch #3, found by its instructions (the pairing only estimates them).
+[run]
+stop_tick = 1010
+
+[[probe]]
+name = "main"
+kind = "break"
+at = 0x4A07
+patched_at = 0x4B50
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:DS:0x489A:2", "mem:DS:0x22CA:4"]
+
+[[probe]]
+name = "slot"
+kind = "break"
+at = 0x4A1A
+patched_at = 0x4B59
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:DS:0x489A:2", "mem:DS:0x22DC:2", "mem:DS:0x22CA:4", "mem:DS:0x4896:2"]
+
+[[probe]]
+name = "bank"
+kind = "break"
+at = 0x1DD4
+patched_at = 0x1EE7
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:ES:0x811E:12", "mem:DS:0x22BC:2", "mem:DS:0x489A:2", "mem:DS:0x22CA:4"]
+
+[[probe]]
+name = "copy-in"
+kind = "break"
+at = 0x738C
+patched_at = 0x65B2
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:DS:0x22CA:4", "mem:DS:0x489A:2"]
+
+[[probe]]
+name = "copy-out"
+kind = "break"
+at = 0x7417
+patched_at = 0x663D
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:DS:0x22CA:4", "mem:DS:0x489A:2"]
+
+[[probe]]
+name = "tail"
+kind = "break"
+at = 0x4A4F
+patched_at = 0x4B8E
+arm = { tick = 820 }
+hits = 400
+capture = ["mem:DS:0x489A:2", "mem:DS:0x22CA:4"]

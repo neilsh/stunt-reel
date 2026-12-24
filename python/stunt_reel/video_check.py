@@ -1,11 +1,13 @@
-"""Check a video capture against the film's pinned frame capture, and against its own replay.
+"""Check a video capture against the film's pinned frame capture, its own replay, and its stream.
 
 The kept pages of ``captures/<film>/frames`` are what parity scores; the video holds every frame
-PLAYONE drew. :func:`reference_check` maps each page's indices through its own palette and
+PLAYONE drew. :func:`page_matches` maps each page's indices through its own palette and
 searches the video around ``emu_frame - capture_start_frame - 1`` for the frame whose rows match best.
-:func:`replay_report` says whether two recordings of one film are the same. The AVI is decoded by
-``ffmpeg``, whose ZMBV decoder matched the recorder byte for byte (``capture-dosbox-automation.md``
-§ 4.6).
+:func:`replay_report` says whether two recordings of one film are the same.
+:func:`whole_check` tests whether the stream's per-frame ``A000`` flag predicts that an AVI frame is
+one whole composed picture. The AVI is decoded by ``ffmpeg``, whose ZMBV decoder matched the
+recorder byte for byte (``research/playone-exe/video-capture.md``).
+:func:`iter_held_frames` shows the stream's last finished picture over frames ``stream.json`` holds.
 """
 
 from __future__ import annotations
@@ -16,8 +18,8 @@ import shutil
 import statistics
 import subprocess
 from collections import Counter
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -39,7 +41,7 @@ from stunt_reel.parity_artifacts import (
 from stunt_reel.tac import stream as tac_stream
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Generator, Iterable, Iterator, Sequence
     from pathlib import Path
 
     from stunt_reel.parity_artifacts import PaletteLog
@@ -88,6 +90,9 @@ class CaptureFrame:
     film_tick: int
     #: The film tick the frame's picture is paired with (``derived.json``, ADR 0057).
     render_tick: int
+    #: True when the picture is an earlier frame's, shown again over a frame not known to be whole
+    #: (--held).
+    repeated: bool = False
 
 
 def iter_capture_frames(directory: Path) -> Generator[CaptureFrame]:
@@ -136,7 +141,7 @@ class PageMatch:
 
     ordinal: int
     emu_frame: int
-    #: Offset from ``emu_frame - capture_start_frame - 1`` of the best frame, ties to the smallest.
+    #: Offset from ``emu_frame - capture_start_frame - 1`` of the best frame, ties to the offset nearest zero, then the earlier frame.
     offset: int
     #: Fraction of the compared pixels that are equal in RGB at that offset.
     equal: float
@@ -254,6 +259,126 @@ def page_matches(
     return matches, skipped
 
 
+@dataclass(frozen=True)
+class PreviousWords:
+    """The previous emulated frame's slot words of each kept page, taken from a video log."""
+
+    #: Capture ordinal to ``(prev_slot_clock, prev_slot_ticks)``.
+    words: dict[int, tuple[int, int]]
+    #: Ordinals whose ``emu_frame``, or ``emu_frame - 1``, has no row in the log.
+    missing: tuple[int, ...]
+    #: Ordinals whose own ``film_tick``, ``slot_clock`` or ``slot_ticks`` is absent or differs from
+    #: the log's row at their ``emu_frame``: the two runs did not read the same words there.
+    mismatched: tuple[int, ...]
+
+    @property
+    def pages(self) -> int:
+        """Pages considered."""
+        return len(self.words) + len(self.missing) + len(self.mismatched)
+
+
+def _page_rows(
+    capture: VideoCapture, reference: Path
+) -> tuple[dict[int, tuple[int, int]], list[int], list[int]]:
+    """Each kept page's log rows ``(at emu_frame, at emu_frame - 1)``, and the missing and mismatched.
+
+    See :class:`PreviousWords` for what makes a page missing or mismatched. Raises
+    VideoCheckError when the log has no slot columns or a page has no ``emu_frame``.
+    """
+    log = capture.log
+    if log.slot_clock is None or log.slot_ticks is None:
+        raise VideoCheckError(
+            "the log has no slot_clock and slot_ticks columns, so its rows cannot be matched to pages"
+        )
+    kept = read_capture(reference)
+    meta = json.loads((reference / CAPTURE_META).read_text(encoding="utf-8"))
+    row = {frame: index for index, frame in enumerate(log.frame)}
+    rows: dict[int, tuple[int, int]] = {}
+    missing: list[int] = []
+    mismatched: list[int] = []
+    for frame in kept.frames:
+        entry = meta["frames"][frame.ordinal - 1]
+        if "emu_frame" not in entry:
+            raise VideoCheckError(f"{reference}: frame {frame.ordinal} has no emu_frame")
+        emu_frame = entry["emu_frame"]
+        index = row.get(emu_frame)
+        before = row.get(emu_frame - 1)
+        if index is None or before is None:
+            missing.append(frame.ordinal)
+        elif (
+            frame.slot_clock is None
+            or frame.slot_ticks is None
+            or frame.film_tick != log.film_tick[index]
+            or frame.slot_clock != log.slot_clock[index]
+            or frame.slot_ticks != log.slot_ticks[index]
+        ):
+            mismatched.append(frame.ordinal)
+        else:
+            rows[frame.ordinal] = (index, before)
+    return rows, missing, mismatched
+
+
+def previous_slot_words(capture: VideoCapture, reference: Path) -> PreviousWords:
+    """The words the log *capture* read one emulated frame before each kept page of *reference*.
+
+    Raises VideoCheckError when the log has no slot columns.
+    """
+    rows, missing, mismatched = _page_rows(capture, reference)
+    clock, ticks = capture.log.slot_clock or (), capture.log.slot_ticks or ()
+    words = {ordinal: (clock[before], ticks[before]) for ordinal, (_, before) in rows.items()}
+    return PreviousWords(words=words, missing=tuple(missing), mismatched=tuple(mismatched))
+
+
+@dataclass(frozen=True)
+class BankWords:
+    """Angle-bank word 0x12 at each kept page's emulated frame and the one before, from a video log."""
+
+    #: Capture ordinal to ``(bank_word_12, prev_bank_word_12)``.
+    words: dict[int, tuple[int, int]]
+    #: As in :class:`PreviousWords`.
+    missing: tuple[int, ...]
+    mismatched: tuple[int, ...]
+    #: Log rows where ``p10`` moved but word 0x12 is not its change since the row before: more
+    #: than one bank write fell between the two samples, or ``previous_var10`` reads the wrong word.
+    off_step: int
+
+    @property
+    def pages(self) -> int:
+        """Pages considered."""
+        return len(self.words) + len(self.missing) + len(self.mismatched)
+
+
+def bank_word_of_change(previous: int, current: int) -> int:
+    """Word 0x12 as ``0x1D96`` writes it from var 10's previous and current values (angle-bank.md § 1)."""
+    change = (current - previous) & 0xFFFF
+    return change << 8 if change < 0x100 else 0xFF00
+
+
+def bank_words(capture: VideoCapture, reference: Path) -> BankWords:
+    """Word 0x12 as the log *capture* read it at each kept page of *reference* and one frame before.
+
+    Raises VideoCheckError when the log has no slot or no bank columns.
+    """
+    log = capture.log
+    if log.bank_word_12 is None or log.previous_var10 is None:
+        raise VideoCheckError(
+            "the log has no bank_word_12 and previous_var10 columns; record it again (#1657)"
+        )
+    rows, missing, mismatched = _page_rows(capture, reference)
+    word, var10 = log.bank_word_12, log.previous_var10
+    off_step = sum(
+        var10[index] != var10[index - 1]
+        and word[index] != bank_word_of_change(var10[index - 1], var10[index])
+        for index in range(1, len(word))
+    )
+    return BankWords(
+        words={ordinal: (word[at], word[before]) for ordinal, (at, before) in rows.items()},
+        missing=tuple(missing),
+        mismatched=tuple(mismatched),
+        off_step=off_step,
+    )
+
+
 def summarise(
     matches: list[PageMatch],
     skipped: int,
@@ -315,6 +440,131 @@ def read_stream_document(directory: Path) -> dict[str, Any] | None:
     return document
 
 
+def held_frames(directory: Path) -> frozenset[int]:
+    """The ``held`` frames of *directory*'s ``stream.json``, without decoding ``stream.mkv``.
+
+    Raises VideoCheckError when the recording has no ``stream.json`` or its ``held`` is unreadable.
+    """
+    document = read_stream_document(directory)
+    if document is None:
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.JSON_NAME} (encode the log with stream-encode)"
+        )
+    try:
+        return frozenset(int(frame) for frame in document["held"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise VideoCheckError(f"{directory / tac_stream.JSON_NAME}: held: {error}") from error
+
+
+def read_stream_info(directory: Path) -> tuple[int, int, frozenset[int]]:
+    """The ``first_frame``, ``frames`` and ``held`` of *directory*'s ``stream.json``, undecoded.
+
+    Raises VideoCheckError when ``stream.json`` or ``stream.mkv`` is missing, or a key is
+    unreadable.
+    """
+    document = read_stream_document(directory)
+    if document is None:
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.JSON_NAME} (encode the log with stream-encode)"
+        )
+    if not (directory / tac_stream.MKV_NAME).is_file():
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.MKV_NAME} (encode the log with stream-encode)"
+        )
+    try:
+        first = int(document["first_frame"])
+        frames = int(document["frames"])
+        held = frozenset(int(frame) for frame in document["held"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise VideoCheckError(f"{directory / tac_stream.JSON_NAME}: {error}") from error
+    return first, frames, held
+
+
+#: Rows of an AVI frame a stream picture replaces, from the top.
+PICTURE_ROWS = tac_stream.HEIGHT
+
+
+def hold_finished(
+    frames: Iterable[CaptureFrame],
+    pictures: Iterator[np.ndarray],
+    first_frame: int,
+    count: int,
+    held: frozenset[int],
+    palettes: PaletteLog,
+) -> Generator[CaptureFrame]:
+    """Each frame with the stream's last finished picture over a frame it does not finish.
+
+    The stream holds the emulated frames ``first_frame .. first_frame + count - 1``; one that
+    *held* names is not finished, and a frame outside that range is not finished either. A
+    finished frame shows its own stream picture over rows ``0..191`` through the working palette at
+    that frame; any other shows the last finished picture through the working palette at the frame
+    it is displayed on, with that picture's ``render_tick``. Before the first finished picture the
+    AVI frame is shown as recorded. Pictures are decoded lazily, one per stream frame reached.
+
+    Raises VideoCheckError on an ``emu_frame`` that goes backwards, an AVI that is not 320 wide or
+    is under 192 rows high, and a stream that ends before a frame it holds.
+    """
+    last: tuple[np.ndarray, int] | None = None
+    decoded = -1
+    current: np.ndarray | None = None
+    previous: int | None = None
+    for frame in frames:
+        if previous is not None and frame.emu_frame < previous:
+            raise VideoCheckError(
+                f"the capture's frames go backwards: {frame.emu_frame} follows {previous}"
+            )
+        previous = frame.emu_frame
+        height, width = frame.rgb.shape[:2]
+        if width != tac_stream.WIDTH or height < tac_stream.HEIGHT:
+            raise VideoCheckError(
+                f"the capture's frames are {width}x{height}; --held needs {tac_stream.WIDTH} "
+                f"pixels wide and at least {tac_stream.HEIGHT} rows high"
+            )
+        picture: np.ndarray | None = None
+        if first_frame <= frame.emu_frame < first_frame + count:
+            wanted = frame.emu_frame - first_frame
+            while decoded < wanted:
+                try:
+                    current = next(pictures)
+                except StopIteration:
+                    raise VideoCheckError(
+                        f"the stream ends before the picture of frame {frame.emu_frame}"
+                    ) from None
+                decoded += 1
+            picture = current
+        finished = picture is not None and frame.emu_frame not in held
+        if picture is not None and finished:
+            last = (picture, frame.render_tick)
+        if last is None:
+            yield frame
+            continue
+        shown, render_tick = last
+        rgb = frame.rgb.copy()
+        rgb[:PICTURE_ROWS] = working_palette(palettes, frame.emu_frame)[shown]
+        yield replace(frame, rgb=rgb, render_tick=render_tick, repeated=not finished)
+
+
+def iter_held_frames(directory: Path) -> Generator[CaptureFrame]:
+    """Every frame of *directory* with the stream's last finished picture over a held one.
+
+    Reads ``stream.json`` and ``stream.mkv`` beside the capture. Raises VideoCheckError when
+    either is missing, unreadable, or ends before a frame it holds.
+    """
+    first, count, held = read_stream_info(directory)
+    capture = load_video_capture(directory)
+    frames = iter_capture_frames(directory)
+    pictures = cast(
+        "Generator[np.ndarray]", tac_stream.decode_stream(directory / tac_stream.MKV_NAME)
+    )
+    try:
+        yield from hold_finished(frames, pictures, first, count, held, capture.palettes)
+    except tac_stream.StreamError as error:
+        raise VideoCheckError(str(error)) from error
+    finally:
+        frames.close()
+        pictures.close()
+
+
 def load_stream(directory: Path) -> StreamRun:
     """The stream of the recording in *directory*: ``stream.mkv`` decoded and checked against
     ``stream.json``.
@@ -360,13 +610,156 @@ def working_palette(palettes: PaletteLog, frame: int) -> np.ndarray:
     return table
 
 
+#: Stream frames a row's AVI frame may equal, as offsets ``f - f'``, ties in this order.
+WHOLE_OFFSETS = (0, 1, -1, 2)
+
+
+@dataclass(frozen=True)
+class WholeRow:
+    """One compared log row: the stream's flag there, and the picture the AVI frame equals."""
+
+    #: Row of the log, and frame of the AVI.
+    index: int
+    emu_frame: int
+    #: True when ``A000`` equalled a composed buffer at the frame (the stream's composed flag).
+    flagged: bool
+    #: ``f - f'`` of the stream picture the AVI frame's rows equal, or None when none does.
+    matched_offset: int | None
+
+
+@dataclass(frozen=True)
+class WholeCheck:
+    """Whether the stream's ``A000`` flag predicts that an AVI frame is a whole picture."""
+
+    rows: tuple[int, int]
+    #: Log rows the AVI holds.
+    frames: int
+    #: Rows left out because the DAC may still show the previous palette there.
+    in_palette_window: int
+    #: Rows compared: those outside the palette lag window.
+    compared: int
+    #: Compared rows whose composed flag is set: the frame is not one the stream holds.
+    flagged: int
+    #: Compared rows that equal a stream picture over ``rows``.
+    whole: int
+    #: The whole rows' matched offsets, as ``str(offset)``.
+    whole_by_offset: dict[str, int]
+    #: The 2x2 table of the stream's flag against the AVI frame being whole.
+    flagged_whole: int
+    flagged_not_whole: int
+    unflagged_whole: int
+    unflagged_not_whole: int
+    #: ``P(whole | flag)`` and ``P(flag | whole)``; 0.0 when the denominator is zero.
+    precision: float
+    recall: float
+    #: Every compared row, in order.
+    detail: tuple[WholeRow, ...]
+
+
+def _whole_offset(
+    stream: StreamRun,
+    capture: VideoCapture,
+    frame: int,
+    shown: np.ndarray,
+    rows: tuple[int, int],
+) -> int | None:
+    """The offset of the first stream picture of *frame* that equals *shown*, or None.
+
+    Candidates are ``frame - offset`` for offset in :data:`WHOLE_OFFSETS`; one the stream marks
+    held (not known whole), or that lies outside it, is skipped. *shown* is mapped through the
+    working palette at *frame*, not at the candidate: a write at a later frame has not reached the
+    DAC at *frame*.
+    """
+    low, high = rows[0], rows[1] + 1
+    palette = working_palette(capture.palettes, frame)
+    for offset in WHOLE_OFFSETS:
+        candidate = frame - offset
+        picture = stream.pictures.get(candidate)
+        if picture is None or candidate in stream.held:
+            continue
+        if np.array_equal(palette[picture[low:high]], shown):
+            return offset
+    return None
+
+
+def whole_check(
+    directory: Path,
+    capture: VideoCapture,
+    *,
+    rows: tuple[int, int] = REFERENCE_ROWS,
+    stream: StreamRun | None = None,
+) -> WholeCheck:
+    """Compare every AVI frame with the stream's pictures on *rows* (inclusive), in one pass.
+
+    A row is *flagged* when ``A000`` equalled a composed buffer at its frame, and *whole* when the
+    AVI frame equals a stream picture of a frame within ``f-2..f+1`` that the stream does not mark
+    held. The palette write's own row and the :data:`PALETTE_LAG_FRAMES` rows after it are left out,
+    as are rows past either the log or the AVI. The stream is read from *directory* unless one is
+    given.
+    """
+    low, high = rows
+    if not 0 <= low <= high:
+        raise ValueError(f"rows {low},{high} are not an inclusive range from 0")
+    if high >= tac_stream.HEIGHT:
+        raise ValueError(f"rows {low},{high} reach past the stream's {tac_stream.HEIGHT} rows")
+    if high >= capture.geometry.height:
+        raise ValueError(
+            f"rows {low},{high} reach past the capture's {capture.geometry.height} rows"
+        )
+    width, height = capture.geometry.width, capture.geometry.height
+    if width != tac_stream.WIDTH:
+        raise VideoCheckError(
+            f"{directory}: the AVI is {width} pixels wide; the stream is {tac_stream.WIDTH}"
+        )
+    if stream is None:
+        stream = load_stream(directory)
+    lag = _lag_window(capture)
+    log = capture.log
+    detail: list[WholeRow] = []
+    frames = in_window = 0
+    avi = iter_video_frames(directory / VIDEO_FILE, width, height)
+    try:
+        for index, rgb in enumerate(avi):
+            if index >= len(log.frame):
+                break
+            frames += 1
+            if index in lag:
+                in_window += 1
+                continue
+            frame = log.frame[index]
+            offset = _whole_offset(stream, capture, frame, rgb[low : high + 1], rows)
+            detail.append(WholeRow(index, frame, frame not in stream.held, offset))
+    finally:
+        avi.close()
+    flagged_whole = sum(row.flagged and row.matched_offset is not None for row in detail)
+    whole = sum(row.matched_offset is not None for row in detail)
+    flagged = sum(row.flagged for row in detail)
+    counts = Counter(str(row.matched_offset) for row in detail if row.matched_offset is not None)
+    return WholeCheck(
+        rows=rows,
+        frames=frames,
+        in_palette_window=in_window,
+        compared=len(detail),
+        flagged=flagged,
+        whole=whole,
+        whole_by_offset=dict(sorted(counts.items(), key=lambda item: int(item[0]))),
+        flagged_whole=flagged_whole,
+        flagged_not_whole=flagged - flagged_whole,
+        unflagged_whole=whole - flagged_whole,
+        unflagged_not_whole=len(detail) - flagged - (whole - flagged_whole),
+        precision=flagged_whole / flagged if flagged else 0.0,
+        recall=flagged_whole / whole if whole else 0.0,
+        detail=tuple(detail),
+    )
+
+
 @dataclass(frozen=True)
 class StreamPageMatch:
     """Where one kept page matched best in the stream, and what the matched picture is."""
 
     ordinal: int
     emu_frame: int
-    #: Offset from the page's ``emu_frame`` of the matched picture, ties to the smallest.
+    #: Offset from the page's ``emu_frame`` of the matched picture, ties to the offset nearest zero, then the earlier frame.
     offset: int
     #: Number of differing palette indices over the compared rows at that offset.
     differing_pixels: int
@@ -492,7 +885,15 @@ def replay_report(first: Path, second: Path) -> Replay:
     video_identical = (first / VIDEO_FILE).read_bytes() == (second / VIDEO_FILE).read_bytes()
     meta_identical = (first / CAPTURE_META).read_bytes() == (second / CAPTURE_META).read_bytes()
     a, b = load_video_capture(first), load_video_capture(second)
-    columns = ("frame", "film_tick", "global_tick", "slot_clock", "slot_ticks")
+    columns = (
+        "frame",
+        "film_tick",
+        "global_tick",
+        "slot_clock",
+        "slot_ticks",
+        "bank_word_12",
+        "previous_var10",
+    )
     differing: dict[str, int | None] = {}
     for name in columns:
         left, right = getattr(a.log, name), getattr(b.log, name)
@@ -576,7 +977,7 @@ class PairingCheck:
     by_film_tick: KeyGroups
     render_tick_falls: int
     render: RenderPairing | None
-    #: Run-end rows left out because their frame is held in the stream; 0 without a stream.
+    #: Run-end rows left out because their frame is held in the stream; 0 when none is left out.
     held_dropped: int = 0
 
 
@@ -654,6 +1055,7 @@ def pairing_check(
     rows: tuple[int, int] = REFERENCE_ROWS,
     span: int = PAIRING_SPAN,
     stream: StreamRun | None = None,
+    held: frozenset[int] | None = None,
 ) -> PairingCheck:
     """Test the pairing rule on the run-end frames of *video* (:func:`run_ends`; one pass over the AVI).
 
@@ -665,6 +1067,7 @@ def pairing_check(
 
     With a *stream*, the pictures are the stream's instead of the AVI's (the AVI is not read),
     keyed by palette index; a run-end row whose frame the stream holds is left out.
+    Without one, *held* (:func:`held_frames`) leaves out the same rows from the AVI pairing.
     """
     low, high = rows[0], rows[1] + 1
     if key_row not in ("last", "first"):
@@ -673,8 +1076,9 @@ def pairing_check(
     ends = run_ends(capture)
     keep = [i for i, done in enumerate(ends) if done and i not in lag]
     held_dropped = 0
-    if stream is not None:
-        unheld = [i for i in keep if capture.log.frame[i] not in stream.held]
+    left_out = stream.held if stream is not None else held
+    if left_out is not None:
+        unheld = [i for i in keep if capture.log.frame[i] not in left_out]
         held_dropped = len(keep) - len(unheld)
         keep = unheld
     #: The row whose words name the picture of the run ending at each kept frame.

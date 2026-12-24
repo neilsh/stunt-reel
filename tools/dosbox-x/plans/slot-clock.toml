@@ -1,0 +1,24 @@
+# #826: does the slot pass's clock word, which the capture harness logs as slot_clock, hold the
+# film step's own reading of the clock? The film step reads the clock DS:0x4896 at 0x3A88 (with
+# BX = 0x4888) before it sets the fraction 0x22E0; the slot pass 0x136F reads it again at 0x1370
+# and stores it at DS:0x489A, with the ticks since its previous run at DS:0x22DC. 0x4A1A follows
+# the slot pass's call 0x4A17, where the two words hold what a capture's window pass reads.
+# Run on CTRY.FLM with the own and a padded CTRY.ALL beside it (work/2026-11/826_ctry-film-step-clock).
+[run]
+stop_tick = 1340
+
+[[probe]]
+name = "step"
+kind = "break"
+at = 0x3A88
+arm = "dialog"
+hits = 1000
+capture = ["mem:DS:0x4896:2"]
+
+[[probe]]
+name = "slot"
+kind = "break"
+at = 0x4A1A
+arm = "dialog"
+hits = 1000
+capture = ["mem:DS:0x489A:2", "mem:DS:0x22DC:2", "mem:DS:0x4896:2"]

@@ -1,7 +1,7 @@
 """Write a copy of a film's `.ALL` with chunks added, to test what `PLAYONE` does with a bigger archive.
 
 `PLAYONE.EXE` draws some pages of a superset archive differently from the film's own archive
-(``research/makeone-exe/linking.md`` section 7.2, issue 348). Two arms separate the superset's
+(``research/makeone-exe/superset.md`` section 3, issue 348). Two arms separate the superset's
 extra shapes from its size:
 
 - ``--add-from SOURCE.ALL`` adds every chunk of SOURCE whose id OWN lacks, such as a superset's
@@ -12,9 +12,10 @@ extra shapes from its size:
   fills them with BYTE in place of zero.
 
 Chunks are written in ascending id order, as every shipped archive is (``linking.md`` section 3).
-Prints the SHA-256 of OWN and OUT and how many chunks and bytes were added. OUT must not exist.
+Prints the SHA-256 of OWN and OUT, how many chunks and bytes were added, and the bytes `PLAYONE`'s
+id index takes for OUT (``research/playone-exe/film-load.md`` section 2). OUT must not exist.
 
-Usage: ``mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
+Usage: ``mise run film:archive -- pad OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
 [--first-id 0xF001] [--fill 0x00]``
 """
 
@@ -25,6 +26,7 @@ import hashlib
 import sys
 from pathlib import Path
 
+from stunt_reel import cli_args
 from stunt_reel.all_archive import ArchiveError, archive_chunks, pack_archive
 
 #: The first id ``--inert`` uses by default: item 1 of `res_index` 0xF0, which no `RES\\` file has.
@@ -84,6 +86,18 @@ def inert(
     return [(chunk_id, bytes([fill]) * (size + (n < longer))) for n, chunk_id in enumerate(ids)]
 
 
+def index_bytes(ids: list[int]) -> int:
+    """Bytes `PLAYONE`'s id index takes for *ids* in file order.
+
+    Each run of equal high byte takes 2 * (its last low byte + 1).
+    """
+    total = 0
+    for n, chunk_id in enumerate(ids):
+        if n + 1 == len(ids) or ids[n + 1] >> 8 != chunk_id >> 8:
+            total += 2 * ((chunk_id & 0xFF) + 1)
+    return total
+
+
 def pad(own: bytes, added: list[tuple[int, bytes]]) -> bytes:
     """*own* with *added* chunks, every chunk in ascending id order.
 
@@ -103,9 +117,20 @@ def _refuse(message: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Write the padded archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("own", type=Path, metavar="OWN.ALL", help="the film's own archive")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
+    cli_args.add_renamed(
+        parser,
+        "-o",
+        "--out",
+        old="--output",
+        dest="output",
+        type=Path,
+        required=True,
+        help="archive to write",
+    )
     arm = parser.add_mutually_exclusive_group(required=True)
     arm.add_argument(
         "--add-from", type=Path, metavar="SOURCE.ALL", help="add the chunks of SOURCE OWN lacks"
@@ -153,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"in  {hashlib.sha256(own).hexdigest()}  {args.own}")
     print(f"out {hashlib.sha256(padded).hexdigest()}  {out}")
     print(f"added {len(added)} chunks, {sum(len(payload) for _, payload in added)} bytes")
+    print(f"index {index_bytes([chunk_id for chunk_id, _ in archive_chunks(padded)])} bytes")
     return 0
 
 

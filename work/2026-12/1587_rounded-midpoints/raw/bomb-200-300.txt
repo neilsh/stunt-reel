@@ -1,0 +1,14 @@
+0x59c: draws 30 regs 1140/1140 points 1020 col -0.022 row -0.018; whole px left 45 right 0 up 60 down 0
+0x6dc: draws 160 regs 2720/2720 points 992 col -0.025 row -0.019; whole px left 16 right 0 up 0 down 0
+0x672: draws 15 regs 1020/1020 points 840 col -0.080 row -0.077; whole px left 30 right 0 up 75 down 0
+0x221: draws 15 regs 870/870 points 750 col -0.037 row -0.031; whole px left 15 right 0 up 30 down 0
+0x224: draws 15 regs 870/870 points 750 col -0.020 row -0.021; whole px left 0 right 0 up 0 down 0
+0x665: draws 15 regs 660/660 points 570 col -0.023 row -0.029; whole px left 0 right 0 up 45 down 0
+0x29d: draws 16 regs 576/576 points 512 col -0.029 row -0.013; whole px left 0 right 0 up 16 down 0
+0x599: draws 15 regs 570/570 points 510 col -0.028 row -0.009; whole px left 15 right 0 up 0 down 0
+0x6b7: draws 15 regs 675/675 points 285 col -0.006 row -0.007; whole px left 0 right 0 up 0 down 0
+0x6c9: draws 16 regs 320/320 points 96 col -0.018 row -0.024; whole px left 0 right 0 up 16 down 0
+0x689: draws 16 regs 544/544 points 64 col -0.033 row -0.016; whole px left 0 right 0 up 0 down 0
+ALL: draws 328 points 6389 col -0.032 row -0.027; left 121 right 0 up 242 down 0
+unmatched draws: 2011 [((('0x6d3', '0x6d7', '0x6da', '0x6db'), 0.0), 346), ((('0x6d5', '0x6d9'), None), 217), ((('0x67b', '0x67c', '0x687', '0x688', '0x68f', '0x690', '0x695', '0x696', '0x697', '0x698', '0x69b', '0x69c', '0x6a3', '0x6a8', '0x6a9', '0x6aa', '0x6ab', '0x6ae', '0x6af'), 0.14), 96), ((('0x754',), 0.0), 80), ((('0x679', '0x67a', '0x681', '0x682', '0x689', '0x68a', '0x693', '0x694', '0x6a1', '0x6a2', '0x6ac', '0x6ad'), 0.0), 80), ((('0x29c',), 0.0), 79), ((('0x50d',), 0.0), 79), ((('0x67b', '0x67c', '0x687', '0x688', '0x68f', '0x690', '0x695', '0x696', '0x697', '0x698', '0x69b', '0x69c', '0x6a3', '0x6a8', '0x6a9', '0x6aa', '0x6ab', '0x6ae', '0x6af'), 0.0), 78)]
+draws whose fitted exact origin is over 2 units from the traced one (left out): 202 {'0x50d': 32, '0x29c': 32, '0x67c': 16, '0x29f': 32, '0x579': 15, '0x56f': 45, '0x571': 30}

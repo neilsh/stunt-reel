@@ -1,0 +1,10 @@
+
+/// Baseline shim for the corpus probe at the base commit: the reference is the code under test.
+fn reference_identify(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<RawPolygon> {
+    crate::sod::decal::identify_coplanar_decals(polygons, normal_tol, plane_tol)
+}
+
+/// Baseline shim: see `reference_identify`.
+fn reference_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<bool> {
+    crate::sod::decal::decal_ties(polygons, normal_tol, plane_tol)
+}

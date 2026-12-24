@@ -1,0 +1,16 @@
+diff --git a/crates/stunt-render/src/gouraud.rs b/crates/stunt-render/src/gouraud.rs
+index 60b1eec..6513ce9 100644
+--- a/crates/stunt-render/src/gouraud.rs
++++ b/crates/stunt-render/src/gouraud.rs
+@@ -83,8 +83,10 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
+             out.vertices.push(vertex);
+             word.push(first + arena_index(k) + 1);
+             let [x, y, z] = vertex.position;
++            // DBG_WALK_FLOOR=0 (#1595 sweep baseline, never committed): the walk's corners unfloored.
++            let bias = if std::env::var("DBG_WALK_FLOOR").is_ok_and(|v| v == "0") { 0.0 } else { vertex.floor_bias };
+             corners.push(GpuCorner {
+-                position: [x, y, z, vertex.floor_bias],
++                position: [x, y, z, bias],
+                 info: [u32::from(value), first, arena_index(count), normal],
+             });
+         }

@@ -7,6 +7,9 @@ accepted 2026-11-06 ([spec](../../work/2026-11/cloud-assets/spec.md) decisions 3
 [ADR 0022](0022-captures-are-add-only-beside-a-read-only-corpus.md) for provisioning only.
 Amended 2026-11-27: `on_demand` archives (below).
 Amended 2026-11-08 by [ADR 0042](0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md): fetch replaces a folder it wrote when the pin changes.
+Amended 2026-12-07 by [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md): the handbook's free PLAYONE kit, kept in this bucket, is copied into the public project site, and its object alone may be deleted to take the kit down.
+Amended 2026-12-12 by [ADR 0071](0071-cloud-sessions-upload-to-a-locked-bucket.md): the cloud key reads and writes, behind a bucket lock.
+Amended 2026-12-16 by [#2608](https://github.com/neilsh/stunt-reel/issues/2608): fetch re-verifies recorded per-file hashes before skipping, and `verify --cache` checks the data root with no credentials or network.
 
 ## Context
 
@@ -14,7 +17,8 @@ A Claude Code cloud session starts from a clone of the repo, which holds no game
 and has no data root ([ADR 0036](0036-worktrees-reach-shared-state-by-configuration.md)). To
 render films and run parity it needs part of the primary machine's data root: the full game
 without its music (bar the two `.XMA` files film archives link), the demo with the archives
-`references.toml` pins, FreeFlight's scenery, and the reference captures. Game data must not become public, so the store is a private Cloudflare
+`references.toml` pins, FreeFlight's scenery, and the reference captures. Game data must not become public (the handbook's free PLAYONE kit
+excepted, [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)), so the store is a private Cloudflare
 R2 bucket, `stunt-reel-internal-assets`, and a session can hold only a credential that anything
 in it, the agent included, can read.
 
@@ -34,7 +38,9 @@ in it, the agent included, can read.
   `--aws-sigv4`, the pair on standard input, and checks size and sha256 before unpacking.
   Without the pair it reads R2's REST API on `api.cloudflare.com` instead, for a Bearer
   network secret the proxy attaches outside the session. The owner uploads from the primary
-  machine with a pinned `wrangler` and their `wrangler login`; no long-lived write key exists.
+  machine with a pinned `wrangler` and their `wrangler login`; no long-lived write key exists
+  ([ADR 0071](0071-cloud-sessions-upload-to-a-locked-bucket.md) makes the pair read and write
+  behind a bucket lock).
 - **Fetch writes only an absent folder.** Each archive fills one folder of the data root. Fetch
   extracts into `<folder>.new/` and renames it into place when the folder is absent, and skips
   the archive when it exists. This is the one write into `corpus/` this project makes, and it is
@@ -77,7 +83,7 @@ in it, the agent included, can read.
   scored CTRY and INTRO far below the primary machine's GPU at the same commit; its scores are
   not comparable with GPU rows until the cause is found, so an adoption decision needs a GPU
   run (measurements in
-  [`research/parity/evidence-limits.md`](../../research/parity/evidence-limits.md) section 3).
+  [`research/parity/measurement/evidence-limits.md`](../../research/parity/measurement/evidence-limits.md) section 3).
 - Verified in a cloud session (2026-11-07): with the key pair in environment variables, `fetch`
   downloaded and unpacked `corpus-stisldem` in 0.76 s, byte-identical file by file to the
   primary machine's. Unverified: the Bearer network secret path in a cloud session (a REST
@@ -92,3 +98,14 @@ Naming it works as for any archive, and an unpinned one still stops with `has no
 `status` still lists it, as `on demand, not packed` until its first pack, and never fails on it.
 The seven `captures-video-<film>` archives are on demand, each `into` the film's `captures-video/<slug>` folder (`vault-ctry`, say): a session that wants a film's video capture runs `mise run cloud-assets -- fetch captures-video-<film>`.
 Bare `pack` and bare `upload` skip it too: name it to pack or upload it.
+
+## Amendment 2026-12-16: re-verified caches
+
+Fetch records the sha256 of every extracted file in `.cloud-assets-hashes` beside the pin ([#2608](https://github.com/neilsh/stunt-reel/issues/2608)).
+The record file and the pin file stay out of packed archives, as the pin file already did.
+On a skip whose pin names the current key, fetch re-hashes every recorded file and skips only when every file exists and matches.
+A missing file, a hash mismatch, or a pin without per-file hashes (a legacy pin) is not trusted and is replaced by a fresh download, whose archive sha256 check still applies, writing fresh records; `--replace-unmarked` behavior for folders without a pin is unchanged.
+`verify --cache [ARCHIVE...]` checks the data-root folders against their pins and recorded hashes without downloading, network or credentials, reading the data root without modifying it.
+It selects archives as `fetch` does, prints one line per archive (`verified`, absent, or the failing invalid pin or record and missing or mismatched file), and exits 1 if any selected archive is missing or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
+`verify` without `--cache` still downloads each archive into a temporary directory and leaves the data root alone.
+The SessionStart hook runs `fetch --replace-unmarked`, then `verify --cache`, then the game builds and `SUPERSET.ALL`.

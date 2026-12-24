@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from stunt_reel.site_pages import load_sections, prepare
+from stunt_reel.site_pages import load_redirects, load_sections, prepare
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "python" / "scripts"
 PUBLISHED = """\
@@ -87,9 +87,57 @@ def test_prepare_writes_pages_media_and_sidebar(repo: Path) -> None:
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
     assert sidebar == [
         {"slug": "reading"},
+        {"label": "Project status", "slug": "status"},
         {"label": "Research notes", "items": [{"autogenerate": {"directory": "research"}}]},
         {"label": "Glossary", "slug": "glossary"},
     ]
+
+
+def test_prepare_writes_the_parity_history_page(repo: Path) -> None:
+    _write(
+        repo / "research/parity/expected/lavapipe.toml",
+        "[ctry]\nssim = 0.95\niou = 0.94\n",
+    )
+    prepare(repo, repo / "site")
+    docs = repo / "site/src/content/docs"
+    assert (docs / "parity-history.md").is_file()
+    assert "History unavailable" in (docs / "parity-history.md").read_text(encoding="utf-8")
+    sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
+    assert sidebar[1:3] == [
+        {"label": "Project status", "slug": "status"},
+        {"label": "Parity over time", "slug": "parity-history"},
+    ]
+    status = (docs / "status.md").read_text(encoding="utf-8")
+    assert "| ctry | 0.9500 | 0.9400 |" in status
+    assert "(/stunt-reel/parity-history/)" in status
+
+
+def test_prepare_writes_the_status_page_with_its_example_sheets(repo: Path) -> None:
+    _write(
+        repo / "research/parity/error-categories.toml",
+        '[[category]]\nid = "shadow-missing"\ndefinition = "No shadow"\nexamples = ["b", "gone"]\n',
+    )
+    _write(repo / "research/parity/error-examples/b.png", b"\x89PNG")
+    prepare(repo, repo / "site")
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "History unavailable" in status
+    assert "No expected parity scores" in status
+    assert "[b](/stunt-reel/media/research/parity/error-examples/b.png)" in status
+    assert "gone" not in status
+    assert (repo / "site/public/media/research/parity/error-examples/b.png").is_file()
+
+
+def test_prepare_shows_and_copies_the_parity_stills(repo: Path) -> None:
+    _write(
+        repo / "research/parity/status/stills.toml",
+        '[ctry]\ntick = 7\ndate = "2026-12-11"\ncommit = "abcdef0123"\nadapter = "llvmpipe"\n',
+    )
+    _write(repo / "research/parity/status/ctry.png", b"\x89PNG")
+    prepare(repo, repo / "site")
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "(/stunt-reel/media/research/parity/status/ctry.png)" in status
+    assert "drawn 2026-12-11" in status
+    assert (repo / "site/public/media/research/parity/status/ctry.png").is_file()
 
 
 def test_prepare_writes_no_tiers_without_a_spec(repo: Path) -> None:
@@ -131,9 +179,28 @@ def test_cli_exits_1_naming_the_bad_note(repo: Path, capsys: pytest.CaptureFixtu
     assert "bad.md" in capsys.readouterr().err
 
 
-def test_cli_reports_the_counts(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_reports_the_counts(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SITE_PACE_TOKEN", raising=False)
     assert site_prep.main(["--root", str(repo)]) == 0
     assert capsys.readouterr().out == "wrote 5 pages and 1 images to site/\n"
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "Pace unavailable in this build" in status
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[section]\nsource = "a"\ndest = "a"\nlabel = "A"\n',
+        "section = [1]\n",
+        'section = "a"\n',
+    ],
+    ids=["table-not-array", "array-of-ints", "string"],
+)
+def test_load_sections_refuses_a_section_that_is_not_an_array_of_tables(text: str) -> None:
+    with pytest.raises(ValueError, match="section"):
+        load_sections(text)
 
 
 def test_load_sections_names_the_file_for_bad_toml() -> None:
@@ -203,7 +270,7 @@ def _grouped(repo: Path) -> None:
 def test_prepare_nests_a_group_at_its_first_member(repo: Path) -> None:
     _grouped(repo)
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
-    assert sidebar[3:] == [
+    assert sidebar[4:] == [
         {
             "label": "Project docs",
             "items": [
@@ -288,7 +355,7 @@ def test_prepare_publishes_guides_with_their_order(repo: Path) -> None:
         text = (docs / f"{name}.md").read_text(encoding="utf-8")
         assert f"\n  order: {order}\n---" in text
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
-    assert sidebar[1:3] == [
+    assert sidebar[2:4] == [
         {"label": "Guides", "items": [{"autogenerate": {"directory": "guides"}}]},
         {"label": "Research notes", "items": [{"autogenerate": {"directory": "research"}}]},
     ]
@@ -355,3 +422,80 @@ def test_prepare_publishes_a_posts_work_folder_image(repo: Path) -> None:
     assert "(/stunt-reel/media/work/2026-11/1_x/images/a.png)" in (docs / "blog/pic.md").read_text()
     assert "github.com" in (docs / "research/formats/sod.md").read_text()
     assert (repo / "site/public/media/work/2026-11/1_x/images/a.png").is_file()
+
+
+def _redirect(old: str, new: str) -> str:
+    """A ``[[redirect]]`` from stem *old* to stem *new*: ``.md`` is added here, since a fake doc
+    path written whole would read as a citation of a real one."""
+    return f'[[redirect]]\nfrom = "{old}.md"\nto = "{new}.md"\n\n'
+
+
+def _redirects(repo: Path) -> dict[str, str]:
+    return dict(json.loads((repo / "site/src/generated/redirects.json").read_text()))
+
+
+def test_prepare_writes_no_redirects_without_a_redirects_file(repo: Path) -> None:
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {}
+
+
+def test_prepare_writes_each_redirect_from_its_old_url_to_the_based_new_one(repo: Path) -> None:
+    _write(repo / "site/redirects.toml", _redirect("research/old/Sod", "research/formats/sod"))
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {"/research/old/sod/": "/stunt-reel/research/formats/sod/"}
+
+
+def test_prepare_collapses_a_redirect_chain(repo: Path) -> None:
+    _write(
+        repo / "site/redirects.toml",
+        _redirect("research/a", "research/b") + _redirect("research/b", "research/formats/sod"),
+    )
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {
+        "/research/a/": "/stunt-reel/research/formats/sod/",
+        "/research/b/": "/stunt-reel/research/formats/sod/",
+    }
+
+
+@pytest.mark.parametrize(
+    ("entries", "reason"),
+    [
+        (_redirect("research/a", "research/gone"), "gone.md is not a published"),
+        (_redirect("research/formats/INDEX", "research/formats/sod"), "still has"),
+        (_redirect("docs/a", "research/formats/sod"), "outside every published section"),
+        (
+            _redirect("research/a", "research/b") + _redirect("research/b", "research/a"),
+            "loops",
+        ),
+    ],
+    ids=["unpublished-target", "live-source", "unpublished-source", "loop"],
+)
+def test_cli_names_a_bad_redirect(
+    repo: Path, capsys: pytest.CaptureFixture[str], entries: str, reason: str
+) -> None:
+    _write(repo / "site/redirects.toml", entries)
+    assert site_prep.main(["--root", str(repo)]) == 1
+    err = capsys.readouterr().err
+    assert "redirect 1 (" in err
+    assert reason in err
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ('[[redirect]]\nfrom = "a.md"\n', "'to' is missing"),
+        (_redirect("/research/a", "b"), "relative .md"),
+        ('[[redirect]]\nfrom = "research/a"\nto = "b.md"\n', "relative .md"),
+        (_redirect("research/../a", "b"), "relative .md"),
+        (_redirect("research/a", "research/b") * 2, "given twice"),
+        ('redirect = "x"\n', "array of tables"),
+    ],
+)
+def test_load_redirects_rejects_a_bad_entry(text: str, reason: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(reason)):
+        load_redirects(text)
+
+
+def test_the_tracked_redirects_file_loads() -> None:
+    root = SCRIPTS.parent.parent
+    load_redirects((root / "site/redirects.toml").read_text(encoding="utf-8"))

@@ -1,0 +1,18 @@
+== bomb
+958 {'crease': 32, 'crease_other': 0, 'dir down': 4.2, 'dir downleft': 5.2, 'dir downright': 4.5, 'dir left': 1.3, 'dir right': 5.7, 'dir up': 4.2, 'dir upleft': 0.8, 'dir upright': 5.9, 'other-group': 110, 'over': 73, 'under': 31, 'unexplained': 5}
+1277 {'crease': 50, 'crease_other': 0, 'dir down': 13.3, 'dir downleft': 9.1, 'dir downright': 17.3, 'dir left': 2.1, 'dir right': 5.9, 'dir up': 0.5, 'dir upleft': 1.0, 'dir upright': 0.9, 'other-group': 155, 'over': 103, 'under': 74, 'unexplained': 2}
+1585 {'crease': 79, 'crease_other': 0, 'dir down': 21.4, 'dir downleft': 20.0, 'dir downright': 21.9, 'dir left': 5.2, 'dir right': 5.8, 'dir up': 1.4, 'dir upleft': 1.0, 'dir upright': 2.1, 'other-group': 183, 'over': 88, 'under': 96, 'unexplained': 16}
+1904 {'crease': 41, 'crease_other': 0, 'dir down': 9.0, 'dir downleft': 10.3, 'dir downright': 9.1, 'dir left': 1.8, 'dir right': 3.5, 'dir up': 3.1, 'dir upleft': 2.2, 'dir upright': 2.0, 'other-group': 136, 'over': 84, 'under': 82, 'unexplained': 11}
+2850 {'crease': 26, 'crease_other': 0, 'dir down': 5.4, 'dir downleft': 4.8, 'dir downright': 5.9, 'dir left': 0.4, 'dir right': 2.2, 'dir up': 3.0, 'dir upleft': 2.3, 'dir upright': 2.1, 'other-group': 123, 'over': 89, 'under': 13, 'unexplained': 8}
+3158 {'crease': 28, 'crease_other': 0, 'dir down': 8.7, 'dir downleft': 3.8, 'dir downright': 8.2, 'dir left': 1.6, 'dir right': 1.6, 'dir up': 1.7, 'dir upleft': 1.5, 'dir upright': 1.1, 'other-group': 80, 'over': 49, 'under': 66, 'unexplained': 3}
+TOTAL {'crease': 256, 'crease_other': 0, 'dir down': 61.9, 'dir downleft': 53.1, 'dir downright': 66.9, 'dir left': 12.4, 'dir right': 24.7, 'dir up': 13.9, 'dir upleft': 8.9, 'dir upright': 14.0, 'other-group': 787, 'over': 486, 'under': 362, 'unexplained': 45}
+== location
+134 {'crease': 21, 'crease_other': 13, 'dir down': 4.8, 'dir downleft': 3.8, 'dir downright': 5.8, 'dir left': 2.1, 'dir right': 1.9, 'dir up': 0.6, 'dir upleft': 0.6, 'dir upright': 1.1, 'other-group': 335, 'over': 225, 'under': 256, 'unexplained': 76}
+1233 {'crease': 47, 'crease_other': 9, 'dir down': 4.0, 'dir downleft': 3.6, 'dir downright': 11.7, 'dir left': 2.2, 'dir right': 10.1, 'dir up': 3.6, 'dir upleft': 2.1, 'dir upright': 9.6, 'other-group': 275, 'over': 211, 'under': 349, 'unexplained': 8}
+TOTAL {'crease': 68, 'crease_other': 22, 'dir down': 8.8, 'dir downleft': 7.5, 'dir downright': 17.6, 'dir left': 4.3, 'dir right': 12.1, 'dir up': 4.2, 'dir upleft': 2.8, 'dir upright': 10.7, 'other-group': 610, 'over': 436, 'under': 605, 'unexplained': 84}
+== land
+12 {'crease': 77, 'crease_other': 0, 'dir down': 5.7, 'dir downleft': 13.4, 'dir downright': 16.2, 'dir left': 10.2, 'dir right': 10.6, 'dir up': 3.1, 'dir upleft': 8.5, 'dir upright': 9.3, 'other-group': 133, 'over': 49, 'under': 18, 'unexplained': 7}
+TOTAL {'crease': 77, 'crease_other': 0, 'dir down': 5.7, 'dir downleft': 13.4, 'dir downright': 16.2, 'dir left': 10.2, 'dir right': 10.6, 'dir up': 3.1, 'dir upleft': 8.5, 'dir upright': 9.3, 'other-group': 133, 'over': 49, 'under': 18, 'unexplained': 7}
+== intro
+1002 {'crease': 193, 'crease_other': 1, 'dir down': 14.1, 'dir downleft': 16.3, 'dir downright': 33.9, 'dir left': 14.1, 'dir right': 41.0, 'dir up': 17.5, 'dir upleft': 14.1, 'dir upright': 42.0, 'other-group': 364, 'over': 98, 'under': 251, 'unexplained': 72}
+TOTAL {'crease': 193, 'crease_other': 1, 'dir down': 14.1, 'dir downleft': 16.3, 'dir downright': 33.9, 'dir left': 14.1, 'dir right': 41.0, 'dir up': 17.5, 'dir upleft': 14.1, 'dir upright': 42.0, 'other-group': 364, 'over': 98, 'under': 251, 'unexplained': 72}

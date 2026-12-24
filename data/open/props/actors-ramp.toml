@@ -1,0 +1,13 @@
+# actors-ramp rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-ramp"
+
+[[prop]]
+id = 0x036A
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x036C
+solid = true
+generator = "ramp"

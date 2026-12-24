@@ -5,6 +5,11 @@ archive (``capture-ref --archive``) is judged against that noise (issue 301). Pa
 on an exact `film_tick`: pairing by nearest tick measures the film's motion, not the capture.
 Fewer than `MIN_PAIRS` shared ticks is reported as unpaired, with no statistics.
 
+With ``--pair render``, pages pair by the render tick their slot words name (ADR 0057, the
+scorer's pairing) instead of by `film_tick`; a page without both words, or whose ticks word exceeds its
+clock, pairs by its tag.
+Two captures whose picks sit a tick apart then pair the pages that show one game state.
+
 Prints each capture's archive hash, `PLAYONE` build and sound samples, warning when they differ,
 then the shared ticks, how many paired colour index pages are identical, the median and 90th
 percentile (nearest rank) of differing pixels per paired page, and on how many paired ticks the
@@ -15,8 +20,8 @@ B's pages at ticks ``t-N``..``t+N``: an exact pixel match there is a page drawn 
 It prints how many match, at which offsets, the ticks only one capture holds, and each page left
 unmatched with its differing pixels and their bounding box.
 
-Usage: ``mise run capture-compare -- <capture A> <capture B> [--shift N]`` (directories holding
-meta.json)
+Usage: ``mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render]``
+(directories holding meta.json)
 """
 
 from __future__ import annotations
@@ -94,6 +99,8 @@ class Comparison:
     palettes_equal: int
     #: Set when compared with a shift of at least 1.
     shift: Shift | None = None
+    #: What the pages paired on: `film_tick` ("tag") or the render tick of the slot words.
+    pair: str = "tag"
 
     @property
     def paired(self) -> bool:
@@ -122,11 +129,12 @@ def _side(path: Path, capture: CaptureSet) -> Side:
     )
 
 
-def _by_tick(capture: CaptureSet) -> dict[int, tuple[str, str]]:
+def _by_tick(capture: CaptureSet, pair: str) -> dict[int, tuple[str, str]]:
     """Each tick's frame and palette file; a tick captured twice keeps its first page."""
     pages: dict[int, tuple[str, str]] = {}
     for frame in capture.frames:
-        pages.setdefault(frame.film_tick, (frame.frame_file, frame.palette_file))
+        tick = frame.render_tick if pair == "render" else frame.film_tick
+        pages.setdefault(tick, (frame.frame_file, frame.palette_file))
     return pages
 
 
@@ -183,16 +191,19 @@ def _shift(
     )
 
 
-def compare(a: Path, b: Path, *, shift: int = 0) -> Comparison:
-    """Pair *a*'s and *b*'s pages by `film_tick` and count what differs; *shift* as `Shift`.
+def compare(a: Path, b: Path, *, shift: int = 0, pair: str = "tag") -> Comparison:
+    """Pair *a*'s and *b*'s pages and count what differs; *shift* as `Shift`.
+
+    *pair* is "tag" (`film_tick`) or "render" (`CapturedFrame.render_tick`).
 
     Raises:
         ValueError: a page of one pair differs in size from the other.
         OSError: a capture's file is missing.
     """
     capture_a, capture_b = read_capture(a), read_capture(b)
-    pages_a, pages_b = _by_tick(capture_a), _by_tick(capture_b)
+    pages_a, pages_b = _by_tick(capture_a, pair), _by_tick(capture_b, pair)
     shared = sorted(pages_a.keys() & pages_b.keys())
+    pair_unit = "render" if pair == "render" else "film"
     differing: list[int] = []
     palettes_equal = 0
     for tick in shared:
@@ -200,7 +211,7 @@ def compare(a: Path, b: Path, *, shift: int = 0) -> Comparison:
         raster_a, raster_b = (a / frame_a).read_bytes(), (b / frame_b).read_bytes()
         if len(raster_a) != len(raster_b):
             raise ValueError(
-                f"film tick {tick}: pages of {len(raster_a)} and {len(raster_b)} bytes"
+                f"{pair_unit} tick {tick}: pages of {len(raster_a)} and {len(raster_b)} bytes"
             )
         differing.append(sum(x != y for x, y in zip(raster_a, raster_b, strict=True)))
         if read_capture_palette(a / palette_a) == read_capture_palette(b / palette_b):
@@ -212,6 +223,7 @@ def compare(a: Path, b: Path, *, shift: int = 0) -> Comparison:
         identical=differing.count(0),
         differing=tuple(differing),
         palettes_equal=palettes_equal,
+        pair=pair,
         shift=(
             _shift(shift, a, b, pages_a, pages_b, capture_a.geometry.width) if shift > 0 else None
         ),
@@ -222,7 +234,7 @@ def _ticks(ticks: Sequence[int]) -> str:
     return ", ".join(map(str, ticks)) or "none"
 
 
-def _shift_lines(shift: Shift) -> list[str]:
+def _shift_lines(shift: Shift, unit: str) -> list[str]:
     looked = shift.differing + len(shift.only_a)
     matched = shift.differing_matched + shift.only_a_matched
     lines = [
@@ -234,7 +246,7 @@ def _shift_lines(shift: Shift) -> list[str]:
         ),
         "offsets (B tick minus A tick): "
         + (", ".join(f"{d:+d}: {count}" for d, count in shift.offsets.items()) or "none"),
-        f"film ticks only in A: {_ticks(shift.only_a)}; only in B: {_ticks(shift.only_b)}",
+        f"{unit} ticks only in A: {_ticks(shift.only_a)}; only in B: {_ticks(shift.only_b)}",
     ]
     for page in shift.unmatched:
         if page.box is None:
@@ -270,11 +282,17 @@ def report(result: Comparison) -> str:
             f"settings differ: {', '.join(differ)}; "
             "the counts below include their effect, not recapture noise alone"
         )
+    unit = "render" if result.pair == "render" else "film"
     if not result.paired:
-        lines.append(f"unpaired: {result.shared} shared film ticks, fewer than {MIN_PAIRS}")
+        lines.append(f"unpaired: {result.shared} shared {unit} ticks, fewer than {MIN_PAIRS}")
         return "\n".join(lines)
+    if result.pair == "render":
+        lines.append(
+            "paired by render tick (slot words; the tag where a page lacks a word "
+            "or its ticks word exceeds its clock)"
+        )
     lines += [
-        f"shared film ticks: {result.shared}",
+        f"shared {unit} ticks: {result.shared}",
         f"identical pages: {result.identical} of {result.shared}",
         (
             f"differing pixels: median {nearest_rank(result.differing, 0.5)}, "
@@ -283,13 +301,15 @@ def report(result: Comparison) -> str:
         f"palettes equal: {result.palettes_equal} of {result.shared}",
     ]
     if result.shift is not None:
-        lines += _shift_lines(result.shift)
+        lines += _shift_lines(result.shift, unit)
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; 0 compared, 3 unpaired, 1 an unreadable capture."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("a", type=Path, help="a capture directory holding meta.json")
     parser.add_argument("b", type=Path, help="the capture to compare it with")
     parser.add_argument(
@@ -299,11 +319,17 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="look for each of A's pages B does not draw identically at its tick within N ticks",
     )
+    parser.add_argument(
+        "--pair",
+        choices=("tag", "render"),
+        default="tag",
+        help="pair pages by film_tick (default) or by the render tick their slot words name",
+    )
     args = parser.parse_args(argv)
     if args.shift < 0:
         parser.error("--shift must be 0 or more")
     try:
-        result = compare(args.a, args.b, shift=args.shift)
+        result = compare(args.a, args.b, shift=args.shift, pair=args.pair)
     except (OSError, ValueError) as exc:
         print(f"capture-compare: {exc}", file=sys.stderr)
         return 1

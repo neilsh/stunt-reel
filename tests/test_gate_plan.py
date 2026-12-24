@@ -11,14 +11,19 @@ from __future__ import annotations
 
 import ast
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
+
+from stunt_reel import mise_tasks
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
@@ -71,7 +76,7 @@ def _verdict(failed: list[str], half: str) -> str:
 
 def test_a_passing_run_names_no_next_command() -> None:
     line = _verdict([], "all")
-    assert line.startswith("[gate] PASS 10/10 steps")
+    assert line.startswith("[gate] PASS 12/12 steps")
     assert "re-run" not in line
     assert "fix:" not in line
 
@@ -102,7 +107,7 @@ def test_a_step_in_neither_half_names_no_rerun() -> None:
 
 
 def test_scoped_tasks_are_the_mise_tasks_that_run_each_half() -> None:
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     for half, scoped in gate.SCOPED_TASKS.items():
         assert tasks[scoped]["run"] == f"python python/scripts/gate.py {half}"
 
@@ -116,7 +121,7 @@ def test_fixable_steps_are_gate_steps_and_get_the_fix_hint() -> None:
 
 
 def test_fix_task_applies_what_the_fixable_steps_check() -> None:
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     assert tasks[gate.FIX_TASK]["description"]
     commands = " | ".join(
         c if isinstance(c, str) else c.get("task", "") for c in tasks[gate.FIX_TASK]["run"]
@@ -132,7 +137,7 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
     """The output-tail header is printed by main alone, so exercise it there."""
     failed = {*gate.FIXABLE_STEPS, "test-rust"}
 
-    def fake_step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def fake_step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         return (1 if task in failed else 0, f"{task} output\n", 0.0)
 
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
@@ -152,14 +157,18 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
 
 def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None:
     """Cargo locks a target directory for a whole build: one lane per directory (ADR 0016)."""
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
+    # `cargo fmt` and `cargo deny` build nothing, so they hold no target directory.
     target_dirs = {
         step: tasks[step].get("env", {}).get("CARGO_TARGET_DIR", "{{config_root}}/target")
         for step in gate.STEP_LANES
-        if str(tasks[step].get("run", "")).startswith("cargo ")
+        if str(tasks[step].get("run", "")).startswith(
+            ("cargo ", "python python/scripts/test_rust.py", "['cargo ")
+        )
         and "fmt" not in str(tasks[step]["run"])
+        and "cargo deny " not in str(tasks[step]["run"])
     }
-    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix"} <= set(target_dirs)
+    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"} <= set(target_dirs)
     for step, target in target_dirs.items():
         for other, other_target in target_dirs.items():
             same_lane = gate.STEP_LANES[step] == gate.STEP_LANES[other]
@@ -173,20 +182,42 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         ("tests/fixtures/README.md", "other"),
         ("crates/stunt-core/src/lib.rs", "rust"),
         ("crates/stunt-core/README.md", "rust"),
-        ("research/parity/report-fields.md", "rust"),
-        ("research/parity/method.md", "docs"),
+        ("research/parity/measurement/report-fields.md", "rust"),
+        ("research/parity/measurement/method.md", "docs"),
         ("Cargo.lock", "rust"),
         ("deny.toml", "rust"),
+        ("rustfmt.toml", "rust"),
+        ("clippy.toml", "rust"),
         ("python/scripts/gate.py", "python"),
         ("uv.lock", "python"),
+        ("python-deps.toml", "python"),
         ("pyproject.toml", "python"),
         ("tach.toml", "python"),
+        ("prek.toml", "python"),
+        ("research/parity/references.toml", "python"),
+        ("research/parity/error-categories.toml", "python"),
+        ("research/parity/expected/gpu.toml", "python"),
+        ("research/parity/readouts/baseline.toml", "python"),
+        ("research/parity/readouts/ctry.json", "python"),
+        ("research/parity/error-examples/ctry-0004.png", "python"),
         ("research/formats/x.ksy", "docs"),
+        ("work/2026-11/1_run/readme.txt", "docs"),
+        ("work/2026-11/1_run/sweeps/a.toml", "docs"),
+        ("work/2026-11/1_run/images/a.png", "docs"),
+        ("work/2026-11/1_run/images/a.mp4", "docs"),
+        ("work/2026-11/1_run/images/a.webm", "docs"),
+        ("work/2026-11/1_run/images/a.mkv", "docs"),
+        ("work/2026-11/1_run/images/a.avi", "docs"),
+        ("tools/dosbox-x/plans/smoke.toml", "docs"),
         ("AGENTS.md", "docs"),
         ("ä/ä.md", "docs"),
         ("mise.toml", "other"),
         (".github/workflows/ci.yml", "other"),
         ("tools/x/Cargo.toml", "other"),
+        ("work/2026-11/1_run/a.sh", "other"),
+        ("work/2026-11/1_run/repro/src/main.rs", "other"),
+        ("work/2026-11/1_run/repro/Cargo.lock", "other"),
+        ("work/2026-11/1_run/repro/Cargo.toml", "other"),
     ],
 )
 def test_classify(path: str, category: str) -> None:
@@ -205,7 +236,7 @@ def test_every_file_rust_reads_outside_crates_runs_the_rust_half() -> None:
         )
         if not match.startswith("tests/fixtures/")
     }
-    assert "research/parity/report-fields.md" in reads
+    assert "research/parity/measurement/report-fields.md" in reads
     for path in reads:
         assert gate.classify(path) in {"rust", "other"}, path
 
@@ -331,6 +362,24 @@ def test_python_change_needs_no_docs_half() -> None:
     assert gate.scope_for(["a.py", "b.md"], full_flag=False, ci=False).halves == ("py",)
 
 
+def test_every_manifest_route_reaches_the_dependency_admission_guard() -> None:
+    """Each first-pass manifest route runs the docs-marked admission guard (#2616).
+
+    A Rust change runs the rust and docs halves, and the docs half runs
+    ``pytest -m docs``; a Python change runs the py half, which runs every
+    test; ``site/package.json`` is unclassified, so it runs the full gate.
+    """
+    rust = ("rust", "docs")
+    assert gate.scope_for(["Cargo.toml"], full_flag=False, ci=False).halves == rust
+    assert (
+        gate.scope_for(["crates/stunt-core/Cargo.toml"], full_flag=False, ci=False).halves == rust
+    )
+    assert gate.scope_for(["pyproject.toml"], full_flag=False, ci=False).halves == ("py",)
+    site = gate.scope_for(["site/package.json"], full_flag=False, ci=False)
+    assert site.full is True
+    assert site.halves == ("rust", "py")
+
+
 @pytest.mark.parametrize(
     ("paths", "full_flag", "ci", "error", "reason"),
     [
@@ -379,9 +428,14 @@ def test_no_changes_names_the_base() -> None:
     ("paths", "expected"),
     [
         (["a.md", "b.ksy"], True),
+        (["a.md", "work/2026-11/1_run/images/a.png"], True),
+        (["work/2026-11/1_run/images/a.mp4"], True),
+        (["a.md", "tools/dosbox-x/plans/smoke.toml"], True),
         (["a.md", "crates/a.rs"], False),
         (["a.md", "a.py"], False),
         (["a.md", "mise.toml"], False),
+        (["a.md", "prek.toml"], False),
+        (["a.md", "research/parity/references.toml"], False),
         (["a.md", ".github/workflows/ci.yml"], False),
         (["a.md", "tests/fixtures/x.json"], False),
         ([], False),
@@ -390,6 +444,70 @@ def test_no_changes_names_the_base() -> None:
 )
 def test_docs_only(paths: list[str] | None, expected: bool) -> None:
     assert gate.docs_only(paths) is expected
+
+
+@pytest.mark.parametrize(
+    "policy_path",
+    [
+        ".github/workflows/ci.yml",
+        ".github/workflows/open-model-budget.yml",
+        "python/scripts/gate.py",
+        "python/scripts/open_model_budget.py",
+        "python/stunt_reel/changed_paths.py",
+        "data/open/rules/budget.toml",
+        "data/open/rules/baseline.json",
+    ],
+)
+def test_a_policy_path_never_is_docs_only(policy_path: str) -> None:
+    """#2656: a change to the scope or budget policy itself is never docs-only."""
+    assert gate.docs_only(["a.md", policy_path]) is False
+
+
+def _msrv_root(tmp_path: Path, floor: str, pin: str) -> Path:
+    """A checkout whose Cargo.toml floor and mise.toml rust pin are *floor* and *pin*."""
+    (tmp_path / "Cargo.toml").write_text(
+        f'[workspace.package]\nrust-version = "{floor}"\n', encoding="utf-8"
+    )
+    (tmp_path / "mise.toml").write_text(f'[tools]\nrust = "{pin}"\n', encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("floor", "pin", "expected"),
+    [
+        ("1.100", "1.100.0", False),
+        ("1.100.0", "1.100", False),
+        ("1.100", "1.101.0", True),
+        ("2.0", "1.100.0", True),
+    ],
+)
+def test_msrv_differs_compares_the_manifest_floor_and_the_pin(
+    tmp_path: Path, floor: str, pin: str, expected: bool
+) -> None:
+    assert gate.msrv_differs(_msrv_root(tmp_path, floor, pin)) is expected
+
+
+def test_msrv_differs_reads_the_mise_rust_version_table(tmp_path: Path) -> None:
+    """mise.toml names rust as a table, as it does in this repository."""
+    (tmp_path / "Cargo.toml").write_text(
+        '[workspace.package]\nrust-version = "1.100"\n', encoding="utf-8"
+    )
+    (tmp_path / "mise.toml").write_text(
+        '[tools]\nrust = { version = "1.100.0" }\n', encoding="utf-8"
+    )
+
+    assert gate.msrv_differs(tmp_path) is False
+
+
+def test_msrv_differs_when_a_manifest_cannot_be_read(tmp_path: Path) -> None:
+    """Unknown is not equal: the msrv job runs rather than claim a match it cannot check."""
+    (tmp_path / "Cargo.toml").write_text('rust-version = "1.100"\n', encoding="utf-8")
+
+    assert gate.msrv_differs(tmp_path) is True
+
+
+def test_the_repositorys_manifest_floor_matches_the_pin() -> None:
+    assert gate.msrv_differs(ROOT) is False
 
 
 def test_a_step_runs_without_the_callers_git_repository_variables(
@@ -464,6 +582,7 @@ def test_docs_step_requires_the_kaitai_compiler() -> None:
         "test_schema_contract.py",
         "test_set_schema.py",
         "test_dbx_plan.py",
+        "test_debug_x_script.py",
         "test_work_frozen.py",
     ],
 )
@@ -516,7 +635,7 @@ def test_changed_paths_lists_committed_staged_unstaged_and_untracked(tmp_path: P
     _git(repo, "add", "staged.py")
     (repo / "base.md").write_text("edited", encoding="utf-8")
 
-    assert sorted(gate.changed_paths(repo)) == [
+    assert sorted(changed_paths(repo)) == [
         "base.md",
         "committed.md",
         "staged.py",
@@ -528,7 +647,7 @@ def test_changed_paths_lists_only_an_untracked_file(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path)
     _write(repo, "new.md")
 
-    assert gate.changed_paths(repo) == ["new.md"]
+    assert changed_paths(repo) == ["new.md"]
 
 
 def test_changed_paths_lists_both_sides_of_a_rename(tmp_path: Path) -> None:
@@ -536,7 +655,7 @@ def test_changed_paths_lists_both_sides_of_a_rename(tmp_path: Path) -> None:
     _git(repo, "mv", "base.md", "base.py")
     _git(repo, "commit", "-qm", "rename")
 
-    assert sorted(gate.changed_paths(repo)) == ["base.md", "base.py"]
+    assert sorted(changed_paths(repo)) == ["base.md", "base.py"]
 
 
 def test_changed_paths_keeps_a_non_ascii_name(tmp_path: Path) -> None:
@@ -545,14 +664,14 @@ def test_changed_paths_keeps_a_non_ascii_name(tmp_path: Path) -> None:
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "umlaut")
 
-    assert gate.changed_paths(repo) == ["notes/ä.md"]
+    assert changed_paths(repo) == ["notes/ä.md"]
 
 
 def test_changed_paths_without_main_raises(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path, trunk="trunk")
 
-    with pytest.raises(gate.ChangedPathsError):
-        gate.changed_paths(repo)
+    with pytest.raises(ChangedPathsError):
+        changed_paths(repo)
 
 
 def _stale_main_clone(tmp_path: Path) -> Path:
@@ -575,22 +694,22 @@ def _stale_main_clone(tmp_path: Path) -> Path:
 def test_changed_paths_counts_from_origin_main_past_a_stale_local_main(tmp_path: Path) -> None:
     clone = _stale_main_clone(tmp_path)
 
-    assert gate.default_base(clone) == "origin/main"
-    assert gate.changed_paths(clone) == ["ours.md"]
+    assert default_base(clone) == "origin/main"
+    assert changed_paths(clone) == ["ours.md"]
 
 
 def test_an_explicit_base_overrides_origin_main(tmp_path: Path) -> None:
     clone = _stale_main_clone(tmp_path)
 
-    assert gate.changed_paths(clone, "main") == ["landed.md", "ours.md"]
+    assert changed_paths(clone, "main") == ["landed.md", "ours.md"]
 
 
 def test_without_origin_main_the_base_falls_back_to_main(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path)
     _write(repo, "ours.md")
 
-    assert gate.default_base(repo) == "main"
-    assert gate.changed_paths(repo) == ["ours.md"]
+    assert default_base(repo) == "main"
+    assert changed_paths(repo) == ["ours.md"]
 
 
 def _run_main(
@@ -603,7 +722,7 @@ def _run_main(
     """Run ``gate.main`` with every step passing; return the steps it ran and what it printed."""
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 
@@ -618,8 +737,8 @@ def _run_main(
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
     monkeypatch.setattr(gate, "_check_uv", lambda: None)
     monkeypatch.setattr(gate, "_step", step)
-    monkeypatch.setattr(gate, "changed_paths", changed)
-    monkeypatch.setattr(gate, "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", changed)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
     assert gate.main(["all", *args]) == 0
     return ran, (tmp_path / "check.log").read_text(encoding="utf-8")
 
@@ -640,7 +759,7 @@ def test_a_documentation_change_runs_only_the_docs_half(
 def test_unknown_changed_paths_run_the_full_gate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ran, _ = _run_main(monkeypatch, tmp_path, gate.ChangedPathsError("no main"))
+    ran, _ = _run_main(monkeypatch, tmp_path, gate._changed().ChangedPathsError("no main"))
 
     out = capsys.readouterr().out
     assert sorted(ran) == sorted(gate._plan("all"))
@@ -678,10 +797,11 @@ def _run_scope(
     paths: list[str] | Exception,
     *args: str,
     expected_base: str = "origin/main",
+    msrv_differs: bool = False,
 ) -> int:
     """Run ``gate.main(["scope", ...])`` with every step failing the test; return its exit code."""
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         raise AssertionError(f"scope ran {task}")
 
     def changed(_repo: Path, base: str | None = None) -> list[str]:
@@ -691,8 +811,9 @@ def _run_scope(
         return paths
 
     monkeypatch.setattr(gate, "_step", step)
-    monkeypatch.setattr(gate, "changed_paths", changed)
-    monkeypatch.setattr(gate, "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", changed)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate, "msrv_differs", lambda: msrv_differs)
     return gate.main(["scope", *args])
 
 
@@ -701,16 +822,24 @@ def test_scope_prints_docs_only_for_a_documentation_change(
 ) -> None:
     assert _run_scope(monkeypatch, ["a.md", "b.ksy"]) == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+
+
+def test_scope_reports_a_differing_msrv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run_scope(monkeypatch, ["a.md"], msrv_differs=True) == 0
+
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=true\n"
 
 
 def test_scope_is_false_when_git_cannot_say(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert _run_scope(monkeypatch, gate.ChangedPathsError("no main")) == 0
+    assert _run_scope(monkeypatch, gate._changed().ChangedPathsError("no main")) == 0
 
     captured = capsys.readouterr()
-    assert captured.out == "docs_only=false\n"
+    assert captured.out == "docs_only=false\nmsrv_differs=false\n"
     assert "no main" in captured.err
 
 
@@ -721,7 +850,7 @@ def test_scope_ignores_ci_being_set(
 
     assert _run_scope(monkeypatch, ["a.md"]) == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
 
 
 def test_scope_passes_an_explicit_base(
@@ -729,7 +858,75 @@ def test_scope_passes_an_explicit_base(
 ) -> None:
     assert _run_scope(monkeypatch, ["a.md"], "--base", "main", expected_base="main") == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+
+
+def _scope_data_files(
+    tmp_path: Path, paths: list[str], floor: str = "1.100", pin: str = "1.100.0"
+) -> list[str]:
+    """The data-mode scope flags (#2656) over *paths* and manifests naming *floor* / *pin*."""
+    changed = tmp_path / "changed.z"
+    changed.write_bytes(b"\0".join(p.encode() for p in paths) + (b"\0" if paths else b""))
+    head = tmp_path / "head"
+    head.mkdir(exist_ok=True)
+    root = _msrv_root(head, floor, pin)
+    return [
+        "--changed-paths-file",
+        str(changed),
+        "--cargo-toml",
+        str(root / "Cargo.toml"),
+        "--mise-toml",
+        str(root / "mise.toml"),
+    ]
+
+
+def test_scope_as_data_classifies_the_given_paths_without_git(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """#2656: with data inputs the base classifier never asks git; unreadable data is not docs."""
+
+    def forbidden(_repo: Path, _base: str | None = None) -> list[str]:
+        raise AssertionError("data-mode scope read git")
+
+    monkeypatch.setattr(gate._changed(), "changed_paths", forbidden)
+    monkeypatch.setattr(
+        gate, "msrv_differs", lambda: (_ for _ in ()).throw(AssertionError("read manifests"))
+    )
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md"])]) == 0
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md", "a.py"])]) == 0
+    assert capsys.readouterr().out == "docs_only=false\nmsrv_differs=false\n"
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md"], pin="1.101.0")]) == 0
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=true\n"
+    absent = tmp_path / "absent.z"
+    assert (
+        gate.main(
+            [
+                "scope",
+                "--changed-paths-file",
+                str(absent),
+                "--cargo-toml",
+                str(tmp_path / "absent-cargo.toml"),
+                "--mise-toml",
+                str(tmp_path / "absent-mise.toml"),
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.out == "docs_only=false\nmsrv_differs=true\n"
+    assert "changed paths unknown" in captured.err
+
+
+def test_scope_data_flags_are_recognised_before_the_half() -> None:
+    """#2656: the data flags take values, so scope detection skips past them to the half."""
+    argv = ["--changed-paths-file", "changed.z", "--cargo-toml", "Cargo.toml", "scope"]
+    assert gate._is_scope_argv(argv) is True
+    assert set(gate._SCOPE_VALUE_FLAGS) >= {
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
+    }
 
 
 def test_scope_counts_both_sides_of_a_rename(tmp_path: Path) -> None:
@@ -742,8 +939,8 @@ def test_scope_counts_both_sides_of_a_rename(tmp_path: Path) -> None:
     _git(repo, "mv", "a.py", "a.md")
     _git(repo, "commit", "-qm", "rename")
 
-    assert sorted(gate.changed_paths(repo)) == ["a.md", "a.py"]
-    assert gate.docs_only(gate.changed_paths(repo)) is False
+    assert sorted(changed_paths(repo)) == ["a.md", "a.py"]
+    assert gate.docs_only(changed_paths(repo)) is False
 
 
 def test_changed_paths_ignores_git_variables_naming_another_checkout(
@@ -756,7 +953,7 @@ def test_changed_paths_ignores_git_variables_naming_another_checkout(
     monkeypatch.setenv("GIT_DIR", str(other / ".git"))
     monkeypatch.setenv("GIT_WORK_TREE", str(other))
 
-    assert gate.changed_paths(repo) == ["ours.rs"]
+    assert changed_paths(repo) == ["ours.rs"]
 
 
 def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
@@ -768,4 +965,251 @@ def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
     _write(other, "theirs.md")
     monkeypatch.setenv("GIT_COMMON_DIR", str(other / ".git"))
 
-    assert gate.changed_paths(repo) == ["ours.rs"]
+    assert changed_paths(repo) == ["ours.rs"]
+
+
+def test_a_callers_pytest_addopts_follows_the_gates() -> None:
+    """CI's `--durations` reaches test-py without dropping the gate's xdist flags."""
+    gate_opts = gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
+    env = gate.step_env("test-py", {"PYTEST_ADDOPTS": "--durations=25"})
+    assert env["PYTEST_ADDOPTS"] == f"{gate_opts} --durations=25"
+    assert gate.step_env("test-py", {})["PYTEST_ADDOPTS"] == gate_opts
+    assert gate.step_env("lint-py", {"PYTEST_ADDOPTS": "-x"})["PYTEST_ADDOPTS"] == "-x"
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ["crates/stunt-gen/src/x.rs"],
+        ["data/open/packs/a.toml"],
+        ["crates/stunt-scene/src/x.rs", "docs/tasks.md"],
+    ],
+)
+def test_the_gpu_binary_is_skipped_when_no_path_reaches_it(paths: list[str]) -> None:
+    scope = gate.scope_for(paths, full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (False, "no changed path reaches it")
+
+
+@pytest.mark.parametrize("entry", gate.GPU_INPUTS)
+def test_each_gpu_input_alone_runs_the_gpu_binary(entry: str) -> None:
+    """The Rust half runs too, a Python-classified input's run included."""
+    path = f"{entry}x.rs" if entry.endswith("/") else entry.replace("*", "stunt-gen")
+    scope = gate.scope_for([path], full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
+    assert "rust" in scope.halves
+
+
+@pytest.mark.parametrize("crate", ["stunt-gen", "stunt-scene"])
+def test_the_manifest_of_a_crate_outside_the_gpu_binary_runs_it(crate: str) -> None:
+    """Cargo unifies features across the workspace, so any manifest can change the build."""
+    path = f"crates/{crate}/Cargo.toml"
+    scope = gate.scope_for([path], full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
+
+
+@pytest.mark.parametrize(
+    ("paths", "full_flag", "ci", "reason"),
+    [
+        (["site/x.ts"], False, False, "unclassified path: site/x.ts"),
+        (["crates/stunt-gen/src/x.rs"], True, False, "--full"),
+        (["crates/stunt-gen/src/x.rs"], False, True, "CI is set"),
+        (None, False, False, "changed paths unknown"),
+        ([], False, False, "no changes"),
+    ],
+)
+def test_the_gpu_binary_runs_when_the_gate_cannot_rule_it_out(
+    paths: list[str] | None, full_flag: bool, ci: bool, reason: str
+) -> None:
+    scope = gate.scope_for(paths, full_flag=full_flag, ci=ci)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, reason)
+
+
+@pytest.mark.parametrize(
+    ("half", "paths", "skipped", "line"),
+    [
+        (
+            "all",
+            ["crates/stunt-gen/src/x.rs"],
+            True,
+            "not run (no changed path reaches it; --full runs it)",
+        ),
+        (
+            "all",
+            ["data/open/packs/a.toml"],
+            True,
+            "not run (no changed path reaches it; --full runs it)",
+        ),
+        (
+            "all",
+            ["crates/stunt-core/src/lib.rs"],
+            False,
+            "run (GPU input: crates/stunt-core/src/lib.rs)",
+        ),
+        ("rust", ["crates/stunt-gen/src/x.rs"], False, None),
+    ],
+)
+def test_a_skipped_gpu_binary_reaches_test_rust_alone_and_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    half: str,
+    paths: list[str],
+    skipped: bool,
+    line: str | None,
+) -> None:
+    envs: dict[str, dict[str, str]] = {}
+
+    def run(argv: list[str], env: dict[str, str], _timeout: float) -> tuple[int, str]:
+        envs[argv[-1]] = env
+        return 0, ""
+
+    monkeypatch.delenv("CI", raising=False)
+    # An inherited part is overridden when the gate skips, and left alone when it does not.
+    if skipped:
+        monkeypatch.setenv("STUNT_GPU_PART", "1/2")
+    else:
+        monkeypatch.delenv("STUNT_GPU_PART", raising=False)
+    monkeypatch.setattr(gate, "LOG_PATH", tmp_path / "check.log")
+    monkeypatch.setattr(gate, "_mise", lambda: "mise")
+    monkeypatch.setattr(gate, "_check_uv", lambda: None)
+    monkeypatch.setattr(gate, "run_bounded", run)
+    monkeypatch.setattr(gate._changed(), "changed_paths", lambda _repo, _base: paths)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
+
+    assert gate.main([half]) == 0
+
+    out = capsys.readouterr().out
+    assert envs.pop("test-rust").get("STUNT_GPU_PART") == ("0/1" if skipped else None)
+    others = {env.get("STUNT_GPU_PART") for env in envs.values()}
+    assert others == {"1/2" if skipped else None}
+    verdict = out.rstrip().splitlines()[-1]
+    assert verdict.endswith("; stunt-render gpu binary not run") is skipped
+    if line is None:
+        assert "gpu binary" not in out
+    else:
+        assert f"[gate] stunt-render gpu binary: {line}" in out.splitlines()
+
+
+def test_a_failing_run_says_nothing_about_a_skipped_gpu_binary() -> None:
+    plan = gate._plan("all")
+
+    assert gate._verdict(["doc"], plan, "all", 1.0, gpu_skipped=True) == gate._verdict(
+        ["doc"], plan, "all", 1.0
+    )
+
+
+_DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
+
+
+def _toml(path: Path) -> dict[str, Any]:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def _path_dependencies(crate: str) -> set[str]:
+    """The folders *crate* depends on by path, its own or the workspace table's."""
+    manifest = _toml(ROOT / crate / "Cargo.toml")
+    shared = _toml(ROOT / "Cargo.toml")["workspace"].get("dependencies", {})
+    found = set()
+    for table in (manifest, *manifest.get("target", {}).values()):
+        for kind in _DEPENDENCY_TABLES:
+            for name, declared in table.get(kind, {}).items():
+                spec, base = declared, crate
+                if isinstance(declared, dict) and declared.get("workspace"):
+                    spec, base = shared.get(name), ""
+                if isinstance(spec, dict) and "path" in spec:
+                    found.add(posixpath.normpath(posixpath.join(base, spec["path"])))
+    return found
+
+
+def _gpu_crates() -> set[str]:
+    """stunt-render and every crate it reaches by path."""
+    seen: set[str] = set()
+    pending = ["crates/stunt-render"]
+    while pending:
+        crate = pending.pop()
+        if crate not in seen:
+            seen.add(crate)
+            pending += _path_dependencies(crate)
+    return seen
+
+
+#: A Rust source's ways of naming a file: an include or ``#[path]``, relative to the source's
+#: folder; ``workspace_root()`` with its literal joins; and a literal starting ``..``, relative
+#: to the crate's folder.
+_RUST_PATH = re.compile(
+    r'(?:include(?:_str|_bytes)?!\(\s*|#\[path\s*=\s*)"(?P<sibling>[^"]+)"'
+    r'|(?<!fn )workspace_root\(\)(?P<joins>(?:\s*\.join\(\s*"[^"]*"\s*\))*)'
+    r'|"/?(?P<relative>\.\.(?:/[^"]*)?)"'
+)
+
+
+def _rust_paths(source: str, folder: str, crate: str) -> list[str]:
+    """The root-relative paths *source*, a file of *crate* in *folder*, names."""
+    paths = []
+    for match in _RUST_PATH.finditer(source):
+        if match["sibling"] is not None:
+            path = posixpath.join(folder, match["sibling"])
+        elif match["joins"] is not None:
+            path = posixpath.join("", *re.findall(r'"([^"]*)"', match["joins"]))
+        else:
+            path = posixpath.join(crate, match["relative"])
+        paths.append(posixpath.normpath(path))
+    return paths
+
+
+def test_the_rust_path_scan_resolves_each_form() -> None:
+    source = """
+include_bytes!(
+    "../../x.bin"
+);
+#[path = "y.rs"]
+crate::test_support::workspace_root()
+    .join("tests")
+    .join("fixtures");
+Path::new("../../corpus/z");
+concat!(env!("CARGO_MANIFEST_DIR"), "/../w");
+pub(crate) fn workspace_root() -> PathBuf {}
+let dir = workspace_root();
+"""
+    assert _rust_paths(source, "crates/a/src", "crates/a") == [
+        "crates/x.bin",
+        "crates/a/src/y.rs",
+        "tests/fixtures",
+        "corpus/z",
+        "crates/w",
+        ".",
+    ]
+
+
+@pytest.mark.docs
+def test_gpu_inputs_hold_every_crate_and_file_the_gpu_binary_is_built_from() -> None:
+    """A new path dependency or read outside ``GPU_INPUTS`` fails here, not by skipping tests."""
+    crates = _gpu_crates()
+    assert "crates/stunt-core" in crates
+    for crate in crates:
+        assert f"{crate}/" in gate.GPU_INPUTS, crate
+        # A build script could read anything, so one needs its inputs listed and this check changed.
+        assert not (ROOT / crate / "build.rs").exists(), crate
+        assert "build" not in _toml(ROOT / crate / "Cargo.toml")["package"], crate
+    sources = [("crates/stunt-render", ROOT / "crates/stunt-render/tests/gpu")]
+    sources += [(crate, ROOT / crate / "src") for crate in crates]
+    reads = {
+        (source.relative_to(ROOT).as_posix(), path)
+        for crate, folder in sources
+        for source in folder.rglob("*.rs")
+        for path in _rust_paths(
+            source.read_text(encoding="utf-8"), source.parent.relative_to(ROOT).as_posix(), crate
+        )
+    }
+    found = {path for _, path in reads}
+    assert {"tests/fixtures/synthetic_pfont.bin", "tests/fixtures"} <= found
+    outside = sorted(
+        (source, path)
+        for source, path in reads
+        if not (gate.is_gpu_input(path) or gate.is_gpu_input(f"{path}/"))
+    )
+    assert not outside

@@ -1,0 +1,102 @@
+bomb       958 frame   957 agree 866/907 (0.955)
+bomb      1277 frame  1277 agree 1846/2058 (0.897)  below the floor
+bomb      1585 frame  1583 agree 1558/1822 (0.855)  below the floor
+bomb      1904 frame  1889 agree 1679/1761 (0.953)
+bomb      2850 frame  2836 agree 2199/2301 (0.956)
+bomb      3158 frame  3148 agree 1092/1180 (0.925)
+location   134 frame   127 agree 1784/1866 (0.956)
+location  1233 frame  1230 agree 2908/3746 (0.776)  below the floor
+land        12 frame    52 agree 2770/2797 (0.990)
+intro     1002 frame  1000 agree 813/1373 (0.592)  below the floor
+== all frames
+  agree: 17515
+  corner exact: 474
+  corners: 783
+  crease corners explain: 97
+  crease n: 594
+  crease on face with corner off: 329
+  crease on matched: 419
+  crease our corners: 203
+  crease traced: 294
+  drawn: 19811
+  dx +0: 580
+  dx +1: 136
+  dx +2: 15
+  dx +3: 1
+  dx +4: 9
+  dx -1: 34
+  dx -2: 1
+  dx -3: 7
+  dy +0: 627
+  dy +1: 145
+  dy +2: 1
+  dy -1: 10
+  faces: 221
+  faces with a corner off: 156
+  faces with a row off: 101
+  matched: 211
+  over corners explain: 243
+  over n: 1068
+  over on face with corner off: 383
+  over on matched: 502
+  over our corners: 813
+  over traced: 1048
+  ramp phase corners explain: 1646
+  ramp phase n: 2579
+  ramp phase on face with corner off: 2152
+  ramp phase on matched: 2390
+  ramp phase our corners: 453
+  ramp phase traced: 2070
+  shade choice corners explain: 810
+  shade choice n: 1238
+  shade choice on face with corner off: 991
+  shade choice on matched: 1017
+  shade choice our corners: 165
+  shade choice traced: 968
+  under corners explain: 207
+  under n: 1237
+  under on matched: 308
+  under our corners: 53
+  under traced: 254
+== frames at or above 0.9
+  agree: 10390
+  corner exact: 327
+  corners: 466
+  crease corners explain: 35
+  crease n: 225
+  crease on face with corner off: 133
+  crease on matched: 190
+  crease our corners: 112
+  crease traced: 147
+  drawn: 10812
+  dx +0: 409
+  dx +1: 57
+  dy +0: 377
+  dy +1: 89
+  faces: 127
+  faces with a corner off: 84
+  faces with a row off: 57
+  matched: 126
+  over corners explain: 126
+  over n: 569
+  over on face with corner off: 213
+  over on matched: 330
+  over our corners: 441
+  over traced: 567
+  ramp phase corners explain: 854
+  ramp phase n: 1109
+  ramp phase on face with corner off: 950
+  ramp phase on matched: 1096
+  ramp phase our corners: 227
+  ramp phase traced: 1081
+  shade choice corners explain: 416
+  shade choice n: 575
+  shade choice on face with corner off: 538
+  shade choice on matched: 555
+  shade choice our corners: 124
+  shade choice traced: 540
+  under corners explain: 120
+  under n: 466
+  under on matched: 171
+  under our corners: 28
+  under traced: 148

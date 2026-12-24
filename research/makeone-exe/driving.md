@@ -1,5 +1,5 @@
 ---
-summary: "How the harness drives `MAKEONE.EXE` under emulation to make a film's `.ALL`: keys, text-mode return as completion signal, a working mount, output checks, run time per CPU profile and hang policy."
+summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat runs, the archive stem and the films it cannot finish."
 sidebar_label: "Driving the film linker"
 ---
 # `MAKEONE.EXE`: Driving the Film Linker Under DOSBox-X
@@ -7,10 +7,10 @@ sidebar_label: "Driving the film linker"
 `MAKEONE.EXE` is the retail film linker: it turns a film's `.FLM` into the `.ALL` archive that `PLAYONE.EXE` plays ([`all.md`](../formats/all.md)).
 The retail manual describes it as a DOS program that opens a Load File requester, prepares the chosen film and returns to DOS.
 This note records what it does when the capture harness drives it, so a film without an `.ALL` can be given one.
-The harness itself is in [`capture.md`](../playone-exe/capture.md); the design is in [`work/2026-10/make-all/spec.md`](../../work/2026-10/make-all/spec.md) and [ADR 0023](../../docs/adr/0023-make-all-generates-archives-with-makeone.md).
+The harness itself is in [`dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md); the design is in [`work/2026-10/make-all/spec.md`](../../work/2026-10/make-all/spec.md) and [ADR 0023](../../docs/adr/0023-make-all-generates-archives-with-makeone.md).
 
-Every observation below is `[Bounded Observation]`: `BALLOON.FLM` from the full game in a spike on 2026-10-29 (and `TRAINTNL.FLM` in section 7), `dosbox-x-v2026.10.01`, the parity profile (`core = normal`, `output = surface`).
-The tier of a statement is repeated in its section's first line.
+Every observation in sections 1 to 8 is `[Bounded Observation]`: `BALLOON.FLM` from the full game in a spike on 2026-10-29 (and `TRAINTNL.FLM` in section 7), `dosbox-x-v2026.10.01`, the parity profile (`core = normal`, `output = surface`).
+Sections 9 and 10 name their own runs in their first line, and the tier of a statement is repeated there.
 
 ---
 
@@ -69,7 +69,7 @@ A mount that already held an `.ALL` (copied from an earlier run) made the output
 `BALLOON.ALL` appears in the mount's `VAULT\`, beside the `.FLM`: 46,702 bytes, md5 `1db59e1edd4d3debaca5e6188ead38df`, identical in all five harness runs and the run with no controller.
 It parses as [`all.ksy`](../formats/all.ksy): 62 chunk ids, a 378-byte header, the first offset 378, offsets increasing, the last offset equal to the file size.
 `PLAYONE` plays it: `capture-ref` captured 30 frames (film ticks about 10 to 345, 43 to 72 distinct indices each) in 12.6 s.
-Whether `PLAYONE` insists that the archive's stem equals the film's was not tested; every pair in the corpus matches.
+The unpatched `PLAYONE` refused an archive under another stem than the film's (section 10).
 
 ## 6. Routes
 
@@ -78,7 +78,7 @@ Whether `PLAYONE` insists that the archive's stem equals the film's was not test
 | Route | Result |
 |---|---|
 | Controller session (port 0, BDA keys, poll `VGA MODE`) | Worked, about 91 s wall including the 0.8 s connect. No crash, no illegal-interrupt storm. |
-| No controller: the parity conf with `autotype -w 12 -p 1 b enter`, `makeone.exe`, `exit` | Worked, exit 0 after about 90 s. The 12 s wait is long enough that the key is not dropped, unlike `autotype` at `PLAYONE`'s boot ([`capture.md`](../playone-exe/capture.md) § 2). |
+| No controller: the parity conf with `autotype -w 12 -p 1 b enter`, `makeone.exe`, `exit` | Worked, exit 0 after about 90 s. The 12 s wait is long enough that the key is not dropped, unlike `autotype` at `PLAYONE`'s boot ([`dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md#3-emulator-constraints) § 3). |
 
 A stale `dosbox-x.exe` from an earlier killed run holds the control port; kill it first.
 
@@ -122,11 +122,49 @@ No dialog-settle wait was needed: frame 1200 is past the requester on both CPU p
 | Profile ([`staging.py`](../../python/stunt_reel/tac/staging.py) `CpuProfile`) | `[cpu]` | Seconds | `.ALL` sha256 |
 |---|---|---|---|
 | `capture` | `core = normal`, `cpu_cycles = 7000` | 226.5 | `998ec65c…` (146,215 bytes) |
-| `archive` (what `make-all` uses) | `core = dynamic`, `cpu_cycles = max` | 41.3 | `998ec65c…` |
+| `archive` (what `film:archive make` uses) | `core = dynamic`, `cpu_cycles = max` | 41.3 | `998ec65c…` |
 
 Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for byte, so the emulator change does not change the archive.
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
 Twelve stale `dosbox-x.exe` processes from earlier sessions were running throughout, so the seconds are indicative.
+`BIGMAN` (900 KB of `.FLM`) archived in 476 s and 514 s, one run on each build; `MAKEONE` returned to DOS on both, and which time came from which build is not recorded ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
+
+## 10. Repeat Runs and the Archive's Name
+
+`[Bounded Observation]`, 2026-12-02, dosbox-automation 0.85.1 in a cloud session.
+
+**Repeat runs.**
+`mise run make-all` on its default (Patch #3) build wrote one `.ALL` per film for each of the nine retail films in `stuntisl/VAULT` other than `BALLOON` (`BOMB`, `CTRY`, `HIGHWAY`, `INTRO`, `LAND`, `LOCATION`, `PLANES`, `TOD`, `TRAINTNL`), each run twice and `CTRY` three times, every run on a fresh stage; all 19 runs returned to DOS in 22 to 53 s.
+For the six of them with a `manifests/all/vault-<film>.toml` record (`BOMB`, `CTRY`, `INTRO`, `LAND`, `LOCATION`, `TRAINTNL`), the size and sha256 also equal the record's, an earlier `make-all` run on the same build.
+With `BALLOON` (section 5, DOSBox-X) that is ten films whose repeat runs agree byte for byte; the unpatched `MAKEONE` was not repeated here.
+`TRAINTNL`'s archive is 109,062 bytes here against section 7's 107,816 from DOSBox-X, whose build that section does not record; the gap was not looked into.
+_Source: [MAKEONE writes the same archive on every run for nine retail films](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-makeone-writes-the-same-archive-on-every-run-for-nine-retail-films)._
+
+**The archive's stem.**
+The unpatched `PLAYONE` refused `CTRY.FLM` staged beside `CTRX.ALL`: the film clock stayed 0 and the screen showed "That film does not have a matching .ALL file.", as [`film-load.md`](../playone-exe/film-load.md) § 1 reads from the code.
+`XTRY.FLM` beside `XTRY.ALL`, the same pair renamed together, played: its film clock and page hash matched the unrenamed control's.
+One run per arm, one film and one wrong stem; the Patch #3 `PLAYONE` was not run.
+So an archive kept under another name is staged as `<film stem>.ALL`, which [`staging.py`](../../python/stunt_reel/tac/staging.py) `stage_play` already does.
+_Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-playone-refuses-a-film-whose-archive-has-another-stem)._
+
+## 11. Films MAKEONE Cannot Finish
+
+`[Bounded Observation]`, 2026-12-10, dosbox-automation 0.85.1 in a cloud session, the Patch #3 build.
+
+**Custom shape ids.**
+Two films that create shape ids no `RES\` file of the game holds (`(res_index << 8) | item`, [`linking.md`](linking.md)) crashed `MAKEONE` right after Enter: the requester stays on screen while the CPU runs outside any program, and the dynamic core can abort the emulator (`DYNX86: illegal option in dyn_mov_seg_ev`).
+They were `UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM`, and `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
+The other films with custom ids were not run; that they crash too is inferred.
+All 102 such films in that corpus have a same-stem `.ALL` beside them, whose contents were not checked here.
+
+**No end marker.**
+A film whose last slice is not followed by a duration byte from `0x80` ([`flm.md`](../formats/flm.md) § 2.2) did not end in `MAKEONE` in the runs made: `SR71FLM.FLM`, cut mid-op, froze with its clock at `03:54:34` (whether the cut or the missing marker stops it was not separated), and `MAMMOTH.FLM`, whose marker is `0x00`, sat on its closing credits until the 900 s timeout, and built in 102 s once that byte was `0xFF`.
+`MAMMOTH2.FLM` has the same `0x00` marker and was not run.
+
+So `film:archive make` refuses both kinds before it stages the film (`refusal` and `FilmRefused` in [`makeone.py`](../../python/stunt_reel/tac/makeone.py)), and the refusal is not retried on the unpatched build.
+Of the 435 `.FLM` files in a cloud session's corpus it refuses 105: 102 for custom ids, 3 as never ending.
+A batch survey takes the shipped `.ALL` of the 102 when the corpus holds it (`corpus-community-films-all` in a cloud session, [`cloud-sessions.md`](../../docs/cloud-sessions.md)).
+_Source: [custom shape ids crash MAKEONE, and a film with no end marker never ends](../../work/2026-12/2379_makeone-hangs/journal.md#2026-12-10-custom-shape-ids-crash-makeone-and-a-film-with-no-end-marker-never-ends)._
 
 ## Ruled out
 
@@ -136,26 +174,26 @@ Twelve stale `dosbox-x.exe` processes from earlier sessions were running through
   It was 1.7 times slower than `max` (30 to 34 s against 18 s) and saved about 2 points of total CPU; plain `max` is used.
 - **Needing the `.TKE`.**
   `BALLOON` converted without its take file.
+- **The archive hangs of 2026-12-10 being cloud-only.**
+  The custom-id and end-marker hangs are properties of the films (section 11); `WARGHOST` and `RETURN`, which timed out on Legion, built in a cloud session in 32 to 68 s, so their Legion timeouts were not reproduced.
+  _Source: [custom shape ids crash MAKEONE, and a film with no end marker never ends](../../work/2026-12/2379_makeone-hangs/journal.md#2026-12-10-custom-shape-ids-crash-makeone-and-a-film-with-no-end-marker-never-ends)._
 - **`autotype` at boot as the primary route.**
   It works only with a long wait and cannot tell completion from a stall; it is the fallback if a film breaks the controller.
 
 ## Open questions
 
-1. ~~Films over 300 KB that timed out at 900 s are not yet re-run at the new speed.~~ Answered on dosbox-automation: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`) archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
-2. Is a `.ALL` made from one `.FLM` byte-stable across runs for films other than `BALLOON`?
-   Only that one was repeated.
-3. Films that need more than the shipped `RES\` (community films with custom sounds) and films whose `.FLM` references takes: untested.
-4. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
+1. Films with custom sounds and films whose `.FLM` references takes: untested (custom shapes are section 11).
+   Why `WARGHOST` and `RETURN` timed out on Legion on 2026-12-10 is open.
+2. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
    Frames are unaffected.
-5. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.
+3. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.
    A first character outside that set is refused before the run.
-6. Does `PLAYONE` require the archive's stem to equal the film's?
-7. Can the key script start earlier than frame 1200 on the `archive` profile?
+4. Can the key script start earlier than frame 1200 on the `archive` profile?
    Every run pays about 17 s of emulated boot; the requester's first frame was not measured on dosbox-automation.
-8. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
+5. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
    Which other films differ is open.
-9. `MAKEONE` sometimes writes the archive and never leaves graphics mode (`COUNT` on both builds, `EXIT` and `EXIT2` on the patched one), so `make-all` timed out on a good archive.
-   A **MAKEONE hang** is now handled by policy: when the timeout passes and the `.ALL` is non-empty and its size and mtime have stayed unchanged for 60 s, `make-all` accepts it on either build, kills MAKEONE, logs a warning, runs `check_archive` and records `returned_to_dos: false` in `meta.json`; an archive still changing, or empty, is refused.
+6. `MAKEONE` sometimes writes the archive and never leaves graphics mode (`COUNT` on both builds, `EXIT` and `EXIT2` on the patched one), so `make-all` timed out on a good archive.
+   A **MAKEONE hang** is now handled by policy: when the timeout passes and the `.ALL` is non-empty and its size and mtime have stayed unchanged for 60 s, `film:archive make` accepts it on either build, kills MAKEONE, logs a warning, runs `check_archive` and records `returned_to_dos: false` in `meta.json`; an archive still changing, or empty, is refused.
    What MAKEONE waits for is still unknown ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3). ([#76](https://github.com/neilsh/stunt-reel/issues/76))
    `TOD.FLM` on Patch 3 stalled once more, on 2026-11-09 (two 600 s attempts, no `.ALL` written, the log never shows the switch back to mode 03h); 4 of 4 reruns the same evening finished in 24 to 28 s with one identical `TOD.ALL`, so the stall did not recur in those 4 reruns (it is not a deterministic hang on TOD plus Patch 3), and no guest screenshot of a stall exists.
    Cause open: an early stall (no archive was written, so neither attempt was a MAKEONE hang as defined above), or contention with other emulators running then (not recorded).

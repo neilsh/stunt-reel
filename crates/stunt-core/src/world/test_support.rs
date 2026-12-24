@@ -60,6 +60,9 @@ pub(super) fn square_prop(peak: Option<f32>) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("TILE");
     ir.vertices = vec![

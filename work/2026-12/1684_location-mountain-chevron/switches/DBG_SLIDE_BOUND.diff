@@ -1,0 +1,64 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 7bf8c1d..4947d7c 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -399,8 +399,20 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let dbg_src = include_str!("shaders/mode13h.wgsl").replace(
++            "const DBG_SLIDE_BOUND: f32 = 0.0;",
++            &format!(
++                "const DBG_SLIDE_BOUND: f32 = {:.4};",
++                std::env::var("DBG_SLIDE_BOUND")
++                    .ok()
++                    .and_then(|v| v.parse::<f32>().ok())
++                    .unwrap_or(0.0)
++            ),
++        );
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h"),
++            source: wgpu::ShaderSource::Wgsl(dbg_src.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 0603bee..6371f76 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -541,6 +541,7 @@ struct PlaneOutput {
+ // Beyond this many times its own distance, a vertex slid along its plane by `playone_vertex` is
+ // treated as having missed the plane (the ray through its pixel runs almost along it).
+ const PLANE_SLIDE_MAX: f32 = 1.0e6;
++const DBG_SLIDE_BOUND: f32 = 0.0;
+ 
+ // Whether the vertices are drawn where they project rather than on the Mode 13h pixels
+ // `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
+@@ -834,6 +835,24 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+     let placed = camera.rotation_proj * floored(in, eye_pos);
+     let plane = slide_normal(in);
+     out.clip_position = playone_vertex(placed, eye_pos, plane);
++    // DBG: a world prop vertex the slide pulls nearer than DBG_SLIDE_BOUND (code < 100) of its
++    // own depth, or (code >= 100: bound = code - 100) moves by more than that share either way,
++    // keeps its snapped pixel at its own depth.
++    if (DBG_SLIDE_BOUND > 0.0 && in.attr.z == SCENERY_PROP && model.layer.y == 0u
++        && in.attr.w == 0u && placed.w > 0.0 && out.clip_position.w > 0.0) {
++        // code 2bb: steep facets only; 3bb: vertices over 1 m above the ground plane only.
++        let mode = floor(DBG_SLIDE_BOUND / 100.0);
++        let bound = (DBG_SLIDE_BOUND - mode * 100.0) / 100.0;
++        let fn_eye = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
++        let steep = abs(fn_eye.y) < NEAR_HORIZONTAL * length(fn_eye);
++        let raised = eye_pos.y > model.model_matrix[3].y + 1.0;
++        let eligible = mode == 0.0 || (mode == 2.0 && steep) || (mode == 3.0 && raised);
++        let ratio = out.clip_position.w / placed.w;
++        if (eligible && ratio < bound) {
++            let ndc = out.clip_position.xy / out.clip_position.w;
++            out.clip_position = vec4<f32>(ndc * placed.w, placed.z, placed.w);
++        }
++    }
+     var collapsed = false;
+     out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
+     // OP_PERFDISK skips when shadow mode (work:0x806C) is set

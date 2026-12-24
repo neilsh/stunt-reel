@@ -7,7 +7,7 @@ outcome: "On ticks 2036 to 2740 and 3312 to 3477 the street's own pixels own 88%
 
 # Why does BOMB's street (shape 1756) lose 0.02 to 0.07 a frame where it is drawn in place?
 
-Split the street 1756's loss on `bomb` ticks 2036 to 2740 and 3312 to 3477 between windows it fills alone and windows it shares, between its own pixels and its neighbours' with a capture-side oracle, tagged what draws its dashes, and scored #1027's projector-truncation prototype on the same frames ([`journal.md`](journal.md)); the finding is in [`prop-shape-loss.md` § 2.6](../../../research/parity/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
+Split the street 1756's loss on `bomb` ticks 2036 to 2740 and 3312 to 3477 between windows it fills alone and windows it shares, between its own pixels and its neighbours' with a capture-side oracle, tagged what draws its dashes, and scored #1027's projector-truncation prototype on the same frames ([`journal.md`](journal.md)); the finding is in [`prop-shape-loss.md` § 2.6](../../../research/parity/drawing/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
 
 ## Handoff
 

@@ -1,0 +1,38 @@
+# Quartiles: scored frames sorted by their "±1-tick drop", SSIM at offset 0 minus the mean of SSIM at --retime -1 and +1 (how far the picture moves in a tick); props/frame is the frame's props loss.
+# Per shape: share of the shape's summed per-frame loss on "moving" frames (drop > 0.02) and on frames where --retime -1 or +1 scores more than 0.005 above offset 0.
+bomb still: n=78 ±1-tick drop -0.001  props/frame 0.0199  share of film props 14%
+bomb slow: n=78 ±1-tick drop 0.001  props/frame 0.0194  share of film props 14%
+bomb fast: n=78 ±1-tick drop 0.018  props/frame 0.0414  share of film props 30%
+bomb fastest: n=81 ±1-tick drop 0.096  props/frame 0.0569  share of film props 42%
+location still: n=143 ±1-tick drop 0.013  props/frame 0.0377  share of film props 21%
+location slow: n=143 ±1-tick drop 0.035  props/frame 0.0476  share of film props 27%
+location fast: n=143 ±1-tick drop 0.068  props/frame 0.0386  share of film props 22%
+location fastest: n=146 ±1-tick drop 0.167  props/frame 0.0520  share of film props 30%
+ctry still: n=28 ±1-tick drop 0.001  props/frame 0.0246  share of film props 22%
+ctry slow: n=28 ±1-tick drop 0.011  props/frame 0.0316  share of film props 28%
+ctry fast: n=28 ±1-tick drop 0.019  props/frame 0.0298  share of film props 26%
+ctry fastest: n=28 ±1-tick drop 0.035  props/frame 0.0265  share of film props 24%
+bomb  1737 0.00448 12.9%  on moving frames  73%  on frames preferring ±1 tick   2%
+bomb  1756 0.00443 12.8%  on moving frames  50%  on frames preferring ±1 tick   5%
+bomb  1650 0.00360 10.4%  on moving frames  27%  on frames preferring ±1 tick   1%
+bomb  1754 0.00244  7.1%  on moving frames  89%  on frames preferring ±1 tick   0%
+bomb  1648 0.00220  6.3%  on moving frames  32%  on frames preferring ±1 tick   0%
+bomb   545 0.00155  4.5%  on moving frames  45%  on frames preferring ±1 tick   5%
+bomb  1654 0.00102  3.0%  on moving frames  90%  on frames preferring ±1 tick   0%
+bomb  1637 0.00090  2.6%  on moving frames  66%  on frames preferring ±1 tick   4%
+ctry   926 0.00910 32.7%  on moving frames  40%  on frames preferring ±1 tick   7%
+ctry   917 0.00401 14.4%  on moving frames  20%  on frames preferring ±1 tick   5%
+ctry   610 0.00249  8.9%  on moving frames  42%  on frames preferring ±1 tick   1%
+ctry   880 0.00184  6.6%  on moving frames  26%  on frames preferring ±1 tick   7%
+ctry   915 0.00123  4.4%  on moving frames   8%  on frames preferring ±1 tick   9%
+ctry   928 0.00107  3.9%  on moving frames  29%  on frames preferring ±1 tick  14%
+ctry   927 0.00094  3.4%  on moving frames  31%  on frames preferring ±1 tick   4%
+ctry   914 0.00067  2.4%  on moving frames   9%  on frames preferring ±1 tick   8%
+location  1745 0.00157  4.0%  on moving frames  13%  on frames preferring ±1 tick   7%
+location  1835 0.00106  2.7%  on moving frames  64%  on frames preferring ±1 tick   0%
+location   613 0.00091  2.3%  on moving frames  90%  on frames preferring ±1 tick   0%
+location   525 0.00085  2.2%  on moving frames  26%  on frames preferring ±1 tick  27%
+location  1150 0.00080  2.0%  on moving frames  80%  on frames preferring ±1 tick   0%
+location  1610 0.00073  1.9%  on moving frames  89%  on frames preferring ±1 tick   0%
+location   996 0.00068  1.7%  on moving frames  65%  on frames preferring ±1 tick  24%
+location   889 0.00064  1.6%  on moving frames  86%  on frames preferring ±1 tick   0%

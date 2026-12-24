@@ -1,0 +1,77 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index a7dfd57..d5ba9c6 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -110,6 +110,7 @@ pub(crate) fn build_tied_sod_model_ir(
+             .enumerate()
+             .filter(|(_, p)| p.is_decal == is_decal)
+             .map(|(at, p)| Tessellated {
++                ordinal: at,
+                 poly: p,
+                 tie: ties.get(at).copied().unwrap_or(false),
+                 rank: ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0),
+@@ -169,6 +170,7 @@ pub(crate) fn build_tied_sod_model_ir(
+ /// ([`SodVertex::list_rank`]).
+ #[derive(Clone, Copy)]
+ struct Tessellated<'a> {
++    ordinal: usize,
+     poly: &'a RawPolygon,
+     tie: bool,
+     rank: u32,
+@@ -261,7 +263,7 @@ fn process_polygon_batch(
+     let vertex_offset = arena_index(ir.vertices.len());
+     let index_offset = arena_index(ir.indices.len());
+ 
+-    for &Tessellated { poly, tie, rank } in polys {
++    for &Tessellated { ordinal, poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+             push_line(ir, poly, weld_map);
+             continue;
+@@ -278,6 +280,14 @@ fn process_polygon_batch(
+                 .vertex_shade
+                 .get(corner)
+                 .map_or(poly.palette_index, |&shade| shade.to_be_bytes()[0]);
++            // DBG_FACE_ID: each polygon draws its display-list ordinal + 1 (mod 255).
++            #[allow(clippy::cast_possible_truncation)]
++            let palette_index = if dbg_face_id() { (ordinal % 255 + 1) as u8 } else { palette_index };
++            // DBG_VWEIGHT=k: corner k draws 120, every other corner 0, so a pixel's index / 120 is its weight.
++            let palette_index = match dbg_vweight() {
++                Some(k) => if corner == k { 120 } else { 0 },
++                None => palette_index,
++            };
+             let normal = disc_centre.map_or(poly.normal, |c| {
+                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+             });
+@@ -318,10 +328,17 @@ fn process_polygon_batch(
+                 ir.indices.extend([root_idx, b, c]);
+             }
+         }
+-        if poly.vertex_shade.len() == num_v {
++        // DBG_VWEIGHT=<corner> leaves the polygon to the fan, whose interpolation is linear in
++        // the corner values; single-corner renders through the walk summed past 120 (to 162 inside
++        // a face at BOMB 958), so they are not weights.
++        if poly.vertex_shade.len() == num_v && dbg_vweight().is_none() {
++            #[allow(clippy::cast_possible_truncation)]
++            let values: Vec<_> = (0..num_v)
++                .map(|corner| if dbg_face_id() { ((ordinal % 255 + 1) as u16) << 8 } else { poly.vertex_shade[corner] })
++                .collect();
+             ir.gouraud.push(GouraudPolygon {
+                 corners: poly_indices,
+-                values: poly.vertex_shade.clone(),
++                values,
+                 indices: fan_start..arena_index(ir.indices.len()),
+             });
+         }
+@@ -627,3 +644,12 @@ pub(crate) fn check_shape_invariants(ir: &SodModelIr) -> Result<(), SodError> {
+     }
+     Ok(())
+ }
++
++fn dbg_vweight() -> Option<usize> {
++    std::env::var("DBG_VWEIGHT").ok().and_then(|v| v.parse::<usize>().ok())
++}
++
++fn dbg_face_id() -> bool {
++    std::env::var_os("STUNT_DBG_FACE_ID").is_some()
++        || std::env::var("DBG_VWEIGHT").is_ok_and(|v| v == "face")
++}

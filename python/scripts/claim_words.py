@@ -24,10 +24,11 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-import gate
-from added_lines import AddedLine, file_lines
-from added_lines import added_lines as added_lines_in
-from formats_docs.catalog import EVIDENTIARY_TIERS
+from stunt_reel.added_lines import AddedLine, file_lines
+from stunt_reel.added_lines import added_lines as added_lines_in
+from stunt_reel.changed_paths import ChangedPathsError
+from stunt_reel.formats_docs.catalog import EVIDENTIARY_TIERS
+from stunt_reel.git_env import git_stdout
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -156,20 +157,6 @@ def nearest_tier(lines: Sequence[str], index: int, tiers: Sequence[str]) -> str 
     return None if best is None else best[3]
 
 
-def _git(repo: Path, *args: str) -> str:
-    """The stdout of git args in repo; raises CalledProcessError or OSError."""
-    done = subprocess.run(  # noqa: S603 - fixed git arguments
-        ["git", *args],  # noqa: S607 - git from PATH
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=True,
-    )
-    return done.stdout
-
-
 def added_lines(repo: Path, base: str | None, patterns: Sequence[str]) -> list[AddedLine]:
     """Every line the branch adds under a rule 5 path, in path order."""
     return added_lines_in(repo, base, covered=lambda path: is_rule_5_path(path, patterns))
@@ -187,14 +174,17 @@ def hits(
         text_lines = file_lines(repo, path)
         for line in path_lines:
             tier = nearest_tier(text_lines, line.number - 1, tiers)
-            for word in words_in(line.text, words):
-                found.append(Hit(path, line.number, word, line.text, tier))
+            found.extend(
+                Hit(path, line.number, word, line.text, tier) for word in words_in(line.text, words)
+            )
     return found
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each hit and a one-line count; return 0 whatever it finds, 2 on a read error."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "base",
         nargs="?",
@@ -202,14 +192,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+        repo = Path(git_stdout(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         words, patterns = rule_5(repo / "AGENTS.md")
         found = hits(repo, added_lines(repo, args.base, patterns), words, EVIDENTIARY_TIERS)
     except (
         OSError,
         UnicodeDecodeError,
         subprocess.CalledProcessError,
-        gate.ChangedPathsError,
+        ChangedPathsError,
         Rule5Error,
     ) as error:
         print(f"claim-words: {error}", file=sys.stderr)

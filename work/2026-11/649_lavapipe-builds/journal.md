@@ -51,4 +51,4 @@
 - **Verdict**: control (a measurement, no renderer change, no repin).
   On this tree the canonical lavapipe and mesa-dist-win 25.2.8 nearly coincide (1 to 108 ticks a film, at most 8 pixels a tick), 26.2.6 differs from both on 114 to 1,407 ticks a film and by at most 359 pixels on a tick (LOCATION 780, an actor-against-terrain band the GPU draws as 26.2.6 does), and all three differ from the GPU on most ticks (2.2 to 8.4 pixels a tick on average); every score lies within 0.00003 of the others'.
   Most differing pixels are single edge pixels; BALLOON 144's region (78 pixels) lies on the clipper's NaN path on 25.2.8, and no differing pixel of the other ticks the sentinel rendered (LOCATION 722 and 780, BOMB 3600, INTRO 3044) does.
-- **Lives in**: [`lavapipe.md` § 7](../../../research/parity/lavapipe.md#7-three-lavapipe-builds-on-one-tree).
+- **Lives in**: [`lavapipe.md` § 7](../../../research/parity/lavapipe/lavapipe.md#7-three-lavapipe-builds-on-one-tree).

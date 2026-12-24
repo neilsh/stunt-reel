@@ -91,7 +91,7 @@ All offline, on synthetic fixtures ([`tests/fixtures/README.md`](../../../tests/
 ## 4. Records
 
 - [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4: captures stub the samples by default; the stub's byte and what is and is not known about it (§ 1.1), which #301 cites; in PR 2, the seven films' determinism results.
-- [`method.md`](../../../research/parity/method.md) § 2.2.1 rewritten in PR 2 with the stubbed recapture table; § 1 step 5's caveat on σ as a lower bound shrinks to the films that still differ, if any.
+- [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1 rewritten in PR 2 with the stubbed recapture table; § 1 step 5's caveat on σ as a lower bound shrinks to the films that still differ, if any.
 - [`all.md`](../../../research/formats/all.md) § 3.3: the demo's `CTRY.ALL` ships its sound chunks as one-byte to 1,839-byte stubs.
 - [`GLOSSARY.md`](../../../GLOSSARY.md): "stubbed sound samples", if no existing term fits.
 - [`docs/development.md`](../../../docs/development.md) or the task list: `stub-sound-samples` and `capture-compare`.

@@ -29,6 +29,23 @@ def test_pairing_a_capture_with_a_render_in_memory(bench_fixture: Path, referenc
     assert [f.ordinal for f in result.unmatched] == expected["unmatched"]
 
 
+def test_a_frame_pairs_only_with_a_tick_drawn_at_its_bank_span(
+    bench_fixture: Path, reference: Path, tmp_path: Path
+) -> None:
+    """Tick 20 drawn at bank span 1 holds no page of frame 2, whose words give span 0."""
+    render = tmp_path / "render"
+    shutil.copytree(bench_fixture / "render", render)
+    document = json.loads((render / "render.json").read_text("utf-8"))
+    for entry in document["ticks"]:
+        if entry["tick"] == 20:
+            entry["bank_span"] = 1
+    (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
+    store = RenderStore(render)
+    assert store.holds_at(20, 1)
+    assert not store.holds_at(20, 0)
+    assert [m.ordinal for m in pair(reference, store).matched] == [1]
+
+
 def test_a_matched_frame_carries_its_files_and_the_render_page(
     bench_fixture: Path, reference: Path
 ) -> None:

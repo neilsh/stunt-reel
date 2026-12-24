@@ -28,7 +28,7 @@ This item copies each row whole (#933).
 
   Every one of the 36 runs' four stores matched the five other runs of its cell (both binaries): zero mismatches.
 - **Verdict**: Adopted. The copy falls `66.9%..92.0%` on Windows lavapipe and `81.0%..86.7%` on the RTX 4070, `333.7..696.9 ms` per cell and `12.1%..22.7%` of its before-loop, and that is the robust figure. Loop medians fell in every cell by `4.0%..28.4%`, a scatter around that saving that the contention above drives; on lavapipe Spans A and B the before and after loop ranges overlap, so no per-cell loop figure is a clean baseline. The copy separates in every cell, which is what makes its cut the figure to quote.
-- **Lives in**: [lavapipe-render-time.md § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and [§ 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [lavapipe-render-time.md § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and [§ 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).
 
 ---
 
@@ -77,4 +77,4 @@ This item copies each row whole (#933).
   Its `intro`, `land` and `location` SSIM differ from lavapipe's in the fourth decimal (`0.8824` against `0.8823`, `0.9237` against `0.9236`, `0.8721` against `0.8722`), as its adapter class does.
   The adapter each render recorded was `llvmpipe (LLVM 21.1.7, 256 bits)` on lavapipe and `NVIDIA GeForce RTX 4070 Laptop GPU` on the GPU.
 - **Verdict**: Control passed: the copy moves no pixel on either adapter.
-- **Lives in**: [lavapipe-render-time.md § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and [§ 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [lavapipe-render-time.md § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and [§ 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).

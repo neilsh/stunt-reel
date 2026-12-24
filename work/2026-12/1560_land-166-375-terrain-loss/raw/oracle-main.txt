@@ -1,0 +1,21 @@
+166 base 0.03929 ground-top    0% skyline    6% actor   48% prop   28% rest   19% gt+sky    6%
+177 base 0.04375 ground-top    2% skyline    4% actor   45% prop   33% rest   16% gt+sky    6%
+188 base 0.02190 ground-top    9% skyline    5% actor   10% prop   44% rest   32% gt+sky   14%
+199 base 0.03230 ground-top   18% skyline    3% actor   16% prop   38% rest   24% gt+sky   21%
+210 base 0.02724 ground-top    0% skyline   13% actor   18% prop   37% rest   32% gt+sky   13%
+221 base 0.03730 ground-top    7% skyline   10% actor   12% prop   45% rest   26% gt+sky   17%
+233 base 0.03317 ground-top   11% skyline   14% actor   16% prop   30% rest   30% gt+sky   23%
+243 base 0.03114 ground-top   10% skyline   16% actor   16% prop   24% rest   34% gt+sky   24%
+255 base 0.04033 ground-top   41% skyline    7% actor   13% prop   13% rest   24% gt+sky   48%
+266 base 0.04765 ground-top   47% skyline   12% actor   17% prop   11% rest   14% gt+sky   57%
+276 base 0.02836 ground-top   29% skyline   13% actor   24% prop   14% rest   20% gt+sky   40%
+288 base 0.02891 ground-top   33% skyline   19% actor   22% prop   11% rest   15% gt+sky   52%
+298 base 0.04077 ground-top   43% skyline   15% actor   10% prop   22% rest    8% gt+sky   57%
+310 base 0.02432 ground-top   22% skyline   29% actor   19% prop   11% rest   19% gt+sky   50%
+320 base 0.05006 ground-top   62% skyline   14% actor   14% prop    5% rest    9% gt+sky   71%
+331 base 0.02659 ground-top   15% skyline   21% actor   37% prop    7% rest   21% gt+sky   34%
+343 base 0.04277 ground-top   50% skyline    9% actor   19% prop   11% rest   11% gt+sky   59%
+353 base 0.01925 ground-top   21% skyline   16% actor   27% prop    7% rest   29% gt+sky   37%
+364 base 0.02277 ground-top   14% skyline   14% actor   26% prop   27% rest   20% gt+sky   28%
+375 base 0.02305 ground-top   37% skyline   16% actor   16% prop   16% rest   15% gt+sky   52%
+RUN ground-top 25.7% skyline 12.1% actor 21.3% prop 21.3% rest 19.8% gt+sky 36.8% base sum 0.6609

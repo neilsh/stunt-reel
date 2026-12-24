@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "video-derived",
   "source": {
-    "meta_sha256": "00dc209e73f66ce9bf363582c2e36b3cbbaf77e018e899cd01c8626765acc882",
+    "meta_sha256": "8e8affb67c4ee528b9cba11e0e9fedea0b06a89c966644635b98573a36fc3abe",
     "video_sha256": "abababababababababababababababababababababababababababababababab"
   },
   "rules": {

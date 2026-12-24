@@ -1,0 +1,103 @@
+diff --git a/crates/stunt-core/src/scene/shapes.rs b/crates/stunt-core/src/scene/shapes.rs
+index a7ae7dd..ae460e9 100644
+--- a/crates/stunt-core/src/scene/shapes.rs
++++ b/crates/stunt-core/src/scene/shapes.rs
+@@ -85,7 +85,10 @@ impl RelitShapes {
+     #[must_use]
+     pub fn decode(&self, shape_id: u16, light: ShadeLight, bank: AngleBank) -> Option<SodModelIr> {
+         let (name, data) = self.streams.get(&shape_id)?;
+-        decode_sod_posed(data, name, None, DecodeMode::Lenient, light, bank).ok()
++        if std::env::var_os("STUNT_DBG_FACE_DUMP").is_some() { eprintln!("RELIT {shape_id} {name} {light:?}"); }
++        let r = decode_sod_posed(data, name, None, DecodeMode::Lenient, light, bank);
++        if std::env::var_os("STUNT_DBG_FACE_DUMP").is_some() { eprintln!("RELIT-END {}", r.is_ok()); }
++        r.ok()
+     }
+ }
+ 
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 7e2905a..4440923 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -110,6 +110,7 @@ pub(crate) fn build_tied_sod_model_ir(
+             .enumerate()
+             .filter(|(_, p)| p.is_decal == is_decal)
+             .map(|(at, p)| Tessellated {
++                ordinal: at,
+                 poly: p,
+                 tie: ties.get(at).copied().unwrap_or(false),
+                 rank: ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0),
+@@ -169,6 +170,7 @@ pub(crate) fn build_tied_sod_model_ir(
+ /// ([`SodVertex::list_rank`]).
+ #[derive(Clone, Copy)]
+ struct Tessellated<'a> {
++    ordinal: usize,
+     poly: &'a RawPolygon,
+     tie: bool,
+     rank: u32,
+@@ -261,7 +263,7 @@ fn process_polygon_batch(
+     let vertex_offset = arena_index(ir.vertices.len());
+     let index_offset = arena_index(ir.indices.len());
+ 
+-    for &Tessellated { poly, tie, rank } in polys {
++    for &Tessellated { ordinal, poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+             push_line(ir, poly, weld_map);
+             continue;
+@@ -279,6 +281,17 @@ fn process_polygon_batch(
+                 .get(corner)
+                 .copied()
+                 .unwrap_or(poly.palette_index);
++            // DBG_FACE_ID: each polygon draws its display-list ordinal + 1 (mod 255).
++            if corner == 0 && std::env::var_os("STUNT_DBG_FACE_DUMP").is_some() {
++                eprintln!("FACE {} n={} idx={} vp={:?} decal={} normal={:?} v={:?}", ordinal, num_v, poly.palette_index, poly.vertex_palette, poly.is_decal, poly.normal, poly.vertices);
++            }
++            #[allow(clippy::cast_possible_truncation)]
++            let palette_index = if std::env::var_os("STUNT_DBG_FACE_ID").is_some() { (ordinal % 255 + 1) as u8 } else { palette_index };
++            // DBG_VWEIGHT=k: corner k draws 250, every other corner 0, so a pixel's index / 250 is its weight.
++            let palette_index = match std::env::var("STUNT_DBG_VWEIGHT").ok().and_then(|v| v.parse::<usize>().ok()) {
++                Some(k) => if corner == k { 250 } else { 0 },
++                None => palette_index,
++            };
+             let normal = disc_centre.map_or(poly.normal, |c| {
+                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+             });
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index d0442fe..b190f26 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -756,6 +756,7 @@ struct Vm<'a> {
+     cur_color_preshaded: bool,
+     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
+     shade_words: WrapTable<i32, 2048>,
++    dbg_normals: Vec<[i64; 3]>,
+     // Line colour (`OP_LINECOL`); falls back to the fill colour until first set.
+     line_color: Option<u8>,
+     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
+@@ -850,6 +851,7 @@ impl<'a> Vm<'a> {
+             cur_color: 0u8,
+             cur_color_preshaded: false,
+             shade_words: WrapTable([0i32; 2048]),
++            dbg_normals: vec![[0; 3]; 2048],
+             line_color: None,
+             pen: [0.0f32; 3],
+             polygons: Vec::new(),
+@@ -1352,6 +1354,11 @@ impl<'a> Vm<'a> {
+                 shade_level(s, base)
+             })
+             .collect();
++        if std::env::var_os("STUNT_DBG_FACE_DUMP").is_some() {
++            let ns: Vec<[i64; 3]> = vertex_shades.iter().map(|&off| self.dbg_normals[(off / 2) & 2047]).collect();
++            let ss: Vec<i32> = vertex_shades.iter().map(|&off| self.shade_words.get((off / 2) & 2047)).collect();
++            eprintln!("GV base={base} sixteen={sixteen} light={:?} levels={levels:?} s={ss:?} normals={ns:?}", self.light);
++        }
+         let level_sum: i32 = levels.iter().sum();
+         let level = level_sum
+             .checked_div(i32::try_from(vertex_shades.len()).unwrap_or(1))
+@@ -1812,6 +1819,7 @@ impl<'a> Vm<'a> {
+             // Shade offsets wrap modulo 2048, as `PLAYONE` masks them.
+             self.shade_words
+                 .set((first / 2).wrapping_add(i) & 2047, neg_shade(shade));
++            self.dbg_normals[(first / 2).wrapping_add(i) & 2047] = n;
+         }
+         Ok(())
+     }

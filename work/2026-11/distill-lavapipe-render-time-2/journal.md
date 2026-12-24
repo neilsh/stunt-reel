@@ -1,13 +1,13 @@
 # Journal: distilling `lavapipe-render-time.md`, second pass
 
-Superseded results and restatements cut from [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) as of commit `46e5b20c`, and the pre-distillation `summary:` as it stood on `main` at `ef237840`, moved here verbatim.
+Superseded results and restatements cut from [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) as of commit `46e5b20c`, and the pre-distillation `summary:` as it stood on `main` at `ef237840`, moved here verbatim.
 Only relative link paths and list indentation changed; a section number in the moved text names a section of the note as it stood at `46e5b20c` (`git show 46e5b20c:research/parity/lavapipe-render-time.md`).
 
 ## 2026-11-16: LOCATION's peak memory on Windows before the world mesh was freed
 
 On Windows (2026-11-16, [#645](https://github.com/neilsh/stunt-reel/issues/645)) LOCATION ticks 12-120 peaked at 982 MB working set and 1,078 MB private on mesa-dist-win 25.2.8, and 942 MB and 1,443 MB on the RTX 4070.
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 7, superseded by the figures after `release_world_mesh`.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 7, superseded by the figures after `release_world_mesh`.
 
 ## 2026-11-20: Memory at #706's pair on the RTX 4070
 
@@ -18,17 +18,17 @@ The whole GPU's `nvidia-smi` used memory rose from idle to 520 MiB during LOCATI
 In that pair the render stores are byte-identical: all seven films' `frames.zst`, `layers.zst` and `palettes.zst` (21 files) and their scores match, and every report named the RTX 4070 Laptop GPU.
 The 2026-11-16 pair (942 MB working set and 1,443 MB private) is not reproduced at `4c43baa`, where three runs read about 598 MiB and 1,297-1,303 MiB; the 603 MiB peak the flag read at `77a9a49` agrees with this pair's, and the gap to 942 MB is not attributed.
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 7, condensed.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 7, condensed.
 
 ## 2026-11-21: Splitting one film across processes or devices, as § 7 restated it
 
 Splitting one film's ticks across processes, or across wgpu devices in one process, was set aside ([#645](https://github.com/neilsh/stunt-reel/issues/645)) on the assumption that one queue per device serializes in-process work and each process repeats the whole memory cost while parity already runs films in parallel (`--jobs`).
 `#918` measured both on `LOCATION` ticks `50..=649` (`[Bounded Observation]`, 2026-11-21), and the first assumption does not hold: two in-process `VkDevice`s used `2.21` cores on Windows `mesa-dist-win 25.2.8` and `2.07` on Ubuntu 24.04 `mesa-vulkan-drivers 25.2.8`.
 Four in-process devices still lose to four child processes: `6,727.8` ms sharing one instance and `5,451.2` ms with one each, against `4,344.1` ms, on Windows; `15,890.6` ms (slower than two devices) and `13,128.4` ms against `7,650.1` ms on Ubuntu.
-Each extra lavapipe device adds `751..796 MiB` RSS, close to one process's `889..953 MiB`, so sharing one instance in-process saves `257.5..299.6 MiB` polled RSS across 4 workers, and chunked child processes are preferred over in-process device pooling when sharding one long film ([section 5](../../../research/parity/lavapipe-render-time.md#5-multi-vkdevice-in-process-versus-child-processes)).
+Each extra lavapipe device adds `751..796 MiB` RSS, close to one process's `889..953 MiB`, so sharing one instance in-process saves `257.5..299.6 MiB` polled RSS across 4 workers, and chunked child processes are preferred over in-process device pooling when sharding one long film ([section 5](../../../research/render-perf/lavapipe-render-workers.md#2-multi-vkdevice-in-process-versus-child-processes)).
 Method: `stuntreel --headless … --report-memory` prints the resident set after each stage and the peak ([`measure-a-renders-memory.md`](../../../docs/howto/measure-a-renders-memory.md)).
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 5, which holds these figures; the method is in [`measure-a-renders-memory.md`](../../../docs/howto/measure-a-renders-memory.md).
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 5, which holds these figures; the method is in [`measure-a-renders-memory.md`](../../../docs/howto/measure-a-renders-memory.md).
 
 ## 2026-11-23: Batching decal slices by screen box, as Ruled out stated it (#1000)
 
@@ -38,7 +38,7 @@ The ceiling holds at either scope: `#920`'s grouping probe, with about every dec
 Pad 0, boxes not grown, leaves `43.6%` of the whole film's switches and `29.4%` of Span B's, bounds of `4.3%` and `4.6%`; it is outside the issue's design, whose boxes must be conservative, so it does not trigger the issue's one-point rule.
 One known alternative, not probed: an order buffer that makes decal draw order commutative could reach most of the `7.7%` ceiling, but needs a second order target beside the world's depth; [`#999`](https://github.com/neilsh/stunt-reel/issues/999)'s design note is to cite this close, per the owner's ruling; [decal pipeline switches](../1000_decal-batch-probe/journal.md#2026-11-22-decal-pipeline-switches-greedy-batching-would-leave), [the owner's ruling on scope](../1000_decal-batch-probe/journal.md#2026-11-23-the-owners-ruling-on-scope).
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), Ruled out, condensed, and § 3.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), Ruled out, condensed, and § 3.
 
 ## 2026-11-23: Open question 1 as it stood at 46e5b20c
 
@@ -54,15 +54,15 @@ One known alternative, not probed: an order buffer that makes decal draw order c
    triangle setup and binning (`5.4%`, the world's `2.3%`, near the bar; the vertex issue).
    Which binds trigger a fragment-state store was read from Mesa 25.2.8's source; how many stores a frame makes was not counted.
    _Source: [where Windows lavapipe spends the loop on the whole LOCATION film](../1002_lavapipe-world-profile/journal.md#2026-11-23-where-windows-lavapipe-spends-the-loop-on-the-whole-location-film)._
-   The memory rise during rendering is not these draws either: its timing is consistent with lavapipe filling the world's device buffers at the first submit ([section 7](../../../research/parity/lavapipe-render-time.md#7-memory-per-worker), `[Supported Inference]` from other figures), though it is about half of the world's 333.75 MiB of buffers; untested.
+   The memory rise during rendering is not these draws either: its timing is consistent with lavapipe filling the world's device buffers at the first submit ([section 7](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker), `[Supported Inference]` from other figures), though it is about half of the world's 333.75 MiB of buffers; untested.
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), open question 1, condensed; the lever shares are in § 3.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), open question 1, condensed; the lever shares are in § 3.
 
 ## 2026-11-21: In-process pooling, as Ruled out stated it (#916)
 
 * **In-process multi-`VkDevice` pooling for 4 workers (#916):** regresses on Ubuntu (15.89 s loop, 58.22 s CPU, against 7.65 s and 45.70 s in 4 child processes) and trails child processes on Windows (6.73 s shared, 5.45 s separate instances, against 4.34 s); section 5.
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), Ruled out, condensed; the figures are in § 5.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), Ruled out, condensed; the figures are in § 5.
 
 ## 2026-11-24: The note summary before the second pass
 
@@ -70,4 +70,4 @@ summary: "Which renderer changes cut headless render time on lavapipe and the GP
 
 The pass began from `46e5b20c`, whose summary was this text without the `#1018` sentence before `No-go:`; main added that sentence in `19869b40` (2026-11-24), and the merged note keeps it.
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), its `summary:`, shortened.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), its `summary:`, shortened.

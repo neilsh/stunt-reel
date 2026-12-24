@@ -21,7 +21,7 @@ pub struct FilmId {
     /// SHA-256 of the `.FLM`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flm_sha256: Option<String>,
-    /// SHA-256 of the `.ALL` as made, so a later `make-all` cannot hide which one was played.
+    /// SHA-256 of the `.ALL` as made, so a later `film:archive make` cannot hide which one was played.
     /// A capture records the unstubbed archive, not the sound-stubbed copy it plays (ADR 0043).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all_sha256: Option<String>,
@@ -59,6 +59,17 @@ impl fmt::Display for FilmField {
     }
 }
 
+/// Whether a conflict on the archive hash alone may be waived by [`FilmId::check`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ArchiveWaiver {
+    /// Any conflict refuses, including one on the archive hash alone.
+    #[default]
+    Refuse,
+    /// A conflict on the archive hash alone is waived (a deliberate stand-in, such as a
+    /// superset archive scored against a film's own); every other conflict still refuses.
+    Waive,
+}
+
 /// Whether a render may be scored against a capture, judged by their film identities.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FilmCheck {
@@ -82,11 +93,11 @@ impl FilmId {
     /// ignoring case, the byte length exactly.
     #[must_use]
     pub fn conflicts(&self, other: &Self) -> Vec<FilmField> {
-        let text = |left: &String, right: &String| left.eq_ignore_ascii_case(right);
+        let text = |left: &str, right: &str| left.eq_ignore_ascii_case(right);
         [
             (
                 FilmField::Name,
-                differ(self.name.as_ref(), other.name.as_ref(), text),
+                differ(self.name.as_deref(), other.name.as_deref(), text),
             ),
             (
                 FilmField::FlmBytes,
@@ -94,11 +105,19 @@ impl FilmId {
             ),
             (
                 FilmField::FlmSha256,
-                differ(self.flm_sha256.as_ref(), other.flm_sha256.as_ref(), text),
+                differ(
+                    self.flm_sha256.as_deref(),
+                    other.flm_sha256.as_deref(),
+                    text,
+                ),
             ),
             (
                 FilmField::AllSha256,
-                differ(self.all_sha256.as_ref(), other.all_sha256.as_ref(), text),
+                differ(
+                    self.all_sha256.as_deref(),
+                    other.all_sha256.as_deref(),
+                    text,
+                ),
             ),
         ]
         .into_iter()
@@ -108,18 +127,20 @@ impl FilmId {
 
     /// Whether a render of `self` may be scored against a capture of `other`.
     ///
-    /// Any conflict refuses, except one on the archive hash alone when `waive_archive` is set
-    /// (a deliberate stand-in, such as a superset archive scored against a film's own). A name,
-    /// size or `.FLM`-hash conflict refuses whatever the waiver says.
+    /// Any conflict refuses, except one on the archive hash alone under
+    /// [`ArchiveWaiver::Waive`]. A name, size or `.FLM`-hash conflict refuses whatever the
+    /// waiver says.
     #[must_use]
-    pub fn check(&self, other: &Self, waive_archive: bool) -> FilmCheck {
+    pub fn check(&self, other: &Self, waive_archive: ArchiveWaiver) -> FilmCheck {
         let conflicts = self.conflicts(other);
         match conflicts.as_slice() {
             [] if self.all_sha256.is_none() || other.all_sha256.is_none() => {
                 FilmCheck::ArchiveUnchecked
             }
             [] => FilmCheck::Agree,
-            [FilmField::AllSha256] if waive_archive => FilmCheck::ArchiveWaived,
+            [FilmField::AllSha256] if waive_archive == ArchiveWaiver::Waive => {
+                FilmCheck::ArchiveWaived
+            }
             _ => FilmCheck::Refused(conflicts),
         }
     }

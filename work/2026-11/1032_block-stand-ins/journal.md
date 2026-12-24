@@ -12,7 +12,7 @@
     `vm.rs` reads a `BLOCK`'s two words and draws nothing.
   - `PLAYONE`'s handler `0xA405` is `OP_SPHERE`'s (`0x9DB5`) with a square: it reads `reg, size`, skips when the register's flag byte `+0x0A` is set, takes `h = ((size · work:0x8070) >> 8) / (z + work:0x8088)` as `OP_SPHERE` takes its radius, plots one pixel (`0x7FFB`) at `h = 0`, and otherwise passes the screen rectangle `(sx − h, sy − h)`..`(sx + h, sy + h)` to `0xBECE` and the flat filler `0x8010`.
 - **Verdict**: diagnosis: the far houses are missing because our decode drops `OP_BLOCK`, not because the gate picks the wrong branch.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.4, [`sod-vm-generators.md`](../../../research/playone-exe/sod-vm-generators.md) § 8.8.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.4, [`sod-vm-generators.md`](../../../research/playone-exe/sod-vm-generators.md) § 8.8.
 
 ## 2026-11-24: `OP_BLOCK` drawn as a cube
 
@@ -28,4 +28,4 @@
   LAND 89 shows its largest gain, 0.0029 ([picture](images/land-89-block-cube.png); capture, baseline, candidate, rendered on `e2c191d0` with `DBG_BLOCK=0,1`).
 - **Verdict**: adopted, evidence-backed film-mean branch: `bomb` and `land` rise, no film falls.
   The committed `block_polygons` keeps one winding per face, clockwise from outside, where the switch drew both; the near faces are the same, and the repin on the canonical lavapipe measures the committed code.
-- **Lives in**: [`sod-vm-generators.md`](../../../research/playone-exe/sod-vm-generators.md) § 8.8, [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.4.
+- **Lives in**: [`sod-vm-generators.md`](../../../research/playone-exe/sod-vm-generators.md) § 8.8, [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.4.

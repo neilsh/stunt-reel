@@ -62,7 +62,7 @@ def test_catalog_entries_have_valid_unique_names_colors_and_descriptions() -> No
 
 
 def test_priority_reserves_warm_vivid_and_gray_while_other_prefixes_stay_muted_cool() -> None:
-    priority_specs = [spec for spec in labels.CATALOG if spec.name.startswith(_PRIORITY_PREFIX)]
+    priority_specs = [spec for spec in labels.CATALOG if spec.name in labels.PRIORITIES]
     priority_colors = {spec.color for spec in priority_specs}
     assert len(priority_colors) == len(labels.PRIORITIES)
     for spec in priority_specs:
@@ -72,6 +72,10 @@ def test_priority_reserves_warm_vivid_and_gray_while_other_prefixes_stay_muted_c
         else:
             assert hue <= _WARM_MAX_HUE_DEG or hue >= _WARM_WRAP_MIN_HUE_DEG, (spec.name, hue)
             assert sat >= _WARM_MIN_SATURATION, (spec.name, sat)
+    deferred = labels.CATALOG_BY_NAME[labels.PRIORITY_DEFERRED]
+    _, deferred_sat = _hsv_deg(deferred.color)
+    assert deferred_sat <= _GRAY_MAX_SATURATION, (deferred.name, deferred_sat)
+    assert deferred.color not in priority_colors
 
     by_prefix: dict[str, set[str]] = {}
     for spec in labels.CATALOG:

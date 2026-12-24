@@ -102,7 +102,8 @@ def main(
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mise run work --",
-        description="Start a work item's folder under work/, or list every work folder.",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
@@ -135,6 +136,7 @@ def _new(
         folder_name(issue, slug)
         if issue is None:
             title = title or slug
+            readme_text(title, today, "")  # a title create_folder would refuse must not file gh
             issue = _file_issue(slug, title, problem or "", run)
         else:
             _refuse_a_second_folder(root, issue)

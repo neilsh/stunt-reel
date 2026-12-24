@@ -5,21 +5,26 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{RANGES, Shot, assert_winners, film, push_mesh, shoot, vertex};
+use crate::draw_order::{
+    RANGES, Shot, assert_winners, film, film_with_sky, push_mesh, shoot, vertex,
+};
+use crate::modern::pixel;
 use crate::scene_renderer::world_of;
 
 use std::collections::{BTreeSet, HashMap};
 
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_PROP, SCENERY_TERRAIN,
-    SodModelIr, SodVertex, VisibilityCondition,
+    ActorTransform, CameraTransform, DecodeMode, NodeKind, PaletteControls, SCENERY_OCEAN,
+    SCENERY_PROP, SodModelIr, SodVertex, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
     OP_ID, OP_LINECOL, OP_MOVETO, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{LAYER_NONE, Offscreen, PageSize, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+};
 
 const LINE_INDEX: u8 = 33;
 
@@ -63,10 +68,11 @@ fn camera_at(distance: f32) -> CameraTransform {
 
 /// [`covered`] for a whole scene.
 fn covered_by(scene: &FilmScene) -> Option<Vec<(usize, usize)>> {
-    let target = Offscreen {
-        size: PageSize::new(320, 200),
-        viewport_rows: Some(185),
-    };
+    covered_on(scene, Offscreen::new(320, 200).with_viewport_rows(185))
+}
+
+/// [`covered_by`] on `target`'s page.
+fn covered_on(scene: &FilmScene, target: Offscreen) -> Option<Vec<(usize, usize)>> {
     let mut test = common::gpu_or_skip_offscreen(scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
     let width = page.width() as usize;
@@ -138,6 +144,150 @@ fn a_steep_line_covers_one_pixel_per_row_near_and_far() {
     });
 }
 
+/// A world prop whose one triangle is the segment `from`..`to` with its third corner at `to`,
+/// so it fills no pixel and only its line-list outline draws, the segment both ways.
+fn world_segment(from: [f32; 3], to: [f32; 3]) -> stunt_core::world::World {
+    let at = |p: [f32; 3]| vertex(p, [0.0, 0.0, 1.0], LINE_INDEX, SCENERY_PROP);
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = vec![at(from), at(to), at(to)];
+    push_mesh(&mut ir, "WORLD_PROP", 3, &[0, 1, 2], false);
+    world_of(ir)
+}
+
+/// The pixels across a line's minor axis in each column (shallow) or row (steep) it crosses,
+/// leaving out the two ends, which a brush stamp may shift by up to half its width.
+fn widths(pixels: &[(usize, usize)], steep: bool) -> Vec<usize> {
+    let mut counts = per_line(pixels, |&(x, y)| if steep { y } else { x });
+    assert!(counts.len() >= 10, "the line is long enough: {pixels:?}");
+    counts.pop();
+    counts.remove(0);
+    counts
+}
+
+/// A world prop's line-list outline is one Mode 13h column wide across its minor axis on any
+/// page, as a shape's line quad is about (#1384): at least 1 page pixel in each column
+/// (shallow) or row (steep) at 320x240 and 2 at 640x480, and at most one more, where the line
+/// steps or, for a shallow quad, its Mode 13h row's height.
+#[test]
+fn world_and_shape_outlines_are_one_column_wide_at_1x_and_2x() {
+    common::gpu_test(|| {
+        let distance = 200.0;
+        for (steep, from, to) in [
+            (false, [-20i16, -2, 0], [20i16, 2, 0]),
+            (true, [-1, -20, 0], [1, 20, 0]),
+        ] {
+            let world = FilmScene::new(
+                common::still_timeline(camera_at(distance)),
+                HashMap::new(),
+                Some(world_segment(from.map(f32::from), to.map(f32::from))),
+            );
+            let shape = FilmScene::with_single_model(
+                common::still_timeline(camera_at(distance)),
+                line_shape(from, to),
+            );
+            for (width, height, want) in [(320, 240, 1), (640, 480, 2)] {
+                for (label, scene) in [("world", &world), ("shape", &shape)] {
+                    let Some(pixels) = covered_on(scene, Offscreen::new(width, height)) else {
+                        return;
+                    };
+                    let got = widths(&pixels, steep);
+                    assert!(
+                        got.iter().min() == Some(&want) && got.iter().all(|&n| n <= want + 1),
+                        "{label}, steep {steep}, {width}x{height}: {want} pixels across, got {got:?}"
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// Mode 13h pixels from the view's top left to the projection centre, as `playone_vertex`
+/// (`mode13h.wgsl`) counts them on the 185-row view: `floor(0.5 / line_half_ndc)`.
+const CENTRE_PIXEL: [i32; 2] = [160, 92];
+
+/// Where the point in the plane z = 0 lies that `camera_at(distance)` projects `offset`
+/// (pixels right and down from the projection centre, on the 185-row view).
+fn at_offset(distance: f32, offset: [f32; 2]) -> [f32; 3] {
+    let scene = FilmScene::with_single_model(
+        common::still_timeline(camera_at(distance)),
+        SodModelIr::new("NONE"),
+    );
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(scene.frame(0.0).view);
+    controller.projection_y_scale = 200.0 / 185.0;
+    let view_proj = controller.world_view_proj();
+    // Pixels right and down per metre along x and y: half the view is 160 columns, 92.5 rows.
+    let ndc = |p: glam::Vec3| {
+        let clip = view_proj * p.extend(1.0);
+        glam::Vec2::new(clip.x / clip.w, clip.y / clip.w)
+    };
+    let right = (ndc(glam::Vec3::X) - ndc(glam::Vec3::ZERO)).x * 160.0;
+    let down = -(ndc(glam::Vec3::Y) - ndc(glam::Vec3::ZERO)).y * 92.5;
+    [offset[0] / right, offset[1] / down, 0.0]
+}
+
+/// The pixel, as (column, row), `playone_vertex` puts a vertex projecting to `offset` on: its
+/// offset from the projection centre truncated toward the centre.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a test offset is a few hundred pixels at most"
+)]
+fn placed_pixel(offset: [f32; 2]) -> (i32, i32) {
+    (
+        CENTRE_PIXEL[0] + offset[0].trunc() as i32,
+        CENTRE_PIXEL[1] + offset[1].trunc() as i32,
+    )
+}
+
+/// Draws the triangle whose corners project to `offsets` (pixels right and down of the
+/// projection centre, all truncating to one row) facing the eye (wound 2, 1, 0, corner 2 its
+/// top) and facing away, and checks the first draws its placed row from corner 0's column to
+/// corner 1's and the second draws nothing.
+fn a_flat_triangle_draws_its_row_only_facing_the_eye(offsets: [[f32; 2]; 3]) {
+    const DISTANCE: f32 = 1000.0;
+    let corners = offsets.map(|offset| at_offset(DISTANCE, offset));
+    let (left, row) = placed_pixel(offsets[0]);
+    let (right, _) = placed_pixel(offsets[1]);
+    let row = usize::try_from(row).expect("on the page");
+    let span =
+        usize::try_from(left).expect("on the page")..=usize::try_from(right).expect("on the page");
+    for (indices, want) in [
+        ([2, 1, 0], span.map(|column| (column, row)).collect()),
+        ([0, 1, 2], Pixels::new()),
+    ] {
+        let Some(pixels) = covered(triangle(corners, indices), DISTANCE) else {
+            return;
+        };
+        let got: Pixels = pixels.into_iter().collect();
+        assert_eq!(got, want, "{indices:?}");
+    }
+}
+
+/// A polygon facing away, a sliver 0.9 pixels high whose corners all truncate to one pixel
+/// row, draws nothing. Placed on their pixels its corners lie on one line, so an outline cull
+/// on placed points finds no facing and keeps every edge, drawing a streak its fill does not,
+/// as `LAND` 529 did; the cull tests the corners' own projections, the polygon's true facing
+/// (#1241).
+#[test]
+fn a_sliver_facing_away_that_placement_flattens_draws_no_outline() {
+    common::gpu_test(|| {
+        // The top corner's own projection lies above the row's centre, the other two below.
+        a_flat_triangle_draws_its_row_only_facing_the_eye([[-20.3, 0.6], [20.3, 0.6], [0.3, -0.3]]);
+    });
+}
+
+/// A thin polygon facing away draws nothing when placement moves its long edge past its apex:
+/// the edge's corners lie 0.9 pixels below the row's centre and are placed on it, while the
+/// apex lies 0.6 below, between the two. A cull on the placed edge and the apex's own
+/// projection reverses that edge's facing, so facing away the edge's outline draws, and facing
+/// the eye it is culled, which lost rows along `LAND` 34's runway (#1241).
+#[test]
+fn a_thin_polygon_facing_away_draws_no_outline_when_placement_crosses_its_apex() {
+    common::gpu_test(|| {
+        a_flat_triangle_draws_its_row_only_facing_the_eye([[-20.7, 0.9], [20.7, 0.9], [0.3, 0.6]]);
+    });
+}
+
 /// A shape of one flat triangle 40 m across in the z = 0 plane, wound clockwise as seen from
 /// +z (front-facing toward the test camera) when `front`, else anticlockwise.
 fn triangle_shape(front: bool) -> SodModelIr {
@@ -155,6 +305,9 @@ fn triangle(corners: [[f32; 3]; 3], indices: [u32; 3]) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("TRI");
     ir.vertices = corners.map(vertex).to_vec();
@@ -205,15 +358,16 @@ fn only_a_front_facing_polygon_draws_its_outline() {
 }
 
 /// A polygon whose corners all truncate to the pixel under the projection centre draws that one
-/// pixel whichever way it winds, as `PLAYONE`'s spans draw a polygon on one row (#1027).
+/// pixel when it faces the eye (#1027) and nothing when it faces away: the outline culls by the
+/// corners' own projections, not by the placed points, which have no facing (#1241).
 #[test]
-fn a_polygon_within_one_pixel_draws_it_either_way() {
+fn a_polygon_within_one_pixel_draws_it_only_facing_the_eye() {
     common::gpu_test(|| {
-        for front in [true, false] {
+        for (front, want) in [(true, vec![(160, 92)]), (false, vec![])] {
             let Some(pixels) = covered(triangle_shape(front), 5000.0) else {
                 return;
             };
-            assert_eq!(pixels, vec![(160, 92)], "front {front}");
+            assert_eq!(pixels, want, "front {front}");
         }
     });
 }
@@ -260,21 +414,20 @@ fn an_edge_on_polygon_draws_its_outline_unbroken() {
 
 /// A triangle lying on the ground 10 m below an eye 100 m along +Z, whose third corner is 50 m
 /// behind the eye, so the plane crosses the near plane. Drawn as an actor it is outlined; drawn
-/// as terrain in the world mesh it is not, so the world render is the same triangle's fill
-/// alone.
+/// as ocean in the world mesh it is not, so the world render is the same triangle's fill alone.
 const NEAR_PLANE_CORNERS: [[f32; 3]; 3] =
     [[-30.0, -10.0, 0.0], [30.0, -10.0, 0.0], [0.0, -10.0, 150.0]];
 
 /// A set of covered pixels as (column, row).
 type Pixels = BTreeSet<(usize, usize)>;
 
-/// The pixels `corners` wound as `indices` cover as the fill of a terrain triangle, which has
+/// The pixels `corners` wound as `indices` cover as the fill of an ocean triangle, which has
 /// no outline, and as an actor's outlined polygon, in that order.
 fn fill_and_outlined(corners: [[f32; 3]; 3], indices: [u32; 3]) -> Option<(Pixels, Pixels)> {
     let timeline = || common::still_timeline(camera_at(100.0));
     let mut ground = triangle(corners, indices);
     for vertex in &mut ground.vertices {
-        vertex.scenery_class = SCENERY_TERRAIN;
+        vertex.scenery_class = SCENERY_OCEAN;
     }
     let fill = covered_by(&FilmScene::new(
         timeline(),
@@ -451,6 +604,9 @@ fn a_near_cut_ground_outline_draws_only_beside_its_polygon() {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("WORLD_SCENERY");
         ir.vertices = NEAR_CUT_CORNERS.map(vertex).to_vec();
@@ -496,5 +652,172 @@ fn a_near_cut_ground_outline_draws_only_beside_its_polygon() {
             stray.len(),
             stray.iter().take(8).collect::<Vec<_>>()
         );
+    });
+}
+
+/// Where the modern-look line tests put their shapes: 200 m down +Z, 40 m across.
+const MODERN_DISTANCE: f32 = 200.0;
+
+/// The shapes the modern-look line tests draw, each with whether it is steep: a shallow and a
+/// steep `line_shape`, and a two-vertex polygon, a triangle whose third corner is its second,
+/// so it fills nothing and only its outline draws.
+fn modern_line_shapes() -> [(&'static str, bool, SodModelIr); 3] {
+    let (from, to) = ([-20.0, -2.0, 0.0], [20.0, 2.0, 0.0]);
+    [
+        ("line", false, line_shape([-20, -2, 0], [20, 2, 0])),
+        ("steep line", true, line_shape([-1, -20, 0], [1, 20, 0])),
+        ("polygon", false, triangle([from, to, to], [0, 1, 2])),
+    ]
+}
+
+/// The modern look's page of a scene with `shape` (or none) at `MODERN_DISTANCE`, `size` page
+/// pixels, with FXAA on or off; `None` without a GPU adapter.
+fn modern_page(
+    shape: Option<SodModelIr>,
+    size: (u32, u32),
+    antialias: bool,
+) -> Option<RenderedPage> {
+    let film = film_with_sky(
+        [0.0, 0.0, MODERN_DISTANCE],
+        Vec::new(),
+        PaletteControls::default().sky,
+    );
+    let scene = match shape {
+        Some(ir) => FilmScene::with_single_model(film, ir),
+        None => FilmScene::new(film, HashMap::new(), None),
+    };
+    let options = RenderOptions {
+        look: Look::Modern,
+        effects: ModernEffects {
+            antialias,
+            ..ModernEffects::default()
+        },
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(size.0, size.1), options)?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The pixels of `page` whose index plane is `index` and that some layer drew, as (column, row).
+fn index_covered(page: &RenderedPage, index: u8) -> Pixels {
+    let width = page.width() as usize;
+    page.layers()
+        .iter()
+        .zip(page.indices())
+        .enumerate()
+        .filter(|&(_, (&layer, &i))| layer != LAYER_NONE && i == index)
+        .map(|(at, _)| (at % width, at / width))
+        .collect()
+}
+
+/// A modern-look line, or its two-vertex polygon, covers at least 4 page pixels across its minor
+/// axis at 1280x960 and at least 8 at 3840x2160, one Mode 13h pixel scaled to the page, and its
+/// centre keeps `LINE_INDEX`'s palette colour unshaded.
+#[test]
+fn a_modern_line_is_several_page_pixels_across_and_keeps_its_colour() {
+    common::gpu_test(|| {
+        let palette = PaletteControls::default().film_palette();
+        let (r, g, b) = palette[usize::from(LINE_INDEX)];
+        let colour = [r, g, b];
+        for (size, want) in [((1280, 960), 4), ((3840, 2160), 8)] {
+            for (label, steep, ir) in modern_line_shapes() {
+                let Some(page) = modern_page(Some(ir), size, false) else {
+                    return;
+                };
+                let pixels: Vec<_> = index_covered(&page, LINE_INDEX).into_iter().collect();
+                let got = widths(&pixels, steep);
+                assert!(
+                    got.iter().min() >= Some(&want),
+                    "{label} at {size:?}: {want} page pixels across, got {got:?}"
+                );
+                let (lo, hi) = (
+                    pixels.iter().map(|p| p.0).min().expect("the line draws"),
+                    pixels.iter().map(|p| p.0).max().expect("the line draws"),
+                );
+                let middle = usize::midpoint(lo, hi);
+                let centre: Vec<[u8; 3]> = pixels
+                    .iter()
+                    .filter(|p| p.0 == middle)
+                    .map(|&(x, y)| pixel(&page, x, y))
+                    .collect();
+                assert!(
+                    !centre.is_empty() && centre.iter().all(|&rgb| rgb == colour),
+                    "{label} at {size:?}: the centre column {middle} shows {centre:?}, \
+                     expected palette {colour:?}"
+                );
+            }
+        }
+    });
+}
+
+/// With FXAA on, the pixels beside a modern-look line are blended toward it: each one that
+/// changed from the empty scene's pixel lies strictly between the line's colour and the
+/// background's on every channel. With FXAA off the line's page is the empty scene's everywhere
+/// off the line, so no pixel beside it shows a blend.
+#[test]
+fn a_modern_lines_antialiasing_blends_only_the_pixels_beside_it() {
+    common::gpu_test(|| {
+        let size = (1280, 960);
+        let (w, h) = (size.0 as usize, size.1 as usize);
+        let Some(background) = modern_page(None, size, false) else {
+            return;
+        };
+        for (label, _, ir) in modern_line_shapes() {
+            let (Some(plain), Some(smoothed)) = (
+                modern_page(Some(ir.clone()), size, false),
+                modern_page(Some(ir), size, true),
+            ) else {
+                return;
+            };
+            let covered = index_covered(&plain, LINE_INDEX);
+            assert!(!covered.is_empty(), "{label}: the line draws");
+            let &(lx, ly) = covered.iter().next().expect("the line draws");
+            let line = pixel(&plain, lx, ly);
+
+            for y in 0..h {
+                for x in 0..w {
+                    if !covered.contains(&(x, y)) {
+                        assert_eq!(
+                            pixel(&plain, x, y),
+                            pixel(&background, x, y),
+                            "{label}, FXAA off: ({x}, {y}) is off the line but changed"
+                        );
+                    }
+                }
+            }
+
+            // Pixels within two of the line but not on it.
+            let mut beside = BTreeSet::new();
+            for &(x, y) in &covered {
+                for ny in y.saturating_sub(2)..=(y + 2).min(h - 1) {
+                    for nx in x.saturating_sub(2)..=(x + 2).min(w - 1) {
+                        if !covered.contains(&(nx, ny)) {
+                            beside.insert((nx, ny));
+                        }
+                    }
+                }
+            }
+            let mut blended = 0;
+            for &(x, y) in &beside {
+                let (before, after) = (pixel(&background, x, y), pixel(&smoothed, x, y));
+                if before == after {
+                    continue;
+                }
+                blended += 1;
+                for channel in 0..3 {
+                    let (a, b) = (line[channel], before[channel]);
+                    let (lo, hi) = (a.min(b), a.max(b));
+                    assert!(
+                        lo < after[channel] && after[channel] < hi,
+                        "{label}: ({x}, {y}) channel {channel} is {} with line {line:?} and background {before:?}",
+                        after[channel]
+                    );
+                }
+            }
+            assert!(
+                blended > 0,
+                "{label}: FXAA blends some pixel beside the line"
+            );
+        }
     });
 }

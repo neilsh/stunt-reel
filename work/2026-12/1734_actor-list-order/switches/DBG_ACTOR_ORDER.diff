@@ -1,0 +1,107 @@
+diff --git a/crates/stunt-core/src/scene/film.rs b/crates/stunt-core/src/scene/film.rs
+index 03c6a8b6..b189473d 100644
+--- a/crates/stunt-core/src/scene/film.rs
++++ b/crates/stunt-core/src/scene/film.rs
+@@ -503,6 +503,20 @@ impl FilmScene {
+             None => ArchiveShapes::default(),
+         };
+ 
++        // DBG_ACTOR_ORDER (#1734 prototype): only actor shapes keep ranks beyond ADR 0056's.
++        let mut decoded = decoded;
++        let dbg_world_shapes = crate::sod::dbg_actor_order().then(|| {
++            let mut shapes = decoded.shapes.clone();
++            for ir in shapes.values_mut() {
++                crate::sod::dbg_strip_ranks(ir);
++            }
++            for (id, ir) in &mut decoded.shapes {
++                if !actor_shapes.contains(id) {
++                    crate::sod::dbg_strip_ranks(ir);
++                }
++            }
++            shapes
++        });
+         let world_started = Instant::now();
+         let world = build_world_placed(
+             &WorldInputs {
+@@ -516,7 +530,7 @@ impl FilmScene {
+                 anchored_shapes: &decoded.anchored,
+                 light,
+             },
+-            &decoded.shapes,
++            dbg_world_shapes.as_ref().unwrap_or(&decoded.shapes),
+             Bake::Shared,
+             placements,
+         );
+diff --git a/crates/stunt-core/src/sod/mod.rs b/crates/stunt-core/src/sod/mod.rs
+index 5565d555..621c4f68 100644
+--- a/crates/stunt-core/src/sod/mod.rs
++++ b/crates/stunt-core/src/sod/mod.rs
+@@ -25,7 +25,9 @@ pub use bank::AngleBank;
+ pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
+ pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
+ pub use light::ShadeLight;
+-pub use tessellate::{IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_posed};
++pub use tessellate::{
++    IDENTITY_MATRIX, dbg_actor_order, dbg_strip_ranks, decode_sod, decode_sod_lit, decode_sod_posed,
++};
+ pub use view::view_matrix;
+ pub use vm::{
+     OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_END,
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 8c68251b..3d655986 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -191,7 +191,52 @@ fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
+             rank
+         })
+         .collect();
+-    (spheres > 0 && spheres.saturating_mul(10) >= rank).then_some(ranks)
++    let sphere_ranked = spheres > 0 && spheres.saturating_mul(10) >= rank;
++    // DBG_ACTOR_ORDER (#1734 prototype): 1 ranks every shape; 2 every shape with a decal.
++    let actor_order = std::env::var("DBG_ACTOR_ORDER")
++        .ok()
++        .and_then(|v| v.parse::<u32>().ok())
++        .unwrap_or(0);
++    let dbg = match actor_order {
++        1 => true,
++        2 => polygons.iter().any(|p| p.is_decal),
++        _ => false,
++    };
++    (sphere_ranked || dbg).then_some(ranks)
++}
++
++/// DBG_ACTOR_ORDER (#1734 prototype): whether `ir` meets ADR 0056's sphere share, recomputed
++/// from its vertices: distinct ranks of sphere corners against the highest rank.
++pub fn dbg_sphere_ranked(ir: &SodModelIr) -> bool {
++    let places = ir.vertices.iter().map(|v| v.list_rank).max().unwrap_or(0);
++    let spheres: std::collections::HashSet<u32> = ir
++        .vertices
++        .iter()
++        .filter(|v| v.list_rank != 0 && is_sphere_corner(v.flags))
++        .map(|v| v.list_rank)
++        .collect();
++    let spheres = u32::try_from(spheres.len()).unwrap_or(u32::MAX);
++    spheres > 0 && spheres.saturating_mul(10) >= places
++}
++
++/// DBG_ACTOR_ORDER (#1734 prototype): `ir` without list ranks unless it meets ADR 0056's
++/// sphere share.
++pub fn dbg_strip_ranks(ir: &mut SodModelIr) {
++    if dbg_sphere_ranked(ir) {
++        return;
++    }
++    for v in &mut ir.vertices {
++        v.list_rank = 0;
++    }
++    ir.rank_spheres.clear();
++}
++
++/// Whether DBG_ACTOR_ORDER is set to a non-zero value.
++pub fn dbg_actor_order() -> bool {
++    std::env::var("DBG_ACTOR_ORDER")
++        .ok()
++        .and_then(|v| v.parse::<u32>().ok())
++        .is_some_and(|v| v != 0)
+ }
+ 
+ /// The sphere a ranked shape's `vertices` take their depth from: their bounding box's centre

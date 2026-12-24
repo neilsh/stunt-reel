@@ -76,7 +76,7 @@ and MSRV job need fixing before a "green in private" gate is meaningful (separat
   our render), and the blog may commit a short, silent clip of our own render of a demo film,
   approved by the maintainer for [#987](https://github.com/neilsh/stunt-reel/issues/987).
   Each stays within the limits its `NOTICE.md` section sets, is credited there and is not
-  relicensed; `[I7]` lists all four.
+  relicensed; `[I7]` lists these beside the open-model island's data files.
 - **§5, wording (2026-10-28).** The README says reverse engineering, because that is what the
   project does: format analysis of a 1992 program for interoperability and preservation.
   Avoiding the term made the description vaguer without changing the legal footing. The

@@ -2,12 +2,12 @@
 
 `--report-memory` makes a headless `stuntreel` render print its resident memory after each stage and its peak at the end.
 It reads the process and writes no file, so the render store is byte-identical with the flag on or off (checked below).
-Where the memory goes, with figures, is [`lavapipe-render-workers.md` § 3](../../research/parity/lavapipe-render-workers.md#3-memory-per-worker).
+Where the memory goes, with figures, is [`lavapipe-render-workers.md` § 3](../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
 
 ## 1. Run it
 
 `<data root>` is `STUNT_DATA_ROOT`, as in [Render on lavapipe beside a GPU](render-on-lavapipe.md).
-This is the render #733 measured, LOCATION ticks 12-120 on the software adapter, with the flags the parity loop passes (`RENDER_FLAGS` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)); build the release binary first (`cargo build --release -p stunt-cli`).
+This is the render #733 measured, LOCATION ticks 12-120 on the software adapter, with the flags the parity loop passes (`RENDER_FLAGS` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)); build the release binary first (`cargo build --locked --release -p stunt-cli`).
 
 ```bash
 target/release/stuntreel --headless "<data root>/builds/patch3/VAULT/LOCATION.FLM" \
@@ -21,6 +21,8 @@ The flag needs a headless render (`--headless`, `-o`, `--out-dir` or `--video`) 
 
 ## 2. Read it
 
+This output is from before #2220, which dropped the **world mesh released** stage (below); the section 3 table is too.
+
 ```text
 [stuntreel] memory scene built: rss 300.7 MiB (peak so far 303.4 MiB)
 [stuntreel] memory renderer opened: rss 686.8 MiB (peak so far 748.6 MiB)
@@ -31,7 +33,7 @@ The flag needs a headless render (`--headless`, `-o`, `--out-dir` or `--video`) 
 
 * **scene built** is the resident set when `run_headless` starts, after `build_identified_scene`, with the world mesh's CPU copy still held.
 * **renderer opened** is after `Renderer::offscreen` has opened the device, uploaded the shapes and sprites, and planned the world for the per-frame stream.
-* **world mesh released** is after `FilmScene::release_world_mesh`, before the first submit.
+* **world mesh released** came after `FilmScene::release_world_mesh`, before the first submit, until #2220; since then `Renderer::offscreen` takes the scene's mesh rather than copying it, so **renderer opened** holds one copy and no such stage prints.
 * **frames rendered** (or **frame drawn**, for a single PNG) is after the last page lands, before the renderer is dropped.
 * **peak** is the process's high-water mark at the end: `VmHWM` from `/proc/self/status` on Linux, the peak working set on Windows (section 3).
 

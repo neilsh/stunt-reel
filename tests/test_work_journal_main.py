@@ -15,10 +15,10 @@ import subprocess
 lazy from pathlib import Path
 
 import check_work_journal_main
-import gate
 import pytest
-from added_lines import AddedLine
 
+from stunt_reel.added_lines import AddedLine
+from stunt_reel.changed_paths import ChangedPathsError
 from stunt_reel.dataroot import REPO_ROOT
 
 pytestmark = pytest.mark.docs
@@ -217,7 +217,7 @@ def test_the_check_returns_two_when_no_base_resolves(
 
 def test_branch_violations_names_the_missing_base(trunk_repo: Path) -> None:
     """The shallow or no-base failure is the gate's missing base, not git's raw exit."""
-    with pytest.raises(gate.ChangedPathsError, match="no merge base"):
+    with pytest.raises(ChangedPathsError, match="no merge base"):
         check_work_journal_main.branch_violations(trunk_repo)
 
 
@@ -225,7 +225,7 @@ def test_this_branch_names_only_main_commits_as_mains() -> None:
     """The gate's half of the rule: the branch since the gate's base (origin/main, else main)."""
     try:
         violations = check_work_journal_main.branch_violations(REPO_ROOT)
-    except gate.ChangedPathsError as error:
+    except ChangedPathsError as error:
         pytest.skip(f"git cannot give the branch's changes: {error}")
     assert violations == [], "\n".join(
         f'{v.path}:{v.number}: `main` at `{v.sha}`; write "the branch at `{v.sha}`"'

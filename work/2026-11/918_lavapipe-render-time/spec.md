@@ -5,18 +5,18 @@ Base tree at agreement: `main` commit `6955e159`.
 
 ## Problem
 
-[`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1 records `#644`'s world frustum cull on `LOCATION` ticks 12-300 (`mesa-dist-win 25.2.8`, one run each: median `draw_indexed` calls per frame fell from 127,910 to 6,791 and wall clock from 81.7 s to 13.7 s; [`644_frustum-cull/journal.md`](../644_frustum-cull/journal.md#2026-11-16-culling-world-nodes-outside-the-view-frustum)).
+[`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 1 records `#644`'s world frustum cull on `LOCATION` ticks 12-300 (`mesa-dist-win 25.2.8`, one run each: median `draw_indexed` calls per frame fell from 127,910 to 6,791 and wall clock from 81.7 s to 13.7 s; [`644_frustum-cull/journal.md`](../644_frustum-cull/journal.md#2026-11-16-culling-world-nodes-outside-the-view-frustum)).
 That baseline leaves four gaps before `#914`, `#915`, `#916`, `#919` and `#920` can be judged go, defer or no-go:
 
 1. **Unculled buckets and wide shots.**
    `#644` grouped `view_facing` props, actors, actor shadows and sprites into a single 6,762-draw bucket, measured only the `LOCATION` 12-300 aircraft close-up, omitted wide shots across the island and `INTRO`, and predates `#811` (`VisibilityCondition::ScaleReach` / `WORLD_REACH` / `WORLD_GATED` nodes in `crates/stunt-core/src/world/mesh.rs`) and `WalkStep` sprite-partitioning (`self.steps` in `crates/stunt-render/src/scene_renderer.rs`).
 2. **Post-`#644` phase breakdown.**
-   The phase evidence in [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) is `#596`/`#600`'s pre-`#644` `cdb` stack sampling ([`596_lavapipe-staging-buffers/journal.md`](../596_lavapipe-staging-buffers/journal.md#2026-11-15-where-a-frames-time-goes-after-the-change)), which predates `#602` (`FRAMES_IN_FLIGHT = 2` overlapping frame N+1's CPU work with frame N's lavapipe wait), `#474` (`SceneRenderer::relight`), and `#644`'s 95% cut in total draws (99.98% cut in world draws, from 121,148 to 29).
+   The phase evidence in [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) is `#596`/`#600`'s pre-`#644` `cdb` stack sampling ([`596_lavapipe-staging-buffers/journal.md`](../596_lavapipe-staging-buffers/journal.md#2026-11-15-where-a-frames-time-goes-after-the-change)), which predates `#602` (`FRAMES_IN_FLIGHT = 2` overlapping frame N+1's CPU work with frame N's lavapipe wait), `#474` (`SceneRenderer::relight`), and `#644`'s 95% cut in total draws (99.98% cut in world draws, from 121,148 to 29).
    Under `FRAMES_IN_FLIGHT = 2`, main-thread waiting inside `read_back` (`device.poll(Wait)`) also hides overlapped lavapipe execution and conflates vertex/draw work (`#914`/`#920`), dual-target fragment/LUT/color-copy work (`#919`), and relit-actor writes (`#915`).
 3. **Post-`#644` `LP_NUM_THREADS`.**
    The `Ruled out` entry showing `LP_NUM_THREADS` = 1, 4 and unset unchanged (`~151 s`, ~1.00 core) was measured pre-`#644` and pre-`#596` on `crates` `52d84e6` ([`596_lavapipe-staging-buffers/journal.md`](../596_lavapipe-staging-buffers/journal.md#2026-11-15-one-model-matrix-upload-per-frame)), where per-draw staging-buffer allocation held about half of main-thread samples.
 4. **In-process multi-`VkDevice` scaling.**
-   [`evidence-limits.md`](../../../research/parity/evidence-limits.md) section 3 records `#645`'s decision to set aside splitting one film across processes or across `wgpu::Device`s in one process (each process repeats the scene build and world memory, `--jobs` already runs films in parallel, and one device's queue runs on one lavapipe thread).
+   [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) section 3 records `#645`'s decision to set aside splitting one film across processes or across `wgpu::Device`s in one process (each process repeats the scene build and world memory, `--jobs` already runs films in parallel, and one device's queue runs on one lavapipe thread).
    `offscreen_adapter` in `crates/stunt-render/src/renderer/adapter.rs` caches one `wgpu::Adapter` per process while each `Renderer::offscreen` opens its own `wgpu::Device`.
    Whether two threads with separate lavapipe `VkDevice`s in one process scale across cores or serialize on an internal Mesa/LLVM lock decides `#916`'s architecture and confirms or revises `#645`'s note.
 
@@ -113,17 +113,17 @@ Each follow-up ticket is assigned a qualitative recommendation (`go`, `defer`, o
 
 - **`#914`** (`view_facing`, actor, shadow, sprite frustum culling + `view_facing` instancing)
 - **`#915`** split across its four triage sub-items: (a) bind-state deduplication, (b) per-frame resource ring + vertex-position-matched `rewrite_vertices` skipping `apex_buffer`, (c) apex-free world vertex layout + constant `light_level` removal (including the ~77 MiB world apex buffer RAM impact), and (d) offscreen pass hygiene (`StoreOp::Discard`, single `read_back_oldest` poll, reused readback buffers)
-- **`#916`** (chunk-parallel headless `--workers N`: in-process vs subprocess architecture, RAM budget, and confirmation or revision of `#645` in [`evidence-limits.md`](../../../research/parity/evidence-limits.md))
+- **`#916`** (chunk-parallel headless `--workers N`: in-process vs subprocess architecture, RAM budget, and confirmation or revision of `#645` in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md))
 - **`#919`** (plane-only offscreen target, weighed against replacing runtime `check_derivable` validation of GPU LUT output)
 - **`#920`** (wide-view draw counts across all 8,251 `LOCATION` ticks, steady/peak world RAM, and static-prop un-baking tradeoffs)
 
 ## Acceptance and deliverables
 
 - `journal.md` and `probe.patch` in `work/2026-11/918_lavapipe-render-time/`.
-- [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) updated per the [`recording-findings`](../../../.agents/skills/recording-findings/SKILL.md) skill with items 1-4 (`[Bounded Observation]`), `#811` coverage, updated `LP_NUM_THREADS` status, `## Ruled out`, `## Open questions`, and `_Source:` links to `journal.md`.
-- [`evidence-limits.md`](../../../research/parity/evidence-limits.md) `#645` sentence confirmed or revised in place, citing item 4 in `journal.md`.
+- [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) updated per the [`recording-findings`](../../../.agents/skills/recording-findings/SKILL.md) skill with items 1-4 (`[Bounded Observation]`), `#811` coverage, updated `LP_NUM_THREADS` status, `## Ruled out`, `## Open questions`, and `_Source:` links to `journal.md`.
+- [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) `#645` sentence confirmed or revised in place, citing item 4 in `journal.md`.
 - [`reconstruction.md`](../../../site/guides/reconstruction.md) (the site guide linking `evidence-limits.md`) checked for accuracy per `AGENTS.md` § Committing 5.
-- Fresh reviewer pass per `AGENTS.md` § Committing 5, passing `mise run check`, and a closing comment on `#918` summarizing the go/no-go verdicts and linking [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md).
+- Fresh reviewer pass per `AGENTS.md` § Committing 5, passing `mise run check`, and a closing comment on `#918` summarizing the go/no-go verdicts and linking [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
 
 ## Out of scope
 

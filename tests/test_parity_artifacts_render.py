@@ -228,6 +228,37 @@ def test_a_tick_credits_flag_round_trips_and_is_always_written(tmp_path: Path) -
         read_render(path)
 
 
+def test_a_tick_bank_span_round_trips_and_span_zero_is_left_out(tmp_path: Path) -> None:
+    """``bank_span`` is written only when it is not 0, as ``stunt_parity::RenderTick`` writes it."""
+    path = tmp_path / "render.json"
+    record = sample_record()
+    spanned = replace(record, ticks=(record.ticks[0], replace(record.ticks[1], bank_span=1)))
+    write_render(path, spanned)
+    assert read_render(path) == spanned
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert "bank_span" not in document["ticks"][0]
+    assert document["ticks"][1]["bank_span"] == 1
+    del document["ticks"][1]["bank_span"]
+    write_json(path, document)
+    assert read_render(path).ticks[1].bank_span == 0
+
+
+def test_a_tick_rotor_arm_round_trips_and_no_arm_is_left_out(tmp_path: Path) -> None:
+    """``rotor_arm`` is written only when set, as ``stunt_parity::RenderTick`` writes it."""
+    path = tmp_path / "render.json"
+    record = sample_record()
+    armed = replace(record, ticks=(record.ticks[0], replace(record.ticks[1], rotor_arm="line")))
+    write_render(path, armed)
+    assert read_render(path) == armed
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert "rotor_arm" not in document["ticks"][0]
+    assert document["ticks"][1]["rotor_arm"] == "line"
+    document["ticks"][1]["rotor_arm"] = "flecks"
+    write_json(path, document)
+    with pytest.raises(ArtifactError, match=r"ticks\[1\]\.rotor_arm"):
+        read_render(path)
+
+
 @pytest.mark.docs
 def test_layer_ids_mirror_stunt_core() -> None:
     source = (REPO_ROOT / "crates/stunt-core/src/frame.rs").read_text(encoding="utf-8")

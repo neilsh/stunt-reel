@@ -9,12 +9,14 @@
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
-    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep, VERTEX_FLAG_BLOCK,
+    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE,
+    VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
 use crate::sod::light::ShadeLight;
+use crate::sod::replay::TapeRecorder;
 use crate::sod::{HEADER_FACES_VIEW, SodError};
 use std::collections::HashMap;
 
@@ -48,7 +50,7 @@ pub const OP_IPG: u16 = 0x0063;
 /// Batch-upload vectors into consecutive registers (`count, reg, count*3 words`), each stored as
 /// `(-x, -y, z)`, the frame the `OP_IPG` cube and `OP_TAP` write.
 pub const OP_VECTORS: u16 = 0x0075;
-/// Perspective-divide a register range into screen space (`start_reg, count`).
+/// Perspective-divide a register range into screen space (`count, start_reg`).
 pub const OP_PERS: u16 = 0x0099;
 /// Move the pen to vertex `regs[reg_off / 12]` without drawing (`reg_off: u16`).
 pub const OP_MOVETO: u16 = 0x00A2;
@@ -65,9 +67,34 @@ pub const OP_SPHERE: u16 = 0x00FC;
 pub const OP_PERFDISK: u16 = 0x010E;
 /// Branches (SORT pushes, `GOTO`, `GOSUB`) one walk may take before it is malformed.
 const MAX_BRANCHES: usize = 4096;
+/// Polygons one walk may emit per byte of its stream before it is malformed. The highest
+/// ratio counted among corpus models walked in Lenient and Census mode is 1.03 (`E3TEASER.ALL`
+/// `MODEL_5B0B`: 25,427 polygons from 24,688 bytes), so 16 is the smallest power of two
+/// with an 8x margin; `sod_budget_corpus_test` checks no corpus model spends it. A looping
+/// stream otherwise emits geometry without bound.
+pub(super) const POLYGONS_PER_BYTE: usize = 16;
+/// Vertex units one walk may emit per stream byte before it is malformed, where a polygon of
+/// `n >= 3` vertices counts `n` and a line or dot counts 4 because tessellation draws it as a
+/// quad, so the IR holds at most one vertex and three indices per unit.
+/// The highest ratio counted among corpus models walked in Lenient and Census mode is 4.57
+/// (`MISCELLA.RES` `CLOUD #1`: 5,132 units from 1,122 bytes, over 2,473 models), so 64 is the
+/// smallest power of two with an 8x margin; `sod_budget_corpus_test` checks no corpus model
+/// spends it.
+pub(super) const VERTICES_PER_BYTE: usize = 64;
+/// Sprite frame ids `OP_ANIMATE` tables a walk may keep per stream byte before it is malformed.
+/// The highest ratio counted among corpus models walked in Lenient mode is 0.21 (`GAME.RES`
+/// `000A.BIN`: 12 frames from 58 bytes, over 2,473 models), so 2 is the smallest power of two
+/// with an 8x margin; Census keeps none and is not charged.
+/// `sod_budget_corpus_test` checks no corpus model spends it.
+pub(super) const SPRITE_FRAMES_PER_BYTE: usize = 2;
+// The vertex budget, not the polygon budget, ends a disc loop.
+const _: () = assert!(
+    VERTICES_PER_BYTE < POLYGONS_PER_BYTE * DISC_SEGMENTS,
+    "the vertex budget, not the polygon budget, ends a disc loop"
+);
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
-/// Batch-upload shading normal vectors (`count, ...triplets`).
+/// Batch-upload shading normal vectors (`first, count, ...triplets`).
 pub const OP_SHADES: u16 = 0x0156;
 /// Colour a following polygon from a front-facing lighting ramp (`normal, ramp base`).
 pub const OP_SHADE1: u16 = 0x0144;
@@ -75,7 +102,7 @@ pub const OP_SHADE1: u16 = 0x0144;
 pub const OP_SHADE2: u16 = 0x014D;
 /// Back-facing 16-level ramp (`normal, ramp base`).
 pub const OP_SHADE216: u16 = 0x02C7;
-/// Emit a normal-lit shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a normal-lit shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY: u16 = 0x0168;
 /// Run the next section while facing flag `flag` is set (`flag, size`; `PLAYONE` `0x9BCC`).
 pub const OP_IFVIS: u16 = 0x017A;
@@ -111,8 +138,6 @@ pub const OP_BVGT: u16 = 0x02FD;
 pub const OP_GOTO: u16 = 0x019E;
 /// Call by a signed byte offset from the operand word; `RETURN` resumes after it.
 pub const OP_GOSUB: u16 = 0x01A7;
-/// Alias for [`OP_RETURN`]: ends the display list (no operands).
-pub const OP_END: u16 = 0x0195;
 /// Facing test (`first_flag, count, count * (reg_a, reg_b, reg_c)`): face `i` sets flag
 /// `first_flag + i` when `(a - b) x (c - b)` points at the eye (`PLAYONE` `0x9567`).
 pub const OP_REJ: u16 = 0x01B9;
@@ -130,12 +155,22 @@ pub const OP_BZLT: u16 = 0x0318;
 pub const OP_TAP: u16 = 0x022E;
 /// Sample a 16-level directional lighting ramp (`normal_reg, ramp`); no geometry.
 pub const OP_SHADE16: u16 = 0x02B5;
-/// Emit a 16-level shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a 16-level shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY16: u16 = 0x02BE;
 /// Draw a single point at `regs[reg_off / 12]` (`reg_off: u16`).
 pub const OP_DOT: u16 = 0x02D0;
 /// Draw a solid rectangular block (`reg_off, size`).
 pub const OP_BLOCK: u16 = 0x02D9;
+
+/// The expected floor deficit, in register units, of the object origin `PLAYONE` adds to every
+/// register it projects: the origin words are the object's view position shifted and rotated
+/// to integers, floored (`research/playone-exe/sod-vm.md#vector-accumulator`).
+const ORIGIN_FLOOR: f32 = 0.5;
+
+/// The expected floor deficit, in register units, of a point a vertex loader (`OP_VECTORS`
+/// `0x9C51`, the `OP_IPG` cube and quads) computes: the high word of `M · v`, shifted right
+/// arithmetically. A corner stored as another's negation carries the negated deficit.
+const LOADED_FLOOR: f32 = 0.5;
 
 /// Power-of-2 scaling multiplier table: `sod_scale_table` from the community
 /// `SODParse/SOD.H` (Dave Palmowski), 18 entries; `5 / 2^(k-1)` for `k >= 2`.
@@ -202,13 +237,36 @@ fn neg_shade(s: i32) -> i32 {
     -s
 }
 
-/// The ramp step of a shade word: `(s >> 1 >> 8)`, minus 2 when `base == 0x10`.
+/// The ramp step of a `SHADE*` colour: `(s >> 1 >> 8)`, minus 2 when `base == 0x10`
+/// (`0xA52F..0xA53F`).
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a shade word within +-0x3FFF shifted right 9 is tiny, so subtracting 2 cannot overflow"
 )]
 fn shade_level(s: i32, base: i32) -> i32 {
-    ((s >> 1) >> 8) - if base == 0x10 { 2 } else { 0 }
+    gouraud_level(s) - if base == 0x10 { 2 } else { 0 }
+}
+
+/// The ramp step of a Gouraud vertex: `(s >> 1 >> 8)` plus `G`, which is 0, with no
+/// adjustment for any base (`0x99E5..0x99F3`, `0x9AB4..0x9AC3`).
+fn gouraud_level(s: i32) -> i32 {
+    (s >> 1) >> 8
+}
+
+/// A Gouraud vertex's 8.8 shade, `(index << 8) | fraction`, for shade word `s` (already
+/// halved for `GVPOLY16`) at ramp step `level` ([`gouraud_level`]): the index is
+/// [`shade_colour`] clamped to the palette, and the fraction is the low byte of `s >> 1`,
+/// zero when the level clamps at 0 (`xor ax, ax` at `0x99F1`).
+fn shade_value(s: i32, base: i32, level: i32) -> u16 {
+    #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+    let index = shade_colour(base, level).clamp(0, 255) as u16;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the low byte of the halved word, as `PLAYONE` keeps it in AL"
+    )]
+    let fraction = if level < 0 { 0 } else { (s >> 1) as u8 };
+    (index << 8) | u16::from(fraction)
 }
 
 /// The colour index `base + max(0, level)` before clamping.
@@ -218,6 +276,12 @@ fn shade_level(s: i32, base: i32) -> i32 {
 )]
 fn shade_colour(base: i32, level: i32) -> i32 {
     base + level.max(0)
+}
+
+/// The ramp `[base, base + top]`, `top` the highest level its shade word reaches, ending at the
+/// palette's last entry.
+fn ramp_ends(base: i32, top: i32) -> [u8; 2] {
+    [base, shade_colour(base, top)].map(|c| u8::try_from(c).unwrap_or(u8::MAX))
 }
 
 /// Computes the metric scale multiplier (meters per integer unit).
@@ -241,10 +305,23 @@ pub(crate) struct RawPolygon {
     pub vertices: Vec<[f32; 3]>,
     /// VGA Mode 13h palette index `0..=255` per `[I3]`.
     pub palette_index: u8,
-    /// Palette index at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
-    /// `vertices`, which the renderer interpolates across it; empty for a flat polygon,
-    /// which is drawn at `palette_index` throughout.
-    pub vertex_palette: Vec<u8>,
+    /// 8.8 shade at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
+    /// `vertices`: the palette index in the high byte and the fraction `PLAYONE`'s filler
+    /// carries in the low byte (`research/playone-exe/terrain-shade.md` sections 5-6). The
+    /// renderer interpolates it across the polygon; empty for a flat polygon, which is drawn
+    /// at `palette_index` throughout.
+    pub vertex_shade: Vec<u16>,
+    /// The `SHADES` normal each vertex of a Gouraud polygon names, one per entry of
+    /// `vertices`, in the model frame and of unit length; zero where no `SHADES` wrote the
+    /// slot. Empty for a flat polygon. Only the modern look reads it (`[I3]` exempt).
+    pub vertex_normal: Vec<[f32; 3]>,
+    /// The expected floor deficit of each vertex, one per entry of `vertices`, in register
+    /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
+    /// for none.
+    pub floor_bias: Vec<f32>,
+    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
+    /// light being the place on it; `None` for any other. Only the modern look reads it.
+    pub ramp: Option<[u8; 2]>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -253,160 +330,100 @@ pub(crate) struct RawPolygon {
     pub is_decal: bool,
     /// Visibility condition inherited from `OP_IFVIS` sections.
     pub visibility: VisibilityCondition,
-    /// Whether this is one of an `OP_SPHERE`'s [`SPHERE_FACES`] faces, emitted back to back.
+    /// Whether this is an `OP_SPHERE`'s polygon ([`sphere_polygon`]).
     pub sphere: bool,
 }
 
-/// How many faces stand in for one `OP_SPHERE` ([`sphere_polygons`]'s icosahedron).
-pub(crate) const SPHERE_FACES: usize = 20;
+/// The corners of an `OP_SPHERE`'s tetrahedron over its radius ([`VERTEX_FLAG_SPHERE`]), in
+/// the order of the screen square's corners they name, `(x, y)` signs `(+, +)`, `(+, −)`,
+/// `(−, −)`, `(−, +)`: clockwise on screen, the winding the pipeline keeps (`FrontFace::Cw`).
+const SPHERE_CORNERS: [[f32; 3]; 4] = [
+    [1.0, 1.0, 1.0],
+    [1.0, -1.0, -1.0],
+    [-1.0, -1.0, 1.0],
+    [-1.0, 1.0, -1.0],
+];
 
-/// The six faces of `OP_BLOCK`'s cube of half-side `half` about `center` (model units).
-///
-/// `PLAYONE` draws the block as a filled screen square (`0xA405`): the half-side
-/// `((size · work:0x8070) >> 8) / (z + work:0x8088)`, `OP_SPHERE`'s screen radius, about the
-/// register's projected point, or one pixel when that is 0, with no facing test
-/// (research/playone-exe/sod-vm-generators.md section 8.8). A cube of that half-side shows the
-/// same square face on and stands in for it, as the icosahedron does for the sphere's disc.
-fn block_polygons(
-    center: [f32; 3],
-    half: f32,
-    ground_y_offset: f32,
-    scale_factor: f32,
-    palette_index: u8,
-    visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    // Corner `i` lies on the + side of x, y and z for bits 0, 1 and 2. Each face winds
-    // clockwise seen from outside, the winding the pipeline keeps (`FrontFace::Cw`).
-    const FACES: [[usize; 4]; 6] = [
-        [1, 5, 7, 3],
-        [0, 2, 6, 4],
-        [2, 3, 7, 6],
-        [0, 4, 5, 1],
-        [4, 6, 7, 5],
-        [0, 1, 3, 2],
-    ];
-    let corner = |i: usize| {
-        let sign = |bit: usize| if i & bit != 0 { 1.0 } else { -1.0 };
-        [
-            (center[0] + sign(1) * half) * scale_factor,
-            (center[1] + sign(2) * half + ground_y_offset) * scale_factor,
-            (center[2] + sign(4) * half) * scale_factor,
-        ]
-    };
-    FACES
-        .iter()
-        .map(|face| {
-            let vertices: Vec<[f32; 3]> = face.iter().map(|&i| corner(i)).collect();
-            // Clockwise from outside, so the edge cross product points inward.
-            let [nx, ny, nz] = compute_polygon_normal(&vertices);
-            RawPolygon {
-                vertex_palette: Vec::new(),
-                vertices,
-                palette_index,
-                normal: [-nx, -ny, -nz],
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: false,
-            }
-        })
-        .collect()
-}
-
-/// Approximates an `OP_SPHERE` primitive with an icosahedron (20 triangles).
+/// An `OP_SPHERE` of `radius` about `center`: one polygon of [`SPHERE_CORNERS`], flagged
+/// [`VERTEX_FLAG_SPHERE`], which the renderer draws as `PLAYONE`'s screen disc (`0x9DB5`).
 ///
 /// `center` and `radius` are in raw register units like polygon vertices; the result is in
-/// metres. The vertices sit at 0.92 of the radius so the faces straddle the true sphere.
-/// Splitting the faces once makes the world's vertex buffer exceed wgpu's 256 MiB limit on
-/// `CTRY.FLM` (its 2,300 trees carry 19 spheres each).
-fn sphere_polygons(
+/// metres. Its normal is zero: the disc faces the eye and lights nothing.
+pub(crate) fn sphere_polygon(
     center: [f32; 3],
     radius: f32,
     ground_y_offset: f32,
     scale_factor: f32,
     palette_index: u8,
     visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    const PHI: f32 = std::f32::consts::GOLDEN_RATIO;
-    // Clockwise seen from outside, the winding the pipeline keeps (`FrontFace::Cw`), so the
-    // near half draws: `PLAYONE` draws the sphere as a screen disc no side culls (`0x9DB5`).
-    const FACES: [[usize; 3]; SPHERE_FACES] = [
-        [0, 5, 11],
-        [0, 1, 5],
-        [0, 7, 1],
-        [0, 10, 7],
-        [0, 11, 10],
-        [1, 9, 5],
-        [5, 4, 11],
-        [11, 2, 10],
-        [10, 6, 7],
-        [7, 8, 1],
-        [3, 4, 9],
-        [3, 2, 4],
-        [3, 6, 2],
-        [3, 8, 6],
-        [3, 9, 8],
-        [4, 5, 9],
-        [2, 11, 4],
-        [6, 10, 2],
-        [8, 7, 6],
-        [9, 1, 8],
-    ];
-    let unit = |v: [f32; 3]| {
-        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        [v[0] / len, v[1] / len, v[2] / len]
-    };
-    let corners: [[f32; 3]; 12] = [
-        unit([-1.0, PHI, 0.0]),
-        unit([1.0, PHI, 0.0]),
-        unit([-1.0, -PHI, 0.0]),
-        unit([1.0, -PHI, 0.0]),
-        unit([0.0, -1.0, PHI]),
-        unit([0.0, 1.0, PHI]),
-        unit([0.0, -1.0, -PHI]),
-        unit([0.0, 1.0, -PHI]),
-        unit([PHI, 0.0, -1.0]),
-        unit([PHI, 0.0, 1.0]),
-        unit([-PHI, 0.0, -1.0]),
-        unit([-PHI, 0.0, 1.0]),
-    ];
-    let reach = radius * 0.92;
-    let metric = |c: [f32; 3]| {
-        [
-            (center[0] + c[0] * reach) * scale_factor,
-            (center[1] + c[1] * reach + ground_y_offset) * scale_factor,
-            (center[2] + c[2] * reach) * scale_factor,
-        ]
-    };
-    FACES
+) -> RawPolygon {
+    let vertices = SPHERE_CORNERS
         .iter()
-        .map(|face| {
-            #[expect(
-                clippy::indexing_slicing,
-                reason = "FACES holds only the corner indices 0..12"
-            )]
-            let vertices: Vec<[f32; 3]> = face.iter().map(|&i| metric(corners[i])).collect();
-            // The faces wind clockwise from outside, so the edge cross product points inward;
-            // `normal` is the outward normal, which the shader lights.
-            let [nx, ny, nz] = compute_polygon_normal(&vertices);
-            RawPolygon {
-                vertex_palette: Vec::new(),
-                vertices,
-                palette_index,
-                normal: [-nx, -ny, -nz],
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: true,
-            }
+        .map(|c| {
+            [
+                (center[0] + c[0] * radius) * scale_factor,
+                (center[1] + c[1] * radius + ground_y_offset) * scale_factor,
+                (center[2] + c[2] * radius) * scale_factor,
+            ]
         })
-        .collect()
+        .collect();
+    RawPolygon {
+        vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        ramp: None,
+        floor_bias: Vec::new(),
+        vertices,
+        palette_index,
+        normal: [0.0; 3],
+        flags: VERTEX_FLAG_SPHERE,
+        is_decal: false,
+        visibility,
+        sphere: true,
+    }
+}
+
+/// An `OP_BLOCK` of `size` about `center` drawn as its screen square: the same tetrahedron
+/// as [`sphere_polygon`] over `size`, flagged [`VERTEX_FLAG_BLOCK`], which the renderer draws
+/// as the square of half-side `size`'s screen radius (`0xA405`, the block's `h`;
+/// `research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`). Not a sphere:
+/// `sphere: false`, so it takes no list rank and no decal match.
+pub(crate) fn block_polygon(
+    center: [f32; 3],
+    size: f32,
+    ground_y_offset: f32,
+    scale_factor: f32,
+    palette_index: u8,
+    visibility: VisibilityCondition,
+) -> RawPolygon {
+    RawPolygon {
+        flags: VERTEX_FLAG_BLOCK,
+        sphere: false,
+        ..sphere_polygon(
+            center,
+            size,
+            ground_y_offset,
+            scale_factor,
+            palette_index,
+            visibility,
+        )
+    }
 }
 
 /// Outline vertices of an `OP_PERFDISK` disc. `PLAYONE` steps an ellipse's row spans
 /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
-/// capture's, where 16 fell up to 3 px short (`sod-vm-generators.md` § 8.8).
-const DISC_SEGMENTS: usize = 64;
+/// capture's, where 16 fell up to 3 px short
+/// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
+pub(super) const DISC_SEGMENTS: usize = 64;
+
+/// The vertex units `polygon` charges against [`VERTICES_PER_BYTE`]: its vertex count, or 4 for
+/// a line or dot, which tessellation turns into a quad.
+pub(super) fn vertex_units(polygon: &RawPolygon) -> usize {
+    if polygon.vertices.len() < 3 {
+        4
+    } else {
+        polygon.vertices.len()
+    }
+}
 
 /// Builds an `OP_PERFDISK` disc: `DISC_SEGMENTS` vertices on a circle of `radius` about
 /// `centre`, in the plane perpendicular to `normal`, emitted with both windings because
@@ -469,7 +486,10 @@ fn disc_polygons(
     [(cw, n), (ccw, [-n[0], -n[1], -n[2]])]
         .into_iter()
         .map(|(vertices, normal)| RawPolygon {
-            vertex_palette: Vec::new(),
+            vertex_shade: Vec::new(),
+            vertex_normal: Vec::new(),
+            ramp: None,
+            floor_bias: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -481,14 +501,11 @@ fn disc_polygons(
         .collect()
 }
 
-/// World-space radius in metres of the octahedron that stands in for a 1-pixel dot.
-const DOT_RADIUS_M: f32 = 0.03;
-
 /// Builds the line a `MOVETO`/`ZLINETO` segment or a two-vertex polygon draws, from `a` to `b`
 /// in metres: one polygon of the two endpoints flagged [`VERTEX_FLAG_LINE`], which
 /// tessellation turns into a quad the renderer draws one pixel wide at any distance
-/// (`sod-vm-generators.md` § 8.9). Its zero normal keeps it out of decal matching. `None` when the
-/// endpoints coincide.
+/// (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`). Its zero normal keeps it out
+/// of decal matching. `None` when the endpoints coincide.
 fn line_polygons(
     a: [f32; 3],
     b: [f32; 3],
@@ -500,7 +517,10 @@ fn line_polygons(
         return None;
     }
     Some(RawPolygon {
-        vertex_palette: Vec::new(),
+        vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        ramp: None,
+        floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -511,40 +531,24 @@ fn line_polygons(
     })
 }
 
-/// Builds a tiny octahedron (8 triangles) for an `OP_DOT` at metric position `c`.
-fn dot_polygons(
-    c: [f32; 3],
-    palette_index: u8,
-    visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    let r = DOT_RADIUS_M;
-    let v = |x: f32, y: f32, z: f32| [c[0] + x * r, c[1] + y * r, c[2] + z * r];
-    let top = v(0.0, 1.0, 0.0);
-    let bot = v(0.0, -1.0, 0.0);
-    let ring = [
-        v(1.0, 0.0, 0.0),
-        v(0.0, 0.0, 1.0),
-        v(-1.0, 0.0, 0.0),
-        v(0.0, 0.0, -1.0),
-    ];
-    let mut out = Vec::with_capacity(8);
-    for (&p, &q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-        for tri in [[top, q, p], [bot, p, q]] {
-            let verts = tri.to_vec();
-            let normal = compute_polygon_normal(&verts);
-            out.push(RawPolygon {
-                vertex_palette: Vec::new(),
-                vertices: verts,
-                palette_index,
-                normal,
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: false,
-            });
-        }
+/// Builds the pixel an `OP_DOT` plots at `c` in metres: a [`VERTEX_FLAG_LINE`] polygon whose
+/// two endpoints are both `c`, which the renderer draws as the one pixel under the point at any
+/// distance, as `PLAYONE`'s handler `0xA3CD` plots one
+/// (`research/playone-exe/sod-vm-lines.md#dots-dot`).
+fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) -> RawPolygon {
+    RawPolygon {
+        vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        ramp: None,
+        floor_bias: Vec::new(),
+        vertices: vec![c, c],
+        palette_index,
+        normal: [0.0; 3],
+        flags: VERTEX_FLAG_LINE,
+        is_decal: false,
+        visibility,
+        sphere: false,
     }
-    out
 }
 
 /// Computes the unit outward surface normal from a polygon vertex loop.
@@ -605,13 +609,18 @@ fn parse_visibility_condition(
 }
 
 /// The gate of an `OP_BVIS` section, which runs while the flag `OP_IFVIS` tests is clear
-/// (`PLAYONE` `0x9BB3`): a face's gate turned to face away. A flag the shape never set stays
-/// ungated, as for `OP_IFVIS`.
-fn facing_away(set: VisibilityCondition) -> VisibilityCondition {
+/// (`PLAYONE` `0x9BB3`): a face's gate turned to face away, its register verdict negated on
+/// `tape`. A flag the shape never set stays ungated, as for `OP_IFVIS`.
+fn facing_away(set: VisibilityCondition, tape: &mut TapeRecorder) -> VisibilityCondition {
     match set {
-        VisibilityCondition::FacesEye { point, normal } => VisibilityCondition::FacesEye {
+        VisibilityCondition::FacesEye {
+            point,
+            normal,
+            replay,
+        } => VisibilityCondition::FacesEye {
             point,
             normal: normal.map(|c| -c),
+            replay: replay.and_then(|of| tape.away(of)),
         },
         other => other,
     }
@@ -690,7 +699,7 @@ pub struct RotAudit {
     pub rot_uses: Vec<RotUse>,
     /// First blocking opcode the walk stopped on, if any.
     pub stop: Option<SodStop>,
-    /// Byte offset of the first `OP_RETURN`, or `None` if none ran.
+    /// Byte offset of the last `OP_RETURN`, or `None` if none ran.
     pub returned_at: Option<usize>,
 }
 
@@ -712,7 +721,7 @@ pub(crate) struct VmRun {
     pub stop: Option<SodStop>,
     /// Blocking opcodes a census run stepped over, in stream order.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// Images `OP_ANIMATE` drew before the stream ended, in stream order.
     pub sprites: Vec<ShapeSprite>,
@@ -720,6 +729,12 @@ pub(crate) struct VmRun {
     pub bank_operands: Vec<u16>,
     /// Distinct `(opcode, operand)` pairs reached by `ROT*`, ascending and without repeats.
     pub rot_uses: Vec<RotUse>,
+    /// The register program the walk's `REJ` faces read.
+    pub register_tape: RegisterTape,
+    /// Each `OP_SORT` the walk ran, in the order it ran: the polygon count when it ran, when
+    /// its second branch began, and when its continuation began (`None` if never reached),
+    /// with its flag's facing gate.
+    pub sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
 }
 
 /// One instruction a traced VM walk executed.
@@ -792,12 +807,21 @@ struct Vm<'a> {
     header: SodHeader,
     // 1024 3D vector registers per specification
     regs: WrapTable<[f32; 3], 1024>,
+    // Each register's expected floor deficit in register units, and the current vertex's
+    // (`ORIGIN_FLOOR` aside): what `PLAYONE`'s integer registers lose to the loaders, `INTV` and
+    // `SHRV`.
+    floors: WrapTable<f32, 1024>,
+    cur_floor: f32,
     cur_vert: [f32; 3],
     cur_color: u8,
-    // Whether `cur_color` came from a `SHADE*` opcode, and so already carries the light.
-    cur_color_preshaded: bool,
+    // The ramp of a `cur_color` that came from a `SHADE*` opcode, and so already carries the
+    // light; `None` for any other colour.
+    cur_ramp: Option<[u8; 2]>,
     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
     shade_words: WrapTable<i32, 2048>,
+    /// The raw stream normal `SHADES` dotted for each shade word, in the shape's raw frame;
+    /// zero for a slot no `SHADES` wrote.
+    shade_normals: WrapTable<[i16; 3], 2048>,
     // Line colour (`OP_LINECOL`); falls back to the fill colour until first set.
     line_color: Option<u8>,
     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
@@ -817,12 +841,31 @@ struct Vm<'a> {
     // Where each pending `RETURN` resumes, with the `IFVIS` scope to restore there: a SORT
     // pushes its second branch and its continuation, a GOSUB the instruction after it.
     branch_resume: Vec<(usize, VisibilityCondition, usize)>,
+    // Each SORT's (start, mid, end, gate) in polygons, and which pending resume sets which:
+    // (branch_resume index, sort, true for the continuation).
+    sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
+    sort_marks: Vec<(usize, usize, bool)>,
     // Rotation-centre origin (raw units) added to every emitted vertex, and its stack.
     relpos: [f32; 3],
-    centre_stack: Vec<[f32; 3]>,
+    centre_stack: Vec<([f32; 3], f32)>,
+    // The rotation-centre origin's expected floor deficit, as `floors`.
+    relpos_floor: f32,
+    // The register program for the `REJ` faces' per-draw verdicts.
+    tape: TapeRecorder,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
-    // GOSUB's, so this budget is what ends a malformed loop.
+    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon,
+    // vertex and sprite-frame budgets end one that does).
     subs_run: usize,
+    // Polygons the walk may hold: `POLYGONS_PER_BYTE` per byte of stream.
+    polygon_budget: usize,
+    // Vertex units the walk may hold: `VERTICES_PER_BYTE` per byte of stream.
+    vertex_budget: usize,
+    // Vertex units the polygons kept so far charge.
+    vertices_held: usize,
+    // Sprite frames the walk may keep: `SPRITE_FRAMES_PER_BYTE` per byte of stream.
+    sprite_frame_budget: usize,
+    // Sprite frames the sprites kept so far hold.
+    sprite_frames_held: usize,
     flow: Flow,
 }
 
@@ -885,10 +928,13 @@ impl<'a> Vm<'a> {
             walk_all_bvgt,
             header,
             regs: WrapTable([[0.0f32; 3]; 1024]),
+            floors: WrapTable([0.0f32; 1024]),
+            cur_floor: 0.0,
             cur_vert: [0.0f32; 3],
             cur_color: 0u8,
-            cur_color_preshaded: false,
+            cur_ramp: None,
             shade_words: WrapTable([0i32; 2048]),
+            shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
             pen: [0.0f32; 3],
             polygons: Vec::new(),
@@ -900,9 +946,18 @@ impl<'a> Vm<'a> {
             outer_scopes: Vec::new(),
             faces: HashMap::new(),
             branch_resume: Vec::new(),
+            sorts: Vec::new(),
+            sort_marks: Vec::new(),
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
+            relpos_floor: 0.0,
+            tape: TapeRecorder::default(),
             subs_run: 0usize,
+            polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
+            vertex_budget: data.len().saturating_mul(VERTICES_PER_BYTE),
+            vertices_held: 0usize,
+            sprite_frame_budget: data.len().saturating_mul(SPRITE_FRAMES_PER_BYTE),
+            sprite_frames_held: 0usize,
             flow: Flow::default(),
         })
     }
@@ -918,6 +973,8 @@ impl<'a> Vm<'a> {
             sprites: self.sprites,
             bank_operands: self.bank_operands,
             rot_uses: self.rot_uses,
+            register_tape: self.tape.finish(&self.header),
+            sorts: self.sorts,
         }
     }
 
@@ -944,10 +1001,6 @@ impl<'a> Vm<'a> {
             self.flow = Flow::default();
 
             self.execute(op_offset, opcode)?;
-            if let Some(stop) = self.flow.stop.take() {
-                return Ok(self.into_run(Some(stop)));
-            }
-
             let jump = self.flow.jump;
             if let Some(steps) = trace.as_deref_mut() {
                 steps.push(TraceStep::new(
@@ -957,6 +1010,9 @@ impl<'a> Vm<'a> {
                     self.r.pos(),
                     jump,
                 ));
+            }
+            if let Some(stop) = self.flow.stop.take() {
+                return Ok(self.into_run(Some(stop)));
             }
             if let Some(target) = jump {
                 self.r.set_pos(target);
@@ -999,14 +1055,38 @@ impl<'a> Vm<'a> {
         // `SHADE*` colour. A pen line or dot in the `OP_LINECOL` colour is not.
         let preshaded = match opcode {
             OP_GVPOLY | OP_GVPOLY16 => true,
-            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_color_preshaded,
-            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_color_preshaded,
+            OP_ZLINETO | OP_DOT => self.line_color.is_none() && self.cur_ramp.is_some(),
+            OP_POLYZ | OP_PERFDISK | OP_SPHERE | OP_BLOCK => self.cur_ramp.is_some(),
             _ => false,
         };
         if preshaded {
             for polygon in self.polygons.iter_mut().skip(first_new) {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
+                if opcode == OP_POLYZ {
+                    polygon.ramp = self.cur_ramp;
+                }
             }
+        }
+        // One instruction adds at most 2 polygons (`OP_PERFDISK`, 128 vertices) or the
+        // vertices its own operand words name (`POLYZ`, `GVPOLY`), so the overshoot is bounded.
+        // Keep the longest prefix of its polygons that fits both budgets.
+        let (polygon_budget, vertex_budget) = (self.polygon_budget, self.vertex_budget);
+        let mut held = self.vertices_held;
+        let mut keep = first_new;
+        for polygon in self.polygons.iter().skip(first_new) {
+            let Some(next) = held.checked_add(vertex_units(polygon)) else {
+                break;
+            };
+            if keep >= polygon_budget || next > vertex_budget {
+                break;
+            }
+            held = next;
+            keep = keep.saturating_add(1);
+        }
+        self.vertices_held = held;
+        if keep < self.polygons.len() {
+            self.polygons.truncate(keep);
+            self.flow.malformed = Some(SodStopReason::MalformedBranch);
         }
         Ok(())
     }
@@ -1020,7 +1100,7 @@ impl<'a> Vm<'a> {
             OP_VECTORS => self.load_vectors()?,
             OP_COLOR => {
                 self.cur_color = (self.r.read_u16_le()? & 0xFF) as u8;
-                self.cur_color_preshaded = false;
+                self.cur_ramp = None;
             }
             OP_LINECOL => {
                 // [Hypothesis] one word: line colour index, as OP_COLOR is for fills.
@@ -1075,6 +1155,19 @@ impl<'a> Vm<'a> {
         Ok(((reg_off / 12) & 1023) as usize)
     }
 
+    /// Stores a loaded point in register `reg_idx` (modulo 1024) with the loader's expected
+    /// floor deficit `floor`, in register units.
+    fn load_reg(&mut self, reg_idx: usize, value: [f32; 3], floor: f32) {
+        self.regs.set(reg_idx & 1023, value);
+        self.floors.set(reg_idx & 1023, floor);
+    }
+
+    /// The expected floor deficit of register `reg_idx`'s point as a polygon draws it, in
+    /// register units: the register's own, the rotation centre's and the object origin's.
+    fn point_floor(&self, reg_idx: usize) -> f32 {
+        self.floors.get(reg_idx) + self.relpos_floor + ORIGIN_FLOOR
+    }
+
     /// Register `reg_idx` with the rotation-centre origin added, in `[I1]` metres.
     fn metric_vertex(&self, reg_idx: usize) -> [f32; 3] {
         metric_point(
@@ -1089,17 +1182,24 @@ impl<'a> Vm<'a> {
         match opcode {
             OP_CLRV => {
                 self.cur_vert = [0.0, 0.0, 0.0];
+                self.cur_floor = 0.0;
+                self.tape.clear();
             }
             OP_GETV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.get(reg_idx);
                 self.cur_vert = self.regs.get(reg_idx);
+                self.cur_floor = self.floors.get(reg_idx);
             }
             OP_PUTV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.put(reg_idx);
                 self.regs.set(reg_idx, self.cur_vert);
+                self.floors.set(reg_idx, self.cur_floor);
             }
             OP_INTV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Mid, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [
@@ -1107,33 +1207,49 @@ impl<'a> Vm<'a> {
                     f32::midpoint(cur[1], target[1]),
                     f32::midpoint(cur[2], target[2]),
                 ];
+                // `floor((cur + reg) / 2)` drops half a unit when the sum is odd.
+                self.cur_floor = f32::midpoint(self.cur_floor, self.floors.get(reg_idx)) + 0.25;
             }
             OP_ADDV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Add, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] + target[0], cur[1] + target[1], cur[2] + target[2]];
+                self.cur_floor += self.floors.get(reg_idx);
             }
             OP_SUBV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Sub, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] - target[0], cur[1] - target[1], cur[2] - target[2]];
+                self.cur_floor -= self.floors.get(reg_idx);
             }
             OP_NEGV => {
+                self.tape.unary(TapeStep::Neg);
                 let cur = self.cur_vert;
                 self.cur_vert = [-cur[0], -cur[1], -cur[2]];
+                self.cur_floor = -self.cur_floor;
             }
             OP_SHLV => {
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
+                self.tape
+                    .unary(TapeStep::Shl(u8::try_from(shift & 31).unwrap_or(0)));
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shl(s));
+                self.cur_floor *= 2.0f32.powi(s.cast_signed());
             }
             _ => {
                 // `OP_SHRV`
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
+                self.tape
+                    .unary(TapeStep::Shr(u8::try_from(shift & 31).unwrap_or(0)));
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shr(s));
+                // An arithmetic shift floors: it drops `(1 - 2^-s) / 2` units on average.
+                let kept = 0.5f32.powi(s.cast_signed());
+                self.cur_floor = self.cur_floor * kept + (1.0 - kept) / 2.0;
             }
         }
         Ok(())
@@ -1145,9 +1261,12 @@ impl<'a> Vm<'a> {
         match ipg_type {
             0 => {
                 // Cube
-                let dx = f32::from(self.r.read_i16_le()?);
-                let dy = f32::from(self.r.read_i16_le()?);
-                let dz = f32::from(self.r.read_i16_le()?);
+                let (wx, wy, wz) = (
+                    self.r.read_i16_le()?,
+                    self.r.read_i16_le()?,
+                    self.r.read_i16_le()?,
+                );
+                let (dx, dy, dz) = (f32::from(wx), f32::from(wy), f32::from(wz));
                 let start_reg = self.read_reg_index()?;
 
                 // Raw corners, as `0xB275` writes them; `load` turns each into the model frame.
@@ -1161,7 +1280,24 @@ impl<'a> Vm<'a> {
                     [-dx, -dy, dz],
                     [-dx, -dy, -dz],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB275` floors corners 0..3 and stores corners 4..7 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, f, f, f, -f, -f, -f, -f]);
+                // `0xB275` computes corners 0..3 and stores 4, 5, 6 and 7 as the negations of
+                // 2, 3, 0 and 1 (`research/playone-exe/sod-vm-generators.md`).
+                let replayable = self.rel.is_none();
+                let nz = wz.wrapping_neg();
+                let nx = wx.wrapping_neg();
+                for (i, raw) in [[wx, wy, nz], [wx, wy, wz], [nx, wy, wz], [nx, wy, nz]]
+                    .into_iter()
+                    .enumerate()
+                {
+                    self.tape.load(start_reg.wrapping_add(i), raw, replayable);
+                }
+                for (i, of) in [(4usize, 2usize), (5, 3), (6, 0), (7, 1)] {
+                    self.tape
+                        .negate(start_reg.wrapping_add(i), start_reg.wrapping_add(of));
+                }
             }
             2 => {
                 // Ground quad: `0xB41E` stores raw `(+dx, 0, -dz)`, `(+dx, 0, +dz)`,
@@ -1177,7 +1313,10 @@ impl<'a> Vm<'a> {
                     [-dx, -0.0, dz],
                     [-dx, -0.0, -dz],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB41E` floors corners 0 and 1 and stores 2 and 3 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, f, -f, -f]);
+                self.unmodelled_run(start_reg, corners.len());
             }
             8 => {
                 // Vertical quad: `0xB4B5` stores raw `(+dx, +dy, 0)`, `(-dx, +dy, 0)`,
@@ -1192,7 +1331,10 @@ impl<'a> Vm<'a> {
                     [-dx, -dy, 0.0],
                     [dx, -dy, 0.0],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB4B5` floors corners 0 and 3 and stores 2 and 1 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, -f, -f, f]);
+                self.unmodelled_run(start_reg, corners.len());
             }
             4 => {
                 // Object bucket (`0xB54C`): one word, the offset of a pending-object
@@ -1204,6 +1346,7 @@ impl<'a> Vm<'a> {
             6 => {
                 // Streamer (`0xB58D`): no stream operand. It writes registers 4..=10
                 // from the tick and leftover CPU registers, which are not modelled.
+                self.unmodelled_run(4, 7);
             }
             _ => {
                 // Unrecognized IPG type arguments skipped safely
@@ -1220,15 +1363,21 @@ impl<'a> Vm<'a> {
         let start_reg = self.read_reg_index()?;
 
         for i in 0..count {
-            let vx = f32::from(self.r.read_i16_le()?);
-            let vy = f32::from(self.r.read_i16_le()?);
-            let vz = f32::from(self.r.read_i16_le()?);
+            let raw = [
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+            ];
+            self.tape
+                .load(start_reg.wrapping_add(i as usize), raw, self.rel.is_none());
+            let [vx, vy, vz] = raw.map(f32::from);
             // Turned half a turn about z, as the `OP_IPG` cube and `TAP` are: `PLAYONE`
             // stores both loaders in one raw frame (`0x9C51`, `0xB275`).
             // Register numbers wrap modulo 1024, as `PLAYONE` masks them.
-            self.regs.set(
-                start_reg.wrapping_add(i as usize) & 1023,
+            self.load_reg(
+                start_reg.wrapping_add(i as usize),
                 self.load([vx, vy, vz]),
+                LOADED_FLOOR,
             );
         }
         Ok(())
@@ -1241,11 +1390,32 @@ impl<'a> Vm<'a> {
         [-x, -y, z]
     }
 
-    /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does.
-    fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]]) {
-        for (i, &v) in raw.iter().enumerate() {
+    /// A raw `SHADES` normal turned into the model frame as [`Self::load`] turns a vertex,
+    /// of unit length; zero for a zero normal.
+    fn model_normal(&self, raw: [i16; 3]) -> [f32; 3] {
+        let [x, y, z] = self.load(raw.map(f32::from));
+        let len = (x * x + y * y + z * z).sqrt();
+        if len > 0.0 {
+            [x / len, y / len, z / len]
+        } else {
+            [0.0; 3]
+        }
+    }
+
+    /// Marks `count` registers from `start_reg` as written by a load the register tape cannot
+    /// replay.
+    fn unmodelled_run(&mut self, start_reg: usize, count: usize) {
+        for i in 0..count {
+            self.tape.unmodelled(start_reg.wrapping_add(i));
+        }
+    }
+
+    /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does,
+    /// each with its corner's floor deficit from `floors`.
+    fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]], floors: &[f32]) {
+        for (i, (&v, &floor)) in raw.iter().zip(floors).enumerate() {
             let loaded = self.load(v);
-            self.regs.set(start_reg.wrapping_add(i) & 1023, loaded);
+            self.load_reg(start_reg.wrapping_add(i), loaded, floor);
         }
     }
 
@@ -1279,7 +1449,7 @@ impl<'a> Vm<'a> {
 
     /// `OP_MOVETO`, `OP_ZLINETO` and `OP_DOT`: the pen and the lines and dots it draws.
     fn pen_op(&mut self, opcode: u16) -> Result<(), SodError> {
-        // [Hypothesis] one word: register byte offset (`/12` = register).
+        // One word: a register's byte offset (`/12` = register), read in PLAYONE for each.
         let reg_idx = self.read_reg_index()?;
         let p = self.metric_vertex(reg_idx);
         let color = self.line_color.unwrap_or(self.cur_color);
@@ -1291,7 +1461,7 @@ impl<'a> Vm<'a> {
             }
             OP_DOT => self
                 .polygons
-                .extend(dot_polygons(p, color, self.current_visibility)),
+                .push(dot_polygon(p, color, self.current_visibility)),
             _ => self.pen = p,
         }
         Ok(())
@@ -1311,20 +1481,26 @@ impl<'a> Vm<'a> {
         }
 
         let mut poly_verts = Vec::with_capacity(count as usize);
+        let mut floor_bias = Vec::with_capacity(count as usize);
         for _ in 0..count {
             let reg_idx = self.read_reg_index()?;
             // Convert to metric coordinates per Invariant [I1]
             poly_verts.push(self.metric_vertex(reg_idx));
+            floor_bias.push(self.point_floor(reg_idx));
         }
 
         if let [a, b] = poly_verts[..] {
-            // PLAYONE draws two vertices as a thin line, not an error (`sod-vm-generators.md` § 8.9).
+            // PLAYONE draws two vertices as a thin line, not an error
+            // (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`).
             self.polygons
                 .extend(line_polygons(a, b, self.cur_color, self.current_visibility));
         } else {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
-                vertex_palette: Vec::new(),
+                vertex_shade: Vec::new(),
+                vertex_normal: Vec::new(),
+                ramp: None,
+                floor_bias,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1368,23 +1544,22 @@ impl<'a> Vm<'a> {
         for &r_idx in &reg_indices {
             poly_verts.push(self.metric_vertex(r_idx));
         }
+        let floor_bias = reg_indices.iter().map(|&r| self.point_floor(r)).collect();
 
-        // Each vertex gets its own ramp index, which the renderer interpolates in
-        // screen space as the filler `0x75DB` does (`research/playone-exe/
-        // terrain-shade.md` sections 5-6); the vertex fraction is dropped. The mean
-        // level is the polygon's own index, which decal detection compares.
+        // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
+        // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
+        // terrain-shade.md` sections 5-6). The mean level is the polygon's own index, which
+        // decal detection compares.
         let base = i32::from((ramp >> 8) as u8);
         let sixteen = opcode == OP_GVPOLY16;
-        let levels: Vec<i32> = vertex_shades
+        let words: Vec<i32> = vertex_shades
             .iter()
             .map(|&off| {
-                let mut s = self.shade_words.get((off / 2) & 2047);
-                if sixteen {
-                    s >>= 1;
-                }
-                shade_level(s, base)
+                let s = self.shade_words.get((off / 2) & 2047);
+                if sixteen { s >> 1 } else { s }
             })
             .collect();
+        let levels: Vec<i32> = words.iter().map(|&s| gouraud_level(s)).collect();
         let level_sum: i32 = levels.iter().sum();
         let level = level_sum
             .checked_div(i32::try_from(vertex_shades.len()).unwrap_or(1))
@@ -1392,10 +1567,16 @@ impl<'a> Vm<'a> {
         #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
         let palette_index = shade_colour(base, level).clamp(0, 255) as u8;
 
-        #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
-        let vertex_palette: Vec<u8> = levels
+        let vertex_shade: Vec<u16> = words
             .iter()
-            .map(|&l| shade_colour(base, l).clamp(0, 255) as u8)
+            .zip(&levels)
+            .map(|(&s, &l)| shade_value(s, base, l))
+            .collect();
+        // The normal each vertex's shade was lit by, turned into the model frame as its
+        // position was; the modern look's highlight follows it.
+        let vertex_normal: Vec<[f32; 3]> = vertex_shades
+            .iter()
+            .map(|&off| self.model_normal(self.shade_normals.get((off / 2) & 2047)))
             .collect();
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
@@ -1404,7 +1585,13 @@ impl<'a> Vm<'a> {
                 .extend(line_polygons(a, b, palette_index, self.current_visibility));
         } else {
             self.polygons.push(RawPolygon {
-                vertex_palette,
+                vertex_shade,
+                vertex_normal,
+                ramp: Some(ramp_ends(
+                    base,
+                    gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
+                )),
+                floor_bias,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
                 palette_index,
@@ -1432,7 +1619,7 @@ impl<'a> Vm<'a> {
         } else {
             let set = parse_visibility_condition(self.r.read_u16_le()?, &self.faces);
             if opcode == OP_BVIS {
-                facing_away(set)
+                facing_away(set, &mut self.tape)
             } else {
                 set
             }
@@ -1448,8 +1635,12 @@ impl<'a> Vm<'a> {
             self.current_visibility = gate;
             self.visibility_scope_end = scope_end;
         } else {
-            // Clamped beyond EOF
-            self.flow.halt = true;
+            // The section runs past EOF: a truncated stream, which fails in every mode
+            // (`decode_sod`'s contract), not a stop the caller could mistake for a whole shape.
+            return Err(SodError::UnexpectedEof {
+                expected: size_at.saturating_add(size),
+                actual: total_len,
+            });
         }
         Ok(())
     }
@@ -1462,7 +1653,7 @@ impl<'a> Vm<'a> {
         // must lie ahead; a SORT re-entered through a loop spends the branch budget.
         let first = usize::from(self.r.read_u16_le()?);
         let second = usize::from(self.r.read_u16_le()?);
-        self.r.read_u16_le()?;
+        let flag = self.r.read_u16_le()?;
         let pos = self.r.pos();
         let total_len = self.data.len();
         let target = |skip: usize, delta: usize| {
@@ -1478,6 +1669,14 @@ impl<'a> Vm<'a> {
                 self.flow.malformed = Some(SodStopReason::MalformedBranch);
             } else {
                 let scope = (self.current_visibility, self.visibility_scope_end);
+                // A mark names the pending resume whose RETURN ends a branch: the second
+                // branch's sets `mid`, the continuation's sets `end`.
+                let at = self.sorts.len();
+                let gate = parse_visibility_condition(flag, &self.faces);
+                self.sorts.push((self.polygons.len(), None, None, gate));
+                self.sort_marks.push((self.branch_resume.len(), at, true));
+                self.sort_marks
+                    .push((self.branch_resume.len().saturating_add(1), at, false));
                 self.branch_resume.push((after_at, scope.0, scope.1));
                 self.branch_resume.push((second_at, scope.0, scope.1));
             }
@@ -1488,16 +1687,23 @@ impl<'a> Vm<'a> {
     /// `OP_PUSHCENTRE`, `OP_POPCENTRE` and `OP_MOVECENTRE`: the rotation-centre origin.
     fn centre_op(&mut self, opcode: u16) -> Result<(), SodError> {
         match opcode {
-            OP_PUSHCENTRE => self.centre_stack.push(self.relpos),
+            OP_PUSHCENTRE => {
+                self.tape.push_centre();
+                self.centre_stack.push((self.relpos, self.relpos_floor));
+            }
             OP_POPCENTRE => {
-                if let Some(c) = self.centre_stack.pop() {
+                self.tape.pop_centre();
+                if let Some((c, floor)) = self.centre_stack.pop() {
                     self.relpos = c;
+                    self.relpos_floor = floor;
                 }
             }
             _ => {
                 // `OP_MOVECENTRE`
                 let reg_idx = self.read_reg_index()?;
+                self.tape.move_centre(reg_idx);
                 self.relpos = add3(self.relpos, self.regs.get(reg_idx));
+                self.relpos_floor += self.floors.get(reg_idx);
             }
         }
         Ok(())
@@ -1516,6 +1722,25 @@ impl<'a> Vm<'a> {
         if let Some(target) = target
             && self.subs_run <= MAX_BRANCHES
         {
+            // A forward `GOTO` ending a facing-gated section is the shape assembler's
+            // `ifvis … ifnot … ifend`: `PLAYONE` takes it only after running the section, and
+            // skips the section straight onto the bytes it jumps over, so those bytes are the
+            // else branch, drawn under the opposite gate (`research/formats/sod-opcodes.md`
+            // § 2.5). An ungated section (a flag no `OP_REJ` set) and a `BZLT` section keep the
+            // jump; a `RETURN` inside the else bytes ends the walk before the jump target, and an
+            // inner section ending with its outer one gets only the inner gate's opposite.
+            if opcode == OP_GOTO
+                && self.r.pos() == self.visibility_scope_end
+                && target > self.visibility_scope_end
+                && matches!(
+                    self.current_visibility,
+                    VisibilityCondition::FacesEye { .. }
+                )
+            {
+                self.current_visibility = facing_away(self.current_visibility, &mut self.tape);
+                self.visibility_scope_end = target;
+                return Ok(());
+            }
             if opcode == OP_GOSUB {
                 self.branch_resume.push((
                     self.r.pos(),
@@ -1610,6 +1835,19 @@ impl<'a> Vm<'a> {
                 self.r.read_u16_le()?;
             }
         } else {
+            let reserved = self
+                .sprite_frames_held
+                .checked_add(usize::from(count))
+                .filter(|&held| held <= self.sprite_frame_budget);
+            let Some(held) = reserved else {
+                // Over budget: read past the table without keeping it, and stop.
+                for _ in 0..count {
+                    self.r.read_u16_le()?;
+                }
+                self.flow.malformed = Some(SodStopReason::MalformedBranch);
+                return Ok(());
+            };
+            self.sprite_frames_held = held;
             let frames = std::iter::repeat_with(|| self.r.read_u16_le())
                 .take(usize::from(count))
                 .collect::<Result<Vec<_>, _>>()?;
@@ -1629,7 +1867,7 @@ impl<'a> Vm<'a> {
         let centre_idx = self.read_reg_index()?;
         let radius = f32::from(self.r.read_u16_le()?);
         let center = add3(self.regs.get(centre_idx), self.relpos);
-        self.polygons.extend(sphere_polygons(
+        self.polygons.push(sphere_polygon(
             center,
             radius,
             f32::from(self.header.ground_y_offset),
@@ -1640,16 +1878,17 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// `OP_BLOCK` (`reg, size`): a solid cube of half-side `size` about the register, in the
-    /// current colour.
+    /// `OP_BLOCK` (`reg, size`): a solid block of half-side `size` about the register, in the
+    /// current colour, drawn as [`block_polygon`]'s screen square.
     fn block(&mut self) -> Result<(), SodError> {
         let centre_idx = self.read_reg_index()?;
         let half = f32::from(self.r.read_u16_le()?);
         let center = add3(self.regs.get(centre_idx), self.relpos);
-        self.polygons.extend(block_polygons(
+        let ground_y_offset = f32::from(self.header.ground_y_offset);
+        self.polygons.push(block_polygon(
             center,
             half,
-            f32::from(self.header.ground_y_offset),
+            ground_y_offset,
             self.header.scale_factor,
             self.cur_color,
             self.current_visibility,
@@ -1657,10 +1896,10 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// One `REJ` corner: a register read as a metric point.
-    fn reject_corner(&mut self) -> Result<[f32; 3], SodError> {
+    /// One `REJ` corner: its register, and that register read as a metric point.
+    fn reject_corner(&mut self) -> Result<(usize, [f32; 3]), SodError> {
         let reg_idx = self.read_reg_index()?;
-        Ok(self.metric_vertex(reg_idx))
+        Ok((reg_idx, self.metric_vertex(reg_idx)))
     }
 
     /// `OP_REJ`, `OP_REJ2D` and `OP_REJVEC`: facing flags written as gates.
@@ -1674,11 +1913,16 @@ impl<'a> Vm<'a> {
         let first = self.r.read_u16_le()?;
         let num_faces = self.r.read_u16_le()?;
         for i in 0..num_faces {
-            let (a, b, c) = (
+            let ((ra, a), (rb, b), (rc, c)) = (
                 self.reject_corner()?,
                 self.reject_corner()?,
                 self.reject_corner()?,
             );
+            // `REJ`'s sign depends on the floors of one draw's registers, so its gate takes the
+            // register tape's verdict; `REJVEC` and `REJ2D` keep the plane.
+            let replay = (opcode == OP_REJ)
+                .then(|| self.tape.face([ra, rb, rc]))
+                .flatten();
             let (point, normal) = if opcode == OP_REJVEC {
                 (a, [c[0] - b[0], c[1] - b[1], c[2] - b[2]])
             } else {
@@ -1695,7 +1939,11 @@ impl<'a> Vm<'a> {
             };
             self.faces.insert(
                 first.wrapping_add(i),
-                VisibilityCondition::FacesEye { point, normal },
+                VisibilityCondition::FacesEye {
+                    point,
+                    normal,
+                    replay,
+                },
             );
         }
         Ok(())
@@ -1805,13 +2053,16 @@ impl<'a> Vm<'a> {
             // at the island origin that is the anchor in shape units less the lift;
             // `world/mod.rs` shifts the table by the placement.
             let [x, y, z] = anchor.register_position();
-            self.regs.set(
-                start_reg.wrapping_add(i) & 1023, // register numbers wrap modulo 1024
+            self.tape.unmodelled(start_reg.wrapping_add(i));
+            self.load_reg(
+                start_reg.wrapping_add(i), // register numbers wrap modulo 1024
                 [
                     x * units,
                     y * units - f32::from(self.header.ground_y_offset),
                     z * units,
                 ],
+                // `floor(A) − floor(origin)`: the origin's own floor is `ORIGIN_FLOOR`'s.
+                0.0,
             );
         }
         Ok(())
@@ -1826,11 +2077,12 @@ impl<'a> Vm<'a> {
         let count = self.r.read_u16_le()? as usize;
         let light = self.light;
         for i in 0..count {
-            let n = [
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
+            let raw = [
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
             ];
+            let n = raw.map(i64::from);
             #[expect(
                 clippy::arithmetic_side_effects,
                 reason = "each n[k] and light[k] is an i16, so the i64 sum cannot overflow"
@@ -1839,8 +2091,9 @@ impl<'a> Vm<'a> {
             #[expect(clippy::cast_possible_truncation, reason = "clamped to +-0x3FFF")]
             let shade = dot.clamp(-0x3FFF, 0x3FFF) as i32;
             // Shade offsets wrap modulo 2048, as `PLAYONE` masks them.
-            self.shade_words
-                .set((first / 2).wrapping_add(i) & 2047, neg_shade(shade));
+            let slot = (first / 2).wrapping_add(i) & 2047;
+            self.shade_words.set(slot, neg_shade(shade));
+            self.shade_normals.set(slot, raw);
         }
         Ok(())
     }
@@ -1863,7 +2116,12 @@ impl<'a> Vm<'a> {
         let level = shade_level(s, base);
         // `base` is a byte and `level.max(0)` is not negative, so only the top clamps.
         self.cur_color = u8::try_from(shade_colour(base, level)).unwrap_or(u8::MAX);
-        self.cur_color_preshaded = true;
+        let steps = if matches!(opcode, OP_SHADE16 | OP_SHADE216) {
+            0x1FFF
+        } else {
+            0x3FFF
+        };
+        self.cur_ramp = Some(ramp_ends(base, shade_level(steps, base)));
         Ok(())
     }
 
@@ -1871,6 +2129,24 @@ impl<'a> Vm<'a> {
     fn return_op(&mut self, op_offset: usize) {
         self.returned_at = Some(op_offset);
         // End of a SORT branch: run the next one; the last RETURN ends the stream.
+        // Marks at or above the resume popped here are spent; the popped one's records
+        // where its branch begins.
+        let popped = self.branch_resume.len().checked_sub(1);
+        while let Some(&(index, sort, after)) = self.sort_marks.last()
+            && Some(index) >= popped
+        {
+            self.sort_marks.pop();
+            if Some(index) == popped
+                && let Some(record) = self.sorts.get_mut(sort)
+            {
+                let at = Some(self.polygons.len());
+                if after {
+                    record.2 = at;
+                } else {
+                    record.1 = at;
+                }
+            }
+        }
         if let Some((resume, visibility, scope_end)) = self.branch_resume.pop() {
             self.flow.jump = Some(resume);
             self.current_visibility = visibility;
@@ -1881,27 +2157,27 @@ impl<'a> Vm<'a> {
     }
 
     /// An opcode the VM has no handler for: the policy fails, stops or steps over it.
-    #[expect(
-        clippy::expect_used,
-        reason = "a steppable opcode always has a census width"
-    )]
     fn unknown_opcode(&mut self, op_offset: usize, opcode: u16) -> Result<(), SodError> {
-        let skip = census_skip(opcode);
+        let width = census_skip(opcode).and_then(|spec| match spec.operands {
+            Operands::Words(fixed) => Some((fixed, None)),
+            Operands::Counted { fixed, count_word } => Some((fixed, Some(count_word))),
+            Operands::Handler => None,
+        });
         match blocked(
             self.policy,
             op_offset,
             opcode,
             SodStopReason::UnknownOpcode,
-            skip.is_some(),
+            width.is_some(),
         ) {
             Blockage::Fail(error) => return Err(error),
             Blockage::Stop(stop) => self.flow.stop = Some(stop),
             Blockage::StepOver(stop) => {
-                let skip = skip.expect("a steppable opcode has a census width");
-                let mut words = usize::from(skip.fixed_words);
-                for i in 0..skip.fixed_words {
+                let (fixed, count_word) = width.unwrap_or_default();
+                let mut words = usize::from(fixed);
+                for i in 0..fixed {
                     let word = self.r.read_u16_le()?;
-                    if skip.count_word == Some(i) {
+                    if count_word == Some(i) {
                         words = words.checked_add(usize::from(word)).ok_or_else(|| {
                             SodError::MalformedOpcode {
                                 opcode,
@@ -1911,7 +2187,7 @@ impl<'a> Vm<'a> {
                         })?;
                     }
                 }
-                for _ in usize::from(skip.fixed_words)..words {
+                for _ in usize::from(fixed)..words {
                     self.r.read_u16_le()?;
                 }
                 self.stepped_over.push(stop);
@@ -1995,119 +2271,154 @@ pub fn trace_sod(data: &[u8], anchors: Option<&[AnchorPoint]>, light: ShadeLight
     SodTrace { steps, stop, error }
 }
 
-/// The mnemonic of `opcode` without the `OP_` prefix: the VM's own name for an opcode it
-/// runs, the [`CENSUS_SKIPS`] name for one it steps over, else `None`.
+/// The mnemonic of `opcode` without the `OP_` prefix, from [`OP_SPECS`]; `None` for an
+/// opcode the table does not list.
 #[must_use]
 pub fn opcode_mnemonic(opcode: u16) -> Option<&'static str> {
-    Some(match opcode {
-        OP_CLRV => "CLRV",
-        OP_GETV => "GETV",
-        OP_ID => "ID",
-        OP_PUTV => "PUTV",
-        OP_INTV => "INTV",
-        OP_ADDV => "ADDV",
-        OP_SUBV => "SUBV",
-        OP_NEGV => "NEGV",
-        OP_SHLV => "SHLV",
-        OP_SHRV => "SHRV",
-        OP_VEC => "VEC",
-        OP_IPG => "IPG",
-        OP_VECTORS => "VECTORS",
-        OP_PERS => "PERS",
-        OP_MOVETO => "MOVETO",
-        OP_LINECOL => "LINECOL",
-        OP_ZLINETO => "ZLINETO",
-        OP_POLYZ => "POLYZ",
-        OP_SPHERE => "SPHERE",
-        OP_PERFDISK => "PERFDISK",
-        OP_COLOR => "COLOR",
-        OP_SHADES => "SHADES",
-        OP_SHADE1 => "SHADE1",
-        OP_SHADE2 => "SHADE2",
-        OP_SHADE216 => "SHADE216",
-        OP_GVPOLY => "GVPOLY",
-        OP_IFVIS => "IFVIS",
-        OP_SORT => "SORT",
-        OP_RETURN => "RETURN",
-        OP_PUSHCENTRE => "PUSHCENTRE",
-        OP_POPCENTRE => "POPCENTRE",
-        OP_MOVECENTRE => "MOVECENTRE",
-        OP_PUSHRELMAT => "PUSHRELMAT",
-        OP_POPRELMAT => "POPRELMAT",
-        OP_ANIMATE => "ANIMATE",
-        OP_ROTY => "ROTY",
-        OP_ROTX => "ROTX",
-        OP_ROTZ => "ROTZ",
-        OP_BVGT => "BVGT",
-        OP_GOTO => "GOTO",
-        OP_GOSUB => "GOSUB",
-        OP_REJ => "REJ",
-        OP_REJ2D => "REJ2D",
-        OP_REJVEC => "REJVEC",
-        OP_BVIS => "BVIS",
-        OP_BZLT => "BZLT",
-        OP_TAP => "TAP",
-        OP_SHADE16 => "SHADE16",
-        OP_GVPOLY16 => "GVPOLY16",
-        OP_DOT => "DOT",
-        OP_BLOCK => "BLOCK",
-        _ => return census_skip(opcode).map(|skip| skip.mnemonic),
-    })
+    op_spec(opcode).map(|spec| spec.mnemonic)
 }
 
 fn add3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-/// Operand layout the census walk assumes when stepping over an unimplemented opcode.
+/// How an opcode's operand words follow it in the stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CensusSkip {
-    /// The opcode word.
-    pub opcode: u16,
-    /// Mnemonic from `formats/sod.md` § 3.2, without the `OP_` prefix.
-    pub mnemonic: &'static str,
-    /// Operand words that always follow the opcode.
-    pub fixed_words: u16,
-    /// Index, among the fixed words, of a count of further words that follow them.
-    pub count_word: Option<u16>,
+pub enum Operands {
+    /// Always this many words.
+    Words(u16),
+    /// `fixed` words, the one at index `count_word` counting further words after them.
+    Counted {
+        /// Words that always follow the opcode.
+        fixed: u16,
+        /// Index, among the fixed words, of the count.
+        count_word: u16,
+    },
+    /// Read by the VM's handler: the width depends on the stream, or the instruction moves
+    /// execution.
+    Handler,
 }
 
-const fn skip(opcode: u16, mnemonic: &'static str, fixed_words: u16) -> CensusSkip {
-    CensusSkip {
+/// One opcode's name and operand layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpSpec {
+    /// The opcode word.
+    pub opcode: u16,
+    /// Mnemonic without the `OP_` prefix.
+    pub mnemonic: &'static str,
+    /// The operand words that follow the opcode.
+    pub operands: Operands,
+    /// Whether the VM has a handler; a census decode steps over the others by their width.
+    pub handled: bool,
+}
+
+const fn run(opcode: u16, mnemonic: &'static str, operands: Operands) -> OpSpec {
+    OpSpec {
         opcode,
         mnemonic,
-        fixed_words,
-        count_word: None,
+        operands,
+        handled: true,
     }
 }
 
-/// Operand widths for opcodes the VM does not implement, used only by a census decode.
+const fn skip(opcode: u16, mnemonic: &'static str, words: u16) -> OpSpec {
+    OpSpec {
+        opcode,
+        mnemonic,
+        operands: Operands::Words(words),
+        handled: false,
+    }
+}
+
+const HANDLER: Operands = Operands::Handler;
+const fn words(n: u16) -> Operands {
+    Operands::Words(n)
+}
+
+/// Every opcode the VM runs or a census decode steps over: its name, operand words and
+/// whether the VM handles it, in opcode order.
 ///
-/// Widths come from the operand column of `research/formats/sod-opcodes.md` § 1, which follows
-/// the community `SOD.H`, except `BLOKADD2D`, `CIRCLE`, `CIRCLESL` and the 2D register ops,
-/// read from their Patch #3 handlers (the numbering `SOD.H` uses; `patch3.md` § 4.1). A wrong
-/// entry desynchronises the walk. Opcodes given as `...`, unknown or dispatched to `int3`
-/// (`LETTER`, `HUGETAP`) are left out, and the walk ends on them.
+/// A handled entry's width is what `dispatch` reads; `vm_tests` checks each against a trace
+/// and fails when `dispatch` runs an opcode without a handled entry here, or has no handler
+/// for one that has.
 ///
-/// The table holds only unimplemented opcodes: implementing an opcode in the VM loop means
-/// deleting its entry here. `vm_tests` fails while an entry shadows a real handler.
-pub const CENSUS_SKIPS: &[CensusSkip] = &[
+/// Unhandled widths come from the operand column of `research/formats/sod-opcodes.md` § 1,
+/// which follows the community `SOD.H`, except `BLOKADD2D`, `CIRCLE`, `CIRCLESL` and the 2D
+/// register ops, read from their Patch #3 handlers (the numbering `SOD.H` uses; `patch3.md`
+/// § 4.1). A wrong entry desynchronises the census walk. Opcodes given as `...`, unknown or
+/// dispatched to `int3` (`LETTER`, `HUGETAP`) are left out, and the walk ends on them.
+/// Implementing an opcode means making its entry a handled one.
+pub const OP_SPECS: &[OpSpec] = &[
+    run(OP_CLRV, "CLRV", words(0)),
+    run(OP_GETV, "GETV", words(1)),
+    run(OP_ID, "ID", words(0)),
+    run(OP_PUTV, "PUTV", words(1)),
+    run(OP_INTV, "INTV", words(1)),
+    run(OP_ADDV, "ADDV", words(1)),
+    run(OP_SUBV, "SUBV", words(1)),
+    run(OP_NEGV, "NEGV", words(0)),
+    run(OP_SHLV, "SHLV", words(1)),
+    run(OP_SHRV, "SHRV", words(1)),
+    run(OP_VEC, "VEC", words(3)),
     skip(0x0051, "BLOKADD", 3),
     skip(0x005A, "BLOKNEG", 3),
+    run(OP_IPG, "IPG", HANDLER),
+    run(OP_VECTORS, "VECTORS", HANDLER),
+    run(OP_PUSHCENTRE, "PUSHCENTRE", words(0)),
+    run(OP_POPCENTRE, "POPCENTRE", words(0)),
+    run(OP_MOVECENTRE, "MOVECENTRE", words(1)),
+    run(OP_PERS, "PERS", words(2)),
+    run(OP_MOVETO, "MOVETO", words(1)),
     skip(0x00AB, "LINETO", 1),
+    run(OP_LINECOL, "LINECOL", words(1)),
+    run(OP_ZLINETO, "ZLINETO", words(1)),
     skip(0x00C6, "HUGELINETO", 1),
     skip(0x00CF, "VLINETO", 1),
     skip(0x00D8, "VOTEVIS", 1),
     skip(0x00E1, "VOTEHID", 1),
-    CensusSkip {
+    OpSpec {
         opcode: 0x00EA,
         mnemonic: "POLY",
-        fixed_words: 1,
-        count_word: Some(0),
+        operands: Operands::Counted {
+            fixed: 1,
+            count_word: 0,
+        },
+        handled: false,
     },
+    run(OP_POLYZ, "POLYZ", HANDLER),
+    run(OP_SPHERE, "SPHERE", words(2)),
     skip(0x0105, "DISC", 2),
+    run(OP_PERFDISK, "PERFDISK", words(3)),
+    run(OP_COLOR, "COLOR", words(1)),
+    run(OP_SHADE1, "SHADE1", words(2)),
+    run(OP_SHADE2, "SHADE2", words(2)),
+    run(OP_SHADES, "SHADES", HANDLER),
+    run(OP_GVPOLY, "GVPOLY", HANDLER),
+    run(OP_IFVIS, "IFVIS", HANDLER),
+    run(OP_BVIS, "BVIS", HANDLER),
+    run(OP_SORT, "SORT", HANDLER),
+    run(OP_RETURN, "RETURN", HANDLER),
+    run(OP_GOTO, "GOTO", HANDLER),
+    run(OP_GOSUB, "GOSUB", HANDLER),
+    run(OP_REJVEC, "REJVEC", HANDLER),
+    run(OP_REJ, "REJ", HANDLER),
+    run(OP_REJ2D, "REJ2D", HANDLER),
+    run(OP_ROTY, "ROTY", words(1)),
+    run(OP_PUSHRELMAT, "PUSHRELMAT", words(0)),
+    run(OP_POPRELMAT, "POPRELMAT", words(0)),
+    run(OP_ANIMATE, "ANIMATE", HANDLER),
+    run(OP_TAP, "TAP", HANDLER),
+    run(OP_SHADE16, "SHADE16", words(2)),
+    run(OP_GVPOLY16, "GVPOLY16", HANDLER),
+    run(OP_SHADE216, "SHADE216", words(2)),
+    run(OP_DOT, "DOT", words(1)),
+    run(OP_BLOCK, "BLOCK", words(2)),
+    run(OP_ROTX, "ROTX", words(1)),
+    run(OP_ROTZ, "ROTZ", words(1)),
     skip(0x02F4, "BVLT", 3),
+    run(OP_BVGT, "BVGT", HANDLER),
     skip(0x0306, "WIDELINE", 3),
+    run(OP_BZLT, "BZLT", HANDLER),
     skip(0x0321, "SCALEIT", 1),
     skip(0x032A, "SPRITE", 2),
     skip(0x0360, "CLR2D", 0),
@@ -2123,8 +2434,15 @@ pub const CENSUS_SKIPS: &[CensusSkip] = &[
     skip(0x03BA, "CIRCLESL", 3),
 ];
 
-/// The [`CENSUS_SKIPS`] entry for `opcode`, if any.
+/// The [`OP_SPECS`] entry for `opcode`, if any.
 #[must_use]
-pub fn census_skip(opcode: u16) -> Option<CensusSkip> {
-    CENSUS_SKIPS.iter().copied().find(|s| s.opcode == opcode)
+pub fn op_spec(opcode: u16) -> Option<&'static OpSpec> {
+    OP_SPECS.iter().find(|spec| spec.opcode == opcode)
+}
+
+/// The [`OP_SPECS`] entry for `opcode` when the VM does not handle it, so a census decode
+/// steps over it.
+#[must_use]
+pub fn census_skip(opcode: u16) -> Option<&'static OpSpec> {
+    op_spec(opcode).filter(|spec| !spec.handled)
 }

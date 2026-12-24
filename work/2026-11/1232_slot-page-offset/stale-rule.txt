@@ -1,0 +1,5 @@
+location 1321: as paired 0.8304, slot_clock + 1 0.8322, change +0.0018
+location 2003: as paired 0.6911, slot_clock + 1 0.8890, change +0.1979
+location 2080: as paired 0.6954, slot_clock + 1 0.8902, change +0.1948
+location: stale pages 14, of which slot_ticks 1: 3
+location: mean over 732 scored frames as paired 0.9178698, proposal 0.9184086, change +0.0005388

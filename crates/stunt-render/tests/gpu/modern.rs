@@ -5,28 +5,42 @@
 //! colour, and changes no index or layer of the page, only its colour. Its sky is a smooth
 //! gradient that is the horizon colour at and below the horizon, the zenith colour straight up,
 //! never steps by more than one palette entry, glows softly round the sun, and leaves the parity
-//! sky's index plane alone.
+//! sky's index plane alone. It also pins the ocean's fog against a small quad in the same plane.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex};
+use crate::scene_renderer::world_of;
 
-use stunt_core::contracts::{PaletteControls, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED};
+use std::collections::HashMap;
+
+use stunt_core::contracts::{
+    ActorTransform, EmissiveMaterial, GroundKind, MaterialTable, NodeKind, PaletteControls,
+    SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, Sheen, SodModelIr, SodVertex,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition, WindowMode,
+};
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
-use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
+use stunt_core::world::GROUND_NODE;
+use stunt_render::{
+    DEFAULT_CLEAR_PALETTE_INDEX, Look, ModernEffects, ModernUniform, Offscreen, RenderOptions,
+    RenderedPage,
+};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
-const UNSHADED: u8 = 4;
+pub(crate) const UNSHADED: u8 = 4;
 /// The horizon sky band the modern fog fades to (`FOG_INDEX` in `mode13h.wgsl`).
 const FOG_INDEX: u8 = 238;
 /// The index the probe facet is drawn in.
-const FACET_INDEX: u8 = 40;
+pub(crate) const FACET_INDEX: u8 = 40;
+/// The ocean's palette index (`OCEAN_COLOR` in stunt-core world/mesh.rs).
+const OCEAN: u8 = 208;
 
 /// A square facing the camera at `+z`, of half-width `s`, in palette index `index`.
-fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
+pub(crate) fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
     tilted_facet(s, index, flags, [0.0, 1.0, 0.0])
 }
 
@@ -34,7 +48,7 @@ fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
 /// normal is `x × up`: `[0, 1, 0]` is upright, facing the camera at `+z`. The film's sun is
 /// nearly straight up, so `[0, 0.7071, -0.7071]` (normal toward the sun and the camera) is lit
 /// and `[0, 0.7071, 0.7071]` (normal away from the sun, still toward the camera) is not.
-fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
+pub(crate) fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
     let normal = [0.0, -up[2], up[1]];
     let at = |x: f32, y: f32| SodVertex {
         position: [x, y * up[1], y * up[2]],
@@ -44,6 +58,9 @@ fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("FACET");
     // Clockwise from the camera, like the SOD models.
@@ -53,8 +70,8 @@ fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
 }
 
 /// The least share of the parity colour's brightness a facet turned from the sun keeps: the
-/// fill lifts it over the 0.51 floor the look used to take.
-const LIT_SHARE: f64 = 0.6;
+/// fill alone, about three fifths of what level ground takes.
+const LIT_SHARE: f64 = 0.5;
 
 /// Renders `ir` seen from `distance` metres in `look`, or `None` without a GPU adapter.
 fn shoot(ir: SodModelIr, distance: f32, look: Look) -> Option<RenderedPage> {
@@ -107,10 +124,9 @@ fn an_upright_facet_is_dimmed_and_only_its_colour_changes() {
             centre(&modern),
             centre(&parity)
         );
-        // Only the colour differs: the index, layer and shape planes are the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The index, layer and shape planes are the parity look's but at the edges, which the
+        // modern look draws unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -189,7 +205,7 @@ fn shoot_sky(target: [f32; 3], look: Look, sky: u16) -> Option<RenderedPage> {
 }
 
 /// [`shoot_sky`] with the modern `effects` on, into `target`.
-fn shoot_sky_with(
+pub(crate) fn shoot_sky_with(
     target: [f32; 3],
     look: Look,
     sky: u16,
@@ -213,7 +229,7 @@ fn shoot_sky_with(
 }
 
 /// The colour at column `x`, row `y`.
-fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
+pub(crate) fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
     let at = (y * page.width() as usize + x) * 4;
     page.rgba()
         .get(at..at + 3)
@@ -311,6 +327,57 @@ fn a_view_straight_up_is_the_zenith_colour() {
             assert!(
                 got.abs_diff(want) <= 1,
                 "channel {channel}: {at:?} vs {zenith:?}"
+            );
+        }
+    });
+}
+
+/// The Mode 13h sky's band edges sit on its 200-row raster, so at 640x480 each edge falls at the
+/// same fraction of the page height as at 320x240, to within one raster row (1/200) and the
+/// base page's own row (1/240), which rounds the edge it is drawn at.
+#[test]
+fn a_mode13h_sky_band_edge_falls_at_the_same_fraction_of_the_page_at_any_size() {
+    common::gpu_test(|| {
+        let sky = sky_with_the_sun_below();
+        let (Some(small), Some(large)) = (
+            shoot_sky_with(
+                pitched(20.0),
+                Look::Mode13h,
+                sky,
+                ModernEffects::default(),
+                Offscreen::default(),
+            ),
+            shoot_sky_with(
+                pitched(20.0),
+                Look::Mode13h,
+                sky,
+                ModernEffects::default(),
+                Offscreen::new(640, 480),
+            ),
+        ) else {
+            return;
+        };
+        // The fraction of the page height at which the index changes down column w/32.
+        let edges = |page: &RenderedPage| -> Vec<f32> {
+            let (w, h) = (page.width() as usize, page.height() as usize);
+            let col = w / 32;
+            let index = |y: usize| page.indices()[y * w + col];
+            (1..h)
+                .filter(|&y| index(y) != index(y - 1))
+                .map(|y| y as f32 / h as f32)
+                .collect()
+        };
+        let (small_edges, large_edges) = (edges(&small), edges(&large));
+        assert!(!small_edges.is_empty(), "the parity sky has no band edge");
+        assert_eq!(
+            small_edges.len(),
+            large_edges.len(),
+            "{small_edges:?} vs {large_edges:?}"
+        );
+        for (a, b) in small_edges.iter().zip(&large_edges) {
+            assert!(
+                (a - b).abs() <= 1.0 / 200.0 + 1.0 / 240.0,
+                "edge at {a} of the 320x240 page, {b} of the 640x480"
             );
         }
     });
@@ -609,10 +676,9 @@ fn a_preshaded_ramp_is_smoother_than_the_parity_looks_steps() {
             largest_step(&modern_facet),
             largest_step(&parity_facet)
         );
-        // The planes stay the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The planes stay the parity look's but at the edges, which the modern look draws
+        // unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -658,10 +724,34 @@ fn far_geometry_fades_to_the_horizon_sky_colour() {
 const GRADE: ModernEffects = ModernEffects {
     grade: true,
     vignette: false,
+    detail: false,
+    antialias: false,
+    bloom: false,
+    sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
+    clouds: false,
+    smoke: stunt_render::Smoke::Cels,
+    explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
+    dust: false,
+    sun: stunt_render::SunPreset::Film,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
     vignette: true,
+    detail: false,
+    antialias: false,
+    bloom: false,
+    sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
+    clouds: false,
+    smoke: stunt_render::Smoke::Cels,
+    explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
+    dust: false,
+    sun: stunt_render::SunPreset::Film,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -688,7 +778,7 @@ fn shoot_effects(ir: SodModelIr, distance: f32, effects: ModernEffects) -> Optio
 
 /// A pre-shaded facet in palette `index`, which the modern look draws in that index's colour
 /// untouched, filling the page's centre.
-fn preshaded(index: u8) -> SodModelIr {
+pub(crate) fn preshaded(index: u8) -> SodModelIr {
     facet(2.0, index, VERTEX_FLAG_PRESHADED)
 }
 
@@ -786,6 +876,18 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
             draw(ModernEffects {
                 grade: true,
                 vignette: true,
+                detail: false,
+                antialias: true,
+                bloom: true,
+                sun_shadows: false,
+                lamp_lights: false,
+                atmosphere: stunt_render::Atmosphere::Fade,
+                clouds: false,
+                smoke: stunt_render::Smoke::Cels,
+                explosions: stunt_render::Explosions::Cels,
+                sparks: stunt_render::Sparks::ADDED,
+                dust: false,
+                sun: stunt_render::SunPreset::Film,
             }),
         ) else {
             return;
@@ -803,7 +905,9 @@ fn vignette_factor(r: f32) -> f32 {
 }
 
 /// Every pixel of `with` inside `view` (`[x, y, width, height]` in whole pixels) is `without` times the
-/// vignette's factor at its distance from the view's centre, to within a level of rounding;
+/// vignette's factor at its distance from the view's centre, to within `1.5` levels: the stored
+/// `plain` level is up to half a level from the float it was written from, and the vignetted value
+/// rounds again, so exact rounding totals 1.0 and an API's permitted 0.6 per conversion about 1.2;
 /// returns the pixels checked and how many the vignette took at least `30` from in the sum of the three channels.
 fn check_vignette(without: &RenderedPage, with: &RenderedPage, view: [u16; 4]) -> (u32, u32) {
     let [vx, vy, vw, vh] = view.map(f32::from);
@@ -818,7 +922,7 @@ fn check_vignette(without: &RenderedPage, with: &RenderedPage, view: [u16; 4]) -
             let (plain, got) = (pixel(without, x, y), pixel(with, x, y));
             let factor = vignette_factor(r);
             assert!(
-                near(got, plain.map(|c| f32::from(c) * factor), 1.01),
+                near(got, plain.map(|c| f32::from(c) * factor), 1.5),
                 "pixel ({x}, {y}) at r {r}: {plain:?} * {factor} is not {got:?}"
             );
             checked += 1;
@@ -999,6 +1103,437 @@ fn the_grade_reaches_the_sky_by_its_formula() {
     });
 }
 
+/// A palette index (`0..224`) whose entry is the greenest of middling brightness, for ground the
+/// grain takes.
+fn green_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .filter(|&(_, (r, g, b))| {
+            (60..200).contains(&((u32::from(r) + u32::from(g) + u32::from(b)) / 3))
+        })
+        .max_by_key(|&(_, (r, g, b))| i32::from(g) - i32::from(r.max(b)))
+        .map(|(i, _)| i)
+        .expect("a green in the palette")
+}
+
+/// A flat world of one ground quad at height 0 over `corners` (`[x, z]`), in palette `index` and
+/// scenery `class`.
+pub(crate) fn flat_world(corners: [[f32; 2]; 4], index: u8, class: u8) -> SodModelIr {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let root = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::TransformGroup,
+    );
+    ir.vertices = corners
+        .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, class))
+        .to_vec();
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    ir.allocate_node(
+        GROUND_NODE,
+        Some(root),
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes = vec![root];
+    ir
+}
+
+/// A 600 m wide, 2 km long terrain quad in `index` under a camera at `eye` looking at `target`,
+/// with a 6 m triangle actor 30 m ahead when `actor`.
+fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> FilmScene {
+    let ir = flat_world(
+        [
+            [-300.0, -2000.0],
+            [300.0, -2000.0],
+            [300.0, 300.0],
+            [-300.0, 300.0],
+        ],
+        index,
+        SCENERY_TERRAIN,
+    );
+    let mut shapes = HashMap::new();
+    let mut actors = Vec::new();
+    if actor {
+        let at = |x: f32, y: f32| SodVertex {
+            palette_index: 45,
+            ..vertex([x, y, 0.0], [0.0, 0.0, 1.0], 45, 0)
+        };
+        let mut model = SodModelIr::new("TRIANGLE");
+        model.vertices = vec![at(-3.0, -3.0), at(0.0, 3.0), at(3.0, -3.0)];
+        push_mesh(&mut model, "TRIANGLE", 3, &[0, 1, 2], false);
+        shapes.insert(1, model);
+        actors.push(ActorTransform {
+            actor_id: 0,
+            model_name: "TRIANGLE".to_string(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 4.0, -30.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        });
+    }
+    FilmScene::new(
+        film_looking_at(eye, target, actors, 0x002D),
+        shapes,
+        Some(world_of(ir)),
+    )
+}
+
+/// The material at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
+/// green channel with surface detail on over the same page with it off, or `None` without an adapter.
+fn material_at_centre(scene: &FilmScene) -> Option<f64> {
+    let page = |detail: bool| {
+        let mut test = common::gpu_or_skip_offscreen(
+            scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    detail,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            },
+        )?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+    let (off, on) = (page(false)?, page(true)?);
+    let (cx, cy) = (off.width() as usize / 2, off.height() as usize / 2);
+    let mean = |page: &RenderedPage| {
+        let mut sum = 0.0;
+        for y in cy - 2..cy + 3 {
+            for x in cx - 2..cx + 3 {
+                sum += f64::from(pixel(page, x, y)[1]);
+            }
+        }
+        sum / 25.0
+    };
+    Some(mean(&on) / mean(&off))
+}
+
+#[test]
+fn the_material_at_a_ground_point_matches_from_two_camera_positions() {
+    common::gpu_test(|| {
+        let index = green_index();
+        let mut strongest: f64 = 0.0;
+        // The camera moves 20 m along its own viewing ray, so the ground under the page's centre
+        // is the same world point from both positions.
+        for x in [-30.0f32, 0.0, 33.0] {
+            let eye = [0.0, 12.0, 0.0];
+            let target = [x, 0.0, -85.0];
+            let norm = ((x * x) + 144.0 + 85.0 * 85.0).sqrt();
+            let step = [x / norm * 20.0, -12.0 / norm * 20.0, -85.0 / norm * 20.0];
+            let moved = |p: [f32; 3]| [p[0] + step[0], p[1] + step[1], p[2] + step[2]];
+            let (Some(near), Some(far)) = (
+                material_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
+                material_at_centre(&ground_scene(eye, target, index, false)),
+            ) else {
+                return;
+            };
+            assert!(
+                (near - far).abs() < 0.015,
+                "target x {x}: material {far:.4} from the far camera and {near:.4} from 20 m nearer"
+            );
+            strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
+        }
+        assert!(
+            strongest > 0.02,
+            "the material never showed: {strongest:.4}"
+        );
+    });
+}
+
+/// The page of `scene` in `look` with `effects`, or `None` without an adapter.
+fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<RenderedPage> {
+    shoot_scene_at(scene, look, effects, 0.0)
+}
+
+/// [`shoot_scene`] at film tick `tick`.
+fn shoot_scene_at(
+    scene: &FilmScene,
+    look: Look,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(tick)))
+}
+
+/// The detail on switch, nothing else.
+const DETAIL: ModernEffects = ModernEffects {
+    grade: false,
+    vignette: false,
+    detail: true,
+    antialias: false,
+    bloom: false,
+    sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
+    clouds: false,
+    smoke: stunt_render::Smoke::Cels,
+    explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
+    dust: false,
+    sun: stunt_render::SunPreset::Film,
+};
+
+/// Ground and an actor under a level camera, over the sky.
+fn ground_and_actor() -> FilmScene {
+    ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], green_index(), true)
+}
+
+#[test]
+fn the_material_keeps_the_index_layer_and_shape_planes() {
+    common::gpu_test(|| {
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            let (Some(plain), Some(grained)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+                shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+            ) else {
+                return;
+            };
+            assert_ne!(
+                plain.rgba(),
+                grained.rgba(),
+                "the detail changes the colour"
+            );
+            assert_eq!(plain.indices(), grained.indices(), "index planes differ");
+            assert_eq!(plain.layers(), grained.layers(), "layer planes differ");
+            assert_eq!(plain.shapes(), grained.shapes(), "shape planes differ");
+        }
+    });
+}
+
+#[test]
+fn with_detail_off_the_page_is_unchanged() {
+    common::gpu_test(|| {
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            with_detail_off_this_page_is_unchanged(&scene);
+        }
+    });
+}
+
+/// [`with_detail_off_the_page_is_unchanged`] for one scene.
+fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
+    let finish = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: false,
+        antialias: false,
+        bloom: false,
+        sun_shadows: false,
+        lamp_lights: false,
+        atmosphere: stunt_render::Atmosphere::Fade,
+        clouds: false,
+        smoke: stunt_render::Smoke::Cels,
+        explosions: stunt_render::Explosions::Cels,
+        sparks: stunt_render::Sparks::ADDED,
+        dust: false,
+        sun: stunt_render::SunPreset::Film,
+    };
+    let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
+        shoot_scene(scene, Look::Modern, ModernEffects::default()),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                detail: false,
+                ..ModernEffects::default()
+            },
+        ),
+        shoot_scene(scene, Look::Modern, finish),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                grade: true,
+                vignette: true,
+                ..ModernEffects::default()
+            },
+        ),
+    ) else {
+        return;
+    };
+    assert_eq!(
+        plain.rgba(),
+        explicit.rgba(),
+        "detail: false changes the page"
+    );
+    let Some(grained) = shoot_scene(scene, Look::Modern, DETAIL) else {
+        return;
+    };
+    assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
+    assert_eq!(
+        finished.rgba(),
+        finished_default.rgba(),
+        "detail: false changes the finished page"
+    );
+}
+
+#[test]
+fn the_material_changes_only_the_ground_and_not_its_mean_brightness() {
+    common::gpu_test(|| {
+        // Grey ground: grass's 160 m hue patches move a frame's mean on purpose.
+        let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], grey_index(), true);
+        let (Some(off), Some(on)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let (mut ground, mut changed, mut sky, mut actor) = (0.0f64, 0, 0, 0);
+        let (mut mean_off, mut mean_on) = (0.0f64, 0.0f64);
+        for (n, &layer) in off.layers().iter().enumerate() {
+            let (a, b) = (&off.rgba()[n * 4..n * 4 + 3], &on.rgba()[n * 4..n * 4 + 3]);
+            match layer {
+                stunt_render::LAYER_TERRAIN => {
+                    ground += 1.0;
+                    changed += usize::from(a != b);
+                    mean_off += a.iter().map(|&c| f64::from(c)).sum::<f64>();
+                    mean_on += b.iter().map(|&c| f64::from(c)).sum::<f64>();
+                }
+                stunt_render::LAYER_NONE => {
+                    sky += 1;
+                    assert_eq!(a, b, "a sky pixel changed");
+                }
+                l if l >= stunt_render::LAYER_FIRST_ACTOR => {
+                    actor += 1;
+                    assert_eq!(a, b, "an actor pixel changed");
+                }
+                _ => {}
+            }
+        }
+        assert!(ground > 5_000.0, "{ground} ground pixels");
+        assert!(
+            sky > 500 && actor > 50,
+            "{sky} sky and {actor} actor pixels"
+        );
+        assert!(changed > 1_000, "{changed} ground pixels changed");
+        assert!(
+            (mean_on / mean_off - 1.0).abs() < 0.02,
+            "mean ground brightness {mean_off} became {mean_on}"
+        );
+    });
+}
+
+/// The first palette index (`0..224`) of middling brightness whose entry `pick` accepts, as
+/// `(r, g, b)` in 0..255.
+fn index_where(pick: impl Fn(i32, i32, i32) -> bool) -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .find(|&(_, (r, g, b))| {
+            let (r, g, b) = (i32::from(r), i32::from(g), i32::from(b));
+            (60..200).contains(&((r + g + b) / 3)) && pick(r, g, b)
+        })
+        .map(|(i, _)| i)
+        .expect("a matching palette entry")
+}
+
+/// A grey palette index of middling brightness, for tarmac-like ground.
+fn grey_index() -> u8 {
+    index_where(|r, g, b| r.max(g).max(b) - r.min(g).min(b) < 6)
+}
+
+#[test]
+fn each_ground_family_takes_a_material() {
+    common::gpu_test(|| {
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for (name, index) in [
+            ("green", green_index()),
+            ("warm", warm),
+            ("grey", grey_index()),
+        ] {
+            let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], index, false);
+            let (Some(off), Some(on)) = (
+                shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+                shoot_scene(&scene, Look::Modern, DETAIL),
+            ) else {
+                return;
+            };
+            let mut seen = std::collections::HashSet::new();
+            let mut changed = 0;
+            for (n, &layer) in off.layers().iter().enumerate() {
+                if layer == stunt_render::LAYER_TERRAIN {
+                    let (a, b) = (&off.rgba()[n * 4..n * 4 + 3], &on.rgba()[n * 4..n * 4 + 3]);
+                    changed += usize::from(a != b);
+                    seen.insert([b[0], b[1], b[2]]);
+                }
+            }
+            assert!(
+                changed > 1_000 && seen.len() > 8,
+                "{name} ground (index {index}): {changed} pixels changed, {} colours",
+                seen.len()
+            );
+        }
+    });
+}
+
+#[test]
+fn steep_blue_ground_takes_no_material() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let mut ir = flat_world(
+            [
+                [-300.0, -2000.0],
+                [300.0, -2000.0],
+                [300.0, 300.0],
+                [-300.0, 300.0],
+            ],
+            blue,
+            SCENERY_TERRAIN,
+        );
+        // Tilt the ground about 27 degrees, rising away from the camera: too steep for water.
+        for v in &mut ir.vertices {
+            v.position[1] = -0.5 * v.position[2] - 40.0;
+            v.normal = [0.0, 0.894, 0.447];
+        }
+        let scene = FilmScene::new(
+            film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], Vec::new(), 0x002D),
+            HashMap::new(),
+            Some(world_of(ir)),
+        );
+        let (Some(off), Some(on)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let ground = off
+            .layers()
+            .iter()
+            .filter(|&&l| l == stunt_render::LAYER_TERRAIN)
+            .count();
+        assert!(ground > 1_000, "{ground} ground pixels");
+        assert_eq!(
+            off.rgba(),
+            on.rgba(),
+            "steep blue ground changed under surface detail"
+        );
+    });
+}
+
 /// A model with every vertex scaled by `factor` about the origin.
 trait Scaled {
     fn scaled(self, factor: f32) -> Self;
@@ -1011,4 +1546,1445 @@ impl Scaled for SodModelIr {
         }
         self
     }
+}
+
+/// An ocean quad of half-width `half_width` under a level camera 22 m up (as on `LOCATION` tick
+/// 6500), no actors.
+pub(crate) fn ocean_scene(half_width: f32) -> FilmScene {
+    let h = half_width;
+    let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], OCEAN, SCENERY_OCEAN);
+    FilmScene::new(
+        film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// The channel-sum distance between two colours.
+fn distance(a: [u8; 3], b: [u8; 3]) -> i32 {
+    a.iter()
+        .zip(b)
+        .map(|(&p, q)| (i32::from(p) - i32::from(q)).abs())
+        .sum()
+}
+
+#[test]
+fn the_oceans_fog_at_a_pixel_matches_a_small_quad_in_its_plane() {
+    common::gpu_test(|| {
+        let (Some(big), Some(small)) = (
+            shoot_scene(
+                &ocean_scene(32_000.0),
+                Look::Modern,
+                ModernEffects::default(),
+            ),
+            shoot_scene(&ocean_scene(300.0), Look::Modern, ModernEffects::default()),
+        ) else {
+            return;
+        };
+        let Some(fog) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        let (w, h) = (big.width() as usize, big.height() as usize);
+        let x = w / 2;
+        let mut visible = false;
+        for y in 3 * h / 4..h {
+            let (b, s) = (pixel(&big, x, y), pixel(&small, x, y));
+            assert!(
+                b.iter().zip(s).all(|(&p, q)| p.abs_diff(q) <= 2),
+                "row {y}: the 32 km ocean is {b:?}, the 300 m one {s:?}, fog {fog:?}"
+            );
+            visible |= distance(b, fog) > 30;
+        }
+        assert!(visible, "no near ocean row differs from the fog {fog:?}");
+    });
+}
+
+#[test]
+fn the_ocean_fades_into_the_fog_toward_the_horizon() {
+    common::gpu_test(|| {
+        let Some(page) = shoot_scene(
+            &ocean_scene(32_000.0),
+            Look::Modern,
+            ModernEffects::default(),
+        ) else {
+            return;
+        };
+        let Some(fog) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let x = w / 2;
+        let near = pixel(&page, x, 3 * h / 4);
+        assert!(
+            distance(near, fog) > 30,
+            "the near ocean {near:?} is the fog {fog:?}"
+        );
+        let between = |p: [u8; 3]| {
+            (0..3).all(|c| {
+                let (lo, hi) = (near[c].min(fog[c]), near[c].max(fog[c]));
+                p[c] + 2 >= lo && p[c] <= hi + 2
+            })
+        };
+        let partial = (h / 2 + 1..3 * h / 4).any(|y| {
+            let p = pixel(&page, x, y);
+            between(p) && distance(p, near) > 6 && distance(p, fog) > 6
+        });
+        assert!(
+            partial,
+            "no row between the horizon and row {} is a partial fog between {near:?} and {fog:?}: {:?}",
+            3 * h / 4,
+            (h / 2..3 * h / 4)
+                .map(|y| pixel(&page, x, y))
+                .collect::<Vec<_>>()
+        );
+    });
+}
+
+/// FXAA alone.
+const ANTIALIAS: ModernEffects = ModernEffects {
+    grade: false,
+    vignette: false,
+    detail: false,
+    antialias: true,
+    bloom: false,
+    sun_shadows: false,
+    lamp_lights: false,
+    atmosphere: stunt_render::Atmosphere::Fade,
+    clouds: false,
+    smoke: stunt_render::Smoke::Cels,
+    explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
+    dust: false,
+    sun: stunt_render::SunPreset::Film,
+};
+
+/// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned
+/// `degrees` about the view axis, so its edges cross the page as shallow stairs.
+pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let at = |x: f32, y: f32| SodVertex {
+        position: [x * cos - y * sin, x * sin + y * cos, 0.0],
+        normal: [0.0, 0.0, 1.0],
+        palette_index: index,
+        flags: VERTEX_FLAG_PRESHADED,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let mut ir = SodModelIr::new("FACET");
+    ir.vertices = vec![at(-s, -s), at(-s, s), at(s, s), at(s, -s)];
+    push_mesh(&mut ir, "FACET", 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// The darkest palette entry clear of the sky (`0..224`): the most luma contrast against it.
+fn darkest_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .min_by_key(|&(_, (r, g, b))| {
+            2126 * u32::from(r) + 7152 * u32::from(g) + 722 * u32::from(b)
+        })
+        .map(|(i, _)| i)
+        .expect("a palette entry")
+}
+
+/// `ir` at `distance` in the modern look with `effects`, onto `page`.
+pub(crate) fn shoot_page(
+    ir: SodModelIr,
+    distance: f32,
+    effects: ModernEffects,
+    page: Offscreen,
+) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_with_sky(
+            [0.0, 0.0, distance],
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        ir,
+    );
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn antialiasing_a_flat_view_changes_no_byte() {
+    common::gpu_test(|| {
+        // FXAA's contrast test leaves every pixel of the even horizon colour to its own texel,
+        // so the post pass round-trips the page exactly.
+        let sky = sky_with_the_sun_below();
+        let page = Offscreen::new(640, 480);
+        let (Some(plain), Some(smoothed)) = (
+            shoot_sky_with(
+                pitched(-60.0),
+                Look::Modern,
+                sky,
+                ModernEffects::default(),
+                page,
+            ),
+            shoot_sky_with(pitched(-60.0), Look::Modern, sky, ANTIALIAS, page),
+        ) else {
+            return;
+        };
+        assert!(plain.rgba() == smoothed.rgba(), "the page changed");
+    });
+}
+
+#[test]
+fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
+    common::gpu_test(|| {
+        let index = darkest_index();
+        let page = Offscreen::new(640, 480);
+        let ir = || turned_facet(2.0, index, 10.0);
+        let (Some(plain), Some(smoothed)) = (
+            shoot_page(ir(), 10.0, ModernEffects::default(), page),
+            shoot_page(ir(), 10.0, ANTIALIAS, page),
+        ) else {
+            return;
+        };
+        let (width, height) = (plain.width() as usize, plain.height() as usize);
+        let at = |x: usize, y: usize| y * width + x;
+        let rgb = |page: &RenderedPage, i: usize| -> [u8; 3] {
+            page.rgba()
+                .get(i * 4..i * 4 + 3)
+                .and_then(|rgb| rgb.try_into().ok())
+                .expect("on the page")
+        };
+        let facet = |x: usize, y: usize| plain.indices().get(at(x, y)) == Some(&index);
+        // Within `reach` pixels of the facet's edge in the unsmoothed page.
+        let near_edge = |x: usize, y: usize, reach: usize| {
+            let inside = facet(x, y);
+            (y.saturating_sub(reach)..=(y + reach).min(height - 1)).any(|ny| {
+                (x.saturating_sub(reach)..=(x + reach).min(width - 1))
+                    .any(|nx| facet(nx, ny) != inside)
+            })
+        };
+        assert!(
+            (0..width * height).any(|i| plain.indices().get(i) == Some(&index)),
+            "the facet is on the page"
+        );
+
+        let mut blended = 0;
+        for y in 0..height {
+            for x in 0..width {
+                let (before, after) = (rgb(&plain, at(x, y)), rgb(&smoothed, at(x, y)));
+                if before == after {
+                    continue;
+                }
+                assert!(
+                    near_edge(x, y, 3),
+                    "({x}, {y}) changed four or more pixels from the edge"
+                );
+                // FXAA blends a pixel with a neighbour across the edge: each channel stays inside
+                // its 3x3 neighbourhood's range.
+                for channel in 0..3 {
+                    let values = (y.saturating_sub(1)..=(y + 1).min(height - 1)).flat_map(|ny| {
+                        (x.saturating_sub(1)..=(x + 1).min(width - 1)).map(move |nx| (nx, ny))
+                    });
+                    let values: Vec<u8> = values
+                        .filter_map(|(nx, ny)| rgb(&plain, at(nx, ny)).get(channel).copied())
+                        .collect();
+                    let (lo, hi) = (
+                        values.iter().min().copied().unwrap_or(0),
+                        values.iter().max().copied().unwrap_or(255),
+                    );
+                    let got = after.get(channel).copied().unwrap_or(0);
+                    assert!(
+                        (lo..=hi).contains(&got),
+                        "({x}, {y}) channel {channel} is {got}, outside {lo}..={hi}"
+                    );
+                }
+                blended += 1;
+            }
+        }
+        // FXAA blends a run along each step of the 10-degree stairs, across the edge: 1,668
+        // pixels on lavapipe. Searching along the wrong axis (`horz_span` inverted) blends only
+        // the step corners, 288, so the bound catches a wrong edge direction.
+        assert!(blended >= 1000, "only {blended} pixels were smoothed");
+
+        // Only the colour: the planes are the unsmoothed page's.
+        assert_eq!(plain.indices(), smoothed.indices());
+        assert_eq!(plain.layers(), smoothed.layers());
+        assert_eq!(plain.shapes(), smoothed.shapes());
+    });
+}
+
+#[test]
+fn antialiasing_leaves_the_page_outside_the_view_at_the_clear_colour() {
+    common::gpu_test(|| {
+        let index = darkest_index();
+        // A tall page (bars above and below; the viewer looks fill a wide one) and a page with a button-bar strip below the view;
+        // the facet fills the frame's edges, so FXAA runs against the frame's border.
+        for (page, view) in [
+            (Offscreen::new(320, 300), [0, 30, 320, 240]),
+            (
+                Offscreen::new(320, 240).with_viewport_rows(185),
+                [0, 0, 320, 185],
+            ),
+        ] {
+            let (Some(plain), Some(smoothed)) = (
+                shoot_page(
+                    turned_facet(6.0, index, 10.0),
+                    10.0,
+                    ModernEffects::default(),
+                    page,
+                ),
+                shoot_page(turned_facet(6.0, index, 10.0), 10.0, ANTIALIAS, page),
+            ) else {
+                return;
+            };
+            let [vx, vy, vw, vh] = view;
+            let width = plain.width() as usize;
+            let outside: Vec<usize> = (0..plain.height() as usize)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .filter(|&(x, y)| x < vx || x >= vx + vw || y < vy || y >= vy + vh)
+                .map(|(x, y)| y * width + x)
+                .collect();
+            assert!(!outside.is_empty());
+            let texel = |page: &RenderedPage, i: usize| {
+                page.rgba().get(i * 4..i * 4 + 4).map(<[u8]>::to_vec)
+            };
+            let clear = texel(&plain, outside[0]);
+            for &i in &outside {
+                assert_eq!(texel(&smoothed, i), clear, "pixel {i} outside the view");
+                assert_eq!(texel(&plain, i), clear, "pixel {i} outside the view");
+            }
+        }
+    });
+}
+
+#[test]
+fn antialiasing_does_nothing_in_the_diagnostic_look() {
+    common::gpu_test(|| {
+        let draw = |effects| {
+            let scene = FilmScene::with_single_model(
+                film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+                turned_facet(2.0, FACET_INDEX, 10.0),
+            );
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(640, 480),
+                RenderOptions {
+                    look: Look::Diagnostic,
+                    effects,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(plain), Some(smoothed)) = (draw(ModernEffects::default()), draw(ANTIALIAS))
+        else {
+            return;
+        };
+        assert!(plain.rgba() == smoothed.rgba(), "the page changed");
+    });
+}
+
+/// The ocean pixels (layer 1) of `page`, as `(x, y)`.
+fn ocean_pixels(page: &RenderedPage) -> Vec<(usize, usize)> {
+    let width = page.width() as usize;
+    page.layers()
+        .iter()
+        .enumerate()
+        .filter(|&(_, &layer)| layer == u32::from(SCENERY_OCEAN))
+        .map(|(n, _)| (n % width, n / width))
+        .collect()
+}
+
+#[test]
+fn the_ripples_render_the_same_every_time_at_a_tick() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: DETAIL,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        let first = test.draw(&scene.frame(25.0));
+        let again = test.draw(&scene.frame(25.0));
+        let Some(fresh) = shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0) else {
+            return;
+        };
+        assert_eq!(
+            first.rgba(),
+            again.rgba(),
+            "one renderer drew tick 25 twice differently"
+        );
+        assert_eq!(
+            first.rgba(),
+            fresh.rgba(),
+            "two renderers drew tick 25 differently"
+        );
+    });
+}
+
+#[test]
+fn the_ripples_move_with_the_tick_on_the_ocean_only_and_fade_with_distance() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(before), Some(after)) = (
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 0.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let ocean = ocean_pixels(&before);
+        let height = before.height() as usize;
+        assert!(
+            ocean.len() > 1000,
+            "the ocean covers {} pixels",
+            ocean.len()
+        );
+        assert_eq!(before.layers(), after.layers(), "the planes moved");
+        let width = before.width() as usize;
+        for (n, &layer) in before.layers().iter().enumerate() {
+            if layer != u32::from(SCENERY_OCEAN) {
+                let (x, y) = (n % width, n / width);
+                assert_eq!(
+                    pixel(&before, x, y),
+                    pixel(&after, x, y),
+                    "({x}, {y}) is not ocean"
+                );
+            }
+        }
+        // The share of ocean pixels that changed in the quarter of the ocean's rows nearest the
+        // horizon and in the quarter nearest the camera.
+        let top = ocean.iter().map(|&(_, y)| y).min().expect("ocean rows");
+        let quarter = (height - top) / 4;
+        let changed_share = |rows: std::ops::Range<usize>| {
+            let inside: Vec<_> = ocean.iter().filter(|(_, y)| rows.contains(y)).collect();
+            let changed = inside
+                .iter()
+                .filter(|&&&(x, y)| pixel(&before, x, y) != pixel(&after, x, y))
+                .count();
+            changed as f64 / inside.len() as f64
+        };
+        let far = changed_share(top..top + quarter);
+        let near = changed_share(height - quarter..height);
+        assert!(near > 0.5, "only {near:.3} of the near ocean moved");
+        assert!(
+            far < near,
+            "the far ocean moved more ({far:.3}) than the near ({near:.3})"
+        );
+    });
+}
+
+/// A terrain quad in palette `index` with the ocean scene's camera, no actors.
+fn terrain_scene(index: u8) -> FilmScene {
+    let h = 32_000.0;
+    let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], index, SCENERY_TERRAIN);
+    FilmScene::new(
+        film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// How many pixels differ between ticks 0 and 25 with surface detail on.
+fn moved_pixels(scene: &FilmScene) -> Option<usize> {
+    let before = shoot_scene_at(scene, Look::Modern, DETAIL, 0.0)?;
+    let after = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;
+    let (width, height) = (before.width() as usize, before.height() as usize);
+    Some(
+        (0..width * height)
+            .filter(|n| pixel(&before, n % width, n / width) != pixel(&after, n % width, n / width))
+            .count(),
+    )
+}
+
+#[test]
+fn level_blue_terrain_ripples_as_water_and_green_terrain_does_not() {
+    common::gpu_test(|| {
+        let (Some(blue), Some(green)) = (
+            moved_pixels(&terrain_scene(OCEAN)),
+            moved_pixels(&terrain_scene(green_index())),
+        ) else {
+            return;
+        };
+        assert!(blue > 1000, "only {blue} pixels of blue terrain moved");
+        assert_eq!(green, 0, "{green} pixels of green terrain moved");
+    });
+}
+
+/// Under the open-model island's palette every grey takes a blue cast (#2469): level ground in
+/// a neutral grey or the slate an open model's asphalt snaps to stays dry, and the deep-blue ramp
+/// an open model's water snaps to still ripples.
+#[test]
+fn island_greys_stay_dry_and_its_blue_ramp_ripples() {
+    common::gpu_test(|| {
+        let island = IslandPalette::new(&[(81, 85, 102), (110, 118, 140), (60, 110, 180)])
+            .expect("three anchors");
+        let moved = |index| moved_pixels(&terrain_scene(index).with_island_palette(island.clone()));
+        let (Some(grey), Some(slate), Some(blue)) = (moved(48), moved(153), moved(141)) else {
+            return;
+        };
+        assert_eq!(grey, 0, "{grey} pixels of island grey ground moved");
+        assert_eq!(slate, 0, "{slate} pixels of island asphalt moved");
+        assert!(
+            blue > 1000,
+            "only {blue} pixels of island blue terrain moved"
+        );
+    });
+}
+
+#[test]
+fn the_water_reflects_the_sky_toward_the_horizon() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(off), Some(on)) = (
+            shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        // The mean red (the sky's strongest gain over the blue water) that surface detail adds in
+        // the quarter of the ocean's rows nearest the horizon and in the quarter nearest the
+        // camera.
+        let ocean = ocean_pixels(&off);
+        let top = ocean.iter().map(|&(_, y)| y).min().expect("ocean rows");
+        let height = off.height() as usize;
+        let quarter = (height - top) / 4;
+        let gain = |rows: std::ops::Range<usize>| {
+            let inside: Vec<_> = ocean.iter().filter(|(_, y)| rows.contains(y)).collect();
+            inside
+                .iter()
+                .map(|&&(x, y)| f64::from(pixel(&on, x, y)[0]) - f64::from(pixel(&off, x, y)[0]))
+                .sum::<f64>()
+                / inside.len() as f64
+        };
+        // The reflection peaks at `WATER_REFLECT` of the sky at grazing angles and is weaker
+        // above them, so the far quarter's mean red stays well under the horizon sky's (about
+        // 0.57 of it on lavapipe; 0.97 when the mix overshot by `DETAIL_SCALE`).
+        let sky_red = (0..off.width() as usize)
+            .map(|x| f64::from(pixel(&on, x, top - 2)[0]))
+            .fold(0.0, f64::max);
+        let far_rows: Vec<_> = ocean.iter().filter(|&&(_, y)| y < top + quarter).collect();
+        let far_red = far_rows
+            .iter()
+            .map(|&&(x, y)| f64::from(pixel(&on, x, y)[0]))
+            .sum::<f64>()
+            / far_rows.len() as f64;
+        assert!(
+            far_red < 0.75 * sky_red,
+            "the far water's mean red {far_red:.1} passes the horizon sky's {sky_red:.1}"
+        );
+        let (far, near) = (gain(top..top + quarter), gain(height - quarter..height));
+        assert!(
+            far > near + 10.0,
+            "the far water gains {far:.1} red, the near {near:.1}"
+        );
+    });
+}
+
+#[test]
+fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(off), Some(on)) = (
+            shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let width = off.width() as usize;
+        let brightness = |p: [u8; 3]| p.iter().map(|&c| f64::from(c)).sum::<f64>();
+        // The mean brightening of the ocean in the middle eighth of the columns and in the
+        // eighth at each side.
+        let gain = |inside: &dyn Fn(usize) -> bool| {
+            let pixels: Vec<_> = ocean_pixels(&off)
+                .into_iter()
+                .filter(|&(x, _)| inside(x))
+                .collect();
+            pixels
+                .iter()
+                .map(|&(x, y)| brightness(pixel(&on, x, y)) - brightness(pixel(&off, x, y)))
+                .sum::<f64>()
+                / pixels.len() as f64
+        };
+        let middle = gain(&|x| x.abs_diff(width / 2) < width / 16);
+        let sides = gain(&|x| x < width / 8 || x >= width - width / 8);
+        assert!(
+            middle > sides + 10.0,
+            "the middle brightened by {middle:.1}, the sides by {sides:.1}"
+        );
+    });
+}
+
+/// The column of the facet's left edge on the page's middle row in `look`, on a 1280x960 page
+/// (four page pixels to a Mode 13h pixel), seen from each `(x, 0, 10)` of `xs` looking down -z;
+/// and how many page pixels the true edge moves per metre the eye moves.
+///
+/// One renderer draws every eye through a camera override: opening one per eye made the test
+/// the `gpu` binary's slowest, past its deadline on a slow runner.
+#[expect(
+    clippy::unwrap_in_result,
+    reason = "None is a missing GPU adapter; a page without the facet is the test's failure"
+)]
+fn left_edges_at(look: Look, xs: &[f32]) -> Option<Vec<(usize, f32)>> {
+    let scene_from = |x: f32| {
+        FilmScene::with_single_model(
+            film_looking_at(
+                [x, 0.0, 10.0],
+                [x, 0.0, 0.0],
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            facet(2.0, FACET_INDEX, UNSHADED),
+        )
+    };
+    let scene = scene_from(0.0);
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(1280, 960),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    let frame = scene.frame(0.0);
+    let edges = xs
+        .iter()
+        .map(|&x| {
+            let mut controller = stunt_render::CameraController::default();
+            controller.set_authored_transform(scene_from(x).frame(0.0).view);
+            let page = test.draw_with(&frame, Some(&controller));
+            let project = |px: f32| {
+                let clip = controller.world_view_proj() * glam::Vec4::new(px, 0.0, 0.0, 1.0);
+                clip.x / clip.w * 640.0
+            };
+            let width = page.width() as usize;
+            let row = page.height() as usize / 2;
+            let column = (0..width)
+                .find(|&c| page.indices().get(row * width + c) == Some(&FACET_INDEX))
+                .expect("the facet crosses the middle row");
+            (column, project(1.0) - project(0.0))
+        })
+        .collect();
+    Some(edges)
+}
+
+/// On a large page the modern look moves an edge a page pixel at a time as the eye moves a
+/// quarter of a Mode 13h pixel, where the parity look's snapping holds it, then jumps four
+/// (#1488).
+#[test]
+fn a_modern_edge_moves_smoothly_on_a_large_page() {
+    common::gpu_test(|| {
+        let Some(&[(_, per_metre)]) = left_edges_at(Look::Modern, &[0.0]).as_deref() else {
+            return;
+        };
+        // One page pixel of the true edge's motion per step, the eye moving right.
+        let step = 1.0 / per_metre;
+        let xs: Vec<f32> = (0..=8u8).map(|k| (f32::from(k) + 0.3) * step).collect();
+        let edges = |look: Look| -> Option<Vec<usize>> {
+            Some(
+                left_edges_at(look, &xs)?
+                    .into_iter()
+                    .map(|(c, _)| c)
+                    .collect(),
+            )
+        };
+        let (Some(modern), Some(parity)) = (edges(Look::Modern), edges(Look::Mode13h)) else {
+            return;
+        };
+        for (a, b) in modern.iter().zip(modern.iter().skip(1)) {
+            assert_eq!(
+                a.abs_diff(*b),
+                1,
+                "the modern edge moves a page pixel a step: {modern:?}"
+            );
+        }
+        assert!(
+            parity
+                .iter()
+                .zip(parity.iter().skip(1))
+                .any(|(a, b)| a == b),
+            "the parity edge holds on a Mode 13h pixel for a step: {parity:?}"
+        );
+    });
+}
+
+/// A level view of a 4 m facet 10 m ahead, drawn in `look` on `page`.
+fn facet_on(look: Look, page: Offscreen) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+        turned_facet(2.0, darkest_index(), 0.0),
+    );
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        page,
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle() {
+    // Small 4:3 and 16:9 pages keep the run short under coverage instrumentation (#1591).
+    common::gpu_test(|| {
+        for look in [Look::Modern, Look::Diagnostic] {
+            let (Some(four_three), Some(wide)) = (
+                facet_on(look, Offscreen::new(480, 360)),
+                facet_on(look, Offscreen::new(640, 360)),
+            ) else {
+                return;
+            };
+            // Hor+: the 4:3 view's pixels are the 16:9 one's middle 480 columns, one for one.
+            // Found once, not per pixel: a palette per pixel took most of the test's run in debug.
+            let darkest = darkest_index();
+            let mut differ = 0;
+            let mut facet = 0;
+            for y in 0..360 {
+                for x in 0..480 {
+                    let (narrow, wide_at) = (y * 480 + x, y * 640 + x + 80);
+                    let index = four_three.indices()[narrow];
+                    facet += usize::from(index == darkest);
+                    differ += usize::from(index != wide.indices()[wide_at]);
+                }
+            }
+            assert!(facet > 2_500, "{look:?}: the facet covers {facet} pixels");
+            assert!(differ <= 8, "{look:?}: {differ} middle pixels differ");
+            // Edge to edge: the side columns hold the sky, as the 4:3 view's edge columns do, not
+            // the clear colour's index a bar keeps.
+            for y in [0, 50, 150] {
+                for (x, edge) in [(0, 0), (639, 479)] {
+                    let index = wide.indices()[y * 640 + x];
+                    assert_eq!(
+                        index,
+                        four_three.indices()[y * 480 + edge],
+                        "{look:?} ({x}, {y})"
+                    );
+                    assert_ne!(
+                        index, DEFAULT_CLEAR_PALETTE_INDEX,
+                        "{look:?} ({x}, {y}) is a bar"
+                    );
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn the_mode13h_look_still_pillarboxes_a_wide_page() {
+    common::gpu_test(|| {
+        let Some(page) = facet_on(Look::Mode13h, Offscreen::new(1280, 720)) else {
+            return;
+        };
+        let rgba =
+            |x: usize, y: usize| page.rgba()[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 4].to_vec();
+        let bar = rgba(0, 0);
+        for y in [0, 360, 719] {
+            for x in [0, 80, 159, 1120, 1279] {
+                assert_eq!(rgba(x, y), bar, "({x}, {y}) is in a bar");
+            }
+        }
+        assert_ne!(rgba(640, 360), bar, "the facet is drawn in the frame");
+    });
+}
+
+/// The clouds' on switch, nothing else.
+const CLOUDS: ModernEffects = ModernEffects {
+    detail: false,
+    clouds: true,
+    ..DETAIL
+};
+
+/// The sky seen from 12 m up looking toward `target` at film tick `tick`, with `effects`.
+fn shoot_cloud_sky(target: [f32; 3], effects: ModernEffects, tick: f32) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_looking_at(
+            [0.0, 0.0, 0.0],
+            target,
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        nothing(),
+    );
+    shoot_scene_at(&scene, Look::Modern, effects, tick)
+}
+
+#[test]
+fn clouds_change_only_the_sky_above_the_horizon_and_move_with_the_tick() {
+    common::gpu_test(|| {
+        let target = pitched(0.0);
+        let (Some(clear), Some(cloudy), Some(again), Some(later)) = (
+            shoot_cloud_sky(target, ModernEffects::default(), 0.0),
+            shoot_cloud_sky(target, CLOUDS, 0.0),
+            shoot_cloud_sky(target, CLOUDS, 0.0),
+            shoot_cloud_sky(target, CLOUDS, 3000.0),
+        ) else {
+            return;
+        };
+        assert_ne!(clear.rgba(), cloudy.rgba(), "the clouds show");
+        assert_eq!(cloudy.rgba(), again.rgba(), "a tick draws the same sky");
+        assert_ne!(cloudy.rgba(), later.rgba(), "the clouds drift");
+        let middle = clear.height() as usize / 2;
+        for x in (0..clear.width() as usize).step_by(7) {
+            for y in middle..clear.height() as usize {
+                assert_eq!(pixel(&clear, x, y), pixel(&cloudy, x, y), "({x}, {y})");
+            }
+        }
+    });
+}
+
+/// The time of day `sun` on its own.
+fn sun_at(sun: stunt_render::SunPreset) -> ModernEffects {
+    ModernEffects {
+        detail: false,
+        sun,
+        ..DETAIL
+    }
+}
+
+#[test]
+fn the_dusk_sky_is_warmer_toward_the_sun_and_deeper_away_from_it() {
+    common::gpu_test(|| {
+        // The dusk sun stands low on `-x`: look that way, just above the horizon.
+        let target = [-100.0, 5.0, 0.0];
+        let (Some(film), Some(dusk)) = (
+            shoot_cloud_sky(target, sun_at(stunt_render::SunPreset::Film), 0.0),
+            shoot_cloud_sky(target, sun_at(stunt_render::SunPreset::Dusk), 0.0),
+        ) else {
+            return;
+        };
+        let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
+        let (x, y) = (film.width() as usize / 2, film.height() as usize / 3);
+        let (before, after) = (pixel(&film, x, y), pixel(&dusk, x, y));
+        assert!(
+            warmth(after) > warmth(before) + 0.2,
+            "{before:?} -> {after:?}"
+        );
+        // Away from the sun no glow reaches: only the time of day's tint changes the sky.
+        let away = [100.0, 30.0, 0.0];
+        let (Some(film_away), Some(dusk_away)) = (
+            shoot_cloud_sky(away, sun_at(stunt_render::SunPreset::Film), 0.0),
+            shoot_cloud_sky(away, sun_at(stunt_render::SunPreset::Dusk), 0.0),
+        ) else {
+            return;
+        };
+        let (before, after) = (pixel(&film_away, x, y), pixel(&dusk_away, x, y));
+        assert!(
+            brightness(after) * 10 < brightness(before) * 9,
+            "the zenith side deepens: {before:?} -> {after:?}"
+        );
+    });
+}
+
+/// [`facet`] turned to face `-x`, toward the dusk sun.
+fn facet_toward_minus_x(s: f32, index: u8) -> SodModelIr {
+    let mut ir = facet(s, index, UNSHADED);
+    for v in &mut ir.vertices {
+        let [x, y, z] = v.position;
+        v.position = [-z, y, x];
+        let [nx, ny, nz] = v.normal;
+        v.normal = [-nz, ny, nx];
+    }
+    ir
+}
+
+#[test]
+fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
+    common::gpu_test(|| {
+        let scene = FilmScene::with_single_model(
+            film_looking_at(
+                [-30.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0],
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            facet_toward_minus_x(2.0, FACET_INDEX).scaled(5.0),
+        );
+        let shot = |sun| shoot_scene_at(&scene, Look::Modern, sun_at(sun), 0.0);
+        let (Some(film), Some(dusk), Some(unlit)) = (
+            shot(stunt_render::SunPreset::Film),
+            shot(stunt_render::SunPreset::Dusk),
+            palette_colour(FACET_INDEX, PaletteControls::default().sky),
+        ) else {
+            return;
+        };
+        // The noon sun stands overhead, so the wall takes the fill alone; at dusk it takes the
+        // orange sun too, warmer than its own palette colour, which a white light would keep.
+        let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
+        let (before, after) = (centre(&film), centre(&dusk));
+        assert_ne!(before, pixel(&film, 0, 0), "the wall fills the centre");
+        assert!(warmth(after) > warmth(before), "{before:?} -> {after:?}");
+        assert!(
+            warmth(after) > warmth(unlit) * 1.03,
+            "{unlit:?} -> {after:?}"
+        );
+    });
+}
+
+#[test]
+fn facets_tilted_further_from_level_draw_darker_under_the_films_sun() {
+    common::gpu_test(|| {
+        let shades: Vec<_> = [0.0f32, 30.0, 45.0, 60.0, 90.0]
+            .into_iter()
+            .map(|tilt| {
+                let (sin, cos) = tilt.to_radians().sin_cos();
+                let scene = FilmScene::with_single_model(
+                    film_looking_at(
+                        [0.0, 10.0, 10.0],
+                        [0.0; 3],
+                        Vec::new(),
+                        PaletteControls::default().sky,
+                    ),
+                    tilted_facet(2.0, FACET_INDEX, UNSHADED, [0.0, sin, -cos]),
+                );
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 0.0)
+                    .map(|page| brightness(centre(&page)))
+            })
+            .collect::<Option<_>>()
+            .unwrap_or_default();
+        assert!(
+            shades.windows(2).all(|pair| pair[0] > pair[1]),
+            "level to upright: {shades:?}"
+        );
+    });
+}
+
+#[test]
+fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
+    common::gpu_test(|| {
+        let shot = |mode, sky, sun| {
+            let effects = ModernEffects { sun, ..DETAIL };
+            shoot_scene_at(
+                &windowed_wall(45, 40.0, sky, mode),
+                Look::Modern,
+                effects,
+                25.0,
+            )
+        };
+        let lit = |page: &RenderedPage| {
+            (0..page.height() as usize)
+                .flat_map(|y| (0..page.width() as usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let [r, g, b] = pixel(page, x, y);
+                    r > 200 && g > 140 && u16::from(r) > u16::from(b) + 60
+                })
+                .count()
+        };
+        for mode in [WindowMode::Grid, WindowMode::Glass] {
+            let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
+                shot(mode, 0x002D, stunt_render::SunPreset::Film),
+                shot(mode, 0x4000, stunt_render::SunPreset::Film),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dawn),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dusk),
+            ) else {
+                return;
+            };
+            assert_eq!(lit(&noon), 0, "{mode:?}: no pane is lit at noon");
+            assert_eq!(lit(&dawn), 0, "{mode:?}: no pane is lit at dawn");
+            assert!(
+                lit(&dusk) > 100,
+                "{mode:?}: {} lit pixels at dusk",
+                lit(&dusk)
+            );
+            assert!(
+                lit(&night) > 100,
+                "{mode:?}: {} lit pixels at night",
+                lit(&night)
+            );
+        }
+    });
+}
+
+#[test]
+fn night_light_faces_fade_in_with_the_night_and_glow_at_dusk() {
+    common::gpu_test(|| {
+        let shot = |index, sky, sun| {
+            let page = shoot_scene_at(
+                &wall_scene_under(index, 40.0, sky),
+                Look::Modern,
+                sun_at(sun),
+                25.0,
+            )?;
+            Some(centre(&page))
+        };
+        let film = stunt_render::SunPreset::Film;
+        // Variable 13 at noon, half-way into the night term's fade, and past PLAYONE's switch.
+        let (Some(noon), Some(evening), Some(night), Some(dusk)) = (
+            shot(213, 0x002D, film),
+            shot(213, 0x3000, film),
+            shot(213, 0x4000, film),
+            shot(213, 0x002D, stunt_render::SunPreset::Dusk),
+        ) else {
+            return;
+        };
+        let amber = |[r, _, b]: [u8; 3]| i32::from(r) - i32::from(b);
+        assert!(
+            amber(noon) < amber(evening) && amber(evening) < amber(night),
+            "213 fades in: {noon:?} -> {evening:?} -> {night:?}"
+        );
+        assert!(
+            night[0] > 220 && night[2] < 120,
+            "213 glows amber at night: {night:?}"
+        );
+        assert!(
+            amber(dusk) > amber(noon) + 100,
+            "213 glows at dusk: {noon:?} -> {dusk:?}"
+        );
+        let (Some(white_noon), Some(white_night)) =
+            (shot(214, 0x002D, film), shot(214, 0x4000, film))
+        else {
+            return;
+        };
+        assert!(
+            white_night.iter().all(|&c| c > 200),
+            "214 glows white at night: {white_noon:?} -> {white_night:?}"
+        );
+        // Its neighbour 212, a magenta, takes no light: a light's share of white would lift green.
+        let (Some(plain_noon), Some(plain_night)) =
+            (shot(212, 0x002D, film), shot(212, 0x4000, film))
+        else {
+            return;
+        };
+        assert!(
+            plain_night[1] < 40,
+            "212 stays unlit: {plain_noon:?} -> {plain_night:?}"
+        );
+    });
+}
+
+#[test]
+fn dawn_and_dusk_leave_the_mode13h_look_alone() {
+    common::gpu_test(|| {
+        let target = [-100.0, 5.0, 0.0];
+        let scene = FilmScene::with_single_model(
+            film_looking_at(
+                [0.0, 0.0, 0.0],
+                target,
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            facet(2.0, FACET_INDEX, UNSHADED).scaled(10.0),
+        );
+        let pages: Vec<_> = [
+            stunt_render::SunPreset::Film,
+            stunt_render::SunPreset::Dawn,
+            stunt_render::SunPreset::Dusk,
+        ]
+        .into_iter()
+        .map(|sun| shoot_scene_at(&scene, Look::Mode13h, sun_at(sun), 0.0))
+        .collect();
+        let [Some(film), Some(dawn), Some(dusk)] = pages.as_slice() else {
+            return;
+        };
+        assert_eq!(film.rgba(), dawn.rgba());
+        assert_eq!(film.rgba(), dusk.rgba());
+    });
+}
+
+#[test]
+fn cloud_shadows_darken_lit_ground_and_never_brighten_it() {
+    common::gpu_test(|| {
+        let scene = ground_and_actor();
+        // The layer drifts about 600 m every 5,000 ticks, so some tick puts a cloud's shadow on
+        // the ground in view.
+        let mut darkened = false;
+        for tick in (0..10).map(|i| 5000.0 * i as f32) {
+            let (Some(off), Some(on)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), tick),
+                shoot_scene_at(&scene, Look::Modern, CLOUDS, tick),
+            ) else {
+                return;
+            };
+            let middle = off.height() as usize / 2;
+            for y in middle + 2..off.height() as usize {
+                for x in 0..off.width() as usize {
+                    let (a, b) = (pixel(&off, x, y), pixel(&on, x, y));
+                    assert!(
+                        (0..3).all(|c| b[c] <= a[c]),
+                        "tick {tick} ({x}, {y}): {a:?} became {b:?}"
+                    );
+                    darkened |= b != a;
+                }
+            }
+            assert_eq!(off.indices(), on.indices(), "index planes differ");
+            if darkened {
+                break;
+            }
+        }
+        assert!(darkened, "no cloud shadow fell on the ground");
+    });
+}
+
+/// A scenery prop wall 80 m wide and `height` tall facing the camera 60 m ahead, in palette
+/// `index`, over the sky.
+fn wall_scene(index: u8, height: f32) -> FilmScene {
+    wall_scene_under(index, height, 0x002D)
+}
+
+/// [`wall_scene`] in a film whose variable 13 is `sky`.
+fn wall_scene_under(index: u8, height: f32, sky: u16) -> FilmScene {
+    wall_scene_with(index, height, sky, 0)
+}
+
+/// [`wall_scene_under`] with the wall's face naming material `slot`.
+fn wall_scene_with(index: u8, height: f32, sky: u16, slot: u8) -> FilmScene {
+    let mut ir = flat_world([[0.0; 2]; 4], index, SCENERY_PROP);
+    ir.vertices = [[-40.0, 0.0], [-40.0, height], [40.0, height], [40.0, 0.0]]
+        .map(|[x, y]| {
+            let mut v = vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP);
+            v.set_surface(slot);
+            v
+        })
+        .to_vec();
+    FilmScene::new(
+        film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), sky),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// [`wall_scene_under`] with the wall's face asking for `mode` windows.
+fn windowed_wall(index: u8, height: f32, sky: u16, mode: WindowMode) -> FilmScene {
+    let slot = MaterialTable::default()
+        .intern(EmissiveMaterial {
+            window: mode,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot");
+    wall_scene_with(index, height, sky, slot)
+}
+
+/// How many prop pixels surface detail changes in `scene`, and how many prop pixels it shows.
+fn detail_changed_wall(scene: &FilmScene) -> Option<(usize, usize)> {
+    let off = shoot_scene_at(scene, Look::Modern, ModernEffects::default(), 25.0)?;
+    let on = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;
+    let width = off.width() as usize;
+    let wall: Vec<usize> = (0..off.layers().len())
+        .filter(|&n| off.layers()[n] == u32::from(SCENERY_PROP))
+        .collect();
+    let changed = wall
+        .iter()
+        .filter(|&&n| pixel(&off, n % width, n / width) != pixel(&on, n % width, n / width))
+        .count();
+    Some((changed, wall.len()))
+}
+
+#[test]
+fn detail_puts_windows_only_on_walls_that_ask_for_them() {
+    common::gpu_test(|| {
+        // Slate grey (150) walls ask, grey (45) walls do not: the palette entry plays no part.
+        let sky = 0x002D;
+        let (Some((bare, _)), Some((grid, grid_wall)), Some((pane, pane_wall))) = (
+            detail_changed_wall(&wall_scene(45, 40.0)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Glass)),
+        ) else {
+            return;
+        };
+        let (Some((low_grid, low_wall)), Some((low_pane, _))) = (
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Glass)),
+        ) else {
+            return;
+        };
+        assert!(
+            grid_wall > 5000 && pane_wall > 5000 && low_wall > 500,
+            "walls too small"
+        );
+        assert_eq!(bare, 0, "{bare} unmarked wall pixels took windows");
+        assert!(
+            grid * 5 > grid_wall,
+            "a grid changed only {grid} of {grid_wall} wall pixels"
+        );
+        assert!(
+            pane * 10 > pane_wall * 9,
+            "a pane changed only {pane} of {pane_wall} wall pixels"
+        );
+        assert_eq!(low_grid, 0, "{low_grid} ground-floor pixels took a grid");
+        assert!(
+            low_pane * 10 > low_wall * 9,
+            "a ground-floor pane changed only {low_pane} of {low_wall} pixels"
+        );
+    });
+}
+
+/// `facet` with every corner in `rgb`, an open model's own colour (#1950).
+fn true_colour_facet(rgb: [u8; 3]) -> SodModelIr {
+    let mut ir = facet(2.0, FACET_INDEX, UNSHADED);
+    for v in &mut ir.vertices {
+        v.true_colour = [rgb[0], rgb[1], rgb[2], 255];
+    }
+    ir
+}
+
+#[test]
+fn the_modern_look_draws_a_true_colour_and_the_parity_look_its_index() {
+    common::gpu_test(|| {
+        let (Some(parity), Some(plain), Some(green), Some(modern)) = (
+            shoot(true_colour_facet([0, 200, 0]), 10.0, Look::Mode13h),
+            shoot(facet(2.0, FACET_INDEX, UNSHADED), 10.0, Look::Mode13h),
+            shoot(true_colour_facet([0, 200, 0]), 10.0, Look::Modern),
+            shoot(facet(2.0, FACET_INDEX, UNSHADED), 10.0, Look::Modern),
+        ) else {
+            return;
+        };
+        assert_eq!(
+            parity.rgba(),
+            plain.rgba(),
+            "the parity look ignores the true colour"
+        );
+        let [r, g, b] = centre(&green);
+        assert!(g > 2 * r.max(b), "{:?} is not green", [r, g, b]);
+        assert_ne!(centre(&modern), centre(&green));
+        common::assert_planes_match_off_edges(&parity, &green);
+    });
+}
+
+/// Which path draws a level prop face: the world's standing geometry, or the terrain pipeline
+/// that paints a face lying flat on the ground.
+#[derive(Clone, Copy, Debug)]
+enum LevelFace {
+    Standing,
+    Flat,
+}
+
+const LEVEL_FACES: [LevelFace; 2] = [LevelFace::Standing, LevelFace::Flat];
+
+/// A level 80 m scenery prop face in palette `index` naming material `slot`, seen from above.
+fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
+    level_face_with(path, index, slot, &MaterialTable::default())
+}
+
+/// [`level_face`], its slot naming a material of `materials`.
+fn level_face_with(path: LevelFace, index: u8, slot: u8, materials: &MaterialTable) -> FilmScene {
+    let mut ir = match path {
+        LevelFace::Standing => flat_world(
+            [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
+            index,
+            SCENERY_PROP,
+        ),
+        LevelFace::Flat => tile(40.0, 0.0),
+    };
+    for v in &mut ir.vertices {
+        v.palette_index = index;
+        v.set_surface(slot);
+    }
+    let mut world = match path {
+        LevelFace::Standing => world_of(ir),
+        LevelFace::Flat => terrain_world(ir),
+    };
+    // The world builders leave the shape's own table behind.
+    world.ir.materials = materials.clone();
+    FilmScene::new(
+        film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world),
+    )
+}
+
+/// The built-in slot of an unlit face of ground `kind`.
+fn ground_slot(kind: GroundKind) -> u8 {
+    MaterialTable::default()
+        .intern(EmissiveMaterial {
+            ground: kind,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot")
+}
+
+/// An index of the water ramp `water_index` reads below the sky's entries.
+const RAMP_BLUE: u8 = 139;
+
+/// The page of a [`level_face`] with `effects` at `tick`.
+fn level_page(
+    path: LevelFace,
+    index: u8,
+    slot: u8,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
+    shoot_scene_at(&level_face(path, index, slot), Look::Modern, effects, tick)
+}
+
+/// The prop pixels of `page`.
+fn prop_pixels(page: &RenderedPage) -> Vec<usize> {
+    let pixels: Vec<usize> = (0..page.layers().len())
+        .filter(|&n| page.layers()[n] == u32::from(SCENERY_PROP))
+        .collect();
+    assert!(pixels.len() > 5_000, "{} prop pixels", pixels.len());
+    pixels
+}
+
+/// How many prop pixels of `a` differ in `b`.
+fn prop_changed(a: &RenderedPage, b: &RenderedPage) -> usize {
+    let width = a.width() as usize;
+    prop_pixels(a)
+        .into_iter()
+        .filter(|&n| pixel(a, n % width, n / width) != pixel(b, n % width, n / width))
+        .count()
+}
+
+#[test]
+fn a_face_marked_water_ripples_whatever_its_colour() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let water = ground_slot(GroundKind::Water);
+            let grey = grey_index();
+            let (Some(first), Some(later), Some(bare), Some(bare_later)) = (
+                level_page(path, grey, water, DETAIL, 0.0),
+                level_page(path, grey, water, DETAIL, 10.0),
+                level_page(path, grey, 0, DETAIL, 0.0),
+                level_page(path, grey, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            let moved = prop_changed(&first, &later);
+            assert!(moved > 1_000, "{path:?}: only {moved} pixels moved");
+            assert_eq!(
+                prop_changed(&bare, &bare_later),
+                0,
+                "{path:?}: unmarked grey moved"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_marked_plain_is_still_and_bare() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let plain = ground_slot(GroundKind::Plain);
+            let (Some(first), Some(later), Some(off), Some(water), Some(water_later)) = (
+                level_page(path, RAMP_BLUE, plain, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, plain, DETAIL, 10.0),
+                level_page(path, RAMP_BLUE, plain, ModernEffects::default(), 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            assert!(
+                prop_changed(&water, &water_later) > 1_000,
+                "{path:?}: unmarked, it is water"
+            );
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: plain moved");
+            assert_eq!(prop_changed(&first, &off), 0, "{path:?}: plain took detail");
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_with_a_sheen_is_not_water() {
+    common::gpu_test(|| {
+        let mut table = MaterialTable::default();
+        let slot = table
+            .intern(EmissiveMaterial {
+                sheen: Sheen::Paint,
+                ..EmissiveMaterial::default()
+            })
+            .expect("room in the table");
+        for path in LEVEL_FACES {
+            let shoot = |tick| {
+                let scene = level_face_with(path, RAMP_BLUE, slot, &table);
+                shoot_scene_at(&scene, Look::Modern, DETAIL, tick)
+            };
+            let (Some(first), Some(later)) = (shoot(0.0), shoot(10.0)) else {
+                return;
+            };
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: it rippled");
+        }
+    });
+}
+
+/// What surface detail multiplies each prop pixel's brightness by.
+fn detail_factors(path: LevelFace, index: u8, slot: u8) -> Option<Vec<f64>> {
+    let off = level_page(path, index, slot, ModernEffects::default(), 0.0)?;
+    let on = level_page(path, index, slot, DETAIL, 0.0)?;
+    let width = off.width() as usize;
+    let luma = |page: &RenderedPage, n: usize| {
+        let [r, g, b] = pixel(page, n % width, n / width).map(f64::from);
+        0.299 * r + 0.587 * g + 0.114 * b
+    };
+    Some(
+        prop_pixels(&off)
+            .into_iter()
+            .map(|n| luma(&on, n) / luma(&off, n))
+            .collect(),
+    )
+}
+
+#[test]
+fn a_marked_ground_family_takes_that_familys_pattern_whatever_the_colour() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for path in LEVEL_FACES {
+            for (kind, family) in [
+                (GroundKind::Grass, green_index()),
+                (GroundKind::Sand, warm),
+                (GroundKind::Tarmac, grey_index()),
+            ] {
+                let (Some(marked), Some(own)) = (
+                    detail_factors(path, blue, ground_slot(kind)),
+                    detail_factors(path, family, 0),
+                ) else {
+                    return;
+                };
+                assert_eq!(marked.len(), own.len(), "the same face");
+                let count = own.len() as f64;
+                let apart: f64 = marked
+                    .iter()
+                    .zip(&own)
+                    .map(|(a, b)| (a - b).abs())
+                    .sum::<f64>()
+                    / count;
+                let pattern: f64 = own.iter().map(|f| (f - 1.0).abs()).sum::<f64>() / count;
+                assert!(
+                    apart < pattern / 2.0 && apart < 0.01,
+                    "{path:?} {kind:?}: factors {apart} apart, a pattern of {pattern}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
+    common::gpu_test(|| {
+        // A window grid: built in, of ground kind by-colour, and drawn on no level face.
+        let grid = MaterialTable::default()
+            .intern(EmissiveMaterial {
+                window: WindowMode::Grid,
+                ..EmissiveMaterial::default()
+            })
+            .expect("a built-in slot");
+        for path in LEVEL_FACES {
+            for index in [RAMP_BLUE, green_index()] {
+                let (Some(bare), Some(named)) = (
+                    level_page(path, index, 0, DETAIL, 10.0),
+                    level_page(path, index, grid, DETAIL, 10.0),
+                ) else {
+                    return;
+                };
+                assert!(
+                    bare.rgba() == named.rgba(),
+                    "{path:?} index {index} differs"
+                );
+            }
+        }
+    });
 }

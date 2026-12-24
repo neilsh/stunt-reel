@@ -55,8 +55,15 @@ from stunt_reel.bench.planes import (
     load_capture,
     paired_render_ticks,
 )
-from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS
-from stunt_reel.parity_artifacts import FrameReport, I6Gate, Report, write_report
+from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS, PAD, _close_up_box
+from stunt_reel.parity_artifacts import (
+    LAYER_FIRST_ACTOR,
+    LAYER_PROP,
+    FrameReport,
+    I6Gate,
+    Report,
+    write_report,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 CATEGORIES = REPO / "research" / "parity" / "error-categories.toml"
@@ -65,11 +72,13 @@ TWO_CATEGORIES = """\
 # a comment
 [[category]]
 id = "a"
+look = "close-up"
 definition = "first"
 examples = []
 
 [[category]]
 id = "b"
+look = "overlay"
 definition = "second"
 examples = ["x"]
 
@@ -97,9 +106,11 @@ def _write(tmp_path: Path, text: str) -> Path:
 
 def test_committed_categories_load() -> None:
     taxonomy = load_categories(CATEGORIES)
-    assert len(taxonomy.categories) == 20
+    assert len(taxonomy.categories) == 21
     assert taxonomy.ids[0] == "aircraft-parts-missing"
-    assert taxonomy.ids[-2:] == ("propeller-solid", "object-misaligned")
+    assert taxonomy.ids[-2:] == ("object-misaligned", "aircraft-shading")
+    shading = taxonomy.categories[-1]
+    assert (shading.look, shading.examples) == ("close-up", ("bomb-0958", "bomb-1904"))
     assert taxonomy.films["intro"] == FilmWindow(1000, None)
     assert taxonomy.films["ctry"] == FilmWindow(0, 990)
     assert taxonomy.min_change == 4
@@ -139,6 +150,78 @@ def test_rejects_bad_files(tmp_path: Path, old: str, new: str, named: str) -> No
     path = _write(tmp_path, TWO_CATEGORIES.replace(old, new))
     with pytest.raises(BenchError, match=named.strip('"')):
         load_categories(path)
+
+
+def test_digest_covers_look(tmp_path: Path) -> None:
+    path = _write(tmp_path, TWO_CATEGORIES)
+    before = load_categories(path).digest
+    path.write_text(
+        TWO_CATEGORIES.replace('look = "close-up"', 'look = "overlay"'),
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert load_categories(path).digest != before
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        TWO_CATEGORIES.replace('look = "close-up"\n', ""),
+        TWO_CATEGORIES.replace('look = "close-up"', 'look = "nowhere"'),
+    ],
+    ids=["missing", "unknown"],
+)
+def test_look_is_required_and_a_known_panel(tmp_path: Path, text: str) -> None:
+    with pytest.raises(BenchError, match="needs a look"):
+        load_categories(_write(tmp_path, text))
+
+
+GROUPED = """\
+[[category]]
+id = "cap"
+look = "capture-render"
+definition = "shown in the capture panel"
+examples = []
+
+[[category]]
+id = "close"
+look = "close-up"
+definition = "in the close-up"
+examples = []
+
+[[category]]
+id = "over"
+look = "overlay"
+definition = "on the overlay"
+examples = []
+
+[[category]]
+id = "close-2"
+look = "close-up"
+definition = "a second close-up one"
+examples = []
+
+[[category]]
+id = "idx"
+look = "index-map"
+definition = "on the index map"
+examples = []
+"""
+
+
+def test_brief_groups_categories_by_panel(tmp_path: Path) -> None:
+    taxonomy = load_categories(_write(tmp_path, GROUPED))
+    brief = render_brief(taxonomy, tmp_path, 2)
+    assert re.findall(r"^### (.*)$", brief, re.MULTILINE) == [
+        "Look at the CLOSE-UP first (bottom row)",
+        "Look at the OVERLAY (middle left)",
+        "Look at the INDEX MISMATCH (middle right)",
+        "Look at the CAPTURE and RENDER (top row)",
+    ]
+    rows = re.findall(r"^\| `([^`]+)` \|", brief, re.MULTILINE)
+    assert rows == ["close", "close-2", "over", "idx", "cap"]
+    example = " ".join(f"{i}=0" for i in taxonomy.ids)
+    assert f"`<id> {example} | other: none`" in brief
 
 
 def test_add_example_edits_one_block(tmp_path: Path) -> None:
@@ -248,6 +331,30 @@ def test_build_sheet_layout(bench_fixture: Path) -> None:
         assert (timer == 128).all()
 
 
+def test_the_close_up_frames_the_largest_actor_tightly() -> None:
+    layer = np.zeros((240, 320), dtype=np.uint16)
+    layer[100:110, 50:70] = LAYER_FIRST_ACTOR  # 200 pixels
+    layer[10:12, 300:302] = LAYER_FIRST_ACTOR + 1  # a distant actor of 4
+    framed = _close_up_box(layer)
+    assert framed == ((100 - PAD, 110 + PAD, 50 - PAD, 70 + PAD), "the largest actor")
+
+
+def test_the_close_up_falls_back_to_the_props_then_to_nothing() -> None:
+    layer = np.zeros((240, 320), dtype=np.uint16)
+    assert _close_up_box(layer) is None
+    layer[20:30, 40:60] = LAYER_PROP
+    assert _close_up_box(layer) == ((20 - PAD, 30 + PAD, 40 - PAD, 60 + PAD), "props")
+
+
+def test_render_brief_names_only_real_categories(tmp_path: Path) -> None:
+    taxonomy = load_categories(CATEGORIES)
+    brief = render_brief(taxonomy, tmp_path, 1)
+    prose = brief.split("## Categories")[0]
+    named = set(re.findall(r"`([a-z]+(?:-[a-z]+)+)`", prose))
+    assert named
+    assert named <= set(taxonomy.ids)
+
+
 def test_build_sheet_compares_colours_when_the_render_has_no_index_plane(
     bench_fixture: Path,
 ) -> None:
@@ -261,8 +368,12 @@ def test_build_sheet_compares_colours_when_the_render_has_no_index_plane(
 def test_render_brief_lists_categories(tmp_path: Path) -> None:
     taxonomy = load_categories(CATEGORIES)
     brief = render_brief(taxonomy, tmp_path, 42)
-    rows = [brief.index(f"| `{i}` |") for i in taxonomy.ids]
-    assert rows == sorted(rows)
+    looks = {c.id: c.look for c in taxonomy.categories}
+    panel_order = ("close-up", "overlay", "index-map", "capture-render")
+    rows = re.findall(r"^\| `([^`]+)` \|", brief, re.MULTILINE)
+    assert rows == sorted(
+        taxonomy.ids, key=lambda i: (panel_order.index(looks[i]), taxonomy.ids.index(i))
+    )
     example = " ".join(f"{i}=0" for i in taxonomy.ids)
     assert f"`<id> {example} | other: none`" in brief
     assert f"{(tmp_path / 'grades.txt').as_posix()}" in brief
@@ -275,6 +386,14 @@ def test_render_brief_grades_identical_panels_zero(tmp_path: Path) -> None:
     assert "**magenta**" in brief
     assert "**green**" in brief
     assert "grade every category 0" in brief
+
+
+def test_render_brief_names_the_graded_faint_pixel_exceptions(tmp_path: Path) -> None:
+    """Faint pixels are no error except the two shade categories, which the brief must name."""
+    brief = " ".join(render_brief(load_categories(CATEGORIES), tmp_path, 42).split())
+    exceptions = brief[brief.index("The exceptions are") :].split(". ")[0]
+    assert "`ground-shade-wrong`" in exceptions
+    assert "`aircraft-shading`" in exceptions
 
 
 def test_aircraft_absent_needs_one_in_the_capture() -> None:
@@ -616,6 +735,10 @@ def test_make_then_score_roundtrip(run_inputs: dict[str, Path]) -> None:
     assert sorted(run["mismatch"]) == ["10", "20"]
     assert all(0.0 <= v <= 1.0 for v in run["mismatch"].values())
     assert run["route_mismatch"] == ROUTE_MISMATCH
+    assert sorted(run["mismatch_classes"]) == ["10", "20"]
+    for classes in run["mismatch_classes"].values():
+        assert sorted(classes) == ["near_miss", "real", "shade_only"]
+        assert all(n > 0 for layers in classes.values() for n in layers.values())
     taxonomy = load_categories(run_inputs["taxonomy"])
     (out / "grades.txt").write_text(
         "\n".join(_all_zero(taxonomy, i, aircraft_absent=2) for i in ids), encoding="utf-8"
@@ -624,6 +747,10 @@ def test_make_then_score_roundtrip(run_inputs: dict[str, Path]) -> None:
         out, run_inputs["render"], run_inputs["taxonomy"], None
     )
     assert result.ticks == (10, 20)
+    assert result.mismatch_classes == {
+        int(tick): classes for tick, classes in run["mismatch_classes"].items()
+    }
+    assert Readout.from_json(json.loads(json.dumps(result.to_json()))) == result
     assert comparison is None
     assert calibration is None
     assert (out / "readout.json").is_file()

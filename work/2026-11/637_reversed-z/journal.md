@@ -23,7 +23,7 @@ What was measured: the index-plane pixels per tick on which lavapipe (mesa-dist-
   - The new differences are mostly between polygons of one layer, and mostly lavapipe's: per tick, lavapipe's own index plane moved from `main` on 47.6 pixels on BALLOON (the GPU's on 3.2), 24.7 on BOMB (6.6), 29.0 on LAND (10.9) and 39.0 on TRAINTNL (19.7). On BALLOON the same-layer residue is the balloon's actor layer 17 (14.8 → 40.1 per tick), on index pairs such as 168 against 48 both ways.
   - GPU judge: no film falls by 0.002; 3 frames fall by more than 0.005 (LOCATION 4203 −0.0162, 4214 −0.0123, 3895 −0.0071); winner line `none adopts (best run=candidate: film means short of +0.002 each or +0.004 on one)`.
 - **Verdict**: rejected. Reversed depth in `Depth32Float` makes the backends disagree more on five of seven films.
-- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md), Considered Options; [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5 and Ruled out.
+- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md), Considered Options; [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5 and Ruled out.
 
 ## 2026-11-20: Bias or format at 13 ticks
 
@@ -43,7 +43,7 @@ What was measured: the index-plane pixels per tick on which lavapipe (mesa-dist-
   - GPU judge: no film falls by 0.002 and no frame by more than 0.005 (worst −0.0049); 7 frames move by more than 0.005, all up (LAND 1, LOCATION 6); winner line `none adopts (best run=candidate: film means short of +0.002 each or +0.004 on one)`. `mean_ssim_scored` per film is unchanged to four decimals but LAND 0.9235 → 0.9236 and LOCATION 0.8719 → 0.8720.
   - The `stunt-render` GPU tests (`STUNT_REQUIRE_GPU=1 mise run test-gpu`) pass on the RTX 4070, the ground-decal tests at 1 to 8 km included.
 - **Verdict**: adopted on #637's criterion, backend agreement, with every guard passing; the score branch does not adopt. LAND 415 and 416 barely move: the change does not resolve the terrain-against-prop tie there.
-- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5.
+- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5.
 
 ## 2026-11-20: The committed code on main after #690, both backends
 
@@ -55,7 +55,7 @@ What was measured: the index-plane pixels per tick on which lavapipe (mesa-dist-
   - The ties of `lavapipe.md` section 5 have the counts of the entry above at every tick.
   - GPU judge: the same as the entry above, worst frame −0.0049 (LOCATION 3895), 7 frames up by more than 0.005 (LAND 628, LOCATION 6), winner line `none adopts (best run=candidate: film means short of +0.002 each or +0.004 on one)`; every film's `mise run parity` line matches the earlier run.
 - **Verdict**: adopted as before; `expected/gpu.toml` repinned on `crates` `97c0f90`.
-- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5.
+- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5.
 
 ## 2026-11-22: Depth32Float again, after the 0.1 m near plane and the outline clip band
 
@@ -69,4 +69,4 @@ What was measured: the index-plane pixels per tick on which lavapipe (mesa-dist-
   - `STUNT_REQUIRE_GPU=1 mise run test-gpu`: 50 passed and the same 3 failed on both trees, each with `no compatible GPU adapter (one with clip distances)`, so the format does not cause them.
   - Index planes of both trees and both classes at each film's worst tick, inspected by eye (a one-off script drawing GPU, lavapipe and their difference side by side): at LOCATION 3817 and 3824 most of `Depth32Float`'s difference is whole ground triangles of the castle's green surround drawn over its moat water, differently on each class, where `main` keeps the moat on both at 3817; at 3824, `main`'s worst tick, the GPU alone already draws one-row green stripes across the moat. Elsewhere (CTRY 811, LAND 382, BALLOON 837, TRAINTNL 875, BOMB 2956) the extra pixels are one-pixel runs along shared edges, such as roof eaves against walls and the balloon's panel seams, with neither class visibly wrong.
 - **Verdict**: rejected again. `Depth32Float` makes the backends disagree more on all seven films, by 2.6 to 11 times, where on 2026-11-20 it was five. `[Supported Inference]`: the moat and its surround are a near-coplanar tie that the 24-bit step mostly turns into an exact one, settled alike by the compare function on both classes, which `main`'s GPU stripes at LOCATION 3824 show it does not always do; the tie, not the format, is the defect.
-- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md), Considered Options; [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5 and Ruled out.
+- **Lives in**: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md), Considered Options; [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5 and Ruled out.

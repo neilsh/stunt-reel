@@ -1,0 +1,664 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3f6065b..13965ff 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2289,6 +2289,19 @@ dependencies = [
+  "zstd",
+ ]
+ 
++[[package]]
++name = "stunt-web-spike"
++version = "0.1.0"
++dependencies = [
++ "js-sys",
++ "stunt-core",
++ "stunt-render",
++ "wasm-bindgen",
++ "wasm-bindgen-futures",
++ "web-sys",
++ "wgpu",
++]
++
+ [[package]]
+ name = "syn"
+ version = "2.0.119"
+diff --git a/crates/stunt-core/src/lib.rs b/crates/stunt-core/src/lib.rs
+index e051187..c27f37e 100644
+--- a/crates/stunt-core/src/lib.rs
++++ b/crates/stunt-core/src/lib.rs
+@@ -10,6 +10,7 @@
+ #![warn(clippy::arithmetic_side_effects)]
+ 
+ pub mod anchor;
++pub mod clock;
+ pub mod contracts;
+ pub mod credits;
+ pub mod flm;
+diff --git a/crates/stunt-core/src/scene/film.rs b/crates/stunt-core/src/scene/film.rs
+index 51556f5..5e837b1 100644
+--- a/crates/stunt-core/src/scene/film.rs
++++ b/crates/stunt-core/src/scene/film.rs
+@@ -4,7 +4,9 @@ use crate::island_palette::IslandPalette;
+ use std::collections::hash_map::Entry;
+ use std::collections::{BTreeMap, HashMap, HashSet};
+ use std::sync::OnceLock;
+-use std::time::{Duration, Instant};
++use std::time::Duration;
++
++use crate::clock::Instant;
+ 
+ use super::labels::ShapeNames;
+ use crate::anchor::parse_anchor_table;
+diff --git a/crates/stunt-render/Cargo.toml b/crates/stunt-render/Cargo.toml
+index 9d664a7..fc266e2 100644
+--- a/crates/stunt-render/Cargo.toml
++++ b/crates/stunt-render/Cargo.toml
+@@ -25,3 +25,7 @@ pollster = "1.0"
+ name = "gpu"
+ path = "tests/gpu/main.rs"
+ test = false
++
++# The browser spike (#2134): wgpu's WebGPU objects are not Send on wasm without this.
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 3b9b1bc..83b38b7 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -591,21 +591,21 @@ impl RenderPipelines {
+         // so each pipeline (or look-only group) is created on a thread of its own (#1787).
+         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
+         std::thread::scope(|scope| {
+-            let ground_pipeline = scope.spawn(|| {
++            let ground_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_mode13h_ground_pipeline",
+                     model_primitive,
+                     ground_depth_stencil.clone(),
+                 )
+             });
+-            let base_pipeline = scope.spawn(|| {
++            let base_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_mode13h_base_pipeline",
+                     model_primitive,
+                     base_depth_stencil.clone(),
+                 )
+             });
+-            let terrain_pipeline = scope.spawn(|| {
++            let terrain_pipeline = spawn(scope, || {
+                 create_pipeline(
+                     device,
+                     "stunt_mode13h_terrain_pipeline",
+@@ -616,7 +616,7 @@ impl RenderPipelines {
+                     base_depth_stencil.clone(),
+                 )
+             });
+-            let sprite_pipeline = scope.spawn(|| {
++            let sprite_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_mode13h_sprite_pipeline",
+                     model_primitive,
+@@ -627,7 +627,7 @@ impl RenderPipelines {
+                     },
+                 )
+             });
+-            let decal_pipeline = scope.spawn(|| {
++            let decal_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_mode13h_decal_pipeline",
+                     model_primitive,
+@@ -638,7 +638,7 @@ impl RenderPipelines {
+             // model primitive with the `[I5]` decal depth: the bias then decides only ties with
+             // other objects
+             // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+-            let actor_paint = scope.spawn(|| {
++            let actor_paint = spawn(scope, || {
+                 (look == Look::Mode13h).then(|| ActorPaintPipelines {
+                     paint: scene_pipeline(
+                         "stunt_actor_paint_pipeline",
+@@ -668,7 +668,7 @@ impl RenderPipelines {
+                 })
+             });
+ 
+-            let ground_edge_pipeline = scope.spawn(|| {
++            let ground_edge_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_ground_edge_pipeline",
+                     edge_primitive,
+@@ -677,7 +677,7 @@ impl RenderPipelines {
+             });
+             // The parity look's world outlines write each terrain line's depth from its patch's
+             // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
+-            let edge_pipeline = scope.spawn(|| match look {
++            let edge_pipeline = spawn(scope, || match look {
+                 Look::Mode13h => create_pipeline(
+                     device,
+                     "stunt_edge_pipeline",
+@@ -701,7 +701,7 @@ impl RenderPipelines {
+                     base_depth_stencil.clone(),
+                 ),
+             });
+-            let edge_decal_pipeline = scope.spawn(|| {
++            let edge_decal_pipeline = spawn(scope, || {
+                 scene_pipeline(
+                     "stunt_edge_decal_pipeline",
+                     edge_primitive,
+@@ -711,7 +711,7 @@ impl RenderPipelines {
+ 
+             // The modern look draws a shadow's colour in the composite, so its main pass writes the
+             // plane alone.
+-            let shadow_pipeline = scope.spawn(|| {
++            let shadow_pipeline = spawn(scope, || {
+                 if look == Look::Modern {
+                     let mut targets = targets.clone();
+                     if let Some(Some(colour)) = targets.first_mut() {
+@@ -734,7 +734,7 @@ impl RenderPipelines {
+                     )
+                 }
+             });
+-            let shadows = scope.spawn(|| {
++            let shadows = spawn(scope, || {
+                 (look == Look::Modern).then(|| {
+                     let box_layout =
+                         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+@@ -834,7 +834,7 @@ impl RenderPipelines {
+                 })
+             });
+ 
+-            let particles = scope.spawn(|| {
++            let particles = spawn(scope, || {
+                 // Only what the effects draw: the sparks' blend for particle explosions, the
+                 // discs for billboard smoke.
+                 let sparks =
+@@ -854,7 +854,7 @@ impl RenderPipelines {
+                 })
+             });
+ 
+-            let sprites = scope.spawn(|| {
++            let sprites = spawn(scope, || {
+                 (look == Look::Modern).then(|| {
+                     sprite_pipelines(
+                         device,
+@@ -868,7 +868,7 @@ impl RenderPipelines {
+                 })
+             });
+ 
+-            let lamp_glow = scope.spawn(|| {
++            let lamp_glow = spawn(scope, || {
+                 (look == Look::Modern).then(|| {
+                     lamp_glow_pipeline(
+                         device,
+@@ -882,7 +882,7 @@ impl RenderPipelines {
+             });
+ 
+             // Letterbox bars: no vertex data, no bind groups, constant black output.
+-            let bar_pipeline = scope.spawn(|| {
++            let bar_pipeline = spawn(scope, || {
+                 create_pipeline(
+                     device,
+                     "stunt_letterbox_bar_pipeline",
+@@ -895,7 +895,7 @@ impl RenderPipelines {
+             });
+ 
+             // Sky: first draw of the pass, ignores and never writes depth. It needs no model matrix.
+-            let sky_pipeline = scope.spawn(|| {
++            let sky_pipeline = spawn(scope, || {
+                 create_pipeline(
+                     device,
+                     "stunt_sky_pipeline",
+@@ -1680,12 +1680,39 @@ fn particle_pipelines(
+     }
+ }
+ 
+-/// The result of a scoped thread's job, re-raising its panic on this thread.
+-fn join<T>(handle: std::thread::ScopedJoinHandle<'_, T>) -> T {
++/// A pipeline job: a scoped thread natively, run at once on wasm, which has no threads.
++#[cfg(not(target_arch = "wasm32"))]
++type Job<'scope, T> = std::thread::ScopedJoinHandle<'scope, T>;
++#[cfg(target_arch = "wasm32")]
++type Job<'scope, T> = (T, std::marker::PhantomData<&'scope ()>);
++
++/// Starts `f` as a [`Job`] in `scope`.
++#[cfg(not(target_arch = "wasm32"))]
++fn spawn<'scope, T: Send + 'scope>(
++    scope: &'scope std::thread::Scope<'scope, '_>,
++    f: impl FnOnce() -> T + Send + 'scope,
++) -> Job<'scope, T> {
++    scope.spawn(f)
++}
++#[cfg(target_arch = "wasm32")]
++fn spawn<'scope, T: Send + 'scope>(
++    _scope: &'scope std::thread::Scope<'scope, '_>,
++    f: impl FnOnce() -> T + Send + 'scope,
++) -> Job<'scope, T> {
++    (f(), std::marker::PhantomData)
++}
++
++/// The result of a [`Job`], re-raising a thread's panic on this thread.
++#[cfg(not(target_arch = "wasm32"))]
++fn join<T>(handle: Job<'_, T>) -> T {
+     handle
+         .join()
+         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+ }
++#[cfg(target_arch = "wasm32")]
++fn join<T>(job: Job<'_, T>) -> T {
++    job.0
++}
+ 
+ #[cfg(test)]
+ mod tests {
+diff --git a/crates/stunt-render/src/renderer/adapter.rs b/crates/stunt-render/src/renderer/adapter.rs
+index fc4f32b..e4a062e 100644
+--- a/crates/stunt-render/src/renderer/adapter.rs
++++ b/crates/stunt-render/src/renderer/adapter.rs
+@@ -117,7 +117,7 @@ pub(super) fn offscreen_adapter(options: RenderOptions) -> Result<wgpu::Adapter,
+ /// The features the renderer's device requires: `CLIP_DISTANCES`, which clips the outline
+ /// lines to a band around the view (`vs_edge` in `mode13h.wgsl`). wgpu's DX12 backend, WARP
+ /// included, does not offer it.
+-pub(crate) const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::CLIP_DISTANCES;
++pub const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::CLIP_DISTANCES;
+ 
+ /// Whether an adapter offering `features` can open the renderer's device.
+ fn offers_required_features(features: wgpu::Features) -> bool {
+@@ -177,7 +177,7 @@ pub(super) fn open_device(
+     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+         label: Some("stunt_renderer_device"),
+         required_features: REQUIRED_FEATURES,
+-        required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
++        required_limits: required_limits(adapter),
+         memory_hints: wgpu::MemoryHints::Performance,
+         experimental_features: wgpu::ExperimentalFeatures::disabled(),
+         trace: wgpu::Trace::Off,
+@@ -186,6 +186,50 @@ pub(super) fn open_device(
+     .map_err(|error| RenderError::DeviceRequest(error.to_string()))
+ }
+ 
++/// The limits the renderer's device requests: downlevel defaults raised to *adapter*'s
++/// resolution limits.
++#[must_use]
++pub fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
++    wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
++}
++
++/// The acquisition policy without blocking, for the browser: a high-performance adapter
++/// compatible with *surface* that offers [`REQUIRED_FEATURES`], then its device.
++///
++/// # Errors
++/// [`RenderError::NoGpuAdapter`] when no adapter offers the features;
++/// [`RenderError::DeviceRequest`] when the device cannot be opened.
++pub async fn acquire_async(
++    instance: &wgpu::Instance,
++    surface: &wgpu::Surface<'static>,
++) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), RenderError> {
++    let adapter = instance
++        .request_adapter(&wgpu::RequestAdapterOptions {
++            power_preference: wgpu::PowerPreference::HighPerformance,
++            force_fallback_adapter: false,
++            compatible_surface: Some(surface),
++            ..Default::default()
++        })
++        .await
++        .map_err(|_| RenderError::NoGpuAdapter)?;
++    if !offers_required_features(adapter.features()) {
++        return Err(RenderError::NoGpuAdapter);
++    }
++    let (device, queue) = adapter
++        .request_device(&wgpu::DeviceDescriptor {
++            label: Some("stunt_renderer_device"),
++            required_features: REQUIRED_FEATURES,
++            required_limits: required_limits(&adapter),
++            memory_hints: wgpu::MemoryHints::Performance,
++            experimental_features: wgpu::ExperimentalFeatures::disabled(),
++            trace: wgpu::Trace::Off,
++            default_queue: wgpu::QueueDescriptor::default(),
++        })
++        .await
++        .map_err(|error| RenderError::DeviceRequest(error.to_string()))?;
++    Ok((adapter, device, queue))
++}
++
+ /// A renderer instance over *backends*: every backend for a window, [`OFFSCREEN_BACKENDS`] offscreen.
+ pub(super) fn create_instance(backends: wgpu::Backends) -> wgpu::Instance {
+     wgpu::Instance::new(wgpu::InstanceDescriptor {
+diff --git a/crates/stunt-render/src/renderer/mod.rs b/crates/stunt-render/src/renderer/mod.rs
+index 02a3cbc..08c01b9 100644
+--- a/crates/stunt-render/src/renderer/mod.rs
++++ b/crates/stunt-render/src/renderer/mod.rs
+@@ -50,6 +50,7 @@ pub use post::{
+ };
+ 
+ use crate::labels::{view_columns, view_rows};
++pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
+ use adapter::{acquire, create_instance, offscreen_adapter, open_device};
+ use credits::paint_credits;
+ use labels::LabelPass;
+@@ -811,14 +812,31 @@ impl Renderer {
+             .create_surface(window)
+             .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
+         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
++        Self::on_surface(scene, surface, &adapter, device, queue, options)
++    }
++
++    /// Opens a renderer on a surface whose adapter and device the caller acquired: the browser
++    /// path, which acquires them asynchronously ([`acquire_async`]) and keeps the device across
++    /// look switches.
++    ///
++    /// # Errors
++    /// [`RenderError::SurfaceConfig`] if the surface offers no format or alpha mode.
++    pub fn on_surface(
++        scene: &FilmScene,
++        surface: wgpu::Surface<'static>,
++        adapter: &wgpu::Adapter,
++        device: wgpu::Device,
++        queue: wgpu::Queue,
++        options: RenderOptions,
++    ) -> Result<Self, RenderError> {
+         // A window is resized at will, so its maps take the most texels.
+         let camera_resources =
+             CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
+         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
+-        let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
++        let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
+         let surface_target = SurfaceTarget::new(
+             surface,
+-            &adapter,
++            adapter,
+             &device,
+             post,
+             options.look != Look::Mode13h,
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index b6bef3a..6b91d09 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -42,7 +42,9 @@
+ 
+ use std::collections::HashMap;
+ use std::rc::Rc;
+-use std::time::{Duration, Instant};
++use std::time::Duration;
++
++use stunt_core::clock::Instant;
+ 
+ use glam::{Mat4, Vec3};
+ 
+diff --git a/crates/stunt-core/src/clock.rs b/crates/stunt-core/src/clock.rs
+new file mode 100644
+index 0000000..fcb6ef2
+--- /dev/null
++++ b/crates/stunt-core/src/clock.rs
+@@ -0,0 +1,25 @@
++//! A wall clock for timing reports: `std::time::Instant` natively, compiled out on wasm (D11
++//! of `work/2026-12/2129_web-player/plan.md`), where every elapsed time reads zero.
++
++#[cfg(not(target_arch = "wasm32"))]
++pub use std::time::Instant;
++
++/// A clock that never advances, as `std::time::Instant` panics on `wasm32-unknown-unknown`.
++#[cfg(target_arch = "wasm32")]
++#[derive(Clone, Copy, Debug)]
++pub struct Instant;
++
++#[cfg(target_arch = "wasm32")]
++impl Instant {
++    /// A reading of the clock.
++    #[must_use]
++    pub fn now() -> Self {
++        Self
++    }
++
++    /// Always zero.
++    #[must_use]
++    pub fn elapsed(&self) -> std::time::Duration {
++        std::time::Duration::ZERO
++    }
++}
+diff --git a/crates/stunt-web-spike/Cargo.toml b/crates/stunt-web-spike/Cargo.toml
+new file mode 100644
+index 0000000..2fb82e8
+--- /dev/null
++++ b/crates/stunt-web-spike/Cargo.toml
+@@ -0,0 +1,26 @@
++[package]
++name = "stunt-web-spike"
++version.workspace = true
++edition.workspace = true
++rust-version.workspace = true
++license.workspace = true
++description.workspace = true
++repository.workspace = true
++publish.workspace = true
++
++# Throwaway spike for #2134: draws a film in a browser canvas with WebGPU.
++
++[lib]
++crate-type = ["cdylib", "rlib"]
++
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++stunt-core = { path = "../stunt-core" }
++stunt-render = { path = "../stunt-render" }
++wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
++wasm-bindgen.workspace = true
++wasm-bindgen-futures = "0.4"
++js-sys = "0.3"
++web-sys = { version = "0.3", features = ["Window", "Document", "Performance", "HtmlCanvasElement", "console"] }
++
++[lints]
++workspace = true
+diff --git a/crates/stunt-web-spike/src/lib.rs b/crates/stunt-web-spike/src/lib.rs
+new file mode 100644
+index 0000000..052f08d
+--- /dev/null
++++ b/crates/stunt-web-spike/src/lib.rs
+@@ -0,0 +1,210 @@
++//! Throwaway browser spike (#2134): builds a kit film's scene from bytes and draws it on a
++//! canvas with WebGPU, timing each step. Not part of the gate; see the work folder's journal.
++#![cfg(target_arch = "wasm32")]
++#![allow(missing_docs, missing_debug_implementations, clippy::missing_errors_doc)]
++
++use stunt_core::flm::{FilmTimeline, TIMELINE_HZ};
++use stunt_core::font::PFont;
++use stunt_core::island::PlayerIsland;
++use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource};
++use stunt_core::world::SceneryTree;
++use stunt_render::{
++    CameraController, Explosions, Look, ModernEffects, RenderOptions, Renderer, Smoke,
++};
++use wasm_bindgen::prelude::*;
++
++fn now() -> f64 {
++    web_sys::window()
++        .and_then(|w| w.performance())
++        .map_or(0.0, |p| p.now())
++}
++
++fn err(e: impl std::fmt::Display) -> JsValue {
++    JsValue::from_str(&e.to_string())
++}
++
++fn options(look: u32) -> RenderOptions {
++    let modern = look == 1;
++    let mut effects = ModernEffects::default();
++    if modern {
++        effects.grade = true;
++        effects.vignette = true;
++        effects.detail = true;
++        effects.antialias = true;
++        effects.bloom = true;
++        effects.smoke = Smoke::Billboards;
++        effects.explosions = Explosions::TexturedFacets;
++    }
++    RenderOptions {
++        look: match look {
++            1 => Look::Modern,
++            2 => Look::Diagnostic,
++            _ => Look::Mode13h,
++        },
++        effects,
++        labels: look == 2,
++        ..RenderOptions::default()
++    }
++}
++
++#[wasm_bindgen]
++pub struct Player {
++    scene: FilmScene,
++    canvas: web_sys::HtmlCanvasElement,
++    instance: wgpu::Instance,
++    adapter: wgpu::Adapter,
++    device: wgpu::Device,
++    queue: wgpu::Queue,
++    renderer: Option<Renderer>,
++    camera: CameraController,
++    tick: f32,
++    ticks: f32,
++    /// The canvas size at start: configuring a surface sets the canvas to its size.
++    size: (u32, u32),
++    report: String,
++}
++
++#[wasm_bindgen]
++impl Player {
++    /// Builds the scene and opens the renderer; `report()` then holds the timings.
++    pub async fn start(
++        canvas: web_sys::HtmlCanvasElement,
++        flm: Vec<u8>,
++        all: Vec<u8>,
++        exe: Vec<u8>,
++        font: Vec<u8>,
++        look: u32,
++    ) -> Result<Player, JsValue> {
++        console_log("start");
++        let t0 = now();
++        let timeline = FilmTimeline::from_bytes(&flm).map_err(err)?;
++        let island = PlayerIsland::from_exe(&exe).map_err(err)?;
++        let inputs = SceneInputs {
++            film: &[],
++            shapes: Some(ShapeSource::Archive(&all)),
++            anchors: Some(&island.anchor_table),
++            map: None,
++            scenery: Some(SceneryTree::Image(&island.tree)),
++            scenery_detail: 1,
++            paint_actors: false,
++            open_models: None,
++            open_model_props: &[],
++            open_model_scenery: &[],
++            open_hills: &[],
++        };
++        let (scene, _report) = FilmScene::load_with_timeline(timeline, &inputs).map_err(err)?;
++        let scene = scene
++            .drawn_only()
++            .with_font(PFont::parse(&font).map_err(err)?)
++            .with_blasts()
++            .with_smoke();
++        let t1 = now();
++        let ticks = scene.timeline().total_ticks() as f32;
++
++        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
++            backends: wgpu::Backends::BROWSER_WEBGPU,
++            ..wgpu::InstanceDescriptor::new_without_display_handle()
++        });
++        let surface = instance
++            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
++            .map_err(err)?;
++        let (adapter, device, queue) = stunt_render::renderer::acquire_async(&instance, &surface)
++            .await
++            .map_err(err)?;
++        device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| {
++            console_log(&format!("wgpu error: {e}"));
++        }));
++        let t2 = now();
++        let info = adapter.get_info();
++        let lim = stunt_render::renderer::required_limits(&adapter);
++        let size = (canvas.width(), canvas.height());
++        let mut player = Player {
++            scene,
++            canvas,
++            instance,
++            adapter,
++            device,
++            queue,
++            renderer: None,
++            camera: CameraController::default(),
++            tick: 0.0,
++            ticks,
++            size,
++            report: String::new(),
++        };
++        let build = player.open(Some(surface), look)?;
++        player.report = format!(
++            "scene build {:.0} ms; adapter+device {:.0} ms; renderer build {:.0} ms\nadapter {} ({:?}, {:?})\nfeatures {:?}\nrequested limits: storage buffers/stage {}, max buffer {}, texture 2d {}, bind groups {}, uniform buffers/stage {}",
++            t1 - t0,
++            t2 - t1,
++            build,
++            info.name,
++            info.backend,
++            info.device_type,
++            player.device.features(),
++            lim.max_storage_buffers_per_shader_stage,
++            lim.max_buffer_size,
++            lim.max_texture_dimension_2d,
++            lim.max_bind_groups,
++            lim.max_uniform_buffers_per_shader_stage,
++        );
++        Ok(player)
++    }
++
++    fn open(&mut self, surface: Option<wgpu::Surface<'static>>, look: u32) -> Result<f64, JsValue> {
++        let t = now();
++        self.renderer = None;
++        let (width, height) = self.size;
++        let surface = match surface {
++            Some(s) => s,
++            None => self
++                .instance
++                .create_surface(wgpu::SurfaceTarget::Canvas(self.canvas.clone()))
++                .map_err(err)?,
++        };
++        let mut renderer = Renderer::on_surface(
++            &self.scene,
++            surface,
++            &self.adapter,
++            self.device.clone(),
++            self.queue.clone(),
++            options(look),
++        )
++        .map_err(err)?;
++        renderer.resize(width, height);
++        self.renderer = Some(renderer);
++        Ok(now() - t)
++    }
++
++    /// Rebuilds the renderer in another look (0 classic, 1 modern, 2 diagnostic); returns ms.
++    pub fn set_look(&mut self, look: u32) -> Result<f64, JsValue> {
++        self.open(None, look)
++    }
++
++    /// Advances `dt` seconds and draws; returns the CPU time spent in ms.
++    pub fn frame(&mut self, dt: f32) -> f64 {
++        let t = now();
++        self.tick = (self.tick + dt * TIMELINE_HZ) % self.ticks.max(1.0);
++        let frame = self.scene.frame(self.tick);
++        self.camera.set_authored_transform(frame.view);
++        if let Some(r) = self.renderer.as_mut() {
++            if let Err(e) = r.draw(&frame, Some(&self.camera)) {
++                console_log(&format!("draw: {e}"));
++            }
++        }
++        now() - t
++    }
++
++    pub fn report(&self) -> String {
++        self.report.clone()
++    }
++}
++
++fn console_log(s: &str) {
++    web_sys::console::log_1(&JsValue::from_str(s));
++}
++
++#[wasm_bindgen(start)]
++pub fn main() {
++    std::panic::set_hook(Box::new(|info| console_log(&info.to_string())));
++}

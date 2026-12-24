@@ -1,0 +1,3 @@
+bomb 958 light ([98, 32766, -21]) vertices 6: rms delta 2.20 -> 1.40 after dL [-2186, 4612, -42781251] (|dL|/32767 = 1305.620)
+bomb 1277 light ([98, 32766, -21]) vertices 15: rms delta 3.22 -> 2.75 after dL [-214, -2325, 692] (|dL|/32767 = 0.074)
+bomb 1904 light ([98, 32766, -21]) vertices 8: rms delta 1.20 -> 1.01 after dL [-821, -766, 1492] (|dL|/32767 = 0.057)

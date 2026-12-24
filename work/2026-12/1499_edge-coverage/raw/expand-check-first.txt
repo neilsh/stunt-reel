@@ -1,0 +1,11 @@
+# expand_check.py on the first M0 render (corners pushed 4 px from the centroid, depth not kept on the plane); the store was overwritten, these lines are the run's output
+958 in-span fan px 947 lost in v10 3 base actor lost in v10 34 gained 11
+1277 in-span fan px 2171 lost in v10 8 base actor lost in v10 41 gained 17
+1585 in-span fan px 1894 lost in v10 25 base actor lost in v10 54 gained 14
+1904 in-span fan px 1840 lost in v10 22 base actor lost in v10 77 gained 15
+2850 in-span fan px 2490 lost in v10 24 base actor lost in v10 84 gained 10
+3158 in-span fan px 1154 lost in v10 9 base actor lost in v10 32 gained 11
+134 in-span fan px 2440 lost in v10 164 base actor lost in v10 392 gained 12
+1233 in-span fan px 5551 lost in v10 326 base actor lost in v10 344 gained 14
+12 in-span fan px 2876 lost in v10 15 base actor lost in v10 63 gained 16
+1002 in-span fan px 5310 lost in v10 73 base actor lost in v10 272 gained 21

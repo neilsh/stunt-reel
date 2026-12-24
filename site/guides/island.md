@@ -4,14 +4,14 @@ order: 3
 ---
 
 The ground is drawn in part from flat coloured patches over anchor points, compiled into a scenery tree, and distance decides how much detail is drawn.
-This guide follows the island from the files that describe it to what the original film player does with them each frame.
+This guide follows the island from its files to what the film player does with them each frame.
 
 ## Anchor points
 
 The island's ground starts from a table of anchor points, each one a position on the island, with its height stored upside down so that the real height is the stored value negated.
 The [glossary](../../GLOSSARY.md#assets-and-models) defines an anchor point as a record shared by the terrain patches and by models, and that is how it is used: ground corners and model parts that must meet the terrain both name the same points.
 The table file is ANCHORPT.DAT, described in the [anchor point note](../../research/formats/auxiliary/anchorpt.md).
-Some entries are marked as "no point" with a special height, and the note records that the game's own copy of the table holds some of these too.
+Some entries are marked as "no point" with a special height, and the game's own copy of the table holds some too.
 
 ## Patches
 
@@ -31,12 +31,14 @@ The files were working files of SD.EXE, a scenery compiler that the [map note](.
 That the shipped game was built with it is an inference.
 The compiler also takes a second file, REGIONS.BIN, which divides the island into blocks by a tree of cutting planes.
 It slots each top-level patch into the block it belongs to and writes out one combined structure, the scenery tree.
+Its props come, by inference, from SCENERY.BIN ([its note](../../research/formats/auxiliary/scenery-bin.md)).
 
 ```mermaid
 flowchart LR
     A["Anchor points"] --> SD["SD.EXE compiler"]
     M["Patches (MAP.BIN)"] --> SD
     R["Blocks (REGIONS.BIN)"] --> SD
+    P["Props (SCENERY.BIN)"] -.->|"inferred"| SD
     SD -->|"builds (inferred for the shipped game)"| T["Scenery tree in the game"]
 ```
 

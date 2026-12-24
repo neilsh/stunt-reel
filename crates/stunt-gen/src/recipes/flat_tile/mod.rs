@@ -1,0 +1,1147 @@
+//! Flat ground tiles (#2354), painted in layers with [`Canvas`], and bending roads.
+//!
+//! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
+//! dashes, farmland with a farmstead (#2948), two road-loop stand-ins (#2950) and the far views
+//! of the diagonal highway (#2888), and the bending roads of the interchanges (#2886).
+
+use serde::Deserialize;
+
+use crate::prelude::*;
+
+mod road;
+
+pub use road::End;
+
+/// The flat tile recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct FlatTile;
+
+/// Which flat tile a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A grass field with a sand-rimmed pond and an asphalt track.
+    PondField,
+    /// Six white threshold stripes.
+    Threshold,
+    /// Two white centre dashes.
+    CentreDashes,
+    /// A patchwork of fields with a farmstead near the middle.
+    Farmland,
+    /// A road running diagonally from the `-x, -z` corner to the `+x, +z` corner, its ends flat
+    /// on the two `z` sides so that tiles chain. It is as wide along `x` as the box is wider
+    /// than long.
+    HighwayDiagonal,
+    /// A road loop open at one side, with the pair of lanes that leaves it.
+    RoadLoop,
+    /// The road loop between the ends of two airfields.
+    AirfieldLoop,
+    /// A road from one end to another, bent, `straight` or `slant`, with an optional stub;
+    /// `straight` also takes two or three separate roads.
+    Road,
+}
+
+/// Extras of a flat tile.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A `road` with no painted lines.
+    Plain,
+    /// A `road` whose sides run straight from cut to cut, with no bend.
+    Straight,
+    /// A stubbed `road` whose stub widens into the road on one side.
+    Flare,
+    /// A `road` between opposite faces that leaves its first face square for a quarter of the
+    /// way across, then bends one way only to its second face.
+    Slant,
+}
+
+/// What a flat tile row says.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which tile it is.
+    pub kind: Kind,
+    /// A `road`'s first end, its second, and a stub's end if it has one; under `straight`, four
+    /// or six ends are pairs, one for each road.
+    #[serde(default)]
+    pub road: Vec<End>,
+    /// Extras, on a `road` only.
+    #[serde(default)]
+    pub features: Vec<Feature>,
+}
+
+impl Recipe for FlatTile {
+    const NAME: &'static str = "flat_tile";
+    const FLOOR: u32 = 200;
+    const FIT: FitMode = FitMode::Exact;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let Ok(bounds) = site.box3() else {
+            return;
+        };
+        let size = bounds.size();
+        let (sx, sz) = (size[0], size[2]);
+        let s = sx.min(sz);
+        let mut c = Canvas::blank(bounds);
+        match p.kind {
+            Kind::PondField => {
+                // Shares of the box's x and z. The prop sheet draws the mesh turned, so the tip
+                // at the box's (0, 1) corner shows top right, like the game's.
+                let egg = [
+                    (0.0, 1.0),
+                    (0.06, 0.78),
+                    (0.22, 0.52),
+                    (0.46, 0.28),
+                    (0.70, 0.14),
+                    (1.0, 0.21),
+                    (1.0, 0.31),
+                    (0.84, 0.60),
+                    (0.62, 0.74),
+                    (0.30, 0.94),
+                ];
+                let outline: Vec<[f32; 2]> = egg.iter().map(|&(u, v)| at(bounds, u, v)).collect();
+                let Ok(profile) = Profile::poly(&outline) else {
+                    return;
+                };
+                // The egg is convex, so paint its cleaned outline as one piece rather than
+                // letting `paint_profile` ear-clip it into eight tessellating triangles.
+                c.paint_convex(profile.points(), swatch::GRASS);
+                let centre = at(bounds, 0.42, 0.58);
+                c.paint_convex(&octagon(centre, 0.13 * s), swatch::SAND);
+                c.paint_convex(&octagon(centre, 0.10 * s), swatch::WATER);
+                let line = [
+                    at(bounds, 0.44, 0.48),
+                    at(bounds, 0.56, 0.20),
+                    at(bounds, 0.62, 0.0),
+                ];
+                let path = Path::new(&line);
+                c.strip(
+                    &path,
+                    (-0.01 * s, 0.01 * s),
+                    (0.0, path.total_length()),
+                    swatch::ASPHALT,
+                );
+            }
+            Kind::Threshold => {
+                for k in 0..=5u8 {
+                    let v0 = 2.0 * f32::from(k) / 11.0;
+                    let v1 = (2.0 * f32::from(k) + 1.0) / 11.0;
+                    c.paint_rect(at(bounds, 0.0, v0), at(bounds, 1.0, v1), swatch::WHITE);
+                }
+            }
+            Kind::Farmland => farmland(bounds, m),
+            Kind::HighwayDiagonal => {
+                m.push(highway_diagonal(bounds));
+            }
+            Kind::RoadLoop => road_loop(&mut c, bounds, (0.0, 1.0)),
+            Kind::AirfieldLoop => {
+                road_loop(&mut c, bounds, (0.375, 0.625));
+                airfield_ends(&mut c, bounds);
+            }
+            Kind::Road => {
+                let plain = p.features.contains(&Feature::Plain);
+                let flare = p.features.contains(&Feature::Flare);
+                let run = if p.features.contains(&Feature::Straight) {
+                    road::Run::Straight
+                } else if p.features.contains(&Feature::Slant) {
+                    road::Run::Slant
+                } else {
+                    road::Run::Bent
+                };
+                m.push(road::paint(bounds, &p.road, plain, run, flare));
+            }
+            Kind::CentreDashes => {
+                c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
+                c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
+            }
+        }
+        m.push(c.into_model());
+        m.ground_swatches()
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0)
+            .ground(GroundKind::Tarmac, |c| c == FAR_ROAD.0)
+            // The farmland's pasture and yard; its crops keep their colour's look.
+            .ground(GroundKind::Grass, |c| {
+                c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
+            });
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
+        if p.kind == Kind::Road {
+            if p.features.contains(&Feature::Slant) {
+                if p.features.contains(&Feature::Straight) || p.features.contains(&Feature::Flare) {
+                    return refuse("a slant road is neither straight nor a flare");
+                }
+                let opposite = matches!(
+                    p.road.as_slice(),
+                    [a, b] if matches!((a.face(), b.face()), (Some((axis_a, face_a)), Some((axis_b, face_b))) if axis_a == axis_b && face_a != face_b)
+                );
+                if !opposite {
+                    return refuse("a slant road names two ends on opposite faces");
+                }
+            }
+            if p.features.contains(&Feature::Flare) && p.road.len() != 3 {
+                return refuse("a flare road names three ends");
+            }
+            if p.features.contains(&Feature::Straight) {
+                if !matches!(p.road.len(), 2 | 3 | 4 | 6) {
+                    return refuse("a straight road names two, three, four or six ends");
+                }
+            } else if !(2..=3).contains(&p.road.len()) {
+                return refuse("a road names two ends, or three with a stub");
+            }
+        } else if !p.road.is_empty() || !p.features.is_empty() {
+            return refuse("road and features belong to the road kind");
+        }
+        Ok(())
+    }
+}
+
+/// The longest diagonal highway box, in metres of `z`, that still shows road markings.
+const MARKED_UP_TO_M: f32 = 12.0;
+/// A diagonal highway marking's width along `x`, in metres.
+const MARKING_M: f32 = 0.17;
+/// An edge line's inset from the road's side, as a share of the road's width.
+const EDGE_INSET: f32 = 0.11;
+/// A centre dash's length and the gap after it, in metres of `z`.
+const DASH_M: f32 = 1.0;
+
+/// Paints asphalt, with yellow edge lines and grey centre dashes on a short box. The long far
+/// boxes stay plain, since thin lines turn a distant road bright.
+fn highway_diagonal(bounds: Box3) -> Model {
+    let [sx, _, sz] = bounds.size();
+    // A box no wider than it is long leaves no width to derive: keep the road visible.
+    let width = if sx > sz { sx - sz } else { 0.6 * sx };
+    // A slanted stripe `wide` metres along `x`, starting `from` metres in from the road's
+    // `-x` side, over the share `v0..v1` of the box's length.
+    let stripe = |from: f32, wide: f32, v0: f32, v1: f32| {
+        let corner = |x: f32, v: f32| [x - 0.5 * sx + v * (sx - width), (v - 0.5) * sz];
+        [
+            corner(from, v0),
+            corner(from + wide, v0),
+            corner(from + wide, v1),
+            corner(from, v1),
+        ]
+    };
+    let mut c = road::Paving::new(bounds);
+    if sz > MARKED_UP_TO_M {
+        c.quad(stripe(0.0, width, 0.0, 1.0), swatch::ASPHALT);
+        return c.into_model();
+    }
+    // The stripes lie side by side, so that no piece lies on another.
+    let line = 0.5 * MARKING_M;
+    let [left, right] = [EDGE_INSET, 1.0 - EDGE_INSET].map(|at| at * width);
+    let middle = 0.5 * width;
+    let mut lay = |[from, to]: [f32; 2], [z0, z1]: [f32; 2], colour| {
+        c.quad(stripe(from, to - from, z0 / sz, z1 / sz), colour);
+    };
+    for (lane, colour) in [
+        ([0.0, left - line], swatch::ASPHALT),
+        ([left - line, left + line], swatch::YELLOW),
+        ([left + line, middle - line], swatch::ASPHALT),
+        ([middle + line, right - line], swatch::ASPHALT),
+        ([right - line, right + line], swatch::YELLOW),
+        ([right + line, width], swatch::ASPHALT),
+    ] {
+        lay(lane, [0.0, sz], colour);
+    }
+    let centre = [middle - line, middle + line];
+    // Half a gap at each end, so the spacing carries across a chain of tiles.
+    let starts = (0..u8::MAX).map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)));
+    let mut bare = 0.0;
+    for start in starts.take_while(|start| start + DASH_M <= sz) {
+        lay(centre, [bare, start], swatch::ASPHALT);
+        bare = start + DASH_M;
+        lay(centre, [start, bare], swatch::ROAD_DASH);
+    }
+    lay(centre, [bare, sz], swatch::ASPHALT);
+    c.into_model()
+}
+
+/// A farmland patch as `[left, top, right, bottom]` in fourteenths of the box.
+type Plot = [u8; 4];
+
+/// The green pasture.
+const PASTURE: [Plot; 14] = [
+    [6, 0, 8, 2],
+    [5, 2, 9, 5],
+    [12, 3, 14, 5],
+    [4, 5, 6, 6],
+    [7, 5, 8, 6],
+    [9, 5, 14, 6],
+    [0, 6, 2, 8],
+    [4, 6, 6, 7],
+    [9, 6, 12, 7],
+    [4, 7, 7, 9],
+    [8, 8, 12, 10],
+    [2, 9, 7, 12],
+    [8, 10, 13, 13],
+    [2, 12, 5, 14],
+];
+
+/// The ripe fields.
+const WHEAT: [Plot; 12] = [
+    [3, 1, 6, 2],
+    [8, 1, 11, 2],
+    [10, 2, 12, 5],
+    [2, 3, 5, 5],
+    [0, 5, 4, 6],
+    [6, 5, 7, 6],
+    [2, 6, 4, 8],
+    [6, 6, 9, 7],
+    [7, 7, 9, 8],
+    [7, 8, 8, 12],
+    [1, 8, 4, 9],
+    [6, 12, 8, 13],
+];
+
+/// The darker stubble fields.
+const STUBBLE: [Plot; 3] = [[2, 2, 5, 3], [9, 2, 10, 5], [12, 6, 13, 7]];
+
+/// Adds the patchwork and, in the one cell the plots leave out, the farmstead.
+///
+/// The plots never overlap, so each gets a canvas of its own: one shared canvas would cut
+/// every earlier plot along each later plot's edges.
+fn farmland(bounds: Box3, m: &mut Model) {
+    let share = |u: u8| f32::from(u) / 14.0;
+    for (plots, colour) in [
+        (&PASTURE[..], swatch::FOLIAGE_DARK),
+        (&WHEAT[..], swatch::GOLD),
+        (&STUBBLE[..], swatch::OCHRE),
+    ] {
+        for &[left, top, right, bottom] in plots {
+            let mut c = Canvas::blank(bounds);
+            c.paint_rect(
+                at(bounds, share(left), share(top)),
+                at(bounds, share(right), share(bottom)),
+                colour,
+            );
+            m.push(c.into_model());
+        }
+    }
+    // The farm's cell: the yard with its lane, then roofs (barn, house and two sheds).
+    let mut c = Canvas::blank(bounds);
+    for (left, top, right, bottom, colour) in [
+        (share(8), share(5), share(9), share(6), swatch::FOLIAGE_DARK),
+        (
+            0.577,
+            0.362,
+            0.637,
+            0.424,
+            swatch::FOLIAGE_DARK.darker(0.25),
+        ),
+        (0.580, 0.390, 0.634, 0.401, swatch::DIRT),
+        (0.582, 0.368, 0.608, 0.386, swatch::DARK_RED),
+        (0.615, 0.370, 0.631, 0.386, swatch::WHITE),
+        (0.581, 0.406, 0.597, 0.418, swatch::GREY),
+        (0.615, 0.406, 0.631, 0.416, swatch::GREY),
+    ] {
+        c.paint_rect(at(bounds, left, top), at(bounds, right, bottom), colour);
+    }
+    m.push(c.into_model());
+}
+
+/// The legacy flat tiles' plain grey, as on 0x04CB's airfield strips, which no swatch matches.
+const FAR_ROAD: Colour = Colour::rgb(92, 102, 115);
+
+/// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
+///
+/// Its roads are a twelfth of that span wide, the pair of lanes leaving at `-x` half that.
+fn road_loop(c: &mut Canvas, bounds: Box3, v: (f32, f32)) {
+    const ROAD: f32 = 1.0 / 12.0;
+    const BEND: f32 = 2.0 * ROAD;
+    // The cross road's sides and where the bends begin, as shares of the x side.
+    const CROSS: (f32, f32) = (0.375, 0.4375);
+    const BEND_U: f32 = 0.5;
+    let p = |u: f32, w: f32| at(bounds, u, v.0 + (v.1 - v.0) * w);
+    for flip in [false, true] {
+        let q = |u: f32, w: f32| p(u, if flip { 1.0 - w } else { w });
+        c.paint_rect(q(BEND_U, 0.0), q(1.0, ROAD), FAR_ROAD);
+        c.paint_convex(
+            &[
+                q(BEND_U, 0.0),
+                q(BEND_U, ROAD),
+                q(CROSS.1, BEND),
+                q(CROSS.0, BEND),
+            ],
+            FAR_ROAD,
+        );
+        c.paint_rect(
+            q(0.0, 0.5 - 0.75 * ROAD),
+            q(CROSS.0, 0.5 - 0.25 * ROAD),
+            FAR_ROAD,
+        );
+    }
+    c.paint_rect(p(CROSS.0, BEND), p(CROSS.1, 1.0 - BEND), FAR_ROAD);
+}
+
+/// Paints the ends of the airfields either side of the loop: two runways and their taxiways at
+/// the low z end, one runway and its two at the high end, joined at `-x`.
+fn airfield_ends(c: &mut Canvas, bounds: Box3) {
+    // `[left, top, right, bottom]` in 48ths of the box; the z spans are the ones the
+    // neighbouring stand-in 0x04CB draws, so the strips meet; the joins and crossed taxiways
+    // follow our 0x04C6 and 0x04CE rows.
+    const STRIPS: [[f32; 4]; 10] = [
+        [0.0, 0.0, 48.0, 1.0],
+        [0.0, 2.0, 48.0, 4.0],
+        [0.0, 6.0, 48.0, 9.0],
+        [0.0, 10.0, 48.0, 11.0],
+        [0.0, 4.0, 3.0, 6.0],
+        [0.0, 40.0, 48.0, 41.0],
+        [0.0, 43.0, 48.0, 45.0],
+        [0.0, 47.0, 48.0, 48.0],
+        [0.0, 41.0, 4.0, 43.0],
+        [0.0, 45.0, 4.0, 47.0],
+    ];
+    let p = |u: f32, v: f32| at(bounds, u / 48.0, v / 48.0);
+    for [left, top, right, bottom] in STRIPS {
+        c.paint_rect(p(left, top), p(right, bottom), FAR_ROAD);
+    }
+    // The crossed taxiways between the two runways.
+    for (a, b) in [(4.0, 6.0), (6.0, 4.0)] {
+        c.paint_convex(&[p(9.0, a), p(11.0, a), p(18.0, b), p(16.0, b)], FAR_ROAD);
+    }
+}
+
+/// The XZ point at box share `(u, v)` of `bounds`.
+fn at(bounds: Box3, u: f32, v: f32) -> [f32; 2] {
+    let [sx, _, sz] = bounds.size();
+    [(u - 0.5) * sx, (v - 0.5) * sz]
+}
+
+/// A regular octagon centred on `centre` with circumradius `radius`, in metres.
+fn octagon(centre: [f32; 2], radius: f32) -> [[f32; 2]; 8] {
+    std::array::from_fn(|k| {
+        let angle = std::f32::consts::TAU * k as f32 / 8.0;
+        [
+            centre[0] + radius * angle.cos(),
+            centre[1] + radius * angle.sin(),
+        ]
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use stunt_core::world::OpenModelMesh;
+
+    /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
+    const ROWS: [(Kind, u16, [f32; 3], u32); 9] = [
+        (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
+        (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
+        (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
+        (Kind::HighwayDiagonal, 0x0568, [18.0, 0.0, 12.0], 99),
+        (Kind::HighwayDiagonal, 0x0569, [66.0, 0.0, 60.0], 200),
+        (Kind::HighwayDiagonal, 0x056A, [245.91, 0.0, 240.0], 200),
+        (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
+        (Kind::AirfieldLoop, 0x04CF, [128.0, 0.0, 384.0], 360),
+        (Kind::RoadLoop, 0x04D2, [128.0, 0.0, 96.0], 200),
+    ];
+
+    fn of(kind: Kind) -> Params {
+        Params {
+            kind,
+            road: Vec::new(),
+            features: Vec::new(),
+        }
+    }
+
+    fn road_with(ends: &[&str], features: &[Feature]) -> Params {
+        Params {
+            road: ends
+                .iter()
+                .map(|&e| End::try_from(e.to_owned()).expect("a valid end"))
+                .collect(),
+            features: features.to_vec(),
+            ..of(Kind::Road)
+        }
+    }
+
+    fn road(ends: &[&str]) -> Params {
+        road_with(ends, &[])
+    }
+
+    /// The mesh of `kind` in `size` at `seed` with `budget`.
+    fn mesh(kind: Kind, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
+        let site = Site { size, seed, budget };
+        let mut m = Model::new();
+        let params = Params {
+            kind,
+            road: Vec::new(),
+            features: Vec::new(),
+        };
+        FlatTile::build(&params, &site, &mut m);
+        m.finish_with(size, FlatTile::FIT)
+    }
+
+    /// The box shares `(u, v)` of vertex `p` in `size`.
+    fn share(p: [f32; 3], size: [f32; 3]) -> (f32, f32) {
+        (p[0] / size[0] + 0.5, p[2] / size[2] + 0.5)
+    }
+
+    /// The cross product of `a -> b` and `a -> c` in XZ.
+    fn xz_cross(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    }
+
+    /// The solid colour covering `p` in `mesh`.
+    fn colour_at(mesh: &OpenModelMesh, p: [f32; 2]) -> [u8; 3] {
+        let mut found = None;
+        for (index, (tri, _)) in mesh.triangles.iter().enumerate() {
+            let q = tri.map(|v| [v[0], v[2]]);
+            let area = xz_cross(q[0], q[1], q[2]);
+            if area.abs() <= 1e-12 {
+                continue;
+            }
+            let sign = if area > 0.0 { 1.0 } else { -1.0 };
+            let inside = sign * xz_cross(q[0], q[1], p) >= -1e-4
+                && sign * xz_cross(q[1], q[2], p) >= -1e-4
+                && sign * xz_cross(q[2], q[0], p) >= -1e-4;
+            if !inside {
+                continue;
+            }
+            let colours = mesh
+                .corner_colours
+                .get(index)
+                .expect("corner colours are aligned with triangles");
+            assert!(
+                colours.iter().all(|colour| *colour == colours[0]),
+                "triangle {index} has one flat colour"
+            );
+            if let Some(existing) = found {
+                assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
+            } else {
+                found = Some(colours[0]);
+            }
+        }
+        found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
+    }
+
+    #[test]
+    fn flat_tile_fills_its_box_within_its_budget() {
+        let cases = [
+            RecipeCase {
+                label: "farmland",
+                params: of(Kind::Farmland),
+                toml: r#"{ kind = "farmland" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pond-field",
+                params: of(Kind::PondField),
+                toml: r#"{ kind = "pond_field" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "threshold",
+                params: of(Kind::Threshold),
+                toml: r#"{ kind = "threshold" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "highway-diagonal",
+                params: of(Kind::HighwayDiagonal),
+                toml: r#"{ kind = "highway_diagonal" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "centre-dashes",
+                params: of(Kind::CentreDashes),
+                toml: r#"{ kind = "centre_dashes" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "airfield-loop",
+                params: of(Kind::AirfieldLoop),
+                toml: r#"{ kind = "airfield_loop" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "road-loop",
+                params: of(Kind::RoadLoop),
+                toml: r#"{ kind = "road_loop" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "road",
+                params: road(&["w5 s16", "e38 32,43", "n8-24"]),
+                toml: r#"{ kind = "road", road = ["w5 s16", "e38 32,43", "n8-24"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "straight-road",
+                params: road_with(&["w0-12", "e28 42,36", "n24-36"], &[Feature::Straight]),
+                toml: r#"{ kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "slant-road",
+                params: road_with(&["e32-48", "w0-24"], &[Feature::Slant]),
+                toml: r#"{ kind = "road", road = ["e32-48", "w0-24"], features = ["slant"] }"#,
+                flat: true,
+            },
+        ];
+        check_recipe::<FlatTile>(
+            &cases,
+            &[(57, 0), (25, 1), (8, 1), (4, 7)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn every_kind_fits_the_floor_budget() {
+        for &(kind, _, size, budget) in &ROWS {
+            let mesh = mesh(kind, size, 0, budget);
+            let tris = u32::try_from(mesh.triangles.len()).expect("triangle count fits u32");
+            assert!(
+                tris <= FlatTile::FLOOR,
+                "{kind:?} draws {tris} triangles over the floor {}",
+                FlatTile::FLOOR
+            );
+            assert!(
+                tris <= budget,
+                "{kind:?} draws {tris} triangles over {budget}"
+            );
+        }
+    }
+
+    #[test]
+    fn tiles_lie_on_the_ground() {
+        for &(kind, id, size, budget) in &ROWS {
+            let mesh = mesh(kind, size, u32::from(id), budget);
+            assert!(
+                mesh.lamps.is_empty(),
+                "{kind:?} has no lamps, got {:?}",
+                mesh.lamps
+            );
+            let [hx, _, hz] = [size[0] / 2.0, 0.0, size[2] / 2.0];
+            for (tri, _) in &mesh.triangles {
+                for p in tri {
+                    assert_eq!(p[1], 0.0, "{kind:?} vertex {p:?} is off y = 0");
+                    assert!(
+                        p[0].abs() <= hx + 1e-3,
+                        "{kind:?} vertex x {} outside ±{hx}",
+                        p[0]
+                    );
+                    assert!(
+                        p[2].abs() <= hz + 1e-3,
+                        "{kind:?} vertex z {} outside ±{hz}",
+                        p[2]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pond_field_keeps_its_side_touches() {
+        const EDGE: f32 = 1e-4;
+        let &(_, id, size, budget) = ROWS
+            .iter()
+            .find(|&&(kind, ..)| kind == Kind::PondField)
+            .expect("pond field row");
+        let mesh = mesh(Kind::PondField, size, u32::from(id), budget);
+        let mut corner = false;
+        let mut right = Vec::new();
+        let mut top = Vec::new();
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                let (u, v) = share(*p, size);
+                let on_u_edge = u.abs() <= EDGE || (u - 1.0).abs() <= EDGE;
+                let on_v_edge = v.abs() <= EDGE || (v - 1.0).abs() <= EDGE;
+                if !(on_u_edge || on_v_edge) {
+                    continue;
+                }
+                if u.abs() <= EDGE && (v - 1.0).abs() <= EDGE {
+                    corner = true;
+                } else if (u - 1.0).abs() <= EDGE && (0.21 - EDGE..=0.31 + EDGE).contains(&v) {
+                    right.push(v);
+                } else if v.abs() <= EDGE && (u - 0.62).abs() <= 0.02 + EDGE {
+                    top.push(u);
+                } else {
+                    panic!("unexpected edge vertex ({u}, {v}) from {p:?}");
+                }
+            }
+        }
+        assert!(corner, "the tile keeps its (0, 1) corner");
+        assert!(
+            right.iter().any(|v| (v - 0.21).abs() <= EDGE)
+                && right.iter().any(|v| (v - 0.31).abs() <= EDGE),
+            "vertices on u = 1 lie between v = 0.21 and v = 0.31: {right:?}"
+        );
+        assert!(!top.is_empty(), "a vertex on v = 0 lies at u = 0.62 ± 0.02");
+    }
+
+    #[test]
+    fn markings_reach_their_edges() {
+        const EDGE: f32 = 1e-4;
+        for &(kind, id, size, budget) in &ROWS {
+            if kind == Kind::PondField {
+                continue;
+            }
+            let mesh = mesh(kind, size, u32::from(id), budget);
+            let mut edges = [false; 4];
+            for (tri, _) in &mesh.triangles {
+                for p in tri {
+                    let (u, v) = share(*p, size);
+                    edges[0] |= (u - 0.0).abs() <= EDGE;
+                    edges[1] |= (u - 1.0).abs() <= EDGE;
+                    edges[2] |= (v - 0.0).abs() <= EDGE;
+                    edges[3] |= (v - 1.0).abs() <= EDGE;
+                }
+            }
+            assert_eq!(
+                edges, [true; 4],
+                "{kind:?} reaches the u = 0, u = 1, v = 0 and v = 1 edges"
+            );
+        }
+    }
+
+    /// Whether any triangle of `mesh` covers `p`.
+    fn covered(mesh: &OpenModelMesh, p: [f32; 2]) -> bool {
+        mesh.triangles.iter().any(|(tri, _)| {
+            let [a, b, c] = tri.map(|v| [v[0], v[2]]);
+            let sides = [xz_cross(a, b, p), xz_cross(b, c, p), xz_cross(c, a, p)];
+            sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+        })
+    }
+
+    #[test]
+    fn the_road_loop_joins_up_in_both_stand_ins() {
+        // Paved, then bare, box shares of the loop itself.
+        let paved = [
+            (1.0, 0.04),
+            (0.5, 0.04),
+            (0.45, 0.12),
+            (0.41, 0.17),
+            (0.41, 0.5),
+            (0.41, 0.83),
+            (0.45, 0.88),
+            (1.0, 0.96),
+            (0.0, 0.46),
+            (0.37, 0.46),
+            (0.0, 0.54),
+            (0.37, 0.54),
+        ];
+        let bare = [
+            (0.7, 0.5),
+            (0.2, 0.5),
+            (0.2, 0.2),
+            (0.38, 0.03),
+            (0.38, 0.97),
+        ];
+        for (kind, from, to) in [
+            (Kind::RoadLoop, 0.0, 1.0),
+            (Kind::AirfieldLoop, 0.375, 0.625),
+        ] {
+            let &(_, id, size, budget) = ROWS.iter().find(|row| row.0 == kind).expect("a row");
+            let bounds = Box3::from_size(size).expect("a box");
+            let mesh = mesh(kind, size, u32::from(id), budget);
+            let point = |(u, w): (f32, f32)| at(bounds, u, from + (to - from) * w);
+            for share in paved {
+                assert!(
+                    covered(&mesh, point(share)),
+                    "{kind:?} leaves {share:?} bare"
+                );
+            }
+            for share in bare {
+                assert!(!covered(&mesh, point(share)), "{kind:?} paves {share:?}");
+            }
+        }
+    }
+
+    /// The diagonal highway rows.
+    fn highway_rows() -> impl Iterator<Item = (u16, [f32; 3], u32)> {
+        ROWS.iter()
+            .filter(|&&(kind, ..)| kind == Kind::HighwayDiagonal)
+            .map(|&(_, id, size, budget)| (id, size, budget))
+    }
+
+    #[test]
+    fn the_highway_runs_from_minus_minus_to_plus_plus() {
+        for (id, size, budget) in highway_rows() {
+            let mesh = mesh(Kind::HighwayDiagonal, size, u32::from(id), budget);
+            // Inside the corner by twice as far in `x` as in `z`, clear of the slanting side.
+            let [hx, hz] = [size[0] / 2.0 - 0.2, size[2] / 2.0 - 0.1];
+            assert!(covered(&mesh, [-hx, -hz]), "{id:#06X} starts at -x, -z");
+            assert!(covered(&mesh, [hx, hz]), "{id:#06X} ends at +x, +z");
+            assert!(!covered(&mesh, [hx, -hz]), "{id:#06X} is bare at +x, -z");
+            assert!(!covered(&mesh, [-hx, hz]), "{id:#06X} is bare at -x, +z");
+        }
+    }
+
+    #[test]
+    fn highway_tiles_chain_along_the_diagonal() {
+        const EDGE: f32 = 1e-3;
+        for (id, size, budget) in highway_rows() {
+            let mesh = mesh(Kind::HighwayDiagonal, size, u32::from(id), budget);
+            // The `x` extent of the road's end on the `z` side at `z`.
+            let end = |z: f32| {
+                mesh.triangles
+                    .iter()
+                    .flat_map(|(tri, _)| tri)
+                    .filter(|p| (p[2] - z).abs() <= EDGE)
+                    .fold((f32::MAX, f32::MIN), |(low, high), p| {
+                        (low.min(p[0]), high.max(p[0]))
+                    })
+            };
+            // The next tile sits one box length along both `x` and `z`.
+            let (near, far) = (end(-size[2] / 2.0), end(size[2] / 2.0));
+            assert!(
+                (near.0 + size[2] - far.0).abs() <= EDGE
+                    && (near.1 + size[2] - far.1).abs() <= EDGE,
+                "{id:#06X}: far end {far:?} is not the near end {near:?} moved by {}",
+                size[2]
+            );
+        }
+    }
+
+    #[test]
+    fn the_airfield_strips_meet_the_next_stand_in() {
+        let &(kind, id, size, budget) = ROWS
+            .iter()
+            .find(|row| row.0 == Kind::AirfieldLoop)
+            .expect("a row");
+        let bounds = Box3::from_size(size).expect("a box");
+        let mesh = mesh(kind, size, u32::from(id), budget);
+        // 48ths of the z side paved where 0x04CB joins it, at `+x`.
+        let paved = [0, 2, 3, 6, 7, 8, 10, 18, 29, 40, 43, 44, 47];
+        for k in 0..48u8 {
+            let p = at(bounds, 0.999, (f32::from(k) + 0.5) / 48.0);
+            assert_eq!(covered(&mesh, p), paved.contains(&k), "48th {k}");
+        }
+    }
+
+    #[test]
+    fn the_pond_is_water_in_sand_in_grass() {
+        let &(_, _, size, _) = ROWS
+            .iter()
+            .find(|&&(kind, ..)| kind == Kind::PondField)
+            .expect("pond field row");
+        let bounds = Box3::from_size(size).expect("pond field box");
+        let s = size[0].min(size[2]);
+        let centre = at(bounds, 0.42, 0.58);
+        let mesh = mesh(Kind::PondField, size, 0x02AA, 250);
+        assert_eq!(colour_at(&mesh, centre), swatch::WATER.0, "pond centre");
+        assert_eq!(
+            colour_at(&mesh, [centre[0] + 0.115 * s, centre[1]]),
+            swatch::SAND.0,
+            "sand ring"
+        );
+        assert_eq!(
+            colour_at(&mesh, [centre[0] + 0.20 * s, centre[1]]),
+            swatch::GRASS.0,
+            "grass field"
+        );
+    }
+
+    /// One `road` row's test data: id, ends, features and real `shapes.csv` box.
+    type RoadRow = (u16, &'static [&'static str], &'static [Feature], [f32; 3]);
+
+    /// The ends, features and box of the `road` rows and their far copies;
+    /// 0x041F repeats 0x0420's, 0x041D repeats 0x041E's, 0x0421 repeats 0x0422's, 0x055B and
+    /// 0x055C repeat 0x055A's, and 0x055D is 0x055A's ends with `plain`.
+    const ROADS: [RoadRow; 13] = [
+        (
+            0x041E,
+            &["e24-48", "w24 s5"],
+            &[Feature::Straight],
+            [18.0, 0.0, 8.0],
+        ),
+        (
+            0x0420,
+            &["n43 e32", "s10 5,16", "w24-40"],
+            &[],
+            [20.0, 0.0, 12.0],
+        ),
+        (
+            0x0422,
+            &["w0-12", "e28 42,36", "n24-36"],
+            &[Feature::Straight, Feature::Flare],
+            [16.0, 0.0, 24.0],
+        ),
+        (
+            0x042E,
+            &["w2 s3", "n43-48"],
+            &[Feature::Straight, Feature::Plain],
+            [31.0, 0.0, 32.0],
+        ),
+        (
+            0x042F,
+            &["n0-5", "e0-6"],
+            &[Feature::Straight, Feature::Plain],
+            [32.0, 0.0, 32.0],
+        ),
+        (
+            0x0430,
+            &["s0-4", "n9-15", "n20-26", "s44-48"],
+            &[Feature::Straight, Feature::Plain],
+            [33.0, 0.0, 16.0],
+        ),
+        (0x0439, &["s0-24", "n24 e43"], &[], [8.0, 0.0, 18.0]),
+        (
+            0x043A,
+            &["w5 s16", "e38 32,43", "n8-24"],
+            &[],
+            [12.0, 0.0, 20.0],
+        ),
+        (
+            0x043B,
+            &["n36-48", "s20 12,6", "w12-24"],
+            &[Feature::Straight, Feature::Flare],
+            [24.0, 0.0, 16.0],
+        ),
+        (
+            0x0459,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [90.0, 0.0, 64.0],
+        ),
+        (
+            0x045A,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [90.0, 0.0, 64.0],
+        ),
+        (
+            0x045B,
+            &["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"],
+            &[Feature::Straight, Feature::Plain],
+            [88.0, 0.0, 64.0],
+        ),
+        (
+            0x055A,
+            &["e32-48", "w0-24"],
+            &[Feature::Slant],
+            [16.0, 0.0, 12.0],
+        ),
+    ];
+
+    #[test]
+    fn roads_meet_their_ends_and_fit_the_floor_budget() {
+        const EDGE: f32 = 0.015;
+        for (id, ends, features, size) in ROADS {
+            let params = road_with(ends, features);
+            let site = Site {
+                size,
+                seed: u32::from(id),
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&params, &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let tris = mesh.triangles.len();
+            assert!(tris <= 200, "0x{id:04X} draws {tris} triangles");
+            let points: Vec<(f32, f32)> = mesh
+                .triangles
+                .iter()
+                .flat_map(|(tri, _)| tri.map(|p| share(p, size)))
+                .collect();
+            let near = |a: f32, b: f32| (a - b).abs() <= EDGE;
+            // Every end's points are reached.
+            let ends: Vec<Vec<(f32, f32)>> = params
+                .road
+                .iter()
+                .map(|end| {
+                    end.cut(site.box3().expect("a box"))
+                        .map(|p| (p[0] / size[0] + 0.5, p[1] / size[2] + 0.5))
+                        .to_vec()
+                })
+                .collect();
+            for &(u, v) in ends.iter().flatten() {
+                assert!(
+                    points.iter().any(|&(a, b)| near(a, u) && near(b, v)),
+                    "0x{id:04X} misses its end point ({u}, {v})"
+                );
+            }
+            // And the paving touches a side only within one end's cut.
+            for &(u, v) in &points {
+                let on = |a: f32| a.abs() <= 1e-3 || (a - 1.0).abs() <= 1e-3;
+                let on_side = on(u) || on(v);
+                let in_cut = ends.iter().any(|end| {
+                    let span = |f: fn(&(f32, f32)) -> f32| {
+                        let (a, b) = (f(&end[0]), f(&end[1]));
+                        a.min(b) - EDGE..=a.max(b) + EDGE
+                    };
+                    span(|p| p.0).contains(&u) && span(|p| p.1).contains(&v)
+                });
+                // A slant road's +z edge runs level along the +z side for its first quarter.
+                let slant_run = features.contains(&Feature::Slant)
+                    && (v - 1.0).abs() <= 1e-3
+                    && u >= 0.75 - EDGE;
+                assert!(
+                    !on_side || in_cut || slant_run,
+                    "0x{id:04X} touches a side at ({u}, {v}) outside its ends"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_slant_row_is_drawn_level_for_its_first_quarter_plain_or_marked() {
+        // A slant's edge holds the first cut's `z` until a quarter of the way across, which a
+        // square-to-both-faces bend does not.
+        let size = [16.0, 0.0, 12.0];
+        for features in [&[Feature::Slant][..], &[Feature::Slant, Feature::Plain][..]] {
+            let site = Site {
+                size,
+                seed: 0x055A,
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&road_with(&["e32-48", "w0-24"], features), &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let has = |u: f32, v: f32| {
+                mesh.triangles.iter().any(|(tri, _)| {
+                    tri.iter().any(|&p| {
+                        let (a, b) = share(p, size);
+                        (a - u).abs() < 1e-3 && (b - v).abs() < 1e-3
+                    })
+                })
+            };
+            assert!(has(0.75, 1.0), "{features:?}: outer edge leaves level");
+            assert!(
+                has(0.75, 32.0 / 48.0),
+                "{features:?}: inner edge leaves level"
+            );
+        }
+    }
+
+    #[test]
+    fn a_slant_bends_one_way_only() {
+        let params = road_with(&["e32-48", "w0-24"], &[Feature::Slant]);
+        let bounds = Box3::from_size([16.0, 0.0, 12.0]).expect("a box");
+        let [a, b] = [params.road[0].cut(bounds), params.road[1].cut(bounds)];
+        let sides = road::Sides::slant(a, b);
+        for (name, edge) in [("left", &sides.left), ("right", &sides.right)] {
+            let turns: Vec<f32> = edge
+                .windows(3)
+                .filter_map(|w| match *w {
+                    [a, b, c] => Some(xz_cross(a, b, c)),
+                    _ => None,
+                })
+                .filter(|&turn| turn.abs() > 1e-6)
+                .collect();
+            assert!(!turns.is_empty(), "slant {name} edge bends");
+            assert!(
+                turns.iter().all(|&turn| turn > 0.0) || turns.iter().all(|&turn| turn < 0.0),
+                "slant {name} edge bends one way only, turns {turns:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn flares_pave_their_gore() {
+        // The flare triangles in 48ths: 0x0421/0x0422 run (24, 297/7), (24, 180/7), (0, 12);
+        // 0x043B runs (39/7, 24), (156/7, 24), (36, 48). Test each at its centroid.
+        let mut rows: Vec<RoadRow> = ROADS
+            .iter()
+            .filter(|&&(_, _, features, _)| features.contains(&Feature::Flare))
+            .copied()
+            .collect();
+        // 0x0421 repeats 0x0422's ends, features and box.
+        rows.push((
+            0x0421,
+            &["w0-12", "e28 42,36", "n24-36"],
+            &[Feature::Straight, Feature::Flare],
+            [16.0, 0.0, 24.0],
+        ));
+        for (id, ends, features, size) in rows {
+            let params = road_with(ends, features);
+            let site = Site {
+                size,
+                seed: u32::from(id),
+                budget: FlatTile::FLOOR,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&params, &site, &mut m);
+            let mesh = m.finish_with(size, FlatTile::FIT);
+            let bounds = site.box3().expect("a box");
+            let (u, v) = match id {
+                0x0421 | 0x0422 => (16.0 / 48.0, (187.0 / 7.0) / 48.0),
+                0x043B => ((149.0 / 7.0) / 48.0, 32.0 / 48.0),
+                _ => panic!("unexpected flare row 0x{id:04X}"),
+            };
+            assert_eq!(
+                colour_at(&mesh, at(bounds, u, v)),
+                swatch::ROAD.0,
+                "0x{id:04X} flare gore"
+            );
+        }
+    }
+
+    #[test]
+    fn check_counts_road_ends_by_straight() {
+        let ends = ["w0-12", "e28 42,36", "n24-36", "s0-4", "n9-15", "w24 s5"];
+        for n in [2, 3, 4, 6] {
+            let params = road_with(&ends[..n], &[Feature::Straight]);
+            assert!(FlatTile::check(&params).is_ok(), "straight with {n} ends");
+        }
+        for n in [0, 1, 5] {
+            let params = road_with(&ends[..n], &[Feature::Straight]);
+            assert!(FlatTile::check(&params).is_err(), "straight with {n} ends");
+        }
+        for n in [2, 3] {
+            let params = road_with(&ends[..n], &[]);
+            assert!(FlatTile::check(&params).is_ok(), "bent with {n} ends");
+        }
+        for n in [0, 1, 4, 5, 6] {
+            let params = road_with(&ends[..n], &[]);
+            assert!(FlatTile::check(&params).is_err(), "bent with {n} ends");
+        }
+        for features in [
+            &[Feature::Flare][..],
+            &[Feature::Straight, Feature::Flare][..],
+        ] {
+            let params = road_with(&ends[..3], features);
+            assert!(FlatTile::check(&params).is_ok(), "flare with 3 ends");
+            for n in [0, 1, 2, 4, 5, 6] {
+                let params = road_with(&ends[..n], features);
+                assert!(FlatTile::check(&params).is_err(), "flare with {n} ends");
+            }
+        }
+        let slant = road_with(&["e32-48", "w0-24"], &[Feature::Slant]);
+        assert!(
+            FlatTile::check(&slant).is_ok(),
+            "slant between opposite faces"
+        );
+        for (ends, features) in [
+            (&["e32-48"][..], &[Feature::Slant][..]),
+            (&["e32-48", "w0-24", "n0-12"][..], &[Feature::Slant][..]),
+            (
+                &["e32-48", "w0-24"][..],
+                &[Feature::Slant, Feature::Straight][..],
+            ),
+            (
+                &["e32-48", "w0-24", "n0-12"][..],
+                &[Feature::Slant, Feature::Flare][..],
+            ),
+            (&["e32-48", "e0-12"][..], &[Feature::Slant][..]),
+            (&["e32-48", "n0-12"][..], &[Feature::Slant][..]),
+            (&["n43 e32", "s10 5,16"][..], &[Feature::Slant][..]),
+        ] {
+            let params = road_with(ends, features);
+            assert!(
+                FlatTile::check(&params).is_err(),
+                "slant refuses {ends:?} {features:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn ends_are_two_points_with_one_on_a_face() {
+        for good in ["w24-40", "n43 e32", "s10 5,16"] {
+            assert!(End::try_from(good.to_owned()).is_ok(), "{good}");
+        }
+        for bad in ["", "w24", "x1-2", "n24-24", "5,16 6,17", "n49 e2"] {
+            assert!(End::try_from(bad.to_owned()).is_err(), "{bad}");
+        }
+    }
+}

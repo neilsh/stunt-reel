@@ -1,4 +1,4 @@
-//! `stuntreel shape-views`: orthographic top, side and front views of an archive's shapes.
+//! `stuntreel shape-views`: orthographic top, side, front, back and iso views of an archive's shapes.
 //!
 //! Every `MODEL_%04X.SOD` shape (or those `--shapes` names) is decoded as
 //! `export-gltf --shape` decodes it, then drawn alone at the origin through
@@ -7,11 +7,15 @@
 //!
 //! - top looks down −y with the nose (+z) up the page;
 //! - side looks from −x with the nose to the right;
-//! - front looks from +z.
+//! - front looks from +z;
+//! - back looks from −z, so a sign's far face reads the right way round;
+//! - iso looks from (+x, +y, +z), a three-quarter view that shows depth the others hide.
 //!
 //! The output directory gets one `<ID>.png` per shape, its views side by side with a strip
 //! under each naming the shape's hex id and the view, and `manifest.json`, which records
-//! each shape's geometry hash so two runs can be compared shape by shape.
+//! each shape's geometry hash so two runs can be compared shape by shape, and with
+//! `--open-models` a hash of the island palette the views draw in. `--hash-only` writes
+//! that manifest alone, without opening a renderer.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -24,11 +28,15 @@ use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use stunt_core::contracts::{PaletteControls, ShapeExtent, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::flm::FilmTimeline;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::{
     ActorDraw, DrawSource, FilmScene, SceneFrame, ViewCamera, decode_archive_shapes,
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
-use stunt_render::{CameraController, Offscreen, Projection, RenderError, RenderOptions, Renderer};
+use stunt_render::{
+    Atmosphere, CameraController, Look, ModernEffects, Offscreen, Projection, RenderError,
+    RenderOptions, Renderer,
+};
 
 use crate::page_slot::PageSlot;
 use crate::scene::read_anchor_table;
@@ -37,7 +45,7 @@ use crate::scene::read_anchor_table;
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel shape-views",
-    about = "Draw orthographic top, side and front views of an archive's shapes"
+    about = "Draw orthographic top, side, front, back and iso views of an archive's shapes"
 )]
 struct Options {
     /// Archive holding the MODEL_%04X.SOD shapes
@@ -59,9 +67,24 @@ struct Options {
     /// Edge of one square view tile, in pixels
     #[arg(long, value_name = "PX", default_value_t = 256, value_parser = clap::value_parser!(u32).range(16..=4096))]
     tile: u32,
+    /// How the views are shaded; modern is bare, with none of the film's finishes (no
+    /// grade, vignette, detail, antialias, bloom, fog or haze)
+    #[arg(long, value_name = "LOOK", default_value = "mode13h")]
+    look: LookArg,
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
+    /// Draw each shape as its open model in the committed `data/open` (a `props/` row, else
+    /// its shapes.csv catch-all box, lifted as scenery); a shape with neither keeps its geometry
+    #[arg(long = "open-models", alias = "stand-in")]
+    open_models: bool,
+    /// With --open-models: the shape packs to draw from, comma-separated, first wins
+    /// (default the shared order, as stuntreel --packs)
+    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = clap::value_parser!(stunt_scene::PackOrder))]
+    packs: Option<stunt_scene::PackOrder>,
+    /// Write only manifest.json: no images, and no renderer
+    #[arg(long = "hash-only")]
+    hash_only: bool,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
     out: PathBuf,
@@ -82,6 +105,38 @@ enum View {
     Side,
     /// Looks from +z.
     Front,
+    /// Looks from −z.
+    Back,
+    /// Looks from (+x, +y, +z), the eye on the shape's near, right, upper corner.
+    Iso,
+}
+
+/// The `--look` choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum LookArg {
+    Mode13h,
+    Modern,
+}
+
+/// The renderer options `--look` selects, every modern finish off. A view's eye sits 100 bounding
+/// radii from its shape, so the film's fog and haze would fade a shape past 80 m whole (#3046):
+/// a modern view has its atmosphere off, as a sheet has no distance to fade over.
+fn render_options(look: LookArg) -> RenderOptions {
+    let (look, effects) = match look {
+        LookArg::Mode13h => (Look::Mode13h, ModernEffects::default()),
+        LookArg::Modern => (
+            Look::Modern,
+            ModernEffects {
+                atmosphere: Atmosphere::Off,
+                ..ModernEffects::default()
+            },
+        ),
+    };
+    RenderOptions {
+        look,
+        effects,
+        ..RenderOptions::default()
+    }
 }
 
 /// Tilt of the top view's eye toward −z, in radians: the renderer's look-at keeps world +y
@@ -103,6 +158,8 @@ impl View {
             Self::Top => Vec3::new(0.0, 1.0, -TOP_TILT).normalize(),
             Self::Side => Vec3::NEG_X,
             Self::Front => Vec3::Z,
+            Self::Back => Vec3::NEG_Z,
+            Self::Iso => Vec3::ONE.normalize(),
         }
     }
 
@@ -111,7 +168,8 @@ impl View {
         match self {
             Self::Top => [0, 2],
             Self::Side => [2, 1],
-            Self::Front => [0, 1],
+            Self::Front | Self::Back => [0, 1],
+            Self::Iso => unreachable!("the iso view frames its projected corners"),
         }
     }
 
@@ -120,7 +178,26 @@ impl View {
             Self::Top => "top",
             Self::Side => "side",
             Self::Front => "front",
+            Self::Back => "back",
+            Self::Iso => "iso",
         }
+    }
+
+    /// Half the larger screen extent of a box of `size` seen from this view.
+    fn half_extent(self, size: Vec3) -> f32 {
+        let half = if self == Self::Iso {
+            // The box's corners project to a hexagon, so each screen axis spans the sum of the
+            // box's sizes weighted by that axis' components.
+            let forward = -self.eye_direction();
+            let right = forward.cross(Vec3::Y).normalize();
+            let up = right.cross(forward);
+            let span = |axis: Vec3| axis.abs().dot(size);
+            span(right).max(span(up)) / 2.0
+        } else {
+            let [across, up] = self.screen_axes();
+            size[across].max(size[up]) / 2.0
+        };
+        half.max(0.05)
     }
 
     /// An orthographic camera on a square tile framed to `extent`, looking along this view.
@@ -129,8 +206,7 @@ impl View {
         let max = Vec3::from_array(extent.max);
         let centre = (min + max) / 2.0;
         let size = max - min;
-        let [across, up] = self.screen_axes();
-        let half_height = (size[across].max(size[up]) / 2.0).max(0.05) * FRAME_MARGIN;
+        let half_height = self.half_extent(size) * FRAME_MARGIN;
         let radius = (size.length() / 2.0).max(0.05);
         let distance = radius * EYE_DISTANCE_RADII;
         let eye = centre + self.eye_direction() * distance;
@@ -140,6 +216,7 @@ impl View {
             target: centre.to_array(),
             fov_degrees: 0.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         camera.projection = Projection::Orthographic { half_height };
         camera.aspect_ratio = 1.0;
@@ -219,13 +296,28 @@ fn geometry_hash(model: &SodModelIr) -> Result<String, serde_json::Error> {
     for root in &model.root_nodes {
         hasher.update(root.0.to_le_bytes());
     }
-    Ok(hasher
+    Ok(hex_digest(hasher))
+}
+
+/// SHA-256 of `island`'s anchors, which a shape's geometry hash does not cover.
+///
+/// # Errors
+///
+/// The palette fails to serialise.
+fn palette_hash(island: &IslandPalette) -> Result<String, serde_json::Error> {
+    let mut hasher = Sha256::new();
+    hasher.update(serde_json::to_vec(island)?);
+    Ok(hex_digest(hasher))
+}
+
+fn hex_digest(hasher: Sha256) -> String {
+    hasher
         .finalize()
         .iter()
         .fold(String::with_capacity(64), |mut hex, b| {
             let _ = write!(hex, "{b:02x}");
             hex
-        }))
+        })
 }
 
 /// `manifest.json`: what one run drew, keyed by shape id.
@@ -234,6 +326,10 @@ struct Manifest {
     archive: String,
     views: Vec<View>,
     tile_px: u32,
+    /// [`palette_hash`] of the island palette the open models snapped to; absent without
+    /// `--open-models`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    island_palette_hash: Option<String>,
     shapes: Vec<ShapeEntry>,
 }
 
@@ -283,35 +379,66 @@ pub(crate) fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let drawn = manifest.shapes.iter().filter(|s| s.image.is_some()).count();
     let failed = manifest.shapes.iter().filter(|s| s.error.is_some()).count();
     let partial = manifest.shapes.iter().filter(|s| s.stop.is_some()).count();
+    let done = if options.hash_only {
+        format!("hashed {}", manifest.shapes.len() - failed)
+    } else {
+        format!("drew {drawn}")
+    };
     println!(
-        "[stuntreel] drew {drawn} of {} shapes to {} ({failed} failed to decode, {partial} partial)",
+        "[stuntreel] {done} of {} shapes to {} ({failed} failed to decode, {partial} partial)",
         manifest.shapes.len(),
         options.out.display()
     );
     Ok(())
 }
 
-/// Decodes the selected shapes, writes their images and `manifest.json`, and returns it.
+/// Decodes the selected shapes, writes `manifest.json` and, unless `--hash-only`, their
+/// images, and returns the manifest.
 fn draw_views(options: &Options) -> Result<Manifest, ViewsError> {
-    let (shapes, errors) = load_shapes(options)?;
+    let (shapes, errors, island) = load_shapes(options)?;
     fs::create_dir_all(&options.out)
         .map_err(|e| format!("create {}: {e}", options.out.display()))?;
-    let entries = draw_shapes(shapes, &errors, &options.views, options.tile, &options.out)?;
+    let island_palette_hash = island
+        .as_ref()
+        .map(palette_hash)
+        .transpose()
+        .map_err(|e| format!("hash the island palette: {e}"))?;
+    let drawn_views: &[View] = if options.hash_only {
+        &[]
+    } else {
+        &options.views
+    };
+    let entries = draw_shapes(
+        shapes,
+        &errors,
+        island,
+        drawn_views,
+        options.tile,
+        options.look,
+        &options.out,
+    )?;
     let manifest = Manifest {
         archive: options.archive.display().to_string(),
         views: options.views.clone(),
         tile_px: options.tile,
+        island_palette_hash,
         shapes: entries,
     };
     let path = options.out.join("manifest.json");
-    let json =
+    let mut json =
         serde_json::to_string_pretty(&manifest).map_err(|e| format!("serialize manifest: {e}"))?;
-    fs::write(&path, json + "\n").map_err(|e| format!("write {}: {e}", path.display()))?;
+    json.push('\n');
+    fs::write(&path, json).map_err(|e| format!("write {}: {e}", path.display()))?;
     Ok(manifest)
 }
 
-/// The selected shapes that decoded, and why each selected one that did not failed.
-type Selection = (BTreeMap<u16, SodModelIr>, BTreeMap<u16, String>);
+/// The selected shapes that decoded, why each selected one that did not failed, and the
+/// island palette they draw in when open models replaced them.
+type Selection = (
+    BTreeMap<u16, SodModelIr>,
+    BTreeMap<u16, String>,
+    Option<IslandPalette>,
+);
 
 /// Decodes the archive and keeps the shapes `--shapes` names (all of them without it).
 fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
@@ -345,16 +472,60 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         shapes.retain(|id, _| ids.contains(id));
         errors.retain(|id, _| ids.contains(id));
     }
-    Ok((shapes, errors))
+    let island = if options.open_models {
+        swap_in_open_models(
+            &crate::island_features::default_dir(),
+            &options.packs.clone().unwrap_or_default(),
+            &mut shapes,
+        )?
+    } else {
+        None
+    };
+    Ok((shapes, errors, island))
 }
 
-/// Draws each shape's `views` into `out/<ID>.png` and returns the manifest rows of the
-/// shapes and the failed decodes, by id.
+/// Replaces each shape with the open model `dir` draws it as on the kit island
+/// ([`crate::island_features::OpenModels::lookup`] as scenery: a `props/` row, else the
+/// `shapes.csv` catch-all box); a shape with neither, or a blank row, keeps its game geometry.
+/// Returns the island palette the open models snapped their colours to, which the views must
+/// draw in, as a film does: in the game's palette a snapped index can be another hue (#2062).
+fn swap_in_open_models(
+    dir: &Path,
+    order: &stunt_scene::PackOrder,
+    shapes: &mut BTreeMap<u16, SodModelIr>,
+) -> Result<Option<IslandPalette>, ViewsError> {
+    let open_model = crate::island_features::read_open_models(dir, order)?;
+    for (&id, shape) in shapes.iter_mut() {
+        if let Some(prop) = open_model.lookup(id, crate::island_features::Role::Scenery) {
+            *shape = stunt_core::world::open_model_shape(&prop);
+        }
+    }
+    Ok(open_model.palette)
+}
+
+/// The scene the views draw `shapes` from, in `island`'s palette when given.
+fn views_scene(shapes: BTreeMap<u16, SodModelIr>, island: Option<IslandPalette>) -> FilmScene {
+    let scene = FilmScene::new(
+        FilmTimeline::new(vec![], vec![]),
+        shapes.into_iter().collect(),
+        None,
+    );
+    match island {
+        Some(island) => scene.with_island_palette(island),
+        None => scene,
+    }
+}
+
+/// Draws each shape's `views` in `look`, and in `island`'s palette when given, into
+/// `out/<ID>.png` and returns the manifest rows of the shapes and the failed decodes, by id.
+/// With no `views` it draws nothing and opens no renderer.
 fn draw_shapes(
     shapes: BTreeMap<u16, SodModelIr>,
     errors: &BTreeMap<u16, String>,
+    island: Option<IslandPalette>,
     views: &[View],
     tile: u32,
+    look: LookArg,
     out: &Path,
 ) -> Result<Vec<ShapeEntry>, ViewsError> {
     let mut entries: BTreeMap<u16, ShapeEntry> = errors
@@ -369,11 +540,7 @@ fn draw_shapes(
         })
         .collect();
     let ids: Vec<u16> = shapes.keys().copied().collect();
-    let scene = FilmScene::new(
-        FilmTimeline::new(vec![], vec![]),
-        shapes.into_iter().collect(),
-        None,
-    );
+    let mut scene = views_scene(shapes, island);
     let sink = PageSlot::default();
     let mut renderer = None;
     for id in ids {
@@ -395,15 +562,15 @@ fn draw_shapes(
             }),
             ..ShapeEntry::default()
         };
-        if let Some(extent) = model.extent() {
+        if let Some(extent) = model.extent().filter(|_| !views.is_empty()) {
             let renderer = match &mut renderer {
                 Some(renderer) => renderer,
                 None => renderer.insert(
                     Renderer::offscreen(
-                        &scene,
-                        Offscreen::new(tile, tile),
+                        &mut scene,
+                        Offscreen::new(tile, tile).edge_to_edge(),
                         Box::new(sink.clone()),
-                        RenderOptions::default(),
+                        render_options(look),
                     )
                     .map_err(ViewsError::Render)?,
                 ),
@@ -429,9 +596,14 @@ fn draw_shapes(
                         bank: AngleBank::REST,
                     }],
                     sprites: Vec::new(),
+                    blasts: Vec::new(),
+                    smoke: Vec::new(),
+                    impacts: Vec::new(),
                     view_facing: Vec::new(),
                     palette: PaletteControls::default(),
                     credits: None,
+                    terrain_ranks: Vec::new(),
+                    spin: stunt_core::scene::SpinClock::default(),
                 };
                 renderer
                     .draw(&frame, Some(&camera))
@@ -534,6 +706,7 @@ fn glyph(ch: char) -> u16 {
         'E' => [0b111, 0b100, 0b110, 0b100, 0b111],
         'F' => [0b111, 0b100, 0b110, 0b100, 0b100],
         'I' => [0b111, 0b010, 0b010, 0b010, 0b111],
+        'K' => [0b101, 0b101, 0b110, 0b101, 0b101],
         'N' => [0b101, 0b111, 0b111, 0b101, 0b101],
         'O' => [0b010, 0b101, 0b101, 0b101, 0b010],
         'P' => [0b110, 0b101, 0b110, 0b100, 0b100],

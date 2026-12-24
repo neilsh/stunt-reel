@@ -11,14 +11,14 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gate
 import pytest
 
 from git_helpers import run_git
+from stunt_reel import mise_tasks
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 from stunt_reel.doc_anchors import ANCHORS, BY_ID, CITATION_REGEX
 from stunt_reel.markdown_links import (
     HEADING_REGEX,
@@ -124,11 +124,13 @@ def test_cited_anchors_are_registered() -> None:
 # .superpowers is agent scratch, not docs.
 LINK_SKIPPED_DIRS = SKIPPED_DIRS | {".git", "corpus", "worktrees", ".superpowers"}
 #: A ``dest = "…"`` value is a page's path on the research site (``site/published.toml``), not
-#: a repo path, so the lookbehind skips it.
+#: a repo path, and a ``from = "…"`` value is where a moved note was (``site/redirects.toml``),
+#: so the lookbehinds skip both.
 CODE_DOC_PATH_REGEX = re.compile(
-    r"(?<![\w./-])(?<!dest = \")((?:research|docs|work)/[\w./-]+?\.md)\b"
+    r"(?<![\w./-])(?<!dest = \")(?<!from = \")((?:research|docs|work)/[\w./-]+?\.md)\b"
 )
-CODE_SUFFIXES = frozenset({".rs", ".py", ".wgsl", ".toml"})
+#: Kaitai schemas and Ghidra scripts cite notes as surely as the crates and tools do.
+CODE_SUFFIXES = frozenset({".rs", ".py", ".wgsl", ".toml", ".ksy", ".java"})
 
 #: Work folders. Only its month directories (``work/<YYYY-MM>/``) hold dated records, frozen once
 #: their work lands and not a source of truth; the README beside them is evergreen.
@@ -174,10 +176,10 @@ def _pre_commit_mode() -> bool:
 
 
 def _changed_work_notes(root: Path) -> set[str] | None:
-    """The dated work notes the branch changes over its base, as repo-relative POSIX paths."""
+    """The work folders under work/<month>/ that the branch changes, as repo-relative POSIX paths."""
     try:
-        changed = gate.changed_paths(root, gate.default_base(root))
-    except OSError, subprocess.CalledProcessError, gate.ChangedPathsError:
+        changed = changed_paths(root, default_base(root))
+    except OSError, subprocess.CalledProcessError, ChangedPathsError:
         return None
     return {"/".join(path.split("/")[:3]) for path in changed if is_dated(path)}
 
@@ -744,7 +746,7 @@ def test_a_gitignored_target_fails_in_every_evergreen_directory(
 
 def test_the_pre_commit_task_asks_for_the_changed_work_scan() -> None:
     """`mise run test-docs` fast-scans; the gate's `test-py-docs` keeps every frozen record."""
-    tasks = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     assert tasks["test-docs"]["env"] == {CHANGED_WORK_ONLY_ENV: "1"}
     assert "env" not in tasks["test-py-docs"]
 
@@ -795,7 +797,7 @@ def test_fast_scan_falls_back_when_git_cannot_find_changes(
     def fail(*_args: object) -> str:
         raise OSError("git unavailable")
 
-    monkeypatch.setattr(gate, "default_base", fail)
+    monkeypatch.setattr(sys.modules[__name__], "default_base", fail)
     assert note in _link_sources(tmp_path, changed_work_only=True)
     assert _broken_links(tmp_path, changed_work_only=True)
 
@@ -805,8 +807,10 @@ def test_fast_scan_includes_siblings_of_any_changed_work_file(
 ) -> None:
     """Changes to any file in a work folder select its Markdown siblings."""
     note = _write(tmp_path / "work" / "2026-11" / "x" / "journal.md", "[bad](missing.md)\n")
-    monkeypatch.setattr(gate, "default_base", lambda _root: "main")
-    monkeypatch.setattr(gate, "changed_paths", lambda _root, _base: ["work/2026-11/x/data.csv"])
+    monkeypatch.setattr(sys.modules[__name__], "default_base", lambda _root: "main")
+    monkeypatch.setattr(
+        sys.modules[__name__], "changed_paths", lambda _root, _base: ["work/2026-11/x/data.csv"]
+    )
     assert note in _link_sources(tmp_path, changed_work_only=True)
     assert _broken_links(tmp_path, changed_work_only=True)
 
@@ -840,9 +844,6 @@ def test_code_citation_walks_skip_dated_records(tmp_path: Path) -> None:
 
 
 _PARITY_LOG = "work/2026-10/parity-log/log.md"
-_SANDBOX_NOTE = (
-    "work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md"
-)
 
 #: Links from evergreen files to dated records that point at where work was tracked rather than cite a
 #: fact through it. This list may only shrink: a new link fails, and so does an entry that no
@@ -854,28 +855,21 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
             for source in (
                 "research/formats/auxiliary/anchorpt.md",
                 "research/formats/concepts/coordinates-and-units.md",
-                "research/formats/sod-opcodes.md",
-                "research/parity/attribution.md",
-                "research/parity/film-segments.md",
-                "research/parity/framing-and-actors.md",
-                "research/parity/hero-aircraft-orientation.md",
-                "research/parity/hero-aircraft-placement.md",
-                "research/parity/lavapipe.md",
-                "research/parity/method.md",
-                "research/parity/probes.md",
-                "research/parity/render-model.md",
-                "research/playone-exe/sod-vm-execution.md",
+                "research/parity/surveys/attribution.md",
+                "research/parity/film-scenes/film-segments.md",
+                "research/parity/drawing/framing-and-actors.md",
+                "research/parity/aircraft/hero-aircraft-orientation.md",
+                "research/parity/aircraft/hero-aircraft-placement.md",
+                "research/parity/lavapipe/lavapipe.md",
+                "research/parity/measurement/method.md",
+                "research/parity/measurement/probes.md",
+                "research/parity/drawing/render-model.md",
             )
         ),
         ("docs/ARCHITECTURE.md", "work/2026-10/architecture-deepening/overview.md"),
         ("docs/harness.md", "work/2026-10/retro-hardening/retro-hardening-2026-10-25.md"),
-        ("docs/harness.md", _SANDBOX_NOTE),
         ("research/makeone-exe/driving.md", "work/2026-10/make-all/spec.md"),
-        ("research/parity/batch.md", "work/2026-10/batch-parity/plan.md"),
-        (
-            "research/playone-exe/dosbox-x-legacy.md",
-            "work/2026-10/dosbox-automation-switch/plan.md",
-        ),
+        ("research/parity/surveys/batch.md", "work/2026-10/batch-parity/plan.md"),
     }
 )
 
@@ -905,15 +899,40 @@ def test_a_code_citation_with_a_heading_is_found() -> None:
     assert _heading_citations(f"// see {cited}#goals, then {cited}.") == [f"{cited}#goals"]
 
 
-def test_code_citations_name_no_heading() -> None:
-    """Code cites a document by path or anchor token, never by heading, so distilling breaks none."""
+def _unresolved_heading_citations(text: str, root: Path = REPO_ROOT) -> list[str]:
+    """Each ``path#heading`` in *text* whose file exists but has no such heading (ADR 0064).
+
+    A missing file is ``test_code_cited_docs_exist``'s to report.
+    """
+    unresolved: list[str] = []
+    for citation in _heading_citations(text):
+        cited, _, fragment = citation.partition("#")
+        target = root / cited
+        if target.is_file() and not anchor_matches(fragment, anchors_of(target)):
+            unresolved.append(citation)
+    return unresolved
+
+
+def test_a_code_heading_citation_resolves_against_the_file(tmp_path: Path) -> None:
+    """A cited heading must be one of the file's anchors; a bare ``#`` names none."""
+    # Built at run time so this file does not itself cite these paths.
+    note, gone = (f"research/{name}" for name in ("n.md", "gone.md"))
+    _write(tmp_path / note, "# Note\n\n## 8.8.1 The disk cache\n")
+    text = f"// {note}#881-the-disk-cache, {note}#the-disk-cache, {note}#, {gone}#x"
+    assert _unresolved_heading_citations(text, tmp_path) == [f"{note}#the-disk-cache", f"{note}#"]
+
+
+def test_code_heading_citations_resolve() -> None:
+    """Every ``path#heading`` code cites names a heading of that file (ADR 0064)."""
     found = [
         f"{path.relative_to(REPO_ROOT).as_posix()}: {citation}"
         for path in _code_files()
-        for citation in _heading_citations(path.read_text(encoding="utf-8", errors="replace"))
+        for citation in _unresolved_heading_citations(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
     ]
     assert not found, (
-        "Code cites a document by heading; cite the path, or a registered anchor token:\n"
+        "Code cites a heading the document does not have; fix the fragment:\n"
         + "\n".join(sorted(set(found)))
     )
 

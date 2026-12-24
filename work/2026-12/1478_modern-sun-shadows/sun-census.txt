@@ -1,0 +1,17 @@
+CTRY.FLM	ticks=1342	set13=True	min_day=89.8	max=89.8	85-90:100%
+INTRO.FLM	ticks=3822	set13=True	min_day=89.8	max=89.8	85-90:100%
+HIGHWAYD.FLM	ticks=1122	set13=True	min_day=89.8	max=89.8	85-90:100%
+BALLOON.FLM	ticks=1192	set13=True	min_day=67.7	max=67.7	60-75:100%
+BOMB.FLM	ticks=3730	set13=True	min_day=89.8	max=89.8	85-90:100%
+CTRY.FLM	ticks=1342	set13=True	min_day=89.8	max=89.8	85-90:100%
+HIGHWAY.FLM	ticks=1122	set13=True	min_day=89.8	max=89.8	85-90:100%
+INTRO.FLM	ticks=3822	set13=True	min_day=89.8	max=89.8	85-90:100%
+LAND.FLM	ticks=1136	set13=True	min_day=89.8	max=89.8	85-90:100%
+LOCATION.FLM	ticks=8266	set13=True	min_day=14.0	max=90.0	0-30:31% 30-45:12% 45-60:12% 60-75:12% 75-85:8% 85-90:25%
+PLANES.FLM	ticks=1240	set13=True	min_day=89.8	max=89.8	85-90:100%
+TOD.FLM	ticks=1417	set13=True	min_day=0.1	max=89.8	night:46% 0-30:13% 30-45:6% 45-60:11% 60-75:13% 75-85:9% 85-90:3%
+TRAINTNL.FLM	ticks=1243	set13=True	min_day=89.8	max=89.8	85-90:100%
+
+films decoded 13
+tick-weighted share by sun elevation (deg): night:2.1% 0-30:9.0% 30-45:3.4% 45-60:3.6% 60-75:7.6% 75-85:2.5% 85-90:71.6%
+films by lowest daytime sun: night:0 0-30:2 30-45:0 45-60:0 60-75:1 75-85:0 85-90:10

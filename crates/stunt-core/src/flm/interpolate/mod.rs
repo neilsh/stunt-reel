@@ -4,6 +4,7 @@
 //! - `[I1]` Right-handed metric coordinate basis (+X Right, +Y Up, +Z Backward, -Z Forward)
 //! - `[I4]` Discrete simulation ticks (50 Hz) with sub-tick interpolation and cut suppression
 
+use super::player::view_from_words;
 use crate::contracts::palette::PaletteControls;
 use crate::contracts::trajectory::{
     ActorTransform, BankVariables, CameraTransform, TrajectoryRecord,
@@ -16,6 +17,14 @@ pub(crate) fn bam_to_radians(raw_u16: u16) -> f32 {
     (f32::from(raw_u16) / 65536.0) * TAU
 }
 
+/// A slot angle word as `PLAYONE`'s rotation builder `0824:04E5` reads it: its 4096-entry
+/// sine and cosine tables take `word >> 4`, so the low 4 bits never reach a matrix
+/// (research/formats/concepts/coordinates-and-units.md § 3.4).
+#[inline]
+pub(crate) const fn angle12(word: u16) -> u16 {
+    word & 0xFFF0
+}
+
 /// Convert Stunt Island integer focal distance scalar to vertical FOV in degrees.
 ///
 /// Uses aspect-corrected half-height `H_half` = 120.0 for 320x240 (4:3) Mode 13h:
@@ -23,6 +32,7 @@ pub(crate) fn bam_to_radians(raw_u16: u16) -> f32 {
 /// camera-rig mock and no film sets `focal_dist`; films use
 /// [`PLAYONE_FOV_Y_DEGREES`](crate::contracts::trajectory::PLAYONE_FOV_Y_DEGREES), measured
 /// on square raster pixels.
+#[cfg(test)]
 pub(crate) fn focal_to_fov_y(focal_dist: f32) -> f32 {
     if focal_dist <= 0.0 {
         return 45.0;
@@ -173,6 +183,28 @@ pub(crate) fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     a + t * delta
 }
 
+/// Interpolates a slot angle word as `PLAYONE`'s `0x3E6C` does: `a + ((b - a) * (frac >> 1)) >> 15`
+/// on the signed 16-bit difference, so each word turns the short way on its own and rounds
+/// toward negative infinity.
+///
+/// The fraction is `t` in 1/65536 steps, the word `0x22E0` holds; `t` 1.0 lands exactly on `b`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::arithmetic_side_effects,
+    reason = "the fraction is clamped to 16 bits, |d * (frac >> 1)| < 2^30, and the step wraps \
+              to a 16-bit word as PLAYONE's does"
+)]
+pub(crate) fn lerp_angle_word(a: u16, b: u16, t: f32) -> u16 {
+    if t >= 1.0 {
+        return b;
+    }
+    // Saturating float-to-int, then clamped into the 16-bit fraction.
+    let frac = ((t * 65536.0) as i32).clamp(0, 0xFFFF);
+    let d = i32::from(b.wrapping_sub(a).cast_signed());
+    a.wrapping_add(((d * (frac >> 1)) >> 15) as u16)
+}
+
 /// Interpolates a slot's `.FLM` animate word as `PLAYONE` does (image `0x3EFE`): straight
 /// from `a` to `b` as unsigned values, downward when `b < a`, never across the wrap.
 ///
@@ -216,6 +248,44 @@ pub(crate) fn detect_camera_cut(current_view_obj: u8, last_view_obj: Option<u8>)
     last_view_obj.is_some_and(|last_v| current_view_obj != last_v)
 }
 
+/// The camera `alpha` of the way from `a` to `b`, with no cut flag: the blend both the film
+/// camera and [`FilmTimeline::slot_camera`](crate::flm::FilmTimeline::slot_camera) use.
+///
+/// A slot-driven camera blends each view angle word on its own, then builds the view through
+/// the 12-bit lookup (research/formats/concepts/timeline-and-ticks.md § 3.2); a camera without
+/// words keeps the look-at blend.
+pub(crate) fn blend_camera(
+    a: &CameraTransform,
+    b: &CameraTransform,
+    alpha: f32,
+) -> CameraTransform {
+    let eye = lerp_vec3(a.eye, b.eye, alpha);
+    let (target, roll_radians, view_bam) = match (a.view_bam, b.view_bam) {
+        (Some(wa), Some(wb)) => {
+            let mut words = wa;
+            for (word, end) in words.iter_mut().zip(wb) {
+                *word = lerp_angle_word(*word, end, alpha);
+            }
+            let (target, roll) = view_from_words(eye, words);
+            (target, roll, Some(words))
+        }
+        _ => (
+            lerp_vec3(a.target, b.target, alpha),
+            lerp_angle(a.roll_radians, b.roll_radians, alpha),
+            None,
+        ),
+    };
+    CameraTransform {
+        eye,
+        target,
+        fov_degrees: lerp_f32(a.fov_degrees, b.fov_degrees, alpha),
+        roll_radians,
+        cut_from_previous: false,
+        lens: lerp_variable(a.lens, b.lens, alpha),
+        view_bam,
+    }
+}
+
 /// Interpolate between two `TrajectoryRecord` frames for a sub-tick parameter `alpha` in `[0.0, 1.0]`.
 ///
 /// Invariant `[I4]`:
@@ -240,20 +310,8 @@ pub(crate) fn interpolate_trajectory(
     };
 
     let camera = CameraTransform {
-        eye: lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha),
-        target: lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
-        fov_degrees: lerp_f32(
-            record_a.camera.fov_degrees,
-            record_b.camera.fov_degrees,
-            eff_alpha,
-        ),
-        roll_radians: lerp_angle(
-            record_a.camera.roll_radians,
-            record_b.camera.roll_radians,
-            eff_alpha,
-        ),
         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
-        lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
+        ..blend_camera(&record_a.camera, &record_b.camera, eff_alpha)
     };
 
     // Interpolate actors
@@ -267,33 +325,18 @@ pub(crate) fn interpolate_trajectory(
         {
             let pos = lerp_vec3(act_a.position_meters, act_b.position_meters, eff_alpha);
             let rot = slerp_quat(act_a.rotation_quat, act_b.rotation_quat, eff_alpha);
-            let state_mask = if eff_alpha < 0.5 {
-                act_a.state_mask
-            } else {
-                act_b.state_mask
-            };
+            // Fields that do not blend switch from one record to the other at the midpoint.
+            let src = if eff_alpha < 0.5 { act_a } else { act_b };
 
             actors.push(ActorTransform {
                 actor_id: act_a.actor_id,
-                model_name: act_a.model_name.clone(),
-                shape_id: if eff_alpha < 0.5 {
-                    act_a.shape_id
-                } else {
-                    act_b.shape_id
-                },
+                model_name: src.model_name.clone(),
+                shape_id: src.shape_id,
                 rotation_quat: rot,
                 position_meters: pos,
-                state_mask,
-                casts_shadow: if eff_alpha < 0.5 {
-                    act_a.casts_shadow
-                } else {
-                    act_b.casts_shadow
-                },
-                view: if eff_alpha < 0.5 {
-                    act_a.view
-                } else {
-                    act_b.view
-                },
+                state_mask: src.state_mask,
+                casts_shadow: src.casts_shadow,
+                view: src.view,
                 joint_angles_bam: interpolate_joints(
                     &act_a.joint_angles_bam,
                     &act_b.joint_angles_bam,

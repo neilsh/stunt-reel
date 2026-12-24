@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AUTOMATION_DS",
+    "BANK_WORD_12_OFFSET",
     "DGROUP_PARAGRAPH",
     "FILM_CLOCK_OFFSET",
     "FILM_PREFIX_LETTER",
@@ -45,6 +46,10 @@ IMAGE_PARAGRAPH: int = 0x01F5
 AUTOMATION_DS: int = IMAGE_PARAGRAPH + DGROUP_PARAGRAPH
 #: DS offset of the working palette in 6-bit DAC units (768 bytes).
 WORKING_PALETTE_OFFSET: int = 0x2768
+#: Work-segment offset of angle-bank word 0x12, var 10's change since the previous frame, which
+#: ``BVGT 0x12`` reads to pick a rotor's arm (``research/playone-exe/angle-bank.md``); the same
+#: on both builds.
+BANK_WORD_12_OFFSET: int = 0x8120
 
 
 class UnknownBuild(ValueError):  # noqa: N818 - names the condition, like NoArchive
@@ -75,6 +80,10 @@ class PlayoneLayout:
     #: DS offset of the word holding the display-list work segment (``mov es,[...]``), which
     #: the lighting probe reads to find the light vector.
     work_segment_pointer: int
+    #: The display-list work segment's paragraph within the image.
+    work_paragraph: int
+    #: DS offset of var 10 at the previous frame's bank write (``p10``).
+    previous_var10: int
     #: Names of the offsets above that were inferred from another build, not read from this one's
     #: code, in field spelling (ADR 0057).
     inferred: tuple[str, ...] = ()
@@ -83,6 +92,11 @@ class PlayoneLayout:
     def ds(self) -> int:
         """Runtime DS under dosbox-automation: the load paragraph plus DGROUP's."""
         return IMAGE_PARAGRAPH + self.dgroup_paragraph
+
+    @property
+    def work_segment(self) -> int:
+        """Runtime work segment under dosbox-automation: the load paragraph plus the image's."""
+        return IMAGE_PARAGRAPH + self.work_paragraph
 
 
 #: The 1992 PLAYONE.EXE that ``corpus/stuntisl`` and the demo ship (102,703 bytes).
@@ -97,6 +111,8 @@ UNPATCHED = PlayoneLayout(
     working_palette=WORKING_PALETTE_OFFSET,
     composed_pages=(0x22CA, 0x22CC),
     work_segment_pointer=0x0542,
+    work_paragraph=0x15D4,
+    previous_var10=0x22BC,
 )
 #: Patch #3's PLAYONE.EXE (97,790 bytes; ``mise run game-builds`` puts it in the ``patch3`` tree).
 PATCH3 = PlayoneLayout(
@@ -115,6 +131,9 @@ PATCH3 = PlayoneLayout(
     # Patch #3 shifts DGROUP data below 0x0A00 by +0x7C; 13 instructions that read 0x0542 on the
     # unpatched build read 0x05BE here (#170 pairs the same offset by function).
     work_segment_pointer=0x05BE,
+    # Relocated by 22 `mov ax, seg` immediates (patch3.md); `pair-builds` matches 0x22BC to 0x1C42.
+    work_paragraph=0x14BF,
+    previous_var10=0x1C42,
     inferred=("slot_clock", "slot_ticks", "composed_pages"),
 )
 LAYOUTS: tuple[PlayoneLayout, ...] = (UNPATCHED, PATCH3)

@@ -1,0 +1,16 @@
+ctry {'time': 0, 'page': 0, 'either': 0, 'neither': 11, 'few': 1, 'none': 0} k: [] page: [] median gain time 0.000 page 0.000
+    14:neither 100:neither 188:neither 276:neither 364:neither 452:neither 540:neither 628:few 716:neither 804:neither 892:neither 980:neither
+intro {'time': 1, 'page': 1, 'either': 1, 'neither': 6, 'few': 1, 'none': 2} k: [-1, 2] page: [(-5, -3), (2, -1)] median gain time 0.000 page 0.007
+    1002:time 1178:neither 1355:none 2069:neither 2245:neither 2421:neither 2597:neither 2773:none 2949:neither 3125:either 3301:few 3477:page
+land {'time': 0, 'page': 0, 'either': 0, 'neither': 9, 'few': 3, 'none': 0} k: [] page: [] median gain time 0.000 page 0.002
+    12:neither 89:neither 177:neither 254:neither 331:neither 419:neither 496:neither 584:neither 661:neither 738:few 826:few 903:few
+balloon {'time': 0, 'page': 1, 'either': 0, 'neither': 9, 'few': 0, 'none': 2} k: [] page: [(-1, 0)] median gain time 0.000 page 0.000
+    12:neither 122:neither 221:neither 331:neither 441:page 540:neither 650:none 749:none 859:neither 970:neither 1068:neither 1178:neither
+traintnl {'time': 0, 'page': 0, 'either': 0, 'neither': 8, 'few': 2, 'none': 2} k: [] page: [] median gain time 0.000 page 0.000
+    12:neither 123:neither 232:none 342:none 452:neither 562:neither 683:neither 793:neither 903:few 1013:few 1123:neither 1233:neither
+bomb {'time': 0, 'page': 1, 'either': 0, 'neither': 10, 'few': 0, 'none': 1} k: [] page: [(1, 0)] median gain time 0.000 page 0.000
+    12:neither 331:page 639:neither 958:neither 1277:neither 1585:neither 1904:neither 2212:neither 2531:neither 2850:neither 3158:none 3477:neither
+location {'time': 1, 'page': 0, 'either': 0, 'neither': 10, 'few': 0, 'none': 1} k: [2] page: [] median gain time 0.000 page 0.000
+    134:none 683:neither 1233:neither 1772:neither 2322:neither 2872:neither 3422:time 3972:neither 4522:neither 5062:neither 5611:neither 6161:neither
+page/either ticks 4 dy [(-3, 1), (-1, 1), (0, 2)] dx [(-5, 1), (-1, 1), (1, 1), (2, 1)]
+all {'neither': 63, 'few': 7, 'time': 2, 'none': 8, 'either': 1, 'page': 3}

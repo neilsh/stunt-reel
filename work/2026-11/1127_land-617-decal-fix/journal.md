@@ -25,7 +25,7 @@
     `[Inference]`: a decorated prop's steep foot now meets the flat ground or prop under it at another depth, the failure of #1100's `1`, on fewer props.
   - Other worst frames (capture, `main`, `4`): [`ctry` 826](images/ctry-826-decorated-props-in-their-plane-guard.png), [`land` 837](images/land-837-decorated-props-in-their-plane-guard.png), [`traintnl` 1145](images/traintnl-1145-decorated-props-in-their-plane-guard.png).
 - **Verdict**: `4` adopts by the rule, but neither form ships: each lowers `bomb`, `location` and `intro`, which #1127 does not allow.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), Ruled out.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), Ruled out.
 
 ## 2026-11-26: the decal pass pulls a world prop's steep decal toward the eye
 
@@ -53,7 +53,7 @@
     The margin grows as `1 / |u.y|`, so it is largest on rays near the horizontal, as near the eye's height.
   - Other worst frames (capture, `main`, `6`): [`traintnl` 1178](images/traintnl-1178-decal-pass-pulls-steep-prop-decals-guard.png), [`bomb` 3422](images/bomb-3422-decal-pass-pulls-steep-prop-decals-guard.png), [`location` 3731](images/location-3731-decal-pass-pulls-steep-prop-decals-guard.png).
 - **Verdict**: rejected; a smaller margin is the next entry.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), Ruled out.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), Ruled out.
 
 ## 2026-11-26: a smaller decal-pass margin
 
@@ -79,7 +79,7 @@
     `traintnl` still falls by 0.00069 and `bomb` by 0.00011, so the bar fails.
   - Other worst frames (capture, `main`, `9`): [`ctry` 848](images/ctry-848-smaller-decal-pass-margin-guard.png), [`land` 595](images/land-595-smaller-decal-pass-margin-guard.png), [`location` 2465](images/location-2465-smaller-decal-pass-margin-guard.png).
 - **Verdict**: rejected; neither margin keeps every film mean.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), Ruled out.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), Ruled out.
 
 ## Handoff
 
@@ -114,4 +114,4 @@
   - The switch is [`switches/DBG_TIE.diff`](switches/DBG_TIE.diff), against this PR's rule.
 - **Verdict**: adopted, by the owner's decision to accept `traintnl` −0.0004 and `intro` −0.00002; the expected lavapipe scores are repinned on it.
   `draw_order::a_decal_on_a_steep_world_prop_facet_wins_over_its_base_near_and_far` pins the tie in the renderer, `decal_tests::a_decal_and_the_wall_it_overlaps_are_in_a_decal_tie` which polygons are tied, and `tessellate_tests::a_tied_polygon_keeps_its_own_vertices` the vertex byte.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre).
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre).

@@ -1,0 +1,26 @@
+== land (terrain mean 0.01942)
+    12- 155  14 frames  share  20.0%  12-bit   -19%  windows: prop 39%, shade-edge 20%, patch-edge 19%
+   166- 375  20 frames  share  35.6%  12-bit    -2%  windows: patch-edge 28%, actor 23%, prop 21%
+   386- 507  12 frames  share   5.8%  12-bit   -14%  windows: prop 66%, actor 13%, sky 10%
+   518- 617  10 frames  share  19.7%  12-bit   -27%  windows: prop 57%, actor 19%, patch-edge 13%
+   628- 760  13 frames  share   8.1%  12-bit   +11%  windows: prop 71%, patch-edge 10%, shade-edge 10%
+   771-1071  28 frames  share  10.7%  12-bit    +8%  windows: prop 64%, patch-edge 28%, sky 3%
+  tick 540: ssim 0.8056 -> 0.9058, terrain 0.05428 -> 0.02440
+  tick 606: ssim 0.8616 -> 0.9468, terrain 0.07173 -> 0.02658
+== traintnl (terrain mean 0.02700)
+    12- 199  18 frames  share  28.7%  12-bit   -15%  windows: prop 57%, patch-edge 21%, actor 13%
+   210- 276   7 frames  share  13.3%  12-bit    -2%  windows: actor 40%, patch-edge 37%, prop 23%
+   287- 617  31 frames  share  27.3%  12-bit   -23%  windows: prop 76%, patch-edge 14%, actor 9%
+   628- 716   9 frames  share  13.8%  12-bit   -17%  windows: actor 66%, patch-edge 19%, prop 12%
+   727-1002  26 frames  share  10.3%  12-bit   -14%  windows: patch-edge 34%, prop 32%, actor 25%
+  1013-1101   9 frames  share   0.0%  12-bit    +0%  windows: actor 0%, prop 0%, sky 0%
+  1112-1233  12 frames  share   6.6%  12-bit    -8%  windows: prop 41%, actor 27%, patch-edge 21%
+  tick 243: ssim 0.7356 -> 0.7339, terrain 0.11637 -> 0.11905
+  tick 254: ssim 0.7477 -> 0.7477, terrain 0.10095 -> 0.10001
+== balloon (terrain mean 0.02819)
+    12- 254  23 frames  share   0.0%  12-bit    +0%  windows: sky 100%, actor 0%, prop 0%
+   265- 452  18 frames  share  36.1%  12-bit   -25%  windows: actor 65%, prop 15%, patch-edge 10%
+   463- 595  13 frames  share  14.6%  12-bit   -15%  windows: patch-edge 27%, prop 20%, sky 19%
+   606- 793  18 frames  share   7.5%  12-bit    +0%  windows: actor 58%, patch-edge 37%, prop 5%
+   804-1178  35 frames  share  41.9%  12-bit   -15%  windows: actor 31%, patch-edge 25%, prop 21%
+  tick 298: ssim 0.8681 -> 0.9171, terrain 0.11115 -> 0.06834

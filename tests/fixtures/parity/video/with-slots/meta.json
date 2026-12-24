@@ -45,6 +45,18 @@
    1,
    2,
    1
+  ],
+  "bank_word_12": [
+   0,
+   0,
+   256,
+   256
+  ],
+  "previous_var10": [
+   3,
+   3,
+   4,
+   5
   ]
  },
  "palettes": {
@@ -1528,6 +1540,9 @@
   "working_palette": "0x20EE",
   "slot_clock": "0x4220",
   "slot_ticks": "0x1C62",
+  "previous_var10": "0x1C42",
+  "work_segment": "0x16B4",
+  "bank_word_12": "0x8120",
   "inferred": [
    "slot_clock",
    "slot_ticks"

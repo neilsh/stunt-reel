@@ -69,6 +69,8 @@ The film corpus, split by how each package was assembled: `FLMOnly/` (143), `FLM
 | `OBJECTS/` (1,289) | The object/sprite library |
 | `SpriteMaker/` (34), `ResMaker/` (21), `Slice/` (28), `GameReady/` (13) | Authoring utilities |
 
+A cloud session fetches all of `SITools/` but the installer copies (`*.??_`) as the `corpus-sitools` archive, and `Developer/SODParse/` as `corpus-sodparse` ([`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml)).
+
 Loose: `ANCHORPT.DAT` (an anchor-table copy, cited in [`research/formats/flm.md`](../research/formats/flm.md)), `EGA.LBM`, `LOVELY.8X8`, `MAKERES.EXE`.
 
 ## The rest

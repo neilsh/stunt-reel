@@ -67,7 +67,7 @@ more expensive:
    parity loop takes its films from rows that have `sha256`
    ([#80](https://github.com/neilsh/stunt-reel/issues/80)), and `FILMS` is deleted. The batch survey
    gains `check_render`, so some rows may change from a score to an error; note this in
-   [`batch.md`](../../../research/parity/batch.md).
+   [`batch.md`](../../../research/parity/surveys/batch.md).
 5. **[#82](https://github.com/neilsh/stunt-reel/issues/82)**: `--tick-range A..=B` (0-based, inclusive)
    replaced `--frames`. After step 4 it is built in one place.
 6. **Batch re-survey** under the new rules: recapture and re-archive every film, and commit the rows

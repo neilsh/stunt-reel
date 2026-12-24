@@ -1,0 +1,21 @@
+import json,sys
+import matplotlib; matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.collections import PolyCollection
+d=json.load(open(sys.argv[1])); name=sys.argv[2]
+key=lambda t: tuple(round(c,3) for p in t for c in p)
+rest=d["rest"]; rk={key(t) for t in rest}
+views=[("top x/z",0,2),("side z/y",2,1),("front x/y",0,1)]
+poses=["18p","18m","1Ap","1Am"]
+fig,ax=plt.subplots(4,3,figsize=(13,14))
+for r,p in enumerate(poses):
+    pk={key(t) for t in d[p]}
+    gone=[t for t in rest if key(t) not in pk]; new=[t for t in d[p] if key(t) not in rk]
+    for c,(lab,i,j) in enumerate(views):
+        a=ax[r][c]
+        a.add_collection(PolyCollection([[(v[i],v[j]) for v in t] for t in rest],facecolor="0.85",edgecolor="0.7",lw=0.2))
+        a.add_collection(PolyCollection([[(v[i],v[j]) for v in t] for t in gone],facecolor="none",edgecolor="blue",lw=0.6))
+        a.add_collection(PolyCollection([[(v[i],v[j]) for v in t] for t in new],facecolor=(1,0,0,0.5),edgecolor="red",lw=0.6))
+        a.autoscale(); a.set_aspect("equal"); a.set_title(f"{name} word 0x{p[:2]} {'+45' if p[2]=='p' else '-45'} deg  {lab}",fontsize=8)
+        if c==0: a.invert_yaxis()
+plt.tight_layout(); plt.savefig(sys.argv[3],dpi=70)

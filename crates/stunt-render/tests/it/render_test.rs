@@ -62,6 +62,7 @@ fn test_camera_controller_and_aspect_ratio() {
         target: [0.0, 0.0, 0.0],
         fov_degrees: 60.0,
         roll_radians: 0.0,
+        view_matrix: None,
     };
     cam.set_authored_transform(authored);
 

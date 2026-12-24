@@ -19,7 +19,7 @@ from stunt_reel.hashing import file_sha256
 if TYPE_CHECKING:
     from pathlib import Path
 
-__all__ = ["BatchFilm", "discover", "find"]
+__all__ = ["BatchFilm", "discover", "find", "has_sibling_all"]
 
 #: How many leading hex digits of the content hash name a film whose slug collided.
 _HASH_DIGITS = 8
@@ -64,7 +64,7 @@ def discover(corpus: Path) -> list[BatchFilm]:
                 name=name,
                 flm=flm,
                 sha256=digest,
-                has_sibling_all=_has_sibling_all(flm),
+                has_sibling_all=has_sibling_all(flm),
             )
         )
     return sorted(films, key=lambda film: film.slug)
@@ -92,12 +92,12 @@ def find(corpus: Path, slug: str) -> BatchFilm | None:
         if any(file_sha256(path) == digest for path in earlier):
             continue
         return BatchFilm(
-            slug=slug, name=None, flm=flm, sha256=digest, has_sibling_all=_has_sibling_all(flm)
+            slug=slug, name=None, flm=flm, sha256=digest, has_sibling_all=has_sibling_all(flm)
         )
     return next((film for film in discover(corpus) if film.slug == slug), None)
 
 
-def _has_sibling_all(flm: Path) -> bool:
+def has_sibling_all(flm: Path) -> bool:
     """Whether the folder beside *flm* holds an archive with the same stem, in any case."""
     return any(
         path.is_file() and path.suffix.lower() == ".all" and path.stem.lower() == flm.stem.lower()

@@ -55,13 +55,41 @@ pub(crate) fn object<const N: usize>(fields: [(&str, Option<Value>); N]) -> Valu
     )
 }
 
+/// The accessor `type`s this crate writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum AccessorKind {
+    Scalar,
+    Vec3,
+    Vec4,
+}
+
+impl AccessorKind {
+    /// Components per element.
+    pub(crate) const fn width(self) -> usize {
+        match self {
+            Self::Scalar => 1,
+            Self::Vec3 => 3,
+            Self::Vec4 => 4,
+        }
+    }
+
+    /// The glTF spelling.
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scalar => "SCALAR",
+            Self::Vec3 => "VEC3",
+            Self::Vec4 => "VEC4",
+        }
+    }
+}
+
 /// Parameters of one glTF accessor.
-pub(crate) struct AccessorSpec<'a> {
+pub(crate) struct AccessorSpec {
     pub(crate) view: usize,
     pub(crate) byte_offset: usize,
     pub(crate) component_type: u32,
     pub(crate) count: usize,
-    pub(crate) kind: &'a str,
+    pub(crate) kind: AccessorKind,
     pub(crate) bounds: Option<(Vec<f32>, Vec<f32>)>,
 }
 
@@ -77,11 +105,18 @@ pub(crate) struct GlbBuilder {
     pub(crate) animations: Vec<Value>,
     /// Extensions beyond `KHR_materials_unlit` the document uses, none of them required.
     pub(crate) extensions_used: Vec<&'static str>,
+    /// The default scene's `extras`, omitted when `None`.
+    scene_extras: Option<Value>,
 }
 
 impl GlbBuilder {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the default scene's `extras`.
+    pub(crate) fn set_scene_extras(&mut self, extras: Value) {
+        self.scene_extras = Some(extras);
     }
 
     /// Appends `data` at the next 4-byte boundary and returns its bufferView index; `target` is
@@ -100,14 +135,14 @@ impl GlbBuilder {
     }
 
     /// Adds an accessor and returns its index.
-    pub(crate) fn add_accessor(&mut self, spec: &AccessorSpec<'_>) -> usize {
+    pub(crate) fn add_accessor(&mut self, spec: &AccessorSpec) -> usize {
         let bounds = spec.bounds.as_ref();
         let accessor = object([
             ("bufferView", Some(json!(spec.view))),
             ("byteOffset", Some(json!(spec.byte_offset))),
             ("componentType", Some(json!(spec.component_type))),
             ("count", Some(json!(spec.count))),
-            ("type", Some(json!(spec.kind))),
+            ("type", Some(json!(spec.kind.as_str()))),
             ("min", bounds.map(|(min, _)| num_array(min))),
             ("max", bounds.map(|(_, max)| num_array(max))),
         ]);
@@ -130,7 +165,11 @@ impl GlbBuilder {
         root.insert("scene".into(), json!(0));
         root.insert(
             "scenes".into(),
-            json!([{ "name": "StuntReel", "nodes": scene_roots }]),
+            json!([object([
+                ("name", Some(json!("StuntReel"))),
+                ("nodes", Some(json!(scene_roots))),
+                ("extras", self.scene_extras.take()),
+            ])]),
         );
         root.insert("nodes".into(), Value::Array(self.nodes));
         root.insert(
@@ -232,13 +271,21 @@ pub fn summarize(glb: &[u8]) -> Result<GlbSummary, GltfError> {
         .ok_or(GltfError::InvalidContainer("JSON chunk truncated"))?;
     let doc: Value = serde_json::from_slice(json_bytes)
         .map_err(|_| GltfError::InvalidContainer("JSON chunk does not parse"))?;
-    let array = |value: &Value, key: &str| value.get(key).and_then(Value::as_array).cloned();
-    let count = |key: &str| array(&doc, key).map_or(0, |a| a.len());
-    let channels = array(&doc, "animations")
-        .unwrap_or_default()
-        .iter()
-        .map(|animation| array(animation, "channels").map_or(0, |c| c.len()))
-        .sum();
+    let count = |key: &str| doc.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+    let channels = doc
+        .get("animations")
+        .and_then(Value::as_array)
+        .map_or(0, |animations| {
+            animations
+                .iter()
+                .map(|animation| {
+                    animation
+                        .get("channels")
+                        .and_then(Value::as_array)
+                        .map_or(0, Vec::len)
+                })
+                .sum()
+        });
     Ok(GlbSummary {
         nodes: count("nodes"),
         meshes: count("meshes"),

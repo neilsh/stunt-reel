@@ -40,7 +40,12 @@ fn every_shared_fixture_case_has_its_outcome() {
     let fixture: Fixture = serde_json::from_str(&text).expect("parse the fixture");
     assert!(!fixture.cases.is_empty());
     for case in fixture.cases {
-        let check = case.render.check(&case.capture, case.waive_archive);
+        let waive_archive = if case.waive_archive {
+            ArchiveWaiver::Waive
+        } else {
+            ArchiveWaiver::Refuse
+        };
+        let check = case.render.check(&case.capture, waive_archive);
         let (name, fields) = outcome(&check);
         assert_eq!(
             (name, fields),

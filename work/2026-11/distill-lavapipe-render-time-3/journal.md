@@ -1,8 +1,8 @@
 # Journal: distilling `lavapipe-render-time.md`, third pass
 
-Text cut from [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) as of commit `82f0265`, moved here verbatim: section 3's five per-issue blocks, which the note now states condensed, and the `summary:` this pass shortened.
+Text cut from [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) as of commit `82f0265`, moved here verbatim: section 3's five per-issue blocks, which the note now states condensed, and the `summary:` this pass shortened.
 Only relative link paths changed; a section number in the moved text names a section of the note as it stood at `82f0265` (`git show 82f0265:research/parity/lavapipe-render-time.md`), and "below" or "section N" mean that note there.
-Sections 4, 5 and 7, section 6's memory case, one Ruled out entry and open questions 3 and 4 moved, unchanged apart from section numbers and links, to [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md), which is current reference, not journal.
+Sections 4, 5 and 7, section 6's memory case, one Ruled out entry and open questions 3 and 4 moved, unchanged apart from section numbers and links, to [`lavapipe-render-workers.md`](../../../research/render-perf/lavapipe-render-workers.md), which is current reference, not journal.
 
 ## 2026-11-23: Where lavapipe spends the loop on the whole LOCATION film, as § 3 stated it (#1002)
 
@@ -19,7 +19,7 @@ The JIT fragment-shading samples cannot be split between `fs_main_plane`, `prop_
 By Mesa 25.2.8's source the store compares the current fragment state with the one last stored and, when they differ, copies a `32,440`-byte `lp_rast_state` into the scene (its `lp_jit_resources` arrays are `32,384` bytes, by the PDB): `[Supported Inference]`, from the source and the PDB, with the stores a frame not counted.
 _Source: [where Windows lavapipe spends the loop on the whole LOCATION film](../1002_lavapipe-world-profile/journal.md#2026-11-23-where-windows-lavapipe-spends-the-loop-on-the-whole-location-film), sampler [`stack_sampler.py`](../1002_lavapipe-world-profile/stack_sampler.py), patch [`profile-probe.patch`](../1002_lavapipe-world-profile/profile-probe.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3, condensed.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3, condensed.
 
 ## 2026-11-23: One binary against itself through the interleaved runner, as § 3 stated it (#1004)
 
@@ -29,7 +29,7 @@ The loop medians were `4319.0 ms` (`a`) and `3914.5 ms` (`b`), a change of `-9.4
 In this one run, on one machine, a 4-pair median on this cell differed by `9.4%` between two identical binaries, so the owner's A/A bar (a median within `±1%`) was missed; it says nothing about other days or cells.
 _Source: [the same binary on both sides of `mise run ab`](../1004_ab-timing-runner/journal.md#2026-11-23-the-same-binary-on-both-sides-of-mise-run-ab-span-b-on-lavapipe)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3, condensed with `#1018` under timing noise.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3, condensed with `#1018` under timing noise.
 
 ## 2026-11-23: World stream sizes a frame, as § 3 stated it (#999)
 
@@ -41,7 +41,7 @@ The largest frame of the seven films emits `75,576` vertices, `76,008` indices a
 These are the maxima of these films' captured ranges at this size and viewport, not a bound for any film or lens.
 _Source: [world stream sizes a frame on the seven reference films](../999_frame-streamed-world/journal.md#2026-11-23-world-stream-sizes-a-frame-on-the-seven-reference-films), patch [`world-stream-probe.patch`](../999_frame-streamed-world/world-stream-probe.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3, condensed.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3, condensed.
 
 ## 2026-11-24: What spreads one binary's Span B lavapipe runs, as § 3 stated it (#1018)
 
@@ -57,7 +57,7 @@ Its A/A with those checks stopped on the load check twice (after 5 and 2 of 8 ru
 So between two identical binaries a 4-pair median on this cell moved `1.07%` and the eight runs spread `6.2%`, in one run on one machine.
 _Source: [what spreads one binary's Span B lavapipe runs](../1018_lavapipe-ab-variance/journal.md#2026-11-24-what-spreads-one-binarys-span-b-lavapipe-runs), [the A/A check after the fix](../1018_lavapipe-ab-variance/journal.md#2026-11-24-the-aa-check-after-the-fix-stopped-by-the-load-check), [the second re-run, completed](../1018_lavapipe-ab-variance/journal.md#2026-11-25-the-second-owner-approved-aa-re-run-at-a-15-load-bar-completed-missed-the-median-bar)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3, condensed with `#1004` under timing noise.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3, condensed with `#1004` under timing noise.
 
 ## 2026-11-26: Placements in the shared world slices on the seven reference films, as § 3 stated it (#1090)
 
@@ -84,7 +84,7 @@ This note decides no design.
 The probe's `LOCATION` and `INTRO` world totals differ slightly from `#920`'s and `#999`'s (`INTRO` `128,772` nodes and `819,745` vertices against `128,768` and `819,265`; `LOCATION` `35,481` records with mesh spans against `35,479`); `[Hypothesis]` the OP_BLOCK cube change (`#1032`, `1e1d5680`) between their trees and this one added them, not isolated.
 _Source: [placements cut out of the shared slices on the seven reference films](../1090_placement-cut-probe/journal.md#2026-11-26-placements-cut-out-of-the-shared-slices-on-the-seven-reference-films), patch [`world-cuts-probe.patch`](../1090_placement-cut-probe/world-cuts-probe.patch), driven by [`probe_world_cuts.py`](../1090_placement-cut-probe/probe_world_cuts.py)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3, condensed, its table as one sentence.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3, condensed, its table as one sentence.
 
 ## 2026-11-26: The summary as it stood at 82f0265
 
@@ -92,4 +92,4 @@ _Source: [placements cut out of the shared slices on the seven reference films](
 summary: "Which renderer changes cut headless render time on lavapipe and the GPU, where the time goes now, and what a render's memory goes to per worker. Landed: #596, #602, #644, #811, the view-facing cull #914 (52.4% to 80.6% of the Windows lavapipe loop in its probe), #933, #942, #943, #944 and stuntreel --workers (#916: four child processes render LOCATION 1.85x faster on 4 vCPUs, while four in-process VkDevices sharing one instance regress on Ubuntu Mesa 25.2.8). On lavapipe the world's base and decal draws hold 49.0% of the whole LOCATION loop; #1002's stack profile puts that loop on lavapipe's queue thread (rasterizers 26.7%, vertex work 21.4%, line setup 14.6%, the fragment-state store 10.2%, and 28.3% of Span B). #999 sizes a frame-streamed world at up to 2.88 MiB a frame (INTRO tick 3635) against LOCATION's 333.75 MiB baked. A LOCATION render's memory is mostly its world mesh (1,004 MiB Linux lavapipe peak, 749 MiB once release_world_mesh frees it; each extra lavapipe device adds 751..796 MiB RSS). Other processes' CPU load slows the Span B lavapipe loop (16 spinners +75.2%), so mise run ab now records it and gates on it (#1018). No-go: culling actors, #919, #915b, #926, #622, #920 and #1000."
 ```
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), shortened, with the workers and memory clauses in [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md).
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), shortened, with the workers and memory clauses in [`lavapipe-render-workers.md`](../../../research/render-perf/lavapipe-render-workers.md).

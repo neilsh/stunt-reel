@@ -15,15 +15,19 @@ import pytest
 from stunt_reel import kaitai
 from stunt_reel.markdown_links import ignore_rules
 
-# Add python/scripts to sys.path so verify_formats_docs can be imported
+# The CLI under test, by path; the verifications themselves are imported from the package.
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import verify_formats_docs  # noqa: E402
-from formats_docs import catalog, fixtures, runner  # noqa: E402
 
 from git_helpers import run_git  # noqa: E402
+from stunt_reel.formats_docs import catalog, fixtures, runner  # noqa: E402
+from stunt_reel.formats_docs.catalog import TIER_LIKE_REGEX, VerificationResult  # noqa: E402
+from stunt_reel.formats_docs.fixtures import verify_synthetic_fixtures_consistency  # noqa: E402
+from stunt_reel.formats_docs.isolation import verify_asset_isolation  # noqa: E402
+from stunt_reel.formats_docs.links import verify_link_integrity  # noqa: E402
+from stunt_reel.formats_docs.presence import verify_file_presence  # noqa: E402
+from stunt_reel.formats_docs.provenance import verify_provenance_and_attribution  # noqa: E402
+from stunt_reel.formats_docs.schema import verify_schema_conformance  # noqa: E402
+from stunt_reel.formats_docs.tiers import verify_tier_vocabulary  # noqa: E402
 
 pytestmark = pytest.mark.docs
 
@@ -104,7 +108,7 @@ def _count_compiler_starts(
 @pytest.fixture(scope="session")
 def synthetic_fixture_result(
     compiler_starts: list[list[str] | None],
-) -> verify_formats_docs.VerificationResult:
+) -> VerificationResult:
     """The synthetic-fixture verification's one result for the session.
 
     A verification starts the compiler's JVM for the banner and once per schema, so the
@@ -114,7 +118,7 @@ def synthetic_fixture_result(
     patch = pytest.MonkeyPatch()
     patch.setattr(kaitai, "ksc_command", _counting_ksc_command(compiler_starts))
     try:
-        return verify_formats_docs.verify_synthetic_fixtures_consistency(REPO_ROOT)
+        return verify_synthetic_fixtures_consistency(REPO_ROOT)
     finally:
         patch.undo()
 
@@ -128,47 +132,47 @@ def _forgotten_compiler_version() -> Iterator[None]:
 
 
 def test_formats_catalog_file_presence() -> None:
-    """Verify that all 16 documentation catalog files exist and are non-empty."""
-    result = verify_formats_docs.verify_file_presence(REPO_ROOT)
+    """Verify that all 21 documentation catalog files exist and are non-empty."""
+    result = verify_file_presence(REPO_ROOT)
     assert result.passed, f"File presence check failed: {result.errors}"
-    assert len(result.details) == 16
+    assert len(result.details) == 21
 
 
 def test_formats_catalog_schema_conformance() -> None:
-    """Verify that all format specs, concept guides, and index conform to 5-section schemas."""
-    result = verify_formats_docs.verify_schema_conformance(REPO_ROOT)
+    """Verify that format specs and concept guides conform to 5-section schemas, the index to 4."""
+    result = verify_schema_conformance(REPO_ROOT)
     assert result.passed, f"Schema conformance check failed: {result.errors}"
 
 
 def test_evidentiary_tier_vocabulary() -> None:
     """Verify every tier tag in the docs belongs to the verifier-owned enum."""
-    result = verify_formats_docs.verify_tier_vocabulary(REPO_ROOT)
+    result = verify_tier_vocabulary(REPO_ROOT)
     assert result.passed, f"Tier vocabulary check failed: {result.errors}"
 
 
 def test_tier_like_regex_ignores_nested_bracket_expressions() -> None:
     """A type expression such as Callable[[Session], T] is not a tier tag."""
-    assert verify_formats_docs.TIER_LIKE_REGEX.search("Callable[[Session], T]") is None
-    assert verify_formats_docs.TIER_LIKE_REGEX.search("[Established]") is not None
-    assert verify_formats_docs.TIER_LIKE_REGEX.search("[Bounded Observation]") is not None
-    assert verify_formats_docs.TIER_LIKE_REGEX.search("see [Bogus]") is not None
+    assert TIER_LIKE_REGEX.search("Callable[[Session], T]") is None
+    assert TIER_LIKE_REGEX.search("[Established]") is not None
+    assert TIER_LIKE_REGEX.search("[Bounded Observation]") is not None
+    assert TIER_LIKE_REGEX.search("see [Bogus]") is not None
 
 
 def test_formats_catalog_provenance_attribution() -> None:
     """Verify that all documents cite documentation provenance and credit researchers."""
-    result = verify_formats_docs.verify_provenance_and_attribution(REPO_ROOT)
+    result = verify_provenance_and_attribution(REPO_ROOT)
     assert result.passed, f"Provenance and attribution check failed: {result.errors}"
 
 
 def test_formats_catalog_asset_isolation() -> None:
-    """Verify that research/formats/ contains zero binary files and only valid UTF-8 markdown [I7]."""
-    result = verify_formats_docs.verify_asset_isolation(REPO_ROOT)
+    """Verify that research/formats/ holds only UTF-8 text of an allowed suffix [I7]."""
+    result = verify_asset_isolation(REPO_ROOT)
     assert result.passed, f"Asset-isolation check failed: {result.errors}"
 
 
 def test_formats_catalog_link_integrity() -> None:
     """Verify that all relative markdown links and anchor targets resolve without broken paths."""
-    result = verify_formats_docs.verify_link_integrity(REPO_ROOT)
+    result = verify_link_integrity(REPO_ROOT)
     assert result.passed, f"Link integrity check failed: {result.errors}"
 
 
@@ -202,7 +206,7 @@ def test_a_link_to_a_gitignored_file_fails_and_a_tracked_file_passes(tmp_path: P
     _git(repo, "add", ".gitignore", "notes.md", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert not result.passed
     assert len(result.errors) == 1, result.errors
@@ -221,7 +225,7 @@ def test_a_link_reincluded_by_a_negation_pattern_passes(tmp_path: Path) -> None:
     _git(repo, "add", ".gitignore", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert not result.passed
     assert len(result.errors) == 1, result.errors
@@ -239,7 +243,7 @@ def test_a_tracked_file_is_not_ignored_even_when_a_rule_matches(tmp_path: Path) 
     _git(repo, "add", "-f", ".gitignore", "probe/kept.log", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert result.passed, result.errors
 
@@ -275,7 +279,7 @@ def test_a_link_through_a_data_root_junction_is_checked_lexically(tmp_path: Path
     _git(repo, "add", ".gitignore", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert not result.passed
     assert len(result.errors) == 1, result.errors
@@ -314,14 +318,14 @@ def test_only_a_work_note_the_branch_changes_is_link_checked(tmp_path: Path) -> 
     assert changed in scan
     assert old not in scan
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
     assert not result.passed
     assert len(result.errors) == 1, result.errors
     assert changed in result.errors[0]
 
 
 def test_the_scan_set_reaches_every_evergreen_directory(tmp_path: Path) -> None:
-    """The catalog scan covers docs/, research/parity/ and every skill file, not just SKILL.md."""
+    """The catalog scan covers docs/, research/parity/*/, research/render-perf/ and every skill file."""
     repo = _repo(tmp_path)
     documents = [
         f"{folder}/{name}"
@@ -329,7 +333,8 @@ def test_the_scan_set_reaches_every_evergreen_directory(tmp_path: Path) -> None:
             ("docs", "harness.md"),
             ("docs/agents", "tracker.md"),
             ("docs/howto", "page.md"),
-            ("research/parity", "note.md"),
+            ("research/parity/measurement", "note.md"),
+            ("research/render-perf", "note.md"),
             (".agents/skills/example", "notes.md"),
         )
     ]
@@ -349,7 +354,7 @@ def test_an_ignored_target_in_a_docs_subdirectory_fails(tmp_path: Path) -> None:
     _git(repo, "add", ".gitignore", source)
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert not result.passed
     assert len(result.errors) == 1, result.errors
@@ -364,7 +369,7 @@ def test_a_reference_style_link_is_checked(tmp_path: Path) -> None:
     _git(repo, "add", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert not result.passed
     assert len(result.errors) == 1, result.errors
@@ -379,7 +384,7 @@ def test_duplicate_headings_number_like_github(tmp_path: Path) -> None:
     _git(repo, "add", "README.md", "target.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert result.passed, result.errors
 
@@ -392,7 +397,7 @@ def test_html_anchors_and_tokens_resolve(tmp_path: Path) -> None:
     _git(repo, "add", "README.md", "target.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert result.passed, result.errors
 
@@ -404,14 +409,98 @@ def test_a_link_in_inline_code_is_not_a_link(tmp_path: Path) -> None:
     _git(repo, "add", "README.md")
     _git(repo, "commit", "-qm", "base")
 
-    result = verify_formats_docs.verify_link_integrity(repo)
+    result = verify_link_integrity(repo)
 
     assert result.passed, result.errors
 
 
+def _fixture_repo(tmp_path: Path) -> Path:
+    """A checkout holding the fixtures and the three format docs the consistency pass reads."""
+    repo = tmp_path / "repo"
+    fixtures_dir = repo / "tests" / "fixtures"
+    fixtures_dir.mkdir(parents=True)
+    for name in (
+        "synthetic_minimal.res",
+        "synthetic_minimal.flm",
+        "synthetic_minimal.sod",
+        "oracle_intro_trajectory.json",
+    ):
+        shutil.copy2(REPO_ROOT / "tests" / "fixtures" / name, fixtures_dir / name)
+    (fixtures_dir / "README.md").write_text(
+        "synthetic_minimal.res\nsynthetic_minimal.flm\nsynthetic_minimal.sod\n",
+        encoding="utf-8",
+    )
+    docs = repo / "research" / "formats"
+    docs.mkdir(parents=True)
+    for name in ("res.md", "flm.md", "sod.md"):
+        shutil.copy2(REPO_ROOT / "research" / "formats" / name, docs / name)
+    return repo
+
+
+def test_a_missing_format_doc_is_one_error_not_an_abort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A doc that cannot be read fails its fixture section and lets the others report."""
+    repo = _fixture_repo(tmp_path)
+    (repo / "research" / "formats" / "res.md").unlink()
+    monkeypatch.setattr(fixtures, "_validate_res_with_kaitai", lambda *_args: ([], []))
+    monkeypatch.setattr(fixtures, "_validate_flm_with_kaitai", lambda *_args: ([], []))
+
+    result = fixtures.verify_synthetic_fixtures_consistency(repo)
+
+    assert not result.passed
+    assert any("res.md" in error for error in result.errors), result.errors
+
+
+def test_a_short_fixture_is_not_parsed_after_its_size_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wrong-sized fixture skips its parser, while its doc is still checked."""
+    repo = _fixture_repo(tmp_path)
+    (repo / "tests" / "fixtures" / "synthetic_minimal.flm").write_bytes(b"FIL")
+    flm_doc = repo / "research" / "formats" / "flm.md"
+    flm_doc.write_text(
+        flm_doc.read_text(encoding="utf-8").replace("synthetic_minimal.flm", "synthetic_other.flm"),
+        encoding="utf-8",
+    )
+    parsed: list[str] = []
+
+    def record_flm(*_args: object) -> tuple[list[str], list[str]]:
+        parsed.append("flm")
+        return [], []
+
+    monkeypatch.setattr(fixtures, "_validate_res_with_kaitai", lambda *_args: ([], []))
+    monkeypatch.setattr(fixtures, "_validate_flm_with_kaitai", record_flm)
+
+    result = fixtures.verify_synthetic_fixtures_consistency(repo)
+
+    assert not result.passed
+    assert any("synthetic_minimal.flm size mismatch" in error for error in result.errors)
+    assert any("flm.md does not cite" in error for error in result.errors), result.errors
+    assert parsed == []
+
+
+def test_a_raising_verification_is_a_failed_result_not_an_abort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each suite runs even when an earlier one raises, so all seven results still print."""
+
+    def boom(_root: Path) -> VerificationResult:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "verify_file_presence", boom)
+
+    all_passed, results = runner.run_all_verifications(tmp_path)
+
+    assert not all_passed
+    assert len(results) == 7
+    assert not results[0].passed
+    assert any("boom" in error for error in results[0].errors), results[0].errors
+
+
 @pytest.mark.xdist_group(CATALOG_GROUP)
 def test_formats_catalog_synthetic_fixture_consistency(
-    synthetic_fixture_result: verify_formats_docs.VerificationResult,
+    synthetic_fixture_result: VerificationResult,
 ) -> None:
     """Verify that documented headers, offsets, and opcodes match synthetic fixtures."""
     assert synthetic_fixture_result.passed, (
@@ -422,13 +511,13 @@ def test_formats_catalog_synthetic_fixture_consistency(
 @pytest.mark.xdist_group(CATALOG_GROUP)
 def test_formats_catalog_full_run(
     monkeypatch: pytest.MonkeyPatch,
-    synthetic_fixture_result: verify_formats_docs.VerificationResult,
+    synthetic_fixture_result: VerificationResult,
 ) -> None:
     """Verify that run_all_verifications returns all_passed=True, reusing the session result."""
     monkeypatch.setattr(
         runner, "verify_synthetic_fixtures_consistency", lambda _root: synthetic_fixture_result
     )
-    all_passed, results = verify_formats_docs.run_all_verifications(REPO_ROOT)
+    all_passed, results = runner.run_all_verifications(REPO_ROOT)
     assert all_passed, "Not all verification suites passed"
     assert len(results) == 7
     for r in results:
@@ -544,7 +633,7 @@ def test_version_matches_ignores_jvm_notices_around_the_banner() -> None:
 
 @pytest.mark.xdist_group(CATALOG_GROUP)
 def test_the_catalog_tests_start_three_kaitai_compilers_in_the_test_process(
-    synthetic_fixture_result: verify_formats_docs.VerificationResult,
+    synthetic_fixture_result: VerificationResult,
     compiler_starts: list[list[str] | None],
 ) -> None:
     """The run's test process starts the compiler three times, all on this worker.
@@ -572,3 +661,80 @@ def test_the_budget_skips_when_no_compiler_was_started() -> None:
     assert _compiler_is_unavailable([])
     assert _compiler_is_unavailable([None])
     assert not _compiler_is_unavailable([["kaitai-struct-compiler"]])
+
+
+def _fake_compiler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Report the pinned compiler banner and a scratch compile that writes nothing."""
+    monkeypatch.setattr(
+        fixtures,
+        "compiler_version",
+        lambda: f"kaitai-struct-compiler {kaitai.REQUIRED_KSC_VERSION}",
+    )
+    monkeypatch.setattr(fixtures, "compile_schemas", lambda _schemas, _out: None)
+
+
+def test_a_res_error_outside_the_kaitai_rejections_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A RuntimeError from the parser is not a rejection; the report still names it."""
+    res_bytes = (REPO_ROOT / "tests" / "fixtures" / "synthetic_minimal.res").read_bytes()
+    calls = 0
+
+    def fake_res(_stream: object) -> SimpleNamespace:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise RuntimeError("parser bug on a mutated copy")
+        return SimpleNamespace(
+            magic=b"RS",
+            res_index=1,
+            item_count=3,
+            ofs_data=20,
+            offsets=[20, 45, 61, 77],
+            segments=[
+                SimpleNamespace(body=b"TEST\x00PLANE.SOD\x00PROP.SOD\x00\x00"),
+                SimpleNamespace(body=res_bytes[45:61]),
+                SimpleNamespace(body=res_bytes[61:77]),
+            ],
+        )
+
+    _fake_compiler(monkeypatch)
+    monkeypatch.setattr(
+        fixtures, "load_generated_module", lambda _path, _name: SimpleNamespace(Res=fake_res)
+    )
+
+    errors, _details = fixtures._validate_res_with_kaitai(REPO_ROOT, res_bytes)
+
+    assert any("RuntimeError" in error for error in errors), errors
+    assert not any("accepted malformed" in error for error in errors), errors
+
+
+def test_a_res_exception_with_no_message_names_its_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RuntimeError() has an empty str(), so its type is the evidence in the error."""
+    _fake_compiler(monkeypatch)
+
+    def raise_empty(_schemas: list[Path], _out: Path) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(fixtures, "compile_schemas", raise_empty)
+
+    errors, _details = fixtures._validate_res_with_kaitai(REPO_ROOT, b"RS")
+
+    assert len(errors) == 1, errors
+    assert "RuntimeError" in errors[0]
+
+
+def test_a_flm_exception_with_no_message_names_its_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The FLM path reports a bare RuntimeError by type as the RES path does."""
+    flm_bytes = (REPO_ROOT / "tests" / "fixtures" / "synthetic_minimal.flm").read_bytes()
+    _fake_compiler(monkeypatch)
+
+    def raise_empty(_schemas: list[Path], _out: Path) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(fixtures, "compile_schemas", raise_empty)
+
+    errors, _details = fixtures._validate_flm_with_kaitai(REPO_ROOT, flm_bytes)
+
+    assert len(errors) == 1, errors
+    assert "RuntimeError" in errors[0]

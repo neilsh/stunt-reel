@@ -9,10 +9,17 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from stunt_reel import parity_layout
 from stunt_reel.dataroot import REPO_ROOT, SharedDataError, cache_root, primary_checkout
+from stunt_reel.integrity_label import (
+    checkout_label_paths,
+    first_low_label,
+    low_label_message,
+    shared_shim_paths,
+)
 from stunt_reel.target_seed import SeedOutcome, exclusive, needs_seed, seed
 from stunt_reel.uv import check_uv
 from stunt_reel.worktree_git import (
@@ -21,6 +28,17 @@ from stunt_reel.worktree_git import (
     ensure_blame_ignore,
     ensure_hooks_path,
     ensure_merge_driver,
+)
+
+#: Whether this host is Windows; a seam for tests.
+IS_WINDOWS = sys.platform == "win32"
+#: Whether this host is Linux; a seam for tests.
+IS_LINUX = sys.platform == "linux"
+
+#: The line for a Linux host where ``stuntreel``'s default build cannot find the ALSA headers.
+ALSA_HINT = (
+    "ALSA headers not found, which stuntreel's sound builds against: "
+    "sudo apt install libasound2-dev pkg-config (or build with --no-default-features)"
 )
 
 
@@ -104,9 +122,22 @@ CACHEDIR_TAG = (
 )
 
 
+def _alsa_warning() -> Line | None:
+    """:data:`ALSA_HINT` when this is Linux and ``pkg-config`` finds no ``alsa`` (ADR 0074)."""
+    if not IS_LINUX:
+        return None
+    pkg_config = shutil.which("pkg-config")
+    if pkg_config is not None:
+        found = subprocess.run([pkg_config, "--exists", "alsa"], check=False)  # noqa: S603 - fixed argv
+        if found.returncode == 0:
+            return None
+    return Line("!", ALSA_HINT, news=True)
+
+
 def _ensure(*, report: bool = False) -> int:
     """Make the scratch folder, seed an empty target/ and set ``core.hooksPath``; quiet when no
-    seed or hooks change was needed.
+    seed or hooks change was needed; on Windows it also warns when a checkout or shim path
+    carries a Low integrity label, and on Linux when the ALSA headers are missing.
 
     Every task that builds Rust depends on this (ADR 0036), so it is the step a new worktree
     used to need ``init`` for; *report* prints every line, as ``init`` does. A failed seed, a
@@ -144,9 +175,29 @@ def _ensure(*, report: bool = False) -> int:
         (REPO_ROOT / scratch).mkdir(parents=True, exist_ok=True)
     except OSError as err:
         lines.append(Line("!", f"ensure: {err}; {scratch.as_posix()}/ not made", news=True))
+    lines += [line for line in (_alsa_warning(), _low_label_warning()) if line is not None]
     for line in lines:
         print(line)
     return 0
+
+
+def _low_label_warning() -> Line | None:
+    """A line naming the first Low-labelled path a Rust or uv task would fail on, on Windows.
+
+    Read-only: it changes no label, and an unreadable path is not reported
+    (``docs/windows-acl.md``).
+    """
+    if not IS_WINDOWS:
+        return None
+    try:
+        cache = cache_root()
+        low = first_low_label(
+            (*checkout_label_paths(cache.parent, REPO_ROOT), *shared_shim_paths(cache))
+        )
+    except OSError, ValueError:
+        # An unreadable path or a bad .git file is no reason to stop the task.
+        return None
+    return None if low is None else Line("!", low_label_message(low), news=True)
 
 
 def _tag_cache(target: Path) -> None:
@@ -182,7 +233,7 @@ def _hooks(target: Path, *, report: bool) -> list[Line]:
         return [Line("!", f"hooks: {err}", news=True)]
     if not any(line.news and line.mark == "!" for line in hooks):
         stamp.touch()
-    # Only a hooks path this call set, or failed to set, is news; the rest is init's report.
+    # Only a git setting this call set, or failed to set, is news; the rest is init's report.
     return hooks if report or any(line.news for line in hooks) else []
 
 

@@ -23,6 +23,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("batch_stages", "_capture_problem"): "the batch survey runs on the configured root",
     (
         "batch_stages",
+        "_stored_pin",
+    ): "the batch survey's pin check reads the configured root's captures",
+    (
+        "batch_stages",
         "run_render",
     ): "the batch survey runs on the configured root; root is the checkout",
     (
@@ -30,8 +34,17 @@ ALLOWED: dict[tuple[str, str], str] = {
         "run_score",
     ): "the batch survey runs on the configured root; root is the checkout",
     ("capture_run", "_store_path"): "capture-ref writes into the configured store",
+    ("cli_args", "_reference_names"): "argparse checks a name before any --data-root is parsed",
+    ("cli_args", "film_path_arg"): "the argparse type of the scripts that take no --data-root",
     ("capture_run", "build_root"): "capture-ref reads the game builds from the configured store",
     ("capture_run", "execute"): "capture-ref writes into the configured store",
+    ("dbx.boot", "booted"): "debug-x boots the game build the configured data root holds",
+    (
+        "parity_probe",
+        "background_for",
+    ): "the default when the caller passes no root: the configured data root's references.toml",
+    ("unlzexe", "default_exe"): "the CLI's default input, the configured corpus's PLAYONE.EXE",
+    ("unlzexe", "default_output"): "the CLI's default output, under the configured data root",
     ("references", "archive_makeone_build"): (
         "callers pass the checkout, not a data root; the shipped trees are the configured corpus's"
     ),

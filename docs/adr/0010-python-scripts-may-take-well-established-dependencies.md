@@ -6,6 +6,8 @@ accepted
 
 superseded in part by [ADR 0058](0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md): `python/stunt_reel` may take dev-group dependencies as repo-internal tooling, for its `bench/` numpy and Pillow imports; the shipped wheel keeps none, and this record's two tiers stay the bar.
 
+superseded in part by [ADR 0073](0073-python-dependencies-are-audited-and-licence-checked.md): Python licences are checked by the test suite and advisories by CI; this record's two tiers stay the bar.
+
 ## Context
 
 The Python half is tooling. [`python/scripts/`](../../python/scripts/) drives the parity loop, captures
@@ -59,12 +61,13 @@ packages with the widest use.
   used only as an argv parser, where argparse already covers subparsers, choices and typed values;
   migrating nine stable entry points would churn them for no behaviour change and pull
   `python-dotenv` into the lock for a `.env` story this repo does not have. The duplication that did
-  exist was copy-paste, and one module removes it today: [`cli.py`](../../python/scripts/cli.py).
+  exist was copy-paste, and one module removes it today: [`cli.py`](../../python/stunt_reel/parity_cli.py).
 - **Tooling dependencies in the shipped wheel.** Rejected. `stunt_reel` is imported by the offline
   tests, and a dependency there would make them depend on an install decision taken for dev tooling.
 
 ## Consequences
 
-The bar is repeated in the development guide (`docs/development.md`), because a contributor meets it before
-this record. `cargo deny` still governs Rust only: the Python bar is checked in review against this
-ADR, not by CI. Giving `stunt_reel` a dependency would amend this ADR's first decision, not add to it.
+The bar is repeated in the development guide (`docs/development.md`), because a contributor meets it before this record.
+`cargo deny` governs Rust; [ADR 0073](0073-python-dependencies-are-audited-and-licence-checked.md) checks Python licences and advisories against `uv.lock`.
+The admission bar itself is still checked in review.
+Giving `stunt_reel` a dependency would amend this ADR's first decision, not add to it.

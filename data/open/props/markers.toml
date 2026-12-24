@@ -1,0 +1,538 @@
+# Flags, signs, pylons, totems, fingers, targets and the other MARKERS catalog shapes.
+# How rows are placed and what each key means: README.md beside this file.
+group = "markers"
+
+[[prop]]
+id = 0x3D02
+yaw = 2
+solid = true
+generator = "flag:ensign:navy-red-white"
+
+[[prop]]
+id = 0x3D03
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-red"
+
+[[prop]]
+id = 0x3D04
+yaw = 2
+solid = true
+generator = "flag:chevron:black-blue-yellow"
+
+[[prop]]
+id = 0x3D05
+yaw = 2
+solid = true
+generator = "flag:hoist:white-red"
+
+[[prop]]
+id = 0x3D06
+solid = true
+generator = "prop:bar-sign"
+
+[[prop]]
+id = 0x3D07
+yaw = 2
+solid = true
+generator = "flag:bands-v:blue-yellow-blue"
+
+[[prop]]
+id = 0x3D08
+yaw = 2
+solid = true
+generator = "flag:bands-v:black-yellow-red"
+
+[[prop]]
+id = 0x3D09
+solid = true
+generator = "billboard:brown:grey:2:lines-gold"
+
+[[prop]]
+id = 0x3D0A
+solid = true
+generator = "billboard:green:brown:2:plane-white"
+
+[[prop]]
+id = 0x3D0B
+solid = true
+generator = "barricade:stop"
+
+[[prop]]
+id = 0x3D0C
+yaw = 2
+solid = true
+generator = "flag:diamond:green-yellow-navy"
+
+[[prop]]
+id = 0x3D0D
+solid = true
+generator = "marker:bullseye"
+
+[[prop]]
+id = 0x3D0E
+solid = true
+generator = "sign:diamond:navy-white:block-white"
+
+[[prop]]
+id = 0x3D0F
+yaw = 2
+solid = true
+generator = "flag:bands-v:red-white"
+
+[[prop]]
+id = 0x3D10
+solid = true
+generator = "sign:diamond:gold-black:wiggle-black"
+
+[[prop]]
+id = 0x3D11
+yaw = 2
+solid = true
+generator = "flag:canton:blue-white-red"
+
+[[prop]]
+id = 0x3D12
+solid = true
+generator = "prop:hung-sign:board"
+
+[[prop]]
+id = 0x3D13
+yaw = 2
+solid = true
+generator = "flag:bands-h:yellow-blue-red"
+
+[[prop]]
+id = 0x3D14
+solid = true
+generator = "prop:hung-sign:banner"
+
+[[prop]]
+id = 0x3D15
+solid = true
+generator = "marker:billboard:logo"
+
+[[prop]]
+id = 0x3D16
+solid = true
+generator = "sign:bare-diamond:gold-black:wiggle-black"
+
+[[prop]]
+id = 0x3D17
+yaw = 2
+solid = true
+generator = "flag:hoist:blue-white-red"
+
+[[prop]]
+id = 0x3D18
+yaw = 2
+solid = true
+generator = "flag:cross:red-white"
+
+[[prop]]
+id = 0x3D19
+solid = true
+generator = "sign:square:white-red-red:bar-white"
+
+[[prop]]
+id = 0x3D1A
+solid = true
+generator = "prop:rx"
+
+[[prop]]
+id = 0x3D1B
+yaw = 2
+solid = true
+generator = "flag:bands-h:blue-black-white"
+
+[[prop]]
+id = 0x3D1C
+yaw = 2
+solid = true
+generator = "flag:cross:white-blue"
+
+[[prop]]
+id = 0x3D1D
+yaw = 2
+solid = true
+generator = "flag:pennant:red"
+
+[[prop]]
+id = 0x3D1E
+yaw = 2
+solid = true
+generator = "flag:pennant:olive"
+
+[[prop]]
+id = 0x3D1F
+yaw = 2
+solid = true
+generator = "flag:pennant:gold"
+
+[[prop]]
+id = 0x3D20
+yaw = 2
+solid = true
+generator = "flag:pennant:rust"
+
+[[prop]]
+id = 0x3D21
+yaw = 2
+solid = true
+generator = "flag:bands-v:blue-white-red"
+
+[[prop]]
+id = 0x3D22
+solid = true
+generator = "sign:shield:navy-red:block-white"
+
+[[prop]]
+id = 0x3D23
+solid = true
+generator = "sign:shield:navy-red:block-white"
+
+[[prop]]
+id = 0x3D24
+solid = true
+generator = "sign:shield:navy-red:block-white"
+
+[[prop]]
+id = 0x3D25
+solid = true
+generator = "sign:shield:navy-red:block-white"
+
+[[prop]]
+id = 0x3D26
+solid = true
+generator = "sign:shield:navy-red:block-white"
+
+[[prop]]
+id = 0x3D27
+solid = true
+generator = "sign:round:green-white:block-white"
+
+[[prop]]
+id = 0x3D28
+yaw = 2
+solid = true
+generator = "flag:bands-h:green-yellow-red"
+
+[[prop]]
+id = 0x3D29
+yaw = 2
+solid = true
+generator = "flag:bands-h:black-red-yellow"
+
+[[prop]]
+id = 0x3D2A
+yaw = 2
+solid = true
+generator = "flag:canton:blue-blue-white"
+
+[[prop]]
+id = 0x3D2B
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-green"
+
+[[prop]]
+id = 0x3D2C
+solid = true
+generator = "sign:round:white-green:block-black"
+
+[[prop]]
+id = 0x3D2D
+min = [-0.2, 0.0, -0.1]
+max = [0.2, 1.2, 0.1]
+generator = "sign:round:green"
+
+[[prop]]
+id = 0x3D2E
+solid = true
+generator = "sign:round:green"
+
+[[prop]]
+id = 0x3D2F
+yaw = 2
+solid = true
+generator = "flag:bands-v:green-white-yellow"
+
+[[prop]]
+id = 0x3D30
+yaw = 2
+solid = true
+generator = "flag:stripes:white-navy"
+
+[[prop]]
+id = 0x3D31
+yaw = 2
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x3D32
+yaw = 2
+solid = true
+generator = "flag:bands-v:yellow-white-green"
+
+[[prop]]
+id = 0x3D33
+solid = true
+generator = "marker:panel"
+
+[[prop]]
+id = 0x3D34
+yaw = 2
+solid = true
+generator = "flag:disc:white-red"
+
+[[prop]]
+id = 0x3D35
+yaw = 2
+solid = true
+generator = "flag:bands-h:green-white-red"
+
+[[prop]]
+id = 0x3D36
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-red"
+
+[[prop]]
+id = 0x3D37
+yaw = 2
+solid = true
+generator = "flag:bands-h:yellow-green-red"
+
+[[prop]]
+id = 0x3D38
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-blue"
+
+[[prop]]
+id = 0x3D39
+yaw = 2
+solid = true
+generator = "flag:bands-v:green-yellow-red"
+
+[[prop]]
+id = 0x3D3A
+solid = true
+generator = "sign:diamond:gold-black:merge-black"
+
+[[prop]]
+id = 0x3D3B
+yaw = 2
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x3D3C
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-white"
+
+[[prop]]
+id = 0x3D3D
+solid = true
+generator = "blade:green:blue"
+
+[[prop]]
+id = 0x3D3E
+solid = true
+generator = "blade:dark:orange"
+
+[[prop]]
+id = 0x3D3F
+solid = true
+generator = "blade:red:tan"
+
+[[prop]]
+id = 0x3D40
+solid = true
+generator = "blade:red:tan:wedge"
+
+[[prop]]
+id = 0x3D41
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-blue"
+
+[[prop]]
+id = 0x3D42
+yaw = 2
+solid = true
+generator = "flag:ensign:navy-red-white"
+
+[[prop]]
+id = 0x3D43
+yaw = 2
+solid = true
+generator = "flag:bands-v:green-white-green"
+
+[[prop]]
+id = 0x3D44
+solid = true
+generator = "sign:square:white-black-red:uturn-black"
+
+[[prop]]
+id = 0x3D45
+yaw = 2
+solid = true
+generator = "flag:cross:red-white-navy"
+
+[[prop]]
+id = 0x3D46
+yaw = 2
+solid = true
+generator = "flag:triangle:white-navy-red"
+
+[[prop]]
+id = 0x3D47
+solid = true
+generator = "marker:race-flag:white-black"
+
+[[prop]]
+id = 0x3D48
+solid = true
+generator = "marker:race-flag:red-black"
+
+[[prop]]
+id = 0x3D49
+solid = true
+generator = "marker:race-flag:hex"
+
+[[prop]]
+id = 0x3D4A
+yaw = 2
+solid = true
+generator = "flag:plain:red"
+
+[[prop]]
+id = 0x3D4B
+solid = true
+generator = "marker:hand:point"
+
+[[prop]]
+id = 0x3D4C
+solid = true
+generator = "sign:square:white-black:turn-black"
+
+[[prop]]
+id = 0x3D4D
+solid = true
+generator = "sign:round:white-green:block-black"
+
+[[prop]]
+id = 0x3D4E
+yaw = 2
+solid = true
+generator = "flag:disc:white-red"
+
+[[prop]]
+id = 0x3D4F
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-yellow-red"
+
+[[prop]]
+id = 0x3D50
+solid = true
+generator = "sign:octagon:red-white:bar-white"
+
+[[prop]]
+id = 0x3D51
+solid = true
+generator = "sign:street"
+
+[[prop]]
+id = 0x3D52
+yaw = 2
+solid = true
+generator = "flag:triangle:green-red-white-black"
+
+[[prop]]
+id = 0x3D53
+yaw = 2
+solid = true
+generator = "flag:cross:blue-yellow"
+
+[[prop]]
+id = 0x3D54
+solid = true
+generator = "marker:target"
+
+[[prop]]
+id = 0x3D55
+solid = true
+generator = "marker:hand:thumb"
+
+[[prop]]
+id = 0x3D56
+solid = true
+generator = "marker:totem"
+
+[[prop]]
+id = 0x3D57
+solid = true
+generator = "marker:totem:sage"
+
+[[prop]]
+id = 0x3D58
+solid = true
+generator = "marker:totem:dark-sage"
+
+[[prop]]
+id = 0x3D59
+solid = true
+generator = "marker:totem:red"
+
+[[prop]]
+id = 0x3D5A
+solid = true
+generator = "prop:board:toxic"
+
+[[prop]]
+id = 0x3D5B
+solid = true
+generator = "sign:bare-diamond:gold-black:wiggle-black"
+
+[[prop]]
+id = 0x3D5C
+yaw = 2
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x3D5D
+yaw = 2
+solid = true
+generator = "flag:hoist:red-green-black"
+
+[[prop]]
+id = 0x3D5E
+yaw = 2
+solid = true
+generator = "flag:union:navy-white-red"
+
+[[prop]]
+id = 0x3D5F
+yaw = 2
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x3D60
+solid = true
+generator = "marker:hand:point"
+
+[[prop]]
+id = 0x3D61
+solid = true
+generator = "marker:hand:point-left"
+
+[[prop]]
+id = 0x3D62
+solid = true
+generator = "marker:hand:point-left"

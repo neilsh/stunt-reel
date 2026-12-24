@@ -8,7 +8,7 @@ outcome: "[Established] static: the fillers skip a row whose right end (forward 
 # Trace PLAYONE's back-face cull of shape polygons and their outlines
 
 Research only, for [#850](https://github.com/neilsh/stunt-reel/issues/850): where `PLAYONE.EXE` culls a back-facing shape polygon, and what that does to its outline and to degenerate polygons.
-The finding is in [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test); the read is in [`journal.md`](journal.md).
+The finding is in [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-facing.md#back-faces-the-span-test); the read is in [`journal.md`](journal.md).
 
 ## Handoff
 

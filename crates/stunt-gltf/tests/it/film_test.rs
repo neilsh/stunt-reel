@@ -364,8 +364,11 @@ fn a_straight_line_actor_keeps_its_slice_keys() {
 #[test]
 fn view_facing_props_share_one_turning_track() {
     let ir = model("synthetic_minimal.sod");
-    let shapes: HashMap<u16, SodModelIr> = [(1, ir)].into_iter().collect();
+    let shapes = HashMap::from([(1, ir)]);
     let world = World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir: SodModelIr::new("EMPTY"),
         terrain_patches: 0,
         props_placed: 2,

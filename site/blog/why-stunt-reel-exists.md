@@ -1,6 +1,6 @@
 ---
 title: "Why Stunt Reel exists"
-date: 2026-11-23
+date: 2026-12-24
 authors: neil
 tags: [introduction, architecture, agents]
 excerpt: "A 1992 stunt-filming game, a modern player for its films, and an experiment in how far AI agents can be trusted with careful reverse engineering."
@@ -16,7 +16,7 @@ The stunts were fun, but what really hooked me was the editing room: cutting bet
 
 Stunt Reel is a new player for those films, written from scratch.
 It reads the game's own files and draws the films with a modern GPU, at any resolution, with a free camera you can fly around the set.
-It is pre-alpha: it plays the demo's films, and parts of the picture still differ from the original.
+It is pre-alpha: you can [play a film in your browser](https://neilsh.github.io/stunt-reel/player/), and parts of the picture still differ from the original.
 
 <video src="/stunt-reel/blog/ctry-flight.mp4" controls muted loop playsinline preload="metadata" width="960" height="720" aria-label="Twelve seconds of the demo film CTRY.FLM in Stunt Reel: a biplane flies low over fields, with farm buildings in the distance"></video>
 
@@ -33,7 +33,7 @@ That breaks down into three questions:
 
 1. **What is in the files?**
    The film itself (`.FLM`), its archive of models and scenery (`.ALL`), the models' display lists (`.SOD`) and the game's resource files (`.RES`).
-   The [format catalog](../../research/formats/INDEX.md) describes each one, with machine-readable [Kaitai Struct](https://kaitai.io/) layouts beside the prose.
+   The [format catalog](../../research/formats/INDEX.md) describes each one, with machine-readable [Kaitai Struct](https://kaitai.io/) layouts for many of the byte structures.
 2. **How does the original player draw a frame?**
    Each model is a small program for a display-list virtual machine, and the picture is painted from back to front.
    The [`PLAYONE.EXE` notes](../../research/playone-exe/) come from disassembling the player.
@@ -58,14 +58,14 @@ Drawing it in that same pass raised this frame's similarity score from 0.759 to 
 
 ![The ballpark in LOCATION.FLM at tick 2608: the original player's frame, our render before the fix with the infield missing, and our render after it with the infield drawn](../../work/2026-11/651_infield-ground-pass/images/location-2608-infield-ground-pass.png)
 
-No game files ship with the project.
-Every test runs offline against small synthetic fixtures, and to watch a film you bring your own copy of the game's promotional demo.
+The repository holds no game programs or films.
+Every test runs offline against small synthetic fixtures, and the web player plays the free demo's films, a library of community films, or your own.
 
 ## How it is built
 
 The engine is Rust.
 `stunt-core` parses the formats, runs the display-list VM and evaluates a film's timeline on its 50 Hz clock; it does no I/O and touches no GPU, so its tests run offline in seconds.
-`stunt-render` draws with [`wgpu`](https://wgpu.rs/), keeping the game's flat-shaded, 256-colour look.
+`stunt-render` draws with [`wgpu`](https://wgpu.rs/), keeping the game's flat-shaded, 256-colour look by default, with an optional modern one.
 `stunt-cli` is the `stuntreel` program: interactive playback, headless rendering to images or video, and glTF export.
 `stunt-score` compares rendered frames with captured ones.
 
@@ -84,11 +84,11 @@ The tooling around it is Python: the capture harness that drives the original pl
 
 Two rules shape most of the design.
 The first is that the code meets at four **seams**, typed contracts for the archive, the trajectory, the shape and the parity comparison, defined once in [`contracts/`](../../crates/stunt-core/src/contracts/mod.rs).
-The second is that every claim about the original carries an **evidence tier**, from `[Hypothesis]` up to `[Established]`, the last meaning it is proven from the disassembled code or a memory trap.
+The second is that each recovered fact about the original's formats and code carries an **evidence tier**, from `[Hypothesis]` up to `[Established]`, the last meaning it is proven from the disassembled code or a memory trap.
 The checks fail the build if a document uses a tag that is not on the list.
 [How we know what we know](../reading.md) explains the tiers.
 
-The [specification](../../docs/SPEC.md) sets out the goals and invariants, the [architecture page](../../docs/ARCHITECTURE.md) maps each module to the notes that govern it, and more than fifty [decision records](../../docs/adr/) say why things are the way they are.
+The [specification](../../docs/SPEC.md) sets out the goals and invariants, the [architecture page](../../docs/ARCHITECTURE.md) maps each module to the notes that govern it, and more than seventy [decision records](../../docs/adr/) say why things are the way they are.
 
 ## Built with agents
 
@@ -99,7 +99,7 @@ AI coding agents changed that, and the project became feasible.
 
 So Stunt Reel is also an experiment.
 Most of its code and notes are written by agents, working from GitHub issues, under rules the repository spells out in [`AGENTS.md`](../../AGENTS.md).
-Three agent harnesses have worked on it so far: Claude Code, Antigravity and DeepSeek Harness.
+Several agent harnesses have worked on it, including Claude Code, Antigravity, Codex and DeepSeek Harness.
 I wanted to find out two things.
 First, can agents make steady progress on their own toward a long-term goal like rendering parity, where every step is measured against the original?
 Second, can they run the whole loop: resolve an issue, notice what is still wrong, and file the next issue themselves?
@@ -107,13 +107,13 @@ Second, can they run the whole loop: resolve an issue, notice what is still wron
 Reverse engineering is a hard test for agents, because a confident wrong answer looks the same as a right one until something downstream breaks.
 So most of the process is about evidence and review:
 
-- Every finding lands in a research note, ruled-out hypotheses included, in the same commit as the code that relies on it.
-- One command, `mise run check`, runs formatting, lint, module layers, type checks and the tests for Rust and Python, and it must pass before work is presented.
+- Every finding is meant to land in a research note, ruled-out hypotheses included, in the same commit as the code that relies on it.
+- One command, `mise run check`, runs formatting, lint, module layers, type checks and the tests that a change touches, in Rust and Python, and it must pass before work is presented.
 - Before a change to the research notes or the guides is pushed, a reviewer with no memory of the work, usually a fresh agent, reads the diff and the notes it cites and flags any claim broader than its evidence.
 - Work that needs a plan gets a dated journal in a work folder, so current facts and the history of how we found them stay apart.
 
-The repository's first commit was on 18 October 2026.
-Since then more than 560 pull requests have merged.
+The repository's first commit was on 17 October 2026.
+Since then more than 1,700 pull requests have merged.
 [How Stunt Reel is developed](../guides/process.md) walks through one piece of work from issue to merge.
 
 ## What this blog is for

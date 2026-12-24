@@ -1,0 +1,46 @@
+Executed-walk opcode census of SUPERSET.ALL (2,462 stock shapes, rest pose, one arm of each branch), 2026-12-11
+RETURN          2448 shapes      9872 execs
+PERS            2445 shapes      2605 execs
+IPG             2395 shapes      2768 execs
+PUTV            2243 shapes    160110 execs
+COLOR           2210 shapes     53067 execs
+INTV            2182 shapes     87124 execs
+GETV            2181 shapes     70577 execs
+POLYZ           2057 shapes     53264 execs
+REJ             2053 shapes      2211 execs
+IFVIS           2047 shapes     50783 execs
+ADDV            1911 shapes     77966 execs
+SUBV            1819 shapes     17466 execs
+NEGV            1632 shapes      7418 execs
+LINECOL         1253 shapes      8505 execs
+MOVETO          1219 shapes     12020 execs
+ZLINETO         1219 shapes     17386 execs
+SHRV            1180 shapes      5443 execs
+SORT             807 shapes      3631 execs
+CLRV             706 shapes      1246 execs
+VECTORS          293 shapes       347 execs
+SHLV             270 shapes       473 execs
+SPHERE           245 shapes      2238 execs
+PERFDISK         226 shapes      2554 execs
+DOT              192 shapes      2718 execs
+SHADES           110 shapes       153 execs
+GVPOLY16         106 shapes      3693 execs
+GOSUB             58 shapes       162 execs
+POPCENTRE         57 shapes       161 execs
+MOVECENTRE        57 shapes       161 execs
+PUSHCENTRE        57 shapes       161 execs
+POPRELMAT         54 shapes       146 execs
+PUSHRELMAT        54 shapes       146 execs
+BVGT              52 shapes       144 execs
+GVPOLY            42 shapes      2162 execs
+ROTZ              40 shapes        76 execs
+ROTX              38 shapes        69 execs
+SHADE16           32 shapes       375 execs
+GOTO              25 shapes        32 execs
+BLOCK             18 shapes       513 execs
+SHADE1            13 shapes       105 execs
+ANIMATE            9 shapes        19 execs
+ROTY               1 shapes         1 execs
+BVGT executions by the word tested (they sum to its 144 execs; decisions.md Q4): 0x12 spin speed, 0x18 gear angle
+     32 0012
+    112 0018

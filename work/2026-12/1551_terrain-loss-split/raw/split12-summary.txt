@@ -1,0 +1,48 @@
+land_current: scored 97, terrain report 0.01773, recomputed 0.01773
+  skyline  0.00071 (4%)  px     544/frame  idx-mismatch 3%
+  shore    0.00029 (2%)  px     110/frame  idx-mismatch 2%
+  actor    0.00105 (6%)  px     461/frame  idx-mismatch 5%
+  prop     0.00450 (25%)  px    2052/frame  idx-mismatch 8%
+  patch    0.00219 (12%)  px     521/frame  idx-mismatch 16%
+  shade    0.00090 (5%)  px     314/frame  idx-mismatch 13%
+  flat     0.00808 (46%)  px   19343/frame  idx-mismatch 0%
+  by window context:
+  actor      0.00260 (15%)
+  prop       0.00786 (44%)
+  sky        0.00149 (8%)
+  ocean      0.00026 (1%)
+  patch-edge 0.00400 (23%)
+  shade-edge 0.00150 (8%)
+  flat       0.00001 (0%)
+traintnl_current: scored 112, terrain report 0.02292, recomputed 0.02292
+  skyline  0.00029 (1%)  px     611/frame  idx-mismatch 3%
+  shore    0.00038 (2%)  px     136/frame  idx-mismatch 14%
+  actor    0.00244 (11%)  px     563/frame  idx-mismatch 7%
+  prop     0.00545 (24%)  px    1147/frame  idx-mismatch 14%
+  patch    0.00396 (17%)  px     574/frame  idx-mismatch 30%
+  shade    0.00029 (1%)  px     144/frame  idx-mismatch 11%
+  flat     0.01010 (44%)  px   29336/frame  idx-mismatch 0%
+  by window context:
+  actor      0.00597 (26%)
+  prop       0.01008 (44%)
+  sky        0.00042 (2%)
+  ocean      0.00006 (0%)
+  patch-edge 0.00588 (26%)
+  shade-edge 0.00048 (2%)
+  flat       0.00003 (0%)
+balloon_current: scored 107, terrain report 0.02322, recomputed 0.02322
+  skyline  0.00052 (2%)  px     552/frame  idx-mismatch 3%
+  shore    0.00019 (1%)  px      71/frame  idx-mismatch 7%
+  actor    0.00456 (20%)  px    1233/frame  idx-mismatch 9%
+  prop     0.00165 (7%)  px    1133/frame  idx-mismatch 5%
+  patch    0.00302 (13%)  px    1064/frame  idx-mismatch 14%
+  shade    0.00186 (8%)  px     732/frame  idx-mismatch 13%
+  flat     0.01141 (49%)  px   25895/frame  idx-mismatch 0%
+  by window context:
+  actor      0.00946 (41%)
+  prop       0.00328 (14%)
+  sky        0.00126 (5%)
+  ocean      0.00033 (1%)
+  patch-edge 0.00562 (24%)
+  shade-edge 0.00326 (14%)
+  flat       0.00002 (0%)

@@ -32,4 +32,4 @@ None of the scratch edits is committed.
 The `BRETT.FLM` comparison does not confirm item 1: the shadow is queued and drawn, but its footprint on screen is about 5 % of the capture's band on one frame and nothing on 19, and no hypothesis of the three rounds explained it, so the rest goes to [#840](https://github.com/neilsh/stunt-reel/issues/840) rather than a fourth round.
 Item 2 stays deferred ([#726](https://github.com/neilsh/stunt-reel/issues/726)) and item 3 is not exercised by `BRETT.FLM`.
 
-**Lives in**: [`hero-shadow.md`](../../../research/parity/hero-shadow.md) question 10.
+**Lives in**: [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) question 10.

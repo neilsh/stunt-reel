@@ -1,6 +1,6 @@
 # Shadow plane of a static slot
 
-`PLAYONE.EXE` probes the ground under a slot only when the slot has `SIF_MOVES` ([`sod-vm-frame.md` § 9.1](../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)).
+`PLAYONE.EXE` probes the ground under a slot only when the slot has `SIF_MOVES` ([`actor-shadow.md` § 3](../research/playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from)).
 A shadow-casting slot without it keeps whatever plane and height its record holds: zero in the load image, or what an earlier moving occupant of the slot left there.
 Our scene instead gives every shadow-casting actor the plane of the terrain under its own origin, whether or not its slot moves.
 Matching `PLAYONE` here is deferred.

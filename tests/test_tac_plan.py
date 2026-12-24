@@ -14,12 +14,10 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from stunt_reel.tac import framebuffer, luagen, plan, playone
-from stunt_reel.tac.automation import MockAutomation
+from stunt_reel.tac.automation import MockAutomation, ServerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
-
-pytestmark = pytest.mark.windows
 
 KEYS = ["KBD_c", "KBD_down", "KBD_enter"]
 FIRST = 1300
@@ -269,6 +267,62 @@ def test_run_plan_traces_picks_then_dumps_in_chunks() -> None:
     assert result.trace.entry(picked[0]).film_tick == 2
 
 
+class _FlakyRunner:
+    """Answers HTTP 500 on its first *failures* scripts, then runs them on *mock*."""
+
+    def __init__(self, mock: MockAutomation, failures: int) -> None:
+        self.mock = mock
+        self.failures = failures
+        self.lock = threading.Lock()
+
+    def run_script(self, text: str, *, timeout: float) -> dict[str, Any]:
+        with self.lock:
+            failing = self.failures > 0
+            self.failures -= failing
+        if failing:
+            raise ServerError(500, "HTTP 500 Internal Server Error on GET /script/status: busy")
+        return self.mock.run_script(text, timeout=timeout)
+
+
+def _run_flaky(failures: int, lines: list[str]) -> plan.PlanResult:
+    flaky = _FlakyRunner(_runner(ENTRIES), failures)
+
+    @contextmanager
+    def opener() -> Iterator[_FlakyRunner]:
+        yield flaky
+
+    return plan.run_plan(
+        opener,
+        keys=KEYS,
+        layout=playone.UNPATCHED,
+        first=FIRST,
+        last=FIRST + len(ENTRIES) - 1,
+        pick=lambda trace: plan.pick_ticks(trace, FILM_TICKS),
+        timeout=5,
+        progress=lines.append,
+        parallel=1,
+    )
+
+
+def test_a_pass_that_gets_an_http_error_runs_again_on_a_fresh_emulator() -> None:
+    lines: list[str] = []
+
+    result = _run_flaky(plan.PASS_RETRIES, lines)
+
+    assert len(result.dumps) == len(ENTRIES) - 1
+    retries = [line for line in lines if "retry" in line]
+    assert retries == [
+        f"pass 1: HTTP 500 Internal Server Error on GET /script/status: busy; retry {n}/"
+        f"{plan.PASS_RETRIES} on a fresh emulator"
+        for n in range(1, plan.PASS_RETRIES + 1)
+    ]
+
+
+def test_a_pass_that_keeps_getting_http_errors_fails_with_the_last() -> None:
+    with pytest.raises(ServerError, match="busy"):
+        _run_flaky(plan.PASS_RETRIES + 1, [])
+
+
 def test_dump_passes_run_side_by_side_up_to_the_limit() -> None:
     """A long film needs many replays (INTRO: 8 passes, 17 min one after another)."""
     mock = _runner(ENTRIES)
@@ -404,7 +458,7 @@ def test_the_palette_scales_six_bit_levels_like_the_video_dac() -> None:
 
     rgb = plan.palette_rgb(palette6)
 
-    assert rgb[0] == (0, 125, 255)  # round(31 * 255 / 63) is 125.48
+    assert rgb[0] == (0, 125, 255)  # 31 * 255 / 63 is 125.48, rounded to 125
     assert len(rgb) == 256
 
 
@@ -643,11 +697,21 @@ def test_a_window_pass_that_diverges_reports_no_done_line(
 def test_decode_dumps_reads_the_slot_words_a_window_pass_logs() -> None:
     trace = plan.decode_trace("x5:100:1", FIRST)
     page, palette = "x" + "00" * plan.FRAME_BYTES, "x" + "00" * plan.PALETTE_BYTES
-    output = {f"p{FIRST}": page, f"c{FIRST}": palette, f"s{FIRST}": "x9:1"}
-    assert plan.decode_dumps(output, [FIRST], 0, trace)[FIRST].slot_words == (9, 1)
-    # A dump pass that does not log them leaves the words unset.
+    output = {f"p{FIRST}": page, f"c{FIRST}": palette, f"s{FIRST}": "x9:1:8:1"}
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words == (9, 1)
+    assert dump.prev_slot_words == (8, 1)
+    # A dump pass that logs only the page's own words leaves the previous ones unset.
+    output[f"s{FIRST}"] = "x9:1"
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words == (9, 1)
+    assert dump.prev_slot_words is None
+    # A dump pass that does not log them leaves both unset.
     del output[f"s{FIRST}"]
-    assert plan.decode_dumps(output, [FIRST], 0, trace)[FIRST].slot_words is None
-    output[f"s{FIRST}"] = "x9"
-    with pytest.raises(plan.PlanError, match="<clock>:<ticks>"):
-        plan.decode_dumps(output, [FIRST], 0, trace)
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words is None
+    assert dump.prev_slot_words is None
+    for malformed in ("x9", "x9:1:8"):
+        output[f"s{FIRST}"] = malformed
+        with pytest.raises(plan.PlanError, match="<clock>:<ticks>"):
+            plan.decode_dumps(output, [FIRST], 0, trace)

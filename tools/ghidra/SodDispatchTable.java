@@ -3,7 +3,7 @@
 //
 // The VM dispatches an opcode through a 9-byte slot: "mov word es:[si-2], imm16" then an
 // "E9 rel16" jump, with the handler at imm16 plus the slot run's image offset
-// (research/playone-exe/sod-vm.md section 1). The run, its image offset and its length are read
+// (research/playone-exe/sod-vm.md#dispatch). The run, its image offset and its length are read
 // from the loaded program, so neither the offset (0x8240 unpatched, 0x7540 Patch #3) nor the
 // count (108 unpatched, 107 Patch #3) is assumed here.
 //

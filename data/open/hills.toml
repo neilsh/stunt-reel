@@ -1,0 +1,86 @@
+# Open models of the OP_TAP hills (issue #1928): each hill shape's corners are anchor points
+# (research/formats/auxiliary/scenery.md section 3.3), so its open model is drawn from them.
+# Game-derived functional data (NOTICE.md): `anchors` are the anchor-table indices the shape's OP_TAP
+# loads and `colour` the palette index of its first face, both read from the shape's walk
+# (`stuntreel sod-trace`); no shape geometry. The sheets are ours (stunt-core world::OpenHill):
+# a vertical triangle from each tapped anchor up to each higher one, its foot under the higher one, or,
+# where `foot = [a, b]` is given, at weight a on the first anchor and b on the point under the second,
+# the rest on the placement origin, at the walk's plan position (0x0202-0x0208).
+# Read by stunt-cli's island_features module.
+
+[[hill]]
+id = 0x0202
+anchors = [97, 188]
+colour = 194
+foot = [0.25, 0.75]
+
+[[hill]]
+id = 0x0203
+anchors = [184, 192]
+colour = 194
+foot = [0.375, 0.625]
+
+[[hill]]
+id = 0x0204
+anchors = [14, 185, 193]
+colour = 193
+foot = [0.0, 0.0]
+
+[[hill]]
+id = 0x0205
+anchors = [15, 197]
+colour = 194
+foot = [0.375, 0.625]
+
+[[hill]]
+id = 0x0206
+anchors = [66, 201]
+colour = 194
+foot = [-0.25, 0.0]
+
+[[hill]]
+id = 0x0207
+anchors = [198, 200]
+colour = 194
+foot = [0.3125, 0.6875]
+
+[[hill]]
+id = 0x0208
+anchors = [66, 200]
+colour = 193
+foot = [0.0, 0.0]
+
+[[hill]]
+id = 0x0402
+anchors = [141, 157]
+colour = 194
+
+[[hill]]
+id = 0x0403
+anchors = [154, 156]
+colour = 193
+
+[[hill]]
+id = 0x0404
+anchors = [155, 160]
+colour = 192
+
+[[hill]]
+id = 0x0405
+anchors = [149, 151]
+colour = 198
+
+[[hill]]
+id = 0x0406
+anchors = [157, 158]
+colour = 198
+
+[[hill]]
+id = 0x0407
+anchors = [156, 159]
+colour = 197
+
+[[hill]]
+id = 0x0408
+anchors = [160, 161]
+colour = 196

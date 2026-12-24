@@ -2,7 +2,7 @@
 
 ## 2026-11-16: the repro on two Mesa builds and the GPU
 
-- **Question**: does a standalone program, with no Stunt Reel code or data, draw a NaN `noperspective` varying on lavapipe through each of the two mechanisms in [`lavapipe.md`](../../../research/parity/lavapipe.md) section 2, and none on a GPU?
+- **Question**: does a standalone program, with no Stunt Reel code or data, draw a NaN `noperspective` varying on lavapipe through each of the two mechanisms in [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 2, and none on a GPU?
 - **Method**: on `7b9b63c5` (the repro does not build or read `crates/`), RTX 4070 laptop, Windows 11. [`repro/`](repro/) is a standalone cargo project: `ash` 0.38, and `naga` 30 compiling the GLSL shaders to SPIR-V in-process, with naga's y flip and bounds clamps off so `gl_Position` reaches the driver as written. It draws one triangle per case into two 64×64 `R8G8B8A8_UNORM` targets with no depth buffer, culling off and depth clamp off. The vertex shader reads the three clip-space positions and the attribute from push constants, indexed by `gl_VertexIndex`, so no compiler can fold the varying to a constant. The attribute is 1.0 at every vertex, and is written to a `noperspective` and a perspective varying. The fragment shader classifies each varying by its bits: NaN red, infinite yellow, 1.0 within 1e-5 green, other finite blue. The program reads both targets back and counts each colour. The cases (x, y, z, w):
   - A, an edge left on x = w by the x ≤ w pass, cut by x ≥ -w at w = 0: (-0.5, -0.5, 0.75, 1), (3.5, -0.5, 1.75, 2), (-2.5, -0.5, -4.25, -4).
   - B, the near plane alone on an edge whose ends share screen x 0.5: (1, -1, -1, 2), (2, 3, 1, 4), (-3, 3, 1, 4).
@@ -25,4 +25,4 @@
 
   No pixel was infinite, finite and wrong, or of any other colour on any adapter. On lavapipe every covered pixel of cases A and B reads NaN in the `noperspective` target: 1,519 in all on each build. The GPU covers five more pixels of case A than lavapipe (1,082 against 1,077); why its coverage differs at the polygon's edge was not checked. `replay_interp.py --suggested-fix`, which picks the axis by screen-space difference and falls back to the 3D `t` when no axis gives a finite weight, gives every emitted vertex of all three cases a finite `noperspective` value of 1.0; this is a replay, not a Mesa build.
 - **Verdict**: control. Both mechanisms reproduce outside Stunt Reel on both builds, and the GPU draws no NaN pixel. The issue text is [`issue-draft.md`](issue-draft.md), not filed.
-- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe.md) section 2.
+- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 2.

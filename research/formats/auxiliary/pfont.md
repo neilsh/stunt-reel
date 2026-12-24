@@ -42,7 +42,7 @@ The capital letters are 7 rows tall with row 7 blank, and `I` is 2 wide (1 pixel
 ### 3.2 Drawing the Credits
 
 `[Established]`, static at the image offsets below and pixel-exact on the capture.
-The per-frame routine draws the credits after the 3D scene (`0x0F7B`, [`sod-vm-frame.md` § 9](../../playone-exe/sod-vm-frame.md#9-per-frame-routine-and-scene-composition)):
+The per-frame routine draws the credits after the 3D scene (`0x0F7B`, [`sod-vm.md`](../../playone-exe/sod-vm.md#per-frame-routine-and-scene-composition)):
 
 | Step | Rule | Offset |
 |---|---|---|
@@ -70,9 +70,9 @@ Two checks against the capture: every frame of `vault-intro/frames/006` that sho
 4. **Clipping.**
    Whether the text driver `[0x225A]` clips to the clip rectangle is `[Unknown]`; the renderer clips only to the page, which no film text reaches past.
 5. **Credits ink and the cursor share index 255.**
-   Parity's UI overlay mask keeps index 255 on ticks where the film shows credits, as the render record says, and masks it as the cursor elsewhere ([`method.md`](../../parity/method.md) § 2).
+   Parity's UI overlay mask keeps index 255 on ticks where the film shows credits, as the render record says, and masks it as the cursor elsewhere ([`method.md`](../../parity/measurement/method.md) § 2).
 6. **Renderer gaps, not findings.**
-   The renderer draws credits on offscreen pages only, not in the interactive window, and a render without `--viewport-rows` centres them in the whole page (line 1 at row 85, not 78).
+   The interactive window, and a render without `--viewport-rows`, centre credits over the whole 320x200 raster in the 4:3 frame (line 1 at row 85, not 78).
 
 ---
 

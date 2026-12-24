@@ -12,5 +12,5 @@ outcome: "No placement of any of the seven reference films lies in the shared WO
 ## State (2026-11-26)
 
 - **Done.** A CPU count over all seven reference films: no placement holds an index in either shared slice ([`journal.md`](journal.md#2026-11-26-placements-cut-out-of-the-shared-slices-on-the-seven-reference-films)).
-  The result is in [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 3; the probe is [`world-cuts-probe.patch`](world-cuts-probe.patch) against `25eb9586`, driven by [`probe_world_cuts.py`](probe_world_cuts.py).
+  The result is in [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 3; the probe is [`world-cuts-probe.patch`](world-cuts-probe.patch) against `25eb9586`, driven by [`probe_world_cuts.py`](probe_world_cuts.py).
 - **Not done.** Open call 8 itself stays the owner's; nothing of #999's design is implemented here.

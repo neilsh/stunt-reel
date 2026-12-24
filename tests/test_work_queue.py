@@ -16,11 +16,13 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import merge_bar  # noqa: E402
 import work_queue as q  # noqa: E402
 from gh_api import GhError  # noqa: E402
 
-from stunt_reel import class_agreement  # noqa: E402
+from stunt_reel import (  # noqa: E402
+    class_agreement,
+    merge_bar,
+)
 
 
 def _pr(number: int, head: str, base: str = "main", **extra: Any) -> dict[str, Any]:
@@ -144,13 +146,13 @@ def test_the_queue_selects_through_merge_bars_newest_run_helper(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[list[tuple[str, str, tuple[str, int]]]] = []
-    real = merge_bar._newest_runs
+    real = merge_bar.newest_runs
 
     def spy(runs: list[tuple[str, str, tuple[str, int]]]) -> list[tuple[str, str]]:
         seen.append(runs)
         return real(runs)
 
-    monkeypatch.setattr(merge_bar, "_newest_runs", spy)
+    monkeypatch.setattr(merge_bar, "newest_runs", spy)
     assert q.checks_state([_run("PR title")]) == "passed"
     assert seen
     assert seen[0][0][0] == "PR title"
@@ -186,8 +188,14 @@ def test_issues_without_ready_for_agent_are_left_out() -> None:
     plan_review = {**_issue(9), "labels": [{"name": "status:plan-review"}]}
     human = {**_issue(10), "labels": [{"name": "status:ready-for-human"}]}
     plan = {**_issue(11), "labels": [{"name": "status:needs-plan"}]}
-    got = q.issue_items([triage, _issue(8), plan_review, human, plan], [], cloud=False)
+    bot = {**_issue(12), "labels": [{"name": "status:bot"}]}
+    got = q.issue_items([triage, _issue(8), plan_review, human, plan, bot], [])
     assert [(item.kind, item.number) for item in got] == [("issue", 8), ("plan", 11)]
+
+
+def test_a_deferred_issue_is_skipped_with_its_reason_even_when_prioritized() -> None:
+    issues = [_issue(1, "priority:deferred", "priority:p1"), _issue(2, "priority:p3")]
+    assert _skips(q.issue_items(issues, [])) == {1: ["priority:deferred"], 2: []}
 
 
 def test_each_mechanical_skip_names_its_reason() -> None:
@@ -200,7 +208,7 @@ def test_each_mechanical_skip_names_its_reason() -> None:
         _issue(6, body="Context.\nPart of #5"),
         _issue(7, body="Blocked by: #6, #99"),
     ]
-    skips = _skips(q.issue_items(issues, [_pr(9, "feat/4-thing")], cloud=False))
+    skips = _skips(q.issue_items(issues, [_pr(9, "feat/4-thing")]))
     assert skips == {
         1: ["status:in-progress"],
         2: ["2 open blocker(s)"],
@@ -217,7 +225,7 @@ def test_a_sub_issue_named_both_ways_counts_once() -> None:
         _issue(5, sub_issues_summary={"total": 1, "completed": 0}),
         _issue(6, body="Part of #5"),
     ]
-    assert _skips(q.issue_items(issues, [], cloud=False))[5] == ["1 open sub-issue(s)"]
+    assert _skips(q.issue_items(issues, []))[5] == ["1 open sub-issue(s)"]
 
 
 @pytest.mark.parametrize(
@@ -231,17 +239,13 @@ def test_a_sub_issue_named_both_ways_counts_once() -> None:
 )
 def test_only_an_issue_number_in_a_branch_claims_it(branch: str, claims: bool) -> None:
     issues = [_issue(n) for n in (440, 44, 2026)]
-    skipped = {
-        n
-        for n, skip in _skips(q.issue_items(issues, [_pr(9, branch)], cloud=False)).items()
-        if skip
-    }
+    skipped = {n for n, skip in _skips(q.issue_items(issues, [_pr(9, branch)])).items() if skip}
     assert bool(skipped) is claims
 
 
 def test_a_closing_keyword_in_an_issue_body_is_no_sub_issue() -> None:
     issues = [_issue(5), _issue(6, body="Fixes #5 once it lands; closes #5 too.")]
-    assert _skips(q.issue_items(issues, [], cloud=False))[5] == []
+    assert _skips(q.issue_items(issues, []))[5] == []
 
 
 def test_a_pr_claims_every_issue_its_title_or_body_names() -> None:
@@ -250,19 +254,43 @@ def test_a_pr_claims_every_issue_its_title_or_body_names() -> None:
         _pr(10, "chore/other", title="fix(x): thing (fixed #8)"),
     ]
     issues = [_issue(n) for n in (4, 5, 6, 7, 8, 11)]
-    skips = _skips(q.issue_items(issues, prs, cloud=False))
+    skips = _skips(q.issue_items(issues, prs))
     assert skips == {4: ["PR #9"], 5: ["PR #9"], 6: ["PR #9"], 7: ["PR #9"], 8: ["PR #10"], 11: []}
 
 
-@pytest.mark.parametrize(("cloud", "skip"), [(False, []), (True, ["env:local-only"])])
-def test_local_only_is_skipped_only_in_a_cloud_session(cloud: bool, skip: list[str]) -> None:
-    assert q.issue_items([_issue(1, "env:local-only")], [], cloud=cloud)[0].skip == skip
+#: (session, label) -> whether the queue skips an item carrying that label there.
+_ENV_SKIPS = [
+    ("local", "env:local-only", False),
+    ("claude", "env:local-only", True),
+    ("antigravity", "env:local-only", True),
+    ("local", "env:claude-code-cloud", True),
+    ("claude", "env:claude-code-cloud", False),
+    ("antigravity", "env:claude-code-cloud", True),
+    ("local", "env:google-antigravity-cloud", True),
+    ("claude", "env:google-antigravity-cloud", True),
+    ("antigravity", "env:google-antigravity-cloud", False),
+]
 
 
-@pytest.mark.parametrize(("cloud", "skip"), [(False, []), (True, ["env:local-only"])])
-def test_a_local_only_pr_is_skipped_only_in_a_cloud_session(cloud: bool, skip: list[str]) -> None:
-    pr = _pr(1, "a", labels=[{"name": "env:local-only"}])
-    assert q.pr_items([pr], {}, cloud=cloud)[0].skip == skip
+def _session(name: str) -> dict[str, bool]:
+    return {"claude_cloud": name == "claude", "antigravity": name == "antigravity"}
+
+
+@pytest.mark.parametrize(("session", "label", "skipped"), _ENV_SKIPS)
+def test_an_env_label_issue_is_skipped_outside_its_environment(
+    session: str, label: str, skipped: bool
+) -> None:
+    got = q.issue_items([_issue(1, label)], [], **_session(session))[0].skip
+    assert got == ([label] if skipped else [])
+
+
+@pytest.mark.parametrize(("session", "label", "skipped"), _ENV_SKIPS)
+def test_an_env_label_pr_is_skipped_outside_its_environment(
+    session: str, label: str, skipped: bool
+) -> None:
+    pr = _pr(1, "a", labels=[{"name": label}])
+    got = q.pr_items([pr], {}, **_session(session))[0].skip
+    assert got == ([label] if skipped else [])
 
 
 def test_a_line_names_the_item_its_state_and_its_labels() -> None:
@@ -295,7 +323,7 @@ def test_issues_and_plans_interleave_by_priority_then_kind_then_number() -> None
         _issue(8, "priority:p1"),
         plan(3),  # unprioritized plan
     ]
-    got = q.issue_items(issues, [], cloud=False)
+    got = q.issue_items(issues, [])
     assert [(item.kind, item.number, item.notes) for item in got] == [
         ("issue", 5, []),
         ("issue", 8, []),
@@ -323,7 +351,7 @@ def test_mechanical_skips_apply_to_needs_plan_issues() -> None:
         plan(2, "env:local-only", "priority:p1"),
         plan(3, "priority:p2", issue_dependencies_summary={"blocked_by": 1}),
     ]
-    got = q.issue_items(issues, [], cloud=True)
+    got = q.issue_items(issues, [], claude_cloud=True)
     assert [(item.kind, item.number, item.skip) for item in got] == [
         ("plan", 1, ["status:in-progress"]),
         ("plan", 2, ["env:local-only"]),
@@ -408,12 +436,13 @@ def test_main_detects_cloud_antigravity_home(
     assert "skip: env:local-only" in capsys.readouterr().out
 
 
-def test_is_cloud_session_is_false_when_neither_marker_is_present(
+def test_neither_cloud_check_holds_when_no_marker_is_present(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     monkeypatch.setattr(q, "ANTIGRAVITY_HOME", tmp_path / "missing")
-    assert q.is_cloud_session() is False
+    assert merge_bar.is_claude_code_cloud() is False
+    assert q.is_antigravity_cloud() is False
 
 
 def _disk(monkeypatch: pytest.MonkeyPatch, free_gb: float) -> None:

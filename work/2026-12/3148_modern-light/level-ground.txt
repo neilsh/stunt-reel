@@ -1,0 +1,7 @@
+Level-ground pixels within one 8-bit step of main; 640x400, open models, software rasteriser.
+film tick level_px with_effects without_effects
+CTRY 900 89646 0.9959 1.0000
+BOMB 2700 128087 0.9720 1.0000
+LAND 650 191131 0.9937 1.0000
+LOCATION 1475 150425 0.9573 1.0000
+LOCATION 2700 147247 0.9405 1.0000

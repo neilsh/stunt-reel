@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync the owner's project board's Status and Priority fields from each issue's labels and state.
+r"""Sync the owner's project board's Status and Priority fields from each issue's labels and state.
 
 The board is the owner's dashboard; labels stay the source of truth
 (``docs/agents/issue-tracker.md``). For each issue this adds it to the project, unarchives it if
@@ -7,9 +7,14 @@ it is open, and sets Status from :func:`derive_status` and Priority from :func:`
 (clearing Priority when no ``priority:`` label is set). The ``project-sync`` workflow runs it on
 issue events, daily and on demand.
 
-Usage: ``mise run project-sync -- <issue number>...`` or ``-- --all`` (every open issue, plus
-every unarchived project item from this repo). Needs ``gh`` authenticated with ``project``
-scope. Exit status: ``0`` on success, ``2`` when ``gh`` fails.
+Usage::
+
+    mise exec -- uv run python python/scripts/project_sync.py \
+        --repo neilsh/stunt-reel --owner neilsh --project 1 <issue number>...
+
+``--all`` in place of the numbers takes every open issue, plus every unarchived project item
+from this repo. Needs ``gh`` authenticated with ``project`` scope. Exit status: ``0`` on
+success, ``2`` when ``gh`` fails.
 """
 
 from __future__ import annotations
@@ -24,8 +29,11 @@ from gh_api import GhError, gh_json
 
 #: State label -> Status option, highest precedence first. An open issue with none of these is
 #: ``Needs triage``, so an issue filed without a label shows up where the owner looks.
+#: ``BOT`` sits just below ``IN_PROGRESS``: bot ownership outranks every workflow stage, so a
+#: bot issue never surfaces as triage or ready work, but an active claim still wins while held.
 LABEL_STATUS = (
     (labels.IN_PROGRESS, "In progress"),
+    (labels.BOT, "Bot"),
     (labels.NEEDS_INFO, "Needs info"),
     (labels.PLAN_REVIEW, "Plan review"),
     (labels.READY_FOR_HUMAN, "Ready for human"),

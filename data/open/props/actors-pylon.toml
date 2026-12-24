@@ -1,0 +1,45 @@
+# actors-pylon rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-pylon"
+
+[[prop]]
+id = 0x0459
+generator = "pylon"
+
+[[prop]]
+id = 0x045A
+generator = "pylon"
+
+[[prop]]
+id = 0x045B
+generator = "pylon"
+
+[[prop]]
+id = 0x05B4
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05B5
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05B7
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05B8
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05BA
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05BB
+generator = "pylon:lattice"
+
+[[prop]]
+id = 0x05BC
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 9.0, 4.0]
+generator = "pylon:lattice"

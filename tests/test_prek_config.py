@@ -2,7 +2,7 @@
 
 A hook configuration once drifted from the gate because it carried its own tool pins. These
 checks keep `prek.toml` to the two shapes ADR 0026 allows: a local hook whose entry is exactly
-`mise run <task>` for a leaf task of `mise.toml`, or one of a fixed set of prek built-ins.
+`mise run <task>` for a leaf mise task, or one of a fixed set of prek built-ins.
 Adding a hook means adding a leaf task first, or choosing a built-in, and updating the sets
 below with the ADR.
 """
@@ -14,18 +14,22 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from stunt_reel import mise_tasks
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: The local hooks in `prek.toml` order, and the trigger keys each sets.
-#: `test-docs` and `check-work-frozen` fire on every commit: prek passes no deleted
-#: files to hooks, so a commit that only deletes a linked page would otherwise skip the doc
-#: invariants, and `check-work-frozen` reads the whole index itself.
+#: `test-docs`, `check-work-frozen` and `lint-secrets` fire on every commit: prek passes no
+#: deleted files to hooks, so a commit that only deletes a linked page would otherwise skip the
+#: doc invariants, `check-work-frozen` reads the whole index itself, and `lint-secrets` scans
+#: the whole working tree.
 LOCAL_HOOKS: dict[str, dict[str, Any]] = {
     "fmt-check-rust": {"types": ["rust"]},
     "fmt-check-py": {"types": ["python"]},
     "lint-py": {"types": ["python"]},
     "test-docs": {"always_run": True},
     "check-work-frozen": {"always_run": True},
+    "lint-secrets": {"always_run": True},
 }
 
 #: Every key a local hook must set.
@@ -39,31 +43,44 @@ TRIGGER_KEYS = {"types", "always_run"}
 #: folder is a dated record that changes only for link fixes (AGENTS.md, directive 1.4).
 EXEMPT = "^(tests/fixtures|work)/"
 
-#: The prek built-ins ADR 0026 adopts, each with every key beyond `id`. The whitespace fixers run
-#: with `--check`, so none of them rewrites a file.
-BUILTINS: dict[str, dict[str, Any]] = {
-    # A sweep's figures file may pass 500 KB (ADR 0049); check-toml still parses it.
-    "check-added-large-files": {
+#: The prek built-ins ADR 0026 adopts, in config order, with every key they set. The whitespace
+#: fixers run with `--check`, so none of them rewrites a file. `check-added-large-files` appears
+#: twice: the first exempts a committed clip from its cap, and the second checks the clip at 5 MB.
+BUILTINS: list[dict[str, Any]] = [
+    {
+        "id": "check-added-large-files",
         "args": ["--enforce-all"],
-        "exclude": r"^work/[^/]+/[^/]+/sweeps/[^/]+\.toml$",
+        "exclude": (
+            r"^(work/[^/]+/[^/]+/sweeps/[^/]+\.toml"
+            r"|work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi))$"
+        ),
     },
-    "check-illegal-windows-names": {},
-    "check-case-conflict": {},
-    "check-merge-conflict": {"args": ["--assume-in-merge"]},
-    "check-toml": {},
-    "check-yaml": {},
-    "detect-private-key": {},
-    "check-shebang-scripts-are-executable": {"exclude": r"(\.rs$|^work/)"},
-    "check-executables-have-shebangs": {},
-    "trailing-whitespace": {"args": ["--check", "--markdown-linebreak-ext=md"], "exclude": EXEMPT},
-    "end-of-file-fixer": {"args": ["--check"], "exclude": EXEMPT},
-    "check-symlinks": {},
-    "destroyed-symlinks": {},
-    "check-json": {},
-    "fix-byte-order-marker": {"args": ["--check"], "exclude": EXEMPT},
-    "check-vcs-permalinks": {"exclude": "^work/"},
-    "forbid-new-submodules": {},
-}
+    {
+        "id": "check-added-large-files",
+        "args": ["--enforce-all", "--maxkb=5120"],
+        "files": r"^work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi)$",
+    },
+    {"id": "check-illegal-windows-names"},
+    {"id": "check-case-conflict"},
+    {"id": "check-merge-conflict", "args": ["--assume-in-merge"]},
+    {"id": "check-toml"},
+    {"id": "check-yaml"},
+    {"id": "detect-private-key"},
+    {"id": "check-shebang-scripts-are-executable", "exclude": r"(\.rs$|^work/)"},
+    {"id": "check-executables-have-shebangs"},
+    {
+        "id": "trailing-whitespace",
+        "args": ["--check", "--markdown-linebreak-ext=md"],
+        "exclude": EXEMPT,
+    },
+    {"id": "end-of-file-fixer", "args": ["--check"], "exclude": EXEMPT},
+    {"id": "check-symlinks"},
+    {"id": "destroyed-symlinks"},
+    {"id": "check-json"},
+    {"id": "fix-byte-order-marker", "args": ["--check"], "exclude": EXEMPT},
+    {"id": "check-vcs-permalinks", "exclude": "^work/"},
+    {"id": "forbid-new-submodules"},
+]
 
 
 def _config() -> dict[str, Any]:
@@ -87,7 +104,7 @@ def _hooks(repo: str) -> list[dict[str, Any]]:
 
 
 def test_local_hooks_run_a_leaf_mise_task() -> None:
-    tasks = _mise()["tasks"]
+    tasks = mise_tasks.load()
     for hook in _hooks("local"):
         assert hook["entry"] == f"mise run {hook['id']}"
         assert hook["language"] == "system"
@@ -111,11 +128,7 @@ def test_local_hooks_fire_as_the_adr_says() -> None:
 
 
 def test_builtin_hooks_are_the_adr_set() -> None:
-    found = {
-        hook["id"]: {key: value for key, value in hook.items() if key != "id"}
-        for hook in _hooks("builtin")
-    }
-    assert found == BUILTINS
+    assert _hooks("builtin") == BUILTINS
 
 
 def test_only_local_and_builtin_repositories() -> None:
@@ -126,7 +139,7 @@ def test_only_local_and_builtin_repositories() -> None:
 
 def test_pre_commit_task_runs_prek() -> None:
     mise = _mise()
-    tasks = mise["tasks"]
+    tasks = mise_tasks.load()
     assert tasks["pre-commit"]["run"] == "prek run --quiet --config prek.toml"
     assert "hooks" not in tasks, "nothing installs prek's own shim (ADR 0026)"
     assert re.fullmatch(r"\d+\.\d+\.\d+", mise["tools"]["prek"])

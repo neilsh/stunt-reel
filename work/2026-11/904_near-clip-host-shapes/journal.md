@@ -17,17 +17,17 @@
 - **Verdict**: control (diagnosis).
   926's loss is not the tile's: it is the host of the windows around the hero aircraft and its shadow (next entry).
   1756's loss is not the street's: it is the police car's body missing at close range (the near-clip entry below) and one camera cut one frame early.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/attribution.md#2-current-breakdown).
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown).
 
 ## 2026-11-21: how much of shape 926's loss lies around the actors
 
 - **Question**: if the hero aircraft and both shadows matched exactly, how much of 926's loss would remain?
-- **Method**: a capture-side oracle ([`probes.md` § 7](../../../research/parity/probes.md#7-no-rebuild-experiments-on-the-capture)): in a copy of the `vault-ctry` capture, our render's index replaced the capture's within 4 px of every pixel where our layer is an actor (16 and up) or either side shows index 0 (the shadows), 4.7% of the frame on average; `stuntreel parity` rescored the `581453ed` render against it with the per-shape print.
+- **Method**: a capture-side oracle ([`probes.md` § 7](../../../research/parity/measurement/probes.md#7-no-rebuild-experiments-on-the-capture)): in a copy of the `vault-ctry` capture, our render's index replaced the capture's within 4 px of every pixel where our layer is an actor (16 and up) or either side shows index 0 (the shadows), 4.7% of the frame on average; `stuntreel parity` rescored the `581453ed` render against it with the per-shape print.
 - **Result**: 926 falls 0.01266 -> 0.00354 (-72%), 917 0.00517 -> 0.00253, and the film 0.9376 -> 0.9592 (props 0.0371 -> 0.0235, actors 0.0073 -> 0).
   An oracle, not a realisable gain.
 - **Verdict**: control.
-  Most of 926's loss is the windows it shares with the hero aircraft and the shadows, so it belongs to their placement and outline ([`hero-aircraft-placement.md`](../../../research/parity/hero-aircraft-placement.md), [`hero-shadow.md`](../../../research/parity/hero-shadow.md)), not to the tile.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/attribution.md#2-current-breakdown).
+  Most of 926's loss is the windows it shares with the hero aircraft and the shadows, so it belongs to their placement and outline ([`hero-aircraft-placement.md`](../../../research/parity/aircraft/hero-aircraft-placement.md), [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md)), not to the tile.
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown).
 
 ## 2026-11-21: the near clip plane at 0.5 m against the police car
 
@@ -47,7 +47,7 @@
 - **Verdict**: `DBG_NEAR=0.1` adopts on the heuristic track ("winner: DBG_NEAR=0.1 adopts (heuristic, film means; target idx +0.7349; worst target frame +0.3168 bomb:1992)"; its lead over 0.05 m is within the noise floor).
   Not landed in this entry: the switch stays a patch until a PR sets `DEFAULT_NEAR_CLIP` and repins `expected/gpu.toml`.
   The value is a heuristic pick between 0.05 and 0.1; reading the plane PLAYONE's polygon clipper cuts at would make it evidence-backed.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/attribution.md#2-current-breakdown).
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown).
 
 ## 2026-11-21: the 0.1 m near plane as the default
 
@@ -58,4 +58,4 @@
   `bomb` shape 1756 falls 0.01587 -> 0.00836.
   Depth resolution at 1 km coarsens from about 12 cm to 60 cm (`z² / (near × 2²⁴)`); no film fell by more than 0.0001 (`ctry` 0.9376329 -> 0.9375648, `intro` 0.8824304 -> 0.8823589).
 - **Verdict**: adopted (the sweep's verdict above); 0.1 m is a heuristic pick, not a value read from `PLAYONE`.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/attribution.md#2-current-breakdown), [`render-model.md`](../../../research/parity/render-model.md).
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown), [`render-model.md`](../../../research/parity/drawing/render-model.md).

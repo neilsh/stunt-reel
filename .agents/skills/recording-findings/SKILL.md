@@ -25,7 +25,7 @@ Each lives in exactly one research note, its offsets in one table and its anchor
    Add every new `PLAYONE.EXE` offset to [`research/playone-exe/memory-map.md`](../../../research/playone-exe/memory-map.md), and register every new `# [MEM-*]` or `# [FMT-*]` anchor in [`doc_anchors.py`](../../../python/stunt_reel/doc_anchors.py).
    Done when every offset has a row and every new anchor a registry entry.
 3. **Tier.**
-   Tag the finding with its evidentiary tier; the ladder is `EVIDENTIARY_TIERS` in [`formats_docs/catalog.py`](../../../python/scripts/formats_docs/catalog.py).
+   Tag the finding with its evidentiary tier; the ladder is `EVIDENTIARY_TIERS` in [`formats_docs/catalog.py`](../../../python/stunt_reel/formats_docs/catalog.py).
    Each step up cites the linear address or the note that proves it.
    Per [`docs/SPEC.md` § 2.4](../../../docs/SPEC.md#24-evidentiary-tiers--contract-anchor-system), a claim observed in one film or fixture supports at most `[Bounded Observation]` unless it meets § 2.4's `[Established]` bar, and `[Supported Inference]` needs the cross-file parity support § 2.4 names.
    Keep tiers out of headings.
@@ -39,12 +39,11 @@ Each lives in exactly one research note, its offsets in one table and its anchor
    Commit the note with the code that relies on the finding, or by the session's end if no code does yet.
    The commit body and the code link the note or its anchor rather than restating it.
 
-Done when the note has a current `summary:` and ends with `## Ruled out` and `## Open questions`, every offset and anchor it introduces is registered, and it is committed with its code.
-
 ## Quick reference
 
 - **Which note:** `research/MAP.md`, then `research/README.md` § Routing rule.
 - **Work folder:** `mise run work -- new <slug> (--issue N | --problem TEXT)`.
+- **Visible bug:** save a still or clip in `images/`, named for the bug and render commit, cited once ([`work/README.md`](../../../work/README.md#images)).
 - **Check it all:** `mise run verify-docs`, then `mise run check`.
 
 ## Common mistakes

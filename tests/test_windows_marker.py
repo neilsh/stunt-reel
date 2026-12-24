@@ -1,7 +1,7 @@
 """Every test module that checks the platform, or imports a module that does, runs in the
-pull-request Windows job.
+Windows smoke job.
 
-``check-windows-smoke`` runs ``pytest -m windows``, so a module reaches the Windows job only
+``check-windows-smoke`` runs ``pytest -m windows``, so a module reaches the Windows smoke job only
 through its marker.  The job used to run a hand-kept list of files, and PR 124's target-seed
 tests, which branch on ``sys.platform``, were left off it: no pull request ran them on Windows.
 The marker sits on the module, as the list named whole files, so every test beside a platform
@@ -12,7 +12,7 @@ that branches, such as ``capture_store``, whose swap lock is ``msvcrt`` on Windo
 branching production modules are discovered by scanning ``python/``, not listed by hand, so a
 new branch cannot be left out of the job by forgetting an entry here.  Two promises soften the
 rule, each with its reason and each checked: an allow-list for the JVM-backed schema suites the
-pull-request job cannot run, and ``_COVERED_ELSEWHERE`` for a branching module whose importers
+Windows smoke job cannot run, and ``_COVERED_ELSEWHERE`` for a branching module whose importers
 only use its platform-free surface.
 """
 
@@ -32,7 +32,7 @@ _WINDOWS_MODULES = frozenset({"msvcrt", "winreg", "_winapi"})
 #: The packages under ``python/`` whose tests are part of the gate.
 _PRODUCTION_PACKAGES = ("stunt_reel", "scripts")
 
-#: Test modules that compile Kaitai schemas, which needs the JVM the pull-request Windows job
+#: Test modules that compile Kaitai schemas, which needs the JVM the Windows smoke job
 #: does not install: they import the branching compiler helper, or request the shared schema
 #: fixture that does.  Keyed by file name, with the reason: an entry here is a promise, not a
 #: convenience.
@@ -49,9 +49,22 @@ _JVM_SUITES = {
 #: marked test still imports the module, so an entry cannot outlive its coverage.
 _COVERED_ELSEWHERE = {
     "stunt_reel.dataroot": (
-        "create_link and remove_link branch on os.name; test_dataroot, test_worktree_reap and "
-        "test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
+        "create_link and remove_link branch on os.name; test_worktree_clean, test_worktree_reap "
+        "and test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
         "data_root() and corpus_root()"
+    ),
+    "stunt_reel.link": (
+        "binary_path and binary_locked branch on os.name; test_link runs them on Windows, while "
+        "test_flight_sets stubs ensure_binary with a cargo build, which would take the Windows "
+        "smoke job, which builds no Rust, minutes"
+    ),
+    "stunt_reel.parity_pipeline": (
+        "physical_memory branches on sys.platform; test_parity_pipeline runs it on Windows, while "
+        "the parity suites that import the module score and plan renders with platform-free code"
+    ),
+    "stunt_reel.tac.automation": (
+        "headless_env reads sys.platform only as a default; test_tac_automation passes each "
+        "platform explicitly, and runs on Windows, so the TAC suites need no marker for it"
     ),
 }
 
@@ -305,7 +318,7 @@ def test_every_test_that_reaches_a_platform_branch_carries_the_windows_marker() 
     assert "test_ab_timing.py" in checked, "the detector missed a branching import"
     assert not unmarked, (
         f"{unmarked} check the platform, or import a module that does, without "
-        "`pytestmark = pytest.mark.windows`; the pull-request Windows job "
+        "`pytestmark = pytest.mark.windows`; the Windows smoke job "
         "(check-windows-smoke) runs only marked modules"
     )
 

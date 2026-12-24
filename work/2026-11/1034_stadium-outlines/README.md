@@ -7,7 +7,7 @@ outcome: "613's lines and outlines own 17% of its loss at 2729 (20% of the mean 
 
 # How much of LOCATION's stadium (shape 613) loss is its lines and outlines?
 
-Split the stadium 613's loss on `location` ticks 2586 to 2872 between its lines, outlines and fills with a capture-side oracle, and scored #1027's projector-truncation prototype on the same frames ([`journal.md`](journal.md)); the finding is in [`prop-shape-loss.md` § 2.5](../../../research/parity/prop-shape-loss.md#25-one-tick-phase-and-lines).
+Split the stadium 613's loss on `location` ticks 2586 to 2872 between its lines, outlines and fills with a capture-side oracle, and scored #1027's projector-truncation prototype on the same frames ([`journal.md`](journal.md)); the finding is in [`prop-shape-loss.md` § 2.5](../../../research/parity/drawing/prop-shape-loss.md#25-one-tick-phase-and-lines).
 
 ## Handoff
 

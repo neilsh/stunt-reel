@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from dbx.link import Regs
-from dbx.watch import resolve_writer
+from stunt_reel.dbx.link import Regs
+from stunt_reel.dbx.watch import resolve_writer
 
 R0 = Regs(cs=0x0824, ip=0, ss=0x2AAA, sp=0xEE94, ds=0x1575, es=0x67E7,
           ax=0, bx=0, cx=0, dx=0, si=0, di=0, bp=0)  # fmt: skip

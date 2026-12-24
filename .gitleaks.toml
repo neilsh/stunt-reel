@@ -1,0 +1,56 @@
+# gitleaks' config for `mise run lint-secrets`: its default rules over the working tree (#2614).
+# `gitleaks dir` does not read .gitignore, so the paths below cover the ignored directories and
+# some of the ignored files; a path is relative to the repository root. A name that a tracked
+# directory also uses is anchored to the root (tests/fixtures holds a `capture/`).
+# tests/test_secret_scan.py fails a tracked file these paths skip, and a directory of the root
+# .gitignore they miss.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Git's own directory, ignored directories and some ignored files"
+paths = [
+  '''^\.git(/|$)''',
+  # Build outputs, environments and tool caches, at any depth.
+  '''(^|/)(target|build|dist|htmlcov|node_modules|__pycache__|[^/]+\.egg-info)(/|$)''',
+  '''(^|/)(\.venv|venv|env|ENV|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.wrangler)(/|$)''',
+  '''^\.cache(/|$)''',
+  '''^site/(\.astro|src/content/docs|src/generated|src/wasm|public/media|public/open)(/|$)''',
+  '''^fuzz/(corpus|artifacts|coverage)(/|$)''',
+  # Other checkouts and per-machine state.
+  '''^\.claude/(worktrees(/|$)|settings\.local\.json$)''',
+  '''^\.agents/(worktrees|teamwork)(/|$)''',
+  '''(^|/)\.?mise\.local\.toml$''',
+  # The corpus's subdirectories and extensionless files, captures, logs and executables.
+  '''^corpus/[^/]+/''',
+  '''^corpus/[^/.]+$''',
+  '''^(capture|captures|captures-video)(/|$)''',
+  '''\.(log|exe)$''',
+]
+
+# The default rules' false positives in the tree. gitleaks pairs every path of an allowlist with
+# every regex in it, so each gets its own block: that file, and a line holding that text.
+[[allowlists]]
+description = "The lavapipe package's checksum"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^\.claude/cloud-setup\.sh$''']
+regexTarget = "line"
+regexes = ['''LAVAPIPE_DEB_SHA256=[0-9a-f]{64}''']
+
+[[allowlists]]
+description = "A test's keyword arguments"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/test_parity_agreement\.py$''']
+regexTarget = "line"
+regexes = ['''flips=self\.lavapipe_flips, ticks=self\.lavapipe_ticks''']
+
+[[allowlists]]
+description = "A `DBG_*` setting a dated record quotes"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^work/2026-12/1751_actor-painter-adoption/plan\.md$''']
+regexTarget = "line"
+regexes = ['''`DBG_ACTOR_PAINT=0`''']

@@ -1,0 +1,59 @@
+{
+ "engine": "unpatched",
+ "arms": {
+  "control": {
+   "vault": [
+    "CTRY.ALL",
+    "CTRY.FLM"
+   ],
+   "keys": [
+    "KBD_c",
+    "KBD_down",
+    "KBD_enter"
+   ],
+   "clock_at": [
+    502,
+    602
+   ],
+   "frame": 2115,
+   "distinct_indices": 48,
+   "page_sha256": "2cb299faac9e71bc3828ddced40793f4aef6d8ff4a56dba5529fb070a048cfd9"
+  },
+  "all-renamed": {
+   "vault": [
+    "CTRX.ALL",
+    "CTRY.FLM"
+   ],
+   "keys": [
+    "KBD_c",
+    "KBD_down",
+    "KBD_enter"
+   ],
+   "clock_at": [
+    0,
+    0
+   ],
+   "frame": 2115,
+   "distinct_indices": 6,
+   "page_sha256": "e5b51bba6ea266c60579dbcb68d93fb3afe520b9ae13b080fd920ceb437e578b"
+  },
+  "pair-renamed": {
+   "vault": [
+    "XTRY.ALL",
+    "XTRY.FLM"
+   ],
+   "keys": [
+    "KBD_x",
+    "KBD_down",
+    "KBD_enter"
+   ],
+   "clock_at": [
+    502,
+    602
+   ],
+   "frame": 2115,
+   "distinct_indices": 48,
+   "page_sha256": "2cb299faac9e71bc3828ddced40793f4aef6d8ff4a56dba5529fb070a048cfd9"
+  }
+ }
+}

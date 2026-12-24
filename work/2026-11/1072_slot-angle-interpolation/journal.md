@@ -13,7 +13,7 @@
   - **Actors**: for every drawn, non-view slot (`SIF_DRAW`) with any word changed, the rotation angle between our slerp of the composed quaternions and the quaternion of the per-word-interpolated words.
   - **Gate count**: slices whose view slot or drawn actors change two or more words by more than 3 degrees (`census.txt` `CENSUS` lines).
   - **Captured ticks**: the `film_tick`s of each `captures/vault-<film>/frames/meta.json` that fall inside an affected slice, by [`scored-ticks.py`](scored-ticks.py): `STUNT_DATA_ROOT=<data root> python scored-ticks.py census.txt`.
-    These are captured ticks, not scored ones: `mean_ssim_scored` skips frames below `--min-fade-level` ([`method.md` § 2.2](../../../research/parity/method.md)), so the scored count can be lower and the list is a superset.
+    These are captured ticks, not scored ones: `mean_ssim_scored` skips frames below `--min-fade-level` ([`method.md` § 2.2](../../../research/parity/measurement/method.md)), so the scored count can be lower and the list is a superset.
 - **Result**:
   - **Gate count** (two or more words over 3 degrees; slices of the film out of its slice pairs; ticks in them):
 
@@ -50,4 +50,4 @@
   No sweep ran and nothing was adopted.
   Open for the owner: run a sweep of the change (the three captured ticks per film with the per-word camera patched in is the cheap A/B), or accept the census as the bound.
   The change costs a seam-contract field, fixtures and a lavapipe repin.
-- **Lives in**: [`timeline-and-ticks.md` § 3.2](../../../research/formats/concepts/timeline-and-ticks.md#a-slot-moving-far-within-one-slice-is-not-a-cut) and the Open questions of [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md#open-questions).
+- **Lives in**: [`timeline-and-ticks.md` § 3.2](../../../research/formats/concepts/timeline-and-ticks.md#a-slot-moving-far-within-one-slice-is-not-a-cut) and the Open questions of [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md#open-questions).

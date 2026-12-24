@@ -3,6 +3,9 @@
 Part of the [`improving-render-parity`](SKILL.md) skill.
 
 A PR that changes rendered output — anything that moves a pixel `stuntreel` draws, from `crates/stunt-render/`, the SOD VM, the world builder, the palette or the timeline — shows it: one picture per film it moves, the capture beside the render before and after, in the PR body's **Evidence** section with that film's `mise run parity` line before and after.
+An open-model PR also posts the `mise run open-compare` sheets of the groups it changes in its project thread ([how-to](../../../docs/howto/render-quick-stills.md#open-model-comparison-for-a-pr)); `mise run open-model-stills` stays a quick look at five fixed ticks.
+Before its review, an open-model PR's implementer also has a fresh blind grader judge the changed rows on blind sheets (the final round by Opus, #2739) and writes the `## Blind grades` section ([how-to](../../../docs/howto/blind-grade-open-models.md); a new family's three-row sample takes one cheaper grade before Neil sees it, § Three sample rows first).
+An open-model PR whose models change the load also carries the `mise run open-model-budget -- --wasm` table in its body ([budget](../../../docs/open-models/budget.md)).
 
 ```
 - [ ] 1. Pick the ticks where the change shows most (the frames the parity score moved, or the ones the PR is about); CTRY and INTRO at least, plus any batch film the PR targets
@@ -17,7 +20,7 @@ A PR that changes rendered output — anything that moves a pixel `stuntreel` dr
 - [ ] 6. gh pr create (or gh pr edit <n>) --body-file build/scratch/pr/body.md, then one --attach per picture the body references:
        DBG: --attach build/scratch/pr/intro_48.png
        otherwise: --attach build/scratch/pr/before/intro_48.png --attach build/scratch/pr/after/intro_48.png
-       cloud session, which has no --attach: commit each picture as work/<YYYY-MM>/<issue>_<slug>/images/<film>-<tick>-<topic>.png (mise run work -- new <slug> --issue <n> makes the folder when the issue has none), cite it from a journal entry there, open or edit the PR through the REST routes in working-in-an-environment/cloud.md, and link each picture in the body at its commit: https://github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true
+       cloud session, which has no --attach: commit each picture as work/<YYYY-MM>/<issue>_<slug>/images/<film>-<tick>-<topic>.png (mise run work -- new <slug> --issue <n> makes the folder when the issue has none), cite it from a journal entry there, open or edit the PR through the REST routes in working-in-an-environment/cloud.md, and link each picture in the body at its commit: https://github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true; then read back the body the write returns, and make each picture the proxy rewrote into inline code a plain link (working-in-an-environment/cloud.md § GitHub: REST only)
 - [ ] 7. A non-zero exit that still printed the PR URL means the PR exists but some uploads failed: re-run as gh pr edit <n> with the same --body-file and --attach flags until it exits 0 (no URL printed means nothing was created). Then confirm gh pr view <n> --json body --jq .body holds no ](./ reference
 ```
 
@@ -26,7 +29,8 @@ Its PR attaches those pictures under **Evidence** in place of step 3's renders: 
 The sweep pictures the targeted films and each film whose worst frame fell by more than 0.005; a film the change moves that it did not picture still gets step 3's render.
 A change with no target frames keeps the steps above.
 
-`gh` uploads each `--attach` file and rewrites the body's reference to its hosted URL, so this step commits nothing; attached pictures follow the limits of [`NOTICE.md`](../../../NOTICE.md)'s comparison-image rule (single screens or crops of one, never a run of frames or a video).
+`gh` uploads each `--attach` file and rewrites the body's reference to its hosted URL, so this step commits nothing; attached pictures and clips follow the limits of [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images-and-videos) (a still is a single screen or a crop of one, never a run of frames; a composite clip holds at most 10 s of captured footage per clip; a video of our render alone has no length limit; a committed clip is at most 5 MB).
+A video you commit or attach is silent: export it with `stuntreel --video FILE --no-sound`, since a film's sounds are the game's.
 A change meant to leave every pixel alone shows that instead: the `mise run parity` lines before and after, identical.
 Where the session has no data root, the PR says so under **Evidence** and the reviewer renders the picture.
 **Evidence** names the commit each run used; when the PR head moves after a run, it says what changed since.

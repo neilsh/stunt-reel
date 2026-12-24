@@ -1,0 +1,226 @@
+# Tanks, missiles, guns and the rest of the MILITARY catalog.
+# How rows are placed and what each key means: README.md beside this file.
+group = "vehicles-military"
+
+[[prop]]
+id = 0x3E02
+
+[[prop]]
+id = 0x3E05
+
+[[prop]]
+id = 0x3E07
+
+[[prop]]
+id = 0x3E08
+
+[[prop]]
+id = 0x3E09
+
+[[prop]]
+id = 0x3E0A
+
+[[prop]]
+id = 0x3E0B
+
+[[prop]]
+id = 0x3E0C
+generator = "post"
+
+[[prop]]
+id = 0x3E0D
+
+[[prop]]
+id = 0x3E0F
+
+[[prop]]
+id = 0x3E11
+
+[[prop]]
+id = 0x3E13
+class = "car"
+
+[[prop]]
+id = 0x3E14
+class = "car"
+
+[[prop]]
+id = 0x3E15
+
+[[prop]]
+id = 0x3E16
+
+[[prop]]
+id = 0x3E18
+class = "car"
+
+[[prop]]
+id = 0x3E1A
+
+[[prop]]
+id = 0x3E1B
+class = "car"
+
+[[prop]]
+id = 0x3E1C
+class = "car"
+
+[[prop]]
+id = 0x3E1D
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3E1E
+class = "car"
+
+[[prop]]
+id = 0x3E1F
+
+[[prop]]
+id = 0x3E20
+class = "car"
+
+[[prop]]
+id = 0x3E21
+
+[[prop]]
+id = 0x3E22
+
+[[prop]]
+id = 0x3E23
+
+[[prop]]
+id = 0x3E24
+hide_inside = { min = [-0.06, -0.06, 0.15], max = [0.06, 0.06, 0.6] }
+
+[[prop]]
+id = 0x3E27
+class = "car"
+
+[[prop]]
+id = 0x3E28
+class = "car"
+
+[[prop]]
+id = 0x3E29
+class = "car"
+
+[[prop]]
+id = 0x3E2A
+class = "car"
+
+[[prop]]
+id = 0x3E2B
+
+[[prop]]
+id = 0x3E2C
+
+[[prop]]
+id = 0x3E2D
+
+[[prop]]
+id = 0x3E2E
+
+[[prop]]
+id = 0x3E2F
+
+[[prop]]
+id = 0x3E30
+
+[[prop]]
+id = 0x3E31
+
+[[prop]]
+id = 0x3E32
+class = "car"
+
+[[prop]]
+id = 0x3E33
+
+[[prop]]
+id = 0x3E34
+class = "car"
+
+[[prop]]
+id = 0x3E35
+class = "car"
+
+[[prop]]
+id = 0x3E36
+class = "car"
+
+[[prop]]
+id = 0x3E37
+class = "car"
+
+[[prop]]
+id = 0x3E38
+class = "car"
+
+[[prop]]
+id = 0x3E39
+class = "car"
+
+[[prop]]
+id = 0x3E3A
+class = "car"
+
+[[prop]]
+id = 0x3E3B
+class = "car"
+
+[[prop]]
+id = 0x3E3D
+
+[[prop]]
+id = 0x3E3F
+class = "car"
+
+[[prop]]
+id = 0x3E40
+class = "car"
+
+[[prop]]
+id = 0x3E41
+
+[[prop]]
+id = 0x3E46
+
+[[prop]]
+id = 0x3E47
+class = "car"
+
+[[prop]]
+id = 0x3E49
+
+[[prop]]
+id = 0x3E4B
+class = "car"
+
+[[prop]]
+id = 0x3E4D
+class = "car"
+
+[[prop]]
+id = 0x3E4E
+class = "car"
+
+[[prop]]
+id = 0x3E4F
+class = "car"
+
+[[prop]]
+id = 0x3E51
+class = "car"
+
+[[prop]]
+id = 0x3E52
+class = "car"
+
+[[prop]]
+id = 0x3E55
+
+[[prop]]
+id = 0x3E56
+class = "car"

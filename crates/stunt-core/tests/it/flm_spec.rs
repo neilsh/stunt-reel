@@ -29,8 +29,8 @@ use stunt_core::contracts::trajectory::{
     ActorTransform, AudioCue, CameraTransform, PLAYONE_FOV_Y_DEGREES, TrajectoryRecord,
 };
 use stunt_core::flm::{
-    FilmTimeline, FlmError, GATE_G04_RMSE_THRESHOLD_METERS, SIF_ANIMATES, SIF_DRAW, SIF_EXISTS,
-    SIF_MOVES, SIF_ROTATES, SliceKeyframe, SlotState, compute_position_rmse,
+    FilmTimeline, FlmError, FlmOpError, GATE_G04_RMSE_THRESHOLD_METERS, SIF_ANIMATES, SIF_DRAW,
+    SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SliceKeyframe, SlotState, compute_position_rmse,
 };
 
 use common::{assert_gate_g04, build_synthetic_intro_flm, quat_norm_diff};
@@ -235,10 +235,26 @@ fn flm_error_display_and_traits() {
     };
     assert!(err_eof.to_string().contains("unexpected EOF"));
 
-    let err_slice = FlmError::InvalidSlice {
-        reason: "missing terminator".to_string(),
+    let err_slice = FlmError::MissingTerminator { offset: 0x12 };
+    assert!(
+        err_slice
+            .to_string()
+            .contains("ends without a 0xFF terminator")
+    );
+    assert!(err_slice.to_string().contains("0x0012"));
+    let err_op_defect = FlmError::InvalidOp {
+        slice: 1,
+        op: 2,
+        defect: FlmOpError::SlotTooLarge { slot: 64 },
     };
-    assert!(err_slice.to_string().contains("missing terminator"));
+    assert!(err_op_defect.to_string().contains("slice 1 op 2"));
+    assert!(err_op_defect.to_string().contains("slot 64 is above 63"));
+    assert_eq!(
+        std::error::Error::source(&err_op_defect)
+            .map(ToString::to_string)
+            .as_deref(),
+        Some("slot 64 is above 63")
+    );
 
     let err_op = FlmError::InvalidOpcode {
         opcode: 0xF0,
@@ -247,9 +263,9 @@ fn flm_error_display_and_traits() {
     assert!(err_op.to_string().contains("0xF0"));
     assert!(err_op.to_string().contains("0x0012"));
 
-    // Trait checks
-    let cloned = err_sig.clone();
-    assert_eq!(err_sig, cloned);
+    // Trait checks: a `FlmError` is `Copy`, so copying it out needs no clone.
+    let copied = err_sig;
+    assert_eq!(err_sig, copied);
 }
 
 #[test]
@@ -363,7 +379,7 @@ fn unterminated_slice_body_is_a_structured_stop_reason() {
     assert!(timeline.slices().is_empty());
     assert!(matches!(
         timeline.stop_reason(),
-        Some(FlmError::InvalidSlice { .. })
+        Some(FlmError::UnterminatedSlice { .. })
     ));
 
     // Slices that end abruptly without 0xFF terminator, whatever the last opcode was
@@ -393,13 +409,13 @@ fn unterminated_slice_body_is_a_structured_stop_reason() {
             0,
             "Unclosed slice (body {body:02X?}) must not produce a valid keyframe"
         );
-        let last_err = timeline.stop_reason().cloned();
+        let last_err = timeline.stop_reason().copied();
         assert!(
             matches!(
                 last_err,
-                Some(FlmError::InvalidSlice { .. } | FlmError::UnexpectedEof { .. })
+                Some(FlmError::UnterminatedSlice { .. } | FlmError::UnexpectedEof { .. })
             ),
-            "Expected InvalidSlice or UnexpectedEof for unclosed slice without 0xFF, got {last_err:?}"
+            "Expected UnterminatedSlice or UnexpectedEof for unclosed slice without 0xFF, got {last_err:?}"
         );
     }
 }
@@ -419,6 +435,42 @@ fn unterminated_credits_string_is_unexpected_eof() {
         timeline.stop_reason(),
         Some(FlmError::UnexpectedEof { .. })
     ));
+}
+
+/// A retail `CTRY.FLM` cue (`sound 143 0xc302`): `arg1` is the flag byte and
+/// `arg2` the sample id (flm.md § 3.6), not a `u8` id then a `u16` parameter.
+#[test]
+fn sound_cue_reads_volume_byte_then_sample_id() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    let slice = [0x9C, 143, 0x02, 0xC3, 0xFF];
+    film.push(1);
+    film.extend_from_slice(&(slice.len() as u16).to_le_bytes());
+    film.extend_from_slice(&slice);
+    let timeline = FilmTimeline::from_bytes(&film).unwrap();
+    assert!(timeline.stop_reason().is_none());
+    let cues = &timeline.slices()[0].record.audio_cues;
+    assert_eq!(cues.len(), 1);
+    assert_eq!(cues[0].sample_name, "SND_C302.VOC");
+    assert_eq!(cues[0].sample_id, 0xC302);
+    // 143 is `0x8F`: loop bit 0x80, channel bit 0x10 clear, volume bits 0x0C at the loudest.
+    assert!(cues[0].looped);
+    assert_eq!(cues[0].channel, 0);
+    assert_eq!(cues[0].volume, 1.0);
+    assert_eq!(cues[0].pan, 0.0);
+}
+
+#[test]
+fn sound_cue_channel_and_volume_bits() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    // 0x14: channel bit 0x10, volume bits 0x0C = 1 (the second quietest table), no loop.
+    let slice = [0x9C, 0x14, 0x1F, 0xC4, 0xFF];
+    film.push(1);
+    film.extend_from_slice(&(slice.len() as u16).to_le_bytes());
+    film.extend_from_slice(&slice);
+    let timeline = FilmTimeline::from_bytes(&film).unwrap();
+    let cue = &timeline.slices()[0].record.audio_cues[0];
+    assert_eq!((cue.sample_id, cue.channel, cue.looped), (0xC41F, 1, false));
+    assert_eq!(cue.volume, 0.36);
 }
 
 #[test]
@@ -664,6 +716,9 @@ fn sub_tick_interpolation_is_linear_when_not_a_cut() {
         audio_cues: vec![AudioCue {
             tick: 0,
             sample_name: "ENGINE.VOC".to_string(),
+            sample_id: 0xC001,
+            channel: 0,
+            looped: false,
             volume: 0.8,
             pan: 0.0,
         }],
@@ -677,6 +732,9 @@ fn sub_tick_interpolation_is_linear_when_not_a_cut() {
         audio_cues: vec![AudioCue {
             tick: 1,
             sample_name: "WIND.VOC".to_string(),
+            sample_id: 0xC002,
+            channel: 0,
+            looped: false,
             volume: 0.5,
             pan: 0.0,
         }],
@@ -1065,13 +1123,13 @@ fn intro_film_streams_keep_invariants_and_self_parity() {
             // Audio cues at ticks 0, 200, 400
             if i == 0 {
                 assert_eq!(rec.audio_cues.len(), 1);
-                assert_eq!(rec.audio_cues[0].sample_name, "ENGINE.VOC");
+                assert_eq!(rec.audio_cues[0].sample_name, "SND_C001.VOC");
             } else if i == 200 {
                 assert_eq!(rec.audio_cues.len(), 1);
-                assert_eq!(rec.audio_cues[0].sample_name, "WIND.VOC");
+                assert_eq!(rec.audio_cues[0].sample_name, "SND_C002.VOC");
             } else if i == 400 {
                 assert_eq!(rec.audio_cues.len(), 1);
-                assert_eq!(rec.audio_cues[0].sample_name, "FLYBY.VOC");
+                assert_eq!(rec.audio_cues[0].sample_name, "SND_C003.VOC");
             } else {
                 assert!(rec.audio_cues.is_empty());
             }
@@ -1165,8 +1223,8 @@ fn intro_film_matches_oracle_trajectory_within_gate_tolerance() {
         oracle_records[0].actors[0].compute_world_matrix()
     );
     assert_eq!(evaluated[0].audio_cues.len(), 1);
-    assert_eq!(evaluated[0].audio_cues[0].sample_name, "ENGINE.VOC");
-    assert_eq!(evaluated[0].audio_cues[0].volume, 0.8);
+    assert_eq!(evaluated[0].audio_cues[0].sample_name, "SND_C001.VOC");
+    assert_eq!(evaluated[0].audio_cues[0].volume, 1.0);
     assert_eq!(evaluated[0].audio_cues[0].pan, 0.0);
 
     // Verify Tick 1 exact parameters

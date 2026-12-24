@@ -1,0 +1,12 @@
+# #2656: the CI workflows and their policy files. These entries request the owner's review
+# of a change to them; no ruleset enforces that approval, an accepted risk (#2656).
+.github/workflows/ @neilsh
+python/scripts/gate.py @neilsh
+python/scripts/open_model_budget.py @neilsh
+python/stunt_reel/changed_paths.py @neilsh
+data/open/rules/budget.toml @neilsh
+data/open/rules/baseline.json @neilsh
+tests/test_ci_scope.py @neilsh
+tests/test_gate_plan.py @neilsh
+tests/test_open_model_budget_script.py @neilsh
+tests/test_workflow_guards.py @neilsh

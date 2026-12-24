@@ -1,0 +1,17 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 8f985d3..469f341 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -436,9 +436,9 @@ impl RenderPipelines {
+             false,
+             wgpu::CompareFunction::GreaterEqual,
+             wgpu::DepthBiasState {
+-                constant: DECAL_DEPTH_BIAS_CONSTANT,
+-                slope_scale: DECAL_DEPTH_BIAS_SLOPE_SCALE,
+-                clamp: 0.0,
++                constant: std::env::var("DBG_BC").ok().and_then(|v| v.parse().ok()).unwrap_or(DECAL_DEPTH_BIAS_CONSTANT),
++                slope_scale: std::env::var("DBG_BS").ok().and_then(|v| v.parse().ok()).unwrap_or(DECAL_DEPTH_BIAS_SLOPE_SCALE),
++                clamp: std::env::var("DBG_BCL").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0),
+             },
+         );
+ 

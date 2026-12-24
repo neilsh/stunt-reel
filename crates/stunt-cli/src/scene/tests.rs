@@ -1,5 +1,6 @@
 use super::*;
 use std::sync::atomic::{AtomicU32, Ordering};
+use stunt_core::contracts::SodVertex;
 
 /// A unique empty directory under the system temp dir, removed on drop.
 struct TempTree(PathBuf);
@@ -161,7 +162,12 @@ fn sources<'a>(
         sod,
         sidata: None,
         font: None,
+        player: None,
         max_ticks: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        kit_layout: false,
     }
 }
 
@@ -245,6 +251,7 @@ fn the_credits_font_is_found_beside_the_film_or_named() {
     fs::write(&named, &font).expect("write font");
     let src = SceneSources {
         font: Some(&named),
+        player: None,
         ..sources(Some(&film), None, None)
     };
     assert!(build_scene(&src).expect("scene").font().is_some());
@@ -297,6 +304,7 @@ fn a_named_font_that_does_not_load_is_an_error() {
     for font in [&missing, &short] {
         let src = SceneSources {
             font: Some(font),
+            player: None,
             ..sources(None, None, None)
         };
         let err = scene_err(&src);
@@ -475,4 +483,84 @@ fn two_shape_files_with_one_index_are_named() {
         err.contains("A.RES") && err.contains("B.RES") && err.contains("0x05"),
         "{err}"
     );
+}
+
+/// The `world:` line counts the mesh as baked, the un-baked props' shared meshes spliced back
+/// in once per node, and the `world props:` line counts the nodes and meshes kept out and the
+/// vertices left in.
+#[test]
+fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
+    use stunt_core::contracts::{NodeId, ShapeExtent};
+    use stunt_core::world::{SharedMesh, UnbakedNode};
+
+    let vertex = SodVertex {
+        position: [0.0; 3],
+        normal: [0.0, 1.0, 0.0],
+        palette_index: 7,
+        flags: 0,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    ir.vertices = vec![vertex; 4];
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    let placed = |node| UnbakedNode {
+        node: NodeId(node),
+        mesh: 0,
+        pos: [0.0; 3],
+        base_y: 0.0,
+        rank_sphere_at: 0,
+    };
+    let unbaked = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x21,
+            vertices: vec![vertex; 3],
+            indices: vec![0, 1, 2],
+            rank_sphere: None,
+        }],
+        nodes: vec![placed(1), placed(2)],
+    };
+    let stats = WorldStats {
+        terrain_patches: 5,
+        props_placed: 7,
+        bounds: ShapeExtent {
+            min: [-1.0, 0.0, -2.0],
+            max: [1.0, 3.0, 2.0],
+            radius: 3.0,
+        },
+        scenery_stop: None,
+    };
+
+    assert_eq!(
+        world_lines(&stats, &ir, &unbaked),
+        [
+            "[stuntreel] world: 5 terrain patches, 7 static props, 10 vertices, 12 indices, \
+             bounds X(-1..1) Y(0..3) Z(-2..2)",
+            "[stuntreel] world props: 2 un-baked nodes on 1 shared meshes, 4 vertices baked",
+        ]
+    );
+}
+
+#[test]
+fn open_models_draw_in_their_island_palette_even_with_an_archive() {
+    let film = fixture("synthetic_minimal.flm");
+    let archive = fixture("synthetic_minimal.all");
+    let (plain, _) =
+        build_identified_scene(&sources(Some(&film), Some(&archive), None)).expect("scene");
+    assert!(plain.island_palette().is_none());
+    let open = crate::island_features::read_open_models(
+        &crate::island_features::default_dir(),
+        &stunt_scene::PackOrder::default(),
+    )
+    .expect("committed open models");
+    let src = SceneSources {
+        open_models: Some(&open),
+        ..sources(Some(&film), Some(&archive), None)
+    };
+    let (scene, _) = build_identified_scene(&src).expect("scene");
+    assert!(scene.island_palette().is_some());
 }

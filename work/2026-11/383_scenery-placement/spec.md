@@ -65,13 +65,13 @@ where, and did the walk stop early? Its tests go through that question only.
     - `test_lod_threshold_matches_playone_branches`: l.1723.
     - `test_prop_deduplication_signed_zero`: l.1880.
   - Corpus counts are recorded only as prose. CTRY keeps 286 of the 6,345 instances it places after
-    dedup and the cull ([`attribution.md:86`](../../../research/parity/attribution.md)).
+    dedup and the cull ([`attribution.md:86`](../../../research/parity/surveys/attribution.md)).
 - **Governing notes:**
   - [`scenery.md`](../../../research/formats/auxiliary/scenery.md)
   - [`map.md`](../../../research/formats/auxiliary/map.md)
   - [`anchorpt.md`](../../../research/formats/auxiliary/anchorpt.md)
   - [`world-scene.md`](../../../research/playone-exe/world-scene.md)
-  - [`render-model.md`](../../../research/parity/render-model.md)
+  - [`render-model.md`](../../../research/parity/drawing/render-model.md)
 
 ## Decisions
 

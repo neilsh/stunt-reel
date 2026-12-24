@@ -6,9 +6,9 @@ depend on the slot flags bound by the most recent `create` for that slot, so no
 stateless schema can walk the chain. `research/formats/flm_slice.ksy` parses one
 slice given the three slot masks; `walk_film` supplies them.
 
-The rules mirror `FlmPlayer::decode_slice` in `crates/stunt-core/src/flm/player/mod.rs`,
-which stays authoritative for engine behaviour; this walker only produces slice
-bounds and masks.
+The rules follow `FlmPlayer::decode_slice` in `crates/stunt-core/src/flm/player/mod.rs`,
+which stays authoritative for engine behaviour, except that this walker raises on a
+back-pointer mismatch where the player warns; it produces only slice bounds and masks.
 """
 
 from __future__ import annotations
@@ -64,6 +64,29 @@ def _skip_strz(data: bytes, pos: int, tag: int, offset: int) -> int:
 
 def walk_film(data: bytes) -> list[SliceView]:
     """Walk one film and return its slices, or raise FlmWalkError."""
+    return _walk(data, None)
+
+
+def created_shape_ids(data: bytes) -> set[int]:
+    """Every shape id a ``create`` op of the film binds; raises FlmWalkError like walk_film."""
+    shapes: set[int] = set()
+    _walk(data, shapes)
+    return shapes
+
+
+def end_marker(data: bytes) -> int | None:
+    """The duration byte of the header after the last slice, or None when the film stops first.
+
+    The original ends a film on a byte from ``0x80`` (flm.md section 2.2); raises FlmWalkError
+    like walk_film.
+    """
+    views = walk_film(data)
+    end = views[-1].end if views else len(FILM_MAGIC)
+    return data[end + 2] if end + SLICE_HEADER_SIZE <= len(data) else None
+
+
+def _walk(data: bytes, shapes: set[int] | None) -> list[SliceView]:
+    """walk_film, adding each ``create`` op's shape id to *shapes* when it is given."""
     if data[:4] != FILM_MAGIC:
         raise FlmWalkError(f"missing FILM magic: {data[:4]!r}")
     size = len(data)
@@ -74,21 +97,26 @@ def walk_film(data: bytes) -> list[SliceView]:
     views: list[SliceView] = []
     while True:
         if pos == size:
-            # The stream ended on a 0xFF terminator, so every slice is complete;
-            # `FlmParser::parse_slice` stops here too (`has_more()` is false).
+            # The stream ended on a 0xFF terminator, so every slice is complete.
             return views
         header_start = pos
         if size - pos < SLICE_HEADER_SIZE:
             raise FlmWalkError(f"truncated slice header at {pos}")
         prev_slice_len = int.from_bytes(data[pos : pos + 2], "little")
+        tick_duration = data[header_start + 2]
         pos += SLICE_HEADER_SIZE
         if previous_start is not None and prev_slice_len != header_start - previous_start:
             raise FlmWalkError(
                 f"slice {index} prev_slice_len {prev_slice_len} != {header_start - previous_start}"
             )
+        if tick_duration == 0xFF:
+            # The epilogue marker ends the stream and any trailing bytes are filler
+            # (flm.md §2.2 rule 2). Unlike `FlmPlayer::decode_slice`, which warns,
+            # the back-pointer check above raises on a mismatch.
+            return views
         if pos == size:
-            # Header-only trailer: `tick_duration` is not validated (it is 0x00
-            # in MAMMOTH.FLM and MAMMOTH2.FLM) and the group is not a slice.
+            # Header-only trailer: a `tick_duration` other than 0xFF is not
+            # validated (it is 0x00 in MAMMOTH.FLM and MAMMOTH2.FLM).
             return views
         # Masks are recorded here, at header time: the schema sizes the first
         # opcode of the slice with them, and `create` mutates them from there.
@@ -124,6 +152,8 @@ def walk_film(data: bytes) -> list[SliceView]:
                 if flags & SIF_EXISTS:
                     if flags & SIF_DRAW:
                         pos = _take(pos, 2, size, tag, offset)
+                        if shapes is not None:
+                            shapes.add(int.from_bytes(data[pos - 2 : pos], "little"))
                     if (flags & SIF_MOVES) == 0:
                         pos = _take(pos, 12, size, tag, offset)
                     if (flags & SIF_ROTATES) == 0:
@@ -155,7 +185,8 @@ def walk_film(data: bytes) -> list[SliceView]:
                 raise FlmWalkError(f"unsupported opcode {tag:#04x} at {offset}")
         if not terminated:
             # The stream ran out on an opcode boundary without a 0xFF
-            # terminator (AFS, BATHROOM, BATTLE, COLLISN, and UFO end in filler).
+            # terminator; the corpus films with filler stop at their epilogue
+            # instead (flm.md section 2.3).
             # Only payload-aligned EOF reaches here, so the complete slices are
             # yielded and the truncated final group is dropped.
             return views

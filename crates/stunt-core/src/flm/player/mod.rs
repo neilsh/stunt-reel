@@ -8,9 +8,9 @@
 //! second object.
 
 use super::interpolate::{
-    bam_to_radians, detect_camera_cut, focal_to_fov_y, quat_from_euler, rotate_quat,
+    angle12, bam_to_radians, detect_camera_cut, quat_from_euler, rotate_quat,
 };
-use super::timeline::SliceKeyframe;
+use super::timeline::{FILM_CAMERA_SLOTS, SliceCameras, SliceKeyframe};
 use super::{CAMERA_FORWARD, CAMERA_LOOKAHEAD_METERS, FlmError};
 use crate::contracts::palette::PaletteControls;
 use crate::contracts::trajectory::{
@@ -90,7 +90,7 @@ pub(crate) fn dos_to_i1_quat(q: [f32; 4]) -> [f32; 4] {
 /// slot rotation acts in DOS axes, so the rotation is carried into `[I1]` on both sides.
 /// Left-multiplying alone (`dos_to_i1_quat`, right for the view) rolls every shape 180°
 /// about Z, upside down and mirrored (`INTRO.FLM` tick 1009: the triplane's stacked wings sank
-/// below the ground; research/parity/framing-and-actors.md § 1).
+/// below the ground; research/parity/drawing/framing-and-actors.md § 1).
 #[inline]
 pub(crate) fn dos_to_i1_actor_quat(q: [f32; 4]) -> [f32; 4] {
     let [x, y, z, w] = q;
@@ -112,18 +112,12 @@ impl SlotState {
     /// Slot BAM rotation `[rz, rx, ry]` as a unit quaternion, still in DOS axes.
     ///
     /// This is `PLAYONE.EXE`'s matrix builder `0824:04E5`, `Ry(-ry) * Rx(rx) * Rz(rz)` on
-    /// column vectors; `rx` is negated because `quat_from_euler` turns by `-pitch`
+    /// column vectors, with each word's low 4 bits cleared as its 12-bit table lookup does;
+    /// `rx` is negated because `quat_from_euler` turns by `-pitch`
     /// (research/formats/concepts/coordinates-and-units.md § 3.4).
     #[must_use]
     pub fn rotation_quat_dos(&self) -> [f32; 4] {
-        if self.rot_bam == [0, 0, 0] {
-            [0.0, 0.0, 0.0, 1.0]
-        } else {
-            let rz_rad = bam_to_radians(self.rot_bam[0]);
-            let rx_rad = bam_to_radians(self.rot_bam[1]);
-            let ry_rad = bam_to_radians(self.rot_bam[2]);
-            quat_from_euler(ry_rad, -rx_rad, rz_rad)
-        }
+        rotation_quat_dos_from_bam(self.rot_bam)
     }
 
     /// Slot position in right-handed metric meters `[I1]`: the DOS-axes position through
@@ -149,6 +143,36 @@ impl SlotState {
     pub fn actor_rotation_quat(&self) -> [f32; 4] {
         dos_to_i1_actor_quat(self.rotation_quat_dos())
     }
+}
+
+/// Slot angle words `[rz, rx, ry]` as a DOS-axes unit quaternion: [`SlotState::rotation_quat_dos`].
+pub(crate) fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
+    let words = rot_bam.map(angle12);
+    if words == [0, 0, 0] {
+        [0.0, 0.0, 0.0, 1.0]
+    } else {
+        let rz_rad = bam_to_radians(words[0]);
+        let rx_rad = bam_to_radians(words[1]);
+        let ry_rad = bam_to_radians(words[2]);
+        quat_from_euler(ry_rad, -rx_rad, rz_rad)
+    }
+}
+
+/// The camera a view slot's angle words `[rz, rx, ry]` give at `eye`: its look-at point
+/// [`CAMERA_LOOKAHEAD_METERS`] ahead and its roll in radians, both through the 12-bit lookup.
+///
+/// Every conversion from view words to a camera goes through here, keyframe or blended.
+pub(crate) fn view_from_words(eye: [f32; 3], words: [u16; 3]) -> ([f32; 3], f32) {
+    let forward = rotate_quat(
+        dos_to_i1_quat(rotation_quat_dos_from_bam(words)),
+        CAMERA_FORWARD,
+    );
+    let target = [
+        eye[0] + forward[0] * CAMERA_LOOKAHEAD_METERS,
+        eye[1] + forward[1] * CAMERA_LOOKAHEAD_METERS,
+        eye[2] + forward[2] * CAMERA_LOOKAHEAD_METERS,
+    ];
+    (target, bam_to_radians(angle12(words[0])))
 }
 
 /// Film variable 10: the angle bank's part phase (`research/playone-exe/angle-bank.md`).
@@ -204,15 +228,26 @@ pub(crate) struct FlmPlayer<'a> {
     view_obj: u8,
     last_view_obj: Option<u8>,
     last_error: Option<FlmError>,
-    focal_distance: f32,
     default_camera_target: [f32; 3],
     /// Every `0x99` set and `0x98` clear so far, in film order.
     credits: Vec<CreditsChange>,
+    /// Each evaluated slice's view slot and camera slots, in film order.
+    cameras: Vec<SliceCameras>,
+    /// Retained-state ceiling in logical bytes.
+    limit: usize,
+    /// Logical retained bytes committed so far.
+    retained: usize,
 }
 
 impl<'a> FlmPlayer<'a> {
-    /// Initialize a new film player from a byte buffer, verifying the `FILM` signature.
+    /// Initialize a new film player with no retained-state ceiling.
+    #[cfg(test)]
     pub(crate) fn new(data: &'a [u8]) -> Result<Self, FlmError> {
+        Self::new_within(data, usize::MAX)
+    }
+
+    /// Initialize a new film player from a byte buffer, verifying the `FILM` signature.
+    pub(crate) fn new_within(data: &'a [u8], limit: usize) -> Result<Self, FlmError> {
         let &sig = data.first_chunk::<4>().ok_or(FlmError::UnexpectedEof {
             expected: 4,
             actual: data.len(),
@@ -233,15 +268,24 @@ impl<'a> FlmPlayer<'a> {
             view_obj: 0,
             last_view_obj: None,
             last_error: None,
-            focal_distance: 0.0,
             default_camera_target: [0.0, 0.0, 0.0],
             credits: Vec::new(),
+            cameras: Vec::new(),
+            limit,
+            retained: 0,
         })
+    }
+
+    /// Logical retained bytes committed so far.
+    #[inline]
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.retained
     }
 
     /// Decode and evaluate the next authored slice.
     ///
-    /// Returns `None` at the film's epilogue or once a decode error has been latched;
+    /// Returns `None` at the film's epilogue or once a decode error or the retained-state
+    /// ceiling has been latched;
     /// [`Self::take_last_error`] then reports why the walk stopped. The returned
     /// keyframe's record and audio cues carry the cumulative 50 Hz tick at which the
     /// slice is reached.
@@ -250,6 +294,7 @@ impl<'a> FlmPlayer<'a> {
             return None;
         }
 
+        let warnings_len = self.warnings.len();
         let decoded = match self.decode_slice() {
             Ok(Some(decoded)) => decoded,
             Ok(None) => return None,
@@ -264,14 +309,32 @@ impl<'a> FlmPlayer<'a> {
             sound_cues,
             credits,
         } = decoded;
-        self.credits.extend(credits);
         let tick = self.current_tick;
-        let record = self.evaluate_slice(sound_cues);
-        Some(SliceKeyframe {
+        let (record, cameras) = self.evaluate_slice(sound_cues);
+        let keyframe = SliceKeyframe {
             record,
             tick,
             tick_duration,
-        })
+        };
+        let new_warnings = self.warnings.get(warnings_len..).unwrap_or(&[]);
+        match staged_cost(&keyframe, &cameras, &credits, new_warnings)
+            .and_then(|cost| self.retained.checked_add(cost))
+        {
+            Some(total) if total <= self.limit => {
+                self.retained = total;
+                self.cameras.push(cameras);
+                self.credits.extend(credits);
+                Some(keyframe)
+            }
+            _ => {
+                self.warnings.truncate(warnings_len);
+                self.last_error = Some(FlmError::RetainedStateLimit {
+                    slices: self.cameras.len(),
+                    limit: self.limit,
+                });
+                None
+            }
+        }
     }
 
     /// Non-fatal inconsistencies encountered while decoding the film stream.
@@ -284,6 +347,12 @@ impl<'a> FlmPlayer<'a> {
     #[inline]
     pub(crate) fn take_credits(&mut self) -> Vec<CreditsChange> {
         std::mem::take(&mut self.credits)
+    }
+
+    /// Take the cameras of the slices evaluated so far, one entry per slice.
+    #[inline]
+    pub(crate) fn take_cameras(&mut self) -> Vec<SliceCameras> {
+        std::mem::take(&mut self.cameras)
     }
 
     /// Take and clear any recorded parsing error.
@@ -334,19 +403,15 @@ impl<'a> FlmPlayer<'a> {
         self.current_tick = self
             .current_tick
             .checked_add(u32::from(tick_duration))
-            .ok_or_else(|| FlmError::InvalidSlice {
-                reason: "cumulative tick count overflows u32".to_string(),
-            })?;
+            .ok_or(FlmError::TickCountOverflow)?;
 
         let mut sound_cues = Vec::new();
         let mut credits = Vec::new();
 
         loop {
             if self.reader.pos() >= self.reader.len() {
-                return Err(FlmError::InvalidSlice {
-                    reason: format!(
-                        "slice starting at offset 0x{slice_start:04X} ended abruptly without 0xFF terminator"
-                    ),
+                return Err(FlmError::UnterminatedSlice {
+                    offset: slice_start,
                 });
             }
 
@@ -439,70 +504,60 @@ impl<'a> FlmPlayer<'a> {
                 }
                 2 => {
                     // Group 2: MISC Controls
-                    if c < 0x90 {
-                        let var_idx = (c & 0x0F) as usize;
-                        let val = self.read_u16_le()?;
-                        *self
-                            .variables
-                            .get_mut(var_idx)
-                            .ok_or(FlmError::InvalidOpcode {
-                                opcode: c,
-                                offset: op_offset,
-                            })? = val;
-                    } else if c < 0x98 {
-                        self.view_obj = c & 0x0F;
-                    } else if c == 0x98 {
-                        credits.push(CreditsChange {
+                    match c {
+                        0x80..=0x8F => {
+                            let var_idx = (c & 0x0F) as usize;
+                            let val = self.read_u16_le()?;
+                            *self
+                                .variables
+                                .get_mut(var_idx)
+                                .ok_or(FlmError::InvalidOpcode {
+                                    opcode: c,
+                                    offset: op_offset,
+                                })? = val;
+                        }
+                        0x90..=0x97 => self.view_obj = c & 0x0F,
+                        0x98 => credits.push(CreditsChange {
                             tick: self.current_tick,
                             lines: None,
-                        });
-                    } else if c == 0x99 {
-                        let first = self.read_cstring()?;
-                        let second = self.read_cstring()?;
-                        credits.push(CreditsChange {
-                            tick: self.current_tick,
-                            lines: Some(CreditLines::new(first, second)),
-                        });
-                    } else if c == 0x9B {
+                        }),
+                        0x99 => {
+                            let first = self.read_cstring()?;
+                            let second = self.read_cstring()?;
+                            credits.push(CreditsChange {
+                                tick: self.current_tick,
+                                lines: Some(CreditLines::new(first, second)),
+                            });
+                        }
                         // `max_obj` bounds the original engine's slot scan, not this one.
-                        self.read_u8()?;
-                    } else if c == 0x9C {
-                        let sample_id = self.read_u8()?;
-                        let param = self.read_u16_le()?;
-
-                        let sample_name = match sample_id {
-                            0 | 1 => "ENGINE.VOC".to_string(),
-                            2 => "WIND.VOC".to_string(),
-                            3 => "FLYBY.VOC".to_string(),
-                            other => format!("SOUND_{other:02X}.VOC"),
-                        };
-
-                        let volume = if param != 0 && (param >> 8) != 0 {
-                            f32::from(param >> 8) / 255.0
-                        } else {
-                            0.8
-                        };
-
-                        let pan = if param != 0 && (param & 0xFF) != 0 {
-                            (f32::from(param & 0xFF) - 128.0) / 128.0
-                        } else {
-                            0.0
-                        };
-
-                        sound_cues.push(AudioCue {
-                            tick: self.current_tick,
-                            sample_name,
-                            volume,
-                            pan,
-                        });
-                    } else if c >= 0xA0 {
+                        0x9B => {
+                            self.read_u8()?;
+                        }
+                        0x9C => {
+                            // `arg1` flags, then `arg2` the sample's chunk id (flm.md § 3.6).
+                            let arg1 = self.read_u8()?;
+                            let arg2 = self.read_u16_le()?;
+                            sound_cues.push(AudioCue {
+                                tick: self.current_tick,
+                                sample_name: format!("SND_{arg2:04X}.VOC"),
+                                sample_id: arg2,
+                                channel: u8::from(arg1 & 0x10 != 0),
+                                looped: arg1 & 0x80 != 0,
+                                volume: crate::sound::cue_gain(arg1),
+                                // `PLAYONE`'s mixer is mono: the channel bit picks a voice, not a side.
+                                pan: 0.0,
+                            });
+                        }
                         // Before-state word (prior variable value)
-                        self.read_u16_le()?;
-                    } else {
-                        return Err(FlmError::InvalidOpcode {
-                            opcode: c,
-                            offset: op_offset,
-                        });
+                        0xA0..=0xBF => {
+                            self.read_u16_le()?;
+                        }
+                        _ => {
+                            return Err(FlmError::InvalidOpcode {
+                                opcode: c,
+                                offset: op_offset,
+                            });
+                        }
                     }
                 }
                 _ => {
@@ -514,13 +569,11 @@ impl<'a> FlmPlayer<'a> {
             }
         }
 
-        let slice_len =
-            self.reader
-                .pos()
-                .checked_sub(slice_start)
-                .ok_or_else(|| FlmError::InvalidSlice {
-                    reason: "reader moved before the slice start".to_string(),
-                })?;
+        let slice_len = self
+            .reader
+            .pos()
+            .checked_sub(slice_start)
+            .ok_or(FlmError::ReaderMovedBackwards)?;
         self.last_slice_len = Some(slice_len);
 
         Ok(Some(DecodedSlice {
@@ -537,53 +590,55 @@ impl<'a> FlmPlayer<'a> {
             .ok_or(FlmError::InvalidOpcode { opcode: c, offset })
     }
 
-    /// Evaluate the player's current slot and variable state into a record.
-    fn evaluate_slice(&mut self, sound_cues: Vec<AudioCue>) -> TrajectoryRecord {
-        // Camera evaluation
-        let view_idx = self.view_obj as usize;
-        let view_slot = self.slots.get(view_idx).filter(|slot| slot.active);
-        let (eye, target) = if let Some(view_slot) = view_slot {
-            let eye = view_slot.position_meters();
-            let forward = rotate_quat(view_slot.rotation_quat(), CAMERA_FORWARD);
-            (
-                eye,
-                [
-                    eye[0] + forward[0] * CAMERA_LOOKAHEAD_METERS,
-                    eye[1] + forward[1] * CAMERA_LOOKAHEAD_METERS,
-                    eye[2] + forward[2] * CAMERA_LOOKAHEAD_METERS,
-                ],
-            )
-        } else {
-            ([0.0, 10.0, 50.0], self.default_camera_target)
-        };
-        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(slot.rot_bam[0]));
-
-        let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
-        self.last_view_obj = Some(self.view_obj);
-
-        let fov = if self.focal_distance > 0.0 {
-            focal_to_fov_y(self.focal_distance)
-        } else {
-            PLAYONE_FOV_Y_DEGREES
-        };
-
-        // Each camera's zoom word is the film variable of its view index (image `0x11FC`
-        // reads `[0x4888 + 0x7E + 2 * view_obj]`; research/playone-exe/lod.md section 2).
-        let lens = self.variables.get(view_idx).copied().unwrap_or(0);
-
-        let camera = CameraTransform {
+    /// The camera live slot `idx` gives when the film views through it, with no cut flag.
+    fn slot_camera(&self, idx: usize) -> Option<CameraTransform> {
+        let slot = self.slots.get(idx).filter(|slot| slot.active)?;
+        let eye = slot.position_meters();
+        let (target, roll_radians) = view_from_words(eye, slot.rot_bam);
+        Some(CameraTransform {
             eye,
             target,
-            fov_degrees: fov,
-            roll_radians: roll,
+            fov_degrees: PLAYONE_FOV_Y_DEGREES,
+            roll_radians,
+            cut_from_previous: false,
+            // Each camera's zoom word is the film variable of its view index (image `0x11FC`
+            // reads `[0x4888 + 0x7E + 2 * view_obj]`; research/playone-exe/lod.md section 2).
+            lens: self.variables.get(idx).copied().unwrap_or(0),
+            view_bam: Some(slot.rot_bam),
+        })
+    }
+
+    /// Evaluate the player's current slot and variable state into a record and its cameras.
+    fn evaluate_slice(&mut self, sound_cues: Vec<AudioCue>) -> (TrajectoryRecord, SliceCameras) {
+        // Camera evaluation
+        let view_idx = self.view_obj as usize;
+        let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
+        self.last_view_obj = Some(self.view_obj);
+        let camera = CameraTransform {
             cut_from_previous: cut,
-            lens,
+            ..self
+                .slot_camera(view_idx)
+                .unwrap_or_else(|| CameraTransform {
+                    eye: [0.0, 10.0, 50.0],
+                    target: self.default_camera_target,
+                    fov_degrees: PLAYONE_FOV_Y_DEGREES,
+                    roll_radians: 0.0,
+                    cut_from_previous: false,
+                    lens: self.variables.get(view_idx).copied().unwrap_or(0),
+                    view_bam: None,
+                })
+        };
+        let cameras = SliceCameras {
+            view_obj: self.view_obj,
+            slots: (0..FILM_CAMERA_SLOTS)
+                .filter_map(|slot| Some((slot, self.slot_camera(usize::from(slot))?)))
+                .collect(),
         };
 
         // Every active slot, and the view slot only for its shadow: PLAYONE's scene walk
         // skips the view slot's actor draw (image `0x1E26`) but still queues the shadow of a
-        // drawn, shadowed slot with a nonzero shape (`0x1E35`; research/playone-exe/sod-vm-frame.md
-        // section 9.1, research/parity/hero-shadow.md question 10).
+        // drawn, shadowed slot with a nonzero shape (`0x1E35`; research/playone-exe/actor-shadow.md
+        // § 6).
         let mut actors = Vec::new();
         for (actor_id, (idx, slot)) in (0u32..).zip(self.slots.iter().enumerate()) {
             let view = idx == view_idx;
@@ -594,7 +649,7 @@ impl<'a> FlmPlayer<'a> {
             }
 
             let model_name = slot.model_name.clone().unwrap_or_else(|| {
-                if slot.shape_id == 1 || idx == 1 {
+                if slot.shape_id == 1 {
                     "FOKKER".to_string()
                 } else {
                     format!("ACTOR_{actor_id}")
@@ -632,21 +687,24 @@ impl<'a> FlmPlayer<'a> {
             });
         }
 
-        TrajectoryRecord {
-            tick: self.current_tick,
-            camera,
-            actors,
-            audio_cues: sound_cues,
-            palette: PaletteControls {
-                sky: self.variables[VAR_SKY],
-                brightness: self.variables[VAR_BRIGHTNESS],
-                saturation: self.variables[VAR_SATURATION],
+        (
+            TrajectoryRecord {
+                tick: self.current_tick,
+                camera,
+                actors,
+                audio_cues: sound_cues,
+                palette: PaletteControls {
+                    sky: self.variables[VAR_SKY],
+                    brightness: self.variables[VAR_BRIGHTNESS],
+                    saturation: self.variables[VAR_SATURATION],
+                },
+                bank: BankVariables {
+                    var10: self.variables[VAR_BANK_PHASE],
+                    var12: self.variables[VAR_BANK_TILT],
+                },
             },
-            bank: BankVariables {
-                var10: self.variables[VAR_BANK_PHASE],
-                var12: self.variables[VAR_BANK_TILT],
-            },
-        }
+            cameras,
+        )
     }
 
     /// True if there are remaining bytes to decode.
@@ -671,9 +729,58 @@ impl<'a> FlmPlayer<'a> {
     }
 
     /// Read a null-terminated C string as raw bytes.
-    fn read_cstring(&mut self) -> Result<Vec<u8>, FlmError> {
+    fn read_cstring(&mut self) -> Result<&'a [u8], FlmError> {
         Ok(self.reader.read_cstring()?)
     }
+}
+
+/// Logical retained bytes of one staged slice; `None` on overflow, which counts as over any limit.
+fn staged_cost(
+    keyframe: &SliceKeyframe,
+    cameras: &SliceCameras,
+    credits: &[CreditsChange],
+    warnings: &[String],
+) -> Option<usize> {
+    fn add(total: &mut usize, amount: usize) -> Option<()> {
+        *total = total.checked_add(amount)?;
+        Some(())
+    }
+    fn add_each(total: &mut usize, count: usize, each: usize) -> Option<()> {
+        add(total, count.checked_mul(each)?)
+    }
+    let record = &keyframe.record;
+    let mut total = 0usize;
+    add(&mut total, size_of::<SliceKeyframe>())?;
+    add(&mut total, size_of::<SliceCameras>())?;
+    add_each(
+        &mut total,
+        cameras.slots.len(),
+        size_of::<(u8, CameraTransform)>(),
+    )?;
+    for actor in &record.actors {
+        add(&mut total, size_of::<ActorTransform>())?;
+        add(&mut total, actor.model_name.len())?;
+        add_each(
+            &mut total,
+            actor.joint_angles_bam.len(),
+            size_of::<(u16, u16)>(),
+        )?;
+    }
+    for cue in &record.audio_cues {
+        add(&mut total, size_of::<AudioCue>())?;
+        add(&mut total, cue.sample_name.len())?;
+    }
+    for change in credits {
+        add(&mut total, size_of::<CreditsChange>())?;
+        if let Some(lines) = &change.lines {
+            add(&mut total, lines.first.len())?;
+            add(&mut total, lines.second.len())?;
+        }
+    }
+    for warning in warnings {
+        add(&mut total, warning.len())?;
+    }
+    Some(total)
 }
 
 #[cfg(test)]

@@ -1,0 +1,25 @@
+name = "quaternius"
+licence = "CC0-1.0"
+source = "Quaternius's CC0 uploads on OpenGameArt, or quaternius.com zips that ship a CC0 License.txt (CC0 1.0, from each zip's License.txt or, where it has none, its page); models converted from the pack's FBX to GLB with Blender 4.0, except the Modular rigs, trimmed from the pack's glTF"
+# A quaternius.com download is used only when its zip ships a CC0 License.txt (licence_from = "zip"); the QAL, which bars redistribution, still rules out the rest.
+upstream = "https://opengameart.org/users/quaternius"
+
+# Each pack keeps its License.txt (where its zip has one) and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder; the Modular packs keep one trimmed .glb each).
+[packs]
+"Ultimate Nature Pack" = { url = "https://opengameart.org/content/low-poly-nature-pack-1", zip = "ultimate_nature_pack_by_quaternius_1.zip" }
+"Posed Background Characters" = { url = "https://opengameart.org/content/lowpoly-posed-humans", zip = "Posed Background Characters by @Quaternius.zip" }
+"Street Pack" = { url = "https://opengameart.org/content/lowpoly-modular-street-pack", zip = "Street Pack by @Quaternius.zip" }
+# Tank Pack (June 2019) is from a local copy of Quaternius's download; its zip's License.txt is CC0 1.0. Only Tank2 is kept, decimated to half its triangles to fit the 500 KB file cap (#2106).
+"Tank Pack" = { url = "https://quaternius.com", zip = "Tank Pack - June 2019" }
+"Ships" = { url = "https://opengameart.org/content/lowpoly-ship-pack", zip = "Ships by @Quaternius.zip" }
+"Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
+# Farm Animals and Animated Human GLBs keep their armature and one animation each.
+"Animated Human" = { url = "https://opengameart.org/content/animated-human-low-poly", zip = "Animated Human by @Quaternius_0.zip", rigged = true }
+# These four zips carry no License.txt; each OpenGameArt page states CC0 1.0, which is the licence recorded here.
+"Car Pack" = { url = "https://opengameart.org/content/lowpoly-cars", zip = "Car Pack.zip", licence_from = "page" }
+"Public Transport" = { url = "https://opengameart.org/content/lowpoly-public-transport", zip = "Public Transport_0.zip", licence_from = "page" }
+"Buildings" = { url = "https://opengameart.org/content/lowpoly-buildings", zip = "Buildings pack by @Quaternius_0.zip", licence_from = "page" }
+"Animals Pack" = { url = "https://opengameart.org/content/5-low-poly-animals", zip = "Animals Pack by Quaternius.zip", licence_from = "page" }
+# Posing rigs for #2079, from quaternius.com zips whose License.txt is CC0 1.0. Only Casual_2 (men) and Casual (women) are kept, trimmed from the pack's glTF to fit the 500 KB file cap: Idle and Run only, rest-pose channels and UVs (untextured) dropped, weights 8-bit, normals 16-bit (KHR_mesh_quantization).
+"Ultimate Modular Men" = { url = "https://quaternius.com/packs/ultimatemodularcharacters.html", zip = "Ultimate Modular Men- Feb 2022", rigged = true, licence_from = "zip" }
+"Ultimate Modular Women" = { url = "https://quaternius.com/packs/ultimatemodularwomen.html", zip = "Ultimate Modular Women - April 2022", rigged = true, licence_from = "zip" }

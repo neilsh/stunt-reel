@@ -50,7 +50,7 @@ Both halves are needed, and `mise run frame` records the adapter each render use
 With the flag but no `VK_DRIVER_FILES`, Vulkan has no CPU driver and the run fails with `no compatible GPU adapter (one with clip distances)`: the all-backends attempt finds WARP, which lacks the clip distances the renderer requires ([ADR 0054](../adr/0054-depth-is-reversed-and-infinite.md)), and passes it over.
 
 `--no-build` renders with whatever `target/release/stuntreel.exe` holds.
-Rebuild after any temporary renderer edit, such as removing the NaN-shade guard to test it: a guard-removed binary left there by #265's byte-identity check rendered a lavapipe LOCATION run 0.19 below the GPU ([`lavapipe.md`](../../research/parity/lavapipe.md) section 4).
+Rebuild after any temporary renderer edit, such as removing the NaN-shade guard to test it: a guard-removed binary left there by #265's byte-identity check rendered a lavapipe LOCATION run 0.19 below the GPU ([`lavapipe.md`](../../research/parity/lavapipe/lavapipe.md) section 4).
 
 ## 4. Check the adapter
 
@@ -75,14 +75,14 @@ A run overwrites `build/parity/report/<film>_current`, so copy a report elsewher
 Copy-Item build/parity/report/ctry_current build/parity/report/ctry_lavapipe -Recurse
 ```
 
-Without a `[ctry]` table in [`expected/lavapipe.toml`](../../research/parity/expected/lavapipe.toml), the run's comparison line says `no expected score for lavapipe yet: add it`; #455 adds those rows.
+Without a table for the film in [`expected/lavapipe.toml`](../../research/parity/expected/lavapipe.toml), the run's comparison line says `no expected score for lavapipe yet: add it`.
 Once a row exists, `comparison_line` in [`expected_scores.py`](../../python/stunt_reel/expected_scores.py) checks the adapter name before `changed_since`: a row measured on an adapter with another name gives `not comparable: other adapter (expected on {expected.adapter})`, and only a row on the same adapter name, where the checkout's `crates/` tree differs from the row's recorded one, gives `crates/ tree {found[:7]}, measured on {expected.crates[:7]}: awaiting a repin or catch-up repin of this class`.
 A `gpu` row ends `awaiting the next agreement batch` instead (#908).
 The first is the likely case here, since #455's cloud rows come from Ubuntu's Mesa build and its llvmpipe need not carry the same LLVM version; neither line is a verdict on the delta.
 
 ## 5. Render the canonical lavapipe under WSL
 
-The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe.md` § 6](../../research/parity/lavapipe.md#6-one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
+The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe-builds.md`](../../research/parity/lavapipe/lavapipe-builds.md#one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
 Install the distro without the first-launch user prompt, and work in it as root:
 
 ```powershell
@@ -98,7 +98,7 @@ cd ~/stunt-reel && bash .claude/cloud-setup.sh --cloud
 ```
 
 Give it a data root on the Linux filesystem too: reading the data root from a Windows drive (`/mnt/<drive>`) made a CTRY run take 36 s against 4.4 s.
-Copy what the cloud archives hold, by [`manifests/cloud-assets.toml`](../../manifests/cloud-assets.toml)'s include and exclude rules, from the Windows data root (or run `mise run cloud-assets -- fetch` where R2 credentials are set), then run `mise run game-builds` and `mise run superset-all`, as a cloud session does.
+Copy what the cloud archives hold, by [`manifests/cloud-assets.toml`](../../manifests/cloud-assets.toml)'s include and exclude rules, from the Windows data root (or run `mise run cloud-assets -- fetch` where R2 credentials are set), then run `mise run game-builds` and `mise run film:archive -- superset`, as a cloud session does.
 `mise run parity -- --software-only` there reports `llvmpipe (LLVM 20.1.2, 256 bits)` and compares against `expected/lavapipe.toml`.
 From Windows' Git Bash, put the commands in a script whose first line is `export PATH=/root/.local/bin:$PATH` (a non-login shell has no `mise`), and run it by path with path conversion off, or Git Bash rewrites `/mnt/...` and the run silently does nothing:
 
@@ -107,4 +107,13 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -u root -- bash /mnt/<drive>/<path-to>/sc
 ```
 
 A `bash -c '...'` string breaks instead: Git Bash converts path-like text inside it (and expands `$PATH` when it is double-quoted) before WSL sees it.
+To render a branch that is not on origin, fetch it from the Windows primary checkout, which `origin` of the WSL clone names when it was cloned from `/mnt/<drive>/<path-to>/stunt-reel`, and check it out detached:
+
+```bash
+cd ~/stunt-reel && git fetch origin <branch> && git switch --detach FETCH_HEAD
+```
+
+A linked worktree's branch is visible there, since refs are shared; the worktree's own path is not a fetch source, because its `.git` file holds a Windows path that WSL cannot follow.
+A `git bundle` of the branch made on Windows failed to unbundle there with "lacks prerequisite commits", since the WSL clone lacked the branch's base.
+On 2026-11-30 one `mise run parity` under WSL at its default job count failed on several films and passed at `--jobs 2`; the cause was not investigated.
 `wsl --unregister Ubuntu-24.04` removes the distro and everything in it.

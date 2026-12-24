@@ -4,7 +4,7 @@
 
 accepted 2026-11-04. The admitting record that
 [ADR 0010](0010-python-scripts-may-take-well-established-dependencies.md) asks for, for the
-`iced-x86` dev dependency of [`build_pairing.py`](../../python/scripts/build_pairing.py)
+`iced-x86` dev dependency of [`build_pairing.py`](../../python/stunt_reel/build_pairing.py)
 (`mise run pair-builds`, [#78](https://github.com/neilsh/stunt-reel/issues/78)).
 
 ## Context
@@ -20,8 +20,10 @@ including the effective segment and implicit stack and string accesses.
 
 ## Decision
 
-`python/scripts/build_pairing.py` decodes with `iced-x86` (dev group, `>=1.22.0`). The module sits
-in `python/scripts/`, not in `stunt_reel`, so the shipped wheel keeps no runtime dependencies.
+`python/stunt_reel/build_pairing.py` decodes with `iced-x86` (dev group, `>=1.22.0`). The
+module sits in the package's RE tooling group as repo-internal tooling ([ADR 0058](0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md), [ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md));
+`iced-x86` stays a dev dependency, so a bare wheel install cannot import the module and the
+shipped wheel keeps no runtime dependencies.
 
 ADR 0010's checks:
 
@@ -46,7 +48,8 @@ ADR 0010's checks:
 ## Consequences
 
 - `iced-x86` stays in the dev group, so the shipped `stunt_reel` wheel keeps no runtime
-  dependencies; only a development checkout installs it.
+  dependencies; only a development checkout installs it, and a bare wheel install cannot import
+  `build_pairing`.
 - The lock holds wheels for Linux (x86-64 and aarch64 glibc, x86-64 musl), macOS (universal2) and
   Windows (x86 and x64). Any other platform, such as Windows on ARM64, falls back to the locked
   sdist, which builds from Rust source and needs a Rust toolchain; this project's gate needs one

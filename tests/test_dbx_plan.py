@@ -6,9 +6,9 @@ import re
 from pathlib import Path
 
 import pytest
-from dbx.plan import Capture, PlanError, for_patch3, parse_plan
 
 import dbx_stubs
+from stunt_reel.dbx.plan import Capture, PlanError, for_patch3, parse_plan
 
 pytestmark = pytest.mark.docs
 

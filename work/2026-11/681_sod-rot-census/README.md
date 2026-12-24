@@ -12,4 +12,4 @@ Per Branch C of [`plan.md`](plan.md), rendering code stays unchanged and only ac
 
 - Plan: [`plan.md`](plan.md).
 - Journal: [`journal.md`](journal.md).
-- Findings: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 5, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) § 8.7.
+- Findings: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 5, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm.md) § 8.7.

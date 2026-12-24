@@ -17,7 +17,7 @@
     With `z' < 2^15` (`n = 0`) that is the register projectors' `trunc(256 · x' / z')` exactly; a deeper point loses `z'`'s low `n` bits, and for `n > 8` `x'`'s and `y'`'s low bits, floored, before the same truncating `idiv`.
     So a ground leaf's unclipped vertex and a tapped anchor are truncated toward the centre too.
   - Not read: how the clippers place a vertex where an edge crosses the view's side, `0xC6AF` for the SOD VM and `0xBF82` for a ground leaf.
-  - The fillers take these words as pixel indices: the flat filler `0x7571` fills from the top row to the bottom row inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.11).
+  - The fillers take these words as pixel indices: the flat filler `0x7571` fills from the top row to the bottom row inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) section 8.11).
     So a vertex PLAYONE puts at pixel `(X, Y)` corresponds, in a renderer that samples pixel centres, to the point `(X + 0.5, Y + 0.5)` pixels from the view's top-left corner.
 - **What it predicts for ours.**
   Our projection puts the optical axis at `(160, 92.5)` pixels from the top-left of the 320 × 185 view (half of each side), so a vertex `o` pixels off the axis lies at `(160 + o.x, 92.5 + o.y)`.
@@ -53,7 +53,7 @@
   - `2`, the centre alone, lowers six films (`intro` by 0.0056, past the film-mean guard).
   - **Why `1` fails at `balloon` 540.**
     `mise run frame -- --film balloon --ticks 540 --var DBG_PROJ_SNAP=0,1` draws a band of water between the grass and the hills, about six rows deep, that neither the capture nor the baseline shows; column 30 rows 134 to 139 read layer 1 (ocean), index 208, where the baseline has terrain, index 162.
-    The ocean is painted on the ground plane before the terrain ([`render-model.md` § 3](../../../research/parity/render-model.md#3-where-we-imitate-the-painter)), and the terrain there lies in the same plane: snapping each mesh's vertices on its own moves each triangle's depth plane by up to a pixel's depth step, which near the horizon is large, so the ocean wins pixels the tie gave the terrain.
+    The ocean is painted on the ground plane before the terrain ([`render-model.md` § 3](../../../research/parity/drawing/render-model.md#3-where-we-imitate-the-painter)), and the terrain there lies in the same plane: snapping each mesh's vertices on its own moves each triangle's depth plane by up to a pixel's depth step, which near the horizon is large, so the ocean wins pixels the tie gave the terrain.
     That is our depth buffer misapplying the rule, not the rule: `PLAYONE` paints, with no depth test.
     The figures' worst frames were not each looked at.
 
@@ -134,7 +134,7 @@
 
 ## Handoff
 
-- **Established**: the register projectors and the anchor transform `0xAE67` truncate each unclipped vertex's screen offset toward the projection centre (first entry); the clippers' crossing points were not read, now in [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre).
+- **Established**: the register projectors and the anchor transform `0xAE67` truncate each unclipped vertex's screen offset toward the projection centre (first entry); the clippers' crossing points were not read, now in [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre).
 - **Measured**: drawing vertices on those pixels lifts every reference film by 0.005 to 0.011 when coplanar ground keeps its depth tie (`4`); `parity_probe.py register` was not rerun on #990's ticks, since nothing was adopted.
   No form both passed the gate and adopted: the depth buffer has to keep every tie the painter's order makes, on horizontal and tilted facets, decals and outlines alike.
 - **Next**: [#1064](https://github.com/neilsh/stunt-reel/issues/1064), which starts from the prototype branch.

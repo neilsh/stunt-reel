@@ -1,0 +1,94 @@
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index d0442fe..1eed18b 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -9,8 +9,8 @@
+ 
+ use crate::anchor::AnchorPoint;
+ use crate::contracts::shape::{
+-    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
+-    VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
++    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC,
++    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
+ };
+ use crate::reader::ByteReader;
+ use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
+@@ -361,6 +361,33 @@ pub(crate) fn sphere_polygon(
+     }
+ }
+ 
++/// An `OP_BLOCK` of `size` about `center` drawn as its screen square: the same tetrahedron
++/// as [`sphere_polygon`] over `size`, flagged [`VERTEX_FLAG_BLOCK`], which the renderer draws
++/// as the square of half-side `size`'s screen radius (`0xA405`, the block's `h`;
++/// `research/playone-exe/sod-vm-generators.md` section 8.8). Not a sphere: `sphere: false`, so
++/// it takes no list rank and no decal match.
++pub(crate) fn block_polygon(
++    center: [f32; 3],
++    size: f32,
++    ground_y_offset: f32,
++    scale_factor: f32,
++    palette_index: u8,
++    visibility: VisibilityCondition,
++) -> RawPolygon {
++    RawPolygon {
++        flags: VERTEX_FLAG_BLOCK,
++        sphere: false,
++        ..sphere_polygon(
++            center,
++            size,
++            ground_y_offset,
++            scale_factor,
++            palette_index,
++            visibility,
++        )
++    }
++}
++
+ /// Outline vertices of an `OP_PERFDISK` disc. `PLAYONE` steps an ellipse's row spans
+ /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
+ /// capture's, where 16 fell up to 3 px short (`sod-vm-perfdisk.md` § 8.8.1).
+@@ -1611,20 +1638,34 @@ impl<'a> Vm<'a> {
+         Ok(())
+     }
+ 
+-    /// `OP_BLOCK` (`reg, size`): a solid cube of half-side `size` about the register, in the
+-    /// current colour.
++    /// `OP_BLOCK` (`reg, size`): a solid block of half-side `size` about the register, in the
++    /// current colour. Drawn as [`block_polygon`]'s screen square, or as the cube
++    /// [`block_polygons`] when the temporary switch is off.
+     fn block(&mut self) -> Result<(), SodError> {
+         let centre_idx = self.read_reg_index()?;
+         let half = f32::from(self.r.read_u16_le()?);
+         let center = add3(self.regs.get(centre_idx), self.relpos);
+-        self.polygons.extend(block_polygons(
+-            center,
+-            half,
+-            f32::from(self.header.ground_y_offset),
+-            self.header.scale_factor,
+-            self.cur_color,
+-            self.current_visibility,
+-        ));
++        let ground_y_offset = f32::from(self.header.ground_y_offset);
++        // DBG_BLOCK_SQUARE: temporary sweep switch
++        if std::env::var("DBG_BLOCK_SQUARE").as_deref() == Ok("1") {
++            self.polygons.push(block_polygon(
++                center,
++                half,
++                ground_y_offset,
++                self.header.scale_factor,
++                self.cur_color,
++                self.current_visibility,
++            ));
++        } else {
++            self.polygons.extend(block_polygons(
++                center,
++                half,
++                ground_y_offset,
++                self.header.scale_factor,
++                self.cur_color,
++                self.current_visibility,
++            ));
++        }
+         Ok(())
+     }
+ 

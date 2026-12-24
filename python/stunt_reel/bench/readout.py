@@ -2,12 +2,12 @@
 
 :func:`readout` scores a run's real sheets per category; :func:`compare` reports the categories
 whose clear-frame count moved by at least the taxonomy's ``min_change`` and :func:`suppressed`
-the smaller moves it hides; :func:`table_row` writes one row of ``research/parity/batch.md``'s table.
+the smaller moves it hides; :func:`table_row` writes one row of ``research/parity/surveys/batch.md``'s table.
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from stunt_reel.bench.grades import CLEAR, SheetGrades, _note
@@ -63,11 +63,17 @@ class Readout:
     #: ``tag`` (the page's own tick, every readout made before it). Readouts with different
     #: pairings are not comparable.
     pairing: str = "tag"
+    #: Each real tick's mismatched pixels by class, then layer name, from ``run.json`` (#1458);
+    #: empty in readouts made before it.
+    mismatch_classes: dict[int, dict[str, dict[str, int]]] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         """The ``readout.json`` document."""
         document = asdict(self)
         document["other"] = {str(tick): note for tick, note in self.other.items()}
+        document["mismatch_classes"] = {
+            str(tick): classes for tick, classes in self.mismatch_classes.items()
+        }
         return document
 
     @classmethod
@@ -94,16 +100,23 @@ class Readout:
                 disputed=int(doc.get("disputed", 0)),
                 routed=int(doc.get("routed", 0)),
                 pairing=str(doc.get("pairing", "tag")),
+                mismatch_classes={
+                    int(tick): {
+                        str(name): {str(k): int(v) for k, v in layers.items()}
+                        for name, layers in classes.items()
+                    }
+                    for tick, classes in doc.get("mismatch_classes", {}).items()
+                },
             )
         except (KeyError, TypeError, ValueError) as err:
             raise BenchError(f"not a readout document: {err}") from err
 
 
 #: Frames graded 2+ that make a category a lead in the batch table: the readout's noise is up to
-#: 3 frames per category (research/parity/batch.md § 4).
+#: 3 frames per category (research/parity/surveys/batch.md § 4).
 LEAD_FRAMES = 3
 
-#: The header of the readout table in research/parity/batch.md; ``table_row`` fills its rows.
+#: The header of the readout table in research/parity/surveys/batch.md; ``table_row`` fills its rows.
 TABLE_HEADER = (
     "| Film | Ticks | Graded | Categories graded 2+ (frames) | `other` notes "
     "| SSIM (scored frames) |\n|---|---|---|---|---|---|"

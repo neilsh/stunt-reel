@@ -7,7 +7,7 @@ outcome: "Eye-relative transforms cut the lavapipe/GPU index-plane residue by 46
 
 # Large world coordinates make the vertex transform round differently on lavapipe and the GPU
 
-**Question.** Whether eye-relative transforms make lavapipe and the GPU agree on the near-coplanar depth ties of [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5 ([#636](https://github.com/neilsh/stunt-reel/issues/636), Lane A step 1 of #639).
+**Question.** Whether eye-relative transforms make lavapipe and the GPU agree on the near-coplanar depth ties of [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5 ([#636](https://github.com/neilsh/stunt-reel/issues/636), Lane A step 1 of #639).
 
 ## Status
 

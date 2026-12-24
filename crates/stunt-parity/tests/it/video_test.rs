@@ -22,6 +22,8 @@ fn capture() -> VideoCapture {
             global_tick: vec![0, 1, 2, 3],
             slot_clock: None,
             slot_ticks: None,
+            bank_word_12: None,
+            previous_var10: None,
         },
         palettes: PaletteLog {
             initial: vec![[0, 0, 0]; 256],
@@ -49,6 +51,13 @@ fn with_slots() -> VideoCapture {
     let mut document = capture();
     document.log.slot_clock = Some(vec![5, 5, 6, 7]);
     document.log.slot_ticks = Some(vec![0, 1, 2, 1]);
+    document
+}
+
+fn with_bank() -> VideoCapture {
+    let mut document = with_slots();
+    document.log.bank_word_12 = Some(vec![0, 0x0100, 0, 0x7F00]);
+    document.log.previous_var10 = Some(vec![3, 4, 4, 0x83]);
     document
 }
 
@@ -80,6 +89,9 @@ fn described() -> VideoCapture {
         working_palette: "0x20EE".to_string(),
         slot_clock: Some("0x4220".to_string()),
         slot_ticks: Some("0x1C62".to_string()),
+        previous_var10: None,
+        work_segment: None,
+        bank_word_12: None,
         inferred: vec!["slot_clock".to_string(), "slot_ticks".to_string()],
     });
     document.film_ticks = Some([7, 9]);
@@ -88,7 +100,7 @@ fn described() -> VideoCapture {
 
 fn reason(error: ArtifactError) -> String {
     match error {
-        ArtifactError::VideoLog { reason } => reason,
+        ArtifactError::VideoLog { reason } => reason.into_owned(),
         other => panic!("expected VideoLog, got {other:?}"),
     }
 }
@@ -147,6 +159,26 @@ fn frames_must_ascend_by_one() {
 fn film_tick_may_not_fall_after_the_film_starts() {
     let mut document = capture();
     document.log.film_tick = vec![7, 7, 9, 8];
+    assert!(reason(document.validate().expect_err("fall")).contains("frame 104"));
+}
+
+#[test]
+fn the_film_clock_may_settle_back_onto_its_last_tick_at_the_end() {
+    let mut document = capture();
+    document.log.film_tick = vec![7, 8, 9, 8];
+    document
+        .validate()
+        .expect("the end settles back on a tick it showed");
+    document.end = CaptureEnd::Capped;
+    assert!(reason(document.validate().expect_err("capped")).contains("frame 104"));
+}
+
+#[test]
+fn a_settle_must_be_the_film_clocks_last_change() {
+    let mut document = capture();
+    document.log.frame = vec![101, 102, 103, 104, 105];
+    document.log.global_tick = vec![0, 1, 2, 3, 4];
+    document.log.film_tick = vec![7, 8, 9, 8, 9];
     assert!(reason(document.validate().expect_err("fall")).contains("frame 104"));
 }
 
@@ -210,17 +242,57 @@ fn slot_columns_are_optional_and_round_trip() {
 fn the_slot_columns_come_together() {
     let mut clock_only = with_slots();
     clock_only.log.slot_ticks = None;
-    assert!(reason(clock_only.validate().expect_err("pair")).contains("together"));
+    assert_eq!(
+        reason(clock_only.validate().expect_err("pair")),
+        "slot_clock and slot_ticks must come together"
+    );
     let mut ticks_only = with_slots();
     ticks_only.log.slot_clock = None;
-    assert!(reason(ticks_only.validate().expect_err("pair")).contains("together"));
+    assert_eq!(
+        reason(ticks_only.validate().expect_err("pair")),
+        "slot_clock and slot_ticks must come together"
+    );
 }
 
 #[test]
 fn the_slot_columns_match_the_log_length() {
     let mut short = with_slots();
     short.log.slot_ticks.as_mut().expect("ticks").pop();
-    assert!(reason(short.validate().expect_err("columns")).contains("slot_ticks"));
+    assert_eq!(
+        reason(short.validate().expect_err("columns")),
+        "log columns differ in length: frame 4, slot_clock 4, slot_ticks 3"
+    );
+}
+
+#[test]
+fn bank_columns_are_optional_and_round_trip() {
+    let without = serde_json::to_value(with_slots()).expect("serialise");
+    assert!(without["log"].get("bank_word_12").is_none());
+    let named = with_bank();
+    named.validate().expect("valid");
+    let json = serde_json::to_value(&named).expect("serialise");
+    assert_eq!(
+        json["log"]["bank_word_12"],
+        serde_json::json!([0, 256, 0, 32512])
+    );
+    let back: VideoCapture = serde_json::from_value(json).expect("read");
+    assert_eq!(back, named);
+}
+
+#[test]
+fn the_bank_columns_come_together_and_match_the_log_length() {
+    let mut word_only = with_bank();
+    word_only.log.previous_var10 = None;
+    assert_eq!(
+        reason(word_only.validate().expect_err("pair")),
+        "bank_word_12 and previous_var10 must come together"
+    );
+    let mut short = with_bank();
+    short.log.bank_word_12.as_mut().expect("word").pop();
+    assert_eq!(
+        reason(short.validate().expect_err("columns")),
+        "log columns differ in length: frame 4, bank_word_12 3, previous_var10 4"
+    );
 }
 
 #[test]

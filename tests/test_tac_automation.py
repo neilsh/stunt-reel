@@ -30,6 +30,8 @@ class Fake:
     def __init__(self) -> None:
         self.requests: list[tuple[str, str, dict[str, str], bytes]] = []
         self.statuses: list[dict[str, Any]] = [{"state": "completed", "output": {}}]
+        #: When set, every reply is this status code with this body.
+        self.failure: tuple[int, bytes] | None = None
         self.server: ThreadingHTTPServer | None = None
 
     @property
@@ -47,6 +49,13 @@ def fake() -> Iterator[Fake]:
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length) if length else b""
             state.requests.append((self.command, self.path, dict(self.headers), body))
+            if state.failure is not None:
+                code, text = state.failure
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(text)))
+                self.end_headers()
+                self.wfile.write(text)
+                return
             if self.path.endswith("/script/status"):
                 reply = state.statuses.pop(0) if len(state.statuses) > 1 else state.statuses[0]
             else:
@@ -105,6 +114,24 @@ def test_a_script_error_carries_the_emulator_text(fake: Fake) -> None:
 
     with pytest.raises(automation.ScriptError, match="instruction limit exceeded"):
         _client(fake).run_script("x", timeout=60, poll=0, sleep=lambda _s: None)
+
+
+def test_an_http_error_names_the_request_and_the_reply_body(fake: Fake) -> None:
+    fake.failure = (500, b'{"error": "script engine busy"}')
+
+    with pytest.raises(
+        automation.ServerError, match=r"HTTP 500 .* on POST /script/load: .*engine busy"
+    ) as raised:
+        _client(fake).run_script("x", timeout=60, poll=0, sleep=lambda _s: None)
+
+    assert raised.value.code == 500
+
+
+def test_an_http_error_with_no_body_says_so(fake: Fake) -> None:
+    fake.failure = (500, b"")
+
+    with pytest.raises(automation.ServerError, match="GET /dosbox/info: <empty body>"):
+        _client(fake).info()
 
 
 def test_a_run_over_budget_is_a_guest_timeout(fake: Fake) -> None:

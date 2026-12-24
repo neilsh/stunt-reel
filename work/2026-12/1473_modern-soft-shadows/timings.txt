@@ -1,0 +1,94 @@
+# `timing loop` (ms) of: stuntreel CTRY.FLM --all CTRY.ALL --sidata FreeFlight/SIDATA --headless
+#   --software-only --look modern --width 1280 --height 960 --tick-range 400..=459 --fps 50
+#   --video out.mp4 --report-timing
+# Release builds; cloud session, 4 vCPUs, Ubuntu mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5
+# (llvmpipe). main = ad98288; each other column is a build of this branch's working tree at that
+# stage. Runs interleaved, one row per run, in the order taken.
+
+## 1. Single pass, 25 taps over the whole view (first cut)
+main 4469.137
+first 6756.375
+main 4381.820
+first 6369.639
+main 4281.658
+first 6389.267
+
+## 2. As 1 with one tap (TAPS = 0), to split the passes' fixed cost from the taps
+main 4427.061
+onetap 4915.785
+main 4248.760
+onetap 4960.430
+
+## 3. Composite over the shadows' box, every fragment's four atomics unconditional
+main 3949.056
+box 5751.103
+main 4024.677
+box 5720.248
+main 3874.157
+box 5443.370
+
+## 4. Stage 3 with SHADOW_PROF: none = no shadow passes, empty = mask pass with no draws,
+# mask = mask pass only, noat = mask pass with the atomics never taken, full = every pass
+none 4112.358
+mask 5159.131
+full 5589.277
+none 3844.000
+mask 5318.776
+full 5446.836
+none 3976.670
+empty 4070.353
+mask 5208.028
+noat 4349.644
+none 4062.935
+empty 4020.480
+mask 5619.996
+noat 4084.557
+
+## 5. Atomics read each bound first and write only when the fragment widens it
+main 4307.215
+readfirst 4637.571
+main 4086.734
+readfirst 4339.832
+main 4052.527
+readfirst 4304.367
+main 4030.960
+readfirst 4677.876
+main 4162.862
+readfirst 4733.288
+
+## 6. Stage 5 with SHADOW_PROF
+none 4225.537
+mask 4124.280
+full 4525.686
+none 4022.040
+mask 4139.348
+full 4535.210
+none 4140.953
+mask 4166.508
+full 4459.708
+
+## 7. The filter split into an x pass and a y pass (as committed)
+main 4304.912
+separable 4821.762
+main 4134.273
+separable 4358.433
+main 4225.026
+separable 4419.289
+main 4226.424
+separable 4456.115
+main 4084.496
+separable 4628.516
+
+## 8. Stage 7 with the casters' pixels and the shadow's footprint in the mask (the wheel fix),
+# against main = 84dd7d0 (which adds the FXAA pass); stuntreel built from this branch's
+# working tree after merging 84dd7d0
+main 5707.934
+wheels 5799.542
+main 4956.299
+wheels 5214.278
+main 4821.228
+wheels 5325.792
+main 4685.347
+wheels 5326.941
+main 5069.060
+wheels 5393.668

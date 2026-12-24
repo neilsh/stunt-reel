@@ -1,6 +1,6 @@
-"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage`` job).
+"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage-report`` job).
 
-``cov-rust`` writes ``target/coverage/lcov.info`` and ``cov-py`` writes
+``cov-rust`` (or ``cov-merge`` in CI) writes ``target/coverage/lcov.info`` and ``cov-py`` writes
 ``target/coverage/coverage.json``: this reads both, groups each file under its crate
 (``crates/<name>/``) or its Python package directory (``python/stunt_reel``, ``python/scripts``),
 and prints one table per language with absolute figures, for ``$GITHUB_STEP_SUMMARY``.
@@ -162,7 +162,9 @@ def render(directory: Path) -> tuple[str, bool]:
 
 def main(argv: list[str] | None = None) -> int:
     """Print the summary; ``1`` when a coverage file is missing or does not parse."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="where the files are")
     args = parser.parse_args(argv)
     text, ok = render(args.dir)

@@ -1,0 +1,6 @@
+# A ram-air paraglider, designed from its description by eye.
+
+[[recipe]]
+id = 0x7F08
+recipe = "paraglider"
+params = { kind = "ram_air" }

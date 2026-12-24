@@ -16,22 +16,29 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
+use crate::detail_window::DetailFiles;
+use crate::island_features::OpenModels;
+use stunt_scene::assemble::{
+    AssemblyLog, Island, LooseModel, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
+    synthetic_orbit,
+};
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use glam::Mat4;
+use stunt_audio::music::Songs;
+use stunt_audio::sound::{SoundBank, cued_res_sounds};
 use stunt_core::anchor::{AnchorPoint, parse_anchor_table};
-use stunt_core::contracts::palette::PaletteControls;
-use stunt_core::contracts::{
-    CameraTransform, NodeKind, SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
-};
-use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
+use stunt_core::contracts::SodModelIr;
+use stunt_core::flm::{FilmTimeline, TIMELINE_HZ};
 use stunt_core::font::PFont;
-use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
-use stunt_core::sod::{DecodeMode, SodStop, decode_sod};
-use stunt_core::vfs::{ResRegions, res_regions};
+use stunt_core::gtl::TimbreBank;
+use stunt_core::island::PlayerIsland;
+use stunt_core::scene::{FilmScene, SceneReport, WorldFrom, WorldStats};
+use stunt_core::sod::SodStop;
+use stunt_core::vfs::res_regions;
+use stunt_core::world::UnbakedProps;
 use stunt_parity::FilmId;
 
 use crate::link::find_ci;
@@ -140,6 +147,52 @@ pub(crate) fn read_anchor_table(
         .map_or_default(|data| parse_anchor_table(&data)))
 }
 
+/// The island for a scene whose archive is `base`: `--player`'s, else the scenery files,
+/// else a `PLAYONE.EXE` found as a scenery file when `SCENERY.scn` is not, as the
+/// playone-dist kit holds one beside its `VAULT` (ADR 0067).
+///
+/// # Errors
+///
+/// A located file that cannot be read, or a `--player` with no island in it; a found
+/// `PLAYONE.EXE` with none is warned about and passed over.
+fn read_island(src: &SceneSources<'_>, base: &Path) -> Result<Island, String> {
+    if let Some(player) = src.player {
+        return player_island(player);
+    }
+    let scenery = read_scenery_file(src.sidata, base, "SCENERY.scn")?;
+    if scenery.is_none()
+        && let Some(player) = find_scenery_file(src.sidata, base, "PLAYONE.EXE")?
+    {
+        match player_island(&player) {
+            Ok(island) => return Ok(island),
+            Err(e) => eprintln!("[stuntreel warning] {e}; not used"),
+        }
+    }
+    Ok(Island {
+        anchors: read_scenery_file(src.sidata, base, "ANCHORPT.DAT")?,
+        map: read_scenery_file(src.sidata, base, "MAP.BIN")?,
+        scenery,
+        from_player: false,
+    })
+}
+
+/// The island in the `PLAYONE.EXE` at `path`.
+fn player_island(path: &Path) -> Result<Island, String> {
+    let island = PlayerIsland::from_exe(&read_file(path)?)
+        .map_err(|e| format!("island from {}: {e}", path.display()))?;
+    println!(
+        "[stuntreel] scene: island from {} ({} PLAYONE)",
+        path.display(),
+        island.build
+    );
+    Ok(Island {
+        anchors: Some(island.anchor_table),
+        map: None,
+        scenery: Some(island.tree),
+        from_player: true,
+    })
+}
+
 /// Which files to build a scene from, as chosen on the command line.
 pub(crate) struct SceneSources<'a> {
     pub(crate) flm: Option<&'a Path>,
@@ -150,8 +203,25 @@ pub(crate) struct SceneSources<'a> {
     pub(crate) sidata: Option<&'a Path>,
     /// `PFONT.BIN` for the credits; `None` looks it up as a scenery file.
     pub(crate) font: Option<&'a Path>,
+    /// `PLAYONE.EXE` whose island the world is built from (`--player`); `None` uses the
+    /// scenery files, or a `PLAYONE.EXE` found as one ([`read_island`]).
+    pub(crate) player: Option<&'a Path>,
     /// Length of the synthetic orbit; real films are capped by the caller.
     pub(crate) max_ticks: Option<usize>,
+    /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
+    pub(crate) scenery_detail: u8,
+    /// Whether actor shapes, the loose `--sod` model included, are decoded painted in
+    /// display-list order, as the parity look draws them
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub(crate) paint_actors: bool,
+    /// The clean-room open-model island (`--open-models`): the world is built from it, never
+    /// from the scenery files, and its boxes fill in for missing actor shapes.
+    pub(crate) open_models: Option<&'a OpenModels>,
+    /// With `open_models` and no archive or game tree: build the world from `player`'s island
+    /// (the playone-dist kit's) with every shape, scenery and actor, drawn as its open model
+    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). No `.ALL` is
+    /// read.
+    pub(crate) kit_layout: bool,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -188,14 +258,38 @@ pub(crate) struct SceneTimes {
 pub(crate) fn build_timed_scene(
     src: &SceneSources<'_>,
 ) -> Result<(FilmScene, FilmId, SceneTimes), String> {
+    let (scene, film, times, _) = build_scene_keeping(src, None)?;
+    Ok((scene, film, times))
+}
+
+/// [`build_timed_scene`], keeping what builds window worlds up to `source_detail`.
+///
+/// # Errors
+///
+/// As [`build_scene`], and for a film with no scenery-built world.
+pub(crate) fn build_windowed_scene(
+    src: &SceneSources<'_>,
+    source_detail: u8,
+) -> Result<(FilmScene, FilmId, SceneTimes, Option<DetailFiles>), String> {
+    let built = build_scene_keeping(src, Some(source_detail))?;
+    if built.3.is_none() {
+        return Err("--detail-window needs a film drawn on an island".to_string());
+    }
+    Ok(built)
+}
+
+fn build_scene_keeping(
+    src: &SceneSources<'_>,
+    source_detail: Option<u8>,
+) -> Result<(FilmScene, FilmId, SceneTimes, Option<DetailFiles>), String> {
     let started = Instant::now();
-    let (scene, film, world) = build_film_scene(src)?;
+    let (scene, film, world, detail) = build_film_scene(src, source_detail)?;
     let scene = attach_font(scene, src)?;
     let times = SceneTimes {
         total: started.elapsed(),
         world,
     };
-    Ok((scene, film, times))
+    Ok((scene, film, times, detail))
 }
 
 /// Gives the scene its credits font: the `--font` file, which must load, or else, for a
@@ -241,13 +335,33 @@ pub(crate) fn attach_label_font(scene: FilmScene, src: &SceneSources<'_>) -> Fil
     }
 }
 
-/// The first `PFONT.BIN` that loads, found as a scenery file from the archive, the game tree
-/// and then the film. A candidate that does not load leaves the next one still to try.
+/// The first `PFONT.BIN` that loads ([`search_file`]).
 fn search_font(src: &SceneSources<'_>) -> Result<(PathBuf, PFont), String> {
-    let mut error = "no PFONT.BIN was found".to_string();
-    let game = src.game.map(game_search_base);
-    for base in [src.all, game.as_deref(), src.flm].into_iter().flatten() {
-        let path = match find_scenery_file(src.sidata, base, "PFONT.BIN") {
+    search_file(
+        src.sidata,
+        src.all,
+        src.game,
+        src.flm,
+        "PFONT.BIN",
+        load_font,
+    )
+}
+
+/// The first file `name` that `load` takes, found as a scenery file from the archive, the
+/// game tree and then the film. A candidate that does not load leaves the next one still to
+/// try.
+fn search_file<T>(
+    sidata: Option<&Path>,
+    all: Option<&Path>,
+    game: Option<&Path>,
+    flm: Option<&Path>,
+    name: &str,
+    load: impl Fn(&Path) -> Result<T, String>,
+) -> Result<(PathBuf, T), String> {
+    let mut error = format!("no {name} was found");
+    let game = game.map(game_search_base);
+    for base in [all, game.as_deref(), flm].into_iter().flatten() {
+        let path = match find_scenery_file(sidata, base, name) {
             Ok(Some(path)) => path,
             Ok(None) => continue,
             Err(e) => {
@@ -255,12 +369,124 @@ fn search_font(src: &SceneSources<'_>) -> Result<(PathBuf, PFont), String> {
                 continue;
             }
         };
-        match load_font(&path) {
-            Ok(font) => return Ok((path, font)),
+        match load(&path) {
+            Ok(loaded) => return Ok((path, loaded)),
             Err(e) => error = e,
         }
     }
     Err(error)
+}
+
+/// The game's sound files, in its `RES` folder: the `AdLib` songs and the stock samples
+/// ([`sound-files.md`](../../../../research/formats/audio/sound-files.md)).
+const GAME_SOUND_FILES: [&str; 5] = [
+    "MUSIC1.XMA",
+    "MUSIC2.XMA",
+    "COMMNSND.SMP",
+    "SNDFX1.SMP",
+    "SNDFX2.SMP",
+];
+
+/// What a film's sound plays from.
+pub(crate) struct FilmSounds {
+    pub(crate) samples: SoundBank,
+    pub(crate) songs: Songs,
+    /// `VDATA.BIN`, the music's instruments; `None` when none that reads was found.
+    pub(crate) timbres: Option<TimbreBank>,
+}
+
+/// Where [`read_film_sounds`] looks: the command line's archive, game tree, film and
+/// `--sidata`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SoundSources<'a> {
+    pub(crate) all: Option<&'a Path>,
+    pub(crate) game: Option<&'a Path>,
+    pub(crate) flm: Option<&'a Path>,
+    pub(crate) sidata: Option<&'a Path>,
+}
+
+/// A film's samples and songs: its archive's, or, for a film without one, the stock sounds
+/// it cues from the `--game` tree's sound files. `VDATA.BIN` is searched for as `PFONT.BIN`
+/// is. A file that is missing or does not read is silent, with a warning where it should
+/// have been there.
+pub(crate) fn read_film_sounds(src: SoundSources<'_>, timeline: &FilmTimeline) -> FilmSounds {
+    let timbres = search_file(
+        src.sidata,
+        src.all,
+        src.game,
+        src.flm,
+        "VDATA.BIN",
+        |path| {
+            TimbreBank::parse(&read_file(path)?)
+                .map_err(|e| format!("parse {}: {e}", path.display()))
+        },
+    );
+    let has_bank = timbres.is_ok();
+    let (samples, songs) = match (src.all, src.game) {
+        (Some(all), _) => match read_file(all) {
+            Ok(bytes) => (
+                SoundBank::from_all(&bytes),
+                Songs::from_all(&bytes, has_bank),
+            ),
+            Err(e) => {
+                eprintln!("[stuntreel warning] no sound: {e}");
+                (SoundBank::default(), Songs::default())
+            }
+        },
+        (None, Some(tree)) => game_sounds(tree, timeline, has_bank),
+        (None, None) => (SoundBank::default(), Songs::default()),
+    };
+    let timbres = match timbres {
+        Ok((_, bank)) => Some(bank),
+        Err(e) => {
+            if songs.has_music() {
+                eprintln!("[stuntreel warning] music is silent: {e}");
+            }
+            None
+        }
+    };
+    FilmSounds {
+        samples,
+        songs,
+        timbres,
+    }
+}
+
+/// The samples and songs `timeline` cues, from the sound files of the game tree `tree`.
+fn game_sounds(tree: &Path, timeline: &FilmTimeline, has_bank: bool) -> (SoundBank, Songs) {
+    let dir = match find_ci(tree, "RES") {
+        Ok(dir) => dir,
+        Err(e) => {
+            eprintln!("[stuntreel warning] no sound: --game: {e}");
+            return (SoundBank::default(), Songs::default());
+        }
+    };
+    let files: Vec<(PathBuf, Vec<u8>)> = GAME_SOUND_FILES
+        .iter()
+        .filter_map(|name| find_ci(&dir, name).ok())
+        .filter_map(|path| match read_file(&path) {
+            Ok(bytes) => Some((path, bytes)),
+            Err(e) => {
+                eprintln!("[stuntreel warning] {e}");
+                None
+            }
+        })
+        .collect();
+    let regions: Vec<_> = files
+        .iter()
+        .filter_map(|(path, bytes)| match res_regions(bytes) {
+            Ok(regions) => Some(regions),
+            Err(e) => {
+                eprintln!("[stuntreel warning] {}: {e}", path.display());
+                None
+            }
+        })
+        .collect();
+    let chunks = cued_res_sounds(&regions, timeline);
+    (
+        SoundBank::from_chunks(chunks.iter().copied()),
+        Songs::from_chunks(chunks.iter().copied(), has_bank),
+    )
 }
 
 /// Reads and parses a `PFONT.BIN`.
@@ -270,130 +496,145 @@ fn load_font(path: &Path) -> Result<PFont, String> {
 }
 
 /// Builds the scene from the film, archive and scenery, without the credits font, with the
-/// identity of the film and archive bytes it read, and the time its world took to build.
-fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Duration), String> {
-    let (timeline, flm_bytes) = match src.flm {
-        Some(path) => {
-            let bytes = read_file(path)?;
-            (parse_film(path, &bytes)?, Some(bytes))
-        }
-        None => (synthetic_orbit(src.max_ticks), None),
+/// identity of the film and archive bytes it read, the time its world took to build, and with
+/// a `source_detail` what builds its window worlds.
+fn build_film_scene(
+    src: &SceneSources<'_>,
+    source_detail: Option<u8>,
+) -> Result<(FilmScene, FilmId, Duration, Option<DetailFiles>), String> {
+    let film = src.flm.map(named_file).transpose()?;
+    let timeline = match &film {
+        Some(file) => parse_film(file).map_err(|e| e.to_string())?,
+        None => synthetic_orbit(src.max_ticks),
     };
-    let flm = src.flm.zip(flm_bytes.as_deref());
 
     // Scenery is searched for from the archive, or from the film when the shapes come from a
     // game tree, as `PLAYONE`'s own files sit beside `VAULT`.
-    let (files, base) = match (src.all, src.game) {
-        (Some(all), _) => (ShapeFiles::Archive(read_file(all)?), all.to_path_buf()),
+    let (shapes, base) = match (src.all, src.game) {
+        (Some(all), _) => (ShapeFiles::Archive(named_file(all)?), all.to_path_buf()),
         (None, Some(tree)) => (
             read_res_tree(tree)?,
             src.flm
                 .map_or_else(|| game_search_base(tree), Path::to_path_buf),
         ),
-        (None, None) => {
-            let model = load_or_create_model(src.sod, src.sidata)?;
-            println!("[stuntreel] scene: single model {}", model.name);
-            print_film(&timeline);
-            let film = film_identity(flm, None);
-            return Ok((
-                FilmScene::with_single_model(timeline, model),
-                film,
-                Duration::ZERO,
-            ));
-        }
+        (None, None) if src.open_models.is_some() => (ShapeFiles::None, PathBuf::new()),
+        (None, None) => (ShapeFiles::Single(read_loose_model(src)?), PathBuf::new()),
     };
 
-    let anchors = read_scenery_file(src.sidata, &base, "ANCHORPT.DAT")?;
-    let map = read_scenery_file(src.sidata, &base, "MAP.BIN")?;
-    let scenery = read_scenery_file(src.sidata, &base, "SCENERY.scn")?;
-    let regions = files.split()?;
-    let inputs = SceneInputs {
-        film: &[],
-        shapes: Some(match &files {
-            ShapeFiles::Archive(bytes) => ShapeSource::Archive(bytes),
-            ShapeFiles::Res { .. } => ShapeSource::Res(&regions),
-        }),
-        anchors: anchors.as_deref(),
-        map: map.as_deref(),
-        scenery: scenery.as_deref(),
-    };
-
-    let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
-        .map_err(|e| files.describe(&e, &regions, &base))?;
-    let world_build = scene.world_build();
-    print_report(&scene, &report, anchors.is_some());
-    // The renderer uploads every shape the scene holds, and `--game` decodes all of them
-    // (research/makeone-exe/linking.md section 7.1).
-    let scene = scene.drawn_only();
-    // Only the game's `RES` files carry names; a `.ALL` archive's chunks do not, so its labels
-    // read `ARCHIVE #N` alone.
-    let (archive, scene) = match &files {
-        ShapeFiles::Archive(bytes) => (Some(bytes.as_slice()), scene),
-        ShapeFiles::Res { .. } => (
-            None,
-            scene.with_shape_names(ShapeNames::from_regions(&regions)),
-        ),
-    };
-    Ok((scene, film_identity(flm, archive), world_build))
-}
-
-/// The files a scene's shapes are read from, with their bytes.
-enum ShapeFiles {
-    /// The `--all` archive.
-    Archive(Vec<u8>),
-    /// Every `*.RES` file of a `--game` tree's `RES` directory, sorted by path.
-    Res {
-        dir: PathBuf,
-        files: Vec<(PathBuf, Vec<u8>)>,
-    },
-}
-
-impl ShapeFiles {
-    /// Splits each `RES` file (none for an archive), refusing a file that does not split and
-    /// a set with no shape file, which would build a scene with nothing to draw.
-    fn split(&self) -> Result<Vec<ResRegions<'_>>, String> {
-        let Self::Res { dir, files } = self else {
-            return Ok(Vec::new());
-        };
-        let regions = files
-            .iter()
-            .map(|(path, bytes)| {
-                res_regions(bytes).map_err(|e| format!("parse {}: {e}", path.display()))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let shape_files = regions
-            .iter()
-            .filter(|r| r.index < SHAPE_INDEX_LIMIT)
-            .count();
-        if shape_files == 0 {
-            return Err(format!(
-                "no .RES file in {} holds shapes (res_index below 0x{SHAPE_INDEX_LIMIT:02X})",
-                dir.display()
-            ));
-        }
+    let kit = src
+        .open_models
+        .filter(|_| src.kit_layout && matches!(shapes, ShapeFiles::None));
+    let island = if matches!(shapes, ShapeFiles::Single(_)) {
+        Island::default()
+    } else if let Some(open_model) = kit {
+        let player = src
+            .player
+            .ok_or("open models on the kit island need its PLAYONE.EXE")?;
+        let island = player_island(player)?;
         println!(
-            "[stuntreel] scene: shapes from {shape_files} RES files in {}",
-            dir.display()
+            "[stuntreel] scene: open models on the kit island ({} prop rows, {} shapes.csv rows)",
+            open_model.props.len(),
+            open_model.shapes.len()
         );
-        Ok(regions)
+        island
+    } else if let Some(open_model) = src.open_models {
+        let f = &open_model.features;
+        println!(
+            "[stuntreel] scene: open-model island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
+            f.grids.len(),
+            f.runways.len(),
+            f.rails.len(),
+            f.boxes.len(),
+            open_model.props.len()
+        );
+        Island::default()
+    } else {
+        read_island(src, &base)?
+    };
+    let archive = match &shapes {
+        ShapeFiles::Archive(file) => Some(file.bytes.as_slice()),
+        _ => None,
+    };
+    let identity = film_identity(
+        src.flm.zip(film.as_ref().map(|f| f.bytes.as_slice())),
+        archive,
+    );
+    // Assembly drops the island's tables, which window worlds are built from.
+    let kept = source_detail.map(|_| {
+        (
+            island.scenery.clone().map(|s| (s, island.from_player)),
+            island.map.clone(),
+        )
+    });
+    let assembled = assemble(
+        SceneFiles {
+            timeline,
+            shapes,
+            island,
+            open_models: src.open_models,
+            kit: src.kit_layout,
+            scenery_detail: src.scenery_detail,
+            paint_actors: src.paint_actors,
+            source_detail,
+            world: WorldFrom::Build,
+        },
+        &mut PrintLog,
+    )
+    .map_err(|e| e.to_string())?;
+    let detail = assembled
+        .detail
+        .zip(kept)
+        .map(|(source, (scenery, map))| DetailFiles {
+            source,
+            scenery,
+            map,
+        });
+    Ok((assembled.scene, identity, assembled.world_build, detail))
+}
+
+/// Prints assembly's progress as the CLI always has.
+struct PrintLog;
+
+impl AssemblyLog for PrintLog {
+    fn single_model(&mut self, name: &str, timeline: &FilmTimeline) {
+        println!("[stuntreel] scene: single model {name}");
+        print_film(timeline);
     }
 
-    /// The message for a scene that would not load from these files; `base` is the archive.
-    fn describe(&self, error: &SceneError, regions: &[ResRegions<'_>], base: &Path) -> String {
-        let Self::Res { dir, files } = self else {
-            return format!("parse {}: {error}", base.display());
-        };
-        if let SceneError::Res(LinkError::DuplicateIndex { index }) = error {
-            let names: Vec<String> = files
-                .iter()
-                .zip(regions)
-                .filter(|(_, r)| r.index == *index)
-                .map(|((path, _), _)| path.display().to_string())
-                .collect();
-            return format!("{} share index 0x{index:02X}", names.join(" and "));
-        }
-        format!("{}: {error}", dir.display())
+    fn res_shapes(&mut self, count: usize, dir: &str) {
+        println!("[stuntreel] scene: shapes from {count} RES files in {dir}");
     }
+
+    fn loaded(&mut self, scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) {
+        print_report(scene, report, anchors);
+    }
+}
+
+/// The file at `path`, named by its displayed path.
+fn named_file(path: &Path) -> Result<NamedBytes, String> {
+    Ok(NamedBytes {
+        name: path.display().to_string(),
+        bytes: read_file(path)?,
+    })
+}
+
+/// The `--sod` model with the anchor table found for it, or `None` for the synthetic aircraft.
+fn read_loose_model(src: &SceneSources<'_>) -> Result<Option<LooseModel>, String> {
+    let Some(path) = src.sod else {
+        return Ok(None);
+    };
+    let file = named_file(path)?;
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("MODEL")
+        .to_string();
+    let anchors = read_anchor_table(src.sidata, path)?;
+    Ok(Some(LooseModel {
+        file,
+        stem,
+        anchors,
+    }))
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
@@ -405,11 +646,38 @@ fn game_search_base(tree: &Path) -> PathBuf {
     tree.join("RES")
 }
 
+/// Every `*.RES` file of `<tree>/RES` with its bytes, sorted by path, both names in any case
+/// (`[I8]`).
+///
+/// # Errors
+///
+/// A missing tree, `RES` directory or `.RES` file, or one that cannot be read, names the path.
+pub(crate) fn read_res_files(tree: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+    let (_, paths) = res_paths(tree)?;
+    paths
+        .into_iter()
+        .map(|path| read_file(&path).map(|bytes| (path, bytes)))
+        .collect()
+}
+
 /// Reads every `*.RES` file of `<tree>/RES`, both names in any case (`[I8]`).
 ///
 /// A missing tree, `RES` directory or `.RES` file, or one that cannot be read, is an error
 /// that names the path.
 fn read_res_tree(tree: &Path) -> Result<ShapeFiles, String> {
+    let (dir, paths) = res_paths(tree)?;
+    let files = paths
+        .iter()
+        .map(|path| named_file(path))
+        .collect::<Result<_, _>>()?;
+    Ok(ShapeFiles::Res {
+        dir: dir.display().to_string(),
+        files,
+    })
+}
+
+/// The `RES` directory of `tree` and its `*.RES` files, sorted by path.
+fn res_paths(tree: &Path) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let dir = find_ci(tree, "RES").map_err(|e| format!("--game: {e}"))?;
     let list_err = |e: std::io::Error| format!("cannot list {}: {e}", dir.display());
     let mut paths = Vec::new();
@@ -427,21 +695,7 @@ fn read_res_tree(tree: &Path) -> Result<ShapeFiles, String> {
     if paths.is_empty() {
         return Err(format!("no .RES file in {}", dir.display()));
     }
-    let files = paths
-        .into_iter()
-        .map(|path| read_file(&path).map(|bytes| (path, bytes)))
-        .collect::<Result<_, _>>()?;
-    Ok(ShapeFiles::Res { dir, files })
-}
-
-/// Parses the film read from `path`; a film with no slices is an error too.
-fn parse_film(path: &Path, bytes: &[u8]) -> Result<FilmTimeline, String> {
-    let timeline =
-        FilmTimeline::from_bytes(bytes).map_err(|e| format!("parse {}: {e}", path.display()))?;
-    if timeline.slices().is_empty() {
-        return Err(format!("{}: film contains no slices", path.display()));
-    }
-    Ok(timeline)
+    Ok((dir, paths))
 }
 
 /// Decoded shapes that stopped early, ordered by shape id so the report is stable.
@@ -455,7 +709,7 @@ fn partial_shapes(scene: &FilmScene) -> Vec<(u16, SodStop)> {
 }
 
 /// Prints what loaded: models, partial SODs, anchors, world, and the film's extent.
-fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool) {
+fn print_report(scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) {
     let partial = partial_shapes(scene);
     println!(
         "[stuntreel] scene: {} models loaded, {} skipped, {} partial",
@@ -477,29 +731,17 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
     }
     println!(
         "[stuntreel] anchors: {}",
-        match (report.anchors_loaded, anchor_file_found) {
-            (true, _) => "loaded from ANCHORPT.DAT",
-            (false, true) => "ANCHORPT.DAT found but empty",
-            (false, false) => "ANCHORPT.DAT not found",
+        match (report.anchors_loaded, anchors) {
+            (true, Some(source)) => format!("loaded from {source}"),
+            (false, Some(source)) => format!("{source} found but empty"),
+            (_, None) => "ANCHORPT.DAT not found".to_string(),
         }
     );
     match (&report.world, scene.world()) {
         (Some(stats), Some(world)) => {
-            let (min, max) = (stats.bounds.min, stats.bounds.max);
-            println!(
-                "[stuntreel] world: {} terrain patches, {} static props, {} vertices, {} indices, \
-                 bounds X({}..{}) Y({}..{}) Z({}..{})",
-                stats.terrain_patches,
-                stats.props_placed,
-                world.ir.vertices.len(),
-                world.ir.indices.len(),
-                min[0],
-                max[0],
-                min[1],
-                max[1],
-                min[2],
-                max[2]
-            );
+            for line in world_lines(stats, &world.ir, &world.unbaked) {
+                println!("{line}");
+            }
         }
         _ => println!("[stuntreel] world: none"),
     }
@@ -507,6 +749,13 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
         eprintln!(
             "[stuntreel] TAP shape 0x{:04X} at {:?}: {:?}",
             failure.shape_id, failure.position, failure.reason
+        );
+    }
+    if report.materials_dropped > 0 {
+        eprintln!(
+            "[stuntreel] {} glowing materials past the scene's {} slots; their faces stay dark",
+            report.materials_dropped,
+            stunt_core::contracts::MATERIAL_SLOTS
         );
     }
     if let Some(stop) = report.world.and_then(|stats| stats.scenery_stop) {
@@ -522,6 +771,37 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
             scene.timeline().slices().len()
         );
     }
+}
+
+/// The report's `world:` and `world props:` lines for a world of `ir` with `unbaked` kept out.
+///
+/// The `world:` line's counts are the mesh's as baked, so it reads as it did before the props
+/// were un-baked; the `world props:` line ends with the vertices the mesh holds.
+fn world_lines(stats: &WorldStats, ir: &SodModelIr, unbaked: &UnbakedProps) -> [String; 2] {
+    let (min, max) = (stats.bounds.min, stats.bounds.max);
+    let (vertices, indices) = unbaked.baked_counts(ir);
+    [
+        format!(
+            "[stuntreel] world: {} terrain patches, {} static props, {} vertices, {} indices, \
+             bounds X({}..{}) Y({}..{}) Z({}..{})",
+            stats.terrain_patches,
+            stats.props_placed,
+            vertices,
+            indices,
+            min[0],
+            max[0],
+            min[1],
+            max[1],
+            min[2],
+            max[2]
+        ),
+        format!(
+            "[stuntreel] world props: {} un-baked nodes on {} shared meshes, {} vertices baked",
+            unbaked.nodes.len(),
+            unbaked.meshes.len(),
+            ir.vertices.len()
+        ),
+    ]
 }
 
 /// Prints the timeline's extent and any evaluation warnings.
@@ -542,115 +822,6 @@ fn print_film(timeline: &FilmTimeline) {
             timeline.slices().len()
         );
     }
-}
-
-/// Loads the named model, or returns the synthetic aircraft when none is named.
-fn load_or_create_model(path: Option<&Path>, sidata: Option<&Path>) -> Result<SodModelIr, String> {
-    let Some(path) = path else {
-        return Ok(create_default_aircraft_ir());
-    };
-
-    let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("MODEL");
-    let anchors = read_anchor_table(sidata, path)?;
-    let anchor_slice = (!anchors.is_empty()).then_some(anchors.as_slice());
-    decode_sod(&bytes, stem, anchor_slice, DecodeMode::Strict)
-        .map_err(|e| format!("parse {}: {e}", path.display()))
-}
-
-/// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.
-fn synthetic_orbit(max_ticks: Option<usize>) -> FilmTimeline {
-    let count = max_ticks.unwrap_or(60).max(1);
-    let slices = (0u32..)
-        .take(count)
-        .map(|tick| {
-            let t = tick as f32 * TIMELINE_TICK_SECONDS;
-            SliceKeyframe {
-                record: TrajectoryRecord {
-                    tick,
-                    camera: CameraTransform {
-                        eye: [40.0 * t.cos(), 15.0, 40.0 * t.sin()],
-                        target: [0.0, 0.0, 0.0],
-                        fov_degrees: 45.0,
-                        roll_radians: 0.0,
-                        cut_from_previous: tick == 0,
-                        ..Default::default()
-                    },
-                    actors: Vec::new(),
-                    audio_cues: Vec::new(),
-                    palette: PaletteControls::default(),
-                    bank: stunt_core::contracts::BankVariables::default(),
-                },
-                tick,
-                tick_duration: u8::from(tick != 0),
-            }
-        })
-        .collect();
-    FilmTimeline::new(slices, Vec::new())
-}
-
-/// Synthesizes a synthetic aircraft model IR if no external .SOD file was specified.
-fn create_default_aircraft_ir() -> SodModelIr {
-    let mut ir = SodModelIr::new("FOKKER");
-
-    // Fuselage top: palette 40 (light grey); tail: palette 36; wing roundel decal:
-    // palette 232 (red), flag = 1 (coplanar decal, Invariant [I5]).
-    let vertex = |position: [f32; 3], palette_index: u8, flags: u8| SodVertex {
-        position,
-        normal: [0.0, 1.0, 0.0],
-        palette_index,
-        flags,
-        scenery_class: 0,
-        decal_tie: 0,
-        list_rank: 0,
-    };
-    ir.vertices = vec![
-        vertex([0.0, 0.5, 4.0], 40, 0),   // nose
-        vertex([-4.0, 0.5, 0.0], 40, 0),  // left wing tip
-        vertex([4.0, 0.5, 0.0], 40, 0),   // right wing tip
-        vertex([0.0, 0.5, -4.0], 36, 0),  // tail
-        vertex([-4.0, 0.5, 0.0], 36, 0),  // left wing tip, tail colour
-        vertex([4.0, 0.5, 0.0], 36, 0),   // right wing tip, tail colour
-        vertex([-2.0, 0.5, 0.2], 232, 1), // roundel
-        vertex([-2.5, 0.5, -0.2], 232, 1),
-        vertex([-1.5, 0.5, -0.2], 232, 1),
-    ];
-    ir.indices = vec![
-        0, 1, 2, // main wing triangle
-        // The tail triangle has its own vertices: the renderer interpolates the index
-        // across a polygon, so sharing the wing's corners would shade it 40 -> 36.
-        4, 3, 5, // fuselage tail triangle
-        6, 7, 8, // decal roundel triangle
-    ];
-
-    let root = ir.allocate_node(
-        "FUSELAGE",
-        None,
-        Mat4::IDENTITY.to_cols_array(),
-        VisibilityCondition::Always,
-        NodeKind::Mesh {
-            vertex_offset: 0,
-            vertex_count: 6,
-            index_offset: 0,
-            index_count: 6,
-            is_decal: false,
-        },
-    );
-    ir.allocate_node(
-        "ROUNDEL_LEFT",
-        Some(root),
-        Mat4::IDENTITY.to_cols_array(),
-        VisibilityCondition::Always,
-        NodeKind::Mesh {
-            vertex_offset: 6,
-            vertex_count: 3,
-            index_offset: 6,
-            index_count: 3,
-            is_decal: true,
-        },
-    );
-    ir
 }
 
 #[cfg(test)]

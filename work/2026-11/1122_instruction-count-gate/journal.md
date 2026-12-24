@@ -43,4 +43,4 @@
   The one loaded run counted inside the unloaded range; outside the allocator #951's change was `10x` to `40x` the parent's repeat range with the expected sign, and `shadow_top` alone fell more than the whole change; a counted span pair took under 4 minutes.
   A gate measures its own span's repeat range: `C30`'s whole-run change would be lost in `B30`'s whole-run range.
   `[Bounded Observation]`: 3 repeats a span, one loaded run, one machine, one day.
-- **Lives in**: [`lavapipe-instruction-counts.md`](../../../research/parity/lavapipe-instruction-counts.md).
+- **Lives in**: [`lavapipe-instruction-counts.md`](../../../research/render-perf/lavapipe-instruction-counts.md).

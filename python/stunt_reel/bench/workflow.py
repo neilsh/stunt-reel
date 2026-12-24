@@ -17,7 +17,13 @@ from typing import TYPE_CHECKING
 
 from stunt_reel.bench.faults import ALL_FAULTS, plant
 from stunt_reel.bench.grades import CLEAN, CLEAR, _note, parse_grades, planes_digest, render_brief
-from stunt_reel.bench.mismatch import index_mismatch, mismatch_fraction, readout_mask
+from stunt_reel.bench.mismatch import (
+    classify_mismatch,
+    index_mismatch,
+    mismatch_fraction,
+    readout_mask,
+)
+from stunt_reel.bench.panels import class_counts
 from stunt_reel.bench.planes import (
     BenchError,
     PairedRender,
@@ -33,6 +39,9 @@ from stunt_reel.parity_artifacts import parse_report, read_capture
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
+
+    import numpy as np
+    from numpy.typing import NDArray
 
     from stunt_reel.bench.grades import SheetGrades
     from stunt_reel.bench.sheets import Sheet
@@ -191,6 +200,16 @@ def merge_grades(
     return merged
 
 
+def _class_record(
+    classes: NDArray[np.uint8], layer: NDArray[np.uint16], mask: NDArray[np.bool_]
+) -> dict[str, dict[str, int]]:
+    """:func:`class_counts` without its zero counts."""
+    return {
+        name: {entry: n for entry, n in layers.items() if n}
+        for name, layers in class_counts(classes, layer, mask).items()
+    }
+
+
 def _write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
@@ -277,17 +296,22 @@ def make_run(
     faults = {fault.key: fault for fault in ALL_FAULTS}
     written: list[str] = []
     mismatches: dict[str, float] = {}
+    classes: dict[str, dict[str, dict[str, int]]] = {}
     for sheet in sheets:
         render_tick = paired.render_tick(sheet.tick)
         planes = tree.load(render_tick)
         if sheet.kind == "real" and planes.idx is not None:
-            frame_idx = captured[sheet.tick].idx
-            mismatches[str(sheet.tick)] = round(
-                mismatch_fraction(
-                    index_mismatch(frame_idx, planes.idx),
-                    readout_mask(frame_idx, credits_drawn=planes.credits),
+            frame = captured[sheet.tick]
+            frame_idx = frame.idx
+            frame_mismatch = index_mismatch(frame_idx, planes.idx)
+            frame_mask = readout_mask(frame_idx, credits_drawn=planes.credits)
+            mismatches[str(sheet.tick)] = round(mismatch_fraction(frame_mismatch, frame_mask), 6)
+            classes[str(sheet.tick)] = _class_record(
+                classify_mismatch(
+                    frame.palette[frame_idx], frame.palette[planes.idx], frame_mismatch
                 ),
-                6,
+                planes.layer,
+                frame_mask,
             )
         frame = captured[sheet.tick]
         shown, shown_idx, layer = planes.rgb, planes.idx, planes.layer
@@ -328,6 +352,9 @@ def make_run(
         # plane records no tick, so its sheets are never routed.
         "mismatch": mismatches,
         "route_mismatch": ROUTE_MISMATCH,
+        # Each real sheet's mismatched pixels by class (real, near_miss, shade_only), then by
+        # the index map's layer names, leaving out zeros (#1458).
+        "mismatch_classes": classes,
     }
     _write_text(out / RUN_FILE, json.dumps(run, indent=2) + "\n")
     return len(written)
@@ -450,7 +477,13 @@ def score_run(
         earlier = Readout.from_json(document)
     result = readout(grades, sheets, taxonomy.ids, str(run["film"]), taxonomy.digest, render_digest)
     result = replace(
-        result, disputed=disputes, routed=routes, pairing=str(run.get("pairing", TAG_PAIRING))
+        result,
+        disputed=disputes,
+        routed=routes,
+        pairing=str(run.get("pairing", TAG_PAIRING)),
+        mismatch_classes={
+            int(tick): classes for tick, classes in run.get("mismatch_classes", {}).items()
+        },
     )
     _write_text(out / READOUT_FILE, json.dumps(result.to_json(), indent=2) + "\n")
     comparison = None

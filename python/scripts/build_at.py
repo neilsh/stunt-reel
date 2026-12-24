@@ -6,6 +6,7 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -60,9 +61,10 @@ def build(worktree: Path) -> Path:
         "CARGO_TARGET_DIR": str(TARGET_DIR),
         "TMP": str(temporary),
         "TEMP": str(temporary),
+        "TMPDIR": str(temporary),
     }
     subprocess.run(  # noqa: S603 - fixed argv, cargo resolved from PATH
-        [tool("cargo"), "build", "-p", "stunt-cli", "--release"],
+        [tool("cargo"), "build", "--locked", "-p", "stunt-cli", "--release"],
         cwd=worktree,
         env=env,
         check=True,
@@ -71,16 +73,26 @@ def build(worktree: Path) -> Path:
 
 
 def discard(worktree: Path) -> None:
-    """Remove the detached worktree, leaving its files on failure for inspection."""
-    subprocess.run(  # noqa: S603 - fixed argv, git resolved from PATH
+    """Remove the detached worktree; one git cannot remove stays for inspection and is reported."""
+    done = subprocess.run(  # noqa: S603 - fixed argv, git resolved from PATH
         [tool("git"), "worktree", "remove", "--force", str(worktree)],
         cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
         check=False,
     )
+    if done.returncode:
+        detail = (done.stderr or done.stdout).strip()
+        print(
+            f"[build-at] could not remove {worktree}" + (f": {detail}" if detail else ""),
+            file=sys.stderr,
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("rev", help="revision to build (commit, tag or branch)")
     parser.add_argument("out", type=Path, help="destination path for the built binary")
     parser.add_argument(

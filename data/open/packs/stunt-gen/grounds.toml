@@ -1,0 +1,136 @@
+# Grounds (#2345, recipes/grounds.rs): earthworks and their landscaping, parking decks and the
+# far airport tiles, built from shares of the prop box in its own orientation.
+
+[[recipe]]
+id = 0x0462                    # L-shaped earth berm with a sandbagged post and a radio mast
+recipe = "grounds"
+yaw = 0
+params = { kind = "berm" }
+
+[[recipe]]
+id = 0x0463                    # far twin of 0x0462 (its partner's seed)
+recipe = "grounds"
+seed = 1122
+yaw = 0
+params = { kind = "berm" }
+
+[[recipe]]
+id = 0x0469                    # long round-backed field between two hedge rows with furrows
+recipe = "grounds"
+yaw = 0
+params = { kind = "field_round" }
+
+[[recipe]]
+id = 0x046A                    # far twin of 0x0469 (its partner's seed)
+recipe = "grounds"
+seed = 1129
+yaw = 0
+params = { kind = "field_round" }
+
+[[recipe]]
+id = 0x046B                    # round flat-topped mound inside a square hedge
+recipe = "grounds"
+yaw = 0
+params = { kind = "mound_round" }
+
+[[recipe]]
+id = 0x046C                    # far twin of 0x046B (its partner's seed)
+recipe = "grounds"
+seed = 1131
+yaw = 0
+params = { kind = "mound_round" }
+
+[[recipe]]
+id = 0x046D                    # U-shaped earth bunker with a trench and two gun pits
+recipe = "grounds"
+yaw = 0
+params = { kind = "bunker" }
+
+[[recipe]]
+id = 0x046E                    # far twin of 0x046D (its partner's seed)
+recipe = "grounds"
+seed = 1133
+yaw = 0
+params = { kind = "bunker" }
+
+[[recipe]]
+id = 0x04C4                    # far tile of the airport: decks, halls, lawns and a landmark
+recipe = "grounds"
+yaw = 0
+params = { kind = "terminal_plaza" }
+
+[[recipe]]
+id = 0x04D0                    # far tile of the airport: road loop, decks and control building
+recipe = "grounds"
+yaw = 0
+params = { kind = "terminal_loop" }
+
+[[recipe]]
+id = 0x04D7                    # raised concrete deck ringed by a kerb with bay lines
+recipe = "grounds"
+yaw = 0
+params = { kind = "paved_deck" }
+
+[[recipe]]
+id = 0x04D8                    # far twin of 0x04D7 (its partner's seed)
+recipe = "grounds"
+seed = 1239
+yaw = 0
+params = { kind = "paved_deck" }
+
+# The closed sides of the tunnel hill (#2345): `front` is the side the rock faces.
+
+[[recipe]]
+id = 0x05EA
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_flank", front = "s" }
+
+[[recipe]]
+id = 0x05EB                    # far twin of 0x05EA
+recipe = "grounds"
+seed = 1514
+yaw = 0
+params = { kind = "tunnel_flank", front = "s" }
+
+[[recipe]]
+id = 0x05EC
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_flank", front = "n" }
+
+[[recipe]]
+id = 0x05ED                    # far twin of 0x05EC
+recipe = "grounds"
+seed = 1516
+yaw = 0
+params = { kind = "tunnel_flank", front = "n" }
+
+# Road-tunnel mouths (#2949): a rock face leaning back from a stone arch; `front` is the side the
+# arch faces.
+
+[[recipe]]
+id = 0x05F1
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_mouth", front = "e" }
+
+[[recipe]]
+id = 0x05F2
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_mouth", front = "w" }
+
+[[recipe]]
+id = 0x05F3                    # far twin of 0x05F2
+recipe = "grounds"
+seed = 1522
+yaw = 0
+params = { kind = "tunnel_mouth", front = "w" }
+
+[[recipe]]
+id = 0x05F4                    # far twin of 0x05F1
+recipe = "grounds"
+seed = 1521
+yaw = 0
+params = { kind = "tunnel_mouth", front = "e" }

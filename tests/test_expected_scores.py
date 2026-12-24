@@ -17,7 +17,9 @@ from stunt_reel.expected_scores import (
     changed_since,
     comparison_line,
     crates_tree,
+    read_render_tree,
     scorer_only_change,
+    write_render_tree,
 )
 from stunt_reel.parity_artifacts import AdapterClass, RenderAdapter, Report
 from stunt_reel.references import (
@@ -470,3 +472,14 @@ def test_git_variables_naming_another_repository_are_ignored(
     }
     monkeypatch.setenv(variable, str(elsewhere[variable]))
     assert repo.changed() is None
+
+
+def test_a_sha256_tree_record_is_read_where_references_accepts_one(tmp_path: Path) -> None:
+    render = tmp_path / "render"
+    render.mkdir()
+    write_render_tree(render, "a" * 64)
+    assert read_render_tree(render) == "a" * 64
+    write_render_tree(render, "b" * 40)
+    assert read_render_tree(render) == "b" * 40
+    write_render_tree(render, "C" * 64)  # not lowercase hex: not a tree name
+    assert read_render_tree(render) is None

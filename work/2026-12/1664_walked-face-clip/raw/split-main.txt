@@ -1,0 +1,143 @@
+== bomb 958
+  clip1 over fixed: 27
+  clip1 page broken: 2
+  clip1 page changed: 34
+  clip1 page fixed: 32
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 27
+  clip3 page broken: 2
+  clip3 page changed: 34
+  clip3 page fixed: 32
+  over: 37
+  over fill not walked: 1
+  over outline only (not walked): 6
+  over walked fill in span: 1
+  over walked outline in span: 2
+  over walked outline past span: 27
+== bomb 1277
+  clip1 over fixed: 24
+  clip1 page broken: 5
+  clip1 page changed: 50
+  clip1 page fixed: 45
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 24
+  clip3 page broken: 5
+  clip3 page changed: 50
+  clip3 page fixed: 45
+  over: 43
+  over fill not walked: 1
+  over outline only (not walked): 11
+  over walked outline in span: 7
+  over walked outline past span: 24
+== bomb 1904
+  clip1 over fixed: 50
+  clip1 page broken: 0
+  clip1 page changed: 59
+  clip1 page fixed: 59
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 50
+  clip3 page broken: 0
+  clip3 page changed: 59
+  clip3 page fixed: 59
+  over: 58
+  over fill not walked: 1
+  over outline only (not walked): 7
+  over walked outline past span: 50
+== bomb 2850
+  clip1 over fixed: 55
+  clip1 page broken: 0
+  clip1 page changed: 59
+  clip1 page fixed: 58
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 55
+  clip3 page broken: 0
+  clip3 page changed: 59
+  clip3 page fixed: 58
+  over: 58
+  over outline only (not walked): 2
+  over walked outline past span: 56
+== bomb 3158
+  clip1 over fixed: 22
+  clip1 page broken: 2
+  clip1 page changed: 33
+  clip1 page fixed: 23
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 22
+  clip3 page broken: 2
+  clip3 page changed: 33
+  clip3 page fixed: 23
+  over: 25
+  over fill not walked: 1
+  over outline only (not walked): 2
+  over walked outline past span: 22
+== location 1233
+  clip1 over fixed: 8
+  clip1 page broken: 0
+  clip1 page changed: 84
+  clip1 page fixed: 84
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 8
+  clip3 page broken: 0
+  clip3 page changed: 84
+  clip3 page fixed: 84
+  over: 33
+  over outline only (not walked): 22
+  over walked outline in span: 3
+  over walked outline past span: 8
+== location 134 (left out of totals)
+  clip1 over fixed: 34
+  clip1 page broken: 10
+  clip1 page changed: 85
+  clip1 page fixed: 67
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 34
+  clip3 page broken: 10
+  clip3 page changed: 85
+  clip3 page fixed: 67
+  over: 206
+  over fill not walked: 27
+  over outline only (not walked): 74
+  over walked fill in span: 1
+  over walked outline in span: 11
+  over walked outline past span: 35
+  over walked, code 0: 58
+== land 12
+  clip1 over fixed: 42
+  clip1 page broken: 1
+  clip1 page changed: 79
+  clip1 page fixed: 75
+  clip2 over fixed: 0
+  clip2 page broken: 0
+  clip2 page changed: 0
+  clip2 page fixed: 0
+  clip3 over fixed: 42
+  clip3 page broken: 1
+  clip3 page changed: 79
+  clip3 page fixed: 75
+  over: 48
+  over fill not walked: 2
+  over walked fill in span: 1
+  over walked outline in span: 3
+  over walked outline past span: 42
+{"clip1 frames gaining": 7, "clip1 over fixed": 228, "clip1 page broken": 10, "clip1 page changed": 398, "clip1 page fixed": 376, "clip2 frames gaining": 0, "clip2 over fixed": 0, "clip2 page broken": 0, "clip2 page changed": 0, "clip2 page fixed": 0, "clip3 frames gaining": 7, "clip3 over fixed": 228, "clip3 page broken": 10, "clip3 page changed": 398, "clip3 page fixed": 376, "over": 302, "over fill not walked": 6, "over outline only (not walked)": 50, "over walked fill in span": 2, "over walked outline in span": 15, "over walked outline past span": 229}

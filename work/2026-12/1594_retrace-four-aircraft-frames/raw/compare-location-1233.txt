@@ -1,0 +1,41 @@
+location 1233: drawing frame 1235 (3515/3553 agree), 22 polygons, render tick 1233
+  corner exact: 66
+  corners: 70
+  crease corners explain: 3
+  crease n: 31
+  crease on face with corner off: 3
+  crease on matched: 29
+  crease our corners: 26
+  crease traced: 29
+  dx +0: 68
+  dx +1: 2
+  dy +0: 68
+  dy +1: 2
+  faces: 21
+  faces with a corner off: 4
+  faces with a row off: 2
+  matched: 21
+  over corners explain: 3
+  over n: 82
+  over on face with corner off: 5
+  over on matched: 11
+  over our corners: 79
+  over traced: 82
+  ramp phase corners explain: 17
+  ramp phase n: 145
+  ramp phase on face with corner off: 96
+  ramp phase on matched: 126
+  ramp phase our corners: 83
+  ramp phase traced: 100
+  shade choice corners explain: 0
+  shade choice n: 67
+  shade choice on face with corner off: 0
+  shade choice on matched: 63
+  shade choice our corners: 63
+  shade choice traced: 63
+  under corners explain: 5
+  under n: 111
+  under on matched: 13
+  under our corners: 8
+  under traced: 13
+{"film": "location", "tick": 1233, "frame": 1235, "agree": 3515, "drawn": 3553, "faces": 21, "matched": 21, "corners": 70, "dy +0": 68, "dx +0": 68, "corner exact": 66, "faces with a corner off": 4, "faces with a row off": 2, "dy +1": 2, "dx +1": 2, "ramp phase n": 145, "ramp phase on matched": 126, "ramp phase traced": 100, "ramp phase our corners": 83, "ramp phase corners explain": 17, "ramp phase on face with corner off": 96, "shade choice n": 67, "shade choice on matched": 63, "shade choice traced": 63, "shade choice our corners": 63, "shade choice corners explain": 0, "shade choice on face with corner off": 0, "over n": 82, "over on matched": 11, "over traced": 82, "over our corners": 79, "over corners explain": 3, "over on face with corner off": 5, "under n": 111, "under on matched": 13, "under traced": 13, "under our corners": 8, "under corners explain": 5, "crease n": 31, "crease on matched": 29, "crease traced": 29, "crease our corners": 26, "crease corners explain": 3, "crease on face with corner off": 3}

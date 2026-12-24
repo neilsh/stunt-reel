@@ -15,7 +15,7 @@ So parity work queues behind one machine, and its question (does our render matc
   All parity work: the adoption rule, sweeps, probes, `lavapipe.toml`.
   The GPU never gates it.
 - **Class agreement: lavapipe against the GPU.**
-  The index-plane pixels per tick on which lavapipe and the GPU differ, per film, as [`lavapipe.md` § 5](../../../research/parity/lavapipe.md#5-what-still-differs) has measured by hand.
+  The index-plane pixels per tick on which lavapipe and the GPU differ, per film, as [`lavapipe.md` § 5](../../../research/parity/lavapipe/lavapipe.md#5-what-still-differs) has measured by hand.
   A batch on local-windows measures it and pins it; its regressions are their own issues.
 
 ## Fidelity
@@ -44,7 +44,7 @@ So parity work queues behind one machine, and its question (does our render matc
 - **Flags** (on a fixed pair of drivers renders are deterministic, so every change is real, but new geometry makes new ties legitimately):
   1. a film's mean rises by more than 25% and by at least 1 pixel per tick;
   2. a tick's count rises by more than `TICK_FLAG_PIXELS` (1,000) over its pinned count, or over `HOT_TICK_PIXELS` when it was not hot;
-  3. a film's GPU-minus-lavapipe `mean_ssim_scored` gap exceeds 0.002 in magnitude, the margin [`lavapipe.md` § 4](../../../research/parity/lavapipe.md#4-lavapipe-beside-the-gpu-on-one-crates-tree) used.
+  3. a film's GPU-minus-lavapipe `mean_ssim_scored` gap exceeds 0.002 in magnitude, the margin [`lavapipe.md` § 4](../../../research/parity/lavapipe/lavapipe.md#4-lavapipe-beside-the-gpu-on-one-crates-tree) used.
   The thresholds are starting values, tuned after a few batches.
   `[measured]` also records each side's driver version, because the adapter name does not change with an NVIDIA driver or a Mesa package of the same LLVM.
   A changed adapter or driver on either side gives no flags and no pin: the batch says the pair changed and the owner re-baselines with `--accept`.
@@ -57,7 +57,7 @@ So parity work queues behind one machine, and its question (does our render matc
 ## A per-PR guard with no GPU
 
 Each sweep reads the pinned hot ticks and prints, for each film, how much of a variant's positive SSIM change against the baseline lies on hot ticks it scores.
-Above half, it says to check that film on the GPU: a gain concentrated where lavapipe and the GPU disagree may be fitting a lavapipe quirk such as the clipper's NaN path ([`lavapipe.md` § 2](../../../research/parity/lavapipe.md#2-mechanism-the-clippers-screen-space-weight-is-00)).
+Above half, it says to check that film on the GPU: a gain concentrated where lavapipe and the GPU disagree may be fitting a lavapipe quirk such as the clipper's NaN path ([`lavapipe.md` § 2](../../../research/parity/lavapipe/lavapipe.md#2-mechanism-the-clippers-screen-space-weight-is-00)).
 The line is informational and leaves the verdict alone.
 
 ## GitHub

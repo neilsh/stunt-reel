@@ -1,0 +1,279 @@
+{
+ "browser": "Chrome/158.0.8127.88",
+ "prefs": "webgpu-prefs",
+ "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+ "adapter": {
+  "features": [
+   "depth32float-stencil8",
+   "rg11b10ufloat-renderable",
+   "bgra8unorm-storage",
+   "texture-compression-bc",
+   "core-features-and-limits",
+   "chromium-experimental-sampling-resource-table",
+   "chromium-experimental-timestamp-query-inside-passes",
+   "float32-filterable",
+   "indirect-first-instance",
+   "texture-compression-astc-sliced-3d",
+   "float32-blendable",
+   "subgroup-size-control",
+   "texture-compression-unaligned",
+   "texture-compression-astc",
+   "texture-compression-etc2",
+   "depth-clip-control",
+   "texture-compression-bc-sliced-3d",
+   "timestamp-query",
+   "clip-distances",
+   "texture-component-swizzle",
+   "subgroups"
+  ],
+  "info": {
+   "vendor": "google",
+   "architecture": "swiftshader",
+   "description": ""
+  }
+ },
+ "firstLoad": "CTRY (demo): 26.8 s, loaded in 123 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+ "firstLoadWallMs": 536,
+ "firstFrameMs": 306.5,
+ "looks": {
+  "CTRY classic": {
+   "status": "CTRY (demo): 26.8 s, loaded in 123 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 0
+   },
+   "next6s": {
+    "frames": 4,
+    "fps": 1.05,
+    "jsMedianMs": 3.1,
+    "jsP95Ms": 4.3,
+    "jsMaxMs": 4.3
+   }
+  },
+  "CTRY modern": {
+   "status": "Modern look in 223 ms; the first frames may stutter while the browser compiles its shaders.",
+   "first2s": {
+    "frames": 83,
+    "fps": 60,
+    "jsMedianMs": 4.3,
+    "jsP95Ms": 7.8,
+    "jsMaxMs": 27100.7
+   },
+   "next6s": {
+    "frames": 13,
+    "fps": 2.12,
+    "jsMedianMs": 398,
+    "jsP95Ms": 425.2,
+    "jsMaxMs": 425.2
+   }
+  },
+  "CTRY diagnostic": {
+   "status": "Diagnostic look in 27 ms; the first frames may stutter while the browser compiles its shaders.",
+   "first2s": {
+    "frames": 33,
+    "fps": 31.48,
+    "jsMedianMs": 3.9,
+    "jsP95Ms": 27.4,
+    "jsMaxMs": 2863.8
+   },
+   "next6s": {
+    "frames": 93,
+    "fps": 15.33,
+    "jsMedianMs": 41.2,
+    "jsP95Ms": 80.1,
+    "jsMaxMs": 1328.5
+   }
+  },
+  "INTRO classic": {
+   "status": "Classic look in 418 ms; the first frames may stutter while the browser compiles its shaders.",
+   "first2s": {
+    "frames": 0
+   },
+   "next6s": {
+    "frames": 143,
+    "fps": 48.97,
+    "jsMedianMs": 14,
+    "jsP95Ms": 22.9,
+    "jsMaxMs": 30.9
+   }
+  },
+  "INTRO modern": {
+   "status": "Modern look in 1521 ms; the first frames may stutter while the browser compiles its shaders.",
+   "first2s": {
+    "frames": 14,
+    "fps": 60.02,
+    "jsMedianMs": 4.3,
+    "jsP95Ms": 5.4,
+    "jsMaxMs": 5.4
+   },
+   "next6s": {
+    "frames": 0
+   }
+  },
+  "INTRO diagnostic": {
+   "status": "Diagnostic look in 636 ms; the first frames may stutter while the browser compiles its shaders.",
+   "first2s": {
+    "frames": 37,
+    "fps": 18.15,
+    "jsMedianMs": 2.8,
+    "jsP95Ms": 7.8,
+    "jsMaxMs": 16.6
+   },
+   "next6s": {
+    "frames": 125,
+    "fps": 20.72,
+    "jsMedianMs": 41.7,
+    "jsP95Ms": 58.3,
+    "jsMaxMs": 293.3
+   }
+  }
+ },
+ "INTRO load": "INTRO (demo): 76.4 s, loaded in 420 ms. None of its 35 sound cues has a sample in its archive, so it plays silent.",
+ "quality": {
+  "CTRY modern standard": {
+   "status": "CTRY (demo): 26.8 s, loaded in 207 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 43,
+    "fps": 24.47,
+    "jsMedianMs": 20.1,
+    "jsP95Ms": 40.7,
+    "jsMaxMs": 392.7
+   },
+   "next6s": {
+    "frames": 17,
+    "fps": 2.74,
+    "jsMedianMs": 363.9,
+    "jsP95Ms": 432,
+    "jsMaxMs": 432
+   }
+  },
+  "INTRO modern standard": {
+   "status": "INTRO (demo): 76.4 s, loaded in 1305 ms. None of its 35 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 52,
+    "fps": 30.91,
+    "jsMedianMs": 28.3,
+    "jsP95Ms": 46.7,
+    "jsMaxMs": 53.7
+   },
+   "next6s": {
+    "frames": 182,
+    "fps": 30.25,
+    "jsMedianMs": 29,
+    "jsP95Ms": 49.3,
+    "jsMaxMs": 60.4
+   }
+  },
+  "CTRY modern low": {
+   "status": "CTRY (demo): 26.8 s, loaded in 411 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 42,
+    "fps": 21.77,
+    "jsMedianMs": 10.7,
+    "jsP95Ms": 280.9,
+    "jsMaxMs": 342.6
+   },
+   "next6s": {
+    "frames": 20,
+    "fps": 3.28,
+    "jsMedianMs": 326.7,
+    "jsP95Ms": 660.2,
+    "jsMaxMs": 660.2
+   }
+  },
+  "INTRO modern low": {
+   "status": "INTRO (demo): 76.4 s, loaded in 1313 ms. None of its 35 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 58,
+    "fps": 28.74,
+    "jsMedianMs": 27.6,
+    "jsP95Ms": 48.6,
+    "jsMaxMs": 53.6
+   },
+   "next6s": {
+    "frames": 199,
+    "fps": 33.09,
+    "jsMedianMs": 28.1,
+    "jsP95Ms": 43,
+    "jsMaxMs": 50.9
+   }
+  },
+  "CTRY modern high": {
+   "status": "CTRY (demo): 26.8 s, loaded in 402 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 43,
+    "fps": 25.98,
+    "jsMedianMs": 9,
+    "jsP95Ms": 313,
+    "jsMaxMs": 719.5
+   },
+   "next6s": {
+    "frames": 18,
+    "fps": 2.84,
+    "jsMedianMs": 366.9,
+    "jsP95Ms": 414.7,
+    "jsMaxMs": 414.7
+   }
+  },
+  "INTRO modern high": {
+   "status": "INTRO (demo): 76.4 s, loaded in 1156 ms. None of its 35 sound cues has a sample in its archive, so it plays silent.",
+   "first2s": {
+    "frames": 61,
+    "fps": 30.51,
+    "jsMedianMs": 25.7,
+    "jsP95Ms": 35,
+    "jsMaxMs": 49.1
+   },
+   "next6s": {
+    "frames": 209,
+    "fps": 34.57,
+    "jsMedianMs": 27.3,
+    "jsP95Ms": 38.8,
+    "jsMaxMs": 107.4
+   }
+  }
+ },
+ "growth": [
+  {
+   "frames": 72,
+   "fps": 18.52,
+   "jsMedianMs": 1.8,
+   "jsP95Ms": 18.7,
+   "jsMaxMs": 2662.2
+  },
+  {
+   "frames": 38,
+   "fps": 7.53,
+   "jsMedianMs": 120.5,
+   "jsP95Ms": 160.9,
+   "jsMaxMs": 258.4
+  },
+  {
+   "frames": 33,
+   "fps": 6.42,
+   "jsMedianMs": 131.6,
+   "jsP95Ms": 259.5,
+   "jsMaxMs": 278
+  },
+  {
+   "frames": 31,
+   "fps": 6.1,
+   "jsMedianMs": 138.5,
+   "jsP95Ms": 300.1,
+   "jsMaxMs": 440.1
+  },
+  {
+   "frames": 24,
+   "fps": 4.86,
+   "jsMedianMs": 168,
+   "jsP95Ms": 313.2,
+   "jsMaxMs": 389.6
+  },
+  {
+   "frames": 27,
+   "fps": 5.24,
+   "jsMedianMs": 144.8,
+   "jsP95Ms": 348.7,
+   "jsMaxMs": 377.5
+  }
+ ]
+}

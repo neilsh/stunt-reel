@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 use stunt_core::contracts::PaletteControls;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::ViewCamera;
 use stunt_parity::{
     ArtifactError as SchemaError, CameraPose, CaptureSet, FilmId, Geometry, RENDER_SCHEMA_VERSION,
-    RenderAdapter, RenderPalette, RenderRecord, RenderTick, Report, VideoCapture,
+    RenderAdapter, RenderPalette, RenderRecord, RenderTick, Report, RotorArm, VideoCapture,
 };
 
 use crate::render_store::{StoreError, StoreWriter, check_derivable};
@@ -159,6 +160,15 @@ pub struct PageView<'a> {
     pub shapes: &'a [u32],
 }
 
+/// How a stored tick's word `0x12` was drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TickBank {
+    /// The bank span it took var 10's change over ([`RenderTick::bank_span`]).
+    pub span: u32,
+    /// The arm that replaced it, if any ([`RenderTick::rotor_arm`]).
+    pub arm: Option<RotorArm>,
+}
+
 /// Collects one render directory: its planes through the store, and its document, written last.
 pub struct RenderJournal {
     dir: PathBuf,
@@ -166,6 +176,8 @@ pub struct RenderJournal {
     geometry: Geometry,
     ticks: Vec<RenderTick>,
     store: StoreWriter,
+    /// The open-model island's recolouring of every film palette, as the renderer draws it.
+    island: Option<IslandPalette>,
 }
 
 impl std::fmt::Debug for RenderJournal {
@@ -204,11 +216,21 @@ impl RenderJournal {
             store: StoreWriter::new(dir, &geometry),
             geometry,
             ticks: Vec::new(),
+            island: None,
         })
     }
 
+    /// Checks and stores each page against its film palette recoloured by `island`, as a scene
+    /// drawn in the open-model island's palette is (issue #1949).
+    #[must_use]
+    pub fn with_island_palette(mut self, island: Option<IslandPalette>) -> Self {
+        self.island = island;
+        self
+    }
+
     /// Stores the page drawn for film-clock `tick` with `controls` from `camera`; `credits`
-    /// says whether the film shows credits there.
+    /// says whether the film shows credits there, and `bank` how word `0x12` was drawn
+    /// ([`TickBank`]).
     ///
     /// The page's picture is not kept: it must be `palette[index]` at every pixel for the
     /// film palette of `controls`, and a page that is not is refused.
@@ -222,9 +244,11 @@ impl RenderJournal {
         controls: PaletteControls,
         camera: ViewCamera,
         credits: bool,
+        bank: TickBank,
         page: PageView<'_>,
     ) -> Result<(), StoreError> {
         let palette = controls.film_palette();
+        let palette = self.island.as_ref().map_or(palette, |i| i.apply(&palette));
         check_derivable(&palette, page.indices, page.rgba, page.width).map_err(|message| {
             StoreError::Corrupt {
                 path: self.dir.clone(),
@@ -240,6 +264,8 @@ impl RenderJournal {
             camera: camera_pose(camera),
             palette_index,
             credits,
+            bank_span: bank.span,
+            rotor_arm: bank.arm,
         });
         Ok(())
     }

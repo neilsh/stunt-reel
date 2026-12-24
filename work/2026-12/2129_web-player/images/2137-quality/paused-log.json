@@ -1,0 +1,24 @@
+{
+ "loaded": "CTRY (demo): 26.8 s, loaded in 162 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+ "reloaded": "CTRY (demo): 26.8 s, loaded in 148 ms. None of its 5 sound cues has a sample in its archive, so it plays silent.",
+ "presets": [
+  {
+   "quality": "standard",
+   "timeBefore": "0.3 s",
+   "timeAfter": "0.30 s",
+   "status": "Standard quality in 140 ms."
+  },
+  {
+   "quality": "low",
+   "timeBefore": "0.30 s",
+   "timeAfter": "0.30 s",
+   "status": "Low quality in 117 ms."
+  },
+  {
+   "quality": "high",
+   "timeBefore": "0.30 s",
+   "timeAfter": "0.30 s",
+   "status": "High quality in 179 ms."
+  }
+ ]
+}

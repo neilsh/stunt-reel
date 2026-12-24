@@ -15,7 +15,7 @@ Subcommands::
 
 ``run`` writes ``bench.json`` into ``--out`` and prints one row per metric: whether it passes,
 its sigma, and the drop each fault causes in sigma, then a line of the ``ssim`` recapture noise;
-``--films`` prints method.md's § 2.2.1 noise table instead. ``plant`` copies a render tree and writes the
+``--films`` prints metric-bench.md's § 2.2.1 noise table instead. ``plant`` copies a render tree and writes the
 faults over the ticks named, so a render with known errors can be scored by the real scorer.
 ``errors-make`` writes the error readout's sheets, ``ids.txt``, ``brief.md`` and ``run.json``
 into ``build/parity/bench/<film>/errors``; a Haiku subagent reads the brief and writes
@@ -25,7 +25,7 @@ routes, in ``brief-tiebreak.md`` for a Sonnet subagent, which writes
 ``grades-tiebreak.txt``; ``errors-score`` writes ``readout.json`` and prints it, the changes since
 ``--against`` (those past ``min_change``, then the smaller moves) and, for a calibrating run, the calibration. ``errors-example`` commits one tick's
 sheet as an example of a category. ``errors-table`` prints the readout table of
-``research/parity/batch.md`` from batch films' ``readout.json`` and ``report.json``. ``--batch`` reads a film the batch survey captured, rendered
+``research/parity/surveys/batch.md`` from batch films' ``readout.json`` and ``report.json``. ``--batch`` reads a film the batch survey captured, rendered
 and scored (``mise run batch-parity``) instead of a pinned reference; a film with no
 ``[films.<film>]`` window is graded over its whole length.
 """
@@ -96,7 +96,7 @@ def _print_rows(document: dict[str, Any]) -> None:
         print(f"{name:<16} {verdict}  sigma {shown}  " + " ".join(cells))
 
 
-#: method.md § 2.2.1's table header, Greek sigma included.
+#: metric-bench.md § 2.2.1's table header, Greek sigma included.
 NOISE_HEADER = (
     r"| Film | Paired | Identical pages | σ (`ssim`) | Median \|Δ\| | p95 | Largest \|Δ\| |"  # noqa: RUF001
     "\n|---|---|---|---|---|---|---|"
@@ -117,7 +117,7 @@ def noise_line(noise: dict[str, Any]) -> str:
 
 
 def noise_row(slug: str, noise: dict[str, Any]) -> str:
-    """One row of method.md's § 2.2.1 recapture-noise table."""
+    """One row of metric-bench.md's § 2.2.1 recapture-noise table."""
     cells = [
         f"`{slug}`",
         str(noise["paired"]),
@@ -148,7 +148,7 @@ def run(args: argparse.Namespace) -> int:
     """Run the metric bench, write ``bench.json``, and print the results.
 
     ``--film`` prints each metric's row and the noise line; ``--films`` benches each film
-    against its default recapture and prints method.md's § 2.2.1 table.
+    against its default recapture and prints metric-bench.md's § 2.2.1 table.
     """
     root = dataroot.data_root_flag(args.data_root)
     if args.film is not None:
@@ -205,7 +205,7 @@ def _batch_capture(root: Path, slug: str) -> Path:
     capture = capture_store.current(directory)
     if capture is None:
         raise BenchError(
-            f"{directory} holds no complete capture; run mise run batch-parity -- --only {slug}"
+            f"{directory} holds no complete capture; run mise run batch-parity -- --films {slug}"
         )
     return capture
 
@@ -335,7 +335,7 @@ def errors_example(args: argparse.Namespace) -> int:
 
 
 def errors_table(args: argparse.Namespace) -> int:
-    """Print the batch readout table, one row per film, for research/parity/batch.md."""
+    """Print the batch readout table, one row per film, for research/parity/surveys/batch.md."""
     print(TABLE_HEADER)
     for film in filter(None, args.films.split(",")):
         report_path = REPO_ROOT / parity_layout.batch_film_dir(film) / "report" / "report.json"
@@ -353,7 +353,9 @@ def errors_table(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Parse the bench subcommand and its arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     run_p = sub.add_parser("run", help="bench the metrics on one film")
     which = run_p.add_mutually_exclusive_group(required=True)

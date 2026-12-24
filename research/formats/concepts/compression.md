@@ -63,12 +63,12 @@ Byte Offset:   0  1  2  3  4  5  6  7    8  9  10
 Raw Record:   [F][O][K][K][E][R][ ][ ]  [S][O][D]  --> "FOKKER.SOD"
 ```
 
-In `.RES` archive name tables (offset `0x0014` in `synthetic_minimal.res`), entry names are serialized as a null-terminated (`\0`) or null-separated continuous ASCII string list:
+In `.RES` archive name tables (offset `0x0014` in `synthetic_minimal.res`), entry names are serialized as a null-terminated (`\0`) or null-separated continuous ASCII string list: string 0 (`TEST`) is the category title, and string $N$ names region $N$.
 
 ```
 +-------------------------------------------------------------------------------+
-| Offset 0x14: "PLANE.SOD\0PROP.SOD\0\0"                                        |
-| Payload offsets: ofs[0]=20, ofs[1]=40 (PLANE), ofs[2]=56 (PROP), ofs[3]=72    |
+| Offset 0x14: "TEST\0PLANE.SOD\0PROP.SOD\0\0"                                  |
+| Payload offsets: ofs[0]=20, ofs[1]=45 (PLANE), ofs[2]=61 (PROP), ofs[3]=77    |
 +-------------------------------------------------------------------------------+
 ```
 
@@ -94,7 +94,7 @@ Retail `PLAYONE.EXE` is packed with Fabrice Bellard's **LZEXE 0.91**:
 - **Packed Size:** $102{,}703\text{ bytes}$
 - **Unpacked Image Size:** $200{,}524\text{ bytes}$ of load image, or $201{,}548\text{ bytes}$ as an MZ-wrapped file with the 1,024-byte header [`unlzexe.py`](../../../python/scripts/unlzexe.py) writes
 - **Bitstream:** plain LZSS, no Huffman stage — a 16-bit little-endian flag word read LSB-first; `1` is a literal; `0`+`0` is a 2-bit length plus an 8-bit span; `0`+`1` is a 13-bit span plus a 3-bit length, with an extended length byte where `0` ends the stream and `1` skips a segment.
-  [`unlzexe.py`](../../../python/scripts/unlzexe.py) implements exactly this and reproduces `build/re/playone.img` (`[Established]`)
+  [`python/stunt_reel/unlzexe.py`](../../../python/stunt_reel/unlzexe.py) implements exactly this and reproduces `build/re/playone.img` (`[Established]`)
 - **Loader layout:** the eight-word info block sits at `(CS + header_paragraphs) × 16`, and the relocations at `loader + 0x158`.
   A file whose entry was moved off the loader, like `corpus/stuntisl/STUNT.EXE` (138,318 bytes, a crack's stub at the entry), keeps the plain 0.91 loader; [`unlzexe.py`](../../../python/scripts/unlzexe.py) finds it by its code at `CS:000E` and unpacks it to the same image as `corpus/siarchive/Films/OldPLAY/STUNT.EXE` (`[Established]`; [`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe))
 - **Header Structure:** Standard MS-DOS `MZ` signature (`0x4D, 0x5A`) followed by a 28-byte MZ header and a small real-mode decompression stub located at segment `0x0000:0x0020`.
@@ -224,8 +224,6 @@ pub fn decode_pcx_rle(encoded_bytes: &[u8], expected_pixel_count: usize) -> Vec<
    The VFS normalization pipeline cleanly strips these spaces.
 3. **`[BK-COMP-03]` LZEXE 0.91 Relocation Table Fixups** (`[Established]`): Confirmed from static disassembly that `PLAYONE.EXE`'s relocation fixups occur prior to setting up `DGROUP` (`0x0D51`), allowing static analysis of unpacked binary offsets.
 4. **`[BK-COMP-04]` Undocumented RLE Huffman Chunk in Sound Stage** (`[Hypothesis]`): Hypothesis that high-sample-rate speech clips in sound stage scenes used adaptive ADPCM or Huffman compression rather than raw 8-bit PCM.
-5. ~~**`[BK-COMP-05]` `STUNT.EXE` Loader Variant**~~ Answered (`[Established]`): no variant.
-   `corpus/stuntisl/STUNT.EXE` is the OldPLAY build with a crack's patch stub appended and the entry moved to it; the 0.91 loader is unchanged ([`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe)).
 
 ---
 

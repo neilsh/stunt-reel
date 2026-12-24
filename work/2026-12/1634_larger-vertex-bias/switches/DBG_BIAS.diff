@@ -1,0 +1,28 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 5caebfb..e96869d 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -392,8 +392,21 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        // DBG_BIAS=<n>: probe switch (#1634), every placed vertex n/256 px up and left of its centre.
++        let mut wgsl = include_str!("shaders/mode13h.wgsl").to_string();
++        if let Some(n) = std::env::var("DBG_BIAS").ok().and_then(|v| v.parse::<f32>().ok()) {
++            if n != 0.0 {
++                let c = format!("vec2<f32>({0:.8}, {0:.8})", 0.5 - n / 256.0);
++                for target in ["playone_pixel(clip) + 0.5;", "trunc(offset) + 0.5;"] {
++                    assert_eq!(wgsl.matches(target).count(), 1, "{target}");
++                    wgsl = wgsl.replace(target, &target.replace("0.5", &c));
++                }
++            }
++        }
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),

@@ -1,0 +1,35 @@
+diff --git a/crates/stunt-render/src/camera.rs b/crates/stunt-render/src/camera.rs
+index 2950b0b..af29dcf 100644
+--- a/crates/stunt-render/src/camera.rs
++++ b/crates/stunt-render/src/camera.rs
+@@ -786,8 +786,11 @@ impl CameraController {
+             return [0.0; 4];
+         }
+         let view = self.compute_view_rotation();
++        let dbg: u32 = std::env::var("DBG_LENS_UNIT").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++        let (screen, depth) = if dbg == 1 { lens_unit_scales(self.disc_depth_scale()) } else { (1.0, 1.0) };
+         // The view's rows are its right, up and backward axes in eye-relative world space.
+-        let step = view.row(1).truncate() + view.row(2).truncate() - view.row(0).truncate();
++        let step = (view.row(1).truncate() - view.row(0).truncate()) * screen
++            + view.row(2).truncate() * depth;
+         [step.x, step.y, step.z, 0.0]
+     }
+ 
+@@ -1160,6 +1163,17 @@ pub(crate) fn edge_brush_instances(view_width: f32, columns: f32) -> u32 {
+     }
+ }
+ 
++/// How much larger than a default lens's a register unit is along the view's screen axes and
++/// along its depth under a lens of `zoom`: `0x12DC` multiplies the view matrix's two screen rows
++/// by the lens mantissa `zoom / 2^c` and shifts its depth row right by the shift count `c`
++/// (`research/playone-exe/lod.md` section 2.2), so a register unit spans `2^c / zoom` default
++/// units across the screen and `2^c` along depth.
++fn lens_unit_scales(zoom: f32) -> (f32, f32) {
++    let shifts = (zoom.log2() - 1e-4).ceil().clamp(0.0, 3.0);
++    let depth = shifts.exp2();
++    (depth / zoom, depth)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

@@ -27,4 +27,4 @@
 - **Verdict**: control (a measurement, no renderer change).
   The pinned Ubuntu package reproduces the cloud's planes on a different CPU vendor under WSL, so it can be the canonical lavapipe on both machines; mesa-dist-win 25.2.8 cannot, though it differs by at most 33 pixels on a tick.
   The owner chose it on 2026-11-21: `25.2.8-0ubuntu0.24.04.5` is the canonical lavapipe, pinned in CI and the cloud setup (plan Task 5), and local-windows renders it under WSL 2.
-- **Lives in**: [`lavapipe.md` § 6](../../../research/parity/lavapipe.md#6-one-build-on-two-machines).
+- **Lives in**: [`lavapipe.md` § 6](../../../research/parity/lavapipe/lavapipe.md#6-one-build-on-two-machines).

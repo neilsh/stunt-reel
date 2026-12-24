@@ -1,0 +1,147 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index b40fe09..42b99f3 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -393,7 +393,7 @@ impl RenderPipelines {
+         });
+ 
+         let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++            device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("mode13h.wgsl"), source: wgpu::ShaderSource::Wgsl(dbg_hold_source().into()) });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -476,11 +476,23 @@ impl RenderPipelines {
+             )
+         };
+ 
+-        let ground_pipeline = scene_pipeline(
+-            "stunt_mode13h_ground_pipeline",
+-            model_primitive,
+-            ground_depth_stencil.clone(),
+-        );
++        let ground_pipeline = if look == Look::Mode13h {
++            create_pipeline(
++                device,
++                "stunt_mode13h_ground_pipeline",
++                Some(&pipeline_layout),
++                vertex_state(&shader_module, "vs_ground_dbg", &vertex_buffers),
++                fragment_state(&shader_module, scene_fragment, &targets),
++                model_primitive,
++                ground_depth_stencil.clone(),
++            )
++        } else {
++            scene_pipeline(
++                "stunt_mode13h_ground_pipeline",
++                model_primitive,
++                ground_depth_stencil.clone(),
++            )
++        };
+         let base_pipeline = scene_pipeline(
+             "stunt_mode13h_base_pipeline",
+             model_primitive,
+@@ -511,11 +523,19 @@ impl RenderPipelines {
+         );
+ 
+         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
+-        let ground_edge_pipeline = scene_pipeline(
+-            "stunt_ground_edge_pipeline",
+-            edge_primitive,
+-            ground_depth_stencil,
+-        );
++        let ground_edge_pipeline = if look == Look::Mode13h {
++            create_pipeline(
++                device,
++                "stunt_ground_edge_pipeline",
++                Some(&pipeline_layout),
++                vertex_state(&shader_module, "vs_ground_edge_dbg", &vertex_buffers),
++                fragment_state(&shader_module, scene_fragment, &targets),
++                edge_primitive,
++                ground_depth_stencil,
++            )
++        } else {
++            scene_pipeline("stunt_ground_edge_pipeline", edge_primitive, ground_depth_stencil)
++        };
+         // The parity look's world outlines write each terrain line's depth from its patch's
+         // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
+         let edge_pipeline = match look {
+@@ -969,7 +989,7 @@ pub(crate) fn sun_depth_pipeline(
+         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+         immediate_size: 0,
+     });
+-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("mode13h.wgsl"), source: wgpu::ShaderSource::Wgsl(dbg_hold_source().into()) });
+     let buffers = [
+         Some(RenderPipelines::vertex_buffer_layout()),
+         Some(RenderPipelines::apex_buffer_layout()),
+@@ -1123,3 +1143,11 @@ mod tests {
+         assert_eq!(apex.attributes[1].shader_location, 5);
+     }
+ }
++
++fn dbg_hold_source() -> String {
++    let v: u32 = std::env::var("DBG_EDGE_HOLD").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++    include_str!("shaders/mode13h.wgsl").replace(
++        "const DBG_EDGE_HOLD: u32 = 0u;",
++        &format!("const DBG_EDGE_HOLD: u32 = {v}u;"),
++    )
++}
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index c5f7a01..a245112 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -921,6 +921,7 @@ const TERRAIN_EDGE_FARTHER: f32 = 0.25;
+ // How far in front of the ground plane, as a share of the same distance, a terrain line's depth
+ // is held at most, so that a hill's foot wins over the flat ground under it.
+ const TERRAIN_EDGE_OVER_GROUND: f32 = 0.001;
++const DBG_EDGE_HOLD: u32 = 0u;
+ 
+ // `EdgeVertexOutput` as a fragment reads it, without the clip distances.
+ struct EdgeFragmentInput {
+@@ -971,7 +972,8 @@ fn edge_depth(in: EdgeFragmentInput) -> f32 {
+     }
+     t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+     let t_ground = in.clip_ground.w / on_ray.y;
+-    if (t_ground > 0.0) {
++    let hold = DBG_EDGE_HOLD != 1u;
++    if (t_ground > 0.0 && hold) {
+         t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
+     }
+     let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
+@@ -1016,6 +1018,10 @@ fn fs_edge_plane(in: EdgeFragmentInput) -> EdgePlaneOutput {
+ // `vs_main` for the outline line lists, clipped to `EDGE_CLIP_BAND` times the view on each side.
+ @vertex
+ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVertexOutput {
++    return edge_out(in, instance);
++}
++
++fn edge_out(in: VertexInput, instance: u32) -> EdgeVertexOutput {
+     let v = vertex_output(in);
+     var out: EdgeVertexOutput;
+     out.clip_position = edge_brush(v.clip_position, instance);
+@@ -2545,3 +2551,25 @@ fn fs_sky_diagnostic_plane(in: SkyVertexOutput) -> PlaneOutput {
+     out.plane = vec2<u32>(sky_index(in.ndc), 0u);
+     return out;
+ }
++
++fn dbg_ground_z(clip: vec4<f32>, kind: u32, edge: bool) -> vec4<f32> {
++    let on = DBG_EDGE_HOLD == 2u || (DBG_EDGE_HOLD == 3u && edge) || (DBG_EDGE_HOLD == 4u && !edge);
++    if (on && kind == SCENERY_PROP) {
++        return vec4<f32>(clip.x, clip.y, clip.z * 1.002, clip.w);
++    }
++    return clip;
++}
++
++@vertex
++fn vs_ground_dbg(in: VertexInput) -> VertexOutput {
++    var out = vertex_output(in);
++    out.clip_position = dbg_ground_z(out.clip_position, in.attr.z, false);
++    return out;
++}
++
++@vertex
++fn vs_ground_edge_dbg(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVertexOutput {
++    var out = edge_out(in, instance);
++    out.clip_position = dbg_ground_z(out.clip_position, in.attr.z, true);
++    return out;
++}

@@ -67,6 +67,10 @@ LAYER_FIRST_ACTOR = 16
 AdapterClass = Literal["hardware", "cpu"]
 _ADAPTER_CLASSES: tuple[AdapterClass, ...] = ("hardware", "cpu")
 
+#: The arm of a shape gated on word ``0x12`` a render tick was drawn with (``RotorArm``).
+RotorArm = Literal["solid", "line"]
+ROTOR_ARMS: tuple[RotorArm, ...] = ("solid", "line")
+
 
 #: Fields on which two film identities can conflict, in the order a refusal names them.
 FILM_FIELDS: tuple[str, ...] = ("name", "flm_bytes", "flm_sha256", "all_sha256")
@@ -99,7 +103,7 @@ class FilmId:
     flm_bytes: int | None = None
     flm_sha256: str | None = None
     #: Hash of the ``.ALL`` as made (a capture records the unstubbed archive, ADR 0043), so a
-    #: later ``make-all`` cannot hide which one was played.
+    #: later ``film:archive make`` cannot hide which one was played.
     all_sha256: str | None = None
 
     def conflicts(self, other: FilmId) -> tuple[str, ...]:
@@ -202,6 +206,11 @@ class RenderTick:
     palette_index: int
     #: The film shows credits at this tick; required in ``render.json`` from version 3.
     credits: bool = False
+    #: Film ticks back word ``0x12`` took var 10's change over (``CapturedFrame.bank_span``);
+    #: 0 when ``render.json`` leaves it out, and written only when not 0.
+    bank_span: int = 0
+    #: The labelled arm word ``0x12`` was replaced with, ``None`` when it took ``bank_span``'s.
+    rotor_arm: RotorArm | None = None
 
 
 @dataclass(frozen=True)
@@ -457,7 +466,21 @@ def _tick_object(value: Any, path: Path | None, field_name: str) -> RenderTick:
             raw.get("palette_index"), path, f"{field_name}.palette_index", 0xFFFFFFFF
         ),
         credits=_as_bool(raw.get("credits"), path, f"{field_name}.credits"),
+        bank_span=_as_unsigned(
+            raw.get("bank_span", 0), path, f"{field_name}.bank_span", 0xFFFFFFFF
+        ),
+        rotor_arm=_rotor_arm(raw.get("rotor_arm"), path, f"{field_name}.rotor_arm"),
     )
+
+
+def _rotor_arm(value: Any, path: Path | None, field_name: str) -> RotorArm | None:
+    """A tick's ``rotor_arm``: ``None`` when absent, else one of :data:`ROTOR_ARMS`."""
+    if value is None:
+        return None
+    for arm in ROTOR_ARMS:
+        if value == arm:
+            return arm
+    raise _wrong_type(path, field_name, f"one of {', '.join(ROTOR_ARMS)}")
 
 
 def _adapter_object(value: Any, path: Path | None) -> RenderAdapter | None:
@@ -530,6 +553,10 @@ def _tick_document(tick: RenderTick) -> dict[str, Any]:
         "palette_index": tick.palette_index,
         "credits": tick.credits,
     }
+    if tick.bank_span:
+        document["bank_span"] = tick.bank_span
+    if tick.rotor_arm is not None:
+        document["rotor_arm"] = tick.rotor_arm
     return document
 
 

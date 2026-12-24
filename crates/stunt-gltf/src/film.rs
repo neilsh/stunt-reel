@@ -37,7 +37,7 @@
 //! colours `OP_SHADES` bakes for an actor's own light and the parts `ROT*` turn stay at rest.
 //! Shadows, sprites, palette fades, credits and audio cues are not exported.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, hash_map::Entry};
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::{Value, json};
@@ -46,7 +46,7 @@ use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::{ActorDraw, DrawSource, FilmScene};
 
 use crate::GltfError;
-use crate::glb::{AccessorSpec, COMPONENT_FLOAT, GlbBuilder, num, num_array, object};
+use crate::glb::{AccessorKind, AccessorSpec, COMPONENT_FLOAT, GlbBuilder, num, num_array, object};
 use crate::scene_frame::{camera_rotation, instance, perspective, yfov};
 
 /// Largest translation error, in metres, a dropped key may leave.
@@ -162,8 +162,10 @@ pub fn export_film(scene: &FilmScene, options: FilmExportOptions) -> Result<Film
     }
 
     if let Some(world) = scene.world() {
-        let assets = crate::shape::add_shape_assets(&mut out.builder, &world.ir)?;
-        let children = crate::shape::instantiate(&mut out.builder, &world.ir, &assets)?;
+        // The mesh as baked, its un-baked props spliced back in.
+        let (ir, _) = world.baked();
+        let assets = crate::shape::add_shape_assets(&mut out.builder, &ir)?;
+        let children = crate::shape::instantiate(&mut out.builder, &ir, &assets)?;
         roots.push(out.builder.nodes.len());
         out.builder
             .nodes
@@ -372,7 +374,7 @@ struct Writer {
     samplers: Vec<Value>,
     channels: Vec<Value>,
     /// Accessors already written, by their kind and bytes, so equal tracks share them.
-    accessors: HashMap<(&'static str, bool, Vec<u8>), usize>,
+    accessors: HashMap<(AccessorKind, bool, Vec<u8>), usize>,
     keys_sampled: usize,
     keys_kept: usize,
     /// The thinned facing rotation, once a view-facing prop has needed it.
@@ -381,33 +383,29 @@ struct Writer {
 
 impl Writer {
     /// Writes `values` as a float accessor of `kind`, or returns the equal one already written.
-    fn floats(&mut self, kind: &'static str, values: &[f32], bounds: bool) -> usize {
+    fn floats(&mut self, kind: AccessorKind, values: &[f32], bounds: bool) -> usize {
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-        if let Some(&index) = self.accessors.get(&(kind, bounds, bytes.clone())) {
-            return index;
+        match self.accessors.entry((kind, bounds, bytes)) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                let accessor_bounds = bounds.then(|| {
+                    let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
+                    let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                    (vec![lo], vec![hi])
+                });
+                let view = self.builder.add_view(&entry.key().2, None);
+                let index = self.builder.add_accessor(&AccessorSpec {
+                    view,
+                    byte_offset: 0,
+                    component_type: COMPONENT_FLOAT,
+                    count: values.len() / kind.width(),
+                    kind,
+                    bounds: accessor_bounds,
+                });
+                entry.insert(index);
+                index
+            }
         }
-        let width = match kind {
-            "VEC3" => 3,
-            "VEC4" => 4,
-            _ => 1,
-        };
-        let has_bounds = bounds;
-        let bounds = bounds.then(|| {
-            let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
-            let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-            (vec![lo], vec![hi])
-        });
-        let view = self.builder.add_view(&bytes, None);
-        let index = self.builder.add_accessor(&AccessorSpec {
-            view,
-            byte_offset: 0,
-            component_type: COMPONENT_FLOAT,
-            count: values.len() / width,
-            kind,
-            bounds,
-        });
-        self.accessors.insert((kind, has_bounds, bytes), index);
-        index
     }
 
     /// Adds a sampler over `keys` and returns its index.
@@ -415,11 +413,11 @@ impl Writer {
         let times: Vec<f32> = keys.iter().map(|&(t, _)| t).collect();
         let values: Vec<f32> = keys.iter().flat_map(|(_, v)| *v).collect();
         let kind = match N {
-            3 => "VEC3",
-            4 => "VEC4",
-            _ => "SCALAR",
+            3 => AccessorKind::Vec3,
+            4 => AccessorKind::Vec4,
+            _ => AccessorKind::Scalar,
         };
-        let input = self.floats("SCALAR", &times, true);
+        let input = self.floats(AccessorKind::Scalar, &times, true);
         let output = self.floats(kind, &values, false);
         self.samplers.push(json!({
             "input": input,
@@ -429,7 +427,8 @@ impl Writer {
         self.samplers.len() - 1
     }
 
-    /// Adds a thinned `LINEAR` channel animating `path` of `node` over `values`.
+    /// Adds a thinned `LINEAR` channel animating `path` of `node` over `values`, or none when they are
+    /// constant (the node's own value holds it).
     fn linear<const N: usize>(
         &mut self,
         node: usize,
@@ -540,11 +539,13 @@ impl Writer {
         ]));
         self.linear(node, "translation", times, translation);
         if track.rotation.is_empty() {
+            // Taken out so `keyed` can borrow `self` mutably while reading the keys.
             let keys = self
                 .facing
-                .get_or_insert_with(|| thin(times, rotation, <[f32; 4]>::close))
-                .clone();
+                .take()
+                .unwrap_or_else(|| thin(times, rotation, <[f32; 4]>::close));
             self.keyed(node, "rotation", rotation.len(), &keys);
+            self.facing = Some(keys);
         } else {
             self.linear(node, "rotation", times, rotation);
         }

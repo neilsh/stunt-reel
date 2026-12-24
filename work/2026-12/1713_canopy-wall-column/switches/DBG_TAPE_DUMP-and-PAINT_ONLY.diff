@@ -1,0 +1,50 @@
+diff --git a/crates/stunt-core/src/contracts/shape/register_tape.rs b/crates/stunt-core/src/contracts/shape/register_tape.rs
+index fb28fa6..5c07470 100644
+--- a/crates/stunt-core/src/contracts/shape/register_tape.rs
++++ b/crates/stunt-core/src/contracts/shape/register_tape.rs
+@@ -244,12 +244,22 @@ impl RegisterTape {
+                     }
+                 }
+                 TapeStep::MoveCentre(reg) => bank.origin = add(bank.origin, bank.reg(reg)),
+-                TapeStep::Face { corners: [a, b, c] } => verdicts.push(faces_eye(
++                TapeStep::Face { corners: [a, b, c] } => {
++                    if let Ok(path) = std::env::var("DBG_TAPE_DUMP") {
++                        let o = bank.origin;
++                        let p = |r: u16| add(o, bank.reg(r));
++                        use std::io::Write as _;
++                        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
++                            let _ = writeln!(f, "TAPE face {} regs {:?} pts {:?} {:?} {:?}", verdicts.len(), [a, b, c], p(a), p(b), p(c));
++                        }
++                    }
++                    verdicts.push(faces_eye(
+                     bank.reg(a),
+                     bank.reg(b),
+                     bank.reg(c),
+                     bank.origin,
+-                )),
++                ));
++                }
+                 TapeStep::Away { of } => {
+                     let set = verdicts.get(usize::from(of)).copied().unwrap_or(false);
+                     verdicts.push(!set);
+diff --git a/crates/stunt-render/src/paint.rs b/crates/stunt-render/src/paint.rs
+index 0c0b5fc..b3d4836 100644
+--- a/crates/stunt-render/src/paint.rs
++++ b/crates/stunt-render/src/paint.rs
+@@ -214,7 +214,16 @@ impl PaintOrder {
+         let mut order = Vec::with_capacity(self.n as usize);
+         self.emit(0, self.n, &self.cands, flags, &mut order);
+         let mut runs: Vec<PaintRun> = Vec::new();
++        let only: Option<(u32, u32)> = std::env::var("DBG_PAINT_ONLY").ok().and_then(|v| {
++            let (a, b) = v.split_once('-')?;
++            Some((a.parse().ok()?, b.parse().ok()?))
++        });
+         for place in order {
++            if let Some((a, b)) = only {
++                if place < a || place > b {
++                    continue;
++                }
++            }
+             let p = place as usize;
+             let (Some(&from), Some(&to)) = (self.tri_start.get(p), self.tri_start.get(p + 1))
+             else {

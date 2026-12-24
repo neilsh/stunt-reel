@@ -8,30 +8,12 @@ dropped. Nothing here is game-derived.
 
 from __future__ import annotations
 
-import importlib.util
 import struct
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
-lazy from types import ModuleType
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "python" / "scripts"
+from stunt_reel import build_pairing as bp
 
-
-def _load() -> ModuleType:
-    """Import `python/scripts/build_pairing.py`, which is tooling, not part of `stunt_reel`."""
-    spec = importlib.util.spec_from_file_location("build_pairing", SCRIPTS / "build_pairing.py")
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    # dataclasses resolve string annotations through sys.modules[cls.__module__].
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-bp = _load()
 ALIGNED = bp.ALIGNED
 BRACKETED = bp.BRACKETED
 IMMEDIATE = bp.IMMEDIATE

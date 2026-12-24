@@ -21,7 +21,7 @@ The game engine relies on `.RES` packages located in the `res\` directory (`DS:0
 
 **Governing invariants:** [`[I7]`](../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies), [`[I8]`](../../docs/SPEC.md#i8-dos-83-uppercase-path-normalization).
 **Contract and code:** [`contracts/vfs.rs`](../../crates/stunt-core/src/contracts/vfs.rs), [`vfs/res.rs`](../../crates/stunt-core/src/vfs/res.rs), tests in [`crates/stunt-core/tests/`](../../crates/stunt-core/tests/).
-**Fixtures:** `synthetic_minimal.res` (72 bytes), laid out in [`tests/fixtures/README.md`](../../tests/fixtures/README.md).
+**Fixtures:** `synthetic_minimal.res` (77 bytes), laid out in [`tests/fixtures/README.md`](../../tests/fixtures/README.md).
 
 ---
 
@@ -99,23 +99,34 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 ```
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
+
+`SCENES.RES` (`0x90`) is an exception: it carries no name table (§ 3.7), nor do `FASTSPR.RES`, `SPRITES.RES` and `ANIMS.RES` (§ 3.3).
 - **Containers:** `ACTORS.RES` (`0x3B`), `LETTERS.RES` (`0x3C`), `MARKERS.RES` (`0x3D`), `MILITARY.RES` (`0x3E`), `MISCELLA.RES` (`0x3F`), `STRUCTUR.RES` (`0x40`), `VEHICLES.RES` (`0x41`), `PLANES.RES` (`0x7F`).
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
-- **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
+- **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles"`, `"Planes"`; every title is in [`shape-groups.md` § 2.1](shape-groups.md#21-the-archive-in-the-ids-high-byte)).
 - **Strings $1 \dots N_{\text{items}}$:** The human-readable catalog names for each individual 3D prop (e.g., `"Bad Guy"`, `"Boom Mike"`, `"Fokker Dr.I"`, `"Control Tower"`, `"Cactus #1"`).
 - **Which string names which region:** string $N$ names region $N$, where the regions are the slices between consecutive offsets and the name table is region 0, so shape id `(res_index << 8) | item` is region `item - 1` and is named by string `item - 1`.
   On the unpatched retail `RES` files each named prop archive has one more string than payloads (the regions after the table), which is what string $N$ naming region $N$ predicts: `ACTORS.RES` has 68 regions, 67 payloads and 68 strings, `STRUCTUR.RES` 153, 152 and 153, `LETTERS.RES` 180, 179 and 180, `MARKERS.RES` 98, 97 and 98, `MILITARY.RES` 87, 86 and 87, `MISCELLA.RES` 83, 82 and 83, `PRODTOOL.RES` 164, 163 and 164, `VEHICLES.RES` 116, 115 and 116.
   `PLANES.RES` is the exception, with 111 regions, 110 payloads and 56 strings, so regions 56 and up have no string.
+  Those 55 unnamed items, `0x7F39`..`0x7F6F`, are cockpit scripts, item `m + 0x37` for model `m` ([`cockpit-scripts.md`](../stunt-exe/cockpit-scripts.md)).
   String 3 of `PLANES.RES` is `Fokker DR.1`, and `INTRO.FLM`'s shape `0x7F04` (item 4, region 3) draws as a triplane.
-  `parse_res` instead gives payload $i$ (region $i + 1$) the string $i$, one string early (payload 0 would take the category title); that mapping is [#1244](https://github.com/neilsh/stunt-reel/issues/1244), and a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
+  `parse_res` names payload $i$ (region $i + 1$) with string $i + 1$, skipping the category title at string 0; a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
   `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
+
+  `[Bounded Observation]` In the retail `PLANES.RES` (`0x7F`), compared by eye in top and side `stuntreel shape-views` renders (#1914), each named real aircraft from `0x7F02` ("F86 Sabre") to `0x7F35` ("Shuttle on 747") matches its string's type: wing count, engine count and layout, tail.
+  `0x7F2D` ("Sopwith Triplane") reads as a biplane from the side; its front view shows three wings (#3199).
+  Red Hawk `0x7F0C` has the outlines of the BAe Hawk `0x7F16` in the front and top views, in red (#3199).
+  Fictional or generic names (Red Hawk `0x7F0C`, Duck `0x7F0E`, Pterodactyl `0x7F31`, Silver Falcon `0x7F32`, Jenny 1 to 3 `0x7F36`..`0x7F38`) cannot be checked this way.
+  `data/open/planes.toml` labels its open models by these names.
+  _Source: [Red Hawk and Sopwith Triplane, by eye](../../work/2026-12/3199_open-plane-shapes/journal.md#2026-12-23-red-hawk-and-sopwith-triplane-by-eye)._
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
 #### 2. Scenery Resource Archives (`res_index <= 0x0F` / `idBase <= 0x0F00`)
 - **Containers:** `SCENERY1.RES` (`0x02`) through `SCENERY6.RES` (`0x07`), and `GAME.RES` (`0x01`), whose region 0 is also a shape (§ 3.3).
 - **Absence of Names:** Scenery models are never selected through the interactive Set Designer GUI.
   They are placed automatically across the island landscape by `MAP.BIN` using global scenery object IDs.
+  `[Supported Inference]` The community SODParse headers (`Developer/SODParse/Fragment/scenery1.h` to `scenery6.h`) name every item by its full id (`res_index << 8 | item`), one name per id up to `item_count` ([`stock-shapes.md` § 3](stock-shapes.md#3-the-top-40)).
 - **Data Layout:** The ASCII string table is omitted.
   The first offset $\text{ofs}[0]$ points directly to the first raw `.SOD` geometry model (starting with the 2-byte magic word `0x000C`).
 - **Parser Fallback:** When a parser encounters a scenery file, it detects that `data[ofs[0]..ofs[1]]` starts with `0x000C` (or contains non-ASCII graphics bytes) and automatically generates synthetic 8.3 entry names: `0000.BIN`, `0001.BIN`, etc.
@@ -144,30 +155,33 @@ When `PLAYONE.EXE`, a `.FLM` choreography stream, or a `.SET` scenery file refer
 
 The catalog of `.RES` indices, recovered from `SITools/ResMaker/indices.txt` and checked against the retail CD-ROM file set.
 The last column follows the § 3.1 rule; for `GAME.RES` it is `[Bounded Observation]`: region 0 of the retail and Patch #3 copies begins with the SOD magic `0x000C`, not a name.
+`SCENES.RES` is the exception to that rule: its region 0 is 4 bytes (`1a 00 de 00`), not a name table (§ 3.7).
 _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-gameres-has-no-name-table)._
+The last column's titles for the nine shape archives, and the absence of a name table in `FASTSPR.RES`, `SPRITES.RES` and `ANIMS.RES`, are `[Bounded Observation]` on the retail `RES\` (all three have an index above `0x0F`, so they break § 3.1's rule); `indices.txt` itself gives file names only, so the *Contents* column has no source in it.
+_Source: [archive title strings](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
 
 | Index (Dec) | Index (Hex) | Archive Filename | Contents & Engine Role | String Table Present? |
 | :---: | :---: | :--- | :--- | :---: |
 | **1** | `0x01` | `GAME.RES` | Core UI dialog strings, fonts, menus, and system bitmaps (per `indices.txt`, unchecked; its item `0x0D` is a shape) | No (`ofs[0]` direct to SOD) |
-| **2** | `0x02` | `SCENERY1.RES` | Island terrain scenery models (Sector 1: Airfield & Coast) | No (`ofs[0]` direct to SOD) |
-| **3** | `0x03` | `SCENERY2.RES` | Island terrain scenery models (Sector 2: Mountain Range) | No (`ofs[0]` direct to SOD) |
-| **4** | `0x04` | `SCENERY3.RES` | Island terrain scenery models (Sector 3: City & Downtown) | No (`ofs[0]` direct to SOD) |
-| **5** | `0x05` | `SCENERY4.RES` | Island terrain scenery models (Sector 4: Canyons & Desert) | No (`ofs[0]` direct to SOD) |
-| **6** | `0x06` | `SCENERY5.RES` | Island terrain scenery models (Sector 5: Farmland & Hills) | No (`ofs[0]` direct to SOD) |
-| **7** | `0x07` | `SCENERY6.RES` | Island terrain scenery models (Sector 6: Offshore Islands) | No (`ofs[0]` direct to SOD) |
-| **31** | `0x1F` | `FASTSPR.RES` | Software rasterizer fast 2D sprites and blit masks | Yes |
-| **58** | `0x3A` | `PRODTOOL.RES` | Production tools: film slates, camera tripods, light stands | Yes |
+| **2** | `0x02` | `SCENERY1.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **3** | `0x03` | `SCENERY2.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **4** | `0x04` | `SCENERY3.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **5** | `0x05` | `SCENERY4.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **6** | `0x06` | `SCENERY5.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **7** | `0x07` | `SCENERY6.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **31** | `0x1F` | `FASTSPR.RES` | Software rasterizer fast 2D sprites and blit masks | No |
+| **58** | `0x3A` | `PRODTOOL.RES` | Production tools: film slates, camera tripods, light stands | Yes (`"Production Tools"`) |
 | **59** | `0x3B` | `ACTORS.RES` | Animated character props: humans, animals, trees, plants | Yes (`"Mammals and Plants"`) |
-| **60** | `0x3C` | `LETTERS.RES` | 3D alphabet characters, digits, and roadside signage | Yes |
-| **61** | `0x3D` | `MARKERS.RES` | Runway pylons, target markers, navigation buoys, cones | Yes |
-| **62** | `0x3E` | `MILITARY.RES` | Military equipment: tanks, artillery, missiles, radar | Yes |
-| **63** | `0x3F` | `MISCELLA.RES` | Clutter props: barrels, furniture, crates, ladders, tools | Yes |
-| **64** | `0x40` | `STRUCTUR.RES` | Architecture: hangars, bridges, skyscrapers, warehouses | Yes |
-| **65** | `0x41` | `VEHICLES.RES` | Vehicles: cars, trucks, trains, speedboats, ground tugs | Yes |
-| **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes |
-| **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | Yes |
-| **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | Yes |
-| **144** | `0x90` | `SCENES.RES` | Set templates and stage backdrop definitions | Yes |
+| **60** | `0x3C` | `LETTERS.RES` | 3D alphabet characters, digits, and roadside signage | Yes (`"Letters and Numbers"`) |
+| **61** | `0x3D` | `MARKERS.RES` | Runway pylons, target markers, navigation buoys, cones | Yes (`"Markers and Signs"`) |
+| **62** | `0x3E` | `MILITARY.RES` | Military equipment: tanks, artillery, missiles, radar | Yes (`"Military Equipment"`) |
+| **63** | `0x3F` | `MISCELLA.RES` | Clutter props: barrels, furniture, crates, ladders, tools | Yes (`"Miscellaneous"`) |
+| **64** | `0x40` | `STRUCTUR.RES` | Architecture: hangars, bridges, skyscrapers, warehouses | Yes (`"Structures"`) |
+| **65** | `0x41` | `VEHICLES.RES` | Vehicles: cars, trucks, trains, speedboats, ground tugs | Yes (`"Vehicles"`) |
+| **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes (`"Planes"`) |
+| **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | No |
+| **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | No |
+| **144** | `0x90` | `SCENES.RES` | The 32 contest scenes: briefing text and a `.SET` each (§ 3.7) | No |
 | **191** | `0xBF` | `DIALOG.RES` | Sound stage dialogue audio clips (8-bit PCM) | Yes |
 
 ### 3.4 Compression Flags & Payload Encodings
@@ -178,7 +192,7 @@ _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradict
 - **Payload-Specific Encodings:** While `.RES` acts as an uncompressed packfile, payloads embedded within it utilize internal compression or bytecode schemes:
   - `.SOD`: Procedural bytecode display lists (self-contained VM execution streams).
   - `.SPR`: Run-Length Encoded (RLE) 8-bit paletted scanlines with transparency keying (`0x00`).
-  - `.VOC`: 8-bit unsigned PCM audio blocks with Creative Voice File headers.
+  - Sound items: a type byte, then raw or 4-bit delta-coded PCM, XMIDI music or PC-speaker data ([`sound-chunk.md`](audio/sound-chunk.md)); the files that hold them are listed in [`sound-files.md`](audio/sound-files.md).
 
 ### 3.5 Name Normalization Policy (`[I8]`)
 
@@ -187,6 +201,98 @@ System invariant `[I8]` mandates that all virtual filesystem keys are normalized
 - All ASCII characters are converted via `.to_ascii_uppercase()`.
 - If an entry name is empty or contains non-ASCII characters, the parser deterministically generates an uppercase 4-digit hexadecimal identifier: `format!("{:04X}.BIN", entry_index)`.
 - Lookups in `VfsArchive` are strictly case-insensitive: querying `"fokker.sod"`, `"FOKKER.SOD"`, or `"Fokker.Sod"` accesses the exact same underlying byte payload.
+
+---
+
+### 3.6 Developer File Names of Byte-Identical Regions
+
+`[Established]` for each match below: the region's bytes and the `.BIN` file's bytes have the same SHA-256, over the retail archives in `corpus/stuntisl/RES/` and every `.BIN` under `SITools/OBJECTS/Planes/`, subfolders included.
+_Source: [Retail shapes match SITools developer files byte for byte](../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)._
+
+- **Developer file name**: the name the SITools archive gives the developer's compiled `.BIN` file.
+  It is not the game's name, which `PLANES.RES` holds in its name table (§ 3.1); `GAME.RES` has no name table, so its rows carry no game name.
+- **Shape id**: `(res_index << 8) | (region + 1)` (§ 3.2), with the region numbered as in § 3.1.
+- **Coverage**: 67 regions in all, 51 in `PLANES.RES` (regions 1 to 55, except 14, 28, 34 and 47) and 16 of the 17 `GAME.RES` regions; region #16 (74 bytes) matches no `.BIN`.
+  Eight of the `PLANES.RES` files sit in `ANDYPLN/`.
+  Three `GAME.RES` regions also appear in another archive, listed under *Also in*.
+
+| Shape id | Archive | Region | Game name | Developer file name | Bytes | Also in |
+|---|---|---:|---|---|---:|---|
+| `0x0101` | GAME.RES | #0 | — | `BULLET.BIN` | 48 | — |
+| `0x0102` | GAME.RES | #1 | — | `BOMB1.BIN` | 2,054 | — |
+| `0x0103` | GAME.RES | #2 | — | `AIM-7.BIN` | 2,426 | MILITARY.RES #1 |
+| `0x0104` | GAME.RES | #3 | — | `CAMERA1.BIN` | 3,408 | PRODTOOL.RES #37 |
+| `0x0105` | GAME.RES | #4 | — | `EXP1.BIN` | 58 | — |
+| `0x0106` | GAME.RES | #5 | — | `EXP2.BIN` | 58 | — |
+| `0x0107` | GAME.RES | #6 | — | `EXP3.BIN` | 58 | — |
+| `0x0108` | GAME.RES | #7 | — | `EXP4.BIN` | 58 | — |
+| `0x0109` | GAME.RES | #8 | — | `EXP5.BIN` | 58 | — |
+| `0x010A` | GAME.RES | #9 | — | `EXP6.BIN` | 58 | — |
+| `0x010B` | GAME.RES | #10 | — | `EXP7.BIN` | 58 | — |
+| `0x010C` | GAME.RES | #11 | — | `EXP8.BIN` | 58 | — |
+| `0x010D` | GAME.RES | #12 | — | `SMOKE.BIN` | 288 | PRODTOOL.RES #127 |
+| `0x010E` | GAME.RES | #13 | — | `EGG.BIN` | 3,122 | — |
+| `0x010F` | GAME.RES | #14 | — | `EGGSPLT1.BIN` | 964 | — |
+| `0x0110` | GAME.RES | #15 | — | `EGGSPLT2.BIN` | 964 | — |
+| `0x7F02` | PLANES.RES | #1 | F86 Sabre | `ANDYPLN/SABRE7.BIN` | 6,688 | — |
+| `0x7F03` | PLANES.RES | #2 | Hang Glider | `ANDYPLN/HANGLIDE.BIN` | 6,656 | — |
+| `0x7F04` | PLANES.RES | #3 | Fokker DR.1 | `ANDYPLN/FOKKERM.BIN` | 12,566 | — |
+| `0x7F05` | PLANES.RES | #4 | Pitts Special | `ANDYPLN/PITTSC.BIN` | 9,328 | — |
+| `0x7F06` | PLANES.RES | #5 | P51D Mustang | `ANDYPLN/P51W.BIN` | 9,390 | — |
+| `0x7F07` | PLANES.RES | #6 | Curtis June Bug | `ANDYPLN/CURTISSH.BIN` | 14,356 | — |
+| `0x7F08` | PLANES.RES | #7 | Paraglider | `ANDYPLN/PARAFOIL.BIN` | 8,358 | — |
+| `0x7F09` | PLANES.RES | #8 | F16C Falcon | `F16X.BIN` | 7,710 | — |
+| `0x7F0A` | PLANES.RES | #9 | F/A18 Hornet | `F18WGEAR.BIN` | 8,474 | — |
+| `0x7F0B` | PLANES.RES | #10 | Mirage 2000 | `MIRAGEG.BIN` | 9,478 | — |
+| `0x7F0C` | PLANES.RES | #11 | Red Hawk | `RDARROW.BIN` | 8,136 | — |
+| `0x7F0D` | PLANES.RES | #12 | MiG 25 Foxbat | `MIG25WGE.BIN` | 7,610 | — |
+| `0x7F0E` | PLANES.RES | #13 | Duck | `FLYDUCK.BIN` | 2,770 | — |
+| `0x7F10` | PLANES.RES | #15 | A6E Intruder | `A6WGEAR.BIN` | 10,252 | — |
+| `0x7F11` | PLANES.RES | #16 | Cessna 172 | `CSNA172G.BIN` | 10,412 | — |
+| `0x7F12` | PLANES.RES | #17 | Learjet 60 | `LRJETG.BIN` | 10,582 | — |
+| `0x7F13` | PLANES.RES | #18 | Mitsubishi Zero | `ZEROG.BIN` | 12,724 | — |
+| `0x7F14` | PLANES.RES | #19 | Messer. BF109G | `BF109X.BIN` | 14,122 | — |
+| `0x7F15` | PLANES.RES | #20 | P38 Lightning | `P38STAR.BIN` | 22,126 | — |
+| `0x7F16` | PLANES.RES | #21 | Hawk | `HAWKG.BIN` | 8,164 | — |
+| `0x7F17` | PLANES.RES | #22 | F15C Eagle | `F15WGEAR.BIN` | 7,198 | — |
+| `0x7F18` | PLANES.RES | #23 | Bristol Bulldog | `BRISTOL.BIN` | 11,868 | — |
+| `0x7F19` | PLANES.RES | #24 | Sopwith Camel | `SOPWITH.BIN` | 8,428 | — |
+| `0x7F1A` | PLANES.RES | #25 | F4U Corsair | `CRSRGX.BIN` | 16,588 | — |
+| `0x7F1B` | PLANES.RES | #26 | Spitfire | `SFIRE.BIN` | 14,362 | — |
+| `0x7F1C` | PLANES.RES | #27 | B2 Stealth Bomber | `B2WGEAR.BIN` | 6,216 | — |
+| `0x7F1E` | PLANES.RES | #29 | MiG 29 Fulcrum | `MIG29WGE.BIN` | 7,718 | — |
+| `0x7F1F` | PLANES.RES | #30 | SR71 Blackbird | `SR71GX.BIN` | 10,532 | — |
+| `0x7F20` | PLANES.RES | #31 | Douglas DC10 | `DC10WGEA.BIN` | 15,054 | — |
+| `0x7F21` | PLANES.RES | #32 | Boeing 727 | `727XGEAR.BIN` | 12,504 | — |
+| `0x7F22` | PLANES.RES | #33 | Boeing 737 | `737WGEAR.BIN` | 13,888 | — |
+| `0x7F24` | PLANES.RES | #35 | Piper Cherokee | `PIPER3.BIN` | 8,594 | — |
+| `0x7F25` | PLANES.RES | #36 | Messer. BF110 | `BF110FIN.BIN` | 18,534 | — |
+| `0x7F26` | PLANES.RES | #37 | Junkers 87D Stuka | `STUKAG.BIN` | 12,378 | — |
+| `0x7F27` | PLANES.RES | #38 | V-35 Bonanza | `BONANZ2.BIN` | 10,532 | — |
+| `0x7F28` | PLANES.RES | #39 | Lockheed Tr1 | `U2X.BIN` | 10,470 | — |
+| `0x7F29` | PLANES.RES | #40 | Lockheed U2 | `TR1X.BIN` | 7,918 | — |
+| `0x7F2A` | PLANES.RES | #41 | Curtis Jenny | `JENNY.BIN` | 7,666 | — |
+| `0x7F2B` | PLANES.RES | #42 | F4E Phantom | `F4_WGEAR.BIN` | 8,542 | — |
+| `0x7F2C` | PLANES.RES | #43 | Tupolev 142 Bear | `BEAR.BIN` | 21,448 | — |
+| `0x7F2D` | PLANES.RES | #44 | Sopwith Triplane | `SOPTRI.BIN` | 10,136 | — |
+| `0x7F2E` | PLANES.RES | #45 | MiG 15 Midget | `MIG15GX.BIN` | 8,168 | — |
+| `0x7F2F` | PLANES.RES | #46 | Junkers JU88A | `JU88G2.BIN` | 19,358 | — |
+| `0x7F31` | PLANES.RES | #48 | Pterodactyl | `PTDCTYL3.BIN` | 3,908 | — |
+| `0x7F32` | PLANES.RES | #49 | Silver Falcon | `F16X2.BIN` | 7,710 | — |
+| `0x7F33` | PLANES.RES | #50 | Military P51 | `ANDYPLN/P51K.BIN` | 9,382 | — |
+| `0x7F34` | PLANES.RES | #51 | Space Shuttle | `SHUTTLE2.BIN` | 6,412 | — |
+| `0x7F35` | PLANES.RES | #52 | Shuttle on 747 | `747WSHUT.BIN` | 23,074 | — |
+| `0x7F36` | PLANES.RES | #53 | Jenny 1 | `JEN_1.BIN` | 8,110 | — |
+| `0x7F37` | PLANES.RES | #54 | Jenny 2 | `JEN_2.BIN` | 7,604 | — |
+| `0x7F38` | PLANES.RES | #55 | Jenny 3 | `JEN_3.BIN` | 7,528 | — |
+
+### 3.7 The Contest Scenes in `SCENES.RES`
+
+The 32 contest sets of the printed handbook (p.82, quoted in [#1799](https://github.com/neilsh/stunt-reel/issues/1799)) are the 32 entries of `RES/SCENES.RES` (`res_index` `0x90`), and each one's `.SET` is byte-identical to its `SETS\` replica; `CTRY`, `LAND`, `PLANES` and `TOD` are the replicas with no scene.
+The byte identity is measured; that these entries are the contest sets rests on their count, their `Scene N` titles and the handbook, since no `STUNT.EXE` reader of `SCENES.RES` was traced. `[Supported Inference]`
+An entry is a byte 0–3 whose meaning is open, the NUL-separated text `Scene N: <title>` and its briefing ended by `00 00`, the `.SET`, and a trailing `0xFF`; the archive's region 0 is 4 bytes, not a name table.
+`test_corpus_contest_scenes_are_the_replicas` in [`set_codec_test.rs`](../../crates/stunt-core/tests/it/set_codec_test.rs) checks every entry against the replicas.
+_Source: [2026-12-05: the contest scenes in SCENES.RES](../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)._
 
 ---
 
@@ -203,6 +309,7 @@ The following backlog documents unresolved questions and their empirical status:
 | **Q-RES-05** | European CD-ROM multilingual string tables | French/German releases may include localized prop display strings in `GAME.RES` or `ACTORS.RES`. | `[Bounded Observation]` | Ensure UTF-8 / CP437 decoding handles extended Latin characters gracefully without panic. |
 | **Q-RES-06** | Kaitai `_index` in `pos:`/`size:` | Slicing regions with `repeat: expr` and `offsets[_index + 1]` compiles under KSC 0.11, but the generated Python raises `UnboundLocalError` for the loop variable on every corpus `.RES`. | `[Bounded Observation]` | [`res.ksy`](res.ksy) passes `_index` into a parameterised `segment(i)` type; do not rewrite it into the failed form. |
 | **Q-RES-07** | Dynamic scenery swapping | Whether `SCENERY1.RES`-`SCENERY6.RES` load during flight by player position or are staged from the `.SET` scene configuration. | `[Hypothesis]` | Load the set's scenery archives up front. |
+| **Q-RES-08** | `SCENES.RES` leading byte | Each contest scene (§ 3.7) starts with a byte 0–3 (7, 7, 7 and 11 scenes); no `STUNT.EXE` reader was traced. | `[Bounded Observation]` | Keep the byte; a difficulty or prize tier would fit. |
 
 ---
 

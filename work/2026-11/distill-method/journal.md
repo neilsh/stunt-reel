@@ -1,12 +1,12 @@
 # Journal: distilling `method.md`
 
-The dated rounds of [`method.md`](../../../research/parity/method.md) as of commit `5458030`, moved here verbatim when the note was distilled to current truth. Only relative link paths changed; a `§` or section number in the moved text names a section of the note as it stood at `5458030` (`git show 5458030:research/parity/method.md`). Each round's figures were first logged in the frozen [parity log](../../2026-10/parity-log/log.md) or the journal the text cites.
+The dated rounds of [`method.md`](../../../research/parity/measurement/method.md) as of commit `5458030`, moved here verbatim when the note was distilled to current truth. Only relative link paths changed; a `§` or section number in the moved text names a section of the note as it stood at `5458030` (`git show 5458030:research/parity/method.md`). Each round's figures were first logged in the frozen [parity log](../../2026-10/parity-log/log.md) or the journal the text cites.
 
 ## 2026-10-21: a worst mover the mean hid
 
 6. **Look at the worst movers before trusting the mean.** Open `compare_regressed_*.png` and `compare_improved_*.png` (`reference | before | after | |ref-before| | |ref-after|`). A mean can hide a regression or an improvement: the axis fix (`82ea965`) made the biplane upright like `PLAYONE` yet lowered mean SSIM 0.571 -> 0.567, because size and position error remain (`[Bounded Observation]`: worst frames about ticks 426-492, -0.02).
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 1 (step 6).
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 1 (step 6).
 
 ## 2026-10-22: fade-compensated scoring, retired
 
@@ -14,7 +14,7 @@ From `36a7305` to `5bf6afe` the comparator also reported `ssim_compensated` (the
 
 * **Compensating a render that already models the fade.** Once the renderer applied var 14, scaling its luminance by the fade level counted the fade twice: compensated SSIM stayed at 0.617 while raw SSIM rose from 0.495 to 0.667. Compensation was retired in `8cabb2a` (section 2.1) (`[Bounded Observation]`).
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.1 and § 4.1.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.1 and § 4.1.
 
 ## 2026-10-22: recapture variance of four CTRY.FLM capture sets
 
@@ -24,7 +24,7 @@ From `36a7305` to `5bf6afe` the comparator also reported `ssim_compensated` (the
   * *The reference is not deterministic at a fixed tick.* Reference-vs-reference SSIM over the 114 scored ordinals is 0.938 to 0.990, and over frames sharing an exact `film_tick` 0.939 to 0.997 (index equality 0.95 to 0.99 above the button bar). `ctry` and `ctry_r3` (140-frame runs) sit at 0.94 against the others while `ctry_r2` against `ctry_r4` (124-frame runs) is 0.997. The cause is not identified (`[Hypothesis]`: state that is not the film clock, such as the cursor or wall-clock effects). Practical reading: a parity score above about 0.95 cannot be told apart from the capture's own noise, so the 0.88 and 0.90 gates are reachable but the ceiling is not 1.0.
   * Method: palette to Rec. 601 luminance, 320x200 stretched to 320x240, the comparator's 11x11 windows with stride 8, rows 0 to 221 only (above the button bar), windows with no variance on either side counted as 1.0.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 3.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 3.
 
 ## 2026-10-23: the sky mask becomes the 227 to 238 band
 
@@ -38,13 +38,13 @@ Tier `[Bounded Observation]`. Since 2026-10-23 (commits `b9a2b93`, `2fc0ca2`) th
 
 The old IoU mostly measured how much of the capture's sky lay outside its one modal band. The new value says the non-sky silhouette is close on `CTRY.FLM` and less so on `INTRO.FLM`, in line with SSIM. IoU figures recorded before this change are on the old scale and are not comparable with it. Golden reports for the scoring-call extraction are the `after_<film>/report.json` files under `build/scratch/rebase/` (not committed).
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.0.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.0.
 
 ## 2026-10-30: the first plan-run capture of CTRY.FLM
 
 * **Same film, new capture.** A full `CTRY.FLM` run on the new path (`captures/vault-ctry/frames/002`, 113 frames, stride 11 ticks) agrees with the DOSBox-X reference `001` on 0.951 of the first 60,000 page indices over the 37 film ticks the two share within one tick (8 exactly), with five frames under 0.90; that is inside the capture's own reference-versus-reference noise above. `references.toml` still names `001`: promoting `002` waits for a rescore that shows it is no worse. Captures now run at 45,000 cycles rather than `002`'s 7,000, so the page sits closer to its tick ([`../playone-exe/capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4); a reference to promote should be captured at the current profile.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 3.1.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 3.1.
 
 ## 2026-10-31: the metric bench
 
@@ -75,7 +75,7 @@ Reading:
 * **`INTRO.FLM`**, 278 scored frames: same picture (removing actors improves `ssim` by 11σ, no metric passes). Its two captures agree so closely that σ is 1.7e-5 for `ssim_structured` and 1.3e-6 for `ssim_props`, so σ units there are inflated and not comparable with `CTRY.FLM`; `index_ocean` is `n/a` throughout.
 * **Haiku judge** (spec experiment): 310 composites (capture | A | B, both orders, 10 control pairs) over five Haiku subagents; one returned no answers, declining to guess. On the 248 answered, accuracy per fault ran from 0.24 (flat terrain) to 0.71 (1-column shift) and the wrong-tick control scored 0.67, below the 0.9 bar, so the arm is dropped. Control pairs read A 56% of the time. The judges reported most pairs as indistinguishable at 320x240.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.2.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.2.
 
 ## 2026-10-31: error categories graded by a vision model
 
@@ -98,7 +98,7 @@ Reading:
 * **A category's grade can fall when the error gets worse.** With the aircraft removed, the graders moved `aircraft-parts-missing=3` to `aircraft-absent=3`; taking the highest grade among the matching categories hid that, so detection compares each category.
 * **What the render gets wrong, real frames:** `CTRY.FLM`, aircraft parts missing in 11–12 of 12 and its shape broken in 8–10, the shadow, sea band and scenery in 3–5 each; `INTRO.FLM`, aircraft absent in 7–10, shadow shape wrong in 7, ground actors missing in 6, scenery (the fence) in 3–7.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.3.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.3.
 
 ## 2026-10-31: per-second scoring of a video capture
 
@@ -117,13 +117,13 @@ A prototype of `stuntreel parity` (commit `d80e29e`, kept on branch `feat/video-
 
 What would have to change before trying again: a significance margin on `slip` (best minus film-offset SSIM above the noise, about 0.03), a film offset fixed by a run over unaltered seconds or from the log rather than refitted per render, and a metric that registers geometric error at this parity level.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 4.4.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 4.4.
 
 ## 2026-11-01: calibrating the error readout
 
 The readout now runs as `mise run parity-bench -- errors-make` and `errors-score`: the first writes the sheets and the grading brief, one Haiku subagent writes the grades, and the second writes `readout.json`, compares it with an earlier one and, on a calibrating run, checks controls and planted faults against the bars above. The procedure is the "Error readout" section of the [`improving-render-parity`](../../../.agents/skills/improving-render-parity/SKILL.md) skill. Its first calibration (2026-11-01, same renders) passed on both films: controls clean on 12/12 (`CTRY.FLM`) and 10/12 (`INTRO.FLM`), actors removed caught on 5/6 and 6/6, the shift on 0/6 and the advance on 2/6 and 0/6; two of those eight checks moved two sheets from the probe's Haiku column, so a check that moves by one or two between calibrations is noise. Haiku grading the same 12 real sheets twice agreed within one grade on 174 of 180 cells (`CTRY.FLM`, ticks 4–983) and 171 of 180 (`INTRO.FLM`, 1009–3116), and a category's count of frames graded 2 or more moved by up to 3 between the two passes, so `compare` reports a category only when its count moves by 4 or more (`min_change`). A second calibration of `INTRO.FLM` on the same 42 sheets, by a fresh Haiku grader, failed: controls clean 9/12, actors removed 4/6, shift 1/6, advance 1/6. The control sheets graded dirty were different ones each time (ticks 1009 and 2687 first; 1108, 1317 and 2068 the second time), and on every one the two panels are identical and the difference panel black: on four of the five Haiku graded `aircraft-absent` 3, three of them with the aircraft plainly drawn and one (2068) with no aircraft in either panel. So `aircraft-absent` now requires an aircraft in the capture, and the brief says a black difference panel means every grade is 0. Two more calibrations of `INTRO.FLM` under that brief split: one passed (controls 10/12, actors removed 5/6, shift 0/6, advance 0/6), one failed (9/12, 3/6, 2/6, 1/6), the failing grader still marking identical panels dirty (ticks 1009 and 1416). One Haiku pass therefore misreads about one `INTRO.FLM` control in four whatever the brief says. A control's recapture is pixel-identical to the reference, so its difference panel is black, which no real sheet's is; the control count is therefore reported but no longer gates a calibration, which now passes on actors removed alone (5 of 6). A run with no actors-removed sheet is reported inconclusive, not passed; a planted sheet counts as caught only when its paired real sheet was graded; the scorer counts only the sheets `errors-make` wrote; and the render check hashes each graded tick's PNG, index and layer planes. On that bar the two runs still split (5/6 and 3/6), so a calibration of `INTRO.FLM` is a lead until it passes twice in a row. The readout therefore grades each sheet twice with Haiku (`brief.md`, `brief-2.md`), and `errors-disputes` sends the sheets the two passes disagree on, where some category is 2 or more in one pass and not the other, to one Sonnet grader (`brief-tiebreak.md`); `errors-score` takes those sheets from Sonnet and the rest from the first pass. Two `INTRO.FLM` calibrations graded that way both passed: actors removed 6/6 and 5/6, controls 12/12 and 12/12, shift 1/6 and 0/6, advance 1/6 and 2/6. The passes disagreed on 21 and 30 of 42 sheets: with 18 categories one category crossing 2 is enough, so Sonnet grades half or more of a run, at roughly twice the subagent cost of one Haiku pass.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.3.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.3.
 
 ## 2026-11-06: render start-up, parallel runs and the reference's archive
 
@@ -131,7 +131,7 @@ The readout now runs as `mise run parity-bench -- errors-make` and `errors-score
 * **Parallel parity runs are GPU-bound (`[Bounded Observation]`, 2026-11-06, `48f5d49`).** On a machine with 16 threads, 31 GiB of RAM and an RTX 4070 Laptop GPU (8 GiB), headless renders run on the GPU (the `HighPerformance` adapter) and keep 0.4 to 0.65 of a core busy each. A render costs about 300 MiB of RAM and 200 MiB of VRAM whatever the film's length (`BOMB.FLM` and `LOCATION.FLM` as much as CTRY), and a score about 35 MiB. Render-and-score pairs per second, CTRY and INTRO alternating: 0.19–0.25 at one job, 0.80–0.86 at 8 (2.1 GiB of RAM, 1.8 GiB of VRAM), 1.0–1.16 at 16 (4.1 GiB, 3.2 GiB), and a noisy 0.83–1.30 at 32 with the GPU saturated (6.4 GiB of VRAM). `mise run parity` and `mise run sweep` therefore default `--jobs` to 8; `--jobs 1` and `--jobs 8` print identical scores.
 * **The render does not play the reference's archive (`[Bounded Observation]`, 2026-11-06, `48f5d49`).** `reference_job` takes the first non-duplicate copy of a slug in sorted path order (`batch_films.find`) and its sibling `.ALL` (`all_archive.resolve_all`). For both references that copy is `siarchive/Films/NewPLAY/Vault/`, whose `CTRY.ALL` (`3e93b739…`) and `INTRO.ALL` (`412ac365…`) differ from the demo archives the captures recorded in `meta.json` `all_sha256` (`9de1bc1e…`, `27935a36…`). Renders from either archive score the same to four decimals (CTRY 0.8725 / IoU 0.9897 over 114 of 121 frames scored, INTRO 0.8273 / 0.9856 over 209 of 346), so no recorded score is affected. Nothing checks the render's archive against the capture's, and `references.archive_makeone_build` calls a `.ALL` shipped under `siarchive/` `unknown`, which `require_builds` refuses for any film whose row names a `makeone`; `SPLANES.FLM` has no other copy, so it cannot be captured against a row until the archive is pinned by hash. Closed by [ADR 0037](../../../docs/adr/0037-a-reference-pins-its-archive.md): each row pins `all_sha256`, the render and `capture-ref` resolve the archive by it, and `parity` refuses a capture that recorded another; `[ctry]` and `[intro]` now render the demo archives, at the same scores.
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 3.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 3.
 
 ## 2026-11-07: recapture noise, the build floor and lavapipe
 
@@ -157,10 +157,10 @@ Reading:
 
 _Source: [2026-11-07: recapture noise and build floor](../242_vault-parity-films/journal.md#2026-11-07-recapture-noise-and-build-floor)._
 
-* **The 0.002 adoption floor is a policy bound, not a noise model (`[Bounded Observation]`, 2026-11-07, `740c608`).** Three binaries of one revision, the gate's release build and two `mise run build-at` builds from an emptied `target/build-at` (three different SHA-256 hashes), rendered all seven reference films to byte-identical render trees (`frames.zst`, `layers.zst`, `palettes.zst`, previews and `render.json`) and so scored them identically, as the bench's build floor (§ 2.2) found on `CTRY.FLM`: on this machine and GPU (RTX 4070), builds of one revision added no spread. The 2026-10 spread of 0.7706 to 0.7718 on `CTRY.FLM` ([`probes.md`](../../../research/parity/probes.md) § 5) has not recurred; its cause is unknown. The floor is a policy choice, not a statistical confidence interval; recapture noise (§ 2.2.1) is the larger term. _Source: [2026-11-07: recapture noise and build floor](../242_vault-parity-films/journal.md#2026-11-07-recapture-noise-and-build-floor)._
+* **The 0.002 adoption floor is a policy bound, not a noise model (`[Bounded Observation]`, 2026-11-07, `740c608`).** Three binaries of one revision, the gate's release build and two `mise run build-at` builds from an emptied `target/build-at` (three different SHA-256 hashes), rendered all seven reference films to byte-identical render trees (`frames.zst`, `layers.zst`, `palettes.zst`, previews and `render.json`) and so scored them identically, as the bench's build floor (§ 2.2) found on `CTRY.FLM`: on this machine and GPU (RTX 4070), builds of one revision added no spread. The 2026-10 spread of 0.7706 to 0.7718 on `CTRY.FLM` ([`probes.md`](../../../research/parity/measurement/probes.md) § 5) has not recurred; its cause is unknown. The floor is a policy choice, not a statistical confidence interval; recapture noise (§ 2.2.1) is the larger term. _Source: [2026-11-07: recapture noise and build floor](../242_vault-parity-films/journal.md#2026-11-07-recapture-noise-and-build-floor)._
 
-* **Lavapipe does not score like a GPU (`[Bounded Observation]`, 2026-11-07, `aa76d1e`).** The same commit scored CTRY 0.6446 / INTRO 0.6040 `mean_ssim_scored` on Mesa lavapipe in a cloud session ([ADR 0039](../../../docs/adr/0039-cloud-sessions-fetch-pinned-game-archives.md)) and CTRY 0.8725 / INTRO 0.8273 on the RTX 4070 machine, the logged figures, with identical IoU (0.9897, 0.9856) and scored counts (114, 209). Index agreement fell to 0.663 and 0.612 against 0.890 and 0.830, so lavapipe writes other palette indices inside the same silhouettes; the loss is in the props class. The renderer commits after `48f5d49` keep the GPU score. The cause is Mesa's software clipper, not a renderer commit ([`lavapipe.md`](../../../research/parity/lavapipe.md)), and the guard in `fragment_index` leaves lavapipe less than the 0.002 adoption margin from these GPU figures (a policy bound, not a noise model; see the adoption-floor bullet above), so whether the two backends are equivalent is still open. Until a GPU run confirms the guard leaves GPU output unchanged ([#265](https://github.com/neilsh/stunt-reel/issues/265)), an adoption decision still needs a GPU run.
+* **Lavapipe does not score like a GPU (`[Bounded Observation]`, 2026-11-07, `aa76d1e`).** The same commit scored CTRY 0.6446 / INTRO 0.6040 `mean_ssim_scored` on Mesa lavapipe in a cloud session ([ADR 0039](../../../docs/adr/0039-cloud-sessions-fetch-pinned-game-archives.md)) and CTRY 0.8725 / INTRO 0.8273 on the RTX 4070 machine, the logged figures, with identical IoU (0.9897, 0.9856) and scored counts (114, 209). Index agreement fell to 0.663 and 0.612 against 0.890 and 0.830, so lavapipe writes other palette indices inside the same silhouettes; the loss is in the props class. The renderer commits after `48f5d49` keep the GPU score. The cause is Mesa's software clipper, not a renderer commit ([`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md)), and the guard in `fragment_index` leaves lavapipe less than the 0.002 adoption margin from these GPU figures (a policy bound, not a noise model; see the adoption-floor bullet above), so whether the two backends are equivalent is still open. Until a GPU run confirms the guard leaves GPU output unchanged ([#265](https://github.com/neilsh/stunt-reel/issues/265)), an adoption decision still needs a GPU run.
 
-* **Lavapipe interpolated the `linear` shade varying to NaN on near ground polygons (`[Supported Inference]`, 2026-11-07, fixed by a guard in `fragment_index`).** Mesa's software clipper divides 0 by 0 when it weights a `noperspective` varying on some clipped edges, so large ground decals near the eye drew palette index 0. With the guard, lavapipe scores less than the 0.002 adoption margin from the GPU; backend equivalence is still open. Mechanism, evidence, candidate fixes and open questions: [`lavapipe.md`](../../../research/parity/lavapipe.md).
+* **Lavapipe interpolated the `linear` shade varying to NaN on near ground polygons (`[Supported Inference]`, 2026-11-07, fixed by a guard in `fragment_index`).** Mesa's software clipper divides 0 by 0 when it weights a `noperspective` varying on some clipped edges, so large ground decals near the eye drew palette index 0. With the guard, lavapipe scores less than the 0.002 adoption margin from the GPU; backend equivalence is still open. Mechanism, evidence, candidate fixes and open questions: [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md).
 
-**Lives in** [`method.md`](../../../research/parity/method.md) § 2.2.1 and § 3.
+**Lives in** [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1 and § 3.

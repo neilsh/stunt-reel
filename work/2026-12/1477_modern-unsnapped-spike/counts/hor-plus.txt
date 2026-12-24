@@ -1,0 +1,12 @@
+# Hor+ (variants 4 and 5, 1280x720): each store's world line from stuntreel's stderr log (the static props the world build keeps)
+location-a v4: [stuntreel] world: 158 terrain patches, 56397 static props, 1320640 vertices, 2303562 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+location-a v5: [stuntreel] world: 158 terrain patches, 60370 static props, 1431446 vertices, 2490741 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+ctry-a v4: [stuntreel] world: 158 terrain patches, 316 static props, 12700 vertices, 21906 indices, bounds X(-32000..32000) Y(-1..1100) Z(-32000..32000)
+ctry-a v5: [stuntreel] world: 158 terrain patches, 343 static props, 13409 vertices, 23970 indices, bounds X(-32000..32000) Y(-1..1100) Z(-32000..32000)
+intro-b v4: [stuntreel] world: 158 terrain patches, 26386 static props, 408875 vertices, 606723 indices, bounds X(-32000..32000) Y(-5.71875..1100) Z(-32000..32000)
+intro-b v5: [stuntreel] world: 158 terrain patches, 27627 static props, 434543 vertices, 642429 indices, bounds X(-32000..32000) Y(-5.71875..1100) Z(-32000..32000)
+bomb-a v4: [stuntreel] world: 158 terrain patches, 1158 static props, 43493 vertices, 73728 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+bomb-a v5: [stuntreel] world: 158 terrain patches, 1196 static props, 45063 vertices, 76443 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+
+# location 2050: 1280x720 variant 4 still, columns 160..1119, against a 960x720 variant 1 still; pixels whose RGB differs
+differing 28727 of 691200

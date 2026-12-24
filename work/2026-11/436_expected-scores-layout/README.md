@@ -11,6 +11,6 @@ Render PRs conflicted on the seven `[<film>.expected.gpu]` tables of `research/p
 
 ## Outcome
 
-- `report.json` records `crates`, the tree its render was built from ([`report-fields.md`](../../../research/parity/report-fields.md)).
+- `report.json` records `crates`, the tree its render was built from ([`report-fields.md`](../../../research/parity/measurement/report-fields.md)).
 - `mise run parity-repin` rewrites every film's expected table for one class, or writes nothing and says why ([`score-a-render-change.md`](../../../docs/howto/score-a-render-change.md) § 7).
-- The repin rules are in [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md#adoption-rule) and [`method.md`](../../../research/parity/method.md) step 0; *Expected score* and *Repin* are in [`GLOSSARY.md`](../../../GLOSSARY.md).
+- The repin rules are in [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md#adoption-rule) and [`method.md`](../../../research/parity/measurement/method.md) step 0; *Expected score* and *Repin* are in [`GLOSSARY.md`](../../../GLOSSARY.md).

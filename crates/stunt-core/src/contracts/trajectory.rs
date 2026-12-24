@@ -16,12 +16,13 @@ use crate::contracts::palette::PaletteControls;
 /// - `roll_radians`: View roll angle in radians (BAM conversion)
 /// - `lens`: The view camera's zoom word, film variable `view_obj`
 /// - `cut_from_previous`: Instantaneous camera cut flag suppressing sub-tick lerp `[I4]`
+/// - `view_bam`: The view slot's raw angle words, when a film slot drives the camera
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CameraTransform {
     /// Camera world position in meters `[x, y, z]` per `[I1]`.
     pub eye: [f32; 3],
-    /// Look-at point in meters `[x, y, z]`; `eye - target` is the view direction.
+    /// Look-at point in meters `[x, y, z]`; `target - eye` is the view direction.
     pub target: [f32; 3],
     /// Vertical field of view in degrees.
     pub fov_degrees: f32,
@@ -34,6 +35,11 @@ pub struct CameraTransform {
     /// (research/playone-exe/lod.md section 2). It sets [`Self::lens_zoom`].
     #[cfg_attr(feature = "serde", serde(default = "default_camera_lens"))]
     pub lens: u16,
+    /// The view slot's angle words `[rz, rx, ry]` in `.FLM` order, before the 12-bit lookup;
+    /// `None` for a camera no slot drives. Sub-tick interpolation blends these word by word,
+    /// as `PLAYONE` does (research/formats/concepts/timeline-and-ticks.md § 3.2).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub view_bam: Option<[u16; 3]>,
 }
 
 /// Lens word `CTRY.FLM` and `INTRO.FLM` give every camera before any zoom.
@@ -42,13 +48,34 @@ pub const DEFAULT_CAMERA_LENS: u16 = 8192;
 /// PLAYONE's vertical field of view at [`DEFAULT_CAMERA_LENS`].
 ///
 /// A focal length of 256 raster pixels over the 200-row page's half-height, `2 * atan(100 / 256)`.
-/// Fitted to the capture's horizon and confirmed by sweep (research/parity/framing-and-actors.md,
+/// Fitted to the capture's horizon and confirmed by sweep (research/parity/drawing/framing-and-actors.md,
 /// section 2); 256 matches the `x 256` screen slopes at `0x22A0`/`0x22A2`.
 pub const PLAYONE_FOV_Y_DEGREES: f32 = 42.673_717;
 
 #[cfg(feature = "serde")]
 fn default_camera_lens() -> u16 {
     DEFAULT_CAMERA_LENS
+}
+
+/// The lens mantissa `0x229C` and shift `0x229E` for lens word `lens` (`0x11FC`):
+/// `lens * 0x7FFF` shifted left until bit 30 is set, at most three times; the mantissa is its
+/// high word and the shift the shifts left over.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at 3 \
+              and is only decremented while above 0"
+)]
+pub(crate) fn lens_words(lens: u16) -> (u16, u8) {
+    let mut product = u32::from(lens) * 0x7FFF;
+    let mut shifts_left = 3;
+    while product & 0x4000_0000 == 0 && shifts_left > 0 {
+        product <<= 1;
+        shifts_left -= 1;
+    }
+    (
+        u16::try_from(product >> 16).unwrap_or(u16::MAX),
+        shifts_left,
+    )
 }
 
 impl CameraTransform {
@@ -60,18 +87,16 @@ impl CameraTransform {
     /// shifts its depth row right (research/playone-exe/lod.md section 2.2). The zoom is
     /// therefore `0x229C / 0x8000 * 2^0x229E`, about `lens / 8192`.
     #[must_use]
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at 3 and is only decremented while above 0, so it stays in 0..=3"
-    )]
     pub fn lens_zoom(&self) -> f32 {
-        let mut product = u32::from(self.lens) * 0x7FFF;
-        let mut shifts_left = 3;
-        while product & 0x4000_0000 == 0 && shifts_left > 0 {
-            product <<= 1;
-            shifts_left -= 1;
-        }
-        (product >> 16) as f32 / 32768.0 * f32::from(1u16 << shifts_left)
+        let (scale, shift) = self.lens_words();
+        f32::from(scale) / 32768.0 * f32::from(1u16 << shift)
+    }
+
+    /// PLAYONE's lens words: the Q15 factor `0x229C` that scales the view matrix's two screen
+    /// rows and the shift `0x229E` of its depth row (image `0x120A..0x1226`, `0x12DC`).
+    #[must_use]
+    pub fn lens_words(&self) -> (u16, u8) {
+        lens_words(self.lens)
     }
 
     /// PLAYONE's lens words for this camera: the level-of-detail mantissa `0x22A4` and the
@@ -83,18 +108,12 @@ impl CameraTransform {
     #[must_use]
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31; `shifts_left` stays in 0..=3; `0x229C * 0xFFFF * 2` is below 2^32"
+        reason = "`0x229C` is below 2^15, so `0x229C * 0xFFFF * 2` is below 2^32"
     )]
     pub fn lod_lens_words(&self) -> (u16, u8) {
-        let mut product = u32::from(self.lens) * 0x7FFF;
-        let mut shifts_left = 3u8;
-        while product & 0x4000_0000 == 0 && shifts_left > 0 {
-            product <<= 1;
-            shifts_left -= 1;
-        }
-        let scale = product >> 16;
+        let (scale, shift) = self.lens_words();
         let mantissa = u16::try_from((u64::from(scale) * 0xFFFF * 2) >> 16).unwrap_or(u16::MAX);
-        (mantissa, shifts_left)
+        (mantissa, shift)
     }
 
     /// Whether PLAYONE's `SP_1NODE` switch (image `0x2121..0x2147`) descends into the
@@ -109,7 +128,7 @@ impl CameraTransform {
     #[must_use]
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "ext and splitdist are 16-bit words and the mantissa a u16, so the i64 maths cannot overflow"
+        reason = "ext is a 16-bit word, splitdist at most 255 times one and the mantissa a u16, so the i64 maths cannot overflow"
     )]
     pub fn lod_keeps_subtree(&self, point: [f32; 3], ext: i32, splitdist: i32) -> bool {
         let (mantissa, shift) = self.lod_lens_words();
@@ -172,9 +191,10 @@ impl CameraTransform {
     ///
     /// `BZLT reg, val, rel` (image `0x9BE5`) skips its section while the register's view
     /// depth is at most `val`. Registers hold the zoomed depth row's high word, so depth
-    /// halved and shifted right by `0x229E` (research/playone-exe/sod-vm-execution.md section 8.6):
-    /// the section runs while `true depth / 2^(1 + 0x229E) > depth`, with `depth` the
-    /// threshold `val` in the shape's metres. A camera with no view direction keeps it.
+    /// halved and shifted right by `0x229E`
+    /// (research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis): the section runs
+    /// while `true depth / 2^(1 + 0x229E) > depth`, with `depth` the threshold `val` in the shape's
+    /// metres. A camera with no view direction keeps it.
     #[must_use]
     pub fn view_depth_exceeds(&self, point: [f32; 3], depth: f32) -> bool {
         let (_, shift) = self.lod_lens_words();
@@ -223,6 +243,7 @@ impl Default for CameraTransform {
             roll_radians: 0.0,
             cut_from_previous: false,
             lens: DEFAULT_CAMERA_LENS,
+            view_bam: None,
         }
     }
 }
@@ -247,12 +268,12 @@ pub struct ActorTransform {
     pub state_mask: u16,
     /// The slot casts a ground shadow: its create flags carry `SIF_SHADOW` (`0x04`), on
     /// which PLAYONE's actor loop queues the flattened shadow draw (image `0x1E35`,
-    /// `research/playone-exe/sod-vm-frame.md` section 9.1).
+    /// `research/playone-exe/actor-shadow.md`).
     #[cfg_attr(feature = "serde", serde(default))]
     pub casts_shadow: bool,
     /// The slot is the view camera's (`[0x22DE]`): PLAYONE queues no actor draw for it
     /// (image `0x1E26`) but still queues its shadow, so the player lists it only when it
-    /// casts one (`research/playone-exe/sod-vm-frame.md` section 9.1).
+    /// casts one (`research/playone-exe/actor-shadow.md`).
     #[cfg_attr(feature = "serde", serde(default))]
     pub view: bool,
     /// Articulated subobject BAM rotation angles `(subobject_id, raw_bam_u16)`.
@@ -321,9 +342,19 @@ impl ActorTransform {
 pub struct AudioCue {
     /// Authored film tick timestamp when this cue triggers.
     pub tick: u32,
-    /// Sound effect asset identifier or filename (e.g. `"ENGINE.VOC"`).
+    /// A display label for the sample (e.g. `"SND_C302.VOC"`); no such file exists, so key
+    /// samples by [`Self::sample_id`].
     pub sample_name: String,
-    /// Playback volume factor `[0.0, 1.0]`.
+    /// The sample's `.ALL` chunk id (`0xC000`-`0xCFFF`); 0 in JSON written before the field.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub sample_id: u16,
+    /// The mixer channel, 0 or 1: a cue replaces the sample still playing on its channel.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub channel: u8,
+    /// The sample repeats until the next cue on its channel replaces it.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub looped: bool,
+    /// Playback gain `[0.0, 1.0]`.
     pub volume: f32,
     /// Stereo panning position `[-1.0 (left), 1.0 (right)]`.
     pub pan: f32,

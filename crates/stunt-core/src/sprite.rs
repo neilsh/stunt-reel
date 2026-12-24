@@ -10,9 +10,14 @@
 
 /// Byte offset of the first pixel `PLAYONE` reads.
 const PIXELS_AT: usize = 6;
+/// Most pixels one span-coded image may hold, a denial-of-service cap rather than a format
+/// limit: a body of `height` zero bytes otherwise describes a blank grid of any `u16 × u16`
+/// size, which a 65 KiB body could make about 4 GiB.
+const MAX_SPRITE_PIXELS: usize = 1 << 20;
 
 /// One frame of an animated image, its pixels decoded from raw rows or spans.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SpriteImage {
     /// Columns.
     pub width: u16,
@@ -37,8 +42,9 @@ pub struct PixelRun {
 
 impl SpriteImage {
     /// Reads a raw or span-coded image chunk, or `None` when it is not one: a zero width or
-    /// height, a header shorter than 6 bytes, fewer than `width × height` raw pixels, or span
-    /// rows that run past the chunk or past the width. Columns no span covers read as 0.
+    /// height, a header shorter than 6 bytes, fewer than `width × height` raw pixels, span rows
+    /// that run past the chunk or past the width, or a span grid past `MAX_SPRITE_PIXELS`.
+    /// Columns no span covers read as 0.
     #[must_use]
     pub fn parse(payload: &[u8]) -> Option<Self> {
         let [w0, w1, h0, h1, e0, e1] = *payload.first_chunk::<PIXELS_AT>()?;
@@ -83,15 +89,16 @@ impl SpriteImage {
     }
 }
 
-/// The pixel count of a span image, or `None` when `body_len` cannot hold `height` rows: each
-/// takes at least its terminator byte, so the grid is refused before it is allocated. There is
-/// no cap on `width × height`: a body of `height` zero bytes still describes a blank grid of that
-/// size, and no evidence sets a limit.
+/// The pixel count of a span image, or `None` when `body_len` cannot hold `height` rows (each
+/// takes at least its terminator byte) or the grid passes [`MAX_SPRITE_PIXELS`], so the grid is
+/// refused before it is allocated. No evidence sets a format limit on `width × height`; the cap
+/// is a resource guard for callers taking untrusted bytes.
 fn grid_len(body_len: usize, width: usize, height: usize) -> Option<usize> {
     if body_len < height {
         return None;
     }
-    width.checked_mul(height)
+    let pixels = width.checked_mul(height)?;
+    (pixels <= MAX_SPRITE_PIXELS).then_some(pixels)
 }
 
 /// The `width × height` pixels of `height` span-coded rows (`span_row` in `spr.ksy`; image
@@ -171,6 +178,22 @@ mod tests {
         assert_eq!(grid_len(1, 65535, 65535), None);
         assert_eq!(grid_len(1, 1, 2), None);
         assert_eq!(grid_len(2, 1, 2), Some(2));
+    }
+
+    #[test]
+    fn grid_len_caps_the_span_grid_before_allocation() {
+        assert_eq!(grid_len(1024, 1024, 1024), Some(1 << 20));
+        assert_eq!(grid_len(1025, 1024, 1025), None);
+        assert_eq!(grid_len(65535, 65535, 65535), None);
+    }
+
+    #[test]
+    fn parse_refuses_a_span_image_past_the_pixel_cap() {
+        // 65535 × 17 is 1,114,095 pixels; the 17 zero bytes are one terminator per row, which
+        // would otherwise allocate a blank grid over the cap.
+        let mut bytes = vec![0xFF, 0xFF, 0x11, 0x00, 0x02, 0x00];
+        bytes.extend(std::iter::repeat_n(0u8, 17));
+        assert_eq!(SpriteImage::parse(&bytes), None);
     }
 
     #[test]

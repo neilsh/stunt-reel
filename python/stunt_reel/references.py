@@ -41,17 +41,21 @@ from typing import TYPE_CHECKING
 
 from stunt_reel import capture_store, expected_file, parity_layout
 from stunt_reel.dataroot import REPO_ROOT, corpus_root
-from stunt_reel.parity_artifacts import LOSS_CLASSES
+from stunt_reel.parity_artifacts import LOSS_CLASSES, ROTOR_ARMS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
     from pathlib import Path
 
+    from stunt_reel.parity_artifacts import RotorArm
+
 __all__ = [
+    "BENCH_RECAPTURE",
     "BUILD_NAMES",
     "MAKEONE_BUILDS",
     "RENDERER_CLASSES",
     "UNKNOWN_BUILD",
+    "ArmLabels",
     "Builds",
     "Expected",
     "Reference",
@@ -59,11 +63,15 @@ __all__ = [
     "archive_makeone_build",
     "capture_digest",
     "open_reference",
+    "read_arm_labels",
     "read_builds",
+    "read_capture_pin",
     "read_pin",
     "read_reference",
     "reference_films",
     "require_builds",
+    "restore_route",
+    "stored_capture_pin",
 ]
 
 #: The two game builds a row may name; ``patch3`` is the name :mod:`stunt_reel.tac.playone` gives
@@ -80,6 +88,9 @@ MAKEONE_BUILDS: dict[str, str] = {
 
 #: A pinned archive hash: SHA-256 as ``file_sha256`` writes it.
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+
+#: Where a capture taken beside the film's pinned one is written, for the refusal messages (#1250).
+BENCH_RECAPTURE = "<data root>/bench/{slug}/recapture"
 
 #: The renderer classes a row keys its expected scores by: ``gpu`` for a hardware adapter,
 #: ``lavapipe`` for a CPU one.
@@ -194,6 +205,12 @@ def _read_document(root: Path) -> tuple[Path, dict[str, object]]:
         raise ReferenceCaptureError(f"{path} is not valid TOML: {err}") from err
 
 
+def _capture_pin(entry: dict[str, object]) -> str | None:
+    """The capture digest *entry* pins, or ``None`` when its ``sha256`` is absent or not a string."""
+    value = entry.get("sha256")
+    return value if isinstance(value, str) else None
+
+
 def _builds(path: Path, name: str, entry: dict[str, object]) -> Builds:
     """The builds row *name* of *path* names; an omitted one is patch3 and an unknown one is an error."""
     found: dict[str, str] = {}
@@ -223,7 +240,69 @@ def reference_films(root: Path) -> tuple[str, ...]:
         for name, entry in document.items()
         if isinstance(entry, dict)
         and isinstance(entry.get("film"), str)
-        and isinstance(entry.get("sha256"), str)
+        and _capture_pin(entry) is not None
+    )
+
+
+@dataclass(frozen=True)
+class ArmLabels:
+    """One film's ``arm-labels.toml`` row: the pins it was labelled against and each page's arm.
+
+    ``all_sha256`` is ``None`` for a row of a reference that pins no archive. ``arms`` maps a
+    labelled page's ``film_tick`` to the arm it shows.
+    """
+
+    sha256: str
+    all_sha256: str | None
+    arms: Mapping[int, RotorArm]
+
+
+def read_arm_labels(root: Path, film: str) -> ArmLabels | None:
+    """*film*'s row of the ``arm-labels.toml`` beside the ``references.toml`` serving *root*.
+
+    ``None`` when the file or the row is absent. Raises :class:`ReferenceCaptureError` for a
+    malformed row, one with a key other than the pins and the arms, or a page labelled with both
+    arms.
+    """
+    name = film.lower()
+    references, _ = _read_document(root)
+    path = references.parent / parity_layout.ARM_LABELS_FILE.name
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except tomllib.TOMLDecodeError as err:
+        raise ReferenceCaptureError(f"{path} is not valid TOML: {err}") from err
+    row = document.get(name)
+    if row is None:
+        return None
+    if not isinstance(row, dict):
+        raise ReferenceCaptureError(f"{path}: [{name}] is not a table")
+    unknown = sorted(set(row) - {"sha256", "all_sha256", *ROTOR_ARMS})
+    if unknown:
+        raise ReferenceCaptureError(f"{path}: [{name}] has unknown key(s) {', '.join(unknown)}")
+    pins = {key: row.get(key) for key in ("sha256", "all_sha256")}
+    for key, value in pins.items():
+        if (value is not None or key == "sha256") and (
+            not isinstance(value, str) or not _SHA256.fullmatch(value)
+        ):
+            raise ReferenceCaptureError(f"{path}: [{name}] {key} is not a SHA-256: {value!r}")
+    arms: dict[int, RotorArm] = {}
+    for arm in ROTOR_ARMS:
+        ticks = row.get(arm, [])
+        if not isinstance(ticks, list) or not all(
+            isinstance(tick, int) and tick >= 0 for tick in ticks
+        ):
+            raise ReferenceCaptureError(f"{path}: [{name}] {arm} is not a list of film ticks")
+        for tick in ticks:
+            if arms.setdefault(tick, arm) != arm:
+                raise ReferenceCaptureError(
+                    f"{path}: [{name}] labels film tick {tick} with both arms"
+                )
+    return ArmLabels(
+        sha256=str(pins["sha256"]),
+        all_sha256=None if pins["all_sha256"] is None else str(pins["all_sha256"]),
+        arms=MappingProxyType(arms),
     )
 
 
@@ -232,11 +311,8 @@ def read_reference(root: Path, film: str) -> Reference:
     name = film.lower()
     path, document = _read_document(root)
     entry = document.get(name)
-    if (
-        not isinstance(entry, dict)
-        or not isinstance(entry.get("film"), str)
-        or not isinstance(entry.get("sha256"), str)
-    ):
+    capture = _capture_pin(entry) if isinstance(entry, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get("film"), str) or capture is None:
         raise ReferenceCaptureError(f"{path} names no reference capture for {name} (film, sha256)")
     try:
         slug = parity_layout.require_slug(entry["film"])
@@ -253,7 +329,7 @@ def read_reference(root: Path, film: str) -> Reference:
     return Reference(
         name,
         slug,
-        entry["sha256"],
+        capture,
         _builds(path, name, entry),
         _pin(path, name, entry),
         expected=_expected(name, _class_files(path)),
@@ -435,6 +511,45 @@ def read_pin(root: Path, slug: str) -> str | None:
     return None
 
 
+def read_capture_pin(root: Path, slug: str) -> str | None:
+    """The capture digest the row for the film in directory *slug* pins, or ``None`` without one."""
+    _, document = _read_document(root)
+    for entry in document.values():
+        if isinstance(entry, dict) and entry.get("film") == slug:
+            return _capture_pin(entry)
+    return None
+
+
+def stored_capture_pin(root: Path, slug: str) -> str | None:
+    """The pin *slug*'s stored frame capture matches, or ``None`` when it is not the pinned reference.
+
+    ``None`` when the store holds no complete capture, the film's row pins no capture, or the
+    stored content differs from the pin; only the exact pinned capture is the reference.
+    """
+    target = root / parity_layout.frames_path(slug)
+    if capture_store.current(target) is None:
+        return None
+    pinned = read_capture_pin(root, slug)
+    if pinned is None or capture_digest(target) != pinned:
+        return None
+    return pinned
+
+
+def restore_route(slug: str) -> str:
+    """How to restore a capture whose content no longer matches its pin (#1250).
+
+    A recapture with the sound samples stubbed is byte-identical to its pin apart from
+    ``captured_on`` and, under another checkout name, ``checkout``, on six of the seven
+    reference films; LOCATION is the exception (#1238).
+    """
+    beside = BENCH_RECAPTURE.format(slug=slug)
+    return (
+        f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on and "
+        f"checkout to the pinned capture's, confirm `mise run capture:pin -- digest --dir {beside}` "
+        f"prints the pin, then swap it in with `mise run capture:pin -- swap {slug} {beside}`"
+    )
+
+
 def read_builds(root: Path, slug: str) -> tuple[str, Builds] | None:
     """The row of *root*'s ``references.toml`` for the film in directory *slug*, with its builds.
 
@@ -526,7 +641,7 @@ def require_builds(
         raise ReferenceCaptureError(
             f"the MAKEONE build of the {slug} archive cannot be determined, but the row [{name}] "
             f"of {parity_layout.REFERENCES_FILE.as_posix()} names {named.makeone}; "
-            "make the archive with make-all, or restore its manifest"
+            "make the archive with film:archive make, or restore its manifest"
         )
     for field, used in (("playone", playone), ("makeone", makeone)):
         wanted = getattr(named, field)
@@ -561,6 +676,6 @@ def open_reference(root: Path, film: str) -> Iterator[Path]:
             raise ReferenceCaptureError(
                 f"the capture of {pointer.film} has hash {found[:12]}, but "
                 f"{parity_layout.REFERENCES_FILE.as_posix()} records {pointer.sha256[:12]}; "
-                "it was replaced, so repin it in a reviewed commit or restore it"
+                f"it was replaced, so {restore_route(pointer.slug)}, or repin it in a reviewed commit"
             )
         yield held

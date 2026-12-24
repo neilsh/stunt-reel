@@ -10,7 +10,7 @@
   - The cache stamp is per frame, and anchors 156, 157 and 160 are each tapped by two shapes. So the cached position cannot depend on the object, and `0x80C0`/`0x41D4` are the camera's (inference).
   - In the shape's frame, an unrotated shape placed at `p` with lift `ground_y_offset >> scale_index` therefore gets `(anchor - p) << scale_index - ground_y_offset`. Our decode used the anchor's metres as shape units and ignored `p`. At scale 6 that shrank each tapped point 64 times toward the island origin and then moved it by the placement, which explains the 3 to 197 m heights and the -13 to +233 m misses of the issue.
 - **Verdict**: control. We did not resolve the anchors as `PLAYONE` does. `vm.rs` now writes the anchor in shape units less the lift. `world.rs` (`anchored_models`) decodes each TAP shape again against the anchor table less its placement, since some streams build a point from the origin itself (`0x0403`: `CLRV; SUBV 0`; `0x0208`: `CLRV; PUTV`). Tests: `test_tap_points_land_on_their_anchors_in_island_metres`, `test_anchored_models_load_tapped_points_less_the_placement`.
-- **Lives in**: [`sod-vm.md` § 4](../../../research/playone-exe/sod-vm.md#4-register-side-effects), [`memory-map.md`](../../../research/playone-exe/memory-map.md) § 3.
+- **Lives in**: [`sod-vm.md` § 4](../../../research/playone-exe/sod-vm-tap.md#register-side-effects), [`memory-map.md`](../../../research/playone-exe/memory-map.md) § 3.
 
 ## 2026-11-11: what the 14 TAP shapes are
 
@@ -44,7 +44,7 @@
   0x0408 scale 6 yoff 0 placed (1530,147,4509)  corners (x, height, z): r0=(1427,293.0,4506), r1=(1633,-0.0,4512), r2=(1427,1.0,4506)
   ```
 - **Verdict**: rejected, for the tile reading. The four shapes are vertical, two-sided triangles from a hill's foot to its ridge, not flat tiles, so ADR 0035's rule rightly leaves them out. Their colours matched the airfield tiles' only because the hill patches share the range. The shapes are drawn as `PLAYONE` places them; no decal change.
-- **Lives in**: [`sod-vm.md` § 5](../../../research/playone-exe/sod-vm.md#5-hill-fins), [`world-scene.md` § 6.2](../../../research/playone-exe/world-scene-residuals.md#62-a-rule-for-ground-lying-props).
+- **Lives in**: [`sod-vm.md` § 5](../../../research/playone-exe/sod-vm-tap.md#hill-fins), [`world-scene.md` § 6.2](../../../research/playone-exe/world-scene-residuals.md#62-a-rule-for-ground-lying-props).
 
 ## 2026-11-11: rescoring both films
 

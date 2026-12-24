@@ -31,4 +31,4 @@
 - **Verdict**: no placement of any of the seven reference films lies in the shared base or decal slice, so none is cut out of them; the five films agree with #920's two.
   For #999's design note: its byte-identical stream test over the seven films needs no span-per-placement range for the shared slices, and the builder's range for such a placement would be exercised by none of them (only by a synthetic fixture, if it is built).
   The design is not decided here: open call 8 stays the owner's.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 3 and its Ruled out (#920's entry).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 3 and its Ruled out (#920's entry).

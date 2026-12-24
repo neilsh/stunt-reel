@@ -30,6 +30,8 @@ Nothing in it describes a byte layout.
 **Reliable for structure.**
 Which options exist, what they are called, and what a numbered slot means: "Prop slots 1 through 8 are slots that record film" (p.62); "8 possible camera shots: one from the stunt aircraft (prop slot 1), one from the spotter plane (prop slot 2), and six from other positions" (p.78); the IF/AND/THEN operator names (pp.88–95); Global-Rec Off/Auto/On (p.97).
 
+Action codes: each THEN action on pp.92–95 matches one `action_type` code by name (`[Supported Inference]`, by wording), and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).
+
 **Not reliable for numbers.**
 The text is OCR of a scan and corrupts digits and letters — `15,4Sifeet`, `Jill I feet`, `Flaps: les` (Yes), `Global-Ret` (Global-Rec).
 Two specific traps:
@@ -55,7 +57,7 @@ The 8-recording-slot reading in [`formats/flm.md`](formats/flm.md) `Q-FLM-10` is
 |---|---|
 | 8 recording slots, 1 = stunt aircraft, 2 = spotter (62, 78) | [`formats/flm.md`](formats/flm.md) `Q-FLM-10` |
 | `recording_mode` is Off/Auto/On, and events override it (97) | [`formats/auxiliary/set.md`](formats/auxiliary/set.md) § 2.1 |
-| IF/AND/THEN operator vocabulary (88–95) | [`formats/auxiliary/set.md`](formats/auxiliary/set.md) § 3.6, `[BK-SET-05]` |
+| IF/AND/THEN operator vocabulary (88–95) | [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md) § 2 and § 3 |
 | Authored limits: 40 prop slots, 64 events, 655 s (62, 87, 90) | [`GLOSSARY.md`](../GLOSSARY.md); `set.md` § 2.1 |
 | Zoom 0.2 to 7.99, default 1.0 (80) | [`formats/concepts/coordinates-and-units.md`](formats/concepts/coordinates-and-units.md) § 3.5 |
 | Set, Take, Event, Flag, Prop slot, Recording slot, Camera angle, Sound slot, Authored limit | [`GLOSSARY.md`](../GLOSSARY.md) |
@@ -79,7 +81,3 @@ The support FAQ's advice on detail levels is superseded by [`playone-exe/lod.md`
 2. **Are flags the film's variable registers?**
    The handbook's flags are -128 to 127, a signed byte, while film variables are 16-bit.
    The "16 flags, 16 slots" reading in `Q-FLM-10` survives only as `[Hypothesis]`.
-3. **Can the action codes be named?**
-   The THEN list (pp.92–95) is the candidate catalogue for `action_code`, and the corpus offers 92 `.SET` files under `corpus/siarchive/Misc/Sets/`, 22 with a printed `.TXT`.
-   Those prints are tutorial articles rather than one-to-one dumps and disagree with their binaries on at least two header fields, so they are a lead and not an oracle.
-   See `[BK-SET-05]` in [`formats/auxiliary/set.md`](formats/auxiliary/set.md).

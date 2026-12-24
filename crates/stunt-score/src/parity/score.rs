@@ -64,9 +64,10 @@ pub(super) struct FrameMetrics {
     /// Brightness the film authors at this tick (var 14 over [`PALETTE_CONTROL_FULL`]); `None`
     /// when the render record has no entry for the tick.
     pub(super) authored_fade_level: Option<f32>,
-    /// Whether the fade reaches the `--min-fade-level` floor, decided by the authored
-    /// brightness. The measured `fade_level` is a cross-check, never the decision
-    /// (ADR 0005); a tick with no authored entry is not excluded.
+    /// Whether the frame counts in the scored means: at least one SSIM window survives the
+    /// overlay mask, and the authored brightness reaches the `--min-fade-level` floor. The
+    /// measured `fade_level` is a cross-check, never the decision (ADR 0005); a tick with no
+    /// authored entry is not excluded by fade.
     pub(super) scored: bool,
     pub(super) iou: f32,
     /// Fraction of non-overlay pixels whose palette index equals the capture's.
@@ -163,7 +164,8 @@ pub(super) fn score_frame(
             ssim,
             fade_level: fade,
             authored_fade_level: authored_fade,
-            scored: authored_fade.is_none_or(|level| level >= policy.min_fade_level),
+            scored: !windows.is_empty()
+                && authored_fade.is_none_or(|level| level >= policy.min_fade_level),
             iou: mask_iou_planes(capture_sky, &render.layers, &overlay),
             index_agreement: index_agreement(&reference.indices, &render.indices, &overlay),
             loss_by_class: attribute_loss(&windows, &classes, SSIM_WINDOW),
@@ -341,5 +343,15 @@ mod tests {
         let metrics = score(&capture(1.0), &matching_render());
         assert!((metrics.ssim - 1.0).abs() < 1e-5);
         assert!(metrics.loss_by_class.iter().all(|&loss| loss.abs() < 1e-5));
+    }
+
+    #[test]
+    fn a_frame_with_no_surviving_ssim_windows_is_not_scored() {
+        let reference = ReferenceFrame {
+            indices: vec![255; PIXELS],
+            palette: scaled_palette(1.0),
+        };
+        let metrics = score(&reference, &matching_render());
+        assert!(!metrics.scored);
     }
 }

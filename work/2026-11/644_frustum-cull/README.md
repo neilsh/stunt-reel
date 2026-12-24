@@ -8,7 +8,7 @@ outcome: "Adopted in PR #652: the world walk skips a node whose subtree box lies
 # World slices outside the camera's view are still drawn
 
 Issue #644; built in PR #652. The counts, timings and byte checks are in [`journal.md`](journal.md)
-and [`research/parity/lavapipe.md` § 6](../../../research/parity/lavapipe.md#6-render-time).
+and [`research/parity/lavapipe.md` § 6](../../../research/render-perf/lavapipe-render-time.md).
 
 Follow-ups #622 asks for (contiguous runs measured on top of culling) and a cull for props, actors
 and sprites (6,762 draws a LOCATION frame, untouched) are not started.

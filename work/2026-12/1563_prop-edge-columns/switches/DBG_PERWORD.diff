@@ -1,0 +1,61 @@
+diff --git a/crates/stunt-core/src/flm/interpolate/mod.rs b/crates/stunt-core/src/flm/interpolate/mod.rs
+index a13e250..f7361e6 100644
+--- a/crates/stunt-core/src/flm/interpolate/mod.rs
++++ b/crates/stunt-core/src/flm/interpolate/mod.rs
+@@ -247,19 +247,49 @@ pub(crate) fn interpolate_trajectory(
+         alpha_clamped
+     };
+ 
++    let dbg_eye = lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha);
++    let dbg_mode: u32 = std::env::var("DBG_PERWORD").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++    let mut dbg_roll = lerp_angle(record_a.camera.roll_radians, record_b.camera.roll_radians, eff_alpha);
++    let dbg_target = if dbg_mode >= 1 {
++        let mask: u16 = if dbg_mode == 2 { 0xFFFF } else { 0xFFF0 };
++        let to_bam = |r: f32| -> u16 { ((r / TAU * 65536.0).round() as i64).rem_euclid(65536) as u16 };
++        let words = |c: &CameraTransform| {
++            let f = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]];
++            let n = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
++            ((f[1] / n).asin(), f[0].atan2(f[2]), n, c.roll_radians)
++        };
++        let (ea, aa, n, ra) = words(&record_a.camera);
++        let (eb, ab, _, rb) = words(&record_b.camera);
++        let frac = (eff_alpha * 65536.0) as i32;
++        let lerpw = |a: u16, b: u16| -> u16 {
++            let d = i32::from(b.wrapping_sub(a) as i16);
++            ((i32::from(a) + ((d * (frac >> 1)) >> 15)) as u16) & mask
++        };
++        let e = if dbg_mode == 3 {
++            let neg = |w: u16| w.wrapping_neg();
++            bam_to_radians(neg(lerpw(neg(to_bam(ea)), neg(to_bam(eb)))))
++        } else {
++            bam_to_radians(lerpw(to_bam(ea), to_bam(eb)))
++        };
++        let az = bam_to_radians(lerpw(to_bam(aa), to_bam(ab)));
++        dbg_roll = bam_to_radians(lerpw(to_bam(ra), to_bam(rb)));
++        [
++            dbg_eye[0] + n * e.cos() * az.sin(),
++            dbg_eye[1] + n * e.sin(),
++            dbg_eye[2] + n * e.cos() * az.cos(),
++        ]
++    } else {
++        lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha)
++    };
+     let camera = CameraTransform {
+-        eye: lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha),
+-        target: lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
++        eye: dbg_eye,
++        target: dbg_target,
+         fov_degrees: lerp_f32(
+             record_a.camera.fov_degrees,
+             record_b.camera.fov_degrees,
+             eff_alpha,
+         ),
+-        roll_radians: lerp_angle(
+-            record_a.camera.roll_radians,
+-            record_b.camera.roll_radians,
+-            eff_alpha,
+-        ),
++        roll_radians: dbg_roll,
+         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
+         lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
+     };

@@ -14,9 +14,9 @@ import subprocess
 lazy from pathlib import Path
 
 import check_work_frozen
-import gate
 import pytest
 
+from stunt_reel.changed_paths import ChangedPathsError
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.work_items import FrozenViolation, frozen_violations
 
@@ -262,6 +262,6 @@ def test_this_branch_leaves_frozen_work_folders_frozen() -> None:
     """The gate's half of the rule: the branch since the gate's base (origin/main, else main)."""
     try:
         violations = check_work_frozen.branch_violations(REPO_ROOT)
-    except gate.ChangedPathsError as error:
+    except ChangedPathsError as error:
         pytest.skip(f"git cannot give the branch's changes: {error}")
     assert violations == [], "\n".join(f"{v.path}: {v.rule}" for v in violations)

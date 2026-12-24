@@ -41,7 +41,7 @@
   The ceiling is under the `5%` gate at both: `3.5%` if proportional, `3.7%` weighted by span (inferences); but at `pad 0` the whole film leaves `43.6%` (not most) and Span B `29.4%`, so the count alone does not decide it.
   No timing was taken: the bounds are inferences from #920's two-round whole-film figure and its Span B figure, not measurements.
   The `outcome` stays blank until the owner rules; phase B (a renderer change for Span B) follows only if they read the rule per span.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3, § 6 and Open questions.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3, § 6 and Open questions.
 
 ## 2026-11-23: the owner's ruling on scope
 
@@ -58,4 +58,4 @@
   - The note names one alternative in a sentence: an order buffer that makes decal draw order commutative could reach most of the `7.7%` ceiling, but needs a second order target beside the world's depth; not probed.
   - #999's design note is to cite this close.
 - **Verdict**: ruled out; no timing was taken, so the verdict rests on the count above and #920's figures.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6 and Ruled out.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6 and Ruled out.

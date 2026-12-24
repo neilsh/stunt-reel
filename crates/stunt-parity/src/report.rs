@@ -41,7 +41,7 @@ pub struct FrameReport {
     /// Fade level the film authored at this tick, when a sidecar was present.
     #[serde(default)]
     pub authored_fade_level: Option<f32>,
-    /// Whether the frame reached the fade floor.
+    /// Whether the frame reached the fade floor and has at least one SSIM window.
     #[serde(default)]
     pub scored: Option<bool>,
 }
@@ -55,7 +55,7 @@ pub struct Report {
     /// Matched frames.
     #[serde(default)]
     pub frames: usize,
-    /// Captured frames with no render on the other side.
+    /// Captured frames left unmatched: a frame or palette file is missing, or the render holds no planes at their tick.
     #[serde(default)]
     pub unmatched: usize,
     /// Inclusive palette-index range of the capture's sky.
@@ -97,7 +97,7 @@ pub struct Report {
     /// Scored frames.
     #[serde(default)]
     pub scored_frames: usize,
-    /// Matched frames below the fade floor.
+    /// Matched frames left out of the scored means: below the fade floor or with no SSIM window.
     #[serde(default)]
     pub excluded_frames: usize,
     /// Matched frames whose render record expects credits but whose render drew none
@@ -138,12 +138,12 @@ impl Report {
     /// `IoU` scored mean is missing while `scored_frames` is non-zero or present while it is
     /// zero, or `i6_gate.initial` is true with no scored frame.
     pub fn validate(&self) -> Result<(), ArtifactError> {
-        if self.reference_frames != self.frames + self.unmatched {
+        if self.frames.checked_add(self.unmatched) != Some(self.reference_frames) {
             return Err(ArtifactError::report(
                 "reference_frames must equal frames + unmatched",
             ));
         }
-        if self.frames != self.scored_frames + self.excluded_frames {
+        if self.scored_frames.checked_add(self.excluded_frames) != Some(self.frames) {
             return Err(ArtifactError::report(
                 "frames must equal scored_frames + excluded_frames",
             ));

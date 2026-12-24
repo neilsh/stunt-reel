@@ -34,7 +34,7 @@ def test_header_and_body_parse(set_parser: Any) -> None:
 
     assert root._io.pos() == len(data)
     assert root.stunt_name.rstrip("\x00 ") == "SYNTHETIC SET"
-    assert bytes(root.magic) == b"\x08"
+    assert root.then_slot_count == 8
     assert root.recording_mode == 2
     assert root.first_take_bonus == 100
     assert root.crash_penalty == 200
@@ -49,22 +49,38 @@ def test_header_and_body_parse(set_parser: Any) -> None:
     assert len(root.events) == 2
     first, second = root.events
     assert first.if_type == 1
-    assert first.if_object_2 == 0xFE
-    assert first.and_1_type == 5
-    assert first.and_1_operand == 3
+    assert first.if_object_2 == -2
+    assert first.and_clauses[0].and_type == 5
+    assert (first.and_clauses[0].flag_number, first.and_clauses[0].flag_value) == (3, 0)
     assert len(first.then_slots) == 8
     assert first.then_slots[0].action_type == 7
     assert first.then_slots[0].operand == 256
     assert first.then_slots[1].operand == 500
-    assert (first.then_slots[2].sound_volume, first.then_slots[2].sound_routing) == (3, 1)
+    assert (first.then_slots[2].sound_flags, first.then_slots[2].sound_output) == (0x9C, 1)
     assert second.if_type == 3
     assert second.if_operand == 500
+    assert second.if_flags == 0
     assert second.then_slots[0].action_type == 12
 
     assert len(root.props) == 1
     assert root.prop_count == 1
     assert root.props[0][:2] == b"\x00\x00"
     assert root.props[0][0x34] == 0x40
+
+
+GAP_FIXTURE = FIXTURE.with_name("synthetic_prop_gap.set")
+
+
+def test_encoder_output_parses(set_parser: Any) -> None:
+    """`synthetic_prop_gap.set` is stunt-core's `SetFile` encoder output (`set_codec_test.rs`)."""
+    data = GAP_FIXTURE.read_bytes()
+    root = set_parser(_KAITAISTRUCT.KaitaiStream(io.BytesIO(data)))
+    assert root._io.pos() == len(data)
+    assert root.stunt_name.rstrip("\x00 ") == "PROP GAP"
+    assert root.num_events == 1
+    assert [int.from_bytes(p[:2], "little") for p in root.props] == [0, 1, 3]
+    assert root.props[0][0x3E:] == root.props[1][2:4]
+    assert _verifier()._probe_set(root, len(data)) == []
 
 
 def _verifier() -> Any:

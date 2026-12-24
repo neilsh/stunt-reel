@@ -1,0 +1,23 @@
+# shape_totals.py over shapes-main.txt, then shapes-perword.txt (the same frames, rendered with DBG_PERWORD=1).
+## main
+end/shallow left of centre {'n': 12010, '-1': 3052, '0': 4468, '+1': 698, 'tie': 2, 'miss': 3790} -1:+1 4.37 off 31%
+end/shallow right of centre {'n': 13606, '-1': 3776, '0': 6097, '+1': 631, 'tie': 3, 'miss': 3099} -1:+1 5.98 off 32%
+end/steep left of centre {'n': 7106, '-1': 818, '0': 5085, '+1': 567, 'tie': 3, 'miss': 633} -1:+1 1.44 off 19%
+end/steep right of centre {'n': 11429, '-1': 1193, '0': 8331, '+1': 857, 'tie': 2, 'miss': 1046} -1:+1 1.39 off 18%
+inside left of centre {'n': 43667, '-1': 9405, '0': 15999, '+1': 4078, 'tie': 0, 'miss': 14185} -1:+1 2.31 off 31%
+inside right of centre {'n': 29584, '-1': 6707, '0': 11404, '+1': 2132, 'tie': 0, 'miss': 9341} -1:+1 3.15 off 30%
+start/shallow left of centre {'n': 11010, '-1': 1730, '0': 4479, '+1': 1294, 'tie': 2, 'miss': 3505} -1:+1 1.34 off 27%
+start/shallow right of centre {'n': 10562, '-1': 1473, '0': 5512, '+1': 1099, 'tie': 2, 'miss': 2476} -1:+1 1.34 off 24%
+start/steep left of centre {'n': 8937, '-1': 1609, '0': 6223, '+1': 227, 'tie': 4, 'miss': 874} -1:+1 7.09 off 21%
+start/steep right of centre {'n': 7883, '-1': 1102, '0': 5836, '+1': 243, 'tie': 1, 'miss': 701} -1:+1 4.53 off 17%
+## DBG_PERWORD=1
+end/shallow left of centre {'n': 12032, '-1': 2643, '0': 5330, '+1': 702, 'tie': 0, 'miss': 3357} -1:+1 3.76 off 28%
+end/shallow right of centre {'n': 13600, '-1': 2969, '0': 6978, '+1': 898, 'tie': 1, 'miss': 2754} -1:+1 3.31 off 28%
+end/steep left of centre {'n': 7127, '-1': 302, '0': 5383, '+1': 826, 'tie': 0, 'miss': 616} -1:+1 0.37 off 16%
+end/steep right of centre {'n': 11413, '-1': 520, '0': 8636, '+1': 1189, 'tie': 5, 'miss': 1063} -1:+1 0.44 off 15%
+inside left of centre {'n': 43622, '-1': 7871, '0': 17506, '+1': 4903, 'tie': 0, 'miss': 13342} -1:+1 1.61 off 29%
+inside right of centre {'n': 29424, '-1': 4900, '0': 12941, '+1': 2800, 'tie': 0, 'miss': 8783} -1:+1 1.75 off 26%
+start/shallow left of centre {'n': 11077, '-1': 1537, '0': 4913, '+1': 1428, 'tie': 1, 'miss': 3198} -1:+1 1.08 off 27%
+start/shallow right of centre {'n': 10558, '-1': 1248, '0': 5853, '+1': 1294, 'tie': 2, 'miss': 2161} -1:+1 0.96 off 24%
+start/steep left of centre {'n': 8924, '-1': 688, '0': 6884, '+1': 600, 'tie': 3, 'miss': 749} -1:+1 1.15 off 14%
+start/steep right of centre {'n': 7867, '-1': 419, '0': 6260, '+1': 547, 'tie': 6, 'miss': 635} -1:+1 0.77 off 12%

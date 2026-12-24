@@ -1,0 +1,14 @@
+== bomb
+  958 actor   990 mism   524 | other-ramp edge 102 | other-ramp interior 8 | lighting k!=0 edge 58 | lighting k!=0 interior 164 | ramp-phase k=0 edge 87 | ramp-phase k=0 interior 105
+ 1277 actor  2235 mism  1312 | other-ramp edge 150 | other-ramp interior 5 | lighting k!=0 edge 283 | lighting k!=0 interior 609 | ramp-phase k=0 edge 135 | ramp-phase k=0 interior 130
+ 1585 actor  1956 mism  1123 | other-ramp edge 177 | other-ramp interior 7 | lighting k!=0 edge 234 | lighting k!=0 interior 379 | ramp-phase k=0 edge 148 | ramp-phase k=0 interior 178
+ 1904 actor  1903 mism  1065 | other-ramp edge 137 | other-ramp interior 0 | lighting k!=0 edge 243 | lighting k!=0 interior 501 | ramp-phase k=0 edge 39 | ramp-phase k=0 interior 145
+ 2850 actor  2553 mism  1313 | other-ramp edge 121 | other-ramp interior 2 | lighting k!=0 edge 151 | lighting k!=0 interior 452 | ramp-phase k=0 edge 153 | ramp-phase k=0 interior 434
+ 3158 actor  1191 mism   801 | other-ramp edge 77 | other-ramp interior 3 | lighting k!=0 edge 151 | lighting k!=0 interior 279 | ramp-phase k=0 edge 60 | ramp-phase k=0 interior 231
+== location
+  134 actor  3510 mism   769 | other-ramp edge 280 | other-ramp interior 55 | lighting k!=0 edge 66 | lighting k!=0 interior 1 | ramp-phase k=0 edge 217 | ramp-phase k=0 interior 150
+ 1233 actor  5758 mism  1348 | other-ramp edge 272 | other-ramp interior 3 | lighting k!=0 edge 109 | lighting k!=0 interior 130 | ramp-phase k=0 edge 507 | ramp-phase k=0 interior 327
+== land
+   12 actor  2971 mism  1057 | other-ramp edge 124 | other-ramp interior 6 | lighting k!=0 edge 257 | lighting k!=0 interior 333 | ramp-phase k=0 edge 167 | ramp-phase k=0 interior 170
+== intro
+ 1002 actor  6759 mism  1151 | other-ramp edge 341 | other-ramp interior 23 | lighting k!=0 edge 306 | lighting k!=0 interior 302 | ramp-phase k=0 edge 131 | ramp-phase k=0 interior 48

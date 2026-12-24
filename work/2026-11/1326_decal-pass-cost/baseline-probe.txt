@@ -1,0 +1,75 @@
+   Compiling stunt-core v0.1.0 (E:\t3\worktrees\stunt-reel\t3-ecc90899-52c7722dc8b25438\crates\stunt-core)
+warning: non-binding let on a type that has a destructor
+  --> crates\stunt-core\src\sod\decal_probe_tmp.rs:70:13
+   |
+70 |             let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W let-underscore-drop`
+help: consider binding to an unused variable to avoid immediately dropping the value
+   |
+70 |             let _unused = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+   |                  ++++++
+help: consider immediately dropping the value
+   |
+70 -             let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+70 +             drop(decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light));
+   |
+
+warning: `stunt-core` (lib test) generated 1 warning (run `cargo fix --lib -p stunt-core --tests` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 8.18s
+     Running unittests src\lib.rs (target\release\build\stunt-core/4b16dcdf0793d847\out\stunt_core-4b16dcdf0793d847.exe)
+
+running 1 test
+unique_shapes=3432 archives=290
+rank,bytes,polys,vm_ms,decal_ms,ties_ms,decode_ms,decal_share_pct,sum_ok
+0,24688,25427,1.999,1257.726,4304.951,5464.132,101.8,false
+1,23074,455,0.129,1.327,0.324,3.494,47.3,true
+2,22126,277,0.084,0.531,0.123,1.216,53.8,true
+3,21448,341,0.095,0.735,0.209,1.886,50.1,true
+4,19358,247,0.065,0.401,0.095,0.949,52.3,true
+5,18794,384,0.110,0.970,0.246,3.152,38.6,true
+6,18534,241,0.065,0.397,0.109,0.950,53.3,true
+7,17308,4017,0.251,16.115,62.265,80.483,97.4,true
+8,16602,238,0.060,0.362,0.051,0.687,60.1,true
+9,16588,230,0.061,0.358,0.140,0.976,51.1,true
+10,16312,235,0.057,0.355,0.049,0.641,63.0,true
+11,15054,286,0.072,0.530,0.178,1.464,48.4,true
+12,14758,271,0.074,0.469,0.100,1.342,42.4,true
+13,14362,224,0.058,0.324,0.196,1.092,47.6,true
+14,14356,279,0.062,0.427,0.110,1.021,52.6,true
+15,14128,345,0.041,0.750,0.068,1.136,72.1,true
+16,14122,208,0.051,0.288,0.148,0.835,52.1,true
+17,13888,250,0.068,0.407,0.146,1.336,41.3,true
+18,12724,175,0.049,0.209,0.083,0.757,38.6,true
+19,12566,236,0.051,0.268,0.073,0.782,43.6,true
+20,12504,235,0.063,0.357,0.110,1.236,37.8,true
+21,12414,262,0.046,0.436,0.110,0.964,56.6,true
+22,12378,166,0.045,0.174,0.049,0.508,43.9,true
+23,11868,206,0.051,0.273,0.119,0.926,42.3,true
+24,11288,202,0.052,0.259,0.096,0.876,40.5,true
+25,10582,197,0.059,0.264,0.110,1.106,33.7,true
+26,10532,219,0.063,0.316,0.152,1.214,38.5,true
+27,10532,144,0.041,0.135,0.079,0.555,38.4,true
+28,10470,190,0.056,0.235,0.050,0.844,33.7,true
+29,10412,150,0.040,0.155,0.041,0.461,42.7,true
+30,10252,215,0.055,0.283,0.095,0.939,40.3,true
+31,10136,151,0.041,0.147,0.080,0.594,38.3,true
+32,9822,202,0.029,0.240,0.082,0.499,64.7,true
+33,9620,215,0.053,0.217,0.142,0.825,43.6,true
+34,9620,215,0.053,0.212,0.149,0.817,44.2,true
+35,9570,161,0.039,0.134,0.036,0.333,51.2,true
+36,9478,167,0.044,0.184,0.066,0.702,35.6,true
+37,9390,175,0.044,0.192,0.073,0.684,38.8,true
+38,9382,175,0.044,0.188,0.071,0.660,39.3,true
+39,9328,153,0.040,0.143,0.035,0.513,34.7,true
+test sod::decal_probe_tmp::decal_probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 276 filtered out; finished in 34.93s
+
+     Running tests\it\main.rs (target\release\build\stunt-core/56fbe2d22a63303d\out\it-56fbe2d22a63303d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 218 filtered out; finished in 0.00s
+

@@ -2,7 +2,7 @@
 title: "Pair each captured page with the tick PLAYONE drew it at"
 started: 2026-11-27
 issue: 1163
-outcome: ""
+outcome: "Closed as completed on 2026-11-27: #1165 (Part of #1163) pairs each capture page with render tick `slot_clock - slot_ticks + 1`, and `film_tick` stays the tag."
 ---
 
 # Pair each captured page with the tick PLAYONE drew it at

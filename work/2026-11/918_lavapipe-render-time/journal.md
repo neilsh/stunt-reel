@@ -69,7 +69,7 @@ Branch HEAD at handoff shares the identical `crates/` tree (`c50bd5f9d80fbffdda1
 
 - **Verdict**: Unculled `view_facing` draws are `92.7%` of Span A median draws (`2,411 / 2,602`), `90.3%` of Span C median draws (`4,712 / 5,219`), and `59.9%` of `LOCATION` whole-film mean draws (`727.2 / 1,215.0`); even at `LOCATION`'s peak wide-island stretch (`Span B`, `world_total` up to `1,962`), world draws sit at `1,828` median against `627.5` median / `1,120.7` mean `view_facing` draws.
   Notice also on `INTRO`, `LitLayout::refresh` produced `2,014` `Upload` events across `1,491` ticks vs `190` `Rewrite` events (`190` ticks, max `1`/tick), because current welding/outlines trigger index/node reallocation (`Refresh::Upload`) more often than in-place `Refresh::Rewrite`.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md#2-draws-by-category-after-644-and-811).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md#2-draws-per-frame).
 
 ---
 
@@ -138,7 +138,7 @@ Branch HEAD at handoff shares the identical `crates/` tree (`c50bd5f9d80fbffdda1
      Even after `#914` culling (`2,046.3 ms` loop), GPU relight uploads/rewrites take `23.5 ms` (`1.1%`), whereas CPU decoding/outlining (`prepare_relight_decode`) takes `344.5 ms` (`16.8%`).
   5. Second-buffer polling (`poll_plane_ms`) takes `< 1.0 ms` in baseline (`0.52..0.78 ms`) because the first `poll_color` already drains the single render-pass submission.
 - **Verdict**: Per-draw vertex/command work on unculled `view_facing` trees and props is the dominant post-`#644` lavapipe cost across desert, wide-island, and forested spans.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).
 
 ---
 
@@ -164,7 +164,7 @@ Branch HEAD at handoff shares the identical `crates/` tree (`c50bd5f9d80fbffdda1
 
 - **Verdict**: Qualifies `#596`'s pre-`#644` flat observation: once staging-buffer churn and `121,148` culled world draws are gone, raising `LP_NUM_THREADS` from `1` to `4`/default speeds the loop by `7.7%..10.9%` on baseline and by `27.7%` (`LP_NUM_THREADS=4`) on `#914`-culled Windows `LOCATION` `12..=300` while maintaining byte-identical outputs.
   Setting `LP_NUM_THREADS=1` per process remains useful primarily to cap oversubscription when running multi-worker subprocess pools (`Item 4`).
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md#4-thread-scaling-under-lp_num_threads-after-596-and-644).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-workers.md#1-thread-scaling-under-lp_num_threads-after-596-and-644).
 
 ---
 
@@ -199,9 +199,9 @@ Branch HEAD at handoff shares the identical `crates/` tree (`c50bd5f9d80fbffdda1
 
 (Across the 3 repetitions on Windows `win_4w_proc_lp1`, per-child startup `build_ms` ranged `811.3..831.3` ms and `open_ms` `635.6..656.3` ms vs `win_4w_inproc_lp1`'s single shared `build_ms` `750.7..762.8` ms [med `761.2` ms] and parallel `upload_ms` `665.7..670.0` ms [med `666.3` ms]; `Cores busy med` is `median(cpu_s / (end_to_end_ms / 1000))` across the 3 runs.)
 
-- **Verdict**: Multiple `VkDevice`s in one process do not strictly serialize on one thread (`2.21` cores on Windows and `2.07` cores on Linux at `N=2`, `LP_NUM_THREADS=1`), revising `#645`'s single-thread statement in [`evidence-limits.md`](../../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence).
+- **Verdict**: Multiple `VkDevice`s in one process do not strictly serialize on one thread (`2.21` cores on Windows and `2.07` cores on Linux at `N=2`, `LP_NUM_THREADS=1`), revising `#645`'s single-thread statement in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md#3-what-is-not-yet-evidence).
   However, in-process pooling underperforms child processes on both speed and efficiency (`4` workers on Linux regressed to `15,890.6` ms loop / `58.22` s CPU vs `7,650.1` ms loop / `45.70` s CPU for `4` child processes, even with `1` shared scene build), and even separating `wgpu::Instance`/`Adapter` per thread (`13,128.4` ms Linux, `5,451.2` ms Windows) left in-process workers slower than child processes while saving `257.5..299.6 MiB` polled aggregate RSS at `4` workers (`3,243.6` vs `3,501.1 MiB` Win; `3,287.1` vs `3,586.7 MiB` WSL) because each extra lavapipe device adds `751..796 MiB` of RSS (`751.3..765.0 MiB` at `2w`, `784.7..796.2 MiB` marginal at `2w -> 4w`) for device buffers and driver state.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md#5-multi-vkdevice-in-process-versus-child-processes) and [`lavapipe-render-time.md` § 7](../../../research/parity/lavapipe-render-time.md#7-memory-per-worker).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-workers.md#2-multi-vkdevice-in-process-versus-child-processes) and [`lavapipe-render-time.md` § 7](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
 
 ---
 
@@ -221,4 +221,4 @@ Branch HEAD at handoff shares the identical `crates/` tree (`c50bd5f9d80fbffdda1
 | `#919` Plane-only offscreen target | **No-go** | `-1.3%` (`-80.6 ms`) Span A, `+5.1%` (`+256.5 ms`) Span B, `+0.2%` (`+19.3 ms`) Span C; `check_derivable` is `21.4..36.9 ms` baseline (`0.3%..0.4%`) and `22.7..38.7 ms` post-`#914` (`0.9%..2.2%`) | Yields `-80.6 ms` to `+256.5 ms` loop change while discarding per-pixel `check_derivable` validation of GPU `palette_lut` output. |
 | `#920` Un-baking 56,395 static props | **Defer** | Whole-film `LOCATION` `world_total` med `229` / p95 `1,033` / max `1,962`; Span B post-`#914` is `8.02 ms/f` (vs `4.28 ms/f` Span A) | `#914` already brings worst-case wide-island `LOCATION` frames to `8.02 ms/f` with steady world RSS at ~`513..563 MiB` (`evidence-limits.md`); un-baking `56,395` static props adds draw/transform complexity for minor worst-window headroom. |
 
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).

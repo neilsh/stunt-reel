@@ -2,11 +2,11 @@
 
 The display-list VM dispatches an opcode through a 9-byte slot at image `0x8240` in the
 unpatched build, or `0x7540` in Patch #3: `26 C7 44 FE imm16` followed by `E9 rel16`, where
-`imm16` plus the slot run's image offset is the handler (`research/playone-exe/sod-vm.md`
-section 1). This driver unpacks the executable, reads that run, writes the slot list, and runs
-Ghidra's `analyzeHeadless` on `tools/ghidra/SodDispatchTable.java`, which creates a function at
-each handler and names it from `research/formats/sod-opcodes.md`. Ghidra saves the project under
-`build/re/ghidra/` when the session ends.
+`imm16` plus the slot run's image offset is the handler
+(`research/playone-exe/sod-vm.md#dispatch`). This driver unpacks the executable, reads that run,
+writes the slot list, and runs Ghidra's `analyzeHeadless` on `tools/ghidra/SodDispatchTable.java`,
+which creates a function at each handler and names it from `research/formats/sod-opcodes.md`. Ghidra
+saves the project under `build/re/ghidra/` when the session ends.
 
 The slot count comes from the run itself, never a constant: 108 in the unpatched executable and
 107 in Patch #3 (issue #480). The names apply the table's rows by slot index in the loaded
@@ -26,6 +26,8 @@ Usage::
 writes. `--parse-only` reads the table and prints the run's summary, writing nothing. Exit status: 0 on success;
 1 when the Ghidra run fails or its post-script reports a failure; 2 when the executable, the slot
 run or `analyzeHeadless` cannot be read or found.
+
+Needs Ghidra 12.1.x, with ``analyzeHeadless`` on PATH or in ``GHIDRA_INSTALL_DIR``.
 """
 
 from __future__ import annotations
@@ -39,9 +41,7 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import unlzexe
-
-from stunt_reel import dataroot, game_builds
+from stunt_reel import dataroot, game_builds, unlzexe
 
 REPO = Path(__file__).resolve().parents[2]
 #: The opcode table the handlers are named from.
@@ -61,7 +61,7 @@ NAMING_ASSUMPTION = (
 #: One dispatch slot: the six-byte self-patch and the near jump after it.
 SLOT_BYTES = 9
 SLOT_PREFIX = bytes.fromhex("26c744fe")
-#: Fewer consecutive slots than this is not the VM's run (`python/scripts/dbx/addr.py`).
+#: Fewer consecutive slots than this is not the VM's run (`python/stunt_reel/dbx/addr.py`).
 MIN_SLOTS = 100
 #: A name table row: `| **N** | 0xNNNN | N*9 | OP_NAME | ...`.
 NAME_ROW = re.compile(r"^\| \*\*(\d+)\*\* \| `(0x[0-9A-F]{4})` \| \d+ \| `(OP_[A-Z0-9]+)`")
@@ -310,7 +310,9 @@ def _summary(table: SlotTable, build: str, names: tuple[str, ...]) -> list[str]:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse the command line."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--build", choices=game_builds.BUILD_NAMES, default="unpatched")
     parser.add_argument("--exe", type=Path, help="PLAYONE.EXE to read (default: the build's)")
     parser.add_argument(

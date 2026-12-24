@@ -40,6 +40,6 @@ The 64-pixel actor floor is a convention and does not bear on these seven readou
 
 **Verdict**: adopted.
 These seven readouts and [`baseline.toml`](../../../research/parity/readouts/baseline.toml) are the 19-category baseline.
-BOMB `background-misregistration`'s repeatability remains open ([`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md#23-error-categories-graded-by-a-vision-model)).
+BOMB `background-misregistration`'s repeatability remains open ([`metric-bench.md` § 2.3](../../../research/parity/measurement/error-grading.md)).
 
-**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/batch-vault-films.md#7-the-patch-3-references-on-todays-renderer), [`readouts/baseline.toml`](../../../research/parity/readouts/baseline.toml), [`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md#23-error-categories-graded-by-a-vision-model).
+**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/surveys/reference-readouts.md), [`readouts/baseline.toml`](../../../research/parity/readouts/baseline.toml), [`metric-bench.md` § 2.3](../../../research/parity/measurement/error-grading.md).

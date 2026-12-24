@@ -27,6 +27,8 @@ fn capture() -> VideoCapture {
             global_tick: vec![0, 1, 2, 3],
             slot_clock: Some(vec![5, 5, 6, 7]),
             slot_ticks: Some(vec![0, 1, 2, 1]),
+            bank_word_12: None,
+            previous_var10: None,
         },
         palettes: PaletteLog {
             initial: vec![[0, 0, 0]; 256],
@@ -67,7 +69,7 @@ fn derived(capture: &VideoCapture) -> VideoDerived {
 
 fn reason(error: ArtifactError) -> String {
     match error {
-        ArtifactError::VideoLog { reason } => reason,
+        ArtifactError::VideoLog { reason } => reason.into_owned(),
         other => panic!("expected VideoLog, got {other:?}"),
     }
 }
@@ -150,6 +152,51 @@ fn a_column_that_disagrees_with_the_rule_is_rejected() {
         .validate_against(&capture(), &META.repeat(32), &VIDEO.repeat(32))
         .expect_err("rule");
     assert!(reason(error).contains("render_tick"));
+}
+
+#[test]
+fn reference_check_counts_that_overflow_u64_are_video_log_errors_not_panics() {
+    let mut document = derived(&capture());
+    document.reference_check = Some(ReferenceCheck {
+        capture_digest: "ef".repeat(32),
+        rows: [0, 1],
+        search: 8,
+        pages: 1,
+        skipped: 0,
+        offsets: BTreeMap::from([("0".to_string(), u64::MAX), ("1".to_string(), 1)]),
+        pixel_equal: PixelEqual {
+            min: 0.96,
+            median: 0.9997,
+        },
+        exact_pages: 0,
+        split_pages: 0,
+        band_pages: 0,
+    });
+    assert!(matches!(
+        document.validate(),
+        Err(ArtifactError::VideoLog { .. })
+    ));
+
+    let mut document = derived(&capture());
+    document.reference_check = Some(ReferenceCheck {
+        capture_digest: "ef".repeat(32),
+        rows: [0, 1],
+        search: 8,
+        pages: 1,
+        skipped: 0,
+        offsets: BTreeMap::from([("0".to_string(), 1)]),
+        pixel_equal: PixelEqual {
+            min: 0.96,
+            median: 0.9997,
+        },
+        exact_pages: u64::MAX,
+        split_pages: 1,
+        band_pages: 0,
+    });
+    assert!(matches!(
+        document.validate(),
+        Err(ArtifactError::VideoLog { .. })
+    ));
 }
 
 #[test]

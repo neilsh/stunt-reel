@@ -16,6 +16,7 @@ from ``stunt_reel.parity_artifacts``:
 - ``store``: the plane files beside ``render.json``;
 - ``capture``: a capture's ``meta.json`` and palette files;
 - ``video``: a video capture's ``meta.json``;
+- ``video_derived``: a video capture's ``derived.json``;
 - ``report``: ``report.json``.
 
 The capture writer emits the port's document first and then merges the harness's
@@ -53,6 +54,8 @@ from stunt_reel.parity_artifacts.capture import (
     read_capture,
     read_capture_palette,
     render_tick,
+    set_bank_words,
+    set_previous_slot_words,
     write_capture,
 )
 from stunt_reel.parity_artifacts.capture import (
@@ -70,6 +73,7 @@ from stunt_reel.parity_artifacts.render import (
     RENDER_CORE_FILES,
     RENDER_DOCUMENT,
     RENDER_SCHEMA_VERSION,
+    ROTOR_ARMS,
     AdapterClass,
     CameraPose,
     FilmCheck,
@@ -84,6 +88,7 @@ from stunt_reel.parity_artifacts.render import (
     RenderPalette,
     RenderRecord,
     RenderTick,
+    RotorArm,
     StoreSpan,
     open_render,
     read_render,
@@ -169,6 +174,7 @@ __all__ = [
     "RENDER_PREVIEW_DIR",
     "RENDER_SCHEMA_VERSION",
     "RENDER_SHAPE_FILE",
+    "ROTOR_ARMS",
     "SCHEMA_VERSION",
     "VIDEO_FILE",
     "AdapterClass",
@@ -202,6 +208,7 @@ __all__ = [
     "RenderStoreWriter",
     "RenderTick",
     "Report",
+    "RotorArm",
     "StoreSpan",
     "StoredFrame",
     "TickLog",
@@ -221,6 +228,8 @@ __all__ = [
     "read_report",
     "read_video_derived",
     "render_tick",
+    "set_bank_words",
+    "set_previous_slot_words",
     "tick_range_for_captured_ticks",
     "write_capture",
     "write_render",

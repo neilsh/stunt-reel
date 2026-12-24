@@ -7,17 +7,20 @@
 //! A shape is uploaded unchanged as one vertex/index buffer pair. The static world, the one
 //! model that can outgrow a buffer (a `--sidata` world can need 500 MB of vertices), is not
 //! uploaded: [`GpuModel::plan_outlined`] plans its nodes, slices and outline on the CPU, and the
-//! scene renderer streams the slices a frame draws (`crate::world_stream`).
+//! scene renderer streams the slices a frame draws (`crate::world_stream`), or, in the modern
+//! look, draws repeated props instanced (`crate::world_instances`).
 
 use std::ops::Range;
 
+use crate::gouraud::GpuCorner;
 use crate::outline::{Apex, Outlined, own_apexes};
 use glam::{Mat4, Vec3};
 use stunt_core::contracts::{
-    CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VisibilityCondition,
-    arena_index,
+    CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_SPHERE,
+    VisibilityCondition, arena_index,
 };
-use stunt_core::world::{GROUND_NODE, PropRun};
+use stunt_core::scene::GateView;
+use stunt_core::world::{GROUND_NODE, PropRun, TerrainRun, UnbakedProps, placed_position};
 
 /// One vertex of the second vertex stream, which follows the first vertex for vertex.
 ///
@@ -28,55 +31,89 @@ use stunt_core::world::{GROUND_NODE, PropRun};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct ApexVertex {
-    pub apex: Apex,
-    pub prop_shape: u32,
+    pub(crate) apex: Apex,
+    pub(crate) prop_shape: u32,
+    /// For a world terrain vertex, [`terrain_word`]; 0 for every other vertex.
+    pub(crate) terrain: u32,
+}
+
+/// The terrain word of corner `corner` of the patch `run`: `area + 1` in the low half and
+/// `across + 1` in the high half, `across` the patch across its edge from this corner to the
+/// next ([`TerrainRun::across`]), 0 in the high half when there is none. A terrain line's
+/// first end is its edge's first corner, so its word names the patch on each side of the
+/// line (`edge_depth` in `mode13h.wgsl`).
+pub(crate) fn terrain_word(run: &TerrainRun, corner: usize) -> u32 {
+    let across = run
+        .across
+        .get(corner)
+        .copied()
+        .flatten()
+        .map_or(0, |a| u32::from(a).saturating_add(1));
+    (u32::from(run.area).saturating_add(1) & 0xFFFF) | (across << 16)
+}
+
+/// Sets the terrain word of each of `stream`'s vertices, which are the source vertices of
+/// `range` in order, that lies in one of `runs` (in vertex order, each run as long as its
+/// [`TerrainRun::across`]).
+pub(crate) fn mark_terrain(stream: &mut [ApexVertex], range: Range<usize>, runs: &[TerrainRun]) {
+    let first = runs.partition_point(|run| {
+        (run.first_vertex as usize).saturating_add(run.across.len()) <= range.start
+    });
+    for run in runs.get(first..).unwrap_or_default() {
+        let start = run.first_vertex as usize;
+        if start >= range.end {
+            break;
+        }
+        for corner in 0..run.across.len() {
+            let source = start.saturating_add(corner);
+            if let Some(v) = source
+                .checked_sub(range.start)
+                .filter(|_| range.contains(&source))
+                .and_then(|at| stream.get_mut(at))
+            {
+                v.terrain = terrain_word(run, corner);
+            }
+        }
+    }
 }
 
 /// Cached node data inside GPU model representation.
-#[derive(Debug, Clone)]
-pub struct GpuNode {
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct GpuNode {
     /// Arena identifier matching the source `SodNode`.
-    pub id: NodeId,
+    pub(crate) id: NodeId,
     /// Authoring or procedural node name.
-    pub name: String,
-    /// Parent node, or `None` for a scene root.
-    pub parent: Option<NodeId>,
+    pub(crate) name: String,
     /// Child nodes in draw order.
-    pub children: Vec<NodeId>,
-    /// Local transform relative to the parent node.
-    pub local_matrix: Mat4,
+    pub(crate) children: Vec<NodeId>,
     /// Dynamic visibility gate evaluated at presentation time.
-    pub visibility: VisibilityCondition,
+    pub(crate) visibility: VisibilityCondition,
     /// The node's geometry; `None` for a pure transform group.
-    pub mesh: Option<GpuMeshSlice>,
+    pub(crate) mesh: Option<GpuMeshSlice>,
     /// Box around this node's slices and every descendant's, in the model's space; `None` when
     /// neither holds a vertex.
-    pub bounds: Option<NodeBounds>,
+    pub(crate) bounds: Option<NodeBounds>,
     /// Whether this node's slices or a descendant's hold a disc's rim vertex
     /// ([`VERTEX_FLAG_DISC`]), which the vertex shader moves off its position under a lens other
     /// than the default (`squeeze_disc`), so [`Self::bounds`] no longer bounds where it draws.
-    pub discs: bool,
-    /// The offsets in the model's index arena [`GpuModel::cut`] may cut this node's slice at,
-    /// ascending, each with where its outline is cut in the model's outline list; empty unless
-    /// the plan was asked for them ([`GpuModel::plan_outlined`]).
-    pub marks: Vec<(u32, u32)>,
+    pub(crate) discs: bool,
 }
 
 /// An axis-aligned box in a model's space, the unit of the view-frustum cull.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NodeBounds {
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct NodeBounds {
     /// Corner holding the smallest value on every axis.
-    pub min: Vec3,
+    pub(crate) min: Vec3,
     /// Corner holding the largest value on every axis.
-    pub max: Vec3,
+    pub(crate) max: Vec3,
 }
 
 impl NodeBounds {
-    /// The box around a slice's vertices, or `None` when there are none.
-    fn around<'a>(vertices: impl Iterator<Item = &'a SodVertex>) -> Option<Self> {
+    /// The box around a slice's vertex positions, or `None` when there are none.
+    pub(crate) fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
         let mut box_: Option<Self> = None;
-        for vertex in vertices {
-            let point = Vec3::from_array(vertex.position);
+        for position in positions {
+            let point = Vec3::from_array(position);
             box_ = Some(match box_ {
                 None => Self {
                     min: point,
@@ -110,13 +147,31 @@ impl NodeBounds {
 /// drawn with its model's one matrix), so the box is around the vertices that are drawn. The
 /// arena numbers a parent before its children (`SodModelIr::allocate_node`), so one pass
 /// backward adds each subtree's box to its parent's.
-fn node_bounds(ir: &SodModelIr) -> Vec<Option<NodeBounds>> {
+///
+/// An `unbaked` node's own box is around its shared mesh's vertices where it places them, so
+/// it is the box its baked slice would have.
+fn node_bounds(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<Option<NodeBounds>> {
     let mut bounds: Vec<Option<NodeBounds>> = vec![None; ir.nodes.len()];
     for mesh in ir.meshes() {
-        let Some(own) = NodeBounds::around(mesh.vertices.iter()) else {
+        let Some(own) = NodeBounds::around(mesh.vertices.iter().map(|v| v.position)) else {
             continue;
         };
         if let Some(slot) = bounds.get_mut(mesh.node.id.0 as usize) {
+            *slot = Some(own.union(*slot));
+        }
+    }
+    for node in &unbaked.nodes {
+        let Some(mesh) = unbaked.meshes.get(node.mesh as usize) else {
+            continue;
+        };
+        let placed = mesh
+            .vertices
+            .iter()
+            .map(|v| placed_position(v.position, node.pos, node.base_y));
+        if let (Some(own), Some(slot)) = (
+            NodeBounds::around(placed),
+            bounds.get_mut(node.node.0 as usize),
+        ) {
             *slot = Some(own.union(*slot));
         }
     }
@@ -127,21 +182,35 @@ fn node_bounds(ir: &SodModelIr) -> Vec<Option<NodeBounds>> {
 }
 
 /// Whether each node's slices or a descendant's hold a disc rim vertex, as [`node_bounds`] boxes
-/// them.
-fn node_discs(ir: &SodModelIr) -> Vec<bool> {
+/// them, an `unbaked` node's being its shared mesh's.
+fn node_discs(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<bool> {
     let mut discs = vec![false; ir.nodes.len()];
-    for mesh in ir.meshes() {
-        if mesh
-            .vertices
-            .iter()
-            .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0)
-            && let Some(slot) = discs.get_mut(mesh.node.id.0 as usize)
+    let unbaked_meshes = unbaked.nodes.iter().filter_map(|node| {
+        let mesh = unbaked.meshes.get(node.mesh as usize)?;
+        Some((node.node, mesh.vertices.as_slice()))
+    });
+    for (node, vertices) in ir
+        .meshes()
+        .map(|mesh| (mesh.node.id, mesh.vertices))
+        .chain(unbaked_meshes)
+    {
+        if has_disc(vertices)
+            && let Some(slot) = discs.get_mut(node.0 as usize)
         {
             *slot = true;
         }
     }
     add_subtrees_to_parents(ir, &mut discs, |subtree, parent| subtree || parent);
     discs
+}
+
+/// Whether any of `vertices` is an `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`] without
+/// [`VERTEX_FLAG_SPHERE`]'s other bit): a sphere's corners do not move with the lens, and its
+/// disc lies within the box they span.
+fn has_disc(vertices: &[SodVertex]) -> bool {
+    vertices
+        .iter()
+        .any(|vertex| vertex.flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_DISC)
 }
 
 /// Folds each node's per-node value, its own slices' plus its descendants' so far, into its
@@ -182,7 +251,7 @@ fn model_bounds(roots: &[NodeId], bounds: &[Option<NodeBounds>]) -> Option<NodeB
 /// The test has no margin: `view_proj` is an `f32` product the GPU does not form, so a box
 /// within rounding of a plane can fall either way; such a box covers no more than a
 /// sub-pixel sliver of the view.
-fn frustum_keeps(view_proj: Mat4, bounds: NodeBounds) -> bool {
+pub(crate) fn frustum_keeps(view_proj: Mat4, bounds: NodeBounds) -> bool {
     let [x, y, z, w] = [
         view_proj.row(0),
         view_proj.row(1),
@@ -231,79 +300,176 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
 /// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GpuMeshSlice {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
-    pub index_offset: u32,
+    pub(crate) index_offset: u32,
     /// Number of indices in the slice (three per triangle).
-    pub index_count: u32,
+    pub(crate) index_count: u32,
     /// Whether the slice is a coplanar decal drawn through the depth-bias pipeline `[I5]`.
-    pub is_decal: bool,
+    pub(crate) is_decal: bool,
     /// First index of the slice's outline in its model's outline list.
-    pub edge_offset: u32,
+    pub(crate) edge_offset: u32,
     /// Number of outline indices of the slice (two per edge); zero when it has no outline.
-    pub edge_count: u32,
+    pub(crate) edge_count: u32,
 }
 
-/// Which vertices' triangles a model's outline takes, and the index offsets a slice may be
-/// cut at ([`GpuModel::plan_outlined`]).
-type Outlines<'a> = (fn(&SodVertex) -> bool, &'a [u32]);
+/// Base and decal slices with the nodes that own them.
+#[derive(Debug, Default)]
+pub(crate) struct TaggedSlices {
+    /// Base slices, last sibling first.
+    pub(crate) base: Vec<(NodeId, GpuMeshSlice)>,
+    /// Decal slices, in draw order.
+    pub(crate) decals: Vec<(NodeId, GpuMeshSlice)>,
+}
+
+/// One world visibility walk's slices: its ground in draw order, then the base and decal slices
+/// of the other nodes, each with its node.
+#[derive(Debug, Default)]
+pub(crate) struct WorldSlices {
+    /// Ground slices with their nodes, in draw order.
+    pub(crate) ground: Vec<(NodeId, GpuMeshSlice)>,
+    /// Base and decal slices of the other nodes.
+    pub(crate) tagged: TaggedSlices,
+}
+
+/// Where the world stream finds the un-baked props of a planned world
+/// ([`GpuModel::plan_outlined`]): each shared mesh's outline, and each un-baked node's slice.
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct UnbakedSlices {
+    /// The outline of each of [`UnbakedProps::meshes`], two indices into its vertices an edge.
+    pub(crate) outlines: Vec<Vec<u32>>,
+    /// Each un-baked node's slice, with the node's place in [`UnbakedProps::nodes`], ascending
+    /// by index offset. The slices are numbered past the end of the world's index arena and
+    /// outline list, back to back in node order, so none names a real index or edge.
+    pub(crate) slices: Vec<(GpuMeshSlice, u32)>,
+}
+
+impl UnbakedSlices {
+    /// The bytes of the outlines and slices held.
+    pub(crate) fn bytes(&self) -> usize {
+        self.outlines
+            .iter()
+            .map(|outline| size_of_val(&**outline))
+            .fold(
+                size_of_val(&*self.outlines).saturating_add(size_of_val(&*self.slices)),
+                usize::saturating_add,
+            )
+    }
+}
 
 /// GPU-resident representation of a transpiled `SodModelIr`.
 #[derive(Debug)]
-pub struct GpuModel {
-    /// Model name identifier.
-    pub name: String,
+pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
-    /// and drawn from the world stream.
-    pub buffers: Option<GpuBuffers>,
+    /// and drawn from the world stream and the instanced props' arena.
+    pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
-    pub vertex_count: u32,
+    pub(crate) vertex_count: u32,
     /// Total index count of the source model.
-    pub index_count: u32,
+    pub(crate) index_count: u32,
     /// Flat arena of scene nodes per `[I2]`.
-    pub nodes: Vec<GpuNode>,
+    pub(crate) nodes: Vec<GpuNode>,
     /// Root node IDs.
-    pub root_nodes: Vec<NodeId>,
+    pub(crate) root_nodes: Vec<NodeId>,
     /// Box around every vertex the model can draw, in its own space: the union of its roots'
     /// [`GpuNode::bounds`], or `None` when it has no mesh. [`Self::rewrite_vertices`] leaves it,
     /// and every node's box, as uploaded.
-    pub bounds: Option<NodeBounds>,
+    pub(crate) bounds: Option<NodeBounds>,
     /// Whether any vertex is a disc's rim vertex ([`VERTEX_FLAG_DISC`]), which the vertex shader
     /// moves off its position under a lens other than the default (`squeeze_disc`).
-    pub discs: bool,
+    pub(crate) discs: bool,
+    /// The shape's Gouraud corner buffer and its `@group(3)` bind group
+    /// ([`crate::gouraud::walked`]); `None` for a model drawn with the shared empty one.
+    pub(crate) corners: Option<CornerBuffer>,
+    /// The shape's register program, which decides its facing gates per draw
+    /// ([`SodModelIr::register_tape`]); empty for the world.
+    pub(crate) register_tape: stunt_core::contracts::RegisterTape,
+    /// The order its triangles are painted in, for a shape decoded painted
+    /// ([`SodModelIr::paint`]); `None` for the world and every other shape.
+    pub(crate) paint: Option<crate::paint::PaintOrder>,
+    /// Where an eye keeps an actor's body from drawing ([`SodModelIr::hide_inside`]).
+    pub(crate) hide_inside: Option<NodeBounds>,
+}
+
+/// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
+#[derive(Debug)]
+pub(crate) struct CornerBuffer {
+    buffer: wgpu::Buffer,
+    /// The bind group for `@group(3)`.
+    pub(crate) bind_group: wgpu::BindGroup,
+    /// How many corners `buffer` holds.
+    count: usize,
 }
 
 impl GpuModel {
     /// Uploads a `SodModelIr` into GPU buffers.
     ///
     /// Each vertex's apex ([`Outlined`]) is its own position, so no line corner is culled.
-    pub fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
-        Self::upload(device, queue, ir, &own_apexes(ir))
+    pub(crate) fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
+        Self::upload(device, queue, ir, &own_apexes(ir), &[])
     }
 
-    /// Uploads an outlined shape with its apexes, so its outline corners cull with the
-    /// triangles their edges bound.
+    /// Uploads an outlined shape with its apexes and shape words, so its outline corners
+    /// cull with the triangles their edges bound.
     pub(crate) fn from_outlined(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         shape: &Outlined,
     ) -> Self {
-        Self::upload(device, queue, &shape.ir, &shape.apex)
+        Self::upload(device, queue, &shape.ir, &shape.apex, &shape.word)
     }
 
-    /// Uploads `ir` with `apex`, one per vertex, as one buffer set.
-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
-        let (mut model, _) = Self::plan(ir, None);
-        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex));
+    /// Whether `eye`, in the model's space, is where it keeps an actor's body from drawing.
+    pub(crate) fn hidden_from(&self, eye: Vec3) -> bool {
+        self.hide_inside
+            .is_some_and(|b| eye.cmpge(b.min).all() && eye.cmple(b.max).all())
+    }
+
+    /// This model with the corner buffer `corners`, which its vertices' shape words name, bound
+    /// through `layout` (`@group(3)`); unchanged when `corners` is empty.
+    #[must_use]
+    pub(crate) fn with_corners(
+        mut self,
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        corners: &[GpuCorner],
+    ) -> Self {
+        if !corners.is_empty() {
+            let (buffer, bind_group) = crate::gouraud::corner_bind_group(device, layout, corners);
+            self.corners = Some(CornerBuffer {
+                buffer,
+                bind_group,
+                count: corners.len(),
+            });
+        }
+        self
+    }
+
+    /// Uploads `ir` with `apex` and `word`, one per vertex (`word` may be empty), as one
+    /// buffer set.
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ir: &SodModelIr,
+        apex: &[Apex],
+        word: &[u32],
+    ) -> Self {
+        let (mut model, ..) = Self::plan(ir, None, &UnbakedProps::default());
+        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex, word));
         model
     }
 
     /// Plans the model without creating any buffer: its nodes, each with its slice, its box and
-    /// its disc flag. With `outlined` (which vertices' triangles the outline takes, and the
-    /// index offsets a slice may be cut at), each slice gets its outline and its marks, and the
-    /// outline list is returned; without, the list is empty.
-    fn plan(ir: &SodModelIr, outlined: Option<Outlines<'_>>) -> (Self, Vec<u32>) {
+    /// its disc flag. With `outlined` (which vertices' triangles the outline takes), each slice
+    /// gets its outline, and the outline list is returned; without, the list is empty. Each
+    /// `unbaked` node gets its box and disc flag from its shared mesh and, with `outlined`, a
+    /// slice of its own ([`UnbakedSlices`]).
+    fn plan(
+        ir: &SodModelIr,
+        outlined: Option<fn(&SodVertex) -> bool>,
+        unbaked: &UnbakedProps,
+    ) -> (Self, Vec<u32>, UnbakedSlices) {
         // `meshes()` walks the nodes in arena order and already skips a node whose window is
         // unsafe, so each node takes the next mesh if that mesh is its own.
         let mut meshes = ir.meshes().peekable();
@@ -322,62 +488,86 @@ impl GpuModel {
                 })
             })
             .collect();
-        let (edges, mut marks) = match outlined {
-            Some((keep, marks)) => plan_edges(&mut slices, ir, keep, marks),
-            None => (Vec::new(), Vec::new()),
+        let edges = match outlined {
+            Some(keep) => plan_edges(&mut slices, ir, keep),
+            None => Vec::new(),
         };
-        marks.resize_with(slices.len(), Vec::new);
-        let bounds = node_bounds(ir);
-        let discs = node_discs(ir);
+        let unbaked_slices = match outlined {
+            Some(keep) => plan_unbaked(&mut slices, ir, unbaked, keep, &edges),
+            None => UnbakedSlices::default(),
+        };
+        let paint =
+            crate::paint::PaintOrder::of(ir, &slices.iter().flatten().copied().collect::<Vec<_>>());
+        let bounds = node_bounds(ir, unbaked);
+        let discs = node_discs(ir, unbaked);
         let nodes = ir
             .nodes
             .iter()
-            .zip(slices.into_iter().zip(marks))
+            .zip(slices)
             .enumerate()
-            .map(|(n, (node, (mesh, marks)))| GpuNode {
+            .map(|(n, (node, mesh))| GpuNode {
                 id: node.id,
                 name: node.name.clone(),
-                parent: node.parent,
                 children: node.children.clone(),
-                local_matrix: Mat4::from_cols_array(&node.local_matrix),
                 visibility: node.visibility,
                 mesh,
                 bounds: bounds.get(n).copied().flatten(),
                 discs: discs.get(n).copied().unwrap_or(false),
-                marks,
             })
             .collect();
 
         let bounds = model_bounds(&ir.root_nodes, &bounds);
         let model = Self {
-            name: ir.name.clone(),
             buffers: None,
             vertex_count: arena_index(ir.vertices.len()),
             index_count: arena_index(ir.indices.len()),
             nodes,
             root_nodes: ir.root_nodes.clone(),
             bounds,
-            discs: ir
-                .vertices
-                .iter()
-                .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0),
+            discs: has_disc(&ir.vertices)
+                || unbaked.nodes.iter().any(|node| {
+                    unbaked
+                        .meshes
+                        .get(node.mesh as usize)
+                        .is_some_and(|mesh| has_disc(&mesh.vertices))
+                }),
+            corners: None,
+            register_tape: ir.register_tape.clone(),
+            paint,
+            hide_inside: ir.hide_inside.map(|[min, max]| NodeBounds {
+                min: Vec3::from_array(min),
+                max: Vec3::from_array(max),
+            }),
         };
-        (model, edges)
+        (model, edges, unbaked_slices)
     }
 
     /// Plans the static world without a device buffer, for the world stream: the model, with no
-    /// [`Self::buffers`], and its outline list, two indices into `ir.vertices` an edge.
+    /// [`Self::buffers`], its outline list, two indices into `ir.vertices` an edge, and where
+    /// the stream finds the `unbaked` props ([`UnbakedSlices`]).
     ///
     /// Each slice's outline is every edge exactly one of its triangles uses, so it costs eight
-    /// bytes an edge; triangles with a corner `outlined` rejects are left out. `marks` are
-    /// offsets in `ir.indices`, ascending, where [`Self::cut`] may cut a slice; a cut keeps the
-    /// outline whole only where no edge is shared across it.
+    /// bytes an edge; triangles with a corner `outlined` rejects are left out. A shared mesh's
+    /// outline is computed once, for every node drawing it. An un-baked node's slice is
+    /// streamed or instanced from its shared mesh.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
+        unbaked: &UnbakedProps,
         outlined: fn(&SodVertex) -> bool,
-        marks: &[u32],
-    ) -> (Self, Vec<u32>) {
-        Self::plan(ir, Some((outlined, marks)))
+    ) -> (Self, Vec<u32>, UnbakedSlices) {
+        Self::plan(ir, Some(outlined), unbaked)
+    }
+
+    /// The bytes of the nodes held, their names and child lists included; the device buffers
+    /// are not counted.
+    pub(crate) fn node_bytes(&self) -> usize {
+        self.nodes
+            .iter()
+            .map(|node| node.name.len().saturating_add(size_of_val(&*node.children)))
+            .fold(
+                size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
+                usize::saturating_add,
+            )
     }
 
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by
@@ -402,23 +592,43 @@ impl GpuModel {
     /// vertices. For a model whose geometry stays and whose vertex attributes change, such as
     /// an actor's shape decoded under another light: it costs two buffer writes instead of a
     /// new model's buffers.
-    pub(crate) fn rewrite_vertices(&self, queue: &wgpu::Queue, shape: &Outlined) -> bool {
+    ///
+    /// The corner buffer is overwritten with `corners` too, which must hold as many corners as
+    /// the uploaded one; false, writing nothing, when it does not.
+    pub(crate) fn rewrite_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        shape: &Outlined,
+        corners: &[GpuCorner],
+    ) -> bool {
         let ir = &shape.ir;
         if arena_index(ir.vertices.len()) != self.vertex_count
             || arena_index(ir.indices.len()) != self.index_count
+            || self.corners.as_ref().map_or(0, |c| c.count) != corners.len()
         {
             return false;
         }
         if let Some(buffers) = &self.buffers {
-            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex);
+            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex, &shape.word);
+        }
+        if let Some(c) = &self.corners {
+            queue.write_buffer(&c.buffer, 0, bytemuck::cast_slice(corners));
         }
         true
     }
 
+    /// The `@group(3)` bind group this model draws with: its own corner buffer's, else
+    /// `shared`, the empty one.
+    pub(crate) fn corner_group<'a>(&'a self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+        self.corners.as_ref().map_or(shared, |c| &c.bind_group)
+    }
+
     /// Evaluates visibility and collects visible mesh slices split by decal pass flag.
     ///
-    /// `eye` is the camera position in this model's space, for
-    /// [`VisibilityCondition::FacesEye`]. `view` is the camera that tests
+    /// `verdicts` are this draw's [`RegisterTape`](stunt_core::contracts::RegisterTape)
+    /// verdicts: a [`VisibilityCondition::FacesEye`] gate whose `replay` indexes one takes it.
+    /// `eye` is the camera position in this model's space, which tests the other
+    /// [`VisibilityCondition::FacesEye`] gates. `view` is the camera that tests
     /// [`VisibilityCondition::LodBranch`], [`VisibilityCondition::BeyondDepth`] and
     /// [`VisibilityCondition::ScaleReach`] gates, whose points must then be in its space;
     /// without one every subtree branch, every far section and every far object is drawn
@@ -427,12 +637,14 @@ impl GpuModel {
     /// Base slices come last sibling first, decal slices in the nodes' own order: the base
     /// pipeline's `Greater` keeps the first draw of an exact depth tie and the decal pipeline's
     /// `GreaterEqual` the last, so both let `PLAYONE`'s later sibling win the tie.
-    pub fn collect_visible_meshes(
+    pub(crate) fn collect_visible_meshes(
         &self,
         state_mask: u16,
         distance_to_cam: f32,
         eye: Vec3,
         view: Option<&CameraTransform>,
+        verdicts: &[bool],
+        modern: bool,
     ) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
         VisibleWalk {
             nodes: &self.nodes,
@@ -444,20 +656,53 @@ impl GpuModel {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts,
+            modern,
         }
         .collect()
+    }
+
+    /// [`Self::collect_visible_meshes`] with the slices of the [`GROUND_NODE`] nodes apart, in
+    /// draw order: the base and decal slices, then the ground's.
+    pub(crate) fn collect_ground_apart(
+        &self,
+        state_mask: u16,
+        distance_to_cam: f32,
+        eye: Vec3,
+        view: &CameraTransform,
+        modern: bool,
+    ) -> ((Vec<GpuMeshSlice>, Vec<GpuMeshSlice>), Vec<GpuMeshSlice>) {
+        let WorldSlices { ground, tagged } = VisibleWalk {
+            nodes: &self.nodes,
+            roots: &self.root_nodes,
+            state_mask,
+            dist_sq: distance_to_cam * distance_to_cam,
+            eye,
+            view: Some(view),
+            view_proj: None,
+            disc_depth_scale: 1.0,
+            flattened_by: None,
+            verdicts: &[],
+            modern,
+        }
+        .collect_world();
+        let untag = |tagged: Vec<(NodeId, GpuMeshSlice)>| -> Vec<GpuMeshSlice> {
+            tagged.into_iter().map(|(_, m)| m).collect()
+        };
+        ((untag(tagged.base), untag(tagged.decals)), untag(ground))
     }
 
     /// [`Self::collect_visible_meshes`] for the shadow draw of an actor whose eye-relative
     /// shadow matrix is `shadow`: each facing gate tests its face flattened by `shadow`, as
     /// `PLAYONE`'s `REJ` reads the vertex registers the flattening matrix produced
     /// ([`faces_flattened`]).
-    pub fn collect_shadow_meshes(
+    pub(crate) fn collect_shadow_meshes(
         &self,
         state_mask: u16,
         distance_to_cam: f32,
         shadow: Mat4,
         view: Option<&CameraTransform>,
+        modern: bool,
     ) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
         VisibleWalk {
             nodes: &self.nodes,
@@ -469,6 +714,8 @@ impl GpuModel {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: Some(shadow),
+            verdicts: &[],
+            modern,
         }
         .collect()
     }
@@ -486,21 +733,14 @@ impl GpuModel {
     /// is not 1, as [`Self::in_frustum`] keeps a model with them.
     ///
     /// Each base and decal slice comes with its node, so a caller can draw some apart.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    pub fn collect_world_meshes(
+    pub(crate) fn collect_world_meshes(
         &self,
         eye: Vec3,
         view: Option<&CameraTransform>,
         view_proj: Mat4,
         disc_depth_scale: f32,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
+        modern: bool,
+    ) -> WorldSlices {
         VisibleWalk {
             nodes: &self.nodes,
             roots: &self.root_nodes,
@@ -511,38 +751,33 @@ impl GpuModel {
             view_proj: Some(view_proj),
             disc_depth_scale,
             flattened_by: None,
+            verdicts: &[],
+            modern,
         }
         .collect_world()
     }
 
-    /// The part `start..end` of the index arena of node `node`'s one slice, with its share
-    /// of the slice's outline; `None` unless both ends are among the node's marks
-    /// ([`Self::plan_outlined`]) and `start <= end`.
-    #[must_use]
-    pub fn cut(&self, node: NodeId, start: u32, end: u32) -> Option<GpuMeshSlice> {
-        let node = self.nodes.get(node.0 as usize)?;
-        let whole = node.mesh.as_ref()?;
-        let edge_at = |at: u32| {
-            let found = node.marks.binary_search_by_key(&at, |&(index, _)| index);
-            found
-                .ok()
-                .and_then(|i| node.marks.get(i))
-                .map(|&(_, edge)| edge)
+    /// Binds this model's vertex buffers and `indices`, a list of its vertex indices
+    /// ([`crate::paint::PaintOrder::append`]), for `draw_indexed` calls on ranges of that list;
+    /// false, binding nothing, for a model without buffers.
+    pub(crate) fn bind_paint(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        indices: &wgpu::Buffer,
+    ) -> bool {
+        let Some(buffers) = self.buffers.as_ref() else {
+            return false;
         };
-        let (from, to) = (edge_at(start)?, edge_at(end)?);
-        (start <= end).then_some(GpuMeshSlice {
-            index_offset: start,
-            index_count: end - start,
-            edge_offset: from,
-            edge_count: to.checked_sub(from)?,
-            ..*whole
-        })
+        rpass.set_vertex_buffer(0, buffers.vertices.slice(..));
+        rpass.set_vertex_buffer(1, buffers.apex.slice(..));
+        rpass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+        true
     }
 
     /// Encodes `meshes` into `rpass`; nothing for a model without buffers.
     ///
     /// The pipeline and bind groups must already be set.
-    pub fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
+    pub(crate) fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
         let Some(buffers) = self.buffers.as_ref().filter(|_| !meshes.is_empty()) else {
             return;
         };
@@ -551,7 +786,7 @@ impl GpuModel {
         rpass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
         for mesh in meshes {
             rpass.draw_indexed(
-                mesh.index_offset..(mesh.index_offset + mesh.index_count),
+                mesh.index_offset..mesh.index_offset.saturating_add(mesh.index_count),
                 0,
                 0..1,
             );
@@ -559,60 +794,125 @@ impl GpuModel {
     }
 }
 
-/// Fills in each slice's outline and returns the model's outline list, then each slice's
-/// `marks` (offsets in `ir.indices`, ascending) that lie within it, each with its edge offset.
+/// Fills in each slice's outline and returns the model's outline list.
 pub(crate) fn plan_edges(
     slices: &mut [Option<GpuMeshSlice>],
     ir: &SodModelIr,
     keep: fn(&SodVertex) -> bool,
-    marks: &[u32],
-) -> (Vec<u32>, Vec<Vec<(u32, u32)>>) {
+) -> Vec<u32> {
     let mut edges = Vec::new();
-    let mut slice_marks = Vec::with_capacity(slices.len());
     for slice in slices.iter_mut() {
-        let mut found_marks = Vec::new();
         let start = slice.map_or(0, |s| s.index_offset as usize);
-        let triangles = slice.and_then(|s| ir.indices.get(start..start + s.index_count as usize));
+        let triangles = slice.and_then(|s| {
+            let end = start.checked_add(s.index_count as usize)?;
+            ir.indices.get(start..end)
+        });
         if let (Some(slice), Some(triangles)) = (slice.as_mut(), triangles) {
             let found = crate::outline::numbered_boundary_edges(triangles, |i| {
                 ir.vertices.get(i as usize).is_some_and(keep)
             });
             slice.edge_offset = arena_index(edges.len());
-            slice.edge_count = arena_index(2 * found.len());
-            // Edges come in first-use order, so the ones before a mark are a prefix.
-            let end = slice.index_offset + slice.index_count;
-            let first = marks.partition_point(|&m| m < slice.index_offset);
-            for &mark in marks.iter().skip(first).take_while(|&&m| m <= end) {
-                let triangle = ((mark - slice.index_offset) / 3) as usize;
-                let before = found.partition_point(|&(_, number)| number < triangle);
-                found_marks.push((mark, slice.edge_offset + arena_index(2 * before)));
-            }
+            slice.edge_count = u32::try_from(found.len())
+                .unwrap_or(u32::MAX)
+                .saturating_mul(2);
             edges.extend(found.into_iter().flat_map(|(edge, _)| edge));
         }
-        slice_marks.push(found_marks);
     }
-    (edges, slice_marks)
+    edges
+}
+
+/// Gives each `unbaked` node a slice past the end of `ir`'s index arena and of `edges`, in
+/// node order, in place of its empty one; returns those slices with each shared mesh's
+/// outline, the triangles with a corner `keep` rejects left out.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "the virtual offsets count the indices and outline indices the baked world would hold, far below u32::MAX"
+)]
+fn plan_unbaked(
+    slices: &mut [Option<GpuMeshSlice>],
+    ir: &SodModelIr,
+    unbaked: &UnbakedProps,
+    keep: fn(&SodVertex) -> bool,
+    edges: &[u32],
+) -> UnbakedSlices {
+    let outlines: Vec<Vec<u32>> = unbaked
+        .meshes
+        .iter()
+        .map(|mesh| {
+            crate::outline::numbered_boundary_edges(&mesh.indices, |i| {
+                mesh.vertices.get(i as usize).is_some_and(keep)
+            })
+            .into_iter()
+            .flat_map(|(edge, _)| edge)
+            .collect()
+        })
+        .collect();
+    let mut index_at = arena_index(ir.indices.len());
+    let mut edge_at = arena_index(edges.len());
+    let mut table = Vec::with_capacity(unbaked.nodes.len());
+    for (k, node) in (0..).zip(&unbaked.nodes) {
+        let m = node.mesh as usize;
+        #[expect(
+            clippy::expect_used,
+            reason = "the bake guarantees the invariant the `expect` message states"
+        )]
+        let ((mesh, outline), slot) = unbaked
+            .meshes
+            .get(m)
+            .zip(outlines.get(m))
+            .zip(
+                slices
+                    .get_mut(node.node.0 as usize)
+                    .and_then(Option::as_mut),
+            )
+            .expect(
+                "an un-baked node is a mesh node of `ir` with an empty, in-range window, over \
+                 one of `unbaked`'s meshes, as the bake leaves it",
+            );
+        *slot = GpuMeshSlice {
+            index_offset: index_at,
+            index_count: arena_index(mesh.indices.len()),
+            is_decal: slot.is_decal,
+            edge_offset: edge_at,
+            edge_count: arena_index(outline.len()),
+        };
+        index_at += slot.index_count;
+        edge_at += slot.edge_count;
+        table.push((*slot, k));
+    }
+    UnbakedSlices {
+        outlines,
+        slices: table,
+    }
 }
 
 /// The vertex, apex and index buffers of a [`GpuModel`].
 #[derive(Debug)]
-pub struct GpuBuffers {
+pub(crate) struct GpuBuffers {
     /// The vertices.
-    pub vertices: wgpu::Buffer,
+    pub(crate) vertices: wgpu::Buffer,
     /// The second vertex stream ([`ApexVertex`]: each vertex's apex and prop shape word), in
     /// `vertices`' order.
-    pub apex: wgpu::Buffer,
+    pub(crate) apex: wgpu::Buffer,
     /// The 32-bit indices.
-    pub indices: wgpu::Buffer,
+    pub(crate) indices: wgpu::Buffer,
 }
 
 impl GpuBuffers {
-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ir: &SodModelIr,
+        apex: &[Apex],
+        word: &[u32],
+    ) -> Self {
         let vertex_count = ir.vertices.len();
         let vertex_bytes: &[u8] = bytemuck::cast_slice(&ir.vertices);
         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(&format!("{}_vertex_buffer", ir.name)),
-            size: (vertex_count.max(1) * size_of::<SodVertex>()) as u64,
+            size: u64::try_from(vertex_count.max(1))
+                .unwrap_or(u64::MAX)
+                .saturating_mul(size_of::<SodVertex>() as u64),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -622,7 +922,9 @@ impl GpuBuffers {
         // Filled where it is mapped, so the stream is built once, in place.
         let apex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(&format!("{}_apex_buffer", ir.name)),
-            size: (vertex_count.max(1) * size_of::<ApexVertex>()) as u64,
+            size: u64::try_from(vertex_count.max(1))
+                .unwrap_or(u64::MAX)
+                .saturating_mul(size_of::<ApexVertex>() as u64),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: true,
         });
@@ -635,8 +937,8 @@ impl GpuBuffers {
                 .slice(..)
                 .get_mapped_range_mut()
                 .expect("a buffer created mapped maps its whole range");
-            // A shape has no prop runs: its vertices carry no shape word.
-            let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertex_count, &[]).collect();
+            // A shape has no prop runs: its vertices' shape words are its Gouraud corners'.
+            let stream = with_words(apex_vertices(apex, 0..vertex_count, &[]), word);
             let bytes: &[u8] = bytemuck::cast_slice(&stream);
             mapped.slice(..bytes.len()).copy_from_slice(bytes);
         }
@@ -660,9 +962,15 @@ impl GpuBuffers {
     }
 
     /// Writes `vertices` and their apexes over the uploaded ones, one write each, since each
-    /// write allocates a staging buffer (`research/parity/lavapipe-render-time.md`).
-    fn rewrite_vertices(&self, queue: &wgpu::Queue, vertices: &[SodVertex], apex: &[Apex]) {
-        let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertices.len(), &[]).collect();
+    /// write allocates a staging buffer (`research/render-perf/lavapipe-render-time.md`).
+    fn rewrite_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        vertices: &[SodVertex],
+        apex: &[Apex],
+        word: &[u32],
+    ) {
+        let stream = with_words(apex_vertices(apex, 0..vertices.len(), &[]), word);
         if !stream.is_empty() {
             queue.write_buffer(&self.apex, 0, bytemuck::cast_slice(&stream));
         }
@@ -670,6 +978,17 @@ impl GpuBuffers {
             queue.write_buffer(&self.vertices, 0, bytemuck::cast_slice(vertices));
         }
     }
+}
+
+/// `stream`, each vertex taking its entry of `word` as its shape word, 0 past its end.
+fn with_words(stream: impl Iterator<Item = ApexVertex>, word: &[u32]) -> Vec<ApexVertex> {
+    stream
+        .enumerate()
+        .map(|(i, v)| ApexVertex {
+            prop_shape: word.get(i).copied().unwrap_or(0),
+            ..v
+        })
+        .collect()
 }
 
 /// `apex`'s `range` as [`ApexVertex`]es, each with the shape word of the run in `runs` (in
@@ -694,13 +1013,17 @@ pub(crate) fn shaped<'a>(
     let mut run = runs.partition_point(|run| run.end as usize <= range.start);
     apexes.zip(range).map(move |(apex, source)| {
         while runs.get(run).is_some_and(|r| r.end as usize <= source) {
-            run += 1;
+            run = run.saturating_add(1);
         }
         let prop_shape = runs
             .get(run)
             .filter(|r| r.first as usize <= source)
             .map_or(0, |r| u32::from(r.shape).saturating_add(1));
-        ApexVertex { apex, prop_shape }
+        ApexVertex {
+            apex,
+            prop_shape,
+            terrain: 0,
+        }
     })
 }
 
@@ -723,16 +1046,23 @@ struct VisibleWalk<'a> {
     /// face to the plane it is flattened on before testing it ([`faces_flattened`]); `None` tests
     /// the face where it is, against `eye`.
     flattened_by: Option<Mat4>,
+    /// This draw's [`RegisterTape::replay`](stunt_core::contracts::RegisterTape::replay)
+    /// verdicts, which decide each facing gate that names one; a gate past its end, or with
+    /// none, tests its plane.
+    verdicts: &'a [bool],
+    /// Whether the draw is in the modern look, which alone keeps [`VisibilityCondition::ModernLook`] nodes.
+    modern: bool,
 }
 
 /// Whether a face points at the eye once `shadow`, an eye-relative shadow matrix, flattens it.
 ///
 /// `PLAYONE`'s `REJ` computes the face normal `(a - b) x (c - b)` from the vertex registers,
 /// which hold the points the draw matrix produced, and tests it against `b` plus the object's
-/// origin relative to the eye (`research/playone-exe/sod-vm-execution.md` section 8.6). In a
-/// shadow draw that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is
-/// tested where the shadow puts it: the normal is `shadow`'s linear part's cofactor matrix
-/// times the model-space normal, the point is the flattened one, and the eye is the origin.
+/// origin relative to the eye
+/// (`research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis`). In a shadow draw
+/// that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is tested where the
+/// shadow puts it: the normal is `shadow`'s linear part's cofactor matrix times the model-space
+/// normal, the point is the flattened one, and the eye is the origin.
 fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
     let linear = glam::Mat3::from_mat4(*shadow);
     let cofactor = glam::Mat3::from_cols(
@@ -746,69 +1076,56 @@ fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
 impl VisibleWalk<'_> {
     /// The visible base slices, last sibling first, and decal slices, in draw order.
     fn collect(&self) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
-        let (_, base, decals) = self.split(|_| false);
+        let WorldSlices { tagged, .. } = self.split(|_| false);
         let untag = |tagged: Vec<(NodeId, GpuMeshSlice)>| tagged.into_iter().map(|(_, m)| m);
-        (untag(base).collect(), untag(decals).collect())
+        (untag(tagged.base).collect(), untag(tagged.decals).collect())
     }
 
     /// The visible ground slices in draw order, then [`Self::collect`]'s base and decal
     /// slices of the other nodes, each with its node.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    fn collect_world(
-        &self,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
+    fn collect_world(&self) -> WorldSlices {
         self.split(|node| node.name == GROUND_NODE)
     }
 
     /// The visible slices of the nodes `is_ground` picks, in draw order, then the others'
     /// base slices, last sibling first, and decal slices, in draw order, each with its node.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    fn split(
-        &self,
-        is_ground: impl Fn(&GpuNode) -> bool,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
-        let mut ground_meshes = Vec::new();
-        let mut base_meshes = Vec::new();
-        let mut decal_meshes = Vec::new();
-        self.walk(false, |node, mesh| {
+    fn split(&self, is_ground: impl Fn(&GpuNode) -> bool) -> WorldSlices {
+        let mut ground = Vec::new();
+        let mut base = Vec::new();
+        let mut decals = Vec::new();
+        let gates = self.view.map(GateView::new);
+        self.walk(false, gates.as_ref(), |node, mesh| {
             if !is_ground(node) && !mesh.is_decal {
-                base_meshes.push((node.id, mesh));
+                base.push((node.id, mesh));
             }
         });
-        self.walk(true, |node, mesh| {
+        self.walk(true, gates.as_ref(), |node, mesh| {
             if is_ground(node) {
-                ground_meshes.push(mesh);
+                ground.push((node.id, mesh));
             } else if mesh.is_decal {
-                decal_meshes.push((node.id, mesh));
+                decals.push((node.id, mesh));
             }
         });
-        (ground_meshes, base_meshes, decal_meshes)
+        WorldSlices {
+            ground,
+            tagged: TaggedSlices { base, decals },
+        }
     }
 
     /// Calls `emit` with each slice of every visible node and the node, depth first:
     /// siblings in draw order when `forward`, last sibling first otherwise.
-    fn walk(&self, forward: bool, mut emit: impl FnMut(&GpuNode, GpuMeshSlice)) {
+    fn walk(
+        &self,
+        forward: bool,
+        gates: Option<&GateView>,
+        mut emit: impl FnMut(&GpuNode, GpuMeshSlice),
+    ) {
         let mut stack: Vec<NodeId> = Vec::new();
         if forward {
             stack.extend(self.roots.iter().rev());
         } else {
             stack.extend(self.roots);
         }
-        let gates = self.view.map(FrameGates::new);
         while let Some(node_id) = stack.pop() {
             let Some(node) = self.nodes.get(node_id.0 as usize) else {
                 continue;
@@ -821,7 +1138,7 @@ impl VisibleWalk<'_> {
             {
                 continue;
             }
-            if !self.is_visible(&node.visibility, gates.as_ref()) {
+            if !self.is_visible(&node.visibility, gates) {
                 continue;
             }
             if let Some(mesh) = node.mesh {
@@ -835,126 +1152,36 @@ impl VisibleWalk<'_> {
         }
     }
 
-    fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&FrameGates>) -> bool {
+    fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&GateView>) -> bool {
         match *visibility {
             // An angle cone is not tested here, so it defaults to visible.
             VisibilityCondition::Always | VisibilityCondition::AngleCone { .. } => true,
             VisibilityCondition::LodDistanceSq(max_sq) => self.dist_sq <= max_sq,
-            VisibilityCondition::FacesEye { point, normal } => {
+            VisibilityCondition::FacesEye {
+                point,
+                normal,
+                replay,
+            } => {
                 let (point, normal) = (Vec3::from_array(point), Vec3::from_array(normal));
-                match self.flattened_by {
-                    Some(shadow) => faces_flattened(&shadow, point, normal),
-                    None => normal.dot(point - self.eye) < 0.0,
+                let replayed = replay.and_then(|at| self.verdicts.get(usize::from(at)));
+                match (self.flattened_by, replayed) {
+                    (Some(shadow), _) => faces_flattened(&shadow, point, normal),
+                    (None, Some(&drawn)) => drawn,
+                    (None, None) => normal.dot(point - self.eye) < 0.0,
                 }
             }
             VisibilityCondition::ActorState { mask, expected } => {
                 (self.state_mask & mask) == expected
             }
-            VisibilityCondition::LodBranch {
-                point,
-                ext,
-                splitdist,
-                near,
-            } => gates.is_none_or(|g| g.lod_keeps_subtree(point, ext, splitdist)) == near,
+            VisibilityCondition::LodBranch { near, .. } => {
+                gates.map_or(near, |g| g.holds(visibility))
+            }
             VisibilityCondition::BeyondDepth { point, depth } => {
                 gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
             }
-            VisibilityCondition::ScaleReach { point, scale_index } => {
-                gates.is_none_or(|g| g.scale_reach_keeps(point, scale_index))
-            }
+            VisibilityCondition::ScaleReach { .. } => gates.is_none_or(|g| g.holds(visibility)),
+            VisibilityCondition::ModernLook => self.modern,
         }
-    }
-}
-
-/// A camera's LOD-gate constants, computed once per walk for every node's gate.
-///
-/// Each method agrees with its [`CameraTransform`] namesake bit for bit: it repeats the
-/// namesake's operations in its order on words the namesake recomputes per call.
-#[derive(Clone, Copy)]
-struct FrameGates {
-    eye: [f32; 3],
-    forward: [f32; 3],
-    /// The length of `forward`, `<= 0.0` for a camera with no view direction.
-    len: f32,
-    /// The lens words of [`CameraTransform::lod_lens_words`].
-    mantissa: u16,
-    shift: u8,
-    /// `2 << shift`, the divisor of the zoomed depth.
-    depth_scale: f32,
-}
-
-impl FrameGates {
-    fn new(camera: &CameraTransform) -> Self {
-        let (mantissa, shift) = camera.lod_lens_words();
-        let forward = [
-            camera.target[0] - camera.eye[0],
-            camera.target[1] - camera.eye[1],
-            camera.target[2] - camera.eye[2],
-        ];
-        let len =
-            (forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]).sqrt();
-        Self {
-            eye: camera.eye,
-            forward,
-            len,
-            mantissa,
-            shift,
-            depth_scale: f32::from(2u16 << shift),
-        }
-    }
-
-    /// `point`'s distance along the view axis; the caller has ruled out `len <= 0.0`.
-    fn along(&self, point: [f32; 3]) -> f32 {
-        ((point[0] - self.eye[0]) * self.forward[0]
-            + (point[1] - self.eye[1]) * self.forward[1]
-            + (point[2] - self.eye[2]) * self.forward[2])
-            / self.len
-    }
-
-    /// [`CameraTransform::lod_keeps_subtree`].
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "ext and splitdist are 16-bit words and the mantissa a u16, so the i64 maths cannot overflow"
-    )]
-    fn lod_keeps_subtree(&self, point: [f32; 3], ext: i32, splitdist: i32) -> bool {
-        if self.len <= 0.0 {
-            return true;
-        }
-        let depth = (self.along(point) / self.depth_scale).floor();
-        let half = i64::from(ext >> 1);
-        let split = i64::from(splitdist);
-        let threshold = if split < half {
-            split
-        } else {
-            half + (((split - half) * i64::from(self.mantissa)) >> 16)
-        };
-        depth <= threshold as f32
-    }
-
-    /// [`CameraTransform::view_depth_exceeds`].
-    fn view_depth_exceeds(&self, point: [f32; 3], depth: f32) -> bool {
-        if self.len <= 0.0 {
-            return true;
-        }
-        self.along(point) / self.depth_scale > depth
-    }
-
-    /// [`CameraTransform::scale_reach_keeps`].
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the coordinate is clamped to 0..=65535 first, PLAYONE's 16-bit high word"
-    )]
-    fn scale_reach_keeps(&self, point: [f32; 3], scale_index: u8) -> bool {
-        let largest = point
-            .iter()
-            .zip(&self.eye)
-            .map(|(p, e)| (p - e).abs())
-            .fold(0.0f32, f32::max);
-        let high = largest.clamp(0.0, 65535.0) as u16;
-        let s = 17u32.saturating_sub(high.leading_zeros());
-        let gap = (u32::from(scale_index).saturating_add(s)).saturating_sub(16);
-        gap <= u32::from(self.shift).saturating_add(7)
     }
 }
 
@@ -962,71 +1189,19 @@ impl FrameGates {
 mod tests {
     use super::*;
 
+    /// A stream window from source vertex 2 marks the corners of the patch it holds with
+    /// their area and the area across each edge, and leaves every other vertex unmarked.
     #[test]
-    fn frame_gates_equal_the_camera_methods_over_a_spread_of_cameras() {
-        let eyes = [[0.0, 0.0, 0.0], [10.5, -3.25, 800.0], [-9000.0, 40.0, 17.0]];
-        let targets = [
-            [0.0, 0.0, 100.0],
-            [10.5, -3.25, 800.0],
-            [300.0, 50.0, -20.0],
-        ];
-        let lenses = [0u16, 1, 4096, 20480, 44236, 65535];
-        let coords = [
-            -70_000.0f32,
-            -8192.0,
-            -1200.0,
-            -1.0,
-            0.0,
-            0.5,
-            199.0,
-            200.0,
-            204.0,
-            1198.0,
-            1200.0,
-            8191.9,
-            8192.0,
-            16_383.0,
-            16_384.0,
-            30_000.0,
-            70_000.0,
-        ];
-        let mut checked = 0u32;
-        for (eye, target) in eyes.iter().zip(&targets).chain([(&eyes[0], &targets[1])]) {
-            for lens in lenses {
-                let camera = CameraTransform {
-                    eye: *eye,
-                    target: *target,
-                    lens,
-                    ..CameraTransform::default()
-                };
-                let gates = FrameGates::new(&camera);
-                for &x in &coords {
-                    for &z in &coords {
-                        let point = [x, x * 0.5 - z, z];
-                        for (ext, split) in [(400, 600), (400, 100), (0, 0), (65535, 65535)] {
-                            assert_eq!(
-                                gates.lod_keeps_subtree(point, ext, split),
-                                camera.lod_keeps_subtree(point, ext, split)
-                            );
-                        }
-                        for depth in [-50.0f32, 0.0, 50.0, 100.0, 800.0] {
-                            assert_eq!(
-                                gates.view_depth_exceeds(point, depth),
-                                camera.view_depth_exceeds(point, depth)
-                            );
-                        }
-                        for scale in [0u8, 7, 8, 9, 14, 20] {
-                            assert_eq!(
-                                gates.scale_reach_keeps(point, scale),
-                                camera.scale_reach_keeps(point, scale)
-                            );
-                        }
-                        checked += 1;
-                    }
-                }
-            }
-        }
-        assert!(checked > 5000);
+    fn a_terrain_corner_carries_its_area_and_the_area_across_its_edge() {
+        let runs = [TerrainRun {
+            first_vertex: 3,
+            area: 4,
+            across: vec![Some(9), None, Some(0)],
+        }];
+        let mut stream = vec![ApexVertex::default(); 5];
+        mark_terrain(&mut stream, 2..7, &runs);
+        let words: Vec<u32> = stream.iter().map(|v| v.terrain).collect();
+        assert_eq!(words, [0, 5 | (10 << 16), 5, 5 | (1 << 16), 0]);
     }
 
     #[test]
@@ -1064,6 +1239,9 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1080,26 +1258,29 @@ mod tests {
     fn a_slice_is_outlined_without_its_diagonal() {
         let ir = quad_ir();
         let mut slices = [Some(slice(0, 6)), None];
-        let edges = plan_edges(&mut slices, &ir, |_| true, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |_| true);
         assert_eq!(edges, vec![0, 1, 1, 2, 2, 3, 3, 0]);
         let planned = slices[0].expect("a mesh");
         assert_eq!((planned.edge_offset, planned.edge_count), (0, 8));
         assert_eq!(slices[1], None);
         // Rejecting every vertex leaves no outline.
-        let edges = plan_edges(&mut slices, &ir, |_| false, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |_| false);
         assert!(edges.is_empty());
         assert_eq!(slices[0].map(|s| s.edge_count), Some(0));
     }
 
-    /// Two quads on their own vertices: a mark between them cuts the outline between them
-    /// too, and each end of the slice is a mark of its own.
+    /// Two quads on their own vertices: each slice's outline is its own, and one slice's
+    /// outline starts where the one before it ends.
     #[test]
-    fn a_mark_cuts_the_outline_where_it_cuts_the_triangles() {
+    fn each_slice_is_outlined_after_the_one_before_it() {
         let ir = numbered_ir(8, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-        let mut slices = [Some(slice(0, 12))];
-        let (edges, marks) = plan_edges(&mut slices, &ir, |_| true, &[0, 6, 12, 18]);
+        let mut slices = [Some(slice(0, 6)), Some(slice(6, 6))];
+        let edges = plan_edges(&mut slices, &ir, |_| true);
         assert_eq!(edges.len(), 16, "four edges a quad");
-        assert_eq!(marks, vec![vec![(0, 0), (6, 8), (12, 16)]]);
+        assert_eq!(
+            slices.map(|slice| slice.map(|s| (s.edge_offset, s.edge_count))),
+            [Some((0, 8)), Some((8, 8))]
+        );
     }
 
     /// A model of `n` vertices, each with its number as palette index, over `indices`.
@@ -1114,6 +1295,9 @@ mod tests {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             })
             .collect();
         ir.indices = indices.to_vec();
@@ -1126,7 +1310,7 @@ mod tests {
         // by one triangle only.
         let ir = numbered_ir(4, &[0, 1, 2, 0, 2, 3]);
         let mut slices = [Some(slice(0, 6))];
-        let edges = plan_edges(&mut slices, &ir, |v| v.palette_index != 1, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |v| v.palette_index != 1);
         let pairs: std::collections::BTreeSet<(u32, u32)> = edges
             .as_chunks::<2>()
             .0
@@ -1188,14 +1372,12 @@ mod tests {
         assert_eq!(words(3..5), whole[3..5]);
     }
 
-    /// A node `id` under `parent` holding one slice tagged by `index_offset`.
-    fn node(id: u32, parent: Option<u32>, children: &[u32], is_decal: bool) -> GpuNode {
+    /// A node `id` holding one slice tagged by `index_offset`.
+    fn node(id: u32, children: &[u32], is_decal: bool) -> GpuNode {
         GpuNode {
             id: NodeId(id),
             name: format!("N{id}"),
-            parent: parent.map(NodeId),
             children: children.iter().copied().map(NodeId).collect(),
-            local_matrix: Mat4::IDENTITY,
             visibility: VisibilityCondition::Always,
             mesh: Some(GpuMeshSlice {
                 is_decal,
@@ -1203,7 +1385,6 @@ mod tests {
             }),
             bounds: None,
             discs: false,
-            marks: Vec::new(),
         }
     }
 
@@ -1211,12 +1392,12 @@ mod tests {
     fn base_slices_come_last_sibling_first_and_decals_in_draw_order() {
         // Root 0 draws base 1 then base 2, then group 3 with decals 4 then 5.
         let nodes = [
-            node(0, None, &[1, 2, 3], false),
-            node(1, Some(0), &[], false),
-            node(2, Some(0), &[], false),
-            node(3, Some(0), &[4, 5], false),
-            node(4, Some(3), &[], true),
-            node(5, Some(3), &[], true),
+            node(0, &[1, 2, 3], false),
+            node(1, &[], false),
+            node(2, &[], false),
+            node(3, &[4, 5], false),
+            node(4, &[], true),
+            node(5, &[], true),
         ];
         let walk = VisibleWalk {
             nodes: &nodes,
@@ -1228,6 +1409,8 @@ mod tests {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
+            modern: false,
         };
         let (base, decal) = walk.collect();
         let order = |slices: &[GpuMeshSlice]| -> Vec<u32> {
@@ -1249,13 +1432,13 @@ mod tests {
             ..CameraTransform::default()
         };
         let drawn = |z: f32, view: Option<&CameraTransform>| -> Vec<u32> {
-            let mut gated = node(1, Some(0), &[], false);
+            let mut gated = node(1, &[], false);
             // `scale_index` 14 is cut at 256 m at the default lens.
             gated.visibility = VisibilityCondition::ScaleReach {
                 point: [0.0, 0.0, z],
                 scale_index: 14,
             };
-            let nodes = [node(0, None, &[1], false), gated];
+            let nodes = [node(0, &[1], false), gated];
             let walk = VisibleWalk {
                 nodes: &nodes,
                 roots: &[NodeId(0)],
@@ -1266,12 +1449,97 @@ mod tests {
                 view_proj: None,
                 disc_depth_scale: 1.0,
                 flattened_by: None,
+                verdicts: &[],
+                modern: false,
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
         assert_eq!(drawn(-255.0, Some(&camera)), vec![0, 1]);
         assert_eq!(drawn(-256.0, Some(&camera)), vec![0]);
         assert_eq!(drawn(-256.0, None), vec![0, 1]);
+    }
+
+    /// A facing gate that names a register verdict takes it over its plane; one past the
+    /// draw's verdicts, or naming none, tests the plane, and a shadow draw always does.
+    #[test]
+    fn a_facing_gate_takes_its_register_verdict_over_its_plane() {
+        let drawn = |replay: Option<u16>, verdicts: &[bool], shadow: Option<Mat4>| -> Vec<u32> {
+            let mut gated = node(1, &[], false);
+            // The plane faces away from the eye, on its negative side.
+            gated.visibility = VisibilityCondition::FacesEye {
+                point: [0.0, 0.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                replay,
+            };
+            let nodes = [node(0, &[1], false), gated];
+            let walk = VisibleWalk {
+                nodes: &nodes,
+                roots: &[NodeId(0)],
+                state_mask: 0,
+                dist_sq: 0.0,
+                eye: Vec3::new(0.0, 0.0, -5.0),
+                view: None,
+                view_proj: None,
+                disc_depth_scale: 1.0,
+                flattened_by: shadow,
+                verdicts,
+                modern: false,
+            };
+            walk.collect().0.iter().map(|m| m.index_offset).collect()
+        };
+        assert_eq!(drawn(None, &[true], None), vec![0]);
+        assert_eq!(drawn(Some(0), &[false], None), vec![0]);
+        assert_eq!(drawn(Some(1), &[false, true], None), vec![0, 1]);
+        assert_eq!(drawn(Some(2), &[false, true], None), vec![0]);
+        // A shadow flattening onto y = 0 from above turns the face's normal to the plane's.
+        let shadow = Mat4::from_cols_array(&[
+            1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -10.0, 0.0, 1.0,
+        ]);
+        assert_eq!(
+            drawn(Some(0), &[true], Some(shadow)),
+            drawn(None, &[], Some(shadow))
+        );
+    }
+
+    /// A root over a near and a far `LodBranch` child draws the near child up close and the far
+    /// stand-in at distance, never both.
+    #[test]
+    fn a_lod_branch_draws_its_near_child_close_and_its_far_child_far() {
+        let view_at = |z: f32| CameraTransform {
+            eye: [0.0, 0.0, z],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let branch = |near| VisibilityCondition::LodBranch {
+            point: [0.0, 0.0, 0.0],
+            ext: 400,
+            splitdist: 100,
+            near,
+        };
+        let drawn = |z: f32| -> Vec<u32> {
+            let mut near = node(1, &[], false);
+            near.visibility = branch(true);
+            let mut far = node(2, &[], false);
+            far.visibility = branch(false);
+            let nodes = [node(0, &[1, 2], false), near, far];
+            let camera = view_at(z);
+            let walk = VisibleWalk {
+                nodes: &nodes,
+                roots: &[NodeId(0)],
+                state_mask: 0,
+                dist_sq: 0.0,
+                eye: Vec3::ZERO,
+                view: Some(&camera),
+                view_proj: None,
+                disc_depth_scale: 1.0,
+                flattened_by: None,
+                verdicts: &[],
+                modern: false,
+            };
+            walk.collect().0.iter().map(|m| m.index_offset).collect()
+        };
+        assert_eq!(drawn(10.0), vec![0, 1]);
+        assert_eq!(drawn(100_000.0), vec![0, 2]);
     }
 
     /// The view-projection matrix the vertex shader multiplies by, from the same
@@ -1284,6 +1552,7 @@ mod tests {
             target: [0.0, 0.0, -1.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         // With the eye at the origin the world's eye-relative matrix is the identity.
         Mat4::from_cols_array(&controller.build_uniform().rotation_proj)
@@ -1349,9 +1618,9 @@ mod tests {
     #[test]
     fn a_node_culled_with_its_subtree() {
         let view_proj = test_view_proj();
-        let mut root = node(0, None, &[1], false);
+        let mut root = node(0, &[1], false);
         root.bounds = Some(boxed([0.0, 0.0, 10.0], 1.0));
-        let mut child = node(1, Some(0), &[], false);
+        let mut child = node(1, &[], false);
         child.bounds = Some(boxed([0.0, 0.0, -10.0], 1.0));
         let nodes = [root.clone(), child];
         let walk = VisibleWalk {
@@ -1364,6 +1633,8 @@ mod tests {
             view_proj: Some(view_proj),
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
+            modern: false,
         };
         let (base, decals) = walk.collect();
         assert!(
@@ -1386,6 +1657,8 @@ mod tests {
             view_proj: Some(view_proj),
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
+            modern: false,
         };
         let order: Vec<u32> = walk
             .collect()
@@ -1409,6 +1682,9 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("TWO");
         ir.vertices = vec![
@@ -1446,20 +1722,19 @@ mod tests {
     }
 
     /// Planning the world gives each node its own slice of the absolute index arena, the
-    /// outline list and marks `plan_edges` gives for those slices, and no buffer.
+    /// outline list `plan_edges` gives for those slices, and no buffer.
     #[test]
     fn plan_outlined_gives_the_slices_and_outline_without_buffers() {
         let ir = two_node_ir(0.0);
         let mut slices = [Some(slice(0, 3)), Some(slice(3, 3))];
-        let (edges, marks) = plan_edges(&mut slices, &ir, |_| true, &[0, 3, 6]);
+        let edges = plan_edges(&mut slices, &ir, |_| true);
 
-        let (model, outline) = GpuModel::plan_outlined(&ir, |_| true, &[0, 3, 6]);
+        let (model, outline, _) = GpuModel::plan_outlined(&ir, &UnbakedProps::default(), |_| true);
         assert!(model.buffers.is_none());
         assert_eq!(outline, edges);
         assert_eq!(model.nodes.len(), 2);
-        for (node, (slice, marks)) in model.nodes.iter().zip(slices.iter().zip(&marks)) {
+        for (node, slice) in model.nodes.iter().zip(&slices) {
             assert_eq!(&node.mesh, slice);
-            assert_eq!(&node.marks, marks);
         }
         // The child's indices address the whole vertex buffer: it draws vertices 3 to 5.
         let child = model.nodes[1].mesh.expect("a mesh");
@@ -1472,10 +1747,69 @@ mod tests {
         assert_eq!(model.root_nodes, ir.root_nodes);
     }
 
+    /// Each un-baked node's slice is numbered past the end of the world's index arena and
+    /// outline list, back to back in node order, so none names a real index or edge.
+    #[test]
+    fn unbaked_slices_number_past_the_index_arena_and_the_outline() {
+        use stunt_core::contracts::NodeKind;
+        use stunt_core::world::{SharedMesh, UnbakedNode};
+
+        let mut ir = two_node_ir(0.0);
+        let mut gated = || {
+            ir.allocate_node(
+                "WORLD_GATED",
+                None,
+                Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                NodeKind::Mesh {
+                    vertex_offset: 6,
+                    vertex_count: 0,
+                    index_offset: 6,
+                    index_count: 0,
+                    is_decal: false,
+                },
+            )
+        };
+        let (first, second) = (gated(), gated());
+        let placed = |node| UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        };
+        let props = UnbakedProps {
+            meshes: vec![SharedMesh {
+                shape: 0x21,
+                vertices: ir.vertices[..3].to_vec(),
+                indices: vec![0, 1, 2],
+                rank_sphere: None,
+            }],
+            nodes: vec![placed(first), placed(second)],
+        };
+
+        let (_, outline, unbaked) = GpuModel::plan_outlined(&ir, &props, |_| true);
+        // Two triangles' outlines, three edges of two indices each.
+        assert_eq!((ir.indices.len(), outline.len()), (6, 12));
+        let planned: Vec<_> = unbaked
+            .slices
+            .iter()
+            .map(|(s, k)| {
+                (
+                    s.index_offset,
+                    s.index_count,
+                    s.edge_offset,
+                    s.edge_count,
+                    *k,
+                )
+            })
+            .collect();
+        assert_eq!(planned, vec![(6, 3, 12, 6, 0), (9, 3, 18, 6, 1)]);
+    }
+
     /// A meshless model holding only its box and whether it has discs.
     fn boxed_model(bounds: Option<NodeBounds>, discs: bool) -> GpuModel {
         GpuModel {
-            name: "BOX".to_string(),
             buffers: None,
             vertex_count: 0,
             index_count: 0,
@@ -1483,6 +1817,10 @@ mod tests {
             root_nodes: Vec::new(),
             bounds,
             discs,
+            corners: None,
+            register_tape: stunt_core::contracts::RegisterTape::default(),
+            paint: None,
+            hide_inside: None,
         }
     }
 
@@ -1520,7 +1858,7 @@ mod tests {
 
     #[test]
     fn a_node_box_covers_its_descendants_as_drawn() {
-        let bounds = node_bounds(&two_node_ir(10.0));
+        let bounds = node_bounds(&two_node_ir(10.0), &UnbakedProps::default());
         assert_eq!(
             bounds.first().copied().flatten(),
             Some(NodeBounds {
@@ -1548,15 +1886,21 @@ mod tests {
 
     #[test]
     fn a_node_with_discs_marks_its_ancestors_but_not_its_children() {
-        assert_eq!(node_discs(&two_node_ir(10.0)), vec![false, false]);
+        assert_eq!(
+            node_discs(&two_node_ir(10.0), &UnbakedProps::default()),
+            vec![false, false]
+        );
         // The child's vertices are the disc's: the parent holds them in its subtree.
-        assert_eq!(node_discs(&disc_child_ir(10.0)), vec![true, true]);
+        assert_eq!(
+            node_discs(&disc_child_ir(10.0), &UnbakedProps::default()),
+            vec![true, true]
+        );
         // The parent's own vertices are the disc's: its child holds none.
         let mut ir = two_node_ir(10.0);
         for vertex in ir.vertices.iter_mut().take(3) {
             vertex.flags |= VERTEX_FLAG_DISC;
         }
-        assert_eq!(node_discs(&ir), vec![true, false]);
+        assert_eq!(node_discs(&ir, &UnbakedProps::default()), vec![true, false]);
     }
 
     /// #644's world cull drops a baked prop whose box lies outside the view, and its disc rim
@@ -1566,7 +1910,7 @@ mod tests {
     fn the_world_walk_keeps_a_disc_node_beside_the_view_under_a_zoomed_lens() {
         let beside = Some(boxed([20.0, 0.0, -10.0], 1.0));
         let walk = |discs: bool, scale: f32| {
-            let mut root = node(0, None, &[], false);
+            let mut root = node(0, &[], false);
             root.bounds = beside;
             root.discs = discs;
             let nodes = [root];
@@ -1580,6 +1924,8 @@ mod tests {
                 view_proj: Some(test_view_proj()),
                 disc_depth_scale: scale,
                 flattened_by: None,
+                verdicts: &[],
+                modern: false,
             }
             .collect()
             .0
@@ -1598,10 +1944,10 @@ mod tests {
     /// parent's discs.
     #[test]
     fn a_plain_child_of_a_disc_node_is_still_culled_by_its_own_box() {
-        let mut root = node(0, None, &[1], false);
+        let mut root = node(0, &[1], false);
         root.bounds = Some(boxed([0.0, 0.0, -10.0], 30.0));
         root.discs = true;
-        let mut child = node(1, Some(0), &[], false);
+        let mut child = node(1, &[], false);
         child.bounds = Some(boxed([20.0, 0.0, -10.0], 1.0));
         let nodes = [root, child];
         let order: Vec<u32> = VisibleWalk {
@@ -1614,6 +1960,8 @@ mod tests {
             view_proj: Some(test_view_proj()),
             disc_depth_scale: 2.0,
             flattened_by: None,
+            verdicts: &[],
+            modern: false,
         }
         .collect()
         .0

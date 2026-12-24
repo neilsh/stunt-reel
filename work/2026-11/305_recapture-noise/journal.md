@@ -31,7 +31,7 @@
   - The demo `CTRY.ALL` holds its three sound chunks as stubs (`0xC302` 1 byte, `0xC319` 1,839, `0xC31E` 1); MAKEONE writes 16,978, 17,005 and 12. MAKEONE's `LOCATION.ALL` has no chunk in `0xC300`-`0xC3FF`; each of the other six reference archives has one to sixteen.
   - Stubbing the sound changes the pictures as well as removing the noise: the stubbed capture differs from the with-sound reference on more pages (66 of 96) than two with-sound captures differ from each other.
 - **Verdict**: adopted as the cause, `[Bounded Observation]` on CTRY and BALLOON. With its chunks in `0xC000`–`0xCFFF` stubbed, BALLOON's archive replays page for page; with them (the samples `0xC307` and `0xC565`) it diverges. Corrected by the next entry, which lists those chunks: this entry first named `0xC307` alone. How playback changes the picture (frame pacing, the tick a render loop starts from) is not measured.
-- **Lives in**: [`method.md`](../../../research/parity/method.md) § 2.2.1; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4.
+- **Lives in**: [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4.
 
 ## 2026-11-09: what the sound range holds, and CTRY stubbed
 
@@ -53,7 +53,7 @@
   - Samples begin with `0x00` or `0x02`; the other chunks begin `03 'FORM'` and sit under `0xC0` and `0xC1`, the music `res_index` values of [`linking.md`](../../../research/makeone-exe/linking.md) § 5. The stub replaces both.
   - The stubbed CTRY pair agreed on 121 of 121 pages, palettes 121 of 121 (the with-sound 2026-11-08 pair: 27 of 111 differing).
 - **Verdict**: `[Bounded Observation]` for the stubbed pair; that the range is CTRY's cause is `[Supported Inference]`, since the with-sound pair was captured one after the other, not 0.1 s apart. 27 of 111 counts the pages both captures held; `method.md` § 2.2.1's 27 of 104 counts the pages the bench paired. The earlier entry's "one to sixteen" chunks in `0xC300`-`0xC3FF` per archive is one to seventeen: INTRO holds 17. The previous entry's "one sample" and the notes' "`LOCATION.ALL` has no sample" were wrong: BALLOON's stub covered two samples, and LOCATION holds a sample-like chunk yet replays nearly identically (capture note open question 16).
-- **Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4 and open questions 16 and 18; [`all.md`](../../../research/formats/all.md) § 3.3; [`method.md`](../../../research/parity/method.md) § 2.2.1.
+- **Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4 and open questions 16 and 18; [`all.md`](../../../research/formats/all.md) § 3.3; [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1.
 
 ## 2026-11-09: the seven reference films recaptured stubbed
 
@@ -74,7 +74,7 @@
   - Median and 90th-percentile differing pixels are 0 on every pair.
   - The with-sound column pairs a reference with a later recapture, captured one after the other, and counts the pages the bench paired; the stubbed column pairs two captures started 0.1 s apart and counts every shared tick.
 - **Verdict**: `[Bounded Observation]`, one pair per film on Patch 3: with the sound range stubbed every reference film replayed page for page, `vault-location`'s last 2 to 3 differing pages included. The with-sound and stubbed pairs differ in timing as well as in the stub, so the stub is the cause by the controlled `BALLOON` pair and consistent with the rest.
-- **Lives in**: [`method.md`](../../../research/parity/method.md) § 2.2.1; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4 and open questions 16 and 18.
+- **Lives in**: [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 4.4 and open questions 16 and 18.
 
 ## 2026-11-09: references swapped and repinned
 
@@ -93,4 +93,4 @@
   | `vault-location` | 0.7918108 | 0.7909090 | -0.0009 | 0.9782805 | 0.9787082 |
 
 - **Verdict**: `[Bounded Observation]`. The swap moves headlines by -0.0032 to +0.0034, within about the 0.002 adoption floor on four films and beyond it on INTRO, LAND and BALLOON, in both directions; a stubbed reference is a different recording of the film. Adopted per Q7.
-- **Lives in**: [`references.toml`](../../../research/parity/references.toml) (pins, `expected.gpu`); [`method.md`](../../../research/parity/method.md) § 2.2.1.
+- **Lives in**: [`references.toml`](../../../research/parity/references.toml) (pins, `expected.gpu`); [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1.

@@ -1,0 +1,42 @@
+row,verdict,game,ours
+01,ok,"olive military van, flat front, big windshield",olive boxy van
+02,ok,grey tow truck with rear boom,grey tow truck with crane
+03,ok,tan step van with exhaust stack,tan box truck with stack
+04,ok,"red rescue truck, light bar, RESCUE lettering",red rescue box truck
+05,ok,maroon semi truck with long trailer,maroon semi with trailer
+06,ok,white motorhome with red stripe,white motorhome with red stripe
+07,ok,dark green wrecker with crane boom,green wrecker with crane
+08,ok,olive military truck with flatbed trailer,olive truck with flatbed trailer
+09,ok,olive military truck towing long lowboy trailer,olive truck with long trailer
+10,ok,"tan pickup tow truck, amber roof lights",tan pickup tow truck
+11,ok,blue minibus with window row,blue minibus with windows
+12,ok,grey-green long station wagon,green long station wagon
+13,ok,"truck carrying large grey mixer drum, green cab",green cement mixer truck
+14,ok,white postal delivery van with logo,white van with blue stripe
+15,ok,"brown covered cargo truck, big wheels",brown truck with grey tarp
+16,ok,blue truck with tan cargo load,blue flatbed with crates
+17,ok,grey step van with red roof logo,white box truck
+18,ok,yellow school bus,yellow school bus
+19,ok,red farm tractor with big rear wheels,red farm tractor
+20,ok,olive military ambulance with red cross,olive ambulance box truck
+21,ok,blue monster truck with lightning bolts,blue monster truck
+22,ok,maroon-cab semi with grey trailer,red-cab semi with tan trailer
+23,ok,brown panel van,brown panel van
+24,ok,green open military jeep,olive open jeep
+25,ok,white pickup with camper shell,white camper truck
+26,ok,"white and navy SWAT van, roof light",white van with light bar
+27,ok,black limousine,black limousine
+28,ok,plain white van,white van with blue stripe
+29,ok,brown pickup carrying green shrubs,brown pickup with shrubs
+30,wrong-kind,khaki tank with turret and long gun,"tracked bulldozer-like, no gun"
+31,ok,brown flatbed pickup with blue windows,brown flatbed pickup
+32,ok,tan wedge sports car,tan sports car with wing
+33,ok,red sports car,red sports car with spoiler
+34,ok,blue and white police car with light bar,white police car
+35,ok,white camper pickup with side awning,white camper with awning
+36,ok,red and pink low sports car,red sports car
+37,ok,"grey stock car, red stripes, number 55",white car with red stripes
+38,ok,yellow taxi with checker stripe and roof sign,tan taxi with checker stripe
+39,ok,brown minibus with blue windows,brown minibus with windows
+40,ok,white stretch limousine,white limousine
+41,ok,tan tractor with backhoe arm,tan backhoe tractor

@@ -130,7 +130,7 @@ def _engine_root(film: Path) -> Path:
     """Where PLAYONE's engine files come from: the film's game tree, else the demo.
 
     A film beside its engine files (``<tree>/VAULT/X.FLM`` with ``PLAYONE.EXE`` in ``<tree>``)
-    uses that tree; a film kept anywhere else, such as one ``make-all`` converted from another
+    uses that tree; a film kept anywhere else, such as one ``film:archive make`` converted from another
     folder, takes the demo's, because the engine files are the same for every film.
     """
     beside = film.parent.parent

@@ -37,8 +37,8 @@
     "audio_cues": [
       {
         "tick": 0,
-        "sample_name": "ENGINE.VOC",
-        "volume": 0.8,
+        "sample_name": "SND_C001.VOC",
+        "volume": 1.0,
         "pan": 0.0
       }
     ]

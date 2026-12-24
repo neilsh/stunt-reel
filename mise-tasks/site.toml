@@ -1,0 +1,78 @@
+[site-prep]
+description = "Write the research site's content from site/published.toml"
+tags = ["site"]
+# `python`, not `uv run`: site_prep.py imports only the standard library and the
+# repository's own Python package, so the Pages job must not sync a virtualenv's dev group.
+run = "python python/scripts/site_prep.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+# Both tasks check the wasm-bindgen CLI on PATH against the Cargo.toml pin before invoking it
+# (python/stunt_reel/wasm_build.py, #2610); the player alone builds reproducibly.
+[wasm-plane]
+description = "Build the web plane toy's WebAssembly"
+tags = ["site"]
+extends = "rust-build"
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-plane-wasm --wasm stunt_plane_wasm.wasm --out-dir site/src/wasm/plane"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[wasm-player]
+description = "Build the film player's WebAssembly"
+tags = ["site"]
+extends = "rust-build"
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-player-wasm --wasm stunt_player_wasm.wasm --out-dir site/src/wasm/player --reproducible"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[open-assets]
+description = "Build the film player's open-model asset zips"
+tags = ["site"]
+extends = "rust-build"
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = [
+  "python python/scripts/open_assets.py --lazy people --out site/public/open --manifest site/public/open/open-assets.json",
+]
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[site]
+description = "Build the research site into site/dist"
+tags = ["site"]
+depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
+dir = "{{config_root}}/site"
+run = ["bun install --frozen-lockfile", "bun test src", "bun run build"]
+
+[site-sbom]
+description = "Write the Rust SBOM into the built site"
+tags = ["site"]
+hide = true
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/site_sbom.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[player-release]
+description = "Write the downloadable player zip into the built site"
+tags = ["site"]
+hide = true
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/player_release.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[site-checksums]
+description = "Write SHA256SUMS for the built site"
+tags = ["site"]
+hide = true
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/site_checksums.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[site-serve]
+description = "Preview the research site from source with live reload"
+tags = ["site"]
+depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
+dir = "{{config_root}}/site"
+run = ["bun install --frozen-lockfile", "bun run dev"]
+
+[site-preview]
+description = "Serve the built site/dist locally"
+tags = ["site"]
+dir = "{{config_root}}/site"
+run = "bun run preview --port 4322"

@@ -31,4 +31,4 @@
   - The control build, `f95ec4a0` with only that gate left off view-facing props (`p.reach` filtered out in `facing_props`), returned the median to 6,764, so the gate accounts for the whole drop in this span's median non-world fills.
     The world's own fills kept a median of 16 and a max of 68 at both `b028f7d3` and `f95ec4a0`, so on this span the cut's world `WORLD_REACH` groups leave those figures unchanged.
 - **Verdict**: `f95ec4a0`'s per-frame `ScaleReach` gate on view-facing props cut the non-world fills; the other trees measured moved the median by at most 2.
-- **Lives in**: [`research/parity/lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1.
+- **Lives in**: [`research/parity/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 1.

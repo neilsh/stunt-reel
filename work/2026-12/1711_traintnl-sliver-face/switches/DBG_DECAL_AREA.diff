@@ -1,0 +1,66 @@
+diff --git a/crates/stunt-core/src/sod/decal.rs b/crates/stunt-core/src/sod/decal.rs
+index 3ab3223..b65395e 100644
+--- a/crates/stunt-core/src/sod/decal.rs
++++ b/crates/stunt-core/src/sod/decal.rs
+@@ -531,10 +531,15 @@ pub(crate) fn identify_coplanar_decals(
+             })
+         } else {
+             index.candidates(&facet, &mut candidates);
++            let area = dbg_decal_area();
+             candidates.iter().any(|&prev| {
+                 facets
+                     .get(prev)
+                     .is_some_and(|base| coplanar(&facet, base, normal_tol, plane_tol))
++                    && (area <= 0.0
++                        || polygons.get(prev).is_some_and(|base| {
++                            shared_area(curr, base, normal_axis(facet.normal)) > area
++                        }))
+             })
+         };
+         let at = out.len();
+@@ -700,3 +705,45 @@ fn line_on_facet(line: &RawPolygon, line_facet: &Facet, base: &Facet, plane_tol:
+         plane_tol,
+     )
+ }
++
++/// SCRATCH (#1711): `DBG_DECAL_AREA=<m2>` keeps a filled decal only over an earlier coplanar
++/// polygon whose in-plane area it shares by more than that; 0 or unset is `main`.
++fn dbg_decal_area() -> f32 {
++    std::env::var("DBG_DECAL_AREA").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0)
++}
++
++/// SCRATCH (#1711): the area `a` and `b` share, projected off `axis`, with `b` taken as convex.
++fn shared_area(a: &RawPolygon, b: &RawPolygon, axis: usize) -> f32 {
++    let (u, v) = match axis { 0 => (1, 2), 1 => (2, 0), _ => (0, 1) };
++    let flat = |p: &RawPolygon| p.vertices.iter().map(|q| [q[u], q[v]]).collect::<Vec<[f32; 2]>>();
++    let signed = |pts: &[[f32; 2]]| {
++        let n = pts.len();
++        (0..n).map(|i| { let (p, q) = (pts[i], pts[(i + 1) % n]); p[0] * q[1] - q[0] * p[1] }).sum::<f32>() / 2.0
++    };
++    let mut subject = flat(a);
++    let clip = flat(b);
++    if clip.len() < 3 || subject.len() < 3 {
++        return 0.0;
++    }
++    let orient = signed(&clip).signum();
++    for i in 0..clip.len() {
++        let (c0, c1) = (clip[i], clip[(i + 1) % clip.len()]);
++        let side = |p: [f32; 2]| orient * ((c1[0] - c0[0]) * (p[1] - c0[1]) - (c1[1] - c0[1]) * (p[0] - c0[0]));
++        let input = std::mem::take(&mut subject);
++        for j in 0..input.len() {
++            let (p, q) = (input[j], input[(j + 1) % input.len()]);
++            let (sp, sq) = (side(p), side(q));
++            if sp >= 0.0 {
++                subject.push(p);
++            }
++            if (sp >= 0.0) != (sq >= 0.0) {
++                let t = sp / (sp - sq);
++                subject.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
++            }
++        }
++        if subject.len() < 3 {
++            return 0.0;
++        }
++    }
++    signed(&subject).abs()
++}

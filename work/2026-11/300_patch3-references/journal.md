@@ -21,7 +21,7 @@
 - **Method**: One recapture per film (`<data root>/bench/<slug>/recapture/`; the unpatched recaptures were moved to `recapture-unpatched/`), then `mise run parity-bench -- run --film <film> --recapture <dir>` against the renders at `ff576ba`. Median, p95, largest |Δ| and identical index pages were computed with the bench's own pairing and `ssim` metric (`stunt_reel.bench.run`).
 - **Result**: σ (`ssim`) 0.0052 / 0.0194 / 0.0051 / 0.0109 / 0.0062 / 0.0124 / 0.00012 for CTRY / INTRO / LAND / BALLOON / TRAINTNL / BOMB / LOCATION. Paired 104 / 172 / 88 / 95 / 102 / 265 / 732, of which 77 / 94 / 61 / 56 / 71 / 153 / 729 were identical. Median |Δ| was 0 on all seven. CTRY and INTRO now pair: all 121 and 347 frames of the new captures sit on the current plan's ticks. CTRY's recapture σ is 0.0052, against 0.00030 for its 2026-10-31 pair.
 - **Verdict**: control. Only LOCATION takes a `noise_sigma` (0.00012). On the other six the noise is heavy-tailed, and one σ would call real deltas noise ([#305](https://github.com/neilsh/stunt-reel/issues/305)). CTRY's 0.000303 is dropped: it measured the unpatched pair.
-- **Lives in**: [`method.md`](../../../research/parity/method.md) § 2.2.1; [`references.toml`](../../../research/parity/references.toml); [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 2.
+- **Lives in**: [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1; [`references.toml`](../../../research/parity/references.toml); [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 2.
 
 ## 2026-11-08: Patch 3 in cloud sessions
 

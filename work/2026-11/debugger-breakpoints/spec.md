@@ -258,7 +258,7 @@ none. A row in [`log.md`](../../2026-10/parity-log/log.md).
    compare colour sets and polygon counts per region instead and say so.
 6. Name the renderer change: re-bake terrain colours from the player's records if the geometry
    matches `MAP.BIN` one to one, or draw the player's ground records if it does not. Predict its
-   sign on each film from [`attribution.md`](../../../research/parity/attribution.md)'s terrain
+   sign on each film from [`attribution.md`](../../../research/parity/surveys/attribution.md)'s terrain
    bounds (shade law alone +0.0105 CTRY, +0.0029 INTRO; more where the capture draws sand). One
    `ground-objects` dump of `INTRO.FLM` checks that its stream carries the sand the capture shows
    ([#70](https://github.com/neilsh/stunt-reel/issues/70)).

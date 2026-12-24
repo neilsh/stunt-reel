@@ -23,6 +23,10 @@
 //! The adapter a render was drawn on is optional in both `render.json` and
 //! `report.json`, so recording it moved no version.
 
+// Counts and offsets come from deserialized artifact JSON, so validator
+// arithmetic must be checked instead of panicking on overflow.
+#![warn(clippy::arithmetic_side_effects)]
+
 pub mod capture;
 pub mod error;
 pub mod film;
@@ -31,13 +35,13 @@ pub mod report;
 pub mod video;
 pub mod video_derived;
 
-pub use capture::{CaptureSet, CapturedFrame, render_tick};
+pub use capture::{CaptureSet, CapturedFrame, bank_span, render_tick, stale_read};
 pub use error::ArtifactError;
-pub use film::{FilmCheck, FilmField, FilmId};
+pub use film::{ArchiveWaiver, FilmCheck, FilmField, FilmId};
 pub use render::{
     AdapterClass, CORE_FILES, CameraPose, Geometry, PALETTE_BYTES, PlaneListing,
     RENDER_CHUNK_TICKS, RenderAdapter, RenderChunk, RenderPalette, RenderRecord, RenderTick,
-    StoreSpan, TickSlot,
+    RotorArm, StoreSpan, TickSlot,
 };
 pub use report::{FrameReport, I6Gate, Report};
 pub use video::{

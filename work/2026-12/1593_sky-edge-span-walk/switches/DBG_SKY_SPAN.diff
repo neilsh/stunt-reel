@@ -1,0 +1,305 @@
+diff --git a/crates/stunt-render/src/camera.rs b/crates/stunt-render/src/camera.rs
+index 84e7e9f..6c31dde 100644
+--- a/crates/stunt-render/src/camera.rs
++++ b/crates/stunt-render/src/camera.rs
+@@ -261,6 +261,10 @@ pub struct CameraUniform {
+     pub sky_colours: [u32; 16],
+     /// The sun disc's centre pixel `[x, y]` and radius, then padding.
+     pub sun_disc: [i32; 4],
++    /// Each drawn band edge's span (`sky.rs` `SkyLayout::spans`).
++    pub sky_spans: [[i32; 4]; 16],
++    /// The band walk's step and flags (`sky.rs` `SkyLayout::walk`).
++    pub sky_walk: [u32; 4],
+ }
+ 
+ /// Half a Mode 13h pixel in NDC, `[x, y]`, for a view `320 * widen` raster pixels wide
+@@ -291,6 +295,8 @@ impl Default for CameraUniform {
+             sky_thresholds: [0.0; 16],
+             sky_colours: [238; 16],
+             sun_disc: [0; 4],
++            sky_spans: [[0; 4]; 16],
++            sky_walk: [0; 4],
+         }
+     }
+ }
+@@ -650,6 +656,10 @@ impl CameraController {
+         for (slot, threshold) in sky_thresholds.iter_mut().zip(sky.thresholds) {
+             *slot = threshold;
+         }
++        let mut sky_spans = [[0; 4]; 16];
++        for (slot, span) in sky_spans.iter_mut().zip(sky.spans) {
++            *slot = span;
++        }
+         let mut sky_colours = [0; 16];
+         for (slot, colour) in sky_colours.iter_mut().zip(sky.colours) {
+             *slot = colour;
+@@ -672,6 +682,8 @@ impl CameraController {
+             sky_thresholds,
+             sky_colours,
+             sun_disc,
++            sky_spans,
++            sky_walk: sky.walk,
+         }
+     }
+ }
+@@ -1172,7 +1184,7 @@ mod tests {
+     /// alignment gives it.
+     #[test]
+     fn test_camera_uniform_size_and_alignment() {
+-        assert_eq!(size_of::<CameraUniform>(), 240);
++        assert_eq!(size_of::<CameraUniform>(), 512);
+         assert_eq!(size_of::<CameraUniform>() % 16, 0);
+         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
+         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);
+@@ -1184,6 +1196,8 @@ mod tests {
+         assert_eq!(std::mem::offset_of!(CameraUniform, sky_thresholds), 96);
+         assert_eq!(std::mem::offset_of!(CameraUniform, sky_colours), 160);
+         assert_eq!(std::mem::offset_of!(CameraUniform, sun_disc), 224);
++        assert_eq!(std::mem::offset_of!(CameraUniform, sky_spans), 240);
++        assert_eq!(std::mem::offset_of!(CameraUniform, sky_walk), 496);
+     }
+ 
+     #[test]
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 8fe11c5..21f303e 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -23,6 +23,12 @@ struct CameraUniform {
+     sky_colours: array<vec4<u32>, 4>,
+     // The sun disc's centre pixel and radius.
+     sun_disc: vec4<i32>,
++    // Each drawn edge's clipped segment (sky.rs `SkyLayout::spans`): upper end's column and
++    // row, lower end's row, and 1 when the lower end lies right of the upper, else -1.
++    sky_spans: array<vec4<i32>, 16>,
++    // The walk's step in columns a row, integer and 16-bit fraction, then flags: bit 0 the
++    // view is upside down, bit 1 the bands follow the spans.
++    sky_walk: vec4<u32>,
+ };
+ 
+ // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
+@@ -1247,6 +1253,27 @@ fn in_sun_disc(pixel: vec2<i32>) -> bool {
+     return in_circle(pixel - camera.sun_disc.xy, camera.sun_disc.z);
+ }
+ 
++// Whether `pixel` lies past band edge `span` in the walk's order, as `0x8E6C`'s span tables
++// split the rows: on each row the edge crosses, the column its walk reached, `floor(column +
++// step * rows)` from the upper end, goes to the band past the edge, drawn after the one before.
++fn beyond_sky_edge(span: vec4<i32>, pixel: vec2<i32>) -> bool {
++    let k = pixel.y - span.y;
++    let whole = k * i32(camera.sky_walk.x);
++    let part = k * i32(camera.sky_walk.y);
++    var column = span.x + whole + (part >> 16u);
++    if (span.w < 0) {
++        column = span.x - whole + ((-part) >> 16u);
++    }
++    // Past the edge lies its left side when the edge runs down to the right, below it; the
++    // other way round when the view is upside down and the walk climbs the screen.
++    let left = (span.w > 0) != ((camera.sky_walk.z & 1u) != 0u);
++    let side = select(pixel.x >= column, pixel.x <= column, left);
++    if ((camera.sky_walk.z & 1u) == 0u) {
++        return pixel.y >= span.z || (pixel.y >= span.y && side);
++    }
++    return pixel.y < span.y || (pixel.y < span.z && side);
++}
++
+ fn sky_index(ndc: vec2<f32>) -> u32 {
+     // The Mode 13h pixel under the fragment: line_half_ndc is half a pixel in NDC.
+     let raster = vec2<f32>(
+@@ -1255,9 +1282,14 @@ fn sky_index(ndc: vec2<f32>) -> u32 {
+     );
+     let pixel = floor(raster);
+     let side = dot(camera.sky_normal, pixel);
++    let spans = (camera.sky_walk.z & 2u) != 0u;
+     var band = 0u;
+     for (var i = 0u; i < camera.sky_edge_count; i = i + 1u) {
+-        if (side >= camera.sky_thresholds[i / 4u][i % 4u]) {
++        if (spans) {
++            if (beyond_sky_edge(camera.sky_spans[i], vec2<i32>(pixel))) {
++                band = i + 1u;
++            }
++        } else if (side >= camera.sky_thresholds[i / 4u][i % 4u]) {
+             band = i + 1u;
+         }
+     }
+diff --git a/crates/stunt-render/src/sky.rs b/crates/stunt-render/src/sky.rs
+index 6e4d7a3..fa14379 100644
+--- a/crates/stunt-render/src/sky.rs
++++ b/crates/stunt-render/src/sky.rs
+@@ -70,6 +70,14 @@ pub(crate) struct SkyLayout {
+     pub colours: [u32; SKY_EDGES + 1],
+     /// How many edges are drawn.
+     pub edge_count: u32,
++    /// Each drawn edge's clipped segment as `0x8E6C` walks it: the column and row of its
++    /// upper end, the row of its lower end, and `1` when the lower end lies right of the upper,
++    /// else `-1`.
++    pub spans: [[i32; 4]; SKY_EDGES],
++    /// The walk's step in columns a row (`work:0x41E0`), as its integer part and its 16-bit
++    /// fraction, then flags: bit 0 the view is upside down (`work:0x80C8` negative), bit 1
++    /// the bands follow the spans rather than the thresholds.
++    pub walk: [u32; 4],
+     /// The sun disc, unless culled.
+     pub disc: Option<SunDisc>,
+ }
+@@ -82,6 +90,8 @@ impl SkyLayout {
+             thresholds: [0.0; SKY_EDGES],
+             colours: [index; SKY_EDGES + 1],
+             edge_count: 0,
++            spans: [[0; 4]; SKY_EDGES],
++            walk: [0; 4],
+             disc: None,
+         }
+     }
+@@ -205,16 +215,28 @@ impl SkyCamera {
+         let largest = down[0].abs().max(down[1].abs());
+         // Each drawn edge's threshold and the colour below it, zenith first, and the colour
+         // above the first.
+-        let mut edges: Vec<(f32, u32)> = Vec::with_capacity(SKY_EDGES);
++        let mut edges: Vec<(f32, u32, [i32; 4])> = Vec::with_capacity(SKY_EDGES);
+         let mut above = SKY_ZENITH_INDEX;
+         let mut normal = [0.0; 2];
+         let mut last_drawn = None;
++        let mut walk = [0u32; 4];
++        let spans_on = std::env::var("DBG_SKY_SPAN")
++            .ok()
++            .and_then(|v| v.parse::<u32>().ok())
++            .unwrap_or(0)
++            == 1;
+         if largest != 0 {
+             let mut halves = 1;
+             while (largest >> halves) > 0x200 {
+                 halves += 1;
+             }
+             let [ux, uy] = down.map(|c| c >> halves);
++            // 0x8C88: the walk's 16.16 step, |uy| / |ux|, left as it was when ux is 0, where
++            // no edge spans more than one row.
++            if ux != 0 {
++                let step = (u32::from(uy.unsigned_abs()) << 16) / ux.unsigned_abs();
++                walk = [step >> 16, step & 0xFFFF, 0, 0];
++            }
+             #[expect(
+                 clippy::cast_precision_loss,
+                 reason = "a half-vector component is at most 0x200"
+@@ -227,14 +249,14 @@ impl SkyCamera {
+                 #[expect(clippy::cast_possible_wrap, reason = "an edge number is at most 14")]
+                 let along = j as i32;
+                 let point = [step_x * along, -2048 + 128 * along, step_z * along];
+-                match (self.edge(&rows, point, [ux, uy]), edges.is_empty()) {
++                match (self.edge(&rows, point, [ux, uy], spans_on), edges.is_empty()) {
+                     (None, true) => {}
+                     (None, false) => break,
+-                    (Some(threshold), first) => {
++                    (Some((threshold, span)), first) => {
+                         if first {
+                             above = SKY_ZENITH_INDEX + j;
+                         }
+-                        edges.push((threshold, SKY_ZENITH_INDEX + j + 1));
++                        edges.push((threshold, SKY_ZENITH_INDEX + j + 1, span));
+                         last_drawn = Some(j);
+                     }
+                 }
+@@ -249,8 +271,13 @@ impl SkyCamera {
+         }
+         let mut layout = SkyLayout::fill(above);
+         layout.normal = normal;
++        walk[2] = u32::from(rows.0[1][1] < 0) | (u32::from(spans_on) << 1);
++        layout.walk = walk;
++        for (slot, edge) in layout.spans.iter_mut().zip(&edges) {
++            *slot = edge.2;
++        }
+         layout.edge_count = u32::try_from(edges.len()).unwrap_or_default();
+-        for ((threshold, colour), (slot, below)) in edges.iter().zip(
++        for ((threshold, colour, _), (slot, below)) in edges.iter().zip(
+             layout
+                 .thresholds
+                 .iter_mut()
+@@ -269,7 +296,13 @@ impl SkyCamera {
+     ///
+     /// `0x8E02` projects in integers: each screen word is `256` times the row's high word,
+     /// divided by the depth word with `idiv`, which truncates, plus the centre.
+-    fn edge(&self, rows: &ZoomedRows, point: [i32; 3], [ux, uy]: [i32; 2]) -> Option<f32> {
++    fn edge(
++        &self,
++        rows: &ZoomedRows,
++        point: [i32; 3],
++        [ux, uy]: [i32; 2],
++        clip_ends: bool,
++    ) -> Option<(f32, [i32; 4])> {
+         let [across, down, depth] = rows.transform(point);
+         if depth < 0x100 {
+             return None;
+@@ -279,13 +312,30 @@ impl SkyCamera {
+             (down, self.focal[1], self.centre[1]),
+         ]
+         .map(|(word, focal, centre)| screen_pixel(word, depth, focal / self.zoom, centre));
++        let threshold = (ux * x + uy * y) as f32;
++        if clip_ends {
++            #[expect(
++                clippy::cast_possible_truncation,
++                reason = "the raster's size in pixels fits in i32"
++            )]
++            let [right, bottom] = self.size.map(|s| s.round() as i32);
++            // The band loop raised the bottom bound by one row (0x8D0D).
++            let [x0, y0, x1, y1] =
++                clip_segment([x - uy, y + ux, x + uy, y - ux], [0, right - 1, 0, bottom])?;
++            let ([xh, yh], [xl, yl]) = if y0 <= y1 {
++                ([x0, y0], [x1, y1])
++            } else {
++                ([x1, y1], [x0, y0])
++            };
++            return Some((threshold, [xh, yh, yl, if xl > xh { 1 } else { -1 }]));
++        }
+         let ends = [[x - uy, y + ux], [x + uy, y - ux]].map(|p| p.map(f64::from));
+         // The band loop raised the bottom bound by one row (0x8D0D).
+         let bounds = [0.0, self.size[0] - 1.0, 0.0, self.size[1]];
+         if !segment_meets_rect(ends, bounds) {
+             return None;
+         }
+-        Some((ux * x + uy * y) as f32)
++        Some((threshold, [0; 4]))
+     }
+ 
+     /// The sun disc at `sun` (`0x908E`), unless culled.
+@@ -347,6 +397,43 @@ fn screen_pixel(word: i32, depth: i32, unit: f64, centre: f64) -> i32 {
+     centre + offset
+ }
+ 
++/// The segment `[x0, y0, x1, y1]` clipped to the rectangle `[left, right, top, bottom]`, edges
++/// included, as `0xBBF3` clips it: to the left and right columns, then to the top and bottom
++/// rows, each cut point's other coordinate moved by a quotient `idiv` truncates; `None` when
++/// the segment misses.
++#[expect(
++    clippy::arithmetic_side_effects,
++    reason = "band edge ends and view bounds are within a few thousand pixels, so each product fits in i32"
++)]
++fn clip_segment(
++    [mut x0, mut y0, mut x1, mut y1]: [i32; 4],
++    [left, right, top, bottom]: [i32; 4],
++) -> Option<[i32; 4]> {
++    // One bound: `inside(a)` holds on its kept side; `a` is the coordinate tested, `b` the other.
++    let clip = |a0: &mut i32, b0: &mut i32, a1: &mut i32, b1: &mut i32, bound: i32, keep_above: bool| {
++        let inside = |a: i32| if keep_above { a >= bound } else { a <= bound };
++        match (inside(*a0), inside(*a1)) {
++            (false, false) => false,
++            (false, true) => {
++                *b0 += (*b1 - *b0) * (*a0 - bound) / (*a0 - *a1);
++                *a0 = bound;
++                true
++            }
++            (true, false) => {
++                *b1 -= (*b1 - *b0) * (*a1 - bound) / (*a1 - *a0);
++                *a1 = bound;
++                true
++            }
++            (true, true) => true,
++        }
++    };
++    let kept = clip(&mut x0, &mut y0, &mut x1, &mut y1, left, true)
++        && clip(&mut x0, &mut y0, &mut x1, &mut y1, right, false)
++        && clip(&mut y0, &mut x0, &mut y1, &mut x1, top, true)
++        && clip(&mut y0, &mut x0, &mut y1, &mut x1, bottom, false);
++    kept.then_some([x0, y0, x1, y1])
++}
++
+ /// Whether the segment `ends` meets the rectangle `[x0, x1, y0, y1]`, edges included.
+ fn segment_meets_rect(ends: [[f64; 2]; 2], [x0, x1, y0, y1]: [f64; 4]) -> bool {
+     let [p, q] = ends;

@@ -16,6 +16,8 @@ fn tick(tick: u32) -> RenderTick {
         },
         palette_index: 0,
         credits: false,
+        bank_span: 0,
+        rotor_arm: None,
     }
 }
 
@@ -55,7 +57,7 @@ fn record(ticks: Vec<u32>) -> RenderRecord {
 
 fn store_error(record: &RenderRecord) -> String {
     match record.validate() {
-        Err(ArtifactError::RenderStore { reason }) => reason,
+        Err(ArtifactError::RenderStore { reason }) => reason.into_owned(),
         other => panic!("expected a render store error, got {other:?}"),
     }
 }
@@ -306,4 +308,79 @@ fn a_version_3_record_is_refused() {
             expected: 4
         })
     ));
+}
+
+#[test]
+fn overflowing_chunk_and_geometry_counts_do_not_panic() {
+    let geometry = Geometry {
+        width: u32::MAX,
+        height: u32::MAX,
+        viewport_rows: None,
+    };
+    let _pixels = geometry.pixel_count();
+    if usize::BITS == 32 {
+        assert!(matches!(
+            geometry.validate(),
+            Err(ArtifactError::Geometry { .. })
+        ));
+    } else {
+        geometry
+            .validate()
+            .expect("width * height fits in a 64-bit usize");
+    }
+
+    // A valid one-tick first chunk followed by a second chunk whose `u32::MAX` count overflows
+    // the tick cursor on 32-bit targets; on 64-bit the count fits and the remaining-ticks bounds
+    // check rejects it instead.
+    let mut claimed = record(vec![0, 50]);
+    claimed.chunks[1].ticks = u32::MAX;
+    match claimed.validate() {
+        Err(ArtifactError::RenderStore { reason }) if usize::BITS == 32 => {
+            assert!(reason.contains("tick count overflows usize"), "{reason}");
+            assert_eq!(claimed.locate(50), None);
+        }
+        Err(ArtifactError::RenderStore { reason }) => {
+            assert!(
+                reason.contains("claims 4294967295 ticks but only 1 remain"),
+                "{reason}"
+            );
+            assert_eq!(
+                claimed.locate(50),
+                Some(TickSlot {
+                    chunk: 1,
+                    position: 0,
+                })
+            );
+        }
+        other => panic!("expected a render store error, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_tick_drawn_at_another_bank_span_says_so_and_span_zero_is_left_out() {
+    let mut spanned = record(vec![0, 1]);
+    spanned.ticks[1].bank_span = 1;
+    let value = serde_json::to_value(&spanned).expect("serialize");
+    assert!(value["ticks"][0].get("bank_span").is_none(), "{value}");
+    assert_eq!(value["ticks"][1]["bank_span"], 1);
+    let back: RenderRecord = serde_json::from_value(value).expect("deserialize");
+    assert_eq!(back, spanned);
+    // A render.json written before the field reads span 0 on every tick.
+    let legacy: RenderRecord =
+        serde_json::from_value(serde_json::to_value(record(vec![0])).expect("serialize"))
+            .expect("deserialize");
+    assert_eq!(legacy.ticks[0].bank_span, 0);
+}
+
+#[test]
+fn a_tick_drawn_with_a_labelled_arm_says_which_and_one_without_is_left_out() {
+    let mut armed = record(vec![0, 1, 2]);
+    armed.ticks[1].rotor_arm = Some(RotorArm::Line);
+    armed.ticks[2].rotor_arm = Some(RotorArm::Solid);
+    let value = serde_json::to_value(&armed).expect("serialize");
+    assert!(value["ticks"][0].get("rotor_arm").is_none(), "{value}");
+    assert_eq!(value["ticks"][1]["rotor_arm"], "line");
+    assert_eq!(value["ticks"][2]["rotor_arm"], "solid");
+    let back: RenderRecord = serde_json::from_value(value).expect("deserialize");
+    assert_eq!(back, armed);
 }

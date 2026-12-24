@@ -82,7 +82,7 @@ fn word(value: i64) -> i64 {
     clippy::cast_possible_truncation,
     reason = "a coordinate past i64 saturates, which no island position reaches"
 )]
-fn high(value: f32) -> i64 {
+pub(super) fn high(value: f32) -> i64 {
     value.floor() as i64
 }
 
@@ -129,8 +129,7 @@ impl Walk {
     /// one the plane cuts goes to the eye's side (`0x1F14..0x1F4F`).
     fn plane(&self, axis: usize, origin: i32, sortvalue: i16) -> (u16, u16) {
         let at = |v: &[i64; 3]| v.get(axis).copied().unwrap_or(0);
-        let rel = word(at(&self.eye_neg).wrapping_add(i64::from(origin)));
-        let sum = rel.wrapping_add(i64::from(sortvalue));
+        let sum = plane_sum(self.eye_neg, axis, origin, sortvalue);
         let world = word(at(&self.eye_hi).wrapping_add(sum));
         let eye_greater = word(sum) < 0;
         let gap = world.wrapping_sub(at(&self.centre));
@@ -148,15 +147,8 @@ impl Walk {
     /// coordinate `key`, compared with the coordinate `other` (`0x2021..0x2028`). The entry
     /// goes by its centre alone and the line takes no accumulated position.
     fn slope(&self, key: usize, other: usize, slope: i16, coord: i16) -> (u16, u16) {
-        let line = |c: i64| {
-            word(
-                (c.wrapping_mul(i64::from(slope)).wrapping_mul(2) >> 16)
-                    .wrapping_add(i64::from(coord)),
-            )
-        };
-        let at = |v: &[i64; 3], i: usize| v.get(i).copied().unwrap_or(0);
-        let eye_greater = line(at(&self.eye_hi, key)) >= at(&self.eye_hi, other);
-        let greater = line(at(&self.centre, key)) >= at(&self.centre, other);
+        let eye_greater = slope_greater(self.eye_hi, key, other, slope, coord);
+        let greater = slope_greater(self.centre, key, other, slope, coord);
         sides(greater, eye_greater)
     }
 
@@ -180,6 +172,49 @@ impl Walk {
             Place::After
         }
     }
+}
+
+/// The plane test's sum at an `SP_XPLANE` or `SP_ZPLANE` on `axis` (0 for `x`, 2 for `z`):
+/// the high word of the negated eye plus the node's accumulated `origin` and `sortvalue`,
+/// negative when the eye lies on the greater side (`0x1F05..0x1F0D`).
+fn plane_sum(eye_neg: [i64; 3], axis: usize, origin: i32, sortvalue: i16) -> i64 {
+    let rel = word(
+        eye_neg
+            .get(axis)
+            .copied()
+            .unwrap_or(0)
+            .wrapping_add(i64::from(origin)),
+    );
+    rel.wrapping_add(i64::from(sortvalue))
+}
+
+/// Whether `point` (high words) lies on the greater side of the slope
+/// `((c * slope * 2) >> 16) + coord` in the coordinate `key`, compared with the coordinate
+/// `other` (`0x2021..0x2028`).
+fn slope_greater(point: [i64; 3], key: usize, other: usize, slope: i16, coord: i16) -> bool {
+    let at = |i: usize| point.get(i).copied().unwrap_or(0);
+    let line = word(
+        (at(key).wrapping_mul(i64::from(slope)).wrapping_mul(2) >> 16)
+            .wrapping_add(i64::from(coord)),
+    );
+    line >= at(other)
+}
+
+/// The child the scenery walk from an eye at `eye` (DOS axes, metres) visits first at a
+/// plane or slope splitting on `split`: the far side, child 1 (the lesser side) when the eye
+/// lies on the greater side; `None` for a node whose order takes no eye (`SP_2NODE`,
+/// `SP_GROUND`, `SP_LIST`), which visits its children in index order.
+pub(super) fn far_child(split: Split, eye: [f32; 3]) -> Option<u16> {
+    let eye_hi = eye.map(high);
+    let eye_neg = eye.map(|c| high(-c));
+    let eye_greater = match split {
+        Split::XPlane { origin, sortvalue } => word(plane_sum(eye_neg, 0, origin, sortvalue)) < 0,
+        Split::ZPlane { origin, sortvalue } => word(plane_sum(eye_neg, 2, origin, sortvalue)) < 0,
+        Split::HSlope { slope, coord } => slope_greater(eye_hi, 0, 2, slope, coord),
+        Split::VSlope { slope, coord } => slope_greater(eye_hi, 2, 0, slope, coord),
+        Split::Pair | Split::Ground | Split::List => return None,
+    };
+    Some(u16::from(eye_greater))
 }
 
 /// The child an entry on the greater side goes to, and the child walked first: the side

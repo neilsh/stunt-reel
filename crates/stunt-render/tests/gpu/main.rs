@@ -10,12 +10,38 @@
     reason = "integration tests assert by panicking, and their helpers sit outside #[test] fns"
 )]
 
+mod block;
+mod bloom;
 mod common;
 mod diagnostic;
 mod disc;
 mod draw_order;
 mod fragment_index;
+mod gouraud_walk;
+mod inset;
 mod lines;
 mod modern;
+mod modern_disc;
+mod modern_dust;
+mod modern_lamp_lights;
+mod modern_lamp_pools;
+mod modern_lamps;
+mod modern_particles;
+mod modern_ramp;
+mod modern_rotor;
+mod modern_shadow;
+mod modern_sheen;
+mod modern_smoke;
+mod modern_specular;
+mod modern_sprite;
+mod modern_sprite_light;
+mod modern_sun_shadow;
+mod open_model_lights;
+mod pick;
+mod plane;
 mod renderer;
 mod scene_renderer;
+mod shape_override;
+mod sphere;
+mod sprite;
+mod swap_world;

@@ -1,0 +1,40 @@
+slot 16 (shape 0x0107) creates and animate keys near the page (tick at slice end):
+  create tick 2710  flags 0x0000 (0)
+  create tick 2710  flags 0x0023 (35)
+  key    tick 2710  word 0x0000 (0)
+  key    tick 2721  word 0x5800 (22528)
+  create tick 2724  flags 0x0023 (35)
+  key    tick 2724  word 0x6f9c (28572)
+  create tick 2724  flags 0x0023 (35)
+  key    tick 2724  word 0x7000 (28672)
+  key    tick 2736  word 0xc800 (51200)
+  create tick 2744  flags 0x0023 (35)
+  key    tick 2744  word 0x1000 (4096)
+  create tick 2744  flags 0x0000 (0)
+page film_tick 2740 slot_clock 2739 slot_ticks 1 -> render_tick 2739
+capture: cel 0x1f08 (index 7) match 0.973 size 172 at (60,20)
+ours store tick 2736: cel 0x1f0a (index 9) match 0.859 size 167 at (68,22); index agreement 0.6554, outside the capture's square 0.8736
+ours store tick 2737: cel 0x1f0a (index 9) match 0.802 size 167 at (67,22); index agreement 0.6618, outside the capture's square 0.8839
+ours store tick 2738: cel 0x1f09 (index 8) match 0.886 size 170 at (64,21); index agreement 0.6904, outside the capture's square 0.8961
+ours store tick 2739: cel 0x1f08 (index 7) match 0.852 size 171 at (62,21); index agreement 0.8286, outside the capture's square 0.9187
+ours store tick 2740: cel 0x1f07 (index 6) match 0.868 size 172 at (60,20); index agreement 0.7076, outside the capture's square 0.9362
+ours store tick 2741: cel 0x1f06 (index 5) match 0.885 size 173 at (58,20); index agreement 0.6989, outside the capture's square 0.9319
+ours store tick 2742: cel 0x1f04 (index 3) match 0.877 size 174 at (56,20); index agreement 0.6781, outside the capture's square 0.9110
+
+slot 12 (shape 0x0106) creates and animate keys near the page (tick at slice end):
+  create tick 1485  flags 0x001f (31)
+  create tick 1485  flags 0x0023 (35)
+  key    tick 1485  word 0x0000 (0)
+  key    tick 1496  word 0x5800 (22528)
+  key    tick 1506  word 0xa800 (43008)
+  key    tick 1517  word 0xf800 (63488)
+page film_tick 1508 slot_clock 1507 slot_ticks 0 -> render_tick 1508
+capture: cel 0x1f09 (index 8) match 1.000 size 218 at (54,-9)
+ours store tick 1505: cel 0x1f08 (index 7) match 0.892 size 209 at (59,-4); index agreement 0.6358, outside the capture's square 0.9966
+ours store tick 1506: cel 0x1f08 (index 7) match 0.878 size 211 at (59,-5); index agreement 0.6351, outside the capture's square 0.9966
+ours store tick 1507: cel 0x1f08 (index 7) match 0.899 size 215 at (58,-6); index agreement 0.6339, outside the capture's square 0.9966
+ours store tick 1508: cel 0x1f09 (index 8) match 0.896 size 216 at (57,-7); index agreement 0.8188, outside the capture's square 0.9966
+ours store tick 1509: cel 0x1f09 (index 8) match 0.899 size 219 at (55,-9); index agreement 0.8747, outside the capture's square 0.9966
+ours store tick 1510: cel 0x1f09 (index 8) match 0.864 size 221 at (53,-10); index agreement 0.9057, outside the capture's square 0.9966
+ours store tick 1511: cel 0x1f0a (index 9) match 0.910 size 222 at (53,-11); index agreement 0.6084, outside the capture's square 0.9966
+

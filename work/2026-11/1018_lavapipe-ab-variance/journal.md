@@ -32,7 +32,7 @@
 - **Verdict**: background CPU load from processes the runner did not check is the cause found; warm-up stays possible (not separated from start-up load), CPU clock is ruled out on these runs, raising priority is ruled out as a fix, and run order was already ruled out by `#1004`'s A/A (the side that ran first was slower in `2` of `4` rounds).
   The runner now records other processes' load per run, waits for a quiet machine before each timed run, stops after a loaded run, and runs one untimed warm-up round: [`ab_timing.py`](../../../python/stunt_reel/ab_timing.py), [`ab.py`](../../../python/scripts/ab.py).
   What spreads quiet runs by `9.6%` is not found.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3; the runner's checks in [`time-a-headless-render.md`](../../../docs/howto/time-a-headless-render.md) § 3.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3; the runner's checks in [`time-a-headless-render.md`](../../../docs/howto/time-a-headless-render.md) § 3.
 
 ## 2026-11-24: the A/A check after the fix, stopped by the load check
 
@@ -47,7 +47,7 @@
   - Other processes used `10.3%` of the CPUs during round 2's `a`, over the `10%` bar, so the runner stopped there, with exit 2 and no summary; that run's loop was `16.3%` above the slowest of the four before it (`2815.1` against `2421.2 ms`).
   - The four runs at `0.031..0.045` spread `3.1%` (`2348.6..2421.2 ms`).
 - **Verdict**: no verdict: the check stopped before round 2's `b`, so neither condition of the bar can be judged, and as the issue rules, it was not re-run; whether to run it again is the owner's call.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3.
 
 ## 2026-11-25: the owner-approved A/A re-run, stopped by the load check
 

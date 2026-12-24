@@ -1,0 +1,672 @@
+From 668284b18b9bd79e87109d91d9ddb197c8accd67 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 17:36:46 +0000
+Subject: [PATCH] perf(render): keep a wgpu pipeline cache on disk (#1658)
+
+Draft for measurement: lavapipe stores nothing in it, so the GPU decides.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01754SzLyV7NY8yhrN3WFqyx
+---
+ crates/stunt-render/src/pipeline.rs           |  31 ++-
+ crates/stunt-render/src/renderer/adapter.rs   |   5 +-
+ crates/stunt-render/src/renderer/labels.rs    |   4 +
+ crates/stunt-render/src/renderer/mod.rs       |  27 +-
+ .../src/renderer/pipeline_cache.rs            | 246 ++++++++++++++++++
+ crates/stunt-render/src/renderer/post.rs      |   5 +-
+ 6 files changed, 307 insertions(+), 11 deletions(-)
+ create mode 100644 crates/stunt-render/src/renderer/pipeline_cache.rs
+
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 5caebfb..fc24f7d 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -291,6 +291,7 @@ impl RenderPipelines {
+     /// Compiles shaders and instantiates both base and decal render pipelines.
+     pub(crate) fn new(
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         color_format: wgpu::TextureFormat,
+         depth_format: wgpu::TextureFormat,
+         camera_layout: &wgpu::BindGroupLayout,
+@@ -299,6 +300,7 @@ impl RenderPipelines {
+     ) -> Self {
+         Self::build(
+             device,
++            cache,
+             color_format,
+             None,
+             depth_format,
+@@ -312,6 +314,7 @@ impl RenderPipelines {
+     /// attachment of `PLANE_FORMAT` that receives `layer << 8 | palette index` and the shape word per pixel.
+     pub(crate) fn new_with_plane(
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         color_format: wgpu::TextureFormat,
+         depth_format: wgpu::TextureFormat,
+         camera_layout: &wgpu::BindGroupLayout,
+@@ -320,6 +323,7 @@ impl RenderPipelines {
+     ) -> Self {
+         Self::build(
+             device,
++            cache,
+             color_format,
+             Some(PLANE_FORMAT),
+             depth_format,
+@@ -331,6 +335,7 @@ impl RenderPipelines {
+ 
+     fn build(
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         color_format: wgpu::TextureFormat,
+         plane_format: Option<wgpu::TextureFormat>,
+         depth_format: wgpu::TextureFormat,
+@@ -467,6 +472,7 @@ impl RenderPipelines {
+             };
+             create_pipeline(
+                 device,
++                cache,
+                 label,
+                 Some(&pipeline_layout),
+                 vertex_state(&shader_module, entry, &vertex_buffers),
+@@ -488,6 +494,7 @@ impl RenderPipelines {
+         );
+         let terrain_pipeline = create_pipeline(
+             device,
++            cache,
+             "stunt_mode13h_terrain_pipeline",
+             Some(&pipeline_layout),
+             vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
+@@ -521,6 +528,7 @@ impl RenderPipelines {
+         let edge_pipeline = match look {
+             Look::Mode13h => create_pipeline(
+                 device,
++                cache,
+                 "stunt_edge_pipeline",
+                 Some(&pipeline_layout),
+                 vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
+@@ -557,6 +565,7 @@ impl RenderPipelines {
+             }
+             create_pipeline(
+                 device,
++                cache,
+                 "stunt_modern_shadow_pipeline",
+                 Some(&pipeline_layout),
+                 vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+@@ -608,6 +617,7 @@ impl RenderPipelines {
+                 })];
+                 create_pipeline(
+                     device,
++                    cache,
+                     label,
+                     Some(&mask_layout),
+                     vertex_state(&shader_module, "vs_modern", &vertex_buffers),
+@@ -622,7 +632,7 @@ impl RenderPipelines {
+                 ..base_depth_stencil.clone()
+             };
+             let (blur, composite, mask_layout, sampler) =
+-                shadow_composite(device, color_format, camera_layout);
++                shadow_composite(device, cache, color_format, camera_layout);
+             ShadowPipelines {
+                 mask: mask_pipeline(
+                     "stunt_modern_shadow_mask_pipeline",
+@@ -671,6 +681,7 @@ impl RenderPipelines {
+         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/bars.wgsl"));
+         let bar_pipeline = create_pipeline(
+             device,
++            cache,
+             "stunt_letterbox_bar_pipeline",
+             None,
+             vertex_state(&bar_shader, "vs_main", &[]),
+@@ -687,6 +698,7 @@ impl RenderPipelines {
+         });
+         let sky_pipeline = create_pipeline(
+             device,
++            cache,
+             "stunt_sky_pipeline",
+             Some(&sky_layout),
+             vertex_state(&shader_module, "vs_sky", &[]),
+@@ -723,6 +735,7 @@ impl RenderPipelines {
+ /// No depth test or write: neither pass carries a depth attachment.
+ fn shadow_composite(
+     device: &wgpu::Device,
++    cache: Option<&wgpu::PipelineCache>,
+     color_format: wgpu::TextureFormat,
+     camera_layout: &wgpu::BindGroupLayout,
+ ) -> (
+@@ -807,7 +820,7 @@ fn shadow_composite(
+             depth_stencil: None,
+             multisample: wgpu::MultisampleState::default(),
+             multiview_mask: None,
+-            cache: None,
++            cache,
+         })
+     };
+     (
+@@ -834,6 +847,7 @@ fn shadow_composite(
+ /// depth test or write.
+ pub(crate) fn label_pipeline(
+     device: &wgpu::Device,
++    cache: Option<&wgpu::PipelineCache>,
+     color_format: wgpu::TextureFormat,
+     plane_format: Option<wgpu::TextureFormat>,
+     depth_format: wgpu::TextureFormat,
+@@ -859,6 +873,7 @@ pub(crate) fn label_pipeline(
+     };
+     create_pipeline(
+         device,
++        cache,
+         "stunt_label_pipeline",
+         Some(&layout),
+         vertex_state(&shader, "vs_labels", &[]),
+@@ -883,6 +898,7 @@ pub(crate) fn post_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
+ /// plane.
+ pub(crate) fn post_pipeline(
+     device: &wgpu::Device,
++    cache: Option<&wgpu::PipelineCache>,
+     shader: &wgpu::ShaderModule,
+     color_format: wgpu::TextureFormat,
+     post_layout: &wgpu::BindGroupLayout,
+@@ -902,7 +918,7 @@ pub(crate) fn post_pipeline(
+         depth_stencil: None,
+         multisample: wgpu::MultisampleState::default(),
+         multiview_mask: None,
+-        cache: None,
++        cache,
+     })
+ }
+ 
+@@ -911,6 +927,7 @@ pub(crate) fn post_pipeline(
+ /// before, and the upsample from the level after, added onto the level it writes.
+ pub(crate) fn bloom_pipelines(
+     device: &wgpu::Device,
++    cache: Option<&wgpu::PipelineCache>,
+     shader: &wgpu::ShaderModule,
+     post_layout: &wgpu::BindGroupLayout,
+ ) -> [wgpu::RenderPipeline; 3] {
+@@ -950,7 +967,7 @@ pub(crate) fn bloom_pipelines(
+             depth_stencil: None,
+             multisample: wgpu::MultisampleState::default(),
+             multiview_mask: None,
+-            cache: None,
++            cache,
+         })
+     })
+ }
+@@ -961,6 +978,7 @@ pub(crate) fn bloom_pipelines(
+ /// (binding 4); `@group(2)` the per-draw model uniform.
+ pub(crate) fn sun_depth_pipeline(
+     device: &wgpu::Device,
++    cache: Option<&wgpu::PipelineCache>,
+     sun_layout: &wgpu::BindGroupLayout,
+     model_layout: &wgpu::BindGroupLayout,
+ ) -> wgpu::RenderPipeline {
+@@ -988,7 +1006,7 @@ pub(crate) fn sun_depth_pipeline(
+         )),
+         multisample: wgpu::MultisampleState::default(),
+         multiview_mask: None,
+-        cache: None,
++        cache,
+     })
+ }
+ 
+@@ -1076,6 +1094,7 @@ fn fragment_state<'a>(
+ /// every pipeline here shares.
+ fn create_pipeline<'a>(
+     device: &wgpu::Device,
++    cache: Option<&'a wgpu::PipelineCache>,
+     label: &'a str,
+     layout: Option<&'a wgpu::PipelineLayout>,
+     vertex: wgpu::VertexState<'a>,
+@@ -1092,7 +1111,7 @@ fn create_pipeline<'a>(
+         depth_stencil: Some(depth_stencil),
+         multisample: wgpu::MultisampleState::default(),
+         multiview_mask: None,
+-        cache: None,
++        cache,
+     })
+ }
+ 
+diff --git a/crates/stunt-render/src/renderer/adapter.rs b/crates/stunt-render/src/renderer/adapter.rs
+index 6c9bca9..271ead2 100644
+--- a/crates/stunt-render/src/renderer/adapter.rs
++++ b/crates/stunt-render/src/renderer/adapter.rs
+@@ -176,7 +176,10 @@ pub(super) fn open_device(
+ ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
+     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+         label: Some("stunt_renderer_device"),
+-        required_features: REQUIRED_FEATURES,
++        // The pipeline cache, where the adapter has one (Vulkan), lets a run reuse the
++        // pipelines an earlier run compiled (`pipeline_cache.rs`).
++        required_features: REQUIRED_FEATURES
++            | (adapter.features() & wgpu::Features::PIPELINE_CACHE),
+         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+         memory_hints: wgpu::MemoryHints::Performance,
+         experimental_features: wgpu::ExperimentalFeatures::disabled(),
+diff --git a/crates/stunt-render/src/renderer/labels.rs b/crates/stunt-render/src/renderer/labels.rs
+index 29e4136..b0acc21 100644
+--- a/crates/stunt-render/src/renderer/labels.rs
++++ b/crates/stunt-render/src/renderer/labels.rs
+@@ -35,6 +35,7 @@ impl LabelPass {
+     /// built.
+     pub(super) fn open(
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         color_format: wgpu::TextureFormat,
+         plane_format: Option<wgpu::TextureFormat>,
+         camera_resources: &CameraGpuResources,
+@@ -49,6 +50,7 @@ impl LabelPass {
+         Some(Self::new(
+             [columns, rows],
+             device,
++            cache,
+             color_format,
+             plane_format,
+             camera_resources,
+@@ -61,6 +63,7 @@ impl LabelPass {
+     fn new(
+         [columns, rows]: [u32; 2],
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         color_format: wgpu::TextureFormat,
+         plane_format: Option<wgpu::TextureFormat>,
+         camera_resources: &CameraGpuResources,
+@@ -83,6 +86,7 @@ impl LabelPass {
+         let (texture, bind_group) = image(device, &layout, columns, rows);
+         let pipeline = label_pipeline(
+             device,
++            cache,
+             color_format,
+             plane_format,
+             DEPTH_FORMAT,
+diff --git a/crates/stunt-render/src/renderer/mod.rs b/crates/stunt-render/src/renderer/mod.rs
+index f8ad832..6d747d3 100644
+--- a/crates/stunt-render/src/renderer/mod.rs
++++ b/crates/stunt-render/src/renderer/mod.rs
+@@ -36,6 +36,7 @@ mod credits;
+ mod labels;
+ mod letterbox;
+ mod offscreen;
++mod pipeline_cache;
+ mod post;
+ mod readback;
+ mod shadow;
+@@ -50,6 +51,7 @@ use adapter::{acquire, create_instance, offscreen_adapter, open_device};
+ use credits::paint_credits;
+ use labels::LabelPass;
+ use offscreen::OffscreenTarget;
++use pipeline_cache::DiskPipelineCache;
+ use post::PostChain;
+ use shadow::{ShadowMask, ShadowTarget};
+ use surface::SurfaceTarget;
+@@ -522,10 +524,13 @@ impl Renderer {
+         };
+         let adapter = offscreen_adapter(options)?;
+         let (device, queue) = open_device(&adapter)?;
++        let pipeline_cache = DiskPipelineCache::open(&adapter, &device);
++        let cache = pipeline_cache.as_ref().map(DiskPipelineCache::get);
+         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
+         let palette_lut = PaletteLut::new(&device, &queue);
+         let pipelines = RenderPipelines::new_with_plane(
+             &device,
++            cache,
+             COLOR_FORMAT,
+             DEPTH_FORMAT,
+             &camera_resources.bind_group_layout,
+@@ -536,6 +541,7 @@ impl Renderer {
+         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
+             crate::pipeline::sun_depth_pipeline(
+                 &device,
++                cache,
+                 &sun.layout,
+                 &pipelines.model_bind_group_layout,
+             )
+@@ -543,6 +549,7 @@ impl Renderer {
+         let rows = view_rows(target.frame()[3], target.viewport_rows);
+         let labels = LabelPass::open(
+             &device,
++            cache,
+             COLOR_FORMAT,
+             Some(PLANE_FORMAT),
+             &camera_resources,
+@@ -553,7 +560,10 @@ impl Renderer {
+         if let Some(labels) = &labels {
+             scene_pass.enable_labels(scene, labels.columns, labels.rows);
+         }
+-        let post = PostChain::open(&device, COLOR_FORMAT, options);
++        let post = PostChain::open(&device, cache, COLOR_FORMAT, options);
++        if let Some(pipeline_cache) = pipeline_cache {
++            pipeline_cache.save_or_warn();
++        }
+         let destination =
+             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
+         Ok(Self {
+@@ -601,7 +611,14 @@ impl Renderer {
+         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
+         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
+         let palette_lut = PaletteLut::new(&device, &queue);
+-        let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
++        let pipeline_cache = DiskPipelineCache::open(&adapter, &device);
++        let cache = pipeline_cache.as_ref().map(DiskPipelineCache::get);
++        let post = PostChain::open(
++            &device,
++            cache,
++            SurfaceTarget::format(&surface, &adapter)?,
++            options,
++        );
+         let surface_target = SurfaceTarget::new(
+             surface,
+             &adapter,
+@@ -611,6 +628,7 @@ impl Renderer {
+         )?;
+         let pipelines = RenderPipelines::new(
+             &device,
++            cache,
+             surface_target.config.format,
+             DEPTH_FORMAT,
+             &camera_resources.bind_group_layout,
+@@ -621,12 +639,14 @@ impl Renderer {
+         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
+             crate::pipeline::sun_depth_pipeline(
+                 &device,
++                cache,
+                 &sun.layout,
+                 &pipelines.model_bind_group_layout,
+             )
+         });
+         let labels = LabelPass::open(
+             &device,
++            cache,
+             surface_target.config.format,
+             None,
+             &camera_resources,
+@@ -637,6 +657,9 @@ impl Renderer {
+         if let Some(labels) = &labels {
+             scene_pass.enable_labels(scene, labels.columns, labels.rows);
+         }
++        if let Some(pipeline_cache) = pipeline_cache {
++            pipeline_cache.save_or_warn();
++        }
+         Ok(Self {
+             adapter: AdapterIdentity::of(&adapter),
+             device,
+diff --git a/crates/stunt-render/src/renderer/pipeline_cache.rs b/crates/stunt-render/src/renderer/pipeline_cache.rs
+new file mode 100644
+index 0000000..6c34894
+--- /dev/null
++++ b/crates/stunt-render/src/renderer/pipeline_cache.rs
+@@ -0,0 +1,246 @@
++//! The on-disk pipeline cache: the driver's compiled pipelines, kept between runs.
++//!
++//! One file per adapter, driver and shader set, under [`cache_dir`]. wgpu checks a loaded
++//! file's header against the adapter (vendor and device) and the driver's pipeline-cache UUID,
++//! so a stale or foreign file is dropped and the run starts an empty cache instead.
++
++use std::path::{Path, PathBuf};
++use std::{fs, io};
++
++/// The environment variable that moves the cache directory, or turns the cache off with `off`.
++pub(crate) const CACHE_DIR_VAR: &str = "STUNT_PIPELINE_CACHE";
++
++/// Every shader the renderer compiles: a change to any starts a new cache file.
++const SHADER_SOURCES: [&str; 5] = [
++    include_str!("../shaders/mode13h.wgsl"),
++    include_str!("../shaders/bars.wgsl"),
++    include_str!("../shaders/shadow.wgsl"),
++    include_str!("../shaders/labels.wgsl"),
++    include_str!("../shaders/post.wgsl"),
++];
++
++/// A device's pipeline cache and the file it was loaded from and is saved to.
++#[derive(Debug)]
++pub(super) struct DiskPipelineCache {
++    cache: wgpu::PipelineCache,
++    path: PathBuf,
++    prefix: String,
++    loaded: Option<Vec<u8>>,
++}
++
++impl DiskPipelineCache {
++    /// The cache for *device* on *adapter*, seeded from its file when one is there.
++    ///
++    /// `None` when the cache is off, the backend has no pipeline cache (anything but Vulkan),
++    /// or *device* lacks [`wgpu::Features::PIPELINE_CACHE`].
++    pub(super) fn open(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Option<Self> {
++        let dir = cache_dir()?;
++        if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
++            return None;
++        }
++        let (prefix, name) = file_name(&adapter.get_info())?;
++        let path = dir.join(name);
++        let loaded = match fs::read(&path) {
++            Ok(data) => Some(data),
++            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
++            Err(error) => {
++                eprintln!(
++                    "stunt-render: pipeline cache {} unreadable, starting empty: {error}",
++                    path.display()
++                );
++                None
++            }
++        };
++        #[expect(unsafe_code, reason = "wgpu marks loading cache data unsafe")]
++        // SAFETY: the data is either absent or a file this module wrote from
++        // `PipelineCache::get_data`. wgpu checks its header (adapter, driver UUID, length and
++        // hash) and, with `fallback`, starts an empty cache for data it rejects.
++        let cache = unsafe {
++            device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
++                label: Some("stunt_pipeline_cache"),
++                data: loaded.as_deref(),
++                fallback: true,
++            })
++        };
++        Some(Self {
++            cache,
++            path,
++            prefix,
++            loaded,
++        })
++    }
++
++    /// The cache to name in every pipeline descriptor.
++    pub(super) fn get(&self) -> &wgpu::PipelineCache {
++        &self.cache
++    }
++
++    /// Writes the cache back when its data differs from what was loaded, and removes this
++    /// adapter's files for other drivers or shader sets.
++    ///
++    /// The write goes through a temporary file and a rename, so concurrent runs never read a
++    /// partial file.
++    pub(super) fn save(&self) -> io::Result<()> {
++        let Some(data) = self.cache.get_data() else {
++            return Ok(());
++        };
++        if self.loaded.as_deref() == Some(data.as_slice()) {
++            return Ok(());
++        }
++        if let Some(dir) = self.path.parent() {
++            fs::create_dir_all(dir)?;
++            remove_superseded(dir, &self.prefix, &self.path);
++        }
++        let temp = self
++            .path
++            .with_extension(format!("{}.tmp", std::process::id()));
++        fs::write(&temp, &data)?;
++        fs::rename(&temp, &self.path).inspect_err(|_| {
++            fs::remove_file(&temp).ok();
++        })
++    }
++
++    /// [`Self::save`], reporting a failure on stderr: a cache that cannot be saved costs the
++    /// next run its compile time, not its output.
++    pub(super) fn save_or_warn(&self) {
++        if let Err(error) = self.save() {
++            eprintln!(
++                "stunt-render: pipeline cache {} not saved: {error}",
++                self.path.display()
++            );
++        }
++    }
++}
++
++/// The cache directory: [`CACHE_DIR_VAR`] when set (`off` turns the cache off), else
++/// `pipeline-cache/` beside the running executable, which for a cargo build is under `target/`.
++fn cache_dir() -> Option<PathBuf> {
++    match std::env::var_os(CACHE_DIR_VAR) {
++        Some(value) if value == "off" => None,
++        Some(value) if !value.is_empty() => Some(PathBuf::from(value)),
++        _ => Some(
++            std::env::current_exe()
++                .ok()?
++                .parent()?
++                .join("pipeline-cache"),
++        ),
++    }
++}
++
++/// The file name for *info*'s adapter, its driver and the current shaders, and the prefix it
++/// shares with the adapter's other files; `None` for a backend without a pipeline cache.
++fn file_name(info: &wgpu::AdapterInfo) -> Option<(String, String)> {
++    let prefix = format!("{}_", wgpu::util::pipeline_cache_key(info)?);
++    let driver = fnv1a([info.driver.as_str(), info.driver_info.as_str()]);
++    let shaders = fnv1a(SHADER_SOURCES);
++    let name = format!("{prefix}{driver:016x}_{shaders:016x}.bin");
++    Some((prefix, name))
++}
++
++/// Removes the files in *dir* that start with *prefix*, the adapter's key, other than
++/// *current*: those of an older driver or shader set, which wgpu would reject or never use.
++/// Errors are ignored; a file left behind costs only disk space.
++fn remove_superseded(dir: &Path, prefix: &str, current: &Path) {
++    let Ok(entries) = fs::read_dir(dir) else {
++        return;
++    };
++    for path in entries.flatten().map(|entry| entry.path()) {
++        let superseded = path != current
++            && path
++                .file_name()
++                .and_then(|name| name.to_str())
++                .is_some_and(|name| name.starts_with(prefix) && name.ends_with(".bin"));
++        if superseded {
++            fs::remove_file(path).ok();
++        }
++    }
++}
++
++/// 64-bit FNV-1a over *parts*, each followed by a zero byte: stable across Rust releases,
++/// unlike `DefaultHasher`.
++fn fnv1a<'a>(parts: impl IntoIterator<Item = &'a str>) -> u64 {
++    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
++    const PRIME: u64 = 0x0000_0100_0000_01b3;
++    parts
++        .into_iter()
++        .flat_map(|part| part.bytes().chain([0]))
++        .fold(OFFSET, |hash, byte| {
++            (hash ^ u64::from(byte)).wrapping_mul(PRIME)
++        })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn vulkan_info(driver: &str) -> wgpu::AdapterInfo {
++        wgpu::AdapterInfo {
++            name: "llvmpipe".into(),
++            vendor: 0x10005,
++            device: 0,
++            device_type: wgpu::DeviceType::Cpu,
++            device_pci_bus_id: String::new(),
++            driver: "llvmpipe".into(),
++            driver_info: driver.into(),
++            backend: wgpu::Backend::Vulkan,
++            subgroup_min_size: 4,
++            subgroup_max_size: 4,
++            transient_saves_memory: None,
++            limit_bucket: None,
++        }
++    }
++
++    #[test]
++    fn file_name_follows_the_driver_and_skips_other_backends() {
++        let (prefix, old) = file_name(&vulkan_info("Mesa 25.2.8")).unwrap();
++        let (_, new) = file_name(&vulkan_info("Mesa 25.3.0")).unwrap();
++        assert_eq!(prefix, "wgpu_pipeline_cache_vulkan_65541_0_");
++        assert!(old.starts_with(&prefix) && old.ends_with(".bin"));
++        assert_ne!(old, new);
++        let dx12 = wgpu::AdapterInfo {
++            backend: wgpu::Backend::Dx12,
++            ..vulkan_info("")
++        };
++        assert_eq!(file_name(&dx12), None);
++    }
++
++    #[test]
++    fn fnv1a_matches_the_reference_and_separates_parts() {
++        assert_eq!(fnv1a([]), 0xcbf2_9ce4_8422_2325);
++        // The published FNV-1a 64 of "a", then the zero separator byte.
++        assert_eq!(
++            fnv1a(["a"]),
++            0xaf63_dc4c_8601_ec8c_u64.wrapping_mul(0x0000_0100_0000_01b3)
++        );
++        assert_ne!(fnv1a(["ab", "c"]), fnv1a(["a", "bc"]));
++    }
++
++    #[test]
++    fn save_replaces_the_adapters_other_files_only() {
++        let dir = std::env::temp_dir().join(format!("stunt-pipeline-cache-{}", std::process::id()));
++        fs::create_dir_all(&dir).unwrap();
++        let prefix = "wgpu_pipeline_cache_vulkan_1_2_";
++        let current = dir.join(format!("{prefix}aa_bb.bin"));
++        for name in [
++            format!("{prefix}aa_00.bin"),
++            "wgpu_pipeline_cache_vulkan_1_23_aa_bb.bin".to_owned(),
++            format!("{prefix}aa_bb.bin"),
++        ] {
++            fs::write(dir.join(name), b"x").unwrap();
++        }
++        remove_superseded(&dir, prefix, &current);
++        let mut left: Vec<_> = fs::read_dir(&dir)
++            .unwrap()
++            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
++            .collect();
++        left.sort();
++        fs::remove_dir_all(&dir).unwrap();
++        assert_eq!(
++            left,
++            [
++                "wgpu_pipeline_cache_vulkan_1_23_aa_bb.bin".to_owned(),
++                format!("{prefix}aa_bb.bin"),
++            ]
++        );
++    }
++}
+diff --git a/crates/stunt-render/src/renderer/post.rs b/crates/stunt-render/src/renderer/post.rs
+index f963125..4dc6570 100644
+--- a/crates/stunt-render/src/renderer/post.rs
++++ b/crates/stunt-render/src/renderer/post.rs
+@@ -98,6 +98,7 @@ impl PostChain {
+     /// post effect; else `None`, and nothing is built.
+     pub(super) fn open(
+         device: &wgpu::Device,
++        cache: Option<&wgpu::PipelineCache>,
+         format: wgpu::TextureFormat,
+         options: RenderOptions,
+     ) -> Option<Self> {
+@@ -156,10 +157,10 @@ impl PostChain {
+             ..wgpu::SamplerDescriptor::default()
+         });
+         let shader = crate::pipeline::post_shader(device);
+-        let pipeline = crate::pipeline::post_pipeline(device, &shader, format, &layout);
++        let pipeline = crate::pipeline::post_pipeline(device, cache, &shader, format, &layout);
+         let bloom = effects
+             .bloom
+-            .then(|| crate::pipeline::bloom_pipelines(device, &shader, &layout));
++            .then(|| crate::pipeline::bloom_pipelines(device, cache, &shader, &layout));
+         Some(Self {
+             pipeline,
+             layout,
+-- 
+2.43.0
+

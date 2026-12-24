@@ -8,7 +8,7 @@
   frame?
 - **Method**: branch `proto/489-decal-stencil` from `main` at `3d680420`. Evidence track
   (the rule is `PLAYONE`'s painter order within a facet: a later coplanar polygon covers an
-  earlier one, [`render-model.md`](../../../research/parity/render-model.md)). Baseline:
+  earlier one, [`render-model.md`](../../../research/parity/drawing/render-model.md)). Baseline:
   `mise run parity` on `3d680420`, reports copied aside; candidate: `mise run parity` on the
   branch; judged with `mise run judge -- <base> <candidate> --track evidence --target
   bomb:2058-2179 --target location:4699-4819 --target land:518-573 --target

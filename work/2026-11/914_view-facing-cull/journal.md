@@ -24,7 +24,7 @@
 
 - **Verdict**: adopted: no pixel of any store moves on lavapipe, and every span renders faster.
   These are whole-process figures, so they include the fixed scene build and renderer open that `#918`'s loop-only figures leave out.
-- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).
 
 ## 2026-11-22: the cull on the RTX 4070 and on Windows lavapipe
 
@@ -46,7 +46,7 @@
     | C `INTRO 2500..=2949` | lavapipe | 9.44 (9.41, 9.46) | 2.64 (2.62, 2.65) | -72.0% (3.58x) |
 
 - **Verdict**: adopted: no pixel moves on the GPU or on Windows lavapipe, and every span renders faster.
-- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).
 
 ## 2026-11-22: keeping disc props under a zoomed lens
 
@@ -58,7 +58,7 @@
   Span A's camera uses a 22.1-degree lens, so its disc props are no longer culled; Spans B and C did not slow.
   The GPU and Windows lavapipe were not re-run with the guard.
 - **Verdict**: adopted: the guard closes a hole the stores could not show, at about half a second on Span A.
-- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`research/parity/lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).
 
 ---
 
@@ -112,4 +112,4 @@
 - **Verdict**: the actor, shadow and sprite culls are a no-go: they remove `25%` (A), `100%` (B, median; `99%` by mean) and `46%` (C) of the actor-body slices per frame, and up to all of the shadows (`51` to `0` on B and `126` to `124` on C by median, `154.3` to `93.6` on C by mean), yet move no loop time out of the noise, on either adapter, and the CPU phases they shorten are `0.25%..1.2%` of the loop, below the issue's 3% bar.
   Only the world's disc guard lands: a per-node disc flag, `collect_world_meshes` taking the camera's `disc_depth_scale`, and the tests above.
   The patch stays for a later reader who finds an actor-heavy span where off-screen actors cost; it applies on `9ccfd39c`.
-- **Lives in**: [`lavapipe-render-time.md` § 3 and § 6](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`lavapipe-render-time.md` § 3 and § 6](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).

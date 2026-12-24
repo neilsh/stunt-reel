@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import tarfile
+import tomllib
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +20,8 @@ import pytest
 
 from stunt_reel import cloud_assets, parity_layout, references
 from stunt_reel.cloud_assets import (
+    CURL_ARGV,
+    HASHES_FILE,
     KEY_PAIR_ENV,
     MANIFEST_PATH,
     PIN_FILE,
@@ -28,18 +31,23 @@ from stunt_reel.cloud_assets import (
     CloudAssetsError,
     Manifest,
     MissingCredentials,
+    Provenance,
+    ProvenanceEntry,
     check_manifest_sources,
     check_references,
     curl_config,
     fetch,
     manifest_text,
     pack,
+    put,
+    read_hash_record,
     read_manifest,
     select_files,
     status,
     tar_bytes,
     upload,
     verify,
+    verify_cache,
     with_archive,
 )
 from stunt_reel.dataroot import REPO_ROOT
@@ -78,7 +86,10 @@ def test_select_files_applies_include_and_exclude_case_insensitively(tmp_path: P
 
 def test_select_files_leaves_out_the_pin_file(tmp_path: Path) -> None:
     base = tmp_path / "tree"
-    _write(base, {"RES/GAME.RES": b"game", PIN_FILE: b"v2/key\n"})
+    _write(
+        base,
+        {"RES/GAME.RES": b"game", PIN_FILE: b"v2/key\n", HASHES_FILE: b"hash  RES/GAME.RES\n"},
+    )
     assert select_files(base, read_manifest().archives["corpus-stuntisl"]) == ["RES/GAME.RES"]
 
 
@@ -129,18 +140,146 @@ def test_manifest_round_trips_through_its_text(tmp_path: Path) -> None:
     assert read_manifest(copy) == manifest
 
 
+def test_committed_manifest_carries_a_complete_provenance_record() -> None:
+    manifest = read_manifest()
+    assert "provenance" not in manifest.archives
+    provenance = manifest.provenance
+    assert provenance is not None
+    assert provenance.schema_version == 1
+    assert provenance.source.strip()
+    assert provenance.permission_basis.strip()
+    assert provenance.acquired_on == "unknown"
+    assert set(provenance.exceptions) <= set(manifest.archives)
+
+
+def _provenance_manifest(tmp_path: Path, provenance_text: str) -> Manifest:
+    path = tmp_path / "m.toml"
+    path.write_text(
+        f'bucket = "b"\nversion = "v2"\n{provenance_text}\n[x]\ninto = "x"\n', encoding="utf-8"
+    )
+    return read_manifest(path)
+
+
+_VALID_PROVENANCE = (
+    '[provenance]\nschema_version = 1\nsource = "src"\n'
+    'permission_basis = "basis"\nacquired_on = "unknown"\n'
+)
+
+
+def test_provenance_is_optional_in_a_synthetic_manifest(tmp_path: Path) -> None:
+    assert _provenance_manifest(tmp_path, "").provenance is None
+
+
+@pytest.mark.parametrize(
+    ("provenance_text", "match"),
+    [
+        (_VALID_PROVENANCE.replace('source = "src"\n', ""), "source"),
+        (_VALID_PROVENANCE.replace('permission_basis = "basis"\n', ""), "permission_basis"),
+        (_VALID_PROVENANCE.replace('acquired_on = "unknown"\n', ""), "acquired_on"),
+        (_VALID_PROVENANCE.replace("schema_version = 1", "schema_version = 2"), "schema_version"),
+        (_VALID_PROVENANCE.replace("schema_version = 1", 'schema_version = "1"'), "schema_version"),
+        (
+            _VALID_PROVENANCE.replace("schema_version = 1", "schema_version = true"),
+            "schema_version",
+        ),
+        (_VALID_PROVENANCE.replace('source = "src"', 'source = ""'), "source"),
+        (
+            _VALID_PROVENANCE.replace('permission_basis = "basis"', 'permission_basis = ""'),
+            "permission_basis",
+        ),
+        (
+            _VALID_PROVENANCE.replace('acquired_on = "unknown"', 'acquired_on = "2026-02-30"'),
+            "acquired_on",
+        ),
+        (
+            _VALID_PROVENANCE.replace('acquired_on = "unknown"', 'acquired_on = "2026/01/02"'),
+            "acquired_on",
+        ),
+        (_VALID_PROVENANCE + 'licence = "MIT"\n', "unknown keys"),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.no-such]\nsource = "s"\npermission_basis = "b"\nacquired_on = "unknown"\n',
+            "no archive",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\nacquired_on = "unknown"\n',
+            "permission_basis",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\npermission_basis = "b"\nacquired_on = "yesterday"\n',
+            "acquired_on",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\npermission_basis = "b"\nacquired_on = "unknown"\nextra = 1\n',
+            "unknown keys",
+        ),
+    ],
+)
+def test_read_manifest_rejects_an_incomplete_provenance_record(
+    tmp_path: Path, provenance_text: str, match: str
+) -> None:
+    with pytest.raises(CloudAssetsError, match=match):
+        _provenance_manifest(tmp_path, provenance_text)
+
+
+def test_provenance_exceptions_round_trip_sorted_by_archive(tmp_path: Path) -> None:
+    manifest = Manifest(
+        "b",
+        "v2",
+        {
+            "b": Archive("b", "b", ("**",), ()),
+            "a": Archive("a", "a", ("**",), ()),
+        },
+        Provenance(
+            1,
+            "src",
+            "basis",
+            "2026-01-02",
+            {
+                "b": ProvenanceEntry("sb", "bb", "unknown"),
+                "a": ProvenanceEntry("sa", "ba", "2025-12-31"),
+            },
+        ),
+    )
+    text = manifest_text(manifest)
+    assert text.index("[provenance.exceptions.a]") < text.index("[provenance.exceptions.b]")
+    path = tmp_path / "m.toml"
+    path.write_text(text, encoding="utf-8")
+    assert read_manifest(path) == manifest
+
+
+def test_pack_preserves_the_provenance_record(tmp_path: Path) -> None:
+    manifest = read_manifest()
+    packed = pack(manifest, "corpus-stuntisl", _data_root(tmp_path), tmp_path / "out")
+    updated = with_archive(manifest, packed)
+    assert updated.provenance == manifest.provenance
+    path = tmp_path / "m.toml"
+    path.write_text(manifest_text(updated), encoding="utf-8")
+    assert read_manifest(path).provenance == manifest.provenance
+
+
 def test_committed_manifest_names_the_spec_archives() -> None:
     m = read_manifest()
-    assert (m.bucket, m.version, sorted(m.archives)) == (
+    assert (m.bucket, m.version, sorted(n for n in m.archives if not _community(n))) == (
         "stunt-reel-internal-assets",
         "v2",
         sorted(
             [
                 "captures",
                 "corpus-freeflight",
+                "corpus-sitools",
+                "corpus-sodparse",
                 "corpus-patches",
                 "corpus-stisldem",
                 "corpus-stuntisl",
+                "corpus-patched-retail",
+                "corpus-community-sets",
+                "corpus-community-films",
+                "corpus-community-films-all",
+                CATALOG_ARCHIVE,
                 *(f"captures-video-{f}" for f in VIDEO_FILMS),
             ]
         ),
@@ -148,7 +287,34 @@ def test_committed_manifest_names_the_spec_archives() -> None:
     assert m.archives["corpus-freeflight"].into == "corpus/siarchive/Developer/FreeFlight"
 
 
+ON_DEMAND_CORPUS = (
+    "corpus-patched-retail",
+    "corpus-community-sets",
+    "corpus-community-films",
+    "corpus-community-films-all",
+)
+CATALOG_ARCHIVE = "catalog-shapes"
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
+
+
+def _community(name: str) -> bool:
+    """Whether *name* is a per-film community capture or video archive (#2133)."""
+    return name.startswith("captures-") and name not in {f"captures-video-{f}" for f in VIDEO_FILMS}
+
+
+def test_committed_community_archives_are_per_film_on_demand_and_pinned() -> None:
+    community = [a for n, a in read_manifest().archives.items() if _community(n)]
+    assert community
+    for a in community:
+        folder, slug = (
+            ("captures-video", a.name.removeprefix("captures-video-"))
+            if a.name.startswith("captures-video-")
+            else ("captures", a.name.removeprefix("captures-"))
+        )
+        assert a.into == f"{folder}/{slug}"
+        assert a.on_demand
+        assert a.key is not None
+        assert a.sha256 is not None
 
 
 def test_committed_video_archives_are_on_demand_and_pinned() -> None:
@@ -165,8 +331,22 @@ def test_committed_video_archives_are_on_demand_and_pinned() -> None:
         assert a.key is not None
         assert a.sha256 is not None
     assert not any(
-        a.on_demand for n, a in m.archives.items() if not n.startswith("captures-video-")
+        a.on_demand
+        for n, a in m.archives.items()
+        if not n.startswith("captures-video-")
+        and n not in (*ON_DEMAND_CORPUS, CATALOG_ARCHIVE)
+        and not _community(n)
     )
+    assert all(m.archives[n].on_demand for n in (*ON_DEMAND_CORPUS, CATALOG_ARCHIVE))
+
+
+def test_committed_catalog_shapes_record_agrees_with_its_pin() -> None:
+    record = REPO_ROOT / "manifests" / "catalog-shapes.toml"
+    assert record.exists() == (read_manifest().archives[CATALOG_ARCHIVE].key is not None)
+    if record.exists():
+        data = tomllib.loads(record.read_text(encoding="utf-8"))
+        assert data["failed_films"] == []
+        assert data["catalogued_films"] == data["expected_films"]
 
 
 def test_committed_manifest_is_what_manifest_text_writes() -> None:
@@ -207,10 +387,15 @@ def test_on_demand_round_trips_through_the_manifest_text(tmp_path: Path) -> None
     assert read_manifest(path).archives["captures-video-ctry"].on_demand is True
 
 
-def test_no_archive_folder_contains_another() -> None:
-    folders = [PurePosixPath(a.into.lower()) for a in read_manifest().archives.values()]
-    for one, other in itertools.permutations(folders, 2):
-        assert not one.is_relative_to(other), f"{one} lies in {other}"
+def test_only_an_on_demand_archive_folder_lies_in_another() -> None:
+    # Alternative selections of one folder (corpus-community-films and its -all superset)
+    # share it: fetching either replaces the folder whole. A folder inside another's survives
+    # its replacement only through its own pin file, which an on-demand fetch writes.
+    archives = read_manifest().archives.values()
+    for one, other in itertools.permutations(archives, 2):
+        inner, outer = PurePosixPath(one.into.lower()), PurePosixPath(other.into.lower())
+        if inner != outer and inner.is_relative_to(outer):
+            assert one.on_demand, f"{inner} lies in {outer} but is fetched at session start"
 
 
 def test_module_exports_its_error() -> None:
@@ -226,7 +411,7 @@ def _data_root(tmp_path: Path) -> Path:
             "vault-ctry/frames/frames/0001.png": b"png",
             "vault-ctry/frames/meta.json": b"{}",
             "vault-ctry/frames.lock": b"",
-            "vault-balloon/archives/BALLOON.ALL": b"all",
+            "vault-ctry/archives/CTRY.ALL": b"all",
         },
     )
     return root
@@ -271,11 +456,37 @@ def test_pack_captures_records_each_reference_digest(tmp_path: Path) -> None:
     assert a.references == {"ctry": digest}
 
 
+def test_pack_captures_leaves_out_a_capture_that_is_not_a_reference(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    _write(data_root / "captures", {"vault-x/frames/frames/0001.png": b"stray"})
+    repo = _repo(tmp_path, _frames_digest(data_root))
+    a = pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+    assert a.key is not None
+    data = (tmp_path / "out" / PurePosixPath(a.key).name).read_bytes()
+    with tarfile.open(fileobj=io.BytesIO(compression.zstd.decompress(data))) as tar:
+        names = tar.getnames()
+    assert names == [
+        "vault-ctry/archives/CTRY.ALL",
+        "vault-ctry/frames/frames/0001.png",
+        "vault-ctry/frames/meta.json",
+    ]
+
+
+def test_pack_captures_refuses_an_include_only_a_stray_capture_matches(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    (data_root / "captures" / "vault-ctry" / "archives" / "CTRY.ALL").unlink()
+    _write(data_root / "captures", {"vault-x/archives/X.ALL": b"stray"})
+    repo = _repo(tmp_path, _frames_digest(data_root))
+    with pytest.raises(CloudAssetsError, match=r"\*/archives/\*\*"):
+        pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+
+
 def test_pack_captures_refuses_a_capture_that_differs_from_its_reference(tmp_path: Path) -> None:
     data_root = _data_root(tmp_path)
     repo = _repo(tmp_path, "0" * 64)
-    with pytest.raises(CloudAssetsError, match="ctry"):
+    with pytest.raises(CloudAssetsError, match="ctry") as raised:
         pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+    assert "mise run capture:pin -- digest --dir" in str(raised.value)
     assert not (tmp_path / "out").exists()
 
 
@@ -447,6 +658,10 @@ def test_fetch_extracts_a_matching_archive_into_place(tmp_path: Path) -> None:
     assert (into / "RES" / "GAME.RES").read_bytes() == b"game"
     assert (into / "VAULT" / "CTRY.FLM").read_bytes() == b"film"
     assert (into / PIN_FILE).read_text(encoding="utf-8") == f"{m.archives['corpus-stuntisl'].key}\n"
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest(),
+        "VAULT/CTRY.FLM": hashlib.sha256(b"film").hexdigest(),
+    }
     assert not (data_root / "corpus" / "stuntisl.new").exists()
     assert not list(data_root.rglob("*.part"))
 
@@ -555,7 +770,56 @@ def test_fetch_skips_a_folder_holding_its_pin_without_a_request(tmp_path: Path) 
     run = FakeCurl(data)
     lines = fetch(m, ["corpus-stuntisl"], data_root, {}, run=run)
     assert run.calls == []
-    assert lines == [f"skipped corpus-stuntisl: {data_root / 'corpus/stuntisl'} holds its pin"]
+    into = data_root / "corpus/stuntisl"
+    assert lines == [
+        f"skipped corpus-stuntisl: {into} holds its pin and every recorded file matches"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("modify", "differs from its recorded sha256"),
+        ("delete", "is missing"),
+    ],
+)
+def test_fetch_replaces_a_cache_whose_recorded_file_is_tampered(
+    tmp_path: Path, change: str, reason: str
+) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    target = into / "RES" / "GAME.RES"
+    if change == "modify":
+        target.write_bytes(b"tampered")
+    else:
+        target.unlink()
+    run = FakeCurl(data)
+    [line] = fetch(m, ["corpus-stuntisl"], data_root, ENV, run=run)
+    assert len(run.calls) == 1
+    assert line.startswith("replaced corpus-stuntisl:")
+    assert reason in line
+    assert target.read_bytes() == b"game"
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest()
+    }
+
+
+def test_fetch_replaces_a_legacy_pin_without_a_hash_record(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    (into / HASHES_FILE).unlink()
+    run = FakeCurl(data)
+    [line] = fetch(m, ["corpus-stuntisl"], data_root, ENV, run=run)
+    assert len(run.calls) == 1
+    assert "replaced corpus-stuntisl:" in line
+    assert "no per-file hash record" in line
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest()
+    }
 
 
 def test_fetch_replaces_a_folder_it_wrote_for_another_pin(tmp_path: Path) -> None:
@@ -590,7 +854,7 @@ def test_fetch_removes_a_leftover_new_folder_first(tmp_path: Path) -> None:
     _write(data_root / "corpus" / "stuntisl.new", {"STALE.TXT": b"old", PIN_FILE: b"v1/k\n"})
     fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
     into = data_root / "corpus" / "stuntisl"
-    assert sorted(p.name for p in into.iterdir()) == [PIN_FILE, "RES"]
+    assert sorted(p.name for p in into.iterdir()) == [HASHES_FILE, PIN_FILE, "RES"]
     assert not (data_root / "corpus" / "stuntisl.new").exists()
 
 
@@ -634,6 +898,98 @@ def test_verify_needs_credentials(tmp_path: Path) -> None:
     m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
     with pytest.raises(MissingCredentials):
         verify(m, ["corpus-stuntisl"], {}, run=FakeCurl(data))
+
+
+def test_verify_cache_passes_on_a_matching_cache_without_modifying_it(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game", "VAULT/CTRY.FLM": b"film"})
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    before = {
+        p.relative_to(data_root).as_posix(): p.read_bytes()
+        for p in data_root.rglob("*")
+        if p.is_file()
+    }
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert ok
+    assert lines == [f"verified corpus-stuntisl: {m.archives['corpus-stuntisl'].key}"]
+    after = {
+        p.relative_to(data_root).as_posix(): p.read_bytes()
+        for p in data_root.rglob("*")
+        if p.is_file()
+    }
+    assert after == before
+
+
+def test_verify_cache_names_a_mismatched_or_missing_file(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    target = into / "RES" / "GAME.RES"
+    target.write_bytes(b"tampered")
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    [line] = lines
+    assert line.startswith("FAILED corpus-stuntisl:")
+    assert "GAME.RES" in line
+    assert "differs from its recorded sha256" in line
+    target.unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "GAME.RES" in lines[0]
+    assert "is missing" in lines[0]
+
+
+def test_verify_cache_fails_on_a_missing_folder_pin_or_record(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "absent" in lines[0]
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    (into / HASHES_FILE).unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert HASHES_FILE in lines[0]
+    assert "no per-file hash record" in lines[0]
+    (into / PIN_FILE).unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert PIN_FILE in lines[0]
+
+
+def test_verify_cache_fails_on_an_unpinned_archive_and_skips_on_demand(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    unpinned = _unpinned()
+    lines, ok = verify_cache(unpinned, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "no pin" in lines[0]
+    lines, ok = verify_cache(_with_on_demand(m), [], data_root)
+    assert ok
+    assert len(lines) == 1
+
+
+def test_verify_cache_cli_needs_no_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in (*REQUIRED_ENV, *KEY_PAIR_ENV):
+        monkeypatch.delenv(name, raising=False)
+    script = _script()
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    monkeypatch.setattr(script.cloud_assets, "read_manifest", lambda: m)
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    assert script.main(["--data-root", str(data_root), "verify", "--cache", "corpus-stuntisl"]) == 0
+    out = capsys.readouterr().out
+    assert "verified corpus-stuntisl" in out
+    (data_root / "corpus" / "stuntisl" / "RES" / "GAME.RES").write_bytes(b"tampered")
+    assert script.main(["--data-root", str(data_root), "verify", "--cache", "corpus-stuntisl"]) == 1
+    out = capsys.readouterr().out
+    assert "FAILED corpus-stuntisl" in out
+    assert "GAME.RES" in out
 
 
 def test_fetch_refuses_a_member_outside_its_folder(tmp_path: Path) -> None:
@@ -866,6 +1222,52 @@ def test_upload_reports_a_failed_put(tmp_path: Path) -> None:
         upload(m, ["corpus-stuntisl"], out, run=FakeRunner(1, "not logged in"))
 
 
+def test_put_signs_a_put_of_the_packed_file_at_its_key(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    run = FakeCurl()
+    lines = put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    [(argv, config)] = run.calls
+    assert argv == list(CURL_ARGV)
+    assert (
+        f'url = "https://ACCT.r2.cloudflarestorage.com/stunt-reel-internal-assets/{key}"' in config
+    )
+    # curl's config quoting doubles a backslash, so a Windows path is written escaped.
+    escaped = str(out / PurePosixPath(key).name).replace("\\", "\\\\")
+    assert f'upload-file = "{escaped}"' in config
+    assert 'user = "KEYID:SECRET"' in config
+    assert lines == [f"put corpus-stuntisl -> stunt-reel-internal-assets/{key}"]
+    assert sorted(p.name for p in out.iterdir()) == [PurePosixPath(key).name]
+
+
+def test_put_needs_the_key_pair(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl()
+    with pytest.raises(MissingCredentials, match="R2_ACCESS_KEY_ID"):
+        put(m, ["corpus-stuntisl"], out, {"R2_ACCOUNT_ID": "ACCT"}, run=run)
+    assert run.calls == []
+
+
+def test_put_refuses_a_packed_file_that_differs_from_its_pin(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    (out / PurePosixPath(key).name).write_bytes(b"repacked since")
+    run = FakeCurl()
+    with pytest.raises(CloudAssetsError, match="pack"):
+        put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    assert run.calls == []
+
+
+def test_put_reports_a_failed_put_without_the_secret(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl(returncode=22, stderr="403 for SECRET")
+    with pytest.raises(CloudAssetsError, match=r"403 for \*\*\*.*can write") as err:
+        put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    assert "SECRET" not in str(err.value)
+
+
 def test_status_reports_destination_and_packed_file(tmp_path: Path) -> None:
     m, out = _packed_on_disk(tmp_path)
     data_root = tmp_path / "data"
@@ -917,3 +1319,96 @@ def test_check_references_reports_a_packed_captures_without_references(tmp_path:
     captures = dataclasses.replace(m.archives["captures"], key="v1/captures-0", references={})
     [message] = check_references(with_archive(m, captures), repo)
     assert "ctry" in message
+
+
+def test_expand_names_matches_a_pattern_in_manifest_order() -> None:
+    def archive(name: str) -> Archive:
+        return Archive(name, name, ("**",), (), on_demand=True)
+
+    names = ["captures", "captures-a", "captures-video-a", "captures-b"]
+    manifest = Manifest("b", "v2", {n: archive(n) for n in names})
+    expand = _script().expand_names
+    assert expand(manifest, ["captures-?"]) == ["captures-a", "captures-b"]
+    assert expand(manifest, ["captures", "captures*"]) == names
+    with pytest.raises(cloud_assets.CloudAssetsError, match="no archive matches"):
+        expand(manifest, ["none-*"])
+
+
+def test_fetch_keeps_a_nested_archive_folder_when_it_replaces_the_outer(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+    _write(into / "loose", {"x": b"session"})
+    fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v2"
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not (into / "loose").exists()
+
+
+def test_fetch_whose_delete_fails_puts_a_nested_archive_folder_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+
+    def locked(_folder: Path) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(cloud_assets, "_delete_pin_last", locked)
+    with pytest.raises(CloudAssetsError, match="cannot delete"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not into.with_name("stuntisl.new").exists()
+
+
+def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "RES", {PIN_FILE: b"v2/res-1\n"})
+    with pytest.raises(CloudAssetsError, match="is in both"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / PIN_FILE).exists()
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v1"
+
+
+def test_main_refuses_put_without_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _script().main(["--data-root", str(tmp_path), "put"]) == 1
+    assert "put needs archive names" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        None,
+        'failed_films = ["a"]\nexpected_films = 2\ncatalogued_films = 1\n',
+        "failed_films = []\nexpected_films = 2\ncatalogued_films = 3\n",
+        "expected_films = 2\ncatalogued_films = 2\n",
+    ],
+)
+def test_pack_refuses_a_shape_catalog_without_a_complete_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: str | None
+) -> None:
+    catalog = tmp_path / "catalog" / "shapes"
+    catalog.mkdir(parents=True)
+    if record is not None:
+        (catalog / "provenance.toml").write_text(record, encoding="utf-8")
+    monkeypatch.setattr(cloud_assets, "pack", lambda *_args: pytest.fail("packed"))
+    with pytest.raises(cloud_assets.CloudAssetsError, match="catalog-shapes"):
+        _script()._pack(read_manifest(), [CATALOG_ARCHIVE], tmp_path)
+
+
+def test_pack_takes_a_shape_catalog_with_a_complete_record(tmp_path: Path) -> None:
+    (tmp_path / "provenance.toml").write_text(
+        "failed_films = []\nexpected_films = 2\ncatalogued_films = 2\n", encoding="utf-8"
+    )
+    _script()._check_catalog(tmp_path)

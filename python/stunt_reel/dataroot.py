@@ -51,7 +51,6 @@ __all__ = [
     "env_target",
     "is_link",
     "is_placeholder",
-    "link_points_at",
     "orphan_envs",
     "primary_checkout",
     "read_data_file",
@@ -241,7 +240,7 @@ def corpus_of(root: Path) -> Path:
 
 
 def resolve_data_path(path: Path, root: Path | None = None) -> Path:
-    """*path* read against the data root when it is a relative ``corpus/``, ``captures/`` or ``captures-video/`` path.
+    """*path* read against the data root when it is a relative ``corpus/``, ``captures/``, ``captures-video/`` or ``builds/`` path.
 
     *root* is that data root, the configured one by default; its corpus is :func:`corpus_of`'s.
 
@@ -403,14 +402,6 @@ def is_link(path: Path) -> bool:
 def is_placeholder(path: Path) -> bool:
     """True when git kept the directory alive with a ``.gitkeep`` and no data."""
     return all(entry.name == ".gitkeep" for entry in path.iterdir())
-
-
-def link_points_at(path: Path, target: Path) -> bool:
-    """True when *path* is a link that resolves to *target*."""
-    try:
-        return Path(os.path.realpath(path)) == target
-    except OSError:
-        return False
 
 
 #: Environment variable that carries the path into ``cmd``; see :func:`_shell_rmdir`.

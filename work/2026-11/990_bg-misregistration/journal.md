@@ -49,4 +49,4 @@
 - **Verdict**: control (no render change).
   Background misregistration is neither one time offset nor one page shift in any film.
   The one recurring component is a one-row vertical shift of the backdrop (ours low), filed as #1027 on the projection side; the time side shows only per-tick offsets of mixed sign and one cut a tick late (LAND 419), next to the open BOMB 3302 cut a frame early (`attribution.md` open question 7) and the varying page lag of #826.
-- **Lives in**: [`framing-and-actors.md` § 4](../../../research/parity/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).
+- **Lives in**: [`framing-and-actors.md` § 4](../../../research/parity/drawing/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).

@@ -13,8 +13,8 @@ use stunt_core::contracts::{CameraTransform, TrajectoryRecord};
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_render::{
-    CameraController, Offscreen, PageSink, PageSize, RenderError, RenderOptions, RenderedPage,
-    Renderer, SinkError,
+    CameraController, GpuContext, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
+    RenderedPage, Renderer, SinkError,
 };
 
 /// Environment variable that turns a missing GPU from a skip into a test failure.
@@ -73,6 +73,36 @@ pub(crate) fn gpu_test(body: impl FnOnce() + Send) {
     if let Err(panic) = outcome {
         std::panic::resume_unwind(panic);
     }
+}
+
+/// The process's offscreen [`GpuContext`] for `software_only`, opened at first use.
+///
+/// Every test in the process shares one device and its scene pipelines, which saves the
+/// pipeline compiles that dominated each test's time on lavapipe (#1910). An open that fails
+/// is retried by the next test, so it fails or skips each test as before.
+///
+/// Linux only for now: elsewhere each test opens its own device, until a run on Windows'
+/// NVIDIA driver shows a device outliving its test's thread does not revive the loader-lock
+/// deadlock [`GPU_TEST_LOCK`] guards against.
+pub(crate) fn shared_context(software_only: bool) -> Result<Arc<GpuContext>, RenderError> {
+    let options = RenderOptions {
+        software_only,
+        ..RenderOptions::default()
+    };
+    if !cfg!(target_os = "linux") {
+        return GpuContext::offscreen(options).map(Arc::new);
+    }
+    static CONTEXTS: Mutex<[Option<Arc<GpuContext>>; 2]> = Mutex::new([None, None]);
+    let mut contexts = CONTEXTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let slot = &mut contexts[usize::from(software_only)];
+    if let Some(context) = slot {
+        return Ok(Arc::clone(context));
+    }
+    let context = Arc::new(GpuContext::offscreen(options)?);
+    *slot = Some(Arc::clone(&context));
+    Ok(context)
 }
 
 /// Panics unless called from a [`gpu_test`] body.
@@ -162,7 +192,8 @@ pub(crate) fn open_or_skip(
     sink: Box<dyn PageSink>,
 ) -> Option<Renderer> {
     assert_in_gpu_test();
-    let opened = Renderer::offscreen(scene, target, sink, options);
+    let opened = shared_context(options.software_only)
+        .map(|context| Renderer::offscreen_on(&context, scene, target, sink, options));
     match open_result_or_skip(opened, options.software_only, require_gpu()) {
         Opened::Ready(renderer) => Some(*renderer),
         Opened::Skip(reason) => {
@@ -219,10 +250,7 @@ pub(crate) fn gpu_or_skip(scene: &FilmScene) -> Option<TestRenderer> {
 pub(crate) fn gpu_or_skip_with(scene: &FilmScene, size: PageSize) -> Option<TestRenderer> {
     gpu_or_skip_offscreen(
         scene,
-        Offscreen {
-            size,
-            ..Offscreen::default()
-        },
+        Offscreen::new(size.width, size.height),
         RenderOptions::default(),
     )
 }
@@ -273,6 +301,51 @@ pub(crate) fn still_timeline(camera: CameraTransform) -> FilmTimeline {
         }],
         Vec::new(),
     )
+}
+
+/// Asserts that a viewer look's `page` has `parity`'s index, layer and shape planes, but for
+/// pixels within a Mode 13h pixel (and one page pixel more) of an edge of `parity`'s planes: the
+/// viewer looks draw their vertices where they project and the parity look moves them to
+/// `PLAYONE`'s pixels, so an edge may lie up to a Mode 13h pixel apart (#1488).
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper: both pages are one size, checked first"
+)]
+pub(crate) fn assert_planes_match_off_edges(parity: &RenderedPage, page: &RenderedPage) {
+    assert_eq!(
+        (parity.width(), parity.height()),
+        (page.width(), page.height()),
+        "page sizes differ"
+    );
+    let width = parity.width() as usize;
+    let height = parity.height() as usize;
+    // A Mode 13h pixel's width or height in page pixels, whichever is greater, and one more.
+    let reach = width.div_ceil(320).max(height.div_ceil(200)) + 1;
+    let key = |p: &RenderedPage, at: usize| (p.indices()[at], p.layers()[at], p.shapes()[at]);
+    let mut moved = 0usize;
+    for at in 0..width * height {
+        let own = key(parity, at);
+        if key(page, at) == own {
+            continue;
+        }
+        moved += 1;
+        let (x, y) = (at % width, at / width);
+        let near_edge = (y.saturating_sub(reach)..=(y + reach).min(height - 1)).any(|ny| {
+            (x.saturating_sub(reach)..=(x + reach).min(width - 1))
+                .any(|nx| key(parity, ny * width + nx) != own)
+        });
+        assert!(
+            near_edge,
+            "({x}, {y}) shows {:?} where the parity look shows {own:?}, {reach} page pixels or \
+             more from any edge",
+            key(page, at)
+        );
+    }
+    assert!(
+        moved < width * height / 4,
+        "{moved} of {} pixels differ from the parity look's planes",
+        width * height
+    );
 }
 
 #[cfg(test)]

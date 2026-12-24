@@ -21,8 +21,8 @@ use clap::{CommandFactory as _, Parser, ValueEnum};
 use stunt_core::flm::FilmTimeline;
 use stunt_core::link::SHAPE_INDEX_LIMIT;
 use stunt_core::sod::{
-    DecodeMode, DecodeRecord, OP_TAP, RotAudit, RotUse, SodStop, SodStopReason, census_rotations,
-    census_skip, decode_sod, opcode_mnemonic,
+    DecodeMode, DecodeRecord, RotAudit, RotUse, SodStop, SodStopReason, census_rotations,
+    decode_sod, opcode_mnemonic,
 };
 use stunt_core::vfs::{detect_and_parse, res_regions};
 use stunt_core::world::{ScnStop, scenery_shape_ids};
@@ -259,10 +259,10 @@ fn scan_corpus(root: &Path, scenery_override: Option<(&Path, &[u8])>) -> Scan {
     }
 
     for path in films {
-        let timeline = match fs::read(path)
-            .map_err(|e| e.to_string())
-            .and_then(|data| FilmTimeline::from_bytes(&data).map_err(|e| e.to_string()))
-        {
+        let timeline = match fs::read(path).map_err(|e| e.to_string()).and_then(|data| {
+            let timeline = FilmTimeline::from_bytes(&data).map_err(|e| e.to_string())?;
+            timeline.within_limit().map_err(|e| e.to_string())
+        }) {
             Ok(timeline) => timeline,
             Err(e) => {
                 scan.errors.push(format!("{}: {e}", path.display()));
@@ -322,7 +322,7 @@ fn scan_corpus(root: &Path, scenery_override: Option<(&Path, &[u8])>) -> Scan {
 
     for (scn_path, scn_bytes) in scenery_inputs {
         scan.scenery_files += 1;
-        let audit = scenery_shape_ids(&scn_bytes);
+        let audit = scenery_shape_ids(scn_bytes.as_slice());
         let label = relative_label(root, &scn_path);
         if let Some(stop) = audit.stop {
             scan.scenery_stops.push((label.clone(), stop));
@@ -1030,7 +1030,7 @@ impl<'a> RotReport<'a> {
                  | :--- | :--- | :---: |\n",
             );
             for (use_, count) in &self.distinct_uses {
-                let name = rot_mnemonic(use_.opcode);
+                let name = mnemonic(use_.opcode);
                 let _ = writeln!(out, "| `{name}` | `0x{:02X}` | {count} |", use_.operand);
             }
         }
@@ -1098,12 +1098,12 @@ fn alpha_label(index: usize) -> String {
     )
 }
 
-fn rot_mnemonic(opcode: u16) -> String {
+fn mnemonic(opcode: u16) -> String {
     opcode_mnemonic(opcode).map_or_else(|| format!("0x{opcode:04X}"), str::to_string)
 }
 
 fn format_rot_use(use_: RotUse) -> String {
-    format!("{} 0x{:02X}", rot_mnemonic(use_.opcode), use_.operand)
+    format!("{} 0x{:02X}", mnemonic(use_.opcode), use_.operand)
 }
 
 fn rot_use_list(uses: &[RotUse]) -> String {
@@ -1192,14 +1192,6 @@ fn group_label(index: usize, pattern: &Pattern) -> String {
     )
 }
 
-fn mnemonic(opcode: u16) -> String {
-    match census_skip(opcode) {
-        Some(skip) => skip.mnemonic.to_string(),
-        None if opcode == OP_TAP => "TAP".to_string(),
-        None => format!("0x{opcode:04X}"),
-    }
-}
-
 fn opcode_list(pattern: &Pattern) -> String {
     if pattern.opcodes.is_empty() {
         return "none".to_string();
@@ -1246,7 +1238,7 @@ fn today() -> String {
 }
 
 /// Proleptic Gregorian date of `days` since 1970-01-01 (Howard Hinnant's `civil_from_days`).
-fn civil_date(days: i64) -> String {
+pub(crate) fn civil_date(days: i64) -> String {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);

@@ -11,7 +11,7 @@ hash or decode failure differs from the first value's is listed, and
 ``build/scratch/shape-diff/sheet.png`` shows only those shapes, one row each: the first
 value's views, then each later value's, split by a magenta divider, under a strip naming each
 column's value. The archive defaults to
-``target/linked/superset/SUPERSET.ALL``, every stock shape (``mise run superset-all``).
+``target/linked/superset/SUPERSET.ALL``, every stock shape (``mise run film:archive -- superset``).
 """
 
 from __future__ import annotations
@@ -25,16 +25,17 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import parity_sweep
 from PIL import Image, ImageDraw
 
 from stunt_reel import parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
+from stunt_reel.parity_cli import parse_var
 
 #: Where each value's views and the sheet go, relative to the checkout.
 DIFF_DIR = Path("build") / "scratch" / "shape-diff"
-#: The archive of every stock shape that ``mise run superset-all`` writes.
+#: The archive of every stock shape that ``mise run film:archive -- superset`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
 #: The divider between a row's panels and between rows.
 DIVIDER = (255, 0, 255)
@@ -55,7 +56,7 @@ class Variant:
 
 def variants(out: Path, var: str) -> list[Variant]:
     """One :class:`Variant` per value of ``DBG_NAME=v1,v2``, in the order given."""
-    name, values = parity_sweep.parse_var(var)
+    name, values = parse_var(var)
     if len(values) < 2:
         raise ValueError(f"--var {name} needs two or more values to compare")
     if len(set(values)) != len(values):
@@ -103,12 +104,6 @@ def changed_shapes(manifests: list[dict[str, dict[str, object]]]) -> list[str]:
     ]
 
 
-def _load_rgb(png: Path) -> Image.Image:
-    """``png`` read into memory as RGB, its file closed."""
-    with Image.open(png) as image:
-        return image.convert("RGB")
-
-
 def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -> None:
     """Writes one row per id: each directory's ``<id>.png`` left to right, magenta between.
 
@@ -121,7 +116,7 @@ def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -
         panels = []
         for directory in dirs:
             png = directory / f"{shape_id}.png"
-            panels.append(_load_rgb(png) if png.is_file() else None)
+            panels.append(load_rgb(png) if png.is_file() else None)
         rows.append(panels)
     sizes = [next((p.size for p in row if p is not None), (1, 1)) for row in rows]
     width = max(w for w, _ in sizes) * len(dirs) + GAP * (len(dirs) - 1)
@@ -142,7 +137,9 @@ def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--var", required=True, help="DBG_NAME=v1,v2: one shape-views run each")
     parser.add_argument("--shapes", default=None, help="hex ids, A..=B ranges, or a file of them")
     parser.add_argument("--archive", type=Path, default=REPO_ROOT / SUPERSET)
@@ -161,7 +158,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"shape_diff: {err}", file=sys.stderr)
         return 2
     if not args.archive.is_file():
-        print(f"shape_diff: no archive {args.archive} (run mise run superset-all)", file=sys.stderr)
+        print(
+            f"shape_diff: no archive {args.archive} (run mise run film:archive -- superset)",
+            file=sys.stderr,
+        )
         return 2
     if not args.no_build:
         if binary_locked(binary_path()):

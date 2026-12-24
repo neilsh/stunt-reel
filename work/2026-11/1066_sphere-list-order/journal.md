@@ -6,7 +6,7 @@
 
 - **Question**: does a GPU form that draws a shape's `SPHERE`s, and the polygons around them, in list order, while the shape still depth-tests against other objects, raise the reference films' scores, and does it conflict with the SPEC § 2.1 non-goal on a painter?
 - **Track**: heuristic.
-  The rule behind it (a shape's primitives paint in list order, [`render-model.md`](../../../research/parity/render-model.md) § 2) is read in [#1030](../1030_close-shape-order/journal.md#2026-11-24-list-order-explains-the-bomb-trees-not-the-canyon-rock) off a CPU painter checked against the capture, not cited at an image offset for this form.
+  The rule behind it (a shape's primitives paint in list order, [`render-model.md`](../../../research/parity/drawing/render-model.md) § 2) is read in [#1030](../1030_close-shape-order/journal.md#2026-11-24-list-order-explains-the-bomb-trees-not-the-canyon-rock) off a CPU painter checked against the capture, not cited at an image offset for this form.
 - **Form** (`DBG_SPHERE_ORDER`, not committed; the diff is [`switches/DBG_SPHERE_ORDER.diff`](switches/DBG_SPHERE_ORDER.diff), written against `main` at `25eb9586`):
   - The decoder marks each `OP_SPHERE`'s 20 faces.
     A shape holding one gives each primitive a list-order rank, 1 to 255, in the vertex's padding byte: a sphere's 20 faces share one rank, every other polygon has its own.
@@ -49,7 +49,7 @@
   That is one reason the owner decides, and the form is not adopted, awaiting the owner.
   Productionising it would change the seam contracts (a rank in `SodVertex`'s padding byte, a per-vertex origin on `SodModelIr`), so it also needs [`changing-seam-contracts`](../../../.agents/skills/changing-seam-contracts/SKILL.md) and a lavapipe repin.
   The prototype's switch, the thread-local rank map and the weld-key offset are not fit to commit.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3.
 
 ## 2026-11-26: the `location` falls are ground covering flattened canopies; `intro` 2718 is the aircraft's `SORT` order
 
@@ -88,7 +88,7 @@
   `[Hypothesis]`: the propeller and the fuselage sit in one `SORT`'s two branches; which branch holds which was not read.
 - **Verdict**: guard 2's seven frames from the GPU run are now explained, six by a picture and a sweep that removes them, one by a hypothesis that names the opcode; the four `bomb` frames lavapipe adds, and the three `location` frames the 5 m pull adds, are not.
   The form as measured is still not adopted, awaiting the owner; before it is worth adopting it needs a depth from the shape's near side rather than its foot, and the VM to run `SORT` branches in facing order (a change that touches every shape, not only ranked ones).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3.
 
 ## 2026-11-27: near-side depth clears `location`'s forest; `SORT` in facing order fixes the propeller but costs every film
 
@@ -149,7 +149,7 @@
   Guard 2's five frames are explained by a picture and a switch for `location` 6513 and 6689 (the ranked deck slab) and `intro` 2718 (its fall goes with facing order), and only by a hypothesis for `bomb` 1618 and 1706 (the horizon town).
   Facing order fixes the propeller but costs every film as prototyped, so it is not part of the form.
   Adopting the form needs an ADR amending [`SPEC.md`](../../../docs/SPEC.md) § 2.1 and seam-contract changes (a rank across `SodVertex`'s `decal_tie` and `scenery_class` bytes, a bounding sphere per ranked vertex), so **the owner decides**; until then it is not adopted.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3.
 
 ## 2026-11-27: ranking only shapes mostly of spheres clears every frame; adopted
 
@@ -178,4 +178,4 @@
 - **Pictures**, capture | `main` | this change, at each film's frame that the sweep moved most outside `bomb`'s targets: [`ctry` 948](images/ctry-948-list-order-before-after.png) (+0.0028), [`intro` 3202](images/intro-3202-list-order-before-after.png) (+0.0014), [`land` 529](images/land-529-list-order-before-after.png) (+0.0039), [`balloon` 661](images/balloon-661-list-order-before-after.png) (+0.0091), [`location` 3422](images/location-3422-list-order-before-after.png) (+0.0185); `traintnl` does not move.
   `bomb`'s are the sweep's target pictures, `images/bomb-*-lavapipe-sphere-share.png`.
 - **Verdict**: adopted, [ADR 0056](../../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/render-model.md) § 2.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/drawing/render-model.md) § 2.

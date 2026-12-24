@@ -93,9 +93,23 @@ def test_a_film_that_is_not_a_slug_is_refused(tmp_path: Path) -> None:
 def test_a_replaced_capture_is_refused(tmp_path: Path) -> None:
     directory = _capture(tmp_path, "ctry")
     _point(tmp_path, "ctry", "0" * 64)
-    with pytest.raises(references.ReferenceCaptureError, match=r"ctry has hash.*repin"):
+    with pytest.raises(references.ReferenceCaptureError, match=r"ctry has hash.*repin") as raised:
         _open(tmp_path, "ctry")
+    assert "--out" in str(raised.value)
+    assert "captured_on" in str(raised.value)
+    assert "checkout" in str(raised.value)
+    assert "mise run capture:pin -- digest --dir" in str(raised.value)
     assert [p.name for p in directory.parent.iterdir() if p.suffix != ".lock"] == ["frames"]
+
+
+def test_the_capture_pin_is_read_by_slug(tmp_path: Path) -> None:
+    _capture(tmp_path, "ctry")
+    _point(tmp_path, "ctry", "a" * 64)
+    assert references.read_capture_pin(tmp_path, "vault-ctry") == "a" * 64
+    assert references.read_capture_pin(tmp_path, "vault-intro") is None
+    pointers = tmp_path / parity_layout.REFERENCES_FILE
+    pointers.write_text('[ctry]\nfilm = "vault-ctry"\n', encoding="utf-8")
+    assert references.read_capture_pin(tmp_path, "vault-ctry") is None
 
 
 def test_a_missing_file_or_film_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -118,6 +132,30 @@ def test_a_data_root_without_a_pointer_reads_the_checkouts(
     monkeypatch.setattr(references, "REPO_ROOT", checkout)
     with references.open_reference(data, "ctry") as held:
         assert held.parent == directory.parent
+
+
+def test_the_data_roots_pin_wins_over_the_checkouts_for_both_readers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``read_capture_pin`` and ``open_reference`` resolve one pin: the data root's, else the checkout's."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    directory = _capture(data, "ctry")
+    pin = references.capture_digest(directory)
+    _point(data, "ctry", pin)
+    _point(checkout, "ctry", "b" * 64)
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+
+    assert references.read_capture_pin(data, "vault-ctry") == pin
+    with references.open_reference(data, "ctry") as held:
+        assert references.capture_digest(held) == pin
+
+    (data / parity_layout.REFERENCES_FILE).unlink()
+    assert references.read_capture_pin(data, "vault-ctry") == "b" * 64
+    with (
+        pytest.raises(references.ReferenceCaptureError, match="has hash"),
+        references.open_reference(data, "ctry"),
+    ):
+        pass
 
 
 def test_a_capture_replaced_in_place_gets_a_fresh_digest(tmp_path: Path) -> None:
@@ -500,7 +538,9 @@ def test_an_expected_table_without_class_losses_reads_none(tmp_path: Path) -> No
 
 def _documented_loss_classes() -> tuple[str, ...]:
     """The keys of ``report-fields.md``'s ``report.loss_classes`` table."""
-    text = (REPO_ROOT / "research" / "parity" / "report-fields.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "research" / "parity" / "measurement" / "report-fields.md").read_text(
+        encoding="utf-8"
+    )
     block = text.split("<!-- fields: report.loss_classes -->")[1].split("<!-- /fields -->")[0]
     return tuple(
         match.group(1) for match in re.finditer(r"^\| `(\w+)` \|", block, flags=re.MULTILINE)

@@ -1,0 +1,6 @@
+# film: mean_loss_by_class_scored (largest first) and whether mean_loss_by_shape_scored has an 'unattributed' key
+location [('props', 0.03942), ('terrain', 0.01893), ('ocean', 0.006)] False
+bomb [('props', 0.03462), ('terrain', 0.01227), ('actors', 0.00897)] False
+ctry [('props', 0.02787), ('terrain', 0.00951), ('sky', 0.00622)] False
+intro [('props', 0.02739), ('actors', 0.02072), ('terrain', 0.01698)] False
+land [('props', 0.02309), ('terrain', 0.01983), ('actors', 0.00828)] False

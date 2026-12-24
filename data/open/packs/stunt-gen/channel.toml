@@ -1,0 +1,5 @@
+[[recipe]]
+id = 0x0386                    # brown ditch, grass channel down the middle
+recipe = "channel"
+seed = 902
+params = { kind = "ditch" }

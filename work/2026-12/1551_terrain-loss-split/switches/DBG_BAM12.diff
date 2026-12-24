@@ -1,0 +1,14 @@
+diff --git a/crates/stunt-core/src/flm/interpolate/mod.rs b/crates/stunt-core/src/flm/interpolate/mod.rs
+index 8171776..007745a 100644
+--- a/crates/stunt-core/src/flm/interpolate/mod.rs
++++ b/crates/stunt-core/src/flm/interpolate/mod.rs
+@@ -13,6 +13,9 @@ use std::f32::consts::TAU;
+ /// Convert a 16-bit Binary Angular Measurement (BAM) to radians `[0, 2*pi)`.
+ #[inline]
+ pub(crate) fn bam_to_radians(raw_u16: u16) -> f32 {
++    static DBG: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    let mask = *DBG.get_or_init(|| std::env::var("DBG_BAM12").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
++    let raw_u16 = if mask == 1 { raw_u16 & 0xFFF0 } else { raw_u16 };
+     (f32::from(raw_u16) / 65536.0) * TAU
+ }
+ 

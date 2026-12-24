@@ -7,7 +7,7 @@ Thanks for your interest.
 
 [`AGENTS.md`](AGENTS.md) is the developer guide for people and AI coding agents alike.
 It links every source of truth: the glossary, the specification and its invariants `[I1]`–`[I8]`, the architecture routing, and the research notes.
-Environment setup and the task list are in [`docs/development.md`](docs/development.md).
+Environment setup is in [`docs/development.md`](docs/development.md) and the task list in [`docs/tasks.md`](docs/tasks.md).
 
 ## Before you open a pull request
 

@@ -1,0 +1,136 @@
+name: Open-model budget
+
+# #2510 (docs/open-models/budget.md): the open-assets zip's bytes and the island's placed
+# triangles may grow at most data/open/rules/budget.toml's threshold over main's, unless the
+# pull request body waives the figure with a `Waived: budget <name> (reason)` line.
+# #2656: measuring and comparing are split. A pull request's checkout only measures; the
+# comparison runs the base revision's copy of the budget script over the committed
+# data/open/rules/baseline.json, so a pull request editing the script, the rules or its
+# waivers cannot change its own verdict. Head figures come from pull request code, which
+# could fake them, but such a pull request could also edit this workflow: an accepted risk
+# (#2656). Growth past the threshold fails, saying the head figures were measured by the
+# pull request's own code (#2749); a missing or invalid trusted baseline fails distinctly.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - data/open/**
+      - assets/packs/**
+      - crates/stunt-scene/**
+      - crates/stunt-core/src/world/**
+      - crates/stunt-gen/**
+      - crates/stunt-gltf/**
+      - crates/stunt-open-assets/**
+      - Cargo.lock
+      - python/stunt_reel/open_assets.py
+      - python/stunt_reel/pr_body.py
+      - python/scripts/open_model_budget.py
+      - .github/workflows/open-model-budget.yml
+  pull_request:
+    # `edited`: a body that gains a waiver line reruns the check.
+    types: [opened, synchronize, reopened, edited]
+    paths: *paths
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  # As ci.yml: read tool releases from the GitHub API, and install only what the job uses.
+  MISE_USE_VERSIONS_HOST: "false"
+  MISE_AUTO_INSTALL: "false"
+  # As ci.yml: fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
+  FIGURES: build/open-model-budget/main.json
+
+jobs:
+  budget:
+    name: Open-model budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: rust python uv
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        # The release stunt-open-assets build and its crates; only main saves it, as ci.yml's.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/release
+          key: ${{ runner.os }}-cargo-budget-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-budget-v1-
+      - name: Install Python environment
+        run: uv sync --locked
+      - name: Read the pull request body
+        if: github.event_name == 'pull_request'
+        # Read now rather than from the event, so a rerun sees an edited body.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$REPO/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/body.md"
+      - name: Measure the pull request
+        if: github.event_name == 'pull_request'
+        # Measure only: no baseline and no gate, so no pull request code decides the verdict.
+        run: mise run open-model-budget -- --save "$RUNNER_TEMP/head-figures.json"
+      - name: Clear any pull-request .trusted-base
+        if: github.event_name == 'pull_request'
+        # The measure step ran pull request code in this workspace; remove anything it left
+        # at .trusted-base so untracked content cannot survive into the trusted tree.
+        run: rm -rf .trusted-base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          # The immutable base revision's comparison policy (#2656), never the pull request's.
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted-base
+          persist-credentials: false
+      - name: Install the base Python environment
+        if: github.event_name == 'pull_request'
+        working-directory: .trusted-base
+        run: uv sync --locked
+      - name: Compare with main
+        if: github.event_name == 'pull_request'
+        # The base copy reads the committed trusted baseline, its own rules and the base
+        # waiver handling, and never measures. Growth past the threshold fails (exit 1),
+        # saying the head figures were measured by the pull request's own code (#2749); a
+        # missing or invalid trusted baseline fails distinctly (exit 2), naming it.
+        working-directory: .trusted-base
+        run: uv run --locked python python/scripts/open_model_budget.py --compare-head "$RUNNER_TEMP/head-figures.json" --baseline data/open/rules/baseline.json --gate --require-baseline --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Measure main
+        if: github.event_name != 'pull_request'
+        run: mise run open-model-budget -- --save "$FIGURES" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Keep main's figures
+        # For owner review toward the owner-approved bootstrap baseline; a run never commits.
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: open-model-budget-figures
+          path: ${{ env.FIGURES }}
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/release
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}

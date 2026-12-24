@@ -7,7 +7,7 @@ outcome: "perf stat -e instructions:u works under WSL 2 with linux-tools 6.8 per
 
 # Does perf stat count instructions under WSL 2, and do Valgrind counts agree across machines?
 
-The check ran on this laptop's WSL 2 distro ([`journal.md`](journal.md)); its finding is [`lavapipe-instruction-counts.md` § 6](../../../research/parity/lavapipe-instruction-counts.md#6-the-same-span-on-a-laptop-under-wsl-2).
+The check ran on this laptop's WSL 2 distro ([`journal.md`](journal.md)); its finding is [`lavapipe-instruction-counts.md` § 6](../../../research/render-perf/lavapipe-instruction-counts.md#6-the-same-span-on-a-laptop-under-wsl-2).
 
 ## Files
 

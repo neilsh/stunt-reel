@@ -1,0 +1,63 @@
+# PR 2 of #1504: the harness note and its speed experiments move into this folder as frozen
+# records; every link to them goes to the merged dosbox-x-legacy.md section that now holds
+# what they established.
+
+[[move]]
+from = "research/playone-exe/capture.md"
+to = "work/2026-12/1504_dosbox-x-notes/capture.md"
+
+[[move]]
+from = "research/playone-exe/capture-speed.md"
+to = "work/2026-12/1504_dosbox-x-notes/capture-speed.md"
+
+[[split]]
+from = "research/playone-exe/capture.md"
+to = "research/playone-exe/dosbox-x-legacy.md"
+
+[[split]]
+from = "research/playone-exe/capture.md#1-control-topology"
+to = "research/playone-exe/dosbox-x-legacy.md#1-control-topology"
+
+[[split]]
+from = "research/playone-exe/capture.md#2-emulator-constraints"
+to = "research/playone-exe/dosbox-x-legacy.md#3-emulator-constraints"
+
+[[split]]
+from = "research/playone-exe/capture.md#3-working-protocol"
+to = "research/playone-exe/dosbox-x-legacy.md#4-the-session-protocol"
+
+[[split]]
+from = "research/playone-exe/capture.md#4-observed-results"
+to = "research/playone-exe/dosbox-x-legacy.md#5-measured-behaviour"
+
+[[split]]
+from = "research/playone-exe/capture.md#5-failure-signatures"
+to = "research/playone-exe/dosbox-x-legacy.md#7-failure-signatures"
+
+[[split]]
+from = "research/playone-exe/capture.md#6-speed-and-configuration-experiments"
+to = "research/playone-exe/dosbox-x-legacy.md#5-measured-behaviour"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md"
+to = "research/playone-exe/dosbox-x-legacy.md#5-measured-behaviour"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md#1-experiments"
+to = "research/playone-exe/dosbox-x-legacy.md#5-measured-behaviour"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md#2-tick-lag-cause-and-a-deterministic-stepper"
+to = "research/playone-exe/dosbox-x-legacy.md#5-measured-behaviour"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md#3-where-a-capture-ends-the-1001-against-1335-gap"
+to = "research/playone-exe/dosbox-x-legacy.md#6-where-a-capture-ends"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md#ruled-out"
+to = "research/playone-exe/dosbox-x-legacy.md#ruled-out"
+
+[[split]]
+from = "research/playone-exe/capture-speed.md#open-questions"
+to = "research/playone-exe/dosbox-x-legacy.md#open-questions"

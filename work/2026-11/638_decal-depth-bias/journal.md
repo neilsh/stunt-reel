@@ -32,4 +32,4 @@
   `[Supported Inference]`, not measured: in reversed, infinite depth a fixed number of 24-bit steps spans more eye distance the farther the polygon (depth is `near / w`, so a step `d` spans `d·w²/near`), so 4096 steps may push a decal through nearer geometry; which polygons moved was not looked at.
   Constants between 2 and 4096 were not run over whole films; 64 and 1,000,000 were run at BOMB 1910 only.
   Not measured: a decal that loses to its own base on both backends alike, which agreement cannot show, and a strip decal too thin to have interior pixels.
-- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5 and Ruled out.
+- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5 and Ruled out.

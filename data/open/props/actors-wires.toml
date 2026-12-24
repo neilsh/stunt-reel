@@ -1,0 +1,83 @@
+# actors-wires rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-wires"
+
+[[prop]]
+id = 0x0303
+min = [-6.9, 18.5, -192.0]
+max = [6.9, 22.2, 192.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0304
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0305
+min = [-6.9, 18.5, -92.0]
+max = [6.9, 22.2, 92.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0412
+generator = "wires"
+
+[[prop]]
+id = 0x0414
+generator = "wires"
+
+[[prop]]
+id = 0x058E
+generator = "wires"
+
+[[prop]]
+id = 0x058F
+generator = "wires"
+
+[[prop]]
+id = 0x0590
+min = [-42.0, 4.5, -4.0]
+max = [42.0, 5.25, 4.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0591
+min = [-4.0, 4.5, -42.0]
+max = [4.0, 5.25, 42.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05AC
+generator = "wires"
+
+[[prop]]
+id = 0x05AD
+generator = "wires"
+
+[[prop]]
+id = 0x05AE
+generator = "wires"
+
+[[prop]]
+id = 0x05AF
+generator = "wires"
+
+[[prop]]
+id = 0x05B0
+min = [-2.0, 0.0, -192.0]
+max = [2.0, 12.0, 96.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05B1
+min = [-192.0, 0.0, -2.0]
+max = [96.0, 12.0, 2.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05B2
+min = [-2.0, 0.0, -144.0]
+max = [2.0, 12.0, 48.0]
+generator = "wires"

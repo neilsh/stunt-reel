@@ -70,5 +70,5 @@ published file is never changed in place: a writer only swaps whole directories.
 - A swap during a run leaves the old capture's files alive until the snapshot is removed. On
   Windows a reader's open file can keep `publish` from deleting the old capture, which then stays
   as a `.old-*` sibling, as ADR 0028 already allows, until the next snapshot removes it.
-- The batch survey's `current_job` and `parity-bench --batch` still read the store's path of an
-  unpinned capture. `capture_store.snapshot` gives them the same protection when they need it.
+- `parity-bench --batch` still reads the store's path of an unpinned capture;
+  `capture_store.snapshot` gives it the same protection when it needs it.

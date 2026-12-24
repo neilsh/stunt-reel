@@ -10,6 +10,6 @@ outcome: "Outline line lists clipped to 1.1 times the view through user clip dis
 Lavapipe drew outline lines cut by the 0.1 m near plane beside the eye as wedges; the outline line lists are now clipped to a band around the view.
 
 - Decision: [ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md), amended
-- Finding: [`lavapipe-line-clip.md`](../../../research/parity/lavapipe-line-clip.md)
+- Finding: [`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)
 - Experiments: [`journal.md`](journal.md)
 - Upstream report, not filed: [`mesa-issue-draft.md`](mesa-issue-draft.md)

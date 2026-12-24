@@ -3,6 +3,8 @@ resolver = "3"
 members = [
     "crates/*",
 ]
+# The cargo-fuzz crate needs nightly, so it stays out of the stable workspace and the gate never builds it.
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -23,6 +25,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"
 thiserror = "2.0"
+toml = "1.1"
+wasm-bindgen = "=0.2.130"
 
 # Lint levels are `warn` (except `unused_must_use` and `unsafe_code`): editors show warnings and
 # the gate (`-D warnings`) is the hard stop.
@@ -116,6 +120,14 @@ needless_raw_strings = "warn"
 partial_pub_fields = "warn"
 renamed_function_params = "warn"
 map_with_unused_argument_over_ranges = "warn"
+# Restriction picks from the 2026-12 idiomatic-rust survey (#2664).
+string_add = "warn"
+deref_by_slicing = "warn"
+semicolon_inside_block = "warn"
+mutex_integer = "warn"
+rc_mutex = "warn"
+create_dir = "warn"
+fn_to_numeric_cast_any = "warn"
 # Cheap nursery picks (#161). The group stays off: its lints are unfinished, and a stable
 # group (`all`, `pedantic`) takes each one over once it is done.
 redundant_clone = "warn"
@@ -134,6 +146,17 @@ debug_assert_with_mut_call = "warn"
 unused_peekable = "warn"
 while_float = "warn"
 too_long_first_doc_paragraph = "warn" # a doc comment opens with one short summary
+# Nursery picks from the 2026-12 idiomatic-rust survey (#2664).
+branches_sharing_code = "warn"
+iter_on_single_items = "warn"
+trait_duplication_in_bounds = "warn"
+string_lit_as_bytes = "warn"
+future_not_send = "warn"
+non_send_fields_in_send_ty = "warn"
+large_stack_frames = "warn"
+iter_on_empty_collections = "warn"
+equatable_if_let = "warn"
+empty_enums = "warn"
 # Style picks outside the groups above.
 match_wildcard_for_single_variants = "warn"
 uninlined_format_args = "warn"
@@ -151,7 +174,7 @@ multiple_crate_versions = "allow" # its 3 duplicates come in through dependencie
 # Considered in the 2026-11-03 survey (#161) and left off, so nobody re-litigates them:
 #   suboptimal_flops        its `mul_add` rewrite changes float rounding, so the render drifts
 #   as_conversions          every cast, including the ones kept with `#[expect]` on purpose
-#   arithmetic_side_effects on in stunt-core only (see below), tracked in #162
+#   arithmetic_side_effects on in a few crates only (see below), tracked in #162
 #   map_err_ignore          fires on every `try_from(..).map_err(|_| ..)`, whose error holds nothing
 #   let_underscore_must_use its hits were `writeln!` into a `String`, which cannot fail
 #   wildcard_enum_match_arm its hits picked one variant or matched a foreign non-exhaustive
@@ -172,13 +195,28 @@ multiple_crate_versions = "allow" # its 3 duplicates come in through dependencie
 #   needless_pass_by_ref_mut, significant_drop_in_scrutinee, suspicious_operation_groupings
 #                           nursery lints known for false positives
 #   big_endian_bytes        no hits, but a big-endian field would be read on purpose
+# Checked 2026-12 (#2664) and left off; counts are hits at the time:
+#   pattern_type_mismatch   ~403+; fights edition-2024 match ergonomics
+#   default_numeric_fallback ~1,540; fights `separated_literal_suffix`
+#   pub_use                 ~100; re-export facades are the module design
+#   single_call_fn          ~258
+#   absolute_paths          ~496
+#   rc_buffer               shared caches
+#   float_arithmetic        thousands
+#   non_ascii_literal       10; CLI output uses real Unicode typography and a stunt-gen test exercises a non-ASCII colour input
+#   cognitive_complexity    5; overlaps `too_many_lines = allow` for decoders and
+#                           soft-frozen `open_model_gen`
+#   multiple_inherent_impl  5; conflicts with `#[cfg(test)]` impl splits
 
-# Rejected (#162): `clippy::arithmetic_side_effects` stays off in stunt-cli, stunt-render,
-# stunt-parity and stunt-gltf. Their 250-odd hits are bounded maths (parity scoring, rendering
-# and glTF export), not offsets or counts read from game files, and
-# a `checked_*` on every pixel index would bury the maths. stunt-core opts in with a crate-root
+# Rejected (#162): `clippy::arithmetic_side_effects` stays off in stunt-scene (137),
+# stunt-player (110), stunt-player-wasm (244), stunt-cli, stunt-render, stunt-gen,
+# stunt-gltf and stunt-score. Their hits are mostly bounded float, mesh, pixel-tiling,
+# scoring and export maths rather than untrusted file-byte offsets, and a `checked_*`
+# on every index would bury the maths. stunt-core opts in with a crate-root
 # `#![warn(clippy::arithmetic_side_effects)]` in `lib.rs`, because a crate that sets
-# `[lints] workspace = true` cannot also add or override a single lint in its own manifest.
+# `[lints] workspace = true` cannot also add or override a single lint in its own manifest;
+# stunt-parity (`lib.rs`), stunt-plane-wasm (`lib.rs`) and stunt-open-assets (`main.rs`)
+# also opt in at their crate root (#2664).
 # Release builds trap overflow instead (`overflow-checks`, below).
 
 # Full debug info put 14.4 GB in `target/debug`, paid once per worktree.
@@ -190,6 +228,26 @@ debug = "line-tables-only"
 # names its function, only without a line number (ADR 0030, Considered Options).
 [profile.dev.package."*"]
 debug = false
+
+# Unoptimised, naga's WGSL-to-SPIR-V translation was about 60% of the GPU tests' samples: every
+# test builds its own device and pipelines. Optimised, the GPU binary ran in 217 s, not 363 s, on
+# lavapipe with 4 vCPUs, and its build took about 30 s more. The test profile inherits this.
+[profile.dev.package.naga]
+opt-level = 3
+
+# These three crates' own code is the tests' hot path: unoptimised, stunt-gen's building sweep
+# took 186 s (#2968) and composing 182 buildings 107 s (#2206). Level 1 gets nearly all of that
+# back for less compile time than level 2: a cold test build of the workspace took about a fifth
+# to a quarter less CPU than with these three and stunt-cli at 2 (two runs each, 4 vCPUs).
+# stunt-cli's tests run in seconds unoptimised, so it stays at 0.
+[profile.dev.package.stunt-core]
+opt-level = 1
+
+[profile.dev.package.stunt-gen]
+opt-level = 1
+
+[profile.dev.package.stunt-scene]
+opt-level = 1
 
 # Test builds keep none either: about 70 MB of `.pdb` per worktree. A failing test still reports
 # the panic's file and line and names every frame of its backtrace; the frames lose their lines.

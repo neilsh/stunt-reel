@@ -1,0 +1,32 @@
+[package]
+name = "stunt-scene"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-core = { path = "../stunt-core", features = ["serde"] }
+stunt-gen = { path = "../stunt-gen" }
+thiserror.workspace = true
+glam.workspace = true
+image.workspace = true
+serde.workspace = true
+toml.workspace = true
+# No `import` feature: it reads buffers and images from disk; `glb_import` reads them from an AssetSource.
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "names", "KHR_materials_unlit"] }
+# miniz_oxide (flate2's pure-Rust backend) inflates the deflate entries; zip enables no backend itself.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+# The worker hands fitted open models to the page in it (ADR 0068); `use-std` for `Vec` output.
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+# `test_mixed_night` exercises mixed night-lit face snapping through `build_recipe`.
+stunt-gen = { path = "../stunt-gen", features = ["test-fixture"] }

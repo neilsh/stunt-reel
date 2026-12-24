@@ -16,7 +16,8 @@ They are not equally strong, and the tags in the next section say how firmly eac
 - **Emulator captures of the original player.**
   We run the original player in a DOS emulator, play a film, and record its pictures and memory frame by frame.
   That shows what the player does while it runs, which reading its code cannot.
-  Captures are not always repeatable: sound samples in a film's archive made some replays differ, so captures now replace them with stubs.
+  Captures are not always repeatable: recaptures of the reference films differed on some pages, and on `BALLOON`, the one film tested with matched pairs, cutting the sound samples out of the archive removed the difference (the notes infer the same cause for the others), so captures now replace the samples with stubs.
+  With stubs, a pair of captures of each film replayed page for page, and a later recapture of each film against its saved reference capture did too for six of the seven; `LOCATION`'s differed on some pages in one recapture and matched in a second, for a cause not found, so a few recaptures per film cannot rule out a rarer difference.
   Stubbing changes the pictures too: in the one film checked, most pages differed from a capture with its sounds, in ways not yet measured.
   We still record how far a result can be trusted along with the result.
 - **The retail handbook.**
@@ -31,7 +32,7 @@ They are not equally strong, and the tags in the next section say how firmly eac
   Some tutorial files and their printed descriptions disagree, so we do not treat them as an authority.
 
 The game's files, the handbook and the community archive are not in the repository.
-A few game-derived tables, comparison images, a short clip of our own render for the blog, and archive manifests (lists of hashes, with no game bytes) are, as the [notice](../NOTICE.md) lists.
+A few game-derived tables, comparison images and clips, a short clip of our own render for the blog, and archive manifests (lists of hashes, with no game bytes) are, as the [notice](../NOTICE.md) lists.
 To check a finding yourself, you need your own copy of the game, and for some findings the community archive too.
 
 To see how the first two work in practice, read the notes on [static analysis tooling](../research/playone-exe/static-tooling.md) and on [capturing the original player in an emulator](../research/playone-exe/capture-dosbox-automation.md).
@@ -63,5 +64,5 @@ Work journals, design docs and code are not part of the site, so their links ope
 
 ## Licence
 
-The notes are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), except quoted third-party material, cited community research, captured game frames in comparison images, the Stunt Island master palette and the `.SOD` scale table, which are not relicensed.
+The notes are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), except quoted third-party material, cited community research, captured game frames and footage in comparison images and clips, the rendered clip on the blog, the Stunt Island master palette and the `.SOD` scale table, which are not relicensed.
 See [NOTICE](../NOTICE.md) and the [research README](../research/README.md).

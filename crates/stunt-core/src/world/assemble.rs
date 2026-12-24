@@ -7,15 +7,18 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::{ShapeExtent, SodModelIr, VisibilityCondition};
 use crate::sod::{ShadeLight, faces_view};
 
+use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
-use super::mesh::{PropModels, PropRun, build_world_ir, lod_condition};
+use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
+use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, Placement, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
+    EyePath, LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props,
 };
 use super::tap_props::{TapFailure, anchored_models};
-use super::terrain::{GroundPlane, TerrainSurface};
+use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
+use super::unbaked::UnbakedProps;
 
 /// Byte inputs for [`build_world`]; the caller supplies whatever it found on disk.
 #[derive(Clone, Copy, Debug)]
@@ -24,38 +27,44 @@ pub struct WorldInputs<'a> {
     pub anchors: &'a [AnchorPoint],
     /// Raw `MAP.BIN` bytes (30-byte terrain patch records), if found.
     pub map: Option<&'a [u8]>,
-    /// Raw `SCENERY.scn` bytes (little-endian 32-bit BSP words), if found.
-    pub scenery: Option<&'a [u8]>,
+    /// The scenery tree, if found. An [`SceneryTree::Image`] tree's Ground polygons are the
+    /// terrain, and `map` is ignored.
+    pub scenery: Option<SceneryTree<'a>>,
     /// Camera eye positions in time order, in `[I1]` metres. Props that stay sub-pixel along
-    /// the polyline through them are not built; empty keeps every prop. They also choose each
-    /// `SP_1NODE`'s level of detail (both in the `scenery` module), and which props carry
-    /// `PLAYONE`'s per-frame distance cut ([`VisibilityCondition::ScaleReach`]).
+    /// the polyline through them are not built; empty keeps every prop. They also choose which
+    /// props carry `PLAYONE`'s per-frame distance cut ([`VisibilityCondition::ScaleReach`]).
     pub view_eyes: &'a [[f32; 3]],
     /// Largest magnification any camera reaches over PLAYONE's default lens, from the field
     /// of view it draws (base and lens). It scales the focal length of the sub-pixel cull
     /// (`FOCAL_PIXELS` in the `scenery` module) so a zoomed camera never misses a prop.
     pub max_zoom: f32,
-    /// Largest depth shift `0x229E` any camera's lens gives
-    /// ([`crate::contracts::trajectory::CameraTransform::lod_lens_words`]); 0 at the default
-    /// lens. It bounds how far from the camera path an `SP_1NODE` can still keep its subtree.
-    pub max_lod_shift: u8,
-    /// Smallest view-space depth over distance inside the widest frame any camera draws,
-    /// about 0.804 for the default frame. It turns that depth bound into a distance.
-    pub min_corner_depth: f32,
+    /// Stretches of the camera path, each with its own lens, that choose each `SP_1NODE`'s
+    /// level of detail (`place_props` in the `scenery` module); empty keeps every subtree.
+    pub lod_spans: &'a [LodSpan],
+    /// How many times `PLAYONE`'s split distance each `SP_1NODE` keeps its subtree to: 1 is
+    /// `PLAYONE`'s level of detail. A gate whose subtree is mostly shapes the archive lacks
+    /// keeps `PLAYONE`'s (`place_props` in the `scenery` module).
+    pub scenery_detail: u8,
     /// Streams of the shapes that run `OP_TAP`, by resource ID (`ArchiveShapes::anchored`).
     /// `PLAYONE` loads each tapped anchor less the shape's own origin, so the world decodes
     /// these again at their placement rather than using `shapes`' copy.
     pub anchored_shapes: &'a HashMap<u16, Vec<u8>>,
+    /// Open models of `OP_TAP` hills, drawn from `anchors` at each placement of a hill whose
+    /// stream `anchored_shapes` lacks (issue #1928).
+    pub open_hills: &'a [OpenHill],
     /// The light those shapes are decoded under, as for the rest of `shapes`.
     pub light: ShadeLight,
 }
 
 /// The assembled static world and the counts that describe how it was built.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct World {
     /// Ocean, terrain, and props other than [`Self::view_facing`] as one identity-transformed
-    /// model (`WORLD_BASE` with an optional `WORLD_DECAL` child); empty once
+    /// model (`WORLD_BASE` with an optional `WORLD_DECAL` child), less the geometry of the
+    /// nodes in [`Self::unbaked`]; empty once
     /// [`crate::scene::FilmScene::release_world_mesh`] has freed it.
+    #[cfg_attr(feature = "serde", serde(skip, default = "no_mesh"))]
     pub ir: SodModelIr,
     /// Terrain patches parsed from `MAP.BIN` whose vertices all index the anchor table, less
     /// the records `PLAYONE` never draws.
@@ -63,7 +72,7 @@ pub struct World {
     /// Placements the world holds: distinct `(shape, position)` pairs that are not sub-pixel,
     /// [`Self::view_facing`] included.
     pub props_placed: usize,
-    /// Extent of every vertex in [`Self::ir`] as built.
+    /// Extent of every vertex of the mesh as baked ([`Self::baked`]).
     pub bounds: ShapeExtent,
     /// Why the `SCENERY.scn` walk ended before it reached the end of the tree, if it did.
     /// `None` for a tree that was walked in full or when no scenery was supplied; a stop
@@ -84,14 +93,32 @@ pub struct World {
     /// The runs of [`Self::ir`]'s vertices that its props appended, in vertex order, each with
     /// the shape it draws: every prop vertex lies in exactly one run and no other vertex in
     /// any. Emptied with the mesh by [`crate::scene::FilmScene::release_world_mesh`].
+    #[cfg_attr(feature = "serde", serde(skip))]
     pub prop_runs: Vec<PropRun>,
     /// A record of each placement the scenery walk and dedup leave, culled ones included,
     /// in walk order: its node and partition path in the tree and its shape's collision lists.
     pub placements: PlacementRecords,
+    /// The gated props left out of [`Self::ir`] as empty nodes over shared meshes; a reader
+    /// of their geometry reads [`Self::baked`]. Emptied with the mesh by
+    /// [`crate::scene::FilmScene::release_world_mesh`].
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub unbaked: UnbakedProps,
+    /// Where each terrain patch's vertices lie in [`Self::ir`], with the patch across each of
+    /// its edges, in vertex order.
+    pub terrain_runs: Vec<TerrainRun>,
+    /// The order the scenery walk paints the terrain's patches in, from an eye.
+    pub ground_order: GroundOrder,
+}
+
+/// What a serialized [`World`] reads its [`World::ir`] back as: the mesh does not cross.
+#[cfg(feature = "serde")]
+fn no_mesh() -> SodModelIr {
+    SodModelIr::new("")
 }
 
 /// A prop drawn turned with the camera's heading rather than baked into the world mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FacingProp {
     /// Resource ID of the shape.
     pub shape: u16,
@@ -109,12 +136,25 @@ pub struct FacingProp {
 /// One `SP_1NODE` branch of [`World::gate_nodes`]: a [`VisibilityCondition::LodBranch`] in
 /// `[I1]`, open on a frame while it holds and its parent is open.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GateNode {
     /// The branch's gate.
     pub gate: VisibilityCondition,
     /// The enclosing branch's index in [`World::gate_nodes`], smaller than this node's own, or
     /// [`Self::ROOT`] for an outermost branch.
     pub parent: u32,
+}
+
+/// The parts of a [`World`] only a renderer of its mesh reads: [`World::ir`],
+/// [`World::prop_runs`] and [`World::unbaked`], taken by [`World::take_mesh`].
+#[derive(Clone, Debug)]
+pub struct WorldMesh {
+    /// [`World::ir`].
+    pub ir: SodModelIr,
+    /// [`World::prop_runs`].
+    pub prop_runs: Vec<PropRun>,
+    /// [`World::unbaked`].
+    pub unbaked: UnbakedProps,
 }
 
 impl GateNode {
@@ -124,15 +164,47 @@ impl GateNode {
 }
 
 impl World {
+    /// Moves out [`Self::ir`], [`Self::prop_runs`] and [`Self::unbaked`], leaving an empty mesh
+    /// of the same name; every other field stays.
+    pub fn take_mesh(&mut self) -> WorldMesh {
+        let empty = SodModelIr::new(&self.ir.name);
+        WorldMesh {
+            ir: std::mem::replace(&mut self.ir, empty),
+            prop_runs: std::mem::take(&mut self.prop_runs),
+            unbaked: std::mem::take(&mut self.unbaked),
+        }
+    }
+
     /// The plane of the terrain triangle under `(x, z)` nearest height `y`, or the level
     /// plane `y = 0` off the map: PLAYONE's shadow queue `0x19FC` solves the height on one
     /// plane and takes `y = 0` for a null plane (`0x1A12`)
-    /// (`research/playone-exe/sod-vm-frame.md` section 9.1).
+    /// (`research/playone-exe/actor-shadow.md`).
     #[must_use]
     pub fn ground_plane(&self, x: f32, z: f32, y: f32) -> GroundPlane {
         self.terrain
             .plane_near(x, z, y)
             .unwrap_or(GroundPlane::LEVEL_ZERO)
+    }
+
+    /// The terrain patches under `(x, z)` level with the one nearest height `y`, each its
+    /// `MAP.BIN` area and palette index ([`TerrainSurface::colours_near`]).
+    #[must_use]
+    pub fn ground_colours(&self, x: f32, z: f32, y: f32) -> Vec<(u16, u8)> {
+        self.terrain.colours_near(x, z, y)
+    }
+
+    /// The palette index of the prop lying on the terrain at `(x, z)` near height `y`
+    /// ([`TerrainSurface::cover_near`]).
+    #[must_use]
+    pub fn cover_colour(&self, x: f32, z: f32, y: f32) -> Option<u8> {
+        self.terrain.cover_near(x, z, y)
+    }
+
+    /// [`Self::ir`] and [`Self::prop_runs`] with [`Self::unbaked`] spliced back in: the mesh
+    /// as the bake builds it with every prop's geometry in it.
+    #[must_use]
+    pub fn baked(&self) -> (SodModelIr, Vec<PropRun>) {
+        self.unbaked.expand(&self.ir, &self.prop_runs)
     }
 }
 
@@ -147,6 +219,32 @@ impl World {
     reason = "callers hold the std `HashMap` from `decode_archive_shapes`; a hasher parameter would spread through the crate for no caller"
 )]
 pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) -> Option<World> {
+    build_world_as(inputs, shapes, Bake::Shared)
+}
+
+/// [`build_world`] with the props `bake` keeps out of the mesh; [`Bake::All`] gives the mesh
+/// [`World::baked`] expands to, for comparing the two.
+#[must_use]
+#[expect(
+    clippy::implicit_hasher,
+    reason = "callers hold the std `HashMap` from `decode_archive_shapes`; a hasher parameter would spread through the crate for no caller"
+)]
+pub fn build_world_as(
+    inputs: &WorldInputs<'_>,
+    shapes: &HashMap<u16, SodModelIr>,
+    bake: Bake,
+) -> Option<World> {
+    build_world_placed(inputs, shapes, bake, None)
+}
+
+/// [`build_world_as`] with the scenery's `placements` when the caller walked it already, with
+/// the keys of `shapes` placeable; `None` walks it here.
+pub(crate) fn build_world_placed(
+    inputs: &WorldInputs<'_>,
+    shapes: &HashMap<u16, SodModelIr>,
+    bake: Bake,
+    placements: Option<Placements>,
+) -> Option<World> {
     let pts = inputs.anchors;
     let (map_areas, map_links) = inputs
         .map
@@ -156,15 +254,12 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         return None;
     }
 
-    let mut placements = inputs.scenery.map_or_default(|bytes| {
-        place_props(
-            bytes,
-            shapes,
-            inputs.view_eyes,
-            inputs.max_lod_shift,
-            inputs.min_corner_depth,
-        )
+    let mut placements = placements.unwrap_or_else(|| {
+        inputs.scenery.map_or_default(|bytes| {
+            place_props(bytes, shapes, inputs.lod_spans, inputs.scenery_detail)
+        })
     });
+    let path = EyePath::new(inputs.view_eyes);
     // `PLAYONE` drops a far prop on a frame by distance against its scale; only a prop that
     // some eye puts past that cut carries the per-frame test.
     for p in &mut placements.props {
@@ -172,7 +267,7 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
             .get(&p.shape)
             .and_then(SodModelIr::decode)
             .map(|decode| decode.header.scale_index)
-            .filter(|&scale| scale_reach_may_drop(scale, p.position, inputs.view_eyes));
+            .filter(|&scale| path.scale_reach_may_drop(scale, p.position));
     }
     let base_y = 0.0;
     let (facing, fixed) = split_view_facing(&placements.props, shapes);
@@ -193,7 +288,7 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         } else {
             radius_of(model)
         };
-        reaches_a_pixel(radius, p.position, inputs.view_eyes, inputs.max_zoom)
+        path.reaches_a_pixel(radius, p.position, inputs.max_zoom)
     };
     let mut kept = Vec::with_capacity(fixed.len());
     let mut kept_own = HashMap::new();
@@ -201,13 +296,13 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
     for (index, p) in fixed.into_iter().enumerate() {
         let anchored = own.remove(&index);
         let shows = match &anchored {
-            Some(model) => visible(model.as_ref(), false, &p),
+            Some(own) => visible(own.model(), false, &p),
             None => visible(shapes.get(&p.shape), true, &p),
         };
         fixed_drawn.push(shows);
         if shows {
-            if let Some(model) = anchored {
-                kept_own.insert(kept.len(), model);
+            if let Some(own) = anchored {
+                kept_own.insert(kept.len(), own);
             }
             kept.push(p);
         }
@@ -231,11 +326,19 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         chains: &placements.chains,
     };
 
+    // `PLAYONE`'s own tree comes with no `MAP.BIN`: its Ground polygons are the terrain.
+    let (map_areas, groups) = if let Some(SceneryTree::Image(_)) = inputs.scenery {
+        ground_split::tree_ground(pts, &placements.ground_leaves, &placements.grounds)
+    } else {
+        let groups =
+            ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
+        (map_areas, groups)
+    };
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
-    let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
-    let (ir, prop_runs, spans) =
-        build_world_ir(pts, &map_areas, &terrain, &fixed, &models, base_y, &gates);
+    let (ir, prop_runs, spans, unbaked, terrain_runs) = build_world_ir_with(
+        pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
+    );
     // The mesh holds the drawn props that do not face the view, in walk order.
     let mut spans = spans.into_iter();
     let mesh: Vec<_> = placements
@@ -248,6 +351,11 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
                 .flatten()
         })
         .collect();
+    let ground_order = GroundOrder::new(
+        placements.steps.clone(),
+        &placements.ground_leaves,
+        &map_areas,
+    );
     let records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
@@ -255,8 +363,9 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         &drawn,
         &mesh,
     );
+    let terrain = terrain.with_cover(&ir);
     // `build_world_ir` always emits the ocean quad, so the extent exists.
-    let bounds = ir.extent()?;
+    let bounds = unbaked.baked_extent(&ir)?;
     Some(World {
         ir,
         terrain_patches: map_areas.len(),
@@ -269,6 +378,9 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         gate_nodes,
         prop_runs,
         placements: records,
+        unbaked,
+        terrain_runs,
+        ground_order,
     })
 }
 
@@ -385,12 +497,13 @@ mod tests {
         let inputs = WorldInputs {
             anchors,
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some(scenery.as_slice().into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&eyes, 1, 0.804),
+            scenery_detail: 1,
             anchored_shapes: &streams,
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("a world").props_placed
@@ -452,12 +565,13 @@ mod tests {
             let inputs = WorldInputs {
                 anchors: &[],
                 map: None,
-                scenery: Some(&scenery),
+                scenery: Some(scenery.as_slice().into()),
                 view_eyes: &eyes,
                 max_zoom: 1.0,
-                max_lod_shift: 0,
-                min_corner_depth: 0.804,
+                lod_spans: &LodSpan::path(&eyes, 0, 0.804),
+                scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
+                open_hills: &[],
                 light: ShadeLight::default(),
             };
             let world = build_world(&inputs, &shapes).expect("a world");

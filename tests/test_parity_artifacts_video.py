@@ -99,6 +99,22 @@ def test_a_slot_column_in_a_document_is_read_and_a_lone_one_refused(tmp_path: Pa
         load_video_capture(tmp_path)
 
 
+def test_bank_columns_round_trip_and_come_together(tmp_path: Path) -> None:
+    base = sample_video()
+    banked = replace(
+        base, log=replace(base.log, bank_word_12=(0, 256, 0, 0xFF00), previous_var10=(3, 4, 4, 2))
+    )
+    document = write_video_capture(tmp_path, banked, diagnostics={})
+    assert document["log"]["bank_word_12"] == [0, 256, 0, 0xFF00]
+    assert load_video_capture(tmp_path) == banked
+    for log, text in (
+        (replace(base.log, bank_word_12=(0, 0, 0, 0)), "together"),
+        (replace(base.log, bank_word_12=(0, 0, 0, 0), previous_var10=(1, 1, 1)), "previous_var10"),
+    ):
+        with pytest.raises(ArtifactError, match=text):
+            replace(base, log=log).validate()
+
+
 def test_whole_film_fields_must_agree_with_the_log() -> None:
     base = sample_video()
     for bad, text in (
@@ -136,6 +152,7 @@ def test_video_capture_validation_rules() -> None:
     for bad, text in (
         (replace(base, log=replace(base.log, global_tick=(0, 1, 2))), "length"),
         (replace(base, log=replace(base.log, film_tick=(7, 7, 9, 8))), "frame 104"),
+        (replace(base, end="capped", log=replace(base.log, film_tick=(7, 8, 9, 8))), "frame 104"),
         (replace(base, film_start_frame=200), "film_start_frame"),
         (replace(base, palettes=replace(base.palettes, initial=base.palettes.initial[:-1])), "256"),
         (
@@ -163,3 +180,20 @@ def test_video_capture_validation_rules() -> None:
             bad.validate()
     assert base.video_index(101) == 1
     assert base.video_index(99) is None
+
+
+def test_the_film_clock_may_settle_back_onto_its_last_tick_at_the_end() -> None:
+    # ufoact2-part02b ends 8636, 8637, 8637, 8638, then 8636 held (#2443).
+    base = sample_video()
+    replace(base, log=replace(base.log, film_tick=(7, 8, 9, 8))).validate()
+    longer = replace(
+        base,
+        log=replace(
+            base.log,
+            frame=(101, 102, 103, 104, 105),
+            film_tick=(7, 7, 9, 8, 9),
+            global_tick=(0, 1, 2, 3, 4),
+        ),
+    )
+    with pytest.raises(ArtifactError, match="frame 104"):
+        longer.validate()

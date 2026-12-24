@@ -7,6 +7,7 @@ the gate until the whole task was stopped by hand.
 
 from __future__ import annotations
 
+import ast
 import os
 import shutil
 import subprocess
@@ -28,6 +29,61 @@ import gate  # noqa: E402
 
 # The process-tree kill differs by platform, so the Windows job runs this module too.
 pytestmark = pytest.mark.windows
+
+
+#: The modules ``gate.py scope`` loads: CI's ``scope`` job runs them on the runner's stock Python,
+#: older than 3.15, before any handoff to the pinned one (ADR 0047).
+_SCOPE_MODULES = (
+    SCRIPTS_DIR / "gate.py",
+    SCRIPTS_DIR / "python_pin.py",
+    ROOT / "python" / "stunt_reel" / "changed_paths.py",
+)
+
+
+@pytest.mark.parametrize("path", _SCOPE_MODULES, ids=lambda p: p.name)
+def test_scope_modules_use_no_lazy_import(path: Path) -> None:
+    """A ``lazy`` import (Python 3.15) in a module ``scope`` loads fails CI's ``scope`` job."""
+    lazy = [
+        node.lineno
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and node.is_lazy
+    ]
+    assert lazy == [], f"{path.name}: lazy import on line(s) {lazy}"
+
+
+def test_importing_the_gate_does_not_run_the_guard(tmp_path: Path) -> None:
+    """An importer on an old interpreter must not hand the gate its own argv at import."""
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(Path(gate.__file__).parent)!r})\n"
+        "import python_pin\n"
+        "def guard(*_args):\n"
+        "    raise AssertionError('the guard ran at import')\n"
+        "python_pin.guard = guard\n"
+        "import gate\n",
+        encoding="utf-8",
+    )
+
+    done = subprocess.run(  # noqa: S603 - a fixed child of this test's interpreter
+        [sys.executable, str(probe)], capture_output=True, text=True, check=False
+    )
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_main_runs_scope_without_the_guard(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``scope`` prints its two flags on CI's stock interpreter, so main skips the guard."""
+    monkeypatch.setattr(gate, "_guard", lambda *_argv: pytest.fail("the guard ran for scope"))
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _cwd: "main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", lambda _cwd, _base: [])
+    monkeypatch.setattr(gate, "msrv_differs", lambda: False)
+
+    assert gate.main(["scope"]) == 0
+
+    assert capsys.readouterr().out.splitlines() == ["docs_only=false", "msrv_differs=false"]
 
 
 def test_the_uv_pin_is_read_from_mise_toml() -> None:
@@ -201,7 +257,7 @@ def test_a_hung_command_times_out_with_a_note() -> None:
         [sys.executable, "-c", "import time; time.sleep(60)"], env=None, timeout=2.0
     )
     assert time.monotonic() - started < 30
-    assert code == gate.TIMEOUT_EXIT
+    assert code == gate._modules().timeout_exit
     assert "timed out after 2s" in output
 
 
@@ -222,7 +278,7 @@ def test_a_uv_problem_stops_the_gate_before_any_step(
 ) -> None:
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 
@@ -242,7 +298,7 @@ def test_the_rust_half_needs_no_uv(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     monkeypatch.setattr(gate, "LOG_PATH", tmp_path / "check.log")
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
     monkeypatch.setattr(gate, "_check_uv", no_uv_check)
-    monkeypatch.setattr(gate, "_step", lambda _m, _t, _s: (0, "", 0.0))
+    monkeypatch.setattr(gate, "_step", lambda _m, _t, _s, _e: (0, "", 0.0))
     assert gate.main(["rust"]) == 0
 
 
@@ -274,7 +330,7 @@ def test_a_cancelled_lane_starts_no_further_step(
 ) -> None:
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 

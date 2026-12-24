@@ -1,7 +1,9 @@
 //! Pins which polygon wins a pixel for each draw-order class the renderer resolves, near (10 m)
 //! and far (2 km): a decal over its base polygon, a `ZLINETO` line on a coplanar facet, a tile
-//! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon, and
-//! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056).
+//! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon,
+//! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), a raised world
+//! prop just below the eye behind a nearer face, and one just above it in front of a farther face
+//! (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
@@ -34,8 +36,12 @@ use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
 };
-use stunt_core::world::{WorldInputs, build_world};
-use stunt_render::{CameraController, LAYER_NONE};
+use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
+
+/// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
+/// them where they project, and a tie must hold either way.
+const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
 
 /// Distances (metres) the eye stands from the probed surface: about 10 m, and about 2 km.
 pub(crate) const RANGES: [(&str, f32); 2] = [("near", 10.0), ("far", 2000.0)];
@@ -46,8 +52,8 @@ const UNSHADED: u8 = 4;
 /// What a render of tick 0 shows, with the camera that drew it.
 pub(crate) struct Shot {
     view_proj: glam::Mat4,
-    width: usize,
-    height: usize,
+    pub(crate) width: usize,
+    pub(crate) height: usize,
     indices: Vec<u8>,
     layers: Vec<u32>,
 }
@@ -124,7 +130,19 @@ impl Shot {
 
 /// Renders tick 0 of `scene`, or `None` without a GPU adapter.
 pub(crate) fn shoot(scene: &FilmScene) -> Option<Shot> {
-    let mut test = common::gpu_or_skip(scene)?;
+    shoot_in(scene, Look::Mode13h)
+}
+
+/// [`shoot`] in `look`, whose plane output carries the same whole palette index.
+pub(crate) fn shoot_in(scene: &FilmScene, look: Look) -> Option<Shot> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
     let frame = scene.frame(0.0);
     let mut controller = CameraController::default();
     controller.set_authored_transform(frame.view);
@@ -210,10 +228,13 @@ pub(crate) fn vertex(
         scenery_class: class,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
-/// Appends a mesh node over the last `vertex_count` vertices of `ir`, drawn by `indices`
+/// Appends a root mesh node over the last `vertex_count` vertices of `ir`, drawn by `indices`
 /// (absolute positions in `ir.vertices`).
 pub(crate) fn push_mesh(
     ir: &mut SodModelIr,
@@ -225,7 +246,7 @@ pub(crate) fn push_mesh(
     let index_offset = u32::try_from(ir.indices.len()).unwrap();
     let vertex_offset = u32::try_from(ir.vertices.len() - vertex_count).unwrap();
     ir.indices.extend_from_slice(indices);
-    let id = ir.allocate_node(
+    ir.allocate_node(
         name,
         None,
         glam::Mat4::IDENTITY.to_cols_array(),
@@ -238,7 +259,6 @@ pub(crate) fn push_mesh(
             is_decal,
         },
     );
-    ir.root_nodes.push(id);
 }
 
 // ---- A decal over its base polygon ----------------------------------------------------------
@@ -288,12 +308,13 @@ fn flat_plane(x: f32, y: f32) -> f32 {
     (y - 0.15 * x) / 0.4
 }
 
-/// The decal wins inside its diamond and the base between it and the square, near and far, on
-/// `plane` seen by a camera at distance `d`: a shape for class 0, else in the world mesh with
-/// scenery class `class`.
+/// The decal wins inside its diamond and the base between it and the square, near and far and
+/// in every look, on `plane` seen by a camera at distance `d`: a shape for class 0, else in the
+/// world mesh with scenery class `class`.
 fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3], class: u8) {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((range, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            let label = format!("{range}, {look:?}");
             let s = 0.2 * d;
             let ir = decal_on_base(s, plane, normal, class);
             let film = film([0.0, 0.0, d], Vec::new());
@@ -302,7 +323,7 @@ fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3],
             } else {
                 FilmScene::new(film, HashMap::new(), Some(world_of(ir)))
             };
-            let Some(shot) = shoot(&scene) else {
+            let Some(shot) = shoot_in(&scene, look) else {
                 return;
             };
             // Inside the diamond the decal wins; between it and the square the base does.
@@ -319,7 +340,7 @@ fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3],
             ] {
                 expected.push(([x * s, y * s, plane(x * s, y * s)], BASE));
             }
-            assert_winners(label, &shot, &expected);
+            assert_winners(&label, &shot, &expected);
         }
     });
 }
@@ -437,12 +458,12 @@ fn a_zlineto_line_wins_over_the_facet_it_lies_on_near_and_far() {
 
 // ---- A tile lying on the terrain --------------------------------------------------------------
 
-const TERRAIN: u8 = 200;
-const TILE: u8 = 170;
+pub(crate) const TERRAIN: u8 = 200;
+pub(crate) const TILE: u8 = 170;
 const TILE_SHAPE: u16 = 0x0105;
 
 /// A square tile of half-width `half` whose vertices all stand `lift` metres over the ground.
-fn tile(half: f32, lift: f32) -> SodModelIr {
+pub(crate) fn tile(half: f32, lift: f32) -> SodModelIr {
     let at = |x: f32, z: f32| vertex([x, lift, z], [0.0, 1.0, 0.0], TILE, SCENERY_PROP);
     let mut ir = SodModelIr::new("TILE");
     // Clockwise from above: far-left, far-right, near-right, near-left.
@@ -472,7 +493,17 @@ fn map_record(color: u8, verts: &[u16]) -> Vec<u8> {
 
 /// A level 3 km square of terrain under a tile of half-width `0.05 d` at the origin whose
 /// vertices stand `lift` metres off the ground, seen from `d` metres at 45 degrees.
-fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
+pub(crate) fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
+    let eye = d * std::f32::consts::FRAC_1_SQRT_2;
+    FilmScene::new(
+        film([0.0, eye, eye], Vec::new()),
+        HashMap::new(),
+        Some(terrain_world(tile(0.05 * d, lift))),
+    )
+}
+
+/// The world of [`tile_on_terrain`]: the square of terrain, `shape` placed once at the origin.
+pub(crate) fn terrain_world(shape: SodModelIr) -> World {
     let anchor = |x: i16, z: i16| AnchorPoint { x, y: 0, z };
     let anchors = [
         anchor(-1500, -1500),
@@ -491,39 +522,35 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: Some(&map),
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
-    let shapes = HashMap::from([(TILE_SHAPE, tile(0.05 * d, lift))]);
+    let shapes = HashMap::from([(TILE_SHAPE, shape)]);
     let world = build_world(&inputs, &shapes).expect("the synthetic world builds");
     assert_eq!(world.props_placed, 1, "the tile is placed");
-    let eye = d * std::f32::consts::FRAC_1_SQRT_2;
-    FilmScene::new(
-        film([0.0, eye, eye], Vec::new()),
-        HashMap::new(),
-        Some(world),
-    )
+    world
 }
 
 #[test]
 fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Snapped onto the ground, a tile 8 cm under it or over it (the tolerance is
             // 10 cm) is drawn after the terrain and wins; 8 cm is far under the 24-bit
             // depth step at 2 km, so a tile left in the depth test would tie or lose.
             for lift in [-0.08, 0.08] {
-                let Some(shot) = shoot(&tile_on_terrain(d, lift)) else {
+                let Some(shot) = shoot_in(&tile_on_terrain(d, lift), look) else {
                     return;
                 };
                 let a = 0.05 * d;
                 assert_winners(
-                    &format!("{label}, lift {lift}"),
+                    &format!("{label}, {look:?}, lift {lift}"),
                     &shot,
                     &[
                         ([0.0, 0.0, 0.0], TILE),
@@ -542,15 +569,15 @@ fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
 #[test]
 fn a_tile_beyond_the_lie_tolerance_stays_under_the_terrain_near_and_far() {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Out of tolerance it is no ground tile: its depth, `0.1 + 0.01 d` metres under the ground,
             // loses to the terrain.
-            let Some(shot) = shoot(&tile_on_terrain(d, -(0.1 + 0.01 * d))) else {
+            let Some(shot) = shoot_in(&tile_on_terrain(d, -(0.1 + 0.01 * d)), look) else {
                 return;
             };
             let a = 0.05 * d;
             assert_winners(
-                label,
+                &format!("{label}, {look:?}"),
                 &shot,
                 &[
                     ([0.0, 0.0, 0.0], TERRAIN),
@@ -569,7 +596,7 @@ const ACTOR: u8 = 90;
 const ACTOR_SHAPE: u16 = 7;
 
 /// A wall of half-width `0.3 d` in the plane `z = 0` and the world holding it.
-fn wall_world(d: f32) -> stunt_core::world::World {
+fn wall_world(d: f32) -> World {
     let w = 0.3 * d;
     let at = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], WALL, SCENERY_PROP);
     let mut ir = SodModelIr::new("WORLD_SCENERY");
@@ -689,6 +716,400 @@ fn a_ranked_shapes_later_polygon_covers_an_earlier_nearer_one_near_and_far() {
                     ([0.8 * s, 0.0, -0.5 * s], LATER),
                 ],
             );
+        }
+    });
+}
+
+// ---- A raised world prop behind a nearer one, just below the eye (ADR 0065) --------------------
+
+const NEAR_FACE: u8 = 70;
+const ROOF: u8 = 25;
+
+/// The indices of the quad on vertices `b` to `b + 3`, as two triangles wound each way, so either
+/// side faces the eye.
+fn both_ways(b: u32) -> [u32; 12] {
+    [
+        b,
+        b + 1,
+        b + 2,
+        b,
+        b + 2,
+        b + 3,
+        b + 2,
+        b + 1,
+        b,
+        b + 3,
+        b + 2,
+        b,
+    ]
+}
+
+/// The heights below the eye's 34.4 m of the tops of [`wall_before_ramps`]' ramps, one ramp
+/// each, so that some top truncates far enough toward the centre row whatever its sub-pixel.
+const RAMP_TOPS: [f32; 4] = [33.9, 33.65, 33.4, 33.15];
+
+/// The x of ramp `i` of [`wall_before_ramps`], 12 m wide.
+fn ramp_x(i: usize) -> f32 {
+    -30.0 + 16.0 * f32::from(u8::try_from(i).unwrap())
+}
+
+/// A world holding a wall facing the eye 350 m off and, behind it, ramps rising from the
+/// ground 140 m behind the wall to just below the eye's height of 34.4 m 100 m behind it, as
+/// `location`'s mountain hides the legs of shape 0x644's far tunnel roof (#1684). Every face is
+/// wound both ways, so either side faces the eye.
+fn wall_before_ramps() -> World {
+    let toward = [0.0, 0.0, -1.0];
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let wall = |x: f32, y: f32| vertex([x, y, -100.0], toward, NEAR_FACE, SCENERY_PROP);
+    ir.vertices = vec![
+        wall(-60.0, 0.0),
+        wall(-60.0, 70.0),
+        wall(60.0, 70.0),
+        wall(60.0, 0.0),
+    ];
+    push_mesh(&mut ir, "WALL", 4, &both_ways(0), false);
+    for (i, top) in RAMP_TOPS.into_iter().enumerate() {
+        let (x0, x1) = (ramp_x(i), ramp_x(i) + 12.0);
+        let ramp = |x: f32, y: f32, z: f32| vertex([x, y, z], toward, ROOF, SCENERY_PROP);
+        ir.vertices.extend([
+            ramp(x0, 0.0, 40.0),
+            ramp(x0, top, 0.0),
+            ramp(x1, top, 0.0),
+            ramp(x1, 0.0, 40.0),
+        ]);
+        let b = u32::try_from(ir.vertices.len() - 4).unwrap();
+        push_mesh(&mut ir, "RAMP", 4, &both_ways(b), false);
+    }
+    world_of(ir)
+}
+
+/// The ramps' tops lie just below the eye's height, so the snapped pixel's ray grazes their
+/// horizontal plane and the slide would pull them in front of the wall; they keep their own
+/// depth, and the wall hides every ramp as it does in true depth.
+#[test]
+fn a_raised_world_prop_behind_a_nearer_face_is_not_slid_in_front_of_it() {
+    common::gpu_test(|| {
+        let film = film([0.0, 34.4, -450.0], Vec::new());
+        let scene = FilmScene::new(film, HashMap::new(), Some(wall_before_ramps()));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        let shown = shot.covering(ROOF);
+        assert!(shown.is_empty(), "ramps drawn over the wall at {shown:?}");
+        assert_winners(
+            "ramps behind the wall",
+            &shot,
+            &[([0.0, 20.0, -100.0], NEAR_FACE)],
+        );
+    });
+}
+
+// ---- A raised world prop face in front of a farther one, just above the eye (ADR 0065) ---------
+
+const TOWER: u8 = 18;
+
+/// How many ramps [`ramps_before_tower`] holds, their tops spread just above the eye's height
+/// so that some top's snapped ray grazes its horizontal plane whatever its sub-pixel.
+const TOWER_RAMPS: u8 = 16;
+
+/// A world holding [`TOWER_RAMPS`] ramps facing the eye, 8 m wide and overlapping a metre so
+/// no seam shows between them, rising from the ground 40 m in front of their tops to 0.1 to
+/// 1.6 m above the eye's height of 34.4 m 350 m off, and behind them a tower 650 m off whose top
+/// lies far below every ramp's top in the view, as `location`'s mountain hides bridge tower
+/// 0x295 (#1692). Every face is wound both ways, so either side faces the eye.
+fn ramps_before_tower() -> World {
+    let toward = [0.0, 0.0, -1.0];
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let tower = |x: f32, y: f32| vertex([x, y, 200.0], toward, TOWER, SCENERY_PROP);
+    ir.vertices = vec![
+        tower(-60.0, 0.0),
+        tower(-60.0, 27.0),
+        tower(60.0, 27.0),
+        tower(60.0, 0.0),
+    ];
+    push_mesh(&mut ir, "TOWER", 4, &both_ways(0), false);
+    for i in 0..TOWER_RAMPS {
+        let x0 = -64.0 + 8.0 * f32::from(i);
+        let x1 = x0 + 9.0;
+        let top = 34.5 + 0.1 * f32::from(i);
+        let ramp = |x: f32, y: f32, z: f32| vertex([x, y, z], toward, NEAR_FACE, SCENERY_PROP);
+        ir.vertices.extend([
+            ramp(x0, 0.0, -140.0),
+            ramp(x0, top, -100.0),
+            ramp(x1, top, -100.0),
+            ramp(x1, 0.0, -140.0),
+        ]);
+        let b = u32::try_from(ir.vertices.len() - 4).unwrap();
+        push_mesh(&mut ir, "RAMP", 4, &both_ways(b), false);
+    }
+    world_of(ir)
+}
+
+/// The view is pitched down past the ramps' tops, so truncation moves each down toward the
+/// centre row; its snapped ray then grazes the horizontal plane through it and the slide would
+/// push it far behind the tower, taking the ramp's upper rows with it. Such a top keeps its own
+/// depth, and the ramps hide the tower as in true depth.
+#[test]
+fn a_raised_world_prop_in_front_of_a_farther_face_is_not_slid_behind_it() {
+    common::gpu_test(|| {
+        let film = film([0.0, 34.4, -450.0], Vec::new());
+        let scene = FilmScene::new(film, HashMap::new(), Some(ramps_before_tower()));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        let shown = shot.covering(TOWER);
+        assert!(shown.is_empty(), "tower drawn over the ramps at {shown:?}");
+        assert_winners(
+            "ramps before the tower",
+            &shot,
+            &[([0.0, 20.0, -110.0], NEAR_FACE)],
+        );
+    });
+}
+
+// ---- An actor painted in list order in the parity look (ADR 0066) ------------------------------
+
+/// `ir` painted with each triangle at `places` and `sorts` (`start, mid, end` and gate).
+fn painted(
+    mut ir: SodModelIr,
+    places: Vec<u32>,
+    sorts: Vec<stunt_core::contracts::SortBranches>,
+) -> SodModelIr {
+    assert_eq!(places.len(), ir.indices.len() / 3, "one place a triangle");
+    ir.paint = Some(stunt_core::contracts::ListPaint { places, sorts });
+    ir
+}
+
+/// An actor of shape [`ACTOR_SHAPE`] at the origin, unturned.
+fn actor_at(actor_id: u32, shape_id: u16, position_meters: [f32; 3]) -> ActorTransform {
+    ActorTransform {
+        actor_id,
+        model_name: "PAINTED".to_string(),
+        shape_id,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters,
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    }
+}
+
+/// [`ranked_squares`] unranked, each square wound both ways, so either side faces the eye.
+fn two_squares(s: f32) -> SodModelIr {
+    let mut ir = ranked_squares(s);
+    for v in &mut ir.vertices {
+        v.list_rank = 0;
+    }
+    ir.rank_spheres.clear();
+    ir.indices.clear();
+    ir.nodes.clear();
+    ir.root_nodes.clear();
+    let (b0, b1) = (both_ways(0), both_ways(4));
+    ir.indices.extend_from_slice(&b0);
+    let id = ir.allocate_node(
+        "EARLIER",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 12,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(id);
+    ir.indices.extend_from_slice(&b1);
+    let id = ir.allocate_node(
+        "LATER",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 4,
+            vertex_count: 4,
+            index_offset: 12,
+            index_count: 12,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(id);
+    ir
+}
+
+/// In the parity look a painted actor's later polygon covers an earlier, nearer one, as
+/// `PLAYONE` paints it; the other looks keep the nearer one.
+#[test]
+fn a_painted_actors_later_polygon_covers_an_earlier_nearer_one_near_and_far() {
+    common::gpu_test(|| {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            let s = 0.2 * d;
+            let shape = painted(
+                two_squares(s),
+                [vec![0; 4], vec![1; 4]].concat(),
+                Vec::new(),
+            );
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(film, HashMap::from([(ACTOR_SHAPE, shape)]), None);
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            let overlap = if look == Look::Mode13h {
+                LATER
+            } else {
+                EARLIER
+            };
+            assert_winners(
+                &format!("{label} {look:?}"),
+                &shot,
+                &[
+                    ([0.0, 0.0, 0.5 * s], overlap),
+                    ([-0.8 * s, 0.0, 0.5 * s], EARLIER),
+                    ([0.8 * s, 0.0, -0.5 * s], LATER),
+                ],
+            );
+        }
+    });
+}
+
+/// A `SORT` whose flag is a face between the squares runs its second branch first when the
+/// eye is behind the face, so in the parity look the square painted last swaps with the side
+/// the eye is on.
+#[test]
+fn a_painted_actors_sort_swaps_its_branches_with_the_eye_near_and_far() {
+    common::gpu_test(|| {
+        for ((label, d), side) in RANGES
+            .into_iter()
+            .flat_map(|r| [1.0f32, -1.0].map(|k| (r, k)))
+        {
+            let s = 0.2 * d;
+            let sort = stunt_core::contracts::SortBranches {
+                start: 0,
+                mid: 1,
+                end: 2,
+                gate: VisibilityCondition::FacesEye {
+                    point: [0.0; 3],
+                    normal: [0.0, 0.0, 1.0],
+                    replay: None,
+                },
+            };
+            let shape = painted(
+                two_squares(s),
+                [vec![0; 4], vec![1; 4]].concat(),
+                vec![sort],
+            );
+            let film = film(
+                [0.0, 0.0, side * d],
+                vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])],
+            );
+            let scene = FilmScene::new(film, HashMap::from([(ACTOR_SHAPE, shape)]), None);
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            // In front of the face the inline branch (EARLIER) runs first and LATER covers it;
+            // behind it LATER runs first and EARLIER, now the farther, covers it.
+            let want = if side > 0.0 { LATER } else { EARLIER };
+            assert_winners(
+                &format!("{label} side {side}"),
+                &shot,
+                &[([0.0, 0.0, 0.0], want)],
+            );
+        }
+    });
+}
+
+/// A painted actor still loses to a nearer scenery polygon: it is painted inside itself only.
+#[test]
+fn a_painted_actor_crossing_a_scenery_polygon_wins_where_it_is_nearer_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let a = 0.1 * d;
+            let shape = painted(crossing_quad(a), vec![0, 0], Vec::new());
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, shape)]),
+                Some(wall_world(d)),
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            let tilt = 40f32.to_radians().tan();
+            let on_actor = |x: f32, y: f32| [x * a, y * a, x * a * tilt];
+            assert_winners(
+                label,
+                &shot,
+                &[(on_actor(0.6, 0.0), ACTOR), (on_actor(-0.6, 0.0), WALL)],
+            );
+        }
+    });
+}
+
+/// An actor of one decal quad of half-width `a` in the plane `z`, colour `index`.
+fn decal_quad(a: f32, z: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, 1.0], index, 0);
+    let mut ir = SodModelIr::new("DECAL");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "DECAL", 4, &[0, 1, 2, 0, 2, 3], true);
+    painted(ir, vec![0, 0], Vec::new())
+}
+
+/// A painted actor's decal coplanar with a world prop's face wins the tie through the `[I5]`
+/// bias, as `bomb` 3466's markings do.
+#[test]
+fn a_painted_actors_decal_wins_a_tie_with_a_world_face_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let shape = decal_quad(0.1 * d, 0.0, ACTOR);
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, shape)]),
+                Some(wall_world(d)),
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            assert_winners(
+                label,
+                &shot,
+                &[([0.0, 0.0, 0.0], ACTOR), ([0.2 * d, 0.0, 0.0], WALL)],
+            );
+        }
+    });
+}
+
+/// A painted actor's decal writes its depth after it is painted, so an actor behind it is
+/// hidden there whichever is drawn first.
+#[test]
+fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let a = 0.1 * d;
+            let near = decal_quad(a, 0.2 * d, ACTOR);
+            let far = painted(
+                two_squares(a),
+                [vec![0; 4], vec![1; 4]].concat(),
+                Vec::new(),
+            );
+            let film = film(
+                [0.0, 0.0, d],
+                vec![
+                    actor_at(0, ACTOR_SHAPE, [0.0; 3]),
+                    actor_at(1, ACTOR_SHAPE + 1, [0.0; 3]),
+                ],
+            );
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, near), (ACTOR_SHAPE + 1, far)]),
+                None,
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
         }
     });
 }

@@ -1,0 +1,19 @@
+[package]
+name = "stunt-open-assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Lists the files the open-model fit reads, for the web player's open-assets zip (#2136):
+# `mise run open-assets` zips them. A crate of its own so the site build compiles only
+# stunt-scene natively, not the CLI and its GPU stack (about 40 s against 3 minutes cold).
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-scene = { path = "../stunt-scene" }

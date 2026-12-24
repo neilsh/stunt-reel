@@ -9,7 +9,7 @@ Policy and per-harness capability notes live in [`harness.md`](harness.md); this
 
 | Item | Location | In Git? |
 | --- | --- | --- |
-| Tool versions and task definitions | [`mise.toml`](../mise.toml), `uv.lock`, `Cargo.toml` | yes |
+| Tool versions and task definitions | [`mise.toml`](../mise.toml), [`mise-tasks/`](../mise-tasks/), `uv.lock`, `Cargo.toml` | yes |
 | Installed tools (Rust, Python, uv, Java, dosbox-automation, cargo tools) | `%LOCALAPPDATA%\mise\installs` | no |
 | mise trust and tracked-config records | `%USERPROFILE%\.local\state\mise` | no |
 | mise global settings | `%USERPROFILE%\.config\mise\config.toml` | no |
@@ -54,7 +54,7 @@ Run these in a normal terminal, outside an agent sandbox.
    The Rust readers, `mise run sod-census` and `mise run test-corpus`, are handed the same corpus by `run_with_corpus.py`.
 
    The data root also holds `builds/`, which `mise run game-builds` writes: `builds/unpatched` and `builds/patch3` (an old `builds/patched` is no longer read and can be deleted).
-   Run `mise run game-builds` before invoking `capture-ref`, `capture-video`, `play`, `make-all`, `debug-x`, or `pair-builds` against those directories.
+   Run `mise run game-builds` before invoking `capture-ref`, `capture-video`, `play`, `film:archive make`, `debug-x`, or `pair-builds` against those directories.
 
 ## A new worktree
 
@@ -65,12 +65,13 @@ Create it with any tool, under `.claude/worktrees/` or `.agents/worktrees/` insi
 - The first task that builds Rust runs the hidden `ensure` task first, which seeds an empty `target/` by block clone from another checkout on a ReFS volume ([ADR 0030](adr/0030-new-worktrees-seed-target-by-block-clone.md)) and sets `core.hooksPath`, `blame.ignoreRevsFile` and the `expected-pins` merge driver (`.githooks/merge-take-main.sh`, [ADR 0053](adr/0053-expected-scores-live-in-a-generated-file-per-class.md)) in the shared repository config.
   Concurrent tasks wait on one lock, so the gate seeds once.
 - `mise run init` does both now instead of at the first task, runs `uv sync`, and names any link an older `init` left in the checkout.
+- If `mise run init` or the first `uv run` fails building the editable project with `No usable temporary directory found`, the primary checkout's shared cache carries a Low integrity label; see [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
 
 ## Removing a worktree
 
 - A worktree with no links (every one made since ADR 0036) can be removed by the tool that made it, or by `git worktree remove`.
 - A detached worktree whose folder is named `review-*` is a review's scratch checkout: `reap` ignores it unless `--reviews` is passed.
-  Then it lists it and, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its admin git dir (`<common-dir>/worktrees/<name>/`) has changed for six hours, it holds no nested worktree, Orca (when it can be read) does not call it live, and it has no modified file.
+  Then it lists it and, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its admin git dir (`<common-dir>/worktrees/<name>/`) has changed for one hour, it holds no nested worktree, Orca (when it can be read) does not call it live, and it has no modified file.
   A modified file and an untracked file stop it just as they stop any other worktree (`--stash-dirty`, `--discard-untracked`), and its in-tree links, such as pytest's `current`, are unlinked by the same walker first.
   `--reviews` judges a review by its activity, at classification and again just before it removes the checkout, and consults Orca only when Orca can be read (a review a worktree Orca calls live stays); a review is a subagent in the coordinator's terminal, so Orca not running does not keep an idle one (#1112), except at a path with `orca/workspaces` in it (the primary checkout's own path counts), which may be an Orca workspace; a `review-*` worktree on a branch is judged by the branch rules, not its name.
 - An older worktree that `init` linked keeps its junctions until reaped: run `mise run reap -- --yes` from the primary checkout.
@@ -151,7 +152,7 @@ A base on another volume (it was `C:`) copies each `.venv` (about 68 MB, 3 s) an
 
 ## T3 Code
 
-T3 Code worktrees are the other exception to the in-checkout rule: T3 creates and removes them itself, and `mise run reap` leaves them alone as outside its pool.
+T3 Code worktrees are the other exception to the in-checkout rule: T3 creates and removes them itself, and `mise run reap` leaves them alone as outside its pool, except that `--targets` clears the `target/` of one whose branch has merged or whose HEAD is detached.
 Set these once in T3's **Settings**, for an [unattended run](../.agents/skills/running-unattended/t3.md):
 
 1. **Worktrees → Worktree location:** a folder on the Dev Drive, such as `E:\worktrees`, so a worktree's `.venv` is hardlinked from the shared uv cache and `mise run queue`'s free-disk line counts it; the default, `~/.t3/worktrees` on `C:`, copies each `.venv` as an Orca base on `C:` did.
@@ -159,6 +160,7 @@ Set these once in T3's **Settings**, for an [unattended run](../.agents/skills/r
 2. **Worktrees → Cleanup**, with the stunt-reel project selected: **Custom**, removing a worktree after merging; T3 counts a squash merge into `main` while the worktree is still at the PR's last commit, and keeps one with an active session or uncommitted changes.
    T3 leaves every policy off until set ([T3 docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md)), so merged worktrees stay on disk; **Delete now** runs the enabled rules at once.
 3. **Permission mode:** Full access as the default for new threads (T3's initial default), so a coordinator and the children that inherit its mode run without approval prompts.
+   For a DeepSeek Harness launch, this does not set the provider's shell sandbox: pass `permission` in `modelSelection.options` (see [`harness/deepseek.md`](harness/deepseek.md)).
 
 ## Toolchain drift
 
@@ -179,6 +181,7 @@ git worktree list
 ```
 
 A `mise WARN tracking config: Access is denied` line is expected in a sandbox that denies writes outside the workspace: the per-config tracking record is host state, and mise continues without it.
+A `mise ERROR Access is denied` while recording a new config under `trusted-configs` exits 1 instead (observed on a scratch config under `workspace-write`), so run mise probes only with the repository's own trusted config or outside the sandbox.
 
 ## Known gaps
 

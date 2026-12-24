@@ -12,6 +12,7 @@ use super::scenery::{PartitionStep, Placement, ScnNode};
 
 /// One placement the scenery walk and dedup leave, sub-pixel ones included.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PlacementRecord {
     /// Resource ID of the shape.
     pub shape: u16,
@@ -39,6 +40,7 @@ pub struct PlacementRecord {
 
 /// The run `start..end` of one of a model's arenas (`[I2]`): indices or nodes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ArenaSpan {
     /// The first entry of the run.
     pub start: u32,
@@ -56,7 +58,12 @@ impl ArenaSpan {
 
 /// Where one placement's geometry lies in the world mesh, for a renderer that draws a
 /// placement apart from the rest.
+///
+/// The bake appends each placement's triangles on fresh vertices, in index order, so no
+/// triangle shares a vertex with another placement's: the outline of a run of the mesh cut at
+/// a span end is the run's own, and a renderer can recover it from the run's vertices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeshSpans {
     /// Its triangles in the `WORLD_BASE` node's mesh, as a run of the model's indices.
     pub base: ArenaSpan,
@@ -73,6 +80,7 @@ pub struct MeshSpans {
 /// A placement under an `SP_1NODE` the walk prunes as far from every camera eye is absent,
 /// its stand-in standing for it, as in the world mesh.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PlacementRecords {
     /// The records, in walk order.
     pub records: Vec<PlacementRecord>,
@@ -85,6 +93,7 @@ pub struct PlacementRecords {
     pub collision_scales: Vec<f32>,
     /// [`Self::collision_bearing`], built on first use; set it with `..Default::default()`.
     /// A cache: `==` ignores it, and a clone keeps it.
+    #[cfg_attr(feature = "serde", serde(skip))]
     pub collision_index: OnceLock<Vec<u32>>,
 }
 

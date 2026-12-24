@@ -1,0 +1,22 @@
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index ae74a57..3e60f32 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -502,13 +502,16 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
+     return on_ray;
+ }
+ 
++// #1577 scratch, never committed: a constant column offset in pixels before the truncation.
++const DBG_COLX: f32 = 0.0;
++
+ // The pixel, from the top-left of the view, that PLAYONE's register projectors put a point
+ // projected at `clip` (w > 0, perspective) on: its offset from the projection centre truncated
+ // toward the centre (`idiv`, 0x9CF1 and 0x9D3A). Its top-left corner, in whole pixels.
+ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
+     let half = 0.5 / camera.line_half_ndc;
+     let to_pixels = vec2<f32>(half.x, -half.y);
+-    let offset = clip.xy / clip.w * to_pixels;
++    let offset = clip.xy / clip.w * to_pixels + vec2<f32>(DBG_COLX, 0.0);
+     return floor(half) + trunc(offset);
+ }
+ 

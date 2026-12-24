@@ -1,0 +1,657 @@
+diff --git a/crates/stunt-cli/src/main.rs b/crates/stunt-cli/src/main.rs
+index 1425229..d15781c 100644
+--- a/crates/stunt-cli/src/main.rs
++++ b/crates/stunt-cli/src/main.rs
+@@ -49,6 +49,9 @@ use scene::{SceneSources, attach_label_font, build_timed_scene};
+ use winit::event_loop::{ControlFlow, EventLoop};
+ 
+ fn main() {
++    if let Some(mode) = env::var("DBG_WORLD_WALK").ok().and_then(|v| v.parse::<u8>().ok()) {
++        stunt_core::world::DBG_WORLD_WALK.store(mode, std::sync::atomic::Ordering::Relaxed);
++    }
+     let mut subcommand_args = env::args().skip(1);
+     match subcommand_args.next().as_deref() {
+         Some("parity") => {
+diff --git a/crates/stunt-core/src/world/assemble.rs b/crates/stunt-core/src/world/assemble.rs
+index d34630f..d9eddc8 100644
+--- a/crates/stunt-core/src/world/assemble.rs
++++ b/crates/stunt-core/src/world/assemble.rs
+@@ -262,6 +262,31 @@ pub fn build_world_as(
+     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
+     let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
+     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
++    if let Ok(path) = std::env::var("DBG_WORLD_WALK_LOG") {
++        let mut line = String::from("# shapes with Gouraud (id polygons placements fixed facing):");
++        let mut ids: Vec<_> = shapes.iter().filter(|(_, m)| !m.gouraud.is_empty()).collect();
++        ids.sort_by_key(|(id, _)| **id);
++        for (id, m) in ids {
++            let all = placements.props.iter().filter(|p| p.shape == *id).count();
++            let fx = fixed.iter().filter(|p| p.shape == *id).count();
++            let fc = facing.iter().filter(|p| p.shape == *id).count();
++            line.push_str(&format!(" {id:#06x}:{}:{all}:{fx}:{fc}", m.gouraud.len()));
++        }
++        let own: usize = models.own.values().flatten().map(|m| m.gouraud.len()).sum();
++        line.push_str(&format!(" own-decode-polys {own}\n"));
++        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++            use std::io::Write as _;
++            f.write_all(line.as_bytes()).ok();
++        }
++    }
++    super::mesh::DBG_SHAPE_POLYS.store(
++        shapes.values().map(|m| m.gouraud.len() as u64).sum(),
++        std::sync::atomic::Ordering::Relaxed,
++    );
++    super::mesh::DBG_SHAPES_WITH.store(
++        shapes.values().filter(|m| !m.gouraud.is_empty()).count() as u64,
++        std::sync::atomic::Ordering::Relaxed,
++    );
+     let (ir, prop_runs, spans, unbaked) = build_world_ir_with(
+         pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
+     );
+diff --git a/crates/stunt-core/src/world/mesh.rs b/crates/stunt-core/src/world/mesh.rs
+index c59f3d8..530f20c 100644
+--- a/crates/stunt-core/src/world/mesh.rs
++++ b/crates/stunt-core/src/world/mesh.rs
+@@ -5,7 +5,7 @@ use std::ops::Range;
+ 
+ use crate::anchor::AnchorPoint;
+ use crate::contracts::{
+-    NodeId, NodeKind, RankSphere, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeMesh,
++    GouraudPolygon, NodeId, NodeKind, RankSphere, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeMesh,
+     SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index, is_sphere_corner,
+ };
+ 
+@@ -18,6 +18,90 @@ use super::terrain::{
+ };
+ use super::unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
+ 
++/// DBG_WORLD_WALK (#1640 prototype): 0 off; 1 un-weld every world Gouraud polygon whose fan is
++/// kept whole and list it in the world's `gouraud`; 2 the same, for the census.
++pub static DBG_WORLD_WALK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
++
++fn world_walk() -> bool {
++    DBG_WORLD_WALK.load(std::sync::atomic::Ordering::Relaxed) != 0
++}
++
++/// DBG_WORLD_WALK census counters: polygons walked, polygons left welded.
++pub static DBG_WALKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++/// DBG_WORLD_WALK census: Gouraud polygons over the world's shape decodes.
++pub static DBG_SHAPE_POLYS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++/// DBG_WORLD_WALK census: shapes with a Gouraud polygon.
++pub static DBG_SHAPES_WITH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++/// DBG_WORLD_WALK census: polygons left welded.
++pub static DBG_WELDED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++
++/// For each triangle of `mesh` (by chunk), the polygon of `polygons` whose fan holds it and its
++/// place `j` in the fan, when that polygon's whole fan lies in `mesh`, every triangle of it
++/// passes `keep`, and its fan is `3 * (count - 2)` indices; else `None`.
++fn walked_triangles(
++    mesh: &ShapeMesh<'_>,
++    polygons: &[GouraudPolygon],
++    keep: &dyn Fn(&[u32; 3]) -> bool,
++) -> Vec<Option<(usize, usize)>> {
++    let triangles = mesh.indices.as_chunks::<3>().0;
++    let mut out = vec![None; triangles.len()];
++    if polygons.is_empty() {
++        return out;
++    }
++    let window = mesh.index_offset..mesh.index_offset + arena_index(mesh.indices.len());
++    for (p, polygon) in polygons.iter().enumerate() {
++        let count = polygon.corners.len();
++        let fan = &polygon.indices;
++        if !(window.start <= fan.start && fan.end <= window.end) || fan.is_empty() {
++            continue;
++        }
++        if count < 3 || polygon.values.len() != count || (fan.end - fan.start) as usize != 3 * (count - 2) {
++            DBG_WELDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            continue;
++        }
++        let first = ((fan.start - window.start) / 3) as usize;
++        let n = count - 2;
++        let all = (first..first + n).all(|t| triangles.get(t).is_some_and(|tri| keep(tri)));
++        let any = (first..first + n).any(|t| triangles.get(t).is_some_and(|tri| keep(tri)));
++        if !all {
++            if any {
++                DBG_WELDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            }
++            continue;
++        }
++        DBG_WALKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        for j in 0..n {
++            if let Some(slot) = out.get_mut(first + j) {
++                *slot = Some((p, j));
++            }
++        }
++    }
++    out
++}
++
++/// The polygons whose copies `copies` (polygon → copies by corner) laid down, as world
++/// polygons over those copies.
++fn walked_polygons(
++    polygons: &[GouraudPolygon],
++    copies: &HashMap<usize, Vec<Option<u32>>>,
++) -> Vec<GouraudPolygon> {
++    let mut order: Vec<_> = copies.iter().collect();
++    order.sort_by_key(|(_, c)| c.first().copied().flatten());
++    order
++        .into_iter()
++        .filter_map(|(&p, c)| {
++            let polygon = polygons.get(p)?;
++            let corners: Option<Vec<u32>> = c.iter().copied().collect();
++            Some(GouraudPolygon {
++                corners: corners?,
++                values: polygon.values.clone(),
++                normals: Vec::new(),
++                indices: 0..0,
++            })
++        })
++        .collect()
++}
++
+ /// Column-major identity `local_matrix` for every world node (the world is drawn untransformed).
+ pub(super) const IDENTITY_MATRIX: [f32; 16] = [
+     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+@@ -337,13 +421,26 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
+         rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
+         ..SharedMesh::default()
+     };
++    let walked = walked_triangles(mesh, placed.gouraud, &|tri| {
++        prop_triangle(mesh, placed, tri).is_some()
++    });
++    let mut copies: HashMap<usize, Vec<Option<u32>>> = HashMap::new();
+     let mut remap: Vec<Option<u32>> = vec![None; mesh.vertices.len()];
+-    for tri in mesh.indices.as_chunks::<3>().0 {
++    for (t, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+         let Some(corners) = prop_triangle(mesh, placed, tri) else {
+             continue;
+         };
+-        for (local, v, _) in corners {
+-            let Some(slot) = remap.get_mut(local) else {
++        let fan = walked.get(t).copied().flatten();
++        for (at, (local, v, _)) in corners.into_iter().enumerate() {
++            let slot = match fan {
++                Some((p, j)) => {
++                    let count = placed.gouraud.get(p).map_or(0, |g| g.corners.len());
++                    let k = if at == 0 { 0 } else { j + at };
++                    copies.entry(p).or_insert_with(|| vec![None; count]).get_mut(k)
++                }
++                None => remap.get_mut(local),
++            };
++            let Some(slot) = slot else {
+                 continue;
+             };
+             let index = *slot.get_or_insert_with(|| {
+@@ -356,6 +453,7 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
+             shared.indices.push(index);
+         }
+     }
++    shared.gouraud = walked_polygons(placed.gouraud, &copies);
+     shared
+ }
+ 
+@@ -471,6 +569,7 @@ fn push_props(
+                 base_y,
+                 shape: shape_id,
+                 rank_sphere: model.rank_spheres.first(),
++                gouraud: if world_walk() { &model.gouraud } else { &[] },
+             };
+             push_prop_mesh(ir, prop_runs, &mesh, placed, false);
+         }
+@@ -551,6 +650,7 @@ fn push_gated_props(
+             base_y,
+             shape: shape_id,
+             rank_sphere: model.rank_spheres.first(),
++            gouraud: if world_walk() { &model.gouraud } else { &[] },
+         };
+         let first_node = arena_index(ir.nodes.len());
+         let shared_decode = !ir_models.own.contains_key(&index) && ground.is_none();
+@@ -697,6 +797,8 @@ struct Placed<'a> {
+     shape: u16,
+     /// The shape's [`RankSphere`] when it is drawn in list order.
+     rank_sphere: Option<&'a RankSphere>,
++    /// The shape's Gouraud polygons, under DBG_WORLD_WALK; else empty.
++    gouraud: &'a [GouraudPolygon],
+ }
+ 
+ impl Placed<'_> {
+@@ -752,8 +854,12 @@ fn push_prop_mesh(
+ ) -> Vec<Range<u32>> {
+     let first_vertex = arena_index(ir.vertices.len());
+     let mut runs: Vec<(bool, Range<u32>)> = Vec::new();
++    let walked = walked_triangles(mesh, placed.gouraud, &|tri| {
++        prop_triangle(mesh, placed, tri).is_some_and(|c| lies_flat(&c, placed) == on_ground)
++    });
++    let mut copies: HashMap<usize, Vec<Option<u32>>> = HashMap::new();
+     let mut remap: Vec<Option<u32>> = vec![None; mesh.vertices.len()];
+-    for tri in mesh.indices.as_chunks::<3>().0 {
++    for (t, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+         let Some(corners) = prop_triangle(mesh, placed, tri) else {
+             continue;
+         };
+@@ -765,8 +871,17 @@ fn push_prop_mesh(
+         if runs.last().is_none_or(|&(line, _)| line != is_line) {
+             runs.push((is_line, start..start));
+         }
+-        for (local, v, p) in corners {
+-            let Some(slot) = remap.get_mut(local) else {
++        let fan = walked.get(t).copied().flatten();
++        for (at, (local, v, p)) in corners.into_iter().enumerate() {
++            let slot = match fan {
++                Some((poly, j)) => {
++                    let count = placed.gouraud.get(poly).map_or(0, |g| g.corners.len());
++                    let k = if at == 0 { 0 } else { j + at };
++                    copies.entry(poly).or_insert_with(|| vec![None; count]).get_mut(k)
++                }
++                None => remap.get_mut(local),
++            };
++            let Some(slot) = slot else {
+                 continue;
+             };
+             let index = *slot.get_or_insert_with(|| {
+@@ -792,6 +907,8 @@ fn push_prop_mesh(
+             run.end = arena_index(ir.indices.len());
+         }
+     }
++    let mut polygons = walked_polygons(placed.gouraud, &copies);
++    ir.gouraud.append(&mut polygons);
+     let end_vertex = arena_index(ir.vertices.len());
+     if let Some(sphere) = placed.rank_sphere
+         && end_vertex > first_vertex
+diff --git a/crates/stunt-core/src/world/mod.rs b/crates/stunt-core/src/world/mod.rs
+index ab36d20..685aac4 100644
+--- a/crates/stunt-core/src/world/mod.rs
++++ b/crates/stunt-core/src/world/mod.rs
+@@ -33,7 +33,7 @@ mod terrain;
+ mod unbaked;
+ 
+ pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
+-pub use mesh::{Bake, GROUND_NODE, PropRun};
++pub use mesh::{Bake, DBG_SHAPE_POLYS, DBG_SHAPES_WITH, DBG_WALKED, DBG_WELDED, DBG_WORLD_WALK, GROUND_NODE, PropRun};
+ pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
+ pub use probe::ProbeActor;
+ pub use scenery::{
+diff --git a/crates/stunt-core/src/world/unbaked.rs b/crates/stunt-core/src/world/unbaked.rs
+index f525e5b..e7aa382 100644
+--- a/crates/stunt-core/src/world/unbaked.rs
++++ b/crates/stunt-core/src/world/unbaked.rs
+@@ -44,6 +44,8 @@ pub struct SharedMesh {
+     pub indices: Vec<u32>,
+     /// The shape's rank sphere as `(centre, radius)`, when it is drawn in list order.
+     pub rank_sphere: Option<([f32; 3], f32)>,
++    /// DBG_WORLD_WALK: its walked Gouraud polygons, corners into [`Self::vertices`].
++    pub gouraud: Vec<crate::contracts::GouraudPolygon>,
+ }
+ 
+ /// One node of the world's IR whose geometry is a [`SharedMesh`] at a placement.
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 464b363..2593c5a 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -76,7 +76,7 @@ impl<'a> Drawable<'a> {
+     fn corner_group(&self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+         match self {
+             Self::Model(model) => model.corner_group(shared),
+-            Self::Stream(_) => shared,
++            Self::Stream(buffers) => buffers.corner_group().unwrap_or(shared),
+         }
+     }
+ 
+@@ -618,10 +618,40 @@ impl SceneRenderer {
+         // streamed prop vertex carries its shape word, which the plane's shape word reads.
+         let world = scene.world().map(|w| {
+             let (model, source) = plan_stream(w);
++            let mode = stunt_core::world::DBG_WORLD_WALK.load(std::sync::atomic::Ordering::Relaxed);
++            let mut stream = WorldStream::default();
++            if mode != 0 || std::env::var("DBG_WORLD_WALK_LOG").is_ok() {
++                let summary = format!(
++                    "# world polygons {} shared {} walked {} welded {} shape-polys {} shapes-with {} world-vertices {} shared-vertices {}\n",
++                    w.ir.gouraud.len(),
++                    w.unbaked.meshes.iter().map(|m| m.gouraud.len()).sum::<usize>(),
++                    stunt_core::world::DBG_WALKED.load(std::sync::atomic::Ordering::Relaxed),
++                    stunt_core::world::DBG_WELDED.load(std::sync::atomic::Ordering::Relaxed),
++                    stunt_core::world::DBG_SHAPE_POLYS.load(std::sync::atomic::Ordering::Relaxed),
++                    stunt_core::world::DBG_SHAPES_WITH.load(std::sync::atomic::Ordering::Relaxed),
++                    w.ir.vertices.len(),
++                    w.unbaked.meshes.iter().map(|m| m.vertices.len()).sum::<usize>(),
++                );
++                if let Ok(path) = std::env::var("DBG_WORLD_WALK_LOG")
++                    && let Ok(mut f) =
++                        std::fs::OpenOptions::new().create(true).append(true).open(path)
++                {
++                    use std::io::Write as _;
++                    f.write_all(summary.as_bytes()).ok();
++                }
++            }
++            if mode != 0 {
++                stream.walk = Some(std::sync::Arc::new(crate::world_stream::WalkTables::new(
++                    w.ir.vertices.len(),
++                    &w.ir.gouraud,
++                    &w.unbaked,
++                    mode == 2,
++                )));
++            }
+             StreamedWorld {
+                 model,
+                 source,
+-                stream: WorldStream::default(),
++                stream,
+                 buffers: StreamBuffers::default(),
+                 reported: false,
+             }
+@@ -990,6 +1020,15 @@ impl SceneRenderer {
+         let source = streamed.source.source();
+         if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
+             streamed.buffers.write(device, queue, &streamed.stream);
++            if streamed.stream.walk.is_some() {
++                streamed.buffers.write_corners(
++                    device,
++                    queue,
++                    &self.corner_layout,
++                    &streamed.stream.corners,
++                );
++                dbg_walk_log(&streamed.stream);
++            }
+             return;
+         }
+         for list in lists {
+@@ -1214,6 +1253,7 @@ impl SceneRenderer {
+         });
+         if let Some((world, draw, (bind_group, offset))) = world_ground {
+             rpass.set_bind_group(2, bind_group, &[offset]);
++            rpass.set_bind_group(3, world.corner_group(&pipelines.no_gouraud), &[]);
+             for slice in &draw.ground {
+                 let slices = std::slice::from_ref(slice);
+                 rpass.set_pipeline(&pipelines.ground_pipeline);
+@@ -1532,6 +1572,34 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
+     ir
+ }
+ 
++/// DBG_WORLD_WALK: appends a line per frame to `DBG_WORLD_WALK_LOG`: streamed vertices,
++/// walked corners, polygons, and bytes of vertices, apexes and corners.
++fn dbg_walk_log(stream: &WorldStream) {
++    let Ok(path) = std::env::var("DBG_WORLD_WALK_FRAMES") else {
++        return;
++    };
++    let walked = stream.corners.iter().filter(|c| c.info[2] != 0).count();
++    let polygons = stream
++        .corners
++        .iter()
++        .enumerate()
++        .filter(|(i, c)| c.info[2] != 0 && c.info[1] as usize == *i)
++        .count();
++    let line = format!(
++        "{} {} {} {} {} {}\n",
++        stream.vertices.len(),
++        walked,
++        polygons,
++        size_of_val(stream.vertices.as_slice()),
++        size_of_val(stream.apex.as_slice()),
++        size_of_val(stream.corners.as_slice()),
++    );
++    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++        use std::io::Write as _;
++        f.write_all(line.as_bytes()).ok();
++    }
++}
++
+ /// `world` planned for the stream, and the source the stream copies from, owned.
+ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
+     let (model, edges, unbaked_slices) =
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 8e86fe3..14ea08d 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -292,8 +292,13 @@ const MAX_WALK_CORNERS: u32 = 16u;
+ // section 6). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a
+ // corner behind the eye or off the view (which PLAYONE's clipper would cut and its Gouraud
+ // route draw flat), in an orthographic view, or when `pix` is not finite.
+-fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
++fn gouraud_index(word: u32, pix: vec2<f32>) -> u32 {
++    let world = (word & WORLD_CORNER) != 0u;
++    let gouraud = word & ~WORLD_CORNER;
+     let own = gouraud_corners[gouraud - 1u].info;
++    if (world && own.w == 1u) {
++        return 255u;
++    }
+     let count = own.z;
+     if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
+         || is_non_finite(pix.x) || is_non_finite(pix.y)) {
+@@ -306,7 +311,8 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
+         let corner = gouraud_corners[own.y + i];
+         // The corner's pixel is its floored point's, as its fan vertex's is (`floored`).
+         let eye = model.model_matrix * vec4<f32>(corner.position.xyz, 1.0);
+-        let clip = camera.rotation_proj * floor_moved(corner.position.w, eye, model.model_matrix[3].xyz);
++        let origin = select(model.model_matrix[3].xyz, eye.xyz, world);
++        let clip = camera.rotation_proj * floor_moved(corner.position.w, eye, origin);
+         if (!(clip.w > 0.0)) {
+             return NO_WALK;
+         }
+@@ -763,9 +769,22 @@ fn outside_sphere(disc: vec4<f32>) -> bool {
+     return !in_circle(d, r);
+ }
+ 
++// DBG_WORLD_WALK: the bit `VertexOutput::gouraud` carries for a world corner.
++const WORLD_CORNER: u32 = 0x80000000u;
++
+ @vertex
+-fn vs_main(in: VertexInput) -> VertexOutput {
+-    return vertex_output(in);
++fn vs_main(in: VertexInput, @builtin(vertex_index) vertex_index: u32) -> VertexOutput {
++    var out = vertex_output(in);
++    // DBG_WORLD_WALK: a streamed world vertex names its corner by its own index.
++    if (model.layer.y == 0u && in.attr.z == SCENERY_PROP && vertex_index < arrayLength(&gouraud_corners)) {
++        let c = gouraud_corners[vertex_index];
++        if (c.info.z != 0u) {
++            out.gouraud = WORLD_CORNER | (vertex_index + 1u);
++            out.shade = f32(c.info.x) / 256.0;
++            out.shade_w = out.shade * out.w;
++        }
++    }
++    return out;
+ }
+ 
+ // `vs_main`'s work, callable from the other vertex entry points.
+diff --git a/crates/stunt-render/src/stream_buffers.rs b/crates/stunt-render/src/stream_buffers.rs
+index 6ba8a23..b44ebf6 100644
+--- a/crates/stunt-render/src/stream_buffers.rs
++++ b/crates/stunt-render/src/stream_buffers.rs
+@@ -141,6 +141,10 @@ pub(crate) struct StreamBuffers {
+     resident: Vec<u8>,
+     /// What this stream's writes have carried and copied so far.
+     bytes: StreamBytes,
++    /// DBG_WORLD_WALK: the corner buffer, its capacity in corners, and its bind group.
++    corners: Option<(wgpu::Buffer, u64, wgpu::BindGroup)>,
++    /// DBG_WORLD_WALK: corner bytes written so far.
++    pub(crate) corner_bytes: u64,
+ }
+ 
+ impl StreamBuffers {
+@@ -197,6 +201,35 @@ impl StreamBuffers {
+         std::mem::swap(&mut self.staging, &mut self.resident);
+     }
+ 
++    /// DBG_WORLD_WALK: writes `corners` to the corner buffer, growing it as needed.
++    pub(crate) fn write_corners(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        layout: &wgpu::BindGroupLayout,
++        corners: &[crate::gouraud::GpuCorner],
++    ) {
++        if corners.is_empty() {
++            return;
++        }
++        let needed = corners.len() as u64;
++        if self.corners.as_ref().is_none_or(|(_, cap, _)| *cap < needed) {
++            let cap = needed.next_power_of_two().max(4096);
++            let zero = vec![crate::gouraud::GpuCorner::default(); cap as usize];
++            let (buffer, group) = crate::gouraud::corner_bind_group(device, layout, &zero);
++            self.corners = Some((buffer, cap, group));
++        }
++        if let Some((buffer, _, _)) = &self.corners {
++            queue.write_buffer(buffer, 0, bytemuck::cast_slice(corners));
++            self.corner_bytes += size_of_val(corners) as u64;
++        }
++    }
++
++    /// DBG_WORLD_WALK: the corner bind group, once written.
++    pub(crate) fn corner_group(&self) -> Option<&wgpu::BindGroup> {
++        self.corners.as_ref().map(|(_, _, group)| group)
++    }
++
+     /// What this stream's writes have carried and copied so far.
+     pub(crate) fn bytes(&self) -> StreamBytes {
+         self.bytes
+diff --git a/crates/stunt-render/src/world_stream.rs b/crates/stunt-render/src/world_stream.rs
+index faaab64..1748e84 100644
+--- a/crates/stunt-render/src/world_stream.rs
++++ b/crates/stunt-render/src/world_stream.rs
+@@ -196,6 +196,61 @@ pub(crate) struct WorldStream {
+     pub edges: Vec<u32>,
+     /// The streamed slices of the frame being restaged, before they replace the lists'.
+     pub scratch: Vec<GpuMeshSlice>,
++    /// DBG_WORLD_WALK: one corner per streamed vertex, zeroed off a walked polygon.
++    pub corners: Vec<crate::gouraud::GpuCorner>,
++    /// DBG_WORLD_WALK: the source's walk tables; `None` when off.
++    pub walk: Option<std::sync::Arc<WalkTables>>,
++}
++
++/// DBG_WORLD_WALK: `[8.8 value, corner k, corner count]` per source vertex (count 0 off a
++/// walked polygon), for the world's vertices and each shared mesh's.
++#[derive(Debug, Default)]
++pub(crate) struct WalkTables {
++    pub world: Vec<[u32; 3]>,
++    pub unbaked: Vec<Vec<[u32; 3]>>,
++    /// The census mode: corners carry `info.w = 1`.
++    pub census: bool,
++}
++
++impl WalkTables {
++    fn table(vertices: usize, polygons: &[stunt_core::contracts::GouraudPolygon]) -> Vec<[u32; 3]> {
++        let mut out = vec![[0u32; 3]; vertices];
++        for polygon in polygons {
++            let count = arena_index(polygon.corners.len());
++            let consecutive = polygon
++                .corners
++                .windows(2)
++                .all(|w| w[1] == w[0] + 1);
++            if !consecutive {
++                continue;
++            }
++            for (k, (&corner, &value)) in polygon.corners.iter().zip(&polygon.values).enumerate() {
++                if let Some(slot) = out.get_mut(corner as usize) {
++                    *slot = [u32::from(value), arena_index(k), count];
++                }
++            }
++        }
++        out
++    }
++
++    /// The tables of a world whose IR lists `gouraud` over `vertices` and whose shared meshes
++    /// are `unbaked`.
++    pub(crate) fn new(
++        vertices: usize,
++        gouraud: &[stunt_core::contracts::GouraudPolygon],
++        unbaked: &UnbakedProps,
++        census: bool,
++    ) -> Self {
++        Self {
++            world: Self::table(vertices, gouraud),
++            unbaked: unbaked
++                .meshes
++                .iter()
++                .map(|m| Self::table(m.vertices.len(), &m.gouraud))
++                .collect(),
++            census,
++        }
++    }
+ }
+ 
+ impl WorldStream {
+@@ -231,6 +286,9 @@ impl WorldStream {
+                 Ok(())
+             })
+         });
++        if self.walk.is_some() {
++            self.corners.resize(self.vertices.len(), crate::gouraud::GpuCorner::default());
++        }
+         if staged.is_ok() {
+             let mut next = streamed.iter().copied();
+             for list in lists.iter_mut() {
+@@ -396,6 +454,7 @@ impl WorldStream {
+     /// Empties every list, keeping the allocations.
+     fn clear(&mut self) {
+         self.vertices.clear();
++        self.corners.clear();
+         self.apex.clear();
+         self.indices.clear();
+         self.edges.clear();
+@@ -451,6 +510,14 @@ impl WorldStream {
+         }
+         self.indices.extend(indices.iter().map(|&at| rebase(at)));
+         self.edges.extend(edges.iter().map(|&at| rebase(at)));
++        if let Some(walk) = self.walk.clone() {
++            self.corners.resize(self.vertices.len(), crate::gouraud::GpuCorner::default());
++            let table = walk.world.get(range.clone()).unwrap_or(&[]);
++            for (i, v) in vertices.iter().enumerate() {
++                let at = landed + arena_index(i);
++                self.corners.push(walk_corner(v, at, table.get(i).copied(), walk.census));
++            }
++        }
+         self.vertices.extend_from_slice(vertices);
+         match source.apex {
+             Some(apex) => self
+@@ -498,8 +565,21 @@ impl WorldStream {
+             .rank_sphere
+             .map(|(centre, radius)| (place(centre), radius));
+         let prop_shape = u32::from(mesh.shape).saturating_add(1);
+-        for v in &mesh.vertices {
++        let walk = self.walk.clone();
++        if walk.is_some() {
++            self.corners.resize(self.vertices.len(), crate::gouraud::GpuCorner::default());
++        }
++        let table = walk
++            .as_ref()
++            .and_then(|w| w.unbaked.get(node.mesh as usize))
++            .map_or(&[][..], Vec::as_slice);
++        for (i, v) in mesh.vertices.iter().enumerate() {
+             let position = place(v.position);
++            if let Some(walk) = &walk {
++                let at = arena_index(self.vertices.len());
++                let placed = SodVertex { position, ..*v };
++                self.corners.push(walk_corner(&placed, at, table.get(i).copied(), walk.census));
++            }
+             self.vertices.push(SodVertex { position, ..*v });
+             self.apex.push(ApexVertex {
+                 apex: own_apex(v, position, sphere),
+@@ -510,6 +590,29 @@ impl WorldStream {
+     }
+ }
+ 
++/// DBG_WORLD_WALK: streamed vertex `at`'s corner record from its table entry.
++fn walk_corner(
++    v: &SodVertex,
++    at: u32,
++    entry: Option<[u32; 3]>,
++    census: bool,
++) -> crate::gouraud::GpuCorner {
++    // DBG_WORLD_WALK_CONTROL: every streamed vertex a corner, so the census paints every
++    // world prop fragment (the census's positive control).
++    let control = std::env::var("DBG_WORLD_WALK_CONTROL").is_ok();
++    let entry = if control { Some([u32::from(v.palette_index) << 8, 0, 3]) } else { entry };
++    match entry {
++        Some([value, k, count]) if count != 0 && at >= k => {
++            let [x, y, z] = v.position;
++            crate::gouraud::GpuCorner {
++                position: [x, y, z, v.floor_bias],
++                info: [value, at - k, count, u32::from(census)],
++            }
++        }
++        _ => crate::gouraud::GpuCorner::default(),
++    }
++}
++
+ /// The planes [`WorldStream::restage`] cuts the world at on the CPU before the shader snaps
+ /// its vertices to their pixels, for the world's own vertices (world coordinates): the GPU's
+ /// own near plane, `w = near` in clip space, and `PLAYONE`'s four side planes.

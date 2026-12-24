@@ -6,7 +6,7 @@ Usage:
   ``end``.
 * ``mise run re-tool -- xref <imm16> [--code-end 0xN]``: every instruction whose 16-bit immediate
   or displacement is ``imm16``. ``mise run re-tool -- xref <exe> --string TEXT | --offset 0xN
-  --ds 0xSEG`` is ``xref.py``'s file mode, passed through unchanged.
+  --ds 0xSEG`` is the package's `xref` file mode, called here unchanged.
 * ``mise run re-tool -- callers <offset> [--code-end 0xN]``: every near ``call``, ``jmp`` and
   conditional jump whose target is ``offset``, decoded straight on from image 0 as ``disasm`` does.
   It does not find a call through a register or a word table, a far call, or a pointer built at
@@ -23,7 +23,9 @@ memory), which may be an MZ, LZEXE 0.91 or bare load-image file. Addresses are l
 offsets, as in ``research/``. ``--vm-seg`` and ``--work-seg`` default to the unpatched build's
 paragraphs (``research/playone-exe/static-tooling.md`` section 3).
 
-Lives in ``python/scripts/`` beside ``build_pairing.py`` because it needs iced-x86 (ADR 0033).
+This script is the CLI over the package's RE libraries (`stunt_reel.unlzexe` and
+`stunt_reel.xref`), which sit in `stunt_reel` as repo-internal tooling (ADR 0058, ADR 0061)
+because they need iced-x86 (ADR 0033).
 """
 
 from __future__ import annotations
@@ -35,8 +37,6 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable
 
-import unlzexe
-import xref
 from iced_x86 import (
     Decoder,
     FlowControl,
@@ -47,6 +47,7 @@ from iced_x86 import (
     Register,
 )
 
+from stunt_reel import unlzexe, xref
 from stunt_reel.dataroot import read_data_file_or_report
 
 #: The unpatched build's display-list VM code segment and its work segment, as paragraphs.
@@ -317,9 +318,54 @@ def _line(formatter: Formatter, instruction: Instruction, mark: str) -> str:
     return f"  {mark} {instruction.ip:05X}  {formatter.format(instruction)}"
 
 
+def _xref_file_main(argv: list[str]) -> int:
+    """Find the instructions that reference a string or data offset in an executable or image."""
+    parser = argparse.ArgumentParser(
+        prog="xref",
+        description="Find the instructions that reference a string or data offset",
+    )
+    parser.add_argument("file", type=Path, help="MZ, LZEXE 0.91 or load-image file")
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--string", help="text to find, case-insensitively")
+    what.add_argument("--offset", type=_int, help="data-segment offset (needs --ds)")
+    parser.add_argument("--ds", type=_int, help="data segment, as a paragraph")
+    parser.add_argument("--context", type=int, default=4, help="instructions shown each side")
+    parser.add_argument("--code-end", type=_int, help="search code below this image offset")
+    args = parser.parse_args(argv)
+    if args.context < 0:
+        parser.error("--context must be zero or more")
+
+    raw = read_data_file_or_report("xref", args.file)
+    if raw is None:
+        return 2
+    image = xref.load(raw)
+    targets: list[tuple[str, int | None, int]] = []
+    if args.offset is not None:
+        if args.ds is None:
+            parser.error("--offset needs --ds")
+        targets.append((f"DS:0x{args.offset:04X}", None, args.offset))
+    else:
+        try:
+            needle = args.string.encode("latin-1").lower()
+        except UnicodeEncodeError:
+            parser.error("--string must be Latin-1 text")
+        haystack = image.data.lower()
+        at = haystack.find(needle)
+        while at != -1:
+            targets.append((repr(args.string), at, 0))
+            at = haystack.find(needle, at + 1)
+        if not targets:
+            print(f"{args.string!r} does not occur in the image")
+            return 1
+        if image.header is None and not image.relocated and args.ds is None:
+            print("note: a bare image has no relocations; only mov-ds loads suggest segments")
+    print("\n".join(xref.report(image, targets, args.ds, args.context, args.code_end)))
+    return 0
+
+
 def xref_main(argv: list[str]) -> int:
     if not argv or not _is_value(argv[0]):
-        return xref.main(argv)
+        return _xref_file_main(argv)
     parser = _parser("xref", "Find the instructions whose 16-bit operand is a value")
     parser.add_argument("value", type=_int, help="16-bit immediate or displacement")
     parser.add_argument(

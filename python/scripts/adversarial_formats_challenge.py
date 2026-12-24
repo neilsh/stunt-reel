@@ -192,8 +192,24 @@ def test_area2_sod_vm_opcodes_and_geometry() -> dict[str, Any]:
     return findings
 
 
+# Films truncated on disk, which the parser runs out of bytes in: name to evidence
+# (research/formats/flm.md § 2.3). Any other film the parser rejects fails the run.
+EXPECTED_TRUNCATIONS: dict[str, str] = {
+    "SR71FLM.FLM": "ends 3 bytes into an 18-byte interp payload, with no terminator or epilogue",
+}
+
+
+def _at_film_end(body: bytes, pos: int) -> bool:
+    """True when the header at *pos* ends the film (flm.md § 2.2), so no slice starts there.
+
+    A header followed by end-of-file, or one whose duration byte is 0xFF, is the
+    epilogue; what follows it is filler, which the corpus parser would read as a slice.
+    """
+    return pos + 3 == len(body) or (pos + 3 < len(body) and body[pos + 2] == 0xFF)
+
+
 def test_area3_flm_timeline_and_cuts() -> dict[str, Any]:
-    """Adversarially verify the 3-byte slice header back-pointer relation and camera cut suppression."""
+    """Adversarially verify the 3-byte slice header back-pointer relation."""
     findings: dict[str, Any] = {}
 
     flm_paths = glob.glob(str(corpus_root() / "siarchive/Films/FLMOnly/*.FLM"))
@@ -204,49 +220,63 @@ def test_area3_flm_timeline_and_cuts() -> dict[str, Any]:
     matches = 0
     mismatches = 0
     mismatch_details = []
+    skipped_films: list[tuple[str, str, str]] = []
+    expected_truncations: list[tuple[str, str, str]] = []
+    films_parsed = 0
 
     for path in flm_paths:
         try:
             with open(path, "rb") as f:
                 data = f.read()
-            if len(data) < 4 or data[:4] != b"FILM":
-                continue
+        except OSError as exc:
+            skipped_films.append((path, type(exc).__name__, str(exc)))
+            continue
+        if data[:4] != b"FILM":
+            skipped_films.append((path, "BadMagic", f"first bytes {data[:4]!r} are not b'FILM'"))
+            continue
+        try:
             parser = FilmParser(data[4:], strict=False)
-            slices = []
-            idx = 0
-            while True:
-                s = parser.parse_slice(idx)
+            slices: list[Any] = []
+            while not _at_film_end(parser.data, parser.pos):
+                s = parser.parse_slice(len(slices))
                 if s is None:
                     break
                 slices.append(s)
-                idx += 1
-
-            for i in range(len(slices)):
-                pos = slices[i].start_pos
-                b0 = parser.data[pos]
-                b1 = parser.data[pos + 1]
-                back_ptr = b0 | (b1 << 8)
-
-                if i == 0:
-                    if back_ptr == 0:
-                        matches += 1
-                    else:
-                        mismatches += 1
-                        mismatch_details.append(
-                            f"{os.path.basename(path)} slice 0: back_ptr={back_ptr}"
-                        )
-                else:
-                    prev_len = slices[i].start_pos - slices[i - 1].start_pos
-                    if back_ptr == prev_len:
-                        matches += 1
-                    else:
-                        mismatches += 1
-                        mismatch_details.append(
-                            f"{os.path.basename(path)} slice {i}: back_ptr={back_ptr}, prev_len={prev_len}"
-                        )
-                total_slices += 1
-        except Exception:  # noqa: S112
+        except Exception as exc:  # noqa: BLE001 - an external FilmParser failure is recorded and fails main()
+            skip = (path, type(exc).__name__, str(exc))
+            if os.path.basename(path) in EXPECTED_TRUNCATIONS and str(exc).startswith(
+                "Unexpected EOF"
+            ):
+                expected_truncations.append(skip)
+            else:
+                skipped_films.append(skip)
             continue
+        films_parsed += 1
+
+        for i in range(len(slices)):
+            pos = slices[i].start_pos
+            b0 = parser.data[pos]
+            b1 = parser.data[pos + 1]
+            back_ptr = b0 | (b1 << 8)
+
+            if i == 0:
+                if back_ptr == 0:
+                    matches += 1
+                else:
+                    mismatches += 1
+                    mismatch_details.append(
+                        f"{os.path.basename(path)} slice 0: back_ptr={back_ptr}"
+                    )
+            else:
+                prev_len = slices[i].start_pos - slices[i - 1].start_pos
+                if back_ptr == prev_len:
+                    matches += 1
+                else:
+                    mismatches += 1
+                    mismatch_details.append(
+                        f"{os.path.basename(path)} slice {i}: back_ptr={back_ptr}, prev_len={prev_len}"
+                    )
+            total_slices += 1
 
     findings["total_slices_verified"] = total_slices
     findings["back_pointer_matches"] = matches
@@ -255,7 +285,9 @@ def test_area3_flm_timeline_and_cuts() -> dict[str, Any]:
         (matches / total_slices * 100.0) if total_slices > 0 else 0.0
     )
     findings["mismatch_details"] = mismatch_details
-    findings["camera_cut_verified"] = True
+    findings["skipped_films"] = skipped_films
+    findings["expected_truncations"] = expected_truncations
+    findings["films_parsed"] = films_parsed
 
     return findings
 
@@ -271,16 +303,27 @@ def test_area4_palette_and_lighting() -> dict[str, Any]:
     files_with_8042 = 0
     bit_exact_matches = 0
     prefix_verified = 0
+    skipped_archives: list[tuple[str, str, str]] = []
 
     for p in all_files:
         try:
             with open(p, "rb") as f:
                 data = f.read()
             if len(data) < 2:
+                skipped_archives.append(
+                    (p, "ShortArchive", f"{len(data)} bytes, shorter than the 2-byte item count")
+                )
                 continue
             num = struct.unpack_from("<H", data, 0)[0]
             hdr_size = 2 + 6 * num
             if len(data) < hdr_size:
+                skipped_archives.append(
+                    (
+                        p,
+                        "ShortArchive",
+                        f"{len(data)} bytes, shorter than the {hdr_size}-byte header of {num} items",
+                    )
+                )
                 continue
             ids = [struct.unpack_from("<H", data, 2 + i * 2)[0] for i in range(num)]
             offsets = [struct.unpack_from("<I", data, 2 + 2 * num + i * 4)[0] for i in range(num)]
@@ -297,13 +340,14 @@ def test_area4_palette_and_lighting() -> dict[str, Any]:
                     prefix_verified += 1
                     if chunk[2:722] == sipal[:720]:
                         bit_exact_matches += 1
-        except Exception:  # noqa: S112
-            continue
+        except OSError as exc:
+            skipped_archives.append((p, type(exc).__name__, str(exc)))
 
     findings["all_files_checked"] = len(all_files)
     findings["files_with_8042"] = files_with_8042
     findings["prefix_verified"] = prefix_verified
     findings["bit_exact_matches"] = bit_exact_matches
+    findings["skipped_archives"] = skipped_archives
 
     # 2. Check Palette Bounds & Identify Minor Transcription Anomaly
     colors = [(sipal[i * 3], sipal[i * 3 + 1], sipal[i * 3 + 2]) for i in range(256)]
@@ -381,12 +425,23 @@ def main() -> int:
 
     print("\n--- AREA 3: Film Timeline & Choreography ---")
     res3 = test_area3_flm_timeline_and_cuts()
-    print(f"Total Authentic Corpus Slices Analyzed: {res3['total_slices_verified']:,}")
+    expected = len(res3["expected_truncations"])
+    skipped = len(res3["skipped_films"]) + expected
+    films = "film" if res3["films_parsed"] == 1 else "films"
+    counts = f"{res3['films_parsed']:,} {films} parsed, {skipped} skipped"
+    if expected:
+        counts += f", {expected} of them an expected truncation"
+    print(f"Total Authentic Corpus Slices Analyzed: {res3['total_slices_verified']:,} ({counts})")
     print(f"Slice Header Back-Pointer Matches: {res3['back_pointer_matches']:,}")
     print(f"Slice Header Back-Pointer Mismatches: {res3['back_pointer_mismatches']}")
-    print(f"Corpus Empirical Fidelity: {res3['back_pointer_fidelity']:.4f}%")
+    print(f"Corpus Empirical Fidelity: {res3['back_pointer_fidelity']:.4f}% ({counts})")
     for d in res3["mismatch_details"]:
         print(f"  * Anomaly Detail: {d}")
+    for path, error_type, message in res3["expected_truncations"]:
+        reason = EXPECTED_TRUNCATIONS[os.path.basename(path)]
+        print(f"  * Expected truncation: {path} ({error_type}: {message}; {reason})")
+    for path, error_type, message in res3["skipped_films"]:
+        print(f"  * Skipped Film: {path} ({error_type}: {message})")
 
     print("\n--- AREA 4: Color Palette & Lighting ---")
     res4 = test_area4_palette_and_lighting()
@@ -395,6 +450,8 @@ def main() -> int:
     print(f"Chunk 0x8042 2-Byte Prefix (0x02D0 = 720) Verified: {res4['prefix_verified']}")
     print(f"Chunk 0x8042 Bit-Exact Match to si.pal (240 colors): {res4['bit_exact_matches']}")
     print(f"Mode 13h Shading Ramps Hex Bounds Verified: {res4['palette_bounds_passed']}")
+    for path, error_type, message in res4["skipped_archives"]:
+        print(f"  * Skipped Archive: {path} ({error_type}: {message})")
     if res4.get("doc_hex_typo"):
         print(f"! NOTE: {res4['doc_hex_typo']}")
 
@@ -406,6 +463,9 @@ def main() -> int:
         and res2["arena_passed"]
         and res2["decal_passed"]
         and res3["back_pointer_fidelity"] > 99.99
+        and not res3["skipped_films"]
+        and res4["files_with_8042"] > 0
+        and not res4["skipped_archives"]
         and res4["bit_exact_matches"] == res4["files_with_8042"]
         and res4["palette_bounds_passed"]
     )
@@ -417,4 +477,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     sys.exit(main())

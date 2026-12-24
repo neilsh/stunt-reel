@@ -37,7 +37,7 @@ CAPTURE_FRAMES_DIR = "frames"
 
 
 def render_tick(film_tick: int, slot_clock: int | None, slot_ticks: int | None) -> int:
-    """The render-store tick ADR 0057 pairs a frame with, as ``stunt_parity::render_tick``.
+    """The render-store tick ADR 0057 pairs a non-stale frame with, as ``stunt_parity::render_tick``.
 
     ``slot_clock - slot_ticks + 1``, or *film_tick* without both words or with a ticks word above
     the clock.
@@ -45,6 +45,41 @@ def render_tick(film_tick: int, slot_clock: int | None, slot_ticks: int | None) 
     if slot_clock is None or slot_ticks is None or slot_ticks > slot_clock:
         return film_tick
     return slot_clock - slot_ticks + 1
+
+
+def bank_span(
+    slot_clock: int | None,
+    slot_ticks: int | None,
+    prev_slot_clock: int | None,
+    prev_slot_ticks: int | None,
+) -> int:
+    """The film ticks back word ``0x12`` takes var 10's change over, as ``stunt_parity::bank_span``.
+
+    1 when the page's slot pass ran two or more passes after the previous frame's words or the
+    words went back; 0 when any word is missing, the ticks word exceeds the clock, the words repeat
+    the previous frame's, or the page's pass is the one after the previous frame's.
+    """
+    if slot_clock is None or slot_ticks is None or prev_slot_clock is None:
+        return 0
+    if prev_slot_ticks is None or slot_ticks > slot_clock:
+        return 0
+    stale = stale_read(slot_clock, slot_ticks, prev_slot_clock, prev_slot_ticks)
+    return int(not stale and slot_clock - slot_ticks != prev_slot_clock)
+
+
+def stale_read(
+    slot_clock: int | None,
+    slot_ticks: int | None,
+    prev_slot_clock: int | None,
+    prev_slot_ticks: int | None,
+) -> bool:
+    """Whether a page's slot words repeat the previous emulated frame's, as ``stunt_parity::stale_read``.
+
+    False when any word is missing or the ticks word exceeds the clock.
+    """
+    if slot_clock is None or slot_ticks is None or slot_ticks > slot_clock:
+        return False
+    return (prev_slot_clock, prev_slot_ticks) == (slot_clock, slot_ticks)
 
 
 @dataclass(frozen=True)
@@ -59,16 +94,37 @@ class CapturedFrame:
     #: capture made before the harness logged them.
     slot_clock: int | None = None
     slot_ticks: int | None = None
+    #: The slot words read at the emulated frame before the kept one; ``None`` for a capture
+    #: made before the harness logged them.
+    prev_slot_clock: int | None = None
+    prev_slot_ticks: int | None = None
+    #: Angle-bank word 0x12 at the kept page's emulated frame and the one before, from the film's
+    #: video log; ``None`` for a capture made before it was logged.
+    bank_word_12: int | None = None
+    prev_bank_word_12: int | None = None
 
     @property
     def render_tick(self) -> int:
         """The render-store tick this page is scored against, as ``CapturedFrame::render_tick``.
 
         The page shows the state at ``slot_clock - slot_ticks`` (the slot pass before the one the
-        words name), which the store keys one above; without both words, or with a ticks word
-        above the clock, it is the tag.
+        words name), which the store keys one above; a :func:`stale_read` shows ``slot_clock``,
+        so takes ``slot_clock + 1``; without both words, or with a ticks word above the clock, it
+        is the tag.
         """
+        if self.slot_clock is not None and stale_read(
+            self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
+        ):
+            # A u32 clock cannot add its one in Rust, which keeps the tag.
+            return self.slot_clock + 1 if self.slot_clock < 2**32 - 1 else self.film_tick
         return render_tick(self.film_tick, self.slot_clock, self.slot_ticks)
+
+    @property
+    def bank_span(self) -> int:
+        """The bank span :attr:`render_tick` is drawn at for this page: :func:`bank_span`."""
+        return bank_span(
+            self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
+        )
 
 
 @dataclass(frozen=True)
@@ -151,7 +207,18 @@ _CAPTURE_FIELDS = frozenset(
 )
 #: Per-frame fields the capture document owns; a diagnostic may not overwrite one.
 _CAPTURE_FRAME_FIELDS = frozenset(
-    {"ordinal", "film_tick", "frame_file", "palette_file", "slot_clock", "slot_ticks"}
+    {
+        "ordinal",
+        "film_tick",
+        "frame_file",
+        "palette_file",
+        "slot_clock",
+        "slot_ticks",
+        "prev_slot_clock",
+        "prev_slot_ticks",
+        "bank_word_12",
+        "prev_bank_word_12",
+    }
 )
 
 
@@ -172,6 +239,18 @@ def _captured_frame_object(
         palette_file=default_palette if palette_file is None else palette_file,
         slot_clock=_optional_unsigned(frame.get("slot_clock"), path, f"{field_name}.slot_clock"),
         slot_ticks=_optional_unsigned(frame.get("slot_ticks"), path, f"{field_name}.slot_ticks"),
+        prev_slot_clock=_optional_unsigned(
+            frame.get("prev_slot_clock"), path, f"{field_name}.prev_slot_clock"
+        ),
+        prev_slot_ticks=_optional_unsigned(
+            frame.get("prev_slot_ticks"), path, f"{field_name}.prev_slot_ticks"
+        ),
+        bank_word_12=_optional_unsigned(
+            frame.get("bank_word_12"), path, f"{field_name}.bank_word_12", 0xFFFF
+        ),
+        prev_bank_word_12=_optional_unsigned(
+            frame.get("prev_bank_word_12"), path, f"{field_name}.prev_bank_word_12", 0xFFFF
+        ),
     )
 
 
@@ -210,6 +289,14 @@ def _frame_document(frame: CapturedFrame) -> dict[str, Any]:
         entry["slot_clock"] = frame.slot_clock
     if frame.slot_ticks is not None:
         entry["slot_ticks"] = frame.slot_ticks
+    if frame.prev_slot_clock is not None:
+        entry["prev_slot_clock"] = frame.prev_slot_clock
+    if frame.prev_slot_ticks is not None:
+        entry["prev_slot_ticks"] = frame.prev_slot_ticks
+    if frame.bank_word_12 is not None:
+        entry["bank_word_12"] = frame.bank_word_12
+    if frame.prev_bank_word_12 is not None:
+        entry["prev_bank_word_12"] = frame.prev_bank_word_12
     return entry
 
 
@@ -300,6 +387,35 @@ def write_capture(
             )
     _write_json(path, document)
     return document
+
+
+def set_previous_slot_words(directory: Path, words: Mapping[int, tuple[int, int]]) -> None:
+    """Set ``prev_slot_clock`` and ``prev_slot_ticks`` on each frame of *directory*'s ``meta.json``
+    whose ordinal *words* names, keeping every other key, and write it back."""
+    _set_frame_words(directory, words, ("prev_slot_clock", "prev_slot_ticks"))
+
+
+def set_bank_words(directory: Path, words: Mapping[int, tuple[int, int]]) -> None:
+    """Set ``bank_word_12`` and ``prev_bank_word_12`` on each frame of *directory*'s ``meta.json``
+    whose ordinal *words* names, keeping every other key, and write it back."""
+    _set_frame_words(directory, words, ("bank_word_12", "prev_bank_word_12"))
+
+
+def _set_frame_words(
+    directory: Path, words: Mapping[int, tuple[int, int]], names: tuple[str, str]
+) -> None:
+    path = directory / CAPTURE_META
+    document = _as_object(_read_json(path), path, "the capture metadata")
+    frames = _as_array(document.get("frames"), path, "frames")
+    known = set(range(1, len(frames) + 1))
+    absent = sorted(ordinal for ordinal in words if ordinal not in known)
+    if absent:
+        raise _error("frame", f"frame {absent[0]}: the capture has no such frame", path)
+    for ordinal, (first, second) in words.items():
+        frame = _as_object(frames[ordinal - 1], path, f"frames[{ordinal - 1}]")
+        frame[names[0]], frame[names[1]] = first, second
+    _capture_object(document, path).validate(path)
+    _write_json(path, document)
 
 
 def read_capture_palette(path: Path) -> tuple[tuple[int, int, int], ...]:

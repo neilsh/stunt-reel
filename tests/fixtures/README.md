@@ -6,15 +6,15 @@ This directory contains committed, synthetically constructed minimal fixtures us
 
 ## Fixture Inventory
 
-### 1. `synthetic_minimal.res` (72 bytes)
+### 1. `synthetic_minimal.res` (77 bytes)
 A synthetically constructed resource container conforming to `[fmt res]` and the binary offset layout discovered in `RIPRES.C`:
 - **Header**: `RS` magic signature (2 bytes: `0x52, 0x53`) followed by `res_index` (`0x01`) and `item_count` (`0x03`); `item_count` equals `ofs_data / 4 - 2`.
 - **Offset Table**:
   - `ofs[0] = 20` (`0x14`): Offset to the name table.
-  - `ofs[1] = 40` (`0x28`): Offset to `PLANE.SOD` payload (16 bytes).
-  - `ofs[2] = 56` (`0x38`): Offset to `PROP.SOD` payload (16 bytes).
-  - `ofs[3] = 72` (`0x48`): Offset marking end-of-file.
-- **Name Table**: Null-separated ASCII string list (`"PLANE.SOD\0PROP.SOD\0\0"`).
+  - `ofs[1] = 45` (`0x2D`): Offset to `PLANE.SOD` payload (16 bytes).
+  - `ofs[2] = 61` (`0x3D`): Offset to `PROP.SOD` payload (16 bytes).
+  - `ofs[3] = 77` (`0x4D`): Offset marking end-of-file.
+- **Name Table**: Null-separated ASCII string list (`"TEST\0PLANE.SOD\0PROP.SOD\0\0"`), whose string 0 (`TEST`) is the category title, so `PLANE.SOD` and `PROP.SOD` name payloads 0 and 1 (`research/formats/res.md` § 3.1).
 - **Payloads**: Deterministic test bytes verifying container offsets and payload slicing.
 
 ### 2. `synthetic_minimal.flm` (17 bytes)
@@ -29,7 +29,7 @@ Golden oracle trajectory snapshot conforming to `Seam 2: TrajectoryRecord` (`cra
 - Contains a sequence of discrete simulation ticks (ticks 0 and 1). The ticks are 50 Hz cumulative ticks (slice $i$ at the sum of `tick_duration` over slices `0..=i`), not slice ordinals, of the film produced by `build_synthetic_intro_flm(2)` in `crates/stunt-core/tests/it/common/mod.rs` (test-only, not part of the library). Its slices are authored with `tick_duration` 0 and then 1, so slice $t$ lands on tick $t$. `compute_position_rmse` samples `FilmTimeline` at each oracle tick.
 - Evaluates `CameraTransform` (`eye`, `target`, `fov_degrees`, `roll_radians`).
 - Evaluates `ActorTransform` (`actor_id`, `model_name`, `rotation_quat`, `position_meters`, `state_mask`).
-- Evaluates `AudioCue` events (`tick`, `sample_name`, `volume`, `pan`).
+- Evaluates `AudioCue` events (`tick`, `sample_name`, `volume`, `pan`); it predates `sample_id`, `channel` and `looped`, which load as their defaults (0, 0, false).
 - Used to test serialization/deserialization and golden trajectory regression comparisons.
 
 ### 4. `synthetic_minimal.sod` (76 bytes)
@@ -65,13 +65,20 @@ A minimal TAP display list referencing `synthetic_anchors.bin` by byte offset:
 
 ### 8. `synthetic_timeline.flm` (148 bytes)
 A three-slice film exercising authored `tick_duration` and timeline sampling:
-- **Slice 0** at tick 0 (`tick_duration = 0`): `max_obj = 2`, camera slot 0 (`view_obj 0`), actor slot 1 (`shape_id 1`), `ENGINE.VOC` cue, camera at `(0, 10, 50)` and actor at `(0, 10, 0)`.
+- **Slice 0** at tick 0 (`tick_duration = 0`): `max_obj = 2`, camera slot 0 (`view_obj 0`), actor slot 1 (`shape_id 1`), a `sound` cue `9C 7F 01 C0` (`arg1` `0x7F`: channel 1, no loop, the loudest volume; sample `0xC001`, `SND_C001.VOC`), camera at `(0, 10, 50)` and actor at `(0, 10, 0)`.
 - **Slice 1** at tick 2 (`tick_duration = 2`): camera to `(0, 10, 48)`, actor to `(0, 10, 2)`.
-- **Slice 2** at tick 12 (`tick_duration = 10`): `view_obj 1` (camera cut), `WIND.VOC` cue, camera slot to `(0, 10, 40)`, actor remains at `(0, 10, 2)`.
+- **Slice 2** at tick 12 (`tick_duration = 10`): `view_obj 1` (camera cut), a `sound` cue `9C 7F 02 C0` (`SND_C002.VOC`), camera slot to `(0, 10, 40)`, actor remains at `(0, 10, 2)`.
 - **Axes**: the coordinates above are the evaluated `[I1]` positions. The bytes are authored in DOS axes, so each `INTERP` opcode stores the negated `x` and `y` (`y = -10.0` is `0xFFF60000`, `x = 0` is unchanged) and the unchanged `z`. All rotations are zero; a zero DOS rotation evaluates to `q_z180 = [0, 0, 1, 0]`, which the timeline tests do not inspect and which fixes the `+Z` camera look axis.- Used by `crates/stunt-core/tests/it/flm_timeline_test.rs` to verify cumulative timestamps, interpolation, cut suppression, and audio-cue intervals, and by the `stuntreel --game` tests in `crates/stunt-cli/src/scene/tests.rs` as a film whose actor draws shape `0x0001`.
 
+### 8a. `synthetic_view_turn.flm` (43 bytes)
+A two-slice film whose view slot turns, for the camera's per-word angle blend (`0x3E6C`, research/formats/concepts/timeline-and-ticks.md § 3.2):
+- **Slice 0** at tick 0 (header `00 00 00`): `9B 01` (`max_obj = 1`), `00 11` creates slot 0 with `SIF_EXISTS | SIF_ROTATES` and a static position of twelve zero bytes, `90` makes it the view, and `40 0000 0008 00F8` sets its words `[rz, rx, ry] = [0x0000, 0x0800, 0xF800]` (pitch 11.25 degrees, heading -11.25 degrees); `FF`.
+- **Slice 1** at tick 10 (header `1C 00 0A`: back-pointer 28, `tick_duration = 10`): `40 0000 0018 0008` sets `[0x0000, 0x1800, 0x0800]`; `FF`.
+- So between the slices the heading crosses `0xFFFF -> 0x0000` the short way and the pitch rises: at tick 5 each word is halfway, `[0x0000, 0x1000, 0x0000]`, a view 22.5 degrees up and straight ahead, which a blend of the two look-at points misses.
+- Used by `crates/stunt-core/tests/it/flm_timeline_test.rs`.
+
 ### 9. `mode13h_palette.json`
-A JSON array of 256 `[r, g, b]` triples: a dump of the Stunt Island master palette (`[I3]`) — 240 scene entries plus 16 UI entries, game-derived (see `crates/stunt-core/src/contracts/palette/mod.rs`) — not a synthetic construction. `crates/stunt-core/src/contracts/palette/tests.rs` asserts `MODE_13H_PALETTE` equals it exactly and `tests/test_goldens.py` asserts `stunt_reel.tac.palette` equals it, so the Rust and Python copies cannot drift.
+A JSON array of 256 `[r, g, b]` triples: a dump of the Stunt Island master palette (`[I3]`) — 240 scene entries plus 16 UI entries, game-derived (see `crates/stunt-core/src/contracts/palette/mod.rs`) — not a synthetic construction. `crates/stunt-core/src/contracts/palette/tests.rs` asserts `MODE_13H_PALETTE` equals it exactly, so the Rust table cannot drift from it.
 
 ### 10. `dos_math_goldens.json`
 Golden vectors for the DOS math helpers, generated at full float precision from the Python implementations that have since been removed: `bam_to_radians`, `focal_to_fov_y`, `quat_from_euler` (`[yaw, pitch, roll]` -> `[x, y, z, w]`) and `world_matrix` (`position` + `quat` -> 16 column-major floats). The Rust tests in `flm/interpolate/tests.rs` and `tests/it/contracts_trajectory_test.rs` assert agreement within `1e-5`.
@@ -83,10 +90,28 @@ A film that is only the `FILM` magic: its header parses, but it holds zero slice
 
 ### 12. `synthetic_minimal.set` (282 bytes)
 A synthetic scene exercising the three-record layout of `[FMT-SET-HEADER]`:
-- **Header**: 84 bytes (`stunt_name` `"SYNTHETIC SET"`, `magic` `0x08` at `0x52`, `num_events = 2` at `0x53`).
-- **Events**: two 67-byte records — `hits … Any Weapon` with `flag #3 =` and `wait 256` / `award $500` / `play` slots, then `500` ticks elapsed with one `explode` slot.
+- **Header**: 84 bytes (`stunt_name` `"SYNTHETIC SET"`, `then_slot_count` `8` at `0x52`, `num_events = 2` at `0x53`).
+- **Events**: two 67-byte records — `hits … Any Weapon` with `flag #3 = 0` and `wait 256` / `award $500` / `play` (loop, channel 2, volume 4, tape only) slots, then `500` ticks elapsed (the word at IF `+1`) with one `explode` slot.
 - **Prop**: one 64-byte record (`prop_slot_id = 0`, `behavior_flags = 0x09`, `placement_flags = 0x01`, `object_model_id = 0x0102`, `display_flags = 0x40`).
 - Used by `tests/test_set_schema.py` to prove the schema consumes the header, the `num_events`-driven events and the trailing prop stride offline, and rejects a byte-truncated file.
+
+### 11a. `synthetic_epilogue_filler.flm` (140 bytes)
+Written by stunt-core's `.FLM` encoder (`crates/stunt-core/src/flm/document.rs`) from `filler_film` in `crates/stunt-core/tests/it/flm_codec_test.rs` (`STUNT_BLESS=1` rewrites it):
+- **Slice 0** (duration 0): `create` slot 0 as a moving, rotating camera; `create` slot 1 drawn (shape `0x0105`) and moving with a static rotation; `view_obj 0`, `max_obj 2`, `credits_set "EPILOGUE"/"FILLER"`.
+- **Slice 1** (duration 10): `interp` of both slots, `sound 0x7F 0xC001`, `var_set 14`, `before 14`.
+- **Slice 2** (duration 10): slot 1 re-created static (its `SIF_MOVES` cleared), `credits_clear`, `interp` slot 0.
+- **Epilogue**: `0xFF` marker after a back-pointer of 46, then five `0x1A` filler bytes, the shape of the padded `FLMOnly` films (`research/formats/flm.md` § 2.3).
+- Used by the Rust round-trip and edit tests and by `tests/test_flm_walk.py`, which walks it.
+
+### 12a. `synthetic_prop_gap.set` (343 bytes)
+Written by stunt-core's `.SET` encoder (`crates/stunt-core/src/set.rs`) from `synthetic_minimal.set`, by the edits in `test_encoder_writes_gap_fixture` (`crates/stunt-core/tests/it/set_codec_test.rs`; `STUNT_BLESS=1` rewrites it):
+- **Header**: `stunt_name` `"PROP GAP"`, `num_events = 1` (the first event of `synthetic_minimal.set`).
+- **Props**: slots 0, 1 and 3, a gap at slot 2; slot 0's trailing word `+0x3E` copies slot 1's flags `0x07 0x01`, and slot 1's stays zero because slot 2 is absent; slot 3 has `display_flags = 0x40`.
+- Used by the Rust round-trip tests and by `tests/test_set_schema.py`, which parses it under `set.ksy`.
+
+### 12b. `set_vocab.json`
+The output of `stuntreel set vocab --json`, the `.SET` rule vocabulary in `crates/stunt-core/src/set_vocab.rs`; no game data.
+`vocab_json_matches_the_pinned_fixture` in `crates/stunt-cli/src/set_cmd.rs` fails when the table and this file differ (regenerate it with that command), so `tests/test_blender_set.py` tests the Blender add-on's rule logic against the Rust table without building it.
 
 ### 13. `parity/v1/` (parity conformance corpus)
 
@@ -112,7 +137,7 @@ The shared wire-contract corpus for the two parity artifact adapters: the Rust p
 
 A synthetic video capture directory, shaped like a film's stored one (`captures-video/<film>/` in the data root, [ADR 0028](../../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)), holding only `meta.json`: the `VideoCapture` document (`kind` `video`) for film `SYNTH.FLM`, a 4x2 raster, a four-row tick log (frames 101 to 104, film ticks 7, 7, 8, 9, so `film_start_frame` is 103) and a palette history of a 256-entry grey-ramp `initial` plus one 32-entry red change at frame 103. It predates `playone_sha256` and omits it, so both loaders must read a capture without the engine hash. There is no `capture.avi` and no game data; the Rust loader (`load_video_capture`) and the Python loader (`load_video_capture`) both read it in their conformance tests.
 
-`parity/video/with-slots/meta.json` is the same capture with the optional fields set: `slot_clock` (5, 5, 6, 7) and `slot_ticks` (0, 1, 2, 1) columns, the whole-film fields (`video` with a made-up hash and the frame rate `[2190197, 31250]`, `emulator`, `layout` naming its slot offsets inferred, `film_ticks` `[7, 9]`) and the counts and provenance the writer emits (`video_frames`, `rows`, `palette_changes`, `dgroup_segment`, `captured_on`, `checkout`, `sound_samples`).
+`parity/video/with-slots/meta.json` is the same capture with the optional fields set: `slot_clock` (5, 5, 6, 7) and `slot_ticks` (0, 1, 2, 1) columns, `bank_word_12` (0, 0, 256, 256) and `previous_var10` (3, 3, 4, 5) columns, the whole-film fields (`video` with a made-up hash and the frame rate `[2190197, 31250]`, `emulator`, `layout` naming Patch #3's bank offsets and its slot offsets inferred, `film_ticks` `[7, 9]`) and the counts and provenance the writer emits (`video_frames`, `rows`, `palette_changes`, `dgroup_segment`, `captured_on`, `checkout`, `sound_samples`).
 Both loaders and the schema check read it, and a round-trip test needs it to leave no optional field unset.
 
 `parity/video/with-slots/derived.json` is the `VideoDerived` document of that capture (`kind` `video-derived`, [ADR 0048](../../docs/adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)): `source` holds the SHA-256 of the `meta.json` beside it and the made-up `video.sha256` the `meta.json` names (there is no `capture.avi` here), `rules` are `adr-0057` and `palette-change-frame`, and the columns are `render_tick` (6, 5, 5, 7) and `palette_step` (false, false, true, false), which the slot columns above give.
@@ -145,7 +170,7 @@ A made-up font in the `PFONT.BIN` layout ([`pfont.bin.ksy`](../../research/forma
 - `'I'` (`0x49`): width 2, rows 0..6 `0x80`.
 - `'L'` (`0x4C`): width 4, rows 0..5 `0x80`, row 6 `0xE0`.
 - Row 7 is empty in every glyph. None of these glyphs is `PLAYONE`'s.
-- Used by `crates/stunt-core/tests/it/font_spec.rs` (parsing, advance, credits layout), the renderer's `credits_paint_index_layer_and_colour_in_mode13h_pixels` and the CLI's font lookup tests.
+- Used by `crates/stunt-core/tests/it/font_spec.rs` (parsing, advance, credits layout), the renderer's `credits_paint_index_layer_and_colour_in_mode13h_pixels`, the web player's `credits_draw_ink_over_a_shadow_on_a_transparent_page` and the CLI's font lookup tests.
 
 ### 17. `link_*` (`.ALL` linker set)
 A made-up film archive and the three source files it is linked from ([`linking.md`](../../research/makeone-exe/linking.md)). Each `.res` is `RS`, `res_index`, item count, then `ofs[0] = 4 * (count + 2)`, the rest of the offset table, and the regions; item `n` is region `n - 1`. No byte is the game's.
@@ -180,7 +205,7 @@ A made-up `SCENERY.scn` of twelve little-endian 32-bit words whose list contains
 Pairs of made-up film identities, a capture's and a render's, each with a waiver flag and the outcome both languages must give: `agree`, `archive_unchecked`, `archive_waived`, or `refused` with the conflicting fields in order (`name`, `flm_bytes`, `flm_sha256`, `all_sha256`). The hashes are short placeholders, not real digests. Read by `every_shared_fixture_case_has_its_outcome` in `crates/stunt-parity/src/film.rs` and `test_every_shared_film_case_has_its_outcome` in `tests/test_parity_artifacts_render.py`.
 
 ### 21. `parity/matched_frames.json` (matched frames)
-A made-up six-frame capture set, the capture files present, the ticks a render holds, and which captured frames pairing them by film clock must match: frames missing a palette file, a frame file or a rendered tick are unmatched, and a rendered tick equal to an ordinal matches nothing. Read by `the_shared_fixture_matches_the_frames_it_names` in `crates/stunt-score/src/parity/matched.rs`. The Python half of #362 is to read it as well.
+A made-up nine-frame capture set, the capture files present, the ticks a render holds and the bank span of each not drawn at 0 (`render_spans`), and which captured frames pairing them by render tick and bank span must match: frames missing a palette file, a frame file or a rendered tick are unmatched, a rendered tick equal to an ordinal matches nothing, and frames 7 to 9 match only a tick drawn at their own span (`parity/bank_span.json`'s rule). Read by `the_shared_fixture_matches_the_frames_it_names` in `crates/stunt-score/src/parity/matched.rs`. The Python half of #362 is to read it as well.
 
 ### 22. `parity/pairing/` (matched-frame pairing)
 
@@ -210,3 +235,65 @@ A made-up shape with a collision list of every record type and box code, for the
 - **List at file offset 70 (segment `0x48`)**: a box over −16..16, −16..0, −16..16 coded 0; a box over −8..8, −8..0, −8..8 whose code `0x006A` is the next list; then `0xFFFF`.
 - **List at file offset 104 (segment `0x6A`)**: a box over −2..2, −2..0, −2..2 coded 1; then `0xFFFF`.
 - Used by `collision_fixture_decodes_every_record_type` in `crates/stunt-core/tests/it/contracts_shape_test.rs`, the world's placement-record test in `crates/stunt-core/tests/it/world_test.rs`, and `tests/test_sod_schema.py`, which parses it with `sod.ksy`.
+
+### 26. `parity/bank_span.json` (render tick and bank span rules)
+Made-up slot words of a page tagged 9 and of the emulated frame before it (`slot_clock`, `slot_ticks`, `prev_slot_clock`, `prev_slot_ticks`, `null` when absent), each case with the render tick and bank span both languages must give.
+The render tick is `slot_clock + 1` on a stale page (the previous frame's words, the ticks word not above the clock), `slot_clock - slot_ticks + 1` on any other, and the tag without both words or with a ticks word above the clock.
+The bank span is 0 without all four words, with a ticks word above the clock, on a stale page or a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`), else 1.
+Read by `every_shared_slot_word_case_has_its_render_tick_and_span` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_slot_word_case_has_its_render_tick_and_span` in `tests/test_parity_artifacts_capture.py`.
+
+### 27. `synthetic_sphere.sod` (34 bytes)
+One `OP_SPHERE`, the stream a tree crown is drawn from. Seventeen little-endian words; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_VECTORS` (`0x0075`): `count = 1` from register offset 12 (register 1), the stream vector `(-2, -3, 4)`, which the decoder turns half a turn about z to `(2, 3, 4)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_SPHERE` (`0x00fc`): register offset 12, `radius = 5`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `sphere_fixture_decodes_to_one_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the sphere's Seam 3 form: four `VERTEX_FLAG_SPHERE` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+
+### 28. `synthetic_block.sod` (34 bytes)
+One `OP_BLOCK`, the stream a solid stand-in (a block of scenery) is drawn from. The same 34 bytes as `synthetic_sphere.sod` with `OP_BLOCK` in place of `OP_SPHERE`; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_VECTORS` (`0x0075`): `count = 1` from register offset 12 (register 1), the stream vector `(-2, -3, 4)`, which the decoder turns half a turn about z to `(2, 3, 4)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_BLOCK` (`0x02d9`): register offset 12, `size = 5`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `block_fixture_decodes_to_one_square_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the block's Seam 3 form: four `VERTEX_FLAG_BLOCK` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+
+### 29. `synthetic_scenery.bin` (384 bytes)
+A made-up prop graph in the `SCENERY.BIN` layout ([`scenery.bin.ksy`](../../research/formats/auxiliary/scenery.bin.ksy)): six 64-byte blocks, each record padded with zeros; no byte is the game's.
+- **Block 0**: header, `0xFF` then zeros, as `SD.EXE` creates it.
+- **Block 1**: the root object, a group: `first_link = 2`, no name, `shape_header_cache = 0xFFFF`.
+- **Block 2**: a link, `child = 3`, `next = 4`, offset `(100, 0, -50)`, `owner = 1`.
+- **Block 3**: a named object, `flags = 1`, `first_link = 0`, `split_distance = 400`, name `box`.
+- **Block 4**: a second link to the same child (an instanced object), `next = 0`, offset `(-20, 8, 30)`, `owner = 1`.
+- **Block 5**: a freed block, all zeros.
+- Built by `tests/test_scenery_bin_schema.py`'s `_fixture()`, which the test compares with the committed bytes; read by that test through the compiled schema.
+
+### 30. `synthetic_rej_tape.sod` (100 bytes)
+A made-up shape whose `REJ` faces sit on an `OP_IPG` cube's registers and on a ground quad's, so the decoder's register tape records one and leaves the other; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_IPG` (`0x0063`) type 0, a cube: `dx = dy = dz = 4` from register offset 0, registers 0 to 7.
+  - `OP_GETV` (`0x0009`) register offset 0, `OP_SHRV` (`0x0048`) by 1, `OP_PUTV` (`0x0012`) register offset 96 (register 8).
+  - `OP_IPG` type 2, a ground quad: `dx = dz = 4` from register offset 108, registers 9 to 12.
+  - `OP_REJ` (`0x01b9`): `first = 1`, `count = 2`, faces at register offsets `(96, 12, 24)` and `(108, 120, 132)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_IFVIS` (`0x017a`) flag 1, `size = 12`, over `OP_POLYZ` (`0x00f3`) of register offsets `(0, 12, 24)`.
+  - `OP_IFVIS` flag 2, `size = 12`, over `OP_POLYZ` of register offsets `(108, 120, 132)`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_plane` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the tape holds the cube's four computed corners, its four negated ones, the `SHRV` program and the first face, and the quad's face keeps the float test.
+
+### 31. `synthetic_sort.sod` (114 bytes)
+A made-up shape whose `OP_SORT` flag names an `OP_REJ` face, so a painted decode records the sort's branches and its facing gate; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - At 10: `OP_VECTORS` (`0x0075`), count 5, start 0: `(0,0,0) (10,0,0) (0,10,0) (0,0,10) (10,10,10)`.
+  - At 46: `OP_REJ` (`0x01b9`): `first = 1`, `count = 1`, a face at register offsets `(12, 0, 24)`.
+  - At 58: `OP_SORT` (`0x018c`) `38, 20, 1`: the continuation at 98, the second branch at 82, flag 1.
+  - At 66, the inline branch: `OP_COLOR` (`0x0129`) 5, `OP_POLYZ` (`0x00f3`) 3 of register offsets `(0, 12, 24)`, `OP_RETURN` (`0x0195`).
+  - At 82, the second branch: `OP_COLOR` 9, `OP_POLYZ` 3 of `(0, 12, 36)`, `OP_RETURN`.
+  - At 98, the continuation: `OP_COLOR` 7, `OP_POLYZ` 3 of `(0, 24, 48)`, `OP_RETURN`.
+- Used by `sort_fixture_records_its_branches_when_painted` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the painted decode gives places `[0, 1, 2]` and one sort `0..1..2` gated by the face, and the unpainted decode has no paint.

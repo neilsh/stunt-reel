@@ -13,4 +13,4 @@ This item re-graded the old render's sheets with the current grader and split ea
 - Journal: [`journal.md`](journal.md#2026-11-26-splitting-the-readout-change-into-render-and-grader).
 - Raw text artifacts: [`regrade/`](regrade/table.md).
 - Agreement batch flags: #1125.
-- Findings live in [`batch-vault-films.md` § 7](../../../research/parity/batch-vault-films.md#7-the-patch-3-references-on-todays-renderer) and [`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md#23-error-categories-graded-by-a-vision-model).
+- Findings live in [`batch-vault-films.md` § 7](../../../research/parity/surveys/reference-readouts.md) and [`metric-bench.md` § 2.3](../../../research/parity/measurement/error-grading.md).

@@ -1,0 +1,16 @@
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -837,7 +837,12 @@
+             let view = model_view(&to_model, frame);
+             // An actor's facing gates take their verdicts from `PLAYONE`'s integer registers of
+             // this draw where its register tape models them.
+-            let verdicts = if model.register_tape.is_empty() {
++            let verdicts = if model.register_tape.is_empty()
++                || std::env::var("DBG_REJ_REPLAY")
++                    .ok()
++                    .and_then(|v| v.parse::<u32>().ok())
++                    == Some(0)
++            {
+                 Vec::new()
+             } else {
+                 controller

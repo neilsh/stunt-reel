@@ -1,0 +1,119 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index a7dfd57..a132a7c 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -110,6 +110,7 @@ pub(crate) fn build_tied_sod_model_ir(
+             .enumerate()
+             .filter(|(_, p)| p.is_decal == is_decal)
+             .map(|(at, p)| Tessellated {
++                ordinal: at,
+                 poly: p,
+                 tie: ties.get(at).copied().unwrap_or(false),
+                 rank: ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0),
+@@ -169,6 +170,7 @@ pub(crate) fn build_tied_sod_model_ir(
+ /// ([`SodVertex::list_rank`]).
+ #[derive(Clone, Copy)]
+ struct Tessellated<'a> {
++    ordinal: usize,
+     poly: &'a RawPolygon,
+     tie: bool,
+     rank: u32,
+@@ -261,7 +263,7 @@ fn process_polygon_batch(
+     let vertex_offset = arena_index(ir.vertices.len());
+     let index_offset = arena_index(ir.indices.len());
+ 
+-    for &Tessellated { poly, tie, rank } in polys {
++    for &Tessellated { ordinal, poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+             push_line(ir, poly, weld_map);
+             continue;
+@@ -278,6 +280,16 @@ fn process_polygon_batch(
+                 .vertex_shade
+                 .get(corner)
+                 .map_or(poly.palette_index, |&shade| shade.to_be_bytes()[0]);
++            // DBG_FACE_ID: each polygon draws its display-list ordinal + 1 (mod 255).
++            #[allow(clippy::cast_possible_truncation)]
++            let palette_index = if dbg_face_id() { (ordinal % 255 + 1) as u8 } else { palette_index };
++            // DBG_VWEIGHT=k: corner k draws 120, every other corner 0, so a pixel's index / 120 is its weight.
++            let palette_index = match dbg_vweight() {
++                Some(k) => if corner == k { 120 } else { 0 },
++                None => palette_index,
++            };
++            // DBG_CORNER (#1552): a polygon the walk does not draw shows 254 in every corner render.
++            let palette_index = if dbg_corner().is_some() { 254 } else { palette_index };
+             let normal = disc_centre.map_or(poly.normal, |c| {
+                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+             });
+@@ -318,10 +330,24 @@ fn process_polygon_batch(
+                 ir.indices.extend([root_idx, b, c]);
+             }
+         }
+-        if poly.vertex_shade.len() == num_v {
++        // DBG_VWEIGHT=<corner> leaves the polygon to the fan, whose interpolation is linear in
++        // the corner values; single-corner renders through the walk summed past 120 (to 162 inside
++        // a face at BOMB 958), so they are not weights.
++        if poly.vertex_shade.len() == num_v && dbg_vweight().is_none() {
++            #[allow(clippy::cast_possible_truncation)]
++            let values: Vec<_> = (0..num_v)
++                .map(|corner| if dbg_face_id() { ((ordinal % 255 + 1) as u16) << 8 } else { poly.vertex_shade[corner] })
++                .collect();
++            // DBG_CORNER=<k><x|y|h>: every corner's value is the marker 0xF000 | (4k + axis), which
++            // mode13h.wgsl's gouraud_index turns into corner k's screen column's low byte (x),
++            // row (y) or column's high byte (h).
++            let values = match dbg_corner() {
++                Some(sel) => vec![0xF000 | sel; num_v],
++                None => values,
++            };
+             ir.gouraud.push(GouraudPolygon {
+                 corners: poly_indices,
+-                values: poly.vertex_shade.clone(),
++                values,
+                 indices: fan_start..arena_index(ir.indices.len()),
+             });
+         }
+@@ -627,3 +653,19 @@ pub(crate) fn check_shape_invariants(ir: &SodModelIr) -> Result<(), SodError> {
+     }
+     Ok(())
+ }
++
++fn dbg_vweight() -> Option<usize> {
++    std::env::var("DBG_VWEIGHT").ok().and_then(|v| v.parse::<usize>().ok())
++}
++
++fn dbg_face_id() -> bool {
++    std::env::var_os("STUNT_DBG_FACE_ID").is_some()
++        || std::env::var("DBG_VWEIGHT").is_ok_and(|v| v == "face")
++}
++
++fn dbg_corner() -> Option<u16> {
++    let v = std::env::var("DBG_CORNER").ok()?;
++    let (k, axis) = v.split_at(v.len().checked_sub(1)?);
++    let axis = match axis { "x" => 0, "y" => 1, "h" => 2, _ => return None };
++    Some(k.parse::<u16>().ok()? * 4 + axis)
++}
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index ae74a57..6d305a1 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -305,6 +305,21 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
+         columns[i] = vec2<i32>(p.y, p.x);
+         shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+     }
++    // DBG_CORNER: a 0xF000 marker in the value selects corner k's column or row as the index.
++    let marker = shades[0].y;
++    if ((marker & 0xF000) == 0xF000) {
++        let k = u32((marker & 0xFF) >> 2u);
++        if (k >= count) {
++            return 255u;
++        }
++        if ((marker & 3) == 0) {
++            return u32(columns[k].y) & 255u;
++        }
++        if ((marker & 3) == 2) {
++            return u32(columns[k].y) >> 8u;
++        }
++        return u32(columns[k].x) & 255u;
++    }
+     let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
+     if (shade == NO_WALK) {
+         return NO_WALK;

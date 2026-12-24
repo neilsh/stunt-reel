@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use stunt_core::anchor::{AnchorPoint, parse_anchor_table};
 use stunt_core::contracts::{NodeKind, SCENERY_PROP, SodModelIr};
 use stunt_core::sod::{DecodeMode, ShadeLight, decode_sod};
-use stunt_core::world::{GROUND_NODE, ScnStopReason, WorldInputs, build_world};
+use stunt_core::world::{
+    Bake, GROUND_NODE, LodSpan, ScnStopReason, WorldInputs, build_world, build_world_as,
+};
 
 fn fixtures_dir() -> PathBuf {
     crate::test_support::workspace_root()
@@ -96,9 +98,10 @@ fn nothing_to_build_yields_none() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     assert!(build_world(&inputs, &HashMap::new()).is_none());
@@ -111,9 +114,10 @@ fn nothing_to_build_yields_none() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     assert!(build_world(&inputs, &HashMap::new()).is_none());
@@ -128,9 +132,10 @@ fn anchors_without_map_get_a_fallback_ground_plane() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -164,9 +169,10 @@ fn terrain_patch_maps_anchors_into_i1() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -193,9 +199,10 @@ fn patch_indexing_beyond_the_anchor_table_is_rejected() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -214,9 +221,10 @@ fn patch_touching_a_sentinel_anchor_is_counted_but_not_drawn() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -240,12 +248,13 @@ fn scenery_drops_props_that_stay_subpixel_along_the_camera_path() {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some(scenery.as_slice().into()),
             view_eyes: eyes,
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(eyes, 1, 0.804),
+            scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("world").props_placed
@@ -296,12 +305,13 @@ fn scenery_places_deduplicated_props_offset_into_i1() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -347,12 +357,13 @@ fn scenery_only_world_is_still_built() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -376,12 +387,13 @@ fn decal_meshes_of_props_go_to_a_child_batch() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -443,9 +455,10 @@ fn bounds_cover_every_vertex() {
         scenery: None,
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -465,12 +478,13 @@ fn cyclic_scenery_list_stops_promptly_and_reports_it() {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &fixture_shapes(0x0105)).expect("world");
@@ -488,12 +502,13 @@ fn well_formed_scenery_reports_no_stop() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -520,12 +535,13 @@ fn each_placement_keeps_a_record_of_its_node_path_and_collision_lists() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[[-10.0, -20.0, 40.0]],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[[-10.0, -20.0, 40.0]], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -607,12 +623,13 @@ fn after_entry(eye: [f32; 3], target: [f32; 3], position: [f32; 3], extent: i32)
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -658,4 +675,41 @@ fn the_records_order_a_slot_as_the_python_walk_does() {
         after_entry(eye, look_z, [150.0, 0.0, 0.0], 5),
         [0x0C01, 0x0C02]
     );
+}
+
+/// A world built with its gated props kept out of the mesh expands to the world built with
+/// every prop baked: the same mesh and prop runs, bounds and placement records.
+#[test]
+fn a_shared_build_expands_to_the_baked_build() {
+    let shapes = fixture_shapes(0x0105);
+    // Word 1: SP_POS x=10 y=-20 z=30, next -> word 6, so the prop stands 20 m up.
+    // Word 6: SP_1NODE (stand-in 0x0999, ext 10, splitdist 105), its subtree -> word 11.
+    // Word 11: SP_LEAF obj=0x0105.
+    let words = [0, 0, 10, -20, 30, 12, 2, 0x0999, 10, 105, 22, 10, 0x0105];
+    let scenery = words_to_bytes(&words);
+    let anchors = fixture_anchors();
+    // A camera path from beside the prop to 3 km off, across the node's split distance, so
+    // the gate is tested per frame.
+    let eyes = [[-10.0, -20.0, 40.0], [-10.0, -20.0, 3000.0]];
+    let inputs = WorldInputs {
+        anchors: &anchors,
+        map: None,
+        scenery: Some(scenery.as_slice().into()),
+        view_eyes: &eyes,
+        max_zoom: 1.0,
+        lod_spans: &LodSpan::path(&eyes, 1, 0.804),
+        scenery_detail: 1,
+        anchored_shapes: &HashMap::new(),
+        open_hills: &[],
+        light: ShadeLight::default(),
+    };
+    let baked = build_world_as(&inputs, &shapes, Bake::All).expect("world");
+    let shared = build_world_as(&inputs, &shapes, Bake::Shared).expect("world");
+    assert!(baked.unbaked.nodes.is_empty());
+    assert!(!shared.unbaked.nodes.is_empty(), "the gated prop un-bakes");
+    assert!(shared.ir.vertices.len() < baked.ir.vertices.len());
+    assert_eq!(shared.baked(), (baked.ir.clone(), baked.prop_runs.clone()));
+    assert_eq!(shared.bounds, baked.bounds);
+    assert_eq!(shared.placements, baked.placements);
+    assert_eq!(shared.props_placed, baked.props_placed);
 }

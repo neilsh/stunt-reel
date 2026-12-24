@@ -1,191 +1,126 @@
 # Agents and harnesses
 
 This repository is worked by more than one agent harness — DeepSeek Harness, Claude Code, Antigravity and Codex today, some of them hosted in T3 Code, and whichever one the next contributor brings — as well as by people.
-The policy below is the same for all of them because it is a policy of the repository; the notes under it are capability facts about one harness on one host, which is why they are dated and kept apart.
+The policy below applies to all of them; host capability notes are dated on their linked pages and kept apart.
 Nothing here is a fact about Stunt Island.
 
 ## Policy (any agent)
 
-* **The gate, `mise run` and the one-writer rule are in [AGENTS.md](../AGENTS.md#working-economically)**; worktree placement and reaping are under [Worktrees](../AGENTS.md#worktrees).
-* **Worktree-per-writer is an opt-in mode** for at least two genuinely independent tickets: disjoint files, separately verifiable, no shared file.
-  Each writer branches from the Lead's current `HEAD`, commits only on its own branch, and at most two writers plus the Lead work at once; the Lead integrates in the same session, in dependency order, with the full gate at the tip.
-  The contract is [the retro-hardening plan](../work/2026-10/retro-hardening/retro-hardening-2026-10-25.md).
-  Unattended runs use about two implementers the same way, except each opens its own PR; a dependent item starts after its parent merges, or is stacked and armed after it.
+* **Gate, `mise run` and one-writer rule:** see [AGENTS.md](../AGENTS.md#working-economically); worktree placement and reaping are under [Worktrees](../AGENTS.md#worktrees).
+* **Worktree-per-writer is opt-in** for at least two independent tickets (disjoint files, separately verifiable, no shared file).
+  Each writer branches from the Lead's current `HEAD`, commits only on its own branch, and at most two writers plus the Lead work at once; the Lead integrates in the same session, in dependency order, with the full gate at the tip ([retro-hardening plan](../work/2026-10/retro-hardening/retro-hardening-2026-10-25.md)).
+  Unattended runs use about two implementers the same way, each opening its own PR; dependent items start after their parent merges or stack and are armed after it.
 * **Route implementers by `model-tier:` and `model-context:` labels, then by fit** ([`triage-labels.md`](agents/triage-labels.md#model-roles)); the labels advise, and a model Neil names wins.
-  Each harness's model and starting effort for a tier, and which models are `wide`, are in [`harness/models.md`](harness/models.md).
-  An issue goes to its tier's model on an available harness, and a `wide` one to a `wide` model for the tier (or the tier's model with its harness's long-context option), except:
-  * `light`, `wide` or not, goes to dsh first where it is available; without dsh, `light` + `wide` goes to `Haiku` if the material fits in about 100K tokens, else `Sonnet`.
-  * `medium` goes to `Haiku` first when the plan names the files, the change and the test that must pass (below).
-  * dsh takes no other tier: a tier outranks dsh-first.
+  Models, starting efforts and `wide` caps live in [`harness/models.md`](harness/models.md).
+  An issue goes to its tier's model on an available harness, and a `wide` one to a `wide` model (or the tier's model with long-context), except:
+  * `light`, `wide` or not, goes first to Ember (`opencode-go/muse-ember-1.1`) through [opencode](harness/opencode.md) where available, else dsh; with neither, `light` + `wide` goes to `Haiku` if it fits in about 100K tokens, else `Opus` at `medium`.
+  * `medium` goes first to DeepSeek Flash (`opencode-go/deepseek-v4.1-flash`) through opencode, else dsh, when its issue has a dsh-ready plan ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh)); otherwise `Opus` at `medium`, with no Haiku first attempt.
+  * Neither opencode nor dsh takes `heavy`: a tier outranks dsh-first.
+  * "dsh" anywhere in a brief, plan or routing rule means this route: opencode's `light` or `medium` model first, dsh `deepseek-flash` only where opencode is unavailable (Neil, 2026-12-18); for blind sheets, the `medium` model only ([graders](howto/blind-grade-open-models.md)).
 
-  An issue with no tier, or two, routes as the tier its work fits ([the label meanings](agents/triage-labels.md#model-roles)), so dsh takes it only where the spec is clear and the task needs no judgment over evidence (prefix-cache hit rate is not the test).
-  Otherwise subagents use the session model (`inherit`) and the same provider's `light` model only for simple bounded work: surveys, mapping tables, mechanical edits, grading against a calibrated rubric, and browser UI; never escalate above the session model or switch provider families outside this routing.
-* **Haiku first, then Sonnet** (adopted 2026-11-27 for cost: a failed Haiku attempt costs little next to `Sonnet`, [prices](harness/models.md#notes)).
-  A Haiku builder stops and reports instead of pushing on when the gate fails twice, the change needs a file or a decision the plan does not name, or its context passes about 100K tokens, where Haiku's price jumps.
-  A stopped attempt, or a Haiku-built PR whose review finds more than wording, is redone from the plan by a fresh `Sonnet` session, not patched; the redo's PR says `escalated: from Haiku`, and a `light` issue also moves up to `medium` (the bump in [`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md) step 6).
-  An issue with an escalated Haiku attempt goes to `Sonnet` on every later claim, whatever its tier says.
-  `heavy` work gets no Haiku-first attempt, though its simple bounded steps may use `Haiku` subagents as above, because its hard part is the diagnosis, where a cheaper model's plausible wrong answer costs more than it saves.
-* **A PR body names its route** in one line ([`worker-brief.md`](../.agents/skills/running-unattended/worker-brief.md) step 6), `Route: built by <model> · <tier label or no tier> · escalated: no | from <model> · refactor: none | small | reviewed`, so rework can be counted per tier from merged PRs (`refactor:` records the higher-tier refactor commit below, `small` or second-`reviewed`, and is `none` when there was none): rework rate = (escalated PRs + PRs needing a fix or revert within 14 days of merge) / PRs merged, where the 14 days is this policy's choice of window.
-  Haiku-first on `medium` is a trial: after 10 Haiku-built `medium` PRs, a rework rate over 30% sends `medium` back to `Sonnet`, and a revert for a fault its review should have caught moves the first review of Haiku-built `light` PRs from the `reviewer` agent to Opus, or adds a second, Antigravity review after the Opus one on `medium`.
-* **Review.**
-  * By default the Sonnet [reviewer agent](../.claude/agents/reviewer.md) takes first reviews and re-reviews.
-  * The first review of a PR built by a `medium` model, by dsh, or by Haiku on a `medium` issue goes to a *`heavy` reviewer*, the `heavy` model of an available harness in [`harness/models.md`](harness/models.md): on Claude Code, a general-purpose subagent with `model: opus` and `Opus` as `<Reviewer>` in the brief (not the `reviewer` agent with a model override, which names `Sonnet`); elsewhere, an Antigravity or Codex worker.
-    On #160 a Sonnet review missed four real bugs that an Opus review then found, among them a preflight that built despite `--no-build`.
-  * A `light` PR built by a `light` model other than dsh gets the `reviewer` agent with the plan comment in its brief, since the review checks the diff against an exact plan, or a `heavy` reviewer when the diff touches `crates/stunt-core/src/contracts/` or a path rule 5 names.
-  * Re-reviews prefer Antigravity when Gemini quota allows, otherwise the `reviewer` agent; they cover only what changed since the last reviewed commit, run once after every finding is fixed, and are skipped for a wording-only fix (reply with the new text).
-  * On a PR whose diff touches a path rule 5 names, any fix, rebase or merge, wording-only included, is committed locally and re-reviewed at its SHA before the push, and a rebase or merge needs a fresh `clean` comment at the new head; for a conflict only in `research/MAP.md`, that re-review only confirms `mise run knowledge-map -- --check` and a diff showing only `main`'s files ([`pr-and-filing.md`](../.agents/skills/running-unattended/pr-and-filing.md) step 1).
-* **A higher-tier first review also improves the code** (adopted 2026-11-27, so the cheaper builder's work gets the stronger model's refactors as well as its fixes).
-  When the first review runs on a model a tier above the builder's (a `heavy` reviewer's first review of a `medium`- or dsh-built PR, or the `reviewer` agent's of a `light`-model-built `light` one), it marks each item of its `Alternatives` section `apply`, for a refactor or improvement worth its cost on this PR, or `owner`, for one that needs Neil's choice or reaches past the diff.
-  After every finding is fixed, a fresh session on the reviewer's model applies the `apply` items from the review comment as one `refactor:` commit and sets the PR's `Route:` line, which stays `refactor: none` when no item is marked `apply` or every one is dropped; the reviewer itself still never edits the branch, and an item found wrong on contact is dropped with a reply on the PR saying why.
-  The commit is *small* when it changes no behaviour (no output, test expectation, public signature, CLI flag or file path), touches neither `crates/stunt-core/src/contracts/` nor a path rule 5 names, and changes at most about 40 lines; renames, dead-code removal and calls to an existing helper usually are.
-  The refactor session judges *small* and states the changed-line count in its PR reply.
-  A small commit needs only the gate; any other gets a fresh review of that commit's diff by another agent before merge, the `reviewer` agent, or a `heavy` reviewer when it touches `crates/stunt-core/src/contracts/` or a rule 5 path, under the re-review rules above, so on a rule 5 PR it is reviewed at its SHA before the push.
-  Applied items are not findings: applying them never escalates a Haiku attempt and is not itself rework, though a later fix or revert of the refactor commit counts as rework like any other.
-* **An unattended run has a coordinator and workers.**
-  The coordinator runs on the current session's model, reads no diffs or issue bodies (workers read them and report), appends every item transition to `build/scratch/run-state.md`, and hands off, when its context passes about 100k tokens, instead of compacting: it starts a fresh coordinator from that file's content (a cloud session's new container cannot read the gitignored file, so the content goes in the new session's prompt), or runs Shutdown where it cannot start one.
-  In a cloud session either waits until no worker is in flight, or until every in-flight item has a pushed branch (a rule 5 item only after its review and push), since an unpushed commit is lost with the container; any other item is released and listed under Needs you.
-  When a person has asked CodeRabbit for a review, it checks once, at the 20-minute timeout.
-  The skill lists the `orca orchestration` flags the coordinator and workers need, so nobody loads `--help` or the orchestration guide into context.
-  The contract is [`coordinator.md`](../.agents/skills/running-unattended/coordinator.md); the reasons are in #509.
-* **A Claude implementer ends when its PR opens** (for a diff that changes a path rule 5 names, when it commits: the coordinator pushes after the fresh review, and a spec or plan is reviewed before its commit), or earlier if its context passes about 150k tokens; a fresh worker starts from the PR and the review comment to make the fixes, while dsh workers may keep their session.
-  Before asking for review, the implementer scans its own diff for the `AGENTS.md` § 3 rule 5 words and checks every quoted figure against its source.
-* **Prototypes stop once measured:** no PR polish, review or docs until one is chosen; run parallel prototypes only for decisions that are hard to undo.
-  Measuring is optional — compare cost with `ccusage` blocks and sessions joined to roles; the quality guard is that no merged PR needs a fix or revert afterwards.
-* **Subagent-driven development reviews once per PR.**
-  `superpowers:subagent-driven-development` runs one fresh-context review of the finished branch before the PR — the `reviewer` agent, or a `heavy` reviewer for a `medium`- or dsh-built branch; a fix wave goes straight to the gate.
-  Size each task so its implementer finishes within about 150 turns.
-* **A subagent leaves nothing running when it reports.**
-  It runs the gate in the foreground (on Claude Code, with a 600 s timeout) and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
-* **Approvals the user need not give.**
-  * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
-  * A [startable](agents/issue-tracker.md#conventions) issue labelled `status:ready-for-agent` goes straight to a plan, or to implementation when it needs none; brainstorming is for the rest.
-* No harness enforces any of this for you: `mise.toml` and `gate.py` enforce the gate, and the rest is reviewed.
+  An issue with no tier, or two, routes as the tier its work fits ([label meanings](agents/triage-labels.md#model-roles)), so dsh takes it only where the spec is clear and needs no judgment over evidence (prefix-cache hit rate is not the test).
+  Otherwise subagents use `inherit` and the same provider's `light` model only for simple bounded work (surveys, mapping tables, mechanical edits, grading against a calibrated rubric — never blind sheets on opencode's `light` model — and browser UI); never escalate above the session model or switch provider families outside this routing.
+* **OpenCode Go models in unattended runs are paid-only:** never use `-free` variants ([`harness/models.md`](harness/models.md#notes) lists the soft model preferences; the paid-only rule and the `Opus` reviewer default stand).
+* **Haiku first on `light`, then `Opus` at `medium`.**
+  _Source: [2026-11-27 adoption](../work/2026-12/distill-harness/journal.md#2026-11-27-haiku-first-on-light-and-higher-tier-refactor-adoption)._
+  A Haiku builder stops and reports instead of pushing on when the gate fails twice, the change needs a file or decision the plan does not name, or its context passes about 100K tokens (where Haiku's price jumps, [prices](harness/models.md#notes)).
+  A stopped attempt, or a Haiku-built PR whose review finds more than wording, is redone from the plan by a fresh `Opus` session at `medium`, not patched; the redo's PR says `escalated: from Haiku (<reason>: <clause>)`, a `light` issue moves up to `medium` ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md) step 6), and an issue with an escalated Haiku attempt stays on `Opus` at `medium` or above on every later claim, whatever its tier says.
+  `heavy` work gets no Haiku-first attempt (its hard part is the diagnosis, where a cheaper model's plausible wrong answer costs more than it saves), though its simple bounded steps may use `Haiku` subagents as above.
+  Haiku-first on `medium` ended after passing its 30% escalation bar after 10 attempts; `light` stays Haiku-first, and a revert of a Haiku-built `light` PR for a fault review should have caught moves that tier's first review from the `reviewer` agent to a `heavy` reviewer.
+  The unattended Shutdown summary tallies Haiku first attempts and escalations per tier ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md) Shutdown step 4); find stopped attempts in `Released claim:` comments (`Haiku stopped`) and escalated ones by `Route:`.
+  _Source: [2026-12-01 ended `medium` trial](../work/2026-12/distill-harness/journal.md#2026-12-01-haiku-first-on-medium-ended-and-foreground-subagent-cost-readout)._
+* **A PR body names its route** in one line ([`worker-brief.md`](../.agents/skills/running-unattended/worker-brief.md) step 6), `Route: built by <model> · <tier label or no tier> · escalated: no | from <model> (<reason>: <clause>) · refactor: none | small | reviewed`, where `<reason>` is `gate`, `unplanned`, `context` or `review` and `<clause>` says what was missing (repeating the stopped attempt's report; for `review`, the review comment URL), a model Neil named is followed by `(named)`, and `refactor:` is `small`, second-`reviewed`, or `none` (when no higher-tier refactor commit ran), so rework can be counted per tier and per reason from merged PRs.
+  Rework rate = (escalated PRs + PRs needing a fix or revert within 14 days of merge) / PRs merged (14 days is this policy's window).
+  * `built by` names the primary substantive implementation model whose code forms the merged base.
+    The coordinator, committer, pusher or PR opener does not change it, nor do bounded review fixes.
+    A full rewrite supersedes the base: the rewriting model becomes primary, with the stopped attempt kept in `escalated:`.
+  * When severable substantive contributions from multiple models survive, the base builder is primary and each later model whose substantive implementation (code, tests or substantive doc claims) survives beyond bounded fixes is an additional builder.
+    Name each in plain prose as a separate sentence (e.g. "Also substantively built by Ember (the parser tests).").
+    Never write a second `Route:` line or put an additional builder inside `built by`; a discarded stopped attempt is not an additional builder (`escalated:` records it).
+  * Builder participation tallies each distinct substantive implementation model once per PR (primary plus prose additional builders), so totals can exceed PRs merged without changing the rework-rate denominator or Haiku-first attempt tally.
+  * Review is *bounded* when clean, a short confirmation (body-only at an unchanged SHA, or wording-only), or in-scope nits under about 30 lines with no output, behaviour, test-expectation, public-signature, CLI-flag or file-path change ([`harness/review.md`](harness/review.md) holds both the about-30-line nit rule and the separate refactor *small* test).
+    Bounded review leaves `built by` unchanged, needs no separate credit, and does not change `refactor:`.
+  * Review is *material* when findings bring code, test or substantive doc fixes beyond that bound, including behaviour or test-expectation changes.
+    Credit it in plain prose as a separate sentence (e.g. "Material review by Opus: ...").
+    Material review alone leaves `refactor:` unchanged (`none` unless a higher-tier refactor commit ran).
+    A fresh session on the reviewer's model that authors a substantive fix or refactor commit is also an additional builder in prose, tallied once per PR; a non-authoring material reviewer gets only material-review credit.
+  * Model names before the first `·` are free-form text (`python/scripts/pr_lint.py` accepts any non-`·` text); write the actual model (with variant/effort where useful, e.g. `dsh deepseek-flash`, `Opus`) and `(named)` when Neil named it.
+    Do not write a role (`coordinator`, `worker`, `reviewer`) or a harness name alone when the model is known.
+  * `note attribution:` is informational: when the last non-blank line does not match a Claude Code attribution footer, `pr_lint.py` prints `note attribution: ... not an attribution line`, never a failure (`python/stunt_reel/pr_body.py`), so another harness's normal template body shows it without failing; it is unrelated to `Route:` failures (which fail unless `--hand` is passed for Neil's own PR).
+  * Filled examples:
+    `Route: built by Ember · model-tier:medium · escalated: no · refactor: none` — worker-built; coordinator may commit, push and open the PR without changing `built by`.
+    `Route: built by Opus · model-tier:heavy · escalated: no · refactor: none` — add a prose sentence such as "Also substantively built by Ember (the parser tests)." if another model authored surviving substantive implementation.
+    `Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · escalated: no · refactor: none` — Neil named the model.
+    `Route: built by Opus · model-tier:medium · escalated: from Haiku (unplanned: the plan names no test for a yawed camera) · refactor: none` — Haiku stopped; redo model is primary.
+    `Route: built by dsh · model-tier:medium · escalated: no · refactor: small` — higher-tier small refactor commit applied.
+    `Route: built by Opus · model-tier:medium · escalated: from Haiku (context: it reached the context limit) · refactor: reviewed` — escalation plus reviewed refactor commit (redo tier, since `heavy` gets no Haiku-first attempt).
+    `Route: built by dsh · no tier · escalated: no · refactor: none` — no tier label; bounded review changes nothing, and material review is credited in prose with `refactor: none` unchanged unless a refactor commit ran.
+* **`medium` effort on a `heavy` build is a trial** for the next unattended run: build one `heavy` issue with a verified plan on `Opus` at `medium` (`Opus` at `high` keeps the plan, `reviewer` agent reviews), and compare review rounds and cost with `Opus` at `high` (#1288 on `Opus`: about $10.5 at list price).
+* **Review and higher-tier refactors** are in [`harness/review.md`](harness/review.md): one first review per PR by the `Opus` reviewer agent at `medium` effort (provisional), `Waived:` for missing requirements, Hydrogen first review on ADR/research PRs when quota allows, `heavy` reviewer rules, under-30-line nit fixes in the same PR, short confirmation vs full re-review, rule 5 pre-push re-review, and higher-tier `apply`/`owner` refactor commits.
+* **An unattended run has a coordinator and workers** ([`coordinator.md`](../.agents/skills/running-unattended/coordinator.md)): the coordinator runs on the session model, reads no diffs or issue bodies, logs transitions in `build/scratch/run-state.md`, and hands off past about 120k tokens (or at 200k without waiting for a break).
+  Cloud handoffs wait for in-flight workers or pushed branches (rule 5 items only after review and push); anything else is released under Needs you.
+  CodeRabbit reviews requested by a person are checked once at the 20-minute timeout.
+* **A Claude implementer ends when its PR opens** (or at commit on rule 5 paths — the coordinator pushes after review — or past about 150k tokens; a spec or plan is reviewed before its commit); a fresh worker handles review fixes, while dsh workers may keep their session.
+  Before requesting review, scan the diff for `AGENTS.md` § 3 rule 5 words and check every quoted figure against its source.
+* **Prototypes stop once measured:** no PR polish, review or docs until chosen; parallel prototypes only for hard-to-undo decisions.
+  Cost comparison (`ccusage`) is optional; quality guard is no merged PR needing a later fix or revert.
+* **Subagent-driven development** (`superpowers:subagent-driven-development`) runs one fresh `reviewer`-agent review of the finished branch before the PR; a fix wave goes straight to the gate, and tasks are sized under about 150 turns.
+* **Run subagents in the foreground** when the next step waits on the result; on Claude Code a background subagent was seen waking its lead twice (report then task notification), rereading full context for nothing, so background is for parallel work the lead carries on beside.
+  _Source: [2026-12-01 wake-cost readout](../work/2026-12/distill-harness/journal.md#2026-12-01-haiku-first-on-medium-ended-and-foreground-subagent-cost-readout)._
+* **A subagent leaves nothing running when it reports:** run the gate in the foreground where a verified long-running path exists, and stop any background job or monitor before reporting; where none is documented, run the scoped command or the harness's documented background mechanism ([Run the gate under a harness deadline](howto/run-the-gate-under-a-harness-deadline.md)).
+  The 600 s figure for Claude Code is unverified as a maximum ([`harness/claude-code.md`](harness/claude-code.md)).
+  _Source: [leftover monitors observation](../work/2026-12/distill-harness/journal.md#2026-12-19-leftover-monitors-observation-date-of-578-not-stated-in-source)._
+* **Approvals the user need not give:**
+  * A fresh subagent reviews each spec or plan and the author revises it before presenting it.
+  * A [startable](agents/issue-tracker.md#conventions) `status:ready-for-agent` issue goes straight to a plan or implementation; brainstorming is for the rest.
+  * A tentative plan for a `model-tier:light` or small issue skips `status:plan-review` once a fresh review finds no open decision; medium and larger plans still wait for Neil (Neil, 2026-12-08).
+  * Changes to `.github/workflows/`, `manifests/`, `python/stunt_reel/cloud_assets.py` and `.claude/cloud-setup.sh` merge on green CI and a clean reviewer verdict with no code-owner approval (`CODEOWNERS` only requests review; `main` ruleset requires none; Neil, 2026-12-14).
+* **A `light` or `medium` plan ends with a `## Implementer brief (dsh-ready)` section** (Neil, 2026-12-09) at the detail of [`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh), each step marked `dsh` or `Claude, not dsh` with a one-line reason, or `Claude, open: <choice>` (owner choices go to `status:plan-review`).
+  The brief does not change the issue's tier.
+* **A Claude Project** (coordinator plus one thread per issue) follows [`harness/claude-projects.md`](harness/claude-projects.md).
+* No harness enforces any of this: the mise tasks and `gate.py` enforce the gate, and the rest is reviewed.
 
 ## DeepSeek Harness
 
-What it confines, asks and gives you on this host is on its own page, [`harness/deepseek.md`](harness/deepseek.md).
+Host observations and policy record are on [`harness/deepseek.md`](harness/deepseek.md).
 
 ## Claude Code
 
-[.claude/settings.json](../.claude/settings.json) is committed, so this harness's settings *can* ship with the checkout and be reviewed in a PR, unlike DeepSeek Harness's.
-Its `permissions.allow` block covers `mise run *`, the git and `gh` commands a [`running-unattended`](../.agents/skills/running-unattended/SKILL.md) run uses (branch, commit, push to a branch, open a PR, arm or disarm squash auto-merge, file and edit issues) and the `orca orchestration` commands, so a worker in a fresh checkout or Orca workspace runs most of the loop without a permission prompt.
-The git and `gh` rules are written for the Bash tool; the same commands through the PowerShell tool, a cloud session's REST auto-merge route and a rebase onto a stack parent still ask.
-Its `permissions.deny` block is a best-effort backstop for what that skill forbids, matched on common spellings: a push to `main`, a force push, skipping hooks, `gh pr merge --admin`, staging everything, `mise run reap -- --force` and `git worktree remove`.
-The server-side guard is the `main` ruleset on GitHub (required status checks and linear history; no force push or deletion), not this list.
-A rule matches the whole command, commit message included, so a message containing ` -a `, ` -n `, `--all` or `--no-verify` is refused too: reword it.
-Anything else still asks per command unless `.claude/settings.local.json` allows it.
-[`CLAUDE.md`](../CLAUDE.md) is a stub that imports `AGENTS.md`, because Claude Code reads `CLAUDE.md` and this repo's guide has the other name.
-`.claude/skills` is likewise a committed symlink to `../.agents/skills`, because Claude Code looks for project skills in `.claude/skills/`, not `.agents/skills/`.
-A checkout made without symlink support (`core.symlinks=false`, common on Windows without Developer Mode) gets a one-line text file there instead, and Claude Code sees no project skills.
-
-Glob and search from a named folder: Claude Code's Glob ignores `.gitignore` and `.ignore`, so from the root it walks every worktree under `.claude/worktrees/` (about 200,000 files each through their data-root links) and can time out.
-Pass `path`, or `ls` the root.
-
-A branch another worktree holds is fixed as in [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md).
-
-Not yet documented: its timeout behaviour, and its sandboxing beyond the integrity label below.
-Fill that in from observation, not from vendor documentation — this page records what we have seen.
-
-### Desktop app: Auto-fix and isolated subagents
-
-Observed 2026-11-08.
-
-* **The user turns on Auto-fix for a PR `gh stack submit` opened.**
-  `mcp__ccd_pr__set_monitor` attaches only to a PR the app is sure this session opened, and refused it for each of #309, #310, #312 and #313; ask the user rather than retry.
-* **An isolated subagent starts from `origin/HEAD`, not the session's `HEAD`.**
-  Worktree isolation cuts its `worktree-agent-*` branch from the remote default branch as last fetched; all five subagents on 2026-11-08 started there.
-  A brief whose work needs the Lead's unmerged commits, a worktree-per-writer task among them, names the Lead's commit and has the subagent run `git switch -c <branch> <commit>`, and the subagent reports `<branch>` as the one holding its work.
-  That worktree and branch outlive it and go as [`managing-worktrees`](../.agents/skills/managing-worktrees/SKILL.md) step 6 says.
-* **A session that hands the rest of its work to a session it starts stays quiet.**
-  The app wakes it whenever that session ends a turn.
-  It answers each progress note in one line with no tool calls and checks the result once, when the session reports it done.
-  Observed 2026-11-15: the #576 planning session spent 16 Opus turns at about 190k tokens of context relaying its build session, 6 of them re-running `git log`.
-* **A started session's brief asks for its whole answer in its wrap-up recap.**
-  The note that wakes the starting session quotes the recap, then the final message, cut at 400 characters ("first 400 of 1176 characters"), so an answer in the recap needs no read of the session's events.
-  Observed 2026-11-15: the #576 planning session called `list_events` 5 times, twice paging back, for two started sessions' reports its notes had cut off.
-* **A started session's branch and PR state comes from `gh`.**
-  A turn the user drives in that session sends no note, so its notes go stale.
-  Observed 2026-11-15: the #576 planning session told the user two spike branches were unpushed after the user had them opened as #580 and #581.
-
-### A low-integrity virtualenv
-
-Seen once (2026-11-01): every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
-The checkout root carried an inheritable `Mandatory Label\Low`, which `.venv` inherited; `icacls .venv` shows it.
-The machine's owner removes it with `icacls <checkout> /setintegritylevel (OI)(CI)M` and recreates `.venv`.
-Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md).
+Host observations and `.claude/settings.json` (including Desktop Auto-fix and isolated subagents) are on [`harness/claude-code.md`](harness/claude-code.md).
+Windows Low-integrity labels and ACL failures are in [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
 
 ## Antigravity
 
-Observed on `local-windows`, 2026-11-13:
-
-* **What it confines:** File tools write inside the active workspace and the conversation's artifact directory under `~/.gemini/antigravity/brain/<conversation-id>` (reads can also reach installed skills under `~/.gemini/`).
-  With an Orchestrator selected (seen with `Orchestrator (Argon)`, whose planner Antigravity marks as leaving soon), planning and `[plan review]` turns run on the planner with editing tools (`edit_file`, `write_file`) refused until `exit_plan_mode` hands the plan to the executor's (`Hydrogen`) turn.
-* **The shell it gives you:** Each `run_command` call starts a fresh Windows PowerShell process in the workspace root (`$env:` assignments and `Set-Location` do not persist across calls), so the [Windows PowerShell 5.1](#windows-powershell-51) rules below apply.
-  Commands that run past `WaitMsBeforeAsync` continue as background tasks and wake the turn on completion; `schedule` sets one-shot timers without shell polling.
-* **Approvals and settings:** Project skills under [`.agents/skills/`](../.agents/skills/) and [`AGENTS.md`](../AGENTS.md) ship with the checkout.
-  Model selection, sandbox mode, and command allowlists live in `~/.gemini/antigravity` on the host and cannot be committed.
-
-Observed on a Debian 12 cloud VM, 2026-11-18 ([`cloud-antigravity.md`](../.agents/skills/working-in-an-environment/cloud-antigravity.md)):
-
-* **What it confines:** Runs as non-root `antigravity` (`uid=1000`) with `/` read-only (`RUSTUP_HOME=/usr/local/rustup`, `/usr/local/bin/uv` `0.13.8`); writable storage includes `/home/antigravity` (19 GB XFS, persists across sleep/wake) and `/tmp` (overlay, resets on sleep/wake).
-* **The shell and setup:** Each `run_command` starts a fresh non-interactive `bash` sourcing `~/.bashrc` via `BASH_ENV`.
-  [`.agents/environment.json`](../.agents/environment.json) runs `bash .claude/cloud-setup.sh --antigravity`, and project-local `/home/antigravity/env-setup.sh` fetches archives and builds the game trees; `.claude/settings.json` `SessionStart` hooks do not run.
-* **Proxy and plugins:** Outbound HTTPS goes through `agy-plugin-proxy` (`gh` GraphQL commands work; `gdrive` reads Drive resources).
+Local and cloud-VM notes live on [`harness/antigravity.md`](harness/antigravity.md).
 
 ## Codex
 
-Routed by [`harness/models.md`](harness/models.md), with its settings in `~/.codex/config.toml`; what it confines, what shell it gives you and what it asks are not yet observed here.
+Routed by [`harness/models.md`](harness/models.md); settings live in `~/.codex/config.toml`; what it asks beyond the network retry below is not yet observed here.
+In one `local-windows` triage session, commands ran via `powershell.exe -Command "…"` without `-NoProfile` ([Windows PowerShell 5.1](harness/powershell.md)), and `gh repo view` and `gh api` failed with `connectex … forbidden by its access permissions` before `gh api` succeeded 9 s later, presumably after network approval; that reads as the sandbox rather than a GraphQL refusal — retry with network approval, since local `gh` speaks GraphQL.
+_Source: [2026-11-28 Codex observation](../work/2026-12/distill-harness/journal.md#2026-11-28-one-reviewer-rule-hydrogen-quota-and-codex-sandbox-observations)._
 
 ## T3 Code
 
-Observed on `local-windows`, 2026-11-22, with Claude as the thread's provider:
-
-* **What it is:** A desktop app that runs a provider's agent (Claude through the Agent SDK, dsh, Antigravity, Codex and others) in a thread, and adds its own MCP tools for delegating to child threads of any enabled provider, scheduling and pull requests; [`t3.md`](../.agents/skills/running-unattended/t3.md) is how an unattended run uses them.
-* **What it confines and asks:** Each thread has a permission mode (Supervised, Auto-accept edits, Auto, Full access); a child inherits its parent's and cannot exceed it.
-  In a Claude thread, the `SessionStart` hook printed `environment: local-windows` as it does in Claude Code, and the thread had `T3CODE_THREAD_ID` set.
-* **Where it works:** A new thread's worktree goes under the T3 home's `worktrees` folder (`~/.t3/worktrees/<project>/<name>`) unless [`harness-setup.md` § T3 Code](harness-setup.md#t3-code) moves it, on a `t3/` branch; it reaches the data root by configuration like any worktree ([ADR 0036](adr/0036-worktrees-reach-shared-state-by-configuration.md)).
-* **Settings:** Host settings live in the T3 home (`~/.t3`) and cannot be committed; a `t3.json` at the repository root would ship worktree checkout options, and none exists.
+Host observations (modes, worktrees, sibling launches, provider options and tool surface) are on [`harness/t3-code.md`](harness/t3-code.md).
 
 ## Windows PowerShell 5.1
 
-Any harness that shells out through the host's Windows PowerShell 5.1 meets these; observed under DeepSeek Harness (2026-10-25), Claude Code (2026-10-31) and Antigravity (2026-11-13).
-They are the shell of the `local-windows` environment ([`working-in-an-environment` § local-windows](../.agents/skills/working-in-an-environment/local-windows.md)).
-
-* **No `utf8NoBOM`.**
-  `Set-Content -Encoding utf8NoBOM` fails with "Unable to match the identifier name utf8NoBOM to a valid enumerator name", and one sweep's writes all failed while the sweep kept going, which reads like "nothing to change". 5.1's `Set-Content` and `Out-File` also write CRLF.
-  Write UTF-8 without a BOM and with LF through `[IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))`, with `` "`n" `` as the only line break in `$text`, and read one file back before running such a write over many.
-* **Commit messages from a file.**
-  A here-string piped to `git commit -F -` does not reach git.
-  Write the message with `WriteAllText` above and run `git commit -F <file>`.
-* **Issue and PR bodies from a file.**
-  Double-quoted PowerShell strings (`"..."` and `@"..."@`) treat backticks (`` ` ``) as escape characters and corrupt Markdown code spans.
-  Write the body to `build/scratch/<name>.md` (with the harness's file-write tool, or `WriteAllText` with a single-quoted `@'...'@` string) and pass `--body-file <file>` to `gh issue` and `gh pr`.
-* **Python one-offs go in a file.**
-  A nested `python -c "..."` loses backslashes and quotes through PowerShell 5.1, as a heredoc (`python - <<'EOF'`) does through Claude Code's Bash tool; write the script to `build/scratch/<name>.py` with the file-write tool and run `python build/scratch/<name>.py`.
-  A long JSON request body for `gh api` goes in a file with `gh api --input <file>`; a long jq filter has no from-file form, so ask for the fields with `--json` and filter with `ConvertFrom-Json` below.
-* **`;`, not `&&`.** 5.1 rejects `cmd1 && cmd2` with a `ParserError`; chain with `;`, and put a step that must stop on failure in its own call.
-* **Here-strings keep their text.**
-  `@'` must end its line (`$x = @'`) and `'@` must start one, at column 0; the single-quoted form passes text unchanged, while `@"..."@` expands `$` and backtick escapes.
-* **JSON written with a BOM.** 5.1's `-Encoding UTF8` writes a BOM, which Python's `json` rejects (`Unexpected UTF-8 BOM`); read such a file with `encoding="utf-8-sig"`, which strips it, or write the JSON from Python.
-* **Search with the Grep tool, not a shell.**
-  A pattern with quotes in it does not survive 5.1's quoting into a native command's arguments intact; the harness's own search tool takes it as written.
-* **Parse `gh` output with `ConvertFrom-Json`.**
-  A `gh ... --jq '<expression>'` filter loses its quotes the same way; ask for `--json <fields>` and pipe it to `ConvertFrom-Json` instead.
+PowerShell 5.1 pitfalls (encoding, `;` for `&&`, quoting, bodies from files) are on [`harness/powershell.md`](harness/powershell.md).
 
 ## Adding another harness
 
-Add a section when you have used the harness here, and state what it confines, what shell it gives you, what it asks before running a command, where its settings live, and whether those settings can be committed.
-Do not assume a behaviour because a different harness has it.
-Give a harness its own `docs/harness/<tool>.md`, as DeepSeek Harness has, when its section outgrows a screen.
+Add a section when you have used the harness here: state what it confines, its shell, what it asks before running a command, where its settings live, and whether they can be committed.
+Do not assume behaviour from another harness; give it a `docs/harness/<tool>.md` when its section outgrows a screen.
 
 ## Where the settings live
 
 | Harness | Settings | Ship with the checkout? |
 | --- | --- | --- |
 | DeepSeek Harness | `~/.dsh` on this host | no — host-local |
-| Claude Code | [.claude/settings.json](../.claude/settings.json), `.claude/skills` (link to `.agents/skills/`) plus `~/.claude/settings.json` | repo files yes, user file no |
-| Antigravity | [`.agents/environment.json`](../.agents/environment.json), [`.agents/skills/`](../.agents/skills/) plus `~/.gemini/antigravity` and cloud `/home/antigravity/env-setup.sh` | repo files yes, user files no |
+| Claude Code | [`.claude/settings.json`](../.claude/settings.json), `.claude/skills` (link to `.agents/skills/`), `~/.claude/settings.json` | repo files yes, user file no |
+| Antigravity | [`.agents/environment.json`](../.agents/environment.json), [`.agents/skills/`](../.agents/skills/), `~/.gemini/antigravity`, cloud `/home/antigravity/env-setup.sh` | repo files yes, user files no |
 | Codex | `~/.codex/config.toml` on this host | no — host-local |
-| T3 Code | `~/.t3` on this host, plus the thread provider's own settings | no — host-local |
+| T3 Code | `~/.t3` on this host, plus thread provider settings | no — host-local |
+| opencode (headless) | [`tools/opencode/headless.json`](../tools/opencode/headless.json) via wrapper ([`harness/opencode.md`](harness/opencode.md)), `~/.config/opencode`, `~/.local/share/opencode` | headless config yes, user files no |
 
-A checkout cannot ship the DeepSeek Harness policy, so [`harness/deepseek.md`](harness/deepseek.md) and this page are the repository's record of what it should be.
+A checkout cannot ship the DeepSeek Harness policy, so [`harness/deepseek.md`](harness/deepseek.md) and this page record what it should be.

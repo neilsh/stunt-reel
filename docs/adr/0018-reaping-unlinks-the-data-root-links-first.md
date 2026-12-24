@@ -19,6 +19,14 @@ amended 2026-11-26 (issue #1112): Orca not running no longer keeps an idle revie
 review is a subagent Orca does not see; Orca is consulted when it can be read, and one whose path holds
 `orca/workspaces` is still left alone while it cannot.
 
+amended 2026-11-28 (issue #1298): the `--reviews` quiet window is one hour, not the six hours above
+and below, since a review lasts 5-30 minutes and 36 idle review checkouts held the disk under its bar.
+
+amended 2026-11-29 (issue #1339): step 6 deletes a patch-equivalent branch with `git update-ref -d`
+against its classified head, not `-D` (PR #1310); the expected head keeps a branch that moved on.
+
+amended 2026-12-01 (issue #1437): `--targets` clears `target/` in a worktree outside the pool, after the same link walk and proof, when its branch has merged or its HEAD is detached; `--prune` removes a leftover directory that holds `Cargo.toml` and `AGENTS.md` once it holds no link and its `.git` is missing or a file naming a gitdir that is gone (a `.git` directory, a clone, is never removed), superseding step 7's and the Consequences' "only when they hold nothing but links"; a failed `git worktree remove` names `--prune` as the way to clear what it left.
+
 accepted; `mise run reap` is the only supported way to remove a linked worktree.
 
 ## Context
@@ -74,8 +82,11 @@ that no recursive delete ever sees a link git does not track:
 5. **remove** — only now does `git worktree remove` run (`--force` only when untracked
    files were explicitly allowed); no link git does not track is left to follow, and git
    removes the tracked symlinks as leaves;
-6. **delete the branch** — `-d` for an ancestor of `main`, `-D` for a patch-equivalent
-   branch, and none for a detached review worktree;
+6. **delete the branch** — `git branch -d` for an ancestor of `main`, which refuses an unmerged
+   tip; `git update-ref -d refs/heads/<branch> <head>` for a branch that is not an ancestor of
+   `main` but whose patches `main` holds (`--cherry`) or whose tip is a merged PR's head, passing
+   the head that was classified, so a branch that moved after classification is kept; and nothing
+   for a detached review worktree, which has no branch;
 7. **`--prune`** — remove pool directories git no longer registers (only when they hold
    nothing but links) and branches no worktree holds.
 

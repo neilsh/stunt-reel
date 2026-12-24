@@ -4,12 +4,14 @@
 
 accepted 2026-11-27 for [#1066](https://github.com/neilsh/stunt-reel/issues/1066); the owner chose to adopt it on 2026-11-27, after the bridge deck was kept out of it.
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1: within a list-ranked shape, depth follows the display list instead of geometry.
+Amended 2026-11-30 for [#1166](https://github.com/neilsh/stunt-reel/issues/1166): a sphere is now drawn as one screen-disc polygon, not 20 faces; the decision is unchanged and the wording below follows.
+Amended 2026-12-04 by [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md) for [#1751](https://github.com/neilsh/stunt-reel/issues/1751): in the parity look an actor's shape that this rule does not rank is painted in list order, each `OP_SORT` in facing order and each `ZLINETO` line at its list place; the **`OP_SORT` is unchanged** bullet and the unranked `ZLINETO` line hold for every other shape.
 
 ## Context
 
-`PLAYONE` paints a shape's polygons and `OP_SPHERE` discs in display-list order, so a later primitive covers an earlier one whatever its depth ([`render-model.md`](../../research/parity/render-model.md) § 2).
+`PLAYONE` paints a shape's polygons and `OP_SPHERE` discs in display-list order, so a later primitive covers an earlier one whatever its depth ([`render-model.md`](../../research/parity/drawing/render-model.md) § 2).
 We draw a sphere as an icosahedron in the depth buffer, so the nearer primitive wins instead.
-On `bomb`'s autumn trees that loses the capture's look: a later leaf cluster should cover the trunk and the earlier clusters, and a CPU painter in list order carries the capture's index on 0.85 to 0.91 of the trees' pixels against 0.59 to 0.69 for our render ([`prop-shape-loss.md`](../../research/parity/prop-shape-loss.md) § 2.3).
+On `bomb`'s autumn trees that loses the capture's look: a later leaf cluster should cover the trunk and the earlier clusters, and a CPU painter in list order carries the capture's index on 0.85 to 0.91 of the trees' pixels against 0.59 to 0.69 for our render ([`prop-shape-loss.md`](../../research/parity/drawing/prop-shape-loss.md) § 2.3).
 
 The prototypes and sweeps are in the [work folder's journal](../../work/2026-11/1066_sphere-list-order/journal.md).
 Flattening every shape with a sphere to its placement's depth raised `bomb`'s target frames but let the ground cover the near half of `location`'s forest canopies; taking the depth from the shape's near side fixed that, and left `location`'s bridge deck (a slab holding one small sphere) covering the road's markings.
@@ -17,10 +19,10 @@ Flattening every shape with a sphere to its placement's depth raised `bomb`'s ta
 ## Decision
 
 * **Which shapes.**
-  A shape is list-ranked when at least a tenth of its display-list places are spheres, an `OP_SPHERE`'s 20 faces counting as one place (`list_ranks` in `crates/stunt-core/src/sod/tessellate.rs`).
+  A shape is list-ranked when at least a tenth of its display-list places are spheres, an `OP_SPHERE` counting as one place (`list_ranks` in `crates/stunt-core/src/sod/tessellate.rs`).
   The 131 shapes with a sphere that `bomb` and `location` decode at the ticks looked at fall into two groups: 120 at 12% or more, and 11 at 7% or less, with one to 13 spheres among 92 to 284 places; among the 11 are the bridge's deck slab and the two shapes whose bounds (20 m by 84 m by 8 m) are its towers.
 * **Rank.**
-  Each polygon of a ranked shape gets its place, from 1, in `SodVertex::list_rank`; a sphere's faces share one.
+  Each polygon of a ranked shape gets its place, from 1, in `SodVertex::list_rank`; a sphere's one polygon takes one.
   Vertices of different places never weld.
   A `ZLINETO` line stays unranked.
 * **Depth.**

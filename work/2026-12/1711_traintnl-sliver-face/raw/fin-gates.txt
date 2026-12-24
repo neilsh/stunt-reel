@@ -1,0 +1,6 @@
+replay=Some(24) verdicts_len=141 replayed=Some(true) float_dot=-0.00021457672 mag=0.020079771 eye=Vec3(0.03515625, -0.48349, 2.433838)
+replay=Some(25) verdicts_len=141 replayed=Some(false) float_dot=0.00040233135 mag=0.038249306 eye=Vec3(0.03515625, -0.48349, 2.433838)
+replay=Some(28) verdicts_len=141 replayed=Some(true) float_dot=-0.00005364418 mag=0.0048305104 eye=Vec3(0.03515625, -0.48349, 2.433838)
+replay=Some(29) verdicts_len=141 replayed=Some(false) float_dot=0.00005364418 mag=0.0048305104 eye=Vec3(0.03515625, -0.48349, 2.433838)
+replay=Some(66) verdicts_len=141 replayed=Some(true) float_dot=-0.00042915344 mag=0.041813493 eye=Vec3(0.03515625, -0.48349, 2.433838)
+replay=Some(67) verdicts_len=141 replayed=Some(false) float_dot=0.00010728836 mag=0.010005227 eye=Vec3(0.03515625, -0.48349, 2.433838)

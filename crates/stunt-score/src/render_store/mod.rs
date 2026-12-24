@@ -1,9 +1,9 @@
 //! The render store: the one place a render's plane files are encoded and decoded (ADR 0027).
 //!
 //! A render directory holds `frames.zst` (one palette-index byte per pixel), `layers.zst` (one
-//! little-endian u16 layer per pixel) and `palettes.zst` (768-byte palettes). Each plane file is
-//! a run of independent zstd frames, one per film second, holding that second's ticks back to
-//! back; `render.json`, written last, is their table of contents. `preview/sec_NNNN.png` shows
+//! little-endian u16 layer per pixel) and `palettes.zst` (768-byte palettes). `palettes.zst` is one
+//! zstd frame; each other file is a run of independent zstd frames, one per film second, holding
+//! that second's ticks back to back; `render.json`, written last, is their table of contents. `preview/sec_NNNN.png` shows
 //! each second's first tick for people. The Python mirror is `RenderStore` in
 //! `python/stunt_reel/parity_artifacts/`.
 //!
@@ -123,7 +123,16 @@ fn corrupt(path: &Path, message: impl Into<String>) -> StoreError {
 /// `words` as little-endian u16s, or the first word that does not fit, named as `what` of
 /// `tick` in `path`.
 fn u16_bytes(words: &[u32], path: &Path, tick: u32, what: &str) -> Result<Vec<u8>, StoreError> {
-    let mut bytes = Vec::with_capacity(words.len() * 2);
+    let capacity = words.len().checked_mul(2).ok_or_else(|| {
+        corrupt(
+            path,
+            format!(
+                "tick {tick} has {} {what} words, overflowing usize",
+                words.len()
+            ),
+        )
+    })?;
+    let mut bytes = Vec::with_capacity(capacity);
     for (pixel, &word) in words.iter().enumerate() {
         let word = u16::try_from(word).map_err(|_| {
             corrupt(
@@ -134,6 +143,14 @@ fn u16_bytes(words: &[u32], path: &Path, tick: u32, what: &str) -> Result<Vec<u8
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     Ok(bytes)
+}
+
+/// The `(index, two-byte-plane)` chunk capacities for `expected` pixels, or `None` when either
+/// multiplication overflows `usize`.
+fn chunk_capacities(expected: usize) -> Option<(usize, usize)> {
+    let indices = expected.checked_mul(RENDER_CHUNK_TICKS as usize)?;
+    let planes = indices.checked_mul(2)?;
+    Some((indices, planes))
 }
 
 /// The film second a tick's planes are stored in.
@@ -256,6 +273,16 @@ impl StoreWriter {
     ) -> Result<u32, StoreError> {
         let expected = self.geometry.pixel_count();
         let at = self.dir.join(INDEX_FILE);
+        // A geometry can fit while its chunk capacities do not.
+        let (index_capacity, plane_capacity) = chunk_capacities(expected).ok_or_else(|| {
+            corrupt(
+                &at,
+                format!(
+                    "tick {tick} of {expected} pixels for {}x{} overflows usize chunk capacity",
+                    self.geometry.width, self.geometry.height
+                ),
+            )
+        })?;
         if indices.len() != expected || layers.len() != expected || shapes.len() != expected {
             return Err(corrupt(
                 &at,
@@ -291,9 +318,9 @@ impl StoreWriter {
         let open = self.open.get_or_insert_with(|| OpenChunk {
             second,
             ticks: 0,
-            indices: Vec::with_capacity(expected * RENDER_CHUNK_TICKS as usize),
-            layers: Vec::with_capacity(expected * 2 * RENDER_CHUNK_TICKS as usize),
-            shapes: Vec::with_capacity(expected * 2 * RENDER_CHUNK_TICKS as usize),
+            indices: Vec::with_capacity(index_capacity),
+            layers: Vec::with_capacity(plane_capacity),
+            shapes: Vec::with_capacity(plane_capacity),
         });
         open.ticks += 1;
         open.indices.extend_from_slice(indices);
@@ -330,7 +357,7 @@ impl StoreWriter {
         // The digest is of the bytes on disk, which is what a reader checks.
         let shape_path = self.dir.join(SHAPE_FILE);
         let shape = PlaneListing {
-            sha256: crate::sha256(&fs::read(&shape_path).map_err(io(&shape_path))?),
+            sha256: crate::sha256_file(&shape_path).map_err(io(&shape_path))?,
             chunks: self.shape_spans,
         };
         Ok(Some(StoreTable {
@@ -481,6 +508,12 @@ struct DecodedChunk {
     shapes: Option<Vec<u8>>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The directories [`RenderStore::open`] has read on this thread, for the open-count test.
+    pub(crate) static OPENED: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// Reads a render directory's store, keeping the last decoded chunk.
 pub(crate) struct RenderStore {
     dir: PathBuf,
@@ -495,6 +528,8 @@ impl RenderStore {
     /// Opens `dir`: reads and validates `render.json`, checks the plane files against its chunk
     /// table and each listed optional plane against its listing, and reads the palettes.
     pub(crate) fn open(dir: &Path) -> Result<Self, StoreError> {
+        #[cfg(test)]
+        OPENED.with_borrow_mut(|opened| opened.push(dir.to_path_buf()));
         let record =
             parity_artifacts::read_render_record(dir).map_err(|source| StoreError::Document {
                 dir: dir.to_path_buf(),
@@ -540,9 +575,17 @@ impl RenderStore {
         &self.record
     }
 
-    /// Whether the render holds film tick `tick`.
-    pub(crate) fn holds(&self, tick: u32) -> bool {
+    /// Whether the render holds film tick `tick` drawn at bank span `bank_span`
+    /// ([`stunt_parity::RenderTick::bank_span`]).
+    pub(crate) fn holds(&self, tick: u32, bank_span: u32) -> bool {
         self.record.locate(tick).is_some()
+            && self
+                .record
+                .ticks
+                .binary_search_by_key(&tick, |entry| entry.tick)
+                .ok()
+                .and_then(|row| self.record.ticks.get(row))
+                .is_some_and(|entry| entry.bank_span == bank_span)
     }
 
     /// The planes and palette of film tick `tick`, decoding its chunk unless it is cached.
@@ -630,7 +673,23 @@ impl RenderStore {
             *self.record.chunks.get(chunk).ok_or_else(|| {
                 corrupt(&self.dir, format!("the chunk table has no chunk {chunk}"))
             })?;
-        let pixels = self.record.geometry.pixel_count() * entry.ticks as usize;
+        let at = |count: String| {
+            corrupt(
+                &self.dir,
+                format!("chunk {chunk} (second {}): {count}", entry.second),
+            )
+        };
+        // A record's ticks and resolution can each fit while their product does not.
+        let ticks = entry.ticks as usize;
+        let pixel_count = self.record.geometry.pixel_count();
+        let pixels = pixel_count.checked_mul(ticks).ok_or_else(|| {
+            at(format!(
+                "{ticks} ticks of {pixel_count} pixels overflow usize"
+            ))
+        })?;
+        let plane_bytes = pixels
+            .checked_mul(2)
+            .ok_or_else(|| at(format!("a u16 plane of {pixels} pixels overflows usize")))?;
         let read = |name: &str, span: StoreSpan, expected: usize| {
             let path = self.dir.join(name);
             let mut file = File::open(&path).map_err(io(&path))?;
@@ -675,13 +734,13 @@ impl RenderStore {
             .as_deref()
             .and_then(|spans| spans.get(chunk))
         {
-            Some(&span) => Some(read(SHAPE_FILE, span, pixels * 2)?),
+            Some(&span) => Some(read(SHAPE_FILE, span, plane_bytes)?),
             None => None,
         };
         Ok(DecodedChunk {
             chunk,
             indices: read(INDEX_FILE, entry.index, pixels)?,
-            layers: read(LAYER_FILE, entry.layer, pixels * 2)?,
+            layers: read(LAYER_FILE, entry.layer, plane_bytes)?,
             shapes,
         })
     }
@@ -701,8 +760,8 @@ fn check_plane(dir: &Path, name: &str, listing: &PlaneListing) -> Result<(), Sto
             ),
         )
     };
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
+    let size = match fs::metadata(&path) {
+        Ok(metadata) => metadata.len(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(refuse(
                 "render.json lists the plane but the file is missing".to_string(),
@@ -713,13 +772,12 @@ fn check_plane(dir: &Path, name: &str, listing: &PlaneListing) -> Result<(), Sto
     let end = listing
         .end()
         .ok_or_else(|| refuse("its spans overflow a u64".to_string()))?;
-    if bytes.len() as u64 != end {
+    if size != end {
         return Err(refuse(format!(
-            "it holds {} bytes but render.json's spans for it end at {end}",
-            bytes.len()
+            "it holds {size} bytes but render.json's spans for it end at {end}"
         )));
     }
-    let digest = crate::sha256(&bytes);
+    let digest = crate::sha256_file(&path).map_err(io(&path))?;
     if digest != listing.sha256 {
         return Err(refuse(format!(
             "its SHA-256 is {digest} but render.json lists {}",

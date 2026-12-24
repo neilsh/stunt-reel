@@ -1,0 +1,17 @@
+film class | y upper: toward away | lower: toward away | ours-low share | whole-class dy (gain>=0.02)
+balloon backdrop | 1010 1119 | 467 399 | 0.53 | [(-1, 2), (0, 2)]
+balloon prop | 68 134 | 81 81 | 0.59 | []
+bomb backdrop | 277 464 | 150 204 | 0.56 | [(1, 1)]
+bomb prop | 1802 1049 | 757 750 | 0.41 | []
+ctry backdrop | 320 761 | 135 0 | 0.74 | [(-1, 4)]
+ctry prop | 1545 547 | 417 715 | 0.30 | []
+intro backdrop | 507 1675 | 383 464 | 0.68 | [(-1, 1)]
+intro prop | 282 487 | 836 1173 | 0.48 | [(0, 1)]
+land backdrop | 978 1336 | 91 324 | 0.52 | [(0, 1)]
+land prop | 2025 748 | 200 618 | 0.26 | []
+location backdrop | 914 1184 | 332 677 | 0.49 | []
+location prop | 1344 541 | 814 1675 | 0.31 | []
+traintnl backdrop | 472 438 | 429 528 | 0.46 | [(-1, 3)]
+traintnl prop | 805 640 | 858 812 | 0.48 | [(-1, 1)]
+all backdrop | 4478 6977 | 1987 2596 | 0.56
+all prop | 7871 4146 | 3963 5824 | 0.37

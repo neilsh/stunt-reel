@@ -6,8 +6,11 @@
 mod bank;
 mod collision;
 mod decal;
+pub mod gouraud;
 mod light;
+mod replay;
 mod tessellate;
+mod view;
 mod vm;
 
 #[cfg(test)]
@@ -18,20 +21,24 @@ mod tessellate_tests;
 mod vm_tests;
 
 pub use crate::contracts::shape::{DecodeMode, DecodeRecord, SodHeader, SodStop, SodStopReason};
-pub use bank::AngleBank;
+pub use bank::{AngleBank, pose_joints};
 pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;
-pub use tessellate::{IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_posed};
+pub(crate) use tessellate::push_dot;
+pub use tessellate::{
+    IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_painted, decode_sod_posed,
+};
+pub use view::view_matrix;
 pub use vm::{
-    CENSUS_SKIPS, CensusSkip, OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV,
-    OP_COLOR, OP_DOT, OP_END, OP_GETV, OP_GOSUB, OP_GOTO, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_IFVIS,
-    OP_INTV, OP_IPG, OP_LINECOL, OP_MOVECENTRE, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_PERS, OP_POLYZ,
-    OP_POPCENTRE, OP_POPRELMAT, OP_PUSHCENTRE, OP_PUSHRELMAT, OP_PUTV, OP_REJ, OP_REJ2D, OP_REJVEC,
-    OP_RETURN, OP_ROTX, OP_ROTY, OP_ROTZ, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216, OP_SHADES,
-    OP_SHLV, OP_SHRV, OP_SORT, OP_SPHERE, OP_SUBV, OP_TAP, OP_VEC, OP_VECTORS, OP_ZLINETO,
-    RotAudit, RotUse, SOD_SCALE_TABLE, SodTrace, TraceStep, census_rotations, census_skip,
-    compute_scale_factor, opcode_mnemonic, trace_sod,
+    OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV,
+    OP_GOSUB, OP_GOTO, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_IFVIS, OP_INTV, OP_IPG, OP_LINECOL,
+    OP_MOVECENTRE, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_PERS, OP_POLYZ, OP_POPCENTRE, OP_POPRELMAT,
+    OP_PUSHCENTRE, OP_PUSHRELMAT, OP_PUTV, OP_REJ, OP_REJ2D, OP_REJVEC, OP_RETURN, OP_ROTX,
+    OP_ROTY, OP_ROTZ, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216, OP_SHADES, OP_SHLV, OP_SHRV,
+    OP_SORT, OP_SPECS, OP_SPHERE, OP_SUBV, OP_TAP, OP_VEC, OP_VECTORS, OP_ZLINETO, OpSpec,
+    Operands, RotAudit, RotUse, SOD_SCALE_TABLE, SodTrace, TraceStep, census_rotations,
+    census_skip, compute_scale_factor, op_spec, opcode_mnemonic, trace_sod,
 };
 
 /// Bit of [`SodHeader::header_flags`] that turns the shape with the camera's heading.
@@ -39,7 +46,8 @@ pub use vm::{
 /// `PLAYONE` draws such a shape through the view matrix built without the camera's yaw
 /// (`work:0x809C`) instead of the whole view (`0x80C0`): scenery at image `0x21A8`, actors at
 /// `0x1CFB`. In `INTRO.ALL` and `CTRY.ALL` every shape that opens with an `OP_IPG` type 8
-/// quad (the flat trees) sets it (`research/playone-exe/sod-vm-generators.md` section 8.8).
+/// quad (the flat trees) sets it
+/// (`research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators`).
 pub const HEADER_FACES_VIEW: u8 = 0x01;
 
 /// Whether `shape`'s header sets [`HEADER_FACES_VIEW`]; false for a shape with no decode record.
@@ -65,7 +73,7 @@ impl SodStop {
             SodStopReason::MalformedBranch => SodError::MalformedOpcode {
                 opcode: self.opcode,
                 offset: self.offset,
-                reason: "branch target outside the stream".to_string(),
+                reason: "branch target outside the stream or work budget spent".to_string(),
             },
             SodStopReason::MalformedPolygon => SodError::MalformedPolygon {
                 reason: format!(
@@ -79,6 +87,7 @@ impl SodStop {
 
 /// Errors that can occur during .SOD display-list parsing or transpilation.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SodError {
     /// The input buffer was smaller than expected for reading a header or opcode payload.
     #[error("unexpected EOF: expected at least {expected} bytes, found {actual}")]
@@ -104,7 +113,7 @@ pub enum SodError {
         /// Byte offset of the opcode within the model payload.
         offset: usize,
     },
-    /// A polygon was malformed (e.g. fewer than 3 vertices or corrupted structure).
+    /// A polygon was malformed (e.g. fewer than 2 vertices or corrupted structure).
     #[error("malformed polygon: {reason}")]
     MalformedPolygon {
         /// Human-readable description of the malformed polygon.
@@ -135,6 +144,18 @@ pub enum SodError {
     InvariantViolation {
         /// Human-readable description of the violated invariant.
         reason: String,
+    },
+    /// The shapes already decoded from one source fill the retained-geometry ceiling, so
+    /// this chunk's shape is not kept.
+    ///
+    /// A resource guard, not a format limit: each shape's output is bounded per stream byte,
+    /// and this bounds the sum over a source's chunks.
+    #[error("archive retained-geometry limit: {retained} bytes kept, ceiling {limit} bytes")]
+    ArchiveRetainedLimit {
+        /// Bytes the shapes kept so far retain.
+        retained: usize,
+        /// Retained-geometry ceiling in bytes.
+        limit: usize,
     },
 }
 

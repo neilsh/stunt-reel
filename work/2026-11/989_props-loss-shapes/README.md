@@ -7,7 +7,7 @@ outcome: "Ranked the costliest prop shapes on LOCATION and BOMB and gave each a 
 
 # Which prop shapes cost the props loss on LOCATION and BOMB, and why?
 
-Ranked `location`'s and `bomb`'s prop shapes by `mean_loss_by_shape_scored` on the canonical lavapipe and sorted the worst ones' frames by cause ([`journal.md`](journal.md)); the findings are in [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md).
+Ranked `location`'s and `bomb`'s prop shapes by `mean_loss_by_shape_scored` on the canonical lavapipe and sorted the worst ones' frames by cause ([`journal.md`](journal.md)); the findings are in [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md).
 
 ## Handoff
 

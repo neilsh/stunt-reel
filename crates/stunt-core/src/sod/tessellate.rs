@@ -6,26 +6,27 @@
 //! - `[I3]` VGA Mode 13h palette index preservation
 //! - `[I5]` Coplanar decal identification (decals keep their position)
 //!
-//! Reference verification: Gate G03 (`std::mem::size_of::<SodVertex>() == 32`).
+//! Reference verification: Gate G03 (`std::mem::size_of::<SodVertex>() == 44`).
 
 use crate::anchor::AnchorPoint;
 use std::collections::HashMap;
 
 use crate::contracts::shape::{
-    DecodeMode, DecodeRecord, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
-    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
+    DecodeMode, DecodeRecord, GouraudPolygon, ListPaint, NodeId, NodeKind, RankSphere, SodModelIr,
+    SodVertex, SortBranches, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
+    VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
+    is_sphere_corner,
 };
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
-use crate::sod::decal::{decal_ties, identify_coplanar_decals};
-use crate::sod::vm::{Policy, RawPolygon, SPHERE_FACES, run_vm};
+use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals};
+use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 
 // Compile-time assertion of Gate G03 requirements
 const _: () = assert!(
-    size_of::<SodVertex>() == 32,
-    "SodVertex is a 32-byte vertex"
+    size_of::<SodVertex>() == 44,
+    "SodVertex is a 44-byte vertex"
 );
 const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
@@ -33,6 +34,9 @@ const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned
 pub const IDENTITY_MATRIX: [f32; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
+
+/// Welded vertex indices by key; nothing iterates it, so its hasher changes no result.
+type WeldMap = HashMap<(WeldKey, bool, u32), u32, FxBuild>;
 
 /// Attribute tuple key used for vertex deduplication per Invariant `[I1]`.
 pub(crate) type WeldKey = (i64, i64, i64, i32, i32, i32, u8, u8);
@@ -74,15 +78,21 @@ pub(crate) fn quantize_weld_key(
 /// Builds a [`SodModelIr`] from a processed polygon list, no polygon in a decal tie.
 #[cfg(test)]
 pub(crate) fn build_sod_model_ir(name: &str, polygons: &[RawPolygon]) -> SodModelIr {
-    build_tied_sod_model_ir(name, polygons, &[])
+    build_tied_sod_model_ir(name, polygons, &[], false)
 }
 
 /// [`build_sod_model_ir`] with each polygon's decal tie (`SodVertex::decal_tie`) in `ties`,
 /// one per polygon; a polygon past its end is in none.
+///
+/// With `painted`, a shape that ADR 0056 does not rank gets [`SodModelIr::paint`] with each
+/// triangle's place, and no two of its polygons share a vertex, so each polygon's outline and
+/// floor bias are its own; its `sorts` are left for the caller
+/// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
 pub(crate) fn build_tied_sod_model_ir(
     name: &str,
     polygons: &[RawPolygon],
     ties: &[bool],
+    painted: bool,
 ) -> SodModelIr {
     let mut ir = SodModelIr::new(name);
 
@@ -104,15 +114,26 @@ pub(crate) fn build_tied_sod_model_ir(
     // batches are runs of consecutive polygons of one visibility, so the nodes in arena order
     // reproduce the stream order the ordered decal pass relies on.
     let ranks = list_ranks(polygons);
+    if painted && ranks.is_none() {
+        ir.paint = Some(ListPaint::default());
+    }
+    let paint = ir.paint.is_some();
     for is_decal in [false, true] {
         let matching_polys: Vec<Tessellated<'_>> = polygons
             .iter()
             .enumerate()
             .filter(|(_, p)| p.is_decal == is_decal)
-            .map(|(at, p)| Tessellated {
-                poly: p,
-                tie: ties.get(at).copied().unwrap_or(false),
-                rank: ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0),
+            .map(|(at, p)| {
+                let rank = ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0);
+                let place = arena_index(at);
+                Tessellated {
+                    poly: p,
+                    tie: ties.get(at).copied().unwrap_or(false),
+                    rank,
+                    // A painted polygon welds only to itself.
+                    weld: if paint { place.saturating_add(1) } else { rank },
+                    place,
+                }
             })
             .collect();
         let prefix = if is_decal { "DECAL" } else { "BASE" };
@@ -146,7 +167,7 @@ pub(crate) fn build_tied_sod_model_ir(
                 format!("{name}_{prefix}_{batch_idx}")
             };
 
-            let mut weld_map: HashMap<(WeldKey, bool, u32), u32> = HashMap::new();
+            let mut weld_map = WeldMap::default();
             process_polygon_batch(
                 &mut ir,
                 root_id,
@@ -165,16 +186,20 @@ pub(crate) fn build_tied_sod_model_ir(
     ir
 }
 
-/// A polygon on its way to the arena, with its decal tie and its list rank
-/// ([`SodVertex::list_rank`]).
+/// A polygon on its way to the arena, with its decal tie, its list rank
+/// ([`SodVertex::list_rank`]), the rank slot of its weld key and its place in the list.
 #[derive(Clone, Copy)]
 struct Tessellated<'a> {
     poly: &'a RawPolygon,
     tie: bool,
     rank: u32,
+    /// Vertices weld only within one value: the rank, or for a painted shape place + 1.
+    weld: u32,
+    /// Its index in the decoded polygon list, which a painted shape's triangles record.
+    place: u32,
 }
 
-/// Each polygon's place in the display list, from 1, an `OP_SPHERE`'s faces sharing one,
+/// Each polygon's place in the display list, from 1, an `OP_SPHERE` taking one,
 /// when at least a tenth of the places are spheres; `None`, drawn by depth alone, otherwise.
 ///
 /// A shape of spheres (a tree, a bush) is drawn as `PLAYONE` paints it, each later primitive
@@ -182,19 +207,12 @@ struct Tessellated<'a> {
 /// tower, an aircraft) keeps its depth, since flattening it covers its neighbours wrongly
 /// (`docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md`).
 fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
-    let (mut rank, mut faces, mut spheres) = (0u32, 0usize, 0u32);
+    let (mut rank, mut spheres) = (0u32, 0u32);
     let ranks: Vec<u32> = polygons
         .iter()
         .map(|p| {
-            if p.sphere {
-                if faces.is_multiple_of(SPHERE_FACES) {
-                    rank = rank.saturating_add(1);
-                    spheres = spheres.saturating_add(1);
-                }
-                faces = faces.saturating_add(1);
-            } else {
-                rank = rank.saturating_add(1);
-            }
+            rank = rank.saturating_add(1);
+            spheres = spheres.saturating_add(u32::from(p.sphere));
             rank
         })
         .collect();
@@ -203,6 +221,8 @@ fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
 
 /// The sphere a ranked shape's `vertices` take their depth from: their bounding box's centre
 /// and the distance from it to the farthest of them, unranked `ZLINETO` vertices included.
+/// An `OP_SPHERE` corner ([`is_sphere_corner`]) stands for its whole sphere, whose box its
+/// tetrahedron's corners already span.
 fn rank_sphere(vertices: &[SodVertex]) -> Option<RankSphere> {
     let (first, _) = vertices.split_first()?;
     let (mut lo, mut hi) = (first.position, first.position);
@@ -221,13 +241,27 @@ fn rank_sphere(vertices: &[SodVertex]) -> Option<RankSphere> {
     ];
     let radius = vertices
         .iter()
-        .map(|v| distance(v.position, centre))
+        .map(|v| {
+            if is_sphere_corner(v.flags) {
+                let [x, y, z] = v.position;
+                let [dx, dy, dz] = v.normal;
+                distance([x + dx, y + dy, z + dz], centre) + sphere_radius(v.normal)
+            } else {
+                distance(v.position, centre)
+            }
+        })
         .fold(MIN_RANK_RADIUS, f32::max);
     Some(RankSphere {
         vertices: 0..arena_index(vertices.len()),
         centre,
         radius,
     })
+}
+
+/// The radius of the sphere an `OP_SPHERE` corner whose `normal` (the vector to the centre)
+/// is `to_centre` stands for: the tetrahedron's corners lie `√3` radii from its centre.
+pub(crate) fn sphere_radius(to_centre: [f32; 3]) -> f32 {
+    distance(to_centre, [0.0; 3]) / 3.0f32.sqrt()
 }
 
 /// The smallest [`RankSphere::radius`], 1 mm.
@@ -247,59 +281,24 @@ fn process_polygon_batch(
     polys: &[Tessellated<'_>],
     is_decal: bool,
     visibility: VisibilityCondition,
-    weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
+    weld_map: &mut WeldMap,
 ) {
     let vertex_offset = arena_index(ir.vertices.len());
     let index_offset = arena_index(ir.indices.len());
 
-    for &Tessellated { poly, tie, rank } in polys {
-        if poly.flags & VERTEX_FLAG_LINE != 0 {
-            push_line(ir, poly, weld_map);
-            continue;
-        }
-        let num_v = poly.vertices.len();
-        if num_v < 3 {
-            continue;
-        }
-
-        let disc_centre = (poly.flags & VERTEX_FLAG_DISC != 0).then(|| polygon_centroid(poly));
-        let mut poly_indices = Vec::with_capacity(num_v);
-        for (corner, v_pos) in poly.vertices.iter().enumerate() {
-            let palette_index = poly
-                .vertex_palette
-                .get(corner)
-                .copied()
-                .unwrap_or(poly.palette_index);
-            let weld_key = (
-                quantize_weld_key(v_pos, &poly.normal, palette_index, poly.flags),
-                tie,
-                rank,
-            );
-            if let Some(&existing_idx) = weld_map.get(&weld_key) {
-                poly_indices.push(existing_idx);
-            } else {
-                let new_idx = arena_index(ir.vertices.len());
-                ir.vertices.push(SodVertex {
-                    position: *v_pos,
-                    normal: disc_centre.map_or(poly.normal, |c| {
-                        [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
-                    }),
-                    palette_index,
-                    flags: poly.flags,
-                    scenery_class: 0,
-                    decal_tie: u8::from(tie),
-                    list_rank: rank,
-                });
-                weld_map.insert(weld_key, new_idx);
-                poly_indices.push(new_idx);
-            }
-        }
-
-        // Convex polygon fan triangulation: (0, 1, 2), (0, 2, 3), ...
-        if let Some((&root_idx, rest)) = poly_indices.split_first() {
-            for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
-                ir.indices.extend([root_idx, b, c]);
-            }
+    for &Tessellated {
+        poly,
+        tie,
+        rank,
+        weld,
+        place,
+    } in polys
+    {
+        let first_triangle = ir.indices.len() / 3;
+        push_polygon(ir, poly, tie, rank, weld, weld_map);
+        if let Some(paint) = &mut ir.paint {
+            let added = (ir.indices.len() / 3).saturating_sub(first_triangle);
+            paint.places.extend(std::iter::repeat_n(place, added));
         }
     }
 
@@ -324,6 +323,92 @@ fn process_polygon_batch(
     }
 }
 
+/// Tessellates one polygon into `ir`, welding its vertices through `weld_map` with `weld` in
+/// the key's rank slot; a line becomes a quad ([`push_line`]).
+fn push_polygon(
+    ir: &mut SodModelIr,
+    poly: &RawPolygon,
+    tie: bool,
+    rank: u32,
+    weld: u32,
+    weld_map: &mut WeldMap,
+) {
+    if poly.flags & VERTEX_FLAG_LINE != 0 {
+        // A line welds unranked unless the shape is painted.
+        let weld = if ir.paint.is_some() { weld } else { 0 };
+        push_line(ir, poly, weld_map, weld);
+        return;
+    }
+    let num_v = poly.vertices.len();
+    if num_v < 3 {
+        return;
+    }
+
+    let disc_centre = (poly.flags & VERTEX_FLAG_DISC != 0).then(|| polygon_centroid(poly));
+    let mut poly_indices = Vec::with_capacity(num_v);
+    for (corner, v_pos) in poly.vertices.iter().enumerate() {
+        let palette_index = poly
+            .vertex_shade
+            .get(corner)
+            .map_or(poly.palette_index, |&shade| shade.to_be_bytes()[0]);
+        let normal = disc_centre.map_or(poly.normal, |c| {
+            [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+        });
+        // A sphere's corner welds by its own vector to the centre, so two touching spheres
+        // keep their own centres.
+        let key_normal = if is_sphere_corner(poly.flags) {
+            normal
+        } else {
+            poly.normal
+        };
+        let weld_key = (
+            quantize_weld_key(v_pos, &key_normal, palette_index, poly.flags),
+            tie,
+            weld,
+        );
+        if let Some(&existing_idx) = weld_map.get(&weld_key) {
+            poly_indices.push(existing_idx);
+        } else {
+            let new_idx = arena_index(ir.vertices.len());
+            ir.vertices.push(SodVertex {
+                position: *v_pos,
+                normal,
+                palette_index,
+                flags: poly.flags,
+                scenery_class: 0,
+                decal_tie: u8::from(tie),
+                list_rank: rank,
+                floor_bias: poly.floor_bias.get(corner).copied().unwrap_or(0.0),
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            });
+            if let Some(ramp) = poly.ramp
+                && let Some(vertex) = ir.vertices.last_mut()
+            {
+                vertex.set_ramp(ramp);
+            }
+            weld_map.insert(weld_key, new_idx);
+            poly_indices.push(new_idx);
+        }
+    }
+
+    // Convex polygon fan triangulation: (0, 1, 2), (0, 2, 3), ...
+    let fan_start = arena_index(ir.indices.len());
+    if let Some((&root_idx, rest)) = poly_indices.split_first() {
+        for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
+            ir.indices.extend([root_idx, b, c]);
+        }
+    }
+    if poly.vertex_shade.len() == num_v {
+        ir.gouraud.push(GouraudPolygon {
+            corners: poly_indices,
+            values: poly.vertex_shade.clone(),
+            normals: poly.vertex_normal.clone(),
+            indices: fan_start..arena_index(ir.indices.len()),
+        });
+    }
+}
+
 /// The mean of `poly`'s vertices: the centre of a regular polygon such as a disc's outline.
 #[expect(
     clippy::cast_precision_loss,
@@ -337,50 +422,82 @@ fn polygon_centroid(poly: &RawPolygon) -> [f32; 3] {
     sum.map(|c| c / n)
 }
 
-/// Appends a [`VERTEX_FLAG_LINE`] polygon's segment as a quad of four line vertices, two at
-/// each endpoint, one per side, wound both ways so back-face culling keeps one. The quad has no
-/// width in the world; the renderer widens it to one pixel on screen. A polygon without two
-/// vertices appends nothing.
-fn push_line(
-    ir: &mut SodModelIr,
-    poly: &RawPolygon,
-    weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
-) {
-    let [a, b] = poly.vertices[..] else {
-        return;
-    };
+/// The four corners of the line quad from `a` to `b` with base `flags`: each position, its
+/// vector to the other end, and its flags, two at each endpoint, one per side.
+fn line_corners(a: [f32; 3], b: [f32; 3], flags: u8) -> [([f32; 3], [f32; 3], u8); 4] {
     let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let ba = [-ab[0], -ab[1], -ab[2]];
-    let base = poly.flags | VERTEX_FLAG_LINE;
-    let corners = [
+    let base = flags | VERTEX_FLAG_LINE;
+    [
         (a, ab, base),
         (a, ab, base | VERTEX_FLAG_LINE_SIDE),
         (b, ba, base | VERTEX_FLAG_LINE_END | VERTEX_FLAG_LINE_SIDE),
         (b, ba, base | VERTEX_FLAG_LINE_END),
-    ];
+    ]
+}
+
+/// The line quad's indices over its corners `[p, q, r, s]` in [`line_corners`] order, wound
+/// both ways so back-face culling keeps one.
+const fn line_indices([p, q, r, s]: [u32; 4]) -> [u32; 12] {
+    [p, q, r, p, r, s, p, r, q, p, s, r]
+}
+
+/// A line vertex at `position` toward `to_other`.
+const fn line_vertex(
+    position: [f32; 3],
+    to_other: [f32; 3],
+    palette_index: u8,
+    flags: u8,
+) -> SodVertex {
+    SodVertex {
+        position,
+        normal: to_other,
+        palette_index,
+        flags,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    }
+}
+
+/// Appends a [`VERTEX_FLAG_LINE`] polygon's segment as a quad of four line vertices, two at
+/// each endpoint, one per side, wound both ways so back-face culling keeps one. The quad has no
+/// width in the world; the renderer widens it to one pixel on screen. A polygon without two
+/// vertices appends nothing. Its corners weld only to keys with `weld_rank`.
+fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, weld_rank: u32) {
+    let [a, b] = poly.vertices[..] else {
+        return;
+    };
     let mut quad = [0u32; 4];
-    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(corners) {
+    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(line_corners(a, b, poly.flags)) {
         let key = (
             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
             false,
-            0,
+            weld_rank,
         );
         *slot = *weld_map.entry(key).or_insert_with(|| {
             let index = arena_index(ir.vertices.len());
-            ir.vertices.push(SodVertex {
-                position,
-                normal: to_other,
-                palette_index: poly.palette_index,
-                flags,
-                scenery_class: 0,
-                decal_tie: 0,
-                list_rank: 0,
-            });
+            ir.vertices
+                .push(line_vertex(position, to_other, poly.palette_index, flags));
             index
         });
     }
-    let [p, q, r, s] = quad;
-    ir.indices.extend([p, q, r, p, r, s, p, r, q, p, s, r]);
+    ir.indices.extend(line_indices(quad));
+}
+
+/// Appends the quad an `OP_DOT` at `at` in `palette_index` tessellates to, unwelded: a line whose
+/// ends are both `at`, which the modern look draws as a lamp.
+pub(crate) fn push_dot(ir: &mut SodModelIr, at: [f32; 3], palette_index: u8) {
+    let mut quad = [0u32; 4];
+    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(line_corners(at, at, 0)) {
+        *slot = arena_index(ir.vertices.len());
+        ir.vertices
+            .push(line_vertex(position, to_other, palette_index, flags));
+    }
+    ir.indices.extend(line_indices(quad));
 }
 
 /// Decodes one `.SOD` bytecode stream into a shape (Seam 3).
@@ -443,6 +560,39 @@ pub fn decode_sod_posed(
     light: ShadeLight,
     bank: AngleBank,
 ) -> Result<SodModelIr, SodError> {
+    decode(data, name, anchors, mode, light, bank, false)
+}
+
+/// [`decode_sod_posed`] for a shape the renderer paints in display-list order.
+///
+/// A shape that ADR 0056 does not rank gets [`SodModelIr::paint`], each triangle's place and
+/// each `OP_SORT`'s branches, and no two of its polygons share a vertex
+/// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+///
+/// # Errors
+///
+/// As [`decode_sod`].
+pub fn decode_sod_painted(
+    data: &[u8],
+    name: &str,
+    anchors: Option<&[AnchorPoint]>,
+    mode: DecodeMode,
+    light: ShadeLight,
+    bank: AngleBank,
+) -> Result<SodModelIr, SodError> {
+    decode(data, name, anchors, mode, light, bank, true)
+}
+
+/// [`decode_sod_posed`], painted or not ([`decode_sod_painted`]).
+fn decode(
+    data: &[u8],
+    name: &str,
+    anchors: Option<&[AnchorPoint]>,
+    mode: DecodeMode,
+    light: ShadeLight,
+    bank: AngleBank,
+    painted: bool,
+) -> Result<SodModelIr, SodError> {
     let (policy, anchors, geometry) = match mode {
         DecodeMode::Strict => (Policy::Strict, anchors, true),
         DecodeMode::Lenient => (Policy::Lenient, anchors, true),
@@ -455,9 +605,26 @@ pub fn decode_sod_posed(
         Vec::new()
     };
     let ties = decal_ties(&polygons, 1e-4, 1e-4);
-    let mut ir = build_tied_sod_model_ir(name, &polygons, &ties);
+    let mut ir = build_tied_sod_model_ir(name, &polygons, &ties, painted);
+    if let Some(paint) = &mut ir.paint {
+        // A SORT whose branches never both ended, or ended out of order, orders nothing.
+        paint.sorts = run
+            .sorts
+            .iter()
+            .filter_map(|&(start, mid, end, gate)| {
+                let (mid, end) = (mid?, end?);
+                (start <= mid && mid <= end).then(|| SortBranches {
+                    start: arena_index(start),
+                    mid: arena_index(mid),
+                    end: arena_index(end),
+                    gate,
+                })
+            })
+            .collect();
+    }
     if geometry {
         ir.sprites = run.sprites;
+        ir.register_tape = run.register_tape;
     }
     ir.set_decode(DecodeRecord {
         header: run.header,
@@ -531,6 +698,26 @@ pub(crate) fn check_shape_invariants(ir: &SodModelIr) -> Result<(), SodError> {
             "arena has {} parentless nodes, expected exactly one root",
             roots.len()
         )));
+    }
+
+    if let Some(paint) = &ir.paint {
+        if paint.places.len() != ir.indices.len() / 3 {
+            return Err(defect(format!(
+                "{} triangles carry {} places",
+                ir.indices.len() / 3,
+                paint.places.len()
+            )));
+        }
+        if let Some(sort) = paint
+            .sorts
+            .iter()
+            .find(|s| !(s.start <= s.mid && s.mid <= s.end))
+        {
+            return Err(defect(format!(
+                "a sort's branches {}..{}..{} are out of order",
+                sort.start, sort.mid, sort.end
+            )));
+        }
     }
 
     let mut decal_seen = false;

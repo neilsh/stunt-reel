@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from stunt_reel.bench.mismatch import MISMATCH_CLASSES, REAL
 from stunt_reel.bench.ssim import render_luma
 from stunt_reel.parity_artifacts import (
     LAYER_FIRST_ACTOR,
@@ -33,10 +34,12 @@ if TYPE_CHECKING:
 
 __all__ = [
     "COMPOSITE_TITLE",
+    "FAINT",
     "INDEX_MAP_TITLE",
     "LAYER_KEY",
     "MASKED",
     "KeyEntry",
+    "class_counts",
     "composite",
     "draw_key",
     "index_map",
@@ -48,6 +51,8 @@ MASKED = 128
 GAIN = 3
 #: The index map's base: capture luma scaled by this, so painted pixels stand out.
 DIM = 0.55
+#: How much of its key colour a near-miss or shade-only pixel shows over the dimmed capture.
+FAINT = 0.35
 COMPOSITE_TITLE = "OVERLAY: magenta = brighter in capture, green = brighter in render"
 INDEX_MAP_TITLE = "INDEX MISMATCH, coloured by what the render drew there"
 
@@ -95,21 +100,45 @@ def index_map(
     mismatch: NDArray[np.bool_],
     layer: NDArray[np.uint16],
     mask: NDArray[np.bool_],
+    classes: NDArray[np.uint8] | None = None,
 ) -> tuple[NDArray[np.uint8], dict[str, int]]:
     """The dimmed capture with each unmasked *mismatch* pixel painted by its *layer*'s entry.
 
-    Returns the picture and each :data:`LAYER_KEY` entry's painted pixel count.
+    With *classes* (``classify_mismatch``), only real mismatches take the full colour; near
+    misses and shade-only pixels blend :data:`FAINT` of it into the dimmed capture.
+    Returns the picture and each :data:`LAYER_KEY` entry's painted pixel count, every class.
     """
     base = (render_luma(capture_rgb) * DIM).round().clip(0, 255).astype(np.uint8)
     out = np.repeat(base[..., None], 3, axis=-1)
     shown = mismatch & ~mask
+    faint = shown & (classes != REAL) if classes is not None else np.zeros_like(shown)
     counts: dict[str, int] = {}
     for entry in LAYER_KEY:
         painted = shown & (layer >= entry.lo) & (layer <= entry.hi)
         out[painted] = entry.colour
         counts[entry.name] = int(np.count_nonzero(painted))
+    blend = FAINT * out[faint] + (1 - FAINT) * base[faint][:, None]
+    out[faint] = blend.round().clip(0, 255).astype(np.uint8)
     out[mask] = MASKED
     return out, counts
+
+
+def class_counts(
+    classes: NDArray[np.uint8], layer: NDArray[np.uint16], mask: NDArray[np.bool_]
+) -> dict[str, dict[str, int]]:
+    """Unmasked pixels per mismatch class name, then per :data:`LAYER_KEY` entry name."""
+    shown = ~mask
+    return {
+        name: {
+            entry.name: int(
+                np.count_nonzero(
+                    shown & (classes == code) & (layer >= entry.lo) & (layer <= entry.hi)
+                )
+            )
+            for entry in LAYER_KEY
+        }
+        for code, name in MISMATCH_CLASSES.items()
+    }
 
 
 def draw_key(

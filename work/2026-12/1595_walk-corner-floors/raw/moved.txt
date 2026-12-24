@@ -1,0 +1,11 @@
+bomb 958 {'corners': 56, 'dx +0': 54, 'dx -1': 2, 'dy +0': 55, 'dy -1': 1}
+bomb 1277 {'corners': 56, 'dx +0': 56, 'dy +0': 55, 'dy -1': 1}
+bomb 1585 {'corners': 66, 'dx +0': 66, 'dy +0': 59, 'dy -1': 7}
+bomb 1904 {'corners': 51, 'dx +0': 51, 'dy +0': 45, 'dy -1': 6}
+bomb 2850 {'corners': 55, 'dx +0': 55, 'dy +0': 51, 'dy -1': 4}
+bomb 3158 {'corners': 63, 'dx +0': 58, 'dx -1': 5, 'dy +0': 63}
+location 134 {'corners': 101, 'dx +0': 97, 'dx -1': 4, 'dy +0': 93, 'dy -1': 8}
+location 1233 {'corners': 70, 'dx +0': 69, 'dx -1': 1, 'dy +0': 69, 'dy -1': 1}
+land 12 {'corners': 134, 'dx +0': 127, 'dx -1': 7, 'dy +0': 125, 'dy -1': 9}
+intro 1002 {'corners': 161, 'dx +0': 158, 'dx -1': 3, 'dy +0': 155, 'dy -1': 6}
+all {'corners': 813, 'dx +0': 791, 'dx -1': 22, 'dy +0': 770, 'dy -1': 43}

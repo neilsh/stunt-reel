@@ -1,0 +1,49 @@
+Cell D console summary lines, LEGION, revision 08fcfcf894f51d8e16b9ae03945a15d9d94b5344.
+"[test] Skipping" lines: 7 in each run's check.log.
+
+== warm-up (unmeasured) ==
+[gate] lint-py            ok   (   9s)
+[gate] fmt-check-rust     ok   (  10s)
+[gate] fmt-check-py       ok   (  10s)
+[gate] check-layers       ok   (  12s)
+[gate] deny               ok   (  33s)
+[gate] check-rust-matrix  ok   (  39s)
+[gate] lint-rust          ok   (  47s)
+[gate] typecheck          ok   (  61s)
+[gate] doc                ok   (  16s)
+[gate] check-wasm         ok   (  74s)
+[gate] test-py            FAIL ( 290s)
+[gate] test-rust          ok   ( 361s)
+[gate] NOTE 7 adapter-test skip(s): no usable adapter here, so those tests did not run and CI's lavapipe may fail what passes; to run them see docs/howto/render-on-lavapipe.md
+[gate] FAIL (test-py) 11/12 steps in 361s; log: target\check.log; re-run: mise run check-py
+
+== measured ==
+[gate] fmt-check-py       ok   (   6s)
+[gate] lint-py            ok   (   6s)
+[gate] check-layers       ok   (   6s)
+[gate] fmt-check-rust     ok   (   6s)
+[gate] check-wasm         ok   (   8s)
+[gate] typecheck          ok   (   8s)
+[gate] lint-rust          ok   (   9s)
+[gate] deny               ok   (  15s)
+[gate] doc                ok   (   8s)
+[gate] check-rust-matrix  ok   (  17s)
+[gate] test-py            FAIL ( 243s)
+[gate] test-rust          ok   ( 338s)
+[gate] NOTE 7 adapter-test skip(s): no usable adapter here, so those tests did not run and CI's lavapipe may fail what passes; to run them see docs/howto/render-on-lavapipe.md
+[gate] FAIL (test-py) 11/12 steps in 338s; log: target\check.log; re-run: mise run check-py
+
+== measured, pytest FAILED lines ==
+FAILED tests/test_doctor.py::test_a_missing_cargo_is_informational_even_in_cloud
+FAILED tests/test_doctor.py::test_without_cloud_blender_and_archives_are_informational
+FAILED tests/test_file_holders.py::test_a_relative_path_is_looked_up_from_the_working_directory
+FAILED tests/test_flight_sets.py::test_main_writes_every_variant_from_the_default_slots
+FAILED tests/test_file_holders.py::test_the_restart_manager_names_this_process_while_it_holds_the_file
+FAILED tests/test_open_assets.py::test_sample_orders_fit_from_the_zips_they_fetch
+FAILED tests/test_pr_lint_branch.py::test_this_branchs_expected_pins_and_dates_pass_pr_lint
+FAILED tests/test_prek_hooks.py::test_prek_checks_the_staged_content
+FAILED tests/test_prek_hooks.py::test_ci_built_ins_pass_exempt_content[fixture]
+FAILED tests/test_prek_hooks.py::test_ci_built_ins_pass_exempt_content[markdown-hard-break]
+FAILED tests/test_pytest_basetemp.py::test_short_basetemp_is_outside_the_checkout
+FAILED tests/test_prek_hooks.py::test_ci_built_ins_pass_exempt_content[work-folder]
+FAILED tests/test_task_refs.py::test_no_live_file_runs_a_task_by_an_old_or_unknown_name

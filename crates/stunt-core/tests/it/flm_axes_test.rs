@@ -227,9 +227,12 @@ fn quat_matrix([x, y, z, w]: [f32; 4]) -> [[f64; 3]; 3] {
 
 #[test]
 fn test_dos_rotation_matches_playone_actor_matrix_builder() {
-    // Single-axis turns, the CTRY.FLM biplane near tick 499, INTRO.FLM's triplane, and a
-    // mixed attitude. Words are multiples of 16 so the builder's table lookup is exact.
-    let cases: [[u16; 3]; 8] = [
+    // Single-axis turns, the CTRY.FLM biplane near tick 499, INTRO.FLM's triplane, a mixed
+    // attitude, and words with low bits set, which the builder's table lookup drops: BOMB.FLM's
+    // chase pitch 0xF51E and the biplane's unrounded words.
+    let cases: [[u16; 3]; 10] = [
+        [0, 0xF51E, 0],
+        [62875, 391, 43870],
         [8192, 0, 0],
         [0, 8192, 0],
         [0, 0, 8192],

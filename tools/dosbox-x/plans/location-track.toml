@@ -1,0 +1,22 @@
+# #1564: the registers PLAYONE computes for LOCATION's railway track 0x06D1 from film tick 4385 to 4425 (draws traced at 4400 to 4423),
+# with its placement, origin, shift and view matrix, to compare with the exact values.
+[run]
+stop_tick = 4425
+
+# SP_LEAF just before the VM run: ES the shape segment (header), the walk position 0x49F2.
+[[probe]]
+name = "leaf-pre"
+kind = "break"
+at = 0x234B
+arm = { tick = 4385 }
+hits = 4000
+capture = ["mem:ES:0:10", "mem:DS:0x49F2:12", "mem:DS:0x2A68:12"]
+
+# Right after the VM run: registers 0..80, the IPG cube scratch at 0x17A0, work 0x806E..0x80D1.
+[[probe]]
+name = "leaf-post"
+kind = "break"
+at = 0x2350
+arm = { tick = 4385 }
+hits = 4000
+capture = ["lin:0x21280:972", "lin:0x22A20:60", "lin:0x24E9E:100", "lin:0x20FF8:24"]

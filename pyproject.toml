@@ -22,17 +22,19 @@ Issues = "https://github.com/neilsh/stunt-reel/issues"
 
 [dependency-groups]
 dev = [
-    "iced-x86>=1.22.0",  # 16-bit x86 decode for python/scripts/build_pairing.py (ADR 0033)
+    "fonttools",  # python/scripts/runway_glyphs.py reads the Open Runway Numbers outlines (#2606)
+    "iced-x86>=1.22.0",  # 16-bit x86 decode for python/stunt_reel/build_pairing.py (ADR 0033)
     "jsonschema>=4.26",  # checks the parity adapter against stunt-parity's schema (ADR 0048)
     "kaitaistruct==0.11",
     "mypy>=1.14.0",
     "numpy>=2.5",
     "pillow>=13",
     "psutil>=7.2.2",  # xdist's -n auto counts physical cores (ADR 0040)
-    "pytest>=8.3.0",
+    "pytest>=8.3.0,<9.2",  # 9.2 reads Node._id, so xdist 3.8.0's `item._nodeid = ...@group` is a no-op and `--dist loadgroup` ignores every xdist_group
     "pytest-cov>=6.0.0",
     "pytest-xdist>=3.8",
     "ruff>=0.17.1",  # TC001-TC003 write `lazy` imports at py315 (extend-safe-fixes below)
+    "shapely",  # python/scripts/runway_glyphs.py splits glyph outlines into convex pieces (#2606)
     "tach>=0.35.3",  # checks the package's module layers in tach.toml (ADR 0050)
     "tomli-w>=1.2.0",  # writes a sweep's figures file in parity_sweep.py (ADR 0049)
     "types-jsonschema>=4.26",  # typeshed stubs: jsonschema ships no py.typed marker (ADR 0048)
@@ -152,8 +154,6 @@ extend-safe-fixes = ["TC001", "TC002", "TC003", "TID255"]
 ]
 "python/scripts/**" = [
     "T20",     # CLI scripts write human-readable progress to stdout
-    "BLE001",  # scripts turn any failure into a reported verdict
-    "PERF401", # clarity over speed in one-shot tooling
 ]
 
 # The worktree commands print the report their CLI shows; they were split out of
@@ -218,7 +218,7 @@ filterwarnings = ["error"]
 testpaths = ["tests"]
 pythonpath = ["python", "python/scripts"]
 markers = [
-    "windows: behaves differently on Windows, or proves a gate tool runs there; the pull-request Windows job runs only these (check-windows-smoke)",
+    "windows: behaves differently on Windows, or proves a gate tool runs there; the Windows smoke job runs only these (check-windows-smoke)",
     "docs: documentation tests; the gate's docs step runs them (test-py-docs)",
 ]
 
@@ -240,7 +240,7 @@ skip_empty = true
 # A floor, not an exact pin. `mise.toml` pins the exact uv for local and CI runs; this
 # refuses an older standalone uv. Renovate's `pep621` manager runs its own uv and stops
 # with `tool_version_not_supported` at an exact pin, so the floor moves with mise's pin.
-required-version = ">=0.13.1"
+required-version = ">=0.14.0"
 # uv's default `managed` preference downloads the newest interpreter the floor allows and
 # runs the gate on that, not on the Python `mise.toml` installs: a fresh worktree on
 # 2026-10 was running 3.14 against a 3.11 pin. `system` prefers the interpreter on PATH,

@@ -7,7 +7,7 @@ outcome: "The four depth residues are near-coplanar ties that lavapipe's vertex-
 
 # Lavapipe clipper residues: polygons drawn over others and Gouraud polygons drawn flat
 
-**Question.** The four solid residues in [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5, and the flat-Gouraud fix ([#595](https://github.com/neilsh/stunt-reel/issues/595)).
+**Question.** The four solid residues in [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5, and the flat-Gouraud fix ([#595](https://github.com/neilsh/stunt-reel/issues/595)).
 
 ## Status
 

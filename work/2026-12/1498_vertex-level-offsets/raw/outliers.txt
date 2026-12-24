@@ -1,0 +1,22 @@
+graded faces with a vertex beyond 1.5: 16 others: 56
+median px  beyond/others 32.0 74.5
+median capture-fit rms beyond/others 0.78 0.35
+median (capture rms - ours rms) beyond/others 0.14 0.0
+  bomb 958 ordinal 32 px 33 rms ours/cap 0.41 0.54 beyond [-1.8]
+  bomb 958 ordinal 35 px 27 rms ours/cap 0.68 0.77 beyond [-1.7]
+  bomb 958 ordinal 45 px 137 rms ours/cap 1.03 1.71 beyond [1.9]
+  bomb 1277 ordinal 6 px 14 rms ours/cap 0.29 1.37 beyond [-2.3, -2.9, 2.2, -7.8]
+  bomb 1277 ordinal 8 px 17 rms ours/cap 0.29 1.13 beyond [-7.9, 3.9, -4.6]
+  bomb 1277 ordinal 11 px 32 rms ours/cap 0.42 0.68 beyond [-2.2, -4.2]
+  bomb 1277 ordinal 35 px 75 rms ours/cap 0.46 0.53 beyond [4.0]
+  bomb 1585 ordinal 13 px 36 rms ours/cap 0.38 0.4 beyond [-2.3, -3.8]
+  bomb 1904 ordinal 13 px 30 rms ours/cap 0.4 0.36 beyond [-2.3, -3.3]
+  bomb 1904 ordinal 43 px 50 rms ours/cap 0.73 0.79 beyond [-1.7]
+  location 134 ordinal 24 px 30 rms ours/cap 0.29 3.51 beyond [7.3, -22.9]
+  location 1233 ordinal 21 px 12 rms ours/cap 0.73 0.82 beyond [-1.6]
+  location 1233 ordinal 65 px 63 rms ours/cap 0.44 0.88 beyond [-1.8]
+  land 12 ordinal 6 px 32 rms ours/cap 0.63 1.95 beyond [10.4, -2.9, 3.8]
+  intro 1002 ordinal 172 px 46 rms ours/cap 0.28 0.29 beyond [3.7]
+  intro 1002 ordinal 181 px 13 rms ours/cap 0.27 0.42 beyond [2.9, 2.0]
+vertices beyond 1.5: 28 of 261
+vertices beyond 1.0: 43

@@ -1,12 +1,12 @@
 ---
-summary: "What Patch #3 changes, the patched `PLAYONE.EXE` offsets mapped by function pairing (one dispatch slot fewer, inferred statically; the `SOD.H` opcode names number the patched build, and no census walk reaches the shifted opcodes), and which build each tested film needs to play and capture."
+summary: "What Patch #3 changes, the patched `PLAYONE.EXE` offsets mapped by function pairing (one dispatch slot fewer, inferred statically), and which build each tested film needs."
 sidebar_label: "Patch #3: the patched build"
 ---
 # Patch #3: The Patched Build of `PLAYONE.EXE` and `MAKEONE.EXE`
 
 Disney's "Sound Blaster Update" for Stunt Island (`corpus/patches`, Patch #3, archives dated 1993-09-06, wrapper 1994-03-18) replaces every executable the game ships.
 This note records what it changes, where the patched `PLAYONE.EXE` keeps what the capture harness reads, and which build each tested film needs.
-`mise run game-builds` ([`game_builds.py`](../../python/scripts/game_builds.py), [`stunt_reel/game_builds.py`](../../python/stunt_reel/game_builds.py)) builds both trees under `<data root>/builds/` and writes `builds/patch3-manifest.json`; `capture-ref`, `play` and `make-all` take `--game-root <data root>/builds/patch3` to run the patched programs.
+`mise run game-builds` ([`game_builds.py`](../../python/scripts/game_builds.py), [`stunt_reel/game_builds.py`](../../python/stunt_reel/game_builds.py)) builds both trees under `<data root>/builds/` and writes `builds/patch3-manifest.json`; `capture-ref`, `play` and `film:archive make` take `--game <data root>/builds/patch3` to run the patched programs.
 
 ---
 
@@ -70,7 +70,7 @@ Every unique match gave the same shift, `-0x67A`: `0x4896` → `0x421C` (2 of 17
 References that did not match uniquely sit beside other shifted addresses, so a byte match cannot see them; none matched elsewhere.
 The rows are in [`memory-map-patch3.md` § 1.1](memory-map-patch3.md#11-patch-3-build). § 4 pairs the instructions by function instead, maps every row, and agrees with each of these.
 
-Live check: `CTRY.FLM` with its shipped `.ALL` on the patched tree, `mise run capture-ref -- --game-root <data root>/builds/patch3` (the harness picks the offsets by the executable's hash, [`playone.py`](../../python/stunt_reel/tac/playone.py) `layout_for`).
+Live check: `CTRY.FLM` with its shipped `.ALL` on the patched tree, `mise run capture-ref -- --game <data root>/builds/patch3` (the harness picks the offsets by the executable's hash, [`playone.py`](../../python/stunt_reel/tac/playone.py) `layout_for`).
 The film clock at `0x0E66:0x421C` and the global tick at `0x0E66:0x1C3E` rose together from 27 (one kept frame per 11 ticks, film tick equal to global tick, as on the unpatched build), and at the three film ticks shared with the unpatched reference `captures/vault-ctry/frames/002` the working palette read at `0x20EE` was identical to the unpatched one at `0x2768`.
 
 ---
@@ -78,7 +78,7 @@ The film clock at `0x0E66:0x421C` and the global tick at `0x0E66:0x1C3E` rose to
 ## 3. Which Build Each Film Needs
 
 `[Bounded Observation]`, 2026-10-30/31, dosbox-automation 0.85.1, the committed harness (`core = dynamic`, 45,000 cycles for `PLAYONE`; `core = dynamic`, `max` for `MAKEONE`; the `capture` profile since `efb6009`), into scratch directories rather than the captures store.
-These are the four films the DOSBox-X survey left as capture stalls ([`../parity/batch.md`](../parity/batch.md)).
+These are the four films the DOSBox-X survey left as capture stalls ([`../parity/batch.md`](../parity/surveys/batch.md)).
 Film lengths are the authored totals from `mise run flm-events`.
 
 | Film | Ticks | Unpatched `PLAYONE` | Patched `PLAYONE` | Needs |
@@ -98,11 +98,12 @@ Film lengths are the authored totals from `mise run flm-events`.
 * **An archive is tied to its `MAKEONE` build when the film uses a replaced resource.**
   `BIGMAN.ALL` from the patched `MAKEONE` is 1,429,089 bytes (`45976640…`) against the unpatched 1,425,743 (`8581068d…`, equal to the stored DOSBox-X archive).
   The patched `PLAYONE` crashes dosbox-automation on the unpatched archive (the process exits with no shutdown log) and plays the patched one.
-  The archive bundles the resources the film uses, and the patch replaced `SPRITES.RES` and two sound banks; that this is the cause is untested.
+  The archive bundles the resources the film uses, and the patch replaced `SPRITES.RES` and two sound banks.
+  A candidate cause is a type-1 sound item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `BIGMAN.FLM` first cues `0xC31F`, type 1 in the unpatched `RES\`, at tick 6,473, `[Hypothesis]`; the item was not looked for in that archive, and no run removed it.
   `COUNT` (`785090c5…`, 3,312 bytes) and `EXIT`/`EXIT2` (`ea401728…`, 11,004 bytes; the two films get the same archive) come out byte-identical from both `MAKEONE` builds.
 * **`BIGMAN` replays differently from boot to boot on both builds.**
   Two trace passes run side by side diverge by one tick from film tick 484 (unpatched) and 633 (patched), so a dump pass cannot land on the frames its trace picked.
-  `CTRY.FLM` replays bit for bit on the unpatched build, not on Patch 3 ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2, [`../parity/metric-bench.md`](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
+  `CTRY.FLM` replays bit for bit on the unpatched build, not on Patch 3 ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2, [`../parity/metric-bench.md`](../parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   The trace window also covers only about 8,300 (unpatched) or 8,550 (patched) of its 57,043 ticks.
   It stays in `KNOWN_CAPTURE_STALLS` ([`batch_stages.py`](../../python/stunt_reel/batch_stages.py)); the other three were removed.
 * **Five of the seven reference films get a different archive on Patch 3** (`[Bounded Observation]`, 2026-11-08, `make-all` on `builds/patch3`, `VAULT` films).
@@ -118,12 +119,13 @@ Film lengths are the authored totals from `mise run flm-events`.
   It wrote `COUNT.ALL` within a minute but neither build left graphics mode in 15 minutes.
   The patched build never returned on `EXIT` or `EXIT2` (4 runs, the archive complete and unchanged for 60 s); the unpatched one returned on `EXIT` (27 s) and on one of two `EXIT2` runs (29 s).
   Both returned on `BIGMAN` (476 s, 514 s).
-  `make-all` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) § 9).
+  `film:archive make` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) item 6).
 
 * **Two retail films play only on the unpatched build with their shipped archive.**
   `[Bounded Observation]`, 2026-11-01.
   `siarchive/Films/NewPLAY/` ships the patched `PLAYONE.EXE`, which the batch survey runs for every film in that folder.
   With the folder's own `TOD.ALL` and `INTRO.ALL` it stalls (`TOD.FLM`'s clock falls to 0 near tick 200; `INTRO.FLM` holds its title card); the unpatched build plays both archives, and the patched build plays the demo's `INTRO.ALL` and a patched-`MAKEONE` `TOD.ALL` ([`capture-dosbox-automation.md` § 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)).
+  Both shipped archives hold a type-1 item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `TOD.FLM` cues its one at tick 201, and it stalls near tick 200 (`[Supported Inference]` as the cause); `INTRO.FLM` cues its one at tick 750, and whether its title card is held there is unread (`[Hypothesis]`).
 
 SI Central's advice that some older films play only on the unpatched `PLAYONE` and most newer ones need the patched build is not borne out by these four.
 Its likeliest mechanism is the one `BIGMAN` shows: a `.ALL` built by one `MAKEONE` played on the other `PLAYONE`.
@@ -134,14 +136,14 @@ Its likeliest mechanism is the one `BIGMAN` shows: a `.ALL` built by one `MAKEON
 
 `[Bounded Observation]`, 2026-10-31.
 The patched build's composed-page words were taken as `0x1C50` and `0x1C52`, the unpatched `0x22CA`/`0x22CC` less `0x67A`.
-A `CTRY.FLM` capture on the patched tree (`mise run capture-ref -- --game-root <data root>/builds/patch3`) traced 1,906 frames and flagged 72 torn (3.8%), against 66 of 1,908 on the unpatched build; a torn flag needs bands that match only one buffer and others only the other, which words naming other memory could not produce.
+A `CTRY.FLM` capture on the patched tree (`mise run capture-ref -- --game <data root>/builds/patch3`) traced 1,906 frames and flagged 72 torn (3.8%), against 66 of 1,908 on the unpatched build; a torn flag needs bands that match only one buffer and others only the other, which words naming other memory could not produce.
 See [`capture-dosbox-automation.md` § 4.5](capture-dosbox-automation.md#45-torn-pages-and-the-dac-lag).
 
 ## 4. Function Pairing: the Whole Map
 
 `[Supported Inference]`, static, 2026-11-03, the tier § 2 gave its byte match: each patched offset is an operand in the patched machine code, and the inference is that it names the same variable as the paired unpatched operand.
 Identical initialised bytes corroborate the data rows, and live captures confirm `0x1C3E`, `0x1C50`/`0x1C52`, `0x20EE` and `0x421C` (§ 2, § 3.1).
-`mise run pair-builds` ([`pair_builds.py`](../../python/scripts/pair_builds.py), [`build_pairing.py`](../../python/scripts/build_pairing.py)) pairs the two images' instructions function by function.
+`mise run pair-builds` ([`pair_builds.py`](../../python/scripts/pair_builds.py), [`build_pairing.py`](../../python/stunt_reel/build_pairing.py)) pairs the two images' instructions function by function.
 It maps memory-map rows across the [memory-map files](memory-map.md), not only the four that § 2's byte match reached; the rows are in [`memory-map-patch3.md` § 1.1](memory-map-patch3.md#11-patch-3-build).
 Every offset § 2 found comes out the same.
 
@@ -213,7 +215,7 @@ Relocated immediates (`mov ax, seg`) pair the data segments: `DGROUP` `0x0D51` �
 ### 4.1 The Patched Build Has One Dispatch Slot Fewer
 
 `[Supported Inference]`, static.
-`mise run pair-builds -- --slots 0x824` reads the 9-byte dispatch slots at the start of each VM segment ([`sod-vm.md`](sod-vm.md) section 1) and pairs them through their handlers.
+`mise run pair-builds -- --slots 0x824` reads the 9-byte dispatch slots at the start of each VM segment ([`sod-vm.md`](sod-vm.md#dispatch)) and pairs them through their handlers.
 The unpatched image has 108 slots (opcodes `0x0000..0x03C3`), the patched 107 (`0x0000..0x03BA`).
 Slots 0–91 (opcodes up to `0x0333`) jump to paired handlers at the same index.
 Unpatched slot 92, opcode `0x033C`, jumps to `0x988F` (`cmp byte [0x806B], 0` / `cmp byte [0x806C], 0` / `call [0x8080]`), and no patched slot jumps to code paired with it.
@@ -247,6 +249,7 @@ Two of the mixer segment's 30 functions pair, consistent with the patch's EMS so
 The one far call from the main program into the mixer that pairs is the var-11 setter call at `0x0F3A` → `0x104B`.
 Unpatched, it loads `DX` from the film variable (`[bx + 0x94]`, `0x7E + 2 × 11`), sets `AX = 1` and calls `0x1DEA:0x05B1`, which stores `DX` in `cs:[0x49]` ([`memory-map-main.md`](memory-map-main.md#-mem-palette) `[MEM-PALETTE]`).
 Patched, it loads `AX` from the same variable, sets `BX = 0` and calls `0x1CD5:0x0B67`, which stores `AX` at `+0x12` of the record that `0x1F57:[0x11B6 + 2 × BX]` points to: a per-channel record replaces the code-segment field.
+Patch #3's film-sound dispatch also has no type-1 path: the entry is a bare `ret`, `[Established]` ([`sound.md` § 2](sound.md#2-from-cue-to-start)).
 
 ---
 
@@ -275,10 +278,10 @@ Patched, it loads `AX` from the same variable, sets `BX = 0` and calls `0x1CD5:0
 3. Which films, if any, play on one `PLAYONE` build only when given the archive that build's `MAKEONE` writes?
    Generating both archives for the films whose resources the patch replaced (sprites, the two sound banks) would test SI Central's claim directly.
 4. What `MAKEONE` waits for when it stays in graphics mode after writing the archive (`COUNT`, `EXIT` patched).
-   A screen read at that point would show whether it is a prompt; `make-all` now accepts an archive unchanged for 60 s after the timeout (a MAKEONE hang) and records `returned_to_dos: false`, so the cause no longer blocks it. ([#76](https://github.com/neilsh/stunt-reel/issues/76))
+   A screen read at that point would show whether it is a prompt; `film:archive make` now accepts an archive unchanged for 60 s after the timeout (a MAKEONE hang) and records `returned_to_dos: false`, so the cause no longer blocks it. ([#76](https://github.com/neilsh/stunt-reel/issues/76))
 5. Does the Easy/Hard flight model change how a film plays back?
    `SINEW.TXT` describes it as a flying change; whether `PLAYONE` replays recorded positions (no effect) or re-simulates (an effect) decides whether film choice by build is about physics or about something else.
-6. The batch survey ran the patched build for every `siarchive/Films/NewPLAY/` film, whose folder ships Patch #3's `PLAYONE.EXE`, except the films in a hand-kept list, `UNPATCHED_CAPTURES` (`vault-intro`, `vault-tod`), which it captured with `--game-root builds/unpatched`; the capture lifecycle ([`capture_run.py`](../../python/stunt_reel/capture_run.py)) now defaults every film to `builds/patch3`, follows the film's `references.toml` row, and retries a stall on `builds/unpatched` ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 4.7).
+6. The batch survey ran the patched build for every `siarchive/Films/NewPLAY/` film, whose folder ships Patch #3's `PLAYONE.EXE`, except the films in a hand-kept list, `UNPATCHED_CAPTURES` (`vault-intro`, `vault-tod`), which it captured with `--game builds/unpatched`; the capture lifecycle ([`capture_run.py`](../../python/stunt_reel/capture_run.py)) now defaults every film to `builds/patch3`, follows the film's `references.toml` row, and retries a stall on `builds/unpatched` ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 4.7).
    Which other films need that awaits a survey on both builds.
    The list of capture stalls (`KNOWN_CAPTURE_STALLS`) is answered: on either build only `flmonly-bigman` still fails ([#29](https://github.com/neilsh/stunt-reel/pull/29), [#45](https://github.com/neilsh/stunt-reel/pull/45), [#77](https://github.com/neilsh/stunt-reel/issues/77)).
 7. `captures/<film>/archives/<run>` and `frames/<run>` record the build only in `meta.json`, so a run name says nothing about which `PLAYONE` or `MAKEONE` made it.

@@ -30,7 +30,7 @@ It is one of the three tables in a `SIDATA\` directory, beside `MAP.BIN` and `SC
   The eleven words cannot be rebuilt and are not read.
 
 **Governing invariants:** [`[I1]`](../../../docs/SPEC.md#i1-metric-right-handed-coordinates-attribute-preserving-vertex-welding--anglefov-normalization), [`[I8]`](../../../docs/SPEC.md#i8-dos-83-uppercase-path-normalization).
-**Code:** [`anchor.rs`](../../../crates/stunt-core/src/anchor.rs).
+**Code:** [`anchor.rs`](../../../crates/stunt-core/src/anchor.rs); [`island/mod.rs`](../../../crates/stunt-core/src/island/mod.rs) reads the image's table.
 No synthetic terrain fixture exists yet.
 
 ---
@@ -63,6 +63,9 @@ FreeFlight's `simap.cpp` makes the same inversion of $X$ and $Y$ when it submits
 
 ### 3.2 Sentinel anchors
 
+Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920).
+Patch 131 was one of the five patches `[BK-MAP-08]` drew together, so how this island scores against the references is unmeasured.
+
 The image's own table holds 29 anchors with `y = -32768`, so the sentinel is authored data.
 FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`). 19 and 22 are corners of `MAP.BIN` patches the game never draws, and 51, 68 and 71 are corners of patch 131, which it draws ([`map.md`](map.md) section 3.2).
 
@@ -72,7 +75,7 @@ FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`).
 
 | Item ID | Topic | Description | Evidentiary Tier |
 | :--- | :--- | :--- | :--- |
-| `[BK-MAP-01]` | `f[11]` | The eleven words are cache, not authored data (section 2.1). How `PLAYONE` fills them per frame is in [`sod-vm.md`](../../playone-exe/sod-vm.md); nothing reads them from the file. | `[Supported Inference]` |
+| `[BK-MAP-01]` | `f[11]` | The eleven words are cache, not authored data (section 2.1). How `PLAYONE` fills them per frame is in [`sod-vm-tap.md`](../../playone-exe/sod-vm-tap.md#anchor-record-layout); nothing reads them from the file. | `[Supported Inference]` |
 | `[BK-MAP-08]` | Sentinel anchors in FreeFlight's copy | Anchors 19, 22, 51, 68 and 71 have `y = 0` in all four game images and in `SITools/ANCHORPT.DAT`, but `y = -32768` in FreeFlight's copy, so only that save carries them. Closed as not land at sea level: drawing patches 52, 62, 64, 65 and 131 at `y = 0` left `CTRY.FLM` flat (0.7733 to 0.7732) and lowered `INTRO.FLM` from 0.6856 to 0.6822, past the 0.003 bound (2026-10-23 at `911211a`, [parity log](../../../work/2026-10/parity-log/log.md)). No instruction in `PLAYONE`'s code segment stores the immediate `0x8000` into an anchor record. | `[Bounded Observation]` |
 
 ### 4.1 Ruled out

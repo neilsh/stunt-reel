@@ -1,6 +1,6 @@
 """Offline tests for the stream checks of the video capture: pages, replay, pairing and the CLI.
 
-The streams are synthetic: each test encodes a log of seeded palette indices with
+The streams are synthetic: a test that needs one encodes a log of seeded palette indices with
 ``stunt_reel.tac.stream.encode_stream``, so ffmpeg is needed wherever a test encodes or decodes one.
 """
 
@@ -27,7 +27,9 @@ from stunt_reel.parity_artifacts import (
     PaletteLog,
     VideoCapture,
     load_video_capture,
+    read_capture,
     write_capture,
+    write_video_capture,
 )
 from stunt_reel.tac import stream
 from stunt_reel.video_check import StreamPageMatch, StreamRun, VideoCheckError
@@ -300,6 +302,54 @@ def test_pairing_with_a_stream_drops_held_rows_and_keys_by_index_bytes(tmp_path:
     assert check.by_render_tick.conflicting == 0
 
 
+def synthetic_avi_capture(directory: Path) -> VideoCapture:
+    """The with-slots log over the synthetic AVI copied into *directory* (frames 101..112).
+
+    Rows 1, 3, 5, 7 and 9 end a run, and none lies in a palette write's lag window.
+    """
+    shutil.copy(FIXTURES / "synthetic.avi", directory / VIDEO_FILE)
+    capture = load_video_capture(FIXTURES / "with-slots")
+    return replace(
+        capture,
+        geometry=replace(capture.geometry, width=64, height=48),
+        log=replace(
+            capture.log,
+            frame=tuple(range(101, 113)),
+            film_tick=tuple(range(12)),
+            global_tick=tuple(range(12)),
+            slot_clock=tuple(i // 2 for i in range(12)),
+            slot_ticks=(0,) * 12,
+        ),
+        palettes=replace(capture.palettes, changes=()),
+    )
+
+
+@needs_ffmpeg
+def test_pairing_the_avi_leaves_out_the_held_frames_it_is_given(tmp_path: Path) -> None:
+    capture = synthetic_avi_capture(tmp_path)
+    ticks = tuple(range(12))
+    plain = video_check.pairing_check(tmp_path, capture, ticks, rows=(0, 47))
+    assert (plain.compared, plain.held_dropped) == (5, 0)
+    # Row 7 is frame 108; frame 104 is row 3; frame 103 (row 2) is not a run end and costs nothing.
+    left_out = video_check.pairing_check(
+        tmp_path, capture, ticks, rows=(0, 47), held=frozenset({104, 108, 103})
+    )
+    assert (left_out.compared, left_out.held_dropped) == (3, 2)
+    assert left_out.run_ends == plain.run_ends
+    empty = video_check.pairing_check(tmp_path, capture, ticks, rows=(0, 47), held=frozenset())
+    assert empty == plain
+
+
+def test_held_frames_reads_the_stream_json_and_refuses_without_one(tmp_path: Path) -> None:
+    with pytest.raises(VideoCheckError, match=r"no stream\.json"):
+        video_check.held_frames(tmp_path)
+    (tmp_path / stream.JSON_NAME).write_text(json.dumps({"frames": 3}), encoding="utf-8")
+    with pytest.raises(VideoCheckError, match="held"):
+        video_check.held_frames(tmp_path)
+    (tmp_path / stream.JSON_NAME).write_text(json.dumps({"held": [104, 108]}), encoding="utf-8")
+    assert video_check.held_frames(tmp_path) == frozenset({104, 108})
+
+
 def load_video_derive() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "video_derive", Path(__file__).parents[1] / "python" / "scripts" / "video_derive.py"
@@ -332,3 +382,161 @@ def test_replay_prints_the_stream_line_only_when_both_recordings_have_one(
     write_stream_json(second, "bb", 5)
     assert script.run_replay(first, second) == 1
     assert "stream hashes identical: False" in capsys.readouterr().out
+
+
+def test_the_cli_takes_drop_held_only_without_stream(tmp_path: Path) -> None:
+    script = load_video_derive()
+    assert script.parse_args(["pairing", "--dir", str(tmp_path)]).drop_held is False
+    assert script.parse_args(["pairing", "--dir", str(tmp_path), "--drop-held"]).drop_held is True
+    with pytest.raises(SystemExit):
+        script.parse_args(["pairing", "--dir", str(tmp_path), "--stream", "--drop-held"])
+
+
+def test_drop_held_refuses_a_recording_with_no_stream_json(
+    recordings: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_video_derive()
+    status = script.main(
+        ["--data-root", str(tmp_path), "pairing", "--dir", str(recordings[0]), "--drop-held"]
+    )
+    assert status == 2
+    assert "no stream.json" in capsys.readouterr().err
+    assert not (recordings[0] / "derived.json").exists()
+
+
+def test_prev_words_writes_a_copy_only_when_every_page_is_derived(tmp_path: Path) -> None:
+    script = load_video_derive()
+    video_dir = FIXTURES / "with-slots"
+    film = load_video_capture(video_dir).film
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    pages = (
+        CapturedFrame(
+            ordinal=1,
+            film_tick=8,
+            frame_file="tick_1.idx",
+            palette_file="p.json",
+            slot_clock=6,
+            slot_ticks=2,
+        ),
+        CapturedFrame(
+            ordinal=2,
+            film_tick=9,
+            frame_file="tick_2.idx",
+            palette_file="p.json",
+            slot_clock=7,
+            slot_ticks=1,
+        ),
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, film, Geometry(width=4, height=2), pages),
+        frame_diagnostics=[{"emu_frame": 103}, {"emu_frame": 104}],
+    )
+    before = (reference / "meta.json").read_bytes()
+
+    assert script.run_prev_words(video_dir, reference, None) == 0
+    assert not (tmp_path / "out").exists()
+
+    out = tmp_path / "out"
+    assert script.run_prev_words(video_dir, reference, out) == 0
+    written = read_capture(out)
+    assert (written.frames[0].prev_slot_clock, written.frames[0].prev_slot_ticks) == (5, 1)
+    assert (written.frames[1].prev_slot_clock, written.frames[1].prev_slot_ticks) == (6, 2)
+    assert (reference / "meta.json").read_bytes() == before
+
+    mismatched = tmp_path / "mismatched"
+    mismatched.mkdir()
+    mismatched_pages = (
+        *pages,
+        CapturedFrame(
+            ordinal=3,
+            film_tick=7,
+            frame_file="tick_3.idx",
+            palette_file="p.json",
+            slot_clock=9,
+            slot_ticks=9,
+        ),
+    )
+    write_capture(
+        mismatched,
+        CaptureSet(1, film, Geometry(width=4, height=2), mismatched_pages),
+        frame_diagnostics=[
+            {"emu_frame": 103},
+            {"emu_frame": 104},
+            {"emu_frame": 102},
+        ],
+    )
+    refused = tmp_path / "refused"
+    assert script.run_prev_words(video_dir, mismatched, refused) == 2
+    assert not refused.exists()
+    assert script.run_prev_words(video_dir, reference, out) == 2
+
+    # --replace swaps the derived copy into the store in place of the capture it was read from.
+    store = tmp_path / "store" / "frames"
+    shutil.copytree(mismatched, store)
+    assert script.run_prev_words(video_dir, mismatched, None, store=store) == 2
+    assert read_capture(store).frames[0].prev_slot_clock is None
+    assert script.run_prev_words(video_dir, reference, None, store=store) == 0
+    assert [frame.prev_slot_clock for frame in read_capture(store).frames] == [5, 6]
+    assert sorted(path.name for path in store.parent.iterdir()) == ["frames", "frames.lock"]
+
+
+def test_bank_words_write_a_table_only_when_every_page_is_derived(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_video_derive()
+    plain = load_video_capture(FIXTURES / "with-slots")
+    banked = replace(
+        plain, log=replace(plain.log, bank_word_12=(0, 0, 256, 0), previous_var10=(3, 3, 4, 4))
+    )
+    video_dir = tmp_path / "video"
+    video_dir.mkdir()
+    write_video_capture(video_dir, banked, diagnostics={})
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    page = CapturedFrame(
+        ordinal=1,
+        film_tick=8,
+        frame_file="tick_1.idx",
+        palette_file="p.json",
+        slot_clock=6,
+        slot_ticks=2,
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, plain.film, Geometry(width=4, height=2), (page,)),
+        frame_diagnostics=[{"emu_frame": 103}],
+    )
+
+    table = tmp_path / "bank.json"
+    assert script.run_bank_words(video_dir, reference, table) == 0
+    written = json.loads(table.read_text(encoding="utf-8"))
+    assert written["pages"] == [{"ordinal": 1, "bank_word_12": 256, "prev_bank_word_12": 0}]
+    assert "1 of 1 pages derived" in capsys.readouterr().out
+    assert script.run_bank_words(video_dir, reference, table) == 2
+    assert script.run_bank_words(video_dir, reference, table, tmp_path / "unwritten") == 2
+    assert not (tmp_path / "unwritten").exists()
+
+    out = tmp_path / "out"
+    assert script.run_bank_words(video_dir, reference, None, out) == 0
+    (written,) = read_capture(out).frames
+    assert (written.bank_word_12, written.prev_bank_word_12) == (256, 0)
+    assert (written.prev_slot_clock, written.prev_slot_ticks) == (5, 1)
+    store = tmp_path / "store" / "frames"
+    shutil.copytree(reference, store)
+    assert script.run_bank_words(video_dir, reference, None, store=store) == 0
+    assert read_capture(store).frames[0].bank_word_12 == 256
+
+    unlogged = tmp_path / "unlogged"
+    shutil.copytree(reference, unlogged)
+    write_capture(
+        unlogged,
+        CaptureSet(1, plain.film, Geometry(width=4, height=2), (page,)),
+        frame_diagnostics=[{"emu_frame": 101}],
+    )
+    refused = tmp_path / "refused.json"
+    assert script.run_bank_words(video_dir, unlogged, refused) == 2
+    assert not refused.exists()
+    assert script.run_bank_words(video_dir, unlogged, None, tmp_path / "refused") == 2
+    assert not (tmp_path / "refused").exists()

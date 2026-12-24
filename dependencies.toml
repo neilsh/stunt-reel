@@ -1,0 +1,844 @@
+# Direct-dependency admissions for the first-pass manifests (issue #2616).
+#
+# One [[admission]] entry per direct dependency key: ecosystem, consuming
+# manifest, dependency name and usage category (runtime, dev or build; a
+# Python dependency group keys under its group name). Each entry names the
+# admitting ADR or policy and the job the dependency does (`usage`). An
+# entry seeded from a manifest as it stood when this ledger landed, with no
+# admitting record at its declaration site, is marked baseline = true and
+# admission = "baseline"; the seeded baseline set is pinned in
+# tests/test_dependency_admissions.py, so a new dependency cannot take the
+# baseline exemption. Licence checking stays with deny.toml for Rust and
+# with python-deps.toml (ADR 0073) for Python. mise.toml tool pins and the tools/* npm
+# projects are outside this first pass.
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "cpal"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "The window's audio output stream: ALSA on Linux, WASAPI on Windows; behind the default `audio` feature"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "clap"
+category = "runtime"
+admission = "baseline"
+usage = "command-line argument parsing for the CLI"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "flate2"
+category = "runtime"
+admission = "baseline"
+usage = "deflate compression with the pure-Rust backend"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "baseline"
+usage = "vector and matrix maths"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "gltf"
+category = "runtime"
+admission = "baseline"
+usage = "glTF model loading"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "image"
+category = "runtime"
+admission = "baseline"
+usage = "PNG image decoding and encoding"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "serde_json"
+category = "runtime"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "sha2"
+category = "runtime"
+admission = "baseline"
+usage = "SHA-2 digests"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "toml"
+category = "runtime"
+admission = "baseline"
+usage = "TOML reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
+name = "winit"
+category = "runtime"
+admission = "baseline"
+usage = "windowing and the event loop for the desktop player"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-core/Cargo.toml"
+name = "bytemuck"
+category = "runtime"
+admission = "baseline"
+usage = "byte casts for pod layouts and GPU buffers"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-core/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-core/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-core/Cargo.toml"
+name = "proptest"
+category = "dev"
+admission = "baseline"
+usage = "property-based tests"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-core/Cargo.toml"
+name = "serde_json"
+category = "dev"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gen/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gen/Cargo.toml"
+name = "toml"
+category = "dev"
+admission = "baseline"
+usage = "TOML reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gltf/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "baseline"
+usage = "vector and matrix maths"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gltf/Cargo.toml"
+name = "serde_json"
+category = "runtime"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gltf/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-gltf/Cargo.toml"
+name = "gltf"
+category = "dev"
+admission = "baseline"
+usage = "glTF model loading"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-parity/Cargo.toml"
+name = "schemars"
+category = "runtime"
+admission = "baseline"
+usage = "JSON Schema generation for parity reports"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-parity/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-parity/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-parity/Cargo.toml"
+name = "serde_json"
+category = "dev"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-plane-wasm/Cargo.toml"
+name = "serde_json"
+category = "runtime"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-plane-wasm/Cargo.toml"
+name = "toml"
+category = "runtime"
+admission = "baseline"
+usage = "TOML reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-plane-wasm/Cargo.toml"
+name = "wasm-bindgen"
+category = "runtime"
+admission = "baseline"
+usage = "bindings between Rust and WebAssembly"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "js-sys"
+category = "runtime"
+admission = "baseline"
+usage = "JavaScript bindings for the WebAssembly player"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "wasm-bindgen"
+category = "runtime"
+admission = "baseline"
+usage = "bindings between Rust and WebAssembly"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "wasm-bindgen-futures"
+category = "runtime"
+admission = "baseline"
+usage = "running futures in WebAssembly"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "web-sys"
+category = "runtime"
+admission = "baseline"
+usage = "Web API bindings for the WebAssembly player"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "wgpu"
+category = "runtime"
+admission = "baseline"
+usage = "GPU rendering and compute through wgpu"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player-wasm/Cargo.toml"
+name = "zip"
+category = "dev"
+admission = "baseline"
+usage = "zip archive reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-player/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "baseline"
+usage = "vector and matrix maths"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "bytemuck"
+category = "runtime"
+admission = "baseline"
+usage = "byte casts for pod layouts and GPU buffers"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "baseline"
+usage = "vector and matrix maths"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "pollster"
+category = "runtime"
+admission = "baseline"
+usage = "blocking on wgpu futures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "wgpu"
+category = "runtime"
+admission = "baseline"
+usage = "GPU rendering and compute through wgpu"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "naga"
+category = "dev"
+admission = "baseline"
+usage = "WGSL shader validation in tests"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "postcard"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "a detail window's tables, handed from the web worker"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-render/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "derives for a detail window's tables"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "flate2"
+category = "runtime"
+admission = "baseline"
+usage = "deflate compression with the pure-Rust backend"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "baseline"
+usage = "vector and matrix maths"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "gltf"
+category = "runtime"
+admission = "baseline"
+usage = "glTF model loading"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "image"
+category = "runtime"
+admission = "baseline"
+usage = "PNG image decoding and encoding"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "postcard"
+category = "runtime"
+admission = "docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md"
+usage = "compact binary serialisation handed to the web worker"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "toml"
+category = "runtime"
+admission = "baseline"
+usage = "TOML reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-scene/Cargo.toml"
+name = "zip"
+category = "runtime"
+admission = "baseline"
+usage = "zip archive reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "png"
+category = "runtime"
+admission = "baseline"
+usage = "PNG encoding for score images"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "serde"
+category = "runtime"
+admission = "baseline"
+usage = "serialisable data structures"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "serde_json"
+category = "runtime"
+admission = "baseline"
+usage = "JSON reading and writing"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "sha2"
+category = "runtime"
+admission = "baseline"
+usage = "SHA-2 digests"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "thiserror"
+category = "runtime"
+admission = "baseline"
+usage = "error types"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "zstd"
+category = "runtime"
+admission = "baseline"
+usage = "Zstandard compression"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "image"
+category = "dev"
+admission = "baseline"
+usage = "PNG image decoding and encoding"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-score/Cargo.toml"
+name = "image-compare"
+category = "dev"
+admission = "baseline"
+usage = "image comparison metrics in tests"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "fonttools"
+category = "dev"
+admission = "baseline"
+usage = "reading the Open Runway Numbers outlines in runway_glyphs.py"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "iced-x86"
+category = "dev"
+admission = "docs/adr/0033-build-pairing-decodes-with-iced-x86.md"
+usage = "16-bit x86 decoding for build_pairing.py"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "jsonschema"
+category = "dev"
+admission = "docs/adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md"
+usage = "checking parity output against stunt-parity's schema"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "kaitaistruct"
+category = "dev"
+admission = "baseline"
+usage = "Kaitai Struct runtime for the generated format parsers"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "mypy"
+category = "dev"
+admission = "baseline"
+usage = "static type checking"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "numpy"
+category = "dev"
+admission = "docs/adr/0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md"
+usage = "array arithmetic for parity scoring and the comparison planes"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "pillow"
+category = "dev"
+admission = "docs/adr/0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md"
+usage = "image writing for the comparison sheets and panels"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "psutil"
+category = "dev"
+admission = "docs/adr/0040-the-gate-runs-pytest-across-every-core.md"
+usage = "physical core count for pytest-xdist's automatic worker count"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "pytest"
+category = "dev"
+admission = "baseline"
+usage = "test runner"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "pytest-cov"
+category = "dev"
+admission = "baseline"
+usage = "test coverage reporting"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "pytest-xdist"
+category = "dev"
+admission = "baseline"
+usage = "parallel test execution"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "ruff"
+category = "dev"
+admission = "baseline"
+usage = "linting and formatting"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "shapely"
+category = "dev"
+admission = "baseline"
+usage = "splitting glyph outlines into convex pieces in runway_glyphs.py"
+baseline = true
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "tach"
+category = "dev"
+admission = "docs/adr/0050-the-python-packages-module-layers-are-checked-by-tach.md"
+usage = "checking the Python packages' module layers"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "tomli-w"
+category = "dev"
+admission = "docs/adr/0049-a-sweeps-figures-file-is-written-with-tomli-w.md"
+usage = "writing a sweep's TOML figures file"
+
+[[admission]]
+ecosystem = "python"
+manifest = "pyproject.toml"
+name = "types-jsonschema"
+category = "dev"
+admission = "docs/adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md"
+usage = "type stubs for jsonschema, which ships no py.typed marker"
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "@astrojs/markdown-remark"
+category = "runtime"
+admission = "baseline"
+usage = "the remark Markdown pipeline for the site build"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "@astrojs/starlight"
+category = "runtime"
+admission = "baseline"
+usage = "the Starlight documentation theme for the research site"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "astro"
+category = "runtime"
+admission = "baseline"
+usage = "the Astro static site framework"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "astro-mermaid"
+category = "runtime"
+admission = "baseline"
+usage = "Mermaid diagrams in the Astro site"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "github-slugger"
+category = "runtime"
+admission = "baseline"
+usage = "heading slugs for the site's Markdown"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "katex"
+category = "runtime"
+admission = "baseline"
+usage = "mathematics typesetting for the site"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "lil-gui"
+category = "runtime"
+admission = "baseline"
+usage = "debug GUI controls on the site"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "mermaid"
+category = "runtime"
+admission = "baseline"
+usage = "diagram rendering on the site"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "rehype-katex"
+category = "runtime"
+admission = "baseline"
+usage = "KaTeX rendering in the site's HTML pipeline"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "remark-math"
+category = "runtime"
+admission = "baseline"
+usage = "mathematics syntax in the site's Markdown"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "starlight-blog"
+category = "runtime"
+admission = "docs/adr/0079-the-research-site-takes-starlight-blog.md"
+usage = "the research site's blog: post list, tags, authors and RSS"
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "starlight-links-validator"
+category = "runtime"
+admission = "baseline"
+usage = "validating the site's internal links"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "three"
+category = "runtime"
+admission = "baseline"
+usage = "3D rendering in the site's browser code"
+baseline = true
+
+[[admission]]
+ecosystem = "npm"
+manifest = "site/package.json"
+name = "@types/three"
+category = "dev"
+admission = "baseline"
+usage = "TypeScript types for three"
+baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "oplon"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "OPL2 (AdLib) chip emulator: integer-only, no_std, MIT"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "sha2"
+category = "dev"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "SHA-256 pin of a rendered song in the synth's tests"

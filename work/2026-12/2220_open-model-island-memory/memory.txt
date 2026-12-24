@@ -1,0 +1,109 @@
+# --report-memory lines and output hashes, main 70ea279 against #2220's change (cloud lavapipe, 4 vCPUs, 15 GB)
+== main ctry-m13h
+[stuntreel] world: 158 terrain patches, 350 static props, 181055 vertices, 181725 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 672.1 MiB (peak so far 823.7 MiB)
+[stuntreel] memory renderer opened: rss 873.4 MiB (peak so far 873.4 MiB)
+[stuntreel] memory world mesh released: rss 866.2 MiB (peak so far 873.0 MiB)
+[stuntreel] memory frames rendered: rss 949.4 MiB (peak so far 949.4 MiB)
+[stuntreel] memory peak 948.8 MiB
+== main ctry-modern
+[stuntreel] world: 158 terrain patches, 350 static props, 181055 vertices, 181725 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 670.9 MiB (peak so far 822.6 MiB)
+[stuntreel] memory renderer opened: rss 1007.3 MiB (peak so far 1007.3 MiB)
+[stuntreel] memory world mesh released: rss 1000.1 MiB (peak so far 1006.8 MiB)
+[stuntreel] memory frames rendered: rss 1056.8 MiB (peak so far 1097.9 MiB)
+[stuntreel] memory peak 1097.9 MiB
+== main intro-m13h
+[stuntreel] world: 158 terrain patches, 29452 static props, 10396691 vertices, 10576257 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 1135.8 MiB (peak so far 1287.5 MiB)
+[stuntreel] memory renderer opened: rss 1734.6 MiB (peak so far 1734.6 MiB)
+[stuntreel] memory world mesh released: rss 1286.0 MiB (peak so far 1734.1 MiB)
+[stuntreel] memory frames rendered: rss 1336.1 MiB (peak so far 1734.1 MiB)
+[stuntreel] memory peak 1734.1 MiB
+== main intro-modern
+[stuntreel] world: 158 terrain patches, 29452 static props, 10396691 vertices, 10576257 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 1134.8 MiB (peak so far 1286.5 MiB)
+[stuntreel] memory renderer opened: rss 1868.1 MiB (peak so far 1868.1 MiB)
+[stuntreel] memory world mesh released: rss 1419.5 MiB (peak so far 1867.8 MiB)
+[stuntreel] memory frames rendered: rss 1458.1 MiB (peak so far 1867.8 MiB)
+[stuntreel] memory peak 1867.8 MiB
+== main sz3-modern
+[stuntreel] world: 158 terrain patches, 47458 static props, 83191141 vertices, 83364675 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 4250.8 MiB (peak so far 4405.6 MiB)
+[stuntreel] memory renderer opened: rss 8796.5 MiB (peak so far 8796.5 MiB)
+[stuntreel] memory world mesh released: rss 5271.3 MiB (peak so far 8796.1 MiB)
+[stuntreel] memory frames rendered: rss 5533.3 MiB (peak so far 8796.1 MiB)
+[stuntreel] memory peak 8796.1 MiB
+== new ctry-m13h
+[stuntreel] world: 158 terrain patches, 350 static props, 181055 vertices, 181725 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 672.3 MiB (peak so far 824.0 MiB)
+[stuntreel] memory renderer opened: rss 866.0 MiB (peak so far 866.0 MiB)
+[stuntreel] memory frames rendered: rss 948.1 MiB (peak so far 948.1 MiB)
+[stuntreel] memory peak 947.6 MiB
+== new ctry-modern
+[stuntreel] world: 158 terrain patches, 350 static props, 181055 vertices, 181725 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 671.8 MiB (peak so far 823.5 MiB)
+[stuntreel] memory renderer opened: rss 996.8 MiB (peak so far 996.8 MiB)
+[stuntreel] memory frames rendered: rss 1039.4 MiB (peak so far 1088.4 MiB)
+[stuntreel] memory peak 1088.4 MiB
+== new intro-m13h
+[stuntreel] world: 158 terrain patches, 29452 static props, 10396691 vertices, 10576257 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 1135.1 MiB (peak so far 1286.8 MiB)
+[stuntreel] memory renderer opened: rss 1326.1 MiB (peak so far 1347.8 MiB)
+[stuntreel] memory frames rendered: rss 1376.2 MiB (peak so far 1385.1 MiB)
+[stuntreel] memory peak 1385.1 MiB
+== new intro-modern
+[stuntreel] world: 158 terrain patches, 29452 static props, 10396691 vertices, 10576257 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 1134.7 MiB (peak so far 1286.4 MiB)
+[stuntreel] memory renderer opened: rss 1444.9 MiB (peak so far 1466.4 MiB)
+[stuntreel] memory frames rendered: rss 1484.9 MiB (peak so far 1529.7 MiB)
+[stuntreel] memory peak 1529.7 MiB
+== new sz3-modern
+[stuntreel] world: 158 terrain patches, 47458 static props, 83191141 vertices, 83364675 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 4251.0 MiB (peak so far 4405.8 MiB)
+[stuntreel] memory renderer opened: rss 5268.9 MiB (peak so far 5302.9 MiB)
+[stuntreel] memory frames rendered: rss 5535.1 MiB (peak so far 5587.9 MiB)
+[stuntreel] memory peak 5587.9 MiB
+== new sz2-modern (ticks 100,4000,8000)
+[stuntreel] world: 158 terrain patches, 73166 static props, 120188482 vertices, 120374832 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 5916.7 MiB (peak so far 6073.0 MiB)
+[stuntreel] memory renderer opened: rss 7240.2 MiB (peak so far 7295.1 MiB)
+[stuntreel] memory frames rendered: rss 7405.2 MiB (peak so far 7521.2 MiB)
+[stuntreel] memory peak 7521.2 MiB
+# sha256 of every output file, identical for main and the change (logs excluded)
+41dbd671b21c8add2bb267ce3cba93c0c6bd8c8aed2328012d38b354cbca0ec8  ./ctry-m13h/frames.zst
+f53ee1d3ea510470890515f83fe3752de926ea507d3865479196113ac5fbd472  ./ctry-m13h/layers.zst
+3816ecedbe68ad1674a3e0f46b72e67feb6673eb02dd872cdd60a41ee0c8cbe8  ./ctry-m13h/palettes.zst
+b674c3799490bc7338ee1a85cfee3f70b7699531578e680735cbd958e3c8fa0f  ./ctry-m13h/preview/sec_0002.png
+db4ee2f747f8d915779d623b28af36883b1753089b219c47488657b5352896c5  ./ctry-m13h/preview/sec_0014.png
+9b9e2965d5e57581205b4a423653926b68d11402f21d0861f0c98797034af75a  ./ctry-m13h/preview/sec_0022.png
+fb7ba68e61315b69dfb8392fca766597e0d657d7fcbec52ffba6b94fdb8d6e0e  ./ctry-m13h/render.json
+c1af780c6ec9f747198c21d58f0ff62a4e7cae6a517ebf1fc00d05d3a833aebd  ./ctry-m13h/shapes.zst
+fda738b62c96cf2a977ec4bac4cc1aa277a26f4bad58d1ddf0bef613c879d8e1  ./ctry-modern/tick_00100.png
+dbf9e2e41db3c11e81afaa5aec943215de7c3b24ce1a7c2249a201e041142191  ./ctry-modern/tick_00700.png
+60674ee93015dc72418dc20825091a3b53cfc2a7ce178616abedca49585e1b01  ./ctry-modern/tick_01100.png
+2e6ac4e2bb5dfedf3624ee4237f9c75279591f8fbcfe82a6c2cecd19e913d97e  ./intro-m13h/frames.zst
+d8be0898749eb320c114a7712d43efc542c07295194750f6f47ac841506a950e  ./intro-m13h/layers.zst
+352f39193c72567e4eec4cf1bf4a4d36f5617a0fe23818d13dd3845956223220  ./intro-m13h/palettes.zst
+8e8c4a0a48f100ebcf00f14f6a2c2bba9370f0b280a7d6ee886ada08ac1e6aab  ./intro-m13h/preview/sec_0006.png
+f42bca90c852dc85eca7d4e3cc48f2a372d940685cbe914ee1c9e4a10a75bb7f  ./intro-m13h/preview/sec_0027.png
+d93c1fe25dd6e80dcb2ac97f1d69d49b78cdd1e9ee56fc1eab1c7bc0d28f3032  ./intro-m13h/preview/sec_0050.png
+6939a76d0800c0a1f28c003777c999b1e4db2bdfc8f32c619db8853a9c03772b  ./intro-m13h/render.json
+102dc929f213461bb813364a89c04af3bed55b35d94a5d2e8583c9bfb4c5735a  ./intro-m13h/shapes.zst
+8a6ffb4cd68c7030d2b7619d3e52e42d3e558b76d947b11068df7f4ad2d35027  ./intro-modern/tick_00300.png
+c48488fef78d533cbbcc1777af171b34e30b966dde71b6d39e1262bfa86677a8  ./intro-modern/tick_01350.png
+bfccd4fba197b0a011ff627d717846bb02d9701bca9a40d8d0a291e704a1a736  ./intro-modern/tick_02500.png
+ff066edbf9898b56e2ebf08097cb9b5ea4295cae4ffcf42c060c9168025f59c5  ./sz3-modern/tick_00100.png
+d0cd3c8e028f2ba4f9d252241a81463f95c1479e6cf874f4b70e30ceb85af8c8  ./sz3-modern/tick_04000.png
+b5436d9b8964d333cc9498a2e277b73169329db74d837ea0e4ed15aee25ded22  ./sz3-modern/tick_08000.png
+# diff of the hash lists, logs excluded:
+(none)
+# Second round: .ALL path (no --force-open-models), whole films at --frame-step 10, main against the change; diff -r of the stores
+CTRY: 135 frames, identical
+INTRO: 383 frames, identical
+== new sz2-modern, the sweep's 66 ticks (100..9850 step 150)
+[stuntreel] world: 158 terrain patches, 73166 static props, 120188482 vertices, 120374832 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 5917.0 MiB (peak so far 6073.2 MiB)
+[stuntreel] memory renderer opened: rss 7235.2 MiB (peak so far 7290.0 MiB)
+[stuntreel] memory frames rendered: rss 8083.5 MiB (peak so far 8271.8 MiB)
+[stuntreel] memory peak 8271.8 MiB

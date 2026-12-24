@@ -22,7 +22,8 @@ A cloud session's proxy refuses GraphQL, so `gh issue`, `gh repo view` and `gh p
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means unblocked, and startable once it also has no open sub-issue: `--jq .sub_issues_summary` total minus completed, or an open issue whose body says `Part of #<n>`).
   `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'` (cloud: `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by --jq '[.[] | select(.state == "open")] | length'`, since that endpoint returns closed blockers too).
 - **Comment on an issue**: `gh issue comment <number> --body "..."` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@build/scratch/<name>.md`)
-- **Attach an image**: `gh issue edit <n> --body-file body.md --attach './img.png#Alt text'` (also `gh issue create`; `gh` 2.103 or newer).
+- **Attach media**: `gh issue edit <n> --body-file body.md --attach './img.png#Alt text'` (also `gh issue create` and `gh issue comment`; `gh` 2.103 or newer).
+  Media attached to an issue follows a pull request's limits ([`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)): a still is one 320x200 screen, or a crop or enlargement of one, beside our render of the same moment; a composite video holds at most 10 s of captured footage per clip and shows it only beside our render of the same moments; both hold nothing extracted from game files, and a video of our render alone has no length limit.
   `gh` uploads the file and rewrites each `![alt](./img.png)` in the body to the hosted attachment URL, resolving paths against the body file's directory; an attachment the body does not reference is appended.
   Use this, not the browser.
   Cloud: update the body with `gh api -X PATCH repos/{owner}/{repo}/issues/<n> -F body=@body.md`; `--attach` has no REST form, so an upload needs the local `gh`.
@@ -32,9 +33,9 @@ A cloud session's proxy refuses GraphQL, so `gh issue`, `gh repo view` and `gh p
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<number>/labels -f labels[]=<label>` adds, `gh api -X DELETE repos/{owner}/{repo}/issues/<number>/labels/<label>` removes)
 - **Claim an issue**: a session's first write on an issue it will work, before any branch commit or planner read.
   Re-read its labels; if it already carries `status:in-progress`, it is taken: pick another or ask the user.
-  Otherwise `gh issue edit <n> --remove-label status:ready-for-agent --add-label status:in-progress` (or `status:needs-plan` / `status:ready-for-human`), then `gh issue comment <n> --body "Claimed by branch <branch>."` (for a planner on `status:needs-plan`, `Claimed by planner <id>.`), then re-read the comments: the earliest `Claimed by branch` or `Claimed by planner` since the latest `Released claim:` holds the issue, and a later claimant comments `Lost claim to <holder>.`, leaves the labels alone and picks another.
+  Otherwise `gh issue edit <n> --remove-label status:ready-for-agent --add-label status:in-progress` (or `status:needs-plan` / `status:ready-for-human`), then `gh issue comment <n> --body "Claimed by branch <branch>."` (for a planner on `status:needs-plan`, `Claimed by planner <id>.`), then re-read the comments: the earliest `Claimed by branch` or `Claimed by planner` since the latest `Released claim:` or `## Tentative plan` comment holds the issue, so a claim older than either is spent (stale planner claims on #1171, #1200 and #1050), and a later claimant comments `Lost claim to <holder>.`, leaves the labels alone and picks another.
   The holder re-reads the labels and adds `status:in-progress` if it is missing.
-  A session that stops without a PR or tentative plan comments `Released claim: <why>.`, then swaps the label back.
+  A session that stops without a PR or tentative plan comments `Released claim: <why>.`, then swaps the label back; a planner that posts its plan comments `Released claim: plan posted.` as it swaps `status:in-progress` for `status:plan-review` or `status:ready-for-agent`.
   Cloud: the label and comment REST forms above, re-reading them with `gh api repos/{owner}/{repo}/issues/<n> --jq '[.labels[].name]'`.
   An issue carrying `status:in-progress` whose named branch is gone (or whose planner claim is stale), with no open PR or tentative plan, is a dropped claim: ask the user before taking it over, then comment `Released claim: <holder> dropped it.` before your own claim.
   When choosing work, skip issues carrying `status:in-progress`.
@@ -54,12 +55,15 @@ In a fork, `gh` can default to the upstream parent, so before a session's first 
 ## Organizing issues
 
 These rules cover every issue, except that the map and tickets `/wayfinder` chooses, resolves and closes follow **Wayfinding operations** below for parents, claiming and closing; they still take a `status:` label.
+Clearing a batch of `status:plan-review` issues follows [plan-review-clearance.md](plan-review-clearance.md).
 
 - **Parents are goals.**
   A parent issue names an outcome and ends with a `Done when every sub-issue is closed.` line, e.g. #85 (terrain loss), #97 (actors and props).
   Every parent can close; there is no standing bucket parent.
   A parent whose work all lives in its sub-issues carries `type:tracking` and no state, `area:` or `env:` label ([triage-labels.md](triage-labels.md#category-roles)).
   An issue has no parent by default: give it one when a goal fits, and file a short-lived parent only for a batch that has its own `Done when` (as #169 did for lints).
+- **A plan of two or more PRs files each PR as a sub-issue**, without being asked (adopted 2026-12-01, after Neil asked for the split by hand on #1142 and #1094).
+  Whoever posts the plan files one sub-issue per PR under the planned issue, each naming its plan section and carrying `status:plan-review` (or `status:ready-for-agent` when the plan needs no review) and its own `area:` and `model-tier:` labels, and relabels the parent `type:tracking` when the split leaves it no work of its own.
 - **An issue with open sub-issues is never startable**, whatever its labels: a spec that `/to-tickets` split keeps its `status:ready-for-agent` label, unless the split leaves it no work of its own, when the splitter relabels it `type:tracking`.
   Skip it when choosing work.
 - **Closing the last child closes the parent.**
@@ -75,7 +79,7 @@ These rules cover every issue, except that the map and tickets `/wayfinder` choo
   Before `gh issue create`, run `gh issue list --state open --search "<key terms>"` (cloud: `gh api 'search/issues?q=repo:{owner}/{repo}+type:issue+<terms>'`) with the symptom's distinctive words (the error, the file, the film).
   On a clear match, add the new sighting as a comment there instead of filing a duplicate.
 - **The filer labels the issue.**
-  On `gh issue create`, a `type:tracking` parent takes that label alone; any other issue takes one state label (`status:needs-triage` when unsure, or `status:needs-plan` when it needs read-only planning before coding), one or more primary-subsystem `area:` labels, a `type:` contract label (`type:research`, `type:fidelity` or `type:perf`) where applicable, `env:local-only` where only `local-windows` can do it ([triage-labels.md](triage-labels.md)), and a parent where a goal fits; leave `priority:` unset so unprioritized issues stand out for maintainer prioritization, and `model-tier:` and `model-context:` unset, since a plan sets them ([triage-labels.md](triage-labels.md#model-roles)).
+  On `gh issue create`, a `type:tracking` parent takes that label alone; any other issue takes one state label (`status:needs-triage` when unsure, or `status:needs-plan` when it needs read-only planning before coding), one or more primary-subsystem `area:` labels, a `type:` contract label (`type:research`, `type:fidelity` or `type:perf`) where applicable, `env:local-only` where only `local-windows` can do it, `env:claude-code-cloud` or `env:google-antigravity-cloud` where only that cloud can ([triage-labels.md](triage-labels.md)), and a parent where a goal fits; leave `priority:` unset so unprioritized issues stand out for maintainer prioritization, and `model-tier:` and `model-context:` unset, since a plan sets them ([triage-labels.md](triage-labels.md#model-roles)).
   Cloud: the create and label forms above.
 - No milestones; parents show progress.
   The owner's [Issue Radar](https://github.com/users/neilsh/projects/1) project is a dashboard the `project-sync` workflow derives (`Status` and `Priority`) from labels and issue state ([`project_sync.py`](../../python/scripts/project_sync.py)); agents never read or write it, and a cloud session cannot, since Projects is GraphQL-only.

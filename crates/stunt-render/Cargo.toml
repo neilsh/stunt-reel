@@ -13,8 +13,25 @@ workspace = true
 
 [dependencies]
 thiserror.workspace = true
-stunt-core = { path = "../stunt-core", features = ["bytemuck"] }
-wgpu = "30.0"
+stunt-core = { path = "../stunt-core", features = ["bytemuck", "serde"] }
+wgpu = "31.0"
 bytemuck = { workspace = true, features = ["derive"] }
-glam.workspace = true
+glam = { workspace = true, features = ["serde"] }
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+serde.workspace = true
 pollster = "1.0"
+
+[dev-dependencies]
+# Validates the shader variant without clip distances (`shader.rs`); the version wgpu uses.
+naga = { version = "31.0", features = ["wgsl-in"] }
+
+# Out of the default `cargo test`: `mise run test-rust` runs it as parallel processes
+# (python/scripts/test_rust.py), and `cargo test --test gpu` still runs it whole.
+[[test]]
+name = "gpu"
+path = "tests/gpu/main.rs"
+test = false
+
+# The browser spike (#2134): wgpu's WebGPU objects are not Send on wasm without this.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }

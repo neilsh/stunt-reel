@@ -1,0 +1,10 @@
+bomb 958 interior 513 isolated capture 20 ours 4
+bomb 1277 interior 1276 isolated capture 9 ours 4
+bomb 1585 interior 1058 isolated capture 32 ours 0
+bomb 1904 interior 1087 isolated capture 36 ours 0
+bomb 2850 interior 1640 isolated capture 46 ours 0
+bomb 3158 interior 762 isolated capture 26 ours 6
+location 134 interior 1639 isolated capture 6 ours 0
+location 1233 interior 3015 isolated capture 4 ours 0
+land 12 interior 1637 isolated capture 0 ours 4
+intro 1002 interior 3469 isolated capture 10 ours 1

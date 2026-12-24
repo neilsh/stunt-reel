@@ -1,0 +1,7 @@
+# fbsum.py over frame_bias.py per film and layer, main 33c2e1d, cloud lavapipe.
+main-bomb-actor.txt: frames 339; cols -1 17234 0 100740 +1 9773 (-1:+1 1.76, in place 79%, net +0.0584); rows up 12045 down 16551 (0.73)
+main-bomb-prop.txt: frames 339; cols -1 33327 0 328881 +1 21885 (-1:+1 1.52, in place 86%, net +0.0298); rows up 30435 down 47940 (0.63)
+main-ctry-actor.txt: frames 121; cols -1 4716 0 23772 +1 2547 (-1:+1 1.85, in place 77%, net +0.0699); rows up 3647 down 5055 (0.72)
+main-ctry-prop.txt: frames 121; cols -1 14212 0 62902 +1 5595 (-1:+1 2.54, in place 76%, net +0.1042); rows up 9876 down 17274 (0.57)
+main-location-actor.txt: frames 745; cols -1 8058 0 64020 +1 5763 (-1:+1 1.40, in place 82%, net +0.0295); rows up 9211 down 9866 (0.93)
+main-location-prop.txt: frames 745; cols -1 151562 0 822697 +1 95552 (-1:+1 1.59, in place 77%, net +0.0524); rows up 137891 down 217645 (0.63)

@@ -39,7 +39,7 @@ _Avoid_: trailer, final slice
 
 **Camera cut**: An instantaneous camera reposition between consecutive trajectory records, exempt from interpolation.
 
-**Slot re-creation**: A create on a slot that an earlier slice destroyed, starting a new actor rather than continuing the old one ([film segments](research/parity/film-segments.md) § 2.3).
+**Slot re-creation**: A create on a slot that an earlier slice destroyed, starting a new actor rather than continuing the old one ([film segments](research/parity/film-scenes/film-segments.md) § 2.3).
 _Avoid_: respawn, slot reuse
 
 **Palette controls**: Film variables 13 (night term), 14 (brightness) and 15 (saturation), from which `PLAYONE.EXE` rebuilds palette entries 0–239 every frame.
@@ -137,7 +137,7 @@ _Avoid_: glTF parity, Phase 1 export
 Partiality is the shape's own provenance, not a parallel report list.
 _Avoid_: corrupt model, truncated SOD
 
-**Decode record**: The provenance a shape's decode attaches to it: the stream's 10-byte `.SOD` header, the first blocking opcode (`stop`), the opcodes a census decode stepped over, and the byte offset of its first `OP_RETURN`.
+**Decode record**: The provenance a shape's decode attaches to it: the stream's 10-byte `.SOD` header, the first blocking opcode (`stop`), the opcodes a census decode stepped over, and the byte offset of the last `OP_RETURN` that ran.
 Authored shapes - the world IR and the synthetic aircraft - carry no record.
 _Avoid_: decode metadata, parse result
 
@@ -147,6 +147,15 @@ _Avoid_: bad opcode, invalid opcode
 **Masked opcode**: An unimplemented opcode that sits after a shape's blocking opcode, so a lenient decode never reports it.
 Implementing the blocking opcode can expose it as the next one.
 _Avoid_: hidden opcode (collides with face visibility, `OP_VOTEHID`)
+
+**Sound chunk**: One sound item, a `RES\` sound file's item or an archive chunk with an id in `0xC000`-`0xCFFF`: a type byte, then PCM, delta-coded PCM, XMIDI music or PC-speaker data ([`sound-chunk.md`](research/formats/audio/sound-chunk.md)).
+_Avoid_: sample (for music or PC-speaker chunks), VOC
+
+**Sound setting**: The sound hardware the game is set up for (AdLib, Roland MT-32, PC speaker, digital), which picks the copy of each song and common sound that `MAKEONE` puts in an archive ([`sound-files.md`](research/formats/audio/sound-files.md)).
+_Avoid_: sound card, driver (for the setting itself)
+
+**Song**: One of the game's 29 music pieces, stored once per sound setting under one chunk id ([`music-tracks.md`](research/formats/audio/music-tracks.md)); the eight short Bump songs are its stingers.
+_Avoid_: cue (for the song; a cue is the `0x9C` event that starts it)
 
 **Anchor point** (also **tap point**): A 28-byte terrain record shared by `MAP.BIN` patches and `OP_TAP`, carrying raw island coordinates and scratch fields for the display-list VM.
 _Avoid_: debug marker, scratchpad touch
@@ -164,6 +173,26 @@ _Avoid_: extracted asset, proprietary blob
 **Asset isolation**: The rule that retail executables and data files are never committed; the corpus is an external oracle only, and tests use synthetic fixtures.
 [`NOTICE.md`](NOTICE.md) lists the documented exceptions.
 _Avoid_: cleanroom
+
+**Open model**: A model the project made itself from no game geometry, named open so it reads as freely usable: the island's feature boxes and the prop shapes that stand in for missing game shapes, played with `stuntreel --open-models`; what one must look like is the [open-models brief](docs/open-models/README.md).
+Its data lives in `data/open/`, and [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md) lists the packs it may draw.
+_Avoid_: stand-in, stand-ins (the old name; the game's `SP_1NODE` far substitute keeps "stand-in")
+
+**Shape pack**: One source of open-model shapes that a prop can draw: a table under `data/open/packs/` or the built-in `generated` pack, tried in the order the player keeps.
+`stunt-gen` builds its rows at load time from `crates/stunt-gen/`; `people`, `picks` and `kenney` draw baked GLBs.
+_Avoid_: parts pack (the old name of `stunt-gen`), template pack
+
+**Recipe**: A registered whole-prop builder in `stunt-gen` that takes a `Site` and typed `Params` and fills a `Model` that `build_row` finishes into an `OpenModelMesh`; a pack's `[[recipe]]` row names one with `recipe = "..."`, `seed`, `yaw` and `params`.
+The trait is `stunt_gen::Recipe`; unregistered helpers live in `crates/stunt-gen/src/parts/`.
+_Avoid_: template (for a `stunt-gen` builder), assembly, generator (the legacy `open_model_gen`), family (a prop cohort)
+
+**Part**: A reusable, unregistered sub-builder in `crates/stunt-gen/src/parts/` over `Box3`, `FaceFrame` and `Colour`, returning a `Model`, `RoofModel`, patches or face frames.
+It is not a placed solid inside a `Model`, a moving span of an `OpenModelMesh`, a composite placement or a pack-credit entry.
+_Avoid_: part for `ShadedSolid`/`Model::solids`, a `MeshJoint`, a `CompositePlacement`, a `CreditEntry`, or a cell of a pack `[[recipe]]` row
+
+**MeshJoint**: One contiguous range of an `OpenModelMesh`'s triangles that turns about a pivot on an axis by a `u16` angle-bank operand, stored in `OpenModelMesh::joints` and lowered to a `JointTurn` for `pose_joints`.
+`PlaneMesh::joints` and `PlaneGeometry::joints()` are the plane toy's counterpart.
+_Avoid_: part, MeshPart
 
 ## Production (authoring)
 
@@ -304,10 +333,10 @@ The **authored fade level** is the same ratio taken from the film's own brightne
 _Avoid_: brightness, exposure
 
 **Sky band**: One of the palette indices 224 to 238, and `0xD0` below the last, that `PLAYONE.EXE`'s sky drawer paints the sky with, each band bounded by straight screen lines parallel to the horizon.
-Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 too, so those count as sky only by position, and the scorer counts `0xD0` as geometry.
+Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 and `0xD0` too, so those count as sky only by position (a `0xD0` run is sky only with counted sky directly above it, or when it fills the whole viewport).
 _Avoid_: sky index, clear colour (the render's framebuffer clear)
 
-**Scored frame**: A captured frame that enters a mean: matched to a render at its render tick, not excluded by the fade floor or the UI overlay.
+**Scored frame**: A captured frame that enters a mean: matched to a render at its render tick, not excluded by the fade floor or the UI overlay, with at least one SSIM window.
 _Avoid_: valid frame, sampled frame
 
 **Target frames**: The scored frames a round names, before its sweep, as showing the defect it addresses; any other frame the candidate changes is a side effect.

@@ -1,0 +1,27 @@
+archives/CTRY.ALL: sha256 cb58d95b72f02819d15c5e6dad0973e72af8026455dbf5e13e41933711bb12ce
+  BVLT     bank operands none
+  BVGT     bank operands {'0x12': 1}
+  ROTZ     bank operands {'0x14': 1}
+  ROTX     bank operands none
+  ROTY     bank operands none
+  SCALEIT  bank operands none
+  ANIMATE  bank operands {'0x12': 4, '0x16': 1}
+  candidates naming word 0x10: 0
+own/CTRY.ALL: sha256 975553daa28b93df7359a792a0292f5375d3b4b7ef00a034bdb0bcb76cd0abbf
+  BVLT     bank operands none
+  BVGT     bank operands {'0x12': 1}
+  ROTZ     bank operands {'0x14': 1}
+  ROTX     bank operands none
+  ROTY     bank operands none
+  SCALEIT  bank operands none
+  ANIMATE  bank operands {'0x12': 4, '0x16': 1}
+  candidates naming word 0x10: 0
+padding/CTRY.ALL: sha256 1cf18af1b808c97069ccb1dfafcb89688caa76c3dc7bc950207b87d4f598f3bf
+  BVLT     bank operands none
+  BVGT     bank operands {'0x12': 1}
+  ROTZ     bank operands {'0x14': 1}
+  ROTX     bank operands none
+  ROTY     bank operands none
+  SCALEIT  bank operands none
+  ANIMATE  bank operands {'0x12': 4, '0x16': 1}
+  candidates naming word 0x10: 0

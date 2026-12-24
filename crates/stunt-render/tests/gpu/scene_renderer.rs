@@ -20,7 +20,9 @@ use stunt_core::scene::{FilmScene, ViewCamera};
 use stunt_core::world::{
     FacingProp, GROUND_NODE, GateNode, PlacementRecords, PropRun, TerrainSurface, World,
 };
-use stunt_render::{CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions,
+};
 
 const SHAPE_ID: u16 = 7;
 const CLEAR_INDEX: u8 = 180;
@@ -39,6 +41,9 @@ fn triangle(name: &str, visibility: VisibilityCondition) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new(name);
     ir.vertices = vec![vertex(-1.0, -1.0), vertex(1.0, -1.0), vertex(0.0, 1.0)];
@@ -165,6 +170,7 @@ fn facing_gate_draws_only_while_its_face_points_at_the_eye() {
         let gate = |z: f32| VisibilityCondition::FacesEye {
             point: [0.0, 0.0, 0.0],
             normal: [0.0, 0.0, z],
+            replay: None,
         };
         let Some((w, h, toward)) = render(&scene(vec![actor_at(0.0, 0)], gate(1.0))) else {
             return;
@@ -186,6 +192,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
         let gate = VisibilityCondition::FacesEye {
             point: [0.0, 0.0, 4.0],
             normal: [0.0, 0.0, 1.0],
+            replay: None,
         };
         let scene = scene(vec![actor_at(0.0, 0)], gate);
         let Some(mut test) = common::gpu_or_skip(&scene) else {
@@ -208,6 +215,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
             target: [0.0, 0.0, 0.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         assert_eq!(
             drawn(&test.draw_with(&frame, Some(&camera))),
@@ -353,7 +361,7 @@ fn a_shadow_casting_actor_draws_its_flattened_shape_in_index_0() {
 
 /// An `OP_PERFDISK` disc draws on the actor's body and is skipped in its ground shadow,
 /// while non-disc triangles on the same shape still cast their shadow
-/// (`0xA045`, `research/playone-exe/sod-vm-generators.md` section 8.8).
+/// (`0xA045`, `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 #[test]
 fn a_shadow_casting_actor_skips_its_perfdisk_discs_in_the_shadow() {
     use stunt_core::sod::{
@@ -493,6 +501,100 @@ fn a_shadow_casting_actor_skips_its_perfdisk_discs_in_the_shadow() {
     });
 }
 
+/// An actor's body is left out while the eye that draws is in its shape's `hide_inside` box,
+/// whatever eye the frame was sampled from; its flat shadow stays.
+#[test]
+fn an_actor_is_left_out_only_while_the_drawing_eye_is_in_its_box() {
+    common::gpu_test(|| {
+        let near = [[-1.0, -1.0, 5.0], [1.0, 1.0, 10.0]];
+        let far = [[-1.0, -1.0, 15.0], [1.0, 1.0, 25.0]];
+        // The film's eye is at z = 8, the free camera's at z = 20.
+        let mut free = CameraController::default();
+        free.set_authored_transform(ViewCamera {
+            eye: [0.0, 0.0, 20.0],
+            target: [0.0, 0.0, 0.0],
+            ..ViewCamera::default()
+        });
+        let body = |hide_inside, camera: Option<&CameraController>| {
+            let mut shape = triangle("TRI", VisibilityCondition::Always);
+            shape.hide_inside = hide_inside;
+            let shapes = HashMap::from([(SHAPE_ID, shape)]);
+            let scene = FilmScene::new(timeline(vec![actor_at(0.0, 0)]), shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw_with(&scene.frame(0.0), camera);
+            let drawn = page.layers().iter().filter(|&&l| l != LAYER_NONE);
+            Some(drawn.count())
+        };
+        let Some(unlisted) = body(None, None) else {
+            return;
+        };
+        assert!(unlisted > 100, "no box: {unlisted}");
+        assert_eq!(body(Some(near), None), Some(0), "the film's eye is inside");
+        assert_eq!(body(Some(far), None), Some(unlisted), "and here outside");
+        let outside = body(Some(near), Some(&free)).expect("adapter");
+        assert!(outside > 10, "the free camera is outside: {outside}");
+        assert_eq!(body(Some(far), Some(&free)), Some(0), "and here inside");
+    });
+}
+
+/// An actor left out for the eye in its box keeps its flat shadow.
+#[test]
+fn an_actor_left_out_for_the_eye_inside_keeps_its_flat_shadow() {
+    common::gpu_test(|| {
+        let counts = |hide_inside| {
+            let mut floor = triangle("FLOOR", VisibilityCondition::Always);
+            for (v, [x, z]) in floor
+                .vertices
+                .iter_mut()
+                .zip([[-3.0, 0.0], [3.0, 0.0], [0.0, -6.0]])
+            {
+                v.position = [x, 0.0, z];
+                v.normal = [0.0, 1.0, 0.0];
+            }
+            floor.indices = vec![0, 1, 2, 0, 2, 1];
+            if let Some(NodeKind::Mesh { index_count, .. }) =
+                floor.nodes.first_mut().map(|n| &mut n.kind)
+            {
+                *index_count = 6;
+            }
+            floor.hide_inside = hide_inside;
+            let mut actor = actor_at(0.0, 0);
+            actor.casts_shadow = true;
+            actor.position_meters = [0.0, 3.0, 0.0];
+            let above = common::still_timeline(CameraTransform {
+                eye: [0.0, 10.0, 10.0],
+                target: [0.0, 0.0, 0.0],
+                fov_degrees: 45.0,
+                ..Default::default()
+            });
+            let mut slice = above.slices().first().cloned()?;
+            slice.record.actors = vec![actor];
+            let film = FilmTimeline::new(vec![slice], Vec::new());
+            let shapes = HashMap::from([(SHAPE_ID, floor)]);
+            let scene = FilmScene::new(film, shapes, None);
+            let mut test = common::gpu_or_skip(&scene)?;
+            let page = test.draw(&scene.frame(0.0));
+            let of = |shadow: bool| {
+                page.indices()
+                    .iter()
+                    .zip(page.layers())
+                    .filter(|&(&index, &layer)| {
+                        layer == LAYER_FIRST_ACTOR && (index == 0) == shadow
+                    })
+                    .count()
+            };
+            Some((of(true), of(false)))
+        };
+        let Some((_, drawn)) = counts(None) else {
+            return;
+        };
+        assert!(drawn > 100, "the body draws: {drawn}");
+        let (shadow, body) = counts(Some([[-20.0; 3], [20.0; 3]])).expect("adapter");
+        assert_eq!(body, 0, "the body is left out");
+        assert!(shadow > 100, "its shadow stays: {shadow}");
+    });
+}
+
 /// A scene with a world draws it even with no actors.
 #[test]
 fn world_is_drawn_when_present() {
@@ -503,6 +605,9 @@ fn world_is_drawn_when_present() {
             vertex.scenery_class = SCENERY_TERRAIN;
         }
         let world = World {
+            terrain_runs: Vec::new(),
+            ground_order: stunt_core::world::GroundOrder::default(),
+            unbaked: stunt_core::world::UnbakedProps::default(),
             ir,
             terrain_patches: 0,
             props_placed: 0,
@@ -555,6 +660,9 @@ fn upload_times_charge_the_world_only_when_there_is_one() {
 /// A world holding `ir` alone.
 pub(crate) fn world_of(ir: SodModelIr) -> World {
     World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir,
         terrain_patches: 0,
         props_placed: 0,
@@ -697,20 +805,18 @@ fn sliver_rows(class: u8) -> Option<(usize, usize)> {
     Some((rows, h))
 }
 
-/// A prop polygon of the world under a pixel wide still draws a pixel on every row it
-/// spans, as `PLAYONE`'s inclusive spans do; terrain is not outlined.
+/// A prop or terrain polygon of the world under a pixel wide still draws a pixel on every row
+/// it spans, as `PLAYONE`'s inclusive spans do.
 #[test]
-fn a_world_props_sliver_draws_on_every_row() {
+fn a_world_sliver_draws_on_every_row() {
     common::gpu_test(|| {
-        let Some((rows, h)) = sliver_rows(SCENERY_PROP) else {
-            return;
-        };
-        // The sliver spans about 30% of the view's rows.
-        assert!(rows > h / 4, "prop sliver drew {rows} of {h} rows");
-        let Some((rows, h)) = sliver_rows(SCENERY_TERRAIN) else {
-            return;
-        };
-        assert!(rows < h / 10, "terrain sliver drew {rows} of {h} rows");
+        for class in [SCENERY_PROP, SCENERY_TERRAIN] {
+            let Some((rows, h)) = sliver_rows(class) else {
+                return;
+            };
+            // The sliver spans about 30% of the view's rows.
+            assert!(rows > h / 4, "class {class} sliver drew {rows} of {h} rows");
+        }
     });
 }
 
@@ -772,6 +878,9 @@ fn ground_gradient(half: f32, west: u8, east: u8) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("GROUND");
     ir.vertices = vec![
@@ -860,7 +969,7 @@ fn ground_pixels_on_software(scene: &FilmScene) -> Option<(PagePixels, Vec<Index
 /// A ground polygon that reaches behind a low eye and past the side planes keeps its own
 /// index on every pixel. Mesa's software clipper (lavapipe, CI's adapter) can interpolate
 /// the `linear` shade varying of such a polygon to NaN, which used to draw index 0
-/// (`research/parity/lavapipe.md` section 1).
+/// (`research/parity/lavapipe/lavapipe.md` section 1).
 #[test]
 fn a_ground_polygon_under_a_low_eye_keeps_its_index() {
     common::gpu_test(|| {
@@ -884,8 +993,9 @@ fn a_ground_polygon_under_a_low_eye_keeps_its_index() {
 
 /// Where `playone_vertex` (`mode13h.wgsl`) draws a vertex that projects to NDC `ndc` in front of
 /// the eye: the centre of the Mode 13h pixel its offset from the projection centre truncates
-/// to, as `PLAYONE`'s projectors do (`sod-vm-lines-spans.md` section 8.14), as an NDC point.
-/// `half_pixel` is the camera uniform's `line_half_ndc`, so the Mode 13h grid is
+/// to, as `PLAYONE`'s projectors do
+/// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`), as an
+/// NDC point. `half_pixel` is the camera uniform's `line_half_ndc`, so the Mode 13h grid is
 /// `0.5 / half_pixel` pixels from the centre to each edge, whatever the page's size.
 fn playone_pixel_ndc(ndc: [f32; 2], half_pixel: [f32; 2]) -> [f32; 2] {
     let half = [0.5 / half_pixel[0], 0.5 / half_pixel[1]];
@@ -1003,7 +1113,7 @@ fn perspective_ground_index(
 /// A Gouraud ground polygon under a low eye keeps the gradient `PLAYONE`'s filler draws: linear
 /// in screen space, not perspective-correct (`research/playone-exe/terrain-shade.md` section 6).
 /// The polygon reaches behind the eye and past the side planes, which is what makes Mesa's
-/// clipper interpolate the `@interpolate(linear)` varying to NaN (`research/parity/lavapipe.md`
+/// clipper interpolate the `@interpolate(linear)` varying to NaN (`research/parity/lavapipe/lavapipe.md`
 /// section 2), so on lavapipe the index comes from the ratio of the perspective copies of
 /// `shade * w` and `w`. Every pixel more than one pixel from the quad's diagonal is compared
 /// against the affine function of pixel position through the quad's projected corners, which
@@ -1076,7 +1186,7 @@ fn a_gouraud_ground_polygon_under_a_low_eye_keeps_its_gradient() {
 }
 
 // The world's flat ground: `GROUND_NODE` slices drawn first, in walk order, each over what is
-// there, as `PLAYONE` paints them with no depth buffer (research/playone-exe/world-scene-residuals.md
+// there, as `PLAYONE` paints them with no depth buffer (research/playone-exe/world-scene-ground-pass.md
 // section 6.6).
 
 const FIRST: u8 = 40;
@@ -1121,12 +1231,21 @@ fn ground_vertex(x: f32, z: f32, palette_index: u8, flags: u8, class: u8) -> Sod
         scenery_class: class,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
 /// A world of an empty root and one `GROUND_NODE` child per `(vertices, indices)` part, in
 /// order; each part's indices count from its own first vertex.
 fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
+    world_of_parts(GROUND_NODE, false, parts)
+}
+
+/// [`ground_world`] with each part a child named `node`: `GROUND_NODE` draws it in the ground
+/// slices, any other mesh name in the world's base slice, or its decals when `decal`.
+fn world_of_parts(node: &str, decal: bool, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1141,7 +1260,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
         ir.indices
             .extend(indices.iter().map(|&i| i + vertex_offset));
         ir.allocate_node(
-            GROUND_NODE,
+            node,
             Some(root),
             glam::Mat4::IDENTITY.to_cols_array(),
             VisibilityCondition::Always,
@@ -1150,7 +1269,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
                 vertex_count: u32::try_from(vertices.len()).unwrap(),
                 index_offset,
                 index_count: u32::try_from(indices.len()).unwrap(),
-                is_decal: false,
+                is_decal: decal,
             },
         );
         ir.vertices.extend(vertices);
@@ -1200,6 +1319,110 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
     });
 }
 
+/// A ground triangle reaching from about 1.5 km ahead to 300 m behind the eye keeps its true
+/// near edge in the lowest rows, although its far corner's truncated pixel lies most of a
+/// Mode 13h pixel off its own: the ground is cut at the eye plane before its vertices are
+/// snapped, as `PLAYONE` clips before it projects (`research/parity/drawing/truncated-vertices.md`
+/// section 2). Snapped first, the GPU would clip a segment turned about the corner behind the
+/// eye, and the edge would land rows off near the bottom of the view.
+#[test]
+fn a_ground_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line(GROUND_NODE, false));
+}
+
+/// The same triangle as terrain in the world's base slice, which `vs_terrain` snaps as the
+/// ground's shader does, is cut the same way.
+#[test]
+fn a_base_terrain_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", false));
+}
+
+/// The same triangle as a world decal is cut the same way.
+#[test]
+fn a_world_decal_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", true));
+}
+
+/// The body of the three tests above, with the triangle a child named `node` of the world, a
+/// decal when `decal`.
+fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str, decal: bool) {
+    let probe = ground_world(Vec::new());
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(probe.frame(0.0).view);
+    let uniform = controller.build_uniform();
+    let rotation_proj = glam::Mat4::from_cols_array(&uniform.rotation_proj);
+    let eye = controller.eye_position();
+    let clip = |p: glam::Vec3| rotation_proj * (p - eye).extend(1.0);
+    // The far-left corner: 10.9 Mode 13h pixels left of the projection centre, which
+    // truncates to 10, a 0.9-pixel move.
+    let far_z = -1500.0;
+    let half_columns = 0.5 / uniform.line_half_ndc[0];
+    let ndc_x = |x: f32| {
+        let c = clip(glam::Vec3::new(x, 0.0, far_z));
+        c.x / c.w
+    };
+    let far_x = (-10.9 / half_columns - ndc_x(0.0)) / (ndc_x(1.0) - ndc_x(0.0));
+    let far = glam::Vec3::new(far_x, 0.0, far_z);
+    // Behind the eye, placed so the edge meets the bottom rows near the middle.
+    let behind = glam::Vec3::new(far.x + 76.0, 0.0, 300.0);
+    assert!(clip(behind).w < 0.0, "the near corner lies behind the eye");
+    // Clockwise from above: far-left, far-right, behind.
+    let scene = world_of_parts(
+        node,
+        decal,
+        vec![(
+            vec![
+                ground_vertex(far.x, far.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(500.0, far_z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(behind.x, behind.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+            ],
+            vec![0, 1, 2],
+        )],
+    );
+    let Some(mut test) = common::gpu_or_skip(&scene) else {
+        return;
+    };
+    let page = test.draw(&scene.frame(0.0));
+    let (width, height) = (page.width(), page.height());
+    let (a, b) = (clip(far), clip(behind));
+    let scale = width as f32 / 320.0;
+    let mut rows = 0;
+    for row in (height * 3 / 4)..height {
+        // Where the true segment from `far` to `behind` crosses this row's pixel centres.
+        let v = 1.0 - 2.0 * (row as f32 + 0.5) / height as f32;
+        let (fa, fb) = (a.y - v * a.w, b.y - v * b.w);
+        let s = fa / (fa - fb);
+        let p = a + s * (b - a);
+        if !(s > 0.0 && s < 1.0 && p.w > 0.0) {
+            continue;
+        }
+        let x_true = (p.x / p.w + 1.0) * width as f32 / 2.0;
+        if !(2.0..width as f32 - 2.0).contains(&x_true) {
+            continue;
+        }
+        let at = (row * width) as usize..((row + 1) * width) as usize;
+        let (Some(indices), Some(layers)) = (page.indices().get(at.clone()), page.layers().get(at))
+        else {
+            continue;
+        };
+        let Some(left) = indices
+            .iter()
+            .zip(layers)
+            .position(|(&index, &layer)| layer != LAYER_NONE && index == FIRST)
+        else {
+            continue;
+        };
+        // The far corner's own snap, 1.4 Mode 13h pixels, shifts the edge by up to that.
+        let off = (left as f32 + 0.5 - x_true).abs();
+        assert!(
+            off <= 2.0 * scale + 1.0,
+            "row {row}: the edge starts at column {left}, its true line at {x_true:.1}"
+        );
+        rows += 1;
+    }
+    assert!(rows > 10, "the edge crosses only {rows} of the lowest rows");
+}
+
 /// A prop's line drawn after its fill keeps every pixel it draws alone, although the
 /// fill's outline crosses it: the outline is drawn with its own slice, before the line's.
 #[test]
@@ -1231,6 +1454,9 @@ fn a_ground_outline_does_not_cover_the_line_after_it() {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         })
         .to_vec();
         let rail_indices = vec![0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
@@ -1367,6 +1593,9 @@ fn push_mesh(ir: &mut SodModelIr, name: &str, triangles: &[[[f32; 3]; 3]], class
                 scenery_class: class,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         // Clockwise, as the pipeline culls back faces.
@@ -1509,14 +1738,16 @@ fn the_stream_buffer_grows_and_the_world_can_leave_the_view() {
 }
 
 /// A steep hill whose foot stands on the ground 5 km off and 6 m below the eye is drawn in front
-/// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059).
+/// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059), in every
+/// look: the parity look by its per-fragment plane depth, the viewer looks by drawing the
+/// terrain where it projects, unsnapped, with the rasteriser's depth (#1247, #1488).
 #[test]
 fn a_far_hill_stays_in_front_of_the_face_behind_it() {
     use crate::draw_order::{film_looking_at, vertex};
     const HILL: u8 = 192;
     const FACE: u8 = 164;
     common::gpu_test(|| {
-        let hill_pixels = |eye_y: f32, with_face: bool| {
+        let hill_pixels = |look: Look, eye_y: f32, with_face: bool| {
             let mut ir = SodModelIr::new("WORLD_SCENERY");
             let face_normal = [0.0, 0.0, 1.0];
             let hill_normal = [0.0, 0.707, 0.707];
@@ -1554,7 +1785,15 @@ fn a_far_hill_stays_in_front_of_the_face_behind_it() {
             let film =
                 film_looking_at([0.0, eye_y, 0.0], [0.0, eye_y, -1000.0], Vec::new(), 0x002D);
             let scene = FilmScene::new(film, HashMap::new(), Some(world_of(ir)));
-            let mut test = common::gpu_or_skip_software(&scene)?;
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions {
+                    software_only: true,
+                    look,
+                    ..RenderOptions::default()
+                },
+            )?;
             let page = test.draw(&scene.frame(0.0));
             Some(
                 page.indices()
@@ -1563,16 +1802,469 @@ fn a_far_hill_stays_in_front_of_the_face_behind_it() {
                     .sum::<usize>(),
             )
         };
-        let Some(alone) = hill_pixels(6.0, false) else {
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let Some(alone) = hill_pixels(look, 6.0, false) else {
+                return;
+            };
+            assert!(alone > 20, "{look:?}: the hill alone covers {alone} pixels");
+            for eye_y in [5.95, 6.0, 6.05] {
+                let drawn = hill_pixels(look, eye_y, true).expect("adapter");
+                assert!(
+                    drawn * 2 >= alone,
+                    "{look:?}: the hill covers {drawn} pixels at eye height {eye_y} in front of the face, {alone} alone"
+                );
+            }
+        }
+    });
+}
+
+/// A world whose two gated props stand behind an `SP_1NODE` gate, kept out of its mesh and
+/// drawn from one shared, list-ranked quad, between a terrain triangle and a baked prop.
+fn unbaked_props_world() -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    push_mesh(
+        &mut ir,
+        GROUND_NODE,
+        &[[[-6.0, -4.0, -2.0], [6.0, -4.0, -2.0], [0.0, 4.0, -2.0]]],
+        SCENERY_TERRAIN,
+        false,
+    );
+    // Open while the gate's point lies within a metre or so of the eye along the view axis.
+    let gate = ir.allocate_node(
+        "WORLD_LOD",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::LodBranch {
+            point: [0.0, 0.0, 7.5],
+            ext: 0,
+            splitdist: 0,
+            near: true,
+        },
+        NodeKind::TransformGroup,
+    );
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    let always = VisibilityCondition::Always;
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let nodes = [-1.3, 1.3].map(|x| {
+        let node = ir.allocate_node("WORLD_GATED", Some(gate), identity, always, empty.clone());
+        (node, x)
+    });
+    push_mesh(
+        &mut ir,
+        "WORLD_BASE",
+        &[tri_at(0.0, 1.8, 0.0, 0.5)],
+        SCENERY_PROP,
+        false,
+    );
+    let vertex = |position: [f32; 3], palette_index: u8, list_rank: u32| SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index,
+        flags: 4,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let quad = SharedMesh {
+        shape: 0x31,
+        vertices: vec![
+            vertex([-1.0, -1.0, 0.0], 60, 1),
+            vertex([1.0, -1.0, 0.0], 61, 2),
+            vertex([1.0, 1.0, 0.0], 62, 3),
+            vertex([-1.0, 1.0, 0.0], 63, 0),
+        ],
+        // Clockwise, as the pipeline culls back faces.
+        indices: vec![0, 2, 1, 0, 3, 2],
+        rank_sphere: Some(([0.0, 0.0, 0.0], 1.5)),
+    };
+    let props = UnbakedProps {
+        meshes: vec![quad],
+        nodes: nodes
+            .into_iter()
+            .map(|(node, x)| UnbakedNode {
+                node,
+                mesh: 0,
+                pos: [x, -0.3, 0.0],
+                base_y: 0.1,
+                rank_sphere_at: 0,
+            })
+            .collect(),
+    };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// The renderer draws a world's un-baked props from their shared mesh exactly as it draws
+/// the same world baked: identical planes with their gate open, and again once it closes.
+#[test]
+fn unbaked_props_draw_as_their_baked_world() {
+    common::gpu_test(|| {
+        let unbaked = unbaked_props_world();
+        let (ir, prop_runs) = unbaked.baked();
+        assert!(ir.vertices.len() > unbaked.ir.vertices.len());
+        let baked = World {
+            ir,
+            prop_runs,
+            unbaked: stunt_core::world::UnbakedProps::default(),
+            ..unbaked.clone()
+        };
+        let draws = |world: World| {
+            let scene = FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            // The gate open at 8 m, then closed at 40 m.
+            let drawn = [8.0, 40.0].map(|eye_z| {
+                let mut frame = scene.frame(0.0);
+                frame.view.eye[2] = eye_z;
+                planes(&test.draw(&frame))
+            });
+            Some(drawn)
+        };
+        let Some(from_unbaked) = draws(unbaked) else {
             return;
         };
-        assert!(alone > 20, "the hill alone covers {alone} pixels");
-        for eye_y in [5.95, 6.0, 6.05] {
-            let drawn = hill_pixels(eye_y, true).expect("adapter");
-            assert!(
-                drawn * 2 >= alone,
-                "the hill covers {drawn} pixels at eye height {eye_y} in front of the face, {alone} alone"
-            );
+        let from_baked = draws(baked).expect("adapter");
+        let prop_word = 0x31 + 1;
+        assert!(from_unbaked[0].3.contains(&prop_word), "the gate is open");
+        assert!(
+            !from_unbaked[1].3.contains(&prop_word),
+            "the gate is closed"
+        );
+        for (frame, (got, want)) in from_unbaked.iter().zip(&from_baked).enumerate() {
+            assert!(got == want, "frame {frame} draws differently");
         }
+    });
+}
+
+/// A world stream cut into several buffers draws the page it draws from one, in every look:
+/// seven ground strips, one reaching behind the eye so the cut includes its crossings, under a
+/// buffer cap that cuts it into two buffers (three in Mode 13h, which cuts the near strip at
+/// the eye).
+#[test]
+fn a_stream_cut_into_several_buffers_draws_the_same_page() {
+    common::gpu_test(|| {
+        let strip = |near: f32, far: f32, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let corners = [[-30.0, far], [30.0, far], [30.0, near], [-30.0, near]]
+                .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN));
+            (corners.to_vec(), vec![0, 1, 2, 0, 2, 3])
+        };
+        let mut parts: Vec<_> = (0u8..6)
+            .map(|k| {
+                let near = -20.0 - 25.0 * f32::from(k);
+                strip(near, near - 20.0, FIRST + 10 * k)
+            })
+            .collect();
+        parts.push(strip(20.0, -15.0, SECOND));
+        let scene = ground_world(parts);
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let page = |cap: Option<u64>| {
+                let options = RenderOptions {
+                    look,
+                    stream_buffer_cap: cap,
+                    ..RenderOptions::default()
+                };
+                let mut test =
+                    common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
+                Some(test.draw(&scene.frame(0.0)))
+            };
+            let (Some(whole), Some(cut)) = (page(None), page(Some(1_200))) else {
+                return;
+            };
+            assert!(
+                whole.layers().iter().filter(|&&l| l != LAYER_NONE).count() > 1_000,
+                "{look:?}: the strips draw"
+            );
+            assert!(whole == cut, "{look:?}: the cut stream draws another page");
+        }
+    });
+}
+
+/// A stream past the cap is written whole every frame, keeping no CPU copy for the 4 KiB skip,
+/// even when the cut leaves one buffer because a slice alone passes the cap and is left out.
+#[test]
+fn a_cut_stream_is_written_whole_each_frame() {
+    common::gpu_test(|| {
+        let strip = |near: f32, quads: u16, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let mut vertices = Vec::new();
+            let mut indices = Vec::new();
+            for q in 0..quads {
+                let x = -30.0 + f32::from(q);
+                let first = u32::try_from(vertices.len()).unwrap();
+                vertices.extend(
+                    [
+                        [x, near - 10.0],
+                        [x + 1.0, near - 10.0],
+                        [x + 1.0, near],
+                        [x, near],
+                    ]
+                    .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN)),
+                );
+                indices.extend([0, 1, 2, 0, 2, 3].map(|at| first + at));
+            }
+            (vertices, indices)
+        };
+        // Three one-quad strips fit one buffer; the 60-quad strip alone passes the cap.
+        let scene = ground_world(vec![
+            strip(-20.0, 1, FIRST),
+            strip(-35.0, 1, FIRST + 10),
+            strip(-50.0, 1, FIRST + 20),
+            strip(-65.0, 60, SECOND),
+        ]);
+        let options = RenderOptions {
+            stream_buffer_cap: Some(3_000),
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        test.draw(&scene.frame(0.0));
+        test.draw(&scene.frame(0.0));
+        let bytes = test.renderer.stream_bytes().expect("a world streams");
+        assert!(bytes.streamed > 0, "the small strips stream");
+        assert_eq!(
+            bytes.written, bytes.streamed,
+            "an unchanged second frame is still written whole"
+        );
+    });
+}
+
+/// Where the instanced fixtures' props stand: a local height of 4 m lands one ulp apart here
+/// under `(4 + 5.1) + 0.1`, the bake's order, and `4 + (5.1 + 0.1)`.
+const INSTANCED_POS_Y: f32 = 5.1;
+
+/// [`unbaked_props_world`] with no rank sphere, so its quad is instanced, raised to
+/// [`INSTANCED_POS_Y`] and coloured `tint` above its own indices. With `baked` false it has no
+/// baked slice beside the props.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper outside #[test]: an out-of-range index is the assertion failure"
+)]
+fn instanced_world(baked: bool, tint: u8) -> World {
+    let mut world = unbaked_props_world();
+    if !baked {
+        // Only the ground stays in the mesh, so no baked node gives the base list a slice.
+        let base = world
+            .ir
+            .nodes
+            .iter_mut()
+            .find(|n| n.name == "WORLD_BASE")
+            .expect("the baked prop");
+        base.kind = NodeKind::TransformGroup;
+        world.ir.vertices.truncate(3);
+        world.ir.indices.truncate(3);
+    }
+    let quad = &mut world.unbaked.meshes[0];
+    quad.rank_sphere = None;
+    for v in &mut quad.vertices {
+        v.position[1] += 3.0;
+        v.palette_index += tint;
+    }
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = INSTANCED_POS_Y;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    world
+}
+
+/// `world` with its un-baked props baked into the mesh, which the renderer only streams.
+fn baked_world(world: &World) -> World {
+    let (ir, prop_runs) = world.baked();
+    World {
+        ir,
+        prop_runs,
+        unbaked: stunt_core::world::UnbakedProps::default(),
+        ..world.clone()
+    }
+}
+
+/// A flat shared quad 3 m up over the origin of a 200 m ground, and with `far` a second 60 m
+/// beyond it, past the near sun map.
+fn casting_world(far: bool) -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    let square = |half: f32, index: u8| {
+        [[-half, half], [-half, -half], [half, -half], [half, half]]
+            .map(|[x, z]| crate::draw_order::vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0))
+            .to_vec()
+    };
+    ir.vertices = square(100.0, 40);
+    for v in &mut ir.vertices {
+        v.scenery_class = SCENERY_TERRAIN;
+    }
+    crate::draw_order::push_mesh(&mut ir, GROUND_NODE, 4, &[0, 1, 2, 0, 2, 3], false);
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    let places: &[f32] = if far { &[0.0, -60.0] } else { &[0.0] };
+    let nodes: Vec<UnbakedNode> = places
+        .iter()
+        .map(|&z| UnbakedNode {
+            node: ir.allocate_node(
+                "WORLD_CASTER",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty.clone(),
+            ),
+            mesh: 0,
+            pos: [0.0, 3.0, z],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        })
+        .collect();
+    let mut vertices = square(1.5, 45);
+    for v in &mut vertices {
+        v.scenery_class = SCENERY_PROP;
+    }
+    let props = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x31,
+            vertices,
+            indices: vec![0, 1, 2, 0, 2, 3],
+            rank_sphere: None,
+        }],
+        nodes,
+    };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// With sun shadows the instanced props cast what the same world baked casts, at 320 and 1280
+/// wide, in the near map and beyond it; under a sun too low to cast they still instance.
+#[test]
+fn instanced_props_cast_as_streamed_ones() {
+    common::gpu_test(|| {
+        // Variable 13 for suns 45 and about 1.4 degrees up.
+        const SUN_45: u16 = 0x2000;
+        const SUN_LOW: u16 = 0x3F00;
+        let drawn = |world: World, sun: u16, sun_shadows: bool, width: u32, height: u32| {
+            let film = crate::draw_order::film_looking_at(
+                [0.0, 12.0, 14.0],
+                [0.0, 0.0, -10.0],
+                Vec::new(),
+                sun,
+            );
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    sun_shadows,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            };
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let page = test.draw(&scene.frame(0.0));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for far in [false, true] {
+            for (sun, casts) in [(SUN_45, true), (SUN_LOW, false)] {
+                for (width, height) in [(320, 200), (1280, 720)] {
+                    let world = casting_world(far);
+                    let baked = baked_world(&world);
+                    let (Some((want, all)), Some((got, rest)), Some((unshadowed, _))) = (
+                        drawn(baked, sun, true, width, height),
+                        drawn(world.clone(), sun, true, width, height),
+                        drawn(world, sun, false, width, height),
+                    ) else {
+                        return;
+                    };
+                    let case = format!("far copy {far}, sun {sun:#x}, {width} wide");
+                    assert!(rest < all, "{case}: the props stay off the stream");
+                    assert!(got == want, "{case}: instancing draws another page");
+                    assert_eq!(got != unshadowed, casts, "{case}: the shadows");
+                }
+            }
+        }
+    })
+}
+
+/// The modern look draws shared props instanced, giving the page and planes of the same world
+/// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
+/// draws its own meshes.
+#[test]
+fn instanced_props_draw_as_streamed_ones() {
+    common::gpu_test(|| {
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let film = |world: World| FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+        // Level with the props, the gate open.
+        let level = |scene: &FilmScene| {
+            let mut frame = scene.frame(0.0);
+            frame.view.eye[1] = INSTANCED_POS_Y + 3.0;
+            frame.view.target[1] = INSTANCED_POS_Y + 3.0;
+            frame
+        };
+        let drawn = |scene: &FilmScene, width: u32, height: u32| {
+            let offscreen = Offscreen::new(width, height);
+            let mut test = common::gpu_or_skip_offscreen(scene, offscreen, options)?;
+            let page = test.draw(&level(scene));
+            let bytes = test.renderer.stream_bytes().expect("a world streams");
+            Some((page, bytes.streamed))
+        };
+        for baked in [true, false] {
+            let world = instanced_world(baked, 0);
+            let (streamed, instanced) = (film(baked_world(&world)), film(world));
+            for (width, height) in [(320, 200), (1280, 720)] {
+                let (Some((want, all)), Some((got, rest))) = (
+                    drawn(&streamed, width, height),
+                    drawn(&instanced, width, height),
+                ) else {
+                    return;
+                };
+                let case = format!("baked slice {baked}, {width} wide");
+                assert!(
+                    want.shapes().contains(&(0x31 + 1)),
+                    "{case}: the props draw"
+                );
+                assert!(rest < all, "{case}: the props stay off the stream");
+                assert!(got == want, "{case}: instancing draws another page");
+            }
+        }
+
+        // One renderer swapped from an instanced world to another, streamed or instanced.
+        let swapped = |next: World| {
+            let mut scene = film(instanced_world(true, 0));
+            let offscreen = Offscreen::default();
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            let _ = test.draw(&level(&scene));
+            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone());
+            scene.swap_world(next).expect("the first world");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            Some(test.draw(&level(&scene)))
+        };
+        let next = instanced_world(true, 40);
+        let (Some(want), Some(got)) = (swapped(baked_world(&next)), swapped(next)) else {
+            return;
+        };
+        assert!(got == want, "the swapped world draws its own props");
     });
 }

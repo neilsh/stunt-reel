@@ -6,7 +6,7 @@
 //! `sod_fuzz.rs`.
 //!
 //! Covers:
-//! - `SodVertex` GPU layout (`std::mem::size_of == 32`, `align_of == 4`, field offsets) and POD roundtrip
+//! - `SodVertex` GPU layout (`std::mem::size_of == 36`, `align_of == 4`, field offsets) and POD roundtrip
 //! - `[I1]` metric coordinates (scale lookup + `ground_y_offset`)
 //! - `[I2]` flat arena nodes indexed by `NodeId` and buffer slices
 //! - `[I3]` Mode 13h palette index retention across all 256 colors
@@ -64,13 +64,13 @@ fn make_sod_header(
 // SodVertex layout (Gate G03)
 // =============================================================================
 
-/// Gate G03: `SodVertex` is 32 bytes, 4-byte aligned, with fixed field offsets.
+/// Gate G03: `SodVertex` is 44 bytes, 4-byte aligned, with fixed field offsets.
 #[test]
 fn sod_vertex_size_alignment_and_field_offsets() {
     assert_eq!(
         size_of::<SodVertex>(),
-        32,
-        "Gate G03: size_of::<SodVertex> must be exactly 32 bytes"
+        44,
+        "Gate G03: size_of::<SodVertex> must be exactly 44 bytes"
     );
     assert_eq!(
         align_of::<SodVertex>(),
@@ -87,6 +87,9 @@ fn sod_vertex_size_alignment_and_field_offsets() {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
 
     let base_ptr = &raw const dummy as usize;
@@ -97,6 +100,9 @@ fn sod_vertex_size_alignment_and_field_offsets() {
     let class_ptr = &raw const dummy.scenery_class as usize;
     let pad_ptr = &raw const dummy.decal_tie as usize;
     let rank_ptr = &raw const dummy.list_rank as usize;
+    let floor_ptr = &raw const dummy.floor_bias as usize;
+    let colour_ptr = &raw const dummy.true_colour as usize;
+    let smooth_ptr = &raw const dummy.smooth_normal as usize;
 
     assert_eq!(pos_ptr - base_ptr, 0, "position offset must be 0");
     assert_eq!(norm_ptr - base_ptr, 12, "normal offset must be 12");
@@ -105,9 +111,12 @@ fn sod_vertex_size_alignment_and_field_offsets() {
     assert_eq!(class_ptr - base_ptr, 26, "scenery_class offset must be 26");
     assert_eq!(pad_ptr - base_ptr, 27, "padding offset must be 27");
     assert_eq!(rank_ptr - base_ptr, 28, "list_rank offset must be 28");
+    assert_eq!(floor_ptr - base_ptr, 32, "floor_bias offset must be 32");
+    assert_eq!(colour_ptr - base_ptr, 36, "true_colour offset must be 36");
+    assert_eq!(smooth_ptr - base_ptr, 40, "smooth_normal offset must be 40");
 }
 
-/// Gate G03: `SodVertex` roundtrips through its raw 32 bytes.
+/// Gate G03: `SodVertex` roundtrips through its raw 44 bytes.
 #[expect(
     unsafe_code,
     reason = "the test reads the vertex's layout through `transmute`"
@@ -122,12 +131,15 @@ fn sod_vertex_pod_roundtrip() {
         scenery_class: 0,
         decal_tie: 1,
         list_rank: 0x0102_0304,
+        floor_bias: 1.75,
+        true_colour: [12, 34, 56, 255],
+        smooth_normal: [-127, 0, 127, 0],
     };
 
-    // Treat as raw 32 bytes
-    // SAFETY: `SodVertex` is `#[repr(C)]` plain data of exactly 32 bytes with no implicit padding.
-    let raw_bytes: [u8; 32] = unsafe { std::mem::transmute(original) };
-    assert_eq!(raw_bytes.len(), 32);
+    // Treat as raw 44 bytes
+    // SAFETY: `SodVertex` is `#[repr(C)]` plain data of exactly 44 bytes with no implicit padding.
+    let raw_bytes: [u8; 44] = unsafe { std::mem::transmute(original) };
+    assert_eq!(raw_bytes.len(), 44);
 
     // Reconstruct
     // SAFETY: the bytes came from a valid `SodVertex`, and every bit pattern of its fields is valid.
@@ -139,6 +151,12 @@ fn sod_vertex_pod_roundtrip() {
     assert_eq!(recovered.scenery_class, original.scenery_class);
     assert_eq!(recovered.decal_tie, original.decal_tie);
     assert_eq!(recovered.list_rank, original.list_rank);
+    assert_eq!(
+        recovered.floor_bias.to_bits(),
+        original.floor_bias.to_bits()
+    );
+    assert_eq!(recovered.true_colour, original.true_colour);
+    assert_eq!(recovered.smooth_normal, original.smooth_normal);
 }
 
 // =============================================================================
@@ -166,14 +184,14 @@ fn synthetic_minimal_fixture_builds_base_and_decal_meshes() {
     );
     assert_eq!(ir.root_nodes, vec![NodeId(0)]);
 
-    let root_node = ir.get_node(NodeId(0)).expect("root node exists");
+    let root_node = ir.node(NodeId(0)).expect("root node exists");
     assert_eq!(root_node.name, "SYNTHETIC_MINIMAL");
     assert_eq!(root_node.parent, None);
     assert_eq!(root_node.kind, NodeKind::TransformGroup);
     assert_eq!(root_node.children, vec![NodeId(1), NodeId(2)]);
 
     // Verify Base Mesh Node (Palette 40, non-decal)
-    let base_node = ir.get_node(NodeId(1)).expect("base node exists");
+    let base_node = ir.node(NodeId(1)).expect("base node exists");
     assert_eq!(base_node.name, "SYNTHETIC_MINIMAL_BASE");
     assert_eq!(base_node.parent, Some(NodeId(0)));
     assert!(base_node.children.is_empty());
@@ -195,7 +213,7 @@ fn synthetic_minimal_fixture_builds_base_and_decal_meshes() {
     }
 
     // Verify Decal Mesh Node (Palette 15, coplanar decal per Invariant [I5])
-    let decal_node = ir.get_node(NodeId(2)).expect("decal node exists");
+    let decal_node = ir.node(NodeId(2)).expect("decal node exists");
     assert_eq!(decal_node.name, "SYNTHETIC_MINIMAL_DECAL");
     assert_eq!(decal_node.parent, Some(NodeId(0)));
     assert!(decal_node.children.is_empty());
@@ -378,17 +396,28 @@ fn gvpoly_takes_its_ramp_word_and_its_winding_normal() {
     assert_eq!(ir.vertices[0].palette_index, 55);
 }
 
-/// `OP_IFVIS` with a section length past EOF clamps instead of failing.
+/// `OP_IFVIS` with a section length past EOF is a truncation: it fails in Strict mode with
+/// `UnexpectedEof` instead of decoding as a complete, stop-less shape.
 #[test]
-fn ifvis_section_past_eof_clamps_safely() {
+fn ifvis_section_past_eof_is_a_truncation() {
     let mut bytes = make_sod_header(50, 0, 0, 0);
+    let header_len = bytes.len();
     // Section length 5000 extends far past EOF
     bytes.extend_from_slice(&OP_IFVIS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes());
     bytes.extend_from_slice(&5000u16.to_le_bytes());
 
-    let ir = decode(&bytes, "CLAMP_MODEL", None).expect("graceful clamping");
-    assert_eq!(ir.name, "CLAMP_MODEL");
+    // The size word sits after the opcode and its operand, so the section ends 5000 bytes past it.
+    let size_at = header_len + 4;
+    for mode in [DecodeMode::Strict, DecodeMode::Lenient, DecodeMode::Census] {
+        let err = decode_sod(&bytes, "TRUNCATED_MODEL", None, mode)
+            .expect_err("a section past EOF fails in every mode");
+        assert!(matches!(
+            err,
+            SodError::UnexpectedEof { expected, actual }
+                if expected == size_at + 5000 && actual == bytes.len()
+        ));
+    }
 }
 
 // =============================================================================
@@ -534,13 +563,13 @@ fn flat_arena_node_allocation_and_buffer_slices() {
     // Arena checks:
     // Root node at NodeId(0)
     assert_eq!(ir.root_nodes, vec![NodeId(0)]);
-    let root = ir.get_node(NodeId(0)).expect("root exists");
+    let root = ir.node(NodeId(0)).expect("root exists");
     assert_eq!(root.name, "ARENA_CUBE");
     assert_eq!(root.parent, None);
     assert_eq!(root.children, vec![NodeId(1)]);
 
     // Child base mesh node at NodeId(1)
-    let mesh_node = ir.get_node(NodeId(1)).expect("child mesh exists");
+    let mesh_node = ir.node(NodeId(1)).expect("child mesh exists");
     assert_eq!(mesh_node.name, "ARENA_CUBE_BASE");
     assert_eq!(mesh_node.parent, Some(NodeId(0)));
     assert!(mesh_node.children.is_empty());

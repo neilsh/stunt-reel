@@ -1,6 +1,6 @@
 # Video parity: score film seconds against an AVI capture
 
-Status: the capture half landed in [#42](https://github.com/neilsh/stunt-reel/pull/42) (`mise run capture-video`); the per-second scorer stays unmerged on `feat/video-parity-scorer` ([`method.md` § 4.4](../../../research/parity/method.md#44-per-second-scoring-of-a-video-capture)). Sections A to C agreed in conversation 2026-10-31. Replaces the capture
+Status: the capture half landed in [#42](https://github.com/neilsh/stunt-reel/pull/42) (`mise run capture-video`); the per-second scorer stays unmerged on `feat/video-parity-scorer` ([`method.md` § 4.4](../../../research/parity/measurement/method.md#44-per-second-scoring-of-a-video-capture)). Sections A to C agreed in conversation 2026-10-31. Replaces the capture
 half of [`capture-frame-storage-2026-10-31.md`](../capture-frame-storage/spec.md); its render half
 stays a separate project.
 
@@ -52,7 +52,7 @@ spec's proposals.
   stride (`FILM_STRIDE_TICKS`, `plan.pick_every`).
 - **Offsets.** The page lags its clock by an amount that differs between emulators: DOSBox-X tick 110
   equals dosbox-automation ticks 104–105, tick 770 equals 767 (§ 4.3), and an older harness matched pages
-  7 to 10 ticks earlier than their tags ([`capture-speed.md`](../../../research/playone-exe/capture-speed.md)).
+  7 to 10 ticks earlier than their tags ([`capture-speed.md`](../../2026-12/1504_dosbox-x-notes/capture-speed.md)).
 - **Palette uploads.** `set_palette` uploads the DAC in two retrace-gated halves: for one video frame
   entries 0–127 are new and 128–255 are the previous palette (§ 4.3). The working palette at
   `DS:0x2768` reads within one frame in Lua (§ 4.1).
@@ -186,7 +186,7 @@ Each part lands on its own and passes `mise run check`.
 4. **Switch.** SPEC [I6] restated over film seconds with the thresholds part 3 confirms, and a new ADR;
    [`references.toml`](../../../research/parity/references.toml) names video captures in a reviewed
    commit; the batch survey's capture stage records video and every film is recaptured;
-   [`method.md`](../../../research/parity/method.md), the
+   [`method.md`](../../../research/parity/measurement/method.md), the
    [`improving-render-parity`](../../../.agents/skills/improving-render-parity/SKILL.md) skill,
    [`GLOSSARY.md`](../../../GLOSSARY.md) (film second, sample, offset window) and
    [`ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md) updated.
@@ -225,7 +225,7 @@ Each part lands on its own and passes `mise run check`.
 
 ## Open questions
 
-Answered 2026-10-31 by part 3 ([`research/parity/method.md`](../../../research/parity/method.md) § 4.4); per-second scoring is **not adopted** and parts 4–5 are not planned.
+Answered 2026-10-31 by part 3 ([`research/parity/method.md`](../../../research/parity/measurement/method.md) § 4.4); per-second scoring is **not adopted** and parts 4–5 are not planned.
 
 - Thresholds: moot; the planted errors did not separate from unaltered seconds at the film offset, so no threshold can.
 - Defaults: at SSIM near 0.75 the local best offset is noise (median gain 0.009 over the film offset). With a 2-tick margin, 23 of 27 `CTRY.FLM` seconds read as `slip` and 20 of 81 samples as `edge`. A `slip` would need a significance margin of about 0.03, and the film offset would need to be fixed, not refitted per render.

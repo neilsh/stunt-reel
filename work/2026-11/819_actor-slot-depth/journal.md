@@ -4,7 +4,7 @@
 
 - **Question**: at `intro:1398`, do the explosion's entry and the dark actor's reach one `SP_LEAF` of the image's scenery tree, so `PLAYONE`'s entry sort orders them by depth, or part at a partition plane, which then orders them?
 - **Method**: on `7bc644a8`, `mise run scene-walk -- corpus/stisldem/VAULT/INTRO.FLM --tick 1398`, then the same with `--slot 15 --context 12`, `--slot 12`, `--slot 13` and `--slot 10`.
-  Slot 15 is the explosion, shape `0x0105` ([`film-segments.md`](../../../research/parity/film-segments.md)); the dark actor is slot 12, the vehicle `0x4150`, the one drawn just right of the explosion in the [#737 picture](../737_sprite-partition-order/images/intro-1398-nearer-actors.png) (its `x` 0.6 m above the explosion's, the triplane `0x7F04`'s, slot 10, 3.6 m above; this view draws a larger `x` farther right).
+  Slot 15 is the explosion, shape `0x0105` ([`film-segments.md`](../../../research/parity/film-scenes/film-segments.md)); the dark actor is slot 12, the vehicle `0x4150`, the one drawn just right of the explosion in the [#737 picture](../737_sprite-partition-order/images/intro-1398-nearer-actors.png) (its `x` 0.6 m above the explosion's, the triplane `0x7F04`'s, slot 10, 3.6 m above; this view draws a larger `x` farther right).
   Then the actor queue `0x1A90` and the cull `0x1B0C` were read with `mise run re-tool -- disasm 0x1A90 0x1B0C` and `disasm 0x1B0C 0x1B75`, and the entry sort with `disasm 0x1B8C 0x1C0D`.
 - **Result**: all four entries take the same path, cut by no plane: five slopes split by the centre and nine planes their extents clear, the same side of each, to leaf `0x5FD8`.
   So they share that leaf's pending list, and the entry sort `0x1B8C` orders them by the depth word alone.

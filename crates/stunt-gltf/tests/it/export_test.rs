@@ -14,12 +14,13 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat3, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::Value;
 use stunt_core::anchor::parse_anchor_table;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
+    CameraTransform, NodeKind, SCENERY_PROP, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
+    VERTEX_FLAG_BLOCK, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
     VisibilityCondition, get_palette_rgb_float,
 };
 use stunt_core::flm::{
@@ -27,8 +28,8 @@ use stunt_core::flm::{
 };
 use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource, ViewCamera};
 use stunt_core::sod::{
-    DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO,
-    OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
+    DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_DOT, OP_ID, OP_LINECOL,
+    OP_MOVETO, OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::{FacingProp, GateNode, PlacementRecords, TerrainSurface, World};
 use stunt_gltf::{GltfError, camera_rotation, export_scene_frame, export_shape, summarize};
@@ -395,6 +396,7 @@ fn hierarchy_visibility_and_joints_are_preserved() {
         NodeKind::ArticulatedJoint {
             joint_tag: "PROPELLER".into(),
             rest_matrix: stunt_core::sod::IDENTITY_MATRIX,
+            turn: None,
         },
     );
     ir.allocate_node(
@@ -422,6 +424,9 @@ fn hierarchy_visibility_and_joints_are_preserved() {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     ir.indices = vec![0, 1, 2];
@@ -530,6 +535,12 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        open_model_props: None,
+        open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load")
     .0
@@ -707,6 +718,12 @@ fn actors_with_different_shapes_get_separate_meshes() {
         anchors: Some(&anchors),
         map: None,
         scenery: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        open_model_props: None,
+        open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -732,6 +749,7 @@ fn camera_rotation_maps_minus_z_to_the_view_direction() {
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
+            view_matrix: None,
         };
         let q = camera_rotation(&camera);
         let rotation = Quat::from_xyzw(q[0], q[1], q[2], q[3]);
@@ -755,6 +773,7 @@ fn camera_roll_rotates_up_about_the_view_axis() {
         target: [0.0, 0.0, -1.0],
         fov_degrees: 45.0,
         roll_radians: 0.0,
+        view_matrix: None,
     };
     let q = camera_rotation(&level);
     assert!(Quat::from_xyzw(q[0], q[1], q[2], q[3]).angle_between(Quat::IDENTITY) < 1e-5);
@@ -789,6 +808,7 @@ fn camera_rotation_matches_the_renderer_on_vertical_views() {
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
+            view_matrix: None,
         };
         let mut controller = CameraController::default();
         controller.set_authored_transform(camera);
@@ -826,6 +846,12 @@ fn world_is_exported_as_an_identity_node() {
         anchors: Some(&anchors),
         map: Some(&patch),
         scenery: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        open_model_props: None,
+        open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
 
@@ -844,6 +870,143 @@ fn world_is_exported_as_an_identity_node() {
     assert_actors_match(&glb, &scene, 0.0);
 }
 
+/// A world whose gated prop stands behind an `SP_1NODE` gate, kept out of its mesh as a
+/// node over a shared, list-ranked mesh, after a baked base triangle.
+fn unbaked_prop_world() -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let vertex = |position: [f32; 3], list_rank: u32| SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 40,
+        flags: 0,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let identity = Mat4::IDENTITY.to_cols_array();
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = vec![
+        vertex([-5.0, 0.0, -5.0], 0),
+        vertex([5.0, 0.0, -5.0], 0),
+        vertex([0.0, 0.0, 5.0], 0),
+    ];
+    ir.indices = vec![0, 2, 1];
+    let base = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 3,
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+        },
+    );
+    let gate = ir.allocate_node(
+        "WORLD_LOD",
+        Some(base),
+        identity,
+        VisibilityCondition::LodBranch {
+            point: [3.0, 0.0, 0.0],
+            ext: 10,
+            splitdist: 105,
+            near: true,
+        },
+        NodeKind::TransformGroup,
+    );
+    let node = ir.allocate_node(
+        "WORLD_GATED",
+        Some(gate),
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 3,
+            vertex_count: 0,
+            index_offset: 3,
+            index_count: 0,
+            is_decal: false,
+        },
+    );
+    let props = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 7,
+            vertices: vec![
+                vertex([-1.0, 0.0, 0.0], 1),
+                vertex([1.0, 0.0, 0.0], 2),
+                vertex([0.0, 2.0, 0.0], 3),
+            ],
+            indices: vec![0, 2, 1],
+            rank_sphere: Some(([0.0, 1.0, 0.0], 1.5)),
+        }],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [3.0, 5.1, 0.0],
+            base_y: 0.1,
+            rank_sphere_at: 0,
+        }],
+    };
+    World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
+        bounds: props.baked_extent(&ir).unwrap(),
+        unbaked: props,
+        ir,
+        terrain_patches: 0,
+        props_placed: 1,
+        scenery_stop: None,
+        terrain: TerrainSurface::default(),
+        tap_failures: Vec::new(),
+        view_facing: Vec::new(),
+        gate_nodes: Vec::new(),
+        prop_runs: Vec::new(),
+        placements: PlacementRecords::default(),
+    }
+}
+
+/// A scene whose world keeps a gated prop out of its mesh exports the same `.glb`, as a frame
+/// and as a film, as the scene whose world holds the mesh expanded (`World::baked`).
+/// `stunt_core`'s `expanding_the_unbaked_props_gives_the_baked_world` proves that expansion is
+/// the mesh the bake builds, which makes this an oracle for the export of the baked world.
+#[test]
+fn a_world_with_unbaked_props_exports_as_its_baked_world() {
+    let unbaked = unbaked_prop_world();
+    let (ir, prop_runs) = unbaked.baked();
+    assert!(ir.vertices.len() > unbaked.ir.vertices.len());
+    let baked = World {
+        ir,
+        prop_runs,
+        unbaked: stunt_core::world::UnbakedProps::default(),
+        ..unbaked.clone()
+    };
+    let eye = [0.0, 3.0, 12.0];
+    let unbaked = scene_of(unbaked, HashMap::new(), eye);
+    let baked = scene_of(baked, HashMap::new(), eye);
+    assert_eq!(
+        export_scene_frame(&unbaked, 0.0).expect("export"),
+        export_scene_frame(&baked, 0.0).expect("export")
+    );
+    let options = || stunt_gltf::FilmExportOptions {
+        first_tick: 0,
+        last_tick: 0,
+        lens_pointer: true,
+    };
+    assert_eq!(
+        stunt_gltf::export_film(&unbaked, options())
+            .expect("export")
+            .bytes,
+        stunt_gltf::export_film(&baked, options())
+            .expect("export")
+            .bytes
+    );
+}
+
 /// A scene whose world holds `props` as its view-facing draws and no baked geometry, with
 /// `shapes` as its shape table; the camera looks along `-Z` at the origin from `eye`.
 fn view_facing_scene(
@@ -854,6 +1017,9 @@ fn view_facing_scene(
     let shapes: HashMap<u16, SodModelIr> =
         shapes.iter().map(|&(id, ir)| (id, ir.clone())).collect();
     let world = World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir: SodModelIr::new("EMPTY"),
         terrain_patches: 0,
         props_placed: props.len(),
@@ -878,6 +1044,12 @@ fn view_facing_scene(
         prop_runs: Vec::new(),
         placements: PlacementRecords::default(),
     };
+    scene_of(world, shapes, eye)
+}
+
+/// A scene of `world` with `shapes` as its shape table; the camera looks along `-Z` at the
+/// origin from `eye`.
+fn scene_of(world: World, shapes: HashMap<u16, SodModelIr>, eye: [f32; 3]) -> FilmScene {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -1022,6 +1194,12 @@ fn frame_without_actors_still_has_a_camera() {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        open_model_props: None,
+        open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");
@@ -1029,6 +1207,173 @@ fn frame_without_actors_still_has_a_camera() {
     assert_eq!(glb.array("nodes").len(), 1);
     assert!(glb.bin.is_empty());
     assert_eq!(summarize(&bytes).unwrap().meshes, 0);
+}
+
+/// A vertex for the decal-line fixtures: `flags` picks decal or line.
+fn flagged_vertex(position: [f32; 3], flags: u8) -> SodVertex {
+    SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 40,
+        flags,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    }
+}
+
+/// A model of `vertices` indexed in order, one mesh node per `(first, count, is_decal)` run.
+fn meshes_ir(vertices: Vec<SodVertex>, meshes: &[(u32, u32, bool)]) -> SodModelIr {
+    let mut ir = SodModelIr::new("DECAL_LINES");
+    ir.indices = (0..u32::try_from(vertices.len()).unwrap()).collect();
+    ir.vertices = vertices;
+    for (k, &(first, count, is_decal)) in meshes.iter().enumerate() {
+        ir.allocate_node(
+            format!("MESH{k}"),
+            None,
+            Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: first,
+                vertex_count: count,
+                index_offset: first,
+                index_count: count,
+                is_decal,
+            },
+        );
+    }
+    ir
+}
+
+/// The three vertices of a line quad from `a` to `b` (third corner `side`).
+fn line_quad(a: [f32; 3], b: [f32; 3], side: [f32; 3]) -> [SodVertex; 3] {
+    [
+        flagged_vertex(a, VERTEX_FLAG_LINE),
+        flagged_vertex(b, VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_END),
+        flagged_vertex(side, VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE),
+    ]
+}
+
+/// Exported positions of `ir`'s vertices.
+fn exported_positions(ir: &SodModelIr) -> Vec<[f32; 3]> {
+    let glb = parse_glb(&export_shape(ir).expect("export"));
+    glb.floats(glb.primitive_accessor(0, "POSITION"))
+        .as_chunks::<3>()
+        .0
+        .to_vec()
+}
+
+/// Asserts each of `indices` exported at `expected` of its decoded position.
+fn assert_lifted(
+    positions: &[[f32; 3]],
+    indices: &[usize],
+    expected: impl Fn([f32; 3]) -> [f32; 3],
+    vertices: &[SodVertex],
+    what: &str,
+) {
+    for &i in indices {
+        let (Some(&got), Some(v)) = (positions.get(i), vertices.get(i)) else {
+            panic!("{what} {i} is not exported");
+        };
+        let want = expected(v.position);
+        assert!(
+            got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6),
+            "{what} {i}: {got:?}, want {want:?}"
+        );
+    }
+}
+
+/// A screen line on a decal triangle is lifted along that triangle's front, as far as the
+/// triangle: both stay in front of the base facet (`[I5]`, #1323).
+#[test]
+fn a_line_on_a_decal_is_lifted_with_it() {
+    // A facet in z = 0 facing +z (vertices 0 to 2), a decal triangle on it (3 to 5), and a
+    // line from vertex 6 to vertex 7 on the decal.
+    let mut vertices = vec![
+        flagged_vertex([0.0, 0.0, 0.0], 0),
+        flagged_vertex([0.0, 1.0, 0.0], 0),
+        flagged_vertex([1.0, 0.0, 0.0], 0),
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.2, 0.2, 0.0], [0.7, 0.2, 0.0], [0.2, 0.3, 0.0]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 3, false), (3, 6, true)]);
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    let positions = exported_positions(&ir);
+    assert_lifted(&positions, &[3, 4, 5], up, &vertices, "decal vertex");
+    assert_lifted(&positions, &[6, 7], up, &vertices, "line endpoint");
+}
+
+/// One decal slice can hold decals in two planes (a run of decal polygons of one
+/// visibility); a line on the second is lifted along that decal's front, not the first's.
+#[test]
+fn a_line_is_lifted_along_the_decal_whose_plane_holds_it() {
+    // Decal A in z = 0 facing +z (0 to 2), decal B in x = 0 facing +x (3 to 5), and a line
+    // on B (6 to 8), all in one decal slice.
+    let mut vertices = vec![
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.1, 0.1], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.1, 0.9], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.9, 0.1], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.0, 0.2, 0.2], [0.0, 0.2, 0.7], [0.0, 0.3, 0.2]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 9, true)]);
+    let out = |p: [f32; 3]| [p[0] + EPSILON_DISPLACEMENT, p[1], p[2]];
+    let positions = exported_positions(&ir);
+    assert_lifted(&positions, &[3, 4, 5], out, &vertices, "decal B vertex");
+    assert_lifted(&positions, &[6, 7], out, &vertices, "line endpoint");
+}
+
+/// A line decal whose visibility differs from its decal's lands in a slice of its own,
+/// with no filled triangle; it is lifted along the front of the decal in the earlier slice.
+#[test]
+fn a_line_alone_in_its_slice_is_lifted_with_its_decal() {
+    let mut vertices = vec![
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.2, 0.2, 0.0], [0.7, 0.2, 0.0], [0.2, 0.3, 0.0]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 3, true), (3, 3, true)]);
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    assert_lifted(
+        &exported_positions(&ir),
+        &[3, 4],
+        up,
+        &vertices,
+        "line endpoint",
+    );
+}
+
+/// A dot on a decal triangle is lifted with it, as a line endpoint is (`[I5]`, #1688). The dot
+/// is one line quad whose corners have a zero normal, so it exports as a `POINTS` index.
+#[test]
+fn a_dot_on_a_decal_is_lifted_with_it() {
+    let mut vertices = vec![
+        flagged_vertex([0.0, 0.0, 0.0], 0),
+        flagged_vertex([0.0, 1.0, 0.0], 0),
+        flagged_vertex([1.0, 0.0, 0.0], 0),
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    let mut dot = line_quad([0.3, 0.3, 0.0], [0.3, 0.3, 0.0], [0.3, 0.3, 0.0]);
+    for v in &mut dot {
+        v.normal = [0.0; 3];
+    }
+    vertices.extend(dot);
+    let ir = meshes_ir(
+        vertices.clone(),
+        &[(0, 3, false), (3, 3, true), (6, 3, true)],
+    );
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    assert_lifted(&exported_positions(&ir), &[6], up, &vertices, "dot point");
 }
 
 /// A `ZLINETO` line (raw points 0 to 1) and a triangle (points 0, 1, 2) at scale 1.0.
@@ -1094,6 +1439,73 @@ fn a_screen_line_exports_unit_normals_along_its_segment() {
     );
 }
 
+/// A dot at raw point 0 in `LINECOL` 218, then the `line_and_triangle` line and triangle, at
+/// scale 1.0. The dot's corners carry a zero `normal`, as `OP_DOT`'s quad does.
+fn dot_line_and_triangle() -> SodModelIr {
+    let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 3, 0];
+    for c in [0i16, 0, 0, -10, 0, 0, 0, -10, 0] {
+        words.push(c.cast_unsigned());
+    }
+    words.extend([OP_LINECOL, 218, OP_DOT, 0, OP_MOVETO, 0, OP_ZLINETO, 12]);
+    words.extend([OP_COLOR, 9, OP_POLYZ, 3, 0, 12, 24, OP_RETURN]);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "DOTLINE", None, DecodeMode::Strict).expect("dot shape")
+}
+
+/// A model whose only drawing is one dot at raw point 0 in `LINECOL` 218, at scale 1.0.
+pub(crate) fn dot_only() -> SodModelIr {
+    let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 2, 0];
+    for c in [0i16, 0, 0, -10, 0, 0] {
+        words.push(c.cast_unsigned());
+    }
+    words.extend([OP_LINECOL, 218, OP_DOT, 0, OP_RETURN]);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "DOT", None, DecodeMode::Strict).expect("dot shape")
+}
+
+/// A dot exports as one `POINTS` index at its own vertex, in its palette colour, beside the
+/// `LINES` segment and the triangle, which keep their own primitives (#1688).
+#[test]
+fn a_dot_exports_as_a_points_primitive_in_its_palette_colour() {
+    let glb = parse_glb(&export_shape(&dot_line_and_triangle()).expect("export"));
+    let primitives = glb.array("meshes")[0]["primitives"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let colors = glb.floats(glb.primitive_accessor(0, "COLOR_0"));
+    let of_mode = |mode: u64| {
+        let primitive = primitives.iter().find(|q| q["mode"] == mode).unwrap();
+        glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap())
+    };
+    let points = of_mode(0);
+    assert_eq!(points.len(), 1, "one index per dot");
+    let at = points[0] as usize;
+    assert!(
+        Vec3::from_slice(&positions[at * 3..at * 3 + 3]).length() < 1e-3,
+        "the dot sits on raw point 0"
+    );
+    let (r, g, b) = get_palette_rgb_float(218);
+    assert_eq!(colors[at * 4..at * 4 + 4], [r, g, b, 1.0]);
+    // The real segment (raw points 0 to 1) and the triangle keep their primitives.
+    assert_eq!(of_mode(1).len(), 2);
+    assert_eq!(of_mode(4).len(), 3);
+}
+
+/// A model of only dots exports one `POINTS` primitive and no `LINES` primitive.
+#[test]
+fn a_model_of_only_dots_exports_no_lines_primitive() {
+    let glb = parse_glb(&export_shape(&dot_only()).expect("export"));
+    let primitives = glb.array("meshes")[0]["primitives"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(primitives.len(), 1);
+    assert_eq!(primitives[0]["mode"], 0);
+    let indices = glb.indices(primitives[0]["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(indices.len(), 1);
+}
+
 /// One `OP_PERFDISK` of radius 40 about raw point 0, its normal along +z, at scale 1.0.
 fn disc() -> SodModelIr {
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 2, 0];
@@ -1126,4 +1538,116 @@ fn a_disc_exports_its_faces_front_normals() {
         sides[usize::from(front.z > 0.0)] += 1;
     }
     assert_eq!(sides, [62, 62], "one face for each side");
+}
+
+/// A sphere, drawn by the renderer from four corner markers, exports as an icosahedron about
+/// its centre: 20 outward faces on 12 vertices at its radius, in its colour.
+#[test]
+fn a_sphere_exports_as_an_icosahedron() {
+    let ir = model("synthetic_sphere.sod");
+    let corner = ir.vertices[0];
+    let centre = Vec3::from(corner.position) + Vec3::from(corner.normal);
+    let radius = Vec3::from(corner.normal).length() / 3f32.sqrt();
+    let glb = parse_glb(&export_shape(&ir).expect("export"));
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let normals = glb.floats(glb.primitive_accessor(0, "NORMAL"));
+    let colors = glb.floats(glb.primitive_accessor(0, "COLOR_0"));
+    let at = |data: &[f32], i: u32, n: usize| {
+        Vec3::from_slice(&data[i as usize * n..i as usize * n + 3])
+    };
+    let primitive = &glb.array("meshes")[0]["primitives"][0];
+    let triangles = glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(triangles.len(), 20 * 3, "twenty faces");
+    let mut used = triangles.clone();
+    used.sort_unstable();
+    used.dedup();
+    assert_eq!(used.len(), 12, "on twelve vertices");
+    let (r, g, b) = get_palette_rgb_float(corner.palette_index);
+    for tri in triangles.as_chunks::<3>().0 {
+        let [a, b_, c] = tri.map(|i| at(&positions, i, 3));
+        let outward = (b_ - a).cross(c - a);
+        assert!(outward.dot(a - centre) > 0.0, "{tri:?} winds outward");
+        for &i in tri {
+            let p = at(&positions, i, 3);
+            assert!(((p - centre).length() - radius).abs() < 1e-4, "vertex {i}");
+            assert!((at(&normals, i, 3) - (p - centre) / radius).length() < 1e-4);
+            assert_eq!(at(&colors, i, 4), Vec3::new(r, g, b));
+        }
+    }
+}
+
+/// An `OP_BLOCK` of half-side 5 about `(2, 3, 4)`, drawn by the renderer as a screen square,
+/// exports as an axis-aligned cube about its centre: 12 outward faces on 8 vertices at
+/// `centre ± 5` on each axis, in its colour, whose corners are its own tetrahedron's.
+#[test]
+fn a_block_exports_as_an_axis_aligned_cube() {
+    let centre = Vec3::new(2.0, 3.0, 4.0);
+    let half = 5.0f32;
+    let corners = [
+        [1.0f32, 1.0, 1.0],
+        [1.0, -1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [-1.0, 1.0, -1.0],
+    ];
+    let vertices: Vec<SodVertex> = corners
+        .iter()
+        .map(|c| {
+            let offset = Vec3::from(*c) * half;
+            SodVertex {
+                position: (centre + offset).to_array(),
+                normal: (-offset).to_array(),
+                palette_index: 45,
+                flags: VERTEX_FLAG_BLOCK,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            }
+        })
+        .collect();
+    let mut ir = SodModelIr::new("BLOCK");
+    ir.vertices = vertices;
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    ir.allocate_node(
+        "BLOCK".to_owned(),
+        None,
+        Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    let glb = parse_glb(&export_shape(&ir).expect("export"));
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let normals = glb.floats(glb.primitive_accessor(0, "NORMAL"));
+    let at = |data: &[f32], i: u32| Vec3::from_slice(&data[i as usize * 3..i as usize * 3 + 3]);
+    let primitive = &glb.array("meshes")[0]["primitives"][0];
+    let triangles = glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(triangles.len(), 12 * 3, "six quads, two faces each");
+    let mut used = triangles.clone();
+    used.sort_unstable();
+    used.dedup();
+    assert_eq!(used.len(), 8, "on eight vertices");
+    for tri in triangles.as_chunks::<3>().0 {
+        let [a, b, c] = tri.map(|i| at(&positions, i));
+        let outward = (b - a).cross(c - a);
+        assert!(outward.dot(a - centre) > 0.0, "{tri:?} winds outward");
+        for &i in tri {
+            let p = at(&positions, i) - centre;
+            assert!(
+                p.to_array().iter().all(|d| (d.abs() - half).abs() < 1e-4),
+                "vertex {i}: {p:?}"
+            );
+            assert!(
+                (at(&normals, i) - p.normalize()).length() < 1e-4,
+                "vertex {i}"
+            );
+        }
+    }
 }

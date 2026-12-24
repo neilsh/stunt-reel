@@ -19,14 +19,24 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import mise_tasks
+
 pytestmark = pytest.mark.windows
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "python" / "scripts"
 
-#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the
-#: tracked ``corpus/`` files; neither reads a corpus file.
-_NOT_READERS = frozenset({"verify_formats_docs.py", "move_docs.py"})
+#: Paths under ``python/``, so a later file of the same base name elsewhere is still scanned.
+#: The doc checker matches ``corpus/`` in the text of other pages but reads no corpus file.
+#: formats_docs' catalog names the tracked ``corpus/README.md``, read against the checkout root,
+#: and provenance names ``corpus/siarchive`` only as text it matches.
+_NOT_READERS = frozenset(
+    {
+        "scripts/verify_formats_docs.py",
+        "stunt_reel/formats_docs/catalog.py",
+        "stunt_reel/formats_docs/provenance.py",
+    }
+)
 #: Calls whose arguments are read against the data root rather than the working directory.
 _RESOLVERS = frozenset({"resolve_data_path", "data_path_arg", "corpus_root", "corpus_of"})
 
@@ -164,7 +174,8 @@ def _unresolved_corpus_literals(path: Path) -> list[str]:
 PYTHON_FILES = sorted(
     path
     for path in (*SCRIPTS.glob("*.py"), *(REPO_ROOT / "python" / "stunt_reel").rglob("*.py"))
-    if path.name != "dataroot.py" and path.name not in _NOT_READERS
+    if path.name != "dataroot.py"
+    and path.relative_to(REPO_ROOT / "python").as_posix() not in _NOT_READERS
 )
 
 
@@ -208,11 +219,12 @@ def test_the_shared_tool_cache_is_ignored_and_excluded() -> None:
 def test_cargo_home_is_one_absolute_path() -> None:
     """Every cargo task names the shared cache alike, so a cloned target/ stays fresh (ADR 0030)."""
     config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
+    tasks = mise_tasks.load()
     assert "--git-common-dir" in config["vars"]["primary"]
     assert config["vars"]["cargo_home"].startswith("{{vars.primary}}/")
     homes = {
         name: task["env"]["CARGO_HOME"]
-        for name, task in config["tasks"].items()
+        for name, task in tasks.items()
         if "CARGO_HOME" in task.get("env", {})
     }
     assert homes, "no task sets CARGO_HOME"
@@ -221,9 +233,9 @@ def test_cargo_home_is_one_absolute_path() -> None:
 
 def test_seeding_tasks_pass_the_cargo_home() -> None:
     """init and seed judge donors by the CARGO_HOME every cargo task uses (ADR 0030)."""
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
+    tasks = mise_tasks.load()
     for name in ("init", "seed"):
-        assert config["tasks"][name]["env"]["STUNT_CARGO_HOME"] == "{{vars.cargo_home}}", name
+        assert tasks[name]["env"]["STUNT_CARGO_HOME"] == "{{vars.cargo_home}}", name
 
 
 def test_every_task_that_builds_names_the_shared_cargo_home() -> None:
@@ -232,11 +244,11 @@ def test_every_task_that_builds_names_the_shared_cargo_home() -> None:
     Without it cargo falls back to the user's CARGO_HOME and builds a second copy of every
     dependency (ADR 0030).
     """
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
+    tasks = mise_tasks.load()
     missing = [
         name
-        for name in _tasks_that_build(config)
-        if config["tasks"][name].get("env", {}).get("CARGO_HOME") != "{{vars.cargo_home}}"
+        for name in _tasks_that_build(tasks)
+        if tasks[name].get("env", {}).get("CARGO_HOME") != "{{vars.cargo_home}}"
     ]
     assert not missing, missing
 
@@ -246,17 +258,18 @@ def test_every_task_that_builds_names_the_shared_cargo_home() -> None:
 _BUILDS = ('"cargo"', "parity_pipeline", "ensure_binary", "resolve_all")
 
 
-def _tasks_that_build(config: dict[str, Any]) -> list[str]:
+def _tasks_that_build(tasks: dict[str, dict[str, Any]]) -> list[str]:
     """The tasks that run cargo, directly or through a script that does."""
+    # doctor.py only checks which("cargo"); it never runs cargo or builds anything.
     scripts = {
         path.name
         for path in SCRIPTS.glob("*.py")
-        if path.name != "worktree_init.py"
+        if path.name not in ("worktree_init.py", "doctor.py")
         and any(needle in path.read_text(encoding="utf-8") for needle in _BUILDS)
     }
     return [
         name
-        for name, task in config["tasks"].items()
+        for name, task in tasks.items()
         if "CARGO_HOME" in task.get("env", {})
         or any(script in str(task.get("run", "")) for script in scripts)
     ]
@@ -264,8 +277,7 @@ def _tasks_that_build(config: dict[str, Any]) -> list[str]:
 
 def test_build_at_sets_cargo_home() -> None:
     """build-at builds into its own target dir but must still name the shared cache."""
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    assert config["tasks"]["build-at"]["env"]["CARGO_HOME"] == "{{vars.cargo_home}}"
+    assert mise_tasks.load()["build-at"]["env"]["CARGO_HOME"] == "{{vars.cargo_home}}"
 
 
 def test_mise_config_renders_outside_a_git_checkout() -> None:
@@ -291,18 +303,18 @@ def test_mise_config_renders_outside_a_git_checkout() -> None:
 
 def test_every_task_that_builds_depends_on_ensure() -> None:
     """A new worktree's first cargo task seeds target/ first, with no init (ADR 0036)."""
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    # Formatting and the advisory check build nothing; check-rust runs tasks that do; init
-    # and seed call ensure's code themselves.
-    exempt = {"fmt-rust", "fmt-check-rust", "deny", "check-rust", "init", "seed"}
+    tasks = mise_tasks.load()
+    # Formatting, the dependency policy and the fuzz lockfile refresh build nothing; check-rust
+    # runs tasks that do; init and seed call ensure's code themselves.
+    exempt = {"fmt-rust", "fmt-check-rust", "deny", "fuzz-lock", "check-rust", "init", "seed"}
     missing = [
         name
-        for name in _tasks_that_build(config)
-        if name not in exempt and "ensure" not in config["tasks"][name].get("depends", [])
+        for name in _tasks_that_build(tasks)
+        if name not in exempt and "ensure" not in tasks[name].get("depends", [])
     ]
     assert missing == []
-    assert config["tasks"]["ensure"]["hide"] is True
-    assert config["tasks"]["ensure"]["env"] == config["tasks"]["init"]["env"]
+    assert tasks["ensure"]["hide"] is True
+    assert tasks["ensure"]["env"] == tasks["init"]["env"]
 
 
 def test_the_uv_cache_is_the_primarys_by_absolute_path() -> None:
@@ -323,10 +335,10 @@ def test_rust_corpus_readers_take_the_corpus_python_resolves(name: str) -> None:
     """dataroot is the one place that finds the corpus; Rust is handed it (ADR 0036).
 
     The path travels in ``STUNT_CORPUS``, never a shell command line, where a ``$(...)``, a
-    quote or an ``&`` in it would run, and no template in mise.toml repeats the rule.
+    quote or an ``&`` in it would run, and no task template repeats the rule.
     """
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    task = config["tasks"][name]
+    tasks = mise_tasks.load()
+    task = tasks[name]
     assert task["run"].startswith("uv run python python/scripts/run_with_corpus.py cargo ")
     assert "--corpus" not in task["run"]
     assert "{%" not in str(task["env"])
@@ -376,8 +388,14 @@ def test_cargo_home_renders_in_a_checkout_whose_path_has_an_ampersand(
 
 
 def test_no_reference_capture_is_opened_under_the_checkout() -> None:
-    """A capture is in the data root; ``open_reference(REPO_ROOT, ...)`` reads a path no checkout has."""
-    readers = {"open_reference", "reference_job", "read_reference"}
+    """A capture and its pin live in the data root; a ``REPO_ROOT`` argument reads the wrong file."""
+    readers = {
+        "open_reference",
+        "reference_job",
+        "read_capture_pin",
+        "read_reference",
+        "stored_capture_pin",
+    }
     offenders = [
         f"{path.relative_to(REPO_ROOT).as_posix()}:{node.lineno}"
         for path in PYTHON_FILES

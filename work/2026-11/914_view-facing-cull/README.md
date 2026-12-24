@@ -12,4 +12,4 @@ PR #930 landed the view-facing props' cull; the second PR measured the other thr
 
 - Journal: [`journal.md`](journal.md)
 - Actor, shadow and sprite culls as built, not landed: [`actor-sprite-cull.patch`](actor-sprite-cull.patch), on `9ccfd39c`
-- Note: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes)
+- Note: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes)

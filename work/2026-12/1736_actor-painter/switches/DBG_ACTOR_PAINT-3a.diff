@@ -1,0 +1,119 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 8c68251..a412103 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -191,7 +191,35 @@ fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
+             rank
+         })
+         .collect();
+-    (spheres > 0 && spheres.saturating_mul(10) >= rank).then_some(ranks)
++    (spheres > 0 && spheres.saturating_mul(10) >= rank || dbg_paint_active()).then_some(ranks)
++}
++
++thread_local! {
++    /// DBG_ACTOR_PAINT (#1736 prototype): whether the shape decoding on this thread is painted.
++    static DBG_PAINT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): whether the shape decoding on this thread is painted.
++pub(crate) fn dbg_paint_active() -> bool {
++    DBG_PAINT.with(std::cell::Cell::get)
++}
++
++/// DBG_ACTOR_PAINT (#1736 prototype): whether shape `name` (`MODEL_%04X.SOD`) is in
++/// `DBG_ACTOR_PAINT_SHAPES` (hex ids, comma-separated), or that list is `all`.
++fn dbg_paint_named(name: &str) -> bool {
++    let Ok(list) = std::env::var("DBG_ACTOR_PAINT_SHAPES") else {
++        return false;
++    };
++    let Some(id) = name
++        .strip_prefix("MODEL_")
++        .and_then(|n| n.strip_suffix(".SOD"))
++        .and_then(|h| u16::from_str_radix(h, 16).ok())
++    else {
++        return false;
++    };
++    list.split(',').any(|t| {
++        t.trim() == "all" || u16::from_str_radix(t.trim(), 16).is_ok_and(|want| want == id)
++    })
+ }
+ 
+ /// The sphere a ranked shape's `vertices` take their depth from: their bounding box's centre
+@@ -263,7 +291,7 @@ fn process_polygon_batch(
+ 
+     for &Tessellated { poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+-            push_line(ir, poly, weld_map);
++            push_line(ir, poly, weld_map, if dbg_paint_active() { rank } else { 0 });
+             continue;
+         }
+         let num_v = poly.vertices.len();
+@@ -371,6 +399,7 @@ fn push_line(
+     ir: &mut SodModelIr,
+     poly: &RawPolygon,
+     weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
++    rank: u32,
+ ) {
+     let [a, b] = poly.vertices[..] else {
+         return;
+@@ -389,7 +418,7 @@ fn push_line(
+         let key = (
+             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
+             false,
+-            0,
++            rank,
+         );
+         *slot = *weld_map.entry(key).or_insert_with(|| {
+             let index = arena_index(ir.vertices.len());
+@@ -400,7 +429,7 @@ fn push_line(
+                 flags,
+                 scenery_class: 0,
+                 decal_tie: 0,
+-                list_rank: 0,
++                list_rank: rank,
+                 floor_bias: 0.0,
+             });
+             index
+@@ -475,7 +504,9 @@ pub fn decode_sod_posed(
+         DecodeMode::Lenient => (Policy::Lenient, anchors, true),
+         DecodeMode::Census => (Policy::Census, None, false),
+     };
+-    let run = run_vm(data, policy, anchors, light, bank, None)?;
++    DBG_PAINT.with(|c| c.set(dbg_paint_named(name)));
++    let run = run_vm(data, policy, anchors, light, bank, None);
++    let run = run.inspect_err(|_| DBG_PAINT.with(|c| c.set(false)))?;
+     let polygons = if geometry {
+         identify_coplanar_decals(&run.polygons, 1e-4, 1e-4)
+     } else {
+@@ -483,6 +514,7 @@ pub fn decode_sod_posed(
+     };
+     let ties = decal_ties(&polygons, 1e-4, 1e-4);
+     let mut ir = build_tied_sod_model_ir(name, &polygons, &ties);
++    DBG_PAINT.with(|c| c.set(false));
+     if geometry {
+         ir.sprites = run.sprites;
+         ir.register_tape = run.register_tape;
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index 2693e31..2764e65 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -1583,7 +1583,18 @@ impl<'a> Vm<'a> {
+             } else {
+                 let scope = (self.current_visibility, self.visibility_scope_end);
+                 self.branch_resume.push((after_at, scope.0, scope.1));
+-                self.branch_resume.push((second_at, scope.0, scope.1));
++                // DBG_ACTOR_SORT=1 (#1736 prototype): a painted shape runs the second branch first.
++                let swap = crate::sod::tessellate::dbg_paint_active()
++                    && std::env::var("DBG_ACTOR_SORT")
++                        .ok()
++                        .and_then(|v| v.parse::<u32>().ok())
++                        == Some(1);
++                if swap {
++                    self.branch_resume.push((pos, scope.0, scope.1));
++                    self.flow.jump = Some(second_at);
++                } else {
++                    self.branch_resume.push((second_at, scope.0, scope.1));
++                }
+             }
+         }
+         Ok(())

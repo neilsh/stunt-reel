@@ -1,0 +1,73 @@
+diff --git a/crates/stunt-core/src/flm/player/mod.rs b/crates/stunt-core/src/flm/player/mod.rs
+index 835ef4b..0adfebe 100644
+--- a/crates/stunt-core/src/flm/player/mod.rs
++++ b/crates/stunt-core/src/flm/player/mod.rs
+@@ -117,7 +117,7 @@ impl SlotState {
+     /// (research/formats/concepts/coordinates-and-units.md § 3.4).
+     #[must_use]
+     pub fn rotation_quat_dos(&self) -> [f32; 4] {
+-        rotation_quat_dos_from_bam(self.rot_bam)
++        rotation_quat_dos_from_bam(self.rot_bam, false)
+     }
+ 
+     /// Slot position in right-handed metric meters `[I1]`: the DOS-axes position through
+@@ -146,8 +146,8 @@ impl SlotState {
+ }
+ 
+ /// Slot angle words `[rz, rx, ry]` as a DOS-axes unit quaternion: [`SlotState::rotation_quat_dos`].
+-fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
+-    let words = rot_bam.map(angle12);
++fn rotation_quat_dos_from_bam(rot_bam: [u16; 3], view: bool) -> [f32; 4] {
++    let words = dbg_words(rot_bam, view);
+     if words == [0, 0, 0] {
+         [0.0, 0.0, 0.0, 1.0]
+     } else {
+@@ -164,7 +164,7 @@ fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
+ /// Every conversion from view words to a camera goes through here, keyframe or blended.
+ pub(crate) fn view_from_words(eye: [f32; 3], words: [u16; 3]) -> ([f32; 3], f32) {
+     let forward = rotate_quat(
+-        dos_to_i1_quat(rotation_quat_dos_from_bam(words)),
++        dos_to_i1_quat(rotation_quat_dos_from_bam(words, true)),
+         CAMERA_FORWARD,
+     );
+     let target = [
+@@ -172,7 +172,7 @@ pub(crate) fn view_from_words(eye: [f32; 3], words: [u16; 3]) -> ([f32; 3], f32)
+         eye[1] + forward[1] * CAMERA_LOOKAHEAD_METERS,
+         eye[2] + forward[2] * CAMERA_LOOKAHEAD_METERS,
+     ];
+-    (target, bam_to_radians(angle12(words[0])))
++    (target, bam_to_radians(dbg_words(words, true)[0]))
+ }
+ 
+ /// Film variable 10: the angle bank's part phase (`research/playone-exe/angle-bank.md`).
+@@ -681,3 +681,30 @@ impl<'a> FlmPlayer<'a> {
+ 
+ #[cfg(test)]
+ mod tests;
++
++fn dbg_env(name: &str) -> i32 {
++    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(0)
++}
++
++/// DBG (#1642): DBG_A12_VIEW / DBG_A12_ACTOR = 0 lookup, 1 all 16 bits, 2 round to nearest;
++/// DBG_VIEW_OFF = "roll:pitch:yaw" raw units added to the view's words after the lookup.
++fn dbg_words(rot_bam: [u16; 3], view: bool) -> [u16; 3] {
++    let mode = dbg_env(if view { "DBG_A12_VIEW" } else { "DBG_A12_ACTOR" });
++    let off: Vec<i32> = if view {
++        std::env::var("DBG_VIEW_OFF").ok().map_or(vec![0; 3], |s| {
++            s.split(':').map(|v| v.parse().unwrap_or(0)).collect()
++        })
++    } else {
++        vec![0; 3]
++    };
++    let mut out = [0u16; 3];
++    for i in 0..3 {
++        let w = match mode {
++            1 => rot_bam[i],
++            2 => rot_bam[i].wrapping_add(8) & 0xFFF0,
++            _ => angle12(rot_bam[i]),
++        };
++        out[i] = w.wrapping_add(off.get(i).copied().unwrap_or(0) as u16);
++    }
++    out
++}

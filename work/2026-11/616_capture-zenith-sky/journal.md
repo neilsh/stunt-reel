@@ -15,4 +15,4 @@
 
 **Verdict**: control (attribution; scorer unchanged). The pixels on our geometry that were looked at are shape paint, not our geometry drawn over sky: `traintnl`'s rectangle and rear-car windows (18,343 of its 19,850; the other 1,507 were not looked at) and `bomb`'s emblem (104,958 of its 105,219 at 224). An index band that reaches 224, as `balloon`'s zenith requires, cannot tell the zenith sky from that paint, so widening `CAPTURE_SKY_INDICES` to 224..=238 would count a wall rectangle and an emblem as sky; it stays 227..=238 and no expected `iou` changes. A positional sky rule is a follow-up, [#718](https://github.com/neilsh/stunt-reel/issues/718).
 
-**Lives in**: [`method.md`](../../../research/parity/method.md) section 2.0 and [`attribution.md`](../../../research/parity/attribution.md) section 7.
+**Lives in**: [`method.md`](../../../research/parity/measurement/method.md) section 2.0 and [`attribution.md`](../../../research/parity/surveys/attribution.md) section 7.

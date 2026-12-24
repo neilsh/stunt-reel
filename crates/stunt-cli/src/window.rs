@@ -7,7 +7,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_render::{CameraController, CameraMode, RenderError, Renderer};
 use winit::application::ApplicationHandler;
@@ -17,7 +16,10 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
+use crate::audio::WindowSound;
 use crate::config::CliConfig;
+use stunt_scene::clock::FilmClock;
+
 use crate::playback::Playback;
 
 /// Reports why opening the window renderer failed, in the same words as the old bootstrap.
@@ -36,6 +38,10 @@ fn log_open_error(error: &RenderError) {
     }
 }
 
+/// The longest frame the film clock advances by, in seconds; a longer one leaves the film
+/// behind its sound.
+const MAX_FRAME_SECONDS: f32 = 0.1;
+
 /// Interactive window application state.
 #[expect(
     clippy::struct_excessive_bools,
@@ -45,13 +51,14 @@ pub(crate) struct WindowApp {
     config: CliConfig,
     /// The film scene, built once before the event loop and reused across resumes.
     scene: FilmScene,
-    playback: Playback,
     window: Option<Arc<Window>>,
     /// The renderer opened on the window's surface, or None before the first resume.
     renderer: Option<Renderer>,
     camera: CameraController,
-    current_tick: f32,
+    clock: FilmClock,
     paused: bool,
+    /// The film's effects and music, off until `M`.
+    sound: WindowSound,
     last_frame_time: Instant,
     // Free-Cam input keys
     key_w: bool,
@@ -64,16 +71,17 @@ pub(crate) struct WindowApp {
 
 impl WindowApp {
     pub(crate) fn new(config: CliConfig, scene: FilmScene) -> Self {
-        let playback = Playback::new(&config, &scene);
-        let current_tick = playback.range().start() as f32;
+        let clock = FilmClock::new(Playback::new(&config, &scene).range());
+        let first_tick = u32::try_from(clock.range().start()).unwrap_or(u32::MAX);
+        let sound = WindowSound::new(&config, first_tick);
         Self {
+            sound,
             config,
             scene,
-            playback,
             window: None,
             renderer: None,
             camera: CameraController::default(),
-            current_tick,
+            clock,
             paused: false,
             last_frame_time: Instant::now(),
             key_w: false,
@@ -119,18 +127,33 @@ impl WindowApp {
         if self.paused {
             return;
         }
-        let progressed = self.current_tick + dt * TIMELINE_HZ;
-        self.current_tick = self.playback.range().wrap(progressed);
+        self.clock.advance(dt);
     }
 
-    fn render(&mut self, dt: f32) {
+    /// The whole tick the film clock is at, which the sound follows.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the clock runs over a film's ticks, which are u32"
+    )]
+    fn whole_tick(&self) -> u32 {
+        self.clock.tick() as u32
+    }
+
+    /// Advances the film by `elapsed` seconds, at most [`MAX_FRAME_SECONDS`] of them, and
+    /// draws it.
+    fn render(&mut self, elapsed: f32) {
+        let dt = elapsed.min(MAX_FRAME_SECONDS);
         self.advance_timeline(dt);
+        let fell_behind = elapsed > MAX_FRAME_SECONDS && !self.paused;
+        let now = self.whole_tick();
+        self.sound.frame(self.scene.timeline(), now, fell_behind);
 
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
 
-        let frame = self.scene.frame(self.current_tick);
+        let frame = self.scene.frame(self.clock.tick());
         if self.camera.mode == CameraMode::Authored {
             self.camera.set_authored_transform(frame.view);
         }
@@ -160,7 +183,7 @@ impl ApplicationHandler for WindowApp {
         };
 
         let options = self.config.render_options();
-        let mut renderer = match Renderer::surface(&self.scene, Arc::clone(&window), options) {
+        let mut renderer = match Renderer::surface(&mut self.scene, &window, options) {
             Ok(renderer) => renderer,
             Err(error) => {
                 log_open_error(&error);
@@ -189,9 +212,13 @@ impl ApplicationHandler for WindowApp {
                 }
             }
             WindowEvent::KeyboardInput {
-                event: KeyEvent {
-                    state, logical_key, ..
-                },
+                event:
+                    KeyEvent {
+                        state,
+                        logical_key,
+                        repeat,
+                        ..
+                    },
                 ..
             } => {
                 let pressed = state == ElementState::Pressed;
@@ -201,12 +228,17 @@ impl ApplicationHandler for WindowApp {
                     }
                     Key::Named(NamedKey::Space) if pressed => {
                         self.paused = !self.paused;
+                        self.sound.set_paused(self.paused);
                         println!(
                             "[stuntreel] Playback {}",
                             if self.paused { "Paused" } else { "Resumed" }
                         );
                     }
                     Key::Character(s) => match s.to_ascii_lowercase().as_str() {
+                        "m" if pressed && !repeat => {
+                            let now = self.whole_tick();
+                            self.sound.toggle(self.scene.timeline(), now);
+                        }
                         "c" if pressed => {
                             self.camera.toggle_mode();
                             println!("[stuntreel] Camera Mode: {:?}", self.camera.mode);
@@ -224,14 +256,11 @@ impl ApplicationHandler for WindowApp {
             }
             WindowEvent::RedrawRequested => {
                 let now = Instant::now();
-                let dt = now
-                    .duration_since(self.last_frame_time)
-                    .as_secs_f32()
-                    .min(0.1);
+                let elapsed = now.duration_since(self.last_frame_time).as_secs_f32();
                 self.last_frame_time = now;
 
-                self.update_freecam(dt);
-                self.render(dt);
+                self.update_freecam(elapsed.min(MAX_FRAME_SECONDS));
+                self.render(elapsed);
 
                 if let Some(win) = &self.window {
                     win.request_redraw();

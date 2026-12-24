@@ -9,22 +9,39 @@ use stunt_core::credits::CreditLines;
 
 use stunt_core::contracts::PaletteControls;
 use stunt_core::flm::CAMERA_FORWARD;
-use stunt_core::scene::{FilmScene, SceneFrame, ViewCamera};
+use stunt_core::scene::{FilmScene, RotorArm, SceneFrame, ViewCamera};
 use stunt_parity::{AdapterClass, FilmId, Geometry, RenderAdapter};
-use stunt_render::{FfmpegVideoWriter, Offscreen, PageSink, RenderedPage, Renderer, SinkError};
+use stunt_render::{
+    FfmpegVideoWriter, Look, Offscreen, PageSink, RenderedPage, Renderer, SinkError,
+};
 
 use crate::config::CliConfig;
+use crate::detail_window::DetailRender;
 use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
-use crate::playback::{Playback, SampleKey, capture_tick, shard_samples};
+use stunt_scene::clock::capture_tick;
+
+use crate::playback::{Playback, SampleKey, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
-use stunt_score::parity_artifacts::{PageView, RenderJournal};
+use crate::video_sound::SoundTrack;
+use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 
 /// File name written under --out-dir for an evenly spaced sample; whole ticks go to the
 /// render store instead.
 fn sample_png_name(index: usize) -> String {
     format!("sample_{index:04}.png")
+}
+
+/// File name written under --out-dir for a whole tick of a viewer-only look, which has no
+/// render store.
+fn tick_png_name(tick: usize) -> String {
+    format!("tick_{tick:05}.png")
+}
+
+/// Whether a run in `look` fills the render store; a viewer-only look writes tick PNGs instead.
+const fn fills_store(look: Look) -> bool {
+    matches!(look, Look::Mode13h)
 }
 
 /// Saves tightly packed RGBA8 bytes as a PNG.
@@ -55,15 +72,25 @@ struct FrameFacts {
     controls: PaletteControls,
     camera: ViewCamera,
     credits: bool,
+    bank: TickBank,
 }
 
 impl FrameFacts {
-    fn of(frame: &SceneFrame) -> Self {
+    fn of(frame: &SceneFrame, bank: TickBank) -> Self {
         Self {
             controls: frame.palette,
             camera: frame.view,
             credits: frame.credits.as_ref().is_some_and(CreditLines::is_drawn),
+            bank,
         }
+    }
+}
+
+/// The record's name for `arm`.
+const fn recorded_arm(arm: RotorArm) -> stunt_parity::RotorArm {
+    match arm {
+        RotorArm::Solid => stunt_parity::RotorArm::Solid,
+        RotorArm::Line => stunt_parity::RotorArm::Line,
     }
 }
 
@@ -88,6 +115,11 @@ impl SampleSink {
     ) -> Result<(), String> {
         if let Some(out_dir) = &self.out_dir {
             match key {
+                SampleKey::Tick(tick) if self.journal.is_none() => {
+                    let frame_path = out_dir.join(tick_png_name(tick));
+                    save_rgba_png(&frame_path, page.width(), page.height(), page.rgba())
+                        .map_err(|e| format!("{key}: {e}"))?;
+                }
                 SampleKey::Tick(tick) => {
                     let tick = u32::try_from(tick)
                         .map_err(|_| format!("{key}: tick does not fit a u32"))?;
@@ -98,6 +130,7 @@ impl SampleSink {
                                 facts.controls,
                                 facts.camera,
                                 facts.credits,
+                                facts.bank,
                                 PageView {
                                     width: page.width(),
                                     rgba: page.rgba(),
@@ -162,14 +195,15 @@ fn write_landed_pages(
 }
 
 /// Executes headless rendering without window creation; a render store records `film`, the
-/// identity of the bytes `scene` was built from. Frees `scene`'s world mesh once the renderer
-/// has copied it ([`FilmScene::release_world_mesh`]). `scene_times` is how long `scene` took to
-/// build, for `--report-timing`.
+/// identity of the bytes `scene` was built from. The renderer takes `scene`'s world mesh
+/// ([`FilmScene::take_world_mesh`]). `scene_times` is how long `scene` took to
+/// build, for `--report-timing`. With `detail`, each sample draws from its window's world.
 pub(crate) fn run_headless(
     config: &CliConfig,
     scene: &mut FilmScene,
     film: FilmId,
     scene_times: SceneTimes,
+    mut detail: Option<DetailRender>,
 ) -> Result<(), String> {
     println!("[stuntreel] Starting headless offscreen presentation...");
     let memory = MemoryReport::new(config.report_memory);
@@ -186,16 +220,19 @@ pub(crate) fn run_headless(
     let start_tick = range.start();
     let span_seconds = range.span_seconds();
 
+    let mut sound = None;
     let mut video_writer = if let Some(video_path) = &config.video_path {
         if !FfmpegVideoWriter::is_available() {
             return Err("ffmpeg executable not found on PATH. Video export requires ffmpeg (https://ffmpeg.org). Please install ffmpeg or add it to PATH.".to_string());
         }
+        sound = SoundTrack::mix(config, scene.timeline(), range)?;
         let writer = FfmpegVideoWriter::open_with_duration(
             video_path,
             config.width,
             config.height,
             config.fps,
             Some(span_seconds),
+            sound.as_ref().map(SoundTrack::path),
         )
         .map_err(|e| format!("Failed to open video writer: {e}"))?;
         Some(writer)
@@ -215,8 +252,6 @@ pub(crate) fn run_headless(
             .clone()
             .unwrap_or_else(|| PathBuf::from("stuntreel_capture.png"));
 
-        let frame = scene.frame(start_tick as f32);
-        let cam = frame.view;
         println!(
             "[stuntreel] camera forward: {}",
             if CAMERA_FORWARD[2] < 0.0 { "-Z" } else { "+Z" }
@@ -233,8 +268,11 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
         timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
         memory.stage("renderer opened");
-        scene.release_world_mesh();
-        memory.stage("world mesh released");
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, start_tick as f32)?;
+        }
+        let frame = scene.frame(start_tick as f32);
+        let cam = frame.view;
         println!(
             "[stuntreel] tick {start_tick} camera: eye={:?}, target={:?}, fov={}; {} actor draws",
             cam.eye,
@@ -253,6 +291,7 @@ pub(crate) fn run_headless(
             "[stuntreel] Headless frame successfully saved to {}",
             output_path.display()
         );
+        timing.streamed(renderer.stream_bytes());
         memory.finish();
         timing.print();
         return Ok(());
@@ -271,7 +310,11 @@ pub(crate) fn run_headless(
     let journal = config
         .out_dir
         .as_ref()
-        .map(|dir| RenderJournal::begin(dir, film, geometry))
+        .filter(|_| fills_store(config.look))
+        .map(|dir| {
+            RenderJournal::begin(dir, film, geometry)
+                .map(|j| j.with_island_palette(scene.island_palette().cloned()))
+        })
         .transpose()
         .map_err(|error| error.to_string())?;
     let mut sink = SampleSink {
@@ -287,10 +330,6 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
     timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
     memory.stage("renderer opened");
-    // The renderer holds its own copy of the world mesh for the stream now, so the scene's is
-    // freed before the first frame (research/parity/lavapipe-render-workers.md section 3).
-    scene.release_world_mesh();
-    memory.stage("world mesh released");
     println!(
         "[stuntreel] camera forward: {}",
         if CAMERA_FORWARD[2] < 0.0 { "-Z" } else { "+Z" }
@@ -301,11 +340,30 @@ pub(crate) fn run_headless(
     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
     let loop_started = Instant::now();
     for (key, tick) in samples {
-        let frame = scene.frame(capture_tick(tick));
+        let (bank_span, arm) = match key {
+            SampleKey::Tick(tick) => (
+                u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
+                config
+                    .rotor_arm_ticks
+                    .binary_search_by_key(&tick, |&(at, _)| at)
+                    .ok()
+                    .and_then(|at| config.rotor_arm_ticks.get(at))
+                    .map(|&(_, arm)| arm),
+            ),
+            SampleKey::Index(_) => (0, None),
+        };
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, capture_tick(tick))?;
+        }
+        let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
         renderer
             .submit(&frame, None)
             .map_err(|e| format!("render {key}: {e}"))?;
-        pending.push_back((key, FrameFacts::of(&frame)));
+        let bank = TickBank {
+            span: bank_span,
+            arm: arm.map(recorded_arm),
+        };
+        pending.push_back((key, FrameFacts::of(&frame, bank)));
         write_landed_pages(&slot, &mut pending, &mut sink)?;
     }
     renderer
@@ -313,6 +371,7 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("finish the last frame: {e}"))?;
     write_landed_pages(&slot, &mut pending, &mut sink)?;
     timing.looped(loop_started.elapsed());
+    timing.streamed(renderer.stream_bytes());
     if !pending.is_empty() {
         return Err("the renderer did not hand back every submitted frame".to_string());
     }
@@ -330,6 +389,7 @@ pub(crate) fn run_headless(
     }
 
     sink.finish_video()?;
+    drop(sound);
     if let Some(video_path) = &config.video_path {
         let written_video_frames = sink.written_video_frames;
         println!(
@@ -369,6 +429,7 @@ mod tests {
     fn evenly_spaced_samples_are_named_by_their_index() {
         assert_eq!(sample_png_name(1), "sample_0001.png");
         assert_eq!(sample_png_name(140), "sample_0140.png");
+        assert_eq!(tick_png_name(300), "tick_00300.png");
     }
 
     /// Scratch directory removed on drop.
@@ -399,6 +460,7 @@ mod tests {
             },
             camera: ViewCamera::default(),
             credits: false,
+            bank: TickBank::default(),
         }
     }
 
@@ -470,6 +532,27 @@ mod tests {
         assert!(dir.0.join("sample_0003.png").is_file());
         assert_eq!(sink.written_frames, 1);
         assert_eq!(sink.written_video_frames, 0);
+    }
+
+    #[test]
+    fn only_the_mode13h_look_fills_the_store() {
+        assert!(fills_store(Look::Mode13h));
+        assert!(!fills_store(Look::Modern));
+        assert!(!fills_store(Look::Diagnostic));
+    }
+
+    #[test]
+    fn a_tick_with_no_store_lands_in_a_png_named_by_its_tick() {
+        let dir = TempDir::new("tick-png");
+        let mut sink = SampleSink {
+            journal: None,
+            ..store_sink(&dir.0)
+        };
+        sink.write(SampleKey::Tick(300), facts(), &page())
+            .expect("write");
+        assert!(dir.0.join("tick_00300.png").is_file());
+        assert!(!dir.0.join("render.json").exists());
+        assert_eq!(sink.written_frames, 1);
     }
 
     #[test]

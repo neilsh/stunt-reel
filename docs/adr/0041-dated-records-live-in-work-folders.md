@@ -6,6 +6,8 @@ accepted 2026-11-07. Designed in the
 [docs-streamline spec](../../work/2026-11/307_docs-streamline/spec.md) and built by its
 [plan](../../work/2026-11/307_docs-streamline/plan.md), work item
 [#307](https://github.com/neilsh/stunt-reel/issues/307).
+Superseded in part by [ADR 0064](0064-code-cites-a-notes-heading-by-a-checked-link.md): code may cite a
+heading the gate resolves.
 
 ## Context
 

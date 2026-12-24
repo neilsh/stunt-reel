@@ -2,7 +2,7 @@
 
 ## 2026-11-19: Comparison sheets of the two painters
 
-The variants of [`painter-order.md`](../../../research/parity/painter-order.md) § 1, rebuilt as one switch, [`switches/DBG_PAINTER.diff`](switches/DBG_PAINTER.diff): `DBG_PAINTER=0` is the depth buffer, `1` the sorted painter, `2` the walk-order painter.
+The variants of [`painter-order.md`](../../../research/parity/drawing/painter-order.md) § 1, rebuilt as one switch, [`switches/DBG_PAINTER.diff`](switches/DBG_PAINTER.diff): `DBG_PAINTER=0` is the depth buffer, `1` the sorted painter, `2` the walk-order painter.
 Every panel was rendered on cloud lavapipe from commit `bd3c551` (the branch after merging `origin/main`) with that diff applied, by `mise run frame -- --film ctry --ticks 804,837,871,881 --software-only --var DBG_PAINTER=0,1,2` and, for the crop, `--ticks 804 --crop 110,50,210,130 --scale 3`.
 Panels run capture, depth buffer, sorted painter, walk-order painter.
 

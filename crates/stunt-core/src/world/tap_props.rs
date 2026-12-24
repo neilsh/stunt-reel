@@ -3,14 +3,16 @@
 use std::collections::HashMap;
 
 use crate::anchor::AnchorPoint;
-use crate::contracts::SodModelIr;
 use crate::sod::{DecodeMode, OP_TAP, SodError, SodStop, decode_sod_lit, trace_sod};
 
 use super::assemble::WorldInputs;
+use super::mesh::PropModel;
+use super::open_model::open_model_shape;
 use super::scenery::Placement;
 
 /// Why a placed `OP_TAP` shape was drawn partly or not at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TapFailureReason {
     /// An anchor less the placement does not fit a 16-bit word; the placement is not drawn.
     AnchorOutOfRange {
@@ -25,6 +27,7 @@ pub enum TapFailureReason {
 
 /// A placed `OP_TAP` shape that [`crate::world::build_world`] drew partly or not at all.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TapFailure {
     /// The shape's resource ID.
     pub shape_id: u16,
@@ -39,16 +42,19 @@ pub struct TapFailure {
 ///
 /// `PLAYONE` (image `0xAD88`) loads a tapped point as the anchor less the shape's origin, so a
 /// point a stream builds from that origin, such as `0x0403`'s `CLRV; SUBV 0`, lands where
-/// the tree puts it (`research/playone-exe/sod-vm.md` section 4). No rotation applies: a
-/// scenery prop that does not face the view is drawn through the matrix the anchors are turned by. Placements are whole tree
-/// units, so the shifted table is exact. A placement for which an anchor the stream taps
-/// overflows, or whose stream fails, is dropped and reported; one whose decode stops early is
-/// drawn and reported. An anchor the stream never taps may overflow: `PLAYONE` subtracts the
-/// origin from tapped anchors only.
+/// the tree puts it (`research/playone-exe/sod-vm-tap.md#register-side-effects`). No rotation
+/// applies: a scenery prop that does not face the view is drawn through the matrix the anchors are
+/// turned by. Placements are whole tree units, so the shifted table is exact. A placement for which
+/// an anchor the stream taps overflows, or whose stream fails, is dropped and reported; one whose
+/// decode stops early is drawn and reported. An anchor the stream never taps may overflow:
+/// `PLAYONE` subtracts the origin from tapped anchors only.
+///
+/// A placement whose shape has no stream but an [`OpenHill`](super::open_hill::OpenHill) in
+/// `inputs.open_hills` gets that hill's sheets instead, or no model, unreported, when it has none.
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],
-) -> (HashMap<usize, Option<SodModelIr>>, Vec<TapFailure>) {
+) -> (HashMap<usize, PropModel>, Vec<TapFailure>) {
     let mut own = HashMap::new();
     let mut failures = Vec::new();
     for (
@@ -61,6 +67,12 @@ pub(super) fn anchored_models(
     ) in instances.iter().enumerate()
     {
         let Some(data) = inputs.anchored_shapes.get(&shape_id) else {
+            if let Some(hill) = inputs.open_hills.iter().find(|h| h.id == shape_id) {
+                let model = hill
+                    .placed(inputs.anchors, position)
+                    .map(|prop| open_model_shape(&prop));
+                own.insert(index, model.map_or(PropModel::Dropped, PropModel::Own));
+            }
             continue;
         };
         let (table, overflows) = shifted_anchors(inputs.anchors, position);
@@ -76,15 +88,18 @@ pub(super) fn anchored_models(
             })
             .flatten();
         let (model, reason) = if let Some(anchor) = tapped_overflow {
-            (None, Some(TapFailureReason::AnchorOutOfRange { anchor }))
+            (
+                PropModel::Dropped,
+                Some(TapFailureReason::AnchorOutOfRange { anchor }),
+            )
         } else {
             let name = format!("MODEL_{shape_id:04X}.SOD");
             match decode_sod_lit(data, &name, Some(&table), DecodeMode::Lenient, inputs.light) {
                 Ok(ir) => {
                     let stop = ir.decode().and_then(|record| record.stop);
-                    (Some(ir), stop.map(TapFailureReason::Stopped))
+                    (PropModel::Own(ir), stop.map(TapFailureReason::Stopped))
                 }
-                Err(error) => (None, Some(TapFailureReason::Decode(error))),
+                Err(error) => (PropModel::Dropped, Some(TapFailureReason::Decode(error))),
             }
         };
         if let Some(reason) = reason {
@@ -137,6 +152,7 @@ mod tests {
     use super::super::test_support::tap_stream;
     use super::*;
     use crate::sod::ShadeLight;
+    use crate::world::LodSpan;
 
     /// One placement's distinct corners in world `[I1]` metres.
     type Corners = Vec<[f32; 3]>;
@@ -155,9 +171,10 @@ mod tests {
             scenery: None,
             view_eyes: &[],
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&[], 1, 0.804),
+            scenery_detail: 1,
             anchored_shapes: &streams,
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         let placements: Vec<Placement> = instances
@@ -172,7 +189,7 @@ mod tests {
                 let model = own
                     .get(&index)
                     .expect("every placement has an entry")
-                    .as_ref()?;
+                    .model()?;
                 let mut corners: Vec<[f32; 3]> = model
                     .vertices
                     .iter()

@@ -1,0 +1,80 @@
+=== location 7097 shape 1167 poly ifvis=0x0204 (col=77) ===
+  view(x', y'=-vy, z'): [(-0.009, 23.282, 65.385), (-37.944, -17.457, 20.382), (-68.947, -37.461, 81.69), (-78.947, 0.785, 126.693)]
+  [unit_scale=1/m] verts=[(0, 160, 182), (4, None, None), (0, -55, -23), (0, 1, 94)]
+    spans: status=ok y=(0,182) total_rows=183 drawn_px=12 drawn_rows=8 left_of_0(rr<0)=91 inv(rr<lr)=104
+  [unit_scale=16/m] verts=[(0, 160, 183), (4, None, None), (0, -56, -25), (0, 1, 93)]
+    spans: status=ok y=(0,183) total_rows=184 drawn_px=16 drawn_rows=10 left_of_0(rr<0)=90 inv(rr<lr)=98
+  [unit_scale=32/m] verts=[(0, 160, 183), (4, None, None), (0, -56, -25), (0, 1, 93)]
+    clip notes: ['emit V3 (row=93,col=1)', 'emit V0 (row=183,col=160)', 'exit V0->V1 side=0 (row=17,col=-96)', 'entry V1->V2 side=0 (row=-41,col=-96)', 'emit V2 (row=-25,col=-56)']
+    clipped (row, col): [(93, 1), (183, 160), (17, -96), (-41, -96), (-25, -56)]
+    spans: status=ok y=(0,183) total_rows=184 drawn_px=16 drawn_rows=10 left_of_0(rr<0)=90 inv(rr<lr)=98
+    sample rows (y: L..R): [(0, -96, -44), (46, -53, -22), (72, -12, -9), (73, -11, -9), (92, 18, 1), (138, 89, 81), (183, 160, 160)]
+    drawn bbox: x=143..160, y=173..183
+    first/last drawn rows: [(173, 143, 143), (175, 146, 146), (176, 148, 148)] ... [(181, 156, 157), (182, 157, 159), (183, 160, 160)]
+
+=== location 7085 shape 1167 poly ifvis=0x0204 (col=77) ===
+  view(x', y'=-vy, z'): [(1.191, 3.054, 132.814), (-38.69, -35.782, 87.811), (-70.634, -54.247, 149.119), (-78.753, -15.558, 194.122)]
+  [unit_scale=1/m] verts=[(0, 161, 97), (0, 47, -12), (0, 39, 0), (0, 56, 71)]
+    spans: status=ok y=(0,97) total_rows=98 drawn_px=1 drawn_rows=1 left_of_0(rr<0)=0 inv(rr<lr)=97
+  [unit_scale=16/m] verts=[(0, 162, 97), (0, 48, -12), (0, 39, -1), (0, 57, 72)]
+    spans: status=ok y=(0,97) total_rows=98 drawn_px=1 drawn_rows=1 left_of_0(rr<0)=0 inv(rr<lr)=97
+  [unit_scale=32/m] verts=[(0, 162, 97), (0, 48, -12), (0, 39, -1), (0, 57, 72)]
+    clip notes: ['emit V3 (row=72,col=57)', 'emit V0 (row=97,col=162)', 'emit V1 (row=-12,col=48)', 'emit V2 (row=-1,col=39)']
+    clipped (row, col): [(72, 57), (97, 162), (-12, 48), (-1, 39)]
+    spans: status=ok y=(0,97) total_rows=98 drawn_px=1 drawn_rows=1 left_of_0(rr<0)=0 inv(rr<lr)=97
+    sample rows (y: L..R): [(0, 60, 39), (24, 84, 45), (49, 110, 51), (72, 135, 59), (73, 136, 63), (97, 162, 162)]
+    drawn bbox: x=162..162, y=97..97
+    first/last drawn rows: [(97, 162, 162)] ... [(97, 162, 162)]
+
+=== location 7085 shape 1167 poly ifvis=0x0205 (col=79) ===
+  view(x', y'=-vy, z'): [(-38.69, -35.782, 87.811), (1.191, 3.054, 132.814), (41.072, 41.89, 177.817), (40.903, 96.99, -6.107)]
+  [unit_scale=1/m] verts=[(0, 47, -12), (0, 161, 97), (0, 218, 152), (11, None, None)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=12489 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=16/m] verts=[(0, 48, -12), (0, 162, 97), (0, 219, 152), (11, None, None)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=12339 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=32/m] verts=[(0, 48, -12), (0, 162, 97), (0, 219, 152), (11, None, None)]
+    clip notes: ['first_entry V3->V0 side=3 (row=348,col=192)', 'emit V0 (row=-12,col=48)', 'emit V1 (row=97,col=162)', 'emit V2 (row=152,col=219)', 'exit V2->V3 side=3 (row=348,col=303)']
+    clipped (row, col): [(348, 192), (-12, 48), (97, 162), (152, 219), (348, 303)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=12339 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+    sample rows (y: L..R): [(0, 52, 60), (46, 71, 108), (72, 81, 136), (73, 81, 137), (92, 89, 157), (138, 108, 205), (184, 126, 233)]
+    drawn bbox: x=52..233, y=0..184
+    first/last drawn rows: [(0, 52, 60), (1, 52, 61), (2, 53, 62)] ... [(182, 125, 232), (183, 126, 232), (184, 126, 233)]
+
+=== location 7085 shape 1167 poly ifvis=0x0202 (col=81) ===
+  view(x', y'=-vy, z'): [(40.903, 96.99, -6.107), (-22.803, 1.0, -34.805), (-38.69, -35.782, 87.811)]
+  [unit_scale=1/m] verts=[(11, None, None), (31, None, None), (0, 47, -12)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=16320 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=16/m] verts=[(11, None, None), (31, None, None), (0, 48, -12)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=16652 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=32/m] verts=[(11, None, None), (31, None, None), (0, 48, -12)]
+    clip notes: ['emit V2 (row=-12,col=48)', 'exit V2->V0 side=3 (row=348,col=192)', 'corner(side 3->0 -> row=348,col=-96)', 'entry V1->V2 side=0 (row=-62,col=-96)']
+    clipped (row, col): [(-12, 48), (348, 192), (348, -96), (-62, -96)]
+    spans: status=ok y=(0,184) total_rows=185 drawn_px=16652 drawn_rows=185 left_of_0(rr<0)=0 inv(rr<lr)=0
+    sample rows (y: L..R): [(0, -96, 52), (46, -96, 71), (72, -96, 81), (73, -96, 81), (92, -96, 89), (138, -96, 108), (184, -96, 126)]
+    drawn bbox: x=0..126, y=0..184
+    first/last drawn rows: [(0, 0, 52), (1, 0, 52), (2, 0, 53)] ... [(182, 0, 125), (183, 0, 126), (184, 0, 126)]
+
+=== location 7097 shape 1167 poly ifvis=0x0205 (col=79) ===
+  view(x', y'=-vy, z'): [(-37.944, -17.457, 20.382), (-0.009, 23.282, 65.385), (37.926, 64.02, 110.388), (35.064, 119.046, -73.536)]
+  [unit_scale=1/m] verts=[(4, None, None), (0, 160, 182), (0, 248, 240), (15, None, None)]
+    spans: status=ok y=(13,184) total_rows=172 drawn_px=8991 drawn_rows=109 left_of_0(rr<0)=63 inv(rr<lr)=0
+  [unit_scale=16/m] verts=[(4, None, None), (0, 160, 183), (0, 247, 240), (15, None, None)]
+    spans: status=ok y=(17,184) total_rows=168 drawn_px=8676 drawn_rows=106 left_of_0(rr<0)=62 inv(rr<lr)=0
+  [unit_scale=32/m] verts=[(4, None, None), (0, 160, 183), (0, 247, 240), (15, None, None)]
+    clip notes: ['first_entry V0->V1 side=0 (row=17,col=-96)', 'emit V1 (row=183,col=160)', 'emit V2 (row=240,col=247)', 'exit V2->V3 side=3 (row=348,col=288)', 'corner(side 3->0 -> row=348,col=-96)']
+    clipped (row, col): [(17, -96), (183, 160), (240, 247), (348, 288), (348, -96)]
+    spans: status=ok y=(17,184) total_rows=168 drawn_px=8676 drawn_rows=106 left_of_0(rr<0)=62 inv(rr<lr)=0
+    sample rows (y: L..R): [(17, -96, -96), (59, -96, -31), (72, -96, -11), (73, -96, -9), (101, -96, 34), (143, -96, 99), (184, -96, 162)]
+    drawn bbox: x=0..162, y=79..184
+    first/last drawn rows: [(79, 0, 0), (80, 0, 1), (81, 0, 3)] ... [(182, 0, 159), (183, 0, 160), (184, 0, 162)]
+
+=== location 7097 shape 1167 poly ifvis=0x0202 (col=81) ===
+  view(x', y'=-vy, z'): [(35.064, 119.046, -73.536), (-23.874, 20.058, -102.234), (-37.944, -17.457, 20.382)]
+  [unit_scale=1/m] verts=[(15, None, None), (31, None, None), (4, None, None)]
+    spans: status=empty_clip y=(None,None) total_rows=0 drawn_px=0 drawn_rows=0 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=16/m] verts=[(15, None, None), (31, None, None), (4, None, None)]
+    spans: status=empty_clip y=(None,None) total_rows=0 drawn_px=0 drawn_rows=0 left_of_0(rr<0)=0 inv(rr<lr)=0
+  [unit_scale=32/m] verts=[(15, None, None), (31, None, None), (4, None, None)]
+    clip notes: []
+    clipped (row, col): []
+    spans: status=empty_clip y=(None,None) total_rows=0 drawn_px=0 drawn_rows=0 left_of_0(rr<0)=0 inv(rr<lr)=0

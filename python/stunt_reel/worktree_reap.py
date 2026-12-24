@@ -10,7 +10,9 @@ A detached worktree named ``review-*`` is review scratch: with ``--reviews``, re
 once nothing under it, or in its git dir, changed for ``REVIEW_QUIET_HOURS``, and only when the
 drive is under its free-space bar or ``--force`` is passed; a review runs as a subagent in the
 coordinator's terminal, which Orca does not see, so Orca not running does not keep one
-(issues #912, #1112).
+(issues #912, #1112). With ``--targets``, reap also clears ``target/`` in a worktree outside the
+pool (a T3 Code worktree, say) whose branch has merged or whose HEAD is detached, after the same
+link check; it touches nothing else in such a worktree (issue #1437).
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from stunt_reel.dataroot import (
     remove_link,
     sweep_orphan_envs,
 )
-from stunt_reel.worktree_clean import _size
+from stunt_reel.worktree_clean import _remove_tree, _size
 from stunt_reel.worktree_git import _git, _Worktree, _worktrees
 
 if TYPE_CHECKING:
@@ -51,7 +53,7 @@ REVIEW_PREFIX = "review-"
 #: Hours a review worktree must be untouched before reap calls its review finished. A review runs
 #: as a subagent in the coordinator's terminal, so Orca holds no terminal or agent at the path;
 #: the only sign of a live review is a change under the checkout or in its admin git dir.
-REVIEW_QUIET_HOURS = 6
+REVIEW_QUIET_HOURS = 1
 #: :data:`REVIEW_QUIET_HOURS` in seconds.
 REVIEW_QUIET_SECONDS = REVIEW_QUIET_HOURS * 60 * 60
 
@@ -102,9 +104,15 @@ def _never_committed(repo: Path, branch: str) -> bool:
     return not any(_WORK_SUBJECT.match(line) for line in result.stdout.splitlines())
 
 
-def _unmerged_patch_count(repo: Path, branch: str) -> int:
-    """Patches on *branch* that ``main`` does not already hold."""
+def _unmerged_patch_count(repo: Path, branch: str) -> int | None:
+    """Patches on *branch* that ``main`` does not already hold, or ``None`` if git cannot say.
+
+    A failed ``git cherry`` must not read as zero: zero is what lets ``--cherry`` delete the
+    branch, and a missing local ``main`` or a shallow clone is enough to make it fail.
+    """
     result = _git(repo, "cherry", "main", branch)
+    if result.returncode != 0:
+        return None
     return sum(1 for line in result.stdout.splitlines() if line.startswith("+"))
 
 
@@ -332,8 +340,21 @@ def _changed(path: Path, *, untracked: bool) -> list[str]:
     return [line for line in lines if not line.startswith("??")]
 
 
+class _UnreadableError(OSError):
+    """A directory the link walk could not list; :attr:`path` is the one a refusal names."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"cannot scan {path} for links")
+        self.path = path
+
+
 def _reparse_points(root: Path) -> list[Path]:
-    """Every link under *root*, never descending into one."""
+    """Every link under *root*, never descending into one.
+
+    Raises :class:`_UnreadableError` naming the directory that could not be listed, which the caller
+    must refuse on: an empty list is the proof that no link remains, and a directory skipped
+    after a transient ``OSError`` would make that proof false.
+    """
     found: list[Path] = []
     stack = [root]
     while stack:
@@ -346,8 +367,8 @@ def _reparse_points(root: Path) -> list[Path]:
                         found.append(path)
                     elif entry.is_dir(follow_symlinks=False):
                         stack.append(path)
-        except OSError:
-            continue
+        except OSError as err:
+            raise _UnreadableError(current) from err
     return found
 
 
@@ -400,11 +421,12 @@ def _changed_paths(worktree: Path) -> frozenset[str] | None:
 def _links_a_stash_would_follow(root: Path, changed: frozenset[str]) -> list[Path]:
     """Links whose path, or a path beneath it, git status reports changed.
 
-    git stash push restores a changed tracked path by writing it out, and a link at that
-    path or above it sends the write through the link: on Windows a junction at a tracked
-    symlink's path loses the target's contents, and one over a tracked directory receives
-    the tracked files (issue #557). A link git checked out clean, such as a tracked
-    symlink, is in no changed path and stays for git to remove as a leaf (issue #541).
+    Raises :class:`_UnreadableError` naming the directory that stopped the walk. git stash push
+    restores a changed tracked path by writing it out, and a link at that path or above it
+    sends the write through the link: on Windows a junction at a tracked symlink's path loses
+    the target's contents, and one over a tracked directory receives the tracked files
+    (issue #557). A link git checked out clean, such as a tracked symlink, is in no changed
+    path and stays for git to remove as a leaf (issue #541).
     """
     following: list[Path] = []
     for link in _reparse_points(root):
@@ -416,7 +438,10 @@ def _links_a_stash_would_follow(root: Path, changed: frozenset[str]) -> list[Pat
 
 
 def _links_reap_may_unlink(root: Path, tracked: frozenset[str]) -> list[Path]:
-    """Links under *root* that *tracked* does not name, and so that reap may unlink."""
+    """Links under *root* that *tracked* does not name.
+
+    Raises :class:`_UnreadableError` naming the directory that stopped the walk.
+    """
     return [
         path
         for path in _reparse_points(root)
@@ -436,7 +461,12 @@ def _unlink_links(links: list[Path]) -> list[str]:
 
 
 def _unlink_reparse_points(root: Path, *, tracked: frozenset[str] = frozenset()) -> list[str]:
-    """Unlink every link under *root* that *tracked* does not name; return the ones that refused."""
+    """Unlink every link under *root* that *tracked* does not name.
+
+    Returns the links that refused, and an empty list when all went. Raises
+    :class:`_UnreadableError` naming the directory that stopped the walk, so the caller refuses
+    rather than proving a partial walk.
+    """
     return _unlink_links(_links_reap_may_unlink(root, tracked))
 
 
@@ -628,13 +658,18 @@ def _candidates(
             if review_why is not None:
                 skipped.append(f"{worktree.path.name}: {review_why}")
                 continue
+            try:
+                links = _reparse_points(worktree.path)
+            except _UnreadableError as err:
+                skipped.append(f"{worktree.path.name}: {err}; left alone")
+                continue
             candidates.append(
                 _Candidate(
                     worktree=worktree,
                     merged=False,
                     dirty=[],
                     untracked=_changed(worktree.path, untracked=True),
-                    links=_reparse_points(worktree.path),
+                    links=links,
                     size=_size(worktree.path),
                     review=True,
                 )
@@ -654,9 +689,17 @@ def _candidates(
                 pr = merged_prs.find(worktree.branch, worktree.head)
             if pr is None:
                 patches = _unmerged_patch_count(repo, worktree.branch)
-                reason = f"{patches} patch(es) not in main"
                 # A branch that moved on after its PR merged keeps its worktree, --cherry or not.
                 later = merged_prs.moved_on(worktree.branch) if merged_prs else None
+                if patches is None:
+                    suffix = (
+                        f"; tip differs from the head of merged #{later}"
+                        if later is not None
+                        else ""
+                    )
+                    skipped.append(f"{label}: cannot tell which patches are in main{suffix}")
+                    continue
+                reason = f"{patches} patch(es) not in main"
                 if later is not None:
                     skipped.append(
                         f"{label}: {reason}; tip differs from the head of merged #{later}"
@@ -667,6 +710,11 @@ def _candidates(
                     continue
         dirty = _changed(worktree.path, untracked=False)
         untracked = _changed(worktree.path, untracked=True)
+        try:
+            links = _reparse_points(worktree.path)
+        except _UnreadableError as err:
+            skipped.append(f"{label}: {err}; left alone")
+            continue
         if selector is not None:
             reasons = _blocked(
                 _Candidate(worktree, merged, dirty, untracked, [], 0),
@@ -682,7 +730,7 @@ def _candidates(
                 merged=merged,
                 dirty=dirty,
                 untracked=untracked,
-                links=_reparse_points(worktree.path),
+                links=links,
                 size=_size(worktree.path),
                 pr=pr,
                 orca=selector,
@@ -796,7 +844,11 @@ def _reap_one(
         changed = _changed_paths(path)
         if changed is None:
             return f"{label}: cannot list the changed paths; left alone"
-        failures = _unlink_links(_links_a_stash_would_follow(path, changed))
+        try:
+            links = _links_a_stash_would_follow(path, changed)
+        except _UnreadableError as err:
+            return f"{label}: {err}; left alone"
+        failures = _unlink_links(links)
         if failures:
             return f"{label}: cannot unlink: {'; '.join(failures)}"
         stash = _git(path, "stash", "push", "--message", f"reap {label}: uncommitted work")
@@ -807,10 +859,16 @@ def _reap_one(
     tracked = _tracked_symlinks(path)
     if tracked is None:
         return f"{label}: cannot list tracked symlinks; left alone"
-    failures = _unlink_reparse_points(path, tracked=tracked)
-    if failures:
-        return f"{label}: cannot unlink: {'; '.join(failures)}"
-    remaining = _links_reap_may_unlink(path, tracked)
+    try:
+        unlink_failures = _unlink_reparse_points(path, tracked=tracked)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
+    if unlink_failures:
+        return f"{label}: cannot unlink: {'; '.join(unlink_failures)}"
+    try:
+        remaining = _links_reap_may_unlink(path, tracked)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
     if remaining:
         return f"{label}: links remain: {', '.join(str(item) for item in remaining)}"
     if _changed(path, untracked=False):
@@ -832,7 +890,10 @@ def _reap_one(
             remove_args.append("--force")
         remove = _git(repo, *remove_args, str(path))
         if remove.returncode != 0:
-            return f"{label}: git worktree remove failed: {remove.stderr.strip()}"
+            return (
+                f"{label}: git worktree remove failed: {remove.stderr.strip()}; if it left a"
+                " directory behind, `mise run reap -- --prune --yes` removes it"
+            )
     if branch is not None:
         if candidate.merged:
             delete = _git(repo, "branch", "-d", branch)
@@ -844,6 +905,38 @@ def _reap_one(
     # The environment lives in the shared cache, outside the checkout git just removed.
     discard_env(path)
     return None
+
+
+def _is_checkout(path: Path) -> bool:
+    """Whether *path* is a stunt-reel checkout: it holds both ``Cargo.toml`` and ``AGENTS.md``.
+
+    Only called once :func:`_reparse_points` has proven *path* holds no link, so these are plain
+    files and nothing here follows a junction.
+    """
+    return (path / "Cargo.toml").is_file() and (path / "AGENTS.md").is_file()
+
+
+def _is_unregistered(path: Path) -> bool:
+    """Whether *path* has no ``.git`` or a ``.git`` file naming a gitdir that is gone.
+
+    This is git's own prunable test; a ``.git`` directory (a clone) is never unregistered.
+    """
+    marker = path / ".git"
+    if marker.is_dir():
+        return False
+    if not marker.exists():
+        return True
+    try:
+        text = marker.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    first = text.splitlines()[0] if text.strip() else ""
+    if not first.startswith("gitdir:"):
+        return False
+    gitdir = Path(first.removeprefix("gitdir:").strip())
+    if not gitdir.is_absolute():
+        gitdir = path / gitdir
+    return not gitdir.exists()
 
 
 def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int, int]:
@@ -863,15 +956,28 @@ def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int,
             print(f"  leftover {relative}/{child.name:<38}{size / 1_048_576:9.1f} MiB")
             if not confirmed:
                 continue
-            failures = _unlink_reparse_points(child)
-            if failures or _reparse_points(child):
+            try:
+                failures = _unlink_reparse_points(child)
+                remaining = _reparse_points(child)
+            except _UnreadableError as err:
+                print(f"  ! {child.name}: {err}; left alone")
+                continue
+            if failures or remaining:
                 print(f"  ! {child.name}: links remain; left alone")
                 continue
-            if any(child.iterdir()):
+            checkout = _is_checkout(child)
+            if checkout and not _is_unregistered(child):
+                print(f"  ! {child.name}: has a live .git; left alone")
+                continue
+            if not checkout and any(child.iterdir()):
                 print(f"  ! {child.name}: holds files git does not know; left alone")
                 continue
             try:
-                child.rmdir()
+                # A checkout git lost (a failed remove) holds read-only git objects too.
+                if checkout:
+                    _remove_tree(child)
+                else:
+                    child.rmdir()
             except OSError as err:
                 print(f"  ! {child.name}: {err}")
                 continue
@@ -894,28 +1000,133 @@ def _prune_envs(*, confirmed: bool) -> int:
 def _prune_branches(
     repo: Path, entries: list[_Worktree], *, include_cherry: bool, confirmed: bool
 ) -> tuple[int, int]:
-    """Delete branches no worktree holds; return removed and kept counts."""
+    """Delete branches no worktree holds; return removed and kept counts.
+
+    A merged branch is deleted by ``git branch -d``, which refuses an unmerged tip; a
+    patch-equivalent one by its expected head (``update-ref -d <ref> <head>``), so a branch that
+    moves between the classification and the delete is kept. A failed ``git cherry`` also keeps
+    it, because unknown is not zero unmerged patches.
+    """
     held = {entry.branch for entry in entries if entry.branch}
-    result = _git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+    result = _git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")
     removed = 0
     kept = 0
-    for branch in sorted(result.stdout.splitlines()):
+    for line in sorted(result.stdout.splitlines()):
+        branch, _, head = line.partition(" ")
         if not branch or branch == "main" or branch in held:
             continue
         merged = _is_ancestor(repo, branch)
-        patches = _unmerged_patch_count(repo, branch)
-        if not merged and not (include_cherry and patches == 0):
-            kept += 1
-            continue
+        if not merged:
+            if not include_cherry:
+                kept += 1
+                continue
+            patches = _unmerged_patch_count(repo, branch)
+            if patches is None:
+                print(f"  ! {branch}: cannot tell which patches are in main; kept")
+                kept += 1
+                continue
+            if patches != 0:
+                kept += 1
+                continue
         print(f"  branch   {branch:<48}{'merged' if merged else 'patch-equivalent'}")
         if not confirmed:
             continue
-        delete = _git(repo, "branch", "-d" if merged else "-D", branch)
+        if merged:
+            delete = _git(repo, "branch", "-d", branch)
+        else:
+            delete = _git(repo, "update-ref", "-d", f"refs/heads/{branch}", head)
         if delete.returncode == 0:
             removed += 1
         else:
             print(f"  ! {branch}: {delete.stderr.strip()}")
+            kept += 1
     return removed, kept
+
+
+#: The build output ``--targets`` clears, Cargo's default target directory.
+TARGET_DIR = "target"
+
+
+def _target_is_merged(repo: Path, worktree: _Worktree, merged_prs: _MergedPrs) -> bool:
+    """Whether *worktree*'s work is in main: a detached HEAD, a merged PR, or the ancestry test.
+
+    The same tests :func:`_candidates` applies to a branch: a squash-merged PR found by
+    :meth:`_MergedPrs.find`, or ancestry that :func:`_never_committed` does not discount.
+    """
+    if worktree.branch is None:
+        return True
+    if merged_prs.find(worktree.branch, worktree.head) is not None:
+        return True
+    return _is_ancestor(repo, worktree.branch) and not _never_committed(repo, worktree.branch)
+
+
+def _target_candidates(
+    repo: Path,
+    entries: list[_Worktree],
+    *,
+    merged_prs: _MergedPrs,
+    orca: _OrcaWorkspaces,
+    claimed: frozenset[Path],
+) -> tuple[list[tuple[_Worktree, int]], list[str]]:
+    """Worktrees outside the pool whose ``target/`` may be cleared, with its size, and why not.
+
+    *claimed* are the worktrees reap removes outright, whose ``target/`` goes with them. A
+    worktree inside a pool directory is left to the rest of reap, and a live Orca workspace is
+    never cleared, since a build may be writing into it.
+    """
+    pools = [repo / relative for relative in POOL_DIRS]
+    found: list[tuple[_Worktree, int]] = []
+    skipped: list[str] = []
+    for worktree in entries[1:]:
+        if worktree.path in claimed or any(pool in worktree.path.parents for pool in pools):
+            continue
+        target = worktree.path / TARGET_DIR
+        if is_link(target):
+            skipped.append(f"{worktree.path.name}: {TARGET_DIR} is a link; left alone")
+            continue
+        if not target.is_dir():
+            continue
+        label = worktree.branch or "(detached)"
+        if not _target_is_merged(repo, worktree, merged_prs):
+            skipped.append(f"{label}: {TARGET_DIR} kept, branch not merged")
+            continue
+        # find() reads Orca on first use, which is what sets unavailable.
+        hit = orca.find(worktree.path)
+        if hit is None and orca.unavailable is not None and _in_orca_base(worktree.path):
+            skipped.append(f"{label}: {TARGET_DIR} kept, Orca is unavailable")
+            continue
+        if hit is not None and hit.live is not None:
+            skipped.append(f"{label}: {TARGET_DIR} kept, Orca workspace is live ({hit.live})")
+            continue
+        found.append((worktree, _size(target)))
+    return found, skipped
+
+
+def _clear_target(worktree: _Worktree) -> str | None:
+    """Delete one worktree's ``target/`` after unlinking every link inside it; a failure message or None.
+
+    The walk never follows a link, the links are unlinked (never their targets) and a second
+    walk proves none remain before the tree is removed, the same order ``reap`` uses for a
+    checkout (ADR 0018).
+    """
+    label = worktree.branch or worktree.path.name
+    target = worktree.path / TARGET_DIR
+    if is_link(target) or not target.is_dir():
+        return f"{label}: {TARGET_DIR} changed since it was classified; left alone"
+    try:
+        failures = _unlink_reparse_points(target)
+        remaining = _reparse_points(target)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
+    if failures:
+        return f"{label}: cannot unlink: {'; '.join(failures)}"
+    if remaining:
+        return f"{label}: links remain: {', '.join(str(item) for item in remaining)}"
+    try:
+        _remove_tree(target)
+    except OSError as err:
+        return f"{label}: cannot remove {TARGET_DIR}: {err}"
+    return None
 
 
 GIB = 1 << 30
@@ -1067,8 +1278,12 @@ def _reap(
     min_free_gb: float = DEFAULT_MIN_FREE_GB,
     allow_stale_script: bool = False,
     reviews: bool = False,
+    targets: bool = False,
 ) -> int:
     """Remove merged worktrees and, with *reviews*, idle review ones, unlinking links first.
+
+    With *targets*, it also clears ``target/`` in worktrees outside the pool whose work is merged
+    or whose HEAD is detached (see :func:`_target_candidates`).
 
     A confirmed reap refuses when any source it runs differs from ``origin/main``'s, unless
     *allow_stale_script* is set; *force* does not lift that.
@@ -1134,6 +1349,19 @@ def _reap(
         print(_describe(candidate))
     if not candidates:
         print("  (none)")
+    cleared: list[tuple[_Worktree, int]] = []
+    if targets:
+        claimed = frozenset(candidate.worktree.path for candidate in candidates)
+        cleared, target_skipped = _target_candidates(
+            repo, entries, merged_prs=merged_prs, orca=orca, claimed=claimed
+        )
+        skipped.extend(target_skipped)
+        print(f"{TARGET_DIR} outside the pool:")
+        for worktree, size in cleared:
+            label = worktree.branch or "(detached)"
+            print(f"  target   {label:<42}{size / 1_048_576:9.1f} MiB  {worktree.head[:10]}")
+        if not cleared:
+            print("  (none)")
     if skipped:
         print("skipped:")
         for line in skipped:
@@ -1186,6 +1414,19 @@ def _reap(
         removed = candidate.worktree.branch or candidate.worktree.path.name
         print(f"  removed  {removed}")
     print(f"\nreaped {reaped} worktree(s), {reclaimed / 1_048_576:.1f} MiB")
+    if targets:
+        cleared_bytes = 0
+        cleared_count = 0
+        for worktree, size in cleared:
+            error = _clear_target(worktree)
+            if error is not None:
+                print(f"  ! {error}")
+                failed += 1
+                continue
+            cleared_count += 1
+            cleared_bytes += size
+            print(f"  cleared  {worktree.branch or worktree.path.name} {TARGET_DIR}")
+        print(f"cleared {cleared_count} {TARGET_DIR} dir(s), {cleared_bytes / 1_048_576:.1f} MiB")
     if prune:
         print("\npruning pool leftovers and branches without a worktree:")
         fresh = _worktrees(repo)

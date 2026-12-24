@@ -1,0 +1,58 @@
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 5b5f82d..8bcfc25 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -541,6 +541,7 @@ struct PlaneOutput {
+ // Beyond this many times its own distance, a vertex slid along its plane by `playone_vertex` is
+ // treated as having missed the plane (the ray through its pixel runs almost along it).
+ const PLANE_SLIDE_MAX: f32 = 1.0e6;
++const DBG_SNAP_MISS: i32 = 0;
+ 
+ // Whether the vertices are drawn where they project rather than on the Mode 13h pixels
+ // `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
+@@ -603,6 +604,11 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
+     let on_ray = pixel_ray(ndc);
+     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
+     if (!(t > 0.0) || t > PLANE_SLIDE_MAX) {
++        // DBG_SNAP_MISS (#1702): 1 puts an actor's vertex (layer 16 up) on its pixel's centre at
++        // its own depth, 2 every vertex; 0 leaves it unsnapped (main).
++        if (DBG_SNAP_MISS == 2 || (DBG_SNAP_MISS == 1 && model.layer.x >= 16u)) {
++            return vec4<f32>(ndc * clip.w, clip.zw);
++        }
+         return clip;
+     }
+     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 8f985d3..1ea0789 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -409,7 +409,7 @@ impl RenderPipelines {
+         });
+ 
+         let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++            device.create_shader_module(dbg_mode13h());
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -985,7 +985,7 @@ pub(crate) fn sun_depth_pipeline(
+         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+         immediate_size: 0,
+     });
+-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++    let shader = device.create_shader_module(dbg_mode13h());
+     let buffers = [
+         Some(RenderPipelines::vertex_buffer_layout()),
+         Some(RenderPipelines::apex_buffer_layout()),
+@@ -1142,3 +1142,11 @@ mod tests {
+         assert_eq!(apex.attributes[2].shader_location, 7);
+     }
+ }
++
++fn dbg_mode13h() -> wgpu::ShaderModuleDescriptor<'static> {
++    let mut source = include_str!("shaders/mode13h.wgsl").to_owned();
++    if let Some(v) = std::env::var("DBG_SNAP_MISS").ok().and_then(|v| v.parse::<i32>().ok()) {
++        source = source.replace("const DBG_SNAP_MISS: i32 = 0;", &format!("const DBG_SNAP_MISS: i32 = {v};"));
++    }
++    wgpu::ShaderModuleDescriptor { label: Some("mode13h.wgsl"), source: wgpu::ShaderSource::Wgsl(source.into()) }
++}

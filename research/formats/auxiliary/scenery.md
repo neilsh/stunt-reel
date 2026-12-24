@@ -1,5 +1,5 @@
 ---
-summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s stack-segment scenery tree widened to 32-bit words; node types, the `SP_1NODE` level-of-detail rule, and prop height: ancestors' `SP_POS` `y` plus the shape's `ground_y_offset` scaled by its scale index."
+summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set."
 ---
 # Specification: `SCENERY.scn` Scenery Tree
 
@@ -7,14 +7,15 @@ summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s stack-segment sce
 
 `SCENERY.scn` is the island's scenery tree: a BSP of partition, level-of-detail, position and leaf nodes that places every permanent prop and carries the ground polygons.
 It is one of the three tables in a `SIDATA\` directory, beside [`ANCHORPT.DAT`](anchorpt.md) and [`MAP.BIN`](map.md).
-The renderer walks it in `world/scenery/mod.rs` for prop placements.
+The renderer walks it in `world/scenery/mod.rs` for prop placements, in either form: this file, or the image's own 16-bit tree (`SceneryTree::Image`, which adds the 2 to each non-zero link as it reads it).
 
 - **Origin.**
   The game does not ship this file.
-  `SITools/SD.EXE`, the developers' scenery compiler, writes the tree as assembler source (`\stunt\landscape.asm`) from `MAP.BIN` and `REGIONS.BIN`, and the game assembles it in ([`map.md`](map.md) section 3.2).
+  `SITools/SD.EXE`, the developers' scenery compiler, writes the tree as assembler source (`\stunt\landscape.asm`), the ground from `MAP.BIN` and `REGIONS.BIN` ([`map.md`](map.md) section 3.2) and the props from `SCENERY.BIN` (`[Supported Inference]`, [`scenery-bin.md`](scenery-bin.md)), and the game assembles it in.
 - **Copy in `PLAYONE.EXE`** (`[Established]`, byte comparison of the unpacked load image, 2026-10-23).
   The tree is the start of the stack segment: MZ `SS = 0x2286`, image offset `0x22860`, running to the image's end (29,558 words).
   Patch #3 `PLAYONE.EXE` holds it too ([`world-scene.md`](../../playone-exe/world-scene.md) section 2), and both `STUNT.EXE` builds hold its ground polygons.
+  The unpacked images are 200,524 bytes (unpatched) and 192,028 (Patch #3); the Patch #3 copy runs from image `0x20730` to its end, and the two copies are byte-identical, 59,116 bytes each (`[Established]`, byte comparison of the two images, 2026-12-06).
   Alberto Marnetto's `si-free-flight-2` reads the tree from this segment (see [`corpus/README.md`](../../../corpus/README.md#external-references-not-in-the-corpus)).
 - **The file is that copy, widened** (`[Established]`, 2026-11-06).
   Start with the image from `0x22860` to its end, then:
@@ -69,8 +70,18 @@ FreeFlight starts the walk at word 1 (`simap_render_node(1, &center_pt, &eye_pt)
 | `SP_GLEAF` | `14` | `GLEAF_TYPE` | `next: u32` | Ground leaf. Advances to `next/2`. In `PLAYONE`'s own 16-bit tree the leaf also carries a plane and its polygon inline (colour, count, anchor pointers `28 × index`); see [`world-scene.md`](../../playone-exe/world-scene.md) section 2. | `[Established]` |
 | `SP_HSLOPE` | `16` | `HSLOPE_TYPE` | `ptr: u32`, `next: u32`, `slope: i32`, `coord: i32` | Sloped cutting plane (horizontal slope gradient). The 33 in the tree are the type-16 nodes of `REGIONS.BIN` ([`map.md`](map.md) section 2.4). | `[Established]` |
 | `SP_VSLOPE` | `18` | `VSLOPE_TYPE` | `ptr: u32`, `next: u32`, `slope: i32`, `coord: i32` | Sloped cutting plane (vertical slope gradient). The 20 in the tree are the type-18 nodes of `REGIONS.BIN`. | `[Established]` |
-| `SP_LIST` | `20` | `LIST_TYPE` | `child_nodes[]: u32` | Array of child node indices terminated by `0`. Iteratively evaluates each child `node_idx / 2` with accumulated $\mathbf{cp}$. | `[Established]` |
+| `SP_LIST` | `20` | `LIST_TYPE` | `child_nodes[]: u32` | Array of child node indices terminated by `0`. Iteratively evaluates each child `node_idx / 2` with accumulated $\mathbf{cp}$, then ends the branch at the terminator (no `next`; section 3.1). | `[Established]` |
 | `SP_POSXZ` | `22` | `POSXZ_TYPE` | `x, z: i16`, `next: u32` | 2D horizontal relative translation ($Y$ unchanged). Accumulates $x, z$ into $\mathbf{cp}$ and advances to `next/2`. Nothing samples the terrain (section 3.3). | `[Established]` |
+
+`SP_LIST` has no `next` field, so the branch ends at its `0` terminator in the Rust walker (`world/scenery/mod.rs`) and in the three `SP_LIST` handlers of `scene_tree.py`, which walk PLAYONE's 16-bit image tree.
+Both corpus copies of `simap.cpp` walk on from the word after the terminator (`ni++` past the `0`, then `break` back into the dispatch loop: `corpus/siarchive/Developer/FreeFlight/src/simap.cpp:262-271`, `corpus/siarchive/Developer/SIRes/Src/simap.cpp:169-178`).
+In the retail `SCENERY.scn`, the word after the terminator is one of that list's own children for all 102 reachable lists, so walking on re-walks a child: the 46,511 extra occurrences it makes repeat placement keys the terminating walk already makes, and add no distinct placement (`[Bounded Observation]`, one file).
+As a claim about PLAYONE, which walker matches the game is open: its `SP_LIST` handler (image `0x1FD0`, [`lod.md`](../../playone-exe/lod.md) section 1.1) has not been read.
+_Source: [2026-12-01: continuation after an SP_LIST terminator re-walks a child](../../../work/2026-11/1318_sp-list-terminator/journal.md#2026-12-01-continuation-after-an-sp_list-terminator-re-walks-a-child)._
+
+The tree in the kit's `PLAYONE.EXE` names 856 stand-in shapes: 584 replace one finer shape, 40 copies of one shape, 211 several shapes, 16 different things at different nodes and 5 nothing (`[Bounded Observation]`, one executable).
+[`data/open/far-shapes.csv`](../../../data/open/far-shapes.csv) lists them.
+_Source: [2026-12-22: which shape each far stand-in replaces](../../../work/2026-12/2918_far-twins/journal.md#2026-12-22-which-shape-each-far-stand-in-replaces)._
 
 ### 3.2 Fast Approximate Distance Algorithm
 
@@ -104,6 +115,20 @@ A placed shape's height is its ancestors' `SP_POS` `y` terms plus the shape head
 In the image's tree, 140,174 of 140,922 distinct placements have no `SP_POS` `y` on their path, and nearly all of them stand at `y = 0` over sea-level Ground.
 For the shapes in `CTRY.ALL` and `INTRO.ALL`, with the lift applied, each such non-`OP_TAP` prop over a Ground polygon has its lowest vertex between 1.5 m below and 6.2 m above the polygon under it that is nearest in height.
 The exceptions are the `OP_TAP` hills (`0x0202`–`0x0208`, `0x0402`–`0x0408`), whose corners are anchor points and which sit lower at their origin, and shape `0x0401`: its 41.0 m lift stands a vertical face 300 m wide from sea level to 82 m at `(1685, 0, 2301)`, over polygons at both sea level and 41.0 m, and why is not explained.
+Each of the 14 hills is a vertical sheet of one to four triangles, whose faces are palette indices 192 to 198; twelve draw it from both faces, `0x0404` and `0x0408` from one (`[Bounded Observation]`, kit `CTRY.ALL` for `0x0402`–`0x0408` and the retail `RES` tree for `0x0202`–`0x0208`, each decoded at its one placement in the unpatched image).
+Its `OP_TAP` loads two anchors, one at sea level and one raised 58 to 293 m, and the stream adds a foot at sea level; `0x0204` loads three, at 115, 0 and 148 m, and its fourth corner is its origin at sea level.
+For `0x0402`–`0x0408` the foot stands under the raised anchor.
+For `0x0202`–`0x0208` the walk builds it from the first tapped anchor `A`, the point `F` under the second (its `VECTORS` drop is the anchor's height, at 1/64 m), and the placement origin `O` by `INTV` midpoints, `SHRV` and `CLRV`, so it is `O + a(A − O) + b(F − O)` (`[Bounded Observation]`, `stuntreel sod-trace` of the retail `RES` tree, #2022):
+
+| Shape | `a` | `b` |
+|---|---|---|
+| `0x0202` | 1/4 | 3/4 |
+| `0x0203`, `0x0205` | 3/8 | 5/8 |
+| `0x0207` | 5/16 | 11/16 |
+| `0x0206` | −1/4 | 0 |
+| `0x0204`, `0x0208` | 0 | 0 (the origin) |
+
+The no-`.ALL` open model (`world::OpenHill`, `data/open/hills.toml`) keeps the anchors, puts each foot at the table's plan position (`foot = [a, b]`) but at the sheet's lower anchor's height, and under the raised anchor for the rest, and draws both faces; for `0x0204` it also draws a sheet from the 115 m anchor up to the 148 m one, whose foot stands 115 m above the origin, which the game does not draw.
 Outside those exceptions, none of the props measured here (non-`OP_TAP`, no `SP_POS` `y`, over a Ground polygon) is buried by this rule; props outside that set were not measured.
 
 In our code the two halves live apart.
@@ -126,6 +151,7 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
 ### 4.1 Ruled out
 
 - **`SCENERY.scn` made from `SITools/SCENERY.BIN` or `SQUISHED.BIN`** (2026-11-06): none of 200 probes of 32 bytes each, taken from the tree in 16-bit or 32-bit form, occurs in either file.
+  They hold `SD.EXE`'s prop graph, the source of the tree's prop half (`[Supported Inference]`, [`scenery-bin.md`](scenery-bin.md)).
 - **Signed words** (section 1): sign-extending the image's words leaves 3,654 of them different from the file.
 - **`PLAYONE` grounds `SP_POSXZ` props on the terrain at their `(x, z)`** (`[BK-MAP-07]`, 2026-11-11): neither scene walker reads the terrain or the anchors, and `SP_LEAF` adds only the header lift ([journal](../../../work/2026-11/253_posxz-prop-height/journal.md#2026-11-11-how-playone-gives-an-sp_posxz-prop-its-height)).
 

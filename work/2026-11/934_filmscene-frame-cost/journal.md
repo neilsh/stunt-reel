@@ -54,7 +54,7 @@ The worlds: `LOCATION` has `20,916` view-facing props holding `132,383` gate ref
 - **Verdict**: The `view_facing` collection is `82.4%..92.6%` of `scene_frame` in every cell (`20.9%..46.0%` of the loop) and `shadow_top` `6.8%..15.3%`; timeline sampling (`0.2%..0.4%`), the rest of the per-actor work (at most `1.0%`) and everything else (at most `1.0%`) are not worth optimising.
   `frame` builds draws for `1,099..3,191` view-facing props per tick, nearly all of which `SceneRenderer::prepare`'s `#914` cull then drops (`#931` found none surviving on Spans A and C, at most `10` on Span B), but the cost is the scan of the whole world's props before that: `20,916` on `LOCATION` and `15,663` on `INTRO` per tick.
   `shadow_top` walks the placement records per shadowed actor, up to all of them unless a carry ends the probe, and skips all but the `7%..11%` with a collision list, which is why it scales with the shadowed-actor count (Span C).
-- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and § 6.
+- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and § 6.
 
 ---
 
@@ -74,7 +74,7 @@ The worlds: `LOCATION` has `20,916` view-facing props holding `132,383` gate ref
   The shape lookup rejects no prop on `stuntreel`'s render path: `FilmScene::drawn_only` keeps every view-facing prop's shape, and the CLI applies it before rendering (`crates/stunt-cli/src/scene/mod.rs`); a scene not passed through `drawn_only` can reject.
   A gate test costs about `10.9..17.7 ns` (Span A: `366.8 ms` over `116,791` tests a tick for `289` ticks; Span B: `402.4 ms` over `75,994` for `300`), and each one recomputes the camera's `lod_lens_words`, forward vector and its length.
 - **Verdict**: The gate tests are most of `frame` (`61.8%..76.7%`); the shape lookup is a constant `~13%` that rejects no prop on the render path; building the draws is at most `5.3%`.
-- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and § 6.
+- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and § 6.
 
 ---
 
@@ -98,4 +98,4 @@ The worlds: `LOCATION` has `20,916` view-facing props holding `132,383` gate ref
 - **Verdict**: Hoisting cuts the collection by `11.7%..35.7%` with byte-identical stores, a **go** filed as `#942`, but leaves the gate tests themselves as most of `frame`; the loop medians moved `-15.1%..+6.9%`, Span A's lavapipe loop (`-15.1%`) outside its runs' spread (fast `1,496.3..1,724.8 ms` against base `1,725.9..1,968.7 ms`) and the other five cells inside theirs.
   The larger saving is testing each shared gate once: `LOCATION`'s props hold `132,383` gate references but `42,652` distinct gates, because a prop's `LodBranch` gates are the `SP_1NODE` chain it stands behind and many props share a chain; filed as `#943` (`needs-triage`: where the chain structure lives is a design choice).
   `shadow_top`'s walk over every placement record, `6.8%..15.3%` of `frame`, is filed as `#944`.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).

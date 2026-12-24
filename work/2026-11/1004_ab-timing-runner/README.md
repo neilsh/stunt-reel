@@ -2,7 +2,7 @@
 title: "Each render-time measurement writes its own interleaved A/B timing runner"
 started: 2026-11-23
 issue: 1004
-outcome: ""
+outcome: "Landed as `mise run ab` in #1016 (Part of #1004). Its first A/A missed the ±1% median bar (-9.4%); #1018's re-run (#1097) missed it at -1.07%, and on 2026-11-26 the owner accepted that result as an exception, not a pass, and freed #1001."
 ---
 
 # Each render-time measurement writes its own interleaved A/B timing runner

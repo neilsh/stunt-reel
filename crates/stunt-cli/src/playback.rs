@@ -1,24 +1,32 @@
-//! One 50 Hz film clock for every playback mode: the `--tick-range` span, the samples a
-//! run renders, the one-tick capture offset and the wrap rule.
-//!
-//! `--tick-range A..=B` is parsed as 0-based inclusive film ticks and resolved here once
-//! into [`TickRange`].
-//!
-//! The wrap is `% (total_ticks + 1)` over the inclusive range (T14), and headless, window
-//! and export all ask this module, so the offset and the wrap exist once. The clock stays in
-//! the CLI, not `stunt-core`: choosing which frames a command plays is a command concern,
-//! and `stunt-core` owns only timeline sampling.
+//! Which film-clock samples a CLI run renders: `--tick-range`, `--at-ticks`, the frame step,
+//! `--sample-count` and `--video` plans, and the `--workers` shards. The clock itself (range,
+//! wrap, capture offset) is `stunt_scene::clock`.
 
-use stunt_core::flm::{TIMELINE_HZ, TIMELINE_TICK_SECONDS};
+use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_parity::RENDER_CHUNK_TICKS;
 
-use crate::config::{CliConfig, TickSpan};
+use stunt_scene::clock::TickRange;
+
+use crate::config::CliConfig;
 
 /// The authored tick count, capped by --ticks.
 fn playback_ticks(config: &CliConfig, scene: &FilmScene) -> usize {
     let total = scene.timeline().total_ticks() as usize;
     config.max_ticks.map_or(total, |limit| limit.min(total))
+}
+
+/// The last tick an explicit `--tick-range` or `--at-ticks` may render one PNG at: one past
+/// the film clock's last tick, since tick `T` draws the state at `T - 1` (`capture_tick`) and a
+/// capture's last page can show the clock's last state; `total_ticks` when `--ticks` cuts the
+/// film short.
+fn last_named_tick(config: &CliConfig, scene: &FilmScene) -> usize {
+    let total = playback_ticks(config, scene);
+    if total == scene.timeline().total_ticks() as usize {
+        total + 1
+    } else {
+        total
+    }
 }
 
 /// One playback run's film clock: the range `--tick-range` selects and the samples it renders.
@@ -32,13 +40,25 @@ impl Playback {
     #[must_use]
     pub(crate) fn new(config: &CliConfig, scene: &FilmScene) -> Self {
         let total_ticks = playback_ticks(config, scene);
-        let (range, plan) = match config.tick_list.as_deref() {
-            Some(ticks) => list_plan(ticks, total_ticks),
-            None => (
-                TickRange::new(config.tick_span, total_ticks),
-                SamplePlan::from_flags(config),
-            ),
+        if let Some(ticks) = config.tick_list.as_deref() {
+            let (range, plan) = list_plan(ticks, last_named_tick(config, scene));
+            return Self { range, plan };
+        }
+        let plan = SamplePlan::from_flags(config);
+        // Only a headless tick-per-PNG plan reaches past the clock; video, evenly spaced samples
+        // and the window's loop stop at the authored length.
+        let last = if config.headless
+            && matches!(plan, SamplePlan::Ticks { .. })
+            && config.tick_span.is_some()
+        {
+            last_named_tick(config, scene)
+        } else {
+            total_ticks
         };
+        let range = TickRange::new(
+            config.tick_span.map(|span| (span.first(), span.last())),
+            last,
+        );
         Self { range, plan }
     }
 
@@ -94,80 +114,6 @@ pub(crate) fn shard_samples(
         .collect()
 }
 
-/// The authored tick whose page a capture tagged film-clock `tick` shows, one tick earlier.
-///
-/// The one-tick shift is fitted, not derived: rendering one tick early matched the 2026-10
-/// DOSBox-X captures of both films (CTRY 0.7713 -> 0.7732, INTRO 0.6775 -> 0.6793). Whether PLAYONE or the
-/// capture harness causes it is open (research/playone-exe/capture.md).
-#[must_use]
-pub(crate) fn capture_tick(tick: f32) -> f32 {
-    (tick - 1.0).max(0.0)
-}
-
-/// The part of a film's 50 Hz clock a run plays, resolved from `--tick-range`.
-///
-/// The film clock visits `0..=total_ticks`. `end_hold` is the exclusive end of the
-/// tick-per-PNG plan, so it includes the film's final clock tick (the end hold) and can
-/// be `total_ticks + 1`. Video and `--sample-count` stop at the authored length,
-/// `video_span`, so they do not render the end hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct TickRange {
-    start: usize,
-    end_hold: usize,
-    video_span: usize,
-}
-
-impl TickRange {
-    /// Resolves an inclusive span of 0-based ticks into film-clock bounds, clamping both
-    /// ticks to the film clock, so a span wholly past the end plays only the end hold.
-    fn new(span: Option<TickSpan>, total_ticks: usize) -> Self {
-        let (start, last) = span.map_or((0, total_ticks), |span| (span.first(), span.last()));
-        let start = start.min(total_ticks);
-        let end_hold = last.saturating_add(1).min(total_ticks + 1).max(start + 1);
-        let video_span = end_hold.min(total_ticks).max(start + 1);
-        Self {
-            start,
-            end_hold,
-            video_span,
-        }
-    }
-
-    /// First played 0-based film-clock tick.
-    #[must_use]
-    pub(crate) fn start(self) -> usize {
-        self.start
-    }
-
-    /// One past the last film-clock tick the tick-per-PNG plan renders.
-    #[must_use]
-    pub(crate) fn end_hold(self) -> usize {
-        self.end_hold
-    }
-
-    /// One past the last authored tick video and `--sample-count` sample.
-    #[must_use]
-    pub(crate) fn video_span(self) -> usize {
-        self.video_span
-    }
-
-    /// Played duration for the video container.
-    #[must_use]
-    pub(crate) fn span_seconds(self) -> f32 {
-        (self.video_span - self.start) as f32 * TIMELINE_TICK_SECONDS
-    }
-
-    /// Wraps `tick` back into the played range.
-    ///
-    /// The clock visits every tick in the range, so the loop length is
-    /// `end_hold - start`; over the default range that is `total_ticks + 1`, the rule
-    /// T14 records. A narrowed `--tick-range` wraps inside itself.
-    #[must_use]
-    pub(crate) fn wrap(self, tick: f32) -> f32 {
-        let length = (self.end_hold - self.start) as f32;
-        self.start as f32 + (tick - self.start as f32).rem_euclid(length)
-    }
-}
-
 /// Identifies one rendered sample in --out-dir output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SampleKey {
@@ -187,25 +133,25 @@ impl std::fmt::Display for SampleKey {
     }
 }
 
-/// The range and plan for `--at-ticks`: ticks past the film clock are dropped first, so a
-/// list of only such ticks renders nothing rather than a forced one-tick range.
-fn list_plan(ticks: &[usize], total_ticks: usize) -> (TickRange, SamplePlan) {
+/// The range and plan for `--at-ticks`: ticks past `last_tick` are dropped first, so a list of
+/// only such ticks renders nothing rather than a forced one-tick range.
+fn list_plan(ticks: &[usize], last_tick: usize) -> (TickRange, SamplePlan) {
     let kept: Vec<usize> = ticks
         .iter()
         .copied()
-        .filter(|&tick| tick <= total_ticks)
+        .filter(|&tick| tick <= last_tick)
         .collect();
     let span = match (kept.first(), kept.last()) {
-        (Some(&first), Some(&last)) => Some(TickSpan::new(first, last)),
+        (Some(&first), Some(&last)) => Some((first, last)),
         _ => None,
     };
-    (TickRange::new(span, total_ticks), SamplePlan::List(kept))
+    (TickRange::new(span, last_tick), SamplePlan::List(kept))
 }
 
 /// How a run selects the film-clock ticks it renders.
 #[derive(Debug, Clone, PartialEq)]
 enum SamplePlan {
-    /// Exactly these ascending ticks (`--at-ticks`), those past the film clock dropped.
+    /// Exactly these ascending ticks (`--at-ticks`), those past [`last_named_tick`] dropped.
     List(Vec<usize>),
     /// One render per `step` ticks, named by 0-based tick.
     Ticks { step: usize },
@@ -341,47 +287,6 @@ mod tests {
         (range.start(), range.end_hold(), range.video_span())
     }
 
-    #[test]
-    fn test_default_range_includes_the_final_tick() {
-        // CTRY.FLM: 1,342 ticks, and the film clock reaches tick 1342 itself.
-        assert_eq!(bounds(TickRange::new(None, 1342)), (0, 1343, 1342));
-        // The documented parity command, `--tick-range 0..=1342`.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(0, 1342)), 1342)),
-            (0, 1343, 1342)
-        );
-        // Inclusive: 0..=1341 stops at tick 1341, one short of the end hold.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(0, 1341)), 1342)),
-            (0, 1342, 1342)
-        );
-        // Both ends are included: 2..=4 plays ticks 2, 3 and 4.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(2, 4)), 1342)),
-            (2, 5, 5)
-        );
-        // A one-tick range, at the first tick and at the film's last tick.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(0, 0)), 1342)),
-            (0, 1, 1)
-        );
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(1342, 1342)), 1342)),
-            (1342, 1343, 1343)
-        );
-        // Past-the-end ranges clamp.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(0, 99999)), 1342)),
-            (0, 1343, 1342)
-        );
-        // A span wholly past the end clamps its first tick too: it plays the end hold,
-        // labelled 1342, not a tick 1343 the film clock never reaches.
-        assert_eq!(
-            bounds(TickRange::new(Some(TickSpan::new(1343, 1343)), 1342)),
-            (1342, 1343, 1343)
-        );
-    }
-
     /// `Playback` for `args` against the synthetic three-slice film
     /// (`tests/fixtures/synthetic_timeline.flm`), whose clock is a few ticks long.
     fn fixture_playback(args: &[&str]) -> (Playback, usize) {
@@ -395,7 +300,12 @@ mod tests {
             sod: None,
             sidata: None,
             max_ticks: None,
+            scenery_detail: 1,
+            paint_actors: false,
+            open_models: None,
+            kit_layout: false,
             font: None,
+            player: None,
         })
         .expect("synthetic film loads");
         let config =
@@ -429,44 +339,37 @@ mod tests {
         let (end, _) = fixture_playback(&["--out-dir", "o", "--tick-range", &last]);
         assert_eq!(ticks(&end), vec![total]);
 
-        // The whole film, last tick included, and a span past the end clamps to it.
+        // The whole film, last tick included; a span past the end clamps one tick later, where
+        // the clock's last state draws (#2411).
         let whole = format!("0..={total}");
         let (full, _) = fixture_playback(&["--out-dir", "o", "--tick-range", &whole]);
         assert_eq!(ticks(&full), (0..=total).collect::<Vec<_>>());
         let (past, _) = fixture_playback(&["--out-dir", "o", "--tick-range", "3..=99999"]);
-        assert_eq!(ticks(&past), (3..=total).collect::<Vec<_>>());
-    }
+        assert_eq!(ticks(&past), (3..=total + 1).collect::<Vec<_>>());
+        let listed = format!("2,{},{}", total + 1, total + 2);
+        let (list, _) = fixture_playback(&["--out-dir", "o", "--at-ticks", &listed]);
+        assert_eq!(ticks(&list), vec![2, total + 1]);
 
-    #[test]
-    fn test_wrap_covers_every_film_clock_tick() {
-        // The full film clock is 0..=1342, 1343 values; the old % 1342 dropped 1342.
-        let full = TickRange::new(None, 1342);
-        assert_eq!(full.wrap(0.0), 0.0);
-        assert_eq!(full.wrap(1342.0), 1342.0);
-        assert_eq!(full.wrap(1343.0), 0.0);
-        assert_eq!(full.wrap(1343.5), 0.5);
-    }
-
-    #[test]
-    fn test_wrap_stays_inside_a_narrowed_range() {
-        // --tick-range 2..=4 plays ticks 2, 3 and 4.
-        let narrowed = TickRange::new(Some(TickSpan::new(2, 4)), 1342);
-        assert_eq!(narrowed.wrap(2.0), 2.0);
-        assert_eq!(narrowed.wrap(4.5), 4.5);
-        assert_eq!(narrowed.wrap(5.0), 2.0);
-        assert_eq!(narrowed.wrap(6.0), 3.0);
-    }
-
-    #[test]
-    fn test_capture_tick_is_one_behind_the_clock() {
-        assert_eq!(capture_tick(0.0), 0.0);
-        assert_eq!(capture_tick(1.0), 0.0);
-        assert_eq!(capture_tick(1342.0), 1341.0);
+        // Evenly spaced samples, and a --ticks cut, stop at the clock as before.
+        let (even, _) = fixture_playback(&[
+            "--out-dir",
+            "o",
+            "--sample-count",
+            "3",
+            "--tick-range",
+            &whole,
+        ]);
+        assert_eq!(even.range().video_span(), total);
+        let (cut, _) =
+            fixture_playback(&["--out-dir", "o", "--ticks", "5", "--tick-range", "0..=99"]);
+        assert_eq!(ticks(&cut), (0..=5).collect::<Vec<_>>());
+        let (window, _) = fixture_playback(&["--tick-range", "0..=99"]);
+        assert_eq!(window.range().end_hold(), total + 1);
     }
 
     #[test]
     fn test_tick_samples_follow_the_range_and_step() {
-        let range = TickRange::new(Some(TickSpan::new(2, 6)), 1342);
+        let range = TickRange::new(Some((2, 6)), 1342);
         assert_eq!(
             SamplePlan::Ticks { step: 2 }.samples(range),
             vec![
@@ -480,7 +383,7 @@ mod tests {
     #[test]
     fn test_tick_list_samples_exactly_those_ticks() {
         // Ticks 48, 92 and 1009 span 48..=1009; a tick past the clock is dropped.
-        let range = TickRange::new(Some(TickSpan::new(48, 1009)), 1342);
+        let range = TickRange::new(Some((48, 1009)), 1342);
         assert_eq!(bounds(range), (48, 1010, 1010));
         assert_eq!(
             SamplePlan::List(vec![48, 92, 1009, 5000]).samples(range),
@@ -494,13 +397,14 @@ mod tests {
 
     #[test]
     fn test_tick_list_past_the_clock_renders_nothing() {
-        // CTRY.FLM's clock ends at tick 1342: 5000 alone must not be rendered.
-        let (range, plan) = list_plan(&[5000], 1342);
+        // CTRY.FLM's clock ends at tick 1342, so 1343 is the last tick named: 5000 alone must
+        // not be rendered.
+        let (range, plan) = list_plan(&[5000], 1343);
         assert_eq!(plan.samples(range), vec![]);
-        let (range, plan) = list_plan(&[48, 1342, 5000], 1342);
+        let (range, plan) = list_plan(&[48, 1343, 5000], 1343);
         assert_eq!(
             plan.samples(range),
-            vec![(SampleKey::Tick(48), 48.0), (SampleKey::Tick(1342), 1342.0)]
+            vec![(SampleKey::Tick(48), 48.0), (SampleKey::Tick(1343), 1343.0)]
         );
     }
 
@@ -514,7 +418,7 @@ mod tests {
     #[test]
     fn test_video_samples_stop_before_the_authored_length() {
         // --tick-range 0..=2 spans authored ticks 0..3, so the video is three ticks long.
-        let range = TickRange::new(Some(TickSpan::new(0, 2)), 1342);
+        let range = TickRange::new(Some((0, 2)), 1342);
         assert_eq!(
             SamplePlan::Video { fps: 50.0 }.samples(range),
             vec![

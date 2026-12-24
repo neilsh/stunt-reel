@@ -10,21 +10,29 @@
 #![warn(clippy::arithmetic_side_effects)]
 
 pub mod anchor;
+pub mod clock;
 pub mod contracts;
 pub mod credits;
 pub mod flm;
 pub mod font;
 pub mod frame;
+pub mod gtl;
+pub mod island;
+pub mod island_palette;
 pub mod link;
 #[cfg(test)]
 mod props;
 pub mod reader;
 pub mod scene;
+pub mod set;
+pub mod set_vocab;
 pub mod sod;
+pub mod sound;
 pub mod sprite;
 #[cfg(test)]
 mod test_support;
 pub mod vfs;
 pub mod world;
+pub mod xmidi;
 
 pub use reader::{ByteReader, Eof};

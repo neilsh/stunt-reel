@@ -93,6 +93,12 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
+        paint_actors: false,
+        open_models: None,
+        open_model_props: None,
+        open_model_scenery: &[],
+        open_hills: &[],
     }
 }
 
@@ -191,7 +197,7 @@ fn film_with_view_flags(eye: [f32; 3], view_flags: u8) -> Vec<u8> {
 }
 
 /// A drawn, shadowed view slot gets a draw of its shadow alone, under the eye on `y = 0`
-/// lifted the `[I5]` 1 mm (`sod-vm-frame.md` section 9.1); without `SIF_SHADOW` or a shape
+/// lifted the `[I5]` 1 mm (`actor-shadow.md`); without `SIF_SHADOW` or a shape
 /// it gets no draw, as before.
 #[test]
 fn a_shadowed_view_slot_draws_its_shadow_alone() {
@@ -305,6 +311,62 @@ fn distance_is_eye_to_actor_position() {
     let frame = scene.frame(0.0);
     assert!((frame.actors[0].distance - 3.0).abs() < 1e-4);
     assert!((frame.actors[1].distance - 4.0).abs() < 1e-4);
+}
+
+#[test]
+fn frame_from_the_film_camera_is_the_frame() {
+    let film = film(
+        [0.0, 0.0, 10.0],
+        &[(7, [3.0, 0.0, 10.0]), (7, [0.0, 4.0, 10.0])],
+    );
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let (scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+
+    for tick in [0.0, 1.0, 7.0] {
+        let camera = scene.timeline().sample(tick).expect("camera").camera;
+        assert_eq!(scene.frame_from(tick, &camera), scene.frame(tick));
+    }
+}
+
+#[test]
+fn frame_from_another_camera_follows_that_eye() {
+    let actors = [(7, [3.0, 0.0, 10.0]), (7, [0.0, 4.0, 10.0])];
+    let other_eye = [0.0, 0.0, 0.0];
+    let source = film([0.0, 0.0, 10.0], &actors);
+    let other = film(other_eye, &actors);
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let (scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&source)
+    })
+    .expect("load");
+    let (other_scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&other)
+    })
+    .expect("load");
+
+    let tick = 0.0;
+    let camera = other_scene.timeline().sample(tick).expect("camera").camera;
+    assert_eq!(camera.eye, other_eye);
+    let frame = scene.frame_from(tick, &camera);
+    let expected = other_scene.frame(tick);
+
+    assert_eq!(frame.lens, expected.lens);
+    assert_eq!(frame.view, expected.view);
+    assert_eq!(frame.actors.len(), expected.actors.len());
+    for (draw, want) in frame.actors.iter().zip(&expected.actors) {
+        assert!(
+            (draw.distance - want.distance).abs() < 1e-4,
+            "{} != {}",
+            draw.distance,
+            want.distance
+        );
+    }
 }
 
 #[test]
@@ -516,8 +578,105 @@ fn caller_supplied_timeline_keeps_archive_shapes() {
     assert_eq!(scene.frame(0.0).actors.len(), 1);
 }
 
-/// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same:
-/// same ids, same decode (anchors and light included), same skipped items, same draws.
+/// `SCENERY.scn` bytes whose root `SP_2NODE` (word 1) has the leaves of `a` (word 4) and `b`
+/// (word 6) for children; pointers count 16-bit units.
+fn two_leaf_scenery(a: u16, b: u16) -> Vec<u8> {
+    let words: [i32; 8] = [0, 4, 8, 12, 10, i32::from(a), 10, i32::from(b)];
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// An open model at `[-1, 0, -1]..[1, h, 1]` for shape `id` in palette index `colour`.
+fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
+    stunt_core::world::PropOpenModel {
+        id,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, h, 1.0],
+        class: stunt_core::world::PropClass::Other,
+        solid: true,
+        pass_through: false,
+        hide_inside: None,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: Some(colour),
+        dressing: None,
+        scatter: None,
+    }
+}
+
+/// With no shape source the scenery places the open models it is given, by id: a placed id
+/// with none is not placed, for an id both placed and an actor's the scenery's model wins,
+/// and an actor-only id keeps its own (unlifted) model though the scenery list holds one.
+#[test]
+fn with_no_shape_source_the_scenery_places_its_open_models() {
+    let film = film(
+        [0.0, 0.0, 10.0],
+        &[(0x0102, [3.0, 0.0, 0.0]), (0x0104, [0.0, 0.0, 3.0])],
+    );
+    let scenery = two_leaf_scenery(0x0102, 0x0103);
+    let scenery_models = [open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
+    let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
+    let (scene, report) = FilmScene::load(&SceneInputs {
+        scenery: Some(scenery.as_slice().into()),
+        open_model_props: Some(&actor_models),
+        open_model_scenery: &scenery_models,
+        open_hills: &[],
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+    assert_eq!(report.world.map(|w| w.props_placed), Some(1));
+    let shape = scene.shape(0x0102).expect("the open model");
+    assert_eq!(shape.name, "OPEN_MODEL_0102");
+    assert_eq!(shape.extent().map(|e| e.max[1]), Some(4.0));
+    assert!(scene.shape(0x0103).is_none());
+    let actor = scene.shape(0x0104).expect("the actor's open model");
+    assert_eq!(actor.extent().map(|e| e.max[1]), Some(1.0));
+}
+
+/// An open model takes its row's `hide_inside` box; the film's own decoded shape of the same id
+/// never does, so the game's shapes always draw.
+#[test]
+fn only_an_open_model_takes_its_rows_hide_inside_box() {
+    let film = film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]);
+    let inside = Some([[-0.5; 3], [0.5; 3]]);
+    let mut row = open_box(7, 1.0, 26);
+    row.hide_inside = inside;
+    let rows = [row];
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let load = |shapes| {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            shapes,
+            open_model_props: Some(&rows),
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        scene.shape(7).expect("a shape").hide_inside
+    };
+    assert_eq!(load(None), inside);
+    assert_eq!(load(Some(ShapeSource::Archive(&all))), None);
+}
+
+/// An actor with no model draws the 1 m box whenever actor models are given, even none of
+/// its own (a film whose only actors are custom shapes), and nothing when they are not.
+#[test]
+fn an_actor_with_no_model_draws_a_box_only_when_actor_models_are_given() {
+    let film = film([0.0, 0.0, 10.0], &[(0x7E02, [3.0, 0.0, 0.0])]);
+    let load = |props| {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            open_model_props: props,
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        scene.shape(0x7E02).is_some()
+    };
+    assert!(load(Some(&[])), "given, none matching: the 1 m box");
+    assert!(!load(None), "not given: undrawn");
+}
+
+/// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same
+/// when the scenery places the shapes no actor draws: same ids, same decode (anchors and light
+/// included), same skipped items, same draws.
 #[test]
 fn res_files_give_the_shapes_of_an_archive_of_their_items() {
     let minimal = fixture("synthetic_minimal.sod");
@@ -525,7 +684,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
     let anchors = fixture("synthetic_anchors.bin");
     // Item 1 is a name table, not a shape; item 4 starts like a shape but does not decode.
     let broken: &[u8] = &[0x0C, 0x00, 0x01];
-    let props = res_file(0x01, &[b"NAMES\0", &minimal, &tap, broken]);
+    let props = res_file(0x01, &[b"NAMES\0", &minimal, &tap, broken, &minimal]);
     let planes = res_file(0x7F, &[&minimal]);
     let sound = res_file(0xC0, &[&minimal]);
     let files = [&sound, &props, &planes].map(|bytes| res_regions(bytes).expect("split"));
@@ -534,6 +693,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         (0x0102, &minimal),
         (0x0103, &tap),
         (0x0104, broken),
+        (0x0105, &minimal),
         (0x7F01, &minimal),
     ])
     .expect("archive");
@@ -542,10 +702,14 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         [0.0, 0.0, 10.0],
         &[(0x0103, [3.0, 0.0, 0.0]), (0x7F01, [0.0, 4.0, 10.0])],
     );
+    // Placing the broken item makes the `RES` scene decode every item, as the archive does,
+    // item 5 too, which nothing places.
+    let scenery = two_leaf_scenery(0x0102, 0x0104);
     let load = |shapes| {
         FilmScene::load(&SceneInputs {
             shapes: Some(shapes),
             anchors: Some(&anchors),
+            scenery: Some(scenery.as_slice().into()),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -560,13 +724,64 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         shapes
     };
     let ids: Vec<u16> = sorted(&from_res).iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, [0x0102, 0x0103, 0x7F01]);
+    assert_eq!(ids, [0x0102, 0x0103, 0x0105, 0x7F01]);
     assert_eq!(sorted(&from_res), sorted(&from_all));
     assert_eq!(res_report, all_report);
     assert_eq!(res_report.skipped.len(), 1);
     assert_eq!(res_report.skipped[0].name, "MODEL_0104.SOD");
     assert_eq!(from_res.frame(0.0), from_all.frame(0.0));
     assert_eq!(from_res.frame(0.0).actors.len(), 2);
+}
+
+/// A scene from `RES` files decodes only the shapes its actors draw or its scenery places: a
+/// broken shape nothing places is neither loaded nor skipped, and the frame is the one drawn
+/// without it.
+#[test]
+fn a_res_scene_decodes_only_the_shapes_its_film_or_scenery_place() {
+    let minimal = fixture("synthetic_minimal.sod");
+    let broken: &[u8] = &[0x0C, 0x00, 0x01];
+    let with_extra = res_file(0x01, &[&minimal, &minimal, &minimal, broken]);
+    let without = res_file(0x01, &[&minimal, &minimal, &minimal]);
+    let film = film([0.0, 0.0, 10.0], &[(0x0101, [3.0, 0.0, 0.0])]);
+    let scenery = two_leaf_scenery(0x0102, 0x0103);
+    let load = |bytes: &[u8]| {
+        let files = [res_regions(bytes).expect("split")];
+        FilmScene::load(&SceneInputs {
+            shapes: Some(ShapeSource::Res(&files)),
+            scenery: Some(scenery.as_slice().into()),
+            ..scene_inputs(&film)
+        })
+        .expect("load")
+    };
+    let (scene, report) = load(&with_extra);
+    let (reference, reference_report) = load(&without);
+
+    let mut ids: Vec<u16> = scene.shapes().map(|(id, _)| id).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [0x0101, 0x0102, 0x0103]);
+    assert!(report.skipped.is_empty());
+    assert_eq!(report, reference_report);
+    assert_eq!(report.world.map(|w| w.props_placed), Some(2));
+    assert_eq!(scene.frame(0.0), reference.frame(0.0));
+}
+
+/// A scenery walk that halts may have been charged for a shape it did not place, so a scene
+/// from `RES` files then decodes every shape.
+#[test]
+fn a_res_scene_whose_scenery_walk_halts_decodes_every_shape() {
+    let minimal = fixture("synthetic_minimal.sod");
+    let shapes = res_file(0x01, &[&minimal, &minimal]);
+    let files = [res_regions(&shapes).expect("split")];
+    let film = film([0.0, 0.0, 10.0], &[]);
+    let scenery = fixture("synthetic_cyclic.scn");
+    let (scene, report) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Res(&files)),
+        scenery: Some(scenery.as_slice().into()),
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+    assert!(report.world.and_then(|w| w.scenery_stop).is_some());
+    assert_eq!(scene.shapes().count(), 2);
 }
 
 #[test]
@@ -592,7 +807,7 @@ fn cyclic_scenery_surfaces_its_stop_in_the_report() {
     let film = film([0.0, 0.0, 10.0], &[]);
     let scenery = fixture("synthetic_cyclic.scn");
     let (_, report) = FilmScene::load(&SceneInputs {
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -634,6 +849,7 @@ fn an_animated_shape_draws_its_sprite_at_the_actor() {
             size: 2.0,
             actor: 0,
             after: None,
+            blend: None,
         }]
     );
     assert_eq!(frame.actors[0].shape_id, 7);
@@ -660,7 +876,7 @@ fn a_sprite_lists_the_placements_the_walk_draws_after_it() {
     let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -711,10 +927,54 @@ fn a_sprite_whose_frame_is_missing_is_not_drawn() {
     assert!(frame.sprites.is_empty());
 }
 
+/// Near a frame switch a sprite fades with its neighbouring frame, unless the scene lacks that
+/// frame's image.
+#[test]
+fn a_sprite_fades_with_its_neighbour_only_when_the_scene_has_its_image() {
+    use stunt_core::contracts::{ShapeSprite, VisibilityCondition};
+    use stunt_core::scene::CelBlend;
+    use stunt_core::sprite::SpriteImage;
+
+    let timeline = FilmTimeline::from_bytes(&film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]))
+        .expect("film evaluates");
+    let mut shape = SodModelIr::new("CLOCKED");
+    shape.sprites.push(ShapeSprite {
+        anchor: [0.0; 3],
+        size: 2.0,
+        selector: 0x10,
+        frames: vec![0x1F01, 0x1F02],
+        visibility: VisibilityCondition::Always,
+    });
+    let image = || SpriteImage {
+        width: 1,
+        height: 1,
+        pixels: vec![5],
+    };
+    let scene_with = |ids: &[u16]| {
+        FilmScene::new(timeline.clone(), HashMap::from([(7, shape.clone())]), None)
+            .with_images(ids.iter().map(|&id| (id, image())).collect())
+    };
+    // Tick 7: the clock word 0x7000 is seven eighths through frame 0, so frame 1 fades in by 3/8.
+    let blend = |ids: &[u16]| {
+        let frame = scene_with(ids).frame(7.0);
+        let sprite = frame.sprites.first().expect("frame 0 draws");
+        assert_eq!(sprite.image_id, 0x1F01);
+        sprite.blend
+    };
+    assert_eq!(
+        blend(&[0x1F01, 0x1F02]),
+        Some(CelBlend {
+            image_id: 0x1F02,
+            weight: 0.375
+        })
+    );
+    assert_eq!(blend(&[0x1F01]), None);
+}
+
 #[test]
 fn bank_words_follow_the_film_clock_and_the_animate_word() {
     let rest = BankVariables::default();
-    let word = |selector, tick, animate| angle_bank(tick, animate, rest, rest).word(selector);
+    let word = |selector, tick, animate| angle_bank(tick, animate, rest, rest, rest).word(selector);
     // `0x10`: tick << 12, one sweep per 16 ticks, from the whole tick.
     assert_eq!(word(0x10, 5.7, 999), 0x5000);
     assert_eq!(word(0x10, 16.0, 999), 0);
@@ -736,7 +996,7 @@ fn bank_words_follow_film_variables_10_and_12() {
         var10: 0x3280,
         var12: 0x4000,
     };
-    let bank = angle_bank(0.0, 0, now, previous);
+    let bank = angle_bank(0.0, 0, now, previous, previous);
     // `0x12`: the change of var 10 since the previous frame, shifted left 8.
     assert_eq!(bank.word(0x12), 0x7F00);
     // `0x14`: the previous frame's var 10, low byte shifted left 8 (angle-bank.md § 3).
@@ -749,12 +1009,39 @@ fn bank_words_follow_film_variables_10_and_12() {
         var10: 0x3301,
         ..now
     };
-    assert_eq!(angle_bank(0.0, 0, jump, previous).word(0x12), 0xFF00);
+    assert_eq!(
+        angle_bank(0.0, 0, jump, previous, previous).word(0x12),
+        0xFF00
+    );
     let fall = BankVariables {
         var10: 0x3200,
         ..now
     };
-    assert_eq!(angle_bank(0.0, 0, fall, previous).word(0x12), 0xFF00);
+    assert_eq!(
+        angle_bank(0.0, 0, fall, previous, previous).word(0x12),
+        0xFF00
+    );
+}
+
+#[test]
+fn word_0x12_changes_from_its_own_frame_and_word_0x14_keeps_the_previous_one() {
+    let previous = BankVariables {
+        var10: 0x3201,
+        var12: 7,
+    };
+    let now = BankVariables {
+        var10: 0x3280,
+        var12: 0x4000,
+    };
+    let span_back = BankVariables {
+        var10: 0x3270,
+        var12: 0,
+    };
+    let bank = angle_bank(0.0, 0, now, previous, span_back);
+    // `0x12`: the change since `change_from`, 0x10 here, not since `previous`.
+    assert_eq!(bank.word(0x12), 0x1000);
+    // `0x14` still reads `previous`.
+    assert_eq!(bank.word(0x14), 0x0100);
 }
 
 /// A `SCENERY.scn` of `words`, each a little-endian `i32`.
@@ -815,7 +1102,7 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -825,7 +1112,8 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
     assert_eq!(world.gate_nodes.len(), 1);
     assert_eq!(world.view_facing[0].node, 0);
     let baked = world
-        .ir
+        .baked()
+        .0
         .vertices
         .iter()
         .filter(|v| v.scenery_class == SCENERY_PROP)
@@ -841,7 +1129,9 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
     kept.sort_unstable();
     assert_eq!(kept, [ACTOR, TREE]);
     let still_baked = scene.world().map_or(0, |w| {
-        w.ir.vertices
+        w.baked()
+            .0
+            .vertices
             .iter()
             .filter(|v| v.scenery_class == SCENERY_PROP)
             .count()
@@ -893,7 +1183,7 @@ fn a_view_facing_prop_is_dropped_on_a_frame_past_its_distance_cut() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some(&scenery),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -920,4 +1210,26 @@ fn a_drawn_only_scene_keeps_its_origin_shape() {
 
     assert_eq!(scene.shapes().count(), 1);
     assert_eq!(scene.frame(0.0).actors.len(), 1);
+}
+
+/// With `paint_actors`, the actors' shapes are decoded painted and the others are not;
+/// without it, no shape is.
+#[test]
+fn paint_actors_paints_only_the_actors_shapes() {
+    let film = film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]);
+    let all = archive(&[
+        (7, &fixture("synthetic_minimal.sod")),
+        (8, &fixture("synthetic_minimal.sod")),
+    ]);
+    for paint_actors in [false, true] {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            shapes: Some(ShapeSource::Archive(&all)),
+            paint_actors,
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        let painted = |id| scene.shape(id).expect("shape").paint.is_some();
+        assert_eq!(painted(7), paint_actors);
+        assert!(!painted(8));
+    }
 }

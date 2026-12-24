@@ -31,4 +31,4 @@ The `lavapipe` table is not repinned here: this machine's lavapipe is LLVM 21.1.
 
 **Verdict**: Adopted: the rule counts none of the paint #616 attributed (`traintnl`'s wall rectangle and rear-car windows, `bomb`'s emblem, `location`'s helicopter windows) or any other film's 224 to 226 pixel, and it raises the only film that changes, `balloon`, by 0.0110 IoU.
 
-**Lives in**: [`method.md`](../../../research/parity/method.md#20-sky-mask-and-iou-scale) section 2.0; [`attribution.md`](../../../research/parity/attribution.md#7-balloons-mask-iou-two-runs-of-frames) section 7.
+**Lives in**: [`method.md`](../../../research/parity/measurement/method.md#20-sky-mask-and-iou-scale) section 2.0; [`attribution.md`](../../../research/parity/surveys/attribution.md#7-balloons-mask-iou-two-runs-of-frames) section 7.

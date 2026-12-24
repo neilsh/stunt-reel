@@ -1,0 +1,5 @@
+# 6055472 with #1499's DBG_SPAN=1, DBG_SPAN_FLAT=1: mise run frame -- --film bomb --ticks 1585 --software-only, then each layer's index counts
+# (DBG_SPAN=1 draws a walked Gouraud polygon 200, a walked flat one 150, anything else 100).
+1585 prop {100: 2866}
+1585 actor {150: 233, 200: 1752}
+1585 terrain {100: 44871}

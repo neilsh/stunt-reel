@@ -1,0 +1,21 @@
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index 2693e31..f64a638 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -1689,7 +1689,15 @@ impl<'a> Vm<'a> {
+         if let Err(at) = self.bank_operands.binary_search(&var) {
+             self.bank_operands.insert(at, var);
+         }
+-        if self.bank.word(var) >= val {
++        let forced = (var == 0x12)
++            .then(|| std::env::var("DBG_ROTOR_ARM").ok())
++            .flatten();
++        let take = match forced.as_deref() {
++            Some("1") => true,
++            Some("2") => false,
++            _ => self.bank.word(var) >= val,
++        };
++        if take {
+             match target {
+                 Some(target) => self.flow.jump = Some(target),
+                 None => self.flow.malformed = Some(SodStopReason::MalformedBranch),

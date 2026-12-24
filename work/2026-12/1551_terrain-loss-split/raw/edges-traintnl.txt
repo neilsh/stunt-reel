@@ -1,0 +1,940 @@
+tick class mismatched edge near | x: lo toward away hi toward away | y: lo toward away hi toward away | shift dx dy agree gain
+12 uncovered 852 852 559 | x: 31 0 0 0 | y: 0 559 0 0 | shift +1 -1 1.000 +0.392
+12 uncovered region 43,0,319,33 852 centre +37.7,-76.3 border yes | shift +1 -1 1.000 +0.392
+12 ocean 289 289 206 | x: 0 0 0 1 | y: 0 206 0 0 | shift +0 -2 1.000 +0.700
+12 ocean region 113,34,319,36 289 centre +59.7,-57.5 border yes | shift +0 -2 1.000 +0.700
+12 terrain 639 639 511 | x: 62 97 49 30 | y: 87 390 102 0 | shift +0 -1 0.872 +0.090
+12 terrain region 0,0,229,184 540 centre -89.5,-7.3 border yes | shift +0 -1 0.873 +0.118
+12 prop 805 805 603 | x: 49 223 114 77 | y: 49 207 243 54 | shift +0 -1 0.648 +0.127
+12 prop region 42,97,155,184 364 centre -64.9,+52.8 border yes | shift -1 +0 0.548 +0.222
+12 actor 33 33 19 | x: 2 5 0 0 | y: 3 2 10 0 | shift +0 -1 0.375 +0.062
+12 actor region 153,90,161,97 27 centre -3.0,+1.6 border no | shift +0 -1 0.381 +0.024
+23 uncovered 290 290 289 | x: 30 0 0 0 | y: 0 287 0 0 | shift +2 +0 0.852 +0.032
+23 uncovered region 49,0,319,30 290 centre +39.4,-77.7 border yes | shift +2 +0 0.852 +0.032
+23 ocean 91 91 91 | x: 1 0 1 2 | y: 0 91 0 0 | shift +0 -1 1.000 +0.220
+23 ocean region 113,31,319,33 91 centre +59.1,-60.5 border yes | shift +0 -1 1.000 +0.220
+23 terrain 662 661 496 | x: 62 103 71 29 | y: 55 342 112 0 | shift -1 -1 0.810 +0.031
+23 terrain region 0,0,233,184 600 centre -88.1,-8.4 border yes | shift -1 -1 0.849 +0.118
+23 prop 969 968 599 | x: 44 199 237 56 | y: 69 142 239 41 | shift -1 -1 0.606 +0.153
+23 prop region 43,98,155,184 463 centre -65.3,+53.9 border yes | shift -2 +0 0.607 +0.416
+23 actor 35 35 15 | x: 0 5 1 0 | y: 1 2 6 2 | shift -1 +0 0.377 +0.038
+23 actor region 153,90,161,97 30 centre -2.9,+1.6 border no | shift -1 +0 0.364 +0.045
+34 uncovered 13 13 13 | x: 13 0 0 0 | y: 0 12 0 0 | shift +1 +0 1.000 +0.008
+34 uncovered region 56,0,319,27 13 centre +41.4,-79.1 border yes | shift +1 +0 1.000 +0.008
+34 ocean 7 7 7 | x: 2 0 0 0 | y: 0 7 0 0 | shift +0 -1 1.000 +0.017
+34 ocean region 113,28,319,30 7 centre +58.2,-63.5 border yes | shift +0 -1 1.000 +0.017
+34 terrain 390 390 371 | x: 64 79 38 26 | y: 135 164 86 0 | shift +0 +0 0.869 +0.000
+34 terrain region 0,0,319,184 351 centre -7.1,+11.8 border yes | shift +0 +0 0.875 +0.000
+34 prop 579 579 425 | x: 37 148 135 65 | y: 71 82 137 46 | shift +0 +0 0.682 +0.000
+34 prop region 160,38,212,92 254 centre +24.7,-31.0 border no | shift +0 +0 0.760 +0.000
+34 actor 29 29 11 | x: 4 1 1 0 | y: 0 0 5 0 | shift +0 +0 0.431 +0.000
+34 actor region 152,90,161,98 29 centre -3.1,+1.6 border no | shift +0 +0 0.356 +0.000
+45 uncovered 516 516 516 | x: 23 0 0 0 | y: 0 515 0 0 | shift +0 -1 1.000 +0.329
+45 uncovered region 64,0,319,24 516 centre +43.7,-80.5 border yes | shift +0 -1 1.000 +0.329
+45 ocean 82 82 82 | x: 1 0 1 2 | y: 0 82 0 0 | shift +0 -1 1.000 +0.200
+45 ocean region 115,25,319,27 82 centre +58.2,-66.5 border yes | shift +0 -1 1.000 +0.200
+45 terrain 856 855 604 | x: 61 104 90 41 | y: 66 439 109 0 | shift -1 -1 0.837 +0.121
+45 terrain region 0,0,319,184 819 centre -6.6,+10.6 border yes | shift -1 -1 0.830 +0.117
+45 prop 1158 1155 546 | x: 30 86 282 47 | y: 75 138 114 31 | shift -1 -1 0.724 +0.331
+45 prop region 44,99,154,184 503 centre -64.3,+53.6 border yes | shift -1 -1 0.739 +0.608
+45 actor 49 49 19 | x: 2 5 2 0 | y: 1 0 11 0 | shift -1 -1 0.530 +0.273
+45 actor region 151,90,162,98 44 centre -3.5,+1.9 border no | shift -1 -1 0.552 +0.310
+56 terrain 485 485 423 | x: 37 107 103 25 | y: 169 118 103 0 | shift -1 +0 0.873 +0.035
+56 terrain region 0,0,243,184 429 centre -84.5,-12.0 border yes | shift -1 +0 0.865 +0.053
+56 prop 1103 1099 842 | x: 62 308 406 48 | y: 107 122 337 60 | shift -1 +0 0.748 +0.297
+56 prop region 161,32,218,92 561 centre +28.5,-35.1 border no | shift -1 +0 0.809 +0.261
+56 actor 42 42 20 | x: 2 15 3 0 | y: 0 1 3 2 | shift -1 +0 0.649 +0.216
+56 actor region 151,90,162,99 38 centre -3.8,+2.5 border no | shift -1 +0 0.662 +0.246
+67 uncovered 282 282 268 | x: 18 0 0 0 | y: 0 267 0 0 | shift +1 -1 1.000 +0.355
+67 uncovered region 81,0,319,18 282 centre +49.4,-83.3 border yes | shift +1 -1 1.000 +0.355
+67 ocean 280 280 199 | x: 0 0 0 1 | y: 0 199 0 0 | shift +0 -2 1.000 +0.724
+67 ocean region 120,19,319,20 280 centre +60.9,-72.5 border yes | shift +0 -2 1.000 +0.724
+67 terrain 874 872 615 | x: 58 100 82 58 | y: 64 481 106 0 | shift +0 -1 0.852 +0.146
+67 terrain region 0,0,246,184 796 centre -83.3,-13.2 border yes | shift -2 -2 0.864 +0.208
+67 prop 1079 1076 611 | x: 47 164 174 68 | y: 33 214 220 49 | shift +0 -1 0.614 +0.124
+67 prop region 45,101,152,184 486 centre -64.2,+53.8 border yes | shift -2 +0 0.630 +0.444
+67 actor 72 72 33 | x: 3 3 2 1 | y: 2 7 20 0 | shift +0 -1 0.439 +0.317
+67 actor region 150,89,162,100 68 centre -4.4,+2.8 border no | shift +0 -1 0.442 +0.325
+78 uncovered 16 16 16 | x: 15 0 0 0 | y: 0 15 0 0 | shift +0 -1 1.000 +0.213
+78 uncovered region 91,0,319,14 16 centre +52.3,-85.2 border yes | shift +0 -1 1.000 +0.213
+78 ocean 282 282 199 | x: 0 0 0 1 | y: 0 199 0 0 | shift +0 -2 1.000 +0.712
+78 ocean region 121,15,319,16 282 centre +61.0,-76.5 border yes | shift +0 -2 1.000 +0.712
+78 terrain 905 904 650 | x: 55 105 113 47 | y: 75 460 110 0 | shift -1 -1 0.869 +0.173
+78 terrain region 0,0,251,184 849 centre -81.5,-14.6 border yes | shift -1 -1 0.863 +0.224
+78 prop 1216 1214 588 | x: 19 84 316 49 | y: 78 160 107 24 | shift -1 -1 0.737 +0.291
+78 prop region 163,24,227,92 553 centre +33.5,-40.4 border no | shift -1 -1 0.778 +0.169
+78 actor 73 73 29 | x: 3 8 2 0 | y: 2 4 20 1 | shift -1 -1 0.584 +0.404
+78 actor region 148,89,162,101 69 centre -4.9,+3.2 border no | shift -1 -1 0.600 +0.412
+89 ocean 193 193 193 | x: 0 0 0 0 | y: 0 193 0 0 | shift +0 -1 1.000 +0.497
+89 ocean region 125,11,319,12 193 centre +63.0,-80.5 border yes | shift +0 -1 1.000 +0.497
+89 terrain 618 616 442 | x: 45 103 115 29 | y: 131 171 105 1 | shift -1 +0 0.823 +0.036
+89 terrain region 0,0,256,184 573 centre -79.9,-15.9 border yes | shift -2 -1 0.876 +0.128
+89 prop 1270 1270 736 | x: 44 160 393 60 | y: 93 169 214 43 | shift -1 -1 0.705 +0.244
+89 prop region 163,20,232,92 595 centre +36.3,-43.0 border no | shift -1 +0 0.771 +0.156
+89 actor 76 76 45 | x: 3 19 4 0 | y: 1 4 21 2 | shift -1 -1 0.495 +0.193
+89 actor region 147,89,163,102 73 centre -5.3,+3.5 border no | shift -1 -1 0.500 +0.202
+100 uncovered 15 15 9 | x: 5 0 0 0 | y: 0 8 0 0 | shift +0 -2 1.000 +0.600
+100 uncovered region 117,0,319,4 15 centre +60.5,-90.0 border yes | shift +0 -2 1.000 +0.600
+100 ocean 194 194 192 | x: 1 0 0 0 | y: 0 192 0 0 | shift +0 -2 1.000 +0.505
+100 ocean region 127,5,319,6 194 centre +64.0,-86.5 border yes | shift +0 -2 1.000 +0.505
+100 terrain 783 783 591 | x: 41 100 110 52 | y: 44 438 111 0 | shift +0 -1 0.857 +0.130
+100 terrain region 0,0,262,184 723 centre -77.4,-17.8 border yes | shift -1 -1 0.873 +0.198
+100 prop 1097 1090 772 | x: 67 263 240 93 | y: 43 236 318 76 | shift +0 -1 0.687 +0.132
+100 prop region 164,14,253,92 498 centre +41.1,-47.4 border no | shift +0 -1 0.741 +0.035
+100 actor 84 84 50 | x: 5 12 4 2 | y: 0 6 29 1 | shift +0 -1 0.511 +0.153
+100 actor region 145,88,163,103 77 centre -6.1,+4.0 border no | shift +0 -1 0.528 +0.154
+111 ocean 87 87 87 | x: 1 0 0 0 | y: 0 86 0 0 | shift +0 -1 1.000 +0.242
+111 ocean region 132,0,319,1 87 centre +66.5,-91.5 border yes | shift +0 -1 1.000 +0.242
+111 terrain 447 447 387 | x: 39 75 91 36 | y: 151 148 79 0 | shift +0 +0 0.839 +0.000
+111 terrain region 0,0,268,184 407 centre -75.3,-19.2 border yes | shift -1 +0 0.850 +0.032
+111 prop 1056 1049 795 | x: 85 259 363 79 | y: 147 136 269 101 | shift -1 +0 0.673 +0.075
+111 prop region 164,8,248,92 583 centre +44.4,-51.2 border no | shift -1 +0 0.722 +0.039
+111 actor 68 68 28 | x: 3 13 4 0 | y: 1 1 11 5 | shift +0 +0 0.534 +0.000
+111 actor region 143,88,163,105 65 centre -7.2,+4.7 border no | shift +0 +0 0.539 +0.000
+123 terrain 781 781 534 | x: 16 107 132 46 | y: 16 354 108 0 | shift -1 -1 0.853 +0.177
+123 terrain region 0,0,216,184 700 centre -79.7,-17.4 border yes | shift -2 -1 0.858 +0.249
+123 prop 1362 1362 766 | x: 75 125 458 57 | y: 132 150 170 78 | shift -1 -1 0.779 +0.284
+123 prop region 165,0,253,91 804 centre +50.7,-56.9 border yes | shift -1 -1 0.802 +0.209
+123 actor 151 151 73 | x: 8 26 7 2 | y: 2 6 41 2 | shift -1 -1 0.675 +0.430
+123 actor region 140,87,164,107 146 centre -8.4,+5.7 border no | shift -1 -1 0.686 +0.450
+133 terrain 496 496 371 | x: 4 100 73 46 | y: 30 217 107 1 | shift +0 -1 0.778 +0.002
+133 terrain region 0,0,224,184 424 centre -78.7,-17.8 border yes | shift -2 +0 0.838 +0.096
+133 prop 893 893 677 | x: 63 251 228 97 | y: 92 212 281 81 | shift +0 -1 0.724 +0.037
+133 prop region 166,0,262,91 443 centre +57.3,-61.4 border yes | shift +0 +0 0.789 +0.000
+133 actor 138 138 85 | x: 11 25 10 0 | y: 0 12 61 5 | shift +0 -1 0.630 +0.198
+133 actor region 137,86,165,110 132 centre -9.8,+6.9 border no | shift +0 -1 0.643 +0.204
+144 terrain 521 521 445 | x: 1 109 123 10 | y: 41 251 102 1 | shift +0 -1 0.833 +0.095
+144 terrain region 0,0,233,184 482 centre -77.4,-18.4 border yes | shift -1 -1 0.878 +0.203
+144 prop 1432 1432 1055 | x: 123 362 518 106 | y: 123 210 429 131 | shift -1 +0 0.724 +0.188
+144 prop region 166,0,273,90 764 centre +65.1,-65.9 border yes | shift -1 +0 0.777 +0.117
+144 actor 189 189 100 | x: 9 54 13 1 | y: 4 12 46 9 | shift -1 +0 0.546 +0.130
+144 actor region 132,85,166,114 189 centre -12.0,+8.4 border no | shift -1 +0 0.546 +0.130
+155 terrain 451 451 293 | x: 2 95 79 17 | y: 1 169 108 1 | shift -2 +0 0.815 +0.099
+155 terrain region 0,0,246,184 435 centre -75.8,-18.9 border yes | shift -2 +0 0.872 +0.271
+155 prop 1280 1280 928 | x: 84 354 228 163 | y: 62 299 439 94 | shift +0 -1 0.752 +0.210
+155 prop region 168,0,283,90 683 centre +72.9,-69.7 border yes | shift +0 -1 0.759 +0.093
+155 actor 260 260 174 | x: 13 48 17 5 | y: 4 25 124 7 | shift +0 -1 0.708 +0.296
+155 actor region 125,84,168,119 260 centre -15.4,+10.9 border no | shift +0 -1 0.708 +0.296
+166 terrain 508 502 323 | x: 1 100 103 4 | y: 76 108 101 1 | shift -2 +0 0.793 +0.196
+166 terrain region 0,0,261,184 474 centre -73.1,-20.2 border yes | shift -2 -1 0.885 +0.489
+166 prop 1387 1371 903 | x: 88 279 457 56 | y: 107 241 330 92 | shift -2 +0 0.687 +0.237
+166 prop region 167,0,299,91 856 centre +81.0,-72.6 border yes | shift -1 +0 0.710 +0.206
+166 actor 365 365 212 | x: 13 148 35 0 | y: 5 26 81 12 | shift -1 +0 0.674 +0.278
+166 actor region 116,82,169,126 365 centre -19.3,+13.9 border no | shift -1 +0 0.674 +0.278
+177 terrain 369 369 252 | x: 1 97 101 1 | y: 14 112 94 1 | shift -1 +0 0.834 +0.138
+177 terrain region 0,0,271,184 354 centre -69.3,-22.3 border yes | shift -2 -1 0.941 +0.411
+177 prop 899 899 687 | x: 58 246 320 89 | y: 113 295 266 65 | shift -1 +0 0.693 +0.233
+177 prop region 173,0,277,86 477 centre +60.3,-46.6 border yes | shift +0 -1 0.537 +0.276
+177 actor 416 416 266 | x: 20 152 38 7 | y: 3 31 130 13 | shift -1 +0 0.650 +0.102
+177 actor region 102,79,173,137 416 centre -25.9,+18.8 border no | shift -1 +0 0.650 +0.102
+188 terrain 451 450 252 | x: 2 93 85 1 | y: 0 122 112 3 | shift -1 -1 0.843 +0.254
+188 terrain region 0,0,273,184 451 centre -67.2,-24.2 border yes | shift -1 -2 0.996 +0.650
+188 prop 950 949 672 | x: 35 182 280 90 | y: 100 361 234 42 | shift +1 -2 0.691 +0.380
+188 prop region 178,0,280,83 571 centre +64.5,-48.8 border yes | shift +1 -2 0.687 +0.470
+188 actor 777 777 482 | x: 37 199 59 13 | y: 13 76 325 19 | shift +0 -1 0.726 +0.235
+188 actor region 79,75,178,155 777 centre -37.1,+26.9 border no | shift +0 -1 0.726 +0.235
+199 terrain 298 298 231 | x: 2 88 84 2 | y: 0 114 95 3 | shift +0 -1 0.904 +0.167
+199 terrain region 0,0,277,184 298 centre -65.5,-27.2 border yes | shift -2 -2 0.997 +0.410
+199 prop 835 835 618 | x: 8 104 350 92 | y: 111 435 127 8 | shift +1 -2 0.693 +0.334
+199 prop region 184,0,286,81 593 centre +70.7,-51.2 border yes | shift +1 -2 0.756 +0.416
+199 actor 1055 1053 674 | x: 77 366 93 6 | y: 6 95 344 57 | shift -1 +0 0.669 +0.069
+199 actor region 36,70,185,184 1055 centre -58.6,+42.6 border yes | shift -1 +0 0.669 +0.069
+210 terrain 393 393 260 | x: 2 92 86 0 | y: 0 132 119 0 | shift +0 -1 0.817 +0.148
+210 terrain region 0,0,287,184 393 centre -62.8,-29.2 border yes | shift -1 -2 0.999 +0.520
+210 prop 735 735 576 | x: 3 76 339 105 | y: 128 407 133 2 | shift +0 -1 0.782 +0.243
+210 prop region 202,0,302,72 491 centre +88.4,-57.6 border yes | shift +1 -2 0.804 +0.250
+210 actor 1660 1660 1068 | x: 146 467 168 22 | y: 4 216 610 142 | shift +0 -1 0.680 +0.166
+210 actor region 8,58,203,184 1660 centre -52.0,+37.4 border yes | shift +0 -1 0.680 +0.166
+221 terrain 255 254 232 | x: 67 12 4 81 | y: 78 4 14 133 | shift +1 +0 0.837 +0.033
+221 terrain region 46,11,319,184 237 centre +68.0,+34.3 border yes | shift +0 +2 1.000 +0.528
+221 prop 815 815 539 | x: 70 10 77 174 | y: 321 85 2 128 | shift -2 +2 0.696 +0.137
+221 prop region 66,0,319,166 805 centre +71.6,-31.7 border yes | shift +0 +1 0.693 +0.139
+221 actor 1538 1531 1064 | x: 375 158 34 196 | y: 278 25 102 506 | shift +0 +1 0.716 +0.025
+221 actor region 0,41,241,184 1538 centre -36.9,+26.1 border yes | shift +0 +1 0.716 +0.025
+232 terrain 2374 422 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.664 +0.000
+232 terrain region 0,61,319,184 2374 centre +37.5,+50.1 border yes | shift +0 +0 0.000 +0.000
+232 prop 1724 1614 103 | x: 16 32 11 9 | y: 7 6 26 39 | shift +0 +1 0.059 +0.002
+232 prop region 0,57,319,162 1723 centre -12.2,+19.1 border yes | shift +0 +1 0.059 +0.002
+232 actor 7101 5754 295 | x: 63 42 30 28 | y: 32 54 22 78 | shift +2 +2 0.114 +0.003
+232 actor region 52,89,141,139 2156 centre -62.7,+21.3 border no | shift +0 +0 0.095 +0.000
+243 terrain 6528 409 10 | x: 1 0 0 0 | y: 0 2 2 0 | shift +2 -2 0.680 +0.029
+243 terrain region 0,90,319,184 6528 centre -16.7,+54.9 border yes | shift +2 -2 0.086 +0.083
+243 prop 1874 1714 27 | x: 0 2 3 1 | y: 4 0 0 19 | shift -1 +2 0.039 +0.023
+243 prop region 0,72,319,134 1874 centre -6.0,+13.7 border yes | shift -1 +2 0.039 +0.023
+243 actor 8259 6007 3 | x: 0 2 0 0 | y: 0 0 0 1 | shift -1 +1 0.001 +0.001
+243 actor region 232,88,319,130 2732 centre +117.3,+16.5 border yes | shift +0 +0 0.000 +0.000
+254 terrain 5043 603 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift -2 +2 0.584 +0.004
+254 terrain region 0,31,297,184 5043 centre -60.1,+41.0 border yes | shift +0 +0 0.000 +0.000
+254 prop 2069 2058 61 | x: 0 0 15 25 | y: 0 0 36 18 | shift +2 -2 0.063 +0.042
+254 prop region 12,30,319,184 2062 centre +42.7,+35.9 border yes | shift +2 -2 0.063 +0.042
+254 actor 7480 6357 88 | x: 1 5 38 0 | y: 0 0 0 74 | shift -2 +2 0.044 +0.038
+254 actor region 0,3,280,164 7480 centre -10.1,-2.9 border yes | shift -2 +2 0.044 +0.038
+265 terrain 1030 603 3 | x: 0 0 0 0 | y: 2 0 0 1 | shift -2 +2 0.810 +0.297
+265 terrain region 0,0,254,184 1030 centre -74.0,+26.2 border yes | shift -2 +2 0.682 +0.682
+265 prop 1496 1492 264 | x: 3 8 130 50 | y: 10 2 17 145 | shift -2 +2 0.620 +0.489
+265 prop region 209,140,283,184 842 centre +85.3,+73.0 border yes | shift -2 +2 0.584 +0.379
+265 actor 3477 3309 642 | x: 69 179 153 52 | y: 140 76 54 201 | shift -2 +2 0.569 +0.399
+265 actor region 32,0,223,146 3477 centre -24.9,-17.9 border yes | shift -2 +2 0.569 +0.399
+276 terrain 385 385 218 | x: 1 111 79 0 | y: 97 4 0 102 | shift -2 +0 0.876 +0.192
+276 terrain region 0,0,247,184 372 centre -74.9,+21.7 border yes | shift -2 +1 1.000 +0.648
+276 prop 1096 1096 757 | x: 46 209 317 12 | y: 207 49 114 453 | shift -2 +0 0.698 +0.305
+276 prop region 120,67,270,184 794 centre +57.7,+56.4 border yes | shift -2 +0 0.719 +0.315
+276 actor 1485 1473 632 | x: 36 318 167 14 | y: 209 56 47 107 | shift -2 +0 0.620 +0.252
+276 actor region 83,17,202,131 1485 centre -17.1,-16.3 border no | shift -2 +0 0.620 +0.252
+287 terrain 206 206 161 | x: 18 60 57 15 | y: 54 27 13 61 | shift -1 -1 0.826 +0.003
+287 terrain region 0,0,243,184 165 centre -74.9,+19.4 border yes | shift -2 +0 1.000 +0.296
+287 prop 447 447 385 | x: 57 161 111 100 | y: 156 62 120 116 | shift +1 +1 0.736 +0.005
+287 prop region 176,115,261,184 218 centre +59.6,+59.8 border yes | shift +1 +1 0.801 +0.006
+287 actor 519 519 254 | x: 34 61 61 17 | y: 62 63 48 44 | shift +0 +0 0.555 +0.000
+287 actor region 115,43,186,117 519 centre -10.0,-11.2 border no | shift +0 +0 0.555 +0.000
+298 terrain 55 55 50 | x: 16 6 13 14 | y: 5 18 14 12 | shift -1 -1 0.952 +0.001
+298 terrain region 68,0,319,184 36 centre +72.5,-18.8 border yes | shift +0 -1 0.991 +0.053
+298 prop 431 431 370 | x: 144 82 51 151 | y: 81 149 152 50 | shift +1 +1 0.724 +0.000
+298 prop region 63,0,139,79 238 centre -57.4,-54.2 border yes | shift +1 +1 0.514 +0.002
+298 actor 421 421 211 | x: 30 72 42 11 | y: 36 63 36 25 | shift -1 -1 0.523 +0.123
+298 actor region 130,56,178,110 421 centre -6.5,-8.4 border no | shift -1 -1 0.523 +0.123
+309 terrain 139 139 139 | x: 63 1 0 70 | y: 2 71 66 0 | shift +0 -1 0.973 +0.099
+309 terrain region 71,0,319,184 139 centre +72.8,-18.1 border yes | shift +0 -1 1.000 +0.247
+309 prop 786 786 720 | x: 267 89 100 392 | y: 90 268 396 95 | shift +0 -1 0.841 +0.380
+309 prop region 166,104,253,184 445 centre +50.4,+54.5 border yes | shift +0 -1 0.853 +0.297
+309 actor 266 266 150 | x: 35 15 8 18 | y: 9 74 49 4 | shift +0 -1 0.612 +0.205
+309 actor region 138,64,173,105 266 centre -4.8,-6.8 border no | shift +0 -1 0.612 +0.205
+320 terrain 38 38 38 | x: 25 0 0 12 | y: 0 28 9 0 | shift +0 +0 0.965 +0.000
+320 terrain region 74,0,319,184 38 centre +73.3,-17.4 border yes | shift +0 -1 0.998 +0.068
+320 prop 442 442 373 | x: 110 40 58 200 | y: 45 106 195 54 | shift +2 +2 0.705 +0.033
+320 prop region 165,102,250,184 240 centre +49.3,+54.7 border yes | shift +2 +2 0.778 +0.035
+320 actor 196 196 111 | x: 10 20 11 15 | y: 13 49 28 4 | shift +0 -1 0.487 +0.100
+320 actor region 143,70,170,102 196 centre -3.7,-5.7 border no | shift +0 -1 0.487 +0.100
+331 terrain 102 102 96 | x: 4 39 16 2 | y: 54 15 1 17 | shift -1 -1 0.936 +0.013
+331 terrain region 0,2,234,184 46 centre -75.3,+16.9 border yes | shift -1 +0 0.995 +0.070
+331 prop 416 416 261 | x: 19 87 87 60 | y: 56 46 48 86 | shift -1 -1 0.826 +0.088
+331 prop region 0,0,165,6 171 centre -73.9,-89.7 border yes | shift -1 -1 0.762 +0.240
+331 actor 167 167 81 | x: 6 29 12 2 | y: 18 19 17 2 | shift -1 -1 0.646 +0.376
+331 actor region 147,74,168,101 167 centre -2.6,-4.6 border no | shift -1 -1 0.646 +0.376
+342 uncovered 4 4 4 | x: 0 4 0 0 | y: 0 1 0 0 | shift -1 +0 1.000 +0.069
+342 uncovered region 0,0,319,6 4 centre +0.7,-89.0 border yes | shift -1 +0 1.000 +0.069
+342 ocean 408 408 272 | x: 0 8 8 6 | y: 0 269 0 0 | shift -1 -2 0.998 +0.690
+342 ocean region 119,7,319,9 247 centre +50.7,-84.2 border yes | shift +0 -2 1.000 +0.668
+342 terrain 417 417 411 | x: 1 52 127 2 | y: 233 212 35 48 | shift -1 -1 0.886 +0.089
+342 terrain region 121,10,319,12 146 centre +38.1,-81.4 border yes | shift -2 -1 0.941 +0.330
+342 prop 906 906 829 | x: 10 136 394 103 | y: 101 261 124 295 | shift -1 +0 0.672 +0.086
+342 prop region 162,99,244,184 402 centre +48.7,+64.1 border yes | shift -1 +0 0.767 +0.185
+342 actor 128 128 60 | x: 10 22 8 3 | y: 12 21 8 2 | shift -1 -1 0.488 +0.250
+342 actor region 150,77,166,99 128 centre -2.3,-4.2 border no | shift -1 -1 0.488 +0.250
+353 uncovered 10 10 10 | x: 1 4 0 0 | y: 0 7 0 0 | shift -1 -2 1.000 +0.014
+353 uncovered region 0,0,319,14 10 centre +0.2,-85.0 border yes | shift -1 -2 1.000 +0.014
+353 ocean 178 178 176 | x: 0 12 4 2 | y: 0 171 0 0 | shift -1 -2 1.000 +0.302
+353 ocean region 127,15,319,17 112 centre +55.4,-76.1 border yes | shift +0 -2 1.000 +0.316
+353 terrain 523 523 469 | x: 1 63 177 1 | y: 230 258 71 22 | shift -1 +0 0.847 +0.084
+353 terrain region 103,20,319,150 166 centre +57.0,-30.5 border yes | shift -1 +0 0.914 +0.080
+353 prop 1661 1660 1313 | x: 14 127 893 76 | y: 80 238 361 192 | shift -1 +0 0.793 +0.139
+353 prop region 148,39,319,184 1196 centre +95.9,+46.0 border yes | shift -1 +0 0.866 +0.173
+353 actor 101 101 41 | x: 4 19 4 2 | y: 6 13 8 0 | shift -1 -1 0.481 +0.264
+353 actor region 151,79,165,98 101 centre -1.8,-3.8 border no | shift -1 -1 0.481 +0.264
+364 uncovered 285 285 10 | x: 1 4 0 0 | y: 0 7 0 0 | shift -2 +0 0.805 +0.000
+364 uncovered region 0,0,274,22 285 centre -26.9,-81.2 border yes | shift -2 +0 0.805 +0.000
+364 ocean 139 139 138 | x: 0 12 1 0 | y: 0 133 0 0 | shift -1 -1 0.998 +0.279
+364 ocean region 135,23,255,25 70 centre +35.5,-68.0 border no | shift +0 -1 1.000 +0.289
+364 terrain 364 364 337 | x: 5 88 73 1 | y: 149 199 39 7 | shift -1 +0 0.849 +0.064
+364 terrain region 0,27,98,30 99 centre -101.2,-63.7 border yes | shift -2 +2 0.836 +0.336
+364 prop 1818 1818 1422 | x: 12 218 935 49 | y: 66 310 251 103 | shift -1 +0 0.800 +0.125
+364 prop region 119,0,319,184 1543 centre +86.9,+19.6 border yes | shift -1 +0 0.832 +0.145
+364 actor 69 69 36 | x: 2 20 1 4 | y: 4 4 10 0 | shift -1 +0 0.398 +0.102
+364 actor region 153,81,164,97 69 centre -1.2,-3.0 border no | shift -1 +0 0.398 +0.102
+375 uncovered 812 812 545 | x: 5 9 9 0 | y: 0 539 0 0 | shift -1 -2 0.854 +0.329
+375 uncovered region 0,0,239,29 734 centre -46.4,-77.9 border yes | shift -1 -2 0.850 +0.336
+375 ocean 294 294 212 | x: 2 7 1 0 | y: 0 208 0 0 | shift +0 -2 0.993 +0.667
+375 ocean region 0,30,108,35 166 centre -110.7,-59.9 border yes | shift +0 -2 1.000 +0.751
+375 terrain 363 363 325 | x: 26 81 33 3 | y: 156 231 52 2 | shift -1 -1 0.885 +0.174
+375 terrain region 0,37,159,184 94 centre -91.7,+17.6 border yes | shift -2 +0 0.989 +0.168
+375 prop 1820 1798 1480 | x: 91 217 470 114 | y: 45 514 479 32 | shift +0 -1 0.840 +0.104
+375 prop region 10,0,319,184 1808 centre +73.7,+13.8 border yes | shift +0 -1 0.840 +0.103
+375 actor 48 48 23 | x: 3 3 0 0 | y: 5 18 1 0 | shift +0 -1 0.407 +0.220
+375 actor region 154,82,160,93 48 centre -2.0,-5.0 border no | shift +0 -1 0.407 +0.220
+386 uncovered 40 40 40 | x: 0 5 18 1 | y: 0 35 0 0 | shift -1 +0 0.993 +0.007
+386 uncovered region 0,0,319,34 40 centre -13.8,-75.9 border yes | shift -1 +0 0.993 +0.007
+386 ocean 73 73 73 | x: 0 8 2 2 | y: 0 70 0 0 | shift -1 -2 0.995 +0.164
+386 ocean region 0,35,112,40 60 centre -108.7,-54.9 border yes | shift +0 -1 1.000 +0.261
+386 terrain 300 300 275 | x: 0 162 71 3 | y: 38 19 58 61 | shift -1 +0 0.951 +0.143
+386 terrain region 0,42,151,184 174 centre -93.2,+19.6 border yes | shift -2 +1 0.994 +0.321
+386 prop 2245 2244 1847 | x: 28 349 1248 93 | y: 189 171 267 148 | shift -1 +0 0.870 +0.178
+386 prop region 16,5,319,184 2244 centre +58.7,+16.6 border yes | shift -1 +0 0.869 +0.178
+397 uncovered 25 25 25 | x: 1 0 24 0 | y: 0 23 0 0 | shift -1 +0 0.998 +0.007
+397 uncovered region 0,0,319,39 25 centre -7.0,-73.5 border yes | shift -1 +0 0.998 +0.007
+397 ocean 96 96 95 | x: 2 3 2 1 | y: 0 93 0 0 | shift +0 -2 0.995 +0.223
+397 ocean region 0,40,116,45 63 centre -108.9,-50.2 border yes | shift +0 -1 1.000 +0.265
+397 terrain 416 416 389 | x: 4 132 63 2 | y: 89 137 58 62 | shift -1 +0 0.800 +0.015
+397 terrain region 0,47,147,184 139 centre -93.9,+22.1 border yes | shift -2 +2 0.994 +0.273
+397 prop 1919 1918 1497 | x: 32 211 992 161 | y: 125 131 258 225 | shift -1 +0 0.805 +0.045
+397 prop region 23,12,319,184 1896 centre +50.0,+20.0 border yes | shift -1 +0 0.807 +0.046
+408 uncovered 313 313 313 | x: 4 0 12 7 | y: 0 311 0 0 | shift +0 +0 0.893 +0.000
+408 uncovered region 0,0,319,44 313 centre -3.4,-71.0 border yes | shift +0 +0 0.893 +0.000
+408 ocean 153 153 151 | x: 2 3 0 1 | y: 0 150 0 0 | shift +0 -2 1.000 +0.347
+408 ocean region 0,45,121,50 103 centre -106.8,-45.2 border yes | shift +0 -2 1.000 +0.415
+408 terrain 214 214 206 | x: 5 51 24 18 | y: 67 60 22 76 | shift +0 +0 0.878 +0.000
+408 terrain region 184,50,319,184 66 centre +119.0,+23.2 border yes | shift +0 +0 0.900 +0.000
+408 prop 1142 1139 905 | x: 76 65 385 229 | y: 61 150 168 205 | shift +0 +0 0.844 +0.000
+408 prop region 29,19,319,184 1141 centre +32.4,+18.0 border yes | shift +0 +0 0.842 +0.000
+419 uncovered 652 652 652 | x: 0 6 18 1 | y: 0 647 0 0 | shift -1 -1 0.844 +0.012
+419 uncovered region 0,0,319,48 652 centre -2.0,-69.0 border yes | shift -1 -1 0.844 +0.012
+419 ocean 255 255 226 | x: 0 6 1 0 | y: 0 225 0 0 | shift -1 -2 1.000 +0.560
+419 ocean region 0,49,125,53 153 centre -103.8,-41.4 border yes | shift +0 -2 1.000 +0.600
+419 terrain 502 502 425 | x: 3 123 82 6 | y: 159 199 39 83 | shift -1 +0 0.794 +0.096
+419 terrain region 0,55,211,184 215 centre -83.2,+31.7 border yes | shift -2 +0 0.914 +0.226
+419 prop 2152 2152 1741 | x: 5 367 1071 91 | y: 68 270 272 283 | shift -1 -1 0.821 +0.169
+419 prop region 0,25,283,184 2130 centre +22.9,+10.5 border yes | shift -1 -1 0.826 +0.176
+430 uncovered 632 632 624 | x: 0 0 8 7 | y: 0 622 0 0 | shift +0 -1 0.838 +0.001
+430 uncovered region 0,0,319,51 632 centre -1.2,-67.4 border yes | shift +0 -1 0.838 +0.001
+430 ocean 133 133 133 | x: 0 4 1 1 | y: 0 133 0 0 | shift +0 -1 1.000 +0.279
+430 ocean region 209,52,319,53 70 centre +97.5,-39.6 border yes | shift +0 -1 1.000 +0.372
+430 terrain 192 192 191 | x: 4 53 33 13 | y: 25 49 32 70 | shift +0 +0 0.878 +0.000
+430 terrain region 0,58,206,184 102 centre -80.4,+34.4 border yes | shift -1 +1 0.947 +0.106
+430 prop 732 732 589 | x: 36 81 256 169 | y: 45 77 105 129 | shift +0 +0 0.865 +0.000
+430 prop region 0,29,286,184 730 centre +17.6,+5.8 border yes | shift +0 +0 0.863 +0.000
+430 actor 7 7 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+430 actor region 160,91,160,94 4 centre +0.5,+0.5 border no | shift +0 +0 0.000 +0.000
+441 uncovered 945 945 945 | x: 2 3 4 0 | y: 0 945 0 0 | shift +0 -1 0.918 +0.161
+441 uncovered region 0,0,319,54 945 centre -0.9,-65.8 border yes | shift +0 -1 0.918 +0.161
+441 ocean 368 368 235 | x: 1 3 1 1 | y: 0 235 0 0 | shift +0 -2 0.992 +0.719
+441 ocean region 0,55,132,60 199 centre -100.2,-35.4 border yes | shift +1 -2 0.993 +0.711
+441 terrain 344 344 340 | x: 0 31 13 45 | y: 237 272 51 11 | shift +0 -1 0.915 +0.142
+441 terrain region 203,57,319,58 116 centre +94.9,-34.6 border yes | shift +0 -1 1.000 +0.571
+441 prop 1086 1086 944 | x: 23 104 171 223 | y: 22 398 305 67 | shift +0 -1 0.843 +0.074
+441 prop region 0,33,288,184 1024 centre +13.6,+3.2 border yes | shift +0 -1 0.840 +0.062
+441 actor 6 6 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+441 actor region 158,87,158,92 6 centre -1.5,-2.5 border no | shift +0 +0 0.000 +0.000
+452 uncovered 1301 1301 1298 | x: 1 12 10 1 | y: 0 1296 0 0 | shift -1 -1 1.000 +0.335
+452 uncovered region 0,0,319,56 1301 centre -0.6,-64.7 border yes | shift -1 -1 1.000 +0.335
+452 ocean 385 385 251 | x: 2 6 1 1 | y: 6 244 0 0 | shift -1 -2 0.998 +0.719
+452 ocean region 0,57,136,62 211 centre -96.6,-32.9 border yes | shift -1 -2 0.997 +0.707
+452 terrain 339 339 306 | x: 0 65 46 3 | y: 155 177 22 35 | shift -1 -1 0.907 +0.174
+452 terrain region 198,60,319,61 151 centre +90.1,-31.8 border yes | shift +0 +2 1.000 +1.000
+452 prop 1853 1849 1454 | x: 8 372 575 113 | y: 47 429 215 205 | shift -1 -1 0.835 +0.276
+452 prop region 0,37,226,184 1718 centre +10.1,+1.9 border yes | shift -1 -1 0.831 +0.253
+452 actor 1 1 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+452 actor region 160,92,160,92 1 centre +0.5,+0.0 border no | shift +0 +0 0.000 +0.000
+464 uncovered 1627 1627 1304 | x: 2 16 8 7 | y: 0 1304 0 0 | shift +0 -1 0.999 +0.356
+464 uncovered region 0,0,319,59 1627 centre -0.4,-63.2 border yes | shift +0 -1 0.999 +0.356
+464 ocean 384 384 252 | x: 1 3 1 2 | y: 0 252 0 0 | shift +1 -2 0.981 +0.711
+464 ocean region 0,60,137,64 206 centre -96.2,-30.4 border yes | shift +1 -2 0.969 +0.677
+464 terrain 268 268 249 | x: 1 48 22 15 | y: 153 178 32 11 | shift +0 -1 0.844 +0.062
+464 terrain region 193,62,319,63 128 centre +86.8,-29.8 border yes | shift +1 +2 1.000 +0.790
+464 prop 1147 1147 885 | x: 20 94 215 222 | y: 13 357 264 55 | shift +0 -1 0.798 +0.097
+464 prop region 50,40,319,184 1058 centre +11.0,+1.1 border yes | shift +0 -1 0.794 +0.076
+464 actor 3 3 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+464 actor region 158,91,159,91 2 centre -1.0,-1.0 border no | shift +0 +0 0.000 +0.000
+474 uncovered 682 682 677 | x: 1 14 7 1 | y: 0 675 0 0 | shift -1 +0 0.864 +0.003
+474 uncovered region 0,0,319,61 682 centre -0.3,-62.1 border yes | shift -1 +0 0.864 +0.003
+474 ocean 391 391 259 | x: 1 3 1 1 | y: 0 259 0 0 | shift +0 -2 0.976 +0.703
+474 ocean region 0,62,139,66 210 centre -94.0,-28.3 border yes | shift +0 -2 0.956 +0.666
+474 terrain 175 175 164 | x: 0 29 64 1 | y: 70 76 18 29 | shift -1 +0 0.877 +0.023
+474 terrain region 0,67,189,184 80 centre -78.7,+38.2 border yes | shift -1 +0 0.987 +0.139
+474 prop 1190 1190 939 | x: 14 262 373 86 | y: 39 218 140 126 | shift -1 -1 0.728 +0.068
+474 prop region 0,43,319,184 1144 centre +7.7,+0.6 border yes | shift -1 -1 0.727 +0.059
+485 uncovered 1293 1293 1290 | x: 1 15 4 1 | y: 0 1289 0 0 | shift -1 -1 0.934 +0.199
+485 uncovered region 0,0,319,62 1293 centre -0.2,-61.6 border yes | shift -1 -1 0.934 +0.199
+485 ocean 335 335 270 | x: 1 4 0 0 | y: 0 270 0 0 | shift +0 -2 0.971 +0.576
+485 ocean region 0,63,141,67 223 centre -93.2,-27.4 border yes | shift +0 -2 0.948 +0.672
+485 terrain 360 360 342 | x: 1 46 70 12 | y: 193 214 24 39 | shift +0 +2 0.855 +0.129
+485 terrain region 0,69,183,184 114 centre -79.4,+38.4 border yes | shift -2 +1 0.968 +0.196
+485 prop 1222 1222 971 | x: 18 202 413 43 | y: 37 353 87 116 | shift -1 -1 0.770 +0.154
+485 prop region 0,45,296,184 1183 centre +5.6,+0.7 border yes | shift -1 -1 0.774 +0.155
+496 uncovered 1626 1626 1616 | x: 0 14 2 6 | y: 0 1615 0 0 | shift +0 -1 0.998 +0.331
+496 uncovered region 0,0,319,63 1626 centre -0.1,-61.0 border yes | shift +0 -1 0.998 +0.331
+496 ocean 141 141 139 | x: 2 6 1 2 | y: 1 137 0 0 | shift +0 -1 0.960 +0.207
+496 ocean region 0,64,144,68 71 centre -91.7,-26.4 border yes | shift -1 -1 0.933 +0.158
+496 terrain 329 329 320 | x: 3 28 59 9 | y: 162 194 22 41 | shift +0 +2 0.845 +0.101
+496 terrain region 184,66,319,67 114 centre +87.0,-25.5 border yes | shift +1 +2 0.859 +0.315
+496 prop 1048 1048 815 | x: 6 211 295 101 | y: 22 248 86 103 | shift -1 -1 0.746 +0.099
+496 prop region 0,47,297,184 1042 centre +4.3,+1.7 border yes | shift -1 -1 0.753 +0.113
+496 actor 4 4 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+496 actor region 160,92,161,93 3 centre +0.8,+0.7 border no | shift +0 +0 0.000 +0.000
+508 uncovered 1619 1619 1614 | x: 0 14 1 1 | y: 0 1613 0 0 | shift -1 -1 0.999 +0.333
+508 uncovered region 0,0,319,64 1619 centre -0.1,-60.4 border yes | shift -1 -1 0.999 +0.333
+508 ocean 217 217 212 | x: 3 8 1 1 | y: 0 211 0 0 | shift -1 -1 0.965 +0.311
+508 ocean region 0,65,146,70 148 centre -94.6,-25.1 border yes | shift -1 -1 0.941 +0.349
+508 terrain 348 348 338 | x: 4 36 51 3 | y: 180 248 15 21 | shift +0 +2 0.830 +0.105
+508 terrain region 181,67,319,68 139 centre +86.3,-24.5 border yes | shift +0 -1 0.800 +0.335
+508 prop 953 953 796 | x: 6 151 285 64 | y: 22 327 57 74 | shift -1 -1 0.758 +0.117
+508 prop region 62,50,319,184 852 centre +6.2,+3.0 border yes | shift -1 -1 0.756 +0.090
+508 actor 9 9 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+508 actor region 159,89,160,93 9 centre +0.1,-1.2 border no | shift +0 +0 0.000 +0.000
+518 uncovered 991 991 987 | x: 0 13 1 3 | y: 0 985 0 0 | shift +0 -1 0.870 +0.074
+518 uncovered region 0,0,319,65 991 centre -0.1,-59.9 border yes | shift +0 -1 0.870 +0.074
+518 ocean 425 425 291 | x: 3 8 1 1 | y: 1 290 0 0 | shift +0 -2 0.966 +0.657
+518 ocean region 0,66,146,71 231 centre -90.2,-23.9 border yes | shift +0 -2 0.939 +0.605
+518 terrain 238 238 226 | x: 1 38 41 10 | y: 122 143 14 16 | shift +0 +2 0.838 +0.069
+518 terrain region 180,69,319,69 84 centre +90.0,-23.0 border yes | shift +0 -1 1.000 +0.600
+518 prop 880 866 790 | x: 8 117 259 134 | y: 17 346 59 57 | shift +0 -1 0.737 +0.084
+518 prop region 0,52,319,108 611 centre +1.5,-9.2 border yes | shift +0 -1 0.795 +0.117
+518 actor 11 11 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift +0 +0 0.000 +0.000
+518 actor region 159,89,161,93 11 centre +0.3,-1.3 border no | shift +0 +0 0.000 +0.000
+529 uncovered 663 663 654 | x: 0 8 1 4 | y: 0 652 0 0 | shift +0 +0 0.864 +0.000
+529 uncovered region 0,0,319,66 663 centre -0.0,-59.3 border yes | shift +0 +0 0.864 +0.000
+529 ocean 208 208 208 | x: 1 5 1 1 | y: 0 208 0 0 | shift +0 -1 0.998 +0.337
+529 ocean region 0,67,146,72 139 centre -93.1,-23.1 border yes | shift +0 -1 0.997 +0.398
+529 terrain 218 218 216 | x: 2 26 7 10 | y: 129 163 5 18 | shift +0 +0 0.820 +0.000
+529 terrain region 76,70,143,71 68 centre -44.2,-21.3 border no | shift -2 +2 1.000 +0.731
+529 prop 527 512 454 | x: 8 52 87 70 | y: 18 274 33 16 | shift +0 -1 0.803 +0.026
+529 prop region 67,54,319,106 369 centre +4.9,-9.2 border yes | shift +0 +0 0.790 +0.000
+529 actor 10 10 1 | x: 1 0 0 0 | y: 0 0 0 0 | shift +1 +0 0.100 +0.100
+529 actor region 158,89,161,93 10 centre +0.3,-1.1 border no | shift +1 +0 0.100 +0.100
+540 uncovered 332 332 332 | x: 0 8 2 1 | y: 0 331 0 0 | shift -1 +0 0.934 +0.002
+540 uncovered region 0,0,319,67 332 centre -0.0,-58.8 border yes | shift -1 +0 0.934 +0.002
+540 ocean 123 123 122 | x: 1 6 1 0 | y: 1 120 0 0 | shift -1 -1 0.967 +0.168
+540 ocean region 0,68,146,73 121 centre -93.3,-22.2 border yes | shift +0 -1 0.942 +0.294
+540 terrain 189 189 182 | x: 1 90 11 3 | y: 27 51 16 32 | shift -1 +0 0.902 +0.066
+540 terrain region 0,74,159,184 117 centre -84.4,+38.2 border yes | shift -2 +1 0.969 +0.226
+540 prop 999 991 754 | x: 95 321 284 20 | y: 41 119 41 14 | shift -1 +0 0.747 +0.189
+540 prop region 0,55,319,104 624 centre +0.6,-9.8 border yes | shift -1 +0 0.791 +0.156
+540 actor 8 8 0 | x: 0 0 0 0 | y: 0 0 0 0 | shift -1 -1 0.125 +0.125
+540 actor region 159,91,161,93 5 centre +0.5,+0.0 border no | shift -1 -1 0.200 +0.200
+551 uncovered 10 10 10 | x: 0 9 1 0 | y: 0 10 0 0 | shift -1 +0 0.999 +0.001
+551 uncovered region 0,0,319,68 10 centre -0.0,-58.3 border yes | shift -1 +0 0.999 +0.001
+551 ocean 113 113 112 | x: 1 6 2 0 | y: 0 111 0 0 | shift +0 -1 0.966 +0.150
+551 ocean region 0,69,145,74 110 centre -92.5,-21.2 border yes | shift +0 -1 0.944 +0.268
+551 terrain 184 184 178 | x: 5 107 16 8 | y: 29 23 25 29 | shift -1 +0 0.886 +0.031
+551 terrain region 0,75,159,184 117 centre -86.0,+38.0 border yes | shift -2 +1 0.965 +0.217
+551 prop 694 686 526 | x: 47 290 152 15 | y: 52 67 59 20 | shift -1 +0 0.749 +0.067
+551 prop region 0,57,319,103 423 centre -0.1,-9.9 border yes | shift -1 +0 0.823 +0.083
+551 actor 108 108 66 | x: 2 16 17 3 | y: 0 0 21 17 | shift -1 +0 0.551 +0.102
+551 actor region 145,166,174,178 99 centre +0.3,+79.2 border no | shift -1 +0 0.572 +0.102
+562 uncovered 985 985 982 | x: 0 13 2 2 | y: 0 981 0 0 | shift -1 -1 0.869 +0.070
+562 uncovered region 0,0,319,65 985 centre -0.0,-59.8 border yes | shift -1 -1 0.869 +0.070
+562 ocean 153 153 148 | x: 2 9 2 1 | y: 2 144 0 0 | shift -1 -1 0.958 +0.214
+562 ocean region 0,66,147,71 81 centre -91.8,-24.3 border yes | shift -2 -1 0.932 +0.179
+562 terrain 383 383 340 | x: 5 122 7 5 | y: 145 164 36 34 | shift -2 +2 0.821 +0.128
+562 terrain region 0,72,159,184 155 centre -88.1,+35.5 border yes | shift -2 +0 0.956 +0.266
+562 prop 1236 1185 861 | x: 104 478 163 27 | y: 39 229 70 30 | shift -1 -1 0.723 +0.275
+562 prop region 0,53,305,136 954 centre -1.0,-10.2 border yes | shift -1 -1 0.703 +0.224
+562 actor 74 74 31 | x: 2 17 0 0 | y: 0 0 17 2 | shift -1 +0 0.463 +0.074
+562 actor region 136,137,158,145 65 centre -12.5,+48.5 border no | shift -1 +0 0.505 +0.090
+573 uncovered 371 371 36 | x: 1 3 14 3 | y: 0 34 0 0 | shift -1 +0 0.792 +0.005
+573 uncovered region 0,0,319,23 371 centre -0.5,-80.7 border yes | shift -1 +0 0.792 +0.005
+573 ocean 434 434 301 | x: 1 6 1 0 | y: 1 299 0 0 | shift -1 -2 0.952 +0.670
+573 ocean region 0,24,157,28 240 centre -85.7,-66.3 border yes | shift -1 -2 0.920 +0.600
+573 terrain 408 408 347 | x: 2 128 50 5 | y: 147 176 37 5 | shift -2 +2 0.857 +0.167
+573 terrain region 0,29,171,184 224 centre -84.4,+12.7 border yes | shift -2 +0 0.961 +0.327
+573 prop 1587 1552 1160 | x: 75 457 390 49 | y: 49 349 76 32 | shift -1 -1 0.798 +0.375
+573 prop region 0,11,255,92 995 centre +6.6,-52.5 border yes | shift -1 -1 0.784 +0.328
+573 actor 95 95 52 | x: 3 9 15 2 | y: 0 0 29 8 | shift -1 +0 0.518 +0.090
+573 actor region 148,93,169,101 59 centre -0.8,+3.9 border no | shift -1 +0 0.569 +0.147
+584 uncovered 321 321 321 | x: 0 1 0 0 | y: 0 321 0 0 | shift +0 -1 1.000 +0.297
+584 uncovered region 0,0,319,20 321 centre -0.6,-82.2 border yes | shift +0 -1 1.000 +0.297
+584 ocean 147 147 147 | x: 3 8 1 0 | y: 2 145 0 0 | shift +0 -1 0.962 +0.205
+584 ocean region 0,21,158,26 83 centre -86.9,-69.2 border yes | shift +0 -1 0.936 +0.167
+584 terrain 263 263 249 | x: 1 71 33 13 | y: 113 126 24 2 | shift -1 +2 0.831 +0.020
+584 terrain region 0,26,171,184 106 centre -84.2,+11.1 border yes | shift -2 +1 0.971 +0.142
+584 prop 867 867 751 | x: 81 309 254 42 | y: 58 206 105 12 | shift -1 +0 0.705 +0.022
+584 prop region 0,8,319,54 436 centre +11.1,-59.5 border yes | shift -1 +0 0.762 +0.035
+584 actor 101 101 59 | x: 8 2 10 2 | y: 7 9 26 5 | shift -1 -1 0.394 +0.006
+584 actor region 150,89,170,96 75 centre +0.3,-0.2 border no | shift -1 -1 0.311 +0.019
+595 uncovered 343 343 21 | x: 0 2 13 2 | y: 0 20 0 0 | shift -1 +0 0.806 +0.007
+595 uncovered region 0,0,319,22 343 centre -0.5,-81.2 border yes | shift -1 +0 0.806 +0.007
+595 ocean 186 186 183 | x: 1 7 2 0 | y: 1 180 0 0 | shift -1 -1 0.957 +0.261
+595 ocean region 0,23,158,28 119 centre -86.7,-67.1 border yes | shift -1 -1 0.928 +0.255
+595 terrain 349 349 331 | x: 1 128 47 5 | y: 144 136 27 3 | shift -1 +0 0.855 +0.104
+595 terrain region 0,29,171,184 177 centre -84.6,+12.4 border yes | shift -2 +1 0.968 +0.262
+595 prop 1407 1352 1097 | x: 86 489 432 45 | y: 58 225 99 30 | shift -1 +0 0.797 +0.304
+595 prop region 0,10,318,89 890 centre +10.2,-54.0 border yes | shift -1 +0 0.748 +0.224
+595 actor 70 70 38 | x: 1 6 13 3 | y: 1 0 18 1 | shift -1 +0 0.568 +0.072
+595 actor region 151,89,169,96 50 centre +0.5,+0.3 border no | shift -1 +0 0.494 +0.127
+606 uncovered 671 671 671 | x: 0 2 12 6 | y: 0 669 0 0 | shift +0 -1 0.999 +0.328
+606 uncovered region 0,0,319,24 671 centre -0.5,-80.2 border yes | shift +0 -1 0.999 +0.328
+606 ocean 323 323 300 | x: 1 7 1 0 | y: 1 298 0 0 | shift +0 -2 0.955 +0.489
+606 ocean region 0,25,157,30 195 centre -87.5,-65.2 border yes | shift -2 -1 0.934 +0.488
+606 terrain 260 260 254 | x: 1 83 28 6 | y: 115 129 36 12 | shift -1 +2 0.871 +0.070
+606 terrain region 0,30,170,184 115 centre -84.5,+13.3 border yes | shift -2 +2 0.968 +0.159
+606 prop 1033 992 782 | x: 85 280 191 60 | y: 27 302 99 22 | shift +0 -1 0.685 +0.061
+606 prop region 0,12,254,89 678 centre +6.0,-52.2 border yes | shift +0 -1 0.691 +0.072
+606 actor 80 80 44 | x: 5 1 8 2 | y: 0 2 30 2 | shift -1 -1 0.397 +0.032
+606 actor region 151,90,169,96 47 centre +0.5,+0.3 border no | shift +0 +0 0.405 +0.000
+617 uncovered 688 688 675 | x: 2 5 13 3 | y: 0 673 0 0 | shift -1 -1 1.000 +0.334
+617 uncovered region 0,0,319,26 688 centre -0.4,-79.3 border yes | shift -1 -1 1.000 +0.334
+617 ocean 407 407 300 | x: 1 6 1 0 | y: 1 298 0 0 | shift -1 -2 0.962 +0.665
+617 ocean region 0,27,156,31 213 centre -83.9,-63.5 border yes | shift -1 -2 0.932 +0.582
+617 terrain 421 421 355 | x: 0 123 46 5 | y: 162 198 41 10 | shift -1 -1 0.926 +0.273
+617 terrain region 0,32,170,184 222 centre -84.9,+14.1 border yes | shift -2 +1 0.980 +0.352
+617 prop 1659 1618 1172 | x: 80 461 318 26 | y: 41 432 74 33 | shift -1 -1 0.830 +0.444
+617 prop region 0,14,319,89 1092 centre +9.6,-50.8 border yes | shift -1 -1 0.811 +0.411
+617 actor 94 94 43 | x: 3 1 6 1 | y: 5 13 22 0 | shift -1 -1 0.526 +0.336
+617 actor region 151,90,168,96 67 centre +0.2,+0.4 border no | shift -1 -1 0.421 +0.303
+628 uncovered 1009 1009 984 | x: 20 0 0 8 | y: 0 982 0 0 | shift +2 +0 0.874 +0.005
+628 uncovered region 0,0,319,52 1009 centre +5.9,-66.8 border yes | shift +2 +0 0.874 +0.005
+628 ocean 107 107 107 | x: 0 0 0 2 | y: 0 107 0 0 | shift +0 -1 1.000 +0.495
+628 ocean region 190,53,319,54 75 centre +106.2,-38.7 border yes | shift +0 -1 1.000 +0.408
+628 terrain 480 480 468 | x: 38 68 71 38 | y: 97 230 86 18 | shift +0 +0 0.862 +0.000
+628 terrain region 0,28,177,184 160 centre -91.2,+32.4 border yes | shift -1 +0 0.898 +0.038
+628 prop 338 338 256 | x: 0 0 136 54 | y: 25 34 49 46 | shift +0 +0 0.723 +0.000
+628 prop region 173,141,200,184 197 centre +25.3,+73.2 border yes | shift +0 +2 0.761 +0.025
+628 actor 1017 1017 720 | x: 102 114 190 32 | y: 17 221 186 78 | shift +0 +0 0.695 +0.000
+628 actor region 46,61,274,149 995 centre +0.5,+10.3 border no | shift +0 +0 0.698 +0.000
+639 uncovered 1015 1015 990 | x: 26 0 0 8 | y: 0 987 0 0 | shift +2 +0 0.874 +0.006
+639 uncovered region 0,0,319,52 1015 centre +5.9,-66.8 border yes | shift +2 +0 0.874 +0.006
+639 ocean 143 143 143 | x: 0 0 0 1 | y: 0 143 0 0 | shift +0 -1 1.000 +0.662
+639 ocean region 190,53,319,54 111 centre +106.2,-38.7 border yes | shift +0 -1 1.000 +0.603
+639 terrain 424 412 406 | x: 33 36 18 35 | y: 114 219 86 4 | shift +0 +0 0.884 +0.000
+639 terrain region 0,28,176,184 130 centre -91.2,+32.3 border yes | shift +0 +0 0.895 +0.000
+639 prop 296 296 227 | x: 0 0 75 53 | y: 21 61 66 31 | shift +0 +0 0.763 +0.000
+639 prop region 173,141,200,184 172 centre +25.5,+73.6 border yes | shift +0 +2 0.805 +0.051
+639 actor 889 887 407 | x: 35 48 48 31 | y: 13 156 156 44 | shift +0 +0 0.732 +0.000
+639 actor region 46,61,274,149 875 centre +0.4,+10.2 border no | shift +0 +0 0.732 +0.000
+650 uncovered 1015 1015 990 | x: 26 0 0 8 | y: 0 987 0 0 | shift +2 +0 0.874 +0.006
+650 uncovered region 0,0,319,52 1015 centre +5.9,-66.8 border yes | shift +2 +0 0.874 +0.006
+650 ocean 143 143 143 | x: 0 0 0 1 | y: 0 143 0 0 | shift +0 -1 1.000 +0.662
+650 ocean region 190,53,319,54 111 centre +106.2,-38.7 border yes | shift +0 -1 1.000 +0.603
+650 terrain 450 450 443 | x: 34 46 25 32 | y: 132 251 84 12 | shift +0 +0 0.873 +0.000
+650 terrain region 0,28,176,184 129 centre -91.3,+32.3 border yes | shift +0 +0 0.888 +0.000
+650 prop 256 246 190 | x: 0 0 21 38 | y: 5 119 34 17 | shift +0 +0 0.797 +0.000
+650 prop region 211,54,319,59 121 centre +107.8,-36.1 border yes | shift -2 -1 0.569 +0.130
+650 actor 619 619 442 | x: 37 53 63 44 | y: 18 153 164 61 | shift +0 +0 0.814 +0.000
+650 actor region 46,61,274,149 605 centre +0.4,+10.2 border no | shift +0 +0 0.815 +0.000
+661 uncovered 487 487 479 | x: 27 0 0 8 | y: 0 474 0 0 | shift +2 +0 0.942 +0.006
+661 uncovered region 0,0,319,52 487 centre +5.7,-66.7 border yes | shift +2 +0 0.942 +0.006
+661 ocean 75 75 75 | x: 0 0 0 2 | y: 0 75 0 0 | shift +0 -1 1.000 +0.408
+661 ocean region 190,53,319,54 75 centre +106.2,-38.7 border yes | shift +0 -1 1.000 +0.408
+661 terrain 316 316 308 | x: 40 56 49 26 | y: 74 113 56 45 | shift +0 +0 0.911 +0.000
+661 terrain region 0,27,176,184 120 centre -91.5,+32.4 border yes | shift -1 +0 0.912 +0.016
+661 prop 222 211 142 | x: 0 0 59 24 | y: 25 32 21 41 | shift +0 +0 0.828 +0.000
+661 prop region 172,141,201,184 100 centre +25.1,+73.2 border yes | shift +0 +0 0.872 +0.000
+661 actor 775 775 521 | x: 32 120 190 39 | y: 18 103 74 124 | shift +0 +0 0.763 +0.000
+661 actor region 46,61,274,149 754 centre +0.3,+10.1 border no | shift +0 +0 0.767 +0.000
+673 uncovered 894 894 848 | x: 28 0 0 9 | y: 0 843 0 0 | shift +2 +0 0.895 +0.009
+673 uncovered region 0,0,319,53 894 centre +6.0,-66.4 border yes | shift +2 +0 0.895 +0.009
+673 ocean 38 38 38 | x: 0 0 0 1 | y: 0 38 0 0 | shift +0 -1 1.000 +0.704
+673 ocean region 266,54,319,54 38 centre +133.0,-38.0 border yes | shift +0 -1 1.000 +0.704
+673 terrain 427 427 423 | x: 33 60 39 28 | y: 167 236 88 9 | shift +0 +0 0.881 +0.000
+673 terrain region 0,28,319,184 206 centre -6.0,+32.9 border yes | shift +0 +0 0.892 +0.000
+673 prop 319 319 235 | x: 0 0 32 41 | y: 21 58 129 38 | shift +0 +0 0.772 +0.000
+673 prop region 172,141,201,184 205 centre +25.5,+73.1 border yes | shift +0 +0 0.747 +0.000
+673 actor 880 880 425 | x: 39 91 51 55 | y: 31 64 188 17 | shift +0 +0 0.737 +0.000
+673 actor region 47,61,274,149 865 centre +2.0,+10.0 border no | shift +0 +0 0.738 +0.000
+683 uncovered 891 891 847 | x: 28 0 0 9 | y: 0 842 0 0 | shift +2 +0 0.896 +0.009
+683 uncovered region 0,0,319,53 891 centre +6.1,-66.5 border yes | shift +2 +0 0.896 +0.009
+683 ocean 38 38 38 | x: 0 0 0 1 | y: 0 38 0 0 | shift +0 -1 1.000 +0.704
+683 ocean region 266,54,319,54 38 centre +133.0,-38.0 border yes | shift +0 -1 1.000 +0.704
+683 terrain 457 440 436 | x: 34 60 48 29 | y: 165 266 80 12 | shift +0 +0 0.877 +0.000
+683 terrain region 0,28,319,184 209 centre -6.1,+32.9 border yes | shift +0 +0 0.895 +0.000
+683 prop 362 362 287 | x: 0 0 140 72 | y: 9 65 65 39 | shift +0 +0 0.717 +0.000
+683 prop region 172,141,201,184 207 centre +25.3,+73.4 border yes | shift +0 +0 0.720 +0.000
+683 actor 1051 1045 308 | x: 24 55 41 39 | y: 29 63 145 26 | shift +0 +0 0.686 +0.000
+683 actor region 47,61,274,149 1038 centre +2.2,+10.1 border no | shift +0 +0 0.686 +0.000
+694 uncovered 891 891 847 | x: 28 0 0 9 | y: 0 842 0 0 | shift +2 +0 0.896 +0.009
+694 uncovered region 0,0,319,53 891 centre +6.1,-66.5 border yes | shift +2 +0 0.896 +0.009
+694 ocean 38 38 38 | x: 0 0 0 1 | y: 0 38 0 0 | shift +0 -1 1.000 +0.704
+694 ocean region 266,54,319,54 38 centre +133.0,-38.0 border yes | shift +0 -1 1.000 +0.704
+694 terrain 429 412 409 | x: 34 57 14 34 | y: 167 272 88 7 | shift +0 +0 0.885 +0.000
+694 terrain region 0,28,319,184 188 centre -6.1,+32.9 border yes | shift +0 +0 0.903 +0.000
+694 prop 300 292 209 | x: 0 0 49 68 | y: 7 72 72 24 | shift +0 +0 0.780 +0.000
+694 prop region 172,141,200,184 146 centre +24.8,+73.2 border yes | shift +0 +0 0.815 +0.000
+694 actor 1097 1090 339 | x: 28 58 53 52 | y: 39 65 150 20 | shift +0 +0 0.676 +0.000
+694 actor region 46,61,274,149 1082 centre +2.1,+9.7 border no | shift +0 +0 0.677 +0.000
+705 uncovered 875 875 847 | x: 28 0 0 9 | y: 0 842 0 0 | shift +2 +0 0.897 +0.009
+705 uncovered region 0,0,319,53 875 centre +6.2,-66.5 border yes | shift +2 +0 0.897 +0.009
+705 ocean 38 38 38 | x: 0 0 0 1 | y: 0 38 0 0 | shift +0 -1 1.000 +0.704
+705 ocean region 266,54,319,54 38 centre +133.0,-38.0 border yes | shift +0 -1 1.000 +0.704
+705 terrain 522 522 516 | x: 24 66 111 38 | y: 152 278 99 16 | shift -1 +0 0.858 +0.004
+705 terrain region 0,27,319,184 252 centre -6.0,+32.8 border yes | shift -1 +0 0.886 +0.017
+705 prop 348 327 236 | x: 0 0 129 66 | y: 10 54 34 58 | shift +0 +0 0.752 +0.000
+705 prop region 171,141,200,184 178 centre +24.7,+72.8 border yes | shift +0 +2 0.807 +0.025
+705 actor 1149 1149 593 | x: 26 142 165 44 | y: 35 74 224 27 | shift +0 +0 0.655 +0.000
+705 actor region 46,61,274,149 1126 centre +2.9,+9.6 border no | shift -1 +0 0.658 +0.001
+716 uncovered 425 425 416 | x: 3 0 0 9 | y: 0 416 0 0 | shift +2 +0 0.948 +0.003
+716 uncovered region 0,0,319,53 425 centre +6.3,-66.5 border yes | shift +2 +0 0.948 +0.003
+716 ocean 38 38 38 | x: 0 0 0 1 | y: 0 38 0 0 | shift +0 -1 1.000 +0.704
+716 ocean region 266,54,319,54 38 centre +133.0,-38.0 border yes | shift +0 -1 1.000 +0.704
+716 terrain 272 251 249 | x: 26 65 67 32 | y: 102 64 42 14 | shift +0 +0 0.930 +0.000
+716 terrain region 0,27,319,184 144 centre -5.8,+33.1 border yes | shift +0 +0 0.929 +0.000
+716 prop 411 411 304 | x: 0 0 222 49 | y: 21 4 60 57 | shift +0 +0 0.719 +0.000
+716 prop region 171,141,200,184 243 centre +24.2,+73.0 border yes | shift -1 +0 0.727 +0.015
+716 actor 1091 1085 508 | x: 12 119 159 47 | y: 140 84 52 38 | shift +0 +0 0.679 +0.000
+716 actor region 46,60,274,149 1067 centre +0.7,+9.0 border no | shift +0 +0 0.680 +0.000
+727 uncovered 1128 1128 1128 | x: 45 11 0 21 | y: 0 898 227 0 | shift +0 +0 0.836 +0.000
+727 uncovered region 0,0,319,109 1120 centre +19.6,-47.4 border yes | shift +1 +0 0.836 +0.000
+727 terrain 156 156 152 | x: 29 12 2 15 | y: 0 33 52 69 | shift +0 +0 0.894 +0.000
+727 terrain region 0,46,101,184 118 centre -114.7,+33.9 border yes | shift +0 +0 0.893 +0.000
+727 prop 272 272 248 | x: 55 49 44 53 | y: 43 30 43 11 | shift +0 +0 0.883 +0.000
+727 prop region 94,52,319,122 267 centre -8.0,-0.2 border yes | shift +0 +0 0.884 +0.000
+727 actor 306 306 300 | x: 1 6 2 6 | y: 0 0 300 4 | shift +0 +0 0.821 +0.000
+727 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+738 uncovered 1055 1055 1055 | x: 32 2 0 3 | y: 0 832 220 0 | shift +0 +0 0.846 +0.000
+738 uncovered region 0,0,319,109 1047 centre +19.8,-47.6 border yes | shift +0 +0 0.845 +0.000
+738 terrain 135 135 130 | x: 29 5 1 14 | y: 0 25 40 66 | shift +0 +0 0.907 +0.000
+738 terrain region 0,46,100,184 102 centre -114.9,+34.0 border yes | shift +0 +0 0.906 +0.000
+738 prop 258 258 218 | x: 20 55 51 51 | y: 40 9 50 18 | shift +0 +0 0.893 +0.000
+738 prop region 92,52,319,122 253 centre -8.6,-0.4 border yes | shift +0 +0 0.894 +0.000
+738 actor 307 307 300 | x: 1 6 2 6 | y: 0 0 300 4 | shift +0 +0 0.821 +0.000
+738 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+749 uncovered 1056 1056 1056 | x: 31 8 0 13 | y: 0 838 215 0 | shift +0 +0 0.844 +0.000
+749 uncovered region 0,0,319,109 1048 centre +20.1,-47.8 border yes | shift +0 +0 0.844 +0.000
+749 terrain 138 138 136 | x: 30 10 2 9 | y: 0 25 41 69 | shift +0 +0 0.903 +0.000
+749 terrain region 0,46,98,184 105 centre -115.2,+34.1 border yes | shift +0 +0 0.901 +0.000
+749 prop 326 326 279 | x: 75 54 60 45 | y: 46 35 45 36 | shift +0 +0 0.869 +0.000
+749 prop region 90,51,319,123 317 centre -9.4,-0.8 border yes | shift +0 +0 0.871 +0.000
+749 actor 304 304 298 | x: 0 6 1 6 | y: 0 0 298 4 | shift +0 +0 0.822 +0.000
+749 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+760 uncovered 1016 1016 1016 | x: 30 0 0 1 | y: 0 802 212 0 | shift +0 +0 0.849 +0.000
+760 uncovered region 0,0,319,109 1008 centre +20.3,-48.0 border yes | shift +0 +0 0.849 +0.000
+760 terrain 142 142 139 | x: 29 3 2 9 | y: 0 33 34 73 | shift +0 +0 0.899 +0.000
+760 terrain region 0,46,97,184 108 centre -115.4,+34.2 border yes | shift +0 +0 0.897 +0.000
+760 prop 294 294 264 | x: 38 60 64 53 | y: 75 5 22 55 | shift +0 +0 0.884 +0.000
+760 prop region 88,50,319,123 285 centre -10.0,-1.2 border yes | shift +0 +0 0.887 +0.000
+760 actor 305 305 298 | x: 0 6 1 6 | y: 0 0 298 4 | shift +0 +0 0.822 +0.000
+760 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+771 uncovered 1051 1051 1051 | x: 30 2 1 31 | y: 0 834 214 0 | shift +0 +0 0.843 +0.000
+771 uncovered region 0,0,319,109 1042 centre +20.6,-48.1 border yes | shift +0 +0 0.843 +0.000
+771 terrain 135 135 128 | x: 28 3 2 9 | y: 0 25 31 72 | shift +0 +0 0.903 +0.000
+771 terrain region 0,46,97,184 99 centre -115.7,+34.3 border yes | shift +0 +0 0.904 +0.000
+771 prop 252 252 217 | x: 31 52 39 49 | y: 34 22 12 28 | shift +0 +0 0.902 +0.000
+771 prop region 86,49,319,123 244 centre -11.0,-1.4 border yes | shift +0 +0 0.904 +0.000
+771 actor 303 303 298 | x: 0 6 1 6 | y: 0 0 298 4 | shift +0 +0 0.823 +0.000
+771 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+782 uncovered 994 994 994 | x: 28 5 0 2 | y: 0 784 210 0 | shift +0 +0 0.850 +0.000
+782 uncovered region 0,0,319,109 986 centre +21.0,-48.3 border yes | shift +0 +0 0.850 +0.000
+782 terrain 142 142 134 | x: 29 2 3 12 | y: 0 25 30 77 | shift +0 +0 0.897 +0.000
+782 terrain region 0,46,97,184 96 centre -116.1,+34.4 border yes | shift +0 +0 0.905 +0.000
+782 prop 259 259 219 | x: 33 52 55 52 | y: 59 9 37 29 | shift +0 +0 0.902 +0.000
+782 prop region 83,47,319,124 251 centre -12.3,-2.0 border yes | shift +0 +0 0.905 +0.000
+782 actor 303 303 299 | x: 0 6 1 6 | y: 0 0 298 5 | shift +0 +0 0.823 +0.000
+782 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+793 uncovered 1018 1018 1018 | x: 37 10 0 13 | y: 0 803 214 0 | shift +0 +0 0.846 +0.000
+793 uncovered region 0,0,319,109 1010 centre +21.3,-48.5 border yes | shift +0 +0 0.845 +0.000
+793 terrain 148 148 143 | x: 28 2 3 12 | y: 0 33 31 78 | shift +0 +0 0.890 +0.000
+793 terrain region 0,46,97,184 106 centre -116.4,+34.5 border yes | shift +0 +0 0.893 +0.000
+793 prop 239 239 212 | x: 38 56 49 47 | y: 66 14 34 23 | shift +0 +0 0.911 +0.000
+793 prop region 81,46,319,124 235 centre -13.1,-2.5 border yes | shift +0 +0 0.912 +0.000
+793 actor 303 303 299 | x: 0 6 1 6 | y: 0 0 298 5 | shift +0 +0 0.823 +0.000
+793 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+804 uncovered 984 984 984 | x: 40 2 0 13 | y: 0 781 203 0 | shift +0 +0 0.850 +0.000
+804 uncovered region 0,0,319,109 976 centre +21.6,-48.7 border yes | shift +0 +0 0.849 +0.000
+804 terrain 144 144 139 | x: 28 2 2 8 | y: 0 33 27 78 | shift +0 +0 0.891 +0.000
+804 terrain region 0,47,97,184 103 centre -116.7,+34.8 border yes | shift +0 +0 0.894 +0.000
+804 prop 303 303 268 | x: 74 63 48 54 | y: 25 32 37 28 | shift +0 +0 0.890 +0.000
+804 prop region 78,44,319,125 298 centre -14.0,-2.7 border yes | shift +0 +0 0.891 +0.000
+804 actor 303 303 299 | x: 0 6 1 6 | y: 0 0 298 5 | shift +0 +0 0.823 +0.000
+804 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+815 uncovered 946 946 945 | x: 24 18 0 1 | y: 0 739 200 0 | shift +0 +0 0.853 +0.000
+815 uncovered region 0,0,319,109 938 centre +22.3,-48.9 border yes | shift +0 +0 0.852 +0.000
+815 terrain 170 170 161 | x: 27 36 2 8 | y: 0 34 35 71 | shift +0 +0 0.868 +0.000
+815 terrain region 0,46,97,184 136 centre -117.1,+34.9 border yes | shift -2 -1 0.886 +0.029
+815 prop 315 315 278 | x: 33 65 64 74 | y: 70 36 34 31 | shift +0 +0 0.889 +0.000
+815 prop region 75,41,319,126 310 centre -15.3,-3.4 border yes | shift +0 +0 0.890 +0.000
+815 actor 303 303 300 | x: 0 6 1 7 | y: 0 0 298 5 | shift +0 +0 0.823 +0.000
+815 actor region 77,118,243,184 298 centre +0.5,+59.4 border yes | shift +0 +0 0.825 +0.000
+826 uncovered 142 142 104 | x: 11 48 21 0 | y: 0 79 0 0 | shift -1 +0 0.979 +0.005
+826 uncovered region 187,0,319,60 55 centre +100.1,-65.4 border yes | shift +0 +0 0.982 +0.000
+826 terrain 230 219 213 | x: 21 111 11 14 | y: 44 25 30 43 | shift +0 +0 0.851 +0.000
+826 terrain region 0,61,153,184 125 centre -92.4,+41.3 border yes | shift -2 +1 0.973 +0.232
+826 prop 1370 1365 1163 | x: 80 339 361 68 | y: 132 106 247 117 | shift +0 +0 0.781 +0.000
+826 prop region 146,113,192,184 625 centre +7.3,+61.8 border yes | shift -1 +0 0.751 +0.065
+826 actor 364 362 191 | x: 26 38 65 13 | y: 21 32 44 24 | shift +0 +0 0.833 +0.000
+826 actor region 81,61,238,117 361 centre +1.1,-5.3 border no | shift +0 +0 0.834 +0.000
+837 uncovered 284 284 274 | x: 11 32 20 1 | y: 0 260 0 0 | shift +0 +0 0.942 +0.000
+837 uncovered region 190,0,319,60 163 centre +101.9,-65.5 border yes | shift +0 +0 0.943 +0.000
+837 terrain 257 246 235 | x: 7 120 15 8 | y: 49 30 48 35 | shift -1 +0 0.843 +0.015
+837 terrain region 0,62,154,184 131 centre -90.9,+44.8 border yes | shift -2 +2 0.989 +0.272
+837 prop 1468 1459 1261 | x: 86 448 268 106 | y: 111 143 341 124 | shift +0 +0 0.781 +0.000
+837 prop region 0,0,230,102 713 centre -40.6,-46.1 border yes | shift -1 +0 0.818 +0.004
+837 actor 501 499 279 | x: 24 79 72 21 | y: 35 108 14 12 | shift +0 +0 0.773 +0.000
+837 actor region 81,61,239,117 492 centre +1.6,-5.3 border no | shift +0 +0 0.776 +0.000
+848 uncovered 259 259 254 | x: 10 38 20 1 | y: 0 237 0 0 | shift -1 +0 0.938 +0.000
+848 uncovered region 193,0,319,60 152 centre +104.3,-65.9 border yes | shift +0 +0 0.943 +0.000
+848 terrain 254 253 245 | x: 11 83 14 10 | y: 80 18 42 63 | shift +0 +0 0.823 +0.000
+848 terrain region 0,62,154,184 109 centre -86.6,+50.4 border yes | shift -2 +2 0.990 +0.209
+848 prop 1422 1414 1243 | x: 47 403 499 119 | y: 103 171 156 77 | shift -1 +0 0.808 +0.007
+848 prop region 0,0,237,112 778 centre -51.9,-42.1 border yes | shift -1 +0 0.816 +0.004
+848 actor 482 480 269 | x: 21 74 74 19 | y: 33 108 15 12 | shift +0 +0 0.782 +0.000
+848 actor region 81,61,239,117 465 centre +1.8,-5.2 border no | shift +0 +0 0.787 +0.000
+859 uncovered 224 224 212 | x: 8 48 20 8 | y: 0 186 0 0 | shift +0 +0 0.927 +0.000
+859 uncovered region 198,0,319,60 128 centre +107.6,-66.6 border yes | shift +0 +0 0.948 +0.000
+859 terrain 188 188 174 | x: 24 25 15 10 | y: 57 12 20 65 | shift +0 +0 0.853 +0.000
+859 terrain region 0,103,155,184 54 centre -77.6,+58.0 border yes | shift -1 +2 0.989 +0.136
+859 prop 1322 1307 1151 | x: 92 271 238 149 | y: 86 109 375 131 | shift +0 +0 0.825 +0.000
+859 prop region 0,0,254,131 630 centre -58.2,-36.8 border yes | shift +0 +0 0.867 +0.000
+859 actor 350 348 163 | x: 13 19 54 17 | y: 26 61 13 15 | shift +0 +0 0.842 +0.000
+859 actor region 81,61,239,117 341 centre +1.7,-5.5 border no | shift +0 +0 0.845 +0.000
+871 uncovered 145 145 135 | x: 1 2 20 1 | y: 0 131 0 0 | shift +0 +0 0.944 +0.000
+871 uncovered region 203,0,319,60 113 centre +110.9,-67.5 border yes | shift +0 +0 0.949 +0.000
+871 terrain 149 149 141 | x: 26 41 17 10 | y: 30 15 14 52 | shift +0 +0 0.871 +0.000
+871 terrain region 0,103,155,184 58 centre -70.5,+60.3 border yes | shift -1 +2 0.990 +0.140
+871 prop 1698 1688 1439 | x: 64 488 306 116 | y: 43 149 441 173 | shift +0 +0 0.771 +0.000
+871 prop region 0,0,265,151 921 centre -58.6,-33.2 border yes | shift -1 +0 0.851 +0.054
+871 actor 421 419 248 | x: 30 44 71 22 | y: 29 109 15 14 | shift +0 +0 0.810 +0.000
+871 actor region 81,61,238,117 415 centre +1.5,-5.4 border no | shift +0 +0 0.812 +0.000
+881 uncovered 135 135 133 | x: 1 2 18 3 | y: 0 129 0 0 | shift +0 +0 0.942 +0.000
+881 uncovered region 207,0,319,60 99 centre +114.7,-69.0 border yes | shift +0 +0 0.946 +0.000
+881 terrain 182 177 160 | x: 65 16 17 12 | y: 29 12 8 98 | shift +0 +1 0.860 +0.005
+881 terrain region 0,103,156,184 68 centre -63.3,+60.5 border yes | shift -1 +2 0.983 +0.147
+881 prop 1440 1337 1089 | x: 59 351 257 132 | y: 100 156 269 42 | shift +0 +0 0.824 +0.000
+881 prop region 0,0,279,178 780 centre -51.9,-29.4 border yes | shift +0 +0 0.844 +0.000
+881 actor 342 340 147 | x: 19 17 31 18 | y: 26 61 12 14 | shift +0 +0 0.847 +0.000
+881 actor region 81,61,239,117 336 centre +1.5,-5.5 border no | shift +0 +0 0.849 +0.000
+892 uncovered 152 152 136 | x: 1 5 29 2 | y: 0 125 0 0 | shift +0 +0 0.925 +0.000
+892 uncovered region 212,0,319,60 99 centre +118.0,-71.4 border yes | shift +0 +0 0.925 +0.000
+892 terrain 194 194 179 | x: 2 65 35 19 | y: 31 14 17 63 | shift +0 +0 0.850 +0.000
+892 terrain region 178,45,319,184 81 centre +100.2,+45.2 border yes | shift +0 +1 0.949 +0.127
+892 prop 1662 1660 1363 | x: 39 383 591 128 | y: 127 146 235 70 | shift -1 +0 0.800 +0.028
+892 prop region 0,0,299,184 1018 centre -36.6,-26.8 border yes | shift -1 +0 0.814 +0.036
+892 actor 484 482 280 | x: 25 80 76 24 | y: 33 105 14 13 | shift +0 +0 0.783 +0.000
+892 actor region 81,61,239,117 470 centre +1.9,-5.6 border no | shift +0 +0 0.788 +0.000
+903 uncovered 104 104 104 | x: 0 3 16 2 | y: 0 97 0 0 | shift +0 +0 0.943 +0.000
+903 uncovered region 56,0,111,60 38 centre -75.8,-68.1 border yes | shift +0 +0 0.963 +0.000
+903 terrain 227 226 219 | x: 27 62 31 26 | y: 55 15 20 89 | shift +0 +0 0.842 +0.000
+903 terrain region 7,62,156,184 77 centre -58.3,+54.7 border yes | shift +0 +0 0.877 +0.000
+903 prop 1453 1422 1229 | x: 54 258 517 121 | y: 130 137 267 101 | shift +0 +0 0.816 +0.000
+903 prop region 0,0,319,184 783 centre -14.2,-25.2 border yes | shift +0 +0 0.847 +0.000
+903 actor 465 463 271 | x: 27 69 77 23 | y: 29 110 11 13 | shift +0 +0 0.792 +0.000
+903 actor region 81,61,238,117 459 centre +1.7,-5.6 border no | shift +0 +0 0.794 +0.000
+914 uncovered 124 124 120 | x: 2 0 6 3 | y: 0 116 0 0 | shift +0 +0 0.950 +0.000
+914 uncovered region 19,0,105,60 74 centre -97.1,-65.6 border yes | shift +0 +0 0.960 +0.000
+914 terrain 193 193 185 | x: 2 22 48 20 | y: 65 8 13 77 | shift +0 +0 0.869 +0.000
+914 terrain region 178,103,319,184 88 centre +93.4,+65.5 border yes | shift +0 +1 0.926 +0.166
+914 prop 1641 1610 1320 | x: 81 290 295 287 | y: 226 70 345 199 | shift +0 +0 0.795 +0.000
+914 prop region 0,0,319,184 950 centre +10.5,-20.5 border yes | shift +0 +0 0.815 +0.000
+914 actor 359 357 183 | x: 19 32 57 23 | y: 28 58 9 13 | shift +0 +0 0.838 +0.000
+914 actor region 81,61,239,117 348 centre +1.9,-5.5 border no | shift +0 +0 0.842 +0.000
+925 uncovered 219 219 214 | x: 11 18 48 3 | y: 0 197 0 0 | shift -1 +0 0.951 +0.015
+925 uncovered region 0,0,99,60 123 centre -114.9,-63.3 border yes | shift -1 +0 0.959 +0.006
+925 terrain 361 361 343 | x: 11 99 82 30 | y: 76 14 56 102 | shift +0 +0 0.774 +0.000
+925 terrain region 0,62,157,184 132 centre -83.6,+35.3 border yes | shift -1 +0 0.815 +0.025
+925 prop 1814 1768 1471 | x: 55 231 626 159 | y: 119 193 399 125 | shift -1 +0 0.788 +0.009
+925 prop region 0,0,319,170 948 centre +67.0,-20.9 border yes | shift +0 +0 0.814 +0.000
+925 actor 421 419 252 | x: 19 58 72 19 | y: 36 105 13 12 | shift +0 +0 0.810 +0.000
+925 actor region 81,61,239,117 407 centre +1.9,-5.5 border no | shift +0 +0 0.815 +0.000
+936 uncovered 709 709 684 | x: 12 33 20 4 | y: 0 659 0 0 | shift -1 -1 0.867 +0.068
+936 uncovered region 0,0,90,60 445 centre -119.3,-63.3 border yes | shift -1 -1 0.867 +0.057
+936 terrain 276 276 262 | x: 5 106 44 12 | y: 94 15 40 22 | shift -1 +0 0.841 +0.028
+936 terrain region 0,62,157,184 103 centre -90.1,+38.7 border yes | shift -2 +0 0.985 +0.210
+936 prop 1868 1861 1564 | x: 20 133 333 218 | y: 143 180 751 220 | shift +0 +0 0.758 +0.000
+936 prop region 152,103,208,184 1053 centre +15.9,+61.1 border yes | shift -1 -1 0.698 +0.129
+936 actor 477 475 281 | x: 16 42 67 9 | y: 45 109 33 12 | shift +0 +0 0.787 +0.000
+936 actor region 81,61,239,118 469 centre +1.6,-5.9 border no | shift +0 +0 0.789 +0.000
+948 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+948 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+948 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+948 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+948 terrain 115 115 107 | x: 21 0 46 0 | y: 0 1 2 78 | shift +0 +0 0.912 +0.000
+948 terrain region 0,117,319,184 71 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.159
+948 prop 1617 1321 1038 | x: 9 379 342 191 | y: 200 119 46 111 | shift -1 +0 0.839 +0.082
+948 prop region 0,0,319,155 1617 centre +2.7,-13.0 border yes | shift -1 +0 0.839 +0.082
+958 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+958 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+958 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+958 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+958 terrain 117 117 108 | x: 21 1 46 0 | y: 0 2 2 78 | shift +0 +0 0.911 +0.000
+958 terrain region 0,117,319,184 71 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.159
+958 prop 1617 1321 1038 | x: 9 379 342 191 | y: 200 119 46 111 | shift -1 +0 0.839 +0.082
+958 prop region 0,0,319,155 1617 centre +2.7,-13.0 border yes | shift -1 +0 0.839 +0.082
+958 actor 21 21 10 | x: 1 7 0 0 | y: 1 0 0 2 | shift +0 +0 0.488 +0.000
+958 actor region 81,89,88,99 21 centre -74.9,+1.0 border no | shift +0 +0 0.488 +0.000
+969 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+969 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+969 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+969 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+969 terrain 120 120 112 | x: 23 2 46 0 | y: 0 1 6 80 | shift +0 +0 0.916 +0.000
+969 terrain region 0,117,319,184 71 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.159
+969 prop 1622 1326 1043 | x: 9 384 342 191 | y: 200 119 46 111 | shift -1 +0 0.837 +0.083
+969 prop region 0,0,319,155 1622 centre +2.7,-13.1 border yes | shift -1 +0 0.837 +0.083
+969 actor 56 56 21 | x: 4 14 0 0 | y: 1 0 6 6 | shift +0 +0 0.674 +0.000
+969 actor region 99,91,119,101 54 centre -48.8,+4.0 border no | shift +0 +0 0.550 +0.000
+980 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+980 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+980 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+980 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+980 terrain 125 125 116 | x: 25 6 46 0 | y: 0 2 7 82 | shift +0 +0 0.912 +0.000
+980 terrain region 0,117,319,184 71 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.159
+980 prop 1609 1313 1035 | x: 4 379 342 191 | y: 200 119 46 114 | shift -1 +0 0.840 +0.083
+980 prop region 0,0,319,155 1609 centre +2.7,-13.1 border yes | shift -1 +0 0.840 +0.083
+980 actor 60 60 25 | x: 5 21 0 0 | y: 0 0 8 2 | shift +0 +0 0.643 +0.000
+980 actor region 132,91,151,101 58 centre -16.0,+4.8 border no | shift +0 +0 0.504 +0.000
+991 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+991 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+991 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+991 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+991 terrain 124 124 115 | x: 21 0 51 3 | y: 0 1 5 84 | shift +0 +0 0.913 +0.000
+991 terrain region 0,117,319,184 72 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.162
+991 prop 1619 1323 1041 | x: 9 379 345 190 | y: 200 119 46 112 | shift -1 +0 0.837 +0.083
+991 prop region 0,0,319,155 1619 centre +2.6,-13.1 border yes | shift -1 +0 0.837 +0.083
+991 actor 46 46 20 | x: 0 0 10 6 | y: 0 0 4 5 | shift +0 +0 0.740 +0.000
+991 actor region 163,90,182,100 42 centre +15.0,+4.1 border no | shift +0 +0 0.647 +0.000
+1002 uncovered 281 281 32 | x: 0 0 32 0 | y: 0 15 0 0 | shift -1 +0 0.954 +0.005
+1002 uncovered region 15,0,263,56 281 centre -16.4,-66.0 border yes | shift -1 +0 0.954 +0.005
+1002 ocean 169 169 169 | x: 0 0 2 1 | y: 0 167 0 0 | shift -1 -1 1.000 +0.486
+1002 ocean region 62,57,235,58 169 centre -11.0,-34.5 border no | shift -1 -1 1.000 +0.486
+1002 terrain 124 124 116 | x: 21 0 51 1 | y: 0 1 7 81 | shift +0 +0 0.913 +0.000
+1002 terrain region 0,117,319,184 72 centre +9.5,+63.0 border yes | shift -1 +2 0.985 +0.161
+1002 prop 1627 1331 1040 | x: 9 379 343 191 | y: 200 119 46 111 | shift -1 +0 0.835 +0.082
+1002 prop region 0,0,319,155 1627 centre +2.6,-13.1 border yes | shift -1 +0 0.835 +0.082
+1002 actor 47 47 21 | x: 0 0 11 6 | y: 0 0 3 3 | shift +0 +0 0.727 +0.000
+1002 actor region 192,89,212,99 45 centre +44.4,+2.6 border no | shift +0 +0 0.628 +0.000
+1013 uncovered 53 53 52 | x: 1 13 0 0 | y: 0 0 47 1 | shift +0 +0 0.922 +0.000
+1013 uncovered region 35,140,87,184 53 centre -101.6,+68.9 border yes | shift +0 +0 0.921 +0.000
+1013 prop 841 821 494 | x: 18 383 9 8 | y: 7 125 101 29 | shift -1 -2 0.909 +0.250
+1013 prop region 0,0,202,184 841 centre -86.0,-22.5 border yes | shift -1 -2 0.909 +0.250
+1013 actor 977 977 844 | x: 166 243 370 2 | y: 37 80 226 40 | shift +0 +0 0.806 +0.000
+1013 actor region 60,0,319,184 977 centre +61.7,+12.0 border yes | shift +0 +0 0.806 +0.000
+1024 uncovered 63 63 61 | x: 1 12 0 0 | y: 0 0 55 1 | shift +0 +0 0.920 +0.000
+1024 uncovered region 34,137,89,184 62 centre -101.5,+67.5 border yes | shift +0 +0 0.920 +0.000
+1024 prop 526 526 392 | x: 8 344 18 2 | y: 7 74 86 39 | shift -1 -1 0.909 +0.164
+1024 prop region 0,0,202,184 526 centre -85.9,-23.0 border yes | shift -1 -1 0.909 +0.164
+1024 actor 975 975 847 | x: 166 238 370 2 | y: 37 80 234 39 | shift +0 +0 0.806 +0.000
+1024 actor region 63,0,319,184 975 centre +61.6,+12.0 border yes | shift +0 +0 0.806 +0.000
+1035 uncovered 51 51 48 | x: 1 12 0 0 | y: 0 0 45 1 | shift +0 +0 0.940 +0.000
+1035 uncovered region 33,134,91,184 47 centre -102.0,+66.4 border yes | shift +0 +0 0.943 +0.000
+1035 prop 584 584 425 | x: 7 367 18 0 | y: 7 72 104 34 | shift -1 -1 0.909 +0.203
+1035 prop region 0,0,202,184 584 centre -85.8,-23.6 border yes | shift -1 -1 0.909 +0.203
+1035 actor 993 993 864 | x: 165 241 386 2 | y: 37 94 232 40 | shift +0 -1 0.806 +0.002
+1035 actor region 66,0,319,184 993 centre +61.5,+12.0 border yes | shift +0 -1 0.806 +0.002
+1046 uncovered 82 82 81 | x: 4 16 0 0 | y: 0 0 73 4 | shift +0 +0 0.906 +0.000
+1046 uncovered region 32,130,83,184 67 centre -103.5,+66.1 border yes | shift +0 +0 0.920 +0.000
+1046 prop 585 571 343 | x: 15 307 18 0 | y: 7 71 67 20 | shift -1 -2 0.899 +0.189
+1046 prop region 0,0,202,184 585 centre -85.7,-24.5 border yes | shift -1 -2 0.899 +0.189
+1046 actor 1175 1034 891 | x: 171 248 386 2 | y: 37 94 254 47 | shift +0 -1 0.804 +0.004
+1046 actor region 68,0,319,184 1175 centre +61.0,+12.1 border yes | shift +0 -1 0.804 +0.004
+1057 uncovered 69 69 67 | x: 0 15 0 0 | y: 0 0 64 0 | shift +0 +0 0.925 +0.000
+1057 uncovered region 31,127,97,184 69 centre -100.1,+61.9 border yes | shift +0 +0 0.925 +0.000
+1057 prop 547 547 409 | x: 20 311 18 0 | y: 7 71 123 25 | shift -1 -1 0.895 +0.156
+1057 prop region 0,0,202,184 524 centre -86.7,-26.8 border yes | shift -1 -1 0.908 +0.167
+1057 actor 1098 1098 909 | x: 184 263 370 2 | y: 37 80 273 57 | shift +0 +0 0.803 +0.000
+1057 actor region 68,0,319,184 1098 centre +59.3,+12.0 border yes | shift +0 +0 0.803 +0.000
+1068 uncovered 109 109 97 | x: 0 17 0 0 | y: 0 0 94 0 | shift +0 +0 0.892 +0.000
+1068 uncovered region 29,123,100,184 109 centre -99.4,+59.5 border yes | shift +0 +0 0.892 +0.000
+1068 prop 540 539 393 | x: 23 337 14 4 | y: 11 57 93 25 | shift -1 -1 0.874 +0.133
+1068 prop region 0,0,202,184 536 centre -93.4,-23.5 border yes | shift -1 -1 0.878 +0.136
+1068 actor 1276 1273 1030 | x: 200 284 379 8 | y: 89 226 222 39 | shift +0 +0 0.795 +0.000
+1068 actor region 68,0,319,184 1276 centre +56.3,+8.0 border yes | shift +0 +0 0.795 +0.000
+1079 uncovered 135 135 131 | x: 0 22 0 0 | y: 0 0 126 3 | shift +0 +0 0.884 +0.000
+1079 uncovered region 27,118,104,184 135 centre -99.1,+56.5 border yes | shift +0 +0 0.884 +0.000
+1079 prop 664 661 402 | x: 29 327 14 0 | y: 8 67 110 22 | shift -1 -2 0.884 +0.217
+1079 prop region 0,0,202,184 664 centre -85.2,-27.3 border yes | shift -1 -2 0.884 +0.217
+1079 actor 962 962 835 | x: 164 237 370 2 | y: 37 80 222 39 | shift +0 +0 0.806 +0.000
+1079 actor region 68,0,319,184 962 centre +62.0,+11.9 border yes | shift +0 +0 0.806 +0.000
+1090 uncovered 147 147 144 | x: 0 21 0 0 | y: 0 0 142 0 | shift +0 +0 0.881 +0.000
+1090 uncovered region 26,113,107,184 147 centre -98.2,+53.4 border yes | shift +0 +0 0.881 +0.000
+1090 prop 614 614 454 | x: 39 355 18 0 | y: 8 70 130 28 | shift -1 -1 0.882 +0.196
+1090 prop region 0,0,202,184 614 centre -85.0,-28.5 border yes | shift -1 -1 0.882 +0.196
+1090 actor 962 962 835 | x: 164 237 370 2 | y: 37 80 222 39 | shift +0 +0 0.806 +0.000
+1090 actor region 68,0,319,184 962 centre +62.0,+11.9 border yes | shift +0 +0 0.806 +0.000
+1101 uncovered 165 165 161 | x: 7 22 0 0 | y: 0 0 159 0 | shift +0 +0 0.873 +0.000
+1101 uncovered region 24,107,109,184 165 centre -97.9,+50.2 border yes | shift +0 +0 0.873 +0.000
+1101 prop 440 440 374 | x: 28 309 18 0 | y: 7 69 82 16 | shift -1 -1 0.908 +0.133
+1101 prop region 0,0,202,184 440 centre -84.8,-29.9 border yes | shift -1 -1 0.908 +0.133
+1101 actor 952 952 825 | x: 154 236 370 2 | y: 37 80 222 34 | shift +0 +0 0.808 +0.000
+1101 actor region 68,0,319,184 952 centre +62.0,+11.9 border yes | shift +0 +0 0.808 +0.000
+1112 uncovered 101 101 83 | x: 3 37 10 0 | y: 1 47 0 0 | shift -1 +0 0.897 +0.072
+1112 uncovered region 0,0,9,35 60 centre -154.9,-75.3 border yes | shift -2 -1 0.961 +0.478
+1112 ocean 6 6 4 | x: 0 0 0 0 | y: 0 4 0 0 | shift -2 -2 1.000 +1.000
+1112 ocean region 140,84,143,84 4 centre -18.0,-8.0 border no | shift -2 -1 1.000 +1.000
+1112 terrain 383 383 310 | x: 9 189 65 11 | y: 4 12 24 81 | shift -1 +1 0.873 +0.178
+1112 terrain region 0,32,10,184 210 centre -156.0,+21.8 border yes | shift -2 -1 0.976 +0.594
+1112 prop 1514 1498 1250 | x: 31 410 470 98 | y: 77 366 120 41 | shift -1 +0 0.838 +0.065
+1112 prop region 2,0,319,184 1180 centre -3.9,-6.2 border yes | shift -1 +0 0.839 +0.093
+1112 actor 1245 1245 689 | x: 59 293 159 44 | y: 99 165 103 82 | shift +0 +0 0.755 +0.000
+1112 actor region 47,28,261,114 864 centre -2.4,-23.1 border no | shift -1 +0 0.765 +0.004
+1123 uncovered 266 266 252 | x: 14 44 21 0 | y: 3 211 0 0 | shift -1 +0 0.866 +0.029
+1123 uncovered region 268,0,319,77 174 centre +138.8,-58.0 border yes | shift -1 +0 0.876 +0.017
+1123 ocean 16 16 14 | x: 0 0 1 0 | y: 0 14 0 0 | shift -1 -1 0.958 +0.625
+1123 ocean region 295,78,302,78 8 centre +139.0,-14.0 border no | shift +0 -1 1.000 +1.000
+1123 terrain 298 291 280 | x: 20 143 45 15 | y: 1 23 36 104 | shift -1 +0 0.872 +0.054
+1123 terrain region 0,32,145,184 178 centre -115.3,+36.9 border yes | shift -1 +0 0.888 +0.082
+1123 prop 1502 1502 1095 | x: 45 379 445 53 | y: 101 254 92 54 | shift -1 +0 0.835 +0.038
+1123 prop region 30,0,319,171 1178 centre +3.2,-13.0 border yes | shift -1 +0 0.830 +0.050
+1123 actor 1334 1316 815 | x: 77 424 126 46 | y: 83 170 140 83 | shift +0 +0 0.751 +0.000
+1123 actor region 47,28,261,114 750 centre -2.3,-23.1 border no | shift +0 +0 0.798 +0.000
+1134 uncovered 357 357 332 | x: 20 36 25 0 | y: 2 302 0 0 | shift +0 +0 0.845 +0.000
+1134 uncovered region 250,0,319,78 264 centre +130.8,-56.8 border yes | shift +0 +0 0.849 +0.000
+1134 ocean 22 22 20 | x: 0 0 2 0 | y: 0 20 0 0 | shift +0 -1 0.941 +0.588
+1134 ocean region 284,78,302,78 15 centre +133.5,-14.0 border no | shift +0 -1 1.000 +0.789
+1134 terrain 292 284 270 | x: 40 88 35 15 | y: 1 33 26 139 | shift +0 +0 0.829 +0.000
+1134 terrain region 0,32,146,184 174 centre -114.6,+35.6 border yes | shift -1 +1 0.849 +0.025
+1134 prop 1071 1064 688 | x: 55 281 251 47 | y: 74 134 51 28 | shift +0 +0 0.831 +0.000
+1134 prop region 45,66,136,159 403 centre -78.3,+28.2 border no | shift -1 +0 0.767 +0.042
+1134 actor 1212 1189 659 | x: 69 279 91 49 | y: 70 148 142 67 | shift +0 +0 0.774 +0.000
+1134 actor region 47,28,261,115 724 centre -2.1,-23.1 border no | shift +0 +0 0.808 +0.000
+1145 uncovered 753 753 613 | x: 19 8 36 4 | y: 1 610 0 0 | shift +0 -1 0.847 +0.098
+1145 uncovered region 234,0,319,79 585 centre +123.8,-55.7 border yes | shift +2 -1 0.850 +0.108
+1145 ocean 36 36 34 | x: 0 0 0 0 | y: 0 34 0 0 | shift +0 -2 1.000 +1.000
+1145 ocean region 297,78,315,78 19 centre +146.5,-14.0 border no | shift +0 -1 1.000 +1.000
+1145 terrain 211 211 207 | x: 35 50 17 22 | y: 35 64 57 56 | shift +0 +0 0.878 +0.000
+1145 terrain region 0,33,147,184 107 centre -113.6,+33.7 border yes | shift +0 +0 0.903 +0.000
+1145 prop 868 826 608 | x: 55 131 160 60 | y: 35 219 119 17 | shift +0 -1 0.855 +0.004
+1145 prop region 67,0,241,50 312 centre -14.1,-71.4 border yes | shift +0 -1 0.853 +0.080
+1145 actor 1370 1363 745 | x: 70 181 84 39 | y: 38 303 248 32 | shift +0 +0 0.731 +0.000
+1145 actor region 47,28,261,114 1036 centre -2.2,-23.0 border no | shift +0 +0 0.713 +0.000
+1156 uncovered 305 305 301 | x: 24 29 4 39 | y: 248 21 0 0 | shift +2 +0 0.911 +0.003
+1156 uncovered region 222,0,319,80 212 centre +119.4,-55.0 border yes | shift +2 +0 0.941 +0.025
+1156 ocean 33 33 33 | x: 0 0 3 0 | y: 0 33 0 0 | shift +0 -1 1.000 +0.524
+1156 ocean region 253,81,273,81 15 centre +103.5,-11.0 border no | shift +0 -1 1.000 +0.714
+1156 terrain 276 276 270 | x: 35 91 13 14 | y: 23 39 29 122 | shift +0 +0 0.850 +0.000
+1156 terrain region 0,33,147,184 186 centre -109.4,+30.4 border yes | shift -1 +0 0.862 +0.008
+1156 prop 836 757 533 | x: 22 175 156 102 | y: 55 121 41 40 | shift +0 +0 0.849 +0.000
+1156 prop region 76,0,230,47 187 centre -12.9,-72.0 border yes | shift +0 -1 0.859 +0.016
+1156 actor 977 975 725 | x: 104 173 172 63 | y: 148 173 112 61 | shift +0 +0 0.804 +0.000
+1156 actor region 48,28,261,113 695 centre -2.9,-23.6 border no | shift +0 +0 0.807 +0.000
+1167 uncovered 599 599 591 | x: 26 25 86 10 | y: 10 510 0 0 | shift +0 -1 0.828 +0.011
+1167 uncovered region 209,0,319,84 377 centre +112.0,-56.2 border yes | shift -1 +0 0.849 +0.007
+1167 ocean 24 24 24 | x: 0 0 2 0 | y: 0 23 0 0 | shift +0 -2 1.000 +0.429
+1167 ocean region 245,83,299,84 24 centre +112.6,-8.4 border no | shift +0 -2 1.000 +0.429
+1167 terrain 429 429 412 | x: 33 107 123 13 | y: 2 44 55 170 | shift -1 +0 0.833 +0.040
+1167 terrain region 0,34,149,184 238 centre -101.5,+27.4 border yes | shift -1 +0 0.836 +0.011
+1167 prop 1100 978 719 | x: 53 253 262 127 | y: 46 114 74 66 | shift -1 +0 0.827 +0.009
+1167 prop region 86,0,220,44 185 centre -11.2,-72.5 border yes | shift +0 +0 0.822 +0.000
+1167 actor 1182 1170 615 | x: 47 216 162 54 | y: 142 94 134 51 | shift +0 +0 0.750 +0.000
+1167 actor region 49,30,262,111 869 centre -1.6,-24.0 border no | shift +0 +0 0.760 +0.000
+1178 uncovered 354 354 312 | x: 38 18 1 23 | y: 158 132 0 0 | shift +0 +0 0.872 +0.000
+1178 uncovered region 186,0,319,88 174 centre +101.5,-63.7 border yes | shift +0 +0 0.888 +0.000
+1178 terrain 276 276 221 | x: 33 36 14 7 | y: 5 63 65 69 | shift +0 +0 0.857 +0.000
+1178 terrain region 0,33,151,184 194 centre -96.2,+25.5 border yes | shift +0 +0 0.854 +0.000
+1178 prop 527 513 433 | x: 56 160 57 106 | y: 113 45 46 110 | shift +0 +0 0.908 +0.000
+1178 prop region 94,0,214,39 127 centre -9.7,-72.4 border yes | shift +0 +0 0.868 +0.000
+1178 actor 1013 999 479 | x: 42 84 78 58 | y: 85 129 117 49 | shift +0 +0 0.777 +0.000
+1178 actor region 52,34,264,166 1002 centre -1.4,-16.9 border no | shift +0 +0 0.778 +0.000
+1189 uncovered 508 475 465 | x: 42 21 23 18 | y: 15 407 14 0 | shift -1 -1 0.834 +0.005
+1189 uncovered region 0,0,120,61 257 centre -105.5,-70.1 border yes | shift -1 -1 0.941 +0.201
+1189 terrain 301 301 298 | x: 34 131 41 3 | y: 12 33 37 117 | shift -1 +0 0.864 +0.026
+1189 terrain region 0,30,152,184 216 centre -91.3,+23.6 border yes | shift -1 +0 0.867 +0.021
+1189 prop 1200 1185 972 | x: 107 502 223 71 | y: 129 81 87 173 | shift -1 +0 0.831 +0.052
+1189 prop region 0,77,79,184 250 centre -131.3,+50.8 border yes | shift -1 +1 0.962 +0.218
+1189 actor 1031 1008 492 | x: 61 214 119 23 | y: 56 125 96 46 | shift +0 +0 0.780 +0.000
+1189 actor region 58,31,268,159 1026 centre +0.8,-19.0 border no | shift +0 +0 0.780 +0.000
+1200 uncovered 785 785 683 | x: 72 45 8 46 | y: 11 576 77 0 | shift +1 +0 0.816 +0.001
+1200 uncovered region 156,0,319,104 318 centre +103.6,-55.3 border yes | shift +2 +0 0.904 +0.027
+1200 ocean 21 21 20 | x: 0 0 0 2 | y: 0 0 20 0 | shift +0 -2 1.000 +0.875
+1200 ocean region 305,105,319,105 13 centre +152.5,+13.0 border yes | shift +0 -1 1.000 +0.867
+1200 terrain 295 295 284 | x: 50 59 32 2 | y: 8 99 65 78 | shift +0 +0 0.844 +0.000
+1200 terrain region 0,26,155,184 232 centre -88.7,+22.8 border yes | shift +0 +0 0.840 +0.000
+1200 prop 1015 962 734 | x: 111 341 188 60 | y: 117 71 111 135 | shift +0 +0 0.836 +0.000
+1200 prop region 168,85,319,184 188 centre +94.8,+48.2 border yes | shift +0 +1 0.896 +0.005
+1200 actor 1091 1080 554 | x: 81 157 66 92 | y: 52 216 166 36 | shift +0 +0 0.768 +0.000
+1200 actor region 66,20,272,123 954 centre +5.2,-23.1 border no | shift +0 +0 0.781 +0.000
+1211 uncovered 753 753 727 | x: 42 28 38 76 | y: 87 425 194 2 | shift +0 +0 0.849 +0.000
+1211 uncovered region 0,0,319,113 623 centre +39.6,-56.6 border yes | shift -2 -1 0.861 +0.002
+1211 ocean 31 31 31 | x: 0 0 0 3 | y: 0 0 31 0 | shift +0 -1 1.000 +0.939
+1211 ocean region 292,112,298,112 7 centre +135.5,+20.0 border no | shift +0 -1 1.000 +1.000
+1211 terrain 229 229 223 | x: 59 56 43 10 | y: 1 36 43 99 | shift +0 +0 0.890 +0.000
+1211 terrain region 0,21,156,184 170 centre -89.0,+21.8 border yes | shift +0 +0 0.890 +0.000
+1211 prop 803 772 622 | x: 97 280 176 59 | y: 95 11 77 183 | shift +0 +0 0.866 +0.000
+1211 prop region 96,90,154,143 201 centre -38.3,+27.4 border no | shift +0 +0 0.769 +0.000
+1211 actor 876 849 372 | x: 68 97 127 54 | y: 86 102 57 55 | shift +0 +0 0.817 +0.000
+1211 actor region 74,11,275,122 801 centre +7.5,-23.7 border no | shift +0 +0 0.823 +0.000
+1222 uncovered 789 789 719 | x: 45 58 46 117 | y: 86 330 265 3 | shift +0 +0 0.855 +0.000
+1222 uncovered region 0,0,319,121 659 centre +44.7,-53.9 border yes | shift +2 +0 0.869 +0.009
+1222 ocean 34 34 33 | x: 0 0 0 0 | y: 0 0 33 0 | shift +0 -2 1.000 +1.000
+1222 ocean region 305,120,310,120 6 centre +148.0,+28.0 border no | shift +0 -1 1.000 +1.000
+1222 terrain 237 237 227 | x: 66 78 30 2 | y: 6 39 50 104 | shift +0 +0 0.895 +0.000
+1222 terrain region 0,16,160,184 196 centre -87.2,+14.9 border yes | shift +0 +0 0.881 +0.000
+1222 prop 1109 1099 961 | x: 64 568 254 45 | y: 63 8 149 252 | shift -1 +0 0.840 +0.045
+1222 prop region 0,71,99,184 344 centre -121.5,+42.8 border yes | shift -1 +0 0.929 +0.128
+1222 actor 916 890 451 | x: 72 160 139 50 | y: 78 135 56 70 | shift +0 +0 0.811 +0.000
+1222 actor region 76,5,276,127 832 centre +9.3,-23.3 border no | shift +0 +0 0.820 +0.000
+1233 uncovered 1138 1138 992 | x: 104 33 44 125 | y: 31 695 222 20 | shift -1 -1 0.839 +0.049
+1233 uncovered region 0,0,319,125 980 centre +48.8,-52.6 border yes | shift -1 -1 0.848 +0.057
+1233 ocean 44 44 32 | x: 0 0 0 0 | y: 0 0 32 0 | shift +0 -2 1.000 +1.000
+1233 ocean region 293,122,297,122 5 centre +135.5,+30.0 border no | shift +0 -2 1.000 +1.000
+1233 terrain 273 273 271 | x: 53 46 27 38 | y: 2 60 107 114 | shift +0 +0 0.874 +0.000
+1233 terrain region 6,16,159,184 156 centre -75.1,+17.2 border yes | shift +0 +0 0.898 +0.000
+1233 prop 1179 1179 1004 | x: 70 622 138 90 | y: 73 27 224 219 | shift -1 +0 0.784 +0.007
+1233 prop region 0,5,106,184 461 centre -121.7,+32.8 border yes | shift -1 +0 0.897 +0.128
+1233 actor 953 947 669 | x: 103 152 216 82 | y: 106 255 103 54 | shift +0 +0 0.805 +0.000
+1233 actor region 78,2,277,130 873 centre +10.5,-23.0 border no | shift +0 +0 0.814 +0.000
+Finished in 14.93s

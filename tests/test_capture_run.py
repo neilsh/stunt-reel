@@ -24,6 +24,7 @@ from archive_helpers import archive_of, build_all
 from pytest_helpers import build_avi
 from stunt_reel import capture_run, capture_store, dataroot, parity_layout, references
 from stunt_reel.all_archive import ArchiveMeta, publish_archive, stub_sound_samples
+from stunt_reel.parity_artifacts import FilmId
 from stunt_reel.tac import automation, makeone, plan, playone, staging
 from stunt_reel.tac.emulator import EmulatorUnavailable, GuestTimeout, LaunchFailed
 from tac_mock import FAKE_ALL, FakeFilm, StagedRepo, load_script, makeone_launcher
@@ -35,7 +36,7 @@ FRAMES = "capture_playone_reference"
 VIDEO = "capture_video"
 VIDEO_LOG = {
     "cs": "x100",
-    "log": "x101:7:0:5:0,102:7:1:5:1,103:8:2:6:2",
+    "log": "x101:7:0:5:0:0:3,102:7:1:5:1:256:4,103:8:2:6:2:0:4",
     "pal0": "x" + "00" * 768,
     "pal": "x",
     "end": "xhold",
@@ -43,14 +44,28 @@ VIDEO_LOG = {
 }
 
 
+def _video_log(lua: str) -> dict[str, Any]:
+    """:data:`VIDEO_LOG` with the work segment the script *lua* reads the bank word in."""
+    segment = re.search(r"local WS = 0x([0-9A-F]{4})", lua)
+    return {**VIDEO_LOG, "ws": f"x{int(segment.group(1), 16)}" if segment else "x0"}
+
+
 pytestmark = [pytest.mark.windows, pytest.mark.usefixtures("rows")]
 
 
-def _row(pointers: Path, *, playone_build: str = "patch3", makeone_build: str = "patch3") -> None:
+def _row(
+    pointers: Path,
+    *,
+    playone_build: str = "patch3",
+    makeone_build: str = "patch3",
+    sha256: str | None = None,
+) -> None:
     reason = 'reason = "x"\n' if "unpatched" in (playone_build, makeone_build) else ""
+    pin = f'sha256 = "{sha256}"\n' if sha256 is not None else ""
+    pointers.parent.mkdir(parents=True, exist_ok=True)
     pointers.write_text(
         f'[ctry]\nfilm = "vault-ctry"\nmakeone = "{makeone_build}"\n'
-        f'playone = "{playone_build}"\n{reason}',
+        f'playone = "{playone_build}"\n{reason}{pin}',
         encoding="utf-8",
     )
 
@@ -72,12 +87,12 @@ class Emulator:
         """The engines staged, in order, once each (a capture launches once per pass)."""
         return list(dict.fromkeys(self.engines))
 
-    def _video(self, _lua: str) -> dict[str, Any]:
+    def _video(self, lua: str) -> dict[str, Any]:
         recording = Path(re.search(r"capture_dir = (.+)", self.confs[-1]).group(1))  # type: ignore[union-attr]
         recording.mkdir(exist_ok=True)
         frames = [bytes([n]) * 3 for n in range(3)]
         (recording / "capture-0001.avi").write_bytes(build_avi(frames, [b"s" * 5] * 3))
-        return dict(VIDEO_LOG)
+        return _video_log(lua)
 
     @contextmanager
     def launch(self, write_conf: Callable[[int], Path]) -> Iterator[automation.MockAutomation]:
@@ -235,27 +250,179 @@ def test_a_failed_run_keeps_the_old_capture_and_leaves_nothing_beside_it(
 
 
 def test_a_replaced_capture_fails_the_pin_of_the_one_it_replaced(
-    staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch
+    staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch, rows: Path
 ) -> None:
-    """A pin of the old digest must refuse the new capture, in the process that digested the old."""
+    """A pin of the old digest must refuse the new capture, naming the restore route (#1250)."""
     store = _store("frames")
     assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
     pinned = references.capture_digest(store)
     root = dataroot.data_root()
+    # Build checks read the checkout's rows; the pin guard and parity read the data root's copy.
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    with rows.open("a", encoding="utf-8") as handle:
+        handle.write(f'sha256 = "{pinned}"\n')
     pointers = root / parity_layout.REFERENCES_FILE
     pointers.parent.mkdir(parents=True, exist_ok=True)
-    pointers.write_text(f'[ctry]\nfilm = "vault-ctry"\nsha256 = "{pinned}"\n', encoding="utf-8")
+    pointers.write_text(rows.read_text(encoding="utf-8"), encoding="utf-8")
     with references.open_reference(root, "ctry") as held:
         assert references.capture_digest(held) == pinned
 
     replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
-    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement, "--replace") == 0
 
     with (
-        pytest.raises(references.ReferenceCaptureError, match="was replaced"),
+        pytest.raises(references.ReferenceCaptureError, match="was replaced") as raised,
         references.open_reference(root, "ctry"),
     ):
         pass
+    assert "--out" in str(raised.value)
+    assert "captured_on" in str(raised.value)
+    assert "checkout" in str(raised.value)
+    assert "mise run capture:pin -- digest --dir" in str(raised.value)
+
+
+def test_a_default_run_refuses_to_replace_the_pinned_capture(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The pinned reference is refused without --replace, which replaces it (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    pinned = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    with rows.open("a", encoding="utf-8") as handle:
+        handle.write(f'sha256 = "{pinned}"\n')
+
+    refused = Emulator(FRAMES)
+    assert _run(FRAMES, staged_repo, monkeypatch, refused) == 2
+
+    err = capsys.readouterr().err
+    assert "--out <data root>/bench/vault-ctry/recapture" in err
+    assert "--replace" in err
+    assert refused.launches == 0
+    assert references.capture_digest(store) == pinned
+    assert _stage_is_empty()
+
+    replaced = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+    assert _run(FRAMES, staged_repo, monkeypatch, replaced, "--replace") == 0
+    assert references.capture_digest(store) != pinned
+
+
+def test_a_store_digest_that_differs_from_the_pin_is_replaced_without_replace(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """A row pinning something else does not guard the capture that is stored (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    held = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched", sha256="b" * 64)
+    replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+
+    assert replacement.launches > 0
+    assert references.capture_digest(store) != held
+
+
+def test_out_writes_beside_the_pinned_capture_and_leaves_the_store_alone(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+    tmp_path: Path,
+) -> None:
+    """The refusal protects the store, so --out may capture while the store is pinned (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    pinned = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched", sha256=pinned)
+    out = tmp_path / "out"
+    emulator = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, emulator, out=out) == 0
+
+    assert emulator.launches > 0
+    assert (out / "meta.json").is_file()
+    assert references.capture_digest(store) == pinned
+
+
+def test_a_row_without_a_sha256_lets_a_default_run_replace_the_store(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """A row that names builds only pins no capture, so there is nothing to refuse (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    held = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+
+    assert replacement.launches > 0
+    assert references.capture_digest(store) != held
+
+
+def test_replace_with_out_is_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """--out replaces nothing, so asking it to replace too is a contradiction."""
+    module = load_script(FRAMES)
+    monkeypatch.setattr(sys, "argv", [f"{FRAMES}.py", "--replace", "--out", str(tmp_path / "out")])
+    with pytest.raises(SystemExit) as stopped:
+        module.parse_args()
+    assert stopped.value.code == 2
+    assert "--replace cannot be combined with --out" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("pins_the_stored", [True, False])
+def test_the_pin_guard_and_open_reference_read_the_data_roots_rows(
+    pins_the_stored: bool,
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """The data root's references.toml wins, so both agree on whether a run may replace (#1261)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    data = dataroot.data_root()
+    target = _store("frames")
+    pinned = references.capture_digest(target)
+    other = "b" * 64
+    _row(
+        rows,
+        playone_build="unpatched",
+        makeone_build="unpatched",
+        sha256=other if pins_the_stored else pinned,
+    )
+    _row(
+        data / parity_layout.REFERENCES_FILE,
+        playone_build="unpatched",
+        makeone_build="unpatched",
+        sha256=pinned if pins_the_stored else other,
+    )
+    assert references.read_capture_pin(data, "vault-ctry") == (pinned if pins_the_stored else other)
+
+    if pins_the_stored:
+        with references.open_reference(data, "ctry") as held:
+            assert references.capture_digest(held) == pinned
+        refused = Emulator(FRAMES)
+        assert _run(FRAMES, staged_repo, monkeypatch, refused) == 2
+        assert refused.launches == 0
+        assert references.capture_digest(target) == pinned
+    else:
+        with (
+            pytest.raises(references.ReferenceCaptureError, match="has hash"),
+            references.open_reference(data, "ctry"),
+        ):
+            pass
+        replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+        assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+        assert replacement.launches > 0
+        assert references.capture_digest(target) != pinned
 
 
 @BOTH
@@ -284,6 +451,53 @@ def test_out_writes_there_and_replaces_nothing(
 
     assert (out / "meta.json").is_file()
     assert not _store(_kind(script)).exists()
+
+
+@pytest.mark.parametrize("preexisting", [False, True])
+def test_a_failed_explicit_out_is_discarded_and_can_be_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, preexisting: bool
+) -> None:
+    """A failed run leaves no captured file and keeps a directory the user made before it."""
+    out = tmp_path / "out"
+    if preexisting:
+        out.mkdir()
+    job = capture_run.Job(
+        tag="capture-video",
+        task="capture-video",
+        kind="video",
+        film=tmp_path / "CTRY.FLM",
+        out=out,
+    )
+    base = capture_run.Attempt(
+        job=job,
+        slug="vault-ctry",
+        film_id=FilmId(),
+        target=tmp_path / "store",
+        out=out,
+        provenance={},
+    )
+    monkeypatch.setattr(capture_run, "_run_play", lambda attempt, _film, _build, run: run(attempt))
+
+    def fail(attempt: capture_run.Attempt) -> str:
+        attempt.out.mkdir(parents=True, exist_ok=True)
+        (attempt.out / "capture.avi").write_bytes(b"partial")
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        capture_run._attempt(base, base.job.film, "patch3", fail, base.target)
+    assert out.exists() is preexisting
+    if preexisting:
+        assert not any(out.iterdir())
+    assert not list(tmp_path.glob("out.partial-*"))
+
+    def succeed(attempt: capture_run.Attempt) -> str:
+        attempt.out.mkdir(parents=True, exist_ok=True)
+        (attempt.out / "capture.avi").write_bytes(b"kept")
+        (attempt.out / "meta.json").write_text("{}", encoding="utf-8")
+        return f"wrote {attempt.out}"
+
+    assert "wrote" in capture_run._attempt(base, base.job.film, "patch3", succeed, base.target)
+    assert (out / "capture.avi").read_bytes() == b"kept"
 
 
 @BOTH
@@ -395,7 +609,7 @@ def test_a_film_with_no_archive_names_make_all_and_starts_nothing(
 
     assert _run(script, staged_repo, monkeypatch, emulator) == 2
 
-    assert "mise run make-all -- --film" in capsys.readouterr().err
+    assert "mise run film:archive -- make --film" in capsys.readouterr().err
     assert emulator.launches == 0
 
 
@@ -660,7 +874,7 @@ def test_a_video_run_files_the_stripped_avi_and_a_meta_naming_the_film(
 def test_a_video_run_with_a_recording_that_cannot_be_used_fails_cleanly(
     staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    emulator = Emulator(VIDEO, lambda _lua: dict(VIDEO_LOG))  # no .avi is ever written
+    emulator = Emulator(VIDEO, _video_log)  # no .avi is ever written
 
     tree = dataroot.data_root() / "builds" / "patch3"
     assert _run(VIDEO, staged_repo, monkeypatch, emulator, "--game-root", str(tree)) == 1
@@ -946,3 +1160,9 @@ def test_stream_segment_is_read_with_stream_and_out(
     monkeypatch.setattr(sys, "argv", argv)
 
     assert module.parse_args().stream_segment == 700
+
+
+def test_a_refused_film_is_no_stall_but_a_makeone_timeout_is() -> None:
+    """A refusal fails on every build, so the unpatched fallback would only repeat it."""
+    assert not capture_run._is_stall(makeone.FilmRefused("A.FLM: no end marker"))
+    assert capture_run._is_stall(makeone.MakeOneTimeout("no return to DOS"))

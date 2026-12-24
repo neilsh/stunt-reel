@@ -1,0 +1,15 @@
+[[recipe]]
+id = 0x3F4A
+recipe = "bin"
+params = { kind = "drum" }
+
+[[recipe]]
+id = 0x3F4B                    # grey street bin with a sloped hood (#2362)
+recipe = "bin"
+params = { kind = "hooded_bin" }
+
+[[recipe]]
+id = 0x3F4C                    # octagonal tan trash can, domed olive lid, sign
+recipe = "bin"
+seed = 16204
+params = { kind = "trash_can", front = "n" }

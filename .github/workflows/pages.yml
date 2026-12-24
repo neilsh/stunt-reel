@@ -6,20 +6,68 @@ on:
       - "research/**"
       - "GLOSSARY.md"
       - "docs/SPEC.md"
+      - "docs/phased-delivery.md"
       - "docs/ARCHITECTURE.md"
       - "docs/development.md"
+      - "docs/tasks.md"
       - "docs/harness.md"
       - "docs/harness/**"
       - "docs/howto/**"
       - "docs/adr/**"
       - "site/**"
+      - "crates/stunt-audio/**"
+      - "crates/stunt-core/**"
+      - "crates/stunt-plane-wasm/**"
+      - "crates/stunt-player/**"
+      - "crates/stunt-player-wasm/**"
+      - "crates/stunt-render/**"
+      - "crates/stunt-scene/**"
+      # stunt-scene builds open models with it, so it moves the player and its load (#2510).
+      - "crates/stunt-gen/**"
+      - "crates/stunt-open-assets/**"
+      - "data/open/**"
+      - "assets/packs/**"
+      # Film hosting (ADR 0070) and the film library's catalogue (#2415) read data/films/.
+      - "data/films/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - "python/stunt_reel/site_pages.py"
+      - "python/stunt_reel/parity_history.py"
+      - "python/stunt_reel/site_status.py"
+      - "python/stunt_reel/site_pace.py"
+      - "python/stunt_reel/open_coverage.py"
+      - "python/stunt_reel/open_props.py"
       - "python/stunt_reel/frontmatter.py"
       - "python/stunt_reel/markdown_links.py"
       - "python/scripts/site_prep.py"
+      # The SBOM and checksum manifest the build publishes beside the site (#2611).
+      - "python/stunt_reel/site_sbom.py"
+      - "python/scripts/site_sbom.py"
+      - "python/stunt_reel/site_checksums.py"
+      - "python/scripts/site_checksums.py"
+      - "python/stunt_reel/player_release.py"
+      - "python/scripts/player_release.py"
+      # The licences and notice the release zip carries (#2428).
+      - "LICENSE-MIT"
+      - "LICENSE-APACHE"
+      - "NOTICE.md"
+      - "python/stunt_reel/public_assets.py"
+      - "python/stunt_reel/open_assets.py"
+      - "python/scripts/open_assets.py"
+      - "python/stunt_reel/cloud_assets.py"
+      - "python/scripts/public_assets.py"
+      - "python/stunt_reel/film_hosting.py"
+      - "python/scripts/film_hosting.py"
+      # The open-model load figures (#2510) that load-figures takes after a deploy.
+      - "tools/open-model-budget/**"
+      - "python/scripts/open_model_load.py"
+      - "manifests/cloud-assets.toml"
+      - "manifests/public-assets.toml"
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"
+      - "mise-tasks/**"
       - "mise.lock"
       - ".github/workflows/pages.yml"
   pull_request:
@@ -27,26 +75,49 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  # The status page's pace section counts merged PRs, closed issues and ci.yml runs (#2282).
+  issues: read
+  pull-requests: read
+  actions: read
 concurrency:
   group: pages-${{ github.ref }}
   # A PR's stale build is cancelled; a deploy from main runs to completion.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # As in ci.yml: fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Job-level permissions replace the workflow-level block, so the site build keeps all four
+    # reads and gains the two writes the build-provenance attestation needs (#2611).
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+      id-token: write
+      attestations: write
     env:
       # As in ci.yml: install only the tools below, not every tool mise.toml declares, and read
       # tool releases from the GitHub API after mise-versions.jdx.dev answered 502.
       MISE_AUTO_INSTALL: "false"
       MISE_USE_VERSIONS_HOST: "false"
     steps:
+      # Full history: the parity-history page reads the git log of research/parity/expected/lavapipe.toml.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
-          # library and this repository's package, so nothing needs a virtualenv.
-          install_args: bun python
+          # library and this repository's package, so nothing needs a virtualenv. Rust and
+          # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
+          # #1891, and wasm-player, #2136), and cargo-sbom writes the published SBOM (#2611).
+          install_args: bun python rust cargo:cargo-sbom
       - name: Cache bun
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -63,9 +134,91 @@ jobs:
             echo "::error file=site/bun.lock::bun.lock resolves $n copies of katex; keep one with the override in site/package.json"
             exit 1
           fi
+      # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to.
+      - name: Read the wasm-bindgen pin from Cargo.toml
+        id: wasm-bindgen-pin
+        run: |
+          version=$(mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen)
+          echo "version=${version#=}" >> "$GITHUB_OUTPUT"
+      - name: Cache wasm-bindgen
+        id: wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-${{ steps.wasm-bindgen-pin.outputs.version }}
+      - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
+        env:
+          WASM_BINDGEN_VERSION: ${{ steps.wasm-bindgen-pin.outputs.version }}
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --root ~/.local/wasm-bindgen
+      - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
+        env:
+          # Read by site-prep for the status page's weekly pace, on deploy builds only: the
+          # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
+          # A non-main `workflow_dispatch` runs branch code, so only `main` gets the token.
+          SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.token || '' }}
+          # The commit the player's ?debug inspector links the open-model tables at (#2280): a
+          # pull request's head, since github.sha there is a merge commit that is not kept.
+          PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The downloadable player release zip (#2428), packed from the built site after
+      # mise run site and before the SBOM, kit and film staging and SHA256SUMS, so the
+      # deployed player page's "Host your own copy" link points at a zip in the same deploy.
+      - name: Build the player release zip
+        run: mise run player-release
+      # One merged CycloneDX JSON SBOM of the Rust workspace (crates and their dependency
+      # trees), written into the site root after mise run site has built it (#2611).
+      - name: Generate the Rust SBOM
+        run: mise run site-sbom
+      # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
+      # site at its pinned key, so the site serves it under manifests/public-assets.toml's
+      # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
+      # warning until the R2 read secrets exist.
+      # Defense-in-depth against a branch `workflow_dispatch`; the protected environment (#2596)
+      # is the hard boundary, since a branch that can edit this file can remove the guard.
+      - name: Stage the PLAYONE kit
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets unset; the site deploys without the PLAYONE kit"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/public_assets.py stage site/dist/kit
+      # The community film scripts (ADR 0070): each film data/films/catalogue.csv hosts and
+      # data/films/held.toml does not hold, from the pinned corpus-community-films archive,
+      # checked by hash and gzipped into the site as films/v1/<id>.flm.gz. Fails the build if a
+      # hosted film is Disney's or the kit's by hash.
+      - name: Stage the community film scripts
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets unset; the site deploys without the community film scripts"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py --data-root "$RUNNER_TEMP/data" stage site/dist
+      # Covers every file under site/dist after kit and film staging and the SBOM, except the
+      # manifest itself (#2611).
+      - name: Write SHA256SUMS
+        run: mise run site-checksums
+      # Main pushes and main dispatches attest both files; pull requests skip it and still pass.
+      # Verify SHA256SUMS with:
+      #   gh attestation verify SHA256SUMS -R neilsh/stunt-reel
+      - name: Attest the SBOM and checksum manifest
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            site/dist/SHA256SUMS
+            site/dist/sbom.cdx.json
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
   deploy:
@@ -76,9 +229,110 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # Fetches every hosted film back from the live site and checks it inflates to its hash
+  # (ADR 0070), so a deploy that dropped or damaged one fails here rather than in a visitor's
+  # browser.
+  check-films:
+    # `needs: deploy` already skips off main; the guard is defense-in-depth like the build steps.
+    if: github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: python
+      - name: Check the hosted film scripts
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets unset, so no film scripts were staged to check"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py check "$SITE_URL"
+  # #2510 (D2, docs/open-models/budget.md): times the open-model load and the film loads in
+  # headless Chromium on lavapipe against the site just deployed, appends the figures to a
+  # history kept in the Actions cache (and uploaded with each run), and warns when a figure grows
+  # past data/open/rules/budget.toml's threshold over the median of the last runs. Browser
+  # timings vary by runner, so it only reports: the job never fails the deploy.
+  load-figures:
+    needs: deploy
+    runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+      HISTORY: build/open-model-load/history.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: python
+      - name: Install lavapipe (software Vulkan)
+        # The pins ci.yml's quality job installs (research/parity/lavapipe/lavapipe.md section 6).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --allow-downgrades \
+            mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+            libvulkan1=1.3.275.0-1build1
+      - name: Install Playwright's Chromium
+        # The version the cloud container preinstalls, so a local run measures the same browser.
+        # tools/open-model-budget/package.json and package-lock.json lock its tree (#2600).
+        run: |
+          npm ci --prefix tools/open-model-budget
+          tools/open-model-budget/node_modules/.bin/playwright install --with-deps chromium
+      - name: Restore the load history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.HISTORY }}
+          key: open-model-load-history-none
+          restore-keys: |
+            open-model-load-history-
+      - name: Time the loads
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+          NODE_PATH: ${{ github.workspace }}/tools/open-model-budget/node_modules
+        # The kit's default film, then three library films: a short one and the two longest.
+        run: |
+          node tools/open-model-budget/browser-load.cjs "${SITE_URL%/}/player/" \
+            FARMWAR=1dc348c4c5bc4420 ACCIDENT=2786ba7de2e16ac8 BACKSTAB=33d2d023bcaa254a \
+            > "$RUNNER_TEMP/load.json"
+      - name: Add to the history
+        run: |
+          PYTHONPATH=python mise exec -- python python/scripts/open_model_load.py \
+            --results "$RUNNER_TEMP/load.json" --history "$HISTORY" --sha "$GITHUB_SHA" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Save the load history
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.HISTORY }}
+          key: open-model-load-history-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: open-model-load
+          path: |
+            ${{ env.HISTORY }}
+            ${{ runner.temp }}/load.json

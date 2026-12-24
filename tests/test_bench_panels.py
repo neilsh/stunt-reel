@@ -5,13 +5,17 @@ from __future__ import annotations
 import numpy as np
 
 from stunt_reel.bench.mismatch import (
+    NEAR_MISS,
+    REAL,
+    SHADE_ONLY,
     TIMECODE_BOX,
+    classify_mismatch,
     colour_mismatch,
     index_mismatch,
     mismatch_fraction,
     readout_mask,
 )
-from stunt_reel.bench.panels import LAYER_KEY, MASKED, composite, index_map
+from stunt_reel.bench.panels import FAINT, LAYER_KEY, MASKED, class_counts, composite, index_map
 from stunt_reel.parity_artifacts import LAYER_FIRST_ACTOR, LAYER_PROP, LAYER_TERRAIN
 
 MAGENTA = (255, 0, 255)
@@ -103,3 +107,54 @@ def test_mismatch_by_index_or_colour_and_its_unmasked_share() -> None:
     mask = np.array([[False, False], [False, True]])
     assert mismatch_fraction(found, mask) == 1 / 3
     assert mismatch_fraction(found, np.ones((2, 2), dtype=bool)) == 0.0
+
+
+def test_a_two_pixel_shift_is_a_near_miss_and_a_three_pixel_one_is_real() -> None:
+    capture = _square(2)
+    near, far = (
+        classify_mismatch(capture, render, colour_mismatch(capture, render))
+        for render in (_square(4), _square(5))
+    )
+    assert set(np.unique(near[near > 0]).tolist()) == {NEAR_MISS}
+    assert set(np.unique(far[far > 0]).tolist()) == {NEAR_MISS, REAL}
+    assert (far[2:6, 2] == REAL).all()  # 3 px from any white the render drew
+
+
+def test_a_lighter_shade_of_one_hue_is_shade_only_and_another_hue_is_real() -> None:
+    capture = np.zeros((8, 12, 3), dtype=np.uint8)
+    capture[:] = (40, 120, 40)  # green
+    for colour, expected in (((60, 180, 60), SHADE_ONLY), ((200, 160, 80), REAL)):
+        render = capture.copy()
+        render[2:6, 4:8] = colour  # a 4x4 patch, too wide for a near miss
+        classes = classify_mismatch(capture, render, colour_mismatch(capture, render))
+        assert classes[3, 5] == expected, colour
+        assert (classes[0] == 0).all()
+
+
+def test_a_near_grey_is_shade_only_and_a_far_one_real() -> None:
+    capture = np.full((8, 12, 3), 90, dtype=np.uint8)
+    for level, expected in ((130, SHADE_ONLY), (200, REAL)):
+        render = capture.copy()
+        render[2:6, 4:8] = level
+        classes = classify_mismatch(capture, render, colour_mismatch(capture, render))
+        assert classes[3, 5] == expected, level
+
+
+def test_index_map_paints_near_misses_and_shades_faint_and_counts_each_class() -> None:
+    capture = np.full((1, 3, 3), 200, dtype=np.uint8)
+    mismatch = np.array([[True, True, True]])
+    layer = np.full((1, 3), LAYER_TERRAIN, dtype=np.uint16)
+    classes = np.array([[REAL, NEAR_MISS, SHADE_ONLY]], dtype=np.uint8)
+    mask = np.zeros((1, 3), dtype=bool)
+    out, counts = index_map(capture, mismatch, layer, mask, classes)
+    terrain = next(e.colour for e in LAYER_KEY if e.name == "terrain")
+    assert tuple(out[0, 0]) == terrain
+    faint = tuple(round(FAINT * c + (1 - FAINT) * 110) for c in terrain)
+    assert tuple(out[0, 1]) == tuple(out[0, 2]) == faint
+    assert counts["terrain"] == 3
+    by_class = class_counts(classes, layer, mask)
+    assert {name: layers["terrain"] for name, layers in by_class.items()} == {
+        "real": 1,
+        "near_miss": 1,
+        "shade_only": 1,
+    }

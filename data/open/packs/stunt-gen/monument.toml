@@ -1,0 +1,18 @@
+[[recipe]]
+id = 0x035B                    # tapered grey pillar on a step, a flared olive collar and a faceted grey finial
+recipe = "monument"
+yaw = 0
+params = { kind = "ball_plinth" }
+
+[[recipe]]
+id = 0x035C                    # far twin of 0x035B (its partner's seed)
+recipe = "monument"
+seed = 859
+yaw = 0
+params = { kind = "ball_plinth" }
+
+[[recipe]]
+id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
+recipe = "monument"
+seed = 16399
+params = { kind = "tank" }

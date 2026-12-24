@@ -67,6 +67,7 @@ class TreeWalk:
     leaves: Counter[int] = field(default_factory=Counter)
     unknown: list[tuple[int, int]] = field(default_factory=list)  # (offset, type)
     link_fields: set[int] = field(default_factory=set)  # byte offsets of every link word read
+    stand_in_nodes: list[int] = field(default_factory=list)  # SP_1NODE offsets with a shape
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,8 @@ def walk(seg: bytes, root: int = 0, link_bias: int = 0) -> TreeWalk:
         fields: list[int] = []
         if kind in (SP_POS, SP_1NODE):
             fields = [node + 8]
+            if kind == SP_1NODE and _word(seg, node + 2):
+                result.stand_in_nodes.append(node)
         elif kind == SP_POSXZ:
             fields = [node + 6]
         elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE):
@@ -164,13 +167,21 @@ class Placement:
     stand_in: bool
 
 
-def placements(seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS) -> set[Placement]:
+def placements(
+    seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS, link_bias: int = 0
+) -> set[Placement]:
     """Every shape placement, with the position the ``SP_POS``/``SP_POSXZ`` nodes above it add.
 
     A subtree gets a copy of the position and the chain after it keeps its own, as in
     FreeFlight's ``simap.cpp``. Shared subtrees are walked once per path, not once per node.
+    ``link_bias`` is as for :func:`walk`.
     """
     found: set[Placement] = set()
+
+    def link(off: int) -> int:
+        word = _word(seg, off)
+        return word - link_bias if word else 0
+
     stack = [(root, 0, 0, 0)]
     steps = 0
     while stack:
@@ -186,34 +197,103 @@ def placements(seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS) -> s
                 x += _signed(seg, node + 2)
                 y += _signed(seg, node + 4)
                 z += _signed(seg, node + 6)
-                node = _word(seg, node + 8)
+                node = link(node + 8)
             elif kind == SP_POSXZ:
                 x += _signed(seg, node + 2)
                 z += _signed(seg, node + 4)
-                node = _word(seg, node + 6)
+                node = link(node + 6)
             elif kind == SP_1NODE:
                 if obj := _word(seg, node + 2):
                     found.add(Placement(obj, x, y, z, stand_in=True))
-                node = _word(seg, node + 8)
+                node = link(node + 8)
             elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE, SP_GROUND):
                 ptr, nxt = (0x0C, 0x0E) if kind == SP_GROUND else (2, 4)
-                if child := _word(seg, node + ptr):
+                if child := link(node + ptr):
                     stack.append((child, x, y, z))
-                node = _word(seg, node + nxt)
+                node = link(node + nxt)
             elif kind == SP_GLEAF:
-                node = _word(seg, node + 2)
+                node = link(node + 2)
             elif kind == SP_LEAF:
                 found.add(Placement(_word(seg, node + 2), x, y, z, stand_in=False))
                 node = 0
             elif kind == SP_LIST:
                 cursor = node + 2
-                while child := _word(seg, cursor):
+                while child := link(cursor):
                     stack.append((child, x, y, z))
                     cursor += 2
                 node = 0
             else:
                 raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
     return found
+
+
+def finer_shapes(seg: bytes, node: int) -> frozenset[tuple[int, int, int, int]]:
+    """The first ``(obj, dx, dy, dz)`` shapes on the paths from ``node`` (0: none).
+
+    A path ends at an ``SP_LEAF`` or at an ``SP_1NODE`` with its own stand-in.
+    """
+    found: set[tuple[int, int, int, int]] = set()
+    stack = [(node, 0, 0, 0)]
+    steps = 0
+    while stack:
+        node, dx, dy, dz = stack.pop()
+        while node:
+            steps += 1
+            if steps > PLACEMENT_STEPS:
+                raise ValueError("finer walk did not end; the tree has a cycle")
+            kind = _word(seg, node)
+            if kind == SP_POS:
+                dx += _signed(seg, node + 2)
+                dy += _signed(seg, node + 4)
+                dz += _signed(seg, node + 6)
+                node = _word(seg, node + 8)
+            elif kind == SP_POSXZ:
+                dx += _signed(seg, node + 2)
+                dz += _signed(seg, node + 4)
+                node = _word(seg, node + 6)
+            elif kind == SP_1NODE:
+                if obj := _word(seg, node + 2):
+                    found.add((obj, dx, dy, dz))
+                    break
+                node = _word(seg, node + 8)
+            elif kind == SP_LEAF:
+                if obj := _word(seg, node + 2):
+                    found.add((obj, dx, dy, dz))
+                break
+            elif kind == SP_GLEAF:
+                node = _word(seg, node + 2)
+            elif kind == SP_GROUND:
+                if child := _word(seg, node + 0x0C):
+                    stack.append((child, dx, dy, dz))
+                node = _word(seg, node + 0x0E)
+            elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE):
+                if child := _word(seg, node + 2):
+                    stack.append((child, dx, dy, dz))
+                node = _word(seg, node + 4)
+            elif kind == SP_LIST:
+                cursor = node + 2
+                while child := _word(seg, cursor):
+                    stack.append((child, dx, dy, dz))
+                    cursor += 2
+                break
+            else:
+                raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
+    return frozenset(found)
+
+
+def stand_in_sets(
+    seg: bytes, root: int = 0
+) -> dict[int, set[frozenset[tuple[int, int, int, int]]]]:
+    """Per stand-in shape, the distinct :func:`finer_shapes` sets its ``SP_1NODE``s replace."""
+    walked = walk(seg, root)
+    if walked.unknown:
+        node, kind = walked.unknown[0]
+        raise ValueError(f"unknown node type {kind} at 0x{node:04X}")
+    sets: dict[int, set[frozenset[tuple[int, int, int, int]]]] = {}
+    for node in walked.stand_in_nodes:
+        finer = finer_shapes(seg, _word(seg, node + 8))
+        sets.setdefault(_word(seg, node + 2), set()).add(finer)
+    return sets
 
 
 @dataclass(frozen=True)
@@ -265,7 +345,9 @@ class SlotWalk:
     order: tuple[DrawStep, ...]
     leaf: int | None  # the SP_LEAF the entry reached; ``None`` when a node dropped it
     planes: tuple[PlaneStep, ...]
-    gates: tuple[tuple[int, int, int, int, int], ...]  # SP_1NODE passed: node, obj, x, y, z
+    gates: tuple[
+        tuple[int, int, int, int, int, int, int], ...
+    ]  # node, obj, ext, splitdist, x, y, z
 
     @property
     def slot_index(self) -> int | None:
@@ -344,17 +426,18 @@ def walk_slot(
     (``PlaneStep.coord``).
 
     Assumes what section 4 assumes: the slot recorded no collision-box bucket (its word
-    ``+0x1C`` is 0), every ``SP_1NODE`` is near so the list goes on to ``next`` (``gates`` lists
-    them with their positions so a caller can check each against its distance gate), and no leaf's
-    object is culled. A node that drops the list (``SP_GROUND``, ``SP_GLEAF``, ``SP_LIST``) leaves
-    ``leaf`` as ``None``. A cycle raises ``ValueError`` after ``max_steps`` node visits.
+    ``+0x1C`` is 0), every ``SP_1NODE`` is near so the list goes on to ``next`` (``gates`` gives
+    each one's node, obj, ext, splitdist and position so a caller can check it against its
+    distance gate), and no leaf's object is culled. A node that drops the list (``SP_GROUND``,
+    ``SP_GLEAF``, ``SP_LIST``) leaves ``leaf`` as ``None``. A cycle raises ``ValueError`` after
+    ``max_steps`` node visits.
     """
     eye_hi = tuple(math.floor(c) for c in eye)
     eye_neg = tuple(math.floor(-c) for c in eye)  # the high word of the negated 32-bit eye
     depth = view_depth(eye, target)
     order: list[DrawStep] = []
     planes: list[PlaneStep] = []
-    gates: list[tuple[int, int, int, int, int]] = []
+    gates: list[tuple[int, int, int, int, int, int, int]] = []
     reached: list[int] = []
     steps = 0
 
@@ -377,7 +460,17 @@ def walk_slot(
                 node = _word(seg, node + 6)
             elif kind == SP_1NODE:
                 if entry:
-                    gates.append((node, _word(seg, node + 2), x, y, z))
+                    gates.append(
+                        (
+                            node,
+                            _word(seg, node + 2),
+                            _word(seg, node + 4),
+                            _word(seg, node + 6),
+                            x,
+                            y,
+                            z,
+                        )
+                    )
                 node = _word(seg, node + 8)
             elif kind == SP_2NODE:
                 walk(_word(seg, node + 2), (x, y, z), False)
@@ -544,8 +637,8 @@ def tap_anchors(data: bytes) -> Counter[int]:
     """Anchors referenced by anything shaped like ``OP_TAP`` in ``data``, at any byte offset.
 
     ``OP_TAP`` is ``0x022E, reg_off, count, count * (28 * k)`` with ``count`` 2 or 3
-    (``sod-vm.md`` section 2). Matching at every offset over-counts, which is safe for proving
-    that an anchor is never tapped.
+    (``research/playone-exe/sod-vm-tap.md#tap-operand-encoding``). Matching at every offset
+    over-counts, which is safe for proving that an anchor is never tapped.
     """
     found: Counter[int] = Counter()
     for at in find_all(data, struct.pack("<H", OP_TAP)):

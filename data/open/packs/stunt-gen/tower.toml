@@ -1,0 +1,27 @@
+# Structural towers (#2338): tanks and rigs on legs, built by the `tower` recipe.
+# 0x0578 and 0x4050 have no `generated` fallback, as their generator is retired; the others keep theirs in
+# `data/open/props/`.
+
+[[recipe]]
+id = 0x0578                    # offshore platform: deck on red legs, derrick, crane, hut, helipad
+recipe = "tower"
+yaw = 0
+params = { kind = "oil_rig" }
+
+[[recipe]]
+id = 0x0579                    # far version of 0x0578, drawn with less detail
+recipe = "tower"
+yaw = 0
+params = { kind = "oil_rig" }
+
+[[recipe]]
+id = 0x4050                    # the same platform as 0x0578
+recipe = "tower"
+yaw = 0
+params = { kind = "oil_rig" }
+
+[[recipe]]
+id = 0x408D                    # studio-lot water tower: cream tank, blue triangle emblem, four braced legs
+recipe = "tower"
+yaw = 0
+params = { kind = "water_tank" }

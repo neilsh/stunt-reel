@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "FILM_COLORS",
+    "MINIMAL_FILM",
     "SCREEN",
     "FakeFilm",
     "MakeOneState",
@@ -60,6 +61,7 @@ class FakeFilm:
         tick_step: int = 2,
         flags: Mapping[int, int] | None = None,
         composed: bool = True,
+        slot_words: bool = False,
     ):
         self.dialog_frames = dialog_frames
         self.moving_frames = moving_frames
@@ -68,6 +70,8 @@ class FakeFilm:
         self.flags = dict(flags or {})
         #: Whether an untorn page equals a composed page (False: the layout's offsets are wrong).
         self.composed = composed
+        #: Whether a window pass logs the slot words, its own and the previous frame's.
+        self.slot_words = slot_words
         self.scripts: list[str] = []
         #: The first frame of the last clock pass; window passes count frames from it.
         self.first: int | None = None
@@ -127,6 +131,8 @@ class FakeFilm:
                 if tick >= goal and changed and composed and not step and not before:
                     out[f"p{frame}"] = "x" + self.page(tick).hex()
                     out[f"c{frame}"] = "x" + (bytes([63, 0, 0]) * 256).hex()
+                    if self.slot_words:
+                        out[f"s{frame}"] = f"x{tick}:1:{self.tick(frame - 1, first)}:1"
                     break
         out["trace"] = "x" + ",".join(entries)
         return out
@@ -202,6 +208,9 @@ class StagedRepo:
     out: Path
 
 
+#: A film MAKEONE could finish: one slice of one no-payload op, then a 0xFF end marker.
+MINIMAL_FILM = b"FILM" + b"\x00\x00\x0a\x98\xff" + b"\x05\x00\xff"
+
 #: The synthetic film's archive: one shape and one sound sample, so staging has one to stub.
 FAKE_ALL = archive_of([(0x0001, b"ALL"), (0xC302, b"sample" * 4)])
 
@@ -217,7 +226,7 @@ def staged_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sta
     for name in ENGINE_FILES:
         (corpus / name).write_bytes(b"engine")
     film = vault / "CTRY.FLM"
-    film.write_bytes(b"FLM" + bytes(16))
+    film.write_bytes(MINIMAL_FILM)
     (vault / "CTRY.ALL").write_bytes(FAKE_ALL)
     out = tmp_path / "out"
 

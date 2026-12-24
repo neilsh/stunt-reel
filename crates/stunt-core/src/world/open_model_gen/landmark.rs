@@ -1,0 +1,208 @@
+//! Generators for the landmark family of issue #2050: large one-off structures, each
+//! a clean-room mesh named by its form and authored in a unit box standing on `y = 0`.
+
+#![expect(
+    clippy::arithmetic_side_effects,
+    reason = "segment and step counters stay below 20, far from usize or u8 overflow"
+)]
+
+use super::geometry::hexahedron;
+use super::{
+    CREAM, GRASS, OpenModelMesh, Paint, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, area_squared,
+    cuboid, tri,
+};
+
+/// The mesh for the landmark generator `name`, or `None` for another name.
+pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    let mut mesh = OpenModelMesh::default();
+    let m = &mut mesh;
+    match name {
+        "landmark:pyramid" => smooth_pyramid(m),
+        "landmark:tower:dome" => dome_tower(m),
+        "landmark:observatory" => observatory(m),
+        "landmark:pagoda" => pagoda(m),
+        _ => return None,
+    }
+    Some(mesh)
+}
+
+/// Appends `a`-`b`-`c` on `paint` when it has area.
+fn face(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
+    if area_squared([a, b, c]) > 0.0 {
+        tri(mesh, a, b, c, paint);
+    }
+}
+
+/// Appends a closed `sides`-sided frustum about `(x, z)` from radius `r0` at `low` to `r1` (zero
+/// for a cone) at `high`, its first corner at angle `phase`.
+pub(super) fn frustum(
+    mesh: &mut OpenModelMesh,
+    (x, z): (f32, f32),
+    (r0, r1): (f32, f32),
+    (low, high): (f32, f32),
+    sides: usize,
+    phase: f32,
+    paint: Paint,
+) {
+    #[expect(clippy::cast_precision_loss, reason = "sides is small")]
+    let ring = |segment: usize, radius: f32, y: f32| -> [f32; 3] {
+        let angle = phase + core::f32::consts::TAU * segment as f32 / sides as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x + radius * cos, y, z + radius * sin]
+    };
+    for segment in 0..sides {
+        let next = (segment + 1) % sides;
+        let (b0, b1) = (ring(segment, r0, low), ring(next, r0, low));
+        let (t0, t1) = (ring(segment, r1, high), ring(next, r1, high));
+        face(mesh, b0, t0, t1, paint);
+        face(mesh, b0, t1, b1, paint);
+        face(mesh, [x, low, z], b0, b1, paint);
+        face(mesh, [x, high, z], t1, t0, paint);
+    }
+}
+
+/// Appends a closed square frustum on `min.y..max.y`, its base `min..max` in plan and its top
+/// inset by `inset` of the base on each side (0.5 for a pyramid).
+pub(super) fn pyramid_frustum(
+    mesh: &mut OpenModelMesh,
+    min: [f32; 3],
+    max: [f32; 3],
+    inset: f32,
+    paint: Paint,
+) {
+    let [x0, y0, z0] = min;
+    let [x1, y1, z1] = max;
+    let (dx, dz) = ((x1 - x0) * inset, (z1 - z0) * inset);
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let (grow_x, grow_z) = if j { (dx, dz) } else { (0.0, 0.0) };
+            [
+                if i { x1 - grow_x } else { x0 + grow_x },
+                if j { y1 } else { y0 },
+                if k { z1 - grow_z } else { z0 + grow_z },
+            ]
+        },
+        paint,
+    );
+}
+
+/// Appends a square pyramid with its base `min..max` in plan on `min.y` and its apex at `max.y`.
+fn pyramid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+    pyramid_frustum(mesh, min, max, 0.5, paint);
+}
+
+/// Appends a dome of `bands` bands about `(x, z)`, radius `radius` at `low`, rising `rise`.
+fn dome(
+    mesh: &mut OpenModelMesh,
+    centre: (f32, f32),
+    radius: f32,
+    low: f32,
+    rise: f32,
+    paint: Paint,
+) {
+    const BANDS: usize = 4;
+    for band in 0..BANDS {
+        #[expect(clippy::cast_precision_loss, reason = "band is below 4")]
+        let (a0, a1) = (
+            core::f32::consts::FRAC_PI_2 * band as f32 / BANDS as f32,
+            core::f32::consts::FRAC_PI_2 * (band + 1) as f32 / BANDS as f32,
+        );
+        let top = if band + 1 == BANDS {
+            0.0
+        } else {
+            radius * a1.cos()
+        };
+        frustum(
+            mesh,
+            centre,
+            (radius * a0.cos(), top),
+            (low + rise * a0.sin(), low + rise * a1.sin()),
+            12,
+            0.0,
+            paint,
+        );
+    }
+}
+
+/// The smooth pyramid: a stone pyramid with a pale capstone.
+fn smooth_pyramid(mesh: &mut OpenModelMesh) {
+    pyramid_frustum(mesh, [0.0; 3], [1.0, 0.92, 1.0], 0.46, WALL_TAN);
+    pyramid(mesh, [0.46, 0.92, 0.46], [0.54, 1.0, 0.54], CREAM);
+}
+
+/// The domed tower: a round drum under a tall dome.
+fn dome_tower(mesh: &mut OpenModelMesh) {
+    frustum(mesh, (0.5, 0.5), (0.5, 0.5), (0.0, 0.6), 12, 0.0, WALL_GREY);
+    dome(mesh, (0.5, 0.5), 0.5, 0.6, 0.4, WALL_WHITE);
+}
+
+/// The observatory: a square block with a dome on top.
+fn observatory(mesh: &mut OpenModelMesh) {
+    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.45, 1.0], WALL_GREY);
+    dome(mesh, (0.5, 0.5), 0.4, 0.45, 0.55, WALL_WHITE);
+}
+
+/// The pagoda: a walled base and three shrinking tiers, each under a flared hipped roof.
+fn pagoda(mesh: &mut OpenModelMesh) {
+    cuboid(mesh, [0.1, 0.0, 0.1], [0.9, 0.3, 0.9], WALL_BRICK);
+    pyramid_frustum(mesh, [0.0, 0.3, 0.0], [1.0, 0.42, 1.0], 0.3, GRASS);
+    cuboid(mesh, [0.25, 0.42, 0.25], [0.75, 0.62, 0.75], GRASS);
+    pyramid_frustum(mesh, [0.12, 0.62, 0.12], [0.88, 0.74, 0.88], 0.3, GRASS);
+    cuboid(mesh, [0.35, 0.74, 0.35], [0.65, 0.84, 0.65], GRASS);
+    pyramid(mesh, [0.22, 0.84, 0.22], [0.78, 1.0, 0.78], GRASS);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bounds(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+            for i in 0..3 {
+                lo[i] = lo[i].min(corner[i]);
+                hi[i] = hi[i].max(corner[i]);
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn each_landmark_stands_on_the_ground_and_fills_its_footprint() {
+        for &name in super::super::GENERATORS
+            .iter()
+            .filter(|name| name.starts_with("landmark:"))
+        {
+            let mesh = mesh(name).expect("a landmark name has a mesh");
+            let (lo, hi) = bounds(&mesh);
+            assert!(lo[1].abs() < 1e-4, "{name}: base at y = 0, not {}", lo[1]);
+            assert!(hi[1] > 0.95, "{name}: reaches the box top, not {}", hi[1]);
+            for axis in [0, 2] {
+                assert!(
+                    hi[axis] - lo[axis] >= 0.9,
+                    "{name}: footprint spans {} on axis {axis}",
+                    hi[axis] - lo[axis]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn each_landmark_is_at_least_as_long_in_x_as_in_z() {
+        // The fitting turns a mesh whose `z` is longer; landmarks are authored long in `x`.
+        for &name in super::super::GENERATORS
+            .iter()
+            .filter(|n| n.starts_with("landmark:"))
+        {
+            let (lo, hi) = bounds(&mesh(name).expect("landmark"));
+            assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
+        }
+    }
+
+    #[test]
+    fn an_unknown_name_has_no_mesh() {
+        assert!(mesh("landmark:nothing").is_none());
+    }
+}

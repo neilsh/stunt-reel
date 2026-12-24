@@ -9,7 +9,7 @@ order around it. Evidence: ``research/playone-exe/scene-walk-actors.md`` section
 Reads proprietary files from the data root and the gitignored ``build/``; it prints positions,
 ids and node offsets only (see ``NOTICE.md``).
 
-Usage: mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11]
+Usage: mise run exe:scene -- walk corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11]
 """
 
 from __future__ import annotations
@@ -23,10 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import unlzexe
-import xref
-
-from stunt_reel import link, scene_tree
+from stunt_reel import link, scene_tree, unlzexe, xref
 from stunt_reel.all_archive import ArchiveError, archive_chunks
 from stunt_reel.dataroot import REPO_ROOT, data_path_arg, read_data_file_or_report
 
@@ -35,7 +32,7 @@ DEFAULT_CONTEXT = 3
 #: The ``.SOD`` header: ``OP_ID``, ``bounding_size`` (word at 2), ``ground_y_offset``, ``scale_index`` (byte at 6).
 SOD_HEADER = 7
 
-#: Where ``mise run superset-all`` writes the stock shapes, from the repository root.
+#: Where ``mise run film:archive -- superset`` writes the stock shapes, from the repository root.
 SUPERSET_ALL = Path("target/linked/superset/SUPERSET.ALL")
 
 #: Runs ``stuntreel film-slots`` for a film and a tick, returning its JSON text.
@@ -66,7 +63,9 @@ class Frame:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("flm", type=data_path_arg, help="the film to sample")
     parser.add_argument("--tick", type=float, required=True, help="the 50 Hz tick to sample")
     parser.add_argument("--slot", type=int, help="walk this slot's entry through the scene tree")
@@ -156,8 +155,18 @@ def _step_line(step: scene_tree.DrawStep) -> str:
     return f"object 0x{step.obj:04X} at {where}, {tail}"
 
 
-def walk_lines(result: scene_tree.SlotWalk, context: int) -> list[str]:
-    """The leaf, the planes, the gates and the draw order around the slot."""
+def walk_lines(
+    result: scene_tree.SlotWalk,
+    context: int,
+    depth: Callable[[float, float, float], float] | None = None,
+) -> list[str]:
+    """The leaf, the planes, the gates and the draw order around the slot.
+
+    With *depth* (``scene_tree.view_depth`` of the frame's eye and target), a gate the walk
+    took as near is flagged when its position is past twice its ``splitdist``: the default
+    lens's full-detail true-depth gate (``research/playone-exe/lod.md`` section 2.2). A zoomed
+    lens keeps a deeper gate near, so this can warn on a gate the lens itself keeps.
+    """
     names = {
         scene_tree.SP_XPLANE: "SP_XPLANE",
         scene_tree.SP_ZPLANE: "SP_ZPLANE",
@@ -173,10 +182,18 @@ def walk_lines(result: scene_tree.SlotWalk, context: int) -> list[str]:
         lines.append(
             f"  {names[plane.kind]} 0x{plane.node:04X}{at}: {plane.side} side ({plane.why})"
         )
-    for node, obj, x, y, z in result.gates:
+    for node, obj, ext, splitdist, x, y, z in result.gates:
         lines.append(
-            f"  SP_1NODE 0x{node:04X}: object 0x{obj:04X} at ({x}, {y}, {z}), taken as near"
+            f"  SP_1NODE 0x{node:04X}: object 0x{obj:04X} at ({x}, {y}, {z}), "
+            f"ext {ext} splitdist {splitdist}, taken as near"
         )
+        if depth is not None:
+            gate_depth = depth(x, y, z)
+            if gate_depth > 2 * splitdist:
+                lines.append(
+                    f"    warning: SP_1NODE 0x{node:04X} may be far, not near: depth "
+                    f"{gate_depth:.0f} m is past twice splitdist {2 * splitdist} (default lens)"
+                )
     index = result.slot_index
     if index is not None:
         lines.append(f"draw order, {len(result.order)} steps; the slot is step {index}:")
@@ -242,7 +259,9 @@ def run(args: argparse.Namespace, sample: Sampler = sample_with_binary) -> int:
     except ValueError as exc:
         print(f"[scene-walk] {exc}", file=sys.stderr)
         return 1
-    print("\n".join(walk_lines(walked, args.context)))
+    print(
+        "\n".join(walk_lines(walked, args.context, scene_tree.view_depth(frame.eye, frame.target)))
+    )
     return 0
 
 

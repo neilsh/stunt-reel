@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
@@ -135,17 +136,18 @@ fn extract_cmd(args: &ExtractArgs, cwd: &Path) -> Result<(), LinkFailure> {
     let tree = cwd.join(&args.game);
     let res_dir = find_ci(&tree, "RES")?;
 
+    let cannot_list =
+        |e: io::Error| LinkFailure::Error(format!("cannot list {}: {e}", res_dir.display()));
     let mut entries = fs::read_dir(&res_dir)
-        .map_err(|e| LinkFailure::Error(format!("cannot list {}: {e}", res_dir.display())))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        // `fs::metadata` follows a symlink, so a link to a file is kept and a link to a directory
-        // is not; a broken link is kept for `read` to report.
-        .filter(|path| match fs::metadata(path) {
-            Ok(metadata) => metadata.is_file(),
-            Err(_) => true,
-        })
-        .collect::<Vec<_>>();
+        .map_err(cannot_list)?
+        .map(|entry| entry.map(|entry| entry.path()).map_err(cannot_list))
+        .collect::<Result<Vec<_>, _>>()?;
+    // `fs::metadata` follows a symlink, so a link to a file is kept and a link to a directory
+    // is not; a broken link is kept for `read` to report.
+    entries.retain(|path| match fs::metadata(path) {
+        Ok(metadata) => metadata.is_file(),
+        Err(_) => true,
+    });
     entries.sort();
     let mut files = Vec::new();
     for path in entries {
@@ -299,8 +301,7 @@ pub(crate) use stunt_score::sha256;
 /// Writes `bytes` to `<out>.<pid>.tmp` beside `out`, then renames it over `out`, so a reader
 /// never sees a half-written file. The temporary file is removed on every failure.
 fn write_atomic(out: &Path, bytes: &[u8]) -> Result<(), LinkFailure> {
-    let fail =
-        |e: std::io::Error| LinkFailure::Error(format!("cannot write {}: {e}", out.display()));
+    let fail = |e: io::Error| LinkFailure::Error(format!("cannot write {}: {e}", out.display()));
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent).map_err(fail)?;
     }

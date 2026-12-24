@@ -14,6 +14,8 @@ use super::workers_test::{skips_without_software_adapter, stuntreel, tree, works
 
 fn render(film: &Path, out: &Path, flags: &[&str]) -> Output {
     Command::new(stuntreel())
+        // No data root, so a film with no .ALL never finds the kit island.
+        .env("STUNT_DATA_ROOT", "")
         .arg("--headless")
         .arg(film)
         .arg("--out-dir")

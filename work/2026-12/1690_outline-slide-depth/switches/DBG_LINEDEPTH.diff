@@ -1,0 +1,50 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 8f985d3..604dea2 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -408,8 +408,15 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let dbg_line_depth: i32 = std::env::var("DBG_LINEDEPTH").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++        let source = include_str!("shaders/mode13h.wgsl").replace(
++            "const DBG_LINEDEPTH: i32 = 0;",
++            &format!("const DBG_LINEDEPTH: i32 = {dbg_line_depth};"),
++        );
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(source.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 5b5f82d..03118e5 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -824,6 +824,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
+ }
+ 
+ // `vs_main`'s work, callable from the other vertex entry points.
++const DBG_LINEDEPTH: i32 = 0;
++
+ fn vertex_output(in: VertexInput) -> VertexOutput {
+     var out: VertexOutput;
+ 
+@@ -851,7 +853,13 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+     } else if ((in.attr.y & FLAG_LINE) != 0u) {
+         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
+         let other_projected = camera.rotation_proj * other_eye;
+-        let other = playone_vertex(camera.rotation_proj * floored(in, other_eye), other_eye, plane);
++        var other = playone_vertex(camera.rotation_proj * floored(in, other_eye), other_eye, plane);
++        // DBG_LINEDEPTH (#1690 scratch switch): 1 gives a line corner its unslid depth, 2 only an outline corner.
++        if (DBG_LINEDEPTH == 1 || (DBG_LINEDEPTH == 2 && any(in.apex.xyz != in.position))) {
++            let unslid = camera.rotation_proj * floored(in, other_eye);
++            other.z = unslid.z / unslid.w * other.w;
++            out.clip_position.z = placed.z / placed.w * out.clip_position.w;
++        }
+         // An outline corner culls with the triangle its edge bounds, which winds from the
+         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
+         // shadow's stay. The test takes the three points' own projections, the polygon's true

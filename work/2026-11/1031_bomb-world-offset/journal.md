@@ -5,7 +5,7 @@
 - **Question**: on every scored `bomb` frame, how far does our whole frame sit off the capture's, and does it follow the view slot, the eye or the lens (#1031 step 1)?
   On `location` ticks 2201 to 2322, does the crater 1150's near rim move against the far shore (a camera difference) or differ in outline at a fixed offset?
 - **Method**: GPU render of `bc166452` (`mise run parity -- --films bomb,location`: `bomb` 0.8949, `location` 0.8727, both equal to their `gpu` pins).
-  `mise run parity-probe -- register --with-props --time-reach 4 --shift-reach 6` on all 316 scored `bomb` ticks ([`probes.md` § 11](../../../research/parity/probes.md#11-backdrop-registration-register)), each row joined to the camera `stuntreel film-slots` samples at that tick, with a scratch `roll`, `lens` and `cut` added to its output: [`register-bomb.csv`](register-bomb.csv).
+  `mise run parity-probe -- register --with-props --time-reach 4 --shift-reach 6` on all 316 scored `bomb` ticks ([`probes.md` § 11](../../../research/parity/measurement/probes.md#11-backdrop-registration-register)), each row joined to the camera `stuntreel film-slots` samples at that tick, with a scratch `roll`, `lens` and `cut` added to its output: [`register-bomb.csv`](register-bomb.csv).
   `register`'s `dx`, `dy` compare our pixel `(x, y)` with the capture's `(x + dx, y + dy)`, so `dy` -1 is ours a row low.
   [`bands.py`](bands.py) repeats the page search per row band, on the edge pixels of one layer at a time with no pad: [`bands.txt`](bands.txt).
   A shot is a run of ticks whose eye moves under 5 m between scored frames.
@@ -32,9 +32,9 @@
     `film-slots` holds the eye at (5133.96, 249.2, -4699.66) from 2201 to 2212 and then moves it 84 m by 2218: slices end at 2198 and 2215, the eye moves more than 50 m between them, so our player flags the 2215 record as a cut and holds the 2198 pose for the whole slice.
     So the near rim's outline differs because our camera stands still while the capture's moves: a camera-position difference, not a shape or cover order.
 - **Verdict**: control (diagnosis).
-  No `bomb` offset follows the view slot, the eye or the lens as a per-shot rule: the static shots' row is the truncation toward the centre that [#1064](https://github.com/neilsh/stunt-reel/issues/1064) tracks plus the sky's band edges, and the larger offsets are pages drawn a tick or two off ours while the camera moves, the per-page lag of [`framing-and-actors.md` § 4](../../../research/parity/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).
+  No `bomb` offset follows the view slot, the eye or the lens as a per-shot rule: the static shots' row is the truncation toward the centre that [#1064](https://github.com/neilsh/stunt-reel/issues/1064) tracks plus the sky's band edges, and the larger offsets are pages drawn a tick or two off ours while the camera moves, the per-page lag of [`framing-and-actors.md` § 4](../../../research/parity/drawing/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).
   `location`'s held camera is tested in the next entry.
-- **Lives in**: [`framing-and-actors.md` § 4](../../../research/parity/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).
+- **Lives in**: [`framing-and-actors.md` § 4](../../../research/parity/drawing/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).
 
 ## 2026-11-24: PLAYONE interpolates a slot across any distance
 
@@ -50,7 +50,7 @@
   - The target frames rise: 2201 from 0.8308 to 0.8828, 2212 from 0.6201 to 0.8698 (index agreement +0.1388 pooled) ([picture](images/location-2201-displacement-cut.png): capture, baseline, candidate).
     INTRO 936 rises from 0.7200 to 0.9758 ([before](images/intro-936-before.png), [after](images/intro-936-after.png): capture beside render).
   - Every other moved frame lies in a slice where the eye moves more than 50 m: `intro` 26 frames on six runs (783 to 936 and 2058 to 2223), all up; `location` 89, of which 87 up, on 1277 to 1289, 3972 to 4137, 4500, the canyon run 6722 to 7635 and 7844.
-    The canyon run's eye moves about 59 m per 10-tick slice, so our player flagged every slice a cut and held it: the stepping of [`prop-shape-loss.md` § 2.1](../../../research/parity/prop-shape-loss.md#21-the-camera-held-through-far-moving-slices-fixed) ([#1029](https://github.com/neilsh/stunt-reel/issues/1029)).
+    The canyon run's eye moves about 59 m per 10-tick slice, so our player flagged every slice a cut and held it: the stepping of [`prop-shape-loss.md` § 2.1](../../../research/parity/drawing/prop-shape-loss.md#21-the-camera-held-through-far-moving-slices-fixed) ([#1029](https://github.com/neilsh/stunt-reel/issues/1029)).
     Its 64 scored frames from 6700 to 7400 rise from 0.8312 to 0.9421; 7030 from 0.7409 to 0.9641, 7184 from 0.7226 to 0.8972.
   - Two frames fall by more than 0.005.
     `location` 6942 falls from 0.9653 to 0.8993: with the switch, `register` matches its capture page to our tick 6941 (agreement 0.862, against 0.673 at 6942), a page drawn a tick early, which the held pose happened to resemble ([picture](images/location-6942-displacement-cut-guard.png)).

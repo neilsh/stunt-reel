@@ -22,7 +22,7 @@
     `#999`'s stage A already builds a per-frame runs table (`WorldStream::runs`, `987` pieces at most on the seven films); stage B, which draws from the stream, would write each streamed vertex's `ApexVertex::prop_shape` from those runs in the same pass that appends its apex, and drop the table's bind group, which `#1001` has already removed.
     `chunk_prop_runs` stays for stage A until then.
 - **Verdict**: adopted for the attempt; whether it lands waits on the lavapipe gate (the entry on the load check below).
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 1.
 
 ## 2026-11-26: stores and peak memory with the per-vertex shape word
 
@@ -39,7 +39,7 @@
     The peaks of one cell spread at most `1` MiB.
     On lavapipe the renderer-opened reading rose `23.3` MiB (`763.6` to `786.9`) and the frames-rendered reading fell `54.6` MiB (`674.3` to `619.7`).
 - **Verdict**: the stores gate and the peak-memory gate hold on this machine (`+24.1` MiB against the `25.57` MiB bound; the attribute is `25.57` MiB of `LOCATION`'s world).
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 1.
 
 ## 2026-11-26: the lavapipe loop gate stopped on the load check, and what the stopped runs show
 
@@ -60,7 +60,7 @@
   The runner's own bar (other load at most `0.10` over each run) was never met for a whole run, and no bar was raised.
   The stopped pairs are each more than `5%` faster, so a complete run at a quiet machine may pass, but these are 13 pairs from 12 runs, 12 of them a run's round 0 with base first (a fixed order, which `--order alternate` cancels), not 4 interleaved pairs of one run.
   The `RTX 4070` is reported below and never gates.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 1.
 
 ## 2026-11-26: the RTX 4070 loop, three pairs
 
@@ -70,7 +70,7 @@
 - **Method**: `mise run ab` as above with `--adapter gpu --name gpu-ab`, 4 rounds asked.
 - **Result**: it stopped on the load check after three pairs ([`gpu-ab.csv`](gpu-ab.csv)): base `8614.1`, `8604.9`, `8300.4 ms` and shape-word `8573.7`, `8570.9`, `8853.4 ms`, medians `8604.9` and `8573.7 ms` (`-0.4%`), faster in 2 of 3 pairs, other load `0.089..0.103`, the four hashes alike.
 - **Verdict**: nothing resolved: a `6.7%` slower third pair is larger than the `0.4%` median change.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 1.
 
 ## 2026-11-27: the gates on the rebased change, and the owner's call
 
@@ -108,4 +108,4 @@
 - **The third rebase**: before merging, the change was rebased onto a `main` whose second vertex stream had become a point and a radius (`outline::Apex`, `Float32x4`, `#1159`) beside a list rank at location 4, and which had added a diagnostic look reading the prop runs (`#1189`).
   The shape word moved to location 5 at offset 16 (`ApexVertex`, 20 B a vertex against `main`'s 16 B, the same `+4` B the runs above measured), and the diagnostic look reads it as the plane does.
   The measured binaries predate that rebase; it was checked by `mise run check` and the GPU tests on cloud lavapipe, and the lavapipe expected pins were re-measured on the merged tree.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 1.

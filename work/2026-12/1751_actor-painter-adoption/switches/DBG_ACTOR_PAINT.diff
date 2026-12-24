@@ -1,0 +1,87 @@
+diff --git a/crates/stunt-cli/src/config/mod.rs b/crates/stunt-cli/src/config/mod.rs
+index e454acd..388b9bd 100644
+--- a/crates/stunt-cli/src/config/mod.rs
++++ b/crates/stunt-cli/src/config/mod.rs
+@@ -563,7 +563,11 @@ impl CliConfig {
+                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
+                 LookArg::Mode13h | LookArg::Diagnostic => 1,
+             },
+-            paint_actors: look == LookArg::Mode13h,
++            paint_actors: look == LookArg::Mode13h
++                && std::env::var("DBG_ACTOR_PAINT")
++                    .ok()
++                    .and_then(|v| v.parse::<u32>().ok())
++                    != Some(0),
+             labels: look == LookArg::Diagnostic && !no_labels,
+             headless,
+             report_memory,
+diff --git a/crates/stunt-core/src/scene/shapes.rs b/crates/stunt-core/src/scene/shapes.rs
+index c5e603e..2a0d4ab 100644
+--- a/crates/stunt-core/src/scene/shapes.rs
++++ b/crates/stunt-core/src/scene/shapes.rs
+@@ -225,7 +225,7 @@ fn decode_chunks<'a>(
+     let anchor_slice = (!anchors.is_empty()).then_some(anchors);
+     let mut out = ArchiveShapes::default();
+     for (shape_id, name, data) in chunks {
+-        let paint = painted(shape_id);
++        let paint = painted(shape_id) || dbg_actor_paint() == Some(1);
+         let decode_sod_lit = |data: &[u8], name: &str, anchors, mode, light| {
+             if paint {
+                 decode_sod_painted(data, name, anchors, mode, light, AngleBank::REST)
+@@ -256,6 +256,12 @@ fn decode_chunks<'a>(
+     out
+ }
+ 
++/// DBG_ACTOR_PAINT (#1751 check, not committed): 0 main, 1 the #1736 prototype's scope, else
++/// the committed behaviour.
++pub fn dbg_actor_paint() -> Option<u32> {
++    std::env::var("DBG_ACTOR_PAINT").ok().and_then(|v| v.parse::<u32>().ok())
++}
++
+ /// Extracts the resource ID from a `MODEL_%04X.SOD` archive entry name.
+ fn model_shape_id(name: &str) -> Option<u16> {
+     let hex = name.strip_prefix("MODEL_")?.strip_suffix(".SOD")?;
+diff --git a/crates/stunt-core/src/world/tap_props.rs b/crates/stunt-core/src/world/tap_props.rs
+index 1ef1378..a004062 100644
+--- a/crates/stunt-core/src/world/tap_props.rs
++++ b/crates/stunt-core/src/world/tap_props.rs
+@@ -79,7 +79,19 @@ pub(super) fn anchored_models(
+             (None, Some(TapFailureReason::AnchorOutOfRange { anchor }))
+         } else {
+             let name = format!("MODEL_{shape_id:04X}.SOD");
+-            match decode_sod_lit(data, &name, Some(&table), DecodeMode::Lenient, inputs.light) {
++            let decoded = if std::env::var("DBG_ACTOR_PAINT").ok().and_then(|v| v.parse::<u32>().ok()) == Some(1) {
++                crate::sod::decode_sod_painted(
++                    data,
++                    &name,
++                    Some(&table),
++                    DecodeMode::Lenient,
++                    inputs.light,
++                    crate::sod::AngleBank::REST,
++                )
++            } else {
++                decode_sod_lit(data, &name, Some(&table), DecodeMode::Lenient, inputs.light)
++            };
++            match decoded {
+                 Ok(ir) => {
+                     let stop = ir.decode().and_then(|record| record.stop);
+                     (Some(ir), stop.map(TapFailureReason::Stopped))
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 5d7cfdd..5a2f3f2 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -528,7 +528,13 @@ impl LitShape {
+     /// Takes the `SORT` gates of `paint`, a new pose's decode of the same layout: a flag face
+     /// in a part the bank rotates moves with the pose though the layout does not.
+     fn take_gates(&mut self, paint: Option<ListPaint>) {
+-        if let (Some(order), Some(new)) = (self.model.paint.as_mut(), paint.as_ref()) {
++        let dbg_frozen = std::env::var("DBG_ACTOR_PAINT")
++            .ok()
++            .and_then(|v| v.parse::<u32>().ok())
++            == Some(1);
++        if let (Some(order), Some(new), false) =
++            (self.model.paint.as_mut(), paint.as_ref(), dbg_frozen)
++        {
+             let gates: Vec<_> = new.sorts.iter().map(|s| s.gate).collect();
+             order.set_gates(&gates);
+         }

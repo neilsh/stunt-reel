@@ -10,7 +10,7 @@ the SOD decode does not mark as decals.
 
 amended 2026-11-11 for [#254](https://github.com/neilsh/stunt-reel/issues/254): `SCENERY3.RES`
 #1, 2, 5, 6 are `OP_TAP` hill fins, not tiles
-([`sod-vm.md` section 5](../../research/playone-exe/sod-vm.md#5-hill-fins)), so the rule rightly
+([`sod-vm.md` section 5](../../research/playone-exe/sod-vm-tap.md#hill-fins)), so the rule rightly
 leaves them out and the open item under Consequences is closed.
 
 superseded in part 2026-11-13 by [ADR 0045](0045-flat-ground-is-painted-in-walk-order.md): geometry
@@ -24,10 +24,10 @@ not ground-lying but lies on an earlier flat prop (every vertex on its triangles
 inside its plan box) is a decal of that prop, snapped onto it and routed as above, so it is drawn
 after it as `PLAYONE`'s walk paints it. `LOCATION`'s castle green strip on its moat, 75 m up,
 was an exact tie the depth compare settled differently on the GPU and lavapipe
-([`world-scene-residuals.md` section 6.9](../../research/playone-exe/world-scene-residuals.md#69-locations-castle-moat-and-the-green-strip-on-it)).
-It is the prop counterpart of that note's section 6.5 patch overlays. It takes the earlier prop in
+([`world-scene-ground-pass.md` section 6.9](../../research/playone-exe/world-scene-ground-pass.md#69-locations-castle-moat-and-the-green-strip-on-it)).
+It is the prop counterpart of [`world-scene-residuals.md` section 6.5](../../research/playone-exe/world-scene-residuals.md#65-a-later-leaf-lies-over-an-earlier-one-on-the-same-plane)'s patch overlays. It takes the earlier prop in
 our placement order as the one painted first, which holds where the two leaves part at an
-`SP_2NODE`, not an eye-dependent `SP_XPLANE` or `SP_ZPLANE` order (that note's open question 7).
+`SP_2NODE`, not an eye-dependent `SP_XPLANE` or `SP_ZPLANE` order (`world-scene-ground-pass.md` open question 4).
 
 ## Context
 

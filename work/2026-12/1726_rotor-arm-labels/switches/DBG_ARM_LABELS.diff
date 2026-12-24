@@ -1,0 +1,12 @@
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -325,7 +325,8 @@
+             ),
+             SampleKey::Index(_) => (0, None),
+         };
+-        let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
++        let drawn_arm = if std::env::var("DBG_ARM_LABELS").ok().and_then(|v| v.parse::<u8>().ok()) == Some(0) { None } else { arm };
++        let frame = scene.frame_spanned(capture_tick(tick), bank_span, drawn_arm);
+         renderer
+             .submit(&frame, None)
+             .map_err(|e| format!("render {key}: {e}"))?;

@@ -2,7 +2,7 @@
 //! the sub-pixel test the world applies once each placement has its model
 //! (GLOSSARY.md: **Placement**, **Scenery walk**).
 //!
-//! [`place_props`] and [`reaches_a_pixel`] are the whole interface. The walk starts at the tree's root, keeps both
+//! [`place_props`] and [`EyePath`] are the whole interface. The walk starts at the tree's root, keeps both
 //! branches of each `SP_1NODE` the camera path comes near enough to need (its LOD gate, tested
 //! per frame by the renderer) and only the far stand-in of the rest, and keeps only shapes the
 //! archive holds. Placements map raw island coordinates to `[I1]` as
@@ -12,6 +12,46 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::contracts::SodModelIr;
+
+/// A scenery tree in either of its forms; both walk alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneryTree<'a> {
+    /// `SCENERY.scn`: the tree widened to 32-bit words, a `0` word in front, every non-zero
+    /// link 2 higher (`research/formats/auxiliary/scenery.md` section 1).
+    Scn(&'a [u8]),
+    /// The tree as `PLAYONE`'s image holds it: 16-bit words from its stack segment
+    /// ([`crate::island::PlayerIsland::tree`]).
+    Image(&'a [u8]),
+}
+
+impl SceneryTree<'_> {
+    /// The tree as 32-bit words with a leading `0`, so word `n` is the node a link of `2 n`
+    /// names, and the bias to add to a non-zero link first: 0 for [`Self::Scn`], whose links
+    /// carry it, and 2 for [`Self::Image`]. Every 16-bit word is zero-extended, as
+    /// `SCENERY.scn`'s are.
+    fn words(self) -> (Vec<i32>, u32) {
+        match self {
+            Self::Scn(bytes) => {
+                let (chunks, _) = bytes.as_chunks::<4>();
+                (chunks.iter().map(|c| i32::from_le_bytes(*c)).collect(), 0)
+            }
+            Self::Image(bytes) => {
+                let (chunks, _) = bytes.as_chunks::<2>();
+                let words = std::iter::once(0)
+                    .chain(chunks.iter().map(|c| i32::from(u16::from_le_bytes(*c))))
+                    .collect();
+                (words, 2)
+            }
+        }
+    }
+}
+
+impl<'a> From<&'a [u8]> for SceneryTree<'a> {
+    /// Bytes alone are `SCENERY.scn`.
+    fn from(bytes: &'a [u8]) -> Self {
+        Self::Scn(bytes)
+    }
+}
 
 /// One prop the world draws: a shape standing at a position.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,6 +97,7 @@ impl Placement {
 
 /// A node of `SCENERY.scn`, by its word index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnNode(pub u32);
 
 impl ScnNode {
@@ -80,6 +121,7 @@ impl ScnNode {
 
 /// What a partition node splits on, with its words as the tree stores them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Split {
     /// `SP_2NODE`: the draw walk sends actors only to the second child.
     Pair,
@@ -120,6 +162,7 @@ pub enum Split {
 /// One partition node on the way from the tree's root to a placement, and the child the
 /// placement lies under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PartitionStep {
     /// The node.
     pub node: ScnNode,
@@ -140,7 +183,8 @@ pub(crate) struct LodGate {
     pub(crate) raw: [i32; 3],
     /// The node's extent word.
     pub(crate) ext: i32,
-    /// The node's signed split distance.
+    /// The node's signed split distance, times the walk's `detail` unless the gate kept
+    /// `PLAYONE`'s ([`place_props`]).
     pub(crate) splitdist: i32,
     /// True for the subtree (drawn while near), false for the stand-in (drawn while far).
     pub(crate) near: bool,
@@ -168,14 +212,34 @@ pub(crate) struct Placements {
     pub(crate) steps: Vec<PartitionStep>,
     /// The `SP_GROUND` nodes the walk reached, by node index.
     pub(crate) grounds: Vec<GroundNode>,
+    /// The Ground polygons the walk reached, in walk order.
+    pub(crate) ground_leaves: Vec<GroundLeaf>,
     /// Why the walk ended before the end of the tree, if it did; the props gathered before
     /// the stop are kept.
     pub(crate) stop: Option<ScnStop>,
 }
 
+/// One Ground polygon of the tree: an `SP_GLEAF`'s, or an `SP_GROUND`'s coarse one, which the
+/// tree holds inline after the node's words (`research/playone-exe/world-scene.md` section 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GroundLeaf {
+    /// The word index of the leaf: an `SP_GLEAF` node, or six words into its `SP_GROUND`.
+    pub(crate) leaf: usize,
+    /// Index into [`Placements::steps`] of the last partition node on the way to the
+    /// polygon; `None` when no partition node lies above it.
+    pub(crate) path: Option<u32>,
+    /// The polygon's colour, the low byte of its colour word.
+    pub(crate) colour: u8,
+    /// The anchor indices of its corners, in order.
+    pub(crate) anchors: Vec<usize>,
+    /// Its plane's normal words and 32-bit distance: `PLAYONE` draws it only from an eye
+    /// with `normal . floor(eye) - distance < 0` (image `0x23C5..0x23EC`).
+    pub(crate) plane: ([i32; 3], i32),
+}
+
 /// One `SP_GROUND` node: a coarse ground patch and the finer ones that replace it within its
 /// split distance (`research/playone-exe/world-scene.md` section 2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct GroundNode {
     /// The node's word index.
     pub(crate) node: usize,
@@ -187,15 +251,20 @@ pub(crate) struct GroundNode {
     pub(crate) patches: usize,
     /// Whether every one of them is an `SP_GLEAF`.
     pub(crate) all_leaves: bool,
+    /// The word index of its coarse leaf ([`GroundLeaf::leaf`]).
+    pub(crate) coarse_leaf: usize,
+    /// The word indices of the `SP_GLEAF`s on its `ptr` chain, in order.
+    pub(crate) fine_leaves: Vec<usize>,
 }
 
 /// Why a `SCENERY.scn` walk was cut short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ScnStopReason {
     /// A pointer led back to a node the walk was still inside, so following it would never
     /// end (a list that contains itself, or a chain that loops).
     Cycle,
-    /// The walk visited more nodes than `SCN_NODE_BUDGET` allows without repeating an
+    /// The walk visited more nodes than `SCN_VISITS_PER_WORD` per tree word allows without repeating an
     /// ancestor, such as a heavily shared tree that fans out exponentially.
     Budget,
     /// Subtrees nested deeper than `SCN_MAX_DEPTH`.
@@ -222,6 +291,7 @@ impl std::fmt::Display for ScnStopReason {
 /// Modelled on the shape decode record's `SodStop`. A stop that ends the walk (cycle, budget) is
 /// the one reported; otherwise the first skipped subtree or malformed node (depth, malformed) is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScnStop {
     /// Byte offset in `SCENERY.scn` of the node the stop is charged to: the one whose visit was
     /// refused, or, for [`ScnStopReason::Malformed`], the one holding the bad operand or pointer.
@@ -241,48 +311,134 @@ pub struct SceneryShapes {
     pub stop: Option<ScnStop>,
 }
 
-/// The placements of `scenery` (`SCENERY.scn` bytes) seen from a camera that passes through
-/// `view_eyes`.
+/// A stretch of the camera path for the level-of-detail walk.
 ///
-/// Only keys of `shapes` are placed. `view_eyes`
-/// are the camera eyes in time order, in `[I1]` metres. An `SP_1NODE` the path comes within
-/// [`lod_reach`] of keeps both branches, each placement behind it carrying its gate chain
-/// ([`Placements::chains`]) for the renderer to test per frame; one farther away keeps only
-/// its stand-in. With no eyes every subtree is kept ungated. Nothing is culled here: a prop's
-/// size is known only once it has its model, which for an `OP_TAP` shape depends on its
-/// placement, so the caller culls with [`reaches_a_pixel`]. `max_lod_shift` is the largest depth shift `0x229E` any camera's lens gives
-/// ([`crate::contracts::trajectory::CameraTransform::lod_lens_words`]), and
-/// `min_corner_depth` the smallest view-space depth over distance inside the widest frame
-/// any camera draws ([`CORNER_DEPTH_FLOOR`] for the default frame).
-pub(crate) fn place_props(
-    scenery: &[u8],
+/// The segment `a`-`b` (a point when equal), the largest depth shift `0x229E` any camera on it
+/// gives, and the smallest corner depth ratio of any frame drawn on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LodSpan {
+    /// The stretch's first camera eye, in `[I1]` metres.
+    pub a: [f32; 3],
+    /// The stretch's second camera eye, in `[I1]` metres; equal to [`Self::a`] for a point.
+    pub b: [f32; 3],
+    /// The largest depth shift `0x229E` of any lens on the stretch.
+    pub shift: u8,
+    /// The smallest view-space depth over distance of any frame drawn on the stretch.
+    pub corner_depth: f32,
+}
+
+impl LodSpan {
+    /// The polyline through `eyes` joined end to end, every span with the same `shift` and
+    /// `corner_depth`: one point span for a single eye, none for no eyes.
+    #[must_use]
+    pub fn path(eyes: &[[f32; 3]], shift: u8, corner_depth: f32) -> Vec<Self> {
+        match eyes {
+            [] => Vec::new(),
+            [only] => vec![Self {
+                a: *only,
+                b: *only,
+                shift,
+                corner_depth,
+            }],
+            _ => eyes
+                .iter()
+                .zip(eyes.iter().skip(1))
+                .map(|(&a, &b)| Self {
+                    a,
+                    b,
+                    shift,
+                    corner_depth,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The placements of `scenery` (`SCENERY.scn` bytes) seen along the camera path `spans`.
+///
+/// Only keys of `shapes` are placed. An `SP_1NODE` some span comes within [`lod_reach`] of,
+/// under that span's own shift and corner depth, keeps both branches, each placement behind it
+/// carrying its gate chain ([`Placements::chains`]) for the renderer to test per frame; one
+/// farther away keeps only its stand-in. With no spans every subtree is kept ungated. Nothing is
+/// culled here: a prop's size is known only once it has its model, which for an `OP_TAP` shape
+/// depends on its placement, so the caller culls with [`EyePath::reaches_a_pixel`].
+///
+/// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
+/// ([`scaled_split`]). Above 1, a node only the scaled split distance reaches keeps both
+/// branches only if some span passes within [`MODERN_DETAIL_REACH`] plus half its extent.
+/// A film's archive can lack a node's finer models, so a
+/// gate keeps its own split distance when more of the shapes directly behind it (behind no
+/// inner gate) are missing from `shapes` than are placed.
+pub(crate) fn place_props<'a>(
+    scenery: impl Into<SceneryTree<'a>>,
     shapes: &HashMap<u16, SodModelIr>,
-    view_eyes: &[[f32; 3]],
-    max_lod_shift: u8,
-    min_corner_depth: f32,
+    spans: &[LodSpan],
+    detail: u8,
 ) -> Placements {
-    let (chunks, _) = scenery.as_chunks::<4>();
-    let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
     let models: HashSet<u16> = shapes.keys().copied().collect();
+    place_props_among(scenery.into(), &models, spans, detail)
+}
+
+/// How far from the camera path, in metres, a scenery detail above 1 keeps finer models.
+///
+/// It is the Modern look's fog end, past which every pixel draws in the fog colour, so finer
+/// models there could change only a silhouette against the sky.
+pub const MODERN_DETAIL_REACH: f32 = 8_000.0;
+
+/// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
+/// shapes exist before it decodes them.
+pub(crate) fn place_props_among(
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    spans: &[LodSpan],
+    detail: u8,
+) -> Placements {
+    place_props_within(scenery, models, spans, spans, detail)
+}
+
+/// [`place_props_among`] for `spans` that are part of the path `film`: a node some span
+/// reaches by its scaled split distance keeps both branches wherever the walk of all of `film`
+/// keeps them, by the fog's reach or by a node's own split distance.
+pub(crate) fn place_props_within(
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    spans: &[LodSpan],
+    film: &[LodSpan],
+    detail: u8,
+) -> Placements {
+    let (words, link_bias) = scenery.words();
+    let chunks = SpanChunks::new(spans);
+    // A load's walk has one path for both, whose chunks are built once.
+    let whole = (!std::ptr::eq(spans, film)).then(|| SpanChunks::new(film));
+    let film_chunks = whole.as_ref().unwrap_or(&chunks);
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
-        if view_eyes.is_empty() {
+        if spans.is_empty() {
             return LodChoice::Near;
         }
-        if path_distance(pos, view_eyes)
-            > lod_reach(max_lod_shift, min_corner_depth, ext, splitdist)
-        {
-            LodChoice::Far
+        let keep = if detail > 1 {
+            // Past the fog's end a node's finer models would draw only in the fog colour.
+            chunks.any_within(pos, ext, splitdist)
+                || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
+                    && (film_chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)
+                        || film_chunks.any_within(pos, ext, splitdist)))
         } else {
+            chunks.any_within(pos, ext, splitdist)
+        };
+        if keep {
             LodChoice::Both
+        } else {
+            LodChoice::Far
         }
     };
     let mut walk = ScnWalk {
         words: &words,
-        models: &models,
+        link_bias,
+        models,
         record_shapes: None,
         near: &near,
         found: Vec::new(),
         chain: Vec::new(),
+        chain_frame_ids: Vec::new(),
         chain_ids: HashMap::from([(Vec::new(), 0)]),
         chains: vec![Vec::new()],
         on_path: HashSet::new(),
@@ -293,21 +449,43 @@ pub(crate) fn place_props(
         path: Vec::new(),
         steps: Vec::new(),
         grounds: BTreeMap::new(),
+        ground_leaves: Vec::new(),
+        under_gate: HashMap::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let ScnWalk {
         found,
         stop,
-        chains,
+        mut chains,
         steps,
         grounds,
+        ground_leaves,
+        under_gate,
         ..
     } = walk;
+    if detail > 1 {
+        // Heuristic: a subtree that would show more holes than shapes stays at `PLAYONE`'s
+        // level of detail, where the film's archive holds what its camera sees.
+        let mostly_missing = |gate: &LodGate| {
+            under_gate
+                .get(&LodGate {
+                    near: true,
+                    ..*gate
+                })
+                .is_some_and(|&(placed, missing)| missing > placed)
+        };
+        for gate in chains.iter_mut().flatten() {
+            if !mostly_missing(gate) {
+                gate.splitdist = scaled_split(gate.splitdist, detail);
+            }
+        }
+    }
     Placements {
         props: dedup(found),
         chains,
         steps,
         grounds: grounds.into_values().collect(),
+        ground_leaves,
         stop,
     }
 }
@@ -315,19 +493,20 @@ pub(crate) fn place_props(
 /// Every distinct non-zero shape ID referenced by `scenery` (`SCENERY.scn` bytes), taking both
 /// branches of every `SP_1NODE` so far stand-ins and near subtrees are both visited.
 #[must_use]
-pub fn scenery_shape_ids(scenery: &[u8]) -> SceneryShapes {
-    let (chunks, _) = scenery.as_chunks::<4>();
-    let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
+pub fn scenery_shape_ids<'a>(scenery: impl Into<SceneryTree<'a>>) -> SceneryShapes {
+    let (words, link_bias) = scenery.into().words();
     let models = HashSet::new();
     let mut shapes = BTreeSet::new();
     let near = |_: [f32; 3], _: i32, _: i32| LodChoice::Both;
     let mut walk = ScnWalk {
         words: &words,
+        link_bias,
         models: &models,
         record_shapes: Some(&mut shapes),
         near: &near,
         found: Vec::new(),
         chain: Vec::new(),
+        chain_frame_ids: Vec::new(),
         chain_ids: HashMap::new(),
         chains: Vec::new(),
         on_path: HashSet::new(),
@@ -338,6 +517,8 @@ pub fn scenery_shape_ids(scenery: &[u8]) -> SceneryShapes {
         path: Vec::new(),
         steps: Vec::new(),
         grounds: BTreeMap::new(),
+        ground_leaves: Vec::new(),
+        under_gate: HashMap::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let stop = walk.stop;
@@ -360,6 +541,18 @@ const CORNER_DEPTH_FLOOR: f32 = 0.804;
 /// (research/playone-exe/world-scene-residuals.md section 6.4).
 const MIN_PROP_PIXELS: f32 = 0.5;
 
+/// `splitdist` times `detail`: the split distance of a gate drawn at `detail` times
+/// `PLAYONE`'s level of detail, near what the `si-8x` patch does with 8
+/// (research/playone-exe/lod.md section 1).
+/// A split distance that is not positive stays as it is.
+fn scaled_split(splitdist: i32, detail: u8) -> i32 {
+    if splitdist > 0 {
+        splitdist.saturating_mul(i32::from(detail.max(1)))
+    } else {
+        splitdist
+    }
+}
+
 /// How far the camera path may pass from an `SP_1NODE` with extent `ext` and split distance
 /// `splitdist`, seen through a lens whose depth shift `0x229E` is at most `max_lod_shift`,
 /// and still need its subtree.
@@ -373,22 +566,130 @@ const MIN_PROP_PIXELS: f32 = 0.5;
 /// its `ext` of the frame, where depth is at least `min_corner_depth` of distance. A ratio that
 /// is not positive and finite bounds nothing, so the reach is then infinite.
 fn lod_reach(max_lod_shift: u8, min_corner_depth: f32, ext: i32, splitdist: i32) -> f32 {
-    let depth_unit = f32::from(2u16 << max_lod_shift.min(3));
-    let depth = depth_unit * (splitdist.max(ext >> 1).saturating_add(1)) as f32;
-    if min_corner_depth > 0.0 && min_corner_depth.is_finite() {
-        depth / min_corner_depth.min(1.0) + (ext >> 1) as f32
+    let slope = reach_slope(max_lod_shift, min_corner_depth);
+    if slope.is_finite() {
+        slope * (splitdist.max(ext >> 1).saturating_add(1)) as f32 + (ext >> 1) as f32
     } else {
         // No frame bound to turn depth into distance: never prune.
         f32::INFINITY
     }
 }
+
+/// The distance [`lod_reach`] grows by per unit of `max(splitdist, ext / 2) + 1`: the depth
+/// unit `2 << shift` over the corner depth, infinite for a corner depth that is not positive
+/// and finite.
+fn reach_slope(shift: u8, corner_depth: f32) -> f32 {
+    if corner_depth > 0.0 && corner_depth.is_finite() {
+        f32::from(2u16 << shift.min(3)) / corner_depth.min(1.0)
+    } else {
+        f32::INFINITY
+    }
+}
+
+/// A run of at most 32 spans, with the box round every endpoint and the largest reach slope.
+struct SpanChunk<'a> {
+    /// The run's spans, in their given order.
+    spans: &'a [LodSpan],
+    /// The lowest corner of the box round every `a` and `b` in the run.
+    min: [f32; 3],
+    /// The highest corner of that box.
+    max: [f32; 3],
+    /// The largest `(2 << shift.min(3)) / corner_depth.min(1.0)` over the run.
+    factor: f32,
+}
+
+/// The spans cut into consecutive [`SpanChunk`]s, so a query skips runs no span can reach.
+struct SpanChunks<'a> {
+    chunks: Vec<SpanChunk<'a>>,
+}
+
+impl<'a> SpanChunks<'a> {
+    /// Cuts `spans` into runs of 32, recording each run's box and largest reach slope.
+    fn new(spans: &'a [LodSpan]) -> Self {
+        let chunks = spans
+            .chunks(32)
+            .map(|run| {
+                let (min, max) = box_around(run.iter().flat_map(|span| [span.a, span.b]));
+                let factor = run
+                    .iter()
+                    .map(|span| reach_slope(span.shift, span.corner_depth))
+                    .fold(0.0f32, f32::max);
+                SpanChunk {
+                    spans: run,
+                    min,
+                    max,
+                    factor,
+                }
+            })
+            .collect();
+        Self { chunks }
+    }
+
+    /// Whether some span comes within its own [`lod_reach`] of `pos`, for `ext` and the already
+    /// scaled `splitdist`: the exact test, run only on chunks the box bound admits.
+    fn any_within(&self, pos: [f32; 3], ext: i32, splitdist: i32) -> bool {
+        let half_ext = ext >> 1;
+        let depth = splitdist.max(half_ext).saturating_add(1) as f32;
+        self.chunks.iter().any(|chunk| {
+            // The slack covers rounding between this bound and `lod_reach`'s, so the box
+            // never rejects a chunk the exact test would accept. A chunk with an infinite
+            // slope, or a malformed node whose depth term is not positive, skips the box.
+            let bound = (chunk.factor * depth + half_ext as f32) * 1.001 + 1.0;
+            let boxed = chunk.factor.is_finite() && depth > 0.0;
+            (!boxed || box_distance(pos, chunk.min, chunk.max) <= bound)
+                && chunk.spans.iter().any(|span| {
+                    point_segment_distance(pos, span.a, span.b)
+                        <= lod_reach(span.shift, span.corner_depth, ext, splitdist)
+                })
+        })
+    }
+
+    /// Whether some span passes within `metres` of `pos`.
+    fn any_near(&self, pos: [f32; 3], metres: f32) -> bool {
+        self.chunks.iter().any(|chunk| {
+            box_distance(pos, chunk.min, chunk.max) <= metres
+                && chunk
+                    .spans
+                    .iter()
+                    .any(|span| point_segment_distance(pos, span.a, span.b) <= metres)
+        })
+    }
+}
+
+/// The lowest and highest corners of the box around `points`.
+fn box_around(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    for point in points {
+        for ((low, high), p) in min.iter_mut().zip(&mut max).zip(point) {
+            *low = low.min(p);
+            *high = high.max(p);
+        }
+    }
+    (min, max)
+}
+
+/// Distance from `point` to the box `min`-`max`, zero inside it.
+fn box_distance(point: [f32; 3], min: [f32; 3], max: [f32; 3]) -> f32 {
+    let squared = point
+        .iter()
+        .zip(min.iter().zip(&max))
+        .map(|(&p, (&low, &high))| {
+            let gap = (low - p).max(p - high).max(0.0);
+            gap * gap
+        })
+        .sum::<f32>();
+    squared.sqrt()
+}
+
 /// Node visits one walk may make, per word of `SCENERY.scn`. A tree walked once visits at
 /// most one node per two words, so this leaves room for subtrees shared several times over
 /// while keeping the bound proportional to the input. A fixed ceiling would be too loose: a
 /// visit costs more than a constant (an `SP_1NODE` measures path distance against every
 /// camera eye), so a corrupt fan-out could otherwise run for minutes. The real
-/// `SCENERY.scn` (29,559 words) makes 367,365 visits with every node near, 12.4 per word, so
-/// 64 leaves about five times the headroom.
+/// `SCENERY.scn` (29,559 words) makes 291,589 visits with every node near, 9.9 per word, so
+/// 64 leaves about 6.5 times the headroom (367,365 visits, 12.4 per word, before an `SP_LIST`
+/// stopped at its terminator).
 const SCN_VISITS_PER_WORD: usize = 64;
 
 /// Deepest nesting of subtrees the walk follows.
@@ -432,59 +733,103 @@ fn point_segment_distance(point: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
     (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
 }
 
-/// Nearest distance from `point` to the polyline through `eyes`; infinite when `eyes` is empty.
-fn path_distance(point: [f32; 3], eyes: &[[f32; 3]]) -> f32 {
-    if let &[only] = eyes {
-        point_segment_distance(point, only, only)
-    } else {
-        eyes.iter()
-            .zip(eyes.iter().skip(1))
-            .map(|(&a, &b)| point_segment_distance(point, a, b))
-            .fold(f32::INFINITY, f32::min)
-    }
+/// A run of consecutive camera-path segments inside one box.
+struct EyeRun<'a> {
+    /// The eyes the segments join; one eye alone is a segment of no length.
+    eyes: &'a [[f32; 3]],
+    /// The lowest corner of the box around them.
+    min: [f32; 3],
+    /// The highest corner of that box.
+    max: [f32; 3],
 }
 
-/// Whether a prop of bounding `radius` (metres about its origin) standing at `position` covers
-/// at least [`MIN_PROP_PIXELS`] somewhere along the camera path through `eyes`, seen at up to
-/// `zoom` times PLAYONE's default magnification (below 1 counts as 1). True with no eyes.
-///
-/// Consecutive eyes are joined by segments, so a camera cut only makes the test more
-/// conservative, and the distance is reduced to the corner depth ([`CORNER_DEPTH_FLOOR`]).
-pub(crate) fn reaches_a_pixel(
-    radius: f32,
-    position: [f32; 3],
-    eyes: &[[f32; 3]],
-    zoom: f32,
-) -> bool {
-    if eyes.is_empty() {
-        return true;
-    }
-    let depth = CORNER_DEPTH_FLOOR * path_distance(position, eyes);
-    radius * FOCAL_PIXELS * zoom.max(1.0) >= MIN_PROP_PIXELS * depth.max(1.0)
-}
-
-/// Whether `PLAYONE`'s distance cut (image `0x1B28`) may drop a shape of `scale_index` at
-/// `position` somewhere along the camera path through `eyes`: whether some eye puts the
-/// largest of its coordinates relative to `position` at `2^(22 - scale_index)` metres or more,
-/// where the cut falls at the smallest lens shift `0x229E`, 0. False with no eyes.
-///
-/// The largest coordinate is convex along each segment between eyes, so the eyes bound it.
-pub(crate) fn scale_reach_may_drop(scale_index: u8, position: [f32; 3], eyes: &[[f32; 3]]) -> bool {
-    let reach = 2f32.powi(22i32.saturating_sub(i32::from(scale_index)));
-    eyes.iter().any(|eye| {
-        position
+impl EyeRun<'_> {
+    /// Whether some segment of the run passes a point at a distance `near` accepts.
+    fn any_segment(&self, point: [f32; 3], near: impl Fn(f32) -> bool) -> bool {
+        if let &[only] = self.eyes {
+            return near(point_segment_distance(point, only, only));
+        }
+        self.eyes
             .iter()
-            .zip(eye)
-            .map(|(p, e)| (p - e).abs())
-            .fold(0.0f32, f32::max)
-            >= reach
-    })
+            .zip(self.eyes.iter().skip(1))
+            .any(|(&a, &b)| near(point_segment_distance(point, a, b)))
+    }
+}
+
+/// The camera path through a film's eyes, cut into runs so a per-prop test skips the stretches
+/// too far away to matter.
+///
+/// Consecutive eyes are joined by segments, so a camera cut only makes a test more conservative.
+pub(crate) struct EyePath<'a> {
+    runs: Vec<EyeRun<'a>>,
+}
+
+impl<'a> EyePath<'a> {
+    /// The path through `eyes`, in order; every test on it has its own answer for no eyes.
+    pub(crate) fn new(eyes: &'a [[f32; 3]]) -> Self {
+        /// Segments in one run.
+        const RUN: usize = 32;
+        let runs = (0..eyes.len().saturating_sub(1).max(1))
+            .step_by(RUN)
+            .filter_map(|start| {
+                // Neighbouring runs share an eye, so no segment falls between them.
+                let end = start.saturating_add(RUN).saturating_add(1).min(eyes.len());
+                let run = eyes.get(start..end).filter(|run| !run.is_empty())?;
+                let (min, max) = box_around(run.iter().copied());
+                Some(EyeRun {
+                    eyes: run,
+                    min,
+                    max,
+                })
+            })
+            .collect();
+        Self { runs }
+    }
+
+    /// Whether a prop of bounding `radius` (metres about its origin) standing at `position`
+    /// covers at least [`MIN_PROP_PIXELS`] somewhere along the path, seen at up to `zoom` times
+    /// PLAYONE's default magnification (below 1 counts as 1). True with no eyes.
+    ///
+    /// The distance is reduced to the corner depth ([`CORNER_DEPTH_FLOOR`]).
+    pub(crate) fn reaches_a_pixel(&self, radius: f32, position: [f32; 3], zoom: f32) -> bool {
+        let pixels = radius * FOCAL_PIXELS * zoom.max(1.0);
+        let shows =
+            |distance: f32| pixels >= MIN_PROP_PIXELS * (CORNER_DEPTH_FLOOR * distance).max(1.0);
+        // The slack covers rounding, so a box never rejects a run whose segments would show it.
+        let reach = pixels / (MIN_PROP_PIXELS * CORNER_DEPTH_FLOOR) * 1.001 + 1.0;
+        self.runs.is_empty()
+            || self.runs.iter().any(|run| {
+                box_distance(position, run.min, run.max) <= reach
+                    && run.any_segment(position, shows)
+            })
+    }
+
+    /// Whether `PLAYONE`'s distance cut (image `0x1B28`) may drop a shape of `scale_index` at
+    /// `position` somewhere along the path: whether some eye puts the largest of its coordinates
+    /// relative to `position` at `2^(22 - scale_index)` metres or more, where the cut falls at
+    /// the smallest lens shift `0x229E`, 0. False with no eyes.
+    ///
+    /// The largest coordinate is convex along each segment between eyes, so the eyes bound it,
+    /// and on each axis the farthest eye is one end of its run's box.
+    pub(crate) fn scale_reach_may_drop(&self, scale_index: u8, position: [f32; 3]) -> bool {
+        let reach = 2f32.powi(22i32.saturating_sub(i32::from(scale_index)));
+        self.runs.iter().any(|run| {
+            [run.min, run.max].iter().any(|end| {
+                position
+                    .iter()
+                    .zip(end)
+                    .any(|(p, e)| (p - e).abs() >= reach)
+            })
+        })
+    }
 }
 
 /// One scenery walk: its inputs, what it has placed, and the state shared by every frame.
 struct ScnWalk<'a> {
-    /// `SCENERY.scn` as little-endian words.
+    /// The tree's words, a leading 0 then the tree's own ([`SceneryTree::words`]).
     words: &'a [i32],
+    /// What to add to a link before halving it ([`SceneryTree::words`]).
+    link_bias: u32,
     /// Shapes that can be placed.
     models: &'a HashSet<u16>,
     /// When `Some`, collects every distinct non-zero shape ID without building placements.
@@ -495,6 +840,9 @@ struct ScnWalk<'a> {
     found: Vec<Placement>,
     /// The gates the node being walked stands behind.
     chain: Vec<LodGate>,
+    /// The id in `chains` of `chain`'s first `i + 1` gates, once `place` has looked it up, else
+    /// `None`; always as long as `chain`.
+    chain_frame_ids: Vec<Option<u32>>,
     /// Index of each chain seen so far in `chains`.
     chain_ids: HashMap<Vec<LodGate>, u32>,
     /// Every distinct chain, in first-seen order; entry 0 is empty.
@@ -518,9 +866,41 @@ struct ScnWalk<'a> {
     steps: Vec<PartitionStep>,
     /// The `SP_GROUND` nodes reached, by node index.
     grounds: BTreeMap<usize, GroundNode>,
+    /// The Ground polygons reached, in walk order.
+    ground_leaves: Vec<GroundLeaf>,
+    /// For each `near` gate, how many shapes directly behind it (behind no inner `near` gate)
+    /// the walk placed and how many `models` lacked.
+    under_gate: HashMap<LodGate, (u32, u32)>,
 }
 
 impl ScnWalk<'_> {
+    /// A link operand as a word index: a byte offset into the 16-bit tree plus
+    /// [`Self::link_bias`], halved. A null link stays 0.
+    fn link(&self, word: i32) -> usize {
+        if word == 0 {
+            return 0;
+        }
+        (word.cast_unsigned().saturating_add(self.link_bias) as usize) / 2
+    }
+
+    /// Pushes `gate` and marks its chain as not yet looked up in this frame.
+    fn push_gate(&mut self, gate: LodGate) {
+        self.chain.push(gate);
+        self.chain_frame_ids.push(None);
+    }
+
+    /// Pops the innermost gate and its lookup slot.
+    fn pop_gate(&mut self) {
+        self.chain.pop();
+        self.chain_frame_ids.pop();
+    }
+
+    /// Keeps the first `n` gates and their lookup slots.
+    fn truncate_gates(&mut self, n: usize) {
+        self.chain.truncate(n);
+        self.chain_frame_ids.truncate(n);
+    }
+
     /// The stop charged to the node at `ni`.
     fn stop_at(&self, ni: usize, reason: ScnStopReason) -> ScnStop {
         ScnStop {
@@ -575,18 +955,28 @@ impl ScnWalk<'_> {
             return;
         }
         if self.models.contains(&obj) {
-            if !self.chain_ids.contains_key(&self.chain) {
-                self.visits = self.visits.saturating_add(self.chain.len());
-                if self.visits > self.budget {
-                    self.halt(ni, ScnStopReason::Budget);
-                    return;
+            let chain = match self.chain_frame_ids.last().copied().flatten() {
+                Some(id) => id,
+                None => {
+                    if let Some(id) = self.chain_ids.get(&self.chain).copied() {
+                        id
+                    } else {
+                        self.visits = self.visits.saturating_add(self.chain.len());
+                        if self.visits > self.budget {
+                            self.halt(ni, ScnStopReason::Budget);
+                            return;
+                        }
+                        let next_id = u32::try_from(self.chains.len()).unwrap_or(u32::MAX);
+                        self.chain_ids.insert(self.chain.clone(), next_id);
+                        self.chains.push(self.chain.clone());
+                        next_id
+                    }
                 }
+            };
+            if let Some(slot) = self.chain_frame_ids.last_mut() {
+                *slot = Some(chain);
             }
-            let next_id = u32::try_from(self.chains.len()).unwrap_or(u32::MAX);
-            let chain = *self.chain_ids.entry(self.chain.clone()).or_insert(next_id);
-            if chain == next_id {
-                self.chains.push(self.chain.clone());
-            }
+            self.tally_under_gate(true);
             let path = self.intern_path();
             self.found.push(Placement {
                 shape: obj,
@@ -599,6 +989,18 @@ impl ScnWalk<'_> {
                 path,
                 reach: None,
             });
+        } else if obj != 0 {
+            self.tally_under_gate(false);
+        }
+    }
+
+    /// Counts a placed (`held`) or missing shape against the innermost `near` gate it stands
+    /// behind, the gate that opens onto it.
+    fn tally_under_gate(&mut self, held: bool) {
+        if let Some(gate) = self.chain.iter().rev().find(|gate| gate.near) {
+            let (placed, missing) = self.under_gate.entry(*gate).or_default();
+            let count = if held { placed } else { missing };
+            *count = count.saturating_add(1);
         }
     }
 
@@ -646,7 +1048,7 @@ impl ScnWalk<'_> {
         let gates = self.chain.len();
         let steps = self.path.len();
         self.walk_chain(ni, pos, depth, &mut entered);
-        self.chain.truncate(gates);
+        self.truncate_gates(gates);
         self.path.truncate(steps);
         // This frame is done, so its nodes stop being ancestors of whatever is walked next.
         for node in entered {
@@ -692,7 +1094,7 @@ impl ScnWalk<'_> {
                         break;
                     };
                     (cx, cy, cz) = (nx, ny, nz);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 22 => {
                     // SP_POSXZ: x, z, next. Like PLAYONE (image 0x1EA8) it keeps the height the
@@ -708,7 +1110,7 @@ impl ScnWalk<'_> {
                         break;
                     };
                     (cx, cz) = (nx, nz);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 2 => {
                     // SP_1NODE: obj, ext, splitdist, next. PLAYONE descends `next` when the node
@@ -729,7 +1131,7 @@ impl ScnWalk<'_> {
                     };
                     let obj = scn_u16(obj);
                     match (self.near)([-(cx as f32), -(cy as f32), cz as f32], ext, splitdist) {
-                        LodChoice::Near => ni = scn_pointer(next),
+                        LodChoice::Near => ni = self.link(next),
                         LodChoice::Far => {
                             if obj != 0 {
                                 self.place(ni, obj, (cx, cy, cz));
@@ -738,12 +1140,12 @@ impl ScnWalk<'_> {
                         }
                         LodChoice::Both => {
                             if obj != 0 {
-                                self.chain.push(gate(false));
+                                self.push_gate(gate(false));
                                 self.place(ni, obj, (cx, cy, cz));
-                                self.chain.pop();
+                                self.pop_gate();
                             }
-                            self.chain.push(gate(true));
-                            ni = scn_pointer(next);
+                            self.push_gate(gate(true));
+                            ni = self.link(next);
                         }
                     }
                 }
@@ -780,12 +1182,12 @@ impl ScnWalk<'_> {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
                     };
-                    self.note_dangling(ni, scn_pointer(ptr));
+                    self.note_dangling(ni, self.link(ptr));
                     self.push_step(ni, split, 0);
-                    self.walk_scn(scn_pointer(ptr), (cx, cy, cz), deeper);
+                    self.walk_scn(self.link(ptr), (cx, cy, cz), deeper);
                     self.path.pop();
                     self.push_step(ni, split, 1);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 10 => {
                     // SP_LEAF: obj
@@ -806,25 +1208,31 @@ impl ScnWalk<'_> {
                         ni,
                         scn_i16(splitdist),
                         [scn_i16(x), scn_i16(y), scn_i16(z)],
-                        scn_pointer(ptr),
+                        self.link(ptr),
                     );
-                    self.note_dangling(ni, scn_pointer(ptr));
+                    self.note_dangling(ni, self.link(ptr));
+                    // `PLAYONE` draws this coarse polygon or the finer patches below, never both
+                    // (`0x239C`); both are recorded, and their areas ranked alike.
+                    self.note_ground_leaf(ni.saturating_add(GROUND_COARSE_LEAF));
                     self.push_step(ni, Split::Ground, 0);
-                    self.walk_scn(scn_pointer(ptr), (cx, cy, cz), deeper);
+                    self.walk_scn(self.link(ptr), (cx, cy, cz), deeper);
                     self.path.pop();
                     self.push_step(ni, Split::Ground, 1);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 14 => {
-                    // SP_GLEAF
+                    // SP_GLEAF: draws its polygon, then continues (image `0x23F6`, `0x23FC`).
                     let Some([next]) = scn_operands(words, ni) else {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
                     };
-                    ni = scn_pointer(next);
+                    self.note_ground_leaf(ni);
+                    ni = self.link(next);
                 }
                 20 => {
-                    // SP_LIST
+                    // SP_LIST: child nodes up to a 0 word. It has no `next`, so the branch ends
+                    // at the terminator; the word after it is the list's own child in retail
+                    // data, and walking on would walk that child twice.
                     let Some(mut curr) = ni.checked_add(1) else {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
@@ -833,9 +1241,9 @@ impl ScnWalk<'_> {
                     while let Some(&child) = words.get(curr)
                         && child != 0
                     {
-                        self.note_dangling(ni, scn_pointer(child));
+                        self.note_dangling(ni, self.link(child));
                         self.push_step(ni, Split::List, index);
-                        self.walk_scn(scn_pointer(child), (cx, cy, cz), deeper);
+                        self.walk_scn(self.link(child), (cx, cy, cz), deeper);
                         self.path.pop();
                         index = index.saturating_add(1);
                         if self.halted {
@@ -846,11 +1254,11 @@ impl ScnWalk<'_> {
                         };
                         curr = next;
                     }
-                    let Some(after) = curr.checked_add(1) else {
+                    // A list cut off by the end of the file has no terminator.
+                    if words.get(curr).is_none() {
                         self.note(ni, ScnStopReason::Malformed);
-                        break;
-                    };
-                    ni = after;
+                    }
+                    break;
                 }
                 _ => {
                     self.note(ni, ScnStopReason::Malformed);
@@ -862,10 +1270,55 @@ impl ScnWalk<'_> {
         self.note_dangling(last, ni);
     }
 
+    /// Records the Ground polygon of the leaf laid out at word `leaf` (an `SP_GLEAF`, or an
+    /// `SP_GROUND`'s coarse leaf), with the current path; a leaf without a polygon (colour
+    /// word 0) or cut off by the end of the file is skipped.
+    fn note_ground_leaf(&mut self, leaf: usize) {
+        if self.record_shapes.is_some() {
+            return;
+        }
+        let word = |k: usize| self.words.get(leaf.checked_add(k)?).copied();
+        let (Some(colour), Some(count)) = (word(LEAF_COLOUR), word(LEAF_COLOUR.saturating_add(1)))
+        else {
+            return;
+        };
+        let colour = scn_u16(colour);
+        let count = usize::from(scn_u16(count));
+        if colour == 0 || count > LEAF_MAX_CORNERS {
+            return;
+        }
+        let Some(anchors) = (0..count)
+            .map(|k| {
+                word(LEAF_COLOUR.saturating_add(2).saturating_add(k))
+                    .map(|w| usize::from(scn_u16(w)) / ANCHOR_STRIDE)
+            })
+            .collect::<Option<Vec<usize>>>()
+        else {
+            return;
+        };
+        let (Some(nx), Some(ny), Some(nz), Some(lo), Some(hi)) =
+            (word(2), word(3), word(4), word(5), word(6))
+        else {
+            return;
+        };
+        let distance = i32::from(scn_u16(lo)) | (i32::from(scn_u16(hi)) << 16);
+        let plane = ([scn_i16(nx), scn_i16(ny), scn_i16(nz)], distance);
+        let path = self.intern_path();
+        let [colour, _] = colour.to_le_bytes();
+        self.ground_leaves.push(GroundLeaf {
+            leaf,
+            path,
+            colour,
+            anchors,
+            plane,
+        });
+    }
+
     /// Records the `SP_GROUND` node at `ni`, once, with the chain of patches at `first`.
     fn note_ground(&mut self, ni: usize, splitdist: i32, centre: [i32; 3], first: usize) {
         let words = self.words;
         let (mut patches, mut all_leaves) = (0usize, true);
+        let mut fine_leaves = Vec::new();
         let mut at = first;
         // A chain longer than the file holds a cycle.
         while at != 0 && patches <= words.len() {
@@ -874,7 +1327,9 @@ impl ScnWalk<'_> {
                 all_leaves = false;
                 break;
             };
-            if op != 14 {
+            if op == 14 {
+                fine_leaves.push(at);
+            } else {
                 all_leaves = false;
             }
             let link = match op {
@@ -883,14 +1338,16 @@ impl ScnWalk<'_> {
                 _ => break,
             };
             let Some(&link) = link else { break };
-            at = scn_pointer(link);
+            at = self.link(link);
         }
-        self.grounds.entry(ni).or_insert(GroundNode {
+        self.grounds.entry(ni).or_insert_with(|| GroundNode {
             node: ni,
             splitdist,
             centre,
             patches,
             all_leaves,
+            coarse_leaf: ni.saturating_add(GROUND_COARSE_LEAF),
+            fine_leaves,
         });
     }
 
@@ -909,11 +1366,6 @@ fn scn_operands<const N: usize>(words: &[i32], ni: usize) -> Option<[i32; N]> {
     words.get(ni.checked_add(1)?..)?.first_chunk().copied()
 }
 
-/// A `SCENERY.scn` byte pointer operand as a word index.
-fn scn_pointer(word: i32) -> usize {
-    (word.cast_unsigned() as usize) / 2
-}
-
 /// The low half of a `SCENERY.scn` word, where the format keeps a 16-bit operand.
 fn scn_u16(word: i32) -> u16 {
     let [lo, hi, ..] = word.to_le_bytes();
@@ -925,9 +1377,183 @@ fn scn_i16(word: i32) -> i32 {
     i32::from(scn_u16(word).cast_signed())
 }
 
+/// Words from a Ground leaf's type word to its colour word; the count and the anchor
+/// pointers follow it (`research/playone-exe/world-scene.md` section 2: byte `+0x0E`).
+const LEAF_COLOUR: usize = 7;
+/// Words from an `SP_GROUND` node to its coarse leaf (image `0x23BC`: `add bp, 0x0C`).
+const GROUND_COARSE_LEAF: usize = 6;
+/// Bytes per anchor record: a polygon's anchor pointer is this times the anchor's index.
+const ANCHOR_STRIDE: usize = 0x1C;
+/// The most corners a Ground polygon is read with; `MAP.BIN` holds eight slots a record.
+const LEAF_MAX_CORNERS: usize = 8;
+
 #[cfg(test)]
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the fixture builders index and offset small constant word layouts"
 )]
 mod tests;
+
+/// The chain-id cache in `place`: a chain revisited after a nested chain was popped reuses its
+/// id, and siblings under one chain share it.
+#[cfg(test)]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "the fixture builder indexes and offsets small constant word layouts"
+)]
+mod chain_cache_tests {
+    use super::*;
+    use crate::contracts::{NodeKind, SodVertex, VisibilityCondition};
+
+    /// Stand-in shape of the outer `SP_1NODE`.
+    const OUTER: u16 = 0x0200;
+    /// Stand-in shape of the inner `SP_1NODE`.
+    const INNER: u16 = 0x0300;
+    /// Shapes of the three leaves; distinct so `dedup` keeps each.
+    const L1: u16 = 0x0105;
+    const L2: u16 = 0x0106;
+    const L3: u16 = 0x0107;
+
+    /// `words` as `SCENERY.scn` bytes.
+    fn scn(words: &[i32]) -> Vec<u8> {
+        words.iter().flat_map(|w| w.to_le_bytes()).collect()
+    }
+
+    /// A byte pointer to word `word`.
+    fn ptr(word: usize) -> i32 {
+        i32::try_from(word * 2).unwrap()
+    }
+
+    /// A one-vertex shape, enough for the archive to hold an id.
+    fn shape() -> SodModelIr {
+        let mut ir = SodModelIr::new("PROP");
+        ir.vertices.push(SodVertex {
+            position: [1.0, 0.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 1,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        });
+        ir.allocate_node(
+            "BASE",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 1,
+                index_offset: 0,
+                index_count: 0,
+                is_decal: false,
+            },
+        );
+        ir
+    }
+
+    #[test]
+    fn a_chain_revisited_after_a_nested_chain_reuses_its_id() {
+        // SP_POS(-300, 0, 0) -> outer SP_1NODE (OUTER, ext 10, split 105) -> SP_LIST of
+        // [L1, inner SP_1NODE (INNER, ext 400, split 50) -> L2, L3]. An eye at x = 600 keeps
+        // both branches of both nodes.
+        let words = [
+            0, // 0: the leading word
+            0, // 1: SP_POS
+            -300,
+            0,
+            0,                // 2..4: to raw x = -300
+            ptr(6),           // 5: next
+            2,                // 6: outer SP_1NODE
+            i32::from(OUTER), // 7
+            10,               // 8: ext
+            105,              // 9: splitdist
+            ptr(11),          // 10: the near branch
+            20,               // 11: SP_LIST
+            ptr(16),          // 12: L1
+            ptr(18),          // 13: inner SP_1NODE
+            ptr(25),          // 14: L3
+            0,                // 15: list terminator
+            10,               // 16: L1 leaf
+            i32::from(L1),    // 17
+            2,                // 18: inner SP_1NODE
+            i32::from(INNER), // 19
+            400,              // 20: ext
+            50,               // 21: splitdist
+            ptr(23),          // 22: its near branch
+            10,               // 23: L2 leaf
+            i32::from(L2),    // 24
+            10,               // 25: L3 leaf
+            i32::from(L3),    // 26
+        ];
+        let shapes: HashMap<u16, SodModelIr> = [OUTER, INNER, L1, L2, L3]
+            .into_iter()
+            .map(|id| (id, shape()))
+            .collect();
+        let placements = place_props(
+            scn(&words).as_slice(),
+            &shapes,
+            &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
+            1,
+        );
+        let outer_far = LodGate {
+            raw: [-300, 0, 0],
+            ext: 10,
+            splitdist: 105,
+            near: false,
+        };
+        let outer_near = LodGate {
+            near: true,
+            ..outer_far
+        };
+        let inner_far = LodGate {
+            raw: [-300, 0, 0],
+            ext: 400,
+            splitdist: 50,
+            near: false,
+        };
+        let inner_near = LodGate {
+            near: true,
+            ..inner_far
+        };
+        assert_eq!(
+            placements.props.iter().map(|p| p.shape).collect::<Vec<_>>(),
+            [OUTER, L1, INNER, L2, L3]
+        );
+        assert_eq!(
+            placements.props.iter().map(|p| p.chain).collect::<Vec<_>>(),
+            [1, 2, 3, 4, 2]
+        );
+        assert_eq!(
+            placements.chains,
+            [
+                Vec::new(),
+                vec![outer_far],
+                vec![outer_near],
+                vec![outer_near, inner_far],
+                vec![outer_near, inner_near],
+            ]
+        );
+        assert_first_seen(&placements);
+    }
+
+    /// The old lookup's contract, which the cache must keep: `chains` holds each chain once,
+    /// the empty one first, and the placements name new chains in first-seen order.
+    fn assert_first_seen(placements: &Placements) {
+        let mut seen = vec![Vec::new()];
+        for p in &placements.props {
+            let chain = placements
+                .chains
+                .get(p.chain as usize)
+                .expect("an id in chains");
+            if !seen.contains(chain) {
+                seen.push(chain.clone());
+            }
+            assert_eq!(seen.iter().position(|c| c == chain), Some(p.chain as usize));
+        }
+        assert_eq!(seen, placements.chains);
+    }
+}

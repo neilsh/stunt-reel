@@ -1,0 +1,2 @@
+# #1550's edges_split.py on main 83e580e, bomb 1650 on its scored frames 233..420 (the dump filtered to them); compare #1550's edges.txt line for 1650 on f264cd5.
+bomb 1650: 12 worst frames 233..420, own px 243336, differ 1.2%, of them near-miss 100%; rows toward:away 1068:1764, cols toward:away 216:276, right:left 96:396, down:up 1956:876, ties col 0 row 0

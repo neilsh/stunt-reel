@@ -58,4 +58,4 @@
   The score tells a one-tick camera step apart where the camera moves and the curve peaks: the propeller pages, whose scene is the same in both arms, fit shift 0 closely, and 12 viewpoint pages fit a shift of exactly one tick.
   So on those 12 of the 23 viewpoint pages, 5 of them at an equal HUD clock, the two arms' scenes are a tick apart at one tag, and at least one of each pair is paired by parity's `t - 1` with a render a tick off its scene; no pair is two ticks apart.
   The shift is relative: it dates neither page.
-- **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) open question 15; [`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results).
+- **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5; [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) open question 15; [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results).

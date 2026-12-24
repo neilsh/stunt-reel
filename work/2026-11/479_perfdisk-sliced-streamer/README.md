@@ -7,4 +7,4 @@ outcome: "Read and measured; no code change. OP_PERFDISK never perforates and no
 
 # OP_PERFDISK 0xA05C sibling entry, non-BOMB normal depth scale, and OP_IPG type-6 streamer registers
 
-What changed: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators) and [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md); the evidence is in [`journal.md`](journal.md). Follow-ups: [#689](https://github.com/neilsh/stunt-reel/issues/689), [#690](https://github.com/neilsh/stunt-reel/issues/690).
+What changed: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators) and [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md); the evidence is in [`journal.md`](journal.md). Follow-ups: [#689](https://github.com/neilsh/stunt-reel/issues/689), [#690](https://github.com/neilsh/stunt-reel/issues/690).

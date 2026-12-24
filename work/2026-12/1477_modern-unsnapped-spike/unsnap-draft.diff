@@ -1,0 +1,219 @@
+diff --git a/crates/stunt-cli/src/config/mod.rs b/crates/stunt-cli/src/config/mod.rs
+index 0dc6618..97b4ffb 100644
+--- a/crates/stunt-cli/src/config/mod.rs
++++ b/crates/stunt-cli/src/config/mod.rs
+@@ -403,6 +403,7 @@ impl CliConfig {
+         };
+         if let Some(name) = viewer_look
+             && out_dir.is_some()
++            && std::env::var_os("STUNT_UNSNAP_DRAFT").is_none()
+         {
+             return Err(format!(
+                 "--look {name} is viewer-only and the render store holds Mode 13h renders; \
+diff --git a/crates/stunt-core/src/scene/projection.rs b/crates/stunt-core/src/scene/projection.rs
+index db9a771..a3e7b1e 100644
+--- a/crates/stunt-core/src/scene/projection.rs
++++ b/crates/stunt-core/src/scene/projection.rs
+@@ -287,7 +287,9 @@ pub(super) fn min_corner_depth(cameras: &[CameraTransform]) -> f32 {
+                     ..*lens
+                 };
+                 let half = (ViewCamera::from_authored(&bound).fov_degrees.to_radians() / 2.0).tan();
+-                1.0 / (1.0 + 3.56 * half * half).sqrt()
++                // SPIKE (#1477): variant 5 bounds a 16:9 frame of the same vertical field.
++                let k = if std::env::var("STUNT_UNSNAP_DRAFT").as_deref() == Ok("5") { 5.551 } else { 3.56 };
++                1.0 / (1.0 + k * half * half).sqrt()
+             })
+         })
+         .filter(|ratio| ratio.is_finite())
+diff --git a/crates/stunt-core/src/world/scenery/mod.rs b/crates/stunt-core/src/world/scenery/mod.rs
+index 9a2ec60..cb680e3 100644
+--- a/crates/stunt-core/src/world/scenery/mod.rs
++++ b/crates/stunt-core/src/world/scenery/mod.rs
+@@ -460,7 +460,9 @@ pub(crate) fn reaches_a_pixel(
+     if eyes.is_empty() {
+         return true;
+     }
+-    let depth = CORNER_DEPTH_FLOOR * path_distance(position, eyes);
++    // SPIKE (#1477): variant 5 bounds a 16:9 frame of the same vertical field.
++    let floor = if std::env::var("STUNT_UNSNAP_DRAFT").as_deref() == Ok("5") { 0.736 } else { CORNER_DEPTH_FLOOR };
++    let depth = floor * path_distance(position, eyes);
+     radius * FOCAL_PIXELS * zoom.max(1.0) >= MIN_PROP_PIXELS * depth.max(1.0)
+ }
+ 
+diff --git a/crates/stunt-render/src/camera.rs b/crates/stunt-render/src/camera.rs
+index ca6e182..e904eee 100644
+--- a/crates/stunt-render/src/camera.rs
++++ b/crates/stunt-render/src/camera.rs
+@@ -172,6 +172,10 @@ impl ModernUniform {
+     #[must_use]
+     pub fn for_view(variable_13: u16, camera: &CameraController, effects: ModernEffects) -> Self {
+         let mut uniform = Self::for_sun(variable_13).with_effects(effects);
++        #[expect(clippy::cast_precision_loss, reason = "spike")]
++        {
++            uniform.detail[3] = unsnap_draft() as f32;
++        }
+         let eye = camera.eye_position();
+         uniform.eye = [eye.x, eye.y, eye.z, 0.0];
+         if let Some(sky) = camera.sky_camera() {
+@@ -232,7 +236,25 @@ pub struct CameraUniform {
+ /// (`CameraController::projection_y_scale`).
+ #[must_use]
+ fn line_half_ndc(y_scale: f32) -> [f32; 2] {
+-    [1.0 / 320.0, y_scale / 200.0]
++    [1.0 / (320.0 * hor_plus()), y_scale / 200.0]
++}
++
++/// SPIKE (#1477, never on main): `STUNT_UNSNAP_DRAFT`'s value, 0 when unset.
++#[must_use]
++pub fn unsnap_draft() -> u32 {
++    static DRAFT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    *DRAFT.get_or_init(|| {
++        std::env::var("STUNT_UNSNAP_DRAFT")
++            .ok()
++            .and_then(|v| v.parse().ok())
++            .unwrap_or(0)
++    })
++}
++
++/// SPIKE (#1477): the Hor+ widening of variant 4, 16:9 over 4:3; 1 otherwise.
++#[must_use]
++pub fn hor_plus() -> f32 {
++    if matches!(unsnap_draft(), 4 | 5) { (16.0 / 9.0) / (4.0 / 3.0) } else { 1.0 }
+ }
+ 
+ impl Default for CameraUniform {
+@@ -482,7 +504,7 @@ impl CameraController {
+                 };
+                 rh::proj::directx::perspective_infinite_reverse(
+                     fov_deg.to_radians(),
+-                    self.aspect_ratio,
++                    self.aspect_ratio * hor_plus(),
+                     self.near_clip,
+                 )
+             }
+@@ -560,11 +582,11 @@ impl CameraController {
+             up: view.row(1).truncate(),
+             forward: -view.row(2).truncate(),
+             focal: [
+-                f64::from(proj.x_axis.x) * 160.0,
++                f64::from(proj.x_axis.x) * 160.0 * f64::from(hor_plus()),
+                 f64::from(proj.y_axis.y) * rows / 2.0,
+             ],
+-            centre: [160.0, rows / 2.0],
+-            size: [320.0, rows],
++            centre: [160.0 * f64::from(hor_plus()), rows / 2.0],
++            size: [320.0 * f64::from(hor_plus()), rows],
+             zoom: f64::from(self.disc_depth_scale()),
+         })
+     }
+diff --git a/crates/stunt-render/src/renderer/mod.rs b/crates/stunt-render/src/renderer/mod.rs
+index 771c8ea..d7a77c8 100644
+--- a/crates/stunt-render/src/renderer/mod.rs
++++ b/crates/stunt-render/src/renderer/mod.rs
+@@ -142,7 +142,7 @@ impl Offscreen {
+     #[must_use]
+     pub fn frame(&self) -> [u32; 4] {
+         let PageSize { width, height } = self.size;
+-        if self.edge_to_edge {
++        if self.edge_to_edge || matches!(crate::camera::unsnap_draft(), 4 | 5) {
+             [0, 0, width, height]
+         } else {
+             letterbox::page_frame(width, height)
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index cb47abe..ff4f623 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -93,7 +93,7 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
+ // rim vertex's distance from the centre stands in for the vertical half-extent, which it
+ // equals at the top and bottom of the rim.
+ fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
+-    if (centre.w <= 0.0 || clip.w <= 0.0) {
++    if (centre.w <= 0.0 || clip.w <= 0.0 || draft() == 3u) {
+         return clip;
+     }
+     // Pixels from the top-left of the view, and the projection's centre in them.
+@@ -241,6 +241,15 @@ struct PlaneOutput {
+ // treated as having missed the plane (the ray through its pixel runs almost along it).
+ const PLANE_SLIDE_MAX: f32 = 1.0e6;
+ 
++// SPIKE (#1477, never on main): `STUNT_UNSNAP_DRAFT`, carried in `modern.detail.w` (0 in the
++// parity look, which never writes the modern buffer's detail).
++fn draft() -> u32 {
++    return u32(modern.detail.w + 0.5);
++}
++fn draft_unsnapped() -> bool {
++    return draft() >= 1u;
++}
++
+ // The direction of the ray through the view point at NDC `ndc`: where the planes `x = ndc.x * w`
+ // and `y = ndc.y * w` of the projection meet, turned to the side where `w` is positive.
+ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
+@@ -264,7 +273,7 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
+ // or whose ray does not meet that plane in front of it, keeps its own projection, as does
+ // every vertex of an orthographic view (shape views), whose clip w does not come from depth.
+ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
+-    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0) {
++    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || draft_unsnapped()) {
+         return clip;
+     }
+     // Pixels from the top-left of the view, and our projection's centre in them.
+@@ -399,7 +408,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
+     let right = in.normal.x < 0.0;
+     let up = in.normal.y < 0.0;
+     let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+-    let pixel = floor(half) + trunc(o) + rel;
++    var pixel = floor(half) + trunc(o) + rel;
++    if (draft() == 3u) {
++        // Unsnapped: the centre pixel's box about the projected centre itself, so the round
++        // modern disc (`modern_disc`, centred half a pixel right of the box's left edge and on
++        // its top edge) is centred on the true centre.
++        pixel = half + o - vec2<f32>(0.5, 0.0) + rel;
++    }
+     let ndc = (pixel - half) / to_pixels;
+     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
+     // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
+@@ -677,7 +692,7 @@ const SCENERY_TERRAIN: u32 = 2u;
+ // vertex `playone_vertex` leaves unmoved (behind the eye, or whose ray misses the horizontal
+ // plane through it at eye-relative height `eye_y`) keeps its own projection here too.
+ fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
+-    if (clip.w <= 0.0) {
++    if (clip.w <= 0.0 || draft_unsnapped()) {
+         return clip;
+     }
+     let half = 0.5 / camera.line_half_ndc;
+@@ -712,7 +727,8 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
+     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
+     let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+     if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
+-        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0) {
++        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
++        && draft() != 2u) {
+         let n = normalize(eye_n);
+         out.plane = vec4<f32>(n, dot(n, eye_pos.xyz));
+         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
+diff --git a/crates/stunt-score/src/parity_artifacts/mod.rs b/crates/stunt-score/src/parity_artifacts/mod.rs
+index 23eac72..fe77720 100644
+--- a/crates/stunt-score/src/parity_artifacts/mod.rs
++++ b/crates/stunt-score/src/parity_artifacts/mod.rs
+@@ -227,12 +227,15 @@ impl RenderJournal {
+         page: PageView<'_>,
+     ) -> Result<(), StoreError> {
+         let palette = controls.film_palette();
+-        check_derivable(&palette, page.indices, page.rgba, page.width).map_err(|message| {
+-            StoreError::Corrupt {
+-                path: self.dir.clone(),
+-                message: format!("tick {tick}: {message}"),
+-            }
+-        })?;
++        // SPIKE (#1477): a viewer look's planes, stored without its picture.
++        if std::env::var_os("STUNT_UNSNAP_DRAFT").is_none() {
++            check_derivable(&palette, page.indices, page.rgba, page.width).map_err(|message| {
++                StoreError::Corrupt {
++                    path: self.dir.clone(),
++                    message: format!("tick {tick}: {message}"),
++                }
++            })?;
++        }
+         let palette_index =
+             self.store
+                 .push(tick, &palette, page.indices, page.layers, page.shapes)?;

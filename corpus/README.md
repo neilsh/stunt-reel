@@ -3,7 +3,9 @@
 This directory serves as the root storage for *Stunt Island* reference archives, demo files, and community format-analysis packages. Due to copyright and archive size, source archives and extracted binary assets are not committed directly to the repository.
 
 > [!WARNING]
-> You must supply your own lawfully obtained copy of every archive described here. We do not host, distribute, or endorse these archives; their contents may be copyrighted and their legal status varies by jurisdiction. The quality gate does not need this directory — `mise run check` passes on a clean clone.
+> You must supply your own lawfully obtained copy of every archive described here. We do not host, distribute, or endorse these archives; their contents may be copyrighted and their legal status varies by jurisdiction.
+> The two exceptions are the project site's copies, each unmodified and under the handbook's grant, of the demo's player kit ([ADR 0067](../docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) and of stock-only community film scripts (`.FLM` files, [ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
+> The quality gate does not need this directory — `mise run check` passes on a clean clone.
 
 ---
 
@@ -20,13 +22,14 @@ The `stisldem/` folder is reserved for the official MS-DOS promotional demo of *
 
 ### Expected Contents
 
-The demo's `VAULT/` holds a complete `.FLM` + `.ALL` pair only for `INTRO` and `CTRY`. The full game (`corpus/stuntisl/`, when supplied) ships further `.FLM` files with no `.ALL`; `mise run make-all` generates one with `MAKEONE.EXE` and stores it under `<data root>/captures/<film>/archives/` ([ADR 0028](../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)), never here. When the archive can be rebuilt from the game files it also writes the film's manifest, `manifests/all/<film>.toml`; otherwise it writes none and the stored archive stays the record ([Make a film's archive](../docs/howto/make-a-films-archive.md)).
+The demo's `VAULT/` holds a complete `.FLM` + `.ALL` pair only for `INTRO` and `CTRY`. The full game (`corpus/stuntisl/`, when supplied) ships further `.FLM` files with no `.ALL`; `mise run film:archive -- make` generates one with `MAKEONE.EXE` and stores it under `<data root>/captures/<film>/archives/` ([ADR 0028](../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)), never here. When the archive can be rebuilt from the game files it also writes the film's manifest, `manifests/all/<film>.toml`; otherwise it writes none and the stored archive stays the record ([Make a film's archive](../docs/howto/make-a-films-archive.md)).
 
 - `PLAYONE.EXE` — Standalone film reel playback utility.
 - `VAULT/` — Directory containing sample film reels (`.FLM`), takes (`.TKE`), and camera setups.
 - `DRIVER1.BIN`, `DRIVER2.BIN`, `DRIVER3.BIN` — Audio drivers.
 - `GAME.CFG`, `INSTALL.CFG`, `INSTALL.EXE` — Configuration tools.
-- `PFONT.BIN`, `VDATA.BIN` — Font and visual resources.
+- `PFONT.BIN` — The credits and dialog font.
+- `VDATA.BIN` — The AdLib timbre library ([`timbre-bank.md`](../research/formats/audio/timbre-bank.md)).
 - `SETUP.BAT`, `README.TXT` — Setup script and original release notes.
 
 ---
@@ -37,7 +40,7 @@ The `siarchive/` folder contains historical assets, developer utilities, file fo
 
 ### Setup Instructions
 
-1. **Obtain the archive**: Get the Stunt Island Central Archive from its curator's site (we neither link, host nor redistribute it) and place the zip in `corpus/`.
+1. **Obtain the archive**: Get the Stunt Island Central Archive from its curator's site (we neither link, host nor redistribute it, apart from the film scripts [ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md) serves) and place the zip in `corpus/`.
 2. **Extract into `corpus/siarchive/`**: Unzip the contents directly into `corpus/siarchive/`.
 
 ### Expected Directory Layout

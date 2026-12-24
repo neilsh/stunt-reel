@@ -58,4 +58,4 @@
   25% bar, so the counts decide it rather than a timing. They also replace the issue's estimate of
   10^2-10^3 world mesh slices per frame: the median frame issues 1.3 x 10^5 calls, nearly three
   quarters of them world base fills and outlines.
-- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe.md) section 6.
+- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 6.

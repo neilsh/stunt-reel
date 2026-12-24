@@ -1,0 +1,58 @@
+804 base 0.01538 actor-fill   27% ropes    0% prop   24% patch-edge   41% shade-edge    4% skyline    7% rest    0% actor+ropes   27% patch+shade   45% slots [(1, 15984)]
+815 base 0.01637 actor-fill   40% ropes    0% prop   22% patch-edge   34% shade-edge    3% skyline    2% rest    0% actor+ropes   40% patch+shade   37% slots [(1, 16150)]
+827 base 0.01337 actor-fill   24% ropes    0% prop   27% patch-edge   43% shade-edge    4% skyline    5% rest    0% actor+ropes   24% patch+shade   47% slots [(1, 16235)]
+837 base 0.01288 actor-fill   22% ropes    0% prop   28% patch-edge   44% shade-edge    4% skyline    5% rest    0% actor+ropes   22% patch+shade   48% slots [(1, 16310)]
+848 base 0.01028 actor-fill   27% ropes    2% prop   34% patch-edge   33% shade-edge    5% skyline    4% rest    0% actor+ropes   28% patch+shade   38% slots [(0, 14), (1, 16346)]
+859 base 0.01355 actor-fill   28% ropes    0% prop   21% patch-edge   45% shade-edge    4% skyline    4% rest    0% actor+ropes   28% patch+shade   48% slots [(0, 63), (1, 16461)]
+870 base 0.01470 actor-fill   26% ropes    4% prop   19% patch-edge   47% shade-edge    3% skyline    3% rest    0% actor+ropes   30% patch+shade   50% slots [(0, 120), (1, 16441)]
+882 base 0.01539 actor-fill   24% ropes    9% prop   19% patch-edge   43% shade-edge    3% skyline    3% rest    0% actor+ropes   33% patch+shade   46% slots [(0, 209), (1, 16537)]
+892 base 0.01839 actor-fill   22% ropes   24% prop   14% patch-edge   37% shade-edge    3% skyline    2% rest    0% actor+ropes   46% patch+shade   40% slots [(0, 291), (1, 16513)]
+904 base 0.01832 actor-fill   25% ropes   20% prop   12% patch-edge   40% shade-edge    3% skyline    2% rest    0% actor+ropes   44% patch+shade   43% slots [(0, 646), (1, 16580)]
+914 base 0.01897 actor-fill   30% ropes   20% prop   11% patch-edge   36% shade-edge    3% skyline    2% rest    0% actor+ropes   50% patch+shade   39% slots [(0, 956), (1, 16556)]
+926 base 0.02173 actor-fill   41% ropes   11% prop   10% patch-edge   33% shade-edge    2% skyline    3% rest    0% actor+ropes   52% patch+shade   35% slots [(0, 888), (1, 16535)]
+936 base 0.01833 actor-fill   32% ropes   15% prop   11% patch-edge   36% shade-edge    2% skyline    4% rest    0% actor+ropes   47% patch+shade   38% slots [(0, 864), (1, 16530)]
+948 base 0.02183 actor-fill   35% ropes   17% prop   16% patch-edge   29% shade-edge    2% skyline    2% rest    0% actor+ropes   51% patch+shade   31% slots [(0, 789), (1, 16451)]
+958 base 0.01476 actor-fill   51% ropes   16% prop   18% patch-edge   12% shade-edge    2% skyline    1% rest    0% actor+ropes   67% patch+shade   14% slots [(0, 762), (1, 16221)]
+970 base 0.02260 actor-fill   40% ropes   10% prop   27% patch-edge   20% shade-edge    4% skyline    0% rest    0% actor+ropes   50% patch+shade   24% slots [(0, 761), (1, 15992)]
+980 base 0.02196 actor-fill   43% ropes   10% prop   17% patch-edge   12% shade-edge   19% skyline    0% rest    0% actor+ropes   53% patch+shade   31% slots [(0, 729), (1, 16166)]
+991 base 0.02437 actor-fill   40% ropes   10% prop    6% patch-edge   21% shade-edge   23% skyline    0% rest    0% actor+ropes   50% patch+shade   44% slots [(0, 697), (1, 16300)]
+1003 base 0.03026 actor-fill   31% ropes    8% prop    4% patch-edge   32% shade-edge   26% skyline    0% rest    0% actor+ropes   38% patch+shade   58% slots [(0, 652), (1, 16219)]
+1013 base 0.03147 actor-fill   31% ropes    7% prop    8% patch-edge   24% shade-edge   30% skyline    0% rest    0% actor+ropes   38% patch+shade   54% slots [(0, 549), (1, 16130)]
+1025 base 0.03794 actor-fill   26% ropes    3% prop    7% patch-edge   28% shade-edge   37% skyline    0% rest    0% actor+ropes   29% patch+shade   65% slots [(0, 648), (1, 16008)]
+1035 base 0.03090 actor-fill   25% ropes    3% prop   13% patch-edge   28% shade-edge   31% skyline    0% rest    0% actor+ropes   28% patch+shade   59% slots [(0, 674), (1, 16306)]
+1046 base 0.03631 actor-fill   26% ropes    5% prop    2% patch-edge   33% shade-edge   34% skyline    0% rest    0% actor+ropes   31% patch+shade   67% slots [(0, 718), (1, 16606)]
+1057 base 0.03459 actor-fill   21% ropes   10% prop    5% patch-edge   30% shade-edge   33% skyline    0% rest    0% actor+ropes   31% patch+shade   64% slots [(0, 733), (1, 16587)]
+1068 base 0.03494 actor-fill   24% ropes   13% prop    5% patch-edge   28% shade-edge   30% skyline    1% rest    0% actor+ropes   36% patch+shade   57% slots [(0, 756), (1, 16311)]
+1079 base 0.03288 actor-fill   26% ropes    8% prop    6% patch-edge   25% shade-edge   33% skyline    1% rest    0% actor+ropes   34% patch+shade   58% slots [(0, 776), (1, 16082)]
+1090 base 0.03990 actor-fill   16% ropes    5% prop   11% patch-edge   32% shade-edge   34% skyline    1% rest    0% actor+ropes   21% patch+shade   67% slots [(0, 766), (1, 16091)]
+1101 base 0.03741 actor-fill   13% ropes    9% prop    8% patch-edge   40% shade-edge   25% skyline    2% rest    0% actor+ropes   23% patch+shade   66% slots [(0, 734), (1, 16201)]
+1112 base 0.03290 actor-fill   16% ropes    3% prop    8% patch-edge   49% shade-edge   20% skyline    3% rest    0% actor+ropes   19% patch+shade   69% slots [(0, 670), (1, 16279)]
+1123 base 0.03525 actor-fill   15% ropes    6% prop    2% patch-edge   47% shade-edge   26% skyline    2% rest    0% actor+ropes   21% patch+shade   74% slots [(0, 686), (1, 16157)]
+1134 base 0.02513 actor-fill   21% ropes    7% prop   12% patch-edge   36% shade-edge   18% skyline    5% rest    0% actor+ropes   29% patch+shade   54% slots [(0, 704), (1, 16027)]
+1145 base 0.02723 actor-fill   19% ropes    7% prop   10% patch-edge   44% shade-edge   14% skyline    3% rest    2% actor+ropes   26% patch+shade   58% slots [(0, 753), (1, 16264)]
+1156 base 0.03463 actor-fill   11% ropes   13% prop    2% patch-edge   52% shade-edge   14% skyline    6% rest    1% actor+ropes   24% patch+shade   65% slots [(0, 790), (1, 16481)]
+1167 base 0.03101 actor-fill   16% ropes   14% prop    4% patch-edge   44% shade-edge   14% skyline    5% rest    3% actor+ropes   30% patch+shade   58% slots [(0, 814), (1, 16559)]
+1178 base 0.03075 actor-fill   21% ropes   11% prop    2% patch-edge   33% shade-edge   26% skyline    3% rest    5% actor+ropes   32% patch+shade   59% slots [(0, 797), (1, 16343)]
+RUN 804-1178 actor-fill 25.2% ropes 8.6% prop 10.4% patch-edge 34.4% shade-edge 19.2% skyline 2.0% rest 0.4% actor+ropes 33.8% patch+shade 53.7% base sum 0.8767 frames 35
+SUB 804-1012 actor-fill 32.7% ropes 10.1% prop 16.4% patch-edge 32.3% shade-edge 7.5% skyline 2.2% rest 0.0% actor+ropes 42.7% patch+shade 39.8% base sum 0.3434 frames 19
+SUB 1013-1178 actor-fill 20.4% ropes 7.7% prop 6.5% patch-edge 35.7% shade-edge 26.7% skyline 1.9% rest 0.6% actor+ropes 28.1% patch+shade 62.6% base sum 0.5332 frames 16
+patch-any all          n   3134 down   64% up   25% both    1% sideways    8% none    3%
+patch all          n    967 down   10% up   65% both    0% sideways   17% none    8%
+patch top-left     n    548 down   12% up   61% both    0% sideways   21% none    6%
+patch top-right    n    415 down    7% up   71% both    1% sideways   11% none   10%
+patch bottom-left  n      4 down    0% up   50% both    0% sideways   25% none   25%
+patch-ground all          n   2167 down   88% up    7% both    1% sideways    4% none    1%
+patch-ground top-left     n   1128 down   86% up    9% both    1% sideways    3% none    1%
+patch-ground top-right    n    993 down   92% up    2% both    1% sideways    5% none    0%
+patch-ground bottom-left  n     46 down   41% up   57% both    0% sideways    0% none    2%
+shade-any all          n   4361 down   27% up   65% both    4% sideways    3% none    1%
+shade all          n   3039 down    3% up   90% both    2% sideways    4% none    1%
+shade top-left     n   1406 down    2% up   89% both    2% sideways    7% none    0%
+shade top-right    n   1387 down    3% up   93% both    1% sideways    2% none    1%
+shade bottom-left  n    156 down    2% up   86% both    0% sideways    1% none   12%
+shade bottom-right n     90 down   38% up   54% both    0% sideways    1% none    7%
+shade-ground all          n   1322 down   81% up    8% both    9% sideways    2% none    0%
+shade-ground top-left     n    415 down   87% up   11% both    0% sideways    2% none    1%
+shade-ground top-right    n    487 down   92% up    6% both    0% sideways    1% none    1%
+shade-ground bottom-left  n    247 down   56% up    9% both   32% sideways    2% none    0%
+shade-ground bottom-right n    173 down   75% up    5% both   18% sideways    2% none    0%

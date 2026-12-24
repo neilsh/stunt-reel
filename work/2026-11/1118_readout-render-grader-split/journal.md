@@ -59,7 +59,7 @@ Grader parts are 2 frames or fewer in every category.
 Render parts are 4 frames in CTRY `background-misregistration` (ticks 364, 628, 716 and 804 are the ones the current grading adds), 3 in INTRO `background-misregistration`, and 2 or fewer elsewhere.
 `disputed` DSH / re-graded / current: CTRY 1/5/7, INTRO 7/2/3, LAND 4/3/3, BALLOON 0/0/0, TRAINTNL 0/5/2, BOMB 12/4/2, LOCATION 0/0/2.
 Residue: every one of the 84 graded ticks (12 per film) differs between the two renders, by 111 to 6031 pixels, so no tick isolates grader noise from render change.
-The grader moves were not re-measured with a second re-grade of the `6486fb67` sheets (D5), so the bound used is the 3-frame two-pass figure in [`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md#23-error-categories-graded-by-a-vision-model).
+The grader moves were not re-measured with a second re-grade of the `6486fb67` sheets (D5), so the bound used is the 3-frame two-pass figure in [`metric-bench.md` § 2.3](../../../research/parity/measurement/error-grading.md).
 Not copied here: the PNG sheets (game-derived), and any film's files over 200 KB (none was).
 
 **Verdict.**
@@ -67,4 +67,4 @@ Adopted as a bounded observation: the baseline stays the 2026-11-26 one.
 CTRY's `background-misregistration` render part (+4) is the only move at `min_change` 4.
 
 **Lives in.**
-[`batch-vault-films.md` § 7](../../../research/parity/batch-vault-films.md#7-the-patch-3-references-on-todays-renderer) and [`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md#23-error-categories-graded-by-a-vision-model).
+[`batch-vault-films.md` § 7](../../../research/parity/surveys/reference-readouts.md) and [`metric-bench.md` § 2.3](../../../research/parity/measurement/error-grading.md).

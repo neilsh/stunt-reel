@@ -11,6 +11,10 @@ commit (below). Amended 2026-11-16: the whitespace built-ins replace
 `diff-check`, and six more built-ins join (below).
 Amended 2026-11-18 by [ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md):
 `check-added-large-files` skips a sweep's figures file, `work/*/*/sweeps/*.toml`.
+Amended 2026-11-29: a second `check-added-large-files` instance caps a committed video under a
+work folder's `images/` at 2 MB (below).
+Amended 2026-12-04: that cap is 5 MB (below).
+Amended 2026-12-22: `lint-secrets` scans for secrets (below).
 Supersedes
 the `staged` plan that
 [#32](https://github.com/neilsh/stunt-reel/pull/32) added to
@@ -65,6 +69,7 @@ prek runs the commit-time checks; `gate.py` stays the gate.
   | `lint-py` | `mise run lint-py` | `types = ["python"]` |
   | `test-docs` | `mise run test-docs` | every commit (`always_run`) |
   | `check-work-frozen` | `mise run check-work-frozen` ([`check_work_frozen.py`](../../python/scripts/check_work_frozen.py)) | every commit (`always_run`) |
+  | `lint-secrets` | `mise run lint-secrets` (gitleaks, added 2026-12-22) | every commit (`always_run`) |
 
   prek passes no deleted file to a hook, so a commit that only deletes a linked page would skip a
   hook filtered to Markdown; `test-docs`, `diff-check` and `crlf-check` therefore run on every
@@ -98,7 +103,7 @@ prek runs the commit-time checks; `gate.py` stays the gate.
   local hooks skipped (`SKIP=diff-check,crlf-check,fmt-check-rust,fmt-check-py,lint-py,test-docs`): the gate
   it already runs covers the format, lint and doc checks, and `diff-check` reads an index that is
   empty in CI, so `check-merge-conflict` stands in for its conflict markers (the current list is
-  in the 2026-11-16 amendment). CI stages nothing and
+  in the 2026-12-22 amendment). CI stages nothing and
   is not mid-merge, so `check-added-large-files` takes `--enforce-all` and `check-merge-conflict`
   takes `--assume-in-merge`; without them both pass a commit unread. A pull request is checked
   over `--from-ref origin/<base>`, a push to `main` over `--from-ref <previous tip>` (admins may
@@ -262,3 +267,29 @@ Considered and left out: `no-commit-to-branch` (CI's push to `main` would fail i
 The commit-message hook, `check-work-frozen` and `test-docs` stay: no built-in checks a
 Conventional Commit subject, a trailer required only when a work `spec.md` or `plan.md` changes,
 or a frozen folder. Tracked in [#462](https://github.com/neilsh/stunt-reel/issues/462).
+
+## Amendment 2026-11-29: a committed video clip is checked at 2 MB
+
+`check-added-large-files` skips `work/<YYYY-MM>/<folder>/images/*.{mp4,webm,mkv,avi}` at its 500 KiB default, and a second instance of the hook checks those files at `--maxkb=2048`, where [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos) allows a committed clip of at most 2 MB.
+Every other file keeps the 500 KiB cap, except a sweep's figures file ([ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md)).
+`.gitattributes` marks those extensions binary so no text conversion touches a clip.
+
+## Amendment 2026-12-04: the clip cap is 5 MB
+
+The owner raised [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)'s committed-clip cap from 2 MB to 5 MB so the README showcase can play at 1280x800 ([#1766](https://github.com/neilsh/stunt-reel/issues/1766)); the clip instance of `check-added-large-files` now runs at `--maxkb=5120`.
+
+## Amendment 2026-12-22: `lint-secrets` scans the working tree for secrets
+
+The `lint-secrets` hook runs gitleaks, with its default rules and [`.gitleaks.toml`](../../.gitleaks.toml), over the working tree on every commit.
+prek sets unstaged edits aside, so a tracked file shows its staged content, and an untracked file outside the skipped paths is scanned too, so a secret in one also fails the commit.
+It reads no git history, and `gitleaks dir` does not read `.gitignore`, so the config skips the ignored directories and some of the ignored files (an ignored file it does not name is scanned); [`tests/test_secret_scan.py`](../../tests/test_secret_scan.py) fails a config that skips a tracked file or misses an ignored directory of the root `.gitignore`.
+It allows each false positive by one file and one text.
+The default rules carry their own path allowlist, which skips images, `.bin` fixtures and `package-lock.json` files among others, and gitleaks follows no symlink.
+`detect-private-key` stays.
+
+A hook can be skipped, so CI's `lint-secrets` job runs the same task on every pull request (docs-only included) and push to `main`; it is not a required check.
+The `quality` job installs no gitleaks, so its `SKIP` list is now `fmt-check-rust,fmt-check-py,lint-py,test-docs,check-work-frozen,lint-secrets`.
+
+gitleaks is a required tool for every checkout that commits: where `MISE_AUTO_INSTALL=false`, as in a cloud session, the hook fails until it is installed, so the cloud setup installs it.
+
+Tracked in [#2614](https://github.com/neilsh/stunt-reel/issues/2614).

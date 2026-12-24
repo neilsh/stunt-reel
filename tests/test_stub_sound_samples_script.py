@@ -1,4 +1,4 @@
-"""The stub-sound-samples command: refusals, the written archive and the printed hashes."""
+"""The film:archive stub-sounds command: refusals, the written archive and the printed hashes."""
 
 from __future__ import annotations
 

@@ -7,12 +7,12 @@ outcome: "On crates tree 5ad0346 (after #617's sky drawer) the strict band rule 
 
 # Background bands for traintnl and bomb drift from the strict rule on the current render
 
-The question: do the reference films' `background` bands in `research/parity/references.toml` still follow the strict rule of [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou) on current `main`'s render?
+The question: do the reference films' `background` bands in `research/parity/references.toml` still follow the strict rule of [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) on current `main`'s render?
 
 ## What changed
 
 - The `balloon` and `ctry` rows of `research/parity/references.toml` drop 228 and 236; no capture pin changed.
-- [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou) gives the bands' IoU on tree `5ad0346` and the counts that moved.
+- [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) gives the bands' IoU on tree `5ad0346` and the counts that moved.
 - [`journal.md`](journal.md): the per-film recheck, with IoU before and after.
 
 ## Handoff

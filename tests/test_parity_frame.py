@@ -10,7 +10,9 @@ import zlib
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -20,20 +22,21 @@ import parity_frame  # noqa: E402
 import parity_probe  # noqa: E402
 
 from render_helpers import TINY, reference_tree, rewrite_store, write_store  # noqa: E402
-from stunt_reel import dataroot, parity_pipeline  # noqa: E402
+from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
+from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
+from stunt_reel.cli_args import Film  # noqa: E402
 from stunt_reel.parity_artifacts import (  # noqa: E402
     CapturedFrame,
     CaptureSet,
     FilmId,
+    RenderStore,
     read_capture,
 )
 
-pytestmark = pytest.mark.windows
-
 #: A strip's rows at scale 1 over a 2-row box: pictures, composites and index maps with a 2-row
 #: rule between each, then the key: two caption lines and one per key entry but unknown-layer.
-STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * parity_probe.STRIP_KEY_LINE + 4
+STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
 
 
 def _one_frame_reference(tmp_path: Path) -> Path:
@@ -82,14 +85,14 @@ def _capture_set(ticks: list[int]) -> CaptureSet:
 
 
 def test_parse_ticks_sorts_dedups_and_accepts_one_tick() -> None:
-    assert parity_probe.parse_ticks("92, 48,92,1009") == [48, 92, 1009]
-    assert parity_probe.parse_ticks("1009") == [1009]
+    assert probes.parse_ticks("92, 48,92,1009") == [48, 92, 1009]
+    assert probes.parse_ticks("1009") == [1009]
 
 
 @pytest.mark.parametrize("text", ["", "4x", "-3", "1,,2"])
 def test_parse_ticks_refuses_junk(text: str) -> None:
     with pytest.raises(ValueError, match="tick"):
-        parity_probe.parse_ticks(text)
+        probes.parse_ticks(text)
 
 
 def test_parse_box_reads_four_edges() -> None:
@@ -100,7 +103,7 @@ def test_parse_box_reads_four_edges() -> None:
 
 def test_locate_maps_ticks_to_ordinals_and_names_neighbours_of_the_rest() -> None:
     capture = _capture_set([10, 12, 20])
-    found, missing = parity_probe.locate(capture, [12, 15, 3, 99])
+    found, missing = probes.locate(capture, [12, 15, 3, 99])
     assert found == {12: 2}
     assert missing == {15: (12, 20), 3: (None, 10), 99: (20, None)}
 
@@ -126,7 +129,7 @@ def test_side_by_side_puts_the_capture_left_of_ours(tmp_path: Path) -> None:
     ours = tmp_path / "ours"
     write_store(ours, [5], geometry=TINY)
     out = tmp_path / "side.png"
-    parity_probe.make_side_by_side(
+    probes.make_side_by_side(
         reference, ours, read_capture(reference).frames[0].ordinal, 5, (0, 0, 4, 2), 1, out
     )
     width, rows = _png_rows(out)
@@ -146,7 +149,7 @@ def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
     ours = tmp_path / "ours"
     write_store(ours, [5], geometry=TINY)
     out = tmp_path / "side.png"
-    parity_probe.make_side_by_side(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
+    probes.make_side_by_side(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
     _, rows = _png_rows(out)
     assert rows[2][: 10 * 3] == bytes([255, 0, 255] * 10)  # the rule under the pictures
     assert rows[4][:12] == bytes([255] * 12)  # nothing under the capture
@@ -182,11 +185,11 @@ def test_crop_outside_the_raster_or_bad_scale_is_refused(
     box: tuple[int, int, int, int], scale: int, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        parity_frame.check_crop(box, scale, width=4, height=2)
+        probes.check_crop(box, scale, width=4, height=2)
 
 
 def test_crop_inside_the_raster_is_accepted() -> None:
-    parity_frame.check_crop((0, 1, 4, 2), 2, width=4, height=2)
+    probes.check_crop((0, 1, 4, 2), 2, width=4, height=2)
 
 
 def test_clear_previous_removes_only_this_films_pictures(tmp_path: Path) -> None:
@@ -204,7 +207,7 @@ def test_strip_puts_the_capture_first_then_each_store_in_order(tmp_path: Path) -
         before, after, lambda _, frame: replace(frame, indices=bytes([9] * len(frame.indices)))
     )
     out = tmp_path / "strip.png"
-    parity_probe.make_strip(reference, [before, after], 1, 5, (0, 0, 4, 2), 1, out)
+    probes.make_strip(reference, [before, after], 1, 5, (0, 0, 4, 2), 1, out)
     width, rows = _png_rows(out)
     assert len(rows) == STRIP_HEIGHT
     assert width >= 4 + 2 + 4 + 2 + 4
@@ -257,7 +260,11 @@ def test_draw_hands_software_only_to_the_render(
     job = parity_pipeline.FilmJob("ctry", "vault-ctry", data / "CTRY.FLM", data / "cap", data)
     variants = parity_frame.variant_stores(tmp_path / "stores", None)
     parity_frame._draw(
-        job, argparse.Namespace(film="ctry", software_only=True), [10], None, variants
+        job,
+        argparse.Namespace(film=Film("ctry"), software_only=True, look="mode13h", extra=[]),
+        [10],
+        None,
+        variants,
     )
     assert seen == [True]
 
@@ -272,7 +279,160 @@ def test_frame_pictures_stay_in_the_checkout_when_the_data_root_is_elsewhere(
     monkeypatch.setattr(parity_frame, "clear_previous", lambda out, _film: cleared.append(out))
     data = tmp_path / "data"
     job = parity_pipeline.FilmJob("ctry", "vault-ctry", data / "CTRY.FLM", data / "cap", data)
-    args = argparse.Namespace(film="ctry", software_only=False)
+    args = argparse.Namespace(film=Film("ctry"), software_only=False, look="mode13h", extra=[])
     variants = parity_frame.variant_stores(tmp_path / "stores", None)
     parity_frame._draw(job, args, [10], None, variants)
     assert cleared == [dataroot.REPO_ROOT / parity_frame.FRAME_DIR / "ctry"]
+
+
+def _reference_row(root: Path, name: str) -> None:
+    """Write a minimal ``references.toml`` row at *root* that pins *name*'s capture."""
+    path = root / parity_layout.REFERENCES_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pin = "0" * 64
+    path.write_text(f'[{name}]\nfilm = "vault-{name}"\nsha256 = "{pin}"\n', encoding="utf-8")
+
+
+def _parsed_film(script: str, film: str) -> str:
+    """The film *script* parses from ``--film`` *film*; argparse exits when it is not a choice."""
+    if script == "parity_frame":
+        return str(parity_frame.parse_args(["--film", film, "--ticks", "0"]).film)
+    return str(
+        parity_probe.build_parser()
+        .parse_args(["index", "--film", film, "--ticks", "0", "--index", "236"])
+        .film
+    )
+
+
+@pytest.mark.parametrize("script", ["parity_frame", "parity_probe"])
+def test_the_film_choices_come_from_the_data_roots_references(
+    script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A film the data root's copy lists is a choice though the checkout's copy lacks it (#1283)."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    _reference_row(checkout, "checkout-only")
+    _reference_row(data, "data-only")
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+    monkeypatch.setenv(dataroot.DATA_ENV, str(data))
+    dataroot.data_root.cache_clear()
+
+    assert _parsed_film(script, "data-only") == "data-only"
+    with pytest.raises(SystemExit):
+        _parsed_film(script, "checkout-only")
+
+
+@pytest.mark.parametrize("script", ["parity_frame", "parity_probe"])
+def test_without_a_data_root_copy_the_film_choices_are_the_checkouts(
+    script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No copy under the data root leaves the checkout's ``references.toml`` deciding (#1283)."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    _reference_row(checkout, "checkout-only")
+    data.mkdir()
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+    monkeypatch.setenv(dataroot.DATA_ENV, str(data))
+    dataroot.data_root.cache_clear()
+
+    assert _parsed_film(script, "checkout-only") == "checkout-only"
+    with pytest.raises(SystemExit):
+        _parsed_film(script, "data-only")
+
+
+def test_render_film_in_the_modern_look_writes_stills_with_its_own_flags(tmp_path: Path) -> None:
+    root = reference_tree(tmp_path, [48, 92], films=("ctry",))
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], _env: dict[str, str] | None, _timeout: float | None) -> tuple[int, str]:
+        calls.append(cmd)
+        return 0, ""
+
+    with parity_pipeline.reference_job(root, "ctry") as job:
+        parity_pipeline.render_film(
+            job, tmp_path / "out", ticks=[48], run=run, look="modern", extra=["--clouds"]
+        )
+        with pytest.raises(ValueError, match="--at-ticks"):
+            parity_pipeline.render_film(job, tmp_path / "out", run=run, look="modern")
+    (cmd,) = calls
+    assert cmd[cmd.index("--look") + 1 :] == ["modern", "--clouds"]
+    assert "--bank-span-ticks" not in cmd
+
+
+def test_flm_argv_sends_extra_flags_to_the_modern_render_only() -> None:
+    def command(look: str) -> list[str]:
+        return parity_frame.flm_argv(
+            Path("F.FLM"),
+            Path(look),
+            [3, 7],
+            look=look,
+            open_models=True,
+            software_only=True,
+            extra=["--clouds"],
+        )
+
+    store, modern = command("mode13h"), command("modern")
+    for argv in (store, modern):
+        assert argv[argv.index("--at-ticks") + 1] == "3,7"
+        assert "--open-models" in argv
+        assert "--software-only" in argv
+    assert "--look" not in store
+    assert "--clouds" not in store
+    assert modern[modern.index("--look") + 1 : modern.index("--look") + 3] == ["modern", "--clouds"]
+
+
+def test_parse_args_splits_modern_flags_and_refuses_mixes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(references, "reference_films", lambda _root: ["ctry"])
+    args = parity_frame.parse_args(
+        ["--film", "ctry", "--ticks", "3", "--look", "both", "--", "--clouds"]
+    )
+    assert (args.look, args.extra) == ("both", ["--clouds"])
+    args = parity_frame.parse_args(["--flm", "x.FLM", "--ticks", "3", "--open-models"])
+    assert args.film == Film(path=Path("x.FLM"))
+    for refused in (
+        ["--film", "ctry", "--ticks", "3", "--", "--clouds"],  # extra flags need modern
+        ["--film", "ctry", "--ticks", "3", "--look", "modern", "--var", "D=0,1"],
+        ["--flm", "x.FLM", "--ticks", "3", "--var", "D=0,1"],
+        ["--film", "ctry", "--ticks", "3", "--open-models"],
+    ):
+        with pytest.raises(SystemExit):
+            parity_frame.parse_args(refused)
+
+
+def test_write_sheet_crops_scales_and_divides_the_pictures(tmp_path: Path) -> None:
+    red = np.zeros((3, 4, 3), dtype=np.uint8)
+    red[..., 0] = 200
+    green = np.zeros((3, 4, 3), dtype=np.uint8)
+    green[..., 1] = 100
+    out = tmp_path / "sheet.png"
+    parity_frame.write_sheet([red, green], (1, 0, 3, 2), 2, out)
+    with Image.open(out) as image:
+        sheet = np.asarray(image)
+    assert sheet.shape == (4, 2 * 2 + 2 + 2 * 2, 3)
+    assert tuple(sheet[0, 0]) == (200, 0, 0)
+    assert tuple(sheet[0, 4]) == parity_frame.DIVIDER
+    assert tuple(sheet[3, 9]) == (0, 100, 0)
+
+
+def test_store_picture_paints_the_stored_indices_in_the_stores_palette(tmp_path: Path) -> None:
+    write_store(tmp_path / "s", [5], geometry=TINY)
+    store = RenderStore(tmp_path / "s")
+    picture = parity_frame.store_picture(store, 5)
+    frame = store.frame(5)
+    assert picture.shape == (TINY.height, TINY.width, 3)
+    index = frame.indices[0]
+    assert tuple(picture[0, 0]) == tuple(frame.palette[3 * index : 3 * index + 3])
+
+
+def test_capture_picture_paints_the_capture_in_its_palette(tmp_path: Path) -> None:
+    reference = _one_frame_reference(tmp_path)
+    picture = parity_frame.capture_picture(reference, 1, TINY.width)
+    assert picture.shape == (TINY.height, TINY.width, 3)
+    assert tuple(picture[1, 1]) == (1, 1, 0)
+
+
+def test_looks_of_names_each_render_the_look_asks_for() -> None:
+    assert parity_frame.looks_of("mode13h") == (True, False)
+    assert parity_frame.looks_of("modern") == (False, True)
+    assert parity_frame.looks_of("both") == (True, True)
+    assert parity_frame.tick_png(Path("d"), 300) == Path("d") / "tick_00300.png"

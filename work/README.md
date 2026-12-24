@@ -27,7 +27,7 @@ work/
 ```
 
 - **Path.** `work/<YYYY-MM>/<issue>_<slug>/`: the month the work started, the bare issue number, and a lowercase kebab-case slug (`^[a-z0-9]+(-[a-z0-9]+)*$`). A folder with no issue is `work/<YYYY-MM>/<slug>/`. A folder never moves. The month directories are the only index.
-- **Files.** `spec.md` and `plan.md` (`spec-<topic>.md` or `plan-<topic>.md` for a second one), `journal.md`, `images/`, `switches/` ([`probes.md`](../research/parity/probes.md) § 4) and `sweeps/` ([`score-a-render-change.md`](../docs/howto/score-a-render-change.md) § 8). Other files keep their basename.
+- **Files.** `spec.md` and `plan.md` (`spec-<topic>.md` or `plan-<topic>.md` for a second one), `journal.md`, `images/`, `switches/` ([`probes.md`](../research/parity/measurement/probes.md) § 4) and `sweeps/` ([`judge-a-candidate-against-a-baseline.md`](../docs/howto/judge-a-candidate-against-a-baseline.md)). Other files keep their basename.
 - **README frontmatter.** A `---` block of `key: value` lines: `title`, `started` (ISO date, in the folder's month), `outcome` (one line, `""` until the work lands), and, in an issue folder, `issue` (the number in its name), whose status is its issue's. A folder with no issue is a landed record unless it carries `status: abandoned`, for dropped work. No other key or `status` value is allowed.
 
 ## Tools
@@ -54,7 +54,7 @@ Dated and session-style headings belong in `work/` only.
 
 ## Lifecycle
 
-Anything goes while the issue is open. The PR that finishes the work lifts durable facts into research notes, ADRs or `docs/`, writes the README `outcome`, and closes the issue (by hand for a [stacked PR](../docs/agents/issue-tracker.md#conventions)). After that the folder changes only for link fixes, which include `mise run move-docs` repointing a record's link to a section that a `[[split]]` moved to another note. `mise run check-work-frozen` (a pre-commit hook) and the gate refuse a file added to a folder whose README has an `outcome`, and any change to that `outcome` line; an edit to an existing file passes, and review holds it to a link fix. The commit-msg hook still asks a link fix to a spec or plan for its trailer: record it as `Fresh-review: link targets only`.
+Anything goes while the issue is open. The PR that finishes the work lifts durable facts into research notes, ADRs or `docs/`, writes the README `outcome`, and closes the issue (by hand for a [stacked PR](../docs/agents/issue-tracker.md#conventions)). After that the folder changes only for link fixes, which include repointing a record's link to a section that moved to another note. `mise run check-work-frozen` (a pre-commit hook) and the gate refuse a file added to a folder whose README has an `outcome`, and any change to that `outcome` line; an edit to an existing file passes, and review holds it to a link fix. The commit-msg hook still asks a link fix to a spec or plan for its trailer: record it as `Fresh-review: link targets only`.
 
 A frozen entry later found wrong is not edited. The correction is a new entry in a new work item, and the evergreen note records it under `Ruled out`.
 
@@ -73,11 +73,13 @@ A root `.ignore` hides `work/` from default ripgrep and Grep tool searches. Sear
 
 ## Images
 
-[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images) sets the limits: one 320x200 screen or a crop of one, nothing extracted from game files, and every image cited by the text that uses it.
+[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos) sets the limits: a still is one 320x200 screen or a crop of one, a composite clip holds at most 10 s of captured footage per clip, nothing is extracted from game files, a committed clip is at most 5 MB, and the text that uses an image or clip cites it.
 
-`work/<YYYY-MM>/<folder>/images/<film>-<tick>-<topic>.png`
+`work/<YYYY-MM>/<folder>/images/<film>-<tick>-<topic>.png` for a still, or the same name with a video extension for a clip.
 
 - **`<film>-<tick>`** is the film slug's short name and the 50 Hz film tick, for example `ctry-422`.
 - **`<topic>`** says what the image shows, in a few words.
 
-The work folder dates the set; the journal entry that cites an image names the commit whose tree made each render panel. Panels run left to right: the capture first, then each render in the order the citing entry describes. `NOTICE.md`'s limit of one screen, or a crop or enlargement of one, applies to each panel: an image sets one captured moment beside renders of that same moment, never a run of frames. An image is never replaced: a new render of the same moment takes a new `<topic>`, or a later work item's folder, so a link always shows what its text describes.
+A visible bug the work turns up (a render artefact, say) gets a short clip or still in the folder's `images/`, within [`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos)'s limits, named for the bug and the short commit it was rendered at, with one line in the folder's README or journal citing it and saying what it shows.
+
+The work folder dates the set; the journal entry that cites an image names the commit whose tree made each render panel. Panels run left to right: the capture first, then each render in the order the citing entry describes. `NOTICE.md`'s limit of one screen, or a crop or enlargement of one, applies to each still panel: an image sets one captured moment beside renders of that same moment, never a run of frames, and a composite clip likewise shows its captured footage only beside our render of the same moments. An image is never replaced: a new render of the same moment takes a new `<topic>`, or a later work item's folder, so a link always shows what its text describes.

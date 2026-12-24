@@ -1,0 +1,29 @@
+bomb 958 ordinal 32 corner 2: fan -1.8, walk +0.00 -> agrees
+bomb 958 ordinal 35 corner 2: fan -1.7, walk -1.64 -> level
+bomb 958 ordinal 45 corner 3: fan +1.9, walk +1.24 -> unsupported
+bomb 1277 ordinal 6 corner 0: fan -2.3, walk -9.43 -> poor fit
+bomb 1277 ordinal 6 corner 1: fan -2.9, walk +3.83 -> unsupported
+bomb 1277 ordinal 6 corner 2: fan +2.2, walk -4.65 -> poor fit
+bomb 1277 ordinal 6 corner 3: fan -7.8, walk +0.12 -> agrees
+bomb 1277 ordinal 8 corner 0: fan -7.9, walk - -> not refitted
+bomb 1277 ordinal 8 corner 1: fan +3.9, walk - -> not refitted
+bomb 1277 ordinal 8 corner 2: fan -4.6, walk - -> not refitted
+bomb 1277 ordinal 11 corner 0: fan -2.2, walk +0.00 -> agrees
+bomb 1277 ordinal 11 corner 3: fan -4.2, walk -2.54 -> unsupported
+bomb 1277 ordinal 35 corner 3: fan +4.0, walk -0.76 -> agrees
+bomb 1585 ordinal 13 corner 2: fan -2.3, walk -4.93 -> unsupported
+bomb 1585 ordinal 13 corner 3: fan -3.8, walk +0.00 -> agrees
+bomb 1904 ordinal 13 corner 1: fan -2.3, walk -2.75 -> unsupported
+bomb 1904 ordinal 13 corner 2: fan -3.3, walk -1.75 -> unsupported
+bomb 1904 ordinal 43 corner 0: fan -1.7, walk +0.00 -> agrees
+location 134 ordinal 24 corner 0: fan +7.3, walk +5.00 -> poor fit
+location 134 ordinal 24 corner 2: fan -22.9, walk -13.60 -> unsupported
+location 1233 ordinal 21 corner 2: fan -1.6, walk -1.25 -> unsupported
+location 1233 ordinal 65 corner 0: fan -1.8, walk -1.70 -> unsupported
+land 12 ordinal 6 corner 0: fan +10.4, walk +4.29 -> poor fit
+land 12 ordinal 6 corner 1: fan -2.9, walk +5.07 -> unsupported
+land 12 ordinal 6 corner 2: fan +3.8, walk +2.72 -> unsupported
+intro 1002 ordinal 172 corner 3: fan +3.7, walk +1.00 -> agrees
+intro 1002 ordinal 181 corner 1: fan +2.9, walk +2.25 -> poor fit
+intro 1002 ordinal 181 corner 2: fan +2.0, walk +1.00 -> agrees
+28 vertices: 11 unsupported, 8 agrees, 5 poor fit, 3 not refitted, 1 level

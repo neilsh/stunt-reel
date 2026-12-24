@@ -34,6 +34,69 @@ fn test_ticks_parse_sorted_and_need_out_dir() {
 }
 
 #[test]
+fn test_viewer_look_takes_out_dir_only_with_at_ticks() {
+    let config = parse(&[
+        "--look",
+        "modern",
+        "--at-ticks",
+        "3,7",
+        "--out-dir",
+        "o",
+        "--clouds",
+    ])
+    .expect("modern stills parse");
+    assert_eq!(config.tick_list, Some(vec![3, 7]));
+    parse(&["--look", "diagnostic", "--at-ticks", "3", "--out-dir", "o"]).unwrap();
+    parse(&["--look", "modern", "--out-dir", "o"]).unwrap_err();
+    parse(&["--look", "modern", "--out-dir", "o", "--sample-count", "4"]).unwrap_err();
+    for store_only in [
+        &["--bank-span-ticks", "3"][..],
+        &["--rotor-arm-ticks", "3:solid"],
+        &["--workers", "2"],
+    ] {
+        let mut args = vec!["--look", "modern", "--at-ticks", "3", "--out-dir", "o"];
+        args.extend_from_slice(store_only);
+        parse(&args).unwrap_err();
+    }
+}
+
+#[test]
+fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
+    let config = parse(&["--bank-span-ticks", "40, 21,40", "--out-dir", "o"]).expect("parses");
+    assert_eq!(config.bank_span_ticks, vec![21, 40]);
+    let config = parse(&["--out-dir", "o"]).expect("parses");
+    assert!(config.bank_span_ticks.is_empty());
+    parse(&["--bank-span-ticks", "21"]).unwrap_err();
+    parse(&["--bank-span-ticks", "2x", "--out-dir", "o"]).unwrap_err();
+}
+
+#[test]
+fn test_rotor_arm_ticks_parse_sorted_refuse_two_arms_and_need_out_dir() {
+    use stunt_core::scene::RotorArm;
+    let config = parse(&[
+        "--rotor-arm-ticks",
+        "40:line, 21:solid,40:line",
+        "--out-dir",
+        "o",
+    ])
+    .expect("parses");
+    assert_eq!(
+        config.rotor_arm_ticks,
+        vec![(21, RotorArm::Solid), (40, RotorArm::Line)]
+    );
+    assert!(
+        parse(&["--out-dir", "o"])
+            .expect("parses")
+            .rotor_arm_ticks
+            .is_empty()
+    );
+    parse(&["--rotor-arm-ticks", "21:line"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21:line,21:solid", "--out-dir", "o"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21:flecks", "--out-dir", "o"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21", "--out-dir", "o"]).unwrap_err();
+}
+
+#[test]
 fn test_tick_range_is_zero_based_and_inclusive() {
     let span = |arg: &str| parse(&["--tick-range", arg]).map(|config| config.tick_span);
     assert_eq!(span("0..=0").expect("one tick"), Some(TickSpan::new(0, 0)));
@@ -284,7 +347,6 @@ fn test_the_render_store_refuses_the_modern_look() {
     for extra in [
         &["--out-dir", "d"][..],
         &["--out-dir", "d", "--sample-count", "3"],
-        &["--out-dir", "d", "--at-ticks", "1,2"],
         &["--out-dir", "d", "--workers", "2"],
     ] {
         let mut args = vec!["--look", "modern", "x.FLM"];
@@ -305,8 +367,8 @@ fn test_the_diagnostic_look_reaches_the_render_options_and_refuses_the_render_st
     let error = parse(&["--look", "diagnostic", "--out-dir", "d", "x.FLM"])
         .expect_err("diagnostic look with a render store");
     assert!(error.to_string().contains("--look diagnostic"), "{error}");
-    let error = parse(&["--look", "diagnostic", "--grade", "x.FLM"])
-        .expect_err("--grade finishes the modern look");
+    let error = parse(&["--look", "diagnostic", "--no-grade", "x.FLM"])
+        .expect_err("--no-grade unfinishes the modern look");
     assert!(error.to_string().contains("--look modern"), "{error}");
 }
 
@@ -341,54 +403,180 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 }
 
 #[test]
-fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
-    use stunt_render::ModernEffects;
+fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
+    use stunt_render::{Atmosphere, Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
+    let finished = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: true,
+        antialias: true,
+        bloom: true,
+        sun_shadows: false,
+        lamp_lights: false,
+        atmosphere: Atmosphere::Fade,
+        clouds: false,
+        smoke: Smoke::Billboards,
+        explosions: Explosions::TexturedFacets,
+        sparks: Sparks::DEFAULT,
+        dust: true,
+        sun: SunPreset::Film,
+    };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
-        ModernEffects::default()
+        finished
     );
     assert_eq!(
-        effects(&["--look", "modern", "--grade", "-o", "s.png", "x.FLM"]),
+        effects(&["--look", "modern", "--no-grade", "-o", "s.png", "x.FLM"]),
         ModernEffects {
-            grade: true,
-            vignette: false
+            grade: false,
+            ..finished
         }
     );
     assert_eq!(
-        effects(&["--look", "modern", "--vignette", "x.FLM"]),
+        effects(&["--look", "modern", "--no-vignette", "x.FLM"]),
         ModernEffects {
-            grade: false,
-            vignette: true
+            vignette: false,
+            ..finished
+        }
+    );
+    assert_eq!(
+        effects(&["--look", "modern", "--no-detail", "x.FLM"]),
+        ModernEffects {
+            detail: false,
+            ..finished
+        }
+    );
+    assert_eq!(
+        effects(&["--look", "modern", "--no-bloom", "--no-antialias", "x.FLM"]),
+        ModernEffects {
+            bloom: false,
+            antialias: false,
+            ..finished
         }
     );
     assert_eq!(
         effects(&[
             "--look",
             "modern",
-            "--grade",
-            "--vignette",
+            "--no-grade",
+            "--no-vignette",
+            "--no-detail",
+            "--no-bloom",
             "--video",
             "v.mp4",
             "x.FLM"
         ]),
         ModernEffects {
-            grade: true,
-            vignette: true
+            antialias: true,
+            smoke: Smoke::Billboards,
+            explosions: Explosions::TexturedFacets,
+            dust: true,
+            sun: SunPreset::Film,
+            ..ModernEffects::default()
         }
     );
 }
 
 #[test]
-fn test_grade_and_vignette_are_refused_without_the_modern_look() {
-    for flag in ["--grade", "--vignette"] {
-        for look in [&[][..], &["--look", "mode13h"]] {
+fn test_the_modern_finishes_are_off_in_the_other_looks() {
+    use stunt_render::ModernEffects;
+    let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
+    for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
+        let mut args = look.to_vec();
+        args.push("x.FLM");
+        assert_eq!(effects(&args), ModernEffects::default(), "{look:?}");
+    }
+}
+
+#[test]
+fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewhere() {
+    use stunt_render::Explosions;
+    let explosions = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .explosions
+    };
+    assert_eq!(
+        explosions(&["--look", "modern", "x.FLM"]),
+        Explosions::TexturedFacets
+    );
+    for (name, mode) in [
+        ("textured-facets", Explosions::TexturedFacets),
+        ("spheres", Explosions::Spheres),
+        ("faceted", Explosions::Faceted),
+        ("cels", Explosions::Cels),
+    ] {
+        assert_eq!(
+            explosions(&["--look", "modern", "--explosions", name, "x.FLM"]),
+            mode
+        );
+    }
+    assert_eq!(explosions(&["x.FLM"]), Explosions::Cels);
+    assert_eq!(
+        explosions(&["--look", "diagnostic", "x.FLM"]),
+        Explosions::Cels
+    );
+}
+
+#[test]
+fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
+    use stunt_render::Smoke;
+    let smoke = |args: &[&str]| parse(args).expect("parses").render_options().effects.smoke;
+    assert_eq!(smoke(&["--look", "modern", "x.FLM"]), Smoke::Billboards);
+    for (name, mode) in [
+        ("cels", Smoke::Cels),
+        ("particles", Smoke::Particles),
+        ("billboards", Smoke::Billboards),
+    ] {
+        assert_eq!(smoke(&["--look", "modern", "--smoke", name, "x.FLM"]), mode);
+    }
+    assert_eq!(smoke(&["x.FLM"]), Smoke::Cels);
+}
+
+#[test]
+fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look() {
+    let on = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .lamp_lights
+    };
+    assert!(!on(&["--look", "modern", "x.FLM"]));
+    assert!(on(&["--look", "modern", "--lamp-lights", "x.FLM"]));
+    parse(&["--look", "modern", "--lamp-lights=8", "x.FLM"]).expect_err("takes no value");
+    let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
+    let message = error.to_string();
+    assert!(
+        message.contains("--lamp-lights") && message.contains("--look modern"),
+        "{message}"
+    );
+}
+
+#[test]
+fn test_the_finish_flags_are_refused_without_the_modern_look() {
+    for flag in [
+        "--no-grade",
+        "--no-vignette",
+        "--no-detail",
+        "--no-antialias",
+        "--no-bloom",
+        "--sun-shadows",
+        "--smoke=particles",
+        "--explosions=spheres",
+        "--scenery-detail=4",
+    ] {
+        for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
             args.extend_from_slice(&[flag, "x.FLM"]);
             let error = parse(&args).expect_err("an effect without the modern look");
             let message = error.to_string();
+            let name = flag.split('=').next().unwrap_or(flag);
             assert!(
-                message.contains(flag) && message.contains("--look modern"),
+                message.contains(name) && message.contains("--look modern"),
                 "{message}"
             );
         }
@@ -396,16 +584,299 @@ fn test_grade_and_vignette_are_refused_without_the_modern_look() {
 }
 
 #[test]
+fn test_scenery_detail_is_thirty_two_by_default_in_the_modern_look_and_one_elsewhere() {
+    let detail = |args: &[&str]| parse(args).expect("parses").scenery_detail;
+    assert_eq!(
+        detail(&["--look", "modern", "x.FLM"]),
+        MODERN_SCENERY_DETAIL
+    );
+    assert_eq!(MODERN_SCENERY_DETAIL, 32);
+    assert_eq!(
+        detail(&["--look", "modern", "--scenery-detail", "1", "x.FLM"]),
+        1
+    );
+    assert_eq!(detail(&["x.FLM"]), 1);
+    assert_eq!(detail(&["--look", "diagnostic", "x.FLM"]), 1);
+    parse(&["--look", "modern", "--scenery-detail", "0", "x.FLM"]).expect_err("0 is below 1");
+}
+
+#[test]
+fn test_detail_window_needs_the_modern_look_and_an_offscreen_render() {
+    let windows = |args: &[&str]| parse(args).map(|config| config.detail_window);
+    let modern = ["--look", "modern", "--headless", "x.FLM"];
+    assert_eq!(windows(&modern).expect("parses"), None);
+    let asked = [&["--detail-window", "500"], &modern[..]].concat();
+    assert_eq!(windows(&asked).expect("parses"), Some(500));
+    windows(&["--detail-window", "500", "--headless", "x.FLM"]).expect_err("Mode 13h");
+    windows(&["--detail-window", "500", "--look", "modern", "x.FLM"]).expect_err("a window");
+    let zero = [&["--detail-window", "0"], &modern[..]].concat();
+    windows(&zero).expect_err("0 ticks");
+}
+
+#[test]
+fn test_antialias_is_on_by_default_in_the_modern_look_only() {
+    let antialias = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .antialias
+    };
+    assert!(antialias(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(antialias(&[
+        "--look", "modern", "--video", "v.mp4", "x.FLM"
+    ]));
+    assert!(!antialias(&[
+        "--look",
+        "modern",
+        "--no-antialias",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+    assert!(!antialias(&["-o", "s.png", "x.FLM"]));
+    assert!(!antialias(&["--look", "mode13h", "x.FLM"]));
+    assert!(!antialias(&["--look", "diagnostic", "x.FLM"]));
+}
+
+#[test]
 fn test_the_render_store_still_refuses_the_modern_look_with_effects() {
     let error = parse(&[
         "--look",
         "modern",
-        "--grade",
-        "--vignette",
+        "--no-grade",
+        "--no-vignette",
         "--out-dir",
         "d",
         "x.FLM",
     ])
     .expect_err("modern look with a render store");
     assert!(error.to_string().contains("--look modern"), "{error}");
+}
+
+#[test]
+fn test_output_png_is_refused_with_out_dir_or_video() {
+    let Err(err) = parse(&["-o", "f.png", "--out-dir", "o"]) else {
+        panic!("-o with --out-dir must be rejected");
+    };
+    assert!(err.to_string().contains("-o writes one PNG"), "{err}");
+    assert!(err.to_string().contains("--out-dir"), "{err}");
+    let Err(err) = parse(&["-o", "f.png", "--video", "v.mp4"]) else {
+        panic!("-o with --video must be rejected");
+    };
+    assert!(err.to_string().contains("--video"), "{err}");
+    parse(&["-o", "f.png", "--headless"]).expect("-o alone is a still");
+}
+
+#[test]
+fn test_sod_is_refused_with_all_or_game() {
+    let Err(err) = parse(&["--sod", "m.sod", "--all", "film.all"]) else {
+        panic!("--sod with --all must be rejected");
+    };
+    assert!(err.to_string().contains("--sod"), "{err}");
+    assert!(err.to_string().contains("--all"), "{err}");
+    let Err(err) = parse(&["--sod", "m.sod", "--game", "game"]) else {
+        panic!("--sod with --game must be rejected");
+    };
+    assert!(err.to_string().contains("--game"), "{err}");
+    parse(&["--sod", "m.sod", "--headless"]).expect("--sod alone is a loose model");
+}
+
+#[test]
+fn test_fps_has_a_ceiling_of_1000() {
+    let Err(err) = parse(&["--fps", "1e9", "--out-dir", "o", "--video", "v.mp4"]) else {
+        panic!("--fps above the bound must be rejected");
+    };
+    assert!(err.to_string().contains("1000 fps"), "{err}");
+    parse(&["--fps", "1000", "--video", "v.mp4"]).expect("the bound itself is allowed");
+}
+
+#[test]
+fn test_viewport_rows_must_fit_the_height() {
+    let Err(err) = parse(&["--viewport-rows", "241", "--headless"]) else {
+        panic!("rows above the height must be rejected");
+    };
+    assert!(err.to_string().contains("--viewport-rows 241"), "{err}");
+    assert!(err.to_string().contains("1..=240"), "{err}");
+    parse(&["--viewport-rows", "0", "--headless"]).unwrap_err();
+    parse(&["--viewport-rows", "240", "--headless"]).expect("the full height is allowed");
+    parse(&["--viewport-rows", "120", "--height", "120", "--headless"])
+        .expect("rows fit the requested height");
+    parse(&["--viewport-rows", "121", "--height", "120", "--headless"]).unwrap_err();
+    // A tall page's 4:3 frame is 240 rows of its 400.
+    parse(&["--viewport-rows", "240", "--height", "400", "--headless"]).expect("fits the frame");
+    parse(&["--viewport-rows", "241", "--height", "400", "--headless"]).unwrap_err();
+}
+
+#[test]
+fn test_sun_shadows_are_off_by_default_and_reach_the_render_options() {
+    let sun = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .sun_shadows
+    };
+    assert!(!sun(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(sun(&[
+        "--look",
+        "modern",
+        "--sun-shadows",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+}
+
+#[test]
+fn test_clouds_are_off_by_default_and_reach_the_render_options() {
+    let clouds = |args: &[&str]| parse(args).expect("parses").render_options().effects.clouds;
+    assert!(!clouds(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(clouds(&[
+        "--look", "modern", "--clouds", "-o", "s.png", "x.FLM"
+    ]));
+    let err = parse(&["--clouds", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--clouds needs the modern look"),
+        "{err}"
+    );
+}
+
+#[test]
+fn test_the_sun_is_the_films_by_default_and_a_preset_reaches_the_render_options() {
+    let sun = |args: &[&str]| parse(args).expect("parses").render_options().effects.sun;
+    assert_eq!(
+        sun(&["--look", "modern", "-o", "s.png", "x.FLM"]),
+        SunPreset::Film
+    );
+    assert_eq!(
+        sun(&["--look", "modern", "--sun", "dusk", "-o", "s.png", "x.FLM"]),
+        SunPreset::Dusk
+    );
+    assert_eq!(
+        sun(&["--look", "modern", "--sun", "dawn", "-o", "s.png", "x.FLM"]),
+        SunPreset::Dawn
+    );
+    assert_eq!(
+        sun(&[
+            "--look",
+            "modern",
+            "--sun",
+            "afternoon",
+            "-o",
+            "s.png",
+            "x.FLM"
+        ]),
+        SunPreset::Afternoon
+    );
+    let err = parse(&["--sun", "afternoon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--sun needs the modern look"),
+        "{err}"
+    );
+    let err = parse(&["--sun", "dusk", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--sun needs the modern look"),
+        "{err}"
+    );
+}
+
+#[test]
+fn test_sun_takes_every_preset_by_name_and_a_bad_value_lists_them() {
+    for sun in SunPreset::ALL {
+        let args = [
+            "--look",
+            "modern",
+            "--sun",
+            sun.name(),
+            "-o",
+            "s.png",
+            "x.FLM",
+        ];
+        let cfg = parse(&args).expect("parses");
+        assert_eq!(cfg.render_options().effects.sun, sun);
+    }
+    let err = parse(&["--look", "modern", "--sun", "noon", "-o", "s.png", "x.FLM"]).unwrap_err();
+    for sun in SunPreset::ALL {
+        assert!(err.to_string().contains(sun.name()), "{err}");
+    }
+}
+
+#[test]
+fn test_force_open_models_never_looks_up_the_films_archive() {
+    let fixture_flm =
+        crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
+    let flm = fixture_flm.to_str().expect("utf-8 path");
+    let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
+    assert!(cfg.force_open_models);
+    assert_eq!(cfg.all_path, None, "the companion .ALL is not looked up");
+    assert!(!cfg.clear_index_named);
+    for refused in [
+        vec![flm, "--force-open-models", "--all", "film.all"],
+        vec![flm, "film.all", "--force-open-models"],
+        vec![flm, "--force-open-models", "--game", "game"],
+        vec!["--force-open-models"],
+    ] {
+        parse(&refused).unwrap_err();
+    }
+}
+
+#[test]
+fn packs_defaults_to_the_shared_order() {
+    let fixture_flm =
+        crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
+    let flm = fixture_flm.to_str().expect("utf-8 path");
+    let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
+    assert_eq!(cfg.packs, None, "the fit takes stunt_scene's default");
+    let cfg = parse(&[
+        flm,
+        "--force-open-models",
+        "--headless",
+        "--packs",
+        "kenney,generated",
+    ])
+    .expect("parse succeeds");
+    assert_eq!(cfg.packs.expect("given").names(), ["kenney", "generated"]);
+}
+
+#[test]
+fn a_malformed_pack_order_fails_at_parse() {
+    for bad in ["", "a,,b", "a,a", "Kenney"] {
+        let Err(err) = parse(&["--headless", "--packs", bad]) else {
+            panic!("--packs {bad:?} parses");
+        };
+        assert!(err.to_string().contains("--packs"), "{err}");
+    }
+}
+
+#[test]
+fn after_help_lists_the_window_s_sound_key() {
+    assert!(after_help().contains("M       Sound on / off (off at start)"));
+}
+
+#[test]
+fn after_help_lists_xmidi_catalogue() {
+    assert!(after_help().contains("stuntreel xmidi-catalogue"));
+}
+
+#[test]
+fn after_help_lists_sound_catalogue() {
+    assert!(after_help().contains("stuntreel sound-catalogue"));
+}
+
+#[test]
+fn after_help_lists_palette_nearest() {
+    assert!(after_help().contains("stuntreel palette-nearest"));
+}
+
+#[test]
+fn test_no_sound_needs_a_video() {
+    parse(&["--no-sound", "x.FLM"]).unwrap_err();
+    let silent = parse(&["--video", "v.mp4", "--no-sound", "x.FLM"]).expect("a silent video");
+    assert!(silent.no_sound);
+    assert!(
+        !parse(&["--video", "v.mp4", "x.FLM"])
+            .expect("a video")
+            .no_sound
+    );
 }

@@ -1,0 +1,4 @@
+root 1151: 40 insns, bank reads reached: none; far: []; VM jmp/call reg: 0
+root 11F8: 2 insns, bank reads reached: none; far: []; VM jmp/call reg: 0
+root 11FC: 227 insns, bank reads reached: none; far: ['0824:04E5', '0824:0681']; VM jmp/call reg: 0
+root 13EA: 5055 insns, bank reads reached: none; far: ['0000:8010', '0824:03F5', '0824:04E5', '0824:05D2', '0824:060A', '0824:0681', '0824:06B0', '0824:07DC', '0824:0A05', '0824:361D', '0824:3C78', '0824:4CE3', '1DEA:04FE', '1DEA:05B1']; VM jmp/call reg: 0

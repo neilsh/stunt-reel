@@ -8,6 +8,9 @@
 *.md whitespace=-blank-at-eol
 *.png binary
 *.mp4 binary
+*.webm binary
+*.mkv binary
+*.avi binary
 *.idx binary
 *.layer binary
 *.zst binary

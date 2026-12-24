@@ -1,0 +1,6 @@
+Item: Barn
+Page: https://poly.pizza/m/7X8q7glGKGA
+Author: jeremy
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/a5967146-c191-4e00-badb-a598d664dfa5.glb
+Retrieved: 2026-12-09

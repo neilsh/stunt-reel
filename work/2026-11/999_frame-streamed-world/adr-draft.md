@@ -9,7 +9,7 @@ It would leave ADRs [0035](../../../docs/adr/0035-ground-lying-props-are-terrain
 ## Context
 
 `build_world_ir` copies every static prop placement's geometry into one world mesh, and every render worker uploads all of it: on `LOCATION` `6,704,202` vertices and `333.75` MiB of buffers, of which one frame draws at most `60,838` vertices and on average about `7,000`, ground included ([journal](journal.md#2026-11-23-world-stream-sizes-a-frame-on-the-seven-reference-films)).
-The walk already culls each placement on its own nodes, so un-baking buys no cull (`#920`), and `#920` closed as a no-go on performance and memory ([`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6).
+The walk already culls each placement on its own nodes, so un-baking buys no cull (`#920`), and `#920` closed as a no-go on performance and memory ([`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6).
 On 2026-11-22 the owner ruled that architecture alone justifies changing this if it costs no performance and moves toward a more modern, maintainable design.
 Instanced draws per shape, `#920`'s candidate, cannot keep the stores byte-identical: the bake rounds twice (`fl(v + pos)`, plus `base_y` on y, then the shader adds the eye offset), and a per-instance matrix or eye-relative position rounds once.
 

@@ -1,0 +1,7 @@
+ctry routed=0 ground-shade-edges 3->4 (disputed-only 4); background-misregistration 2->1 (disputed-only 1)
+intro routed=2 background-misregistration 4->2 (disputed-only 2); propeller-solid 1->1 (disputed-only 1); object-misaligned 2->2 (disputed-only 2)
+land routed=0 background-misregistration 1->1 (disputed-only 1)
+balloon routed=8 background-misregistration 3->0 (disputed-only 2)
+traintnl routed=0 background-misregistration 4->4 (disputed-only 4); propeller-solid 2->2 (disputed-only 2); object-misaligned 1->1 (disputed-only 1)
+bomb routed=2 background-misregistration 2->3 (disputed-only 1)
+location routed=1 scenery-missing 1->0 (disputed-only 0); background-misregistration 3->1 (disputed-only 0); shadow-shape-wrong 0->1 (disputed-only 1); object-misaligned 0->1 (disputed-only 1)

@@ -1,5 +1,5 @@
 {
-  "about": "Matched frames: pairing this capture with a render holding render_ticks, when only the capture files in files are present, matches the captured frames whose ordinals are in matched and leaves unmatched frames out. Frame 2's palette file is missing, frame 4's frame file is missing, frame 5's film tick is not rendered, and tick 3 (an ordinal) is rendered but no frame shows it.",
+  "about": "Matched frames: pairing this capture with a render holding render_ticks, each drawn at bank span 0 unless render_spans names another, when only the capture files in files are present, matches the captured frames whose ordinals are in matched and leaves unmatched frames out. Frame 2's palette file is missing, frame 4's frame file is missing, frame 5's film tick is not rendered, and tick 3 (an ordinal) is rendered but no frame shows it. Frames 7 to 9 pair by render tick and bank span: frame 7 (span 1, render tick 21) matches tick 21 drawn at span 1; frame 8 (span 1, render tick 31) does not match tick 31 drawn at span 0; frame 9 (no words, span 0, tick 40) does not match tick 40 drawn at span 1.",
   "capture": {
     "film": "CTRY.FLM",
     "frames": [
@@ -8,7 +8,10 @@
       {"ordinal": 3, "film_tick": 10, "frame_file": "tick_0003.idx", "palette_file": "palettes_0003.json"},
       {"ordinal": 4, "film_tick": 11, "frame_file": "tick_0004.idx", "palette_file": "palettes_0004.json"},
       {"ordinal": 5, "film_tick": 12, "frame_file": "tick_0005.idx", "palette_file": "palettes_0005.json"},
-      {"ordinal": 6, "film_tick": 14, "frame_file": "tick_0006.idx", "palette_file": "palettes_0006.json"}
+      {"ordinal": 6, "film_tick": 14, "frame_file": "tick_0006.idx", "palette_file": "palettes_0006.json"},
+      {"ordinal": 7, "film_tick": 20, "slot_clock": 20, "slot_ticks": 0, "prev_slot_clock": 19, "prev_slot_ticks": 1, "frame_file": "tick_0007.idx", "palette_file": "palettes_0007.json"},
+      {"ordinal": 8, "film_tick": 30, "slot_clock": 30, "slot_ticks": 0, "prev_slot_clock": 29, "prev_slot_ticks": 1, "frame_file": "tick_0008.idx", "palette_file": "palettes_0008.json"},
+      {"ordinal": 9, "film_tick": 40, "frame_file": "tick_0009.idx", "palette_file": "palettes_0009.json"}
     ]
   },
   "files": [
@@ -17,9 +20,13 @@
     "tick_0003.idx", "palettes_0003.json",
     "palettes_0004.json",
     "tick_0005.idx", "palettes_0005.json",
-    "tick_0006.idx", "palettes_0006.json"
+    "tick_0006.idx", "palettes_0006.json",
+    "tick_0007.idx", "palettes_0007.json",
+    "tick_0008.idx", "palettes_0008.json",
+    "tick_0009.idx", "palettes_0009.json"
   ],
-  "render_ticks": [3, 7, 8, 10, 11, 14],
-  "matched": [1, 3, 6],
-  "unmatched": 3
+  "render_ticks": [3, 7, 8, 10, 11, 14, 21, 31, 40],
+  "render_spans": {"21": 1, "40": 1},
+  "matched": [1, 3, 6, 7],
+  "unmatched": 5
 }

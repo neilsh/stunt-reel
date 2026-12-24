@@ -228,7 +228,7 @@ SET_PROP_SLOTS = 40
 
 
 def _probe_set(root: Any, size: int) -> list[str]:
-    """Check the prop-record rules of `set.md` section 3.1 on one set."""
+    """Check the prop-record rules of `set-props.md` section 1 on one set."""
     problems = _probe_consumed(root, size)
     props = [bytes(prop) for prop in root.props]
     slots = [int.from_bytes(prop[:2], "little") for prop in props]
@@ -269,6 +269,15 @@ def _probe_scenery(root: Any, size: int) -> list[str]:
     return problems
 
 
+def _probe_scenery_store(root: Any, size: int) -> list[str]:
+    problems = _probe_consumed(root, size)
+    if not root.blocks:
+        problems.append("no root block")
+    elif int(root.blocks[0].as_object.cache.block_number) != 1:
+        problems.append("block 1 does not name itself")
+    return problems
+
+
 PROBES: dict[str, Callable[[Any, int], list[str]]] = {
     "res": _probe_res,
     "all": _probe_all,
@@ -279,6 +288,7 @@ PROBES: dict[str, Callable[[Any, int], list[str]]] = {
     "map_area": _probe_map_area,
     "sod": _probe_consumed,
     "scenery": _probe_scenery,
+    "scenery_store": _probe_scenery_store,
     "flm_slice": _probe_consumed,
 }
 
@@ -297,11 +307,10 @@ PROBES: dict[str, Callable[[Any, int], list[str]]] = {
 # - ``all``: ``BRIEFING.ALL`` declares a final chunk at 367223 in a 364544-byte
 #   file; the trailing chunks are audio IDs 0xCA91..0xCA93, so the copy is
 #   truncated by 2679 bytes.
-# - ``flm_slice``: the walker reproduces ``FlmParser::parse_slice``, so a
-#   rejection means the film breaks the opcode grammar that 561 other films
-#   satisfy. ``CORSAIR``, ``JASON``, and ``PITTS`` carry class-3 tags (``0xF0``,
-#   ``0xCC``, ``0xFD``) that no documented opcode defines; ``MOVIE``, ``ROD``,
-#   ``SR71FLM``, and ``TUTORIAL`` run out of bytes inside an opcode payload.
+# - ``flm_slice``: the walker reproduces ``FlmPlayer::decode_slice``, so a
+#   rejection means the film breaks the opcode grammar the other films satisfy.
+#   ``SR71FLM`` is truncated on disk, inside an ``interp`` payload
+#   (``flm.md`` section 2.3).
 # - ``spr``: the SpriteMaker samples are ``PCX2SPR`` output, which puts the pixels
 #   at byte 4 (``MACLOGO`` and ``DSTAR`` match their ``.PCX`` sources there byte for
 #   byte), where the game reads an encoding word (``spr.md`` section 2.3).
@@ -341,39 +350,9 @@ KNOWN_ANOMALIES: dict[tuple[str, str, str], str] = {
     ): "patch 22 underruns the 3-vertex minimum",
     (
         "flm_slice",
-        "siarchive/Films/FLMOnly/CORSAIR.FLM",
-        "slice walk failed: unsupported opcode 0xf0 at 17119",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/JASON.FLM",
-        "slice walk failed: unsupported opcode 0xcc at 91738",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/MOVIE.FLM",
-        "slice walk failed: truncated opcode 0x1a at 15743",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/PITTS.FLM",
-        "slice walk failed: unsupported opcode 0xfd at 37540",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/ROD.FLM",
-        "slice walk failed: truncated opcode 0x1a at 12287",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
         "siarchive/Films/FLMOnly/SR71FLM.FLM",
         "slice walk failed: truncated opcode 0x41 at 79100",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/TUTORIAL.FLM",
-        "slice walk failed: truncated opcode 0x1a at 24063",
-    ): "stream truncated mid-opcode",
+    ): "truncated on disk inside an interp payload",
 }
 
 
@@ -497,7 +476,7 @@ def sweep(spec: SchemaSpec, parser: Any, corpus_dir: Path, verbose: bool = False
                 result.parsed += 1
                 if verbose:
                     print(f"  ok {rel} {case.label}")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - the failure is recorded in the result
                 result.errors.append(f"{path}: {type(exc).__name__}: {exc}")
     return result
 
@@ -566,7 +545,9 @@ def _run(args: argparse.Namespace, specs: Sequence[SchemaSpec]) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--corpus",
         type=data_path_arg,

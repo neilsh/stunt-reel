@@ -22,15 +22,11 @@ pub(super) fn compute_luminance(r: f32, g: f32, b: f32) -> f32 {
 
 /// Converts a contiguous RGB8 buffer to a flat luminance float slice.
 pub(super) fn rgb_to_luminance(rgb: &[u8]) -> Vec<f32> {
-    let mut lum = Vec::with_capacity(rgb.len() / 3);
-    for chunk in rgb.as_chunks::<3>().0 {
-        lum.push(compute_luminance(
-            f32::from(chunk[0]),
-            f32::from(chunk[1]),
-            f32::from(chunk[2]),
-        ));
-    }
-    lum
+    rgb.as_chunks::<3>()
+        .0
+        .iter()
+        .map(|&[r, g, b]| compute_luminance(f32::from(r), f32::from(g), f32::from(b)))
+        .collect()
 }
 
 /// Rescales 320x200 Mode 13h raster to 320x240 physical 4:3 CRT aspect (1.2x stretch) via nearest-neighbor.
@@ -176,10 +172,8 @@ pub(super) fn compute_window_scores(
     let max_y = height.saturating_sub(window_size);
     let max_x = width.saturating_sub(window_size);
 
-    let mut y = 0;
-    while y <= max_y {
-        let mut x = 0;
-        while x <= max_x {
+    for y in (0..=max_y).step_by(stride) {
+        for x in (0..=max_x).step_by(stride) {
             win_a.clear();
             win_b.clear();
             let mut touches_mask = false;
@@ -203,10 +197,7 @@ pub(super) fn compute_window_scores(
                     score: compute_window_ssim(&win_a, &win_b, C1_CONSTANT, C2_CONSTANT),
                 });
             }
-
-            x += stride;
         }
-        y += stride;
     }
     scores
 }

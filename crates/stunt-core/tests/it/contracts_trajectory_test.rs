@@ -184,6 +184,7 @@ fn test_contracts_serde_roundtrip() {
             roll_radians: 0.1,
             cut_from_previous: true,
             lens: 20480,
+            view_bam: Some([0x000F, 0xF51E, 0x8000]),
         },
         actors: vec![ActorTransform {
             actor_id: 1,
@@ -199,6 +200,9 @@ fn test_contracts_serde_roundtrip() {
         audio_cues: vec![AudioCue {
             tick: 42,
             sample_name: "ENGINE.VOC".to_string(),
+            sample_id: 0xC41F,
+            channel: 1,
+            looped: true,
             volume: 0.8,
             pan: 0.0,
         }],
@@ -229,9 +233,22 @@ fn test_contracts_serde_roundtrip() {
         .as_object_mut()
         .expect("actor object")
         .remove("view");
+    // ... and a camera written before `view_bam` existed has no slot words.
+    legacy["camera"]
+        .as_object_mut()
+        .expect("camera object")
+        .remove("view_bam");
+    // ... and a cue written before its id, channel and loop flag existed has none of them.
+    let cue = legacy["audio_cues"][0].as_object_mut().expect("cue object");
+    for field in ["sample_id", "channel", "looped"] {
+        cue.remove(field);
+    }
     let legacy: TrajectoryRecord = serde_json::from_value(legacy).expect("legacy record loads");
     assert_eq!(legacy.bank, BankVariables::default());
     assert!(!legacy.actors[0].view);
+    assert_eq!(legacy.camera.view_bam, None);
+    let cue = &legacy.audio_cues[0];
+    assert_eq!((cue.sample_id, cue.channel, cue.looped), (0, 0, false));
 
     // Test FilmCapture roundtrip
     let capture = FilmCapture {

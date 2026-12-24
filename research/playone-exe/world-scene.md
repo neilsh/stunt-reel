@@ -1,5 +1,5 @@
 ---
-summary: "`PLAYONE` draws the ground flat from `MAP.BIN`-coloured leaves of a BSP scenery tree in its own image and, in live CTRY runs, paints `SCENERY2.RES` tiles over it, licensing our ground-decal pass; with no depth buffer it paints the flat ground in walk order, which our `WORLD_GROUND` pass follows in part."
+summary: "`PLAYONE` draws the ground flat from `MAP.BIN`-coloured BSP leaves in walk order, with no depth buffer, and in live CTRY runs paints `SCENERY2.RES` tiles over it; our ground passes follow it in part."
 sidebar_label: "How the ground is drawn"
 ---
 # `PLAYONE.EXE`: How the Ground Is Drawn and Where Its Colours Come From
@@ -8,11 +8,11 @@ sidebar_label: "How the ground is drawn"
 * **Method**: DOSBox-X breakpoint plans in `tools/dosbox-x/plans/` (`ground-colours`, `ground-writer`, `ground-tiles`, `ground-filler`, `terrain-records`, `terrain-tree`, `ground-objects`, `ground-driver`; tool in [`debugger-plans.md`](debugger-plans.md)), iced-x86 disassembly of the unpacked image, byte comparison of the image with `MAP.BIN` and the `RES` shapes, and renderer probes (`DBG_NO_TERRAIN`, `DBG_TERRAIN_DROP`, a biased terrain pass; none committed) and the ground-decal prototype
 * **Scope**: the code that draws the ground, where each ground colour is stored, how the airfield's scenery tiles reach the screen, and the dispatch slots of the display-list VM.
   How SOD polygons are *shaded* is in [`terrain-shade.md`](terrain-shade.md)
-* **Anchors**: none new; the slot table is summarised in [`sod-vm.md`](sod-vm.md) section 1, the anchor table in [`memory-map-vm.md`](memory-map-vm.md) section 3
+* **Anchors**: none new; the slot table is summarised in [`sod-vm.md`](sod-vm.md#dispatch), the anchor table in [`memory-map-vm.md`](memory-map-vm.md) section 3
 
 * **Evidence tier**: `[Established]` for the instruction sequences, the tree's place in the image and its identity with `MAP.BIN` and `SCENERY.scn`; `[Supported Inference]` that `PLAYONE` never draws `MAP.BIN` patches 52 to 55 and 62 to 65; `[Bounded Observation]` for what the live runs drew (one emulator, `CTRY.FLM`, unpatched; each run's ticks are in its journal entry)
 * **Reproducing**: [`docs/howto/check-the-ground-against-playone.md`](../../docs/howto/check-the-ground-against-playone.md)
-* **Renderer residuals**: the renderer's ground findings, leaf ordering and decal pass are in [`world-scene-residuals.md`](world-scene-residuals.md), which keeps its own `Ruled out` and `Open questions` for those sections.
+* **Renderer residuals**: the renderer's ground findings, leaf ordering and decal pass are in [`world-scene-residuals.md`](world-scene-residuals.md) and [`world-scene-ground-pass.md`](world-scene-ground-pass.md), which keep their own `Ruled out` and `Open questions` for those sections.
 
 ---
 
@@ -28,7 +28,7 @@ The airfield's other colours, 193, 194 and 196 where `MAP.BIN` says 195, and the
 The tree places them on top of the ground, and `OP_COLOR` sets their colour from the shape's own bytecode (section 3).
 The player paints in walk order, with no depth buffer, so a tile always covers the leaf under it.
 Our renderer places the same tiles, but its depth test hid them under the coplanar `MAP.BIN` polygons: they lie on the terrain plane to a millimetre and tie it in depth.
-It now snaps flat props that lie on the terrain onto it and draws them in the decal pass (those flat on the ground plane `y = base_y` in the walk-order ground pass of section 6.6 of [`world-scene-residuals.md`](world-scene-residuals.md)), which raises `CTRY.FLM` from 0.8298 to 0.8645 and `INTRO.FLM` from 0.7745 to 0.7973 SSIM (section 6 of [`world-scene-residuals.md`](world-scene-residuals.md)).
+It now snaps flat props that lie on the terrain onto it and draws them in the decal pass (those flat on the ground plane `y = base_y` in the walk-order ground pass of section 6.6 of [`world-scene-ground-pass.md`](world-scene-ground-pass.md)), which raises `CTRY.FLM` from 0.8298 to 0.8645 and `INTRO.FLM` from 0.7745 to 0.7973 SSIM (section 6 of [`world-scene-residuals.md`](world-scene-residuals.md)).
 
 The ops `0x0168` and `0x02BE`, which this note used to call the ground handlers, are the Gouraud polygons `GVPOLY`/`GVPOLY16`.
 In the airfield shot only the hero aircraft's object draws with them (section 4.1).
@@ -85,10 +85,10 @@ What a per-polygon colour does not explain is the subject of section 3.
 
 ### 2.1 Walking the tree statically
 
-`[Bounded Observation]` (the unpacked image of the unpatched build and FreeFlight's `MAP.BIN`; `mise run scene-ground`).
+`[Bounded Observation]` (the unpacked image of the unpatched build and FreeFlight's `MAP.BIN`; `mise run exe:scene -- ground`).
 
 The tree can be walked from the image alone.
-`python/stunt_reel/scene_tree.py` starts at `SS:0000` and follows the node types of [`scenery.md`](../formats/auxiliary/scenery.md), and `mise run scene-ground` prints the result ([how-to](../../docs/howto/check-the-ground-against-playone.md#walk-the-tree-and-compare-it-with-mapbin)).
+`python/stunt_reel/scene_tree.py` starts at `SS:0000` and follows the node types of [`scenery.md`](../formats/auxiliary/scenery.md), and `mise run exe:scene -- ground` prints the result ([how-to](../../docs/howto/check-the-ground-against-playone.md#walk-the-tree-and-compare-it-with-mapbin)).
 It visits 7,009 nodes, with no node of an unknown type, and finds 158 Ground polygons: 146 `SP_GLEAF` leaves and 12 coarse `SP_GROUND` polygons.
 A type-12 node jumps into the leaf code at `0x23BC`, three bytes before the type-14 entry at `0x23BF`, so it draws through the same routine.
 
@@ -96,7 +96,7 @@ All 158 match a `MAP.BIN` record's vertices and colour once the records are read
 `MAP.BIN` records 52 to 55 and 62 to 65, eight sand patches, have no polygon in the tree.
 
 That accounts for the 20 active records with no leaf that section 2 counted: the 12 coarse `SP_GROUND` polygons, which that scan did not look for, and these 8 patches.
-`mise run scene-ground` lists the 12 as record and tree offset of the polygon, each with the record's colour:
+`mise run exe:scene -- ground` lists the 12 as record and tree offset of the polygon, each with the record's colour:
 
 | Records | Colour | Tree offsets (in record order) |
 |---|---|---|
@@ -117,7 +117,7 @@ _Source: [2026-11-05: walking the tree for the eight sand patches](../../work/20
   It finds none in the 1,047 files under `corpus/stuntisl`, `corpus/stisldem`, `corpus/siarchive/Films` and FreeFlight's `SIDATA` (every `RES` and `.ALL` among them) either, outside `MAP.BIN` itself.
   The image names no `MAP.BIN` file ([`terrain-shade.md`](terrain-shade.md) section 2).
 * **No shape taps their anchors.**
-  A display-list shape reaches the anchor table only through `OP_TAP` ([`sod-vm.md`](sod-vm.md) section 2).
+  A display-list shape reaches the anchor table only through `OP_TAP` ([`sod-vm-tap.md`](sod-vm-tap.md#tap-operand-encoding)).
   The same files hold 4,739 `OP_TAP`-shaped anchor operands (anchors 14 to 201), and none names 19, 20, 21, 22, 69, 72, 73 or 92, the only anchors the patches use.
 * **What `PLAYONE` draws there instead.**
   Under the centroid of every patch but 64 lies the leaf at tree offset `0x00DA`, `MAP.BIN` record 7, colour 195, a quad about 4 km across, crossed by colour-205 leaves (`0x0420` and others).
@@ -130,7 +130,7 @@ _Source: [2026-11-05: walking the tree for the eight sand patches](../../work/20
 | 53 | 64 | 73, 22, 92 | `0x00DA` | 92 is `-32768` high in the image's own table too, so not a ground point | ruled out |
 | 54 | 87 | 73, 69, 20 | `0x00DA` | drawn by our renderer | ruled out |
 | 55 | 91 | 73, 20, 21 | `0x00DA`, `0x0420` (205) | drawn by our renderer; 2.1 km long, 10 m wide at one end | ruled out |
-| 62 | 82 | 22, 19, 72 | `0x00DA` | 22 as for 52; 19 is likewise `-32768` high in `ANCHORPT.DAT` and 0 in the image's table (`anchorpt.md` `[BK-MAP-08]`; `scene-patches` prints the image's value) | ruled out |
+| 62 | 82 | 22, 19, 72 | `0x00DA` | 22 as for 52; 19 is likewise `-32768` high in `ANCHORPT.DAT` and 0 in the image's table (`anchorpt.md` `[BK-MAP-08]`; `exe:scene patches` prints the image's value) | ruled out |
 | 63 | 77 | 22, 72, 92 | `0x00DA` | 92 as for 53 | ruled out |
 | 64 | 79 | 69, 72, 19 | none | 19 as for 62 | ruled out |
 | 65 | 82 | 69, 19, 20 | `0x00DA` | 19 as for 62 | ruled out |
@@ -207,7 +207,7 @@ The only differences are opcode words the dispatch slots had already patched int
 An `.ALL` id is `(res_index << 8) | (entry + 1)` ([`all.md`](../formats/all.md) section 3.7); `CTRY.ALL` carries every one of these, and FreeFlight's `SCENERY.scn` places them as `SP_LEAF` nodes.
 So the colour of a tile is an operand of its own shape.
 The four `SCENERY3.RES` rows are not tiles, though.
-They are `OP_TAP` shapes, vertical fins standing in hills, coloured like the hill patches they stand in ([`sod-vm.md`](sod-vm.md) section 5).
+They are `OP_TAP` shapes, vertical fins standing in hills, coloured like the hill patches they stand in ([`sod-vm-tap.md`](sod-vm-tap.md#hill-fins)).
 The run shows only that they were drawn in that shot, not where.
 The shape is drawn after the ground leaf it lies on, because the walk paints in order.
 In the capture at ticks 290 and 301, `0xC4`, the colour of `SCENERY2` #157, is 52-57% of the 3D view.
@@ -224,8 +224,8 @@ With it the infield lies at `(2993 - 2995) / 256 = -0.0078125` m and the plaza a
 
 Heights do not decide the order.
 The two props' paths part at `SP_2NODE` `0x6BFC`, the plaza in its `ptr` and the stadium (with its stand-ins `0x026A`, `0x026B`) in its `next` chain, and record 1 is in the root `SP_2NODE`'s `ptr` subtree, both props in its `next`.
-`SP_2NODE` visits `ptr` then `next` with no eye test (`0x1EC0`, [`world-scene-residuals.md`](world-scene-residuals.md) section 6.6), so the order does not depend on the eye: `PLAYONE` paints the ground, then the plaza, then the infield over both.
-Our render's handling of the three is section 6.8 of [`world-scene-residuals.md`](world-scene-residuals.md).
+`SP_2NODE` visits `ptr` then `next` with no eye test (`0x1EC0`, [`world-scene-ground-pass.md`](world-scene-ground-pass.md) section 6.6), so the order does not depend on the eye: `PLAYONE` paints the ground, then the plaza, then the infield over both.
+Our render's handling of the three is section 6.8 of [`world-scene-ground-pass.md`](world-scene-ground-pass.md).
 
 ## 4. The dispatch slots patch the stream themselves
 
@@ -254,7 +254,7 @@ _Source: found 2026-10-23 at `6ae7b31`; see the [parity log](../../work/2026-10/
 `[Established]` for the layout.
 `0x995C` tests `work:0x806C/0x806B`, then runs the flat route at `0x9982` (`[0x806B]` clear) or the Gouraud route at `0x99A6` (set); `0x9A24` does the same at `0x9A43`.
 The shared tail at `0x996E` is `lodsw; and ax, 0xF; shl ax, 1; add si, ax; lodsw; jmp ax`.
-After the count and register offsets, which the edge builder consumes ([`sod-vm-execution.md` § 8.5](sod-vm-execution.md#85-polygon-colour-at-shade-time)), a record is `w0 = (ramp base << 8) | count` (the Gouraud loop counts the whole low byte with `dec cl`; the skip tail masks it to `& 0x0F`), then `count` indexes into the per-vertex shades `work:0x7468` written by `SHADES`, then the next code address.
+After the count and register offsets, which the edge builder consumes ([`sod-vm.md`](sod-vm.md#polygon-colour-at-shade-time)), a record is `w0 = (ramp base << 8) | count` (the Gouraud loop counts the whole low byte with `dec cl`; the skip tail masks it to `& 0x0F`), then `count` indexes into the per-vertex shades `work:0x7468` written by `SHADES`, then the next code address.
 The flat routes read the base as `mov ch, es:[si+1]` at `0x9988` (or `0x9A50`) after `call [0x8080]`; the Gouraud routes read the whole word with `es lodsw; mov cx, ax` at `0x99C9` (or `0x9A98`); and `0x99E9..0x99F5` builds each vertex's 8.8 index as `base + max(0, (s >> 1) + G)`; `0x9A24` shifts by 2 at `0x9AB8` ([`terrain-shade.md`](terrain-shade.md) section 5).
 The filler is the Gouraud span routine `lcall 0:75DB`, called directly at `0x9A15` and `0x9AE5`, not through the gateway.
 The flat route (`[0x806C]` and `[0x806B]` both clear) also stores the colour at `work:0x41E8` (`0x999C`) and calls `lcall 0:8010` (2026-10-23 static reading, not observed live).
@@ -262,7 +262,7 @@ The flat route (`[0x806C]` and `[0x806B]` both clear) also stores the colour at 
 `[Bounded Observation]` (`ground-objects`, `ground-filler`, `CTRY.FLM`).
 `ground-objects` armed both handlers at tick 270; the `0x9A24` probe spent its 300 hits by tick 313, the `0x995C` probe stayed armed to tick 900, and the filler probe covered ticks 301-354.
 In those spans only object `608A`, the hero aircraft (`PLANES.RES` #54, byte for byte with opcode words masked), reached these handlers: 32 distinct records.
-The probe broke at the handlers' entry, where `ES:SI` is on the `count` word (3 to 6 in every hit), so the `0x00` first read as each record's base was `count`'s high byte; decoded as `count`, registers, then the ramp word ([`sod-vm-execution.md` § 8.5](sod-vm-execution.md#85-polygon-colour-at-shade-time)), the bases are `0x30` (13 records), `0xE0` (10), `0x00` (4), `0x20` (2), `0x29` (2) and `0x40` (1), and each ramp word's low byte equals its `count`, and op `0x0168` fired 4 times, at ticks 695 and 698.
+The probe broke at the handlers' entry, where `ES:SI` is on the `count` word (3 to 6 in every hit), so the `0x00` first read as each record's base was `count`'s high byte; decoded as `count`, registers, then the ramp word ([`sod-vm.md`](sod-vm.md#polygon-colour-at-shade-time)), the bases are `0x30` (13 records), `0xE0` (10), `0x00` (4), `0x20` (2), `0x29` (2) and `0x40` (1), and each ramp word's low byte equals its `count`, and op `0x0168` fired 4 times, at ticks 695 and 698.
 All 300 calls of `0:75DB` from tick 301 came from `0x9AEA` on the same object.
 _Source: [GVPOLY16 reads its ramp after the registers](../../work/2026-11/472_research-contradictions/journal.md#2026-11-14-gvpoly16-shifts-its-shade-by-two-and-reads-its-ramp-after-the-registers)._
 
@@ -288,15 +288,11 @@ _Source: [2026-10-23: the ground ops in CTRY.ALL](../../work/2026-11/distill-wor
 * **An eye-dependent order between the plaza and the stadium** (section 3.1): they part at an `SP_2NODE`, not an `SP_XPLANE` or `SP_ZPLANE`.
 * **A lift truncated to whole metres** (section 3.1): `SP_LEAF` keeps the fraction in the low word.
   _Source: [2026-11-18: the infield, the plaza under it and the order PLAYONE paints them](../../work/2026-11/701_location-infield/journal.md#2026-11-18-the-infield-the-plaza-under-it-and-the-order-playone-paints-them)._
-* **A leaf of `PLAYONE`'s tree that `MAP.BIN` lacks** (section 2.1, open question 1): `mise run scene-ground` finds no tree-only polygon; all 158 are `MAP.BIN` records.
-* **The earlier memory scans** (2026-10-23/24): they looked for a display-list stream of `0x995C`/`0x9A24` words in conventional memory.
-  The ground was never in that form, so "no resident list" was true but beside the point.
-  `[Bounded Observation]` for the searches, one emulator (DOSBox-X) and the dumps under `build/re/mem` and `build/scratch`: a search on 2026-10-23 (`728b9ab`) over 72 dumps (rounds 5 and 6 and `build/re/mem`), the first for handler IPs and slot aliases, found none; the second (`87b284a`) found the relocated ground stream absent from all 96, `0x995C` at no hit and `0x9A24` at two, which the log does not explain.
-  The notebook concluded the list lies outside the 16 dumped segments, in the EMS page frame or the 4 KiB segment tail the `0xF000`-byte dump skips (log: "item 1 needs the EMS page frame or the 4 KiB tail").
-  The image region `0x23200-0x24E80` they flagged as "a serialised scenery program" is the tree.
-  Their remarks on two other regions were static readings with no recorded measurement: `0x2D500-0x2F000` as "10-12-byte nodes with forward links that are not image addresses, consistent with a template relocated by the loader" (the source of the "loader-relocated" wording `memory.md` section 4 once carried), and `0x25xxx` as a template, "not a colour map".
-  Both lie inside the tree copy, image `0x22860` to its end `0x30F4C` (`[Established]`, [`scenery.md`](../formats/auxiliary/scenery.md) section 1: 29,558 words from `0x22860`), so they are tree data, not a loader template; what the `0x2E380` tables are within the tree is undecoded.
-  _Found 2026-10-23/24; see the [parity log](../../work/2026-10/parity-log/log.md) rows of those dates._
+* **A leaf of `PLAYONE`'s tree that `MAP.BIN` lacks** (section 2.1, open question 1): `mise run exe:scene -- ground` finds no tree-only polygon; all 158 are `MAP.BIN` records.
+* **A resident display-list stream of `0x995C`/`0x9A24` words, or a loader-relocated template** (the earlier memory scans, 2026-10-23/24): the ground was never in that form, so "no resident list" was true but beside the point.
+  `[Bounded Observation]` for the searches (one emulator, DOSBox-X; 72 and then 96 dumps of the 16 conventional-memory segments, EMS page frame and 4 KiB tail unscanned): the stream was not found.
+  The image regions `0x23200-0x24E80`, `0x2D500-0x2F000` and `0x25xxx` that the notebook read as a serialised program or a template lie inside the tree copy, image `0x22860` to its end `0x30F4C` (`[Established]`, [`scenery.md`](../formats/auxiliary/scenery.md) section 1: 29,558 words from `0x22860`), so they are tree data; what the `0x2E380` tables are within the tree is undecoded.
+  _Source: [2026-10-23: the earlier memory scans](../../work/2026-11/distill-world-scene-2/journal.md#2026-10-23-the-earlier-memory-scans)._
 
 ## Open questions
 

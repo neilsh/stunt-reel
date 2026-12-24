@@ -1,0 +1,21 @@
+[ab]
+# Builds nothing, but imports parity_pipeline, so it names the shared cargo home and seeds target/ like
+# the tasks that do (tests/test_worktree_layout.py).
+description = "Time render variants against each other in interleaved rounds"
+tags = ["perf"]
+extends = "rust-build"
+run = "uv run python python/scripts/ab.py"
+
+[modern-bench]
+# Imports parity_pipeline, so it names the shared cargo home like ab (tests/test_worktree_layout.py).
+description = "Time the modern look per film and flag regressions against a baseline"
+tags = ["perf"]
+extends = "rust-build"
+run = "uv run python python/scripts/modern_bench.py"
+
+[icount]
+# Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
+description = "Count a render's CPU instructions to compare the speed of two builds"
+tags = ["perf"]
+extends = "rust-build"
+run = "uv run python python/scripts/icount.py"

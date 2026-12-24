@@ -28,6 +28,8 @@ PLAN_REVIEW = "status:plan-review"
 READY_FOR_HUMAN = "status:ready-for-human"
 READY_FOR_AGENT = "status:ready-for-agent"
 IN_PROGRESS = "status:in-progress"
+#: Created and maintained by a bot; not triage work.
+BOT = "status:bot"
 
 #: Explicit urgency; absence means unprioritized.
 PRIORITY_P0 = "priority:p0"
@@ -35,6 +37,8 @@ PRIORITY_P1 = "priority:p1"
 PRIORITY_P2 = "priority:p2"
 PRIORITY_P3 = "priority:p3"
 PRIORITIES = (PRIORITY_P0, PRIORITY_P1, PRIORITY_P2, PRIORITY_P3)
+#: Parked for someday, not soon; not a rank, so the queue skips the issue outright.
+PRIORITY_DEFERRED = "priority:deferred"
 
 #: Verification or closing contract, orthogonal to ``area:`` (omitted = standard change).
 TYPE_RESEARCH = "type:research"
@@ -45,6 +49,10 @@ TYPE_TRACKING = "type:tracking"
 
 #: Beside the state label, on an issue or a pull request.
 LOCAL_ONLY = "env:local-only"
+#: Needs a Claude Code cloud session (``CLAUDE_CODE_REMOTE=true``).
+CLAUDE_CODE_CLOUD = "env:claude-code-cloud"
+#: Needs an Antigravity cloud VM (``/home/antigravity``).
+ANTIGRAVITY_CLOUD = "env:google-antigravity-cloud"
 
 #: Exactly one per planned issue, set once a plan exists; advisory routing, never a model name.
 MODEL_TIER_LIGHT = "model-tier:light"
@@ -57,12 +65,14 @@ MODEL_CONTEXT_WIDE = "model-context:wide"
 #: Primary subsystem(s) an item owns; multi-label allowed.
 AREA_CORE = "area:core"
 AREA_RENDER = "area:render"
+AREA_STUNT_GEN = "area:stunt-gen"
 AREA_PARITY = "area:parity"
 AREA_RE = "area:re"
 AREA_AGENTS = "area:agents"
 AREA_TOOLING = "area:tooling"
 AREA_DOCS = "area:docs"
 AREA_SITE = "area:site"
+AREA_AUDIO = "area:audio"
 #: Created by ``parity_agreement.py`` for a flag no open agreement issue covers.
 CLASS_AGREEMENT = "area:class-agreement"
 
@@ -118,6 +128,7 @@ CATALOG: tuple[LabelSpec, ...] = (
         STATUS_COLOR,
         "A session has claimed it; its claim comment names the branch or planner",
     ),
+    LabelSpec(BOT, STATUS_COLOR, "Created and maintained by a bot; not triage work"),
     LabelSpec(
         PRIORITY_P0,
         PRIORITY_COLORS[PRIORITY_P0],
@@ -137,6 +148,11 @@ CATALOG: tuple[LabelSpec, ...] = (
         PRIORITY_P3,
         PRIORITY_COLORS[PRIORITY_P3],
         "Low: nice-to-have cleanup, polish, or deferred debt",
+    ),
+    LabelSpec(
+        PRIORITY_DEFERRED,
+        "9CA3AF",
+        "Parked: an idea to do someday, not soon; the unattended queue skips it",
     ),
     LabelSpec(
         TYPE_RESEARCH,
@@ -164,6 +180,16 @@ CATALOG: tuple[LabelSpec, ...] = (
         "Needs a local-windows resource: DOSBox-X, play, GPU timing/agreement, wrangler login, or local data",
     ),
     LabelSpec(
+        CLAUDE_CODE_CLOUD,
+        ENV_COLOR,
+        "Needs a Claude Code cloud session (CLAUDE_CODE_REMOTE=true); the queue skips it elsewhere",
+    ),
+    LabelSpec(
+        ANTIGRAVITY_CLOUD,
+        ENV_COLOR,
+        "Needs an Antigravity cloud VM (/home/antigravity); the queue skips it elsewhere",
+    ),
+    LabelSpec(
         MODEL_TIER_LIGHT,
         MODEL_TIER_COLOR,
         "Nothing to weigh: the plan says exactly what to change",
@@ -189,9 +215,14 @@ CATALOG: tuple[LabelSpec, ...] = (
         "crates/stunt-core/: format decoders, VFS, SOD VM, FLM, world and scenery",
     ),
     LabelSpec(
+        AREA_STUNT_GEN,
+        AREA_COLOR,
+        "crates/stunt-gen/ and data/open/packs/stunt-gen/: procedural recipes, parts and pack rows",
+    ),
+    LabelSpec(
         AREA_RENDER,
         AREA_COLOR,
-        "crates/stunt-render/, stunt-gltf/, stunt-cli/: shaders, GPU pipeline, playback, export",
+        "crates/stunt-render/, stunt-gltf/, stunt-cli/: shaders, GPU, playback, export, research/render-perf/",
     ),
     LabelSpec(
         AREA_PARITY,
@@ -211,7 +242,7 @@ CATALOG: tuple[LabelSpec, ...] = (
     LabelSpec(
         AREA_TOOLING,
         AREA_COLOR,
-        "gate.py, CI, mise.toml, worktrees, cloud setup, PR and doc scripts",
+        "gate.py, CI, mise.toml, mise-tasks/, worktrees, cloud setup, PR and doc scripts",
     ),
     LabelSpec(
         AREA_DOCS,
@@ -222,6 +253,11 @@ CATALOG: tuple[LabelSpec, ...] = (
         AREA_SITE,
         AREA_COLOR,
         "site/: research site, Starlight, and guides",
+    ),
+    LabelSpec(
+        AREA_AUDIO,
+        AREA_COLOR,
+        "Music and sound effects: decoding, synthesis, playback, research/formats/audio/",
     ),
     LabelSpec(
         CLASS_AGREEMENT,

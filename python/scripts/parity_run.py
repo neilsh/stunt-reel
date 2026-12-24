@@ -37,16 +37,6 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Callable
 
-from cli import (
-    DEFAULT_JOBS,
-    ParityOptions,
-    UsageError,
-    add_parity_options,
-    parity_options,
-    positive_int,
-    resolve_jobs,
-)
-
 from stunt_reel import parity_layout
 from stunt_reel.expected_scores import (
     clean_crates_tree,
@@ -57,6 +47,15 @@ from stunt_reel.expected_scores import (
     write_render_tree,
 )
 from stunt_reel.parity_artifacts import read_report
+from stunt_reel.parity_cli import (
+    DEFAULT_JOBS,
+    ParityOptions,
+    UsageError,
+    add_parity_options,
+    parity_options,
+    positive_int,
+    resolve_jobs,
+)
 from stunt_reel.parity_pipeline import (
     REPO_ROOT,
     FilmFailure,
@@ -199,7 +198,9 @@ def unrecorded_reason(
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     add_parity_options(parser)
     parser.add_argument("--no-render", action="store_true", help="score the existing _current dirs")
     parser.add_argument(

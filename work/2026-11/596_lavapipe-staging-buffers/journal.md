@@ -32,7 +32,7 @@
   - **Samples after the change:** 16 of 20 were in `wgpu_hal::vulkan::DeviceShared::wait_for_fence`, sleeping on a condition variable inside `vulkan_lvp`, and none were in staging allocation. Of the other 4, one was command encoding (`CommandEncoder::finish`, `draw_indexed`), two `Device::poll`, and one `GpuModel::collect_world_meshes` under `prepare`.
   - **WARP fallback:** a first lavapipe pair run from Git Bash with a forward-slash `VK_DRIVER_FILES` landed on WARP (Microsoft Basic Render Driver) and was discarded. An exported backslash path reached llvmpipe.
 - **Verdict**: adopted (#601). The output is byte-identical and the lavapipe time falls by 46%. The remaining wait in lavapipe is #600.
-- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe.md) section 6.
+- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 6.
 
 ## 2026-11-15: where a frame's time goes after the change
 
@@ -64,4 +64,4 @@
 - **Verdict**: control. It measured where the time goes and changed nothing. Most of a lavapipe frame sits on one Mesa thread that we cannot name without symbols, in series with the main thread's share, and the GPU cost is our draw encoding and world walk.
   - That the lavapipe thread's work is per-draw vertex, clip and setup work is inferred from the parked threads and the 320×200 target, not from named functions.
   - That the GPU's encode time scales with draw count is inferred from the per-slice `draw_indexed` loops; draws per frame were not counted.
-- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe.md) section 6; open work in #600.
+- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 6; open work in #600.

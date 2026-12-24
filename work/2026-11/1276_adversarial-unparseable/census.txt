@@ -1,0 +1,29 @@
+JASON.FLM: 91776 bytes (0x16680), 717 x 128
+  flm_walk: 1065 slices, last 0x165CB..0x1661C; epilogue at 0x1661C back-pointer 81 (matches), marker 0xFF; 97 filler bytes, 0 of them 0x1A
+  FilmParser: raises after 1066 slices: Unexpected EOF while reading word at offset 0x1667B (file offset 0x1667F); strict=False anomalies: ['interp_non_existing 0x6D at 0x16633', 'interp_non_existing 0x79 at 0x16636', 'interp_non_existing 0x49 at 0x16639', 'interp_non_existing 0x4D at 0x1663A', 'unknown_opcode_class 0xCC at 0x1665A']
+MOVIE.FLM: 15744 bytes (0x3D80), 123 x 128
+  flm_walk: 59 slices, last 0x3C79..0x3D18; epilogue at 0x3D18 back-pointer 159 (matches), marker 0xFF; 101 filler bytes, 101 of them 0x1A
+  FilmParser: raises after 59 slices: Unexpected EOF while reading byte at offset 0x3D7C (file offset 0x3D80); strict=False anomalies: none
+PITTS.FLM: 37632 bytes (0x9300), 294 x 128
+  flm_walk: 768 slices, last 0x9227..0x9289; epilogue at 0x9289 back-pointer 98 (matches), marker 0xFF; 116 filler bytes, 0 of them 0x1A
+  FilmParser: raises after 770 slices: Unexpected EOF while reading word at offset 0x92FC (file offset 0x9300); strict=False anomalies: ['unknown_opcode_class 0xFD at 0x92A4', 'unknown_opcode_class 0xF2 at 0x92A9', 'interp_non_existing 0x40 at 0x92BB', 'interp_non_existing 0x79 at 0x92BE', 'unknown_opcode_class 0xE0 at 0x92CA', 'unknown_opcode_class 0xC0 at 0x92CD', 'interp_non_existing 0x42 at 0x92CE', 'unknown_opcode_class 0xC5 at 0x92D1', 'unknown_opcode_class 0xDF at 0x92D2', 'interp_non_existing 0x40 at 0x92F8', 'interp_non_existing 0x68 at 0x92F9']
+ROD.FLM: 12288 bytes (0x3000), 96 x 128
+  flm_walk: 62 slices, last 0x2E95..0x2FF2; epilogue at 0x2FF2 back-pointer 349 (matches), marker 0xFF; 11 filler bytes, 11 of them 0x1A
+  FilmParser: raises after 62 slices: Unexpected EOF while reading byte at offset 0x2FFC (file offset 0x3000); strict=False anomalies: none
+SR71FLM.FLM: 79104 bytes (0x13500), 618 x 128
+  flm_walk: truncated opcode 0x41 at 79100
+  1264 complete slices, the last ending at 0x134E3; the cut slice starts there, duration 12, back-pointer 45 (last slice 45 bytes); interp 0x41 at 0x134FC needs 18 payload bytes, 3 present; at least 19 bytes (payload, terminator, epilogue) missing
+  FilmParser: raises after 1264 slices: Unexpected EOF while reading word at offset 0x134FB (file offset 0x134FF); strict=False anomalies: none
+TUTORIAL.FLM: 24064 bytes (0x5E00), 188 x 128
+  flm_walk: 136 slices, last 0x5D48..0x5DEC; epilogue at 0x5DEC back-pointer 164 (matches), marker 0xFF; 17 filler bytes, 17 of them 0x1A
+  FilmParser: raises after 136 slices: Unexpected EOF while reading byte at offset 0x5DFC (file offset 0x5E00); strict=False anomalies: none
+CORSAIR.FLM: 17152 bytes (0x4300), 134 x 128
+  flm_walk: 383 slices, last 0x42AB..0x42D8; epilogue at 0x42D8 back-pointer 45 (matches), marker 0xFF; 37 filler bytes, 0 of them 0x1A
+  FilmParser: parses 385 slices; strict=False anomalies: ['interp_non_existing 0x78 at 0x42DE', 'unknown_opcode_class 0xF0 at 0x42DF']
+UFO.FLM: 13184 bytes (0x3380), 103 x 128
+  flm_walk: 266 slices, last 0x332C..0x335D; epilogue at 0x335D back-pointer 49 (matches), marker 0xFF; 32 filler bytes, 32 of them 0x1A
+  FilmParser: parses 267 slices; strict=False anomalies: none
+FLMOnly films: 143; sizes a multiple of 128: ['AFS.FLM', 'BATHROOM.FLM', 'BATTLE.FLM', 'COLLISN.FLM', 'CORSAIR.FLM', 'JASON.FLM', 'MOVIE.FLM', 'PITTS.FLM', 'ROD.FLM', 'SR71FLM.FLM', 'TUTORIAL.FLM', 'UFO.FLM']
+walk with bytes after the last slice's header: ['AFS.FLM (marker 0xFF, back-pointer matches, 36 bytes after)', 'BATHROOM.FLM (marker 0xFF, back-pointer matches, 40 bytes after)', 'BATTLE.FLM (marker 0xFF, back-pointer matches, 92 bytes after)', 'COLLISN.FLM (marker 0xFF, back-pointer matches, 14 bytes after)', 'CORSAIR.FLM (marker 0xFF, back-pointer matches, 37 bytes after)', 'JASON.FLM (marker 0xFF, back-pointer matches, 97 bytes after)', 'MOVIE.FLM (marker 0xFF, back-pointer matches, 101 bytes after)', 'PITTS.FLM (marker 0xFF, back-pointer matches, 116 bytes after)', 'ROD.FLM (marker 0xFF, back-pointer matches, 11 bytes after)', 'TUTORIAL.FLM (marker 0xFF, back-pointer matches, 17 bytes after)', 'UFO.FLM (marker 0xFF, back-pointer matches, 32 bytes after)']
+SR71.FLM: 37018 bytes, 189 slices; shares its first 7 bytes with SR71FLM.FLM
+every .FLM under the corpus: 579; flm_walk rejects ['siarchive/Films/FLMOnly/SR71FLM.FLM: truncated opcode 0x41 at 79100']

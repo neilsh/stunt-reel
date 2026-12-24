@@ -68,7 +68,7 @@ use matched::{Matching, ReportFrames};
 use report::{FrameReport, I6Gate, Report};
 use score::{FrameMetrics, RenderFrame, ScorePolicy, score_frame};
 use sheets::{ContactSheets, contact_panels};
-use stunt_parity::{CapturedFrame, FilmCheck, FilmField, FilmId, RenderAdapter};
+use stunt_parity::{ArchiveWaiver, CapturedFrame, FilmCheck, FilmField, FilmId, RenderAdapter};
 
 use crate::parity_artifacts;
 use crate::render_store::RenderStore;
@@ -116,7 +116,7 @@ struct FilmClearance {
 fn check_film(
     capture: &FilmId,
     render: &FilmId,
-    waive_archive: bool,
+    waive_archive: ArchiveWaiver,
 ) -> Result<FilmClearance, ParityError> {
     let archives = || {
         (
@@ -232,8 +232,8 @@ struct FrameRow {
 /// the render was drawn on.
 ///
 /// `scores` must not be empty: the means over every matched frame divide by its length.
-/// The `*_scored` means cover only the frames that reached the fade floor and are `None`
-/// when no frame did.
+/// The `*_scored` means cover only the frames that reached the fade floor and have an SSIM
+/// window, and are `None` when no frame did.
 fn build_report(
     reference_frames: usize,
     scores: &[FrameRow],
@@ -460,7 +460,11 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
     let clearance = check_film(
         &capture.film,
         &store.record().film,
-        args.waive_archive_conflict,
+        if args.waive_archive_conflict {
+            ArchiveWaiver::Waive
+        } else {
+            ArchiveWaiver::Refuse
+        },
     )?;
     if let Some(note) = &clearance.note {
         println!("{note}");
@@ -487,7 +491,8 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
         .iter()
         .filter(|frame| has_file(&frame.frame_file))
         .collect();
-    let Matching { matched, unmatched } = matched::pair(frames, has_file, |tick| store.holds(tick));
+    let Matching { matched, unmatched } =
+        matched::pair(frames, has_file, |tick, span| store.holds(tick, span));
     let mut sheets = ContactSheets::new(&args.output, frames.len());
     let scores = score_matched(
         &args.reference,
@@ -535,7 +540,13 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
     print_summary(&report, args.min_fade_level);
 
     if let Some(previous_path) = &args.compare {
-        run_compare(args, previous_path, &report, &ReportFrames::new(frames))?;
+        run_compare(
+            args,
+            previous_path,
+            &report,
+            &ReportFrames::new(frames),
+            &mut store,
+        )?;
     }
     Ok(())
 }

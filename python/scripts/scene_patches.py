@@ -11,7 +11,7 @@ counts the matched records whose polygon the same byte search finds in the image
 ``corpus/``; it prints counts, offsets, indices and colour numbers only (see ``NOTICE.md``).
 Evidence: ``research/playone-exe/world-scene.md`` section 2.1.
 
-Usage: mise run scene-patches -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
+Usage: mise run exe:scene -- patches build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
     --scn corpus/siarchive/Developer/FreeFlight/SIDATA/SCENERY.scn --scan corpus/stuntisl
 """
 
@@ -32,7 +32,9 @@ PLACED_SHOWN = 16
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("image", type=Path, help="unpacked PLAYONE.EXE load image")
     parser.add_argument("map_bin", type=Path, help="MAP.BIN to compare against")
     parser.add_argument(
@@ -55,8 +57,10 @@ def scan_files(paths: list[Path]) -> list[tuple[str, Path]]:
         if not path.is_dir():
             files.append((path.name, path))
             continue
-        for found in sorted(p for p in path.rglob("*") if p.is_file()):
-            files.append((found.relative_to(path.parent).as_posix(), found))
+        files.extend(
+            (found.relative_to(path.parent).as_posix(), found)
+            for found in sorted(p for p in path.rglob("*") if p.is_file())
+        )
     return files
 
 

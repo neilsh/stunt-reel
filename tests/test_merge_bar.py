@@ -9,12 +9,13 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import merge_bar, pr_threads
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import merge_bar  # noqa: E402
-import pr_threads  # noqa: E402
+import merge_bar as cli  # noqa: E402
 
 HEAD = "8fe16b8c9d9208416e2a964b7a74ac167bc6ad5d"
 CLEAN = "Sonnet reviewer review at 8fe16b8: clean"
@@ -191,6 +192,14 @@ def test_a_body_without_a_linking_line_fails() -> None:
     assert _reasons(_pull(body="Closes #12")) == []
 
 
+def test_a_link_target_rewritten_into_inline_code_fails_and_is_listed() -> None:
+    body = "Fixes #863\n\nBefore [](` https://x.test/a.png?raw=true) `"
+    lines, reasons = merge_bar.evaluate(_pull(body=body), threads=[], findings=[])
+    assert len(reasons) == 1
+    assert reasons[0].startswith("the GitHub write path rewrote 1 link target(s) into inline code")
+    assert "       https://x.test/a.png?raw=true" in lines
+
+
 def test_an_open_thread_fails_and_is_listed() -> None:
     thread = "a.py:3 [Major] Rename. | id 7, 0 replies, last by bot"
     lines, reasons = merge_bar.evaluate(_pull(), threads=[thread], findings=[])
@@ -282,7 +291,7 @@ def test_main_fails_on_a_gated_path_on_both_paths(
         return files if "/pulls/9/files" in args[1] else {"full_name": "o/r"}
 
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     last = capsys.readouterr().out.splitlines()[-1]
     assert (
         last
@@ -294,7 +303,7 @@ def test_main_fails_on_a_gated_path_on_both_paths(
     )
     _install_rest(monkeypatch, answers)
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     assert f"human paths: touches {DOCS}/adr/0100-x.md" in capsys.readouterr().out
 
 
@@ -435,7 +444,7 @@ def test_main_uses_rest_in_a_cloud_session_and_prints_pass(
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 0
+    assert cli.main(["9"], attribution=lambda _body: []) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0] == "o/r#9"
     assert out.splitlines()[-1] == "PASS"
@@ -454,7 +463,7 @@ def test_main_prints_every_failure_reason_and_exits_1(
     monkeypatch.setattr(pr_threads, "_gh", gh)
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     last = capsys.readouterr().out.splitlines()[-1]
     assert last == "FAIL: the body has no Fixes, Closes or Part of #N line; the PR is a draft"
 
@@ -478,7 +487,7 @@ def test_main_reports_a_missing_attribution_as_a_note(
         seen.append(body)
         return ["the body is empty, so it has no attribution line"]
 
-    assert merge_bar.main(["9"], attribution=attribution) == 0
+    assert cli.main(["9"], attribution=attribution) == 0
     out = capsys.readouterr().out
     assert seen == ["Adds the task.\n\nFixes #863\n"]
     assert "note attribution: 1 failure(s) (listed, not failed)" in out
@@ -493,7 +502,7 @@ def test_main_reports_a_gh_failure_as_exit_2(
         raise pr_threads.GhError("no network")
 
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert merge_bar.main(["9"]) == 2
+    assert cli.main(["9"]) == 2
     assert "merge-bar: no network" in capsys.readouterr().err
 
 
@@ -599,6 +608,27 @@ def test_a_clean_comment_at_the_head_stands_over_a_later_older_one() -> None:
     assert _reasons(pull) == []
 
 
+def test_a_full_length_comment_sha_at_the_full_head_is_clean() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {HEAD}: clean")])
+    assert merge_bar.review_verdict(pull) == (HEAD, "clean")
+    assert _reasons(pull) == []
+
+
+def test_a_seven_digit_comment_sha_at_the_head_is_clean() -> None:
+    assert merge_bar.review_verdict(_pull()) == (HEAD[:7], "clean")
+
+
+def test_a_comment_sha_shorter_than_seven_digits_does_not_name_the_head() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {HEAD[:6]}: clean")])
+    assert merge_bar.review_verdict(pull) is None
+    assert _reasons(pull) == [f"no clean review comment at {HEAD[:7]}"]
+
+
+def test_a_comment_at_another_sha_is_stale() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {'0' * 40}: clean")])
+    assert _reasons(pull) == [f"no clean review comment at {HEAD[:7]}"]
+
+
 def test_without_a_comment_at_the_head_the_newest_older_one_is_reported() -> None:
     pull = _pull(
         comments=[("OWNER", "a review at 1111111: clean"), ("OWNER", "a review at 2222222: clean")]
@@ -637,8 +667,8 @@ def test_main_passes_the_issue_to_the_body_check(
     monkeypatch.setattr(pr_threads, "_gh", gh)
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9", "--issue", "863"], attribution=lambda _body: []) == 0
-    assert merge_bar.main(["9", "--issue", "12"], attribution=lambda _body: []) == 1
+    assert cli.main(["9", "--issue", "863"], attribution=lambda _body: []) == 0
+    assert cli.main(["9", "--issue", "12"], attribution=lambda _body: []) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL: the body links #863, not #12"
 
 
@@ -661,3 +691,13 @@ def test_the_graphql_gh_finder_sees_a_pr_view_outside_graphql_pull() -> None:
     from test_gh_rest_only import graphql_calls  # noqa: PLC0415
 
     assert graphql_calls('def rest_pull():\n    _gh("pr", "view", "1")\n') == ["2: gh pr view"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("true", True), ("TRUE", True), ("false", False), ("", False)]
+)
+def test_is_claude_code_cloud_ignores_case(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: bool
+) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", value)
+    assert merge_bar.is_claude_code_cloud() is expected

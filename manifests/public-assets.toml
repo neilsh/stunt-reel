@@ -1,0 +1,15 @@
+# The handbook's free PLAYONE kit: uploaded to the private R2 bucket, served by the
+# project site under base_url (ADR 0067).
+# `mise run public-assets -- build` rewrites the key, sha256 and bytes lines,
+# preserving the provenance fields, which record the kit's source, its permission
+# basis and when it was acquired (`acquired_on` is never a build or upload date).
+[playone-dist]
+bucket = "stunt-reel-internal-assets"
+base_url = "https://neilsh.github.io/stunt-reel/kit"
+key = "v1/playone-dist-09f5de7722dafbb1.zip"
+sha256 = "09f5de7722dafbb13a0f0d0c6665d0b7288bcf80126690e8095f1c04db416982"
+bytes = 233565
+schema_version = 1
+source = "The Stunt Island demo disk, via the local demo folder corpus/stisldem in the data root (the folder the build script reads)"
+permission_basis = "Stunt Island handbook Chapter 8 (1992) states the listed files may be copied and distributed freely; ADR 0067 records the inference that the grant covers the demo's own CTRY and INTRO films. That statement is the publisher's permission, not a licence text, and the files remain the copyright of their owners (NOTICE.md)"
+acquired_on = "unknown"

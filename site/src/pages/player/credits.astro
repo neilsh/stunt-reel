@@ -1,0 +1,96 @@
+---
+// The film player's credits and licences page (#2136): every asset pack the open-assets zips
+// bundle (the base zip, and each lazy pack's zip, #2491), from the manifest mise run open-assets writes (PACK.toml and HASHES.tsv, checked at
+// build), and the demo kit's basis.
+import { readFileSync } from "node:fs";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+interface CreditEntry { name: string; url: string; author: string; licence: string; version: string }
+interface Credit {
+  pack: string;
+  licence: string;
+  source: string;
+  upstream: string;
+  files: number;
+  entries?: CreditEntry[];
+  /** Manifests generated before the stunt-gen rename. */
+  parts?: CreditEntry[];
+  notes: string[];
+}
+interface Zip { name: string; bytes: number; files: number; credits: Credit[] }
+let manifest: (Zip & { lazy?: (Zip & { pack: string })[]; order?: (Zip & { pack: string })[] }) | null = null;
+try {
+  manifest = JSON.parse(readFileSync("public/open/open-assets.json", "utf8"));
+} catch {
+  // A build without the open-assets zip lists no packs.
+}
+const repo = "https://github.com/neilsh/stunt-reel/blob/main";
+const mb = (zip: Zip) => `${(zip.bytes / 1e6).toFixed(1)} MB, ${zip.files} files`;
+// Each zip's credits, the base zip's first.
+const groups = manifest
+  ? [
+      { zip: manifest, pack: "", note: "" },
+      ...(manifest.lazy ?? []).map((zip) => ({ zip, pack: zip.pack, note: `fetched only for films with the ${zip.pack} pack's shapes` })),
+      ...(manifest.order ?? []).map((zip) => ({ zip, pack: zip.pack, note: `fetched only when the Shape packs order is not the default and holds ${zip.pack}` })),
+    ]
+  : [];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stunt Reel film player: credits and licences</title>
+    <style>
+      body { margin: 0 auto; max-width: 860px; padding: 16px; background: #111; color: #eee; font: 14px/1.5 system-ui, sans-serif; }
+      a { color: #9cf; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 16px; margin-top: 24px; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
+      dt { color: #aaa; }
+      dd { margin: 0; }
+      ul { padding-left: 20px; }
+      code { font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Stunt Reel film player: credits and licences</h1>
+    <p><a href={`${base}player/`}>Back to the player</a></p>
+    <p>A film without its own <code>.ALL</code> archive plays on open models: stand-ins for the game's shapes, fitted in your browser from the tables in
+      <a href={`${repo}/data/open/`}><code>data/open/</code></a> (the project's own work, MIT OR Apache-2.0) and model files from the free packs below.
+      {manifest && <>The page downloads them as a zip, <code>{manifest.name}</code> ({mb(manifest)}), and a film that needs one of the packs fetched only on demand downloads that pack's zip too{(manifest.lazy ?? []).map((z) => <>: <code>{z.name}</code> ({mb(z)}), the {z.pack} pack</>)}; ordering the shape packs otherwise downloads the extra files the order needs{(manifest.order ?? []).map((z) => <>: <code>{z.name}</code> ({mb(z)}), the {z.pack} pack</>)}. Each zip also holds its packs' <code>PACK.toml</code>, their licence files and a <code>CREDITS.md</code>.</>}
+      Every bundled pack file is checked at build against the hash its pack pins, and its pack must record a licence.</p>
+    {manifest === null && <p>This build of the site has no open-model assets.</p>}
+    {groups.map(({ zip, pack, note }) => zip.credits.map((c) => {
+      const entries = c.entries ?? c.parts ?? [];
+      return (
+        <section>
+          <h2>{c.pack}{pack && ` (in ${zip.name}, ${note})`}</h2>
+          <dl>
+            <dt>Licence</dt><dd>{c.licence}</dd>
+            <dt>Source</dt><dd>{c.source}</dd>
+            {c.upstream && <><dt>Upstream</dt><dd><a href={c.upstream}>{c.upstream}</a></dd></>}
+            <dt>Files used</dt><dd>{c.files} (<a href={`${repo}/assets/packs/${c.pack}/PACK.toml`}>PACK.toml</a>)</dd>
+          </dl>
+          {(entries.length > 0 || c.notes.length > 0) && (
+            <ul>
+              {entries.map((entry) => {
+                const details = [
+                  entry.author && `by ${entry.author}`,
+                  entry.licence,
+                  entry.version && `version ${entry.version}`,
+                ].filter(Boolean).join(", ");
+                return <li>{entry.url ? <a href={entry.url}>{entry.name}</a> : entry.name}{details && ` (${details})`}</li>;
+              })}
+              {c.notes.map((n) => <li>{n}</li>)}
+            </ul>
+          )}
+        </section>
+      );
+    }))}
+    <h2>The demo kit</h2>
+    <p>The island, the font and the CTRY and INTRO films come from the free <em>Stunt Island</em> demo, hosted on the strength of its handbook's statement that the player and its files may be copied freely
+      (<a href={`${repo}/NOTICE.md`}>NOTICE.md</a>, <a href={`${repo}/docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md`}>ADR 0067</a>).</p>
+    <p>An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.</p>
+  </body>
+</html>

@@ -27,12 +27,15 @@
 //!   instance.
 //! - [`export_film`]: the same scene over a span of ticks, with one animation moving the
 //!   camera, the actors and the view-facing props (`[I4]`: sampled at each 50 Hz tick).
+//! - [`export_set_scene`]: the island and one node per stored `.SET` prop, with each distinct
+//!   shape's meshes and accessors written once and shared by every prop using it.
 //! - [`summarize`]: counts read back from `.glb` bytes.
 
 mod error;
 mod film;
 mod glb;
 mod scene_frame;
+mod set_scene;
 mod shape;
 
 pub use error::GltfError;
@@ -41,4 +44,5 @@ pub use film::{
 };
 pub use glb::{GlbSummary, summarize};
 pub use scene_frame::{camera_rotation, export_scene_frame};
+pub use set_scene::{SetPropNode, export_set_scene};
 pub use shape::export_shape;

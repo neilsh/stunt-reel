@@ -1,0 +1,101 @@
+# Old names of tasks that became subcommands; each runs the new one.
+
+[label-sync]
+description = "Old name of `labels -- sync`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/label_tool.py sync"
+
+[label-audit]
+description = "Old name of `labels -- audit`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/label_tool.py audit"
+
+[capture-swap]
+description = "Old name of `capture:pin -- swap`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/capture_pin.py swap"
+
+[capture-digest]
+description = "Old name of `capture:pin -- digest`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/capture_pin.py digest"
+
+[make-all]
+description = "Old name of `film:archive -- make`"
+tags = ["old-names"]
+extends = "rust-build"
+hide = true
+run = "uv run python python/scripts/film_archive.py make"
+
+[icount-suite]
+description = "Old name of `icount -- --suite`"
+tags = ["old-names"]
+extends = "rust-build"
+hide = true
+run = "uv run python python/scripts/icount.py --suite"
+
+[gvpoly-stream]
+description = "Old name of `exe:scene -- polygons`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/exe_scene.py polygons"
+
+[scene-ground]
+description = "Old name of `exe:scene -- ground`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/exe_scene.py ground"
+
+[island-shapes]
+description = "Old name of `shape:tables -- island`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/shape_tables.py island"
+
+[films-create]
+description = "Old name of `shape:tables -- created`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/shape_tables.py created"
+
+[far-shapes]
+description = "Old name of `shape:tables -- far`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/shape_tables.py far"
+
+[scene-patches]
+description = "Old name of `exe:scene -- patches`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/exe_scene.py patches"
+
+[scene-walk]
+description = "Old name of `exe:scene -- walk`"
+tags = ["old-names"]
+extends = "rust-build"
+hide = true
+run = "uv run python python/scripts/exe_scene.py walk"
+
+[superset-all]
+description = "Old name of `film:archive -- superset`"
+tags = ["old-names"]
+extends = "rust-build"
+hide = true
+run = "uv run python python/scripts/film_archive.py superset"
+
+[pad-all]
+description = "Old name of `film:archive -- pad`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/film_archive.py pad"
+
+[stub-sound-samples]
+description = "Old name of `film:archive -- stub-sounds`"
+tags = ["old-names"]
+hide = true
+run = "uv run python python/scripts/film_archive.py stub-sounds"

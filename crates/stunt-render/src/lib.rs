@@ -14,25 +14,29 @@
 //! scene renderer and GPU mesh arena - is crate-private; the plane is the test seam.
 
 pub mod camera;
+pub mod pick;
 pub mod renderer;
 pub mod video;
 
-// Renderer plumbing: crate-private, so no GPU handle type is reachable from outside the crate.
-// The decoded-shape landing still owns mesh.rs, whose items stay pub and unused outside the
-// renderer; the two expectations keep that module untouched while the seam is closed.
+// Renderer plumbing: crate-private; `renderer`'s module doc lists the public GPU handle types.
+mod gouraud;
 mod labels;
-#[expect(
-    unreachable_pub,
-    dead_code,
-    reason = "the renderer does not use mesh.rs yet, so its pub items are unreachable and unused"
-)]
 mod mesh;
 mod outline;
+mod paint;
 mod palette;
+mod particles;
 mod pipeline;
+mod prewarm;
+mod rotors;
 mod scene_renderer;
+mod shader;
 mod sky;
+mod sprite_atlas;
+mod sprite_light;
 mod stream_buffers;
+mod window_wire;
+mod world_instances;
 mod world_stream;
 
 pub use camera::{
@@ -45,9 +49,15 @@ pub use palette::{
 pub use pipeline::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_OCEAN, LAYER_OVERLAY, LAYER_PROP, LAYER_TERRAIN,
 };
+pub use prewarm::Prewarm;
 pub use renderer::{
-    ASPECT_CORRECTED_HEIGHT, AdapterIdentity, DEFAULT_CLEAR_PALETTE_INDEX, DEFAULT_PAGE_HEIGHT,
-    DEFAULT_PAGE_WIDTH, Look, MODE13H_HEIGHT, MODE13H_WIDTH, ModernEffects, Offscreen, PageSink,
-    PageSize, RenderError, RenderOptions, RenderedPage, Renderer, SinkError, UploadTimes,
+    ASPECT_CORRECTED_HEIGHT, AdapterIdentity, Atmosphere, BLOOM_FIRST_DIVISOR, BLOOM_INTENSITY,
+    BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW, DEFAULT_CLEAR_PALETTE_INDEX,
+    DEFAULT_PAGE_HEIGHT, DEFAULT_PAGE_WIDTH, Explosions, GpuContext, InsetId, Look, MODE13H_HEIGHT,
+    MODE13H_WIDTH, ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
+    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, SunPreset, UploadTimes,
 };
+pub use scene_renderer::PlannedWorld;
+pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};
+pub use window_wire::{WindowBytes, WindowDecode};

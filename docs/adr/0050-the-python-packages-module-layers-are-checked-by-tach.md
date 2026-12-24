@@ -7,6 +7,10 @@ accepted 2026-11-18. The admitting record that
 dev dependency, which checks the module layers of [`python/stunt_reel/`](../../python/stunt_reel/)
 in `mise run check-py` ([#700](https://github.com/neilsh/stunt-reel/issues/700)).
 
+amended 2026-11-28 by [ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md): the tooling group splits into groups with their own `depends_on`, the package root and the shared rule change, and `python/scripts/` holds CLIs; `tach.toml`, not this record's table, lists each group's members.
+
+amended 2026-12-14: the Windows smoke job runs on pushes to `main` and non-docs pull requests, and the full Windows gate runs only on manual runs.
+
 ## Context
 
 `python/stunt_reel/` is a flat namespace of about 40 modules doing three jobs: the capture
@@ -69,8 +73,9 @@ Two tests prove the configuration catches a change, in
 [`test_module_layers.py`](../../tests/test_module_layers.py): every module of the package is in a
 group, and a planted import (capture → parity, tooling → capture, a package module or the
 package's `__init__` → a script, and a type-only capture → parity) fails `tach check` on a copy
-of `python/`. The module is marked `windows`, so the pull-request Windows
-job runs tach there; the Windows gate on `main` runs `check-layers` itself.
+of `python/`.
+The module is marked `windows`, so the Windows smoke job runs tach there on pushes to `main`
+and non-docs pull requests; the full Windows gate runs `check-layers` itself on manual runs.
 
 ADR 0010's checks:
 

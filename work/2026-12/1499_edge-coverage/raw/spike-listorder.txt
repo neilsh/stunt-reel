@@ -1,0 +1,18 @@
+== bomb
+TOTAL {'agree-crease: ours=earlier(a<b)': 406, 'agree-crease: ours=later(a>b)': 433, 'converse silhouette (we draw too little)': 387, 'crease': 266, 'crease dir -left': 30, 'crease dir -right': 22, 'crease dir down-': 16, 'crease dir downleft': 72, 'crease dir downright': 11, 'crease dir up-': 38, 'crease dir upleft': 59, 'crease dir upright': 18, 'crease earlier(b<a)': 124, 'crease later(b>a)': 142, 'silhouette (capture=bg)': 476, 'unexplained': 183}
+  958 actor   990 mism   397 | other-ramp edge 101 | other-ramp interior 9 | other-ramp d1 0 
+ 1277 actor  2235 mism   955 | other-ramp edge 162 | other-ramp interior 89 | other-ramp d1 0 
+ 1585 actor  1960 mism   574 | other-ramp edge 154 | other-ramp interior 6 | other-ramp d1 0 
+ 1904 actor  1905 mism   421 | other-ramp edge 149 | other-ramp interior 11 | other-ramp d1 0 
+ 2850 actor  2553 mism   307 | other-ramp edge 141 | other-ramp interior 10 | other-ramp d1 0 
+ 3158 actor  1191 mism   543 | other-ramp edge 91 | other-ramp interior 2 | other-ramp d1 0 
+== location
+TOTAL {'agree-crease: ours=earlier(a<b)': 113, 'agree-crease: ours=later(a>b)': 173, 'converse silhouette (we draw too little)': 704, 'crease': 101, 'crease dir -left': 3, 'crease dir -right': 8, 'crease dir downleft': 13, 'crease dir downright': 1, 'crease dir up-': 14, 'crease dir upleft': 32, 'crease dir upright': 30, 'crease earlier(b<a)': 26, 'crease later(b>a)': 75, 'crease other-actor': 11, 'silhouette (capture=bg)': 247, 'unexplained': 233}
+  134 actor  2955 mism   506 | other-ramp edge 260 | other-ramp interior 34 | other-ramp d1 0 
+ 1233 actor  5758 mism   859 | other-ramp edge 296 | other-ramp interior 2 | other-ramp d1 0 
+== land
+TOTAL {'agree-crease: ours=earlier(a<b)': 52, 'agree-crease: ours=later(a>b)': 81, 'converse silhouette (we draw too little)': 23, 'crease': 55, 'crease dir -left': 4, 'crease dir -right': 6, 'crease dir down-': 2, 'crease dir downleft': 7, 'crease dir downright': 2, 'crease dir up-': 6, 'crease dir upleft': 22, 'crease dir upright': 6, 'crease earlier(b<a)': 9, 'crease later(b>a)': 46, 'silhouette (capture=bg)': 46, 'unexplained': 4}
+   12 actor  2955 mism   315 | other-ramp edge 101 | other-ramp interior 4 | other-ramp d1 0 
+== intro
+TOTAL {'agree-crease: ours=earlier(a<b)': 408, 'agree-crease: ours=later(a>b)': 534, 'converse silhouette (we draw too little)': 251, 'crease': 261, 'crease dir -left': 38, 'crease dir -right': 25, 'crease dir down-': 13, 'crease dir downleft': 21, 'crease dir downright': 7, 'crease dir up-': 26, 'crease dir upleft': 74, 'crease dir upright': 57, 'crease earlier(b<a)': 77, 'crease later(b>a)': 184, 'crease other-actor': 1, 'silhouette (capture=bg)': 98, 'unexplained': 97}
+ 1002 actor  6759 mism   900 | other-ramp edge 406 | other-ramp interior 51 | other-ramp d1 0 

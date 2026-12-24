@@ -1,0 +1,16 @@
+own: slot-clock-unpatched-20261129T072400Z.jsonl sha256 88ec5c0ffc7ebfe8b9ec3c5a14bf3463bb06db47b9585d806aa6a6eb7e2e3c95
+  398 frames, step ticks 50..1338
+  0x489A - step reading: {0: 398}
+  0x22DC = 0x489A less the previous frame's: 397 of 397
+  0x489A - 0x22DC = the previous frame's step reading: 397 of 397
+  clock at 0x4A1A - step reading: {0: 394, 1: 4}
+  reads at 0x3A88 per frame: {1: 276, 2: 114, 3: 8}; last - first reading: {0: 398}
+  ticks word: {2: 49, 3: 219, 4: 114, 5: 16}
+padding: slot-clock-unpatched-20261129T073042Z.jsonl sha256 0562601e3ae960d2f18e8ed2f35da1303aac5602bf973e074a541bf0c744764e
+  419 frames, step ticks 0..1337
+  0x489A - step reading: {0: 419}
+  0x22DC = 0x489A less the previous frame's: 418 of 418
+  0x489A - 0x22DC = the previous frame's step reading: 418 of 418
+  clock at 0x4A1A - step reading: {0: 414, 1: 5}
+  reads at 0x3A88 per frame: {1: 290, 2: 118, 3: 11}; last - first reading: {0: 419}
+  ticks word: {0: 1, 2: 59, 3: 233, 4: 110, 5: 16}

@@ -162,14 +162,14 @@ After all measurements and byte-identity checks complete, `crates/` is reverted 
 - [ ] **Step 2: Write `work/2026-11/918_lavapipe-render-time/journal.md`**
   - Record the base commit (`6955e159`), probe patch (`probe.patch`), exact Mesa/LLVM builds and Ryzen 7 7745HX hardware details, and all raw run data, medians, spreads, byte-identity digests, and go/no-go tables under dated `## 2026-11-21: ...` entries per `work/README.md` § Journal entries.
 
-- [ ] **Step 3: Update [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) and [`evidence-limits.md`](../../../research/parity/evidence-limits.md)**
-  - Update [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) per [`recording-findings`](../../../.agents/skills/recording-findings/SKILL.md): current `summary:`, Items 1-4 (`[Bounded Observation]`), `#811` `ScaleReach` coverage, updated/qualified `LP_NUM_THREADS` status, updated `## Ruled out` and `## Open questions`, go/no-go lines for `#914`, `#915`, `#916`, `#919` and `#920`, and `_Source:` links to `journal.md`.
-  - Confirm or revise [`evidence-limits.md`](../../../research/parity/evidence-limits.md) `#645` sentence in place, citing `journal.md`.
+- [ ] **Step 3: Update [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) and [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md)**
+  - Update [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) per [`recording-findings`](../../../.agents/skills/recording-findings/SKILL.md): current `summary:`, Items 1-4 (`[Bounded Observation]`), `#811` `ScaleReach` coverage, updated/qualified `LP_NUM_THREADS` status, updated `## Ruled out` and `## Open questions`, go/no-go lines for `#914`, `#915`, `#916`, `#919` and `#920`, and `_Source:` links to `journal.md`.
+  - Confirm or revise [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) `#645` sentence in place, citing `journal.md`.
   - Re-read [`reconstruction.md`](../../../site/guides/reconstruction.md) (the site guide linking `evidence-limits.md`) per `AGENTS.md` § Committing 5.
   - Link `journal.md` and `probe.patch` in `spec.md` and `plan.md` once both files exist, and keep [`README.md`](README.md) `outcome: ""` empty until the finishing PR closes `#918`.
 
 - [ ] **Step 4: Fresh reviewer pass and quality gate**
   - Run `mise run fix` and `mise run claim-words`.
-  - Invoke a fresh reviewer subagent over the diff, `journal.md`, [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), [`evidence-limits.md`](../../../research/parity/evidence-limits.md), and [`reconstruction.md`](../../../site/guides/reconstruction.md).
+  - Invoke a fresh reviewer subagent over the diff, `journal.md`, [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md), and [`reconstruction.md`](../../../site/guides/reconstruction.md).
   - Fix every valid reviewer finding and run `mise run check` until it passes with zero warnings.
-  - Prepare the `#918` closing comment summarizing the go/no-go verdicts and linking [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md).
+  - Prepare the `#918` closing comment summarizing the go/no-go verdicts and linking [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).

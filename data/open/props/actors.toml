@@ -1,0 +1,1657 @@
+# Vault and actor shapes with no vehicle class: eggs, birds, the camera rig, plates, spheres, airships, a crane.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors"
+
+[[prop]]
+id = 0x0101
+
+[[prop]]
+id = 0x0105
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x0106
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x0107
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x010E
+min = [0.0, 0.0, 0.0]
+max = [0.2, 0.2, 0.2]
+generator = "egg"
+
+[[prop]]
+id = 0x010F
+min = [-0.5, 0.0, -0.5]
+max = [0.6, 0.2, 0.5]
+generator = "fried_egg"
+
+[[prop]]
+id = 0x020E
+
+[[prop]]
+id = 0x020F
+
+[[prop]]
+id = 0x0210
+
+[[prop]]
+id = 0x021A
+solid = true
+
+[[prop]]
+id = 0x021B
+solid = true
+
+[[prop]]
+id = 0x021C
+solid = true
+
+[[prop]]
+id = 0x021D
+min = [-30.0, 0.0, -30.0]
+max = [30.0, 0.0, 30.0]
+flat = true
+
+[[prop]]
+id = 0x0234
+solid = true
+
+[[prop]]
+id = 0x0239
+solid = true
+
+[[prop]]
+id = 0x023A
+min = [-4.0, 0.0, -60.0]
+max = [4.0, 8.0, 60.0]
+solid = true
+
+[[prop]]
+id = 0x023E
+solid = true
+
+[[prop]]
+id = 0x0241
+min = [-4.0, 0.0, -66.0]
+max = [4.0, 16.0, 66.0]
+solid = true
+
+[[prop]]
+id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x0247
+min = [-8.0, 0.0, -72.0]
+max = [8.0, 16.0, 72.0]
+solid = true
+
+[[prop]]
+id = 0x024F
+solid = true
+
+[[prop]]
+id = 0x0251
+solid = true
+
+[[prop]]
+id = 0x025A
+solid = true
+
+[[prop]]
+id = 0x025B
+solid = true
+
+[[prop]]
+id = 0x025D
+solid = true
+
+[[prop]]
+id = 0x025E
+solid = true
+
+[[prop]]
+id = 0x0261
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x0266
+solid = true
+
+[[prop]]
+id = 0x0269
+solid = true
+
+[[prop]]
+id = 0x026A
+solid = true
+
+[[prop]]
+id = 0x026B
+solid = true
+
+[[prop]]
+id = 0x026D
+solid = true
+
+[[prop]]
+id = 0x026F
+solid = true
+
+[[prop]]
+id = 0x0271
+solid = true
+
+[[prop]]
+id = 0x0290
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 12.8, 0.0]
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x02C7
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02C8
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02CA
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02CC
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02CE
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 20.0, 21.0]
+solid = true
+generator = "hangar:open:grey"
+
+[[prop]]
+id = 0x02D0
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 24.0, 21.0]
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D2
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02D4
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 32.0, 21.0]
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02D7
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02D9
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DB
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DD
+solid = true
+generator = "town_block:6"
+
+[[prop]]
+id = 0x02DF
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E1
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02E3
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02E5
+solid = true
+generator = "town_block:6"
+
+[[prop]]
+id = 0x032E
+solid = true
+generator = "arch:tan"
+yaw = 1
+
+[[prop]]
+id = 0x0351
+
+[[prop]]
+id = 0x0352
+
+[[prop]]
+id = 0x0353
+min = [-35.0, 0.0, -40.0]
+max = [40.0, 20.0, 40.0]
+
+[[prop]]
+id = 0x0358
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x035C
+solid = true
+
+[[prop]]
+id = 0x0376
+solid = true
+
+[[prop]]
+id = 0x0377
+min = [-64.0, 0.0, -80.0]
+max = [64.0, 0.0, 80.0]
+flat = true
+
+[[prop]]
+id = 0x03E7
+min = [-80.0, 0.0, -80.0]
+max = [80.0, 0.0, 80.0]
+flat = true
+
+[[prop]]
+id = 0x03E8
+solid = true
+
+[[prop]]
+id = 0x03EB
+solid = true
+
+[[prop]]
+id = 0x03EC
+solid = true
+
+[[prop]]
+id = 0x03F2
+min = [-20.0, 0.0, -0.4]
+max = [20.0, 2.0, 0.4]
+generator = "hedge"
+
+[[prop]]
+id = 0x03F3
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x03F6
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x03F8
+solid = true
+
+[[prop]]
+id = 0x040C
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
+
+[[prop]]
+id = 0x040D
+min = [-0.62, 0.0, -0.25]
+max = [0.25, 0.75, 0.0]
+generator = "animal:small:white"
+
+[[prop]]
+id = 0x0410
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x0415
+solid = true
+
+[[prop]]
+id = 0x0416
+solid = true
+
+[[prop]]
+id = 0x0418
+solid = true
+
+[[prop]]
+id = 0x0419
+solid = true
+
+[[prop]]
+id = 0x041B
+solid = true
+
+[[prop]]
+id = 0x0425
+solid = true
+
+[[prop]]
+id = 0x0426
+solid = true
+
+[[prop]]
+id = 0x0428
+solid = true
+
+[[prop]]
+id = 0x0431
+solid = true
+
+[[prop]]
+id = 0x0432
+solid = true
+
+[[prop]]
+id = 0x0434
+solid = true
+
+[[prop]]
+id = 0x0435
+solid = true
+
+[[prop]]
+id = 0x0437
+solid = true
+
+[[prop]]
+id = 0x043E
+solid = true
+
+[[prop]]
+id = 0x043F
+solid = true
+
+[[prop]]
+id = 0x0441
+solid = true
+
+[[prop]]
+id = 0x0449
+solid = true
+
+[[prop]]
+id = 0x044A
+solid = true
+
+[[prop]]
+id = 0x0454
+solid = true
+
+[[prop]]
+id = 0x0455
+solid = true
+
+[[prop]]
+id = 0x0456
+min = [-50.0, -0.01, -50.0]
+max = [52.0, 2.99, 10.0]
+solid = true
+
+[[prop]]
+id = 0x045C
+solid = true
+
+[[prop]]
+id = 0x045D
+solid = true
+
+[[prop]]
+id = 0x045E
+min = [-10.0, -0.01, -52.0]
+max = [50.0, 2.99, 50.0]
+solid = true
+
+[[prop]]
+id = 0x0463
+solid = true
+
+[[prop]]
+id = 0x046A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x046C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0470
+generator = "ground:slab:olive"
+
+[[prop]]
+id = 0x0472
+generator = "ground:ridge:olive"
+
+[[prop]]
+id = 0x048B
+solid = true
+
+[[prop]]
+id = 0x048D
+solid = true
+
+[[prop]]
+id = 0x0490
+solid = true
+
+[[prop]]
+id = 0x0492
+solid = true
+
+[[prop]]
+id = 0x049A
+solid = true
+
+[[prop]]
+id = 0x049C
+solid = true
+
+[[prop]]
+id = 0x04FA
+generator = "ground:ridge:olive"
+
+[[prop]]
+id = 0x0514
+generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x05A5
+solid = true
+
+[[prop]]
+id = 0x05A8
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "transformer"
+
+[[prop]]
+id = 0x05A9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "transformer"
+
+[[prop]]
+id = 0x05C4
+generator = "ground:slab:olive"
+
+[[prop]]
+id = 0x05D9
+solid = true
+
+[[prop]]
+id = 0x05EB
+
+[[prop]]
+id = 0x05ED
+
+[[prop]]
+id = 0x05F3
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
+id = 0x05F4
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
+id = 0x05F8
+solid = true
+
+[[prop]]
+id = 0x0607
+generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x065C
+
+[[prop]]
+id = 0x0669
+solid = true
+generator = "town_block:sparse:0"
+
+[[prop]]
+id = 0x066A
+solid = true
+generator = "town_block:sparse:1"
+
+[[prop]]
+id = 0x066B
+solid = true
+generator = "town_block:sparse:2:z"
+
+[[prop]]
+id = 0x066C
+solid = true
+generator = "town_block:sparse:3"
+
+[[prop]]
+id = 0x066D
+solid = true
+generator = "town_block:sparse:4:z"
+
+[[prop]]
+id = 0x066E
+solid = true
+generator = "town_block:sparse:5:z"
+
+[[prop]]
+id = 0x066F
+solid = true
+generator = "town_block:sparse:6:z"
+
+[[prop]]
+id = 0x0671
+solid = true
+generator = "lot:church"
+
+[[prop]]
+id = 0x0673
+solid = true
+generator = "lot:fire_hall"
+
+[[prop]]
+id = 0x0677
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x067E
+solid = true
+generator = "lot:small:gable:t"
+
+[[prop]]
+id = 0x0680
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0682
+solid = true
+generator = "lot:small:pair:t"
+
+[[prop]]
+id = 0x0684
+solid = true
+generator = "lot:small:corner:tl:t"
+
+[[prop]]
+id = 0x0686
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0688
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068D
+solid = true
+generator = "lot:small:corner:br:t"
+
+[[prop]]
+id = 0x0692
+solid = true
+generator = "hangar:truss:olive"
+
+[[prop]]
+id = 0x0696
+solid = true
+generator = "lot:small:trapezoid:z"
+
+[[prop]]
+id = 0x0698
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x069A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x069E
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A0
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A3
+solid = true
+generator = "lot:small:corner:br:t"
+
+[[prop]]
+id = 0x06A6
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AB
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AF
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B1
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B3
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B5
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06BA
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06DF
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06EA
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06EE
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0754
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x0778
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0798
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0799
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x079A
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x079B
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x07C7
+solid = true
+
+[[prop]]
+id = 0x07C8
+solid = true
+
+[[prop]]
+id = 0x07CA
+solid = true
+
+[[prop]]
+id = 0x07D5
+solid = true
+
+[[prop]]
+id = 0x07D7
+solid = true
+
+[[prop]]
+id = 0x07D8
+solid = true
+
+[[prop]]
+id = 0x07DC
+solid = true
+
+[[prop]]
+id = 0x07E0
+solid = true
+
+[[prop]]
+id = 0x07E1
+solid = true
+
+[[prop]]
+id = 0x07E5
+solid = true
+
+[[prop]]
+id = 0x07E9
+solid = true
+
+[[prop]]
+id = 0x07EA
+solid = true
+
+[[prop]]
+id = 0x07EC
+solid = true
+
+[[prop]]
+id = 0x3A26
+min = [-0.1, 0.0, -0.3]
+max = [0.1, 0.4, 0.3]
+generator = "camera_rig"
+
+[[prop]]
+id = 0x3A27
+solid = true
+generator = "camera_rig"
+
+[[prop]]
+id = 0x3A4C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4D
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A50
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A51
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A52
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A53
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A54
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A55
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A56
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A57
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A58
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A59
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5B
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5D
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A60
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A61
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A62
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A63
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A64
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A65
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A66
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A67
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A68
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A69
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6B
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6D
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A70
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A71
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A72
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A73
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A74
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A75
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A76
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A77
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A78
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A79
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A7A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3B02
+class = "person"
+generator = "person:standing:brown"
+
+[[prop]]
+id = 0x3B03
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B04
+generator = "cactus:green"
+
+[[prop]]
+id = 0x3B05
+generator = "cactus:green"
+
+[[prop]]
+id = 0x3B06
+class = "person"
+generator = "person:camera:olive"
+
+[[prop]]
+id = 0x3B07
+class = "person"
+generator = "person:holding:red"
+
+[[prop]]
+id = 0x3B08
+generator = "plant:sapling"
+
+[[prop]]
+id = 0x3B09
+generator = "animal:small:brown"
+
+[[prop]]
+id = 0x3B0A
+generator = "plant:agave:flower"
+
+[[prop]]
+id = 0x3B0B
+generator = "plant:agave"
+
+[[prop]]
+id = 0x3B0C
+generator = "animal:bird:white"
+
+[[prop]]
+id = 0x3B0D
+class = "person"
+generator = "person:hanging:olive"
+
+[[prop]]
+id = 0x3B0E
+class = "person"
+generator = "person:hanging:grey"
+
+[[prop]]
+id = 0x3B0F
+class = "person"
+generator = "person:hanging:grey"
+yaw = 2
+
+[[prop]]
+id = 0x3B10
+generator = "animal:large:brown"
+
+[[prop]]
+id = 0x3B11
+generator = "animal:large:tan"
+
+[[prop]]
+id = 0x3B12
+generator = "animal:large:black"
+
+[[prop]]
+id = 0x3B14
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
+id = 0x3B15
+generator = "animal:low:tan"
+
+[[prop]]
+id = 0x3B16
+generator = "animal:low:tan"
+
+[[prop]]
+id = 0x3B18
+class = "person"
+generator = "person:standing:green"
+
+[[prop]]
+id = 0x3B19
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1A
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1B
+class = "person"
+generator = "person:running:tan"
+yaw = 1
+
+[[prop]]
+id = 0x3B1C
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B1D
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
+id = 0x3B1E
+class = "person"
+generator = "person:holding:green"
+
+[[prop]]
+id = 0x3B1F
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B20
+class = "person"
+generator = "person:camera:red"
+
+[[prop]]
+id = 0x3B21
+class = "person"
+generator = "person:camera:black"
+
+[[prop]]
+id = 0x3B22
+generator = "animal:small:grey"
+
+[[prop]]
+id = 0x3B23
+class = "person"
+generator = "person:hanging:black"
+
+[[prop]]
+id = 0x3B24
+class = "person"
+generator = "person:hanging:black"
+yaw = 2
+
+[[prop]]
+id = 0x3B25
+class = "person"
+generator = "person:arms_out:blue"
+
+[[prop]]
+id = 0x3B26
+class = "person"
+generator = "person:arms_out:white"
+
+[[prop]]
+id = 0x3B27
+class = "person"
+generator = "person:standing:brown"
+
+[[prop]]
+id = 0x3F02
+generator = "tile:towel:stripes"
+
+[[prop]]
+id = 0x3F03
+generator = "tile:towel:blocks"
+
+[[prop]]
+id = 0x3F04
+generator = "tile:towel:diag"
+
+[[prop]]
+id = 0x3F05
+generator = "tile:towel:panel"
+
+[[prop]]
+id = 0x3F06
+generator = "tile:towel:quarters"
+
+[[prop]]
+id = 0x3F0C
+solid = true
+generator = "bench:wood"
+
+[[prop]]
+id = 0x3F0E
+solid = true
+generator = "tent:camo"
+
+[[prop]]
+id = 0x3F0F
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F10
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F11
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F12
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F13
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F15
+solid = true
+generator = "hedge:ell"
+yaw = 2
+
+[[prop]]
+id = 0x3F1A
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1B
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1C
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1D
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1E
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F1F
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F20
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F23
+generator = "blocks:stone"
+
+[[prop]]
+id = 0x3F24
+generator = "tile:green"
+
+[[prop]]
+id = 0x3F28
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F2D
+generator = "tile:path:diag"
+
+[[prop]]
+id = 0x3F30
+solid = true
+generator = "hedge:maze"
+
+[[prop]]
+id = 0x3F31
+solid = true
+generator = "animal:bird:grey:z:t"
+
+[[prop]]
+id = 0x3F37
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F42
+pass_through = true
+generator = "swing:set"
+
+[[prop]]
+id = 0x3F4A
+solid = true
+
+[[prop]]
+id = 0x3F4B
+solid = true
+generator = "bin:trash"
+
+[[prop]]
+id = 0x3F4D
+solid = true
+generator = "trough"
+
+[[prop]]
+id = 0x4003
+solid = true
+
+[[prop]]
+id = 0x4004
+solid = true
+
+[[prop]]
+id = 0x4009
+solid = true
+
+[[prop]]
+id = 0x400B
+solid = true
+
+[[prop]]
+id = 0x400E
+solid = true
+generator = "landmark:pagoda"
+
+[[prop]]
+id = 0x4015
+solid = true
+
+[[prop]]
+id = 0x4019
+solid = true
+
+[[prop]]
+id = 0x4020
+solid = true
+
+[[prop]]
+id = 0x4021
+solid = true
+
+[[prop]]
+id = 0x4022
+solid = true
+
+[[prop]]
+id = 0x4023
+solid = true
+generator = "hangar:truss:olive"
+
+[[prop]]
+id = 0x4024
+solid = true
+generator = "hangar:truss:olive"
+
+[[prop]]
+id = 0x4025
+solid = true
+
+[[prop]]
+id = 0x4026
+solid = true
+
+[[prop]]
+id = 0x4027
+solid = true
+
+[[prop]]
+id = 0x4028
+solid = true
+
+[[prop]]
+id = 0x4029
+solid = true
+
+[[prop]]
+id = 0x402C
+solid = true
+
+[[prop]]
+id = 0x402D
+solid = true
+
+[[prop]]
+id = 0x402E
+solid = true
+
+[[prop]]
+id = 0x4031
+solid = true
+generator = "ferris_wheel"
+
+[[prop]]
+id = 0x4036
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x4043
+solid = true
+hide_inside = { min = [-1.5, -1.5, 0.5], max = [1.5, 1.5, 3.5] }
+
+[[prop]]
+id = 0x4049
+solid = true
+
+[[prop]]
+id = 0x404D
+solid = true
+generator = "landmark:observatory"
+
+[[prop]]
+id = 0x404E
+solid = true
+generator = "landmark:tower:dome"
+
+[[prop]]
+id = 0x404F
+solid = true
+generator = "seesaw"
+
+[[prop]]
+id = 0x4050
+# As 0x0578: the platform the game draws ends at z -11.82 and y 18.9; the derrick and the crane need the rest.
+min = [-16.79, 0.0, -12.88]
+max = [16.79, 19.5, 11.82]
+solid = true
+
+[[prop]]
+id = 0x4055
+solid = true
+
+[[prop]]
+id = 0x405B
+solid = true
+
+[[prop]]
+id = 0x405C
+solid = true
+
+[[prop]]
+id = 0x4063
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4064
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4065
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4067
+solid = true
+generator = "hangar:truss:grey"
+
+[[prop]]
+id = 0x406B
+solid = true
+
+[[prop]]
+id = 0x406C
+solid = true
+
+[[prop]]
+id = 0x406D
+solid = true
+
+[[prop]]
+id = 0x406E
+solid = true
+
+[[prop]]
+id = 0x406F
+solid = true
+
+[[prop]]
+id = 0x4070
+solid = true
+
+[[prop]]
+id = 0x4071
+solid = true
+
+[[prop]]
+id = 0x4077
+solid = true
+
+[[prop]]
+id = 0x4078
+solid = true
+
+[[prop]]
+id = 0x407A
+solid = true
+
+[[prop]]
+id = 0x407B
+solid = true
+
+[[prop]]
+id = 0x407C
+solid = true
+
+[[prop]]
+id = 0x407D
+solid = true
+
+[[prop]]
+id = 0x4080
+solid = true
+
+[[prop]]
+id = 0x4081
+solid = true
+
+[[prop]]
+id = 0x4089
+solid = true
+
+[[prop]]
+id = 0x408A
+solid = true
+
+[[prop]]
+id = 0x408B
+solid = true
+
+[[prop]]
+id = 0x408E
+solid = true
+
+[[prop]]
+id = 0x408F
+solid = true
+generator = "windmill"
+
+[[prop]]
+id = 0x4092
+solid = true
+generator = "crane:tower"
+
+[[prop]]
+id = 0x4099
+solid = true
+generator = "mast:radio"
+
+[[prop]]
+id = 0x4160
+
+[[prop]]
+id = 0x4163
+
+[[prop]]
+id = 0x4164
+
+[[prop]]
+id = 0x416F
+
+[[prop]]
+id = 0x4172
+
+[[prop]]
+id = 0x4173
+
+[[prop]]
+id = 0x4174
+
+[[prop]]
+id = 0x7F0E
+min = [-0.2, 0.0, -0.1]
+max = [0.2, 0.2, 0.2]
+generator = "bird"
+
+[[prop]]
+id = 0x7F31
+min = [-1.0, 0.0, -0.4]
+max = [1.0, 0.3, 0.4]
+generator = "bird"

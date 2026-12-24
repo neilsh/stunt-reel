@@ -1,0 +1,40 @@
+== land: terrain sum 1.884 over 97 frames
+  mixed                     36 frames  44.4% of terrain loss
+  row-low (one side)        34 frames  33.0% of terrain loss
+  row-low (both sides)       4 frames   7.7% of terrain loss
+  row-high (one side)       10 frames   7.6% of terrain loss
+  toward centre              4 frames   3.8% of terrain loss
+  few                        9 frames   3.6% of terrain loss
+  best whole-class terrain shift (gain >= 0.05):
+    no shift gains 0.05       90 frames  84.3%
+    (-1, -1)                   3 frames   8.0%
+    (0, -1)                    2 frames   4.3%
+    (-2, -1)                   1 frames   1.7%
+    (-2, 0)                    1 frames   1.7%
+== traintnl: terrain sum 3.024 over 112 frames
+  mixed                     54 frames  42.7% of terrain loss
+  row-low (both sides)      16 frames  25.3% of terrain loss
+  few                        5 frames  11.3% of terrain loss
+  row-low (one side)         6 frames   9.0% of terrain loss
+  row-high (one side)       14 frames   7.4% of terrain loss
+  row-high (both sides)      8 frames   4.3% of terrain loss
+  none                       9 frames   0.0% of terrain loss
+  best whole-class terrain shift (gain >= 0.05):
+    no shift gains 0.05       66 frames  56.1%
+    (0, -1)                    9 frames  12.5%
+    (-1, -1)                   8 frames  11.4%
+    (-1, 0)                    8 frames   7.7%
+    (-2, 0)                    3 frames   3.9%
+    (-2, 2)                    3 frames   3.7%
+== balloon: terrain sum 3.016 over 107 frames
+  mixed                     59 frames  74.7% of terrain loss
+  row-low (one side)        11 frames  12.7% of terrain loss
+  row-low (both sides)      12 frames  10.7% of terrain loss
+  row-high (both sides)      1 frames   1.0% of terrain loss
+  toward centre              1 frames   0.9% of terrain loss
+  few                        1 frames   0.0% of terrain loss
+  none                      22 frames   0.0% of terrain loss
+  best whole-class terrain shift (gain >= 0.05):
+    no shift gains 0.05       83 frames  98.6%
+    (0, -1)                    1 frames   1.4%
+    (0, 1)                     1 frames   0.0%

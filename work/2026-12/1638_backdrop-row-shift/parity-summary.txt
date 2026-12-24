@@ -1,0 +1,16 @@
+[parity] $ uv run python python/scripts/parity_run.py --software-only
+[parity] cargo build --release -p stunt-cli
+ctry  ssim 0.9722  iou 0.9973  idx 0.987  scored 114/121
+      lavapipe expected ssim 0.9722215  iou 0.9973268  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+intro ssim 0.9569  iou 0.9911  idx 0.979  scored 209/347
+      lavapipe expected ssim 0.9568537  iou 0.9910843  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+land  ssim 0.9624  iou 0.9896  idx 0.982  scored 97/103
+      lavapipe expected ssim 0.9624141  iou 0.9896085  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+balloon ssim 0.9444  iou 0.9585  idx 0.974  scored 107/108
+      lavapipe expected ssim 0.9444064  iou 0.9584735  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+traintnl ssim 0.9605  iou 0.9737  idx 0.981  scored 112/112
+      lavapipe expected ssim 0.9605414  iou 0.9737202  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+bomb  ssim 0.9658  iou 0.9815  idx 0.984  scored 316/339
+      lavapipe expected ssim 0.9657943  iou 0.9814783  delta -0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class
+location ssim 0.9480  iou 0.9868  idx 0.974  scored 732/745
+      lavapipe expected ssim 0.9480388  iou 0.9867640  delta +0.0000000  not comparable: crates/ tree cc6f884, measured on accddd6: awaiting a repin or catch-up repin of this class

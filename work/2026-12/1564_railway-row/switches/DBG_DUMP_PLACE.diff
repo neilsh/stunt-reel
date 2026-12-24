@@ -1,0 +1,16 @@
+diff --git a/crates/stunt-core/src/world/placed.rs b/crates/stunt-core/src/world/placed.rs
+index cd497ff..b486df5 100644
+--- a/crates/stunt-core/src/world/placed.rs
++++ b/crates/stunt-core/src/world/placed.rs
+@@ -136,6 +136,11 @@ impl PlacementRecords {
+                     collision_scales.push(scale);
+                     u32::try_from(collisions.len().saturating_sub(1)).ok()
+                 });
++                if std::env::var("DBG_DUMP_PLACE").is_ok() && p.shape == 0x6D1 {
++                    let h = shapes.get(&p.shape).and_then(SodModelIr::decode).map(|d| (d.header.ground_y_offset, d.header.scale_factor, d.header.bounding_size));
++                    if let Some(ir) = shapes.get(&p.shape) { let mut ys: Vec<i64> = ir.vertices.iter().map(|v| (v.position[1] * 512.0).round() as i64).collect(); ys.sort_unstable(); ys.dedup(); eprintln!("YS {:?} nverts {}", ys, ir.vertices.len()); let mut zs: Vec<i64> = ir.vertices.iter().map(|v| (v.position[2] * 512.0).round() as i64).collect(); zs.sort_unstable(); zs.dedup(); eprintln!("ZS {:?}", zs); }
++                    eprintln!("PLACE 6D1 pos {:?} raw {:?} hdr {:?} stand_in {} drawn {}", p.position, p.raw, h, p.stand_in, drawn);
++                }
+                 PlacementRecord {
+                     shape: p.shape,
+                     position: p.position,

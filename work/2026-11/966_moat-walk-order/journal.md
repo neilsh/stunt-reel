@@ -51,7 +51,7 @@
   - **Cost** (release build, a temporary timer around `prop_overlay_vertices`, not committed, three runs): on `LOCATION` it tests 6,991 flat placements of 35,479 in 37 to 39 ms. 4,912 of them lie on an earlier flat prop, but all except 20 are ground decals already, which keep their terrain snap. With the `stisldem` `VAULT` archives, `INTRO` has 1,485 flat placements of 10,723 (2.3 ms) and `CTRY` 138 of 300 (0.15 ms).
 - **Verdict**: adopted on the evidence track, every guard passing on both classes, and on #966's criterion: `LOCATION`'s three ticks over 500 differing pixels are gone and no film's mean rises.
   Expected tables repinned on `crates` `bddf5daf` for both classes (`94e5e21b`, `d004b13e`), and again, scores unchanged, on `crates` `59949192` after `ce4e203b` added tests (`0c6120a7`, `26792e7c`).
-- **Lives in**: [`world-scene-residuals.md`](../../../research/playone-exe/world-scene-residuals.md) section 6.9; [ADR 0035](../../../docs/adr/0035-ground-lying-props-are-terrain-decals.md), amended; [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5.
+- **Lives in**: [`world-scene-residuals.md`](../../../research/playone-exe/world-scene-residuals.md) section 6.9; [ADR 0035](../../../docs/adr/0035-ground-lying-props-are-terrain-decals.md), amended; [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5.
 
 ## 2026-11-22: Depth32Float again, on the fixed tree
 

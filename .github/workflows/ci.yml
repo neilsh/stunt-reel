@@ -5,12 +5,15 @@ on:
     branches: [main]
   pull_request:
   # Everything, including the full Windows gate: a manual run is the "prove this branch"
-  # request, so it must not be a subset of what main gets.
+  # request, so it must not be a subset of what main gets. Routine pushes to main run the
+  # Windows smoke suite instead of the full Windows gate.
   workflow_dispatch:
 
+# A newer push supersedes a pull request's or branch's run, but every push to main keeps
+# its own gate and coverage run (#1902).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -21,48 +24,166 @@ env:
   # scratch, and on 2026-10-31 that host answered 502 for the Kaitai compiler's release,
   # failing the gate before a test ran; a cache hit never asks it, so only such jobs failed.
   MISE_USE_VERSIONS_HOST: "false"
+  # Fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
 
 jobs:
   scope:
     name: Scope
-    # ADR 0047: whether a pull request's changed paths are all docs, by gate.py's own
-    # classifier (ADR 0038), so the workflow holds no path table of its own. The jobs below
-    # read the skip condition: this job succeeded and printed docs_only=true. Any other
-    # outcome (a failure, a skip on a push or a manual run, or docs_only=false) runs them all.
-    # gate.py loads stunt_reel modules that use PEP 810 lazy imports, so it needs the pinned
-    # Python: an older one hands off through python_pin.guard, or exits 1 naming the version.
-    # mise installs that and nothing else.
+    # ADR 0047, as amended for #2656: whether a pull request's changed paths are all docs, by
+    # the base revision's own copy of gate.py's classifier (ADR 0038), so neither the workflow
+    # nor the pull request holds the decision. The head checkout supplies only data (the
+    # changed-path list, Cargo.toml and mise.toml); the classifier is loaded from
+    # github.event.pull_request.base.sha into .trusted-base, so a pull request editing
+    # gate.py or changed_paths.py cannot print docs_only=true for a code change.
+    # The jobs below read the skip condition: this job succeeded and printed docs_only=true.
+    # Any other outcome (a failure, a skip on a push or a manual run, or docs_only=false)
+    # runs them all.
+    # `msrv_differs` says whether Cargo.toml's rust-version and mise.toml's rust pin name
+    # different major.minor versions, so `msrv` skips when they agree.
+    # gate.py defers its python_pin.guard handoff and its step modules past `scope`, which loads
+    # only stunt_reel's changed_paths, written to parse on pre-3.15 Python, so the runner's
+    # stock python3 runs it: no mise, no pinned Python install, and no 12-22 s wait before
+    # every dependent job starts.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      msrv_differs: ${{ steps.scope.outputs.msrv_differs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The data step below diffs against origin/<base>, so it needs the base's history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compute the changed paths as data
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # Merge base first, then the NUL-separated diff, sorted and deduplicated, exactly as
+        # changed_paths.py does; the untracked-file union is excluded because a clean CI
+        # checkout has no untracked files. This runs before the trusted checkout is added, so
+        # .trusted-base can never be counted among the pull request's paths.
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/scope"
+          merge_base=$(git merge-base HEAD "origin/$BASE_REF")
+          git diff --name-only --no-renames -z "$merge_base" | tr '\0' '\n' | LC_ALL=C sort -u | tr '\n' '\0' > "$RUNNER_TEMP/scope/changed.z"
+      - name: Clear any pull-request .trusted-base
+        # A pull request could carry a tracked .trusted-base; clear it so nothing from the
+        # head checkout survives into the trusted tree (#2656).
+        run: rm -rf .trusted-base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The immutable base revision's classifier, never the pull request's copy (#2656).
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted-base
+          persist-credentials: false
+      - name: Classify the changed paths
+        id: scope
+        # Only the two expected lines reach the output, in that order; anything else, or a
+        # failure of the base classifier, fails this job, and a failed scope runs every job
+        # below. The base copy carries the data flags since #2656, so it is the only path.
+        run: |
+          out=$(python3 .trusted-base/python/scripts/gate.py scope --changed-paths-file "$RUNNER_TEMP/scope/changed.z" --cargo-toml "$GITHUB_WORKSPACE/Cargo.toml" --mise-toml "$GITHUB_WORKSPACE/mise.toml")
+          echo "$out"
+          fail=0
+          while IFS= read -r line; do
+            case "$line" in
+              docs_only=true | docs_only=false | msrv_differs=true | msrv_differs=false)
+                echo "$line" >> "$GITHUB_OUTPUT" ;;
+              *) echo "::error::gate.py scope printed an unexpected line"; fail=1 ;;
+            esac
+          done <<< "$out"
+          case "$out" in
+            docs_only=*msrv_differs=*) ;;
+            *) fail=1 ;;
+          esac
+          [ "$fail" -eq 0 ] || exit 1
+
+  dependency-review:
+    name: Dependency review
+    # Issue #2598: dependency review compares the dependency graph snapshots of the base and
+    # head of a pull request, so it runs only there: push and manual runs have no base to compare.
+    # It runs for every pull request, docs-only included, and has no `needs` on `scope`.
+    # `contents: read` is the action's documented minimum without `comment-summary-in-pr`; its
+    # comments come from the job summary, so it needs no `pull-requests: write`.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  lint-workflows:
+    name: Lint workflows
+    # Issue #2602: actionlint checks the workflow files on every pull request and push, and
+    # skips under the skip condition only (ADR 0047). It is not a required check.
+    needs: scope
+    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     env:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The classifier diffs against origin/<base>, so it needs the base's history.
-          fetch-depth: 0
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          install_args: python
-      - name: Classify the changed paths
-        id: scope
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        # Anything but the one expected line fails this job, and a failed scope runs every
-        # job below.
-        run: |
-          out=$(mise exec -- python python/scripts/gate.py scope --base "origin/$BASE_REF")
-          echo "$out"
-          case "$out" in
-            docs_only=true | docs_only=false) echo "$out" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::gate.py scope printed an unexpected line"; exit 1 ;;
-          esac
+          version: 2026.12.11
+          # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
+          # to the deprecated aqua registry entry, which has no lockfile URL.
+          install_args: github:rhysd/actionlint
+      - run: mise run lint-workflows
+
+  lint-secrets:
+    name: Secret scan
+    # Issue #2614: gitleaks scans the checked-out tree, not history, on every pull request,
+    # docs-only included (so no `needs` on `scope`), and every push, since a commit hook can be
+    # skipped. It is not a required check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: github:gitleaks/gitleaks
+      - run: mise run lint-secrets
 
   quality:
-    name: Quality gate (ubuntu)
+    name: Quality gate (ubuntu, ${{ matrix.lane }})
+    # The gate's Rust and Python halves run as separate jobs: side by side on one 4-vCPU
+    # runner, test-rust and test-py took about 400 s each and contended for the cores
+    # (gate log lines of runs 47660900555 and 47691865111).
+    # Together the two halves are the full gate (gate.py STEPS). `quality-result` below
+    # carries the required check's name.
+    # The lavapipe GPU tests were the whole of test-rust's 330 s, three shards sharing four
+    # cores (#1898), so the rust half deals them across three jobs by STUNT_GPU_PART: the
+    # `rust-gpu*` lanes run only their part of test-rust, and the `rust` lane the rest of the
+    # half with the non-GPU tests (part 0), which beside a GPU part had slowed it by 100 s.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lane: rust, half: rust, task: check-rust, gpu_part: "0/3", cache: rust }
+          - { lane: rust-gpu1, half: rust, task: test-rust, gpu_part: "1/3", cache: rust-gpu }
+          - { lane: rust-gpu2, half: rust, task: test-rust, gpu_part: "2/3", cache: rust-gpu }
+          - { lane: rust-gpu3, half: rust, task: test-rust, gpu_part: "3/3", cache: rust-gpu }
+          - { lane: py, half: py, task: check-py }
     # The full gate on main, on manual runs and on every pull request that is not docs-only;
     # a docs-only pull request runs the docs half instead (ADR 0047). The ubuntu job is the
     # one that runs the GPU tests, so it installs a software Vulkan driver; see ADR 0006.
@@ -89,6 +210,7 @@ jobs:
           # The empty-diff and commit-hook steps below diff against the base branch (the hooks,
           # on a push, against the previous tip), so they need its history and origin/<base>.
           fetch-depth: 0
+          persist-credentials: false
       - name: The pull request changes files
         # Issue #216: a branch whose commits already merged as a squash still lists them ahead
         # of the base, so PR #214 was reviewed before anyone saw it was #192 again. The tree
@@ -106,28 +228,80 @@ jobs:
             exit 1
           fi
           [ "$status" -eq 1 ] || exit "$status"
-      - name: Install lavapipe (software Vulkan)
-        if: env.DOCS_ONLY != 'true'
-        # The canonical lavapipe (research/parity/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends --allow-downgrades \
-            mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
-          dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - name: Cache the lavapipe package
+        # #2211: the py lane runs no GPU test, so only the rust lanes install lavapipe.
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
+        # The lavapipe .deb, kept so a run installs it without apt-get update or a download.
+        # On 2026-12-01 one Ubuntu mirror served the 17.5 MB package at 56 kB/s, and the step
+        # took 6 minutes against its usual 10-40 s. The key follows cloud-setup.sh, whose pins
+        # test_toolchain_pins.py holds equal to this job's; a stale entry costs only speed, as
+        # the install below checks the versions.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
+          path: ~/lavapipe-debs
+          key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
+      - name: Install lavapipe (software Vulkan)
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
+        # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
+        run: |
+          debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
+          install_pins() {
+            sudo apt-get install -y --no-install-recommends --allow-downgrades \
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
+          }
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
+            echo "lavapipe installed from the cached package"
+          else
+            sudo apt-get update
+            install_pins
+            # Only a miss fills the directory: on a hit it already holds the restored .deb,
+            # which the cache cannot save again under the same key anyway.
+            if [ ! -d "$debs" ]; then
+              mkdir "$debs"
+              if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
+                rmdir "$debs" # an empty entry would hit on every later run
+                echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+              fi
+            fi
+          fi
+          dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
+      - name: Install the ALSA headers
+        if: env.DOCS_ONLY != 'true'
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           # java and the Kaitai compiler are not optional: the gate's `test-py` step sets
           # STUNT_REQUIRE_KSC=1, so a missing compiler fails the schema contract test rather
           # than skipping it. prek is likewise required (STUNT_REQUIRE_PREK=1), and runs the
-          # commit-hook built-ins below. A docs-only run leaves out rust: check-docs starts and
-          # passes without it (ADR 0047).
-          install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek' }}
-      - name: Cache Cargo
-        if: env.DOCS_ONLY != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          # commit-hook built-ins below. check-rust's `deny` step needs the prebuilt cargo-deny.
+          # A docs-only run leaves out rust and cargo-deny: check-docs starts and passes without
+          # them (ADR 0047).
+          install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek github:EmbarkStudios/cargo-deny' }}
+      - name: Restore the Cargo cache
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
+        id: cargo-cache
+        # #1901: only a push to main saves it (the step after the tests). An entry is ~1.9 GB,
+        # and a save per pull request would evict others under the 10 GB repository limit.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -140,9 +314,60 @@ jobs:
           # scratch (a cold gate run measured 10m40 against 4m19 warm). The prefix restores
           # the newest previous cache and rebuilds only the delta. The bump forces one fresh
           # save, as the v2 note did for the gate's target/check and target/matrix lanes.
-          key: ${{ runner.os }}-cargo-v3-${{ hashFiles('**/Cargo.lock') }}
+          # The root Cargo.toml joins the hash because its [profile] tables decide how every
+          # dependency builds: on a key that still hit, a profile change rebuilt those
+          # dependencies on every run and never saved them.
+          # The py lane keeps its own, smaller entry (the next step).
+          # The rust-gpu lanes build only the test target, so they keep their own entry too.
+          key: ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
+            ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
             ${{ runner.os }}-cargo-v3-
+      - name: Restore the py lane's Cargo cache
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
+        id: cargo-cache-py
+        # #2211: the py lane's only Rust is the test-profile binaries two tests run
+        # (tests/cargo_bins.py), so it keeps its own entry, smaller than the whole-workspace one.
+        # The unpacked sources (registry/src) are left out: cargo unpacks them again from
+        # registry/cache in under a second. The key's prefix is not `cargo-v3-`, so neither this
+        # lane nor the rust lanes restore the other's entry. Only a push to main saves it (#1901).
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-py-test-v1-
+      - name: Name this runner's CPU for the Mesa shader cache
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
+        id: cpu
+        # #1910: lavapipe's cache holds machine code JIT-compiled for the CPU that saved it, and
+        # its own key misses some CPU features, so another runner model's entries killed GPU
+        # shards with SIGILL (exit -4). Keying by the CPU's flags restores only this model's entries.
+        # Flags alone were not enough: runners with the same flags line still hit SIGILL from
+        # another runner's entries, so the key also names family, model and stepping.
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Mesa shader cache
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
+        id: mesa-cache
+        # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
+        # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
+        # Mesa keys entries by shader hash, so a stale entry is only dead weight; but they are
+        # machine code for the saving runner's CPU, so the key names the CPU's flags too.
+        # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
+        # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
+        # to main saves it (the step after the tests), so a pull request reads and never writes.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/stunt-mesa-shaders
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          restore-keys: |
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-
+      - name: Point Mesa at the shader cache
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
+        run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Run quality tasks
@@ -152,24 +377,64 @@ jobs:
           # STUNT_REQUIRE_GPU=1 makes a missing adapter fail the GPU tests instead of
           # skipping them.
           STUNT_REQUIRE_GPU: "1"
-        run: mise run check
+          # The slowest tests, in target/check.log (uploaded below), to direct #1898.
+          PYTEST_ADDOPTS: --durations=25
+          STUNT_GPU_PART: ${{ matrix.gpu_part }}
+        run: mise run ${{ matrix.task }}
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/cargo/registry
+            .cache/cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Save the py lane's Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ steps.cargo-cache-py.outputs.cache-primary-key }}
+      - name: Save the Mesa shader cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/stunt-mesa-shaders
+          key: ${{ steps.mesa-cache.outputs.cache-primary-key }}
       - name: Run the docs half
         # A docs-only pull request (ADR 0047): the documentation tests, with the Kaitai
         # compiler required as in the full gate.
-        if: env.DOCS_ONLY == 'true'
+        if: env.DOCS_ONLY == 'true' && matrix.half == 'py'
         timeout-minutes: 10
         run: mise run check-docs
+      - name: Upload the gate log
+        # Every step's full output, per-step timings and pytest's --durations among them.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-log-${{ matrix.lane }}
+          path: target/check.log
+          if-no-files-found: ignore
       - name: Commit-hook built-ins on the changes
+        # Once per run, so in the py job only.
+        if: matrix.half == 'py'
         # ADR 0026: a commit made with --no-verify, or pushed straight to main, still gets the
         # prek built-ins. The local hooks are skipped: the gate above ran the format, lint and
-        # doc checks (frozen work folders among them, tests/test_work_frozen.py), and
+        # doc checks (frozen work folders among them, tests/test_work_frozen.py), the
+        # `lint-secrets` job scans for secrets, and
         # check-work-frozen reads the index, which is empty here (prek.toml's args make the
         # large-file and conflict-marker built-ins read commits, and the whitespace built-ins
         # read files, not the index). A pull request checks its diff from the base branch, a
         # push its diff from the previous tip, and a manual run (or a push whose previous tip is
         # gone) every file.
         env:
-          SKIP: fmt-check-rust,fmt-check-py,lint-py,test-docs,check-work-frozen
+          SKIP: fmt-check-rust,fmt-check-py,lint-py,test-docs,check-work-frozen,lint-secrets
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
@@ -183,21 +448,44 @@ jobs:
           fi
           mise exec -- prek run --config prek.toml "$@"
 
+  quality-result:
+    name: Quality gate (ubuntu)
+    # The `main` ruleset requires this name, so the split gate reports through it: it passes
+    # only when every lane of `quality` passed.
+    needs: quality
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every lane passed
+        env:
+          RESULT: ${{ needs.quality.result }}
+        run: |
+          echo "quality: $RESULT"
+          [ "$RESULT" = success ]
+
   coverage:
     name: Test coverage (ubuntu)
     # Issue #860. Reported, not enforced: no floor, no patch rule, and not a required check,
-    # since `quality` decides whether the tests pass. The job prints a Rust table with a row
-    # per crate and a Python table with a row per package into the job summary and keeps the
-    # lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
+    # since `quality` decides whether the tests pass. `coverage-report` prints a Rust table
+    # with a row per crate and a Python table with a row per package into the job summary and
+    # keeps the lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
     # and an action the allowlist does not admit) and no pull-request comment bot (it needs
     # `pull-requests: write`). A test that fails under instrumentation fails this job,
-    # visibly. Skips under the skip condition only (ADR 0047), like the Rust and Python jobs
-    # it measures; the mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
-    # measures what this does.
+    # visibly. The mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
+    # measures what the parts do together. Issue #1776: it runs on pushes to main and manual runs, never
+    # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
+    # Issue #1967: the Rust run is a matrix of parts as in `quality`'s GPU lanes (STUNT_GPU_PART:
+    # 0/2 the workspace tests and Python coverage, 1/2 and 2/2 half the gpu tests each); each
+    # part uploads its own lcov tracefile and `coverage-report` sums them and prints the tables.
     needs: scope
-    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["0/2", "1/2", "2/2"]
     permissions:
       contents: read
     env:
@@ -210,27 +498,76 @@ jobs:
       STUNT_REQUIRE_PREK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install lavapipe (software Vulkan)
-        # The canonical lavapipe (research/parity/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends --allow-downgrades \
-            mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
-          dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          persist-credentials: false
+      - name: Cache the lavapipe package
+        # As in `quality`.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/lavapipe-debs
+          key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
+      - name: Install lavapipe (software Vulkan)
+        # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
+        run: |
+          debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
+          install_pins() {
+            sudo apt-get install -y --no-install-recommends --allow-downgrades \
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
+          }
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
+            echo "lavapipe installed from the cached package"
+          else
+            sudo apt-get update
+            install_pins
+            # Only a miss fills the directory: on a hit it already holds the restored .deb,
+            # which the cache cannot save again under the same key anyway.
+            if [ ! -d "$debs" ]; then
+              mkdir "$debs"
+              if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
+                rmdir "$debs" # an empty entry would hit on every later run
+                echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+              fi
+            fi
+          fi
+          dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           # rust brings the llvm-tools component mise.toml names; cargo-llvm-cov itself comes
           # from the prebuilt binary below, as cargo-deny does in `deny`, not from mise's
           # source build.
           install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
-      - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
+      - name: Read the cargo-llvm-cov pin from mise.toml
+        id: cargo-llvm-cov
+        run: |
+          version=$(mise config get -f mise.toml 'tools.cargo:cargo-llvm-cov')
+          echo "tool=cargo-llvm-cov@$version" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-llvm-cov@0.9.1
-      - name: Cache Cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          tool: ${{ steps.cargo-llvm-cov.outputs.tool }}
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -238,33 +575,140 @@ jobs:
             .cache/cargo/registry
             .cache/cargo/git
             target
-            !target/coverage
-          # `!target/coverage`: the files a run measured must not come back from a cache, or a
-          # run whose cov-rust fails before its report would summarize and upload the lcov.info
-          # of the run that saved the cache.
+          # Issue #1967: the three parts share this key, and only part 0/2 saves it (the step
+          # after the tests), since it builds the whole workspace and a gpu part does not.
           # Its own key: the entry holds the instrumented build (target/llvm-cov-target), not
           # the gate's check and matrix lanes. An entry is saved once per key, so with
           # `quality`'s key whichever job saved first would own it, and the other would
           # restore a `target/` without its own build and rebuild on every run.
-          key: ${{ runner.os }}-cargo-cov-v1-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-cov-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-cov-v1-
+      - name: Drop the coverage files the Cargo cache carried
+        # Issue #2266: the cache holds all of `target`, so target/coverage comes back with the
+        # tracefile of the part 0/2 run that saved it. actions/cache cannot leave it out: it
+        # globs with implicitDescendants off and hands tar the `target` directory, so a
+        # negated target/coverage line matched nothing. A stale lcov-part-0.info in parts 1/2 and
+        # 2/2 went into their artifacts, and coverage-report's merge-multiple download then
+        # unzipped three lcov-part-0.info files into one path at once, splicing them.
+        run: |
+          ls -l target/coverage 2>/dev/null || true
+          rm -rf target/coverage
+      - name: Name this runner's CPU for the Mesa shader cache
+        id: cpu
+        # As in `quality`: lavapipe's entries are machine code for the CPU that saved them (#1910).
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Mesa shader cache
+        id: mesa-cache
+        # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
+        # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
+        # Mesa keys entries by shader hash, so a stale entry is only dead weight; but they are
+        # machine code for the saving runner's CPU, so the key names the CPU's flags too.
+        # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
+        # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
+        # to main saves it (the step after the tests), so a pull request reads and never writes.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/stunt-mesa-shaders
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          restore-keys: |
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-
+      - name: Point Mesa at the shader cache
+        run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Rust test coverage
-        run: mise run cov-rust
+        env:
+          # On this step only: the Python tests of test_rust.py expect it unset.
+          STUNT_GPU_PART: ${{ matrix.part }}
+        run: mise run cov-rust-part
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && matrix.part == '0/2' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/cargo/registry
+            .cache/cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Save the Mesa shader cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/stunt-mesa-shaders
+          key: ${{ steps.mesa-cache.outputs.cache-primary-key }}
       - name: Python test coverage
         # Also after a failed Rust step: one failure should not hide the other language.
-        if: ${{ !cancelled() }}
+        # One part runs it, so the Python tests run once per push.
+        if: ${{ !cancelled() && matrix.part == '0/2' }}
         env:
           # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
           PYTEST_ADDOPTS: "-n auto --dist loadgroup"
         run: mise run cov-py
-      - name: Coverage summary
-        # Runs after a failed test step too, so a partial table still shows; the step fails
-        # itself when a coverage file is missing.
+      - name: Keep this part's coverage files
         if: ${{ !cancelled() }}
-        run: mise run cov-summary >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # `/` is not allowed in an artifact name: part 0/2 uploads coverage-part-0.
+          name: coverage-part-${{ strategy.job-index }}
+          # Only this part's tracefile (job-index k runs part k/2), so no two artifacts hold
+          # the same file for merge-multiple to write over itself (#2266).
+          path: target/coverage/lcov-part-${{ strategy.job-index }}.info
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Keep the Python coverage files
+        # Their own artifact, from the one part that runs cov-py: with them in every part's
+        # artifact, `merge-multiple` wrote several copies over one another into a corrupt JSON.
+        if: ${{ !cancelled() && matrix.part == '0/2' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-python
+          path: |
+            target/coverage/coverage.xml
+            target/coverage/coverage.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  coverage-report:
+    name: Test coverage report
+    # Issue #1967: sums the `coverage` parts' lcov tracefiles and prints the tables. Runs after
+    # a failed part too, so a partial table still shows; cov-merge fails when any of the three parts is missing.
+    needs: coverage
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-part-*
+          path: target/coverage
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-python
+          path: target/coverage
+      - name: Merge the Rust parts
+        run: mise run cov-merge
+      - name: Coverage summary
+        # The step fails itself when a coverage file is missing.
+        if: ${{ !cancelled() }}
+        # Also into the log, where a "could not be read" line is visible without the summary page.
+        run: |
+          set -o pipefail
+          mise run cov-summary | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the coverage files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -279,24 +723,28 @@ jobs:
 
   windows-smoke:
     name: Windows smoke
-    # The tests that can behave differently on Windows — junctions, reparse points, the
-    # .cache link, the pytest basetemp workaround, the target seed's build locks and
-    # robocopy — all live in the Python tree, marked `windows`: crates/ has
-    # no cfg(windows). The module-layers test is marked too, so tach runs on Windows (ADR 0050).
-    # So pull requests pay for a Windows interpreter and a pytest run, not
-    # a Rust build, and the full Windows gate below stays on main. It skips under the skip
-    # condition only (ADR 0047): a failed scope runs it. !cancelled() rather than an
-    # unconditional run, so a run the concurrency group superseded stops here too.
+    # The Windows-specific Python tests — junctions, reparse points, the .cache link, the pytest
+    # basetemp workaround, the target seed's build locks and robocopy — are marked `windows`,
+    # except a few JVM-backed schema suites; crates/ has no #[cfg(windows)] build switch, though
+    # a few Rust branches use cfg!(windows). The module-layers test is marked too, so tach runs
+    # on Windows (ADR 0050). So pushes to main and non-docs pull requests pay for a Windows
+    # interpreter and a pytest run, not a Rust build; the full Windows gate below runs only on
+    # manual dispatch. On pull requests it skips under the skip condition only (ADR 0047): a
+    # failed scope runs it. !cancelled() rather than an unconditional run, so a run the
+    # concurrency group superseded stops here too.
     needs: scope
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
     runs-on: windows-latest
     timeout-minutes: 10
     env:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           install_args: python uv
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -304,20 +752,24 @@ jobs:
 
   windows:
     name: Quality gate (windows)
-    # Main and manual runs only: a warm Windows build still costs about nine minutes, and a
-    # pull request needs it no more than it needs a second opinion on the Rust tree.
-    if: github.event_name != 'pull_request'
+    # Manual runs only: a warm Windows build still costs about nine minutes, and routine
+    # pushes to main get the smoke suite above. Run this before merging changes that touch
+    # Windows toolchains, linking or platform behaviour.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 45
     env:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
           # Java, the Kaitai compiler and prek keep this run's pytest selection identical to the
           # Ubuntu gate's, instead of letting the schema contract and commit-hook tests skip.
-          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
+          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek github:EmbarkStudios/cargo-deny
       - name: Cache Cargo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -327,7 +779,7 @@ jobs:
             .cache/cargo/registry
             .cache/cargo/git
             target
-          key: ${{ runner.os }}-cargo-v3-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-v3-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-v3-
       - name: Install Python environment
@@ -340,31 +792,55 @@ jobs:
 
   msrv:
     name: MSRV check
-    # Skips under the skip condition only (ADR 0047): no docs path reaches the Rust tree.
+    # Skips when scope succeeded and said the change is docs-only (ADR 0047: no docs path
+    # reaches the Rust tree), or when Cargo.toml's rust-version and mise.toml's rust pin name
+    # the same major.minor (msrv_differs=false): then this job's toolchain is the gate's. A
+    # failed or skipped scope, as on a push to main, runs it, so main keeps the backstop.
     needs: scope
-    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    if: ${{ !cancelled() && !(needs.scope.result == 'success' && (needs.scope.outputs.docs_only == 'true' || needs.scope.outputs.msrv_differs == 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Cargo
+        with:
+          persist-credentials: false
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        # #1901: only a push to main saves it, as in `quality`.
         # The msrv job has its own key: it builds with rustup's 1.100, not mise's toolchain and
         # CARGO_HOME, so sharing the gate's cache would rebuild the workspace on every hit.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-msrv-1.100-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-msrv-1.100-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-msrv-1.100-
+      - name: Install the ALSA headers
+        # cpal, the window's sound (ADR 0074), builds against them. Not part of the lavapipe step,
+        # and not cached: a restored .deb installs only against a pinned checksum, and this package
+        # is 115 KB. A slow mirror has held an apt step for minutes, so it has a time limit.
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
       # The repository's allowed-actions policy admits GitHub-owned actions and the two
       # third-party patterns it names; rustup already ships on the runner, so install the
       # MSRV toolchain directly instead of adding another action to the allowlist.
       - name: Install Rust 1.100
         run: rustup toolchain install 1.100 --profile minimal
       - run: cargo +1.100 check --workspace --all-features --locked
+      - name: Save the Cargo cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
   deny:
     name: Dependency policy
@@ -374,15 +850,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The tool comes from taiki-e's prebuilt binary; with auto-install on, mise installed
-      # its own copy as well and compiled it from source inside this job.
+      # As in `quality`: install exactly the toolchain the tasks use.
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          install_args: rust
-      - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          tool: cargo-deny@0.20.2
+          version: 2026.12.11
+          install_args: bun rust python uv github:EmbarkStudios/cargo-deny
+      # The root graph and fuzz/, both locked.
       - run: mise run deny
+      - name: Audit the research site's JavaScript dependencies
+        # #2600: bun.lock from a fresh checkout; fail the job on a high or above advisory.
+        run: mise exec -- bun audit --cwd site --audit-level=high
+      - name: Audit the glTF validator's JavaScript dependencies
+        # #2600: the lockfile alone; --package-lock-only needs no node_modules, and fails on
+        # a high or above advisory.
+        working-directory: tools/glb-check
+        run: npm audit --audit-level=high --package-lock-only
+      - name: Audit the Python dependencies
+        # #2599: every package in uv.lock, all groups and markers; fails on a high, critical, unrated or malicious advisory not ignored in python-deps.toml (ADR 0073).
+        run: mise run audit-py

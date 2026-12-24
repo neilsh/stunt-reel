@@ -1,0 +1,23 @@
+diff --git a/crates/stunt-core/src/flm/timeline.rs b/crates/stunt-core/src/flm/timeline.rs
+index bf1bd4c..3804e31 100644
+--- a/crates/stunt-core/src/flm/timeline.rs
++++ b/crates/stunt-core/src/flm/timeline.rs
+@@ -46,6 +46,10 @@ impl FilmTimeline {
+     #[must_use]
+     pub fn new(slices: Vec<SliceKeyframe>, warnings: Vec<String>) -> Self {
+         let total_ticks = slices.last().map_or(0, |slice| slice.tick);
++        if let Ok(path) = std::env::var("DBG_SLICE_TICKS") {
++            let t: Vec<String> = slices.iter().map(|s| s.tick.to_string()).collect();
++            let _ = std::fs::write(path, t.join("\n"));
++        }
+         Self {
+             slices,
+             total_ticks,
+@@ -155,6 +159,7 @@ impl FilmTimeline {
+         reason = "an exact keyframe or endpoint hit is a sentinel, not a computed result"
+     )]
+     pub fn sample(&self, tick: f32) -> Option<TrajectoryRecord> {
++        let tick = tick + std::env::var("DBG_TICK_FRAC").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+         let first = self.slices.first()?;
+         if !tick.is_finite() || tick < first.tick as f32 {
+             return Some(first.record.clone());

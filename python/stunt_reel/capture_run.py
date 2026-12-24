@@ -1,4 +1,4 @@
-"""The capture run lifecycle: frame capture, video capture and ``make-all`` share one run.
+"""The capture run lifecycle: frame capture, video capture and ``film:archive make`` share one run.
 
 A script hands :func:`execute` a :class:`Job` (a film, a kind of capture and the options the
 person typed) and a *plan*, the one function that differs: it drives the emulator and writes the
@@ -9,7 +9,9 @@ capture into the directory it is given. Everything around the plan is here, once
   no row, the one fallback of retrying the executable that stalled on the unpatched build, which
   prints the row to commit and never writes it;
 * **staging**, unstaged on every path out of the run;
-* **replacing** the film's one capture of the kind by swap (ADR 0028). Nothing caches a capture's
+* **replacing** the film's one capture of the kind by swap (ADR 0028), except that a default
+  frame run refuses to replace the capture the film's ``references.toml`` row pins unless
+  ``--replace`` says so (#1250). Nothing caches a capture's
   digest (:func:`references.capture_digest` re-reads the files), so the swap leaves no stale pin
   to validate; ``tests/test_capture_run.py`` holds that;
 * **provenance** (when, which checkout; the engine build rides in the capture through the layout
@@ -26,7 +28,6 @@ Tests drive a whole run through the ``launch`` seam, which returns a
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sys
@@ -111,6 +112,8 @@ class Job:
     sound_samples: staging.SoundSamples = "stubbed"
     #: A ``.ALL`` to play instead of the film's own; needs *out*, so no stored capture holds it.
     archive: Path | None = None
+    #: Replace a stored capture even when it is the film's pinned reference capture (#1250).
+    replace: bool = False
 
 
 @dataclass(frozen=True)
@@ -301,12 +304,27 @@ def _archive_for(job: Job, film: Path, slug: str) -> Path | None:
     )
 
 
+def _pinned_replacement(job: Job, store: Path, slug: str) -> str | None:
+    """Why a default run refuses to replace the store's capture: it is the pinned reference (#1250)."""
+    if job.replace or job.kind != "frames":
+        return None
+    pinned = references.stored_capture_pin(store, slug)
+    if pinned is None:
+        return None
+    beside = references.BENCH_RECAPTURE.format(slug=slug)
+    return (
+        f"{store / parity_layout.frames_path(slug)} holds the reference capture that "
+        f"{parity_layout.REFERENCES_FILE.as_posix()} pins ({pinned[:12]}); capture beside it "
+        f"with --out {beside}, or pass --replace"
+    )
+
+
 def _film_id(film: Path, archive: Path | None) -> FilmId:
     return FilmId(
         name=film.name,
         flm_bytes=film.stat().st_size,
-        flm_sha256=hashlib.sha256(film.read_bytes()).hexdigest(),
-        all_sha256=hashlib.sha256(archive.read_bytes()).hexdigest() if archive else None,
+        flm_sha256=file_sha256(film),
+        all_sha256=file_sha256(archive) if archive else None,
     )
 
 
@@ -322,7 +340,7 @@ def _builds_to_try(job: Job, slug: str) -> list[game_builds.BuildName]:
     """The builds to try, in order, for the executable *job* runs.
 
     The film's row names one build. With no row the default is patch3, and, only when the run
-    is the default one (no ``--game-root``, no ``--out``), the unpatched build is the fallback.
+    is the default one (no ``--game``, no ``--out``), the unpatched build is the fallback.
     """
     found = references.read_builds(dataroot.REPO_ROOT, slug)
     field = "makeone" if job.kind == "archive" else "playone"
@@ -343,7 +361,8 @@ def _is_stall(exc: BaseException) -> bool:
     The trace budget running out (:data:`BUDGET_MESSAGE`), a film clock that never advances
     (:class:`Stalled`, :class:`~stunt_reel.tac.video.FilmClockStuck`), a script that outran its
     timeout on a running guest (:class:`~stunt_reel.tac.emulator.GuestTimeout`) and MAKEONE
-    writing no complete archive. Nothing else: an emulator that never launched
+    writing no complete archive. Nothing else: a film MAKEONE refuses before it starts
+    (:class:`~stunt_reel.tac.makeone.FilmRefused`) fails on every build, an emulator that never launched
     (:class:`~stunt_reel.tac.emulator.LaunchFailed`) says nothing about the build, a dump pass
     that drifts from its trace is boot-to-boot drift (BIGMAN), a missing emulator no build can
     fix, and a corrupt archive or a full disk is not the build's.
@@ -354,6 +373,8 @@ def _is_stall(exc: BaseException) -> bool:
     """
     if isinstance(exc, automation.ScriptError):
         return BUDGET_MESSAGE in str(exc).lower()
+    if isinstance(exc, makeone.FilmRefused):
+        return False
     return isinstance(exc, (Stalled, GuestTimeout, makeone.MakeOneError, video.FilmClockStuck))
 
 
@@ -395,6 +416,9 @@ def execute(job: Job, plan_: Plan, *, launch: Launch = automation.launched) -> i
                 capture_store.check_replaceable(target)
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
+            pinned = _pinned_replacement(job, store, slug)
+            if pinned is not None:
+                raise Refused(pinned)  # noqa: TRY301 - the refusal is this branch's whole point
         builds = _builds_to_try(job, slug)
     except (Refused, *_REFUSALS, OSError) as exc:
         return report_failure(tag, exc)
@@ -447,9 +471,10 @@ def _attempt(
     job = base.job
     explicit = job.out is not None
     out = _resolve(job.out) if job.out is not None else capture_store.stage(target)
+    if explicit and _taken(job.kind, out):
+        raise Refused(f"{out} already exists; a capture is never written over")
+    existed = out.exists()
     try:
-        if explicit and _taken(job.kind, out):
-            raise Refused(f"{out} already exists; a capture is never written over")
         attempt = replace(base, out=out)
         if job.kind == "archive":
             summary = _run_archive(attempt, build, plan_)
@@ -461,10 +486,31 @@ def _attempt(
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
             summary = f"{summary}\n[{job.tag}] replaced the capture in {target}"
+    except BaseException:
+        if explicit:
+            _discard_incomplete(out, existed=existed)
+        raise
+    else:
         return summary
     finally:
         if not explicit:
             capture_store.discard(out)
+
+
+def _discard_incomplete(out: Path, *, existed: bool) -> None:
+    """Remove a failed explicit out's files, keeping a directory the user made before the run."""
+    if (out / capture_store.META_FILE).exists():
+        return
+    if not existed:
+        capture_store.discard(out)
+        return
+    if not out.is_dir():
+        return
+    for child in out.iterdir():
+        if child.is_dir():
+            capture_store.discard(child)
+        else:
+            child.unlink(missing_ok=True)
 
 
 def _taken(kind: Kind, out: Path) -> bool:
@@ -474,7 +520,7 @@ def _taken(kind: Kind, out: Path) -> bool:
 
 
 def _run_play(attempt: Attempt, film: Path, build: game_builds.BuildName, plan_: Plan) -> str:
-    """Stage the film on the engine of *build* (or ``--game-root``), check it, run the plan."""
+    """Stage the film on the engine of *build* (or ``--game``), check it, run the plan."""
     job = attempt.job
     if attempt.archive is None:
         raise LookupError("a frame or video run plays an archive")
@@ -508,7 +554,7 @@ def _run_archive(attempt: Attempt, build: game_builds.BuildName, plan_: Plan) ->
     game_root = _resolve(job.game_root) if job.game_root is not None else build_root(build)
     exe = game_root / "MAKEONE.EXE"
     if not exe.is_file():
-        raise Refused(f"{exe} not found; run mise run game-builds or pass --game-root")
+        raise Refused(f"{exe} not found; run mise run game-builds or pass --game")
     references.require_builds(
         dataroot.REPO_ROOT,
         attempt.slug,

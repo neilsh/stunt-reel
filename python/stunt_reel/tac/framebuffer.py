@@ -90,7 +90,8 @@ def capture(
     Writes ``frames/tick_{ordinal:04d}.idx`` and ``frames/palettes_{ordinal:04d}.json`` under
     *out_dir*, ordinals from one in emulated-frame order (a file name only), then ``meta.json`` last; each
     frame carries ``film_tick``, its tag, and the slot pass's ``slot_clock`` and ``slot_ticks``
-    when the window pass read them, which parity pairs the page with a render by. *provenance* (when and by which
+    when the window pass read them, which parity pairs the page with a render by, and
+    ``prev_slot_clock`` and ``prev_slot_ticks``, the words of the emulated frame before it. *provenance* (when and by which
     checkout) joins the diagnostics in meta.json, not the capture's identity. *layout* is the
     PLAYONE.EXE build run; its name and hash are recorded as ``playone_build`` and
     ``playone_sha256``. Returns what :func:`write_capture` returns.
@@ -155,6 +156,8 @@ def capture(
                 film_tick=entry.film_tick,
                 slot_clock=None if dump.slot_words is None else dump.slot_words[0],
                 slot_ticks=None if dump.slot_words is None else dump.slot_words[1],
+                prev_slot_clock=(None if dump.prev_slot_words is None else dump.prev_slot_words[0]),
+                prev_slot_ticks=(None if dump.prev_slot_words is None else dump.prev_slot_words[1]),
                 frame_file=f"{CAPTURE_FRAMES_DIR}/{frame_path.name}",
                 palette_file=f"{CAPTURE_FRAMES_DIR}/{palette_path.name}",
             )

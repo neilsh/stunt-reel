@@ -36,7 +36,7 @@ _GONE_WITHIN = 60.0
 
 
 def _spawned(monkeypatch: pytest.MonkeyPatch) -> list[subprocess.Popen[str]]:
-    """Record each process `process_tree.run` spawns, to read its exit code afterwards."""
+    """Record each process `process_tree.run_status` spawns, to read its exit code afterwards."""
     procs: list[subprocess.Popen[str]] = []
     real_spawn = process_tree.spawn
 
@@ -189,11 +189,24 @@ def test_a_stat_line_state_says_whether_the_process_runs(state: str, alive: bool
 def test_a_finished_command_keeps_its_exit_code_and_output() -> None:
     # Under concurrent gates the child's start alone outlasted 30 s (issue #571); 600 s still
     # fails a hung child rather than hanging the run.
-    code, output = process_tree.run(
+    code, output, _timed_out = process_tree.run_status(
         [sys.executable, "-c", "import sys; print('out'); sys.exit(3)"], 600.0
     )
     assert code == 3
     assert "out" in output
+
+
+def test_run_status_tells_a_timeout_from_a_commands_own_124() -> None:
+    """A command may exit 124 itself; only a killed tree sets the timeout flag."""
+    code, _output, timed_out = process_tree.run_status(
+        [sys.executable, "-c", "import sys; sys.exit(124)"], 600.0
+    )
+    assert (code, timed_out) == (124, False)
+
+    code, _output, timed_out = process_tree.run_status(
+        [sys.executable, "-c", "import time; time.sleep(60)"], 0.5
+    )
+    assert (code, timed_out) == (124, True)
 
 
 def test_timeout_kills_the_grandchild_too() -> None:
@@ -249,7 +262,7 @@ def test_an_interrupt_kills_the_tree_and_propagates(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(subprocess.Popen, "communicate", communicate)
     procs = _spawned(monkeypatch)
     with pytest.raises(KeyboardInterrupt):
-        process_tree.run([sys.executable, "-c", "import time; time.sleep(30)"], 60)
+        process_tree.run_status([sys.executable, "-c", "import time; time.sleep(30)"], 60)
     assert len(killed) == 1
     # Killed, not slept out: a child left to finish its sleep exits 0. An elapsed-time bound
     # here failed under concurrent gates (issue #571).
@@ -263,7 +276,9 @@ def test_a_tree_kill_that_does_nothing_still_ends_the_child(
     monkeypatch.setattr(os, "killpg", lambda *_a: None, raising=False)
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: None)
     procs = _spawned(monkeypatch)
-    code, _output = process_tree.run([sys.executable, "-c", "import time; time.sleep(30)"], 1)
+    code, _output, _timed_out = process_tree.run_status(
+        [sys.executable, "-c", "import time; time.sleep(30)"], 1
+    )
     assert code == process_tree.TIMEOUT_EXIT
     assert procs[0].returncode not in (None, 0), "the child slept out its 30 s"
 

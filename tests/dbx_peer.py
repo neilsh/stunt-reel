@@ -41,8 +41,10 @@ class FakePeer:
     or `None` to close the connection.
     """
 
-    def __init__(self, port: int, script: Script = ok) -> None:
+    def __init__(self, port: int, script: Script = ok, *, cwd: Path | None = None) -> None:
         self.script = script
+        #: The emulator's working directory, against which a relative dump path resolves.
+        self.cwd = cwd
         self.memory: dict[int, int] = {}
         self.seen: list[str] = []
         self._sock = socket.create_connection(("127.0.0.1", port), timeout=5)
@@ -59,7 +61,8 @@ class FakePeer:
         seg, off = (int(part, 16) for part in where.split(":"))
         base = seg * 16 + off
         data = bytes(self.memory.get(base + i, 0) for i in range(int(length, 16)))
-        Path(path).write_bytes(data)
+        target = Path(path)
+        (target if self.cwd is None else self.cwd / target).write_bytes(data)
 
     def _serve(self) -> None:
         reader = self._sock.makefile("rb")

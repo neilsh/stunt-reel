@@ -4,7 +4,7 @@
 
 **Question**: does `ctry`'s band follow #501's strict rule once 237 is dropped, and what does that cost its actor IoU (0.5405 recorded)? Would a per-index tolerance on the actor test restore sky bands on `intro` and `land` and make the probe less sensitive to edges, without admitting an actor's pixels into a band (#505)?
 
-**Method**: `mise run parity` on `crates` tree `7aeabce` (every film matched `expected.gpu`, measured on `3449b7b`, to 1.1e-6), RTX 4070. A scratch script (not committed) repeated the [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou) snippet with the actor test `actor[i] == 0` replaced by `actor[i] <= N` (N = 2, 10, 100) or `actor[i] <= x * capall[i]`, where `capall` counts the index's capture pixels over every scored frame (x = 0.01 %, 0.1 %, 1 %). Each band was scored with `parity_probe.py iou`'s window and every-2nd-frame sample, at the #490 shifts (0,0), (0,-15), (0,+10), (+15,0), (+25,+25). The script puts the window around the moved silhouette. At (0,0) it reproduces `parity_probe.py iou` (`ctry` 0.5402 from both), but its shifted figures differ from the #490 journal's by up to 0.015 (`ctry` (0,-15): 0.1533 against 0.1677), so they are compared within this entry only. Track: heuristic, no image offset; no render change, so no sweep.
+**Method**: `mise run parity` on `crates` tree `7aeabce` (every film matched `expected.gpu`, measured on `3449b7b`, to 1.1e-6), RTX 4070. A scratch script (not committed) repeated the [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) snippet with the actor test `actor[i] == 0` replaced by `actor[i] <= N` (N = 2, 10, 100) or `actor[i] <= x * capall[i]`, where `capall` counts the index's capture pixels over every scored frame (x = 0.01 %, 0.1 %, 1 %). Each band was scored with `parity_probe.py iou`'s window and every-2nd-frame sample, at the #490 shifts (0,0), (0,-15), (0,+10), (+15,0), (+25,+25). The script puts the window around the moved silhouette. At (0,0) it reproduces `parity_probe.py iou` (`ctry` 0.5402 from both), but its shifted figures differ from the #490 journal's by up to 0.015 (`ctry` (0,-15): 0.1533 against 0.1677), so they are compared within this entry only. Track: heuristic, no image offset; no render change, so no sweep.
 
 **Result**:
 
@@ -24,7 +24,7 @@
   | 199 | 0.02 % | 0.02 | 0.00 | size, layer, agreement |
 
   None of 161, 165 and 192-199 carries an actor pixel; 237 has 9 px in 3 frames.
-* *Tolerances.* Bands, coverage, admitted actor pixels and IoU per film and rule are the table in [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou). Full shift rows, (0,0) / (0,-15) / (0,+10) / (+15,0) / (+25,+25):
+* *Tolerances.* Bands, coverage, admitted actor pixels and IoU per film and rule are the table in [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou). Full shift rows, (0,0) / (0,-15) / (0,+10) / (+15,0) / (+25,+25):
 
   | Film | Rule | Shift test |
   |---|---|---|
@@ -59,4 +59,4 @@
 
 **Verdict**: `ctry`: adopted, 237 dropped (IoU 0.5402 to 0.5369 on `7aeabce`); the ground ramp and shade greens stay, since rederiving whole leaves a probe in which every shift beats (0,0). Tolerance: rejected, strict rule kept. An edge-sized tolerance (`n<=10`) admits 5 to 26 px and leaves `intro` and `location` as undiscriminating as before; the tolerances that make them discriminate (`intro`'s `n<=100`, `s<=0.01%`, `s<=0.1%`; `location`'s `s<=0.01%`, `s<=0.1%`) admit 93 to 2,607 actor px, the most-painted admitted index in 34 to 84 frames, and `land`'s sky returns only at `s<=1%` (3,111 actor px).
 
-**Lives in**: [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou) and the `ctry` row of `research/parity/references.toml`.
+**Lives in**: [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) and the `ctry` row of `research/parity/references.toml`.

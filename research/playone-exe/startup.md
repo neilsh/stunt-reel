@@ -134,7 +134,7 @@ The disassembly in this directory comes from the unpacked load image, not from a
 4. Optional, for function recovery, decompilation and xrefs: write a full MZ file with `python python/scripts/unlzexe.py --mz corpus/stuntisl/PLAYONE.EXE build/re/playone_unpacked.exe`.
    Load it into Ghidra 12.1 (`x86:LE:16:Real Mode`, `MzLoader`), either directly or through [`rea`](https://github.com/morluto/rea) 6.7. rea's Ghidra adapter refuses DOS MZ on Windows, so run it under WSL or Linux.
    It loads at segment `0x1000`, so analysis address = `0x10000 + image offset`, and it splits segments at relocated paragraphs (`CODE_1` = `0x824`, the VM segment).
-   Ghidra recovers 222 functions but none of the display-list handlers, which are reached only through the self-patching dispatch slots ([`sod-vm.md`](sod-vm.md) section 1).
+   Ghidra recovers 222 functions but none of the display-list handlers, which are reached only through the self-patching dispatch slots ([`sod-vm.md`](sod-vm.md#dispatch)).
    See [`static-tooling.md`](static-tooling.md) for when to use which tool, the address conversions and setup.
 5. Treat zeros in the image as runtime-initialised data (the head of segment `0x1DEA` is a zeroed state block) and a `cs:`-prefixed word store as possibly self-modifying or interrupt-side state before assuming it has a reader.
 

@@ -13,4 +13,4 @@ Lavapipe draws one device's queue on one thread, so a single-film render leaves 
 
 - `stuntreel --workers N` ([`workers.rs`](../../../crates/stunt-cli/src/workers.rs)) runs N children with `--shard K` and `LP_NUM_THREADS=1`, each rendering a contiguous run of whole film seconds ([`shard_samples`](../../../crates/stunt-cli/src/playback.rs)), and joins their stores with `merge_render_dirs` ([`merge.rs`](../../../crates/stunt-score/src/render_store/merge.rs)).
 - `mise run parity -- --workers N` fits jobs x workers to the cores and 953 MiB per process, and starts the longest capture first.
-- Timings and the seven-film byte-identity check: [journal](journal.md), lifted into [`lavapipe-render-time.md` § 5](../../../research/parity/lavapipe-render-time.md#5-multi-vkdevice-in-process-versus-child-processes).
+- Timings and the seven-film byte-identity check: [journal](journal.md), lifted into [`lavapipe-render-time.md` § 5](../../../research/render-perf/lavapipe-render-workers.md#2-multi-vkdevice-in-process-versus-child-processes).

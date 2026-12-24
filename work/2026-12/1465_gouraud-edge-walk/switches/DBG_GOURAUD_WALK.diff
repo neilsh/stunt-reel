@@ -1,0 +1,2459 @@
+diff --git a/crates/stunt-core/src/contracts/shape/mod.rs b/crates/stunt-core/src/contracts/shape/mod.rs
+index 44011e1..69aadb3 100644
+--- a/crates/stunt-core/src/contracts/shape/mod.rs
++++ b/crates/stunt-core/src/contracts/shape/mod.rs
+@@ -465,6 +465,11 @@ pub struct SodModelIr {
+     /// The bounds each run of list-ranked vertices ([`SodVertex::list_rank`]) takes its
+     /// depth from, one per ranked shape, runs not overlapping.
+     pub rank_spheres: Vec<RankSphere>,
++    /// Each Gouraud polygon of three or more corners, in decode order, with its 8.8 corner
++    /// shades, which `PLAYONE`'s edge walk interpolates (`crate::sod::gouraud`). A shape's
++    /// decode fills it; a world built from shapes leaves it empty, and the renderer reads it
++    /// only for shapes it places per frame.
++    pub gouraud: Vec<GouraudPolygon>,
+     /// Provenance of the decode that produced this shape; `None` for authored shapes.
+     decode: Option<DecodeRecord>,
+ }
+@@ -484,6 +489,18 @@ pub struct RankSphere {
+     pub radius: f32,
+ }
+ 
++/// One Gouraud polygon of a shape, as decoded: its corners, their shades and its fan.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct GouraudPolygon {
++    /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
++    /// vertices may be shared with other polygons.
++    pub corners: Vec<u32>,
++    /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
++    pub values: Vec<u16>,
++    /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
++    pub indices: std::ops::Range<u32>,
++}
++
+ /// A length or position in a shape's node, vertex or index arena, as the `u32` that
+ /// [`NodeId`], [`NodeKind::Mesh`] and the GPU index buffer store.
+ #[must_use]
+@@ -508,6 +525,7 @@ impl SodModelIr {
+             indices: Vec::new(),
+             sprites: Vec::new(),
+             rank_spheres: Vec::new(),
++            gouraud: Vec::new(),
+             decode: None,
+         }
+     }
+diff --git a/crates/stunt-core/src/sod/decal_tests.rs b/crates/stunt-core/src/sod/decal_tests.rs
+index 1bb3c86..f0e545f 100644
+--- a/crates/stunt-core/src/sod/decal_tests.rs
++++ b/crates/stunt-core/src/sod/decal_tests.rs
+@@ -86,7 +86,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
+ 
+     for (case_idx, (expected_normal, base_verts)) in test_cases.into_iter().enumerate() {
+         let base_poly = RawPolygon {
+-            vertex_palette: Vec::new(),
++            vertex_shade: Vec::new(),
+             vertices: base_verts.clone(),
+             palette_index: 30,
+             normal: expected_normal,
+@@ -118,7 +118,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
+             .collect();
+ 
+         let decal_poly = RawPolygon {
+-            vertex_palette: Vec::new(),
++            vertex_shade: Vec::new(),
+             vertices: decal_verts.clone(),
+             palette_index: 15,
+             normal: expected_normal,
+@@ -163,7 +163,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
+ #[test]
+ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
+     let base = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [0.0, 0.0, 0.0],
+             [10.0, 0.0, 0.0],
+@@ -180,7 +180,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
+ 
+     // 1. Same plane y=0, but spatially disjoint (x in [50, 60], z in [50, 60])
+     let disjoint = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [50.0, 0.0, 50.0],
+             [60.0, 0.0, 50.0],
+@@ -201,7 +201,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
+ 
+     // 2. Parallel normal [0, 1, 0], overlapping in x-z, but offset in y by 0.01m (> plane_tol 1e-4)
+     let parallel_offset = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [2.0, 0.01, 2.0],
+             [4.0, 0.01, 2.0],
+@@ -223,7 +223,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
+     // 3. Tilted by 5 degrees about z through x = 3 (tan 5 deg ~ 0.0875); matching reads
+     // the winding, not the stored normal
+     let tilted = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [2.0, 0.0875, 2.0],
+             [4.0, -0.0875, 2.0],
+@@ -247,7 +247,7 @@ fn test_challenge_i5_rejection_of_disjoint_and_noncoplanar_facets() {
+ #[test]
+ fn test_coplanar_decal_geometry_resolution() {
+     let base = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-10.0, 0.0, -10.0],
+             [10.0, 0.0, -10.0],
+@@ -264,7 +264,7 @@ fn test_coplanar_decal_geometry_resolution() {
+ 
+     // Overlapping decal on y=0 plane
+     let decal = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-2.0, 0.0, -2.0],
+             [2.0, 0.0, -2.0],
+@@ -281,7 +281,7 @@ fn test_coplanar_decal_geometry_resolution() {
+ 
+     // Disjoint polygon outside base bounds
+     let disjoint = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [50.0, 0.0, 50.0],
+             [60.0, 0.0, 50.0],
+@@ -298,7 +298,7 @@ fn test_coplanar_decal_geometry_resolution() {
+ 
+     // Skewed polygon, tilted about z through the origin
+     let skewed = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-2.0, 0.2, -2.0],
+             [2.0, -0.2, -2.0],
+@@ -337,7 +337,7 @@ fn test_coplanar_decal_geometry_resolution() {
+ #[test]
+ fn test_polygon_bounds_and_overlap() {
+     let p = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[1.0, -2.0, 3.0], [5.0, 10.0, -1.0], [-4.0, 2.0, 8.0]],
+         palette_index: 0,
+         normal: [0.0, 1.0, 0.0],
+@@ -371,7 +371,7 @@ fn test_polygon_bounds_and_overlap() {
+ #[test]
+ fn ground_decal_matches_its_base_by_winding() {
+     let poly = |vertices: Vec<[f32; 3]>| RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         normal: crate::sod::vm::compute_polygon_normal(&vertices),
+         vertices,
+         palette_index: 15,
+@@ -409,7 +409,7 @@ fn ground_square(x0: f32, z0: f32, s: f32, palette_index: u8) -> RawPolygon {
+         [x0, 0.0, z0 + s],
+     ];
+     RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         normal: crate::sod::vm::compute_polygon_normal(&vertices),
+         vertices,
+         palette_index,
+@@ -446,7 +446,7 @@ fn stacked_decals_stay_in_the_plane_in_stream_order() {
+ /// A `MOVETO`/`ZLINETO` segment from `a` to `b` in colour 50.
+ fn line(a: [f32; 3], b: [f32; 3]) -> RawPolygon {
+     RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![a, b],
+         palette_index: 50,
+         normal: [0.0; 3],
+@@ -486,7 +486,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
+             [0.0, y[0], z[1]],
+         ];
+         RawPolygon {
+-            vertex_palette: Vec::new(),
++            vertex_shade: Vec::new(),
+             normal: crate::sod::vm::compute_polygon_normal(&vertices),
+             vertices,
+             palette_index,
+@@ -507,7 +507,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
+     let mut inward = outward.clone();
+     inward.reverse();
+     let disc = |vertices: Vec<[f32; 3]>, normal: [f32; 3]| RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices,
+         palette_index: 7,
+         normal,
+@@ -572,7 +572,7 @@ fn a_line_on_an_earlier_decal_is_a_decal() {
+ /// `y` from `lo` to `hi`.
+ fn wall_facet(lo: [f32; 2], hi: [f32; 2], palette_index: u8) -> RawPolygon {
+     RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [lo[0], hi[1], 2.0],
+             [hi[0], hi[1], 2.0],
+@@ -627,7 +627,7 @@ fn spheres_are_never_decals() {
+         crate::sod::vm::sphere_polygon([x, 0.0, 0.0], 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+     };
+     let floor = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-2.0, 0.0, -2.0],
+             [2.0, 0.0, -2.0],
+@@ -654,7 +654,7 @@ fn blocks_are_never_decals() {
+         crate::sod::vm::block_polygon([x, 0.0, 0.0], 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+     };
+     let floor = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-2.0, 0.0, -2.0],
+             [2.0, 0.0, -2.0],
+diff --git a/crates/stunt-core/src/sod/gouraud.rs b/crates/stunt-core/src/sod/gouraud.rs
+new file mode 100644
+index 0000000..6b77a78
+--- /dev/null
++++ b/crates/stunt-core/src/sod/gouraud.rs
+@@ -0,0 +1,257 @@
++//! `PLAYONE`'s Gouraud polygon fill: the edge walks of the span-table builder `0xCA5D` and
++//! the span interpolation of the filler `0x75DB`, in integers
++//! (`research/playone-exe/terrain-shade.md` section 6).
++//!
++//! [`walk_value`] is the specification the renderer's fragment walk (`mode13h.wgsl`
++//! `gouraud_value`) is tested against.
++
++/// One corner of a polygon on screen: its pixel `[column, row]`, rows counting down, and
++/// its 8.8 shade, `(palette index << 8) | fraction`.
++pub type WalkCorner = ([i32; 2], u16);
++
++/// The 8.8 shade `PLAYONE`'s filler writes at `pixel` of the polygon `corners` (stream
++/// order, at least one), or `None` when a walk does not reach the bottom row, which a
++/// polygon whose corners run round its outline always does.
++///
++/// A row above or below the polygon is taken as its nearest row, and a pixel left or right
++/// of its row's span as the span's nearer end, so a pixel the rasteriser covers outside
++/// `PLAYONE`'s span gets the nearest value `PLAYONE` writes. A row whose span is empty
++/// (its right end left of its left end, which `PLAYONE` skips) gives its left end's value.
++#[must_use]
++pub fn walk_value(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<u16> {
++    let rows: Vec<i32> = corners.iter().map(|&([_, y], _)| y).collect();
++    let top = *rows.iter().min()?;
++    let bottom = *rows.iter().max()?;
++    let row = pixel[1].clamp(top, bottom);
++    let (left_x, right_x, left_v, right_v) = if top == bottom {
++        // `0xCAB4`: one span from the least to the greatest column. The shade pass reuses
++        // the column bounds `[0x41CC]`/`[0x41CE]` as its two ends.
++        let columns = corners.iter().map(|&([x, _], _)| x);
++        let least = columns.clone().min()?;
++        let greatest = columns.max()?;
++        (least, greatest, least, greatest)
++    } else {
++        // The column pass starts at the first topmost corner (`0xC9D4` keeps the first
++        // strictly lesser row), the shade pass at the last (`0x99DD` overwrites on equal).
++        let first = rows.iter().position(|&y| y == top)?;
++        let last = rows.iter().rposition(|&y| y == top)?;
++        let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
++        let shades: Vec<[i32; 2]> = corners
++            .iter()
++            .map(|&([_, y], v)| [y, i32::from(v)])
++            .collect();
++        (
++            walk(&columns, first, Side::Left, row, bottom)?,
++            walk(&columns, first, Side::Right, row, bottom)?,
++            walk(&shades, last, Side::Left, row, bottom)?,
++            walk(&shades, last, Side::Right, row, bottom)?,
++        )
++    };
++    Some(span_value(left_x, right_x, left_v, right_v, pixel[0]))
++}
++
++/// The filler `0x75DB` at column `x` of the span from `left_x` to `right_x` whose ends
++/// have the shades `left_v` and `right_v`: the per-pixel step is the 16-bit difference over
++/// the span's width by `idiv` (`0x7620`), accumulated in 16 bits (`0x7671`).
++fn span_value(left_x: i32, right_x: i32, left_v: i32, right_v: i32, x: i32) -> u16 {
++    let start = low_word(left_v);
++    let width = right_x.saturating_sub(left_x).saturating_add(1);
++    if width <= 0 {
++        return start;
++    }
++    #[expect(
++        clippy::cast_possible_wrap,
++        reason = "`sub ax, [bx]` then `cwd`: the difference as a signed word"
++    )]
++    let difference = i32::from(low_word(right_v).wrapping_sub(start) as i16);
++    // `idiv` truncates toward zero, as `/` does.
++    let step = difference.checked_div(width).unwrap_or(0);
++    let k = x.saturating_sub(left_x).clamp(0, width.saturating_sub(1));
++    start.wrapping_add(low_word(k.wrapping_mul(step)))
++}
++
++/// The low 16 bits of `v`, the register word `PLAYONE` keeps.
++#[expect(
++    clippy::cast_possible_truncation,
++    clippy::cast_sign_loss,
++    reason = "the walk's values are 16-bit registers"
++)]
++fn low_word(v: i32) -> u16 {
++    v as u16
++}
++
++/// Which walk of `0xCA5D` fills a column of the span table.
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum Side {
++    /// The left ends: backward through the corners (`sub si, 4`), the Gouraud stepper
++    /// `0xCB18`, a 16.16 step from the start value.
++    Left,
++    /// The right ends: forward (`add si, 4`), the `POLYZ` walk `0xCDE6`, half a step ahead
++    /// on a shallow edge and a midpoint error term on a steep one.
++    Right,
++}
++
++/// The value walk `side` writes at `row` (between the polygon's top and `bottom`) over
++/// `points`, each `[row, value]`, from the topmost point `start`; `None` if it runs past
++/// every point without reaching `bottom`.
++fn walk(points: &[[i32; 2]], start: usize, side: Side, row: i32, bottom: i32) -> Option<i32> {
++    let n = points.len();
++    let next = |i: usize| match side {
++        Side::Left => (i + n - 1) % n,
++        Side::Right => (i + 1) % n,
++    };
++    let mut from = start;
++    // Each corner starts at most one edge, so a walk that reaches the bottom does so in
++    // `n` edges; the guard stops one that does not.
++    for _ in 0..=n.saturating_mul(2) {
++        let [y0, v0] = *points.get(from)?;
++        // Skip upward corners with the start fixed; a level one restarts there
++        // (`0xCB21..0xCB2C`, `0xCDEC..0xCDF7`).
++        let mut to = next(from);
++        let mut level = false;
++        for _ in 0..n {
++            let y = points.get(to)?[0];
++            if y == y0 {
++                level = true;
++                break;
++            }
++            if y > y0 {
++                break;
++            }
++            to = next(to);
++        }
++        if level {
++            from = to;
++            continue;
++        }
++        let [y1, v1] = *points.get(to)?;
++        if y1 <= y0 {
++            return None;
++        }
++        let edge = Edge {
++            v0,
++            v1,
++            rows: y1 - y0,
++        };
++        if row < y1 {
++            return Some(match side {
++                Side::Left => edge.stepped(row - y0),
++                Side::Right => edge.polyz(row - y0),
++            });
++        }
++        if y1 == bottom {
++            // The last row takes the end corner's own value (`movsw`), except at the end
++            // of a falling shallow right edge, which adds half the whole step (`0xCED8`).
++            return Some(match side {
++                Side::Left => v1,
++                Side::Right => edge.polyz_last(),
++            });
++        }
++        from = to;
++    }
++    None
++}
++
++/// One edge of a walk: from value `v0` to `v1` over `rows` rows (at least 1).
++struct Edge {
++    v0: i32,
++    v1: i32,
++    rows: i32,
++}
++
++impl Edge {
++    /// The signed 16-bit `v0 - v1` (`sub ax, [si+2]`), and its magnitude.
++    fn difference(&self) -> (i32, u32) {
++        #[expect(
++            clippy::cast_possible_wrap,
++            reason = "the walks compare the difference as a signed word"
++        )]
++        let d = i32::from(low_word(self.v0).wrapping_sub(low_word(self.v1)) as i16);
++        (d, d.unsigned_abs())
++    }
++
++    /// The 16.16 step of `magnitude` over the edge's rows by two `div`s, and the second
++    /// one's remainder.
++    fn step(&self, magnitude: u32) -> (u32, u32) {
++        let rows = self.rows.unsigned_abs().max(1);
++        let quotient = magnitude / rows;
++        let rest = (magnitude % rows) << 16;
++        ((quotient << 16) | (rest / rows), rest % rows)
++    }
++
++    /// The 16.16 start value, `v0` in the high word.
++    fn start(&self) -> u32 {
++        u32::from(low_word(self.v0)) << 16
++    }
++
++    /// The Gouraud stepper `0xCB18` at row `r` of the edge: a 16.16 accumulator from the
++    /// start value plus the second `div`'s remainder, stepping by the magnitude's step
++    /// negated for a falling edge (`neg ax; sbb bx, 0` at `0xCB65`); its high word.
++    fn stepped(&self, r: i32) -> i32 {
++        let (d, magnitude) = self.difference();
++        let (step, remainder) = self.step(magnitude);
++        let step = if d >= 0 { step.wrapping_neg() } else { step };
++        let acc = self
++            .start()
++            .wrapping_add(remainder)
++            .wrapping_add(step.wrapping_mul(r.unsigned_abs()));
++        i32::from(high_word(acc))
++    }
++
++    /// The `POLYZ` forward walk `0xCDE6` at row `r` of the edge (below its last row).
++    fn polyz(&self, r: i32) -> i32 {
++        let (d, magnitude) = self.difference();
++        let r = r.unsigned_abs();
++        let rows = self.rows.unsigned_abs().max(1);
++        if magnitude <= rows {
++            // Steep (`0xCE4E`, `0xCEE4`): one unit per borrow of an error term starting at
++            // `rows` and losing `2 * magnitude` a row.
++            let units = (2 * magnitude * r + rows - 1) / (2 * rows);
++            let units = i32::try_from(units).unwrap_or(0);
++            return if d >= 0 { self.v0 - units } else { self.v0 + units };
++        }
++        let (step, _) = self.step(magnitude);
++        let half = step >> 1;
++        let acc = if d >= 0 {
++            // Falling (`0xCE91`): the first row at the start value, then half a step
++            // behind it.
++            if r == 0 {
++                return self.v0;
++            }
++            self.start()
++                .wrapping_sub(half)
++                .wrapping_sub(step.wrapping_mul(r - 1))
++        } else {
++            // Rising (`0xCE09`): half a step ahead from the first row.
++            self.start()
++                .wrapping_add(half)
++                .wrapping_add(step.wrapping_mul(r))
++        };
++        i32::from(high_word(acc))
++    }
++
++    /// The `POLYZ` walk's value at the polygon's bottom row when this edge ends there.
++    fn polyz_last(&self) -> i32 {
++        let (d, magnitude) = self.difference();
++        let rows = self.rows.unsigned_abs().max(1);
++        if d >= 0 && magnitude > rows {
++            let whole = i32::try_from(magnitude / rows).unwrap_or(0);
++            self.v1 + (whole >> 1)
++        } else {
++            self.v1
++        }
++    }
++}
++
++/// The high word of a 16.16 accumulator.
++#[expect(
++    clippy::cast_possible_truncation,
++    reason = "a u32 shifted right 16 fits a u16"
++)]
++fn high_word(acc: u32) -> u16 {
++    (acc >> 16) as u16
++}
++
++#[cfg(test)]
++#[path = "gouraud_tests.rs"]
++mod tests;
+diff --git a/crates/stunt-core/src/sod/gouraud_tests.rs b/crates/stunt-core/src/sod/gouraud_tests.rs
+new file mode 100644
+index 0000000..f0bccf9
+--- /dev/null
++++ b/crates/stunt-core/src/sod/gouraud_tests.rs
+@@ -0,0 +1,78 @@
++use super::*;
++
++/// A right triangle: the top corner, the bottom right one, the bottom left one.
++const RISING: [WalkCorner; 3] = [([0, 0], 0x1000), ([4, 4], 0x1800), ([0, 4], 0x1000)];
++
++#[test]
++fn a_rising_right_edge_runs_half_a_step_ahead() {
++    // Row 2: the right walk is at column 2 (steep, midpoint) and 0x1000 + 512 * 2.5;
++    // the span 0x1000..0x1500 over three pixels steps by 1280 / 3 = 426.
++    assert_eq!(walk_value(&RISING, [2, 2]), Some(0x1354));
++    assert_eq!(walk_value(&RISING, [0, 2]), Some(0x1000));
++}
++
++#[test]
++fn the_bottom_row_takes_the_end_corners_value() {
++    // Row 4 spans 0..4 from 0x1000 to 0x1800: 2048 / 5 = 409 a pixel.
++    assert_eq!(walk_value(&RISING, [4, 4]), Some(0x1000 + 4 * 409));
++}
++
++#[test]
++fn a_falling_shallow_right_edge_ends_half_its_whole_step_past_the_corner() {
++    let corners = [([0, 0], 0x2000), ([2, 2], 0x1000), ([0, 2], 0x2000)];
++    // Row 1: half a step behind the start, 0x2000 - 0x400, at column 1.
++    assert_eq!(walk_value(&corners, [1, 1]), Some(0x1E00));
++    // Row 2: the right end is 0x1000 + 0x800 / 2, so the span steps by -0xC00 / 3.
++    assert_eq!(walk_value(&corners, [2, 2]), Some(0x1800));
++}
++
++#[test]
++fn the_left_walk_steps_from_the_second_divisions_remainder() {
++    let corners = [([0, 0], 0x0300), ([3, 3], 0x0300), ([0, 3], 0x0001)];
++    // 767 / 3 rows: step 255 + 43690 / 65536, remainder 2.
++    assert_eq!(walk_value(&corners, [0, 1]), Some(0x0200));
++    assert_eq!(walk_value(&corners, [0, 2]), Some(0x0100));
++    assert_eq!(walk_value(&corners, [0, 3]), Some(0x0001));
++}
++
++#[test]
++fn a_quad_whose_shades_are_not_coplanar_differs_from_its_fan() {
++    // The fan (0, 1, 2), (0, 2, 3) puts pixel (3, 3) on the diagonal at 0x1000; the walk
++    // interpolates the left edge to 0x1600 and the span to 0x1000 over five pixels.
++    let corners = [
++        ([0, 0], 0x1000),
++        ([4, 0], 0x1000),
++        ([4, 4], 0x1000),
++        ([0, 4], 0x1800),
++    ];
++    assert_eq!(walk_value(&corners, [3, 3]), Some(0x1600 - 3 * 307));
++}
++
++#[test]
++fn a_polygon_on_one_row_takes_its_columns_as_its_shades() {
++    let corners = [([3, 5], 0x4080), ([10, 5], 0x4080), ([6, 5], 0x4080)];
++    assert_eq!(walk_value(&corners, [7, 5]), Some(3));
++}
++
++#[test]
++fn a_pixel_off_the_polygon_takes_the_nearest_row_and_span_end() {
++    assert_eq!(walk_value(&RISING, [9, -3]), walk_value(&RISING, [0, 0]));
++    assert_eq!(walk_value(&RISING, [-2, 9]), walk_value(&RISING, [0, 4]));
++    assert_eq!(walk_value(&RISING, [9, 2]), walk_value(&RISING, [2, 2]));
++}
++
++#[test]
++fn the_span_step_is_a_signed_word_and_wraps() {
++    // 0x9000 - 0 is -0x7000 as a word, so the span steps down through 0.
++    assert_eq!(span_value(0, 1, 0x0000, 0x9000, 1), 0xC800);
++}
++
++#[test]
++fn an_empty_span_gives_its_left_end() {
++    assert_eq!(span_value(5, 3, 0x1234, 0x2000, 4), 0x1234);
++}
++
++#[test]
++fn a_walk_that_never_descends_gives_none() {
++    assert_eq!(walk(&[[0, 0], [0, 1], [0, 2]], 0, Side::Left, 0, 1), None);
++}
+diff --git a/crates/stunt-core/src/sod/mod.rs b/crates/stunt-core/src/sod/mod.rs
+index 600b5b3..1c76514 100644
+--- a/crates/stunt-core/src/sod/mod.rs
++++ b/crates/stunt-core/src/sod/mod.rs
+@@ -6,6 +6,7 @@
+ mod bank;
+ mod collision;
+ mod decal;
++pub mod gouraud;
+ mod light;
+ mod tessellate;
+ mod vm;
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 7e2905a..a7dfd57 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -12,7 +12,7 @@ use crate::anchor::AnchorPoint;
+ use std::collections::HashMap;
+ 
+ use crate::contracts::shape::{
+-    DecodeMode, DecodeRecord, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
++    DecodeMode, DecodeRecord, GouraudPolygon, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
+     VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
+     VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index, is_sphere_corner,
+ };
+@@ -275,10 +275,9 @@ fn process_polygon_batch(
+         let mut poly_indices = Vec::with_capacity(num_v);
+         for (corner, v_pos) in poly.vertices.iter().enumerate() {
+             let palette_index = poly
+-                .vertex_palette
++                .vertex_shade
+                 .get(corner)
+-                .copied()
+-                .unwrap_or(poly.palette_index);
++                .map_or(poly.palette_index, |&shade| shade.to_be_bytes()[0]);
+             let normal = disc_centre.map_or(poly.normal, |c| {
+                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+             });
+@@ -313,11 +312,19 @@ fn process_polygon_batch(
+         }
+ 
+         // Convex polygon fan triangulation: (0, 1, 2), (0, 2, 3), ...
++        let fan_start = arena_index(ir.indices.len());
+         if let Some((&root_idx, rest)) = poly_indices.split_first() {
+             for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
+                 ir.indices.extend([root_idx, b, c]);
+             }
+         }
++        if poly.vertex_shade.len() == num_v {
++            ir.gouraud.push(GouraudPolygon {
++                corners: poly_indices,
++                values: poly.vertex_shade.clone(),
++                indices: fan_start..arena_index(ir.indices.len()),
++            });
++        }
+     }
+ 
+     // The lists only grow after the offsets were taken, so neither subtraction clamps.
+diff --git a/crates/stunt-core/src/sod/tessellate_tests.rs b/crates/stunt-core/src/sod/tessellate_tests.rs
+index bec29c0..2131bb0 100644
+--- a/crates/stunt-core/src/sod/tessellate_tests.rs
++++ b/crates/stunt-core/src/sod/tessellate_tests.rs
+@@ -31,7 +31,7 @@ fn make_sod_header(
+ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
+     // Base triangle
+     let tri1 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -43,7 +43,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
+ 
+     // tri2 shares vertices 0 and 1 with tri1, identical normal and palette -> those 2 MUST weld
+     let tri2 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -55,7 +55,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
+ 
+     // tri3 shares vertices [0.0, 0.0, 0.0] and [2.0, 0.0, 0.0], but different palette index 20 -> MUST NOT weld
+     let tri3 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, -2.0, 0.0]],
+         palette_index: 20,
+         normal: [0.0, 0.0, 1.0],
+@@ -67,7 +67,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
+ 
+     // tri4 shares vertex [0.0, 0.0, 0.0], but normal is [0, 1, 0] -> MUST NOT weld
+     let tri4 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 1.0, 0.0],
+@@ -105,7 +105,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
+ fn test_challenge_i5_decal_edge_sharing_and_welding() {
+     // Base quad at z=0 (Palette 10)
+     let base = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [-10.0, -10.0, 0.0],
+             [10.0, -10.0, 0.0],
+@@ -122,7 +122,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
+ 
+     // Decal triangle 1: vertices (0,0), (2,0), (0,2) at z=0
+     let decal1 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
+         palette_index: 15,
+         normal: [0.0, 0.0, 1.0],
+@@ -134,7 +134,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
+ 
+     // Decal triangle 2: vertices (2,0), (2,2), (0,2) at z=0 (shares edge with decal1)
+     let decal2 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
+         palette_index: 15,
+         normal: [0.0, 0.0, 1.0],
+@@ -177,7 +177,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
+ fn test_challenge_i1_welding_distance_threshold_oracle() {
+     // Sub-threshold separation (0.00004 m < 1e-4 tolerance) -> MUST WELD
+     let poly_a = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -187,7 +187,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
+         sphere: false,
+     };
+     let poly_b = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [0.00004, 0.0, 0.0],
+             [1.00004, 0.0, 0.0],
+@@ -210,7 +210,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
+ 
+     // Super-threshold separation (0.0003 m > 1e-4 tolerance) -> MUST NOT WELD
+     let poly_c = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -220,7 +220,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
+         sphere: false,
+     };
+     let poly_d = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0003, 0.0, 0.0], [1.0003, 0.0, 0.0], [0.0, 1.0003, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -242,7 +242,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
+ #[test]
+ fn test_attribute_preserving_vertex_welding() {
+     let p1 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 0.0, 1.0],
+@@ -256,7 +256,7 @@ fn test_attribute_preserving_vertex_welding() {
+ 
+     // p3: same positions, but different normal -> distinct vertices
+     let p3 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index: 10,
+         normal: [0.0, 1.0, 0.0],
+@@ -268,7 +268,7 @@ fn test_attribute_preserving_vertex_welding() {
+ 
+     // p4: same positions, but different palette index -> distinct vertices
+     let p4 = RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index: 25,
+         normal: [0.0, 0.0, 1.0],
+@@ -422,7 +422,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
+         normal: [0.0, 0.0, 1.0],
+     };
+     let decal = |palette_index: u8, visibility| RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+         palette_index,
+         normal: [0.0, 0.0, 1.0],
+@@ -461,7 +461,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
+ #[test]
+ fn a_tied_polygon_keeps_its_own_vertices() {
+     let square = |x0: f32, x1: f32| RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![
+             [x0, 1.0, 0.0],
+             [x1, 1.0, 0.0],
+@@ -486,7 +486,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
+ /// A flat triangle of `palette` at height `y`, marked an `OP_SPHERE`'s when `sphere`.
+ fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
+     RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![[0.0, y, 0.0], [2.0, y, 0.0], [0.0, y, 2.0]],
+         palette_index: palette,
+         normal: [0.0, 1.0, 0.0],
+@@ -644,3 +644,46 @@ fn a_block_corner_reaches_the_rank_sphere_by_its_size() {
+     assert!(rank.radius >= 3.0 - 1e-4, "radius {}", rank.radius);
+     assert!(rank.radius <= 3.0 + 1e-4, "radius {}", rank.radius);
+ }
++
++/// A Gouraud pentagon after a flat triangle: one side-table entry naming its five welded
++/// corners in stream order, their shades and its nine-index fan.
++#[test]
++fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
++    let flat = RawPolygon {
++        vertex_shade: Vec::new(),
++        vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
++        palette_index: 10,
++        normal: [0.0, 0.0, 1.0],
++        flags: 0,
++        is_decal: false,
++        visibility: VisibilityCondition::Always,
++        sphere: false,
++    };
++    let shades = vec![0x1000, 0x1180, 0x1201, 0x13FF, 0x1400];
++    let pentagon = RawPolygon {
++        vertex_shade: shades.clone(),
++        vertices: vec![
++            [0.0, 0.0, 5.0],
++            [2.0, 0.0, 5.0],
++            [3.0, 1.0, 5.0],
++            [1.0, 3.0, 5.0],
++            [-1.0, 1.0, 5.0],
++        ],
++        palette_index: 0x12,
++        ..flat.clone()
++    };
++    let ir = crate::sod::tessellate::build_sod_model_ir("GOURAUD", &[flat, pentagon]);
++    let [polygon] = ir.gouraud.as_slice() else {
++        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
++    };
++    assert_eq!(polygon.corners, vec![3, 4, 5, 6, 7]);
++    assert_eq!(polygon.values, shades);
++    assert_eq!(polygon.indices, 3..12);
++    assert_eq!(ir.indices[3..12], [3, 4, 5, 3, 5, 6, 3, 6, 7]);
++    let palette: Vec<u8> = polygon
++        .corners
++        .iter()
++        .map(|&c| ir.vertices[c as usize].palette_index)
++        .collect();
++    assert_eq!(palette, vec![0x10, 0x11, 0x12, 0x13, 0x14]);
++}
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index 3db73fb..701246b 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -217,6 +217,22 @@ fn shade_level(s: i32, base: i32) -> i32 {
+     ((s >> 1) >> 8) - if base == 0x10 { 2 } else { 0 }
+ }
+ 
++/// A Gouraud vertex's 8.8 shade, `(index << 8) | fraction`, for shade word `s` (already
++/// halved for `GVPOLY16`) at ramp step `level` ([`shade_level`]): the index is
++/// [`shade_colour`] clamped to the palette, and the fraction is the low byte of `s >> 1`,
++/// zero when the level clamps at 0 (`xor ax, ax` at `0x99F1`).
++fn shade_value(s: i32, base: i32, level: i32) -> u16 {
++    #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
++    let index = shade_colour(base, level).clamp(0, 255) as u16;
++    #[expect(
++        clippy::cast_possible_truncation,
++        clippy::cast_sign_loss,
++        reason = "the low byte of the halved word, as `PLAYONE` keeps it in AL"
++    )]
++    let fraction = if level < 0 { 0 } else { (s >> 1) as u8 };
++    (index << 8) | u16::from(fraction)
++}
++
+ /// The colour index `base + max(0, level)` before clamping.
+ #[expect(
+     clippy::arithmetic_side_effects,
+@@ -247,10 +263,12 @@ pub(crate) struct RawPolygon {
+     pub vertices: Vec<[f32; 3]>,
+     /// VGA Mode 13h palette index `0..=255` per `[I3]`.
+     pub palette_index: u8,
+-    /// Palette index at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
+-    /// `vertices`, which the renderer interpolates across it; empty for a flat polygon,
+-    /// which is drawn at `palette_index` throughout.
+-    pub vertex_palette: Vec<u8>,
++    /// 8.8 shade at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
++    /// `vertices`: the palette index in the high byte and the fraction `PLAYONE`'s filler
++    /// carries in the low byte (`research/playone-exe/terrain-shade.md` sections 5-6). The
++    /// renderer interpolates it across the polygon; empty for a flat polygon, which is drawn
++    /// at `palette_index` throughout.
++    pub vertex_shade: Vec<u16>,
+     /// Outward unit surface normal `[nx, ny, nz]`.
+     pub normal: [f32; 3],
+     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
+@@ -297,7 +315,7 @@ pub(crate) fn sphere_polygon(
+         })
+         .collect();
+     RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices,
+         palette_index,
+         normal: [0.0; 3],
+@@ -401,7 +419,7 @@ fn disc_polygons(
+     [(cw, n), (ccw, [-n[0], -n[1], -n[2]])]
+         .into_iter()
+         .map(|(vertices, normal)| RawPolygon {
+-            vertex_palette: Vec::new(),
++            vertex_shade: Vec::new(),
+             vertices,
+             palette_index,
+             normal,
+@@ -432,7 +450,7 @@ fn line_polygons(
+         return None;
+     }
+     Some(RawPolygon {
+-        vertex_palette: Vec::new(),
++        vertex_shade: Vec::new(),
+         vertices: vec![a, b],
+         palette_index,
+         normal: [0.0; 3],
+@@ -465,7 +483,7 @@ fn dot_polygons(
+             let verts = tri.to_vec();
+             let normal = compute_polygon_normal(&verts);
+             out.push(RawPolygon {
+-                vertex_palette: Vec::new(),
++                vertex_shade: Vec::new(),
+                 vertices: verts,
+                 palette_index,
+                 normal,
+@@ -1265,7 +1283,7 @@ impl<'a> Vm<'a> {
+         } else {
+             let norm = compute_polygon_normal(&poly_verts);
+             self.polygons.push(RawPolygon {
+-                vertex_palette: Vec::new(),
++                vertex_shade: Vec::new(),
+                 vertices: poly_verts,
+                 palette_index: self.cur_color,
+                 normal: norm,
+@@ -1310,22 +1328,20 @@ impl<'a> Vm<'a> {
+             poly_verts.push(self.metric_vertex(r_idx));
+         }
+ 
+-        // Each vertex gets its own ramp index, which the renderer interpolates in
+-        // screen space as the filler `0x75DB` does (`research/playone-exe/
+-        // terrain-shade.md` sections 5-6); the vertex fraction is dropped. The mean
+-        // level is the polygon's own index, which decal detection compares.
++        // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
++        // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
++        // terrain-shade.md` sections 5-6). The mean level is the polygon's own index, which
++        // decal detection compares.
+         let base = i32::from((ramp >> 8) as u8);
+         let sixteen = opcode == OP_GVPOLY16;
+-        let levels: Vec<i32> = vertex_shades
++        let words: Vec<i32> = vertex_shades
+             .iter()
+             .map(|&off| {
+-                let mut s = self.shade_words.get((off / 2) & 2047);
+-                if sixteen {
+-                    s >>= 1;
+-                }
+-                shade_level(s, base)
++                let s = self.shade_words.get((off / 2) & 2047);
++                if sixteen { s >> 1 } else { s }
+             })
+             .collect();
++        let levels: Vec<i32> = words.iter().map(|&s| shade_level(s, base)).collect();
+         let level_sum: i32 = levels.iter().sum();
+         let level = level_sum
+             .checked_div(i32::try_from(vertex_shades.len()).unwrap_or(1))
+@@ -1333,10 +1349,10 @@ impl<'a> Vm<'a> {
+         #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+         let palette_index = shade_colour(base, level).clamp(0, 255) as u8;
+ 
+-        #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+-        let vertex_palette: Vec<u8> = levels
++        let vertex_shade: Vec<u16> = words
+             .iter()
+-            .map(|&l| shade_colour(base, l).clamp(0, 255) as u8)
++            .zip(&levels)
++            .map(|(&s, &l)| shade_value(s, base, l))
+             .collect();
+         if let [a, b] = poly_verts[..] {
+             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
+@@ -1345,7 +1361,7 @@ impl<'a> Vm<'a> {
+                 .extend(line_polygons(a, b, palette_index, self.current_visibility));
+         } else {
+             self.polygons.push(RawPolygon {
+-                vertex_palette,
++                vertex_shade,
+                 normal: compute_polygon_normal(&poly_verts),
+                 vertices: poly_verts,
+                 palette_index,
+diff --git a/crates/stunt-core/src/sod/vm_tests.rs b/crates/stunt-core/src/sod/vm_tests.rs
+index 659e02b..454c8d5 100644
+--- a/crates/stunt-core/src/sod/vm_tests.rs
++++ b/crates/stunt-core/src/sod/vm_tests.rs
+@@ -1082,6 +1082,51 @@ fn test_gvpoly16_gives_each_vertex_its_own_ramp_index() {
+     assert_eq!(corners, vec![0x30, 63, 63]);
+ }
+ 
++/// A Gouraud polygon keeps each vertex's 8.8 shade in the shape's side table: the index in
++/// the high byte, the fraction of the halved shade word in the low one, and no fraction where
++/// the level clamps at 0.
++#[test]
++fn test_gvpoly16_keeps_each_vertex_shade_with_its_fraction() {
++    use crate::sod::vm::OP_GVPOLY16;
++    let mut bytes = sort_prelude();
++    push_words(&mut bytes, &[0x0156, 0, 2]);
++    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
++        for c in n {
++            bytes.extend_from_slice(&c.to_le_bytes());
++        }
++    }
++    push_words(&mut bytes, &[OP_GVPOLY16, 3, 0, 12, 24]);
++    push_words(&mut bytes, &[0x3003, 0, 2, 2, OP_RETURN]);
++    let ir = decode(&bytes, "GVPOLY16-SHADE").expect("decode gvpoly16");
++    let [polygon] = ir.gouraud.as_slice() else {
++        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
++    };
++    assert_eq!(polygon.corners, ir.indices[..3].to_vec());
++    assert_eq!(polygon.indices, 0..3);
++    // The lit vertices' shade word, halved for GVPOLY16 and again by `sar ax, 1`, is 0x0FFF:
++    // level 15 (index 0x30 + 15) with fraction 0xFF. The unlit vertex's level is negative,
++    // clamped to the base with no fraction.
++    assert_eq!(polygon.values, vec![0x3000, 0x3FFF, 0x3FFF]);
++    for (&corner, &value) in polygon.corners.iter().zip(&polygon.values) {
++        assert_eq!(
++            ir.vertices[corner as usize].palette_index,
++            value.to_be_bytes()[0]
++        );
++    }
++}
++
++/// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.
++#[test]
++fn test_flat_polygons_and_gouraud_lines_have_no_gouraud_entry() {
++    use crate::sod::vm::OP_GVPOLY16;
++    let mut bytes = sort_prelude();
++    push_words(&mut bytes, &[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]);
++    push_words(&mut bytes, &[OP_GVPOLY16, 2, 0, 12, 0x3002, 0, 0, OP_RETURN]);
++    let ir = decode(&bytes, "FLAT").expect("decode flat");
++    assert!(!ir.indices.is_empty());
++    assert!(ir.gouraud.is_empty());
++}
++
+ fn push_words(bytes: &mut Vec<u8>, words: &[u16]) {
+     for w in words {
+         bytes.extend_from_slice(&w.to_le_bytes());
+diff --git a/crates/stunt-render/src/gouraud.rs b/crates/stunt-render/src/gouraud.rs
+new file mode 100644
+index 0000000..a133fb2
+--- /dev/null
++++ b/crates/stunt-render/src/gouraud.rs
+@@ -0,0 +1,248 @@
++//! Gouraud polygons of per-frame shapes filled by `PLAYONE`'s edge walk
++//! (`stunt_core::sod::gouraud`, `research/playone-exe/terrain-shade.md` section 6).
++//!
++//! Each Gouraud polygon of a shape ([`SodModelIr::gouraud`]) gets its own copy of its
++//! corners, so every vertex of its fan names it, and one [`GpuCorner`] per corner in the
++//! shape's corner buffer (`@group(3)`). A copied vertex carries `corner + 1` in the second
++//! stream's shape word, unused on a shape's vertices ([`crate::mesh::ApexVertex`]); the
++//! vertex stage reads its corner's 8.8 shade, and the fragment stage walks the polygon's
++//! corners. The world keeps its fan and its shared vertices (#1278).
++
++use std::sync::OnceLock;
++
++use stunt_core::contracts::{SodModelIr, arena_index};
++
++use crate::outline::{Outlined, outlined_with_words};
++
++/// The render switch choosing the fill (`DBG_GOURAUD_WALK`, temporary): 0 the fan with
++/// whole vertex levels rounded; 1 the fan with each vertex's 8.8 shade floored; 2 the edge
++/// walk for polygons of four or more corners and 1 for triangles; 3 the edge walk for every
++/// Gouraud polygon.
++pub(crate) fn walk_mode() -> u32 {
++    static MODE: OnceLock<u32> = OnceLock::new();
++    *MODE.get_or_init(|| {
++        std::env::var("DBG_GOURAUD_WALK")
++            .ok()
++            .and_then(|v| v.parse().ok())
++            .unwrap_or(0)
++    })
++}
++
++/// One corner of a Gouraud polygon in a shape's corner buffer, as `mode13h.wgsl`'s
++/// `GouraudCorner` reads it.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
++pub(crate) struct GpuCorner {
++    /// The corner's position in the shape's frame; `w` is 1.
++    pub(crate) position: [f32; 4],
++    /// `x` the corner's 8.8 shade; `y` the polygon's first corner in the buffer; `z` its
++    /// corner count; `w` 1 when the fragment stage fills the polygon by the edge walk, 0
++    /// when it interpolates the fan.
++    pub(crate) info: [u32; 4],
++}
++
++/// A shape with its Gouraud polygons given corners of their own ([`walked`]).
++#[derive(Debug, Clone)]
++pub(crate) struct Walked {
++    /// The shape, each walked polygon's fan pointed at its own corners, appended after the
++    /// shape's vertices.
++    pub(crate) ir: SodModelIr,
++    /// One shape word per vertex of `ir`: `corner + 1` for a polygon's own corner, 0 for any
++    /// other vertex; empty when no polygon was walked.
++    pub(crate) word: Vec<u32>,
++    /// The corner buffer, polygon after polygon; empty when no polygon was walked.
++    pub(crate) corners: Vec<GpuCorner>,
++}
++
++/// `ir` with each of its Gouraud polygons given its own corners under the fill `mode`
++/// ([`walk_mode`]); `ir` unchanged, with no words or corners, for mode 0 or a shape with
++/// none.
++///
++/// The copies are appended, so the vertex count grows and the index count does not. A
++/// rank sphere covering every vertex is stretched over the copies, which then take their
++/// depth from it as their originals do.
++#[must_use]
++pub(crate) fn walked(ir: &SodModelIr, mode: u32) -> Walked {
++    if mode == 0 || ir.gouraud.is_empty() {
++        return Walked {
++            ir: ir.clone(),
++            word: Vec::new(),
++            corners: Vec::new(),
++        };
++    }
++    let mut out = ir.clone();
++    let shared = arena_index(ir.vertices.len());
++    let mut word = vec![0u32; ir.vertices.len()];
++    let mut corners = Vec::new();
++    for polygon in &ir.gouraud {
++        let count = polygon.corners.len();
++        let fan = polygon.indices.start as usize..polygon.indices.end as usize;
++        let (Some(slots), true) = (
++            out.indices.get_mut(fan),
++            polygon.values.len() == count && count >= 3,
++        ) else {
++            continue;
++        };
++        if slots.len() != 3 * (count - 2) {
++            continue;
++        }
++        let first = arena_index(corners.len());
++        let walk = u32::from(count >= 4 || mode == 3) * u32::from(mode >= 2);
++        let base = arena_index(out.vertices.len());
++        for (k, (&corner, &value)) in polygon.corners.iter().zip(&polygon.values).enumerate() {
++            let Some(&vertex) = ir.vertices.get(corner as usize) else {
++                continue;
++            };
++            out.vertices.push(vertex);
++            word.push(first + arena_index(k) + 1);
++            let [x, y, z] = vertex.position;
++            corners.push(GpuCorner {
++                position: [x, y, z, 1.0],
++                info: [u32::from(value), first, arena_index(count), walk],
++            });
++        }
++        // The fan the decoder laid down, (0, 1, 2), (0, 2, 3), ..., over the copies.
++        for (i, triangle) in slots.chunks_exact_mut(3).enumerate() {
++            let i = arena_index(i);
++            triangle.copy_from_slice(&[base, base + i + 1, base + i + 2]);
++        }
++    }
++    for sphere in &mut out.rank_spheres {
++        if sphere.vertices.end == shared {
++            sphere.vertices.end = arena_index(out.vertices.len());
++        }
++    }
++    out.gouraud.clear();
++    Walked {
++        ir: out,
++        word,
++        corners,
++    }
++}
++
++/// `ir`, a shape the renderer places per frame, walked under [`walk_mode`] and outlined, with
++/// its corner buffer.
++#[must_use]
++pub(crate) fn outlined_shape(ir: &SodModelIr) -> (Outlined, Vec<GpuCorner>) {
++    let w = walked(ir, walk_mode());
++    (outlined_with_words(&w.ir, &w.word), w.corners)
++}
++
++/// A storage buffer holding `corners` (one zeroed corner when empty, since a binding cannot
++/// be empty) and its `@group(3)` bind group under `layout`.
++pub(crate) fn corner_bind_group(
++    device: &wgpu::Device,
++    layout: &wgpu::BindGroupLayout,
++    corners: &[GpuCorner],
++) -> (wgpu::Buffer, wgpu::BindGroup) {
++    let zero = [GpuCorner::default()];
++    let contents: &[GpuCorner] = if corners.is_empty() { &zero } else { corners };
++    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
++        label: Some("stunt_gouraud_corners"),
++        size: size_of_val(contents) as u64,
++        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
++        mapped_at_creation: true,
++    });
++    {
++        #[expect(
++            clippy::expect_used,
++            reason = "a buffer created mapped maps its whole range"
++        )]
++        let mut mapped = buffer
++            .slice(..)
++            .get_mapped_range_mut()
++            .expect("a buffer created mapped maps its whole range");
++        mapped.copy_from_slice(bytemuck::cast_slice(contents));
++    }
++    buffer.unmap();
++    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
++        label: Some("stunt_gouraud_corners_group"),
++        layout,
++        entries: &[wgpu::BindGroupEntry {
++            binding: 0,
++            resource: buffer.as_entire_binding(),
++        }],
++    });
++    (buffer, bind_group)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use stunt_core::contracts::{GouraudPolygon, NodeKind, SodVertex, VisibilityCondition};
++
++    fn vertex(x: f32, palette_index: u8) -> SodVertex {
++        SodVertex {
++            position: [x, 0.0, 0.0],
++            normal: [0.0, 0.0, 1.0],
++            palette_index,
++            flags: 0,
++            scenery_class: 0,
++            decal_tie: 0,
++            list_rank: 0,
++        }
++    }
++
++    /// A pentagon fanned from corner 0, its corners welded into vertices 0..5.
++    fn pentagon() -> SodModelIr {
++        let mut ir = SodModelIr::new("PENTA");
++        ir.vertices = (0..5u8).map(|i| vertex(f32::from(i), 16 + i)).collect();
++        ir.indices = vec![0, 1, 2, 0, 2, 3, 0, 3, 4];
++        ir.allocate_node(
++            "BASE",
++            None,
++            [0.0; 16],
++            VisibilityCondition::Always,
++            NodeKind::Mesh {
++                vertex_offset: 0,
++                vertex_count: 5,
++                index_offset: 0,
++                index_count: 9,
++                is_decal: false,
++            },
++        );
++        ir.gouraud.push(GouraudPolygon {
++            corners: vec![0, 1, 2, 3, 4],
++            values: vec![0x1000, 0x1140, 0x1280, 0x13C0, 0x1400],
++            indices: 0..9,
++        });
++        ir
++    }
++
++    #[test]
++    fn mode_0_leaves_the_shape_as_decoded() {
++        let ir = pentagon();
++        let w = walked(&ir, 0);
++        assert_eq!(w.ir, ir);
++        assert!(w.word.is_empty() && w.corners.is_empty());
++    }
++
++    #[test]
++    fn a_walked_polygon_draws_its_own_corners_numbered_in_its_words() {
++        let w = walked(&pentagon(), 2);
++        assert_eq!(w.ir.vertices.len(), 10);
++        assert_eq!(w.ir.indices, vec![5, 6, 7, 5, 7, 8, 5, 8, 9]);
++        assert_eq!(w.word, vec![0, 0, 0, 0, 0, 1, 2, 3, 4, 5]);
++        assert_eq!(w.corners.len(), 5);
++        assert_eq!(w.corners[3].info, [0x13C0, 0, 5, 1]);
++        assert_eq!(w.corners[3].position, [3.0, 0.0, 0.0, 1.0]);
++        assert!(w.ir.gouraud.is_empty());
++    }
++
++    #[test]
++    fn mode_1_carries_the_shades_without_the_walk() {
++        let w = walked(&pentagon(), 1);
++        assert!(w.corners.iter().all(|c| c.info[3] == 0));
++    }
++
++    #[test]
++    fn mode_2_walks_a_triangle_only_in_mode_3() {
++        let mut ir = pentagon();
++        ir.indices.truncate(3);
++        ir.gouraud[0].corners.truncate(3);
++        ir.gouraud[0].values.truncate(3);
++        ir.gouraud[0].indices = 0..3;
++        assert_eq!(walked(&ir, 2).corners[0].info[3], 0);
++        assert_eq!(walked(&ir, 3).corners[0].info[3], 1);
++    }
++}
+diff --git a/crates/stunt-render/src/lib.rs b/crates/stunt-render/src/lib.rs
+index a655cbf..f579ca8 100644
+--- a/crates/stunt-render/src/lib.rs
++++ b/crates/stunt-render/src/lib.rs
+@@ -18,6 +18,7 @@ pub mod renderer;
+ pub mod video;
+ 
+ // Renderer plumbing: crate-private, so no GPU handle type is reachable from outside the crate.
++mod gouraud;
+ mod labels;
+ mod mesh;
+ mod outline;
+diff --git a/crates/stunt-render/src/mesh.rs b/crates/stunt-render/src/mesh.rs
+index 681d932..7c84c7a 100644
+--- a/crates/stunt-render/src/mesh.rs
++++ b/crates/stunt-render/src/mesh.rs
+@@ -11,6 +11,7 @@
+ 
+ use std::ops::Range;
+ 
++use crate::gouraud::GpuCorner;
+ use crate::outline::{Apex, Outlined, own_apexes};
+ use glam::{Mat4, Vec3};
+ use stunt_core::contracts::{
+@@ -322,6 +323,19 @@ pub(crate) struct GpuModel {
+     /// Whether any vertex is a disc's rim vertex ([`VERTEX_FLAG_DISC`]), which the vertex shader
+     /// moves off its position under a lens other than the default (`squeeze_disc`).
+     pub(crate) discs: bool,
++    /// The shape's Gouraud corner buffer and its `@group(3)` bind group
++    /// ([`crate::gouraud::walked`]); `None` for a model drawn with the shared empty one.
++    pub(crate) corners: Option<CornerBuffer>,
++}
++
++/// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
++#[derive(Debug)]
++pub(crate) struct CornerBuffer {
++    buffer: wgpu::Buffer,
++    /// The bind group for `@group(3)`.
++    pub(crate) bind_group: wgpu::BindGroup,
++    /// How many corners `buffer` holds.
++    count: usize,
+ }
+ 
+ impl GpuModel {
+@@ -329,23 +343,50 @@ impl GpuModel {
+     ///
+     /// Each vertex's apex ([`Outlined`]) is its own position, so no line corner is culled.
+     pub(crate) fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
+-        Self::upload(device, queue, ir, &own_apexes(ir))
++        Self::upload(device, queue, ir, &own_apexes(ir), &[])
+     }
+ 
+-    /// Uploads an outlined shape with its apexes, so its outline corners cull with the
+-    /// triangles their edges bound.
++    /// Uploads an outlined shape with its apexes and shape words, so its outline corners
++    /// cull with the triangles their edges bound.
+     pub(crate) fn from_outlined(
+         device: &wgpu::Device,
+         queue: &wgpu::Queue,
+         shape: &Outlined,
+     ) -> Self {
+-        Self::upload(device, queue, &shape.ir, &shape.apex)
++        Self::upload(device, queue, &shape.ir, &shape.apex, &shape.word)
++    }
++
++    /// This model with the corner buffer `corners`, which its vertices' shape words name, bound
++    /// through `layout` (`@group(3)`); unchanged when `corners` is empty.
++    #[must_use]
++    pub(crate) fn with_corners(
++        mut self,
++        device: &wgpu::Device,
++        layout: &wgpu::BindGroupLayout,
++        corners: &[GpuCorner],
++    ) -> Self {
++        if !corners.is_empty() {
++            let (buffer, bind_group) = crate::gouraud::corner_bind_group(device, layout, corners);
++            self.corners = Some(CornerBuffer {
++                buffer,
++                bind_group,
++                count: corners.len(),
++            });
++        }
++        self
+     }
+ 
+-    /// Uploads `ir` with `apex`, one per vertex, as one buffer set.
+-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
++    /// Uploads `ir` with `apex` and `word`, one per vertex (`word` may be empty), as one
++    /// buffer set.
++    fn upload(
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        ir: &SodModelIr,
++        apex: &[Apex],
++        word: &[u32],
++    ) -> Self {
+         let (mut model, ..) = Self::plan(ir, None, &UnbakedProps::default());
+-        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex));
++        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex, word));
+         model
+     }
+ 
+@@ -418,6 +459,7 @@ impl GpuModel {
+                         .get(node.mesh as usize)
+                         .is_some_and(|mesh| has_disc(&mesh.vertices))
+                 }),
++            corners: None,
+         };
+         (model, edges, unbaked_slices)
+     }
+@@ -460,19 +502,37 @@ impl GpuModel {
+     /// vertices. For a model whose geometry stays and whose vertex attributes change, such as
+     /// an actor's shape decoded under another light: it costs two buffer writes instead of a
+     /// new model's buffers.
+-    pub(crate) fn rewrite_vertices(&self, queue: &wgpu::Queue, shape: &Outlined) -> bool {
++    ///
++    /// The corner buffer is overwritten with `corners` too, which must hold as many corners as
++    /// the uploaded one; false, writing nothing, when it does not.
++    pub(crate) fn rewrite_vertices(
++        &self,
++        queue: &wgpu::Queue,
++        shape: &Outlined,
++        corners: &[GpuCorner],
++    ) -> bool {
+         let ir = &shape.ir;
+         if arena_index(ir.vertices.len()) != self.vertex_count
+             || arena_index(ir.indices.len()) != self.index_count
++            || self.corners.as_ref().map_or(0, |c| c.count) != corners.len()
+         {
+             return false;
+         }
+         if let Some(buffers) = &self.buffers {
+-            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex);
++            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex, &shape.word);
++        }
++        if let Some(c) = &self.corners {
++            queue.write_buffer(&c.buffer, 0, bytemuck::cast_slice(corners));
+         }
+         true
+     }
+ 
++    /// The `@group(3)` bind group this model draws with: its own corner buffer's, else
++    /// `shared`, the empty one.
++    pub(crate) fn corner_group<'a>(&'a self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
++        self.corners.as_ref().map_or(shared, |c| &c.bind_group)
++    }
++
+     /// Evaluates visibility and collects visible mesh slices split by decal pass flag.
+     ///
+     /// `eye` is the camera position in this model's space, for
+@@ -685,7 +745,13 @@ pub(crate) struct GpuBuffers {
+ }
+ 
+ impl GpuBuffers {
+-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
++    fn upload(
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        ir: &SodModelIr,
++        apex: &[Apex],
++        word: &[u32],
++    ) -> Self {
+         let vertex_count = ir.vertices.len();
+         let vertex_bytes: &[u8] = bytemuck::cast_slice(&ir.vertices);
+         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+@@ -713,8 +779,8 @@ impl GpuBuffers {
+                 .slice(..)
+                 .get_mapped_range_mut()
+                 .expect("a buffer created mapped maps its whole range");
+-            // A shape has no prop runs: its vertices carry no shape word.
+-            let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertex_count, &[]).collect();
++            // A shape has no prop runs: its vertices' shape words are its Gouraud corners'.
++            let stream = with_words(apex_vertices(apex, 0..vertex_count, &[]), word);
+             let bytes: &[u8] = bytemuck::cast_slice(&stream);
+             mapped.slice(..bytes.len()).copy_from_slice(bytes);
+         }
+@@ -739,8 +805,14 @@ impl GpuBuffers {
+ 
+     /// Writes `vertices` and their apexes over the uploaded ones, one write each, since each
+     /// write allocates a staging buffer (`research/parity/lavapipe-render-time.md`).
+-    fn rewrite_vertices(&self, queue: &wgpu::Queue, vertices: &[SodVertex], apex: &[Apex]) {
+-        let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertices.len(), &[]).collect();
++    fn rewrite_vertices(
++        &self,
++        queue: &wgpu::Queue,
++        vertices: &[SodVertex],
++        apex: &[Apex],
++        word: &[u32],
++    ) {
++        let stream = with_words(apex_vertices(apex, 0..vertices.len(), &[]), word);
+         if !stream.is_empty() {
+             queue.write_buffer(&self.apex, 0, bytemuck::cast_slice(&stream));
+         }
+@@ -750,6 +822,17 @@ impl GpuBuffers {
+     }
+ }
+ 
++/// `stream`, each vertex taking its entry of `word` as its shape word, 0 past its end.
++fn with_words(stream: impl Iterator<Item = ApexVertex>, word: &[u32]) -> Vec<ApexVertex> {
++    stream
++        .enumerate()
++        .map(|(i, v)| ApexVertex {
++            prop_shape: word.get(i).copied().unwrap_or(0),
++            ..v
++        })
++        .collect()
++}
++
+ /// `apex`'s `range` as [`ApexVertex`]es, each with the shape word of the run in `runs` (in
+ /// vertex order) that holds its source vertex, 0 when none does; nothing when the range leaves
+ /// `apex`.
+@@ -1481,6 +1564,7 @@ mod tests {
+             root_nodes: Vec::new(),
+             bounds,
+             discs,
++            corners: None,
+         }
+     }
+ 
+diff --git a/crates/stunt-render/src/outline.rs b/crates/stunt-render/src/outline.rs
+index 4d9c510..456fc3c 100644
+--- a/crates/stunt-render/src/outline.rs
++++ b/crates/stunt-render/src/outline.rs
+@@ -99,10 +99,22 @@ pub(crate) struct Outlined {
+     /// shader culls the corner with that triangle, and 0; for any other vertex, its
+     /// [`own_apexes`] entry.
+     pub apex: Vec<Apex>,
++    /// One shape word per vertex of `ir`, in the same order: a line corner's is its edge
++    /// end's ([`crate::gouraud::Walked::word`]); 0 throughout for a shape outlined by
++    /// [`outlined`].
++    pub word: Vec<u32>,
++}
++
++/// [`outlined_with_words`] with no shape words, every word 0.
++#[cfg(test)]
++#[must_use]
++pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
++    outlined_with_words(ir, &[])
+ }
+ 
+ /// `ir` with each mesh node's outline drawn after its triangles, in the same node, and
+-/// each vertex's apex ([`Outlined`]).
++/// each vertex's apex and shape word ([`Outlined`]): `word`'s entry for each vertex of `ir`
++/// (0 past its end), and a line corner its edge end's.
+ ///
+ /// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), as a
+ /// one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
+@@ -117,10 +129,13 @@ pub(crate) struct Outlined {
+ /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
+ /// outline is culled with it as `PLAYONE` culls it.
+ #[must_use]
+-pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
++pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
+     let triangles: HashMap<_, &[u32]> = ir.meshes().map(|m| (m.node.id, m.indices)).collect();
+     let mut out = ir.clone();
+     let mut apex = own_apexes(&out);
++    let mut words: Vec<u32> = (0..ir.vertices.len())
++        .map(|v| word.get(v).copied().unwrap_or(0))
++        .collect();
+     out.indices = Vec::with_capacity(ir.indices.len().saturating_mul(3));
+     for node in &mut out.nodes {
+         let NodeKind::Mesh {
+@@ -142,6 +157,7 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
+             vertices: &mut out.vertices,
+             indices: &mut out.indices,
+             apex: &mut apex,
++            word: &mut words,
+         };
+         if *is_decal {
+             append_decal_fans(&mut sink, &ir.vertices, source);
+@@ -152,7 +168,11 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
+         *index_offset = start;
+         *index_count = arena_index(out.indices.len()).saturating_sub(start);
+     }
+-    Outlined { ir: out, apex }
++    Outlined {
++        ir: out,
++        apex,
++        word: words,
++    }
+ }
+ 
+ /// The buffers an outline is appended to.
+@@ -160,6 +180,8 @@ struct Sink<'a> {
+     vertices: &'a mut Vec<SodVertex>,
+     indices: &'a mut Vec<u32>,
+     apex: &'a mut Vec<Apex>,
++    /// One shape word per vertex of `vertices`.
++    word: &'a mut Vec<u32>,
+ }
+ 
+ /// Appends a decal node's `triangles` (indices into `source`) fan by fan, each fan (a run of
+@@ -205,6 +227,10 @@ fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3]) {
+         push_segment(sink.vertices, sink.indices, a, b);
+         let [x, y, z] = c.position;
+         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
++        // `push_segment` lays two corners at `a`, then two at `b`.
++        let end_word = |i: u32| sink.word.get(i as usize).copied().unwrap_or(0);
++        let (wp, wq) = (end_word(p), end_word(q));
++        sink.word.extend([wp, wp, wq, wq]);
+     }
+ }
+ 
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index d95fbf0..7c78164 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -121,6 +121,12 @@ pub(crate) struct RenderPipelines {
+     pub(crate) bar_pipeline: wgpu::RenderPipeline,
+     /// Bind group layout for `@group(2) @binding(0)` (`ModelUniform`).
+     pub(crate) model_bind_group_layout: wgpu::BindGroupLayout,
++    /// Bind group layout for `@group(3) @binding(0)`, a shape's Gouraud corner buffer
++    /// ([`crate::gouraud::GpuCorner`]).
++    pub(crate) gouraud_bind_group_layout: wgpu::BindGroupLayout,
++    /// `@group(3)` for every draw without a corner buffer of its own: one zeroed corner,
++    /// which no vertex names.
++    pub(crate) no_gouraud: wgpu::BindGroup,
+ }
+ 
+ impl RenderPipelines {
+@@ -197,7 +203,9 @@ impl RenderPipelines {
+             label: Some("stunt_model_uniform_layout"),
+             entries: &[wgpu::BindGroupLayoutEntry {
+                 binding: 0,
+-                visibility: wgpu::ShaderStages::VERTEX,
++                // The fragment stage reads the model matrix to place a Gouraud polygon's
++                // corners (`gouraud_index`).
++                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                 ty: wgpu::BindingType::Buffer {
+                     ty: wgpu::BufferBindingType::Uniform,
+                     has_dynamic_offset: true,
+@@ -208,6 +216,28 @@ impl RenderPipelines {
+         })
+     }
+ 
++    /// Creates the bind group layout for a shape's Gouraud corner buffer (`@group(3)`): one
++    /// read-only storage buffer of [`crate::gouraud::GpuCorner`]s.
++    pub(crate) fn create_gouraud_bind_group_layout(
++        device: &wgpu::Device,
++    ) -> wgpu::BindGroupLayout {
++        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
++            label: Some("stunt_gouraud_corners_layout"),
++            entries: &[wgpu::BindGroupLayoutEntry {
++                binding: 0,
++                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
++                ty: wgpu::BindingType::Buffer {
++                    ty: wgpu::BufferBindingType::Storage { read_only: true },
++                    has_dynamic_offset: false,
++                    min_binding_size: wgpu::BufferSize::new(
++                        size_of::<crate::gouraud::GpuCorner>() as u64,
++                    ),
++                },
++                count: None,
++            }],
++        })
++    }
++
+     /// Compiles shaders and instantiates both base and decal render pipelines.
+     pub(crate) fn new(
+         device: &wgpu::Device,
+@@ -295,13 +325,19 @@ impl RenderPipelines {
+             (Look::Diagnostic, false) => "fs_sky_diagnostic",
+         };
+         let model_bind_group_layout = Self::create_model_bind_group_layout(device);
++        let gouraud_bind_group_layout = Self::create_gouraud_bind_group_layout(device);
++        let no_gouraud =
++            crate::gouraud::corner_bind_group(device, &gouraud_bind_group_layout, &[]).1;
+ 
++        // Every scene pipeline, in every look, binds the four groups; only the parity look's
++        // `vertex_output` and `fragment_index` read `@group(3)`.
+         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+             label: Some("stunt_mode13h_pipeline_layout"),
+             bind_group_layouts: &[
+                 Some(camera_layout),
+                 Some(palette_layout),
+                 Some(&model_bind_group_layout),
++                Some(&gouraud_bind_group_layout),
+             ],
+             immediate_size: 0,
+         });
+@@ -485,6 +521,8 @@ impl RenderPipelines {
+             sky_pipeline,
+             bar_pipeline,
+             model_bind_group_layout,
++            gouraud_bind_group_layout,
++            no_gouraud,
+         }
+     }
+ }
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index bc64d73..cbbcaef 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -53,7 +53,8 @@ use stunt_core::world::{ArenaSpan, MeshSpans, World};
+ use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+ use crate::labels::Candidate;
+ use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
+-use crate::outline::{Outlined, outlined};
++use crate::gouraud::{GpuCorner, outlined_shape};
++use crate::outline::Outlined;
+ use crate::palette::PaletteLut;
+ use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
+ use crate::renderer::UploadTimes;
+@@ -68,7 +69,15 @@ enum Drawable<'a> {
+     Stream(&'a StreamBuffers),
+ }
+ 
+-impl Drawable<'_> {
++impl<'a> Drawable<'a> {
++    /// The `@group(3)` bind group it draws with: a shape's corner buffer's, else `shared`.
++    fn corner_group(&self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
++        match self {
++            Self::Model(model) => model.corner_group(shared),
++            Self::Stream(_) => shared,
++        }
++    }
++
+     fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
+         match self {
+             Self::Model(model) => model.draw_slices(rpass, meshes),
+@@ -395,27 +404,33 @@ struct LitLayout {
+     vertices: Vec<SodVertex>,
+     indices: Vec<u32>,
+     nodes: Vec<SodNode>,
++    /// The Gouraud corner buffer, whose shades change with the light where the vertices'
++    /// whole levels may not.
++    corners: Vec<GpuCorner>,
+ }
+ 
+ impl LitLayout {
+-    fn of(shape_id: u16, ir: &SodModelIr) -> Self {
++    fn of(shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Self {
+         Self {
+             shape_id,
+             vertices: ir.vertices.clone(),
+             indices: ir.indices.clone(),
+             nodes: ir.nodes.clone(),
++            corners: corners.to_vec(),
+         }
+     }
+ 
+-    /// What `ir`, shape `shape_id` decoded again, asks of a model uploaded from `self`.
+-    fn refresh(&self, shape_id: u16, ir: &SodModelIr) -> Refresh {
++    /// What `ir`, shape `shape_id` decoded again with the corner buffer `corners`, asks of a
++    /// model uploaded from `self`.
++    fn refresh(&self, shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Refresh {
+         if self.shape_id != shape_id
+             || self.vertices.len() != ir.vertices.len()
+             || self.indices != ir.indices
+             || self.nodes != ir.nodes
++            || self.corners.len() != corners.len()
+         {
+             Refresh::Upload
+-        } else if self.vertices == ir.vertices {
++        } else if self.vertices == ir.vertices && self.corners == corners {
+             Refresh::Keep
+         } else {
+             Refresh::Rewrite
+@@ -436,18 +451,24 @@ struct LitShape {
+ }
+ 
+ impl LitShape {
+-    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, as a model of its own.
++    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, with its corner
++    /// buffer `corners` bound through `corner_layout`, as a model of its own.
+     fn upload(
+         device: &wgpu::Device,
+         queue: &wgpu::Queue,
++        corner_layout: &wgpu::BindGroupLayout,
+         shape_id: u16,
+         pose: Pose,
+-        shape: &Outlined,
++        (shape, corners): (&Outlined, &[GpuCorner]),
+     ) -> Self {
+         Self {
+             pose,
+-            layout: LitLayout::of(shape_id, &shape.ir),
+-            model: GpuModel::from_outlined(device, queue, shape),
++            layout: LitLayout::of(shape_id, &shape.ir, corners),
++            model: GpuModel::from_outlined(device, queue, shape).with_corners(
++                device,
++                corner_layout,
++                corners,
++            ),
+         }
+     }
+ }
+@@ -528,6 +549,8 @@ pub(crate) struct SceneRenderer {
+     lit: Vec<Option<LitShape>>,
+     uniforms: DrawUniforms,
+     model_layout: wgpu::BindGroupLayout,
++    /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
++    corner_layout: wgpu::BindGroupLayout,
+     prepared: Vec<PreparedDraw>,
+     /// Where the world mesh holds each placement.
+     placements: WorldPlacements,
+@@ -560,7 +583,15 @@ impl SceneRenderer {
+         let shapes_started = Instant::now();
+         let shapes = scene
+             .shapes()
+-            .map(|(id, ir)| (id, GpuModel::from_outlined(device, queue, &outlined(ir))))
++            .map(|(id, ir)| {
++                let (shape, corners) = outlined_shape(ir);
++                let model = GpuModel::from_outlined(device, queue, &shape).with_corners(
++                    device,
++                    &pipelines.gouraud_bind_group_layout,
++                    &corners,
++                );
++                (id, model)
++            })
+             .collect();
+         let images = scene
+             .images()
+@@ -594,6 +625,7 @@ impl SceneRenderer {
+             lit: Vec::new(),
+             uniforms: DrawUniforms::new(device),
+             model_layout: layout.clone(),
++            corner_layout: pipelines.gouraud_bind_group_layout.clone(),
+             prepared: Vec::new(),
+             placements,
+             steps: Vec::new(),
+@@ -1035,22 +1067,30 @@ impl SceneRenderer {
+             *entry = None;
+             return false;
+         };
+-        let shape = outlined(&ir);
++        let (shape, corners) = outlined_shape(&ir);
+         if let Some(lit) = entry.as_mut() {
+-            match lit.layout.refresh(shape_id, &shape.ir) {
++            match lit.layout.refresh(shape_id, &shape.ir, &corners) {
+                 Refresh::Keep => {
+                     lit.pose = pose;
+                     return true;
+                 }
+-                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape) => {
++                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape, &corners) => {
+                     lit.pose = pose;
+                     lit.layout.vertices = shape.ir.vertices;
++                    lit.layout.corners = corners;
+                     return true;
+                 }
+                 Refresh::Rewrite | Refresh::Upload => {}
+             }
+         }
+-        *entry = Some(LitShape::upload(device, queue, shape_id, pose, &shape));
++        *entry = Some(LitShape::upload(
++            device,
++            queue,
++            &self.corner_layout,
++            shape_id,
++            pose,
++            (&shape, &corners),
++        ));
+         true
+     }
+ 
+@@ -1098,6 +1138,7 @@ impl SceneRenderer {
+         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+         rpass.set_bind_group(1, &palette.bind_group, &[]);
+         rpass.draw(0..3, 0..1);
++        rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
+ 
+         // The world's flat ground first, each slice over what is there, then its outline:
+         // a run of lines that follows is a slice of its own, so no outline covers it.
+@@ -1193,6 +1234,7 @@ impl SceneRenderer {
+             return;
+         };
+         rpass.set_bind_group(2, bind_group, &[offset]);
++        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+         let world = matches!(draw.target, Target::World { .. });
+         if decal_pass {
+             // A world decal slice's outline follows its own fill, so a later slice covers
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index fbde543..c29a796 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -155,6 +155,19 @@ struct ModelUniform {
+ @group(1) @binding(0) var palette_lut: texture_2d<f32>;
+ @group(2) @binding(0) var<uniform> model: ModelUniform;
+ 
++// One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
++struct GouraudCorner {
++    // The corner in the shape's frame; w is 1.
++    position: vec4<f32>,
++    // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
++    // z: the polygon's corner count; w: 1 when the polygon is filled by the edge walk.
++    info: vec4<u32>,
++};
++
++// The shape's Gouraud corners, which a vertex names by its shape word (`VertexInput::
++// prop_shape`, corner + 1); one zeroed corner for every other draw.
++@group(3) @binding(0) var<storage, read> gouraud_corners: array<GouraudCorner>;
++
+ // Scenery class of a world prop vertex (contracts/shape/mod.rs SCENERY_PROP).
+ const SCENERY_PROP: u32 = 3u;
+ struct VertexInput {
+@@ -168,7 +181,8 @@ struct VertexInput {
+     // The vertex's polygon's place in its shape's display list, from 1; 0 when unranked.
+     @location(4) list_rank: u32,
+     // The same stream's shape word: for a world prop vertex, `shape id + 1` of the prop it
+-    // belongs to (stunt_core::world::PropRun), 0 for any other vertex.
++    // belongs to (stunt_core::world::PropRun); for a Gouraud polygon's corner of a shape
++    // drawn per frame, `corner + 1` in `gouraud_corners` (gouraud.rs); 0 for any other vertex.
+     @location(5) prop_shape: u32,
+ };
+ 
+@@ -196,6 +210,12 @@ struct VertexOutput {
+     // `z < -1.5`. The square's corners share one `w`, so `xy` interpolates linearly on
+     // screen.
+     @location(7) disc: vec3<f32>,
++    // The position in Mode 13h pixels from the top-left of the view, interpolated linearly in
++    // screen space, so a fragment's is its own pixel's (`gouraud_index`).
++    @location(8) @interpolate(linear) pix: vec2<f32>,
++    // `corner + 1` of a Gouraud polygon's corner in `gouraud_corners`, 0 for any other
++    // polygon and for a shadow.
++    @location(9) @interpolate(flat) gouraud: u32,
+ };
+ 
+ // The `disc` varying's radius off an OP_SPHERE.
+@@ -229,6 +249,216 @@ fn fragment_index(in: VertexOutput) -> u32 {
+     return u32(clamp(floor(shade + 0.5), 0.0, 255.0));
+ }
+ 
++// The parity look's palette index of a fragment: a walked Gouraud polygon's by
++// `gouraud_index`, else `fragment_index`'s. The modern and diagnostic looks, exempt from [I3],
++// interpolate the fan.
++fn drawn_index(in: VertexOutput) -> u32 {
++    if (in.gouraud != 0u) {
++        let walked = gouraud_index(in.gouraud, in.pix);
++        if (walked != NO_WALK) {
++            return walked;
++        }
++    }
++    return fragment_index(in);
++}
++
++// `gouraud_index`'s answer when PLAYONE's walk is not reproduced, and `fragment_index`
++// interpolates the fan instead.
++const NO_WALK: u32 = 0xFFFFFFFFu;
++// The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
++const MAX_WALK_CORNERS: u32 = 16u;
++
++// The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
++// from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
++// is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
++// specification this follows integer for integer; research/playone-exe/terrain-shade.md
++// section 6). `NO_WALK` when the polygon is not walked (`GouraudCorner::info.w`), has more
++// than `MAX_WALK_CORNERS` corners, or has a corner behind the eye or off the view (which
++// PLAYONE's clipper would cut and its Gouraud route draw flat), in an orthographic view, or
++// when `pix` is not finite.
++fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
++    let own = gouraud_corners[gouraud - 1u].info;
++    let count = own.z;
++    if (own.w == 0u || count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
++        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
++        return NO_WALK;
++    }
++    let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
++    var columns: array<vec2<i32>, 16>;
++    var shades: array<vec2<i32>, 16>;
++    for (var i = 0u; i < count; i++) {
++        let corner = gouraud_corners[own.y + i];
++        let clip = camera.rotation_proj * (model.model_matrix * vec4<f32>(corner.position.xyz, 1.0));
++        if (!(clip.w > 0.0)) {
++            return NO_WALK;
++        }
++        let p = vec2<i32>(playone_pixel(clip));
++        if (any(p < vec2<i32>(0)) || any(p >= view)) {
++            return NO_WALK;
++        }
++        columns[i] = vec2<i32>(p.y, p.x);
++        shades[i] = vec2<i32>(p.y, i32(corner.info.x));
++    }
++    let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
++    if (shade == NO_WALK) {
++        return NO_WALK;
++    }
++    return (shade >> 8u) & 255u;
++}
++
++// `stunt_core::sod::gouraud::walk_value`: the 8.8 shade PLAYONE's filler writes at `pixel` of
++// the polygon whose corners, in stream order, are at `columns[i] = (row, column)` with shades
++// `shades[i] = (row, shade)`, `i < count`; `NO_WALK` when a walk does not reach the bottom row.
++fn walk_shade(columns: ptr<function, array<vec2<i32>, 16>>, shades: ptr<function, array<vec2<i32>, 16>>, count: i32, pixel: vec2<i32>) -> u32 {
++    var top = 0x7FFFFFFF;
++    var bottom = -0x7FFFFFFF;
++    var least = 0x7FFFFFFF;
++    var greatest = -0x7FFFFFFF;
++    for (var i = 0; i < count; i++) {
++        top = min(top, (*columns)[i].x);
++        bottom = max(bottom, (*columns)[i].x);
++        least = min(least, (*columns)[i].y);
++        greatest = max(greatest, (*columns)[i].y);
++    }
++    let row = clamp(pixel.y, top, bottom);
++    var ends: vec4<i32>;
++    if (top == bottom) {
++        // 0xCAB4: one span from the least to the greatest column, which the shade pass
++        // takes as its two shades too.
++        ends = vec4<i32>(least, greatest, least, greatest);
++    } else {
++        // The column pass starts at the first topmost corner, the shade pass at the last.
++        var first = -1;
++        var last = 0;
++        for (var i = 0; i < count; i++) {
++            if ((*columns)[i].x == top) {
++                if (first < 0) {
++                    first = i;
++                }
++                last = i;
++            }
++        }
++        let left_x = walk_side(columns, count, first, true, row, bottom);
++        let right_x = walk_side(columns, count, first, false, row, bottom);
++        let left_v = walk_side(shades, count, last, true, row, bottom);
++        let right_v = walk_side(shades, count, last, false, row, bottom);
++        if (left_x.y == 0 || right_x.y == 0 || left_v.y == 0 || right_v.y == 0) {
++            return NO_WALK;
++        }
++        ends = vec4<i32>(left_x.x, right_x.x, left_v.x, right_v.x);
++    }
++    return span_value(ends, pixel.x);
++}
++
++// The low word of `v` as a signed word.
++fn signed_word(v: i32) -> i32 {
++    return (v << 16u) >> 16u;
++}
++
++// The value a walk of the span-table builder 0xCA5D writes at `row`, between the top row and
++// `bottom`, over `points[0..n]` (each `(row, value)`), from the topmost point `start`: the
++// left walk (backward, the Gouraud stepper 0xCB18) when `left`, else the right (forward, the
++// POLYZ walk 0xCDE6). `y` is 0 when the walk does not reach `bottom`.
++fn walk_side(points: ptr<function, array<vec2<i32>, 16>>, n: i32, start: i32, left: bool, row: i32, bottom: i32) -> vec2<i32> {
++    let dir = select(1, n - 1, left);
++    var at = start;
++    for (var e = 0; e <= 2 * n; e++) {
++        let p0 = (*points)[at];
++        var to = (at + dir) % n;
++        var level = false;
++        for (var k = 0; k < n; k++) {
++            let y = (*points)[to].x;
++            if (y == p0.x) {
++                level = true;
++                break;
++            }
++            if (y > p0.x) {
++                break;
++            }
++            to = (to + dir) % n;
++        }
++        if (level) {
++            at = to;
++            continue;
++        }
++        let p1 = (*points)[to];
++        if (p1.x <= p0.x) {
++            return vec2<i32>(0, 0);
++        }
++        let rows = p1.x - p0.x;
++        if (row < p1.x) {
++            let r = row - p0.x;
++            return vec2<i32>(select(edge_polyz(p0.y, p1.y, rows, r), edge_stepped(p0.y, p1.y, rows, r), left), 1);
++        }
++        if (p1.x == bottom) {
++            return vec2<i32>(select(edge_polyz_last(p0.y, p1.y, rows), p1.y, left), 1);
++        }
++        at = to;
++    }
++    return vec2<i32>(0, 0);
++}
++
++// The 16.16 step of `magnitude` over `rows` by two `div`s (x), and the second's remainder (y).
++fn edge_step(magnitude: u32, rows: u32) -> vec2<u32> {
++    let rest = (magnitude % rows) << 16u;
++    return vec2<u32>(((magnitude / rows) << 16u) | (rest / rows), rest % rows);
++}
++
++// The Gouraud stepper 0xCB18 at row `r` of an edge from `v0` to `v1` over `rows` rows.
++fn edge_stepped(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
++    let d = signed_word(v0 - v1);
++    let s = edge_step(u32(abs(d)), u32(rows));
++    let step = select(s.x, 0u - s.x, d >= 0);
++    let acc = (u32(v0 & 0xFFFF) << 16u) + s.y + step * u32(r);
++    return i32(acc >> 16u);
++}
++
++// The POLYZ forward walk 0xCDE6 at row `r` (below the last) of an edge from `v0` to `v1`.
++fn edge_polyz(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
++    let d = signed_word(v0 - v1);
++    let magnitude = u32(abs(d));
++    let ur = u32(r);
++    let urows = u32(rows);
++    if (magnitude <= urows) {
++        let units = i32((2u * magnitude * ur + urows - 1u) / (2u * urows));
++        return select(v0 + units, v0 - units, d >= 0);
++    }
++    let step = edge_step(magnitude, urows).x;
++    let half = step >> 1u;
++    let start = u32(v0 & 0xFFFF) << 16u;
++    if (d >= 0) {
++        if (r == 0) {
++            return v0;
++        }
++        return i32((start - half - step * (ur - 1u)) >> 16u);
++    }
++    return i32((start + half + step * ur) >> 16u);
++}
++
++// The POLYZ walk's value at the polygon's bottom row when an edge from `v0` to `v1` ends there.
++fn edge_polyz_last(v0: i32, v1: i32, rows: i32) -> i32 {
++    let d = signed_word(v0 - v1);
++    let magnitude = u32(abs(d));
++    if (d >= 0 && magnitude > u32(rows)) {
++        return v1 + (i32(magnitude / u32(rows)) >> 1u);
++    }
++    return v1;
++}
++
++// The filler 0x75DB at column `x` of the span `ends` (left column, right column, left shade,
++// right shade): the signed word difference over the width by `idiv`, accumulated in 16 bits.
++fn span_value(ends: vec4<i32>, x: i32) -> u32 {
++    let start = u32(ends.z) & 0xFFFFu;
++    let width = ends.y - ends.x + 1;
++    if (width <= 0) {
++        return start;
++    }
++    let difference = signed_word(i32((u32(ends.w) & 0xFFFFu) - start));
++    let step = difference / width;
++    let k = clamp(x - ends.x, 0, width - 1);
++    return (start + u32(k * step)) & 0xFFFFu;
++}
++
+ struct PlaneOutput {
+     @location(0) color: vec4<f32>,
+     // x: layer id in bits 8.., unlit palette index in bits 0..8; y: the shape word, `shape id
+@@ -253,6 +483,16 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
+     return on_ray;
+ }
+ 
++// The pixel, from the top-left of the view, that PLAYONE's register projectors put a point
++// projected at `clip` (w > 0, perspective) on: its offset from the projection centre truncated
++// toward the centre (`idiv`, 0x9CF1 and 0x9D3A). Its top-left corner, in whole pixels.
++fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
++    let half = 0.5 / camera.line_half_ndc;
++    let to_pixels = vec2<f32>(half.x, -half.y);
++    let offset = clip.xy / clip.w * to_pixels;
++    return floor(half) + trunc(offset);
++}
++
+ // Moves a projected vertex at `clip` (eye-relative position `eye`) to the pixel PLAYONE's
+ // register projectors put it on: its offset from the projection centre truncated toward the
+ // centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre, as the inclusive span
+@@ -270,8 +510,7 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
+     let half = 0.5 / camera.line_half_ndc;
+     let to_pixels = vec2<f32>(half.x, -half.y);
+     let middle = half;
+-    let offset = clip.xy / clip.w * to_pixels;
+-    let pixel = floor(middle) + trunc(offset) + 0.5;
++    let pixel = playone_pixel(clip) + 0.5;
+     let ndc = (pixel - middle) / to_pixels;
+     let on_ray = pixel_ray(ndc);
+     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
+@@ -511,6 +750,16 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+         out.palette_index = 0u;
+     }
+     out.shade = f32(out.palette_index);
++    // A Gouraud polygon's corner of a shape drawn per frame carries its 8.8 shade, which
++    // `fragment_index` floors as PLAYONE's filler writes its high byte (terrain-shade.md
++    // section 6): less a half, since it rounds.
++    out.gouraud = 0u;
++    if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {
++        out.gouraud = in.prop_shape;
++        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0 - 0.5;
++    }
++    let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
++    out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
+     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's
+     // own; a line is flat, and its ratio is its `shade`.
+     let w = out.clip_position.w;
+@@ -549,6 +798,8 @@ struct EdgeVertexOutput {
+     @location(5) @interpolate(perspective) w: f32,
+     @location(6) @interpolate(flat) shape: u32,
+     @location(7) disc: vec3<f32>,
++    @location(8) @interpolate(linear) pix: vec2<f32>,
++    @location(9) @interpolate(flat) gouraud: u32,
+     @builtin(clip_distances) clip_distances: array<f32, 4>,
+ };
+ 
+@@ -566,6 +817,8 @@ fn vs_edge(in: VertexInput) -> EdgeVertexOutput {
+     out.w = v.w;
+     out.shape = v.shape;
+     out.disc = v.disc;
++    out.pix = v.pix;
++    out.gouraud = v.gouraud;
+     let c = v.clip_position;
+     let band = EDGE_CLIP_BAND * c.w;
+     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+@@ -583,7 +836,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+ 
+ // `fs_main`'s colour: the Mode 13h flat-shaded pixel lookup with zero bilinear bleed [I3].
+ fn main_colour(in: VertexOutput) -> vec4<f32> {
+-    let coords = vec2<i32>(i32(fragment_index(in)), i32(in.light_level & 31u));
++    let coords = vec2<i32>(i32(drawn_index(in)), i32(in.light_level & 31u));
+     return textureLoad(palette_lut, coords, 0);
+ }
+ 
+@@ -599,7 +852,7 @@ fn fs_main_plane(in: VertexOutput) -> PlaneOutput {
+ // `fs_main_plane`'s outputs.
+ fn main_plane(in: VertexOutput) -> PlaneOutput {
+     var out: PlaneOutput;
+-    let index = fragment_index(in);
++    let index = drawn_index(in);
+     let coords = vec2<i32>(i32(index), i32(in.light_level & 31u));
+     out.color = textureLoad(palette_lut, coords, 0);
+     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+diff --git a/crates/stunt-render/tests/gpu/gouraud_walk.rs b/crates/stunt-render/tests/gpu/gouraud_walk.rs
+new file mode 100644
+index 0000000..9132830
+--- /dev/null
++++ b/crates/stunt-render/tests/gpu/gouraud_walk.rs
+@@ -0,0 +1,245 @@
++//! The production WGSL edge walk (`walk_shade` in `mode13h.wgsl`) against its specification,
++//! `stunt_core::sod::gouraud::walk_value`, on seeded random polygons.
++
++use crate::common;
++use stunt_core::sod::gouraud::{WalkCorner, walk_value};
++use wgpu::util::DeviceExt as _;
++
++/// `walk_shade`'s answer for a walk that does not reach the bottom row.
++const NO_WALK: u32 = u32::MAX;
++
++/// The corners a polygon's entry holds in the test's buffer, as the shader's arrays do.
++const SLOTS: usize = 16;
++
++/// Runs `walk_shade` on each `(polygon, pixel)` query and returns its answers.
++fn gpu_walks(polygons: &[Vec<WalkCorner>], queries: &[(usize, [i32; 2])]) -> Option<Vec<u32>> {
++    common::assert_in_gpu_test();
++    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
++        backends: wgpu::Backends::all() - wgpu::Backends::GL,
++        ..wgpu::InstanceDescriptor::new_without_display_handle()
++    });
++    let adapter = match pollster::block_on(instance.request_adapter(&Default::default())) {
++        Ok(adapter) => adapter,
++        Err(error) => {
++            assert!(!common::require_gpu(), "GPU required: {error}");
++            common::report_skip(&format!("GPU test: {error}"));
++            return None;
++        }
++    };
++    if !adapter.features().contains(wgpu::Features::CLIP_DISTANCES) {
++        assert!(
++            !common::require_gpu(),
++            "GPU required: the adapter has no clip distances"
++        );
++        common::report_skip("GPU test: the adapter has no clip distances");
++        return None;
++    }
++    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
++        required_features: wgpu::Features::CLIP_DISTANCES,
++        ..Default::default()
++    }))
++    .unwrap();
++    // The production shader, with an entry point that loads each polygon into the arrays
++    // `gouraud_index` fills and calls the walk; its inputs take bindings `gouraud_index`'s
++    // `@group(3)` leaves free.
++    let source = format!(
++        "{}\n{}",
++        include_str!("../../src/shaders/mode13h.wgsl"),
++        "
++@group(3) @binding(1) var<storage, read> walk_polygons: array<vec4<i32>>;
++@group(3) @binding(2) var<storage, read> walk_queries: array<vec4<i32>>;
++@group(3) @binding(3) var<storage, read_write> walk_results: array<u32>;
++
++@compute @workgroup_size(64)
++fn test_walk(@builtin(global_invocation_id) id: vec3<u32>) {
++    if (id.x >= arrayLength(&walk_queries)) {
++        return;
++    }
++    let q = walk_queries[id.x];
++    let base = q.x * 17;
++    let count = walk_polygons[base].x;
++    var columns: array<vec2<i32>, 16>;
++    var shades: array<vec2<i32>, 16>;
++    for (var i = 0; i < count; i++) {
++        let c = walk_polygons[base + 1 + i];
++        columns[i] = vec2<i32>(c.y, c.x);
++        shades[i] = vec2<i32>(c.y, c.z);
++    }
++    walk_results[id.x] = walk_shade(&columns, &shades, count, q.yz);
++}
++"
++    );
++    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++        label: Some("production walk_shade test"),
++        source: wgpu::ShaderSource::Wgsl(source.into()),
++    });
++    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
++        label: Some("walk_shade"),
++        layout: None,
++        module: &shader,
++        entry_point: Some("test_walk"),
++        compilation_options: Default::default(),
++        cache: None,
++    });
++    let mut packed: Vec<[i32; 4]> = Vec::new();
++    for polygon in polygons {
++        packed.push([i32::try_from(polygon.len()).unwrap(), 0, 0, 0]);
++        for slot in 0..SLOTS {
++            packed.push(
++                polygon
++                    .get(slot)
++                    .map_or([0; 4], |&([x, y], v)| [x, y, i32::from(v), 0]),
++            );
++        }
++    }
++    let query_words: Vec<[i32; 4]> = queries
++        .iter()
++        .map(|&(p, [x, y])| [i32::try_from(p).unwrap(), x, y, 0])
++        .collect();
++    let polygon_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
++        label: Some("polygons"),
++        contents: bytemuck::cast_slice(&packed),
++        usage: wgpu::BufferUsages::STORAGE,
++    });
++    let query_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
++        label: Some("queries"),
++        contents: bytemuck::cast_slice(&query_words),
++        usage: wgpu::BufferUsages::STORAGE,
++    });
++    let size = u64::try_from(queries.len()).unwrap() * 4;
++    let output = device.create_buffer(&wgpu::BufferDescriptor {
++        label: Some("walked shades"),
++        size,
++        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
++        mapped_at_creation: false,
++    });
++    let readback = device.create_buffer(&wgpu::BufferDescriptor {
++        label: Some("walk readback"),
++        size,
++        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
++        mapped_at_creation: false,
++    });
++    let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
++        label: None,
++        layout: &pipeline.get_bind_group_layout(3),
++        entries: &[
++            wgpu::BindGroupEntry {
++                binding: 1,
++                resource: polygon_buffer.as_entire_binding(),
++            },
++            wgpu::BindGroupEntry {
++                binding: 2,
++                resource: query_buffer.as_entire_binding(),
++            },
++            wgpu::BindGroupEntry {
++                binding: 3,
++                resource: output.as_entire_binding(),
++            },
++        ],
++    });
++    let mut encoder = device.create_command_encoder(&Default::default());
++    {
++        let mut pass = encoder.begin_compute_pass(&Default::default());
++        pass.set_pipeline(&pipeline);
++        for group in 0..3 {
++            let empty = device.create_bind_group(&wgpu::BindGroupDescriptor {
++                label: None,
++                layout: &pipeline.get_bind_group_layout(group),
++                entries: &[],
++            });
++            pass.set_bind_group(group, &empty, &[]);
++        }
++        pass.set_bind_group(3, &bindings, &[]);
++        pass.dispatch_workgroups(u32::try_from(queries.len().div_ceil(64)).unwrap(), 1, 1);
++    }
++    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, size);
++    queue.submit([encoder.finish()]);
++    let (sender, receiver) = std::sync::mpsc::channel();
++    readback
++        .slice(..)
++        .map_async(wgpu::MapMode::Read, move |result| {
++            sender.send(result).unwrap();
++        });
++    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++    receiver.recv().unwrap().unwrap();
++    let mapped = readback.slice(..).get_mapped_range().unwrap();
++    let actual: Vec<u32> = bytemuck::cast_slice(&mapped).to_vec();
++    drop(mapped);
++    readback.unmap();
++    Some(actual)
++}
++
++/// A small linear congruential generator, so the polygons are the same on every run.
++struct Lcg(u64);
++
++impl Lcg {
++    fn below(&mut self, n: u32) -> i32 {
++        self.0 = self
++            .0
++            .wrapping_mul(6_364_136_223_846_793_005)
++            .wrapping_add(1_442_695_040_888_963_407);
++        i32::try_from((self.0 >> 33) % u64::from(n)).unwrap()
++    }
++}
++
++/// Seeded polygons of three to eight corners round a circle, on integer pixels (so some are
++/// degenerate or not convex, which the walk handles too), with shades across the palette.
++fn polygons() -> Vec<Vec<WalkCorner>> {
++    let mut rng = Lcg(1465);
++    (0..300)
++        .map(|_| {
++            let corners = 3 + rng.below(6);
++            let centre = [20 + rng.below(20), 20 + rng.below(20)];
++            let radius = 2.0 + f64::from(rng.below(18));
++            let mut angles: Vec<f64> = (0..corners)
++                .map(|_| f64::from(rng.below(3600)) / 3600.0 * std::f64::consts::TAU)
++                .collect();
++            angles.sort_by(f64::total_cmp);
++            angles
++                .iter()
++                .map(|a| {
++                    #[expect(
++                        clippy::cast_possible_truncation,
++                        reason = "a pixel within a few dozen of the centre"
++                    )]
++                    let at = |c: i32, d: f64| c + (radius * d).round() as i32;
++                    let shade = u16::try_from(0x0800 + rng.below(0xE800)).unwrap();
++                    ([at(centre[0], a.cos()), at(centre[1], a.sin())], shade)
++                })
++                .collect()
++        })
++        .collect()
++}
++
++#[test]
++fn the_wgsl_walk_matches_its_specification_at_every_pixel() {
++    common::gpu_test(|| {
++        let polygons = polygons();
++        let mut queries = Vec::new();
++        for (p, polygon) in polygons.iter().enumerate() {
++            let xs = polygon.iter().map(|&([x, _], _)| x);
++            let ys = polygon.iter().map(|&([_, y], _)| y);
++            let (x0, x1) = (xs.clone().min().unwrap(), xs.max().unwrap());
++            let (y0, y1) = (ys.clone().min().unwrap(), ys.max().unwrap());
++            for y in y0 - 1..=y1 + 1 {
++                for x in x0 - 1..=x1 + 1 {
++                    queries.push((p, [x, y]));
++                }
++            }
++        }
++        let Some(actual) = gpu_walks(&polygons, &queries) else {
++            return;
++        };
++        let mut walked = 0usize;
++        for (&(p, pixel), &got) in queries.iter().zip(&actual) {
++            let want = walk_value(&polygons[p], pixel).map_or(NO_WALK, u32::from);
++            walked += usize::from(want != NO_WALK);
++            assert_eq!(
++                got, want,
++                "polygon {p} {:?} at pixel {pixel:?}",
++                polygons[p]
++            );
++        }
++        assert!(walked > queries.len() / 2, "most queries walk");
++    });
++}
+diff --git a/crates/stunt-render/tests/gpu/main.rs b/crates/stunt-render/tests/gpu/main.rs
+index 01ea6a9..ae2f929 100644
+--- a/crates/stunt-render/tests/gpu/main.rs
++++ b/crates/stunt-render/tests/gpu/main.rs
+@@ -16,6 +16,7 @@ mod diagnostic;
+ mod disc;
+ mod draw_order;
+ mod fragment_index;
++mod gouraud_walk;
+ mod lines;
+ mod modern;
+ mod renderer;

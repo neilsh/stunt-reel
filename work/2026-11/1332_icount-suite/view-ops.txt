@@ -1,0 +1,12 @@
+# view_obj switches and slot creates per film (mise run flm-events, corpus/stuntisl/VAULT, 2026-11-29, tree e8e4284)
+
+film  total_ticks  view_ops(0x90-0x97)  max_ops_in_30_ticks  max_creates_in_a_30_tick_bucket(start)
+CTRY 1342 3 2 (from 753) 14 (from 0)
+INTRO 3822 21 2 (from 3633) 44 (from 3090)
+LAND 1136 7 2 (from 628) 60 (from 0)
+BALLOON 1192 7 2 (from 791) 18 (from 0)
+TRAINTNL 1243 13 2 (from 1101) 60 (from 0)
+BOMB 3730 13 2 (from 3287) 53 (from 0)
+LOCATION 8266 15 4 (from 1777) 36 (from 90)
+
+INTRO creates in the 30-tick bucket from 1350: 42

@@ -10,6 +10,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeEvidenceTags from "./src/plugins/rehype-evidence-tags.mjs";
 import rehypeHeadingNumbers from "./src/plugins/rehype-heading-numbers.mjs";
+import redirects from "./src/generated/redirects.json" with { type: "json" };
 import sidebar from "./src/generated/sidebar.json" with { type: "json" };
 import tiers from "./src/generated/tiers.json" with { type: "json" };
 
@@ -54,6 +55,9 @@ export default defineConfig({
   site: "https://neilsh.github.io",
   base,
   trailingSlash: "always",
+  // A moved note's old URL to its new one (site/redirects.toml); each target already carries
+  // the base, which Astro does not add to a redirect's destination.
+  redirects,
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
@@ -66,6 +70,14 @@ export default defineConfig({
         rehypeHeadingNumbers,
       ],
     }),
+  },
+  vite: {
+    experimental: {
+      // A script's own URLs for files it loads (the wasm, the fit worker) are relative to the
+      // script, so the release zip (#2428) runs at the root or under any path; HTML links are
+      // rewritten by python/scripts/player_release.py.
+      renderBuiltUrl: (_filename, { hostType }) => (hostType === "js" ? { relative: true } : undefined),
+    },
   },
   integrations: [
     mermaid(), // before starlight, as astro-mermaid requires

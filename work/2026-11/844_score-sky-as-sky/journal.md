@@ -35,14 +35,14 @@ Every run scores the same render: each film's `mean_ssim_scored`, `sha256` and `
   They raise `traintnl`, `land` and `ctry` above the adopted rule, so on those films the fill strip is taller than the rows the adopted rule counts.
 - Removing the viewport-band test changes no film's score: an all-208 viewport holds no band pixel, so the test could only react to the button bar rows.
 - The adopted rule's reach: a 208 run is one row of 208 pixels, so under a level band edge it counts only the row directly below the band, and under a banked edge each row's run touches the band at the edge column and counts out to the frame side, a wedge between the edge's highest and lowest rows.
-  Its `ocean_render_only` loss, our ocean where the capture's mask says sky, here the capture's ocean (also 208, [`attribution.md`](../../../research/parity/attribution.md) section 5) counted as fill, rises from 0 on four films: `location` 0.0001010, `intro` 0.0000795, `ctry` 0.0000167, `land` 0.0000077.
+  Its `ocean_render_only` loss, our ocean where the capture's mask says sky, here the capture's ocean (also 208, [`attribution.md`](../../../research/parity/surveys/attribution.md) section 5) counted as fill, rises from 0 on four films: `location` 0.0001010, `intro` 0.0000795, `ctry` 0.0000167, `land` 0.0000077.
 
 **Verdict**: Adopted (both rules): with both, every film's `mean_iou_scored` rises.
 Both cascades are rejected by `location`'s and `intro`'s falls; the row cascade's `intro` 0.9715539 matches the 0.9715 that `dff90fb`'s note quoted for its cascade, but neither reproduces that note's `location` 0.9297.
 The viewport-band test is dropped, changing no score; a looking-down frame whose viewport holds any non-208 pixel still counts none of its fill.
 The `gpu` table is repinned from the final run in [the roll-independent entry](#2026-11-20-a-roll-independent-fill-rule).
 
-**Lives in**: [`method.md`](../../../research/parity/method.md) section 2.0; [`attribution.md`](../../../research/parity/attribution.md) section 7.
+**Lives in**: [`method.md`](../../../research/parity/measurement/method.md) section 2.0; [`attribution.md`](../../../research/parity/surveys/attribution.md) section 7.
 
 ## 2026-11-20: A roll-independent fill rule
 
@@ -71,4 +71,4 @@ The column run raises `ocean_render_only` to 0.0013581 on `location`.
 The adopted row-run rule stays; a rule that tells the fill strip from the ocean below it is [#893](https://github.com/neilsh/stunt-reel/issues/893).
 Final run, crates `bf72b96` (the adopted rule without the viewport-band test, with its new tests): every film's `mean_iou_scored` and `mean_ssim_scored` are identical to the adopted run in the entry above, and `mise run parity-repin -- --class gpu` repins the `gpu` table from it.
 
-**Lives in**: [`method.md`](../../../research/parity/method.md) section 2.0.
+**Lives in**: [`method.md`](../../../research/parity/measurement/method.md) section 2.0.

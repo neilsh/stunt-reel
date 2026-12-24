@@ -1,0 +1,151 @@
+# Island features drawn from third-party models under assets/packs/ (issue #1851): the `[[district]]`
+# city-grid buildings, the `[roads]` road pieces, the `[letters]` glyph folder, and the `dress`
+# rows that add a model beside a prop's own. A prop's own model comes from the shape packs in
+# packs/ (ADR 0069); a row here that is not a dress row is an error. A `dress = true` row (with `look = "modern"`,
+# by id only) adds its model on the open face of the prop's `generated` mesh under the modern look,
+# fitted to the face rather than the box, and nothing when another pack draws the prop; its `yaw`
+# is 0 or 2, the opposite face. A dress row with `scatter = N` instead tries N times to place one
+# of its `models` (a model listed twice is picked twice as often) over the flanks of whichever
+# mesh the prop draws under the modern look, `size = [lo, hi]` as shares of its height, kept off the top and off the `avoid` paint indices (#2178). `tint = [r, g, b]` multiplies a row's model
+# colours (white becomes the tint); only the sand mesa and peak scatters set one, so stones and bushes take the sand (#2178); other open models keep the Kenney palette (#2028).
+# `texture` draws a row's model with another texture under assets/packs/, such as a kit's
+# `Models/Textures/variation-a.png` (#2044).
+
+# City grids of features.toml, by their 0-based order there, filled with buildings: each block
+# holds `lots` x `lots` buildings at most `width` across, each a model and a height between
+# `height`'s two values
+# picked by the lot's position; each model is also drawn with each of `textures`, a kit's official
+# colour variations (#2044), so the lots mix them. Heights and lot sizes are scaled to the films'
+# vehicles, whose boxes are small (a car about 1.4 m long). The first grid is the larger city, the second the town.
+
+[[district]]
+grid = 0
+lots = 4
+width = 9
+height = [6, 18]
+models = [
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-g.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-i.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-l.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-n.glb",
+]
+textures = [
+  "kenney/City Kit - Commercial/Models/Textures/variation-a.png",
+  "kenney/City Kit - Commercial/Models/Textures/variation-b.png",
+]
+
+[[district]]
+grid = 1
+lots = 4
+width = 6
+height = [3, 4.5]
+models = [
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-c.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb",
+]
+textures = [
+  "kenney/City Kit - Suburban/Models/Textures/variation-a.png",
+  "kenney/City Kit - Suburban/Models/Textures/variation-b.png",
+  "kenney/City Kit - Suburban/Models/Textures/variation-c.png",
+]
+
+# Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips, their
+# kerbs and sidewalks paved over so the asphalt runs the full width: each a
+# unit tile whose road meets the middle of its open edges, straight on +x and -x, bend on -x and
+# +z, junction on +x, -x and +z (stunt_core RoadKit).
+
+[roads]
+straight = "kenney/City Kit - Roads/Models/GLB format/road-straight.glb"
+bend = "kenney/City Kit - Roads/Models/GLB format/road-bend.glb"
+junction = "kenney/City Kit - Roads/Models/GLB format/road-intersection.glb"
+crossroad = "kenney/City Kit - Roads/Models/GLB format/road-crossroad.glb"
+
+# No tree or plant takes a Nature Kit model: the Kit's bark and dark leaves have no island-palette
+# match (bark snaps salmon, dark leaves blue), so they draw lowpoly generators (props/; #2326, #2327).
+
+# Sand mesas and peaks (issue #2178): Nature Kit stones, and one bush in seven picks, scattered on the
+# flanks under the modern look; no cacti (Neil). `avoid = [38]` keeps clear of the asphalt roads (paint 38);
+# the tunnel mountains 0x05E2-0x05E5 are left out so no stone covers a portal's bore.
+
+[[asset]]
+id = 0x05DB
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DC
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DD
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DF
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05E9
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05E7
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05F5
+dress = true
+look = "modern"
+scatter = 14
+size = [0.1, 0.22]
+avoid = [38]
+tint = [220, 190, 140]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+# Letters (issue #2110): every letter:<token> generator draws its extruded glyph (Quantico Bold; arrows drawn) from
+# this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
+
+[letters]
+dir = "quantico-letters/Models"

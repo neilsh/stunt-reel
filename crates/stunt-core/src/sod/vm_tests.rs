@@ -7,16 +7,19 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::contracts::shape::{
-    NodeId, NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
-    VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
+    NodeId, NodeKind, SodModelIr, VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
+    VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_SPHERE, VisibilityCondition,
+    is_block_corner, is_sphere_corner,
 };
 use crate::sod::DECAL_FLAG_BIT;
-use crate::sod::vm::compute_polygon_normal;
+use crate::sod::bank::AngleBank;
+use crate::sod::light::ShadeLight;
+use crate::sod::vm::{Policy, compute_polygon_normal, run_vm};
 use crate::sod::{
-    CENSUS_SKIPS, DecodeMode, OP_ADDV, OP_BLOCK, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV, OP_ID,
-    OP_INTV, OP_IPG, OP_LINECOL, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_POLYZ, OP_PUTV, OP_RETURN,
-    OP_SHLV, OP_SHRV, OP_SORT, OP_SPHERE, OP_SUBV, OP_TAP, OP_VECTORS, OP_ZLINETO, SodError,
-    SodStop, SodStopReason, decode_sod, faces_view,
+    DecodeMode, OP_ADDV, OP_BLOCK, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV, OP_ID, OP_INTV, OP_IPG,
+    OP_LINECOL, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_POLYZ, OP_PUTV, OP_RETURN, OP_SHLV, OP_SHRV,
+    OP_SORT, OP_SPECS, OP_SPHERE, OP_SUBV, OP_TAP, OP_VECTORS, OP_ZLINETO, Operands, SodError,
+    SodStop, SodStopReason, decode_sod, faces_view, op_spec,
 };
 
 /// Decodes `data` strictly with no anchor table.
@@ -108,11 +111,11 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     assert_eq!(header.scale_factor, 0.5);
 
     // Root node
-    let root = ir.get_node(NodeId(0)).unwrap();
+    let root = ir.node(NodeId(0)).unwrap();
     assert_eq!(root.children, vec![NodeId(1), NodeId(2)]);
 
     // Base mesh
-    let base_node = ir.get_node(NodeId(1)).unwrap();
+    let base_node = ir.node(NodeId(1)).unwrap();
     match base_node.kind {
         NodeKind::Mesh {
             vertex_offset,
@@ -131,7 +134,7 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     }
 
     // Decal mesh
-    let decal_node = ir.get_node(NodeId(2)).unwrap();
+    let decal_node = ir.node(NodeId(2)).unwrap();
     match decal_node.kind {
         NodeKind::Mesh {
             vertex_offset,
@@ -163,8 +166,10 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     assert_eq!(ir.vertices[3].flags & DECAL_FLAG_BIT, DECAL_FLAG_BIT);
 }
 
+/// An `OP_SPHERE` is one polygon of four corners, a regular tetrahedron of `radius` about the
+/// register, each flagged `VERTEX_FLAG_SPHERE` and carrying the vector to the centre.
 #[test]
-fn test_sphere_emits_icosahedron_around_register_center() {
+fn test_sphere_emits_one_corner_polygon_around_register_center() {
     let mut bytes = make_sod_header(100, 0, 0, 0); // scale 1.0
     bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes()); // count 1
@@ -180,14 +185,15 @@ fn test_sphere_emits_icosahedron_around_register_center() {
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
 
     let ir = decode(&bytes, "SPHERE").expect("decode sphere");
-    assert_eq!(ir.indices.len(), 20 * 3, "20 flat-shaded faces");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 2 * 3, "one quad, fanned");
     for v in &ir.vertices {
         assert_eq!(v.palette_index, 45);
-        let d = ((v.position[0] - 100.0).powi(2)
-            + (v.position[1] - 200.0).powi(2)
-            + (v.position[2] - 300.0).powi(2))
-        .sqrt();
-        assert!((d - 46.0).abs() < 1e-3, "vertex {d} from center");
+        assert_eq!(v.flags, VERTEX_FLAG_SPHERE);
+        for (k, centre) in [100.0, 200.0, 300.0].into_iter().enumerate() {
+            assert!((v.position[k] + v.normal[k] - centre).abs() < 1e-3);
+            assert!((v.normal[k].abs() - 50.0).abs() < 1e-3);
+        }
     }
 }
 
@@ -326,10 +332,10 @@ fn test_ipg_type_6_reads_no_operand() {
     assert!(ir.vertices.iter().all(|v| v.palette_index == 45));
 }
 
-/// `OP_BLOCK` draws a cube of half-side `size` about its register, in the current colour,
-/// each face wound clockwise seen from outside and carrying its outward normal.
+/// `OP_BLOCK` emits one `VERTEX_FLAG_BLOCK` quad at `size · (±1, ±1, ±1)` about its register,
+/// in the current colour, which the renderer draws as `PLAYONE`'s screen square.
 #[test]
-fn test_block_emits_cube_around_register_center() {
+fn test_block_emits_square_corners_around_register_center() {
     let mut bytes = make_sod_header(100, 0, 0, 0); // scale 1.0
     bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes()); // count 1
@@ -345,65 +351,60 @@ fn test_block_emits_cube_around_register_center() {
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
 
     let ir = decode(&bytes, "BLOCK").expect("decode block");
-    assert_eq!(ir.indices.len(), 6 * 2 * 3, "six quads, two triangles each");
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
     let centre = [100.0f32, 200.0, 300.0];
     for v in &ir.vertices {
         assert_eq!(v.palette_index, 45);
+        assert_eq!(v.flags, VERTEX_FLAG_BLOCK);
         for k in 0..3 {
             assert!(((v.position[k] - centre[k]).abs() - 20.0).abs() < 1e-3);
         }
     }
-    for tri in ir.indices.chunks(3) {
-        let p: Vec<[f32; 3]> = tri
-            .iter()
-            .map(|&i| ir.vertices[i as usize].position)
-            .collect();
-        let edge_normal = compute_polygon_normal(&p);
-        let out: [f32; 3] =
-            std::array::from_fn(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.0 - centre[k]);
-        let winding: f32 = (0..3).map(|k| edge_normal[k] * out[k]).sum();
-        assert!(
-            winding < 0.0,
-            "face {tri:?} winds counter-clockwise from outside"
-        );
-        for &i in tri {
-            let n = ir.vertices[i as usize].normal;
-            let outward: f32 = (0..3).map(|k| n[k] * out[k]).sum();
-            assert!(outward > 0.0, "face {tri:?} carries an inward normal");
-        }
-    }
 }
 
-/// Every sphere face winds clockwise seen from outside, the winding the pipeline keeps, so
-/// the near half of the sphere draws.
+/// `block_polygon` is the sphere's tetrahedron over the block's size, flagged
+/// `VERTEX_FLAG_BLOCK`: its corners are block and sphere corners, and it is not a sphere, so
+/// it takes no list rank and no decal match.
 #[test]
-fn test_sphere_faces_wind_clockwise_from_outside() {
+fn test_block_polygon_is_one_square_corner_polygon() {
+    let centre = [100.0f32, 200.0, 300.0];
+    let poly =
+        crate::sod::vm::block_polygon(centre, 20.0, 0.0, 1.0, 45, VisibilityCondition::Always);
+    assert_eq!(poly.flags, VERTEX_FLAG_BLOCK);
+    assert!(!poly.sphere);
+    assert_eq!(poly.palette_index, 45);
+    assert_eq!(poly.vertices.len(), 4);
+    for v in &poly.vertices {
+        for k in 0..3 {
+            assert!(((v[k] - centre[k]).abs() - 20.0).abs() < 1e-3);
+        }
+    }
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK));
+    assert!(is_sphere_corner(VERTEX_FLAG_BLOCK));
+    assert!(!is_block_corner(VERTEX_FLAG_SPHERE));
+}
+
+/// A sphere's corners, in polygon order, name the screen square's corners clockwise from
+/// the top right: the signs of their `x` and `y` from the centre run `(+, +)`, `(+, −)`, `(−, −)`,
+/// `(−, +)`, so the fanned quad winds the way the pipeline keeps.
+#[test]
+fn test_sphere_corners_name_the_screen_square_clockwise() {
     let mut bytes = make_sod_header(100, 0, 0, 0);
     bytes.extend_from_slice(&OP_SPHERE.to_le_bytes());
     bytes.extend_from_slice(&0u16.to_le_bytes()); // centre register 0, the origin
     bytes.extend_from_slice(&50u16.to_le_bytes());
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
     let ir = decode(&bytes, "SPHERE").expect("decode sphere");
-    assert_eq!(ir.indices.len(), 20 * 3);
-    for tri in ir.indices.chunks(3) {
-        let p: Vec<[f32; 3]> = tri
-            .iter()
-            .map(|&i| ir.vertices[i as usize].position)
-            .collect();
-        let edge_normal = compute_polygon_normal(&p);
-        let centroid: [f32; 3] = std::array::from_fn(|k| p[0][k] + p[1][k] + p[2][k]);
-        let winding: f32 = (0..3).map(|k| edge_normal[k] * centroid[k]).sum();
-        assert!(
-            winding < 0.0,
-            "face {tri:?} winds counter-clockwise from outside"
-        );
-        // The stored normal is the outward one, whatever the winding.
-        for &i in tri {
-            let n = ir.vertices[i as usize].normal;
-            let outward: f32 = (0..3).map(|k| n[k] * centroid[k]).sum();
-            assert!(outward > 0.0, "face {tri:?} carries an inward normal");
-        }
-    }
+    let signs: Vec<(bool, bool)> = ir
+        .vertices
+        .iter()
+        .map(|v| (v.position[0] > 0.0, v.position[1] > 0.0))
+        .collect();
+    assert_eq!(
+        signs,
+        [(true, true), (true, false), (false, false), (false, true)]
+    );
+    assert_eq!(ir.indices, [0, 1, 2, 0, 2, 3]);
 }
 
 #[test]
@@ -532,6 +533,55 @@ fn test_sod_vm_vector_arithmetic_operations() {
     assert_eq!(ir.vertices[1].position, [4.0, 6.0, 8.0]);
     assert_eq!(ir.vertices[2].position, [-7.0, -13.0, -19.0]);
     assert_eq!(ir.indices.len(), 3);
+}
+
+/// A vertex's `floor_bias` counts what `PLAYONE`'s integer registers lose to floors: half a
+/// unit for each `VECTORS` point, a quarter for each `INTV`, carried through later midpoints,
+/// negations and shifts, and half a unit for the object origin.
+#[test]
+fn test_floor_bias_counts_the_registers_floors() {
+    let mut bytes = make_sod_header(50, 0, 0, 0);
+    let op = |bytes: &mut Vec<u8>, words: &[u16]| {
+        for w in words {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+    };
+    op(&mut bytes, &[OP_VECTORS, 2, 0]);
+    for w in [-10i16, -20, 30, -4, -6, 8] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    // reg 2 = INTV(reg 0, reg 1): their mean, and a quarter unit.
+    op(&mut bytes, &[OP_GETV, 0, OP_INTV, 12, OP_PUTV, 24]);
+    // reg 3 = INTV(reg 2, reg 0): the mean, and a quarter.
+    op(&mut bytes, &[OP_INTV, 0, OP_PUTV, 36]);
+    // reg 4 = -reg 3, shifted right 2: a negated deficit, a quarter of it, and 3/8 for the shift.
+    op(&mut bytes, &[OP_NEGV, OP_SHRV, 2, OP_PUTV, 48]);
+    op(
+        &mut bytes,
+        &[OP_COLOR, 10, OP_POLYZ, 4, 0, 24, 36, 48, OP_RETURN],
+    );
+
+    let ir = decode(&bytes, "FLOORS").expect("decode floors");
+    let bias: Vec<f32> = ir.vertices.iter().map(|v| v.floor_bias).collect();
+    assert_eq!(bias, [1.0, 1.25, 1.375, 0.5 + (-0.875 / 4.0 + 0.375)]);
+}
+
+/// The `OP_IPG` cube's corners 0..3 carry the loader's half-unit floor and corners 4..7, which
+/// `PLAYONE` stores as their negations, the negated one; each with the origin's half unit.
+#[test]
+fn test_floor_bias_of_cube_corners_follows_their_negation() {
+    let mut bytes = make_sod_header(50, 0, 0, 0);
+    for w in [OP_IPG, 0, 10, 20, 30, 0, OP_COLOR, 10, OP_POLYZ, 8] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    for reg in 0..8u16 {
+        bytes.extend_from_slice(&(reg * 12).to_le_bytes());
+    }
+    bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+
+    let ir = decode(&bytes, "CUBE_FLOORS").expect("decode cube");
+    let bias: Vec<f32> = ir.vertices.iter().map(|v| v.floor_bias).collect();
+    assert_eq!(bias, [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -753,37 +803,114 @@ fn test_moveto_zlineto_emits_a_screen_line_quad_in_line_colour() {
 }
 
 #[test]
-fn test_zero_length_line_emits_nothing_and_dot_emits_octahedron() {
+fn test_zero_length_line_emits_nothing_and_dot_emits_one_point_line() {
     let bytes = line_dot_bytes(&[(OP_MOVETO, 12), (OP_ZLINETO, 12), (OP_DOT, 12)]);
     let ir = decode(&bytes, "DOT").expect("decode dot");
-    // Eight flat-shaded triangles, no ribbon for the zero-length line.
-    assert_eq!(ir.indices.len(), 8 * 3);
-    assert!(!ir.vertices.is_empty());
+    // One line quad (two windings) for the dot, none for the zero-length line.
+    assert_eq!(ir.indices.len(), 12);
+    assert_eq!(ir.vertices.len(), 4);
+    let at = ir.vertices[0].position;
+    assert!(ir.vertices.iter().all(|v| {
+        v.flags & VERTEX_FLAG_LINE != 0
+            && v.position.iter().zip(at).all(|(a, b)| (a - b).abs() < 1e-9)
+            && v.normal.iter().all(|c| c.abs() < 1e-9)
+    }));
 }
 
 #[test]
-fn test_census_skip_table_never_shadows_a_real_handler() {
-    // Implementing an opcode means deleting its CENSUS_SKIPS entry: a strict decode must
-    // still reject every opcode the table lists.
-    for skip in CENSUS_SKIPS {
+fn test_op_specs_list_each_opcode_once_and_handled_exactly_where_dispatch_is() {
+    let opcodes: Vec<u16> = OP_SPECS.iter().map(|spec| spec.opcode).collect();
+    assert!(
+        opcodes.is_sorted_by(|a, b| a < b),
+        "OP_SPECS is in strictly ascending opcode order, so each opcode appears once"
+    );
+    let mut mnemonics: Vec<&str> = OP_SPECS.iter().map(|spec| spec.mnemonic).collect();
+    mnemonics.sort_unstable();
+    mnemonics.dedup();
+    assert_eq!(mnemonics.len(), OP_SPECS.len(), "mnemonics are unique");
+    // Dispatch pins the handled entries below; nothing pins the unhandled ones, so the total
+    // does. Implementing an opcode keeps it.
+    assert_eq!(
+        OP_SPECS.len(),
+        75,
+        "an entry was added or removed; update this count with it"
+    );
+    for spec in OP_SPECS.iter().filter(|spec| !spec.handled) {
         assert_eq!(
-            skip.opcode % 9,
+            spec.opcode % 9,
             0,
             "{} is not a dispatched opcode",
-            skip.mnemonic
+            spec.mnemonic
         );
+        assert_ne!(
+            spec.operands,
+            Operands::Handler,
+            "OP_{} has no handler to read it",
+            spec.mnemonic
+        );
+    }
+    // `dispatch` handles an opcode exactly when a strict decode does not reject it as
+    // unknown; every such opcode needs a handled entry, and no other opcode has one.
+    for opcode in 0..=0x0FFFu16 {
         let mut bytes = make_sod_header(0, 0, 0, 0);
-        bytes.extend_from_slice(&skip.opcode.to_le_bytes());
+        bytes.extend_from_slice(&opcode.to_le_bytes());
         bytes.extend_from_slice(&[0u8; 16]);
         bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+        let dispatched = decode(&bytes, "COVERAGE").map(|_| ())
+            != Err(SodError::InvalidOpcode { opcode, offset: 10 });
         assert_eq!(
-            decode(&bytes, "SHADOW").map(|_| ()),
-            Err(SodError::InvalidOpcode {
-                opcode: skip.opcode,
-                offset: 10,
-            }),
-            "OP_{} has a handler; delete its CENSUS_SKIPS entry",
-            skip.mnemonic
+            op_spec(opcode).is_some_and(|spec| spec.handled),
+            dispatched,
+            "0x{opcode:04X}: dispatch {} it, OP_SPECS disagrees",
+            if dispatched { "handles" } else { "rejects" },
+        );
+    }
+}
+
+#[test]
+fn test_op_specs_widths_are_what_the_walk_consumes() {
+    // Each fixed-width opcode, run (or, unhandled, stepped over by a census walk) before a
+    // RETURN: it consumes exactly its table width, and the RETURN follows it.
+    for spec in OP_SPECS {
+        let (operands, consumed) = match spec.operands {
+            Operands::Words(n) => (vec![0u16; usize::from(n)], usize::from(n)),
+            Operands::Counted { fixed, count_word } => {
+                let mut words = vec![0u16; usize::from(fixed)];
+                words[usize::from(count_word)] = 2;
+                words.extend([0, 0]);
+                let consumed = words.len();
+                (words, consumed)
+            }
+            Operands::Handler => continue,
+        };
+        let mut bytes = make_sod_header(0, 0, 0, 0);
+        bytes.extend_from_slice(&spec.opcode.to_le_bytes());
+        for word in &operands {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+        let mut steps = Vec::new();
+        run_vm(
+            &bytes,
+            Policy::Census,
+            None,
+            ShadeLight::WORLD_0X2D,
+            AngleBank::REST,
+            Some(&mut steps),
+        )
+        .unwrap_or_else(|e| panic!("OP_{}: {e}", spec.mnemonic));
+        let walked: Vec<(usize, u16, usize)> = steps
+            .iter()
+            .map(|step| (step.offset, step.opcode, step.operands.len()))
+            .collect();
+        assert_eq!(
+            walked,
+            [
+                (10, spec.opcode, consumed),
+                (12 + 2 * consumed, OP_RETURN, 0)
+            ],
+            "OP_{} consumes a width other than its OP_SPECS entry",
+            spec.mnemonic
         );
     }
 }
@@ -1010,6 +1137,149 @@ fn test_gvpoly16_gives_each_vertex_its_own_ramp_index() {
     assert_eq!(corners, vec![0x30, 63, 63]);
 }
 
+/// A Gouraud polygon keeps each vertex's 8.8 shade in the shape's side table: the index in
+/// the high byte, the fraction of the halved shade word in the low one, and no fraction where
+/// the level clamps at 0.
+#[test]
+fn test_gvpoly16_keeps_each_vertex_shade_with_its_fraction() {
+    use crate::sod::vm::OP_GVPOLY16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 2]);
+    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+        for c in n {
+            bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    push_words(&mut bytes, &[OP_GVPOLY16, 3, 0, 12, 24]);
+    push_words(&mut bytes, &[0x3003, 0, 2, 2, OP_RETURN]);
+    let ir = decode(&bytes, "GVPOLY16-SHADE").expect("decode gvpoly16");
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    assert_eq!(polygon.corners, ir.indices[..3].to_vec());
+    assert_eq!(polygon.indices, 0..3);
+    // The lit vertices' shade word, halved for GVPOLY16 and again by `sar ax, 1`, is 0x0FFF:
+    // level 15 (index 0x30 + 15) with fraction 0xFF. The unlit vertex's level is negative,
+    // clamped to the base with no fraction.
+    assert_eq!(polygon.values, vec![0x3000, 0x3FFF, 0x3FFF]);
+    for (&corner, &value) in polygon.corners.iter().zip(&polygon.values) {
+        assert_eq!(
+            ir.vertices[corner as usize].palette_index,
+            value.to_be_bytes()[0]
+        );
+    }
+}
+
+/// The polygon of [`test_gvpoly16_keeps_each_vertex_shade_with_its_fraction`] as a `GVPOLY`
+/// on ramp `base`: its 8.8 values.
+fn gvpoly_values(base: u16) -> Vec<u16> {
+    use crate::sod::vm::OP_GVPOLY;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 2]);
+    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+        for c in n {
+            bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    push_words(&mut bytes, &[OP_GVPOLY, 3, 0, 12, 24]);
+    push_words(&mut bytes, &[(base << 8) | 3, 0, 2, 2, OP_RETURN]);
+    let ir = decode(&bytes, "GVPOLY-SHADE").expect("decode gvpoly");
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    polygon.values.clone()
+}
+
+/// A `GVPOLY` keeps its whole shade word, so its lit vertices reach twice `GVPOLY16`'s
+/// level: `s >> 1` is 0x1FFF, level 31 with fraction 0xFF.
+#[test]
+fn test_gvpoly_keeps_each_vertex_shade_with_its_fraction() {
+    assert_eq!(gvpoly_values(0x30), vec![0x3000, 0x4FFF, 0x4FFF]);
+}
+
+/// On the red ramp (base 0x10) a vertex takes no two-step adjustment, which only the
+/// `SHADE*` colours make (`0x99E5..0x99F3`): the lit level is 31 as on any other ramp.
+#[test]
+fn test_gvpoly_on_the_red_ramp_takes_no_adjustment() {
+    assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2FFF, 0x2FFF]);
+}
+
+/// `SHADES` with `normals` written from slot 0, then a `GVPOLY16` triangle whose corners read
+/// the shade words at byte offsets `offsets`, optionally under `PUSHRELMAT; ROTZ 0x14`: the
+/// Gouraud polygon's normals as `bank` decodes them.
+fn gvpoly_normals(
+    normals: &[[i16; 3]],
+    offsets: [u16; 3],
+    rotz: bool,
+    bank: AngleBank,
+) -> Vec<[f32; 3]> {
+    use crate::sod::vm::OP_GVPOLY16;
+    use crate::sod::{OP_PUSHRELMAT, OP_ROTZ};
+    let mut bytes = sort_prelude();
+    if rotz {
+        push_words(&mut bytes, &[OP_PUSHRELMAT, OP_ROTZ, 0x14]);
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a test writes a few normals"
+    )]
+    push_words(&mut bytes, &[0x0156, 0, normals.len() as u16]);
+    for c in normals.iter().flatten() {
+        bytes.extend_from_slice(&c.to_le_bytes());
+    }
+    push_words(&mut bytes, &[OP_GVPOLY16, 3, 0, 12, 24, 0x3003]);
+    push_words(&mut bytes, &offsets);
+    push_words(&mut bytes, &[OP_RETURN]);
+    let ir = decode_posed(&bytes, bank);
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    polygon.normals.clone()
+}
+
+/// Each Gouraud corner keeps the `SHADES` normal its shade word was lit by, turned into the
+/// model frame as a vertex is, `(-x, -y, z)`, and of unit length; a slot no `SHADES` wrote
+/// gives zero.
+#[test]
+fn test_gvpoly_keeps_each_vertex_shades_normal() {
+    let normals = gvpoly_normals(
+        &[[0, 32767, 0], [16000, 0, 0]],
+        [0, 2, 8],
+        false,
+        AngleBank::REST,
+    );
+    assert_eq!(normals, vec![[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0; 3]]);
+}
+
+/// A corner's normal turns with its part: under a quarter turn of `ROTZ` the raw +x normal
+/// goes where a raw +x vertex goes (`test_rotz_turns_the_parts_loaded_inside_its_relmat_scope`).
+#[test]
+fn test_gvpoly_normals_turn_with_their_part() {
+    let normals = gvpoly_normals(&[[32767, 0, 0]], [0, 0, 0], true, bank_with(0x14, 0x4000));
+    for n in normals {
+        let expected = [0.0f32, -1.0, 0.0];
+        assert!(
+            n.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-4),
+            "{n:?}"
+        );
+    }
+}
+
+/// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.
+#[test]
+fn test_flat_polygons_and_gouraud_lines_have_no_gouraud_entry() {
+    use crate::sod::vm::OP_GVPOLY16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]);
+    push_words(
+        &mut bytes,
+        &[OP_GVPOLY16, 2, 0, 12, 0x3002, 0, 0, OP_RETURN],
+    );
+    let ir = decode(&bytes, "FLAT").expect("decode flat");
+    assert!(!ir.indices.is_empty());
+    assert!(ir.gouraud.is_empty());
+}
+
 fn push_words(bytes: &mut Vec<u8>, words: &[u16]) {
     for w in words {
         bytes.extend_from_slice(&w.to_le_bytes());
@@ -1093,7 +1363,7 @@ fn indices_with(ir: &SodModelIr, vis: VisibilityCondition) -> u32 {
 /// The first facing gate among `ir`'s nodes, as `(point, normal)`.
 fn facing_gate(ir: &SodModelIr) -> Option<([f32; 3], [f32; 3])> {
     ir.nodes.iter().find_map(|n| match n.visibility {
-        VisibilityCondition::FacesEye { point, normal } => Some((point, normal)),
+        VisibilityCondition::FacesEye { point, normal, .. } => Some((point, normal)),
         _ => None,
     })
 }
@@ -1118,7 +1388,14 @@ fn test_return_from_a_subroutine_restores_the_callers_ifvis_scope() {
     let ir = decode(&bytes, "IFVIS-GOSUB").expect("decode ifvis gosub");
     let (point, normal) = facing_gate(&ir).expect("a facing gate");
     assert_eq!(
-        indices_with(&ir, VisibilityCondition::FacesEye { point, normal }),
+        indices_with(
+            &ir,
+            VisibilityCondition::FacesEye {
+                point,
+                normal,
+                replay: Some(0)
+            }
+        ),
         3
     );
     assert_eq!(indices_with(&ir, VisibilityCondition::Always), 3);
@@ -1145,6 +1422,42 @@ fn test_rej_face_gates_ifvis_by_the_cross_product_of_its_registers() {
     );
 }
 
+/// The bytes a forward `GOTO` at the end of an `IFVIS` section jumps over are its else branch,
+/// drawn under the opposite facing gate.
+#[test]
+fn test_goto_ending_an_ifvis_section_opens_its_else_branch() {
+    use crate::sod::vm::{OP_GOTO, OP_IFVIS, OP_REJ};
+    // The assembler's `ifvis 1 … ifnot … ifend`: IFVIS 1 over 20 bytes { COLOR 5; POLYZ A;
+    // GOTO +16 }, then the 14-byte else { COLOR 9; POLYZ B } the GOTO skips, then RETURN.
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_REJ, 1, 1, 12, 0, 24]);
+    push_words(&mut bytes, &[OP_IFVIS, 1, 20]);
+    push_words(
+        &mut bytes,
+        &[OP_COLOR, 5, OP_POLYZ, 3, 0, 12, 24, OP_GOTO, 16],
+    );
+    push_words(
+        &mut bytes,
+        &[OP_COLOR, 9, OP_POLYZ, 3, 0, 24, 12, OP_RETURN],
+    );
+
+    let ir = decode(&bytes, "IFVIS-ELSE").expect("decode ifvis else");
+    assert_eq!(indices_with(&ir, PLUS_Z), 3);
+    assert_eq!(
+        indices_with(
+            &ir,
+            VisibilityCondition::FacesEye {
+                point: [0.0, 0.0, 0.0],
+                normal: [0.0, 0.0, -100.0],
+                // The else branch's gate is the `REJ` face's register verdict negated.
+                replay: Some(1),
+            }
+        ),
+        3
+    );
+    assert_eq!(indices_with(&ir, VisibilityCondition::Always), 0);
+}
+
 /// An `IFVIS` on a flag no `OP_REJ` in the shape set draws its section ungated.
 #[test]
 fn test_ifvis_on_a_flag_no_rej_set_is_ungated() {
@@ -1160,10 +1473,12 @@ fn test_ifvis_on_a_flag_no_rej_set_is_ungated() {
     assert_eq!(indices_with(&ir, VisibilityCondition::Always), 3);
 }
 
-/// The `+Z` facing gate `OP_REJ 1, 1, (1, 0, 2)` sets on the prelude's registers.
+/// The `+Z` facing gate `OP_REJ 1, 1, (1, 0, 2)` sets on the prelude's registers, decided by
+/// the register tape's first verdict.
 const PLUS_Z: VisibilityCondition = VisibilityCondition::FacesEye {
     point: [0.0, 0.0, 0.0],
     normal: [0.0, 0.0, 100.0],
+    replay: Some(0),
 };
 
 /// An `IFVIS` section ends `size` bytes from its size word, so the polygon starting there
@@ -1234,7 +1549,13 @@ fn test_rej2d_face_matches_rej_for_the_same_triple() {
     );
 
     let ir = decode(&bytes, "REJ2D").expect("decode rej2d");
-    assert_eq!(indices_with(&ir, PLUS_Z), 3);
+    // `REJ2D` keeps the plane: only `REJ`'s gates take a register verdict.
+    let plane = VisibilityCondition::FacesEye {
+        point: [0.0, 0.0, 0.0],
+        normal: [0.0, 0.0, 100.0],
+        replay: None,
+    };
+    assert_eq!(indices_with(&ir, plane), 3);
 }
 
 /// `OP_BZLT reg, val, size` gates its section by the register's depth; what follows it is
@@ -1438,6 +1759,23 @@ fn test_trace_keeps_the_steps_before_a_decode_error() {
 }
 
 #[test]
+fn test_trace_records_the_instruction_that_stopped_the_walk() {
+    use crate::sod::{ShadeLight, trace_sod};
+    // An unknown opcode stops lenient/census runs via `flow.stop`.
+    let unknown = 0x0002u16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_COLOR, 5, unknown]);
+
+    let trace = trace_sod(&bytes, None, ShadeLight::default());
+    assert_eq!(
+        trace.stop.map(|stop| (stop.opcode, stop.reason)),
+        Some((unknown, SodStopReason::UnknownOpcode))
+    );
+    let opcodes: Vec<u16> = trace.steps.iter().map(|s| s.opcode).collect();
+    assert_eq!(opcodes, vec![OP_VECTORS, OP_COLOR, unknown]);
+}
+
+#[test]
 fn test_every_opcode_the_vm_names_has_a_mnemonic() {
     use crate::sod::opcode_mnemonic;
     assert_eq!(opcode_mnemonic(OP_POLYZ), Some("POLYZ"));
@@ -1499,12 +1837,12 @@ fn test_census_decode_keeps_no_sprites() {
     use crate::sod::OP_ANIMATE;
     let mut bytes = make_sod_header(100, 0, 0, 0);
     push_words(&mut bytes, &[OP_ANIMATE, 0, 1, 0x16, 1, 0x1F01, OP_RETURN]);
-    let run = crate::sod::vm::run_vm(
+    let run = run_vm(
         &bytes,
-        crate::sod::vm::Policy::Census,
+        Policy::Census,
         None,
-        crate::sod::ShadeLight::default(),
-        crate::sod::AngleBank::REST,
+        ShadeLight::default(),
+        AngleBank::REST,
         None,
     )
     .expect("census run");
@@ -1607,7 +1945,7 @@ fn test_perfdisk_without_a_plane_or_radius_draws_nothing() {
 }
 
 /// Decodes `data` strictly under the world light with its parts posed by `bank`.
-fn decode_posed(data: &[u8], bank: crate::sod::AngleBank) -> SodModelIr {
+fn decode_posed(data: &[u8], bank: AngleBank) -> SodModelIr {
     use crate::sod::{ShadeLight, decode_sod_posed};
     decode_sod_posed(
         data,
@@ -1625,10 +1963,10 @@ fn decode_posed(data: &[u8], bank: crate::sod::AngleBank) -> SodModelIr {
     clippy::arithmetic_side_effects,
     reason = "test operands lie in 0x10..=0x1A"
 )]
-fn bank_with(operand: u16, word: u16) -> crate::sod::AngleBank {
+fn bank_with(operand: u16, word: u16) -> AngleBank {
     let mut words = [0u16; 6];
     words[usize::from((operand - 0x10) / 2)] = word;
-    crate::sod::AngleBank::new(words)
+    AngleBank::new(words)
 }
 
 /// `VECTORS` of `points` into registers from `first`, then `POLYZ` over the three of them.
@@ -1744,7 +2082,7 @@ fn test_nested_rotations_post_multiply() {
     let mut words = [0u16; 6];
     words[2] = 0x4000; // operand 0x14
     words[4] = 0x4000; // operand 0x18
-    let ir = decode_posed(&bytes, crate::sod::AngleBank::new(words));
+    let ir = decode_posed(&bytes, AngleBank::new(words));
     // Rx takes raw (0,100,0) to (0,0,100), which Rz leaves; the reverse order would give
     // raw (-100,0,0).
     assert!(positions_mm(&ir).contains(&[0, 0, 100_000]));
@@ -1883,6 +2221,40 @@ fn test_bvgt_branches_when_bank_word_is_at_or_above_threshold() {
     assert_eq!(decode_posed(&stream, kept), at_threshold);
 }
 
+/// [`RotorArm::word`] takes `BVGT 0x12`'s fall-through for the solid arm and its branch for
+/// the line arm at both stock gates' thresholds (`0x0FA0` on `0x3E57` and `0x7F04`, `0x1770`
+/// on `0x7F1A`; `research/playone-exe/angle-bank.md` section 4).
+///
+/// [`RotorArm::word`]: crate::scene::RotorArm::word
+#[test]
+fn test_a_rotor_arm_word_takes_its_arm_of_bvgt_0x12_at_each_stock_threshold() {
+    use crate::scene::RotorArm;
+    use crate::sod::OP_BVGT;
+
+    for threshold in [0x0FA0, 0x1770] {
+        // The stream of the test above with the gate's threshold `threshold`.
+        let mut stream = make_sod_header(100, 0, 0, 0);
+        push_words(
+            &mut stream,
+            &[OP_VECTORS, 4, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100, 200, 0, 0],
+        );
+        push_words(&mut stream, &[OP_BVGT, 0x12, threshold, 14]);
+        push_words(&mut stream, &[OP_POLYZ, 3, 0, 12, 24, OP_RETURN]);
+        push_words(&mut stream, &[OP_POLYZ, 3, 36, 12, 24, OP_RETURN]);
+
+        let fall_through = [[-100_000, 0, 0], [0, -100_000, 0], [0, 0, 100_000]];
+        let branch = [[-200_000, 0, 0], [0, -100_000, 0], [0, 0, 100_000]];
+        let arm = |arm: RotorArm| {
+            positions_mm(&decode_posed(
+                &stream,
+                bank_with(RotorArm::OPERAND, arm.word()),
+            ))
+        };
+        assert_eq!(arm(RotorArm::Solid), fall_through, "{threshold:#06X}");
+        assert_eq!(arm(RotorArm::Line), branch, "{threshold:#06X}");
+    }
+}
+
 /// `SHADES 0 1 (0,32767,0)`, then `body`, then `RETURN`: a stream over three registers.
 fn shades_then(body: &[u16]) -> Vec<u8> {
     let mut bytes = sort_prelude();
@@ -2004,4 +2376,388 @@ fn test_every_generator_marks_the_shaded_colour_it_draws_in() {
             );
         }
     }
+}
+
+/// A model of 1 KB: one `OP_VECTORS` placing register 1 at the origin, then `OP_COLOR` and
+/// `OP_SPHERE` pairs. `loop_back` ends it in a backward `OP_GOTO` to the first sphere, so the
+/// walk never ends; otherwise it ends in `OP_RETURN`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance"
+)]
+fn sphere_stream(loop_back: bool) -> Vec<u8> {
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes());
+    for coordinate in [0i16, 0, 0] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    let body = bytes.len();
+    while bytes.len() < 1024 {
+        bytes.extend_from_slice(&OP_COLOR.to_le_bytes());
+        bytes.extend_from_slice(&45u16.to_le_bytes());
+        bytes.extend_from_slice(&OP_SPHERE.to_le_bytes());
+        bytes.extend_from_slice(&12u16.to_le_bytes());
+        bytes.extend_from_slice(&50u16.to_le_bytes());
+    }
+    if loop_back {
+        bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+        // The branch runs backward: the target lies `operand_at - body` bytes behind the operand.
+        let rel = -i16::try_from(bytes.len() - body).expect("a 1 KB stream fits a branch offset");
+        bytes.extend_from_slice(&rel.to_le_bytes());
+    } else {
+        bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn test_polygon_budget_stops_a_looping_stream_in_every_mode() {
+    use crate::sod::vm::{POLYGONS_PER_BYTE, Policy, run_vm};
+    use crate::sod::{AngleBank, ShadeLight};
+    let data = sphere_stream(true);
+    let budget = data.len() * POLYGONS_PER_BYTE;
+
+    let strict = decode_sod(&data, "LOOP", None, DecodeMode::Strict);
+    // `MAX_BRANCHES` would fail on the `OP_GOTO`; the polygon budget fails on a sphere.
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_SPHERE,
+                ..
+            })
+        ),
+        "strict fails on the polygon budget, got {strict:?}"
+    );
+    for policy in [Policy::Lenient, Policy::Census] {
+        let run = run_vm(
+            &data,
+            policy,
+            None,
+            ShadeLight::default(),
+            AngleBank::REST,
+            None,
+        )
+        .expect("lenient and census keep the geometry so far");
+        assert_eq!(
+            run.stop.map(|stop| stop.reason),
+            Some(SodStopReason::MalformedBranch),
+            "{policy:?} stops on the budget"
+        );
+        assert!(
+            run.polygons.len() <= budget,
+            "{policy:?} kept {} polygons, budget {budget}",
+            run.polygons.len()
+        );
+    }
+}
+
+#[test]
+fn test_loop_free_sphere_stream_decodes_within_the_polygon_budget() {
+    let data = sphere_stream(false);
+    decode_sod(&data, "FLAT", None, DecodeMode::Strict)
+        .expect("a stream that ends in RETURN is not malformed");
+}
+
+/// A stream looping around one `OP_PERFDISK` disc (and, with `with_triangle`, one
+/// three-vertex `OP_POLYZ`), reached by a backward `OP_GOTO` to `body`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance"
+)]
+fn disc_loop_stream(with_triangle: bool) -> Vec<u8> {
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes());
+    for coordinate in [-10i16, -20, 30, -10, -20, 10] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    bytes.extend_from_slice(&OP_COLOR.to_le_bytes());
+    bytes.extend_from_slice(&45u16.to_le_bytes());
+    let body = bytes.len();
+    bytes.extend_from_slice(&OP_PERFDISK.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes()); // centre register 1
+    bytes.extend_from_slice(&40u16.to_le_bytes()); // radius
+    bytes.extend_from_slice(&24u16.to_le_bytes()); // axis register 2
+    if with_triangle {
+        bytes.extend_from_slice(&OP_POLYZ.to_le_bytes());
+        bytes.extend_from_slice(&3u16.to_le_bytes());
+        for register in [0u16, 12, 24] {
+            bytes.extend_from_slice(&register.to_le_bytes());
+        }
+    }
+    bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+    let rel = -i16::try_from(bytes.len() - body).expect("a small stream fits a branch offset");
+    bytes.extend_from_slice(&rel.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn test_vertex_budget_stops_a_disc_loop_in_every_mode() {
+    use crate::sod::vm::{
+        DISC_SEGMENTS, POLYGONS_PER_BYTE, Policy, VERTICES_PER_BYTE, run_vm, vertex_units,
+    };
+    let data = disc_loop_stream(false);
+    let budget = data.len() * VERTICES_PER_BYTE;
+    let per_disc = 2 * DISC_SEGMENTS;
+
+    let strict = decode_sod(&data, "DISCLOOP", None, DecodeMode::Strict);
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_PERFDISK,
+                ..
+            })
+        ),
+        "strict fails on the vertex budget, got {strict:?}"
+    );
+    for policy in [Policy::Lenient, Policy::Census] {
+        let run = run_vm(
+            &data,
+            policy,
+            None,
+            ShadeLight::default(),
+            AngleBank::REST,
+            None,
+        )
+        .expect("lenient and census keep the geometry so far");
+        assert_eq!(
+            run.stop.map(|stop| stop.reason),
+            Some(SodStopReason::MalformedBranch),
+            "{policy:?} stops on the budget"
+        );
+        assert_eq!(
+            run.polygons.len(),
+            2 * (budget / per_disc),
+            "{policy:?} keeps whole discs up to the vertex budget"
+        );
+        let held: usize = run.polygons.iter().map(vertex_units).sum();
+        assert_eq!(
+            held,
+            (budget / per_disc) * per_disc,
+            "{policy:?} charges exactly the kept units, landing on the budget"
+        );
+        assert!(
+            run.polygons.len() < data.len() * POLYGONS_PER_BYTE,
+            "{policy:?} stopped on the vertex budget, before the polygon budget"
+        );
+    }
+}
+
+#[test]
+fn test_vertex_budget_keeps_the_longest_prefix_that_fits() {
+    use crate::sod::vm::{DISC_SEGMENTS, Policy, VERTICES_PER_BYTE, run_vm, vertex_units};
+    let data = disc_loop_stream(true);
+    let budget = data.len() * VERTICES_PER_BYTE;
+    let mut kept = 0usize;
+    let mut held = 0usize;
+    'simulate: loop {
+        for unit in [DISC_SEGMENTS, DISC_SEGMENTS, 3] {
+            if held + unit > budget {
+                break 'simulate;
+            }
+            held += unit;
+            kept += 1;
+        }
+    }
+    let run = run_vm(
+        &data,
+        Policy::Lenient,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("lenient keeps the geometry so far");
+    assert_eq!(
+        run.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "lenient stops on the vertex budget"
+    );
+    assert_eq!(run.polygons.len(), kept, "keeps the longest fitting prefix");
+    let charged: usize = run.polygons.iter().map(vertex_units).sum();
+    assert_eq!(
+        charged, held,
+        "the running count equals the recount over the kept prefix"
+    );
+}
+
+/// A stream looping around one `OP_ANIMATE` of `count` frame ids, reached by a backward
+/// `OP_GOTO` to `body`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance and the frame ids are small"
+)]
+fn animate_loop_stream(count: u16) -> Vec<u8> {
+    use crate::sod::OP_ANIMATE;
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    let body = bytes.len();
+    bytes.extend_from_slice(&OP_ANIMATE.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&8u16.to_le_bytes());
+    bytes.extend_from_slice(&0x16u16.to_le_bytes());
+    bytes.extend_from_slice(&count.to_le_bytes());
+    for i in 0..count {
+        bytes.extend_from_slice(&(0x1F00 + i).to_le_bytes());
+    }
+    bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+    let rel = -i16::try_from(bytes.len() - body).expect("a small stream fits a branch offset");
+    bytes.extend_from_slice(&rel.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn test_sprite_budget_stops_an_animate_loop() {
+    use crate::sod::OP_ANIMATE;
+    use crate::sod::vm::{Policy, SPRITE_FRAMES_PER_BYTE, run_vm};
+    let count = 48u16;
+    let data = animate_loop_stream(count);
+    let budget = data.len() * SPRITE_FRAMES_PER_BYTE;
+
+    let strict = decode_sod(&data, "ANIMATELOOP", None, DecodeMode::Strict);
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_ANIMATE,
+                ..
+            })
+        ),
+        "strict fails on the sprite-frame budget, got {strict:?}"
+    );
+    let run = run_vm(
+        &data,
+        Policy::Lenient,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("lenient keeps the sprites so far");
+    assert_eq!(
+        run.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "lenient stops on the sprite-frame budget"
+    );
+    assert_eq!(
+        run.sprites.len(),
+        budget / usize::from(count),
+        "lenient keeps whole tables up to the frame budget"
+    );
+    assert!(
+        run.sprites
+            .iter()
+            .all(|sprite| sprite.frames.len() == usize::from(count)),
+        "every kept sprite holds its whole table"
+    );
+    let held: usize = run.sprites.iter().map(|sprite| sprite.frames.len()).sum();
+    assert_eq!(held, budget, "the frames kept land exactly on the budget");
+
+    let census = run_vm(
+        &data,
+        Policy::Census,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("census keeps no sprites");
+    assert_eq!(
+        census.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "census stops on the branch budget"
+    );
+    assert!(census.sprites.is_empty(), "census keeps no sprites");
+}
+
+/// The walk's `OP_SORT` records, `(start, mid, end)` in polygons, of `bytes`.
+fn sort_records(bytes: &[u8]) -> Vec<(usize, Option<usize>, Option<usize>)> {
+    run_vm(
+        bytes,
+        Policy::Strict,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("run")
+    .sorts
+    .iter()
+    .map(|&(start, mid, end, _)| (start, mid, end))
+    .collect()
+}
+
+#[test]
+fn a_sort_nested_in_a_second_branch_records_its_own_branches() {
+    // Outer SORT at op: inline branch at op + 8, second at op + 24 (an inner SORT with the
+    // three branches of `test_sort_runs_both_branches_and_the_continuation`, whose
+    // continuation's RETURN ends the outer second branch), continuation at op + 80.
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_SORT, 78, 20, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    push_words(&mut bytes, &[OP_SORT, 38, 20, 0]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    sort_branch(&mut bytes, 11, [0, 3, 4]);
+    sort_branch(&mut bytes, 13, [1, 2, 3]);
+    assert_eq!(
+        sort_records(&bytes),
+        [(0, Some(1), Some(4)), (1, Some(2), Some(3))]
+    );
+}
+
+#[test]
+fn a_sort_in_a_subroutine_called_twice_records_twice() {
+    use crate::sod::vm::OP_GOSUB;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_GOSUB, 8, OP_GOSUB, 4, OP_RETURN]);
+    push_words(&mut bytes, &[OP_SORT, 38, 20, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    assert_eq!(
+        sort_records(&bytes),
+        [(0, Some(1), Some(2)), (3, Some(4), Some(5))]
+    );
+}
+
+#[test]
+fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_SORT, 38, 0xFFF0, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    assert_eq!(sort_records(&bytes), []);
+}
+
+/// A filled pre-shaded polygon keeps the ramp its paint runs along for the modern look: `base`
+/// to the highest level its shade word reaches, two short on base `0x10` for `SHADE*`, ending
+/// at the palette's last entry. A plain fill has none.
+#[test]
+fn a_preshaded_fill_keeps_its_paint_ramp() {
+    use crate::sod::vm::{OP_GVPOLY, OP_GVPOLY16, OP_SHADE1, OP_SHADE2, OP_SHADE16, OP_SHADE216};
+    let ramp = |words: &[u16]| {
+        let mut bytes = sort_prelude();
+        push_words(&mut bytes, &[0x0156, 0, 1, 0, 32767, 0]);
+        push_words(&mut bytes, words);
+        push_words(&mut bytes, &[OP_RETURN]);
+        let ir = decode(&bytes, "RAMP").expect("decode");
+        ir.vertices[0].ramp()
+    };
+    let shade = |opcode, base| ramp(&[opcode, 0, base, OP_POLYZ, 3, 0, 12, 24]);
+    let gouraud = |opcode, base: u16| ramp(&[opcode, 3, 0, 12, 24, (base << 8) | 3, 0, 0, 0]);
+    assert_eq!(shade(OP_SHADE1, 0x30), Some([0x30, 0x4F]));
+    assert_eq!(shade(OP_SHADE16, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(shade(OP_SHADE2, 0x30), Some([0x30, 0x4F]));
+    assert_eq!(shade(OP_SHADE216, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(shade(OP_SHADE1, 0x10), Some([0x10, 0x2D]));
+    assert_eq!(shade(OP_SHADE1, 0xF0), Some([0xF0, 0xFF]));
+    assert_eq!(gouraud(OP_GVPOLY, 0x10), Some([0x10, 0x2F]));
+    assert_eq!(gouraud(OP_GVPOLY16, 0x30), Some([0x30, 0x3F]));
+    assert_eq!(ramp(&[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]), None);
 }

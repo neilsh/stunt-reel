@@ -258,4 +258,8 @@ def test_a_window_pass_records_the_slot_words_with_the_page_it_keeps() -> None:
         text = luagen.window_script(keys=KEYS, windows=[luagen.Window(1400, 1)], layout=layout)
         assert f"local sc = dosbox.mem_read_word(DS, 0x{layout.slot_clock:04X})" in text
         assert f"local st = dosbox.mem_read_word(DS, 0x{layout.slot_ticks:04X})" in text
-        assert 'out["s" .. f] = "x" .. sc .. ":" .. st' in text
+        assert f"local psc = dosbox.mem_read_word(DS, 0x{layout.slot_clock:04X})" in text
+        assert 'out["s" .. f] = "x" .. sc .. ":" .. st .. ":" .. psc .. ":" .. pst' in text
+        assert "prev, ppal, pstep, psc, pst = pg, pal, step, sc, st" in text
+        # The previous frame's words are read before the window's loop, at its frame c - 1.
+        assert text.index("local psc") < text.index("for f = c,")

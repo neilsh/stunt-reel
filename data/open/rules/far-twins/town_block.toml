@@ -1,0 +1,8 @@
+[waived]
+0x0669 = "town_block reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
+0x066A = "town_block reads right beside the game's shape for the building, flat, lot, tree shapes it replaces (#2918)"
+0x066B = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
+0x066C = "town_block reads right beside the game's shape for the building, flat, ramp shapes it replaces (#2918)"
+0x066D = "town_block reads right beside the game's shape for the building, flat, signboard, scenery:rocket shapes it replaces (#2918)"
+0x066E = "town_block reads right beside the game's shape for the building, flat, hangar, tree shapes it replaces (#2918)"
+0x066F = "town_block reads right beside the game's shape for the building, flat, scenery:complex, tree shapes it replaces (#2918)"

@@ -10,9 +10,9 @@ The run is one **coordinator** and its **workers**; the coordinator runs longest
 | Model | Current session's model | By labels, then fit, using [`models.md`](../../../docs/harness/models.md) for available providers ([`SKILL.md`](SKILL.md#concurrency-and-models)) |
 | Does | Builds the queue, claims, dispatches, checks the merge bar, arms, files an issue for a reviewer's out-of-scope finding, appends to `run-state.md`; at a claim release, on a worker's report or a reviewer's finding, moves `model-tier:` up one (a swap) when the worker lacked capability, or adds `model-context:wide` when it ran out of context, and says so in its `Released claim:` comment | Reads the issue or PR and its comments; a planner investigates read-only and posts a `## Tentative plan` comment (updating missing `area:`/`type:` labels and naming and applying the `model-tier:` and any `model-context:` labels, without touching `priority:`), while an implementer or reviewer works in its own worktree and files follow-up issues |
 | Reads | `mise run queue` lines, worker reports, the first line of a review comment, the reviewer's reply (its `alternatives: N` and `apply: M` included), CI state, the lines `mise run pr-threads` prints, a PR's changed file names | The bodies, diffs and code the coordinator does not |
-| Never | Opens a diff, an issue body, a thread's text or a session transcript; writes no code and no PR or doc content; `sleep`s or polls; loads `--help` or the orchestration guide | Arms or merges |
+| Never | Opens a diff, an issue body, a thread's text or a session transcript; writes no code and no PR or doc content, except a fix of at most 10 lines, docs or wording only, including an exact reviewer-supplied wording fix of a few lines, to a reviewer's blocking finding, re-reviewed at its SHA or, for a body-only fix, confirmed at the same SHA (a code fix stays with a worker; 4 such fixes on 2026-11-28, all re-reviews clean); `sleep`s or polls; loads `--help` or the orchestration guide | Arms or merges |
 
-The text the coordinator does write is `run-state.md`, claim and release comments, status notes on a PR, an issue for a reviewer's out-of-scope finding, and a reviewer's comment file posted verbatim with `--body-file`.
+The text the coordinator does write is `run-state.md`, claim and release comments, that small fix, status notes on a PR, an issue for a reviewer's out-of-scope finding, and a reviewer's comment file posted verbatim with `--body-file`.
 When it needs a fact that sits in a body, diff, thread or transcript, a worker or subagent reads it and reports one line.
 Its claim check reads claim comments by first line, not whole comments ([`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds) step 1).
 
@@ -21,13 +21,14 @@ Its claim check reads claim comments by first line, not whole comments ([`loop-a
 `build/scratch/run-state.md`, ignored through `build/` (`git check-ignore -v build/scratch/run-state.md` shows the rule); no tracked file is written there.
 Its per-item and per-PR state is an append-only log: each transition appends one line, and no earlier line is rewritten.
 Append in the same shell call as the command the line records (`gh`, `git`, `mise`), not in a turn of its own.
+The Run header holds one absolute path to the log, in the primary checkout, and every append and read uses it, so a worktree's copy never splits the log (it ended up in two files on 2026-11-28); per-transition lines stay required.
 The Run header, the Queue lines, the Filed list and the Next action are edited in place, outside the log.
 Record only what a fresh container can re-derive from GitHub (branch, PR number, head SHA, label state), plus what the coordinator holds locally: a worker's worktree path, an unpushed rule 5 commit with its reviewed local SHA and PR-body path, an `env:local-only` clearance, and a due time.
 Fields:
 
 | Group | Fields |
 |---|---|
-| Run | start time, environment, deadline and cutoff, "stop after N" limit, PRs armed so far, coordinator number |
+| Run | log path (absolute), start time, environment, deadline and cutoff, "stop after N" limit, PRs armed so far, coordinator number |
 | Queue | the `mise run queue` lines verbatim, when refreshed, items skipped and why |
 | Log | one line per transition, oldest first, in the format below |
 | Filed | issues the run filed, one line each with its labels |
@@ -49,8 +50,9 @@ The remaining fields are the branch, the head SHA at 7 characters or `-` when th
 The note carries what the merge bar needs: the worktree path (for `worker-start --worktree "path:<workspace path>"`), the review comment URL and its verdict at the head, the reviewer's `alternatives: N` and `apply: M` counts with the refactor step's state (`pending`, `small`, `review due`, `reviewed`), CodeRabbit (`not requested`, `check due <time>`, `checked`), the rule 5 reviewed SHA and PR-body path, a due time, the local gate at the head, the acceptance items as the worker reported them, review-body findings answered, changed paths that need a human cleared, and `env:local-only` (cleared or pending).
 The newest line for an item is self-contained: each new line repeats every still-active local fact from that item's earlier lines (worktree path, local gate at the head, acceptance report, review-body findings answered, human-path and `env:local-only` clearance, an unpushed rule 5 SHA and PR-body path, a pending CodeRabbit due time, the alternatives and apply counts and the refactor step's state), since `mise run merge-bar` cannot re-derive them.
 Record that count in the item's newest line and carry it forward like its other still-active facts.
-Alternatives marked `owner`, or unmarked, are the owner's to read on the PR: never send them to a worker as fix requests and never file them as issues.
-When the reviewer replies `apply: M`, dispatch, after the fix round, a fresh worker on the reviewer's model to apply those items as one `refactor:` commit, then get the second review a non-small commit needs, both by [`harness.md`](../../../docs/harness.md#policy-any-agent) (A higher-tier first review also improves the code), before the merge bar; on a rule 5 PR the refactor commit stays unpushed until that review at its SHA is clean.
+Alternatives marked `owner`, or unmarked, are never sent to a worker as fix requests; an obviously useful out-of-scope one is filed as a new ticket by the reviewer, or by the coordinator from the reviewer-supplied draft issue text, following [`pr-and-filing.md`](pr-and-filing.md#filing-issues-and-powershell-safety), and otherwise noted for the owner.
+When the first review ran on a model documented a tier above the builder's ([`harness/review.md`](../../../docs/harness/review.md#a-higher-tier-first-review-also-improves-the-code)) and the reviewer replies `apply: M`, dispatch, after the fix round, a fresh worker on the reviewer's model to apply those items as one `refactor:` commit, then get the second review a non-small commit needs, both by [`harness/review.md`](../../../docs/harness/review.md#a-higher-tier-first-review-also-improves-the-code), before the merge bar; on a rule 5 PR the refactor commit stays unpushed until that review at its SHA is clean.
+An `apply` mark from a same-tier review, including a Haiku review of an Ember or DeepSeek Flash builder, is ignored: note it as policy-blocked, dispatch no refactor worker and leave `Route:` at `refactor: none`.
 Run `mise run merge-bar -- <n> --issue <N>` and put its `PASS` or `FAIL` in the note rather than repeating the CI, base, thread or body-line fields that report already reads.
 For example:
 
@@ -60,11 +62,13 @@ For example:
 
 An item's current state is its newest line, read alongside `mise run queue`.
 
-## Restart instead of compacting
+## Restart at a break
 
-Check the context size after each append: the harness's context indicator or `/context` where there is one, else an estimate from the turn count.
-Once it passes about 100k tokens, stop dispatching, update the Run header and Next action, and hand off; never compact.
-A harness compaction means that point passed unnoticed: hand off at the next append.
+Check the context size after each append: the harness's context readout where there is one, else the turn count (measured 2026-11-30: a 57k base and about 0.6k per turn).
+Once it passes about 120k tokens, stop dispatching at the next natural break between items, update the Run header and Next action, and hand off; at 200k hand off without waiting for a break.
+A restart costs about a 57k cache write plus about 5 rebuild turns, so it pays after 10–25 turns at high context (coordinator 8 ran 112 of 173 turns above 100k).
+A harness auto-compaction is acceptable.
+After Shutdown, an owner follow-up (grill, retro, merge) starts a new thread that reads `run-state.md`, not the coordinator thread.
 In a cloud session a successor's new container cannot see the predecessor's worktrees, subagents or unpushed commits, so wait until no worker is in flight, or until every in-flight item has a pushed branch (a rule 5 item only after its review and push), before handing off.
 Release any other item (`Released claim: <why>.`, swap `status:in-progress` back to its prior state (`status:ready-for-agent` or `status:needs-plan`)) and list it under **Needs you**; an item left `status:in-progress` with no remote branch is a dropped claim ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)).
 A successor rebuilds current state from the log: for each item, read its newest line, then check it against `mise run queue` and, for a PR, one `mise run merge-bar -- <n> --issue <N>` run before acting.
@@ -81,7 +85,7 @@ The outgoing coordinator starts its successor:
 ## CodeRabbit: one scheduled check
 
 CodeRabbit reviews when a person asks ([`pr-and-filing.md`](pr-and-filing.md#bringing-a-pr-to-mergeable-and-merge-bar) step 4).
-When a request follows the latest push, append a line for the PR with its current state and a note that carries its still-active facts and `check due <request time + 20 min>`, and set one timer for that time (`send_later` in a cloud session, when the session has that tool; `schedule_task` under T3 Code, [`t3.md`](t3.md); otherwise on local-windows the repo records a timer for Antigravity (`schedule`, [`harness.md`](../../../docs/harness.md#antigravity)) and none for Claude Code, so there the coordinator looks once at the timeout in a later turn, and when no other event is expected it runs that look and notes the outcome before ending the run, or runs Shutdown with the PR under **Needs you**), then work on other items or end the turn.
+When a request follows the latest push, append a line for the PR with its current state and a note that carries its still-active facts and `check due <request time + 20 min>`, and set one timer for that time (`send_later` in a cloud session, when the session has that tool; `schedule_task` under T3 Code, [`t3.md`](t3.md); otherwise on local-windows the repo records a timer for Antigravity (`schedule`, [`harness/antigravity.md`](../../../docs/harness/antigravity.md)) and none for Claude Code, so there the coordinator looks once at the timeout in a later turn, and when no other event is expected it runs that look and notes the outcome before ending the run, or runs Shutdown with the PR under **Needs you**), then work on other items or end the turn.
 At the timer, look once: a completed review goes to step 3, anything else gets a PR comment and the run proceeds.
 A successor re-sets a timer from the newest line's due time.
 The 20-minute wait stays in the merge bar.
@@ -120,6 +124,6 @@ This is for Orca workers; a cloud session's workers are subagents that report in
 | Read a worker | `orca orchestration worker-read --dispatch <dispatch id> --limit 15` | same |
 | List workers | `orca orchestration worker-list --json` | same |
 | Close a finished worker's terminals | `orca terminal close --worktree id:<id> --all` (stops every terminal process of the workspace; only after its PR merged and the worker reported done) | [`harness-setup.md` § Orca](../../../docs/harness-setup.md#orca) |
-| Retire merged workspaces | `mise run reap -- --yes --reviews` from the primary checkout, after closing their terminals; it also retires a `review-*` checkout idle six hours; by hand, one workspace: `orca worktree rm --worktree <selector>` | same |
+| Retire merged workspaces | `mise run reap -- --yes --reviews` from the primary checkout, after closing their terminals; it also retires a `review-*` checkout idle one hour; by hand, one workspace: `orca worktree rm --worktree <selector>` | same |
 
 For any other flag, a throwaway subagent looks it up and returns the command line and nothing else, never in the coordinator's context; whoever first uses a new line successfully adds it to this table in their PR.

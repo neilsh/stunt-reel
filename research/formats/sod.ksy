@@ -24,7 +24,7 @@ seq:
     type: u2
     valid:
       expr: _ == 0x000C
-    doc: OP_ID magic word at byte 0x0000.
+    doc: Entry offset (first opcode at op_id - 2); 0x000C, OP_ID, in every shipped shape.
   - id: bounding_size
     type: u2
   - id: ground_y_offset
@@ -40,7 +40,8 @@ seq:
     doc: |
       Bit 0 draws the shape through the view matrix built without the
       camera's yaw, so it turns with the camera's heading (the flat
-      OP_IPG type 8 trees set it; playone-exe/sod-vm-generators.md section 8.8).
+      OP_IPG type 8 trees set it;
+      research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
   - id: collision_meta
     type: u2
     doc: |

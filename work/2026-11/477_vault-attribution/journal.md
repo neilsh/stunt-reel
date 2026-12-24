@@ -22,7 +22,7 @@ Props are the largest class on `ctry`, `intro`, `bomb` and `location`, terrain o
 
 **Verdict**: control (a measurement; no change).
 
-**Lives in**: [`attribution.md`](../../../research/parity/attribution.md) section 2.
+**Lives in**: [`attribution.md`](../../../research/parity/surveys/attribution.md) section 2.
 
 ## 2026-11-16: What drives BALLOON's mask IoU
 
@@ -42,11 +42,11 @@ Props are the largest class on `ctry`, `intro`, `bomb` and `location`, terrain o
 
 **Verdict**: control (attribution; nothing changed). Three follow-ups, filed: the straight-down camera (#615, renderer), the scorer's sky band (#616, scorer) and the zenith bands and the sun disc (#617, renderer).
 
-**Lives in**: [`attribution.md`](../../../research/parity/attribution.md) section 7.
+**Lives in**: [`attribution.md`](../../../research/parity/surveys/attribution.md) section 7.
 
 ## 2026-11-16: Error readout on the Patch 3 references
 
-**Question**: which kinds of error does a vision-model readout see on the current renders of the pinned references, against the 2026-11-01 readout of [`batch-vault-films.md`](../../../research/parity/batch-vault-films.md) section 4 (its open question 4)?
+**Question**: which kinds of error does a vision-model readout see on the current renders of the pinned references, against the 2026-11-01 readout of [`batch-vault-films.md`](../../../research/parity/surveys/batch-vault-films.md) section 4 (its open question 4)?
 
 **Method**: the renders of the first entry (`76872e89`), `mise run parity-bench -- errors-make --film <film>` (12 sheets per film, seed 1), two Haiku passes per film, `errors-disputes`, a Sonnet tie-break on the disputed sheets (intro 4, land 8, balloon 1, traintnl 3, bomb 1, location 4), then `errors-score` with no `--against` (no earlier `readout.json` exists in this checkout). `ctry` got one Haiku pass only: the session's permission check refused the second grader, so `ctry` has no readout here ([#619](https://github.com/neilsh/stunt-reel/issues/619)). The table below is built by hand from each film's `readout.json`, not pasted from `errors-table` as `error-readout.md` asks: `errors-table` reads the batch survey's reports (`build/parity/batch/<film>/report/report.json`) and refused these `mise run parity` renders.
 
@@ -65,4 +65,4 @@ Props are the largest class on `ctry`, `intro`, `bomb` and `location`, terrain o
 
 **Verdict**: control (a measurement).
 
-**Lives in**: [`batch-vault-films.md`](../../../research/parity/batch-vault-films.md) section 7.
+**Lives in**: [`batch-vault-films.md`](../../../research/parity/surveys/batch-vault-films.md) section 7.

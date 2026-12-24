@@ -4,7 +4,7 @@
 
 accepted 2026-11-28 for [#1197](https://github.com/neilsh/stunt-reel/issues/1197), on the owner's decision, which waives the adoption bar for this change (Consequences), and implemented the same day.
 The prototype is a throwaway switch ([`DBG_FRAG_DEPTH.diff`](../../work/2026-11/1197_ctry-hill-flicker/switches/DBG_FRAG_DEPTH.diff)).
-Departs from the rule of [`sod-vm-lines-spans.md` § 8.14](../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre) that every world-mesh vertex slides in the horizontal plane, for terrain patches.
+Departs from the rule of [`sod-vm-lines-spans.md` § 8.14](../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre) that every world-mesh vertex slides in the horizontal plane, for terrain patches.
 It overrides the adoption rule of [`loop-rules.md`](../../.agents/skills/improving-render-parity/loop-rules.md), under which this change is a recorded negative (below).
 
 ## Context
@@ -16,7 +16,7 @@ None keeps the hill, `land` 551, the ocean beside far raised terrain and the fil
 
 ## Decision
 
-For terrain patches (scenery class 2) in the `Mode13h` look:
+For terrain patches (scenery class 2) in every look, the viewer looks' fragment stages (`fs_modern_terrain*`, `fs_diagnostic_terrain*`) run through the same `vs_terrain` as the `Mode13h` look's (#1247):
 
 * **The vertex moves only its edges.**
   It keeps `main`'s snapped pixel, and `main`'s rule that a vertex whose ray misses the horizontal plane keeps its own projection and is not snapped; it keeps its own clip `z` and `w`.
@@ -25,10 +25,11 @@ For terrain patches (scenery class 2) in the `Mode13h` look:
 * **No farther than the ground plane along the same ray.**
   The depth is the nearer of that and the world-height-0 plane's.
 * **Only the world's base draw writes `frag_depth`.**
-  It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and `fs_terrain`), so no decal loses its depth bias ([I5]) and no other draw loses early depth testing.
+  It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and, by look, `fs_terrain`, `fs_modern_terrain` or `fs_diagnostic_terrain`), so no decal loses its depth bias ([I5]).
+  Props still in that draw go through `terrain_pipeline` in every look and so lose early depth testing as well, though their own colour and depth rules are unchanged; a prop the scenery walk moves into its own steps draws through `base_pipeline` ([#1248](https://github.com/neilsh/stunt-reel/issues/1248)).
   The prototype wrote it from `fs_main` and `fs_main_plane` for every fragment, dropping that bias for decals.
 * **A fragment finds its NDC point from an interpolated clip position**, not its framebuffer position, which the prototype used and which is wrong on a letterboxed page.
-* The ocean, props, shapes and the other looks are untouched.
+* The ocean, props and shapes keep their own vertex, colour and depth rules, and every look keeps its colour formula.
 
 ## Considered options
 
@@ -53,7 +54,7 @@ For terrain patches (scenery class 2) in the `Mode13h` look:
 * Film means: `ctry` +0.0018, `intro` +0.0016, `location` +0.0011, `balloon` −0.0002, `land`, `traintnl` and `bomb` −0.0000; mask IoU unchanged.
   In the prototype one frame of 297 fell by more than 0.005 (`location` 4104, −0.0072).
 * **It does not pass the adoption rule**: no film reaches +0.002 (`ctry` comes within 0.0002) and the target index is under the +0.010 bar, so the rule calls it a negative to revert.
-  The bar guards against circularity, a variant chosen by the frames the round picked ([`method.md` § 4.1](../../research/parity/method.md)).
+  The bar guards against circularity, a variant chosen by the frames the round picked ([`method.md` § 4.1](../../research/parity/measurement/method.md)).
   Here the gain is not a selection effect: every form of this issue reached about the same +0.005 on these frames, `[Hypothesis]` because the hill covers a small part of each frame.
   The owner waived the bar for a flicker fix that costs no film; the score is not read as evidence for the rule.
 * **Cost.**

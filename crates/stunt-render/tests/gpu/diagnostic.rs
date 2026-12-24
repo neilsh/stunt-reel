@@ -1,5 +1,6 @@
-//! Pins the viewer-only diagnostic look beside the parity look: it changes no index, layer or
-//! shape word of the page, only its colour; colours an object by its shape word, so two shapes
+//! Pins the viewer-only diagnostic look beside the parity look: it keeps the page's index,
+//! layer and shape planes but where its unsnapped edges part from the parity look's snapped ones,
+//! and changes its colour; colours an object by its shape word, so two shapes
 //! differ and one shape keeps its colour; stripes a decal; draws a shadow dark; lays a world
 //! grid over flat terrain; and paints the sky one flat colour.
 //!
@@ -13,6 +14,7 @@
 
 use crate::common;
 use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::modern::ocean_scene;
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
@@ -34,9 +36,14 @@ use stunt_render::{
 const SKY: [u8; 3] = [16, 16, 24];
 
 fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
+    shoot_at(scene, look, Offscreen::default())
+}
+
+/// [`shoot`] into a page of `target`'s size.
+fn shoot_at(scene: &FilmScene, look: Look, target: Offscreen) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
-        Offscreen::default(),
+        target,
         RenderOptions {
             look,
             ..RenderOptions::default()
@@ -46,14 +53,17 @@ fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
 }
 
 /// The diagnostic page of `scene`, after checking that its index, layer and shape planes are the
-/// parity look's.
+/// parity look's off its edges (`common::assert_planes_match_off_edges`).
 fn diagnostic(scene: &FilmScene) -> Option<RenderedPage> {
-    let parity = shoot(scene, Look::Mode13h)?;
-    let page = shoot(scene, Look::Diagnostic)?;
+    diagnostic_at(scene, Offscreen::default())
+}
+
+/// [`diagnostic`] into a page of `target`'s size.
+fn diagnostic_at(scene: &FilmScene, target: Offscreen) -> Option<RenderedPage> {
+    let parity = shoot_at(scene, Look::Mode13h, target)?;
+    let page = shoot_at(scene, Look::Diagnostic, target)?;
     assert_ne!(parity.rgba(), page.rgba(), "the looks draw differently");
-    assert_eq!(parity.indices(), page.indices(), "index planes differ");
-    assert_eq!(parity.layers(), page.layers(), "layer planes differ");
-    assert_eq!(parity.shapes(), page.shapes(), "shape planes differ");
+    common::assert_planes_match_off_edges(&parity, &page);
     Some(page)
 }
 
@@ -217,7 +227,7 @@ fn shadow_scene() -> FilmScene {
 }
 
 /// [`shadow_scene`] with the triangle drawn as shape `shape_id`.
-fn triangle_scene(shape_id: u16) -> FilmScene {
+pub(crate) fn triangle_scene(shape_id: u16) -> FilmScene {
     triangle_scene_from(shape_id, [0.0, 10.0, 10.0])
 }
 
@@ -243,6 +253,57 @@ fn triangle_scene_from(shape_id: u16, eye: [f32; 3]) -> FilmScene {
     };
     let film = film_looking_at(eye, [0.0, 0.0, 0.0], vec![actor], 0x002D);
     FilmScene::new(film, HashMap::from([(shape_id, ir)]), None)
+}
+
+/// The shadow hatch lightens every page pixel whose column or row is a multiple of 6 (the
+/// shader's `pixel` divided by the page's scale). At `scale` times the base page a hatch band is
+/// `scale` device pixels wide and the bands recur every `6 * scale`.
+#[test]
+fn a_shadow_hatch_keeps_its_period_in_page_pixels_at_any_size() {
+    common::gpu_test(|| {
+        let scene = shadow_scene();
+        for (scale, target) in [
+            (1, Offscreen::default()),
+            (2, Offscreen::new(640, 480)),
+            (4, Offscreen::new(1280, 960)),
+        ] {
+            let Some(page) = diagnostic_at(&scene, target) else {
+                return;
+            };
+            let width = page.width() as usize;
+            // The index and layer planes equal the parity look's (`diagnostic_at`).
+            let (mut hatched, mut plain) = (Vec::new(), Vec::new());
+            for n in 0..page.layers().len() {
+                if page.layers()[n] != LAYER_FIRST_ACTOR || page.indices()[n] != 0 {
+                    continue;
+                }
+                let (x, y) = (n % width, n / width);
+                if (x / scale) % 6 == 0 || (y / scale) % 6 == 0 {
+                    hatched.push(n);
+                } else {
+                    plain.push(n);
+                }
+            }
+            assert!(
+                hatched.len() > 50 && plain.len() > 50,
+                "scale {scale}: {} hatched, {} plain",
+                hatched.len(),
+                plain.len()
+            );
+            let brightest_plain = plain
+                .iter()
+                .map(|&n| luma_at(&page, n))
+                .fold(f32::MIN, f32::max);
+            let darkest_hatched = hatched
+                .iter()
+                .map(|&n| luma_at(&page, n))
+                .fold(f32::MAX, f32::min);
+            assert!(
+                brightest_plain < darkest_hatched,
+                "scale {scale}: a plain shadow pixel {brightest_plain} is lighter than a hatched one {darkest_hatched}"
+            );
+        }
+    });
 }
 
 #[test]
@@ -397,7 +458,7 @@ fn labelled_scene(font: bool) -> FilmScene {
 }
 
 /// `scene` with the synthetic font attached when `font`.
-fn with_font(scene: FilmScene, font: bool) -> FilmScene {
+pub(crate) fn with_font(scene: FilmScene, font: bool) -> FilmScene {
     if !font {
         return scene;
     }
@@ -587,6 +648,79 @@ fn a_label_stays_in_the_scene_rows_of_a_viewport() {
         assert!(
             changed.iter().all(|&n| n / width < 185),
             "ink below the view"
+        );
+    });
+}
+
+/// A 600 m wide, 2 km long flat world prop quad (class prop, no decal tie) under the camera of
+/// [`terrain_scene`], with shape word 5.
+fn flat_prop_scene() -> FilmScene {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = [
+        [-300.0, -2000.0],
+        [300.0, -2000.0],
+        [300.0, -1.0],
+        [-300.0, -1.0],
+    ]
+    .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_PROP))
+    .to_vec();
+    push_mesh(&mut ir, "WORLD_PROP", 4, &[0, 1, 2, 0, 2, 3], false);
+    let mut world = world_of(ir);
+    world.prop_runs = vec![PropRun {
+        first: 0,
+        end: 4,
+        shape: 4,
+    }];
+    let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+#[test]
+fn a_flat_world_prop_keeps_its_terrain_grey_tint_and_grid() {
+    common::gpu_test(|| {
+        let Some(page) = diagnostic(&flat_prop_scene()) else {
+            return;
+        };
+        let prop = shape_pixels(&page, 5);
+        assert!(prop.len() > 10_000, "{} prop pixels", prop.len());
+        // The tint mixes the hue 65% toward grey, so almost no pixel is the plain hue.
+        let plain = prop
+            .iter()
+            .filter(|&&n| facing(colour(&page, n), 5).is_some())
+            .count();
+        assert!(
+            plain * 4 < prop.len(),
+            "{plain} of {} prop pixels are the unmixed hue",
+            prop.len()
+        );
+    });
+}
+
+#[test]
+fn the_oceans_grid_lands_on_the_pixels_a_small_quad_in_its_plane_shows() {
+    common::gpu_test(|| {
+        let (Some(big), Some(small)) = (
+            shoot(&ocean_scene(32_000.0), Look::Diagnostic),
+            shoot(&ocean_scene(300.0), Look::Diagnostic),
+        ) else {
+            return;
+        };
+        let (w, h) = (big.width() as usize, big.height() as usize);
+        let mut colours = std::collections::HashSet::new();
+        for y in 3 * h / 4..h {
+            for x in 0..w {
+                let (b, s) = (colour(&big, y * w + x), colour(&small, y * w + x));
+                assert!(
+                    b.iter().zip(s).all(|(&p, q)| p.abs_diff(q) <= 2),
+                    "pixel ({x}, {y}): the 32 km ocean is {b:?}, the 300 m one {s:?}"
+                );
+                colours.insert(s);
+            }
+        }
+        // Grid lines and the plain ocean between them: more than one colour.
+        assert!(
+            colours.len() > 1,
+            "the near ocean is one colour {colours:?}"
         );
     });
 }

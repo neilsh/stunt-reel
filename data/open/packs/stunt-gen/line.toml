@@ -1,0 +1,38 @@
+# Power lines (#2353), the `line` recipe: a power-line span and the poles that end a line. Colours,
+# pieces and places were picked by eye from prop-sheet pictures of the shapes; no geometry taken
+# from them.
+
+[[recipe]]
+id = 0x05AC                    # far power-line span, A-frame pole and cables
+recipe = "line"
+params = { kind = "power_span" }
+
+[[recipe]]
+id = 0x05AD                    # power-line span from an A-frame pole
+recipe = "line"
+params = { kind = "power_span" }
+
+[[recipe]]
+id = 0x05AE                    # guyed end pole
+recipe = "line"
+params = { kind = "end_pole" }
+
+[[recipe]]
+id = 0x05AF                    # guyed end pole turned a quarter, far version of 0x05AD
+recipe = "line"
+params = { kind = "end_pole" }
+
+[[recipe]]
+id = 0x05B0                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }
+
+[[recipe]]
+id = 0x05B1                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }
+
+[[recipe]]
+id = 0x05B2                    # far row of power-line poles
+recipe = "line"
+params = { kind = "pole_row" }
