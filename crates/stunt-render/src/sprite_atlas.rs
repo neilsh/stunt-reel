@@ -29,19 +29,31 @@ pub(crate) struct AtlasLayout {
 }
 
 impl AtlasLayout {
-    /// Shelf-packs `images`, in ascending image id so a scene packs the same every time.
-    pub(crate) fn pack<'a>(images: impl Iterator<Item = (u16, &'a SpriteImage)>) -> Self {
+    /// Shelf-packs `images`, in ascending image id so a scene packs the same every time,
+    /// into at most `limit` by `limit` texels. A cel that does not fit is left out.
+    pub(crate) fn pack<'a>(
+        images: impl Iterator<Item = (u16, &'a SpriteImage)>,
+        limit: u32,
+    ) -> Self {
         let mut sorted: Vec<_> = images.collect();
         sorted.sort_by_key(|&(id, _)| id);
         let mut layout = Self::default();
         let (mut x, mut y, mut shelf, mut width) = (0u32, 0u32, 0u32, 1u32);
-        for (slot, (id, image)) in (0u32..).zip(sorted) {
+        let mut slot = 0u32;
+        for (id, image) in sorted {
             let (w, h) = (u32::from(image.width), u32::from(image.height));
+            if w > limit || h > limit {
+                continue;
+            }
             if x > 0 && x.saturating_add(w) > ATLAS_WIDTH {
                 y = y.saturating_add(shelf);
                 (x, shelf) = (0, 0);
             }
+            if y.saturating_add(h) > limit {
+                continue;
+            }
             layout.slots.insert(id, slot);
+            slot = slot.saturating_add(1);
             layout.rects.push([x, y, w, h]);
             x = x.saturating_add(w);
             shelf = shelf.max(h);
@@ -107,7 +119,8 @@ impl SpriteAtlas {
     ) -> Self {
         use wgpu::util::DeviceExt as _;
         let images: Vec<_> = images.collect();
-        let packed = AtlasLayout::pack(images.iter().copied());
+        let limit = device.limits().max_texture_dimension_2d;
+        let packed = AtlasLayout::pack(images.iter().copied(), limit);
         let [width, height] = packed.size;
         let texture = device.create_texture_with_data(
             queue,
@@ -237,7 +250,7 @@ mod tests {
         let small = image(3, 4, 7);
         let next = image(100, 1, 5);
         let images = [(0x10Bu16, &next), (0x105, &wide), (0x107, &small)];
-        let layout = AtlasLayout::pack(images.iter().copied());
+        let layout = AtlasLayout::pack(images.iter().copied(), 2048);
         assert_eq!(layout.slots[&0x105], 0);
         assert_eq!(layout.slots[&0x107], 1);
         assert_eq!(
@@ -256,8 +269,18 @@ mod tests {
 
     #[test]
     fn no_cel_packs_a_one_texel_atlas() {
-        let layout = AtlasLayout::pack(std::iter::empty());
+        let layout = AtlasLayout::pack(std::iter::empty(), 2048);
         assert_eq!(layout.size, [1, 1]);
         assert!(layout.rects.is_empty());
+    }
+
+    #[test]
+    fn a_cel_past_the_limit_is_left_out() {
+        let (wide, tall, fits) = (image(2049, 1, 1), image(2048, 2047, 2), image(3, 1, 3));
+        let images = [(1u16, &wide), (2, &tall), (3, &tall), (4, &fits)];
+        let layout = AtlasLayout::pack(images.iter().copied(), 2048);
+        // The second tall cel would start below the atlas; the small one then fits under the first.
+        assert_eq!(layout.slots, HashMap::from([(2, 0), (4, 1)]));
+        assert_eq!(layout.rects, [[0, 0, 2048, 2047], [0, 2047, 3, 1]]);
     }
 }

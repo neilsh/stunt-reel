@@ -584,3 +584,20 @@ fn fading_a_cel_with_itself_changes_nothing() {
         assert!(worst <= Some(1), "a channel moved by {worst:?}");
     });
 }
+
+/// A film's own sprite can be wider than any texture, so the atlas leaves its cel out rather
+/// than failing to open the renderer.
+#[test]
+fn a_cel_wider_than_the_device_allows_is_not_drawn() {
+    common::gpu_test(|| {
+        let wide = SpriteImage {
+            width: u16::MAX,
+            height: 1,
+            pixels: vec![grey(); usize::from(u16::MAX)],
+        };
+        let Some(page) = shoot(Some(wide), Look::Modern, PLAIN) else {
+            return;
+        };
+        assert!(!page.indices().contains(&grey()));
+    });
+}
