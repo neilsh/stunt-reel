@@ -134,17 +134,7 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// Adds a dark pointed-arch panel: the `[x, y]` share profile `profile` extruded along `z`
 /// over the share range `z`, just proud of an iwan's `±z` face, when `budget` can pay.
 fn add_arch_z(m: &mut Model, budget: &mut Budget, b: Box3, profile: &[[f32; 2]], z: [f32; 2]) {
-    let points: Vec<[f32; 2]> = profile
-        .iter()
-        .map(|&[x, y]| {
-            let p = b.point_at([x, y, 0.0]);
-            [p[0], p[1]]
-        })
-        .collect();
-    let span = b.point_at([0.0, 0.0, z[0]])[2]..b.point_at([0.0, 0.0, z[1]])[2];
-    if let Ok(outline) = Profile::poly(&points)
-        && let Ok(solid) = Solid::extrude(&outline, Axis::Z, span, Caps::Both)
-    {
+    if let Some(solid) = Solid::plate(b, Axis::Z, profile, z) {
         add(m, budget, solid, ARCH_DARK);
     }
 }
@@ -152,17 +142,7 @@ fn add_arch_z(m: &mut Model, budget: &mut Budget, b: Box3, profile: &[[f32; 2]],
 /// Adds a dark pointed-arch panel: the `[y, z]` share profile `profile` extruded along `x`
 /// over the share range `x`, just proud of an iwan's `±x` face, when `budget` can pay.
 fn add_arch_x(m: &mut Model, budget: &mut Budget, b: Box3, profile: &[[f32; 2]], x: [f32; 2]) {
-    let points: Vec<[f32; 2]> = profile
-        .iter()
-        .map(|&[y, z]| {
-            let p = b.point_at([0.0, y, z]);
-            [p[1], p[2]]
-        })
-        .collect();
-    let span = b.point_at([x[0], 0.0, 0.0])[0]..b.point_at([x[1], 0.0, 0.0])[0];
-    if let Ok(outline) = Profile::poly(&points)
-        && let Ok(solid) = Solid::extrude(&outline, Axis::X, span, Caps::Both)
-    {
+    if let Some(solid) = Solid::plate(b, Axis::X, profile, x) {
         add(m, budget, solid, ARCH_DARK);
     }
 }

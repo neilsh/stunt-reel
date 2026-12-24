@@ -17,7 +17,8 @@
 //! [`SceneRenderer::prepare`] (uploads camera and matrices, may grow the uniform buffer), then
 //! [`SceneRenderer::draw`] inside the pass. Opaque base meshes of every draw precede the
 //! decal meshes of every draw per `[I5]`, which write no depth, so a later decal covers an
-//! earlier one wherever both pass against the base. An actor that casts a shadow gets a second draw of
+//! earlier one wherever both pass against the base. Before those, decals write their depth behind
+//! them, ground shadows aside, so one with nothing under it hides what is drawn later behind it. An actor that casts a shadow gets a second draw of
 //! its shape, flattened onto the ground and filled in palette index 0, which lies on the
 //! terrain and so goes in the decal pass whole, through a pipeline that culls no faces.
 //!
@@ -40,7 +41,7 @@
 //!
 //! Complies with `[I1]` (frames arrive in right-handed metres) and `[I5]`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -59,9 +60,10 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
+use crate::backdrop::is_space_backdrop;
 use crate::camera::{
-    CameraController, CameraGpuResources, Projection, SUN_CASCADES, eye_relative_matrix,
-    terrain_ranks,
+    CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
+    eye_relative_matrix, terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
@@ -790,6 +792,8 @@ pub(crate) struct SceneRenderer {
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
     cels: HashMap<u16, CelCounts>,
+    /// The scene's space backdrops, by shape id.
+    backdrops: HashSet<u16>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -962,6 +966,11 @@ impl SceneRenderer {
             atlas,
             particles,
             cels,
+            backdrops: scene
+                .shapes()
+                .filter(|(_, ir)| is_space_backdrop(ir))
+                .map(|(id, _)| id)
+                .collect(),
             world,
             prop_layout,
             stream_cap: None,
@@ -1376,6 +1385,12 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
+        // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
+        // ([`ActorDraw::culled`]); a wider or detached view is not the game's.
+        let game_cull = camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective
+            && controller.mode == CameraMode::Authored
+            && controller.authored == frame.view;
         for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
             let blur = spin > 0.0
@@ -1485,7 +1500,7 @@ impl SceneRenderer {
             }
             // The game's closed shapes hide their near faces from an eye inside them, so films
             // put the camera there; an open model's parts would fill the view instead.
-            if actor.shadow_only || hidden {
+            if actor.shadow_only || hidden || (game_cull && actor.culled) {
                 continue;
             }
             let original = self.original_shape(shape_id);
@@ -1502,7 +1517,10 @@ impl SceneRenderer {
                         )
                     }));
             }
-            let uniform = ModelUniform::new(model_matrix, layer);
+            let mut uniform = ModelUniform::new(model_matrix, layer);
+            if self.backdrops.contains(&shape_id) {
+                uniform = uniform.airless();
+            }
             let mut draw = self.stage(target, &uniform, (base, decals));
             draw.body = casts;
             draw.caster_box = caster_box;
@@ -1546,6 +1564,11 @@ impl SceneRenderer {
                 .as_ref()
                 .is_some_and(|p| p.hides(frame, sprite))
             {
+                continue;
+            }
+            // A culled actor's display list never runs, so it blits no sprite; a flown
+            // plane's explosion names no actor when the plane is not drawn.
+            if game_cull && frame.actors.get(sprite.actor).is_some_and(|a| a.culled) {
                 continue;
             }
             let Some(model) = self.images.get(&sprite.image_id) else {
@@ -2015,6 +2038,9 @@ impl SceneRenderer {
         // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
         let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
         for decal_pass in [false, true] {
+            if decal_pass {
+                self.draw_decal_depth(rpass, pipelines, &self.prepared);
+            }
             for draw in &self.prepared {
                 if modern_sprites.is_some() && matches!(draw.target, Target::Image { .. }) {
                     continue;
@@ -2069,6 +2095,10 @@ impl SceneRenderer {
                 }
             }
             for decal_pass in [false, true] {
+                if decal_pass {
+                    let draws = std::iter::once(&step.props).chain(&step.actors);
+                    self.draw_decal_depth(rpass, pipelines, draws);
+                }
                 for draw in std::iter::once(&step.props).chain(&step.actors) {
                     self.encode(
                         rpass,
@@ -2127,7 +2157,8 @@ impl SceneRenderer {
     }
 
     /// Under cel shading, writes the depth of actors' decals, and of a replaced prop's stand-in's,
-    /// which the colour passes leave out, for the post chain to outline; otherwise does nothing.
+    /// at the decals (the colour passes write it only behind them), for the post chain to
+    /// outline; otherwise does nothing.
     /// Run after every pass that reads the main pass's depth, so only the ink lines see it.
     pub(crate) fn encode_ink_depth(
         &self,
@@ -2387,6 +2418,29 @@ impl SceneRenderer {
         };
         let (bind_group, offset) = self.uniforms.binding(uniform)?;
         Some((model, bind_group, offset))
+    }
+
+    /// Writes the depth of the decals of `draws` behind them, ahead of their decal pass
+    /// ([`RenderPipelines::decal_depth_pipeline`]). A ground shadow hides nothing, and a painted
+    /// actor writes its own depth ([`Self::encode_painted`]).
+    fn draw_decal_depth<'d>(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draws: impl IntoIterator<Item = &'d PreparedDraw>,
+    ) {
+        for draw in draws {
+            if draw.shadow || draw.paint_runs.is_some() || draw.decals.is_empty() {
+                continue;
+            }
+            let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+                continue;
+            };
+            rpass.set_pipeline(&pipelines.decal_depth_pipeline);
+            rpass.set_bind_group(2, bind_group, &[offset]);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+            model.draw_slices(rpass, &draw.decals);
+        }
     }
 
     /// Encodes a painted actor's body in the base pass: its `runs` in painted order, then its

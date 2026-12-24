@@ -1,0 +1,21 @@
+diff --git a/crates/stunt-core/src/flm/player/mod.rs b/crates/stunt-core/src/flm/player/mod.rs
+index 6d14d49..20f8ec6 100644
+--- a/crates/stunt-core/src/flm/player/mod.rs
++++ b/crates/stunt-core/src/flm/player/mod.rs
+@@ -640,11 +640,13 @@ impl<'a> FlmPlayer<'a> {
+         // but still queues the shadow of a shadowed one with a nonzero shape (`0x1E35`;
+         // research/playone-exe/actor-shadow.md § 1).
+         let mut actors = Vec::new();
+-        let walked = self.slots.iter().take(usize::from(self.max_obj));
++        let fixed = std::env::var("DBG_DRAWN").ok().and_then(|v| v.parse::<u8>().ok()) != Some(0);
++        let count = if fixed { usize::from(self.max_obj) } else { SIFILM_MAX_OBJ };
++        let walked = self.slots.iter().take(count);
+         for (actor_id, (idx, slot)) in (0u32..).zip(walked.enumerate()) {
+             let view = idx == view_idx;
+-            let shadow_queued = slot.type_flags & SIF_SHADOW != 0 && slot.shape_id != 0;
+-            if !slot.active || slot.type_flags & SIF_DRAW == 0 || (view && !shadow_queued) {
++            let shadow_queued = slot.type_flags & SIF_SHADOW != 0 && slot.shape_id != 0 && (fixed || slot.type_flags & SIF_DRAW != 0);
++            if !slot.active || (fixed && slot.type_flags & SIF_DRAW == 0) || (view && !shadow_queued) {
+                 continue;
+             }
+ 

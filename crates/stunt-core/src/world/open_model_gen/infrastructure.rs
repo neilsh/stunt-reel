@@ -1,8 +1,8 @@
 //! Generators for the infrastructure family of issue #2053 that no Kenney model or older
-//! generator fits: the ferris wheel, the windmill and the draw bridge, each in a unit box.
+//! generator fits: the ferris wheel, in a unit box.
 
-use super::geometry::{beam, hexahedron};
-use super::{OpenModelMesh, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY, WALL_WHITE, cuboid};
+use super::geometry::beam;
+use super::{OpenModelMesh, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_WHITE, cuboid};
 
 /// The ferris wheel's hub, on the `x = 0.5` plane the wheel turns in.
 const WHEEL_HUB: [f32; 3] = [0.5, 0.57, 0.5];
@@ -10,14 +10,10 @@ const WHEEL_HUB: [f32; 3] = [0.5, 0.57, 0.5];
 /// The ferris wheel rim's radius.
 const WHEEL_RADIUS: f32 = 0.4;
 
-/// The windmill's sail hub, in front of the tower's `z = 0.25` face.
-const SAIL_HUB: [f32; 3] = [0.5, 0.52, 0.12];
-
 /// The mesh for the infrastructure generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
         "ferris_wheel" => ferris_wheel(),
-        "windmill" => windmill(),
         _ => return None,
     })
 }
@@ -82,55 +78,6 @@ fn ferris_wheel() -> OpenModelMesh {
     mesh
 }
 
-/// The windmill: a tapering white tower with a red cap and four sails on a hub in front of it,
-/// facing `-z`, in a unit box.
-fn windmill() -> OpenModelMesh {
-    const Z: [f32; 3] = [0.0, 0.0, 1.0];
-    let mut mesh = OpenModelMesh::default();
-    hexahedron(
-        &mut mesh,
-        |i, j, k| {
-            let half = if j { 0.08 } else { 0.13 };
-            let x = if i { 0.5 + half } else { 0.5 - half };
-            let z = if k { 0.85 } else { 0.25 };
-            [x, if j { 0.6 } else { 0.0 }, z]
-        },
-        WALL_WHITE,
-    );
-    cuboid(&mut mesh, [0.4, 0.6, 0.22], [0.6, 0.68, 0.88], ROOF_RED);
-    cuboid(&mut mesh, [0.47, 0.49, 0.06], [0.53, 0.55, 0.3], ROOF_DARK);
-    for step in 0..4 {
-        let (sin, cos) =
-            (core::f32::consts::FRAC_PI_4 + core::f32::consts::FRAC_PI_2 * step as f32).sin_cos();
-        let tip = [
-            SAIL_HUB[0] + 0.5 * cos,
-            SAIL_HUB[1] + 0.5 * sin,
-            SAIL_HUB[2],
-        ];
-        beam(&mut mesh, SAIL_HUB, tip, Z, 0.012, ROOF_DARK);
-        let inner = [
-            SAIL_HUB[0] + 0.12 * cos,
-            SAIL_HUB[1] + 0.12 * sin,
-            SAIL_HUB[2] + 0.02,
-        ];
-        let outer = [tip[0], tip[1], tip[2] + 0.02];
-        beam(&mut mesh, inner, outer, Z, 0.008, WALL_WHITE);
-        // The sail cloth: a flat board beside the stock, square to the hub.
-        let side = [-sin * 0.14, cos * 0.14, 0.0];
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let end = if i { outer } else { inner };
-                let off = if j { 1.0 } else { 0.0 };
-                let z = if k { 0.01 } else { -0.01 };
-                [end[0] + off * side[0], end[1] + off * side[1], end[2] + z]
-            },
-            WALL_WHITE,
-        );
-    }
-    mesh
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,22 +106,6 @@ mod tests {
         assert!(
             points.iter().any(|p| p[1] == 0.0),
             "the frame stands on the ground"
-        );
-    }
-
-    #[test]
-    fn the_windmill_sails_stand_in_front_of_the_tower_and_above_its_top() {
-        let points = corners("windmill");
-        assert!(points.iter().all(|p| p[2] >= 0.0));
-        let sails: Vec<_> = points.iter().filter(|p| p[2] < 0.22).collect();
-        assert!(
-            sails.iter().any(|p| p[1] > 0.9),
-            "a sail reaches above the tower's cap"
-        );
-        assert!(sails.iter().any(|p| p[0] < 0.2) && sails.iter().any(|p| p[0] > 0.8));
-        assert!(
-            points.iter().any(|p| p[1] == 0.0),
-            "the tower stands on the ground"
         );
     }
 }

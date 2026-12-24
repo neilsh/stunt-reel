@@ -1,0 +1,15 @@
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1381,7 +1381,11 @@
+         let game_cull = camera_resources.look() == Look::Mode13h
+             && controller.projection == Projection::Perspective
+             && controller.mode == CameraMode::Authored
+-            && controller.authored == frame.view;
++            && controller.authored == frame.view
++            && std::env::var("DBG_CULL")
++                .ok()
++                .and_then(|v| v.parse::<u32>().ok())
++                != Some(0);
+         for (slot, actor) in frame.actors.iter().enumerate() {
+             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
+             let blur = spin > 0.0

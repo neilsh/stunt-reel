@@ -1675,12 +1675,19 @@ pub fn grounded_open_shape(prop: &PropOpenModel, poses: &[[f32; 16]]) -> SodMode
 /// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
 /// infinite with no pose or vertex.
 fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
-    poses
+    // Only a matrix's second row reaches `y`, and an actor standing still repeats its own.
+    let mut rows: Vec<[u32; 4]> = poses
         .iter()
-        .flat_map(|m| {
+        .map(|m| [m[1], m[5], m[9], m[13]].map(f32::to_bits))
+        .collect();
+    rows.sort_unstable();
+    rows.dedup();
+    rows.iter()
+        .flat_map(|row| {
+            let [a, b, c, d] = row.map(f32::from_bits);
             shape.vertices.iter().map(move |v| {
                 let [x, y, z] = v.position;
-                m[1] * x + m[5] * y + m[9] * z + m[13]
+                a * x + b * y + c * z + d
             })
         })
         .fold(f32::INFINITY, f32::min)
@@ -2685,11 +2692,10 @@ mod tests {
     }
 
     /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
-    /// and the helicopter's main and tail rotors turn on it about `-y` and `+x`, their pivots
-    /// inside the box.
+    /// and a mesh's main and tail rotor joints keep their axes and pivots inside the box.
     #[test]
-    fn prop_planes_and_the_helicopter_turn_their_rotors_on_word_0x14() {
-        use crate::world::{PROPELLER_OPERAND, PlaneKind, generator_mesh};
+    fn prop_planes_and_jointed_meshes_turn_their_rotors_on_word_0x14() {
+        use crate::world::{MeshJoint, PROPELLER_OPERAND, PlaneKind};
         let prop = |plane, mesh| PropOpenModel {
             id: 7,
             min: [-4.4, -0.2, -5.8],
@@ -2736,7 +2742,25 @@ mod tests {
             "the jet preset has no propeller, got {jet_turns:?}"
         );
 
-        let heli = prop(None, generator_mesh("helicopter"));
+        // Longer in `z`, as the box is, so the fit gives it no quarter turn.
+        let blade = [[0.2, 0.0, 0.0], [0.8, 0.0, 0.0], [0.5, 1.0, 1.0]];
+        let joint = |triangles, pivot, axis| MeshJoint {
+            triangles,
+            pivot,
+            axis,
+            operand: PROPELLER_OPERAND,
+        };
+        let heli = prop(
+            None,
+            Some(OpenModelMesh {
+                triangles: vec![(blade, 7), (blade, 7)],
+                joints: vec![
+                    joint(0..1, [0.5, 0.94, 0.6], [0.0, -1.0, 0.0]),
+                    joint(1..2, [0.56, 0.58, 0.05], [1.0, 0.0, 0.0]),
+                ],
+                ..OpenModelMesh::default()
+            }),
+        );
         let ir = open_model_shape(&heli);
         let turns: Vec<_> = ir.joint_turns().copied().collect();
         let [main, tail] = turns.as_slice() else {
@@ -4067,5 +4091,17 @@ mod tests {
         let low = lowest_point(&shape, &[pitched]);
         assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
         assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+        // Repeated poses, and two sharing a second row, fold to the same as each in turn.
+        let mut moved = level;
+        moved[12] = 7.0;
+        moved[13] = 2.0;
+        let mut shifted = pitched;
+        shifted[12] = 3.0;
+        let poses = [moved, level, moved, pitched, shifted, level];
+        let each = poses
+            .iter()
+            .map(|pose| lowest_point(&shape, std::slice::from_ref(pose)))
+            .fold(f32::INFINITY, f32::min);
+        assert_eq!(lowest_point(&shape, &poses).to_bits(), each.to_bits());
     }
 }

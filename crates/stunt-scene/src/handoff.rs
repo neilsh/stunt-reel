@@ -125,7 +125,7 @@ mod tests {
             .iter_mut()
             .filter_map(|p| p.mesh.as_mut())
             .find(|m| !m.triangles.is_empty() && m.materials.is_empty())
-            .expect("a prop mesh");
+            .expect("a prop mesh with no materials");
         mesh.exact_bounds = true;
         mesh.joints = vec![MeshJoint {
             triangles: 0..1,

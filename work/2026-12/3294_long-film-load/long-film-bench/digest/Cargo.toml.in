@@ -1,0 +1,16 @@
+[package]
+name = "wbench"
+version = "0.0.0"
+edition = "2024"
+[[bin]]
+name = "dg"
+path = "src/main.rs"
+[dependencies]
+stunt-core = { path = "@TREE@/crates/stunt-core" }
+stunt-render = { path = "@TREE@/crates/stunt-render" }
+stunt-scene = { path = "@TREE@/crates/stunt-scene" }
+stunt-player-wasm = { path = "@TREE@/crates/stunt-player-wasm" }
+[profile.release]
+overflow-checks = true
+debug = "line-tables-only"
+[workspace]

@@ -183,13 +183,6 @@ const TAN: Paint = Paint {
     bright: 8,
 };
 
-/// Dark rock in shadow and the brown ramps: the timber ramp's dark end.
-const GORGE: Paint = Paint {
-    base: 64,
-    dim: 0,
-    bright: 4,
-};
-
 /// Olive hill slopes and patches: the olive hill ramp.
 const OLIVE: Paint = Paint {
     base: 176,
@@ -776,44 +769,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 BROWN,
             ),
         ],
-    ),
-    (
-        "hill:ramps:brown",
-        &[
-            Peak(
-                &[
-                    [0.0, 0.0, 0.0],
-                    [1.0, 0.0, 0.0],
-                    [1.0, 0.62, 1.0],
-                    [0.0, 0.62, 1.0],
-                ],
-                [0.5, 0.6, 1.0],
-                GORGE,
-            ),
-            Peak(
-                &[
-                    [0.0, 0.81, 1.0],
-                    [1.0, 0.81, 1.0],
-                    [1.0, 1.0, 0.0],
-                    [0.0, 1.0, 0.0],
-                ],
-                [0.5, 0.84, 1.0],
-                GORGE,
-            ),
-        ],
-    ),
-    (
-        "hill:ramp:brown",
-        &[Peak(
-            &[
-                [0.0, 0.0, 1.0],
-                [1.0, 0.0, 1.0],
-                [1.0, 1.0, 0.0],
-                [0.0, 1.0, 0.0],
-            ],
-            [0.5, 0.25, 1.0],
-            BROWN,
-        )],
     ),
     (
         "hill:patch:olive:0",

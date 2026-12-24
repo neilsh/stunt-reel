@@ -8,9 +8,7 @@ use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 use crate::space::{BoxFace, FaceFrame};
 
-use super::armour::{
-    add, add_box, at, cut_ring, round_bar, share_box, share_rod, slab, tapered_box,
-};
+use super::armour::{add, add_box, at, cut_ring, round_bar, share_rod, slab, tapered_box};
 use super::ordnance::add_round;
 use super::{Feature, Params, colours, has};
 
@@ -94,18 +92,18 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
     };
 
     // 1-2. The pad and the pedestal.
-    if let Some(pad) = share_box(b, [0.24, 0.0, 0.27], [0.76, 0.045, 0.73]) {
+    if let Some(pad) = b.part([0.24, 0.0, 0.27], [0.76, 0.045, 0.73]) {
         add(m, budget, tapered(pad, 0.07), swatch::CONCRETE);
     }
-    if let Some(column) = share_box(b, [0.37, 0.045, 0.39], [0.63, 0.58, 0.61]) {
+    if let Some(column) = b.part([0.37, 0.045, 0.39], [0.63, 0.58, 0.61]) {
         add(m, budget, tapered(column, 0.18), paint.darker(0.45));
     }
 
     // An equipment cabinet on the pad, with a dark door.
-    if let Some(cabinet) = share_box(b, [0.64, 0.045, 0.30], [0.74, 0.13, 0.42]) {
+    if let Some(cabinet) = b.part([0.64, 0.045, 0.30], [0.74, 0.13, 0.42]) {
         add(m, budget, Solid::box_(cabinet), paint.darker(0.15));
     }
-    if let Some(door) = share_box(b, [0.67, 0.045, 0.415], [0.71, 0.11, 0.425]) {
+    if let Some(door) = b.part([0.67, 0.045, 0.415], [0.71, 0.11, 0.425]) {
         add(m, budget, Solid::box_(door), swatch::BLACK.lighter(0.1));
     }
 
@@ -116,7 +114,7 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
         ([0.34, 0.62, 0.42], [0.41, 0.73, 0.52]),
         ([0.59, 0.62, 0.42], [0.66, 0.73, 0.52]),
     ] {
-        if let Some(part) = share_box(b, lo, hi) {
+        if let Some(part) = b.part(lo, hi) {
             add(m, budget, Solid::box_(part), yoke);
         }
     }
@@ -166,17 +164,17 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let slit = swatch::BLACK.lighter(0.1);
 
     // 1. The casemate and its roof slab.
-    if let Some(hull) = share_box(b, [0.0, 0.0, 0.0], [1.0, 0.56, 0.82]) {
+    if let Some(hull) = b.part([0.0, 0.0, 0.0], [1.0, 0.56, 0.82]) {
         add(m, budget, tapered(hull, 0.20), paint);
     }
-    if let Some(roof) = share_box(b, [0.19, 0.56, 0.15], [0.81, 0.62, 0.66]) {
+    if let Some(roof) = b.part([0.19, 0.56, 0.15], [0.81, 0.62, 0.66]) {
         add(m, budget, tapered(roof, 0.06), paint.darker(0.2));
     }
     // 2. The porch and door at the nose.
-    if let Some(porch) = share_box(b, [0.28, 0.0, 0.66], [0.72, 0.40, 0.98]) {
+    if let Some(porch) = b.part([0.28, 0.0, 0.66], [0.72, 0.40, 0.98]) {
         add(m, budget, tapered(porch, 0.06), paint.darker(0.1));
     }
-    if let Some(door) = share_box(b, [0.40, 0.0, 0.955], [0.60, 0.30, 1.0]) {
+    if let Some(door) = b.part([0.40, 0.0, 0.955], [0.60, 0.30, 1.0]) {
         add(m, budget, Solid::box_(door), swatch::ROOF_WOOD.darker(0.3));
     }
     // 3. Firing slits: one each side and one at the back, each under a lintel.
@@ -185,23 +183,21 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.88, 0.29, 0.30], [0.96, 0.37, 0.52]),
         ([0.40, 0.29, 0.04], [0.60, 0.37, 0.14]),
     ] {
-        if let Some(opening) = share_box(b, lo, hi) {
+        if let Some(opening) = b.part(lo, hi) {
             add(m, budget, Solid::box_(opening), slit);
         }
-        if let Some(lintel) = share_box(b, [lo[0], hi[1], lo[2]], [hi[0], hi[1] + 0.035, hi[2]]) {
+        if let Some(lintel) = b.part([lo[0], hi[1], lo[2]], [hi[0], hi[1] + 0.035, hi[2]]) {
             add(m, budget, Solid::box_(lintel), paint.lighter(0.12));
         }
     }
     // 4. A hatch on the roof.
-    if let Some(hatch) = share_box(b, [0.40, 0.62, 0.28], [0.60, 0.68, 0.46]) {
+    if let Some(hatch) = b.part([0.40, 0.62, 0.28], [0.60, 0.68, 0.46]) {
         add(m, budget, tapered(hatch, 0.12), paint.lighter(0.08));
     }
     // 5. Sandbags stacked either side of the porch.
     for (x0, x1) in [(0.08, 0.26), (0.74, 0.92)] {
         for (row, inset) in [(0.0, 0.0), (0.075, 0.025), (0.15, 0.05)] {
-            if let Some(bag) =
-                share_box(b, [x0 + inset, row, 0.84], [x1 - inset, row + 0.075, 0.96])
-            {
+            if let Some(bag) = b.part([x0 + inset, row, 0.84], [x1 - inset, row + 0.075, 0.96]) {
                 add(m, budget, tapered(bag, 0.12), swatch::DESERT.darker(0.35));
             }
         }
@@ -225,7 +221,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (canvas, _) = colours(p);
     let (rx, rz) = ([0.235, 0.765], [0.16, 0.78]);
     let (eave, apex) = (0.46, 1.0);
-    if let Some(walls) = share_box(b, [0.25, 0.0, 0.17], [0.75, eave + 0.02, 0.77]) {
+    if let Some(walls) = b.part([0.25, 0.0, 0.17], [0.75, eave + 0.02, 0.77]) {
         // The ends stay upright, so the door lies flat on the front one.
         add(
             m,
@@ -312,7 +308,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The open door: a dark gap on the front wall.
-    if let Some(gap) = share_box(b, [0.43, 0.0, 0.76], [0.57, 0.40, 0.772]) {
+    if let Some(gap) = b.part([0.43, 0.0, 0.76], [0.57, 0.40, 0.772]) {
         add(
             m,
             budget,
@@ -323,7 +319,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     // Two rolled-up windows in each side wall.
     for x in [[0.249, 0.262], [0.738, 0.751]] {
         for z in [[0.27, 0.37], [0.55, 0.65]] {
-            if let Some(pane) = share_box(b, [x[0], 0.20, z[0]], [x[1], 0.32, z[1]]) {
+            if let Some(pane) = b.part([x[0], 0.20, z[0]], [x[1], 0.32, z[1]]) {
                 add_box(m, budget, pane, swatch::GLASS);
             }
         }

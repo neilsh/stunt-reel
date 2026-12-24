@@ -107,9 +107,7 @@ fn junk_sail(
         edge.map(|(y, reach_scale)| at(b, 0.5, y, mast_z + direction * reach * reach_scale)),
     );
     outline.push(at(b, 0.5, top, mast_z));
-    let mut solid = facing(&outline, [1.0, 0.0, 0.0]);
-    solid.append(facing(&outline, [-1.0, 0.0, 0.0]));
-    let sail = single(solid, colour);
+    let sail = single(facing(&outline, [1.0, 0.0, 0.0]).two_sided(), colour);
     let battens = [0.2, 0.4, 0.6, 0.8]
         .into_iter()
         .fold(Model::new(), |mut model, fraction| {
@@ -230,8 +228,7 @@ fn gaff_sail(b: Box3, z: f32, aft: f32) -> (Model, Model) {
     let (tack, clew) = ([0.28, z], [0.28, aft]);
     let (peak, throat) = ([0.80, aft + 0.08], [0.66, z]);
     let corners = [tack, clew, peak, throat].map(|[y, z]| at(b, 0.505, y, z));
-    let mut solid = facing(&corners, [1.0, 0.0, 0.0]);
-    solid.append(facing(&corners, [-1.0, 0.0, 0.0]));
+    let solid = facing(&corners, [1.0, 0.0, 0.0]).two_sided();
     let spars = rods_piece(
         &[[tack, clew], [throat, peak]]
             .map(|[[y0, z0], [y1, z1]]| (at(b, 0.5, y0, z0), at(b, 0.5, y1, z1))),
@@ -318,8 +315,7 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         at(b, 0.505, 0.73, 0.13),
         at(b, 0.505, 0.66, main_z),
     ];
-    let mut mainsail = facing(&gaff, [1.0, 0.0, 0.0]);
-    mainsail.append(facing(&gaff, [-1.0, 0.0, 0.0]));
+    let mainsail = facing(&gaff, [1.0, 0.0, 0.0]).two_sided();
     sails.push(single(mainsail, swatch::WHITE));
     spars.push(rods_piece(
         &[

@@ -26,6 +26,12 @@ The scene walk `0x1DD5` clears `0x4F00` (`0x1DFA`) and sets `0x22D2` to `0x4A00`
 After the loop, `0x1E3C` loads `DI = [0x4F00]` and starts the scenery walk at `SS:0` (`0x1E82`, `jmp [bx+0x554]`).
 `DI` is the pending list, handed from node to node.
 
+Before an actor is queued, `0x31CF` shifts its 16.16 eye-relative position down by `s`, one more than the bit length of the largest high word, `0824:06B0` (image `0x88F0`) returns each view row's 32-bit sum, of which the queue keeps the high word, and [`0x1B0C`](memory-map-main.md) takes the gap `scale_index + s - 16` (`[Established]`, static).
+A negative gap shifts the three words down by it and culls at the shape's own exponent, `scale_byte = scale_index` (`0x1B15..0x1B21`).
+So a shape whose `bounding_size` is 0 is kept only while its origin is inside the frustum.
+The renderer applies the cull to actors in the parity look under the film's camera ([`world/actor_cull.rs`](../../crates/stunt-core/src/world/actor_cull.rs)).
+_Source: [the actor cull applied](../../work/2026-12/3410_actor-cull/journal.md#2026-12-24-the-actor-cull)._
+
 ## 2. How Each Node Passes It On
 
 | Node | Handler | What happens to the list |

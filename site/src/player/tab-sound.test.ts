@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { followTab, soundRuns } from "./tab-sound";
 
-test("the sound runs only when it is on, the film plays and the tab is shown", () => {
+test("the sound runs only when it is on, the film plays, the tab is shown and no load holds it", () => {
   for (const soundOn of [false, true]) {
     for (const paused of [false, true]) {
       for (const hidden of [false, true]) {
-        expect(soundRuns(soundOn, paused, hidden)).toBe(soundOn && !paused && !hidden);
+        for (const held of [false, true]) {
+          expect(soundRuns(soundOn, paused, hidden, held)).toBe(soundOn && !paused && !hidden && !held);
+        }
       }
     }
   }
