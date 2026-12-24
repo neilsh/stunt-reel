@@ -17,6 +17,7 @@ use stunt_core::xmidi::read_song;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::{Inspection, Swap};
+use stunt_player::preview::PreviewPacer;
 use stunt_render::pick::{Pick, PickedObject};
 use stunt_render::{InsetId, Prewarm, Renderer, SunPreset};
 use stunt_scene::clock::{FilmClock, TickRange};
@@ -48,6 +49,13 @@ fn shapes_named(name: &str) -> Result<Drawn, JsValue> {
 fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
     name.parse()
         .map_err(|_| js_error(format!("unknown look {name}")))
+}
+
+/// The page's clock in seconds, for timing what a frame does; 0 without one.
+fn now_seconds() -> f64 {
+    web_sys::window()
+        .and_then(|window| window.performance())
+        .map_or(0.0, |performance| performance.now() / 1000.0)
 }
 
 /// Set once an opened player's device is lost.
@@ -131,14 +139,14 @@ pub struct Player {
 /// one.
 const PIPELINES_A_FRAME: usize = 1;
 
-/// The preview canvases the page handed over, the film-camera slots they pair with, and each
-/// canvas's open inset on the current renderer; `next` is the slot the next frame draws.
+/// The preview canvases the page handed over, the film-camera slots they pair with, each
+/// canvas's open inset on the current renderer, and when the next preview is drawn.
 #[derive(Debug, Default)]
 struct Previews {
     canvases: Vec<web_sys::HtmlCanvasElement>,
     slots: Vec<u8>,
     insets: Vec<InsetId>,
-    next: usize,
+    pacer: PreviewPacer,
 }
 
 /// The debug inspector's state.
@@ -539,24 +547,35 @@ impl Player {
         if let Err(error) = renderer.draw(&frame, controller) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
-        // One preview per frame, round-robin over the strip's cameras (#2276); a slot with
-        // no live object at this tick is skipped and the turn passes on.
-        if self.previews.insets.len() == self.previews.slots.len()
-            && !self.previews.insets.is_empty()
+        // At most one preview a frame, the strip's cameras in turn and paced so they leave the
+        // main view its frame rate (#2276); a slot with no live object at this tick is skipped
+        // and the turn passes on.
+        if self.previews.insets.len() != self.previews.slots.len() {
+            return;
+        }
+        let Some(index) = self
+            .previews
+            .pacer
+            .turn(self.previews.insets.len(), seconds)
+        else {
+            return;
+        };
+        let pair = self
+            .previews
+            .slots
+            .get(index)
+            .zip(self.previews.insets.get(index));
+        if let Some((&slot, &id)) = pair
+            && let Some(camera) = scene.timeline().slot_camera(slot, tick)
         {
-            let index = self.previews.next % self.previews.insets.len();
-            self.previews.next = (index + 1) % self.previews.insets.len();
-            let pair = self
-                .previews
-                .slots
-                .get(index)
-                .zip(self.previews.insets.get(index));
-            if let Some((&slot, &id)) = pair
-                && let Some(camera) = scene.timeline().slot_camera(slot, tick)
-            {
-                let preview = sample(&camera);
-                renderer.draw_inset(id, &preview);
-            }
+            let started = now_seconds();
+            let preview = sample(&camera);
+            renderer.draw_inset(id, &preview);
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a preview's time is a fraction of a second"
+            )]
+            self.previews.pacer.spent((now_seconds() - started) as f32);
         }
     }
 
@@ -590,7 +609,8 @@ impl Player {
 
     /// Hands over the preview strip's canvases, one per film camera in [`Self::film_cameras`]
     /// order, and opens an inset on each; an error while the counts disagree or no film is
-    /// loaded. Frames then draw one preview per frame while the strip stays open, and a
+    /// loaded. Frames then draw at most one preview each, paced by [`PreviewPacer`], while the
+    /// strip stays open, and a
     /// renderer rebuild (a film, look or quality change) reopens them on the new renderer.
     pub fn set_previews(
         &mut self,
@@ -613,7 +633,6 @@ impl Player {
         }
         self.previews.canvases = canvases;
         self.previews.slots.clone_from(&slots);
-        self.previews.next = 0;
         self.reopen_previews()
     }
 
@@ -1106,7 +1125,6 @@ impl Player {
         };
         renderer.close_insets();
         self.previews.insets.clear();
-        self.previews.next = 0;
         if self.previews.canvases.is_empty() {
             return Ok(());
         }
@@ -1138,6 +1156,7 @@ impl Player {
                 }
             }
         }
+        self.previews.pacer.restart(insets.len());
         self.previews.insets = insets;
         Ok(())
     }

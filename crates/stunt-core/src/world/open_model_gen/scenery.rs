@@ -1,5 +1,5 @@
-//! Generators for the one-off scenery of issue #2121: plants, canopies, statues, a fountain,
-//! a pad, a bridge tower and rail yards, each a clean-room mesh named by its form in a unit box
+//! Generators for the one-off scenery of issue #2121: plants, canopies, a fountain,
+//! a pad and rail yards, each a clean-room mesh named by its form in a unit box
 //! standing on `y = 0`; the flat ones are thin slabs the fitting presses onto the ground.
 
 use super::geometry::hexahedron;
@@ -22,25 +22,11 @@ pub(super) const PERIWINKLE: Paint = Paint {
     bright: 15,
 };
 
-/// A lamp: the sand ramp's bright levels.
-const LAMP: Paint = Paint {
-    base: 80,
-    dim: 10,
-    bright: 15,
-};
-
 /// Weathered sage blocks: the olive hill ramp.
 pub(super) const SAGE: Paint = Paint {
     base: 176,
     dim: 4,
     bright: 12,
-};
-
-/// A statue's pale stone: the brick ramp's light end.
-const PINK: Paint = Paint {
-    base: 144,
-    dim: 4,
-    bright: 8,
 };
 
 /// `p` turned a half turn about the unit box's vertical axis.
@@ -72,18 +58,6 @@ fn frustum(
     super::landmark::frustum(mesh, turned, radii, heights, sides, phase, paint);
 }
 
-/// Appends [`super::landmark::pyramid_frustum`] on `min..max`, turned.
-fn pyramid_frustum(
-    mesh: &mut OpenModelMesh,
-    min: [f32; 3],
-    max: [f32; 3],
-    inset: f32,
-    paint: Paint,
-) {
-    let ([x0, _, z0], [x1, _, z1]) = (turn(max), turn(min));
-    super::landmark::pyramid_frustum(mesh, [x0, min[1], z0], [x1, max[1], z1], inset, paint);
-}
-
 /// Appends [`super::geometry::beam`] from `a` to `b`, turned.
 fn beam(
     mesh: &mut OpenModelMesh,
@@ -111,24 +85,12 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = OpenModelMesh::default();
     let m = &mut mesh;
     match name {
-        "scenery:tower:suspension" => suspension_tower(m),
         "scenery:canopy:octagon" => canopy(m, 8, core::f32::consts::PI / 8.0),
-        "scenery:plaza:figures" => plaza(m),
         "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
-        "scenery:statue:gold" => gold_statue(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
         "scenery:fountain:tiers" => tiered_fountain(m),
-        "scenery:complex:1" => {
-            // Its box is long in `z`, so the fitting gives the mesh a quarter turn; a quarter
-            // turn the other way first keeps the sheet's layout.
-            complex_1(m);
-            for (corners, _) in &mut m.triangles {
-                *corners = corners.map(|[x, y, z]| [z, y, 1.0 - x]);
-            }
-        }
         "scenery:complex:2" => complex_2(m),
-        "scenery:complex:3" => complex_3(m),
         "scenery:yard:lines" => yard_lines(m),
         "scenery:pad:cables" => cable_pad(m),
         _ => return None,
@@ -184,30 +146,6 @@ pub(super) fn line(
     beam(mesh, [ax, y, az], [bx, y, bz], [0.0, 1.0, 0.0], half, paint);
 }
 
-/// The suspension bridge tower: two red legs tied by five cross beams, X-braced at the foot,
-/// lamps on top, over a tan footing crossed by a grey deck.
-fn suspension_tower(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, SLAB, 1.0], WALL_TAN);
-    cuboid(mesh, [0.25, 0.26, 0.0], [0.75, 0.28, 1.0], WALL_GREY);
-    for x in [0.12, 0.78] {
-        cuboid(mesh, [x, SLAB, 0.3], [x + 0.1, 0.97, 0.7], STEEL_RED);
-        cuboid(mesh, [x + 0.02, 0.97, 0.42], [x + 0.08, 1.0, 0.58], LAMP);
-    }
-    for y in [0.22, 0.45, 0.62, 0.78, 0.93] {
-        cuboid(mesh, [0.22, y, 0.38], [0.78, y + 0.03, 0.62], STEEL_RED);
-    }
-    for (a, b) in [(0.22, 0.78), (0.78, 0.22)] {
-        beam(
-            mesh,
-            [a, 0.04, 0.5],
-            [b, 0.22, 0.5],
-            [0.0, 0.0, 1.0],
-            0.012,
-            STEEL_RED,
-        );
-    }
-}
-
 /// A pavilion: a floor, `sides` posts and a low `sides`-sided pyramid canopy.
 fn canopy(mesh: &mut OpenModelMesh, sides: u8, phase: f32) {
     let r = 0.5 / (core::f32::consts::PI / f32::from(sides)).cos();
@@ -240,16 +178,6 @@ fn canopy(mesh: &mut OpenModelMesh, sides: u8, phase: f32) {
         phase,
         PERIWINKLE,
     );
-}
-
-/// The plaza: paving with three figures beside a raised olive lawn.
-fn plaza(mesh: &mut OpenModelMesh) {
-    block(mesh, [0.0, 0.0], [0.5, 1.0], 0.1, WALL_GREY);
-    block(mesh, [0.5, 0.0], [1.0, 1.0], 1.0, HANGAR_OLIVE);
-    for (z, paint) in [(0.25, STEEL_RED), (0.5, GRASS), (0.75, YOLK)] {
-        cuboid(mesh, [0.22, 0.1, z - 0.03], [0.28, 0.5, z + 0.03], paint);
-        cuboid(mesh, [0.23, 0.5, z - 0.02], [0.27, 0.6, z + 0.02], CREAM);
-    }
 }
 
 /// A plant drawn flat on the ground: grey yards, a blue roof and antenna masts; `masts` swaps
@@ -290,26 +218,6 @@ fn basin_plant(mesh: &mut OpenModelMesh) {
     for z in [0.12, 0.42, 0.65] {
         block(mesh, [0.5, z], [0.82, z + 0.04], 0.12, CREAM);
     }
-}
-
-/// The gold statue: a striding gilt figure with an outflung arm on a pale pedestal in a green
-/// sunken plaza.
-fn gold_statue(mesh: &mut OpenModelMesh) {
-    pyramid_frustum(mesh, [0.0, 0.0, 0.0], [1.0, 0.12, 1.0], 0.12, SAGE);
-    cuboid(mesh, [0.27, 0.12, 0.27], [0.73, 0.48, 0.73], PINK);
-    let x = [1.0, 0.0, 0.0];
-    beam(mesh, [0.5, 0.48, 0.38], [0.5, 0.75, 0.46], x, 0.03, YOLK);
-    beam(mesh, [0.5, 0.48, 0.62], [0.5, 0.75, 0.54], x, 0.03, YOLK);
-    cuboid(mesh, [0.45, 0.75, 0.44], [0.55, 0.92, 0.56], YOLK);
-    beam(
-        mesh,
-        [0.48, 0.88, 0.5],
-        [0.22, 0.82, 0.5],
-        [0.0, 0.0, 1.0],
-        0.025,
-        YOLK,
-    );
-    cuboid(mesh, [0.47, 0.92, 0.47], [0.53, 1.0, 0.53], YOLK);
 }
 
 /// Scattered crimson, sage and white blocks of differing heights.
@@ -388,16 +296,6 @@ fn tiered_fountain(mesh: &mut OpenModelMesh) {
     frustum(mesh, (0.5, 0.5), (0.05, 0.0), (0.79, 1.0), 6, 0.0, YOLK);
 }
 
-/// Low complex 1: stepped dark and pale blocks with olive ramps between them.
-fn complex_1(mesh: &mut OpenModelMesh) {
-    block(mesh, [0.75, 0.05], [1.0, 0.37], 0.8, ROOF_DARK);
-    ramp(mesh, [0.75, 0.37], [1.0, 0.5], (0.05, 0.8), HANGAR_OLIVE);
-    block(mesh, [0.5, 0.0], [0.75, 0.55], 0.5, WALL_GREY);
-    block(mesh, [0.25, 0.55], [0.5, 0.82], 1.0, WALL_WHITE);
-    block(mesh, [0.0, 0.55], [0.25, 0.82], 0.8, ROOF_DARK);
-    ramp(mesh, [0.0, 0.82], [0.5, 0.95], (0.6, 0.05), HANGAR_OLIVE);
-}
-
 /// Low complex 2: gabled houses of mixed sizes, staggered above a flat road.
 fn complex_2(mesh: &mut OpenModelMesh) {
     block(mesh, [0.0, 0.0], [1.0, 0.08], SLAB, WALL_GREY);
@@ -445,14 +343,6 @@ fn house(
             roof,
         );
     }
-}
-
-/// Low complex 3: a dark tower block, a diagonal olive slope and a pale annex.
-fn complex_3(mesh: &mut OpenModelMesh) {
-    block(mesh, [0.0, 0.0], [0.25, 0.25], 1.0, ROOF_DARK);
-    ramp(mesh, [0.25, 0.25], [1.0, 0.5], (0.6, 0.6), HANGAR_OLIVE);
-    block(mesh, [0.5, 0.5], [1.0, 1.0], 0.6, ROOF_DARK);
-    block(mesh, [0.0, 0.4], [0.5, 0.7], 0.5, WALL_WHITE);
 }
 
 /// A yard drawn flat: bundles of track lines along `x` round a small dark works and a pale pad.

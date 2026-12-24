@@ -21,6 +21,9 @@ export interface LibraryOptions {
   say: (text: string, error?: boolean) => void;
   /** Told of each film chosen here. */
   chosen?: () => void;
+  /** Told of each film about to be downloaded; returns what to call if the download fails, with
+   *  `failed` true once its message is up, or another film is chosen first. */
+  fetching?: (film: Film) => (failed: boolean) => void;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,6 +44,8 @@ export class Library {
   private own = new Set<string>();
   /** Counts choices, so a download that lands after a later one does not play. */
   private choices = 0;
+  /** What `fetching` returned for the download on its way. */
+  private calledOff: ((failed: boolean) => void) | undefined;
   /** Download all is running, which does not stop a film being chosen. */
   private bulk = false;
 
@@ -109,6 +114,12 @@ export class Library {
   /** Takes note of a film chosen elsewhere: one still downloading here no longer plays. */
   supersede(): void {
     this.choices++;
+    this.callOff(false);
+  }
+
+  private callOff(failed: boolean) {
+    this.calledOff?.(failed);
+    this.calledOff = undefined;
   }
 
   /** Downloads (or reads from the cache), checks and plays film *id*, unless another is chosen
@@ -140,10 +151,12 @@ export class Library {
       let cached = script !== null;
       if (!script) {
         this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
+        if (choice === this.choices) this.calledOff = this.options.fetching?.(film);
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
       }
       if (choice !== this.choices) return false;
+      this.calledOff = undefined; // the film goes on to play
       this.played(film);
       this.options.play(film, script, cached);
       return true;
@@ -151,6 +164,7 @@ export class Library {
       if (choice !== this.choices) return false;
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
+      this.callOff(true);
       return false;
     }
   }

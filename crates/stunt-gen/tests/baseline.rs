@@ -1,4 +1,4 @@
-//! Pinned meshes for the tree prism callers, a building and a core generator.
+//! Pinned meshes for the tree prism callers, a building and core generators.
 //!
 //! The digest covers every field of `OpenModelMesh` in order. Positions and normals are
 //! rounded to 0.0001 for these fixtures. Discrete fields are exact.
@@ -52,10 +52,6 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
         ("palm:pot-and-trunk", tree(palm, size, SEED, 980)),
         ("palm:pot-and-trunk:542", tree(palm, size, OTHER_SEED, 980)),
         ("building:saloon", masses_saloon(building)),
-        (
-            "core:helicopter",
-            generator_mesh("helicopter").expect("a known generator"),
-        ),
     ]
 }
 
@@ -150,7 +146,7 @@ fn digest(mesh: &OpenModelMesh) -> String {
 }
 
 /// The pinned digests, captured on Windows and Linux at `a961d833` before the migration.
-const PINNED: [(&str, &str); 10] = [
+const PINNED: [(&str, &str); 9] = [
     ("round:faceted-trunk", "b38a7f394d7e7a71480bd1eac15c1414"),
     (
         "round:faceted-trunk:542",
@@ -163,7 +159,6 @@ const PINNED: [(&str, &str); 10] = [
     ("palm:pot-and-trunk", "fdda70993cecd026b16c54b84224ed67"),
     ("palm:pot-and-trunk:542", "84fe33afb02dbcfdf563244383f56d2c"),
     ("building:saloon", "7241ade8d955d5b0e962453d37045f29"),
-    ("core:helicopter", "d8194f084c799a61deafedb82974f4c0"),
 ];
 
 #[test]
@@ -183,17 +178,13 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
         "ship:deck:narrow",
         "ship:bow:thin",
         "bridge:deck",
-        "bridge:arch",
         "bridge:cable",
-        "bridge:hangers",
         "bridge:truss",
-        "ramp",
         "hill:pass:sand",
         "hill:shelf:sand",
         "hill:mesa:ramp",
         "hill:mesa:ramp2",
         "flat:road",
-        "flat:highway",
         "flat:link:centre:12-36:108-132",
     ] {
         cases.push((name.to_owned(), generator_mesh(name).expect(name)));
@@ -220,22 +211,18 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
 }
 
 /// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration;
-/// the three `flat:` rows again with the softer road dashes (#2886).
-const PINNED_GENERATED: [(&str, &str); 21] = [
+/// the `flat:` rows again with the softer road dashes (#2886).
+const PINNED_GENERATED: [(&str, &str); 17] = [
     ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
     ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
     ("bridge:deck", "75918ef0f757af5d5f7a44647e07e490"),
-    ("bridge:arch", "10670ba650a71eb6d54464176f002f77"),
     ("bridge:cable", "57a457e267f5121964ef3a191bf4fabc"),
-    ("bridge:hangers", "b57def9be6946be5411202278771f2fc"),
     ("bridge:truss", "1f388ad386cbb0a300acc180eff4499e"),
-    ("ramp", "5a3eba1ed131284215203f92dc6b2d13"),
     ("hill:pass:sand", "21a1135de1c7102ffe188443341179ba"),
     ("hill:shelf:sand", "31c0107831a8329f8d1a8d135496cd2e"),
     ("hill:mesa:ramp", "7e3c0ba8b214a58a20db88a1a9b6a02b"),
     ("hill:mesa:ramp2", "ad0d893e733360d231782397555805cb"),
     ("flat:road", "00ecf7b7694dcf1bac051895cf7a4a0e"),
-    ("flat:highway", "7829baca380f8d450ab91bc7d243c364"),
     (
         "flat:link:centre:12-36:108-132",
         "bfd48f10815fe10fe9098b56b1faac2a",
