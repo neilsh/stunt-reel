@@ -2231,7 +2231,7 @@ mod tests {
     const END_GATES_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#;
 
-    /// Whether `colour` has `count` triangles in `mesh`, all glowing `glow` at night alone.
+    /// Asserts that `colour` has `count` triangles in `mesh`, all glowing `glow` at night alone.
     fn glows(mesh: &OpenModelMesh, colour: Colour, count: usize, glow: [u8; 3]) {
         let found = materials_in(mesh, colour);
         assert_eq!(found.len(), count, "{colour:?}");
