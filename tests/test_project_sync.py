@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -229,3 +230,18 @@ def test_bare_runner_scripts_parse_as_python_3_12() -> None:
     for name in ("gh_api.py", "labels.py", "project_sync.py"):
         path = SCRIPTS_DIR / name
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path), feature_version=(3, 12))
+
+
+def test_updated_issues_asks_for_the_window_and_drops_pull_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Issue #3400: a queued run covers the events behind it, closed issues' too."""
+    asked: list[str] = []
+
+    def gh(*args: str) -> Any:
+        asked.append(args[-1])
+        return [[{"number": 1}, {"number": 2, "pull_request": {}}], [{"number": 3}]]
+
+    monkeypatch.setattr(ps, "gh_json", gh)
+    assert ps.updated_issues(REPO, 3, datetime(2026, 12, 24, 5, 0, tzinfo=UTC)) == {1, 3}
+    assert asked == ["repos/o/r/issues?state=all&since=2026-12-24T02:00:00Z&per_page=100"]

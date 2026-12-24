@@ -13,7 +13,10 @@ Usage::
         --repo neilsh/stunt-reel --owner neilsh --project 1 <issue number>...
 
 ``--all`` in place of the numbers takes every open issue, plus every unarchived project item
-from this repo. Needs ``gh`` authenticated with ``project`` scope. Exit status: ``0`` on
+from this repo.
+``--since HOURS`` adds every issue updated in that window, which is how one queued workflow run
+stands for the events behind it.
+Needs ``gh`` authenticated with ``project`` scope. Exit status: ``0`` on
 success, ``2`` when ``gh`` fails.
 """
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 import argparse
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import labels
@@ -194,6 +198,14 @@ def open_issues(repo: str) -> set[int]:
     return {issue["number"] for page in pages for issue in page if "pull_request" not in issue}
 
 
+def updated_issues(repo: str, hours: int, now: datetime) -> set[int]:
+    """Numbers of the repo's issues, open or closed, updated in the *hours* before *now*."""
+    since = (now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    path = f"repos/{repo}/issues?state=all&since={since}&per_page=100"
+    pages = gh_json("api", "--paginate", "--slurp", path)
+    return {issue["number"] for page in pages for issue in page if "pull_request" not in issue}
+
+
 def sync_issue(project: Project, repo: str, number: int) -> str | None:
     """Bring one issue's item in line; a line saying what changed, or ``None`` if nothing did."""
     issue = gh_json("api", f"repos/{repo}/issues/{number}")
@@ -240,17 +252,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("issues", nargs="*", type=int, help="issue numbers to sync")
     parser.add_argument("--all", action="store_true", help="every open issue and project item")
+    parser.add_argument("--since", type=int, metavar="HOURS", help="and every recently updated one")
     parser.add_argument("--repo", required=True, help="owner/name of the issues' repository")
     parser.add_argument("--owner", required=True, help="login of the user owning the project")
     parser.add_argument("--project", required=True, type=int, help="the project's number")
     args = parser.parse_args(argv)
-    if not args.all and not args.issues:
-        parser.error("name issue numbers or pass --all")
+    if not args.all and not args.issues and args.since is None:
+        parser.error("name issue numbers or pass --all or --since")
     try:
         project = load_project(args.owner, args.project)
         numbers = set(args.issues)
         if args.all:
             numbers |= open_issues(args.repo) | project_issues(args.owner, args.project, args.repo)
+        if args.since is not None:
+            numbers |= updated_issues(args.repo, args.since, datetime.now(UTC))
         for number in sorted(numbers):
             if line := sync_issue(project, args.repo, number):
                 print(line)
