@@ -77,7 +77,6 @@ solid = true
 [[prop]]
 id = 0x03F1
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x040A
@@ -113,7 +112,6 @@ solid = true
 [[prop]]
 id = 0x0610
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0611
@@ -124,7 +122,6 @@ solid = true
 [[prop]]
 id = 0x0613
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0614
@@ -135,7 +132,6 @@ solid = true
 [[prop]]
 id = 0x0616
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0617
@@ -148,7 +144,6 @@ id = 0x0619
 min = [-9.0, 0.0, -9.0]
 max = [0.0, 60.0, 4.5]
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x061A
@@ -161,7 +156,6 @@ id = 0x061C
 min = [0.0, 0.0, -4.5]
 max = [9.0, 70.0, 9.0]
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x061D
@@ -172,7 +166,6 @@ solid = true
 [[prop]]
 id = 0x061F
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0620
@@ -183,7 +176,6 @@ solid = true
 [[prop]]
 id = 0x0621
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0622
@@ -194,7 +186,6 @@ solid = true
 [[prop]]
 id = 0x0624
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0625
@@ -205,7 +196,6 @@ solid = true
 [[prop]]
 id = 0x0627
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0628
@@ -216,7 +206,6 @@ solid = true
 [[prop]]
 id = 0x062A
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x062B
@@ -227,7 +216,6 @@ solid = true
 [[prop]]
 id = 0x062D
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x062E
@@ -238,7 +226,6 @@ solid = true
 [[prop]]
 id = 0x0630
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0631
@@ -249,7 +236,6 @@ solid = true
 [[prop]]
 id = 0x0633
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0634
@@ -260,7 +246,6 @@ solid = true
 [[prop]]
 id = 0x0636
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0637
@@ -271,7 +256,6 @@ solid = true
 [[prop]]
 id = 0x0639
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x063A
@@ -290,32 +274,26 @@ solid = true
 [[prop]]
 id = 0x0666
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x068C
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x0690
 solid = true
-generator = "building:gable:brick"
 
 [[prop]]
 id = 0x0694
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x069C
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06A2
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06A7
@@ -325,42 +303,34 @@ generator = "building:gable:grey"
 [[prop]]
 id = 0x06A9
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06AD
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06BC
 solid = true
-generator = "building:gable:brick"
 
 [[prop]]
 id = 0x06BE
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06C0
 solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x06C2
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06C4
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06C6
 solid = true
-generator = "building:gable:brick"
 
 [[prop]]
 id = 0x06CB
@@ -373,7 +343,6 @@ solid = true
 [[prop]]
 id = 0x06E2
 solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x06E4
@@ -382,7 +351,6 @@ solid = true
 [[prop]]
 id = 0x06E6
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06E8
@@ -392,52 +360,42 @@ generator = "building:flat:grey"
 [[prop]]
 id = 0x06EC
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06EF
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06F1
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06F3
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06F5
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06F7
 solid = true
-generator = "building:flat:brick"
 
 [[prop]]
 id = 0x06F9
 solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x06FB
 solid = true
-generator = "building:gable:brick"
 
 [[prop]]
 id = 0x06FD
 solid = true
-generator = "building:flat:brick"
 
 [[prop]]
 id = 0x06FF
 solid = true
-generator = "building:gable:brick"
 
 [[prop]]
 id = 0x0704
@@ -446,17 +404,14 @@ solid = true
 [[prop]]
 id = 0x071E
 solid = true
-generator = "building:compound:mast:dark:t"
 
 [[prop]]
 id = 0x071F
 solid = true
-generator = "building:compound:mast:dark:t"
 
 [[prop]]
 id = 0x0720
 solid = true
-generator = "building:compound:mast:dark:t"
 
 [[prop]]
 id = 0x072A
@@ -466,12 +421,10 @@ generator = "building:flat:grey"
 [[prop]]
 id = 0x072C
 solid = true
-generator = "building:tower:grey"
 
 [[prop]]
 id = 0x0751
 solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x07E3
@@ -546,7 +499,6 @@ solid = true
 [[prop]]
 id = 0x4085
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x4098

@@ -402,7 +402,7 @@ fn the_first_pack_covering_a_prop_draws_its_model() {
             "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generated = generator_mesh("lot:house");
+    let generated = generator_mesh("building:flat:grey");
     let props = || vec![car(0x0102, generated.clone())];
     let after = applied(&source, "generated,kenney", props()).expect("applies");
     assert_eq!(after[0].mesh, generated, "the generator draws first");
@@ -453,7 +453,7 @@ fn a_split_row_reads_the_generator_mesh_in_any_order() {
             "kenney/City Kit - Industrial/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generator = generator_mesh("lot:house");
+    let generator = generator_mesh("building:flat:grey");
     let mut prop = car(0x0102, generator.clone());
     prop.max = [20.0, 6.0, 20.0];
     for order in ["kenney", "kenney,generated"] {
@@ -491,7 +491,7 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         (prop.min, prop.max, prop.solid, prop.class),
         "box, solidity and class stay"
     );
-    let mut generated = car(0x0103, generator_mesh("lot:house"));
+    let mut generated = car(0x0103, generator_mesh("building:flat:grey"));
     generated.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
     let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
     assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");
@@ -594,7 +594,7 @@ fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
 }
 
 /// `people` holds the 23 posed crew (#2491), `picks` 6 other ids (towers, hangars and the tank
-/// `0x3E29`) and `kenney` 258 (ADR 0069, #2401); no id is in two of them. The three hangars and the
+/// `0x3E29`) and `kenney` 115 (ADR 0069, #2401); no id is in two of them. The three hangars and the
 /// tank in `picks`, and 74 `kenney` ids, name no generator.
 #[test]
 fn picks_and_kenney_split_the_old_id_rows_by_generator() {
@@ -603,7 +603,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 115));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {
@@ -927,27 +927,13 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
     .expect("shapes parse");
     let cases = [
         (0x4014u16, "", "building", "car_wash", 16404u32, 1570u32),
-        (
-            0x069C,
-            "building:gable:grey",
-            "building",
-            "house",
-            1691,
-            200,
-        ),
+        (0x069C, "", "building", "house", 1691, 200),
         (0x400F, "", "monument", "tank", 16399, 2000),
         (0x0383, "", "stadium", "end_stand", 899, 200),
         (0x0384, "", "stadium", "end_stand", 900, 580),
         (0x0385, "", "stadium", "end_stand", 901, 200),
         (0x0386, "", "channel", "ditch", 902, 200),
-        (
-            0x06F9,
-            "building:flat:tan",
-            "building",
-            "twin_pavilion",
-            1784,
-            360,
-        ),
+        (0x06F9, "", "building", "twin_pavilion", 1784, 360),
         (0x3F4C, "", "bin", "trash_can", 16204, 500),
         (0x3E04, "", "vessel", "carrier", 15876, 670),
         (0x3E19, "", "vessel", "submarine", 15897, 2000),
