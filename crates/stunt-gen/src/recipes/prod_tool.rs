@@ -28,9 +28,9 @@ pub struct Params {
 }
 
 /// A frame bar's size as a share of the rectangle's shorter side.
-const BAR: f32 = 0.03;
+const BAR: f32 = 0.01;
 /// The most a frame bar may be, in metres.
-const BAR_MAX: f32 = 0.1;
+const BAR_MAX: f32 = 0.05;
 
 impl Recipe for ProdTool {
     const NAME: &'static str = "prod_tool";
@@ -252,8 +252,8 @@ mod tests {
     }
 
     #[test]
-    fn a_large_frame_has_tenth_metre_bars() {
-        assert!((bar([600.0, 600.0, 0.1]) - 0.1).abs() < 1e-6);
+    fn a_large_frame_has_five_centimetre_bars() {
+        assert!((bar([600.0, 600.0, 0.1]) - 0.05).abs() < 1e-6);
     }
 
     #[test]
