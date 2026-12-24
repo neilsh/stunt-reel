@@ -880,3 +880,9 @@ fn test_no_sound_needs_a_video() {
             .no_sound
     );
 }
+
+#[test]
+fn test_workers_are_bounded_by_the_machine() {
+    let config = parse(&["--workers", "100000", "--out-dir", "o"]).expect("parses");
+    assert_eq!(config.workers, max_workers());
+}
