@@ -230,8 +230,6 @@ names = [
     "scenery:block:brick",
     "scenery:blocks:pair",
     "scenery:bridge:ramps",
-    "scenery:lamp:street:z",
-    "scenery:lamp:street:z:t",
     "scenery:lawn:road",
     "scenery:line:water:1",
     "scenery:line:water:2",
@@ -239,8 +237,6 @@ names = [
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
     "scenery:patches:scrub",
-    "scenery:post:crossbar",
-    "scenery:posts:wire",
     "scenery:ramp:legs:z",
     "scenery:road:kink",
     "scenery:roads:bend",
@@ -263,5 +259,4 @@ names = [
     "tunnel:mountain2",
     "tunnel:portal:arched",
     "wall:stone",
-    "wires",
 ]
